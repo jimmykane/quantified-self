@@ -33,6 +33,7 @@ export function isValidTrackMapPosition(
 ): position is TrackMapPosition {
   const latitudeDegrees = position?.latitudeDegrees;
   const longitudeDegrees = position?.longitudeDegrees;
+
   if (typeof latitudeDegrees !== 'number' || typeof longitudeDegrees !== 'number') {
     return false;
   }
@@ -172,10 +173,12 @@ export class TrackMapManager {
       });
       this.renderTracks();
       this.renderCursorMarkers();
+
       if (this.terrainEnabled) {
         this.toggleTerrain(true, false);
       }
     };
+
     this.styleLoadHandlerCleanup = attachStyleReloadHandler(
       this.map,
       this.styleLoadHandler,
@@ -235,6 +238,7 @@ export class TrackMapManager {
   public toggleTerrain(enable: boolean, animate: boolean = true): void {
     if (!this.map) {
       this.logger.warn(`[${this.logPrefix}] toggleTerrain called but map is not set.`, { enable, animate });
+
       return;
     }
 
@@ -254,6 +258,7 @@ export class TrackMapManager {
           this.terrainToggleState,
           (pending) => this.toggleTerrain(pending.enable, pending.animate),
         );
+
         return;
       }
 
@@ -270,6 +275,7 @@ export class TrackMapManager {
         animate,
         error,
       });
+
       if (shouldDeferForMapboxStyle(this.map, error)) {
         this.logger.log(`[${this.logPrefix}] Deferring terrain toggle after failure.`, { enable, animate });
         deferTerrainToggleUntilReady(
@@ -287,12 +293,14 @@ export class TrackMapManager {
     maxZoom?: number,
   ): boolean {
     const fitStartedAt = this.nowMs();
+
     if (!this.map || !this.mapboxgl || !this.currentTracks.length) {
       this.logger.log(`[${this.logPrefix}Perf] fitBoundsToTracks:skipped`, {
         hasMap: !!this.map,
         hasMapboxgl: !!this.mapboxgl,
         trackCount: this.currentTracks.length,
       });
+
       return false;
     }
 
@@ -303,6 +311,7 @@ export class TrackMapManager {
         if (!isValidTrackMapPosition(position)) {
           return;
         }
+
         bounds.extend([position.longitudeDegrees, position.latitudeDegrees]);
         hasPoints = true;
       });
@@ -310,6 +319,7 @@ export class TrackMapManager {
         if (!isValidTrackMapPosition(marker)) {
           return;
         }
+
         bounds.extend([marker.longitudeDegrees, marker.latitudeDegrees]);
         hasPoints = true;
       });
@@ -317,12 +327,14 @@ export class TrackMapManager {
 
     if (!hasPoints) {
       this.logPerformance('fitBoundsToTracks:noPoints', fitStartedAt, { trackCount: this.currentTracks.length });
+
       return false;
     }
 
     const boundedMaxZoom = typeof maxZoom === 'number' && Number.isFinite(maxZoom)
       ? Math.min(24, Math.max(0, maxZoom))
       : null;
+
     this.map.fitBounds(bounds, {
       padding: 50,
       animate,
@@ -334,6 +346,7 @@ export class TrackMapManager {
       maxZoom: boundedMaxZoom,
       hasPoints,
     });
+
     return true;
   }
 
@@ -341,12 +354,15 @@ export class TrackMapManager {
     if (!this.map?.project || !isValidTrackMapPosition({ latitudeDegrees, longitudeDegrees })) {
       return null;
     }
+
     const point = this.map.project([longitudeDegrees, latitudeDegrees]);
     const x = Number(point?.x);
     const y = Number(point?.y);
+
     if (!Number.isFinite(x) || !Number.isFinite(y)) {
       return null;
     }
+
     return { x, y };
   }
 
@@ -360,6 +376,7 @@ export class TrackMapManager {
       this.logger.log(`[${this.logPrefix}] Style not ready. Track layer render deferred.`, {
         trackCount: this.currentTracks.length,
       });
+
       return;
     }
 
@@ -369,6 +386,7 @@ export class TrackMapManager {
     try {
       if (this.combineTrackLayers) {
         this.renderCombinedTracks();
+
         return;
       }
 
@@ -387,8 +405,10 @@ export class TrackMapManager {
           error,
         });
         this.scheduleRenderWhenStyleReady();
+
         return;
       }
+
       throw error;
     }
   }
@@ -402,13 +422,16 @@ export class TrackMapManager {
         .filter(position => isValidTrackMapPosition(position))
         .map(position => [position.longitudeDegrees, position.latitudeDegrees] as [number, number]),
     })).filter(item => item.track?.id);
+
     const renderableTracks = trackItems.filter(item => item.coordinates.length > 1);
 
     this.syncCombinedTrackMarkers(trackItems);
 
     const ids = this.getCombinedTrackLayerIds();
+
     if (renderableTracks.length === 0) {
       this.removeCombinedTrackLayers();
+
       return;
     }
 
@@ -427,6 +450,7 @@ export class TrackMapManager {
         },
       })),
     };
+
     const strokeColorExpression = ['get', 'strokeColor'];
 
     upsertGeoJsonSource(this.map, ids.sourceId, sourceData);
@@ -486,8 +510,10 @@ export class TrackMapManager {
 
   private syncCombinedTrackClick(hitLayerId: string, sourceId: string): void {
     unbindLayerClicks(this.map, this.lineClickBindings, hitLayerId);
+
     if (!this.currentOptions.onTrackClick) {
       removeLayerIfExists(this.map, hitLayerId);
+
       return;
     }
 
@@ -513,10 +539,13 @@ export class TrackMapManager {
     bindLayerClickOnce(this.map, this.lineClickBindings, hitLayerId, (event: unknown) => {
       const trackId = `${(event as { features?: Array<{ properties?: { trackId?: unknown } }> })
         ?.features?.[0]?.properties?.trackId || ''}`.trim();
+
       const track = this.currentTracks.find(candidate => candidate.id === trackId);
+
       if (!track) {
         return;
       }
+
       this.emitTrackClick(
         track,
         event,
@@ -529,11 +558,13 @@ export class TrackMapManager {
     renderableTracks: Array<{ track: TrackMapRenderData; coordinates: [number, number][] }>,
   ): void {
     const renderableTrackIds = new Set(renderableTracks.map(item => item.track.id));
+
     const markerTrackIds = new Set([
       ...this.startMarkers.keys(),
       ...this.endMarkers.keys(),
       ...this.extraMarkers.keys(),
     ]);
+
     markerTrackIds.forEach(trackId => {
       if (!renderableTrackIds.has(trackId)) {
         this.removeTrackMarkers(trackId);
@@ -555,6 +586,7 @@ export class TrackMapManager {
     if (!this.map) {
       return;
     }
+
     const ids = this.getCombinedTrackLayerIds();
     unbindLayerClicks(this.map, this.lineClickBindings, ids.hitLayerId);
     removeLayerIfExists(this.map, ids.arrowLayerId);
@@ -591,6 +623,7 @@ export class TrackMapManager {
     if (coordinates.length <= 1) {
       this.removeTrack(track.id);
       this.renderTrackMarkers(track, coordinates);
+
       return;
     }
 
@@ -679,8 +712,10 @@ export class TrackMapManager {
   private syncTrackClickLayer(track: TrackMapRenderData, hitLayerId: string, sourceId: string): void {
     unbindLayerClicks(this.map, this.lineClickBindings, hitLayerId);
     const clickHandler = this.currentOptions.onTrackClick;
+
     if (!clickHandler) {
       removeLayerIfExists(this.map, hitLayerId);
+
       return;
     }
 
@@ -716,6 +751,7 @@ export class TrackMapManager {
     }
 
     this.removeTrackMarkers(track.id);
+
     if (this.currentOptions.showEndpointMarkers && coordinates.length > 1) {
       const start = coordinates[0];
       const end = coordinates[coordinates.length - 1];
@@ -744,6 +780,7 @@ export class TrackMapManager {
         marker.anchor || 'center',
         track,
       ));
+
     if (customMarkers.length > 0) {
       this.extraMarkers.set(track.id, customMarkers);
     }
@@ -753,6 +790,7 @@ export class TrackMapManager {
     if (this.currentOptions.endpointMarkerStyle === 'dots') {
       const routeLabel = `${track.label || 'Route'}`.trim() || 'Route';
       const endpointLabel = endpoint === 'start' ? 'start' : 'end';
+
       return this.markerFactory.createEndpointDotMarker({
         color: track.strokeColor,
         endpoint,
@@ -768,12 +806,15 @@ export class TrackMapManager {
 
   private createMarker(element: HTMLElement, lng: number, lat: number, anchor: string, track?: TrackMapRenderData): any {
     this.bindMarkerClick(element, lng, lat, track);
+
     const marker = new this.mapboxgl.Marker({
       element,
       anchor,
     });
+
     marker.setLngLat([lng, lat]);
     marker.addTo(this.map);
+
     return marker;
   }
 
@@ -788,7 +829,7 @@ export class TrackMapManager {
     }
 
     this.cleanupMarkerClick(element);
-    const clickableElement = element as ClickableTrackMarkerElement;
+    const clickableElement: ClickableTrackMarkerElement = element;
 
     if (!track || !this.currentOptions.onTrackClick) {
       return;
@@ -796,11 +837,13 @@ export class TrackMapManager {
 
     const previousCursor = clickableElement.style.cursor;
     clickableElement.style.cursor = 'pointer';
+
     const clickHandler = (event: MouseEvent) => {
       event.preventDefault();
       event.stopPropagation();
       this.emitTrackClick(track, event, { lng, lat });
     };
+
     clickableElement.addEventListener('click', clickHandler);
     clickableElement[TRACK_MARKER_CLICK_CLEANUP] = () => {
       clickableElement.removeEventListener('click', clickHandler);
@@ -813,7 +856,7 @@ export class TrackMapManager {
       return;
     }
 
-    const clickableElement = element as ClickableTrackMarkerElement;
+    const clickableElement: ClickableTrackMarkerElement = element;
     clickableElement[TRACK_MARKER_CLICK_CLEANUP]?.();
     delete clickableElement[TRACK_MARKER_CLICK_CLEANUP];
   }
@@ -825,9 +868,11 @@ export class TrackMapManager {
 
   private getMarkerElement(marker: any): HTMLElement | null {
     const element = typeof marker?.getElement === 'function' ? marker.getElement() : null;
+
     if (!element || typeof element.removeEventListener !== 'function') {
       return null;
     }
+
     return element as HTMLElement;
   }
 
@@ -837,6 +882,7 @@ export class TrackMapManager {
     lngLat: { lng?: unknown; lat?: unknown } | null | undefined,
   ): void {
     const clickHandler = this.currentOptions.onTrackClick;
+
     if (!clickHandler) {
       return;
     }
@@ -865,8 +911,10 @@ export class TrackMapManager {
 
     this.cursorState.forEach((cursor, trackId) => {
       const existing = this.cursorMarkers.get(trackId);
+
       if (existing) {
         existing.setLngLat([cursor.longitudeDegrees, cursor.latitudeDegrees]);
+
         return;
       }
 
@@ -876,6 +924,7 @@ export class TrackMapManager {
         cursor.latitudeDegrees,
         'center',
       );
+
       this.cursorMarkers.set(trackId, marker);
     });
   }
@@ -896,6 +945,7 @@ export class TrackMapManager {
         removeSourceIfExists(this.map, ids.sourceId);
       });
     }
+
     unbindLayerClicks(this.map, this.lineClickBindings);
     this.activeLayersByTrackId.clear();
 
@@ -912,7 +962,9 @@ export class TrackMapManager {
     if (!this.map) {
       return;
     }
+
     const ids = this.activeLayersByTrackId.get(trackId);
+
     if (ids) {
       unbindLayerClicks(this.map, this.lineClickBindings, ids.hitLayerId);
       unbindLayerClicks(this.map, this.lineClickBindings, ids.lineLayerId);
@@ -922,39 +974,49 @@ export class TrackMapManager {
       removeSourceIfExists(this.map, ids.sourceId);
       this.activeLayersByTrackId.delete(trackId);
     }
+
     this.removeTrackMarkers(trackId);
   }
 
   private removeTrackMarkers(trackId: string): void {
     const start = this.startMarkers.get(trackId);
+
     if (start) {
       this.removeMarker(start);
       this.startMarkers.delete(trackId);
     }
+
     const end = this.endMarkers.get(trackId);
+
     if (end) {
       this.removeMarker(end);
       this.endMarkers.delete(trackId);
     }
+
     const customMarkers = this.extraMarkers.get(trackId);
+
     if (customMarkers?.length) {
       customMarkers.forEach((marker) => this.removeMarker(marker));
     }
+
     this.extraMarkers.delete(trackId);
   }
 
   private buildSafeLayerId(value: string): string {
     const sanitized = value.replace(/[^a-zA-Z0-9_-]/g, '-');
     const readablePrefix = sanitized.length > 0 ? sanitized : 'track';
+
     return `${readablePrefix}-${this.hashTrackId(value)}`;
   }
 
   private hashTrackId(value: string): string {
     let hash = 2166136261;
+
     for (let index = 0; index < value.length; index += 1) {
       hash ^= value.charCodeAt(index);
       hash = Math.imul(hash, 16777619);
     }
+
     return (hash >>> 0).toString(36);
   }
 
@@ -962,6 +1024,7 @@ export class TrackMapManager {
     if (typeof performance !== 'undefined' && typeof performance.now === 'function') {
       return performance.now();
     }
+
     return Date.now();
   }
 

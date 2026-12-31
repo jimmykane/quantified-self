@@ -19,6 +19,7 @@ export class RouteProgressService {
   private begin(pendingCount: WritableSignal<number>): () => void {
     pendingCount.update(count => count + 1);
     let pending = true;
+
     return () => {
       if (!pending) return;
       pending = false;

@@ -81,11 +81,15 @@ describe('AppOriginalFileHydrationService', () => {
 
   it('matches the bound source without replacing file sport or mutating saved data', () => {
     const sourceIdentity = { version: 1, activityId: 'stable', startMs: 1000, endMs: 61000, importedType: 'Yoga' };
+
     const saved = { getID: () => 'stable', startDate: new Date(1000), endDate: new Date(61000), type: 'Pilates',
       sourceIdentity, getStat: () => null, creator: { name: 'Owner device' } };
+
     let id: string | null = null;
+
     const parsed = { getID: () => id, setID: (next: string) => { id = next; }, startDate: new Date(1000),
       endDate: new Date(61000), type: 'Yoga', getStat: () => null, creator: { name: 'Source device' } };
+
     (service as any).applyExistingActivityIdentity({ getActivities: () => [saved] }, { getActivities: () => [parsed] });
     expect(parsed).toMatchObject({ type: 'Yoga', creator: { name: 'Owner device' }, sourceIdentity });
     expect(parsed.getID()).toBe('stable');
@@ -97,6 +101,7 @@ describe('AppOriginalFileHydrationService', () => {
   it('hydrates sparse distance from the original without moving HR readings onto invented distances', async () => {
     const start = Date.parse('2026-01-01T00:00:00Z');
     const iso = (second: number) => new Date(start + second * 1000).toISOString();
+
     const source = JSON.stringify({ DeviceLog: {
       Device: { Name: 'Synthetic', Info: { HW: '1', SW: '1' } },
       Header: { DateTime: iso(0), Duration: 6, Distance: 20 },
@@ -108,9 +113,11 @@ describe('AppOriginalFileHydrationService', () => {
         ...([2, 4, 6].includes(second) ? { Distance: (second - 2) * 5 } : {}),
       })),
     } });
-    vi.spyOn(service, 'downloadFile').mockResolvedValue(new TextEncoder().encode(source).buffer as ArrayBuffer);
+
+    vi.spyOn(service, 'downloadFile').mockResolvedValue(new TextEncoder().encode(source).buffer);
     const enrichment = new AppEventUtilities(loggerMock);
     eventUtilitiesMock.enrich.mockImplementation((activity, streams) => enrichment.enrich(activity, streams));
+
     const result = await service.parseEventFromOriginalFiles({
       originalFile: { path: 'users/u/events/e/synthetic.json' },
       getActivities: () => [],
@@ -135,9 +142,11 @@ describe('AppOriginalFileHydrationService', () => {
       originalFile: { path: 'users/u/events/e/original.fit' },
       getActivities: () => [],
     } as any;
+
     const parsedEvent = {
       getActivities: () => [],
-    } as any;
+    };
+
     vi.spyOn(service as any, 'fetchAndParseOneFile').mockResolvedValue({ event: parsedEvent });
 
     const result = await service.parseEventFromOriginalFiles(event, {
@@ -157,18 +166,22 @@ describe('AppOriginalFileHydrationService', () => {
       setID: vi.fn(),
       creator: { name: 'Parser name' },
     };
+
     const existingActivity = {
       startDate: new Date(1000), endDate: new Date(61000), type: 'Running',
       getID: () => 'existing-activity-id',
       creator: { name: 'User renamed device' },
     };
+
     const event = {
       originalFile: { path: 'users/u/events/e/original.fit' },
       getActivities: () => [existingActivity],
     } as any;
+
     const parsedEvent = {
       getActivities: () => [parsedActivity],
-    } as any;
+    };
+
     vi.spyOn(service as any, 'fetchAndParseOneFile').mockResolvedValue({ event: parsedEvent });
 
     await service.parseEventFromOriginalFiles(event);
@@ -184,18 +197,22 @@ describe('AppOriginalFileHydrationService', () => {
       setID: vi.fn(),
       creator: { name: 'Garmin Edge 1030 Plus' },
     };
+
     const existingActivity = {
       startDate: new Date(1000), endDate: new Date(61000), type: 'Running',
       getID: () => 'existing-activity-id',
       creator: { name: 'Unknown' },
     };
+
     const event = {
       originalFile: { path: 'users/u/events/e/original.fit' },
       getActivities: () => [existingActivity],
     } as any;
+
     const parsedEvent = {
       getActivities: () => [parsedActivity],
-    } as any;
+    };
+
     vi.spyOn(service as any, 'fetchAndParseOneFile').mockResolvedValue({ event: parsedEvent });
 
     await service.parseEventFromOriginalFiles(event);
@@ -218,6 +235,7 @@ describe('AppOriginalFileHydrationService', () => {
       creator: { name: 'Renamed Device A' },
       getStat: vi.fn().mockReturnValue(null),
     };
+
     const existingSecond = {
       getID: () => 'existing-b',
       startDate: secondStart,
@@ -236,6 +254,7 @@ describe('AppOriginalFileHydrationService', () => {
       creator: { name: 'Parser Device B' },
       getStat: vi.fn().mockReturnValue(null),
     };
+
     const parsedFirst = {
       getID: () => '',
       setID: vi.fn(),
@@ -251,9 +270,11 @@ describe('AppOriginalFileHydrationService', () => {
       originalFile: { path: 'users/u/events/e/original.fit' },
       getActivities: () => [existingFirst, existingSecond],
     } as any;
+
     const parsedEvent = {
       getActivities: () => [parsedSecond, parsedFirst],
-    } as any;
+    };
+
     vi.spyOn(service as any, 'fetchAndParseOneFile').mockResolvedValue({ event: parsedEvent });
 
     await service.parseEventFromOriginalFiles(event);
@@ -278,6 +299,7 @@ describe('AppOriginalFileHydrationService', () => {
       creator: { name: 'Renamed Device A' },
       getStat: vi.fn().mockReturnValue(null),
     };
+
     const existingSecond = {
       getID: () => 'existing-b',
       sourceActivityKey: keyB,
@@ -298,6 +320,7 @@ describe('AppOriginalFileHydrationService', () => {
       creator: { name: 'Parser Device B' },
       getStat: vi.fn().mockReturnValue(null),
     };
+
     const parsedSecond = {
       getID: () => 'existing-b',
       setID: vi.fn(),
@@ -313,9 +336,11 @@ describe('AppOriginalFileHydrationService', () => {
       originalFile: { path: 'users/u/events/e/original.fit' },
       getActivities: () => [existingFirst, existingSecond],
     } as any;
+
     const parsedEvent = {
       getActivities: () => [parsedFirst, parsedSecond],
-    } as any;
+    };
+
     vi.spyOn(service as any, 'fetchAndParseOneFile').mockResolvedValue({ event: parsedEvent });
 
     await service.parseEventFromOriginalFiles(event);
@@ -330,6 +355,7 @@ describe('AppOriginalFileHydrationService', () => {
     const firstStart = new Date('2026-01-01T10:00:00.000Z');
     const firstEnd = new Date('2026-01-01T10:30:00.000Z');
     const existingKey = `${'c'.repeat(64)}:fingerprint-c:0`;
+
     const existingActivity = {
       getID: () => 'existing-c',
       sourceActivityKey: existingKey,
@@ -339,6 +365,7 @@ describe('AppOriginalFileHydrationService', () => {
       creator: { name: 'Renamed Device C' },
       getStat: vi.fn().mockReturnValue(null),
     };
+
     const parsedActivity = {
       getID: () => '',
       setID: vi.fn(),
@@ -354,9 +381,11 @@ describe('AppOriginalFileHydrationService', () => {
       originalFile: { path: 'users/u/events/e/original.fit' },
       getActivities: () => [existingActivity],
     } as any;
+
     const parsedEvent = {
       getActivities: () => [parsedActivity],
-    } as any;
+    };
+
     vi.spyOn(service as any, 'fetchAndParseOneFile').mockResolvedValue({ event: parsedEvent });
 
     await service.parseEventFromOriginalFiles(event);
@@ -375,6 +404,7 @@ describe('AppOriginalFileHydrationService', () => {
       creator: { name: 'Renamed Device A' },
       getStat: vi.fn().mockReturnValue(null),
     };
+
     const existingB = {
       getID: () => 'existing-b',
       startDate: sharedStart,
@@ -391,6 +421,7 @@ describe('AppOriginalFileHydrationService', () => {
       creator: { name: 'Parser Device A' },
       getStat: vi.fn().mockReturnValue(null),
     };
+
     const parsedB = {
       getID: () => '',
       setID: vi.fn(),
@@ -405,9 +436,11 @@ describe('AppOriginalFileHydrationService', () => {
       originalFile: { path: 'users/u/events/e/original.fit' },
       getActivities: () => [existingA, existingB],
     } as any;
+
     const parsedEvent = {
       getActivities: () => [parsedA, parsedB],
-    } as any;
+    };
+
     vi.spyOn(service as any, 'fetchAndParseOneFile').mockResolvedValue({ event: parsedEvent });
 
     await service.parseEventFromOriginalFiles(event);
@@ -435,9 +468,10 @@ describe('AppOriginalFileHydrationService', () => {
       ],
       getActivities: () => [],
     } as any;
-    const parsedEvent1 = { getActivities: () => [] } as any;
-    const parsedEvent2 = { getActivities: () => [] } as any;
-    const mergedEvent = { getActivities: () => [] } as any;
+
+    const parsedEvent1 = { getActivities: () => [] };
+    const parsedEvent2 = { getActivities: () => [] };
+    const mergedEvent = { getActivities: () => [] };
     vi.spyOn(service as any, 'fetchAndParseOneFile')
       .mockResolvedValueOnce({ event: parsedEvent1 })
       .mockResolvedValueOnce({ event: parsedEvent2 });
@@ -461,8 +495,9 @@ describe('AppOriginalFileHydrationService', () => {
       ],
       getActivities: () => [],
     } as any;
-    const parsedEvent1 = { getActivities: () => [] } as any;
-    const parsedEvent2 = { getActivities: () => [] } as any;
+
+    const parsedEvent1 = { getActivities: () => [] };
+    const parsedEvent2 = { getActivities: () => [] };
     vi.spyOn(service as any, 'fetchAndParseOneFile')
       .mockResolvedValueOnce({ event: parsedEvent1 })
       .mockResolvedValueOnce({ event: parsedEvent2 });
@@ -485,7 +520,8 @@ describe('AppOriginalFileHydrationService', () => {
       ],
       getActivities: () => [],
     } as any;
-    const parsedEvent = { getActivities: () => [] } as any;
+
+    const parsedEvent = { getActivities: () => [] };
     vi.spyOn(service as any, 'fetchAndParseOneFile')
       .mockResolvedValueOnce({ event: parsedEvent })
       .mockResolvedValueOnce({ event: null, reason: 'Parse error' });
@@ -510,6 +546,7 @@ describe('AppOriginalFileHydrationService', () => {
       ],
       getActivities: () => [],
     } as any;
+
     vi.spyOn(service as any, 'fetchAndParseOneFile')
       .mockResolvedValueOnce({ event: null, reason: 'first failed' })
       .mockResolvedValueOnce({ event: null, reason: 'second failed' });
@@ -525,18 +562,19 @@ describe('AppOriginalFileHydrationService', () => {
   });
 
   it('should normalize .gz extension paths correctly', () => {
-    const extension = (service as any).getNormalizedExtensionFromPath('users/u/events/e/original.fit.gz');
+    const extension = service['getNormalizedExtensionFromPath']('users/u/events/e/original.fit.gz');
     expect(extension).toBe('fit');
   });
 
   it('should return empty extension when none exists', () => {
-    const extension = (service as any).getNormalizedExtensionFromPath('users/u/events/e/original');
+    const extension = service['getNormalizedExtensionFromPath']('users/u/events/e/original');
     expect(extension).toBe('users/u/events/e/original');
   });
 
   it('should return source file from legacy originalFile metadata', async () => {
-    const parsedEvent = { getActivities: () => [] } as any;
+    const parsedEvent = { getActivities: () => [] };
     vi.spyOn(service as any, 'fetchAndParseOneFile').mockResolvedValue({ event: parsedEvent });
+
     const event = {
       originalFile: { path: 'legacy.fit' },
       getActivities: () => [],
@@ -648,11 +686,11 @@ describe('AppOriginalFileHydrationService', () => {
   });
 
   it('preserves the metadata and byte-cache options when parsing the original', async () => {
-    const parsedEvent = { getActivities: () => [] } as any;
+    const parsedEvent = { getActivities: () => [] };
     const downloadSpy = vi.spyOn(service, 'downloadFile').mockResolvedValue(new ArrayBuffer(8));
     vi.spyOn(EventImporterFIT, 'getFromArrayBuffer').mockResolvedValue(parsedEvent as any);
 
-    const result = await (service as any).fetchAndParseOneFile(
+    const result = await service['fetchAndParseOneFile'](
       { path: 'users/u/events/e/original.fit' },
       true,
       { metadataCacheTtlMs: 3600000, bypassCachedBytes: true },
@@ -718,6 +756,7 @@ describe('AppOriginalFileHydrationService', () => {
 
     storageMocks.getMetadata.mockImplementation(async () => {
       await Promise.resolve();
+
       return { generation: 'gen-1' };
     });
 
@@ -738,6 +777,7 @@ describe('AppOriginalFileHydrationService', () => {
     for (let round = 0; round < 15; round += 1) {
       await Promise.all(Array.from({ length: 100 }, () => service.downloadFile(path)));
     }
+
     expect(storageMocks.getMetadata).toHaveBeenCalledTimes(1);
 
     vi.setSystemTime(new Date('2025-01-01T00:00:31.000Z'));
@@ -760,12 +800,12 @@ describe('AppOriginalFileHydrationService', () => {
 
   it('should parse FIT files and apply enrichment', async () => {
     const activity = {};
-    const parsedEvent = { getActivities: () => [activity] } as any;
+    const parsedEvent = { getActivities: () => [activity] };
     vi.spyOn(service, 'downloadFile').mockResolvedValue(new ArrayBuffer(8));
     vi.spyOn(EventImporterFIT, 'getFromArrayBuffer').mockResolvedValue(parsedEvent as any);
     eventUtilitiesMock.enrich.mockImplementation(() => undefined);
 
-    const result = await (service as any).fetchAndParseOneFile({ path: 'users/u/events/e/original.fit' }, false);
+    const result = await service['fetchAndParseOneFile']({ path: 'users/u/events/e/original.fit' }, false);
 
     expect(EventImporterFIT.getFromArrayBuffer).toHaveBeenCalled();
     expect(eventUtilitiesMock.enrich).toHaveBeenCalledWith(activity, ['Time', 'Duration']);
@@ -789,19 +829,19 @@ describe('AppOriginalFileHydrationService', () => {
   });
 
   it('should parse GPX/TCX/JSON/SML extensions', async () => {
-    const parsedEvent = { getActivities: () => [] } as any;
-    vi.spyOn(service, 'downloadFile').mockResolvedValue(new TextEncoder().encode('<xml></xml>').buffer as ArrayBuffer);
+    const parsedEvent = { getActivities: () => [] };
+    vi.spyOn(service, 'downloadFile').mockResolvedValue(new TextEncoder().encode('<xml></xml>').buffer);
     vi.spyOn(EventImporterGPX, 'getFromString').mockResolvedValue(parsedEvent as any);
     vi.spyOn(EventImporterTCX, 'getFromXML').mockResolvedValue(parsedEvent as any);
     vi.spyOn(EventImporterSuuntoJSON, 'getFromJSONString').mockResolvedValue(parsedEvent as any);
     vi.spyOn(EventImporterSuuntoSML, 'getFromXML').mockResolvedValue(parsedEvent as any);
 
-    const gpxResult = await (service as any).fetchAndParseOneFile({ path: 'users/u/events/e/original.gpx' }, true);
-    const tcxResult = await (service as any).fetchAndParseOneFile({ path: 'users/u/events/e/original.tcx' }, true);
-    const jsonData = new TextEncoder().encode('{"foo":"bar"}').buffer as ArrayBuffer;
+    const gpxResult = await service['fetchAndParseOneFile']({ path: 'users/u/events/e/original.gpx' }, true);
+    const tcxResult = await service['fetchAndParseOneFile']({ path: 'users/u/events/e/original.tcx' }, true);
+    const jsonData: ArrayBuffer = new TextEncoder().encode('{"foo":"bar"}').buffer;
     vi.spyOn(service, 'downloadFile').mockResolvedValueOnce(jsonData);
-    const jsonResult = await (service as any).fetchAndParseOneFile({ path: 'users/u/events/e/original.json' }, true);
-    const smlResult = await (service as any).fetchAndParseOneFile({ path: 'users/u/events/e/original.sml' }, true);
+    const jsonResult = await service['fetchAndParseOneFile']({ path: 'users/u/events/e/original.json' }, true);
+    const smlResult = await service['fetchAndParseOneFile']({ path: 'users/u/events/e/original.sml' }, true);
 
     expect(gpxResult.event).toBe(parsedEvent);
     expect(tcxResult.event).toBe(parsedEvent);
@@ -811,14 +851,14 @@ describe('AppOriginalFileHydrationService', () => {
 
   it('should warn and continue on duplicate stream enrichment errors', async () => {
     const activity = {};
-    const parsedEvent = { getActivities: () => [activity] } as any;
+    const parsedEvent = { getActivities: () => [activity] };
     vi.spyOn(service, 'downloadFile').mockResolvedValue(new ArrayBuffer(8));
     vi.spyOn(EventImporterFIT, 'getFromArrayBuffer').mockResolvedValue(parsedEvent as any);
     eventUtilitiesMock.enrich.mockImplementation(() => {
       throw new Error('Duplicate type of stream');
     });
 
-    const result = await (service as any).fetchAndParseOneFile({ path: 'users/u/events/e/original.fit' }, false);
+    const result = await service['fetchAndParseOneFile']({ path: 'users/u/events/e/original.fit' }, false);
 
     expect(result.event).toBe(parsedEvent);
     expect(loggerMock.warn).toHaveBeenCalled();
@@ -826,14 +866,14 @@ describe('AppOriginalFileHydrationService', () => {
 
   it('should return parse failure when enrichment throws non-duplicate error', async () => {
     const activity = {};
-    const parsedEvent = { getActivities: () => [activity] } as any;
+    const parsedEvent = { getActivities: () => [activity] };
     vi.spyOn(service, 'downloadFile').mockResolvedValue(new ArrayBuffer(8));
     vi.spyOn(EventImporterFIT, 'getFromArrayBuffer').mockResolvedValue(parsedEvent as any);
     eventUtilitiesMock.enrich.mockImplementation(() => {
       throw new Error('hard fail');
     });
 
-    const result = await (service as any).fetchAndParseOneFile({ path: 'users/u/events/e/original.fit' }, false);
+    const result = await service['fetchAndParseOneFile']({ path: 'users/u/events/e/original.fit' }, false);
 
     expect(result.event).toBeNull();
     expect(result.reason).toContain('hard fail');
@@ -841,7 +881,7 @@ describe('AppOriginalFileHydrationService', () => {
 
   it('should return parse failure for unsupported extension', async () => {
     vi.spyOn(service, 'downloadFile').mockResolvedValue(new ArrayBuffer(8));
-    const result = await (service as any).fetchAndParseOneFile({ path: 'users/u/events/e/original.xyz' });
+    const result = await service['fetchAndParseOneFile']({ path: 'users/u/events/e/original.xyz' });
     expect(result.event).toBeNull();
     expect(result.reason).toContain('Unsupported original file extension');
   });

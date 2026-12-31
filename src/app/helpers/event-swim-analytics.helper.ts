@@ -11,6 +11,7 @@ import { AppSwimLength, getRecordedLapActive, getSwimLapLengths, isRestSwimLengt
 import { getDerivedSwimIntervalLengths } from './event-swim-interval-metadata.helper';
 
 export const EVENT_LAP_STROKES_COLUMN = 'Total strokes';
+
 /** Display-only calculation; does not replace the recorded provider SWOLF. */
 export class DataNormalizedSwolf extends DataNumber {
   static override type = 'Normalized SWOLF';
@@ -18,6 +19,7 @@ export class DataNormalizedSwolf extends DataNumber {
     super(ActivityUtilities.round(value, 1));
   }
 }
+
 export const EVENT_LAP_SWOLF_COLUMN = DataNormalizedSwolf.type;
 
 /** Column meaning is separate from the data class's canonical value/unit formatting. */
@@ -57,11 +59,13 @@ export function getSwolfReferenceDistance(settings?: UserUnitSettingsInterface |
 
 export function getSwolfColumnLabel(settings?: UserUnitSettingsInterface | null): string {
   const distance = createSwimDistanceDisplayStat(getSwolfReferenceDistance(settings), settings);
+
   return `SWOLF (${resolveUnitAwareDisplayStat(distance, settings)?.text || ''})`;
 }
 
 function finite(stat: DataInterface | void | null): number | null {
   const value = stat ? stat.getValue?.() : null;
+
   return typeof value === 'number' && Number.isFinite(value) && value >= 0 ? value : null;
 }
 
@@ -75,6 +79,7 @@ export function sumSwimValues(values: readonly number[]): number {
     compensation = (next - total) - corrected;
     total = next;
   });
+
   return total;
 }
 
@@ -83,7 +88,9 @@ export function getCompleteSwimLengthSum(lengths: readonly AppSwimLength[], getV
   if (!lengths.length) {
     return null;
   }
+
   const values = lengths.map(getValue);
+
   return values.every(value => value !== null && Number.isFinite(value) && value >= 0)
     ? sumSwimValues(values) : null;
 }
@@ -100,21 +107,27 @@ export function getSwimLengthDistance(length: AppSwimLength): number | null {
 export function getSwimLengthPace(length: AppSwimLength): DataSwimPace | null {
   if (getRejectedSwimTiming(length)) return null;
   const speed = finite(length.avgSpeed);
+
   if (speed > 0) return new DataSwimPace(convertSpeedToSwimPace(speed));
+
   if (isRestSwimLength(length)) return null;
   const duration = getSwimLengthDuration(length);
   const distance = getSwimLengthDistance(length);
+
   return duration > 0 && distance > 0 ? new DataSwimPace(convertSpeedToSwimPace(distance / duration)) : null;
 }
 
 /** Duration-weighted estimate for the supplied lengths; requires complete HR and timing. */
 export function getSwimLengthHeartRateAverage(lengths: readonly AppSwimLength[]): number | null {
   const duration = getCompleteSwimLengthSum(lengths, getSwimLengthDuration);
+
   const weightedHeartRate = getCompleteSwimLengthSum(lengths, length => {
     const heartRate = finite(length.avgHeartRate);
     const seconds = getSwimLengthDuration(length);
+
     return heartRate !== null && seconds !== null ? heartRate * seconds : null;
   });
+
   return duration > 0 && weightedHeartRate !== null ? weightedHeartRate / duration : null;
 }
 
@@ -126,6 +139,7 @@ export function getNormalizedSwolf(
     || ![duration, distance, strokes].every(Number.isFinite) || duration <= 0 || distance <= 0 || strokes < 0) {
     return null;
   }
+
   return new DataNormalizedSwolf(ActivityUtilities.computeSwimSwolf(
     100 * duration / distance, 60 * strokes / duration, getSwolfReferenceDistance(settings),
   ));
@@ -136,18 +150,24 @@ export function isRestSwimLap(lap: LapInterface, lengths: readonly AppSwimLength
   // FIT's inactive flag can be inferred from missing distance/speed. A recorded
   // active-length count remains evidence even when individual lengths are unavailable.
   const activeLengthCount = finite(lap.getStat?.(DataActiveLengths.type));
+
   if ((Number.isInteger(activeLengthCount) && activeLengthCount > 0)
     || lengths.some(length => length.type.trim().toLowerCase() === 'active')) {
     return false;
   }
+
   const active = getRecordedLapActive(lap);
+
   if (active !== null) {
     return !active;
   }
+
   if (lengths.length && lengths.every(isRestSwimLength)) {
     return true;
   }
+
   const cadence = finite(lap.getStat?.(DataStrokeRateAvg.type)) ?? finite(lap.getStat?.(DataCadenceAvg.type));
+
   return finite(lap.getDistance?.()) === 0 && cadence === 0;
 }
 
@@ -158,11 +178,13 @@ function getActiveSwimLengthCadenceMetrics(lengths: readonly AppSwimLength[]): {
   lengths.filter(length => !isRestSwimLength(length)).forEach(length => {
     const rate = finite(length.avgCadence);
     const seconds = getSwimLengthDuration(length);
+
     if (rate !== null && seconds !== null && seconds > 0) {
       total += rate * seconds;
       duration += seconds;
     }
   });
+
   return duration > 0 ? { value: total / duration, duration } : null;
 }
 
@@ -177,10 +199,12 @@ export function getSwimLapAnalytics(
     const isRest = isRestSwimLap(lap, lengths);
     const active = lengths.filter(length => !isRestSwimLength(length));
     const recordedActiveCount = finite(lap.getStat?.(DataActiveLengths.type));
+
     // Retain every recorded row for expansion, but never present a known partial
     // collection of lengths as the full interval's totals or average weights.
     const completeLengths = lengths.length > 0
       && (!Number.isInteger(recordedActiveCount) || recordedActiveCount === active.length);
+
     // A constructed interval has no independent watch summary to fall back to.
     // In particular, available rate samples cannot replace its missing stroke total for SWOLF.
     const nativeFallback = !getDerivedSwimIntervalLengths(lap) && active.length === lengths.length;
@@ -191,20 +215,27 @@ export function getSwimLapAnalytics(
     const duration = lengthDuration ?? (nativeTimingFallback ? finite(lap.getDuration?.()) : null);
     const distance = lengthDistance ?? (nativeFallback ? finite(lap.getDistance?.()) : null);
     const recordedStrokes = finite(lap.getStat?.(DataTotalCycles.type));
+
     const strokes = (completeLengths ? getCompleteSwimLengthSum(active, length => length.strokes) : null)
       ?? (nativeFallback ? recordedStrokes : null);
+
     const recordedPace = finite(lap.getStat?.(DataSwimPaceAvg.type));
+
     const pace = lengthDuration > 0 && lengthDistance > 0 ? 100 * lengthDuration / lengthDistance
       : nativeTimingFallback ? recordedPace : null;
+
     const nativeCadence = finite(lap.getStat?.(DataCadenceAvg.type));
     const recordedCadence = finite(lap.getStat?.(DataStrokeRateAvg.type)) ?? nativeCadence;
     const cadenceMetrics = completeLengths ? getActiveSwimLengthCadenceMetrics(active) : null;
+
     const cadence = cadenceMetrics?.value
       ?? (strokes !== null && lengthDuration > 0 ? 60 * strokes / lengthDuration : null)
       ?? (nativeTimingFallback ? recordedCadence : null);
+
     const swolf = getNormalizedSwolf(duration, distance, strokes, settings)
       ?? (nativeTimingFallback && pace > 0 && cadence !== null
         ? new DataNormalizedSwolf(ActivityUtilities.computeSwimSwolf(pace, cadence, getSwolfReferenceDistance(settings))) : null);
+
     return [lap, {
       lengths, isRest,
       activeDuration: isRest ? null : duration,
@@ -225,6 +256,7 @@ export function getSwimLapDisplayMetric(
   if (!analytics) {
     return undefined;
   }
+
   switch (metricType) {
     case EVENT_LAP_STROKES_COLUMN: return analytics.strokes;
     case EVENT_LAP_SWOLF_COLUMN: return analytics.swolf;

@@ -226,17 +226,23 @@ interface BuildDashboardTileViewModelsInput {
 
 function resolveEventStartDateTimeMs(event: EventRead): number | null {
   const startDate = (event as { startDate?: unknown } | null)?.startDate;
+
   if (startDate instanceof Date) {
     const startTimeMs = startDate.getTime();
+
     return Number.isFinite(startTimeMs) ? startTimeMs : null;
   }
+
   if (typeof startDate === 'number' && Number.isFinite(startDate)) {
     return startDate;
   }
+
   if (startDate && typeof (startDate as { getTime?: () => unknown }).getTime === 'function') {
     const startTimeMs = Number((startDate as { getTime: () => unknown }).getTime());
+
     return Number.isFinite(startTimeMs) ? startTimeMs : null;
   }
+
   return null;
 }
 
@@ -248,8 +254,10 @@ function normalizeDashboardTileEvents(
     .sort((left, right) => {
       const leftTime = resolveEventStartDateTimeMs(left) ?? Number.NEGATIVE_INFINITY;
       const rightTime = resolveEventStartDateTimeMs(right) ?? Number.NEGATIVE_INFINITY;
+
       return leftTime - rightTime;
     });
+
   return normalizedEvents;
 }
 
@@ -257,6 +265,7 @@ function resolveDashboardPowerCurveLatestSeriesLabel(
   tile: AppDashboardChartTileSettingsInterface,
 ): string {
   const displayScope = resolveDashboardPowerCurveTileDisplayScope(tile);
+
   if (displayScope) {
     return getDashboardPowerCurveScopeDefinition(displayScope).latestSeriesLabel;
   }
@@ -268,6 +277,7 @@ function resolveDashboardCustomChartRequestedTimeInterval(
   chartTile: AppDashboardChartTileSettingsInterface,
 ): TimeIntervals {
   const requestedTimeInterval = chartTile.dataTimeInterval || TimeIntervals.Auto;
+
   if (requestedTimeInterval !== TimeIntervals.Auto) {
     return requestedTimeInterval;
   }
@@ -282,6 +292,7 @@ function resolveDashboardCustomChartRequestedTimeInterval(
 
   const filters = normalizeDashboardTileEventFilters(chartTile.eventFilters);
   const rangeDays = dashboardTileEventRangeDays(filters.range || DASHBOARD_TILE_EVENT_DEFAULT_RANGE);
+
   if (
     rangeDays !== null
     && rangeDays > DASHBOARD_CUSTOM_CHART_DAILY_AUTO_MAX_DAYS
@@ -299,33 +310,43 @@ export function buildDashboardTileViewModels(
   const fallbackEvents = input.events || [];
   const aggregationContext = new EventStatAggregationContext();
   const tileInputs = new Map<EventRead[], { events: EventRead[]; variants: Map<string, EventRead[]> }>();
+
   const resolveTileEvents = (tile: TileSettingsInterface) => {
     const source = input.tileEventsByOrder?.[tile.order] || fallbackEvents;
     let cached = tileInputs.get(source);
+
     if (!cached) {
       cached = { events: normalizeDashboardTileEvents(source), variants: new Map() };
       tileInputs.set(source, cached);
     }
+
     const { activityTypes } = normalizeDashboardTileEventFilters(tile['eventFilters']);
     const key = JSON.stringify(activityTypes);
     let events = cached.variants.get(key);
+
     if (!events) {
       events = filterDashboardTileEventsByActivityTypes(cached.events, activityTypes);
       cached.variants.set(key, events);
     }
+
     return events;
   };
+
   const derivedFormPoints = Array.isArray(input.derivedMetrics?.formPoints) ? input.derivedMetrics?.formPoints : null;
   const nowMs = Date.now();
   const derivedRecoveryNowContext = input.derivedMetrics?.recoveryNow || null;
   const derivedAcwrContext = input.derivedMetrics?.acwr || null;
+
   const derivedRampRateContext = resolveDashboardRampRateContextFromPoints(derivedFormPoints, nowMs)
     || input.derivedMetrics?.rampRate
     || null;
+
   const derivedMonotonyStrainContext = input.derivedMetrics?.monotonyStrain || null;
+
   const derivedFormNowContext = resolveDashboardFormNowContextFromPoints(derivedFormPoints, nowMs)
     || input.derivedMetrics?.formNow
     || null;
+
   const derivedFitnessCtlContext = resolveDashboardFitnessCtlContext(derivedFormPoints, nowMs);
   const derivedFatigueAtlContext = resolveDashboardFatigueAtlContext(derivedFormPoints, nowMs);
   const derivedFormPlus7dContext = input.derivedMetrics?.formPlus7d || null;
@@ -336,28 +357,36 @@ export function buildDashboardTileViewModels(
   const derivedIntensityDistributionContext = input.derivedMetrics?.intensityDistribution || null;
   const derivedEfficiencyTrendContext = input.derivedMetrics?.efficiencyTrend || null;
   const derivedPowerCurvePayload = input.derivedMetrics?.powerCurve || null;
+
   const sleepTrendContext = buildDashboardSleepTrendContext(input.sleepSessions || [], {
     sleepWindow: input.sleepTrendWindow || null,
   });
+
   const aerobicCapacityContext = buildDashboardAerobicCapacityContext(input.derivedMetrics?.trainingCapacity);
   const aerobicDurabilityContext = buildDashboardAerobicDurabilityContext(input.derivedMetrics?.trainingDurability);
+
   const powerViews = input.tiles.some(tile => isDashboardPowerCapacityChartType(tile['chartType']))
     ? buildTrainingPowerSystemsActivityTypeViewModels(input.derivedMetrics?.trainingPowerSystems || null) : [];
+
   const durabilityViews = input.tiles.some(tile => tile['chartType'] === DASHBOARD_DURABILITY_CHART_TYPE)
     ? buildTrainingDurabilityScopeViewModels(input.derivedMetrics?.trainingDurability, ['running', 'cycling', 'swimming']) : [];
+
   return (input.tiles || []).reduce<DashboardTileViewModel[]>((viewModels, tile) => {
     if (tile.type === TileTypes.Map) {
       const mapTile = tile as DashboardMapTileSettings;
       const mapSource = mapTile.mapSource === 'routes' ? 'routes' : 'events';
+
       const tileEvents = mapSource === 'events'
         ? resolveTileEvents(mapTile)
         : [];
+
       viewModels.push({
         ...mapTile,
         mapSource,
         events: tileEvents,
         routePreviews: mapSource === 'routes' ? [...(input.routePreviews || [])] : [],
       });
+
       return viewModels;
     }
 
@@ -366,31 +395,40 @@ export function buildDashboardTileViewModels(
     }
 
     const chartTile = tile as AppDashboardChartTileSettingsInterface;
+
     // Readiness is a fixed part of Dashboard Today. Ignore stale saved copies so
     // users never see the same signal twice while settings are cleaned on save.
     if (isRetiredDashboardReadinessConfidenceKpiChartType(chartTile.chartType)) {
       return viewModels;
     }
+
     if (isDashboardPerformanceChartType(chartTile.chartType)) {
       viewModels.push({ ...chartTile, timeInterval: TimeIntervals.Weekly, data: [],
         performanceTrend: buildDashboardPerformanceTrend(chartTile.chartType, powerViews, durabilityViews, chartTile.displaySettings?.performanceContext, input.unitSettings),
       });
+
       return viewModels;
     }
+
     if (`${chartTile.chartType}` === DASHBOARD_HEALTH_METRIC_CHART_TYPE) {
       viewModels.push({ ...chartTile, timeInterval: TimeIntervals.Daily, data: [] });
+
       return viewModels;
     }
+
     const requestedTimeInterval = resolveDashboardCustomChartRequestedTimeInterval(chartTile);
+
     if (isDashboardActivityCalendarChartType(chartTile.chartType)) {
       viewModels.push({
         ...chartTile,
-        chartType: DASHBOARD_ACTIVITY_CALENDAR_CHART_TYPE as unknown as ChartTypes,
+        chartType: DASHBOARD_ACTIVITY_CALENDAR_CHART_TYPE,
         timeInterval: TimeIntervals.Daily,
         data: [],
       });
+
       return viewModels;
     }
+
     if (isDashboardFormChartType(chartTile.chartType)) {
       const fullFormPoints = derivedFormPoints || [];
       viewModels.push({
@@ -401,46 +439,50 @@ export function buildDashboardTileViewModels(
         data: fullFormPoints,
         absoluteLatestFormPoint: resolveDashboardFormLatestPoint(fullFormPoints),
       });
+
       return viewModels;
     }
 
     if (isDashboardAcwrKpiChartType(chartTile.chartType)) {
       viewModels.push({
         ...chartTile,
-        chartType: DASHBOARD_ACWR_KPI_CHART_TYPE as unknown as ChartTypes,
+        chartType: DASHBOARD_ACWR_KPI_CHART_TYPE,
         timeInterval: TimeIntervals.Weekly,
         data: [],
         acwr: derivedAcwrContext,
       });
+
       return viewModels;
     }
 
     if (isDashboardRampRateKpiChartType(chartTile.chartType)) {
       viewModels.push({
         ...chartTile,
-        chartType: DASHBOARD_RAMP_RATE_KPI_CHART_TYPE as unknown as ChartTypes,
+        chartType: DASHBOARD_RAMP_RATE_KPI_CHART_TYPE,
         timeInterval: TimeIntervals.Weekly,
         data: [],
         rampRate: derivedRampRateContext,
       });
+
       return viewModels;
     }
 
     if (isDashboardMonotonyStrainKpiChartType(chartTile.chartType)) {
       viewModels.push({
         ...chartTile,
-        chartType: DASHBOARD_MONOTONY_STRAIN_KPI_CHART_TYPE as unknown as ChartTypes,
+        chartType: DASHBOARD_MONOTONY_STRAIN_KPI_CHART_TYPE,
         timeInterval: TimeIntervals.Weekly,
         data: [],
         monotonyStrain: derivedMonotonyStrainContext,
       });
+
       return viewModels;
     }
 
     if (isDashboardLoadStatusKpiChartType(chartTile.chartType)) {
       viewModels.push({
         ...chartTile,
-        chartType: DASHBOARD_LOAD_STATUS_KPI_CHART_TYPE as unknown as ChartTypes,
+        chartType: DASHBOARD_LOAD_STATUS_KPI_CHART_TYPE,
         timeInterval: TimeIntervals.Weekly,
         data: [],
         formNow: derivedFormNowContext,
@@ -448,186 +490,203 @@ export function buildDashboardTileViewModels(
         fitnessCtl: derivedFitnessCtlContext,
         fatigueAtl: derivedFatigueAtlContext,
       });
+
       return viewModels;
     }
 
     if (isDashboardFormNowKpiChartType(chartTile.chartType)) {
       viewModels.push({
         ...chartTile,
-        chartType: DASHBOARD_FORM_NOW_KPI_CHART_TYPE as unknown as ChartTypes,
+        chartType: DASHBOARD_FORM_NOW_KPI_CHART_TYPE,
         timeInterval: TimeIntervals.Weekly,
         data: [],
         formNow: derivedFormNowContext,
       });
+
       return viewModels;
     }
 
     if (isDashboardFitnessCtlKpiChartType(chartTile.chartType)) {
       viewModels.push({
         ...chartTile,
-        chartType: DASHBOARD_FITNESS_CTL_KPI_CHART_TYPE as unknown as ChartTypes,
+        chartType: DASHBOARD_FITNESS_CTL_KPI_CHART_TYPE,
         timeInterval: TimeIntervals.Weekly,
         data: [],
         fitnessCtl: derivedFitnessCtlContext,
       });
+
       return viewModels;
     }
 
     if (isDashboardFatigueAtlKpiChartType(chartTile.chartType)) {
       viewModels.push({
         ...chartTile,
-        chartType: DASHBOARD_FATIGUE_ATL_KPI_CHART_TYPE as unknown as ChartTypes,
+        chartType: DASHBOARD_FATIGUE_ATL_KPI_CHART_TYPE,
         timeInterval: TimeIntervals.Weekly,
         data: [],
         fatigueAtl: derivedFatigueAtlContext,
       });
+
       return viewModels;
     }
 
     if (isDashboardFitnessTrendKpiChartType(chartTile.chartType)) {
       viewModels.push({
         ...chartTile,
-        chartType: DASHBOARD_FITNESS_TREND_KPI_CHART_TYPE as unknown as ChartTypes,
+        chartType: DASHBOARD_FITNESS_TREND_KPI_CHART_TYPE,
         timeInterval: TimeIntervals.Weekly,
         data: [],
         fitnessCtl: derivedFitnessCtlContext,
       });
+
       return viewModels;
     }
 
     if (isDashboardFatigueTrendKpiChartType(chartTile.chartType)) {
       viewModels.push({
         ...chartTile,
-        chartType: DASHBOARD_FATIGUE_TREND_KPI_CHART_TYPE as unknown as ChartTypes,
+        chartType: DASHBOARD_FATIGUE_TREND_KPI_CHART_TYPE,
         timeInterval: TimeIntervals.Weekly,
         data: [],
         fatigueAtl: derivedFatigueAtlContext,
       });
+
       return viewModels;
     }
 
     if (isDashboardRecoveryDebtKpiChartType(chartTile.chartType)) {
       viewModels.push({
         ...chartTile,
-        chartType: DASHBOARD_RECOVERY_DEBT_KPI_CHART_TYPE as unknown as ChartTypes,
+        chartType: DASHBOARD_RECOVERY_DEBT_KPI_CHART_TYPE,
         timeInterval: TimeIntervals.Weekly,
         data: [],
         formNow: derivedFormNowContext,
         formPlus7d: derivedFormPlus7dContext,
         freshnessForecast: derivedFreshnessForecastContext,
       });
+
       return viewModels;
     }
 
     if (isDashboardFormPlus7dKpiChartType(chartTile.chartType)) {
       viewModels.push({
         ...chartTile,
-        chartType: DASHBOARD_FORM_PLUS_7D_KPI_CHART_TYPE as unknown as ChartTypes,
+        chartType: DASHBOARD_FORM_PLUS_7D_KPI_CHART_TYPE,
         timeInterval: TimeIntervals.Weekly,
         data: [],
         formPlus7d: derivedFormPlus7dContext,
       });
+
       return viewModels;
     }
 
     if (isDashboardTrainingBalanceKpiChartType(chartTile.chartType)) {
       viewModels.push({
         ...chartTile,
-        chartType: DASHBOARD_TRAINING_BALANCE_KPI_CHART_TYPE as unknown as ChartTypes,
+        chartType: DASHBOARD_TRAINING_BALANCE_KPI_CHART_TYPE,
         timeInterval: TimeIntervals.Weekly,
         data: [],
         easyPercent: derivedEasyPercentContext,
         hardPercent: derivedHardPercentContext,
         intensityDistribution: derivedIntensityDistributionContext,
       });
+
       return viewModels;
     }
 
     if (isDashboardEasyPercentKpiChartType(chartTile.chartType)) {
       viewModels.push({
         ...chartTile,
-        chartType: DASHBOARD_EASY_PERCENT_KPI_CHART_TYPE as unknown as ChartTypes,
+        chartType: DASHBOARD_EASY_PERCENT_KPI_CHART_TYPE,
         timeInterval: TimeIntervals.Weekly,
         data: [],
         easyPercent: derivedEasyPercentContext,
       });
+
       return viewModels;
     }
 
     if (isDashboardHardPercentKpiChartType(chartTile.chartType)) {
       viewModels.push({
         ...chartTile,
-        chartType: DASHBOARD_HARD_PERCENT_KPI_CHART_TYPE as unknown as ChartTypes,
+        chartType: DASHBOARD_HARD_PERCENT_KPI_CHART_TYPE,
         timeInterval: TimeIntervals.Weekly,
         data: [],
         hardPercent: derivedHardPercentContext,
       });
+
       return viewModels;
     }
 
     if (isDashboardEfficiencyDelta4wKpiChartType(chartTile.chartType)) {
       viewModels.push({
         ...chartTile,
-        chartType: DASHBOARD_EFFICIENCY_DELTA_4W_KPI_CHART_TYPE as unknown as ChartTypes,
+        chartType: DASHBOARD_EFFICIENCY_DELTA_4W_KPI_CHART_TYPE,
         timeInterval: TimeIntervals.Weekly,
         data: [],
         efficiencyDelta4w: derivedEfficiencyDelta4wContext,
       });
+
       return viewModels;
     }
 
     if (isDashboardAerobicCapacityKpiChartType(chartTile.chartType)) {
       viewModels.push({
         ...chartTile,
-        chartType: DASHBOARD_AEROBIC_CAPACITY_KPI_CHART_TYPE as unknown as ChartTypes,
+        chartType: DASHBOARD_AEROBIC_CAPACITY_KPI_CHART_TYPE,
         timeInterval: TimeIntervals.Auto,
         data: [],
         aerobicCapacity: aerobicCapacityContext,
       });
+
       return viewModels;
     }
 
     if (isDashboardAerobicDurabilityKpiChartType(chartTile.chartType)) {
       viewModels.push({
         ...chartTile,
-        chartType: DASHBOARD_AEROBIC_DURABILITY_KPI_CHART_TYPE as unknown as ChartTypes,
+        chartType: DASHBOARD_AEROBIC_DURABILITY_KPI_CHART_TYPE,
         timeInterval: TimeIntervals.Weekly,
         data: [],
         aerobicDurability: aerobicDurabilityContext,
       });
+
       return viewModels;
     }
 
     if (isDashboardFreshnessForecastChartType(chartTile.chartType)) {
       viewModels.push({
         ...chartTile,
-        chartType: DASHBOARD_FRESHNESS_FORECAST_CHART_TYPE as unknown as ChartTypes,
+        chartType: DASHBOARD_FRESHNESS_FORECAST_CHART_TYPE,
         timeInterval: TimeIntervals.Daily,
         data: [],
         freshnessForecast: derivedFreshnessForecastContext,
       });
+
       return viewModels;
     }
 
     if (isDashboardIntensityDistributionChartType(chartTile.chartType)) {
       viewModels.push({
         ...chartTile,
-        chartType: DASHBOARD_INTENSITY_DISTRIBUTION_CHART_TYPE as unknown as ChartTypes,
+        chartType: DASHBOARD_INTENSITY_DISTRIBUTION_CHART_TYPE,
         timeInterval: TimeIntervals.Weekly,
         data: [],
         intensityDistribution: derivedIntensityDistributionContext,
       });
+
       return viewModels;
     }
 
     if (isDashboardEfficiencyTrendChartType(chartTile.chartType)) {
       viewModels.push({
         ...chartTile,
-        chartType: DASHBOARD_EFFICIENCY_TREND_CHART_TYPE as unknown as ChartTypes,
+        chartType: DASHBOARD_EFFICIENCY_TREND_CHART_TYPE,
         timeInterval: TimeIntervals.Weekly,
         data: [],
         efficiencyTrend: derivedEfficiencyTrendContext,
       });
+
       return viewModels;
     }
 
@@ -641,19 +700,22 @@ export function buildDashboardTileViewModels(
           Number(right.key === input.hrvPreferredSource || right.model.series.sourceSelectionKey === input.hrvPreferredSource)
           - Number(left.key === input.hrvPreferredSource || left.model.series.sourceSelectionKey === input.hrvPreferredSource)) } : null,
       });
+
       return viewModels;
     }
 
     if (isDashboardPowerCurveChartType(chartTile.chartType)) {
       const displayScope = resolveDashboardPowerCurveTileDisplayScope(chartTile) || 'cycling';
+
       const filters = normalizeDashboardTileEventFilters(
         chartTile.eventFilters,
         DASHBOARD_POWER_CURVE_DEFAULT_RANGE,
         [],
       );
+
       viewModels.push({
         ...chartTile,
-        chartType: DASHBOARD_POWER_CURVE_CHART_TYPE as unknown as ChartTypes,
+        chartType: DASHBOARD_POWER_CURVE_CHART_TYPE,
         timeInterval: TimeIntervals.Auto,
         data: [],
         powerCurve: buildDashboardPowerCurveContextFromSnapshot(derivedPowerCurvePayload, {
@@ -664,6 +726,7 @@ export function buildDashboardTileViewModels(
           compareMode: chartTile.displaySettings?.powerCurveCompareMode,
         }),
       });
+
       return viewModels;
     }
 
@@ -674,16 +737,20 @@ export function buildDashboardTileViewModels(
         timeInterval: TimeIntervals.Auto,
         data: tileEvents,
       });
+
       return viewModels;
     }
 
     const isLegacyRecoveryPieTile = chartTile.chartType === ChartTypes.Pie
       && chartTile.dataType === DataRecoveryTime.type;
+
     const isCuratedRecoveryTile = isDashboardRecoveryNowChartType(chartTile.chartType)
       || isLegacyRecoveryPieTile;
+
     const effectiveChartType = isLegacyRecoveryPieTile
-      ? (DASHBOARD_RECOVERY_NOW_CHART_TYPE as unknown as ChartTypes)
+      ? DASHBOARD_RECOVERY_NOW_CHART_TYPE
       : chartTile.chartType;
+
     if (isCuratedRecoveryTile) {
       const recoveryNowContextForTile = derivedRecoveryNowContext;
       viewModels.push({
@@ -693,10 +760,12 @@ export function buildDashboardTileViewModels(
         data: [],
         ...(recoveryNowContextForTile ? { recoveryNow: recoveryNowContextForTile } : {}),
       });
+
       return viewModels;
     }
 
     const tileEvents = resolveTileEvents(chartTile);
+
     const aggregation = buildEventStatAggregation(tileEvents, {
       dataType: chartTile.dataType,
       valueType: chartTile.dataValueType,
@@ -704,6 +773,7 @@ export function buildDashboardTileViewModels(
       requestedTimeInterval,
       preferences: input.preferences,
     }, input.logger, aggregationContext);
+
     const chartRowsForTile = buildAggregatedChartRows(aggregation);
 
     viewModels.push({
@@ -712,6 +782,7 @@ export function buildDashboardTileViewModels(
       timeInterval: aggregation.resolvedTimeInterval,
       data: chartRowsForTile,
     });
+
     return viewModels;
   }, []);
 }

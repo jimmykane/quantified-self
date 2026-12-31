@@ -23,6 +23,7 @@ describe('Assistant Training deletion review', () => {
   it('warns about permanent plan/history deletion without inferring the workout disposition', () => {
     const review = assistantTrainingDeletionReview({ ...proposal,
       changes: [{ index: 0, kind: 'delete-plan', summary: 'Keep workouts as standalone.' }] });
+
     expect(review).toMatchObject({ title: 'Review plan deletion', applyLabel: 'Delete plan' });
     expect(review!.disclosure).toContain('plan and its history will be permanently deleted');
     expect(review!.disclosure).toContain('Review what happens to its workouts and service copies above');
@@ -32,6 +33,7 @@ describe('Assistant Training deletion review', () => {
 
   it('leaves absent, library, and mixed proposals on their existing review path', () => {
     expect(assistantTrainingDeletionReview(null)).toBeNull();
+
     for (const changes of [[], [{ index: 0, kind: 'delete', summary: 'Delete a saved recipe.' }],
       [{ index: 0, kind: 'create-workout', summary: 'Create a run.' }, ...proposal.changes]]) {
       expect(assistantTrainingDeletionReview({ ...proposal, changes })).toBeNull();

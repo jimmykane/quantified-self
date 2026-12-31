@@ -13,37 +13,48 @@ export function deviceColorContrast(color: string, background: string): number {
   const luminance = (value: string) => {
     const channels = rgb(value).map(channel => {
       const normalized = channel / 255;
+
       return normalized <= 0.04045 ? normalized / 12.92 : ((normalized + 0.055) / 1.055) ** 2.4;
     });
+
     return channels[0] * 0.2126 + channels[1] * 0.7152 + channels[2] * 0.0722;
   };
+
   const a = luminance(color);
   const b = luminance(background);
+
   return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
 }
 
 export function resolveDeviceChartColor(color: string, darkTheme: boolean): string {
   const normalized = normalizeDeviceColorValue(color);
+
   if (!normalized) {
     return color;
   }
+
   // Allow headroom above 3:1 for thin lines and the app's nearby surface tones.
   // The translucent dark workspace background can composite over white to
   // #4B4B4B; checking it also covers the darker card surfaces and exports.
   const background = darkTheme ? '#4B4B4B' : '#FAFAFA';
+
   if (deviceColorContrast(normalized, background) >= 3.5) {
     return color;
   }
+
   const channels = rgb(normalized);
   const target = darkTheme ? 255 : 0;
+
   for (let step = 1; step <= 100; step += 1) {
     const adjusted = '#' + channels.map(channel =>
       Math.round(channel + (target - channel) * step / 100).toString(16).padStart(2, '0'),
     ).join('').toUpperCase();
+
     if (deviceColorContrast(adjusted, background) >= 3.5) {
       return adjusted;
     }
   }
+
   return darkTheme ? '#FFFFFF' : '#000000';
 }
 
@@ -60,6 +71,7 @@ export function applyComparisonDeviceAppearance(
     color: resolveDeviceChartColor(colorService.getActivityColor(allActivities, activity), darkTheme),
     lineStyle: useDistinctLinePatterns ? LINE_STYLES[index % LINE_STYLES.length] : undefined,
   }]));
+
   return panels.map(panel => ({
     ...panel,
     series: panel.series.map(series => ({ ...series, ...appearanceByActivityID.get(series.activityID) })),

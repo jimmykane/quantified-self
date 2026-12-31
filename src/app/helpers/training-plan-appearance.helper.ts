@@ -4,6 +4,7 @@ import { AppColors } from '../services/color/app.colors';
 const LABELS: Record<TrainingPlanColor, string> = {
   default: 'Default', blue: 'Blue', purple: 'Purple', pink: 'Pink', orange: 'Orange', red: 'Red', green: 'Green',
 };
+
 const PALETTE: Record<Exclude<TrainingPlanColor, 'default'>, string> = {
   blue: AppColors.Blue, purple: AppColors.Purple, pink: AppColors.Pink,
   orange: AppColors.StrongOrange, red: AppColors.LightRed, green: AppColors.Green,

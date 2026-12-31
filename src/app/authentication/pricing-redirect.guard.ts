@@ -17,6 +17,7 @@ export const pricingRedirectGuard: CanMatchFn = () => {
             if (authUser) {
                 return router.parseUrl('/subscriptions');
             }
+
             return true;
         })
     );

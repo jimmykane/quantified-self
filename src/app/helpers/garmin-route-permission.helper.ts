@@ -33,11 +33,13 @@ function toStableTimestampSource(value: unknown): string | null {
 
   if (typeof value === 'string' && value.trim().length > 0) {
     const parsedDate = new Date(value);
+
     return Number.isNaN(parsedDate.getTime()) ? value.trim() : `${parsedDate.getTime()}`;
   }
 
   if (typeof (value as { toDate?: unknown } | null)?.toDate === 'function') {
     const date = (value as { toDate: () => Date }).toDate();
+
     return Number.isFinite(date.getTime()) ? `${date.getTime()}` : null;
   }
 
@@ -46,6 +48,7 @@ function toStableTimestampSource(value: unknown): string | null {
     && typeof (value as { nanoseconds?: unknown } | null)?.nanoseconds === 'number'
   ) {
     const timestamp = value as { seconds: number; nanoseconds: number };
+
     return `${(timestamp.seconds * 1000) + Math.round(timestamp.nanoseconds / 1000000)}`;
   }
 
@@ -75,6 +78,7 @@ function getProviderUserId(tokenLike: unknown): string | null {
   }
 
   const token = tokenLike as { providerUserId?: unknown; userID?: unknown };
+
   return normalizeNonEmptyString(token.providerUserId) || normalizeNonEmptyString(token.userID);
 }
 
@@ -90,6 +94,7 @@ export function buildGarminRoutePermissionPromptSource(
   }
 
   const providerUserId = getProviderUserId(options.tokenLike);
+
   if (!providerUserId) {
     return null;
   }

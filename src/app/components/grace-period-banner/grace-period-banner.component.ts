@@ -18,6 +18,7 @@ export class GracePeriodBannerComponent implements OnInit, AfterViewInit, OnDest
     @ViewChild('bannerElement')
     set bannerElement(element: ElementRef<HTMLDivElement> | undefined) {
         this._bannerElement = element;
+
         if (element) {
             this.logger.info('[GracePeriodBanner] ViewChild setter called - Element present');
             this.updateHeight();

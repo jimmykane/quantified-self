@@ -37,16 +37,20 @@ export class HealthOverviewPreviewComponent {
     : this.groups.flatMap(group => group.metrics).find(metric => metric.id === this.selectedMetric())?.label ?? '');
   readonly history = computed(() => {
     const metric = this.selectedMetric();
+
     if (!metric) return null;
     const settings = { metric, range: '30d' as const };
+
     return buildDashboardHealthExample(settings, resolveHealthWorkspaceWindow({ ...settings, endDate: this.referenceDate }), this.unitSettings());
   });
 
   constructor() {
     afterEveryRender(() => {
       if (!this.pendingFocus) return;
+
       const target = this.pendingFocus === 'history' ? this.host.nativeElement.querySelector<HTMLElement>('#health-sample-history-title')
         : this.returnTarget ?? this.host.nativeElement.querySelector<HTMLElement>('#health-overview-title');
+
       if (!target) return;
       const openingHistory = this.pendingFocus === 'history';
       this.pendingFocus = null;

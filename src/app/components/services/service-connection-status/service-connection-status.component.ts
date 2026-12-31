@@ -23,6 +23,7 @@ export class ServiceConnectionStatusComponent {
     readonly hasTrainingPlanningUIAccess = computed(() => !!this.users.user()?.uid);
     readonly keepPlanLabel = computed(() => {
         const role = this.users.user()?.stripeRole;
+
         return role && role !== 'free' ? 'Keep current plan' : 'Keep using Starter';
     });
     @Input() serviceLabel = '';
@@ -43,7 +44,9 @@ export class ServiceConnectionStatusComponent {
         if (this.statusLabelOverride) {
             return this.statusLabelOverride;
         }
+
         if (this.loading && !this.connected) return 'Checking connection…';
+
         return this.connected ? 'Connected' : 'Not connected';
     }
 
@@ -51,7 +54,9 @@ export class ServiceConnectionStatusComponent {
         if (this.statusIconOverride) {
             return this.statusIconOverride;
         }
+
         if (this.loading && !this.connected) return 'sync';
+
         return this.connected ? 'check_circle' : 'link_off';
     }
 }

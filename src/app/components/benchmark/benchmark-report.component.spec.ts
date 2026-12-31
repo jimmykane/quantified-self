@@ -21,9 +21,11 @@ function rrRecording(id: string, stats: DataInterface[] = []): ActivityInterface
         name: '', startDate: 0, endDate: 10000, type: ActivityTypes.Running,
         creator: { name: id, devices: [] }, stats: {}, streams: [], laps: [], events: [], intensityZones: [],
     });
+
     activity.setID(id);
     activity.addStat(new DataDistance(1000));
     stats.forEach(stat => activity.addStat(stat));
+
     return activity;
 }
 
@@ -85,6 +87,7 @@ describe('BenchmarkReportComponent', () => {
     it.each([true, false])('renders GPS availability and the regeneration notice (missing GPS: %s)', missingGps => {
         const fixture = TestBed.createComponent(BenchmarkReportComponent);
         const report = { ...createMockResult(1, 0.99), requiresRegeneration: true, activityLinksResolved: false };
+
         if (missingGps) report.metrics.gnss = null;
         fixture.componentRef.setInput('result', report);
         fixture.detectChanges();
@@ -249,7 +252,7 @@ describe('BenchmarkReportComponent', () => {
             benchmarkReviewTags: {} as any,
         });
 
-        const reviewService = TestBed.inject(BenchmarkReviewService) as unknown as { buildSummary: ReturnType<typeof vi.fn> };
+        const reviewService = TestBed.inject(BenchmarkReviewService);
         expect(reviewService.buildSummary).toHaveBeenCalledWith(component.result, ['firmware'], component.unitSettings);
         expect(component.atAGlanceItems).toEqual([
             { key: 'overall', label: 'Overall', value: 'Excellent agreement' },
@@ -264,6 +267,7 @@ describe('BenchmarkReportComponent', () => {
                 new DataRRSuspectedEctopicPairCount(0), new DataRRRMSSD(20), new DataRRSDNN(30),
                 new DataRRPNN50(10), new DataRRDFAAlpha1Median(.62),
             ]);
+
             const test = rrRecording('test-id', [new DataRRRMSSD(30)]);
             const unrelated = rrRecording('other-id', [new DataRRRMSSD(999)]);
             const fixture = TestBed.createComponent(BenchmarkReportComponent);
@@ -321,9 +325,13 @@ describe('BenchmarkReportComponent', () => {
             const reference = rrRecording('ref-id', scenario === 'missing-stats' ? [] : [new DataRRRMSSD(20)]);
             const test = rrRecording(scenario === 'missing-participant' ? 'other-id' : 'test-id');
             component.event = rrEvent(scenario === 'duplicate-participant' ? [reference, reference, test] : [reference, test]);
+
             if (scenario === 'same-participant') component.result.testId = component.result.referenceId;
+
             if (scenario === 'stale') component.result.requiresRegeneration = true;
+
             if (scenario === 'unresolved-links') component.result.activityLinksResolved = false;
+
             if (scenario === 'missing-event') component.event = undefined;
             component.ngOnChanges({ result: new SimpleChange(null, component.result, true) });
             expect(component.rrRows).toEqual([]);

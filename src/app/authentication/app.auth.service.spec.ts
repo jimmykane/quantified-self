@@ -147,6 +147,7 @@ const mockLocalStorageService = {
     removeItem: vi.fn(),
     clearAllStorage: vi.fn()
 };
+
 const mockSessionStorage = { removeItem: vi.fn() };
 const diagnostics = { beginOperation: vi.fn(), reportOperationBlocked: vi.fn(), reportOperationSucceeded: vi.fn() };
 
@@ -166,7 +167,7 @@ describe('AppAuthService', () => {
         userSubject = new BehaviorSubject<any>(null);
         authStateSubject = new BehaviorSubject<any>(null);
         mockUserFunction.mockReturnValue(userSubject);
-        (fireAuthState as Mock).mockReturnValue(authStateSubject);
+        vi.mocked(fireAuthState).mockReturnValue(authStateSubject);
         mockUserService.user$.next(null); // Reset
         mockUserService.profileReadState$.next({ status: 'signed-out' });
         mockUserService.hasIncompleteProfileReads.mockReturnValue(false);
@@ -270,11 +271,14 @@ describe('AppAuthService', () => {
     ))('keeps dismissed $serviceName $status results hidden after actual logout, service recreation and login', async ({serviceName, status}) => {
         const projection = {runId: 'finished-run', rangePreset: '30_days', active: false, updatedAtMs: Date.now(),
             steps: [{id: 'activities', resources: ['activities'], status, count: 7}]};
+
         const metadata = new BehaviorSubject({connectionState: 'connected', connectionHistoryImport: projection});
         mockUserService.getUserMetaForService.mockImplementation((_user, provider) => provider === serviceName ? metadata : of(undefined));
+
         const login = (uid: string) => {
             mockAuth.currentUser = {uid}; authStateSubject.next(mockAuth.currentUser); mockUserService.user$.next({uid});
         };
+
         login('account-a');
         const progress = TestBed.inject(HistoryImportProgressService);
         expect(progress.dismissResult(progress.view().items[0], progress.owner())).toBe(true);
@@ -359,7 +363,7 @@ describe('AppAuthService', () => {
             }),
         };
 
-        (mockUserService.getUserByID as Mock).mockReturnValue(of(null));
+        vi.mocked(mockUserService.getUserByID).mockReturnValue(of(null));
 
         const userPromise = new Promise<any>((resolve) => {
             const sub = service.user$.subscribe((u) => {
@@ -421,11 +425,11 @@ describe('AppAuthService', () => {
             stripeRole: 'basic' // DB has old role initially on object, but logic should update it
         };
 
-        (mockUserService.getUserByID as Mock).mockReturnValue(of(mockDbUser));
+        vi.mocked(mockUserService.getUserByID).mockReturnValue(of(mockDbUser));
 
         const userPromise = new Promise<any>((resolve) => {
             const sub = service.user$.subscribe((u) => {
-                if (u && u.uid === 'existing-uid' && (u as any).stripeRole === 'pro') {
+                if (u && u.uid === 'existing-uid' && u.stripeRole === 'pro') {
                     sub.unsubscribe();
                     resolve(u);
                 }
@@ -477,9 +481,9 @@ describe('AppAuthService', () => {
             const { signInWithPopup } = await import('app/firebase/auth');
             const provider = new GoogleAuthProvider();
             const authError = { code: 'auth/popup-blocked', message: 'Popup blocked by browser' };
-            const loggerErrorSpy = vi.spyOn((service as any).logger, 'error').mockImplementation(() => { });
+            const loggerErrorSpy = vi.spyOn(service['logger'], 'error').mockImplementation(() => { });
             setMockEnvironmentLocalhost(true);
-            (signInWithPopup as Mock).mockRejectedValueOnce(authError);
+            vi.mocked(signInWithPopup).mockRejectedValueOnce(authError);
 
             await expect(service.signInWithProvider(provider)).rejects.toBe(authError);
 
@@ -530,6 +534,7 @@ describe('AppAuthService', () => {
         it('keeps demo billing email links on the current local HTTP origin and port', async () => {
             const previous = environment.firebase.projectId;
             environment.firebase.projectId = 'demo-stripe-billing';
+
             try {
                 const { sendSignInLinkToEmail } = await import('app/firebase/auth');
                 await service.sendEmailLink('synthetic@example.com', '/payment/success');
@@ -542,7 +547,7 @@ describe('AppAuthService', () => {
         it('sendEmailLink should persist email and show success snackbar', async () => {
             const { sendSignInLinkToEmail } = await import('app/firebase/auth');
             const email = 'test@example.com';
-            (sendSignInLinkToEmail as Mock).mockResolvedValueOnce(undefined);
+            vi.mocked(sendSignInLinkToEmail).mockResolvedValueOnce(undefined);
 
             const result = await service.sendEmailLink(email);
 
@@ -566,7 +571,7 @@ describe('AppAuthService', () => {
         it('sendEmailLink should encode and persist a safe local return URL', async () => {
             const { sendSignInLinkToEmail } = await import('app/firebase/auth');
             const email = 'tool@example.com';
-            (sendSignInLinkToEmail as Mock).mockResolvedValueOnce(undefined);
+            vi.mocked(sendSignInLinkToEmail).mockResolvedValueOnce(undefined);
 
             const result = await service.sendEmailLink(email, '/tools/compare/saved');
 
@@ -599,7 +604,7 @@ describe('AppAuthService', () => {
         it('sendEmailLink should ignore unsafe return URLs and clear stale cached return URLs', async () => {
             const { sendSignInLinkToEmail } = await import('app/firebase/auth');
             const email = 'unsafe-return@example.com';
-            (sendSignInLinkToEmail as Mock).mockResolvedValueOnce(undefined);
+            vi.mocked(sendSignInLinkToEmail).mockResolvedValueOnce(undefined);
 
             const result = await service.sendEmailLink(email, '//evil.example/path');
 
@@ -619,8 +624,8 @@ describe('AppAuthService', () => {
             const { sendSignInLinkToEmail } = await import('app/firebase/auth');
             const email = 'test@example.com';
             const authError = new Error('send failed');
-            const loggerErrorSpy = vi.spyOn((service as any).logger, 'error').mockImplementation(() => { });
-            (sendSignInLinkToEmail as Mock).mockRejectedValueOnce(authError);
+            const loggerErrorSpy = vi.spyOn(service['logger'], 'error').mockImplementation(() => { });
+            vi.mocked(sendSignInLinkToEmail).mockRejectedValueOnce(authError);
 
             const result = await service.sendEmailLink(email);
 
@@ -643,6 +648,7 @@ describe('AppAuthService', () => {
                 androidAuth.getPackageName.mockResolvedValue(packageName);
                 setMockEnvironmentLocalhost(false);
                 environment.firebase.authDomain = 'beta.quantified-self.io';
+
                 try {
                     await expect(service.sendEmailLink('synthetic@example.invalid')).resolves.toBe(true);
                     expect(sendSignInLinkToEmail).toHaveBeenCalledExactlyOnceWith(
@@ -665,7 +671,7 @@ describe('AppAuthService', () => {
             const { sendSignInLinkToEmail } = await import('app/firebase/auth');
             const email = 'prod-like@example.com';
             setMockEnvironmentLocalhost(false);
-            (sendSignInLinkToEmail as Mock).mockResolvedValueOnce(undefined);
+            vi.mocked(sendSignInLinkToEmail).mockResolvedValueOnce(undefined);
 
             const result = await service.sendEmailLink(email);
 
@@ -700,8 +706,8 @@ describe('AppAuthService', () => {
             const email = 'test@example.com';
             const link = 'https://quantified-self.io/login?mode=signIn&code=test';
             const authError = new Error('invalid-action-code');
-            const loggerErrorSpy = vi.spyOn((service as any).logger, 'error').mockImplementation(() => { });
-            (signInWithEmailLinkFn as Mock).mockRejectedValueOnce(authError);
+            const loggerErrorSpy = vi.spyOn(service['logger'], 'error').mockImplementation(() => { });
+            vi.mocked(signInWithEmailLinkFn).mockRejectedValueOnce(authError);
 
             await expect(service.signInWithEmailLink(email, link)).rejects.toBe(authError);
 
@@ -714,12 +720,14 @@ describe('AppAuthService', () => {
             const { signInWithEmailLink: signInWithEmailLinkFn } = await import('app/firebase/auth');
             const email = 'test@example.com';
             const link = 'https://quantified-self.io/login?mode=signIn&code=test';
+
             const authError = {
                 code: 'auth/account-exists-with-different-credential',
                 message: 'Account exists with different credential',
             };
-            vi.spyOn((service as any).logger, 'error').mockImplementation(() => { });
-            (signInWithEmailLinkFn as Mock).mockRejectedValueOnce(authError);
+
+            vi.spyOn(service['logger'], 'error').mockImplementation(() => { });
+            vi.mocked(signInWithEmailLinkFn).mockRejectedValueOnce(authError);
 
             await expect(service.signInWithEmailLink(email, link)).rejects.toBe(authError);
 
@@ -728,12 +736,14 @@ describe('AppAuthService', () => {
 
         it('signInWithEmailLink should not report an email that does not match the magic link', async () => {
             const { signInWithEmailLink: signInWithEmailLinkFn } = await import('app/firebase/auth');
+
             const authError = {
                 code: 'auth/invalid-email',
                 message: 'The email provided does not match the sign-in email address.',
             };
-            const loggerErrorSpy = vi.spyOn((service as any).logger, 'error').mockImplementation(() => { });
-            (signInWithEmailLinkFn as Mock).mockRejectedValueOnce(authError);
+
+            const loggerErrorSpy = vi.spyOn(service['logger'], 'error').mockImplementation(() => { });
+            vi.mocked(signInWithEmailLinkFn).mockRejectedValueOnce(authError);
 
             await expect(service.signInWithEmailLink('wrong@example.com', 'https://quantified-self.io/login?mode=signIn&code=test'))
                 .rejects.toBe(authError);
@@ -770,8 +780,8 @@ describe('AppAuthService', () => {
         it('emailSignUp should handle errors and rethrow', async () => {
             const { createUserWithEmailAndPassword } = await import('app/firebase/auth');
             const authError = new Error('signup failed');
-            const loggerErrorSpy = vi.spyOn((service as any).logger, 'error').mockImplementation(() => { });
-            (createUserWithEmailAndPassword as Mock).mockRejectedValueOnce(authError);
+            const loggerErrorSpy = vi.spyOn(service['logger'], 'error').mockImplementation(() => { });
+            vi.mocked(createUserWithEmailAndPassword).mockRejectedValueOnce(authError);
 
             await expect(service.emailSignUp('signup@example.com', 'super-secret')).rejects.toBe(authError);
 
@@ -795,8 +805,8 @@ describe('AppAuthService', () => {
         it('emailLogin should handle errors and rethrow', async () => {
             const { signInWithEmailAndPassword } = await import('app/firebase/auth');
             const authError = new Error('login failed');
-            const loggerErrorSpy = vi.spyOn((service as any).logger, 'error').mockImplementation(() => { });
-            (signInWithEmailAndPassword as Mock).mockRejectedValueOnce(authError);
+            const loggerErrorSpy = vi.spyOn(service['logger'], 'error').mockImplementation(() => { });
+            vi.mocked(signInWithEmailAndPassword).mockRejectedValueOnce(authError);
 
             await expect(service.emailLogin('login@example.com', 'super-secret')).rejects.toBe(authError);
 
@@ -810,7 +820,7 @@ describe('AppAuthService', () => {
 
         it('resetPassword should send reset email and show success snackbar', async () => {
             const { sendPasswordResetEmail } = await import('app/firebase/auth');
-            (sendPasswordResetEmail as Mock).mockResolvedValueOnce(undefined);
+            vi.mocked(sendPasswordResetEmail).mockResolvedValueOnce(undefined);
 
             await service.resetPassword('reset@example.com');
 
@@ -831,8 +841,8 @@ describe('AppAuthService', () => {
         it('resetPassword should handle errors without throwing', async () => {
             const { sendPasswordResetEmail } = await import('app/firebase/auth');
             const authError = new Error('reset failed');
-            const loggerErrorSpy = vi.spyOn((service as any).logger, 'error').mockImplementation(() => { });
-            (sendPasswordResetEmail as Mock).mockRejectedValueOnce(authError);
+            const loggerErrorSpy = vi.spyOn(service['logger'], 'error').mockImplementation(() => { });
+            vi.mocked(sendPasswordResetEmail).mockRejectedValueOnce(authError);
 
             await expect(service.resetPassword('reset@example.com')).resolves.toBeUndefined();
 
@@ -847,7 +857,7 @@ describe('AppAuthService', () => {
         it('resetPassword should include linkDomain outside localhost', async () => {
             const { sendPasswordResetEmail } = await import('app/firebase/auth');
             setMockEnvironmentLocalhost(false);
-            (sendPasswordResetEmail as Mock).mockResolvedValueOnce(undefined);
+            vi.mocked(sendPasswordResetEmail).mockResolvedValueOnce(undefined);
 
             await service.resetPassword('reset-prod-like@example.com');
 

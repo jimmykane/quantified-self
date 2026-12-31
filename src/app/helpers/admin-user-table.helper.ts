@@ -30,6 +30,7 @@ export interface AdminUserTableRow {
 
 export function buildAdminUserTableRows(users: readonly AdminUser[], locale: string): AdminUserTableRow[] {
     const normalizedLocale = normalizeDayjsLocale(locale);
+
     return users.map(user => {
         const subscriptionState = subscriptionHistoryState(user);
         const role = withoutRetiredBasicRole(user.customClaims?.stripeRole || 'free');
@@ -40,6 +41,7 @@ export function buildAdminUserTableRows(users: readonly AdminUser[], locale: str
             && !user.disabled
             && role === 'pro'
             && (subscriptionStatus === 'active' || subscriptionStatus === 'trialing');
+
         return {
             user,
             role,
@@ -64,19 +66,25 @@ export function buildAdminUserTableRows(users: readonly AdminUser[], locale: str
 function subscriptionHistoryState(user: AdminUser): AdminSubscriptionHistoryState {
     const status = user.subscription?.status?.toLowerCase();
     const active = status === 'active' || status === 'trialing' || status === 'past_due';
+
     if (active && user.subscription?.cancel_at_period_end) {
         return 'scheduled';
     }
+
     if (active) {
         return 'active';
     }
+
     return user.hasSubscribedOnce === true ? 'canceled' : 'never';
 }
 
 function subscriptionHistoryLabel(state: AdminSubscriptionHistoryState): string {
     if (state === 'scheduled') return 'Cancel Scheduled';
+
     if (state === 'active') return 'Active';
+
     if (state === 'canceled') return 'Canceled';
+
     return 'Never Subscribed';
 }
 
@@ -87,11 +95,16 @@ function subscriptionHistoryDetails(
 ): string | null {
     if (state === 'scheduled') {
         const endDate = formatLocalizedDate(user.subscription?.current_period_end, false, locale);
+
         return endDate ? `Ends ${endDate}` : 'Scheduled to end';
     }
+
     const status = user.subscription?.status?.toLowerCase();
+
     if (state === 'active' && status === 'trialing') return 'Trialing';
+
     if (state === 'active' && status === 'past_due') return 'Past Due';
+
     return null;
 }
 
@@ -99,8 +112,10 @@ function formatLocalizedDate(timestamp: unknown, includeTime: boolean, locale: s
     if (timestamp === null || timestamp === undefined || timestamp === '') {
         return '';
     }
+
     const value = timestampSeconds(timestamp) ?? timestamp;
     const parsed = dayjs(value as string | number | Date);
+
     return parsed.isValid() ? parsed.locale(locale).format(includeTime ? 'L LT' : 'L') : '';
 }
 
@@ -108,24 +123,33 @@ function timestampSeconds(value: unknown): number | null {
     if (typeof value !== 'object' || value === null || !('seconds' in value)) {
         return null;
     }
+
     const seconds = (value as { seconds?: unknown }).seconds;
+
     return typeof seconds === 'number' && Number.isFinite(seconds) ? seconds * 1000 : null;
 }
 
 function normalizeDayjsLocale(locale: string): string {
     const lowerLocale = (locale || 'en').toLowerCase();
+
     const localeMap: Record<string, string> = {
         'en-us': 'en', 'en-gb': 'en-gb', 'el-gr': 'el', 'de-de': 'de', 'fr-fr': 'fr',
         'es-es': 'es', 'it-it': 'it', 'nl-nl': 'nl', 'pl-pl': 'pl',
     };
+
     return localeMap[lowerLocale] || lowerLocale.split('-')[0];
 }
 
 function serviceName(provider: string): ServiceNames | null {
     const normalized = provider.trim().toLowerCase();
+
     if (normalized === 'garmin') return ServiceNames.GarminAPI;
+
     if (normalized === 'suunto') return ServiceNames.SuuntoApp;
+
     if (normalized === 'coros') return ServiceNames.COROSAPI;
+
     if (normalized === 'wahoo') return ServiceNames.WahooAPI;
+
     return null;
 }

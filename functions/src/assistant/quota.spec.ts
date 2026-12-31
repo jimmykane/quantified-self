@@ -24,6 +24,7 @@ async function withAssistantQuotaDependenciesForTesting<T>(
 ): Promise<T> {
   const previousSubject = quotaSubject;
   quotaSubject = createAssistantQuota(dependencies);
+
   try {
     return await run();
   } finally {
@@ -184,6 +185,7 @@ describe('Assistant quota', () => {
       now: () => new Date(FIXED_NOW_ISO),
       createReservationId: () => {
         reservationCounter += 1;
+
         return `reservation-${reservationCounter}`;
       },
       db: () => fakeDb as unknown as FirebaseFirestore.Firestore,
@@ -257,6 +259,7 @@ describe('Assistant quota', () => {
     const storedDoc = fakeDb.getDocument(
       `users/user-1/assistantUsage/${reservation.periodDocId}`,
     );
+
     expect(storedDoc?.successfulRequestCount).toBe(1);
     expect(storedDoc?.reservationMap).toEqual({});
   });
@@ -504,11 +507,13 @@ describe('Assistant quota', () => {
 
   it('resolves the quota window only once when reserving quota', async () => {
     const getUserRoleAndGracePeriod = vi.fn(async () => ({ role: 'pro' as const }));
+
     const getActiveSubscriptionPeriod = vi.fn(async () => ({
       role: 'pro' as const,
       startDate: PERIOD_START,
       endDate: PERIOD_END,
     }));
+
     const getLatestPaidSubscriptionPeriod = vi.fn(async () => ({
       role: 'pro' as const,
       startDate: PERIOD_START,

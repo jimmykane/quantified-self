@@ -6,8 +6,10 @@ import { AppHapticsService } from '../../../services/app.haptics.service';
 import { MatDialog } from '@angular/material/dialog';
 import { of, Subject } from 'rxjs';
 import type { MarketingCampaignListResponse, MarketingCampaignView } from '../../../../../shared/admin-marketing';
+import { requireTestElement, optionalTestElement } from '../../../test-support/dom-elements';
 
 const listing: MarketingCampaignListResponse = { campaigns: [], dailyCap: 10, usedToday: 0, utcDate: '2026-09-23' };
+
 const pausedCampaign: MarketingCampaignView = {
   id: 'campaign_1234567890', name: 'Product update', subject: 'Original subject',
   content: { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Original message' }] }] },
@@ -18,8 +20,10 @@ const pausedCampaign: MarketingCampaignView = {
   createdAt: '2026-09-23T10:00:00Z', updatedAt: '2026-09-23T10:00:00Z', startedAt: '2026-09-23T10:00:00Z',
   lastTestMailId: 'previous-test', lastTestState: 'SUCCESS', lastTestTo: 'qa@example.org',
 };
+
 const readyCampaign: MarketingCampaignView = { ...pausedCampaign, status: 'ready', startedAt: null,
   stats: { eligible: 10, pending: 10, queued: 0, accepted: 0, failed: 0, skipped: 0 } };
+
 function setup(call = vi.fn(async () => ({ data: listing }))) {
   const haptics = { selection: vi.fn(), success: vi.fn(), error: vi.fn() };
   const dialog = { open: vi.fn(() => ({ afterClosed: () => of(false), close: vi.fn() })) };
@@ -29,6 +33,7 @@ function setup(call = vi.fn(async () => ({ data: listing }))) {
     { provide: MatDialog, useValue: dialog },
   ] });
   TestBed.overrideComponent(AdminMarketingComponent, { add: { providers: [{ provide: MatDialog, useValue: dialog }] } });
+
   return { component: TestBed.runInInjectionContext(() => new AdminMarketingComponent()), haptics, call, dialog };
 }
 
@@ -39,7 +44,7 @@ describe('AdminMarketingComponent', () => {
     fixture.detectChanges(); await fixture.whenStable(); fixture.detectChanges();
     await fixture.whenStable(); fixture.detectChanges();
     const component = fixture.componentInstance;
-    const input = () => (fixture.nativeElement as HTMLElement).querySelector<HTMLInputElement>('#campaign-sender-name')!;
+    const input = () => requireTestElement(fixture.nativeElement, HTMLElement).querySelector<HTMLInputElement>('#campaign-sender-name')!;
     expect(input().value).toBe('Dimitrios from Quantified Self');
     expect(input().maxLength).toBe(120);
     component.choose(pausedCampaign, false); fixture.detectChanges();
@@ -78,14 +83,16 @@ describe('AdminMarketingComponent', () => {
     const fixture = TestBed.createComponent(AdminMarketingComponent);
     fixture.detectChanges(); await fixture.whenStable(); fixture.detectChanges();
     await fixture.whenStable(); fixture.detectChanges();
-    const root = fixture.nativeElement as HTMLElement;
+    const root = requireTestElement(fixture.nativeElement, HTMLElement);
     const input = root.querySelector<HTMLInputElement>('#campaign-sender-name')!;
+
     const edit = async (value: string) => {
       input.value = value;
       input.dispatchEvent(new Event('input', { bubbles: true }));
       input.dispatchEvent(new Event('blur'));
       fixture.detectChanges(); await fixture.whenStable(); fixture.detectChanges();
     };
+
     await edit('   ');
     expect(input.getAttribute('aria-invalid')).toBe('true');
     expect(root.querySelector('.sender-field mat-error')?.textContent).toContain('Enter a sender name.');
@@ -122,6 +129,7 @@ describe('AdminMarketingComponent', () => {
   it('confirms deletion of a prepared campaign including its recipient list without starting it', async () => {
     const call = vi.fn(async (name: string) => ({ data: name === 'changeMarketingCampaignStatus'
       ? { id: readyCampaign.id, deleted: true } : listing }));
+
     const { component, haptics, dialog } = setup(call);
     component.loading.set(false);
     component.list = { ...listing, campaigns: [readyCampaign] };
@@ -155,8 +163,10 @@ describe('AdminMarketingComponent', () => {
     const campaign = { ...pausedCampaign, status: 'draft' as const };
     let release!: () => void;
     const pending = new Promise<void>(resolve => { release = resolve; });
+
     const call = vi.fn(async (name: string) => name === 'changeMarketingCampaignStatus'
       ? (await pending, { data: { id: campaign.id, deleted: true } }) : { data: listing });
+
     const { component, haptics, dialog } = setup(call);
     component.loading.set(false);
     component.list = { ...listing, campaigns: [campaign] };
@@ -242,11 +252,11 @@ describe('AdminMarketingComponent', () => {
     const fixture = TestBed.createComponent(AdminMarketingComponent);
     fixture.detectChanges(); await fixture.whenStable(); fixture.detectChanges();
     const component = fixture.componentInstance;
-    const header = () => (fixture.nativeElement as HTMLElement).querySelector('.campaign-header');
+    const header = () => requireTestElement(fixture.nativeElement, HTMLElement).querySelector('.campaign-header');
     expect(header()?.querySelector('button')).toBeNull();
     component.choose({ ...pausedCampaign, status: 'draft' }, false);
     fixture.detectChanges(); await fixture.whenStable(); fixture.detectChanges();
-    let button = header()?.querySelector('button') as HTMLButtonElement;
+    let button = requireTestElement(header()?.querySelector('button'), HTMLButtonElement);
     expect(button.textContent).toContain('Delete draft');
     component.busy = 'Deleting campaign'; component.deletingCampaignId.set(pausedCampaign.id); fixture.detectChanges();
     expect(header()?.querySelector('button')).toBe(button);
@@ -259,11 +269,11 @@ describe('AdminMarketingComponent', () => {
     expect(dialog.open).not.toHaveBeenCalled();
     component.loading.set(false);
     component.choose({ ...pausedCampaign, status: 'deleting' }, false); fixture.detectChanges();
-    button = header()?.querySelector('button') as HTMLButtonElement;
+    button = optionalTestElement(header()?.querySelector('button'), HTMLButtonElement);
     expect(button.textContent).toContain('Retry deletion');
     expect(component.canEdit).toBe(false);
     expect(component.canSendTest).toBe(false);
-    expect((fixture.nativeElement as HTMLElement).textContent).not.toContain('Clone');
+    expect(requireTestElement(fixture.nativeElement, HTMLElement).textContent).not.toContain('Clone');
     component.choose(pausedCampaign, false); fixture.detectChanges();
     expect(header()?.querySelector('button')).toBeNull();
     fixture.destroy();
@@ -294,9 +304,9 @@ describe('AdminMarketingComponent', () => {
     const fixture = TestBed.createComponent(AdminMarketingComponent);
     fixture.detectChanges(); await fixture.whenStable(); fixture.detectChanges();
     fixture.componentInstance.choose(ready, false); fixture.detectChanges();
-    const root = fixture.nativeElement as HTMLElement;
+    const root = requireTestElement(fixture.nativeElement, HTMLElement);
     const rows = root.querySelectorAll('.campaign-list-item');
-    const deletion = rows[0].querySelector('button[aria-label]') as HTMLButtonElement;
+    const deletion = requireTestElement(rows[0].querySelector('button[aria-label]'), HTMLButtonElement);
     expect(deletion.getAttribute('aria-label')).toBe(`Delete draft: ${target.name}`);
     expect(deletion.closest('.campaign-row')).toBeNull();
     expect(rows[1].querySelector('button[aria-label]')?.getAttribute('aria-label')).toBe(`Delete campaign: ${ready.name}`);
@@ -310,10 +320,13 @@ describe('AdminMarketingComponent', () => {
 
   it('refreshes a partially deleted draft to expose retry without losing unsaved text or its failure', async () => {
     const locked = { ...pausedCampaign, status: 'deleting' as const };
+
     const call = vi.fn(async (name: string) => {
       if (name === 'changeMarketingCampaignStatus') throw new Error('Cleanup unavailable');
+
       return { data: { ...listing, campaigns: [locked] } };
     });
+
     const { component, dialog, haptics } = setup(call);
     component.loading.set(false);
     component.choose({ ...pausedCampaign, status: 'draft' }, false);
@@ -347,7 +360,11 @@ describe('AdminMarketingComponent', () => {
   it('does not refresh or give feedback after a pending deletion finishes following navigation', async () => {
     let release!: () => void;
     const pending = new Promise<void>(resolve => { release = resolve; });
-    const call = vi.fn(async () => { await pending; return { data: { deleted: true } }; });
+
+    const call = vi.fn(async () => { await pending;
+
+      return { data: { deleted: true } }; });
+
     const { component, dialog, haptics } = setup(call);
     component.loading.set(false);
     component.choose({ ...pausedCampaign, status: 'draft' }, false);
@@ -365,7 +382,7 @@ describe('AdminMarketingComponent', () => {
     const { call, haptics } = setup(vi.fn(() => pending));
     const fixture = TestBed.createComponent(AdminMarketingComponent);
     fixture.detectChanges();
-    const root = fixture.nativeElement as HTMLElement;
+    const root = requireTestElement(fixture.nativeElement, HTMLElement);
     expect(root.querySelector('.initial-loading')?.textContent).toContain('Loading campaigns');
     expect(root.querySelector('main')?.getAttribute('aria-busy')).toBe('true');
     expect(root.querySelector('.workspace')).toBeNull();
@@ -396,7 +413,7 @@ describe('AdminMarketingComponent', () => {
     reject(new Error('Unable to load campaigns'));
     await fixture.whenStable();
     fixture.detectChanges();
-    const root = fixture.nativeElement as HTMLElement;
+    const root = requireTestElement(fixture.nativeElement, HTMLElement);
     expect(root.querySelector('[role="alert"]')?.textContent).toContain('Unable to load campaigns');
     expect(root.querySelector('.initial-loading')).toBeNull();
     expect(root.querySelector('.workspace')).toBeNull();
@@ -421,11 +438,14 @@ describe('AdminMarketingComponent', () => {
     let release!: (value: { data: MarketingCampaignListResponse }) => void;
     const pending = new Promise<{ data: MarketingCampaignListResponse }>(resolve => { release = resolve; });
     let lists = 0;
+
     const call = vi.fn((name: string) => {
       if (name === 'listMarketingCampaigns') return ++lists === 1
         ? Promise.resolve({ data: { ...listing, campaigns: [pausedCampaign] } }) : pending;
+
       return Promise.resolve({ data: { from: 'Dimitrios from Quantified Self <updates@quantified-self.io>', replyTo: 'Dimitrios <dimitrios@quantified-self.io>', subject: pausedCampaign.subject, html: '<p>Preview</p>', text: 'Preview' } });
     });
+
     const { haptics } = setup(call);
     const fixture = TestBed.createComponent(AdminMarketingComponent);
     const component = fixture.componentInstance;
@@ -439,7 +459,7 @@ describe('AdminMarketingComponent', () => {
     fixture.detectChanges();
     await fixture.whenStable();
     fixture.detectChanges();
-    const root = fixture.nativeElement as HTMLElement;
+    const root = requireTestElement(fixture.nativeElement, HTMLElement);
     const editor = root.querySelector('app-marketing-rich-editor');
     const refresh = component.refresh();
     fixture.detectChanges();
@@ -545,8 +565,10 @@ describe('AdminMarketingComponent', () => {
   it('reloads saved scheduling settings silently, includes them on resume and locks running controls', async () => {
     const campaign = { ...pausedCampaign, schedule: { time: '09:00', timeZone: 'Europe/Helsinki' },
       nextScheduledSendAt: new Date(Date.now() + 86_400_000).toISOString() };
+
     const call = vi.fn(async (name: string) => ({ data: name === 'changeMarketingCampaignStatus'
       ? { ...campaign, status: 'running' } : listing }));
+
     const { haptics } = setup(call);
     const fixture = TestBed.createComponent(AdminMarketingComponent);
     const component = fixture.componentInstance;
@@ -554,7 +576,7 @@ describe('AdminMarketingComponent', () => {
     fixture.detectChanges();
     await fixture.whenStable();
     fixture.detectChanges();
-    const root = fixture.nativeElement as HTMLElement;
+    const root = requireTestElement(fixture.nativeElement, HTMLElement);
     expect(component.scheduleMode).toBe('daily');
     expect(component.scheduleTimeZone).toBe('Europe/Helsinki');
     expect(haptics.selection).not.toHaveBeenCalled();
@@ -580,13 +602,17 @@ describe('AdminMarketingComponent', () => {
     const oldRefresh = new Promise<{ data: MarketingCampaignListResponse }>(resolve => { releaseOldRefresh = resolve; });
     const edited = { ...pausedCampaign, subject: 'Newly saved message', lastTestMailId: null, lastTestState: null };
     let lists = 0;
+
     const call = vi.fn((name: string) => {
       if (name === 'listMarketingCampaigns') {
         lists++;
+
         return lists === 1 ? oldRefresh : Promise.resolve({ data: { ...listing, campaigns: [edited] } });
       }
+
       return Promise.resolve({ data: edited });
     });
+
     const { component } = setup(call);
     component.choose(pausedCampaign, false);
     const refresh = component.refresh();
@@ -605,6 +631,7 @@ describe('AdminMarketingComponent', () => {
     const updated = { ...pausedCampaign, subject: 'Saved by another admin',
       content: { type: 'doc' as const, content: [{ type: 'paragraph' as const, content: [{ type: 'text' as const, text: 'New saved body' }] }] },
       cta: { label: 'New button', url: 'https://quantified-self.io/help' }, updatedAt: '2026-09-23T11:00:00Z' };
+
     const { component, haptics } = setup(vi.fn(async () => ({ data: { ...listing, campaigns: [updated] } })));
     component.choose(pausedCampaign, false);
     component.testTo = recipient;
@@ -622,6 +649,7 @@ describe('AdminMarketingComponent', () => {
     const { component } = setup(vi.fn(async () => ({ data: { ...listing, campaigns: [
       { ...pausedCampaign, subject: 'Another saved message', stats: { ...pausedCampaign.stats, accepted: 3 } },
     ] } })));
+
     component.choose(pausedCampaign, false);
     component.draft.subject = 'My unsaved message';
     component.dirty = true;
@@ -651,7 +679,7 @@ describe('AdminMarketingComponent', () => {
     fixture.detectChanges();
     await fixture.whenStable();
     fixture.detectChanges();
-    const root = fixture.nativeElement as HTMLElement;
+    const root = requireTestElement(fixture.nativeElement, HTMLElement);
     expect(root.querySelector<HTMLInputElement>('input[maxlength="180"]')?.disabled).toBe(true);
     expect(root.querySelector('[aria-label="Campaign email body"]')?.getAttribute('contenteditable')).toBe('false');
     expect(root.querySelector<HTMLInputElement>('input[maxlength="80"]')?.disabled).toBe(true);
@@ -678,9 +706,11 @@ describe('AdminMarketingComponent', () => {
     fixture.detectChanges();
     await fixture.whenStable();
     fixture.detectChanges();
-    const root = fixture.nativeElement as HTMLElement;
+    const root = requireTestElement(fixture.nativeElement, HTMLElement);
+
     const action = (label: string) => Array.from(root.querySelectorAll<HTMLButtonElement>('.actions button'))
       .find(button => button.textContent?.trim() === label)!;
+
     expect(root.querySelector<HTMLInputElement>('input[maxlength="180"]')?.disabled).toBe(false);
     expect(root.querySelector('[aria-label="Campaign email body"]')?.getAttribute('contenteditable')).toBe('true');
     expect(root.querySelector<HTMLInputElement>('input[maxlength="80"]')?.disabled).toBe(false);
@@ -703,10 +733,13 @@ describe('AdminMarketingComponent', () => {
   it.each(['name', 'schedule'] as const)('keeps resume available after saving only the %s without false editor changes', async field => {
     const saved = { ...pausedCampaign, name: field === 'name' ? 'Renamed update' : pausedCampaign.name,
       schedule: field === 'schedule' ? { time: '17:00', timeZone: 'UTC' } : null };
+
     let releaseSave!: (value: { data: MarketingCampaignView }) => void;
     const pending = new Promise<{ data: MarketingCampaignView }>(resolve => { releaseSave = resolve; });
+
     const call = vi.fn(async (name: string) => name === 'saveMarketingCampaign'
       ? pending : { data: { ...listing, campaigns: [saved] } });
+
     const { haptics } = setup(call);
     const fixture = TestBed.createComponent(AdminMarketingComponent);
     fixture.detectChanges(); await fixture.whenStable(); fixture.detectChanges();
@@ -714,8 +747,10 @@ describe('AdminMarketingComponent', () => {
     const component = fixture.componentInstance;
     component.choose(pausedCampaign, false);
     fixture.detectChanges(); await fixture.whenStable(); fixture.detectChanges();
+
     if (field === 'name') component.draft.name = saved.name;
     else { component.scheduleMode = 'daily'; component.scheduleTime = '17:00'; component.scheduleTimeZone = 'UTC'; }
+
     component.markDirty();
     expect(component.canResume).toBe(false);
     const saving = component.save();
@@ -726,7 +761,7 @@ describe('AdminMarketingComponent', () => {
     expect(component.canResume).toBe(true);
     expect(component.selected?.lastTestMailId).toBe(pausedCampaign.lastTestMailId);
     expect(component.notice).toContain('existing successful test');
-    const root = fixture.nativeElement as HTMLElement;
+    const root = requireTestElement(fixture.nativeElement, HTMLElement);
     expect(Array.from(root.querySelectorAll<HTMLButtonElement>('.actions button'))
       .find(button => button.textContent?.trim() === 'Resume')?.disabled).toBe(false);
     expect(call.mock.calls.some(([name]) => name === 'sendMarketingTest')).toBe(false);
@@ -737,8 +772,10 @@ describe('AdminMarketingComponent', () => {
 
   it('keeps a pending saved test and asks to refresh after a non-email save', async () => {
     const saved = { ...pausedCampaign, lastTestState: 'PENDING' };
+
     const call = vi.fn(async (name: string) => ({ data: name === 'saveMarketingCampaign'
       ? saved : { ...listing, campaigns: [saved] } }));
+
     const { component } = setup(call);
     component.choose(saved, false); component.draft.name = 'Renamed'; component.markDirty();
     await component.save();
@@ -752,8 +789,10 @@ describe('AdminMarketingComponent', () => {
 
   it('saves paused edits to the same campaign and sends its saved test to the chosen address', async () => {
     const edited = { ...pausedCampaign, senderName: 'Dimitrios', lastTestMailId: null, lastTestState: null };
+
     const call = vi.fn(async (name: string) => ({ data: name === 'saveMarketingCampaign'
       ? edited : name === 'listMarketingCampaigns' ? { ...listing, campaigns: [edited] } : { submitted: true } }));
+
     const { component, haptics } = setup(call);
     component.choose(pausedCampaign, false);
     component.draft.senderName = edited.senderName;
@@ -778,6 +817,7 @@ describe('AdminMarketingComponent', () => {
   it('ignores disabled audience changes and resumes an unchanged, tested paused campaign', async () => {
     const { component, call, haptics } = setup(vi.fn(async (name: string) => ({ data: name === 'changeMarketingCampaignStatus'
       ? { ...pausedCampaign, status: 'running' } : listing })));
+
     component.choose(pausedCampaign, false);
     component.togglePlan('pro', true);
     expect(component.draft.filters.plans).toEqual(['free']);
@@ -804,9 +844,11 @@ describe('AdminMarketingComponent', () => {
     component.newDraft();
     component.changePreview('desktop');
     expect(haptics.selection).not.toHaveBeenCalled();
+
     const campaign = { id: 'campaign_1234567890', name: 'First', subject: 'First',
       content: { type: 'doc', content: [] }, cta: null,
       filters: { plans: ['free'], signupFrom: null, signupTo: null }, status: 'draft' } as MarketingCampaignView;
+
     component.choose(campaign);
     component.choose(campaign);
     expect(haptics.selection).toHaveBeenCalledTimes(1);
@@ -863,7 +905,8 @@ describe('AdminMarketingComponent', () => {
     const { call } = setup();
     const fixture = TestBed.createComponent(AdminMarketingComponent);
     fixture.detectChanges(); await fixture.whenStable(); fixture.detectChanges();
-    const root = fixture.nativeElement as HTMLElement;
+    const root = requireTestElement(fixture.nativeElement, HTMLElement);
+
     for (const id of ['campaign-internal-name', 'campaign-subject', 'campaign-sender-name']) {
       const input = root.querySelector<HTMLInputElement>(`#${id}`);
       expect(input, id).not.toBeNull();
@@ -871,6 +914,7 @@ describe('AdminMarketingComponent', () => {
       expect(input?.name, id).toBeTruthy();
       expect(input?.form, id).toBeNull();
     }
+
     const recipient = root.querySelector<HTMLInputElement>('#campaign-test-recipient');
     expect(recipient?.autocomplete).toBe('section-campaigntest email');
     expect(recipient?.name).toBe('campaignTestRecipient');
@@ -889,13 +933,14 @@ describe('AdminMarketingComponent', () => {
         ? { from: 'Dimitrios <updates@quantified-self.io>', replyTo: 'Dimitrios <dimitrios@quantified-self.io>',
           subject: data!.draft.subject, html: '<p>Hello</p>', text: 'Hello' }
         : { ...listing, campaigns: [pausedCampaign] } }));
+
     setup(call);
     const fixture = TestBed.createComponent(AdminMarketingComponent);
     fixture.detectChanges(); await fixture.whenStable(); fixture.detectChanges();
     const component = fixture.componentInstance;
     component.choose(pausedCampaign, false);
     fixture.detectChanges(); await fixture.whenStable(); fixture.detectChanges();
-    const root = fixture.nativeElement as HTMLElement;
+    const root = requireTestElement(fixture.nativeElement, HTMLElement);
     const subject = root.querySelector<HTMLInputElement>('#campaign-subject')!;
     subject.value = 'My edited subject'; subject.dispatchEvent(new Event('input', { bubbles: true }));
     const recipient = root.querySelector<HTMLInputElement>('#campaign-test-recipient')!;
@@ -924,8 +969,8 @@ describe('AdminMarketingComponent', () => {
     fixture.detectChanges();
     await fixture.whenStable();
     fixture.detectChanges();
-    const input = fixture.nativeElement.querySelector('.test-send input[type="email"]') as HTMLInputElement;
-    const button = fixture.nativeElement.querySelector('.test-send button') as HTMLButtonElement;
+    const input = requireTestElement(fixture.nativeElement.querySelector('.test-send input[type="email"]'), HTMLInputElement);
+    const button = requireTestElement(fixture.nativeElement.querySelector('.test-send button'), HTMLButtonElement);
     input.value = 'not-an-email';
     input.dispatchEvent(new Event('input', { bubbles: true }));
     fixture.detectChanges();
@@ -958,6 +1003,7 @@ describe('AdminMarketingComponent', () => {
     component.draft.senderName = 'Dimitrios';
     component.draft.content = { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Hello' }] }] };
     vi.useFakeTimers();
+
     try {
       component.schedulePreview();
       await vi.advanceTimersByTimeAsync(900);
@@ -973,6 +1019,7 @@ describe('AdminMarketingComponent', () => {
     component.draft.content = { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Hello' }] }] };
     component.testTo = 'qa@example.org';
     vi.useFakeTimers();
+
     try {
       component.schedulePreview(); await vi.advanceTimersByTimeAsync(900);
       expect(component.preview).toBeNull();
@@ -983,8 +1030,10 @@ describe('AdminMarketingComponent', () => {
   });
   it('keeps the email template CSS in a sandboxed preview beside a saved draft', async () => {
     const html = '<!doctype html><html><head><style>body{color:#123456}</style></head><body style="margin:0"><p>Hello</p></body></html>';
+
     const call = vi.fn(async (name: string) => ({ data: name === 'previewMarketingCampaign'
       ? { from: 'Dimitrios from Quantified Self <updates@quantified-self.io>', replyTo: 'Dimitrios <dimitrios@quantified-self.io>', subject: 'A note', html, text: 'Hello' } : listing }));
+
     setup(call);
     const fixture = TestBed.createComponent(AdminMarketingComponent);
     fixture.componentInstance.selected = { id: 'campaign_1234567890', name: 'Product update', status: 'draft',
@@ -992,13 +1041,14 @@ describe('AdminMarketingComponent', () => {
     fixture.componentInstance.draft.subject = 'A note';
     fixture.componentInstance.draft.content = { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Hello' }] }] };
     vi.useFakeTimers();
+
     try {
       fixture.detectChanges();
       fixture.componentInstance.schedulePreview();
       await vi.advanceTimersByTimeAsync(900);
       fixture.detectChanges();
       const frame = fixture.nativeElement.querySelector('iframe');
-      const headers = fixture.nativeElement.querySelector('.preview-headers') as HTMLElement;
+      const headers = requireTestElement(fixture.nativeElement.querySelector('.preview-headers'), HTMLElement);
       expect(headers.textContent).toContain('Dimitrios from Quantified Self <updates@quantified-self.io>');
       expect(headers.textContent).toContain('Dimitrios <dimitrios@quantified-self.io>');
       expect(frame?.getAttribute('srcdoc')).toContain('<style>body{color:#123456}</style>');

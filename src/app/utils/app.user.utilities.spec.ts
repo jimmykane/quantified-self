@@ -40,9 +40,11 @@ describe('AppUserUtilities', () => {
 
     it('defaults dashboard sections to visible and retains only valid hidden sections on hydration', () => {
         expect(AppUserUtilities.fillMissingAppSettings({ settings: {} } as any).dashboardSettings.hiddenSections).toEqual([]);
+
         const settings = AppUserUtilities.fillMissingAppSettings({ settings: { dashboardSettings: {
             tiles: [], hiddenSections: ['section:health', 'section:health', 'unknown', 'kpi'],
         } } } as any);
+
         expect(settings.dashboardSettings.hiddenSections).toEqual(['kpi', 'section:health']);
         expect(settings.dashboardSettings.tiles).toEqual([]);
     });
@@ -79,6 +81,7 @@ describe('AppUserUtilities', () => {
 
         it('ignores missing, malformed and non-finite grace deadlines', () => {
             expect(AppUserUtilities.getGracePeriodExpiryMs(null)).toBeNull();
+
             for (const gracePeriodUntil of [undefined, null, {}, new Date(Number.NaN), Number.NaN,
                 Number.POSITIVE_INFINITY, { seconds: Number.POSITIVE_INFINITY }, { toMillis: () => 'bad date' }]) {
                 expect(AppUserUtilities.getGracePeriodExpiryMs({ ...mockUser, gracePeriodUntil })).toBeNull();
@@ -223,6 +226,7 @@ describe('AppUserUtilities', () => {
 
         it('should not include sleep tile in default dashboard tiles', () => {
             const tiles = AppUserUtilities.getDefaultUserDashboardTiles();
+
             const sleepTiles = tiles.filter((tile: any) => (
                 tile?.type === TileTypes.Chart
                 && (tile?.chartType === DASHBOARD_SLEEP_TREND_CHART_TYPE || tile?.dataType === 'SleepDuration')
@@ -279,6 +283,7 @@ describe('AppUserUtilities', () => {
         it.each([false, true])('preserves a saved Today activities choice of %s during profile hydration', (recordedActivities) => {
             const saved = { version: 1, trainingState: false, readiness: false, recovery: false,
                 suggestion: false, recordedActivities, metrics: ['activities', 'duration'] };
+
             const user = { settings: { dashboardSettings: { tiles: [], today: JSON.parse(JSON.stringify(saved)) } } } as unknown as User;
             const settings = AppUserUtilities.fillMissingAppSettings(user);
             expect(settings.dashboardSettings.today).toEqual(saved);
@@ -430,6 +435,7 @@ describe('AppUserUtilities', () => {
         it('should normalize event table filters from legacy dashboard fields', () => {
             const startDate = new Date('2026-01-01T00:00:00.000Z').getTime();
             const endDate = new Date('2026-01-31T23:59:59.999Z').getTime();
+
             const user = {
                 settings: {
                     dashboardSettings: {
@@ -471,6 +477,7 @@ describe('AppUserUtilities', () => {
 
         it.each(['7d', 'lastMonth'] as const)('preserves saved %s ranges when hydrating chart and activity map settings', range => {
             const eventFilters = { range, activityTypes: [ActivityTypes.Running] };
+
             const user = {
                 settings: {
                     dashboardSettings: {
@@ -565,7 +572,7 @@ describe('AppUserUtilities', () => {
             expect((routeMapTile as any).mapSource).toBe('routes');
             expect((routeMapTile as any).eventFilters).toBeUndefined();
             expect((routeMapTile as any).showRouteEndpointMarkers).toBe(true);
-            expect((routeMapTile as any).size).toEqual({ columns: 2, rows: 1 });
+            expect(routeMapTile.size).toEqual({ columns: 2, rows: 1 });
         });
 
         it('should compact generated dashboard map tiles to one row', () => {
@@ -603,8 +610,8 @@ describe('AppUserUtilities', () => {
             const settings = AppUserUtilities.fillMissingAppSettings(user);
             const [eventMapTile, routeMapTile] = settings.dashboardSettings?.tiles || [];
 
-            expect((eventMapTile as any).size).toEqual({ columns: 1, rows: 1 });
-            expect((routeMapTile as any).size).toEqual({ columns: 2, rows: 1 });
+            expect(eventMapTile.size).toEqual({ columns: 1, rows: 1 });
+            expect(routeMapTile.size).toEqual({ columns: 2, rows: 1 });
         });
 
         it('should preserve non-generated dashboard map tile sizes', () => {
@@ -642,8 +649,8 @@ describe('AppUserUtilities', () => {
             const settings = AppUserUtilities.fillMissingAppSettings(user);
             const [routeMapTile, eventMapTile] = settings.dashboardSettings?.tiles || [];
 
-            expect((routeMapTile as any).size).toEqual({ columns: 3, rows: 2 });
-            expect((eventMapTile as any).size).toEqual({ columns: 3, rows: 2 });
+            expect(routeMapTile.size).toEqual({ columns: 3, rows: 2 });
+            expect(eventMapTile.size).toEqual({ columns: 3, rows: 2 });
         });
 
         it('should preserve explicit route endpoint marker preferences and drop them from event maps', () => {
@@ -684,7 +691,7 @@ describe('AppUserUtilities', () => {
             const [routesMap, eventsMap] = settings.dashboardSettings?.tiles || [];
 
             expect((routesMap as any).showRouteEndpointMarkers).toBe(false);
-            expect((routesMap as any).size).toEqual({ columns: 2, rows: 1 });
+            expect(routesMap.size).toEqual({ columns: 2, rows: 1 });
             expect((eventsMap as any).showRouteEndpointMarkers).toBeUndefined();
         });
 
@@ -718,14 +725,17 @@ describe('AppUserUtilities', () => {
         it('expands complete old family power-curve filters while preserving range and custom subsets', () => {
             const legacyTypes = [ActivityTypes.IndoorRunning, ActivityTypes.Running, ActivityTypes.TrailRunning,
                 ActivityTypes.Treadmill, ActivityTypes.VirtualRunning];
+
             const tile = {
                 name: 'Running Power Curve', type: TileTypes.Chart, order: 0,
                 size: { columns: 2, rows: 1 }, chartType: DASHBOARD_POWER_CURVE_CHART_TYPE,
                 eventFilters: { range: '90d', activityTypes: legacyTypes },
             };
+
             const settings = AppUserUtilities.fillMissingAppSettings({ settings: { dashboardSettings: {
                 tiles: [tile, { ...tile, order: 1, eventFilters: { range: '30d', activityTypes: [ActivityTypes.Running] } }],
             } } } as unknown as User);
+
             const tiles = settings.dashboardSettings!.tiles as any[];
             expect(tiles[0].eventFilters).toEqual({ range: '90d', activityTypes: getDashboardPowerCurveActivityTypes('running') });
             expect(tiles[1].eventFilters).toEqual({ range: '30d', activityTypes: [ActivityTypes.Running] });
@@ -781,7 +791,7 @@ describe('AppUserUtilities', () => {
             const settings = AppUserUtilities.fillMissingAppSettings(user);
             const [missingFiltersTile, savedFiltersTile, emptyRunningFiltersTile] = settings.dashboardSettings?.tiles || [];
 
-            expect((missingFiltersTile as any).name).toBe('Cycling Power Curve');
+            expect(missingFiltersTile.name).toBe('Cycling Power Curve');
             expect((missingFiltersTile as any).eventFilters).toEqual({
                 range: '1y',
                 activityTypes: getDashboardPowerCurveActivityTypes('cycling')
@@ -875,6 +885,7 @@ describe('AppUserUtilities', () => {
                     },
                 }
             } as User;
+
             const settings = AppUserUtilities.fillMissingAppSettings(user);
             expect(settings.appSettings?.theme).toBe(AppThemes.Dark);
             expect((settings.appSettings as any)?.unitSetupCompleted).toBe(false);
@@ -948,6 +959,7 @@ describe('AppUserUtilities', () => {
         it('should preserve valid custom MyTracks date boundaries', () => {
             const startDate = Date.parse('2025-02-01T00:00:00.000Z');
             const endDate = Date.parse('2025-02-10T23:59:59.999Z');
+
             const user = {
                 settings: {
                     myTracksSettings: {
@@ -1069,6 +1081,7 @@ describe('AppUserUtilities', () => {
             } as unknown as User;
 
             const settings = AppUserUtilities.fillMissingAppSettings(user);
+
             const firstPassRecoveryTiles = settings.dashboardSettings?.tiles?.filter((tile: any) => (
                 tile?.type === TileTypes.Chart && tile?.dataType === DataRecoveryTime.type
             )) || [];
@@ -1076,9 +1089,11 @@ describe('AppUserUtilities', () => {
             expect(firstPassRecoveryTiles).toHaveLength(0);
 
             const secondPassSettings = AppUserUtilities.fillMissingAppSettings({ settings } as User);
+
             const secondPassRecoveryTiles = secondPassSettings.dashboardSettings?.tiles?.filter((tile: any) => (
                 tile?.type === TileTypes.Chart && tile?.dataType === DataRecoveryTime.type
             )) || [];
+
             expect(secondPassRecoveryTiles).toHaveLength(0);
         });
 
@@ -1134,6 +1149,7 @@ describe('AppUserUtilities', () => {
             } as unknown as User;
 
             const settings = AppUserUtilities.fillMissingAppSettings(user);
+
             const recoveryTiles = settings.dashboardSettings?.tiles?.filter((tile: any) => (
                 tile?.type === TileTypes.Chart && tile?.dataType === DataRecoveryTime.type
             )) || [];
@@ -1252,6 +1268,7 @@ describe('AppUserUtilities', () => {
             } as unknown as User;
 
             const settings = AppUserUtilities.fillMissingAppSettings(user);
+
             const enabledDataTypes = Object.entries(settings.chartSettings.dataTypeSettings)
                 .filter(([, value]) => value.enabled === true)
                 .map(([key]) => key);
@@ -1310,6 +1327,7 @@ describe('AppUserUtilities', () => {
                     }
                 }
             } as unknown as User);
+
             const imperialSettings = AppUserUtilities.fillMissingAppSettings({
                 settings: {
                     unitSettings: {
@@ -1350,6 +1368,7 @@ describe('AppUserUtilities', () => {
             const settings = AppUserUtilities.fillMissingAppSettings({ settings: {
                 dashboardSettings: { tableSettings: { selectedColumns: columns } },
             } } as unknown as User);
+
             expect(settings.dashboardSettings.tableSettings.selectedColumns).toEqual(empty ? [] : AppUserUtilities.getDefaultSelectedTableColumns());
         });
 

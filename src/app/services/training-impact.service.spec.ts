@@ -16,6 +16,7 @@ describe('TrainingImpactService', () => {
   const viewer$ = new BehaviorSubject<any>({ uid: 'owner' });
   const users = { user$: viewer$.asObservable(), user: signal<any>({ uid: 'owner' }) };
   const loads = { watchEffective: vi.fn(() => of(new Map())) };
+
   const derived = {
     watch: vi.fn(() => of(createDashboardDerivedMetricsMissingState())),
     ensureForDashboard: vi.fn(),
@@ -28,6 +29,7 @@ describe('TrainingImpactService', () => {
       { provide: AppUserService, useValue: users },
       { provide: DashboardDerivedMetricsService, useValue: derived },
     ] });
+
     return TestBed.inject(TrainingImpactService);
   }
 
@@ -43,11 +45,13 @@ describe('TrainingImpactService', () => {
   it('watches and ensures only the Form snapshot for the owner', () => {
     vi.clearAllMocks();
     viewer$.next({ uid: 'owner' });
+
     const state = {
       ...createDashboardDerivedMetricsMissingState(),
       formStatus: 'ready' as const,
       formPoints: [],
     };
+
     derived.watch.mockReturnValueOnce(of(state));
     const values: string[] = [];
     service().watch('owner').subscribe(value => values.push(value.status)).unsubscribe();

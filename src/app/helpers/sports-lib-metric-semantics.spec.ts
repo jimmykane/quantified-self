@@ -38,6 +38,7 @@ import {
 describe('persisted Sports Lib metric semantics', () => {
   it('uses the released R–R HR filter in browser parsing while retaining independent raw-beat quality', async () => {
     const start = '2026-01-01T10:00:00Z', end = '2026-01-01T10:00:10Z';
+
     const source = { DeviceLog: {
       Device: { Name: 'Synthetic', Info: { HW: '1', SW: '1' } },
       Header: { DateTime: start, Duration: 10 }, Windows: [],
@@ -47,8 +48,10 @@ describe('persisted Sports Lib metric semantics', () => {
       ],
       'R-R': { Data: Array(20).fill(250) },
     } };
+
     const event = await EventImporterSuuntoJSON.getFromJSONString(JSON.stringify(source),
       new ActivityParsingOptions({ generateUnitStreams: false }));
+
     const activity = event.getFirstActivity();
     expect(activity.getStreamData(DataHeartRate.type).filter(value => value != null)).toEqual(Array(5).fill(240));
     expect(activity.getStream('IBI').getData()).toEqual(Array(20).fill(250));
@@ -127,6 +130,7 @@ describe('persisted Sports Lib metric semantics', () => {
       ActivityTypes.ScubaDiving,
       ActivityTypes.Running,
     ]));
+
     addRawTerrainSummaryStats(mixed.getActivities()[0], 1);
     addRawTerrainSummaryStats(mixed.getActivities()[1], 5);
 
@@ -171,6 +175,7 @@ describe('persisted Sports Lib metric semantics', () => {
       legacyTerrainStats,
       [ActivityTypes.ScubaDiving, ActivityTypes.FreeDiving],
     );
+
     const mixed = canonicalizePersistedSportsLibStats(
       legacyTerrainStats,
       [ActivityTypes.ScubaDiving, ActivityTypes.Running],
@@ -198,6 +203,7 @@ describe('persisted Sports Lib metric semantics', () => {
       [DataCadenceAvg.type]: 30,
       [DataStrokeRateAvg.type]: 32,
     }, [ActivityTypes.Rowing]);
+
     const mixed = canonicalizePersistedSportsLibStats({
       [DataCadenceAvg.type]: 82,
     }, [ActivityTypes.Rowing, ActivityTypes.Cycling]);

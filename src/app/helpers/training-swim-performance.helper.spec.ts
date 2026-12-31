@@ -49,6 +49,7 @@ describe('training-swim-performance.helper', () => {
     const yards = buildTrainingSwimPerformanceViewModel(context(), {
       swimPaceUnits: [SwimPaceUnits.MinutesPer100Yard],
     } as any);
+
     expect(yards.usesYards).toBe(true);
     expect(yards.paceUnit).toBe('/100yd');
   });
@@ -79,6 +80,7 @@ describe('training-swim-performance.helper', () => {
     source.weeks[0].distanceMeters = 457.2;
     source.weeks[1].distanceMeters = 1828.8;
     const before = structuredClone(source);
+
     const view = buildTrainingSwimPerformanceViewModel(source, {
       ...getDefaultUserUnitSettings(),
       swimPaceUnits: example.paceUnits,
@@ -96,6 +98,7 @@ describe('training-swim-performance.helper', () => {
     const view = buildTrainingSwimPerformanceViewModel(context(), {
       ...getDefaultUserUnitSettings(), swimPaceUnits: [SwimPaceUnits.MinutesPer100Yard],
     });
+
     expect(view.swolfContextText).toBe('Freestyle · 27.34 yd pool');
   });
 

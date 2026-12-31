@@ -6,18 +6,23 @@ import { projectStrengthWorkoutToV1 } from '../../../../shared/strength-workout'
 import { productionDeliveryRuntime } from './runtime';
 import { GARMIN_GENERIC_WORKOUT_SPORTS_V1 } from '../../../../shared/planned-workout-providers';
 import { PLANNED_WORKOUT_SPORT_ALIASES_V1 } from '../../../../shared/planned-workout-sport-aliases';
+
 const workout: ScheduledWorkoutV1 = { schemaVersion: 1, id: 'w', planId: null, localDate: '2026-09-10', revision: 1,
   title: 'Easy run', lifecycle: 'planned', createdAtMs: 1, updatedAtMs: 1, structure: { version: 1, sport: ActivityTypes.Running,
     nodes: [{ kind: 'step', id: 'a', purpose: 'work', ending: { kind: 'time', seconds: 600 }, targets: [] }] } };
+
 describe('Training delivery mapping and production boundary', () => {
   it.each(PLANNED_WORKOUT_SPORT_ALIASES_V1)('binds $sport mapping reviews to exact content and destination', alias => {
     const authored = { ...workout, structure: { ...workout.structure, sport: alias.sport } };
+
     for (const provider of ['suunto', 'garmin', 'coros', 'wahoo'] as const) {
       if (alias[provider] === null) continue;
+
       if (provider !== 'suunto' && alias[provider] === ActivityTypes.StrengthTraining) {
         expect(assessTrainingDeliveryMapping(provider, authored, 'destination', 'UTC').level).toBe('unsupported');
         continue;
       }
+
       const result = assessTrainingDeliveryMapping(provider, authored, 'destination', 'UTC');
       expect(result.level).not.toBe('unsupported');
       const changedSport = alias[provider] === alias.sport ? ActivityTypes.Cycling : alias[provider]!;
@@ -62,11 +67,13 @@ describe('Training delivery mapping and production boundary', () => {
   it('binds each authored sport separately even when the provider receives Generic for all five', () => {
     const digests = GARMIN_GENERIC_WORKOUT_SPORTS_V1.map(sport => assessTrainingDeliveryMapping('garmin',
       { ...workout, structure: { ...workout.structure, sport } }, 'destination', 'UTC').digest);
+
     expect(new Set(digests).size).toBe(GARMIN_GENERIC_WORKOUT_SPORTS_V1.length);
   });
   it('binds full COROS strength content without changing existing non-strength digests', () => {
     const strength = { version: 1 as const, workoutId: 'w', revision: 1, exercises: [{ id: 'squat', name: 'Squat',
       sets: [{ id: 'one', ending: { kind: 'repetitions' as const, repetitions: 10 }, externalLoadKg: 10 }] }] };
+
     const lift = { ...workout, structure: projectStrengthWorkoutToV1(strength) };
     const result = assessTrainingDeliveryMapping('coros', lift, 'destination', 'UTC', strength);
     expect(result.level).toBe('exact');
@@ -78,6 +85,7 @@ describe('Training delivery mapping and production boundary', () => {
   it('preserves complete Garmin strength through the production wrapper and digest without affecting recipe-only delivery', () => {
     const strength = { version: 1 as const, workoutId: 'w', revision: 1, exercises: [{ id: 'squat', name: 'Squat',
       sets: [{ id: 'one', ending: { kind: 'repetitions' as const, repetitions: 10 }, externalLoadKg: 10 }] }] };
+
     const lift = { ...workout, structure: projectStrengthWorkoutToV1(strength) };
     const transport = productionDeliveryRuntime({} as never).transport('garmin', 'owner')!;
     const result = transport.assess(lift, 'destination', 'UTC', strength);
@@ -97,11 +105,14 @@ describe('Training delivery mapping and production boundary', () => {
   });
   it('enables every public provider transport for an ordinary authenticated owner', () => {
     vi.stubEnv('SUUNTOAPP_GUIDE_OWNER', 'Fixture application');
+
     try {
       const runtime = productionDeliveryRuntime({} as never);
+
       for (const provider of ['garmin', 'coros', 'wahoo', 'suunto'] as const) {
         expect(runtime.transport(provider, 'owner')).not.toBeNull();
       }
+
       expect(runtime.transport('coros', 'owner')).toMatchObject({ batch: { maxSize: 30 } });
       expect(runtime.transport('coros', 'owner')?.inspection).toBeUndefined();
     } finally { vi.unstubAllEnvs(); }
@@ -115,6 +126,7 @@ describe('Training delivery mapping and production boundary', () => {
       ...workout,
       structure: { ...workout.structure, sport: ActivityTypes.MountainBiking },
     }, 'destination', 'UTC');
+
     expect(result.level).toBe('degraded');
     expect(result.issues).toContain('Garmin receives Mountain Biking as a Cycling workout because its Training API has no exact Mountain Biking profile.');
   });
@@ -123,6 +135,7 @@ describe('Training delivery mapping and production boundary', () => {
       ...workout,
       structure: { ...workout.structure, sport: ActivityTypes.DownhillCycling },
     };
+
     const result = assessTrainingDeliveryMapping('garmin', downhill, 'destination', 'UTC');
     expect(result.level).toBe('degraded');
     expect(result.issues).toContain('Garmin receives Downhill Cycling as a Cycling workout because its Training API has no exact Downhill Cycling profile.');
@@ -133,6 +146,7 @@ describe('Training delivery mapping and production boundary', () => {
       version: 1, sport: ActivityTypes.Swimming, poolLength: { meters: 25, presentation: 'meters' },
       nodes: [{ kind: 'step', id: 'length', purpose: 'work', ending: { kind: 'distance', meters: 25 }, targets: [] }],
     } };
+
     const result = assessTrainingDeliveryMapping('garmin', pool, 'destination', 'UTC');
     expect(result.level).toBe('exact');
     expect(result.issues).toEqual([]);

@@ -117,6 +117,7 @@ describe('training-readiness.helper', () => {
       overnightHeartRateRatio: null,
       trend: [],
     }, { sleepEvidenceFailed: true });
+
     const unavailable = buildTrainingReadinessViewModel(null, { sleepEvidenceFailed: true });
     expect(loadOnly.state).toBe('ready');
     expect(loadOnly.detailText).toContain('could not be loaded');
@@ -128,6 +129,7 @@ describe('training-readiness.helper', () => {
 
   it('distinguishes failed load snapshots from genuinely missing load evidence', () => {
     const unavailable = buildTrainingReadinessViewModel(null, { loadEvidenceFailed: true });
+
     const sleepOnly = buildTrainingReadinessViewModel({
       score: 80,
       label: 'Ready',
@@ -157,6 +159,7 @@ describe('training-readiness.helper', () => {
 
   it('builds chart data from backend history, preserves gaps, and replaces today with live evidence', () => {
     const asOfDayMs = Date.UTC(2026, 6, 16);
+
     const points = Array.from({ length: 14 }, (_, index) => ({
       dayMs: asOfDayMs - ((13 - index) * 24 * 60 * 60 * 1000),
       score: index === 5 ? null : 60 + index,
@@ -175,6 +178,7 @@ describe('training-readiness.helper', () => {
       minimumHeartRateRatio: index === 5 ? null : 1,
       overnightHeartRateRatio: index === 5 ? null : 1,
     }));
+
     const view = buildTrainingReadinessViewModel({
       score: 82,
       label: 'Ready',
@@ -225,6 +229,7 @@ describe('training-readiness.helper', () => {
 
   it('does not plot a new live score on yesterday when retained history is stale', () => {
     const asOfDayMs = Date.UTC(2026, 6, 15);
+
     const points = Array.from({ length: 14 }, (_, index) => ({
       dayMs: asOfDayMs - ((13 - index) * 24 * 60 * 60 * 1000),
       score: 60 + index,
@@ -243,6 +248,7 @@ describe('training-readiness.helper', () => {
       minimumHeartRateRatio: null,
       overnightHeartRateRatio: null,
     }));
+
     const view = buildTrainingReadinessViewModel({
       score: 92,
       label: 'Ready',
@@ -282,6 +288,7 @@ describe('training-readiness.helper', () => {
 
   it('reports a failed history refresh while retaining the last complete series', () => {
     const asOfDayMs = Date.UTC(2026, 6, 16);
+
     const points = Array.from({ length: 14 }, (_, index) => ({
       dayMs: asOfDayMs - ((13 - index) * 24 * 60 * 60 * 1000),
       score: 60,
@@ -300,6 +307,7 @@ describe('training-readiness.helper', () => {
       minimumHeartRateRatio: null,
       overnightHeartRateRatio: null,
     }));
+
     const view = buildTrainingReadinessViewModel(null, {
       calculatedAtMs: Date.UTC(2026, 6, 16, 12),
       historyStatus: 'failed',

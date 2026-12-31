@@ -86,7 +86,7 @@ export async function getStripe() {
         stripeInstance = await createStripeClient('STRIPE_SECRET_KEY');
     }
 
-    return stripeInstance as Stripe;
+    return stripeInstance;
 }
 
 /**

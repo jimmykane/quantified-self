@@ -6,6 +6,7 @@ import { LoggerService } from '../../../services/logger.service';
 const createMarkerElement = () => {
   const element = document.createElement('div');
   element.textContent = 'marker';
+
   return element;
 };
 
@@ -17,11 +18,13 @@ class MockMapboxMarker {
 
   setLngLat(lngLat: [number, number]) {
     this.lngLat = lngLat;
+
     return this;
   }
 
   addTo(_map: any) {
     this.added = true;
+
     return this;
   }
 
@@ -68,6 +71,7 @@ describe('EventCardMapManager', () => {
           if (layerId && binding.layerId !== layerId) {
             return true;
           }
+
           return binding.handler !== handler;
         });
       }),

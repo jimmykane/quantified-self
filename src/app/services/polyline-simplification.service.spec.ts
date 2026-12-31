@@ -71,6 +71,7 @@ describe('PolylineSimplificationService', () => {
 
   it('should ignore invalid coordinates before simplifying', () => {
     const service = new PolylineSimplificationService();
+
     const coordinates = [
       [0, 0],
       [1, 1],

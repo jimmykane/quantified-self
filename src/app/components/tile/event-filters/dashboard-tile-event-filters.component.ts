@@ -45,6 +45,7 @@ export class DashboardTileEventFiltersComponent implements OnChanges {
     if (!changes['eventFilters']) {
       return;
     }
+
     this.refreshFilterState();
   }
 
@@ -61,9 +62,11 @@ export class DashboardTileEventFiltersComponent implements OnChanges {
     if (!this.showNavigation) {
       return;
     }
+
     if (direction === 'newer' && !this.canNavigateNewer) {
       return;
     }
+
     this.navigate.emit(direction);
   }
 

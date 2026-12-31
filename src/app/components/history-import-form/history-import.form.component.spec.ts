@@ -33,10 +33,14 @@ import { HISTORY_IMPORT_ACTIVITIES_PER_DAY_LIMIT } from '@shared/history-import.
 import dayjs from 'dayjs';
 import { SleepSyncState } from '@shared/sleep';
 import type { ConnectionHistoryStatusProjection } from '@shared/connection-history';
+import { requireTestElement } from '../../test-support/dom-elements';
 
 vi.mock('../../services/app.event.service');
+
 vi.mock('../../services/app.user.service');
+
 vi.mock('../../services/app.analytics.service');
+
 vi.mock('../../services/logger.service');
 
 vi.mock('@sports-alliance/sports-lib', async (importOriginal) => {
@@ -259,11 +263,13 @@ describe('HistoryImportFormComponent', () => {
         select.selectionChange.emit({ source: select, value: 'maximum' });
         fixture.detectChanges();
         expect(mockUserService.importServiceHistoryForCurrentUser).not.toHaveBeenCalled();
+
         if (provider !== ServiceNames.GarminAPI) {
             expect(fixture.nativeElement.textContent).toContain('All available history through');
             expect(fixture.nativeElement.textContent).not.toMatch(/1970|Jan 1, 2000/);
             expect(fixture.debugElement.query(By.directive(MatDatepickerInput))).toBeNull();
         }
+
         const expectedStart = dayjs(component.formGroup.get('startDate')!.value).startOf('day').toDate();
         component.formGroup.get('accepted')!.setValue(true);
         await component.onSubmit({ preventDefault: vi.fn() } as unknown as Event);
@@ -274,7 +280,7 @@ describe('HistoryImportFormComponent', () => {
         await fixture.whenStable();
         fixture.detectChanges();
         component.formGroup.get('accepted')!.setValue(true);
-        const input = fixture.debugElement.query(By.css(`input[formControlName="${field}"]`)).nativeElement as HTMLInputElement;
+        const input = requireTestElement(fixture.debugElement.query(By.css(`input[formControlName="${field}"]`)).nativeElement, HTMLInputElement);
         const date = dayjs().subtract(field === 'startDate' ? 10 : 2, 'day');
         input.value = date.format('MM/DD/YYYY');
         input.dispatchEvent(new Event('input', { bubbles: true }));
@@ -299,8 +305,10 @@ describe('HistoryImportFormComponent', () => {
         picker.open();
         fixture.detectChanges();
         await fixture.whenStable();
+
         const choice = [...document.querySelectorAll<HTMLButtonElement>('mat-calendar button.mat-calendar-body-cell:not([disabled])')]
             .find(button => button.getAttribute('aria-disabled') !== 'true' && !button.querySelector('.mat-calendar-body-selected'))!;
+
         expect(choice).toBeDefined();
         choice.click();
         fixture.detectChanges();
@@ -340,8 +348,10 @@ describe('HistoryImportFormComponent', () => {
 
         it('omits duplicate tracked progress in the details dialog but keeps a newer optimistic acceptance visible', async () => {
             await reopen(ServiceNames.WahooAPI);
+
             const history: ConnectionHistoryStatusProjection = {runId: 'tracked', rangePreset: 'custom', startMs: 1, endMs: 2, updatedAtMs: Date.now(),
                 active: true, canRetry: false, steps: [{id: 'activities', resources: ['activities'], status: 'retrying', count: 128}]};
+
             fixture.componentRef.setInput('showTrackedHistoryStatus', false);
             fixture.componentRef.setInput('userMetaForService', {connectionHistoryImport: history}); fixture.detectChanges();
             expect(component.backgroundActivityImport()?.runId).toBe('tracked');
@@ -354,8 +364,10 @@ describe('HistoryImportFormComponent', () => {
 
         it.each([ServiceNames.GarminAPI, ServiceNames.SuuntoApp, ServiceNames.COROSAPI, ServiceNames.WahooAPI])('retains %s background acceptance across reopen and unlocks only after live completion', async provider => {
             await reopen(provider);
+
             const history = { runId: 'manual-run', rangePreset: 'custom', startMs: 1, endMs: 2, updatedAtMs: Date.now(),
                 active: true, canRetry: false, steps: [{ id: 'activities', resources: ['activities'], status: 'queued', count: 0 }] };
+
             mockUserService.importServiceHistoryForCurrentUser.mockResolvedValueOnce({ historyImport: history });
             await submit('activity');
             fixture.detectChanges();
@@ -370,6 +382,7 @@ describe('HistoryImportFormComponent', () => {
             fixture.componentRef.setInput('userMetaForService', { connectionHistoryImport: { ...history, active: false,
                 steps: [{ ...history.steps[0], status: provider === ServiceNames.GarminAPI ? 'requested' : 'processed' }] } });
             fixture.detectChanges();
+
             if (provider === ServiceNames.GarminAPI) {
                 expect(fixture.nativeElement.querySelector('app-status-info').title).toBe('History requested');
                 expect(fixture.nativeElement.textContent).toContain('Garmin sends available records separately');
@@ -402,15 +415,19 @@ describe('HistoryImportFormComponent', () => {
 
         it.each([ServiceNames.GarminAPI, ServiceNames.SuuntoApp, ServiceNames.COROSAPI, ServiceNames.WahooAPI])('keeps live %s counts when background acceptance arrives after the metadata update', async provider => {
             await reopen(provider);
+
             const history = { runId: 'manual-run', rangePreset: 'custom', startMs: 1, endMs: 2, updatedAtMs: Date.now(),
                 active: true, canRetry: false, steps: [{ id: 'activities', resources: ['activities'], status: 'queued', count: 0 }] };
+
             let resolve!: (result: unknown) => void;
             mockUserService.importServiceHistoryForCurrentUser.mockReturnValueOnce(new Promise(yes => resolve = yes));
+
             // Existing parent consumers interpret this event as a completed legacy
             // scan and replace the displayed cooldown count with response stats.
             const legacyScanResult = vi.fn(() => fixture.componentRef.setInput('userMetaForService', {
                 ...component.userMetaForService, didLastHistoryImport: Date.now(), processedActivitiesFromLastHistoryImportCount: 0,
             }));
+
             component.importInitiated.subscribe(legacyScanResult);
             const submission = submit('activity');
             const importStartedAt = Date.now() - 1000;
@@ -647,12 +664,13 @@ describe('HistoryImportFormComponent', () => {
             const first = component;
             const submission = submit(domain);
             await vi.waitFor(() => expect(call).toHaveBeenCalledTimes(1));
-            const staleDetection = vi.spyOn((first as any).changeDetectorRef, 'detectChanges');
+            const staleDetection = vi.spyOn(first['changeDetectorRef'], 'detectChanges');
             const emit = vi.spyOn(first.importInitiated, 'emit');
             await reopen();
             expect(fixture.nativeElement.textContent).toContain('Closing this dialog does not cancel it');
+
             if (domain === 'activity') expect(component.formGroup.disabled).toBe(true);
-            else expect((fixture.nativeElement.querySelector('.sleep-backfill-button') as HTMLButtonElement).disabled).toBe(true);
+            else expect(requireTestElement(fixture.nativeElement.querySelector('.sleep-backfill-button'), HTMLButtonElement).disabled).toBe(true);
             await submit(domain);
             expect(call).toHaveBeenCalledTimes(1);
             const nextAllowedAtMs = Date.now() + 7 * 86_400_000;
@@ -723,6 +741,7 @@ describe('HistoryImportFormComponent', () => {
             expect(haptics.success).not.toHaveBeenCalled();
             expect(haptics.selection).toHaveBeenCalledTimes(1);
             await reopen();
+
             if (domain === 'activity') {
                 expect(fixture.nativeElement.querySelector('app-status-info[title="Next Available Import"]')).not.toBeNull();
                 expect(component.nextImportAvailableDate.getTime()).toBe(nextAllowedAtMs);
@@ -734,6 +753,7 @@ describe('HistoryImportFormComponent', () => {
                 expect(component.canSubmitSleepBackfill).toBe(false);
                 component.sleepSyncStatus.set('ready'); fixture.detectChanges();
             }
+
             await submit(domain);
             expect(call).toHaveBeenCalledTimes(1);
             await vi.advanceTimersByTimeAsync(nextAllowedAtMs - Date.now());
@@ -744,9 +764,11 @@ describe('HistoryImportFormComponent', () => {
         it.each(['activity', 'sleep'] as const)('still reports unrelated %s permission/rate-limit failures', async domain => {
             await reopen();
             const call = domain === 'activity' ? mockUserService.importServiceHistoryForCurrentUser : mockUserService.backfillCorosSleepForCurrentUser;
+
             const error = Object.assign(new Error('Provider access rejected'), {
                 code: domain === 'activity' ? 'functions/permission-denied' : 'functions/resource-exhausted',
             });
+
             call.mockRejectedValueOnce(error);
             await submit(domain);
             expect(mockLoggerService.error).toHaveBeenCalledWith(error);
@@ -875,6 +897,7 @@ describe('HistoryImportFormComponent', () => {
             let resolve!: (value: unknown) => void;
             mockUserService.backfillCorosSleepForCurrentUser.mockReturnValueOnce(new Promise(value => resolve = value));
             const submission = submit('sleep');
+
             if (context === 'account') {
                 user$.next({ uid: 'other', stripeRole: 'pro' });
                 user$.next({ uid: '123', stripeRole: 'pro' });
@@ -884,6 +907,7 @@ describe('HistoryImportFormComponent', () => {
                 fixture.componentRef.setInput('serviceName', ServiceNames.COROSAPI);
                 fixture.detectChanges();
             }
+
             resolve({ queued: 4, nextAllowedAtMs: Date.now() + 60_000 });
             await submission;
             expect(component.pendingSleepBackfillResult()?.queued).toBe(4);
@@ -1090,7 +1114,7 @@ describe('HistoryImportFormComponent', () => {
                 expect(haptics.success).not.toHaveBeenCalled();
                 expect(haptics.error).not.toHaveBeenCalled();
 
-                const refreshTimer = (component as any).cooldownTimer;
+                const refreshTimer = component['cooldownTimer'];
                 const clearTimer = vi.spyOn(globalThis, 'clearTimeout');
                 const refresh = vi.spyOn(component as any, 'processChanges');
                 fixture.destroy();
@@ -1145,7 +1169,7 @@ describe('HistoryImportFormComponent', () => {
 
                 expect(component.formGroup.disabled).toBe(true);
                 expect(component.isActivityHistoryImportRunning()).toBe(false);
-                const timing = fixture.nativeElement.querySelector('[aria-label="Activity history import timing"]') as HTMLElement;
+                const timing = requireTestElement(fixture.nativeElement.querySelector('[aria-label="Activity history import timing"]'), HTMLElement);
                 expect(timing).not.toBeNull();
                 expect(timing.textContent).toContain('Last requested: ' + formatDate(component.userMetaForService!.didLastHistoryImport!, 'medium', 'en-US'));
                 expect(timing.textContent).toContain('Next available: ' + formatDate(component.nextImportAvailableDate, 'medium', 'en-US'));
@@ -1349,6 +1373,7 @@ describe('HistoryImportFormComponent', () => {
             } else {
                 await vi.advanceTimersByTimeAsync(5_000);
             }
+
             fixture.detectChanges();
 
             expect(component.formGroup.enabled).toBe(true);
@@ -1527,19 +1552,23 @@ describe('HistoryImportFormComponent', () => {
             await vi.waitFor(() => expect(mockUserService.importServiceHistoryForCurrentUser).toHaveBeenCalledTimes(1));
             fixture.destroy();
             const error = new Error('late failure');
+
             if (outcome === 'success') {
                 resolveImport(true);
             } else {
                 rejectImport(error);
             }
+
             await submission;
 
             expect(emit).not.toHaveBeenCalled();
+
             if (outcome === 'failure') {
                 expect(mockLoggerService.error).toHaveBeenCalledWith(error);
             } else {
                 expect(mockLoggerService.error).not.toHaveBeenCalled();
             }
+
             expect(snackBar.open).not.toHaveBeenCalled();
             expect(haptics.success).not.toHaveBeenCalled();
             expect(haptics.error).not.toHaveBeenCalled();
@@ -1575,6 +1604,7 @@ describe('HistoryImportFormComponent', () => {
         [ServiceNames.COROSAPI, '2023-11-29T12:34:56.789Z'],
     ])('uses the same Health boundary as the backend for %s', (provider, expected) => {
         const clock = vi.spyOn(Date, 'now').mockReturnValue(Date.parse('2024-02-29T12:34:56.789Z'));
+
         try {
             component.serviceName = provider;
             expect(component.sleepBackfillStartDate?.toISOString()).toBe(expected);
@@ -1589,7 +1619,7 @@ describe('HistoryImportFormComponent', () => {
         component.userMetaForService = {} as UserServiceMetaInterface;
         component.providerConnected = true;
         component.isPro = true;
-        (component as any).processChanges();
+        component['processChanges']();
         await fixture.whenStable();
         fixture.detectChanges();
 
@@ -1608,7 +1638,7 @@ describe('HistoryImportFormComponent', () => {
         component.userMetaForService = {} as UserServiceMetaInterface;
         component.providerConnected = true;
         component.isPro = true;
-        (component as any).processChanges();
+        component['processChanges']();
         await fixture.whenStable();
         fixture.detectChanges();
 
@@ -1625,7 +1655,7 @@ describe('HistoryImportFormComponent', () => {
         component.userMetaForService = {} as UserServiceMetaInterface;
         component.providerConnected = true;
         component.isPro = true;
-        (component as any).processChanges();
+        component['processChanges']();
         await fixture.whenStable();
         fixture.detectChanges();
 
@@ -1633,7 +1663,7 @@ describe('HistoryImportFormComponent', () => {
         expect(text).toContain('Import Sleep history');
         expect(text).not.toContain('Import Sleep & 24/7 Health history');
         expect(text).not.toContain('available 24/7 Health metrics');
-        const sleepButton = fixture.nativeElement.querySelector('.sleep-backfill-button') as HTMLButtonElement;
+        const sleepButton = requireTestElement(fixture.nativeElement.querySelector('.sleep-backfill-button'), HTMLButtonElement);
         expect(sleepButton.disabled).toBe(false);
     });
 
@@ -1649,12 +1679,12 @@ describe('HistoryImportFormComponent', () => {
         component.userMetaForService = {} as UserServiceMetaInterface;
         component.providerConnected = true;
         component.isPro = true;
-        (component as any).processChanges();
+        component['processChanges']();
         await fixture.whenStable();
         fixture.detectChanges();
 
-        const pendingButton = fixture.nativeElement.querySelector('.sleep-backfill-button') as HTMLButtonElement;
-        const pendingSection = fixture.nativeElement.querySelector('.sleep-backfill-section') as HTMLElement;
+        const pendingButton = requireTestElement(fixture.nativeElement.querySelector('.sleep-backfill-button'), HTMLButtonElement);
+        const pendingSection = requireTestElement(fixture.nativeElement.querySelector('.sleep-backfill-section'), HTMLElement);
         expect(pendingButton.disabled).toBe(true);
         expect(pendingButton.textContent).toContain('Checking Health availability');
         expect(pendingSection.getAttribute('aria-label')).toBe('Checking Suunto import scope');
@@ -1668,7 +1698,7 @@ describe('HistoryImportFormComponent', () => {
         await fixture.whenStable();
         fixture.detectChanges();
 
-        const resolvedButton = fixture.nativeElement.querySelector('.sleep-backfill-button') as HTMLButtonElement;
+        const resolvedButton = requireTestElement(fixture.nativeElement.querySelector('.sleep-backfill-button'), HTMLButtonElement);
         expect(resolvedButton.disabled).toBe(false);
         expect(resolvedButton.textContent).toContain('Import Sleep & 24/7 Health history');
     });
@@ -1681,12 +1711,12 @@ describe('HistoryImportFormComponent', () => {
         component.userMetaForService = {} as UserServiceMetaInterface;
         component.providerConnected = true;
         component.isPro = true;
-        (component as any).processChanges();
+        component['processChanges']();
         await fixture.whenStable();
         fixture.detectChanges();
 
-        const failedButton = fixture.nativeElement.querySelector('.sleep-backfill-button') as HTMLButtonElement;
-        const failedSection = fixture.nativeElement.querySelector('.sleep-backfill-section') as HTMLElement;
+        const failedButton = requireTestElement(fixture.nativeElement.querySelector('.sleep-backfill-button'), HTMLButtonElement);
+        const failedSection = requireTestElement(fixture.nativeElement.querySelector('.sleep-backfill-section'), HTMLElement);
         expect(failedButton.disabled).toBe(true);
         expect(failedButton.textContent).toContain('Health availability unavailable');
         expect(failedButton.textContent).not.toContain('Import Sleep history');
@@ -1710,7 +1740,7 @@ describe('HistoryImportFormComponent', () => {
 
         expect(mockUserService.getSuuntoHealthSyncAvailabilityForCurrentUser).toHaveBeenCalledTimes(2);
         expect(component.healthAvailabilityState()).toBe('unavailable');
-        const retriedButton = fixture.nativeElement.querySelector('.sleep-backfill-button') as HTMLButtonElement;
+        const retriedButton = requireTestElement(fixture.nativeElement.querySelector('.sleep-backfill-button'), HTMLButtonElement);
         expect(retriedButton.disabled).toBe(false);
         expect(retriedButton.textContent).toContain('Import Sleep history');
     });
@@ -1722,7 +1752,7 @@ describe('HistoryImportFormComponent', () => {
         component.providerConnected = true;
         component.missingPermissions = [];
         component.isPro = true;
-        (component as any).processChanges();
+        component['processChanges']();
         await fixture.whenStable();
         fixture.detectChanges();
 
@@ -1736,11 +1766,11 @@ describe('HistoryImportFormComponent', () => {
     it('should render Garmin sleep backfill for newly connected users without activity history meta', async () => {
         await fixture.whenStable();
         component.serviceName = ServiceNames.GarminAPI;
-        component.userMetaForService = undefined as any;
+        component.userMetaForService = undefined;
         component.providerConnected = true;
         component.missingPermissions = [];
         component.isPro = true;
-        (component as any).processChanges();
+        component['processChanges']();
         await fixture.whenStable();
         fixture.detectChanges();
 
@@ -1760,7 +1790,7 @@ describe('HistoryImportFormComponent', () => {
         component.providerConnected = false;
         component.missingPermissions = [];
         component.isPro = true;
-        (component as any).processChanges();
+        component['processChanges']();
         fixture.detectChanges();
 
         expect(fixture.nativeElement.textContent).not.toContain('Import Sleep history');
@@ -1772,7 +1802,7 @@ describe('HistoryImportFormComponent', () => {
         component.userMetaForService = {} as UserServiceMetaInterface;
         component.providerConnected = true;
         component.isPro = true;
-        (component as any).processChanges();
+        component['processChanges']();
         await fixture.whenStable();
         fixture.detectChanges();
 
@@ -1799,14 +1829,14 @@ describe('HistoryImportFormComponent', () => {
         component.userMetaForService = {} as UserServiceMetaInterface;
         component.providerConnected = true;
         component.isPro = true;
-        (component as any).processChanges();
+        component['processChanges']();
         await fixture.whenStable();
         fixture.detectChanges();
 
         const buttons = Array.from(fixture.nativeElement.querySelectorAll('button')) as HTMLButtonElement[];
         const sleepButton = buttons.find(button => button.textContent?.includes('Import Sleep history'));
         expect(sleepButton?.disabled).toBe(true);
-        const timing = fixture.nativeElement.querySelector('[aria-label="Sleep history import timing"]') as HTMLElement;
+        const timing = requireTestElement(fixture.nativeElement.querySelector('[aria-label="Sleep history import timing"]'), HTMLElement);
         expect(timing.textContent).toContain('Last requested: ' + formatDate(lastRequestedAt, 'medium', 'en-US'));
         expect(timing.textContent).toContain('Next available: ' + formatDate(nextAllowedAt, 'medium', 'en-US'));
         expect(timing.textContent).not.toContain('Available now');
@@ -1818,7 +1848,7 @@ describe('HistoryImportFormComponent', () => {
         component.userMetaForService = {} as UserServiceMetaInterface;
         component.providerConnected = true;
         component.isPro = true;
-        (component as any).processChanges();
+        component['processChanges']();
         await fixture.whenStable();
 
         await component.onSleepBackfill({
@@ -1849,7 +1879,7 @@ describe('HistoryImportFormComponent', () => {
         component.userMetaForService = {} as UserServiceMetaInterface;
         component.providerConnected = true;
         component.isPro = true;
-        (component as any).processChanges();
+        component['processChanges']();
         await fixture.whenStable();
 
         await component.onSleepBackfill({
@@ -1870,7 +1900,7 @@ describe('HistoryImportFormComponent', () => {
         component.userMetaForService = {} as UserServiceMetaInterface;
         component.providerConnected = true;
         component.isPro = true;
-        (component as any).processChanges();
+        component['processChanges']();
         await fixture.whenStable();
 
         await component.onSleepBackfill({
@@ -1901,7 +1931,7 @@ describe('HistoryImportFormComponent', () => {
         component.providerConnected = true;
         component.missingPermissions = [];
         component.isPro = true;
-        (component as any).processChanges();
+        component['processChanges']();
         await fixture.whenStable();
 
         await component.onSleepBackfill({
@@ -1933,7 +1963,7 @@ describe('HistoryImportFormComponent', () => {
         component.providerConnected = true;
         component.missingPermissions = [];
         component.isPro = true;
-        (component as any).processChanges();
+        component['processChanges']();
         await fixture.whenStable();
         fixture.detectChanges();
 
@@ -1986,7 +2016,7 @@ describe('HistoryImportFormComponent', () => {
         component.providerConnected = true;
         component.missingPermissions = ['HEALTH_EXPORT'];
         component.isPro = true;
-        (component as any).processChanges();
+        component['processChanges']();
         await fixture.whenStable();
         fixture.detectChanges();
 
@@ -2005,7 +2035,7 @@ describe('HistoryImportFormComponent', () => {
         mockAnalyticsService.logEvent.mockImplementationOnce(() => {
             throw new Error('analytics unavailable');
         });
-        (component as any).processChanges();
+        component['processChanges']();
         await fixture.whenStable();
 
         await component.onSleepBackfill({
@@ -2023,7 +2053,7 @@ describe('HistoryImportFormComponent', () => {
         const limit = 500;
 
         // Inject mock limit since component might import real one but we want to assert logic
-        (component as any).activitiesPerDayLimit = limit;
+        component.activitiesPerDayLimit = limit;
 
         component.userMetaForService = {
             processedActivitiesFromLastHistoryImportCount: limit
@@ -2058,7 +2088,7 @@ describe('HistoryImportFormComponent', () => {
             didLastHistoryImport: 0 // Never imported
         } as any;
 
-        (component as any).processChanges();
+        component['processChanges']();
 
         expect(component.isMissingGarminPermissions).toBe(true);
         expect(component.isAllowedToDoHistoryImport).toBe(true); // Should be true to show the form
@@ -2075,7 +2105,7 @@ describe('HistoryImportFormComponent', () => {
             component.serviceName = ServiceNames.COROSAPI;
             component.userMetaForService = {} as UserServiceMetaInterface; // No previous import
             component.isPro = true;
-            (component as any).processChanges();
+            component['processChanges']();
 
             // Enable form and set valid values
             component.formGroup.enable();
@@ -2100,7 +2130,7 @@ describe('HistoryImportFormComponent', () => {
             component.userMetaForService = {} as UserServiceMetaInterface;
             component.missingPermissions = [];
             component.isPro = true;
-            (component as any).processChanges();
+            component['processChanges']();
             component.formGroup.patchValue({
                 startDate: new Date(2026, 6, 1),
                 endDate: new Date(2026, 6, 2),
@@ -2119,7 +2149,7 @@ describe('HistoryImportFormComponent', () => {
             component.serviceName = ServiceNames.COROSAPI;
             component.userMetaForService = {} as UserServiceMetaInterface;
             component.isPro = true;
-            (component as any).processChanges();
+            component['processChanges']();
 
             // Enable form and set valid values
             component.formGroup.enable();
@@ -2136,6 +2166,7 @@ describe('HistoryImportFormComponent', () => {
                 processedBatches: 2,
                 failedBatches: 0
             };
+
             mockUserService.importServiceHistoryForCurrentUser.mockResolvedValueOnce({
                 result: 'History items added to queue',
                 stats: mockStats
@@ -2159,7 +2190,7 @@ describe('HistoryImportFormComponent', () => {
             component.serviceName = ServiceNames.COROSAPI;
             component.userMetaForService = {} as UserServiceMetaInterface;
             component.isPro = true;
-            (component as any).processChanges();
+            component['processChanges']();
 
             // Enable form and set valid values
             component.formGroup.enable();
@@ -2176,6 +2207,7 @@ describe('HistoryImportFormComponent', () => {
                 processedBatches: 1,
                 failedBatches: 0
             };
+
             mockUserService.importServiceHistoryForCurrentUser.mockResolvedValueOnce({
                 result: 'History items added to queue',
                 stats: mockStats
@@ -2196,7 +2228,7 @@ describe('HistoryImportFormComponent', () => {
             // Valid simple form
             component.serviceName = ServiceNames.GarminAPI;
             component.userMetaForService = {} as UserServiceMetaInterface;
-            (component as any).processChanges();
+            component['processChanges']();
             component.formGroup.enable();
 
             const startDate = new Date();
@@ -2238,7 +2270,7 @@ describe('HistoryImportFormComponent', () => {
             component.userMetaForService = {} as UserServiceMetaInterface;
 
             // Trigger logic
-            (component as any).processChanges();
+            component['processChanges']();
 
             expect(component.minDate).toBeTruthy();
             const expectedMinDate = new Date();
@@ -2256,7 +2288,7 @@ describe('HistoryImportFormComponent', () => {
                 didLastHistoryImport: Date.now() - ((component.garminCooldownDays + 1) * 24 * 60 * 60 * 1000),
             } as UserServiceMetaInterface;
 
-            (component as any).processChanges();
+            component['processChanges']();
 
             const expectedMinDate = new Date();
             expectedMinDate.setHours(0, 0, 0, 0);
@@ -2271,7 +2303,7 @@ describe('HistoryImportFormComponent', () => {
             component.serviceName = ServiceNames.SuuntoApp;
             component.userMetaForService = {} as UserServiceMetaInterface;
             component.isPro = true;
-            (component as any).processChanges();
+            component['processChanges']();
 
             // Enable form and set valid values
             component.formGroup.enable();
@@ -2343,7 +2375,7 @@ describe('HistoryImportFormComponent', () => {
                 component.userMetaForService = {} as UserServiceMetaInterface;
                 component.missingPermissions = [];
                 component.isPro = true;
-                (component as any).processChanges();
+                component['processChanges']();
 
                 component.formGroup.enable();
                 component.formGroup.patchValue({
@@ -2368,7 +2400,7 @@ describe('HistoryImportFormComponent', () => {
             component.userMetaForService = {} as UserServiceMetaInterface;
             component.isPro = true;
 
-            (component as any).processChanges();
+            component['processChanges']();
             fixture.detectChanges();
 
             expect(component.isAllowedToDoHistoryImport).toBe(true);
@@ -2381,16 +2413,16 @@ describe('HistoryImportFormComponent', () => {
             component.userMetaForService = {
                 didLastHistoryImport: Date.now(),
                 processedActivitiesFromLastHistoryImportCount: HISTORY_IMPORT_ACTIVITIES_PER_DAY_LIMIT,
-            } as UserServiceMetaInterface;
+            };
             component.isPro = true;
 
-            (component as any).processChanges();
+            component['processChanges']();
             fixture.detectChanges();
 
             expect(component.isAllowedToDoHistoryImport).toBe(false);
             expect(component.formGroup.disabled).toBe(true);
             expect(fixture.nativeElement.textContent).toContain('500 activities scheduled from the last import.');
-            const timing = fixture.nativeElement.querySelector('[aria-label="Activity history import timing"]') as HTMLElement;
+            const timing = requireTestElement(fixture.nativeElement.querySelector('[aria-label="Activity history import timing"]'), HTMLElement);
             expect(timing.textContent).toContain('Last requested:');
             expect(timing.textContent).toContain('Next available:');
             expect(timing.textContent).not.toContain('Cooldown');
@@ -2402,10 +2434,10 @@ describe('HistoryImportFormComponent', () => {
             component.userMetaForService = {
                 didLastHistoryImport: Date.now() - (2 * 24 * 60 * 60 * 1000),
                 processedActivitiesFromLastHistoryImportCount: HISTORY_IMPORT_ACTIVITIES_PER_DAY_LIMIT,
-            } as UserServiceMetaInterface;
+            };
             component.isPro = true;
 
-            (component as any).processChanges();
+            component['processChanges']();
 
             expect(component.isAllowedToDoHistoryImport).toBe(true);
             expect(component.formGroup.enabled).toBe(true);
@@ -2415,7 +2447,7 @@ describe('HistoryImportFormComponent', () => {
             component.serviceName = ServiceNames.WahooAPI;
             component.userMetaForService = {} as UserServiceMetaInterface;
             component.isPro = true;
-            (component as any).processChanges();
+            component['processChanges']();
             component.formGroup.patchValue({
                 startDate: new Date(),
                 endDate: new Date(),
@@ -2441,6 +2473,7 @@ describe('HistoryImportFormComponent', () => {
     });
     describe('explicit completion notification', () => {
         const target = { installationId: '00000000-0000-4000-8000-000000000001', generation: '00000000-0000-4000-8000-000000000002' };
+
         async function prepare() {
             await fixture.whenStable();
             const push = TestBed.inject(AppPushService);
@@ -2449,8 +2482,10 @@ describe('HistoryImportFormComponent', () => {
             vi.mocked(push.historyNotificationTarget).mockResolvedValue(target);
             component.formGroup.patchValue({ startDate: dayjs().subtract(1, 'day'), endDate: dayjs(), accepted: true });
             fixture.detectChanges();
+
             return push;
         }
+
         it('renders an unchecked opt-in and makes no permission request during initialization', async () => {
             const push = await prepare();
             const option = fixture.debugElement.query(By.css('.history-notification-option mat-checkbox'));

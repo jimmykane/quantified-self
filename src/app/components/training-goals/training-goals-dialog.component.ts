@@ -62,6 +62,7 @@ export class TrainingGoalsDialogComponent {
   private goalId = this.data.goal?.id ?? crypto.randomUUID();
   private initialFields(includeExisting = true): TrainingGoalFields {
     if (includeExisting && this.data.goal) return parseTrainingGoalFields(Object.fromEntries(TRAINING_GOAL_FIELDS.map(key => [key, this.data.goal![key]])));
+
     return { name: '', kind: 'event', lifecycle: 'active', priority: 'normal', startLocalDate: this.data.createDate && this.data.createDate < this.today ? this.data.createDate : this.today,
       targetLocalDate: this.data.createDate ?? this.today, sportScope: 'all', sport: null, objective: '', planId: null, weeklyTarget: null };
   }
@@ -114,6 +115,7 @@ export class TrainingGoalsDialogComponent {
     try {
       const target = this.targetKind();
       const value = this.targetValue() * (target === 'duration' ? 60 : target === 'distance' ? this.distanceUnit === 'miles' ? 1609.344 : 1000 : 1);
+
       return parseTrainingGoalFields({ ...this.fields(), weeklyTarget: this.fields().kind === 'ongoing' && target !== 'manual' ? { kind: target, value } : null });
     } catch { return null; }
   });
@@ -121,7 +123,9 @@ export class TrainingGoalsDialogComponent {
   set<K extends keyof TrainingGoalFields>(key: K, value: TrainingGoalFields[K], haptic = true): void {
     if (this.busy() || this.fields()[key] === value) return;
     this.fields.update(fields => ({ ...fields, [key]: value }));
+
     if (key === 'kind') this.fields.update(fields => ({ ...fields, targetLocalDate: value === 'ongoing' ? null : fields.targetLocalDate ?? fields.startLocalDate }));
+
     if (haptic) this.haptics.selection();
   }
   setDate(key: 'startLocalDate' | 'targetLocalDate', value: Dayjs | null, fromPicker: boolean): void {
@@ -131,6 +135,7 @@ export class TrainingGoalsDialogComponent {
   }
   selectSport(values: string[]): void {
     const choice = values[0] ?? 'all';
+
     if (this.busy() || !this.sportOptions.some(option => option.value === choice) || this.selectedSports()[0] === choice) return;
     const [scope, ...sport] = choice.split(':');
     this.fields.update(fields => ({ ...fields, sportScope: scope as TrainingGoalFields['sportScope'], sport: scope === 'all' ? null : sport.join(':') }));
@@ -150,12 +155,15 @@ export class TrainingGoalsDialogComponent {
   }
   private toInputTarget(target: TrainingGoalFields['weeklyTarget']): number {
     if (!target) return 3;
+
     return target.value / (target.kind === 'duration' ? 60 : target.kind === 'distance' ? this.distanceUnit === 'miles' ? 1609.344 : 1000 : 1);
   }
   async save(): Promise<void> {
     const fields = this.parsed();
+
     if (!fields || this.busy()) return;
     this.busy.set(true); this.ref.disableClose = true; this.error.set('');
+
     try {
       await this.service.save(this.data.uid, this.goalId, fields, this.previous());
       this.haptics.success(); this.editing.set(false);

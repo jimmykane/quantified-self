@@ -42,6 +42,7 @@ describe('MyTracksTripDetectionService', () => {
     warn: vi.fn(),
     error: vi.fn(),
   } as unknown as LoggerService;
+
   const service = new MyTracksTripDetectionService(logger);
 
   beforeEach(() => {
@@ -168,7 +169,7 @@ describe('MyTracksTripDetectionService', () => {
       },
     );
 
-    expect((logger.warn as any).mock.calls).not.toEqual(
+    expect(vi.mocked(logger.warn).mock.calls).not.toEqual(
       expect.arrayContaining([
         [
           '[MyTracksTripDetectionService] Missing destination assignment for timeline point.',

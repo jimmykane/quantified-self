@@ -25,17 +25,21 @@ describe('Suunto Guide lifecycle — synthetic transport', () => {
   const guard = vi.fn(async () => {}); let checkpoint: DeliveryCheckpoint;
   const execute = () => transport.execute(op, checkpoint, guard);
   const recover = () => transport.recover(op, checkpoint, guard);
+
   const next = (patch: Partial<ScheduledWorkoutV1> = {}) => {
     op = { ...op, id: `${op.id}-next`, generation: op.generation + 1, progress: null, workout: { ...op.workout!, ...patch } };
     op.digest = transport.assess(op.workout!, op.destinationKey, op.timeZone, op.strength, op.suuntoWeightUnits, op.suuntoUnitSettings,
       undefined, op.suuntoSwimmingSettings).digest;
   };
+
   beforeEach(() => {
     guard.mockReset(); guard.mockResolvedValue(undefined);
     checkpoint = vi.fn(async () => {}); server = new SuuntoHttpFixture(); transport = new SuuntoGuideTransport(server.request, owner, () => now);
+
     const workout: ScheduledWorkoutV1 = { schemaVersion: 1, id: 'workout', planId: 'plan', title: 'Intervals', localDate: '2026-12-30',
       lifecycle: 'planned', revision: 1, createdAtMs: now, updatedAtMs: now, structure: { version: 1, sport: ActivityTypes.Running,
         nodes: [{ kind: 'step', id: 'work', purpose: 'work', ending: { kind: 'time', seconds: 60 }, targets: [] }] } };
+
     op = { id: 'attempt', kind: 'upsert', deliveryId: 'stable', generation: 1, connectionGeneration: 'generation', destinationKey: 'destination',
       timeZone: 'Europe/Helsinki', workout, artifact: null, progress: null, contentDigest: 'content', digest: transport.assess(workout, 'destination', 'Europe/Helsinki').digest };
   });
@@ -78,6 +82,7 @@ describe('Suunto Guide lifecycle — synthetic transport', () => {
     server.afterHandle = async request => {
       if (request.method === 'GET') { server.afterHandle = null; throw new SuuntoGuideHttpError('retryable', false); }
     };
+
     await expect(execute()).rejects.toMatchObject({ kind: 'retryable' });
     expect(op.artifact?.ids.guide).toBe('guide-1');
     expect(op.progress).toEqual({ version: 1, step: 'create', state: 'started' });
@@ -89,18 +94,22 @@ describe('Suunto Guide lifecycle — synthetic transport', () => {
     const client = server.request;
     transport = new SuuntoGuideTransport(async (request, beforeSend) => {
       const response = await client(request, beforeSend);
+
       if (request.method === 'POST') {
         const remote = server.guides.get('guide-1')!.guide;
+
         if (change === 'missing') server.guides.delete('guide-1');
         else if (change === 'content') remote.name = 'Different guide';
         else if (change === 'owner') remote.owner = 'Other application';
         else if (change === 'externalId') remote.externalId = 'other';
         else remote.localDate = '2026-12-31';
       }
+
       return response;
     }, owner, () => now);
     await expect(execute()).rejects.toMatchObject({ kind: 'uncertain' });
     const recovered = recover();
+
     if (change === 'owner' || change === 'externalId') await expect(recovered).rejects.toMatchObject({ kind: 'uncertain' });
     else expect(await recovered).toEqual({ kind: 'uncertain' });
     await expect(execute()).rejects.toMatchObject({ kind: 'uncertain' });
@@ -109,6 +118,7 @@ describe('Suunto Guide lifecycle — synthetic transport', () => {
   it('requires an exact frozen digest before reading an acknowledged POST 200 ID during recovery', async () => {
     server.createStatus = 200;
     server.afterHandle = async request => { if (request.method === 'GET') throw new SuuntoGuideHttpError('retryable', false); };
+
     await expect(execute()).rejects.toMatchObject({ kind: 'retryable' });
     op.digest = 'unknown';
     const calls = server.calls.length;
@@ -120,8 +130,10 @@ describe('Suunto Guide lifecycle — synthetic transport', () => {
     const client = server.request;
     transport = new SuuntoGuideTransport(async (request, beforeSend) => {
       const response = await client(request, beforeSend);
+
       if (request.method === 'POST') response.body = { ...(response.body as object),
         [field]: field === 'localDate' ? '2026-12-31' : field === 'id' ? '../invalid' : 'invalid' };
+
       return response;
     }, owner, () => now);
     await expect(execute()).rejects.toMatchObject({ kind: 'uncertain' });
@@ -130,6 +142,7 @@ describe('Suunto Guide lifecycle — synthetic transport', () => {
     expect(server.calls.map(request => request.method)).toEqual(['POST']);
     expect(checkpoint).not.toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ state: 'accepted' }));
   });
+
   const strengthOperation = () => {
     op.strength = { version: 1, workoutId: op.workout!.id, revision: 1, exercises: [{ id: 'squat', name: 'Back squat', sets: [
       { id: 'set', ending: { kind: 'repetitions', repetitions: 5 }, externalLoadKg: DataWeight.fromDisplayValue(100, WeightUnits.Pounds).getValue() },
@@ -137,6 +150,7 @@ describe('Suunto Guide lifecycle — synthetic transport', () => {
     op.suuntoWeightUnits = WeightUnits.Pounds;
     next({ structure: projectStrengthWorkoutToV1(op.strength) });
   };
+
   it('fails closed on app-preview metadata mismatches during lost-response recovery', async () => {
     op.suuntoUnitSettings = normalizeUserUnitSettings({ distanceUnits: DistanceUnits.Miles });
     next({ structure: { version: 1, sport: ActivityTypes.Running, nodes: [{ kind: 'step', id: 'work', purpose: 'work',
@@ -144,6 +158,7 @@ describe('Suunto Guide lifecycle — synthetic transport', () => {
     server.afterHandle = async request => { if (request.method === 'POST') {
       server.afterHandle = null; throw new SuuntoGuideHttpError('uncertain', false);
     } };
+
     await expect(execute()).rejects.toMatchObject({ kind: 'uncertain' });
     const guide = [...server.guides.values()][0].guide;
     expect(guide.richText).toContain('mi');
@@ -164,12 +179,15 @@ describe('Suunto Guide lifecycle — synthetic transport', () => {
     server.afterHandle = async request => { if (request.method === 'POST') {
       server.afterHandle = null; throw new SuuntoGuideHttpError('uncertain', false);
     } };
+
     await expect(execute()).rejects.toMatchObject({ kind: 'uncertain' });
     const frozen = structuredClone(op.suuntoSwimmingSettings); const calls = server.calls.length;
     op.suuntoSwimmingSettings = defaultSuuntoSwimmingGuideSettings();
     expect(await recover()).toEqual({ kind: 'uncertain' }); expect(server.calls).toHaveLength(calls);
     op.suuntoSwimmingSettings = frozen;
-    const recovered = await recover(); if (recovered.kind !== 'accepted') throw new Error('Frozen swimming copy not recovered');
+    const recovered = await recover();
+
+    if (recovered.kind !== 'accepted') throw new Error('Frozen swimming copy not recovered');
     op.artifact = recovered.artifact; const id = recovered.artifact!.ids.guide;
     op.suuntoSwimmingSettings = defaultSuuntoSwimmingGuideSettings(); next(); await execute();
     expect(transport.diagnosticMappingVersion(op)).toBe('suunto-guides-v18');
@@ -193,6 +211,7 @@ describe('Suunto Guide lifecycle — synthetic transport', () => {
     server.guides.set('v14-existing', { guide: structuredClone(frozen), pinned: true });
     op.progress = { version: 1, step: 'create', state: 'started' };
     const recovered = await recover();
+
     if (recovered.kind !== 'accepted') throw Error('Frozen v14 acceptance not proved');
     expect(server.calls.every(request => request.method === 'GET')).toBe(true);
     op.artifact = recovered.artifact; next(); await execute();
@@ -220,6 +239,7 @@ describe('Suunto Guide lifecycle — synthetic transport', () => {
     server.guides.set('existing-guide', { guide: structuredClone(frozen), pinned: true });
     op.progress = { version: 1, step: 'create', state: 'started' };
     const recovered = await recover();
+
     if (recovered.kind !== 'accepted') throw Error('Historical acceptance not proved');
     expect(server.calls.every(request => request.method === 'GET')).toBe(true);
     op.artifact = recovered.artifact; next(); await execute();
@@ -248,17 +268,20 @@ describe('Suunto Guide lifecycle — synthetic transport', () => {
     ] } });
     const workout = op.workout!;
     const serializer = version === 16 ? serializeSuuntoRestAlertGuideV16 : serializeSuuntoPreviousLapGuideV17;
+
     const frozen = withSuuntoGuideDescription(serializer(workout.structure, { name: workout.title, owner,
       url: 'https://quantified-self.io/training/plans', localDate: workout.localDate, sourceWorkoutId: workout.id,
       externalId: guideExternalId(op.destinationKey, workout.id), allowDegraded: true },
       op.suuntoSwimmingSettings, op.suuntoUnitSettings).artifact,
       suuntoGuideDescription(workout.structure, workout.title, op.suuntoUnitSettings));
+
     op.digest = hashTrainingScheduleRequestPayload({ mappingVersion: `suunto-guides-v${version}`,
       destination: op.destinationKey, zone: op.timeZone, owner, payload: frozen });
     server.guides.set('frozen-layout', { guide: frozen, pinned: true });
     op.progress = { version: 1, step: 'create', state: 'started' };
     expect(transport.diagnosticMappingVersion(op)).toBe(`suunto-guides-v${version}`);
     const recovered = await recover();
+
     if (recovered.kind !== 'accepted') throw Error('Exact historical acceptance not proved');
     op.artifact = recovered.artifact;
     next(); await execute();
@@ -280,10 +303,12 @@ describe('Suunto Guide lifecycle — synthetic transport', () => {
     server.afterHandle = async request => { if (request.method === 'POST') {
       server.afterHandle = null; throw new SuuntoGuideHttpError('uncertain', false);
     } };
+
     await expect(execute()).rejects.toMatchObject({ kind: 'uncertain' });
     const rest = server.guides.get('guide-1')!.guide.steps[0] as SuuntoGuideFieldsStepV1;
     const alerts = structuredClone(rest.alerts!);
     expect(alerts).toHaveLength(1);
+
     if (change === 'missing') delete rest.alerts;
     else if (change === 'condition') rest.alerts![0].condition.value = 14;
     else if (change === 'countdown') Object.assign(rest.alerts![0].countdown, { type: 'other' });
@@ -298,8 +323,10 @@ describe('Suunto Guide lifecycle — synthetic transport', () => {
   it.each([ActivityTypes.Swimming, ActivityTypes.OpenWaterSwimming].flatMap(sport => [false, true].map(missingBoundaries => ({ sport, missingBoundaries }))))(
     'updates the same v18 $sport Guide when previous-lap readings are selected (missing boundaries=$missingBoundaries)', async ({ sport, missingBoundaries }) => {
     op.suuntoSwimmingSettings = defaultSuuntoSwimmingGuideSettings();
+
     const targets: WorkoutStepV1['targets'] = missingBoundaries ? [{ kind: 'speed', mode: 'absolute', presentation: 'speed',
       minimumMetersPerSecond: 1, maximumMetersPerSecond: 2 }] : [];
+
     const note = missingBoundaries ? { note: 'Relax' } : {};
     next({ structure: { version: 1, sport, nodes: [
       { kind: 'step', id: 'work', purpose: 'work', ending: missingBoundaries ? { kind: 'time', seconds: 40 } : { kind: 'manual' }, targets, ...note },
@@ -308,6 +335,7 @@ describe('Suunto Guide lifecycle — synthetic transport', () => {
     const original = (await execute())!;
     expect(transport.diagnosticMappingVersion(op)).toBe([ActivityTypes.Swimming, ActivityTypes.OpenWaterSwimming].includes(op.workout!.structure.sport) ? 'suunto-guides-v18' : 'suunto-guides-v16');
     const frozen = structuredClone(server.guides.get(original.ids.guide)!.guide);
+
     if (missingBoundaries) expect((frozen.steps[1] as SuuntoGuideFieldsStepV1).createManualLap).toBeUndefined();
     expect(guidePayloadForRecovery(op, owner)).toEqual(frozen);
     op.suuntoSwimmingSettings = { version: 1, workFields: [],
@@ -317,11 +345,13 @@ describe('Suunto Guide lifecycle — synthetic transport', () => {
     server.afterHandle = async request => { if (request.method === 'PUT') {
       server.afterHandle = null; throw new SuuntoGuideHttpError('uncertain', false);
     } };
+
     await expect(execute()).rejects.toMatchObject({ kind: 'uncertain' });
     const current = server.guides.get(original.ids.guide)!.guide;
     const rest = current.steps[1] as SuuntoGuideFieldsStepV1;
     const selected = rest.fields.filter(field => 'windowOffset' in field);
     expect(selected.map(field => field.type)).toEqual(missingBoundaries ? ['pace'] : ['pace', 'duration', 'strokes']);
+
     if (missingBoundaries) expect(rest.createManualLap).toBe(true);
     expect(selected.every(field => 'windowOffset' in field && field.windowOffset === -1)).toBe(true);
     expect(await readGuideArchive(await packageGuide(current))).toEqual(current);
@@ -351,18 +381,22 @@ describe('Suunto Guide lifecycle — synthetic transport', () => {
     server.afterHandle = async request => { if (request.method === 'POST') {
       server.afterHandle = null; throw new SuuntoGuideHttpError('uncertain', false);
     } };
+
     await expect(execute()).rejects.toMatchObject({ kind: 'uncertain' });
     const rest = server.guides.get('guide-1')!.guide.steps[1] as SuuntoGuideFieldsStepV1;
     const original = structuredClone(rest.fields);
+
     // Exercise every new reading; a relative offset is part of the exact sent Guide.
     for (let index = 1; index < rest.fields.length; index++) {
       const field = rest.fields[index] as unknown as Record<string, unknown>;
+
       if (offset === 'missing') delete field.windowOffset;
       else field.windowOffset = offset;
       expect(await recover()).toEqual({ kind: 'uncertain' });
       await expect(execute()).rejects.toMatchObject({ kind: 'uncertain' });
       rest.fields = structuredClone(original);
     }
+
     expect(await recover()).toMatchObject({ kind: 'accepted' });
     expect(server.calls.filter(request => request.method === 'POST')).toHaveLength(1);
     expect(server.calls.some(request => ['PUT', 'DELETE'].includes(request.method))).toBe(false);
@@ -392,6 +426,7 @@ describe('Suunto Guide lifecycle — synthetic transport', () => {
     op.artifact = null; op.progress = { version: 1, step: 'create', state: 'started' };
     const recovered = await recover();
     expect(recovered).toMatchObject({ kind: 'accepted', artifact: { ids: { guide: 'legacy-strength' } } });
+
     if (recovered.kind !== 'accepted') throw new Error('Legacy strength was not recovered');
     op.artifact = recovered.artifact;
     expect(server.calls.every(request => request.method === 'GET')).toBe(true);
@@ -419,6 +454,7 @@ describe('Suunto Guide lifecycle — synthetic transport', () => {
     const prior = { ...op, digest: assessSuuntoGuideV11ForRecovery(op.workout!, op.destinationKey, op.timeZone, owner).digest };
     expect(guideMapping(op.workout!, op.destinationKey, owner).artifact.steps).toEqual(guidePayloadForRecovery(prior, owner)!.steps);
     expect(transport.assess(op.workout!, op.destinationKey, op.timeZone, undefined, WeightUnits.Pounds)).toEqual(current);
+
     for (const step of [
       { kind: 'step', id: 'manual', purpose: 'warmup', ending: { kind: 'manual' }, targets: [], note: 'Stay relaxed' },
       { kind: 'step', id: 'timed', purpose: 'work', ending: { kind: 'time', seconds: 90 }, targets: [] },
@@ -428,6 +464,7 @@ describe('Suunto Guide lifecycle — synthetic transport', () => {
       const oldOperation = { ...op, digest: assessSuuntoGuideV7ForRecovery(op.workout!, op.destinationKey, op.timeZone, owner).digest };
       expect(guideMapping(op.workout!, op.destinationKey, owner).artifact.steps).toEqual(guidePayloadForRecovery(oldOperation, owner)!.steps);
     }
+
     expect(server.calls).toHaveLength(0);
   });
   it.each([ActivityTypes.Running, ActivityTypes.Cycling, ActivityTypes.Rowing])(
@@ -442,6 +479,7 @@ describe('Suunto Guide lifecycle — synthetic transport', () => {
     server.guides.set('legacy-manual', { guide: old, pinned: true });
     op.progress = { version: 1, step: 'create', state: 'started' };
     const recovered = await recover();
+
     if (recovered.kind !== 'accepted') throw new Error('Historical manual copy not recovered');
     expect(server.calls.every(request => request.method === 'GET')).toBe(true);
     op.artifact = recovered.artifact;
@@ -475,6 +513,7 @@ describe('Suunto Guide lifecycle — synthetic transport', () => {
     server.guides.set('legacy-rest', { guide: old, pinned: true });
     op.progress = { version: 1, step: 'create', state: 'started' };
     const recovered = await recover();
+
     if (recovered.kind !== 'accepted') throw new Error('Historical Rest copy not recovered');
     expect(server.calls.every(request => request.method === 'GET')).toBe(true);
     op.artifact = recovered.artifact;
@@ -484,6 +523,7 @@ describe('Suunto Guide lifecycle — synthetic transport', () => {
     expect(current.pinned).toBe(true);
     expect(current.guide.externalId).toBe(old.externalId);
     expect(current.guide.richText).toContain('Repeat 3 times');
+
     if ([ActivityTypes.Swimming, ActivityTypes.OpenWaterSwimming].includes(sport)) {
       expect(current.guide.steps[1]).toMatchObject({ title: 'Rest 1/3', fields: expect.arrayContaining([
         { type: 'stepDurationCountdown', title: 'Rest rem', value: 15 },
@@ -517,6 +557,7 @@ describe('Suunto Guide lifecycle — synthetic transport', () => {
     op.progress = { version: 1, step: 'create', state: 'started' };
     const recovered = await recover();
     expect(recovered).toMatchObject({ kind: 'accepted', artifact: { ids: { guide: 'legacy-pool-v7' } } });
+
     if (recovered.kind !== 'accepted') throw new Error('Legacy identity was not recovered');
     op.artifact = recovered.artifact;
     expect(server.calls.every(request => request.method === 'GET')).toBe(true);
@@ -556,6 +597,7 @@ describe('Suunto Guide lifecycle — synthetic transport', () => {
     server.guides.set('prior-swim', { guide: oldGuide, pinned: true });
     op.progress = { version: 1, step: 'create', state: 'started' };
     const recovered = await recover();
+
     if (recovered.kind !== 'accepted') throw new Error('Historical swim copy not recovered');
     op.artifact = recovered.artifact;
     expect(server.calls.every(request => request.method === 'GET')).toBe(true);
@@ -566,12 +608,15 @@ describe('Suunto Guide lifecycle — synthetic transport', () => {
     const readback = await readGuideArchive(await packageGuide(current.guide));
     expect(readback).toEqual(current.guide);
     const steps = current.guide.steps.flatMap(step => step.type === 'repeat' ? step.steps : [step]);
+
     for (const step of steps.filter(step => step.title === 'Work')) expect(step.notification?.text).toBe('Swim now. Press Lap to finish this interval.');
+
     for (const step of steps.filter(step => step.title === 'Rest')) {
       expect(step.notification).toBeUndefined(); // No generated popup outlasting this short Rest.
       expect(step.fields).toContainEqual({ type: 'text', value: expect.stringMatching(/^Interval \d+\/10$/) });
       expect(step.fields.some(field => field.type === 'distance' && field.window === 'workout')).toBe(false);
     }
+
     next(); await execute();
     expect(server.guides.size).toBe(1);
     expect(server.calls.filter(request => request.method === 'POST')).toHaveLength(0);
@@ -586,6 +631,7 @@ describe('Suunto Guide lifecycle — synthetic transport', () => {
     op.progress = { version: 1, step: 'create', state: 'started' };
     const recovered = await recover();
     expect(recovered).toMatchObject({ kind: 'accepted', artifact: { ids: { guide: 'legacy-pool' } } });
+
     if (recovered.kind !== 'accepted') throw new Error('Legacy identity was not recovered');
     op.artifact = recovered.artifact;
     expect(server.calls.every(request => request.method === 'GET')).toBe(true);
@@ -652,10 +698,12 @@ describe('Suunto Guide lifecycle — synthetic transport', () => {
     expect(guideExternalId('a', 'w', 0)).toBe(guideExternalId('a', 'w'));
     expect(guideExternalId('a', 'w', 1)).not.toBe(guideExternalId('a', 'w'));
     expect(guideExternalId('a', 'w', 2)).not.toBe(guideExternalId('a', 'w', 1));
+
     for (const generation of [-1, 0.5, 9, NaN]) expect(() => guideExternalId('a', 'w', generation)).toThrow();
   });
   it('recovers accepted create after a lost response without another POST', async () => {
     server.afterHandle = async req => { if (req.method === 'POST') { server.afterHandle = null; throw new SuuntoGuideHttpError('uncertain', false); } };
+
     await expect(execute()).rejects.toMatchObject({ kind: 'uncertain' });
     expect(op.progress).toMatchObject({ step: 'create', state: 'started' });
     expect(await recover()).toMatchObject({ kind: 'accepted' });
@@ -673,6 +721,7 @@ describe('Suunto Guide lifecycle — synthetic transport', () => {
       server.afterHandle = async request => {
         if (request.method === 'POST') { server.afterHandle = null; throw new SuuntoGuideHttpError('uncertain', false); }
       };
+
       await expect(execute()).rejects.toMatchObject({ kind: 'uncertain' });
       expect(await recover()).toMatchObject({ kind: 'accepted', artifact: { ids: { externalId: payload.externalId } } });
       expect(server.calls.filter(request => request.method === 'POST')).toHaveLength(1);
@@ -698,6 +747,7 @@ describe('Suunto Guide lifecycle — synthetic transport', () => {
     const sent = guideMapping(op.workout!, op.destinationKey, owner).artifact;
     const digest = op.digest;
     server.afterHandle = async req => { if (req.method === 'POST') { server.afterHandle = null; throw new SuuntoGuideHttpError('uncertain', false); } };
+
     await expect(execute()).rejects.toMatchObject({ kind: 'uncertain' });
     const result = await recover(); expect(result).toMatchObject({ kind: 'accepted' });
     expect(op.digest).toBe(digest);
@@ -744,6 +794,7 @@ describe('Suunto Guide lifecycle — synthetic transport', () => {
   });
   it('recovers accepted create after checkpoint persistence fails', async () => {
     checkpoint = async (_artifact, progress) => { if (progress?.state === 'accepted') throw new Error('persistence'); };
+
     await expect(execute()).rejects.toThrow('persistence'); checkpoint = vi.fn();
     expect(await recover()).toMatchObject({ kind: 'accepted' }); expect(server.guides.size).toBe(1);
   });
@@ -762,6 +813,7 @@ describe('Suunto Guide lifecycle — synthetic transport', () => {
   });
   it('resumes discovery across bounded pages without authorizing another create', async () => {
     const guide = guideMapping(op.workout!, op.destinationKey, owner).artifact;
+
     for (let i = 0; i < 155; i++) server.guides.set(`unrelated-${i}`, { guide: { ...guide, externalId: `unrelated-${i}` }, pinned: false });
     server.guides.set('recovered', { guide, pinned: false });
     op.progress = { version: 1, step: 'create', state: 'started' };
@@ -779,8 +831,10 @@ describe('Suunto Guide lifecycle — synthetic transport', () => {
     const client = server.request;
     transport = new SuuntoGuideTransport(async (request, beforeSend) => {
       const response = await client(request, beforeSend);
+
       if (request.path.startsWith('/v2/guides/items?')) (response.body as unknown[]).unshift({ id: 'unrelated', owner,
         username: 'fixture-account', pinned: false, localDate: null, externalId: null });
+
       return response;
     }, owner, () => now);
     expect(await recover()).toMatchObject({ kind: 'accepted' });
@@ -788,6 +842,7 @@ describe('Suunto Guide lifecycle — synthetic transport', () => {
   it('recovers a lost PUT acknowledgement without replacing the Guide', async () => {
     await execute(); next({ title: 'Edited' });
     server.afterHandle = async req => { if (req.method === 'PUT') { server.afterHandle = null; throw new SuuntoGuideHttpError('uncertain', false); } };
+
     await expect(execute()).rejects.toThrow(); expect(await recover()).toMatchObject({ kind: 'accepted' });
     expect(server.calls.filter(req => req.method === 'POST')).toHaveLength(1);
     expect(server.calls.filter(req => req.method === 'PUT')).toHaveLength(1);
@@ -796,6 +851,7 @@ describe('Suunto Guide lifecycle — synthetic transport', () => {
     const original = (await execute())!; server.guides.get(original.ids.guide)!.pinned = true;
     next({ localDate: '2027-01-02', title: 'Rescheduled' });
     server.afterHandle = async req => { if (req.method === 'PUT') { server.afterHandle = null; throw new SuuntoGuideHttpError('uncertain', false); } };
+
     await expect(execute()).rejects.toMatchObject({ kind: 'uncertain' });
     expect(await recover()).toEqual({ kind: 'accepted', artifact: { ...original, localDate: '2027-01-02' } });
     expect(server.guides.get(original.ids.guide)!.pinned).toBe(true);
@@ -805,6 +861,7 @@ describe('Suunto Guide lifecycle — synthetic transport', () => {
   it('does not claim a lost DELETE completed from an ambiguous 404', async () => {
     await execute(); op = { ...op, kind: 'remove', workout: null, progress: null };
     server.afterHandle = async req => { if (req.method === 'DELETE') { server.afterHandle = null; throw new SuuntoGuideHttpError('uncertain', false); } };
+
     await expect(execute()).rejects.toThrow(); expect(await recover()).toEqual({ kind: 'uncertain' });
   });
   it.each(['2026-12-28', '2027-01-05'])('does not send outside the saved-zone window: %s', async localDate => {

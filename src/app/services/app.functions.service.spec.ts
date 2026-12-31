@@ -18,6 +18,7 @@ const mocks = vi.hoisted(() => {
     let localhost = false;
     let useFunctionsEmulator = false;
     let androidBeta = false;
+
     return {
         callableSpy,
         httpsCallableMock,
@@ -98,6 +99,7 @@ describe('AppFunctionsService', () => {
     let auth: { currentUser: { uid: string } | null };
     let appCheckReadinessMock: Pick<AppCheckReadinessService, 'ensureReady' | 'isConfigured'>;
     let loggerMock: { getUser: ReturnType<typeof vi.fn>; captureMessage: ReturnType<typeof vi.fn> };
+
     let diagnostics: { authRevision: number; beginOperation: ReturnType<typeof vi.fn>; reportOperationBlocked: ReturnType<typeof vi.fn>;
         reportOperationSucceeded: ReturnType<typeof vi.fn> };
 
@@ -115,6 +117,7 @@ describe('AppFunctionsService', () => {
         TestBed.configureTestingModule({
             providers
         });
+
         return TestBed.inject(AppFunctionsService);
     }
 
@@ -158,13 +161,16 @@ describe('AppFunctionsService', () => {
         'reports only the fixed %s failure stage without changing rejection or retry behavior', async stage => {
             const failure = { code: 'functions/internal', message: 'private payload', details: { token: 'private-token' } };
             const appCheckRejection = { code: 'functions/failed-precondition', message: 'App Check verification failed.' };
+
             if (stage === 'app_check_readiness') mocks.ensureReadyMock.mockRejectedValueOnce(failure);
             else if (stage === 'callable') mocks.callableSpy.mockRejectedValueOnce(failure);
             else {
                 mocks.callableSpy.mockRejectedValueOnce(appCheckRejection);
+
                 if (stage === 'app_check_refresh') mocks.ensureReadyMock.mockResolvedValueOnce(undefined).mockRejectedValueOnce(failure);
                 else mocks.callableSpy.mockRejectedValueOnce(failure);
             }
+
             const onFailure = vi.fn();
             await expect(service.call('defaultRegionFunc' as any, { private: 'request' }, { canExecute: () => true, onFailure })).rejects.toBe(failure);
             expect(onFailure).toHaveBeenCalledExactlyOnceWith(stage);
@@ -244,9 +250,12 @@ describe('AppFunctionsService', () => {
         it.each(['sign-out', 'account switch', 'caller cancellation'])('stops before a delayed retry after %s', async change => {
             mocks.callableSpy.mockRejectedValueOnce({ code: 'functions/internal' });
             let current = true;
+
             const result = expect(service.call('ensureDerivedMetrics', undefined, { canExecute: () => current }))
                 .rejects.toThrow('Operation cancelled');
+
             await vi.advanceTimersByTimeAsync(0);
+
             if (change === 'sign-out') auth.currentUser = null;
             else if (change === 'account switch') auth.currentUser = { uid: 'account-b' };
             else current = false;
@@ -394,6 +403,7 @@ describe('AppFunctionsService', () => {
     it('keeps the starting Auth generation for asynchronous operation outcomes', async () => {
         mocks.callableSpy.mockImplementationOnce(async () => {
             diagnostics.authRevision = 2;
+
             return { data: 'success' };
         });
         await service.call('defaultRegionFunc' as never);
@@ -411,9 +421,11 @@ describe('AppFunctionsService', () => {
         const failure = { code: 'appCheck/recaptcha-error' };
         mocks.ensureReadyMock.mockRejectedValueOnce(failure);
         await expect(service.call('defaultRegionFunc' as never)).rejects.toBe(failure);
+
         const outcomes = () => loggerMock.captureMessage.mock.calls
             .filter(call => call[0] === 'App Check verification outcome')
             .map(call => call[1].contexts.appCheck.outcome);
+
         expect(outcomes()).toEqual(['operation-blocked']);
 
         finishOlder({ data: 'older' });
@@ -435,8 +447,14 @@ describe('AppFunctionsService', () => {
 
     it('contains exceptions from the outcome-only cancellation check without changing a successful response', async () => {
         let responseReturned = false;
-        mocks.callableSpy.mockImplementationOnce(async () => { responseReturned = true; return { data: 'success' }; });
-        const canExecute = () => { if (responseReturned) throw new Error('view destroyed'); return true; };
+        mocks.callableSpy.mockImplementationOnce(async () => { responseReturned = true;
+
+            return { data: 'success' }; });
+
+        const canExecute = () => { if (responseReturned) throw new Error('view destroyed');
+
+            return true; };
+
         await expect(service.call('defaultRegionFunc' as never, undefined, { canExecute })).resolves.toEqual({ data: 'success' });
         expect(mocks.callableSpy).toHaveBeenCalledTimes(1);
         expect(diagnostics.reportOperationSucceeded).not.toHaveBeenCalled();
@@ -481,6 +499,7 @@ describe('AppFunctionsService', () => {
 
     it.each([false, true])('rechecks local cancellation after App Check (retry: %s)', async retry => {
         let current = true;
+
         if (retry) mocks.callableSpy.mockRejectedValueOnce({
             code: 'functions/failed-precondition', message: 'App Check verification failed.',
         });
@@ -490,6 +509,7 @@ describe('AppFunctionsService', () => {
         await expect(service.call('defaultRegionFunc' as any, { value: 1 }, { canExecute: () => current }))
             .rejects.toThrow('Operation cancelled');
         expect(mocks.callableSpy).toHaveBeenCalledTimes(retry ? 1 : 0);
+
         if (retry) expect(mocks.callableSpy).toHaveBeenCalledWith({ value: 1 });
     });
 
@@ -556,6 +576,7 @@ describe('AppFunctionsService', () => {
         // Backoff timing and cancellation are exercised above; keep this suite focused on redaction/budgets.
         beforeEach(() => vi.spyOn(service as unknown as { waitForDerivedMetricsRetry(attempt: number): Promise<void> },
             'waitForDerivedMetricsRetry').mockResolvedValue(undefined));
+
         const appCheckRejection = {
             code: 'functions/failed-precondition',
             message: 'App Check verification failed. private-details',
@@ -588,10 +609,12 @@ describe('AppFunctionsService', () => {
 
         it.each([false, true])('identifies token acquisition failures (forced refresh: %s)', async refresh => {
             const failure = { code: 'appCheck/recaptcha-error', message: 'private-provider-message' };
+
             if (refresh) {
                 mocks.callableSpy.mockRejectedValueOnce(appCheckRejection);
                 mocks.ensureReadyMock.mockResolvedValueOnce(undefined);
             }
+
             mocks.ensureReadyMock.mockRejectedValueOnce(failure);
 
             await expect(service.call('ensureDerivedMetrics')).rejects.toBe(failure);
@@ -654,16 +677,19 @@ describe('AppFunctionsService', () => {
                 mocks.callableSpy.mockRejectedValue({ code });
                 await expect(service.call('ensureDerivedMetrics')).rejects.toEqual({ code });
             }
+
             expect(loggerMock.captureMessage).toHaveBeenCalledTimes(3);
             expect(service['reportedEnsureFailures'].size).toBe(3);
         });
 
         it('bounds diagnostic memory across account switches', async () => {
             mocks.callableSpy.mockRejectedValue({ code: 'functions/internal' });
+
             for (let index = 0; index < 70; index++) {
                 loggerMock.getUser.mockReturnValue({ id: `account-${index}` });
                 await expect(service.call('ensureDerivedMetrics')).rejects.toMatchObject({ code: 'functions/internal' });
             }
+
             expect(service['reportedEnsureFailures'].size).toBe(64);
         });
 
@@ -688,6 +714,7 @@ describe('AppFunctionsService', () => {
 
         it.each([false, true])('does not report a local cancellation after readiness (recovery: %s)', async recovery => {
             let current = true;
+
             if (recovery) mocks.callableSpy.mockRejectedValueOnce(appCheckRejection);
             mocks.ensureReadyMock.mockImplementation(async refresh => {
                 if (!recovery || refresh) current = false;

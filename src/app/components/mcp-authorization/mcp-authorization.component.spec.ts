@@ -11,15 +11,18 @@ import { AppHapticsService } from '../../services/app.haptics.service';
 import { McpAuthorizationComponent } from './mcp-authorization.component';
 import { AppAuthService } from '../../authentication/app.auth.service';
 import { AppUserService, type AppUserProfileReadState } from '../../services/app.user.service';
+import { requireTestElement } from '../../test-support/dom-elements';
 
 describe('McpAuthorizationComponent', () => {
   const assign = vi.fn();
   const haptics = { selection: vi.fn() };
   const navigate = vi.fn().mockResolvedValue(true);
   const profile = signal<AppUserProfileReadState>({ status: 'ready', uid: 'test-user', profileExists: true });
+
   const functions = {
     call: vi.fn(),
   };
+
   const windowRef = {
     location: { assign },
     navigator: { userAgent: 'Mozilla/5.0 (X11; Linux x86_64)' },
@@ -53,6 +56,7 @@ describe('McpAuthorizationComponent', () => {
           },
         });
       }
+
       return Promise.resolve({
         data: { redirectUri: 'https://client.example/oauth/callback?code=code-1' },
       });
@@ -93,6 +97,7 @@ describe('McpAuthorizationComponent', () => {
 
     const setup = Array.from<HTMLButtonElement>(fixture.nativeElement.querySelectorAll('button'))
       .find(button => button.textContent?.includes('Complete account setup'))!;
+
     setup.click(); await fixture.whenStable();
     expect(navigate).toHaveBeenCalledWith(['/onboarding'], {
       queryParams: { returnUrl: '/mcp/authorize', request_id: 'request-1' },
@@ -123,8 +128,10 @@ describe('McpAuthorizationComponent', () => {
     const fixture = TestBed.createComponent(McpAuthorizationComponent);
     fixture.detectChanges(); await fixture.whenStable(); fixture.detectChanges();
     const component = fixture.componentInstance;
+
     const allow = Array.from<HTMLButtonElement>(fixture.nativeElement.querySelectorAll('button'))
       .find(button => button.textContent?.includes('Allow selected access'))!;
+
     expect(allow.disabled).toBe(true);
     await component.approve();
     await component.completeAccountSetup();
@@ -426,8 +433,10 @@ describe('McpAuthorizationComponent', () => {
     expect(component.selectedScopes()).toEqual([
       'timeline-notes:read', 'health:read', 'activity-details:read', 'activity-descriptions:read',
     ]);
+
     const notesCheckbox = Array.from(fixture.nativeElement.querySelectorAll('mat-checkbox') as NodeListOf<HTMLElement>)
       .find(checkbox => checkbox.textContent?.includes('Timeline notes'))!;
+
     notesCheckbox.querySelector<HTMLInputElement>('input')!.click();
     fixture.detectChanges();
     expect(component.selectedScopes()).toEqual([
@@ -461,9 +470,10 @@ describe('McpAuthorizationComponent', () => {
     await fixture.whenStable();
     fixture.detectChanges();
 
-    const actions = fixture.nativeElement.querySelector(
+    const actions = requireTestElement(fixture.nativeElement.querySelector(
       '.mcp-authorization__actions',
-    ) as HTMLElement;
+    ), HTMLElement);
+
     const buttons = Array.from(actions.querySelectorAll('button'));
 
     expect(actions).toBeTruthy();

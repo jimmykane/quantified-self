@@ -6,13 +6,16 @@ import { beforeReparseScan, observeReparseQueue, REPARSE_PROBE_LIMIT, type Repar
 
 describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('reparse monitoring / real bounded read-only observation', { timeout: 30_000 }, () => {
   const host = process.env.FIRESTORE_EMULATOR_HOST;
+
   if (host && !/^(127\.0\.0\.1|localhost):\d+$/.test(host)) throw new Error('Loopback emulator required');
   let db: Firestore;
   const now = Date.now(); const hour = 3_600_000;
   const owner = 'PRIVATE_OWNER';
   const ts = (n: number) => Timestamp.fromMillis(n);
+
   const profile: ReparseProbeProfile = { collection: 'sportsLibReparseJobs', target: '99.0.0',
     terminal: message => message === 'PRIVATE_TERMINAL', hasSource: data => !!data.originalFile?.path };
+
   const observations = () => vi.mocked(logger.info).mock.calls.filter(([message]) => message === '[Reparse]').map(([, data]) => data);
   const sample = (tier = 'normal') => observations().find(data => data.tier === tier);
   beforeEach(async () => {
@@ -21,6 +24,7 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('reparse monitoring / real
     await db.doc(`users/${owner}`).set({ private: 'PRIVATE_PROFILE' });
   });
   afterEach(async () => { vi.restoreAllMocks(); await db.terminate(); });
+
   async function seed(id: string, patch: Record<string, unknown> = {}, route = false) {
     const parent = `users/${owner}/${route ? 'routes' : 'events'}/${id}`;
     await db.doc(parent).set({ originalFile: { path: 'PRIVATE_SOURCE' }, athleteData: 'PRIVATE_PAYLOAD' });
@@ -28,8 +32,10 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('reparse monitoring / real
     await ref.set({ uid: owner, ...(route ? { routeId: id, routePath: parent } : { eventId: id, eventPath: parent, processingTier: 'normal' }),
       targetSportsLibVersion: profile.target, status: 'pending', attemptCount: 0,
       enqueuedAt: ts(now - 8 * hour), updatedAt: ts(now - 8 * hour), lastError: 'PRIVATE_ERROR', payload: 'PRIVATE_PAYLOAD', ...patch });
+
     return ref;
   }
+
   it('emits genuine idle samples in all three tiers without an inactive-batch stall', async () => {
     const query = vi.spyOn(Query.prototype, 'get'); const validation = vi.spyOn(Transaction.prototype, 'getAll');
     await observeReparseQueue(db, profile, now);
@@ -37,6 +43,7 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('reparse monitoring / real
     expect(query).toHaveBeenCalledTimes(2);
     expect(validation).not.toHaveBeenCalled();
     expect(observations()).toHaveLength(3);
+
     for (const tier of ['normal', 'heavy', 'route']) expect(sample(tier)).toMatchObject({ pendingSample: 0, unknownSample: 0, truncated: false, stalled: false });
   });
   it.each(['normal', 'route'] as const)('finishes the bounded %s observation before discovery starts without writing jobs', async tier => {
@@ -46,11 +53,13 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('reparse monitoring / real
     const before = await ref.get();
     const query = vi.spyOn(Query.prototype, 'get');
     const writes = vi.spyOn(Transaction.prototype, 'set');
+
     const operation = vi.fn(async () => {
       expect(sample(tier)).toMatchObject({ pendingSample: 1, unknownSample: 0, stalled: true });
       expect(query).toHaveBeenCalledTimes(2);
       expect((await ref.get()).updateTime!.isEqual(before.updateTime!)).toBe(true);
     });
+
     await beforeReparseScan(operation, () => observeReparseQueue(db, p, now),
       route ? ['route'] : ['normal', 'heavy'], route ? '2026-10-19T13:06:02Z' : '2026-10-19T13:00:01Z');
     expect(operation).toHaveBeenCalledOnce();
@@ -127,7 +136,9 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('reparse monitoring / real
     const get = Query.prototype.get;
     vi.spyOn(Query.prototype, 'get').mockImplementation(async function (this: Query) {
       const snapshot = await get.call(this);
+
       if (snapshot.docs.some(doc => doc.ref.path === ref.path)) await ref.update({ status: 'completed' });
+
       return snapshot;
     });
     vi.clearAllMocks(); await observeReparseQueue(db, profile, now);
@@ -144,6 +155,7 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('reparse monitoring / real
     const query = vi.spyOn(Query.prototype, 'limitToLast');
     await observeReparseQueue(db, profile, now);
     expect(query).toHaveBeenCalledExactlyOnceWith(REPARSE_PROBE_LIMIT + 1);
+
     for (const tier of ['normal', 'heavy']) {
       expect(sample(tier)).toMatchObject({ truncated: true, stalled: false });
       expect(sample(tier)).not.toHaveProperty('pendingSample');

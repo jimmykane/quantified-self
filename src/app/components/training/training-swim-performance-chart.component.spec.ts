@@ -74,7 +74,7 @@ describe('TrainingSwimPerformanceChartComponent', () => {
 
   it('uses compact weekly markers on mobile only', async () => {
     const originalMatchMedia = window.matchMedia;
-    window.matchMedia = vi.fn().mockReturnValue({ matches: true }) as unknown as typeof window.matchMedia;
+    window.matchMedia = vi.fn().mockReturnValue({ matches: true });
 
     try {
       const component = createComponent();
@@ -101,11 +101,14 @@ describe('TrainingSwimPerformanceChartComponent', () => {
     component.unitSettings = getDefaultUserUnitSettings();
     component.chartDiv = new ElementRef(document.createElement('div'));
     await refresh(component);
+
     const tooltip = () => {
       const option = component['buildOption']();
       const formatter = (option.tooltip as { formatter: (params: Array<{ data: [number, number] }>) => string }).formatter;
+
       return formatter([{ data: [Date.UTC(2026, 6, 6), 100] }]);
     };
+
     expect(tooltip()).toContain('457.2 m');
     expect(tooltip()).toContain('1.829 m');
     expect(component.view.swolfContextText).toBe('Freestyle · 22.86 m pool');

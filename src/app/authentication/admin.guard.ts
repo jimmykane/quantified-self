@@ -17,15 +17,19 @@ class AdminPermissionsService {
     async canActivate(): Promise<boolean> {
         try {
             const isAdmin = await this.userService.isAdmin();
+
             if (isAdmin) {
                 return true;
             }
+
             this.logger.warn('[AdminGuard] Access denied. User is not an admin. Redirecting to /dashboard');
             this.router.navigate(['/dashboard']);
+
             return false;
         } catch (error) {
             this.logger.error('[AdminGuard] Error checking admin status', error);
             this.router.navigate(['/dashboard']);
+
             return false;
         }
     }

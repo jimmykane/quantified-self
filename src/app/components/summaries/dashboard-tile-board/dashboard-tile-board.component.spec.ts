@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { DashboardTileBoardComponent } from './dashboard-tile-board.component';
 import { CoalescedFrameTask } from '../../../helpers/coalesced-frame-task';
+import { requireTestElement } from '../../../test-support/dom-elements';
 
 describe('DashboardTileBoardComponent', () => {
   let fixture: ComponentFixture<DashboardTileBoardComponent>;
@@ -25,7 +26,7 @@ describe('DashboardTileBoardComponent', () => {
 
     fixture.detectChanges();
 
-    const host = fixture.nativeElement as HTMLElement;
+    const host = requireTestElement(fixture.nativeElement, HTMLElement);
     expect(host.classList.contains('qs-glass-card-panel')).toBe(true);
     expect(host.style.getPropertyValue('--dashboard-tile-board-cols')).toBe('3');
     expect(host.style.getPropertyValue('--dashboard-tile-board-row-height')).toBe('180px');
@@ -40,7 +41,7 @@ describe('DashboardTileBoardComponent', () => {
 
     fixture.detectChanges();
 
-    const host = fixture.nativeElement as HTMLElement;
+    const host = requireTestElement(fixture.nativeElement, HTMLElement);
     expect(host.style.getPropertyValue('--dashboard-tile-board-cols')).toBe('1');
     expect(host.style.getPropertyValue('--dashboard-tile-board-row-height')).toBe('150px');
     expect(host.style.getPropertyValue('--dashboard-tile-cell-inline-divider')).toBe('0');
@@ -53,6 +54,7 @@ describe('DashboardTileBoardComponent', () => {
     vi.stubGlobal('MutationObserver', class { observe = vi.fn(); disconnect = disconnectMutations; });
     const remove = vi.spyOn(window, 'removeEventListener');
     const add = vi.spyOn(window, 'addEventListener');
+
     try {
       await createBoardFixture();
       fixture.detectChanges();
@@ -74,6 +76,7 @@ describe('DashboardTileBoardComponent', () => {
     const add = vi.spyOn(window, 'addEventListener');
     const remove = vi.spyOn(window, 'removeEventListener');
     const request = vi.spyOn(CoalescedFrameTask.prototype, 'request').mockImplementation(() => {});
+
     try {
       await createBoardFixture();
       fixture.detectChanges();
@@ -95,15 +98,17 @@ describe('DashboardTileBoardComponent', () => {
 
   it('ignores tooltips but observes summaries and plots disappearing or returning without a resize', async () => {
     const request = vi.spyOn(CoalescedFrameTask.prototype, 'request').mockImplementation(() => {});
+
     try {
       await createBoardFixture();
       fixture.detectChanges();
       await fixture.whenStable();
-      const host = fixture.nativeElement as HTMLElement;
+      const host = requireTestElement(fixture.nativeElement, HTMLElement);
       host.innerHTML = '<header>Source</header><div data-dashboard-chart-plot><div>Tooltip</div></div>';
       await Promise.resolve();
       request.mockClear();
       const tooltip = host.querySelector('[data-dashboard-chart-plot] div')!;
+
       for (let i = 0; i < 60; i++) tooltip.textContent = `Reading ${i}`;
       await Promise.resolve();
       expect(request).not.toHaveBeenCalled();
@@ -130,10 +135,12 @@ describe('DashboardTileBoardComponent', () => {
       resolve(process.cwd(), 'src/app/components/summaries/dashboard-tile-board/dashboard-tile-board.component.css'),
       'utf8',
     );
+
     const ownerStyles = readFileSync(
       resolve(process.cwd(), 'src/app/components/summaries/summaries.component.css'),
       'utf8',
     );
+
     const calendarStyles = readFileSync(
       resolve(process.cwd(), 'src/app/components/calendar/activity-calendar-tile/activity-calendar-tile.component.scss'),
       'utf8',

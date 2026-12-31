@@ -26,6 +26,7 @@ describe('recorded intensity zones', () => {
       expect(hasCurrentIntensityPolicy(kind, { intensityPolicyVersion: INTENSITY_POLICY_VERSION })).toBe(true);
       expect(hasCurrentIntensityPolicy(kind, { intensityPolicyVersion: 0 })).toBe(false);
     }
+
     expect(hasCurrentIntensityPolicy(DERIVED_METRIC_KINDS.Form, {})).toBe(true);
   });
 });

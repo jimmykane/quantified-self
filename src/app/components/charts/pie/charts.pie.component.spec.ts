@@ -34,10 +34,13 @@ type ResizeObserverRecord = {
 
 function expectedRecoveryFinishMeta(finishTimeMs: number, compact = false): string {
   const finishDate = new Date(finishTimeMs);
+
   const date = finishDate.toLocaleDateString('en-US', {
     weekday: 'short', day: 'numeric', month: 'short',
   });
+
   const time = finishDate.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
+
   return `Expected by:${compact ? '\n' : ' '}${date} · ${time}`;
 }
 
@@ -86,7 +89,7 @@ describe('ChartsPieComponent', () => {
     globalThis.requestAnimationFrame = vi.fn((callback: FrameRequestCallback) => {
       callback(0);
       return 1;
-    }) as unknown as typeof requestAnimationFrame;
+    });
     globalThis.cancelAnimationFrame = vi.fn();
 
     mockLoader = {
@@ -129,16 +132,19 @@ describe('ChartsPieComponent', () => {
     } else {
       delete (globalThis as { ResizeObserver?: typeof ResizeObserver }).ResizeObserver;
     }
+
     if (originalRequestAnimationFrame) {
       globalThis.requestAnimationFrame = originalRequestAnimationFrame;
     } else {
       delete (globalThis as { requestAnimationFrame?: typeof requestAnimationFrame }).requestAnimationFrame;
     }
+
     if (originalCancelAnimationFrame) {
       globalThis.cancelAnimationFrame = originalCancelAnimationFrame;
     } else {
       delete (globalThis as { cancelAnimationFrame?: typeof cancelAnimationFrame }).cancelAnimationFrame;
     }
+
     document.body.classList.remove('dark-theme');
   });
 
@@ -287,12 +293,14 @@ describe('ChartsPieComponent', () => {
     await new Promise(resolve => setTimeout(resolve, 0));
 
     const option = mockLoader.setOption.mock.calls.at(-1)?.[1] as Record<string, any>;
+
     const expectedRemaining = formatUnitAwareDataValue(
       DataDuration.type,
       4800,
       component.userUnitSettings,
       { compactDuration: true, stripRepeatedUnit: true },
     );
+
     const recoverySliceNames = option.series[0].data.map((entry: { name: string }) => entry.name);
     expect(option.graphic[0].children[0].style.text).toBe('Recovery left');
     expect(option.graphic[0].children[1].style.text).toBe(expectedRemaining);
@@ -327,7 +335,7 @@ describe('ChartsPieComponent', () => {
     expect(option.series[0].radius).toEqual(['54%', '74%']);
     expect(label.style.fontSize).toBeLessThan(ECHARTS_DASHBOARD_CHART_TITLE_FONT_SIZE);
     expect(value.style.fontSize).toBeLessThan(22);
-    expect(value.style.text).toBe(formatDashboardNumericValue(DataDuration.type, 4 * 86400 - 100, undefined as any));
+    expect(value.style.text).toBe(formatDashboardNumericValue(DataDuration.type, 4 * 86400 - 100, undefined));
     expect(meta.style.text).toBe(expectedRecoveryFinishMeta(now + ((4 * 86400 - 100) * 1000), true));
     expect(meta.style.fontSize).toBe(10);
     expect(meta.style.width).toBeLessThan(260 * 0.54);
@@ -339,14 +347,18 @@ describe('ChartsPieComponent', () => {
     const now = Date.UTC(2026, 8, 11);
     const nowSpy = vi.spyOn(Date, 'now').mockReturnValue(now);
     const frames: FrameRequestCallback[] = [];
-    globalThis.requestAnimationFrame = vi.fn(callback => { frames.push(callback); return frames.length; });
+    globalThis.requestAnimationFrame = vi.fn(callback => { frames.push(callback);
+
+      return frames.length; });
     component.enableRecoveryNowMode = true;
     component.chartDataType = DataRecoveryTime.type;
     component.recoveryNow = { totalSeconds: 4 * 86400 + 3500, endTimeMs: now - 3600000 };
+
     const resize = (width: number, height: number) => {
       Object.defineProperty(component.chartDiv.nativeElement, 'clientWidth', { configurable: true, value: width });
       Object.defineProperty(component.chartDiv.nativeElement, 'clientHeight', { configurable: true, value: height });
     };
+
     resize(800, 400); fixture.detectChanges(); await fixture.whenStable();
     await vi.waitFor(() => expect(mockLoader.setOption).toHaveBeenCalled());
     const original = mockLoader.setOption.mock.calls.at(-1)![1] as any;
@@ -399,12 +411,14 @@ describe('ChartsPieComponent', () => {
     await new Promise(resolve => setTimeout(resolve, 0));
 
     const option = mockLoader.setOption.mock.calls.at(-1)?.[1] as Record<string, any>;
+
     const expectedRemaining = formatUnitAwareDataValue(
       DataDuration.type,
       3 * 3600,
       component.userUnitSettings,
       { compactDuration: true, stripRepeatedUnit: true },
     );
+
     expect(option.graphic[0].children[1].style.text).toBe(expectedRemaining);
     expect(option.graphic[0].children[2].style.text)
       .toBe(expectedRecoveryFinishMeta(nowMs + (3 * 3600 * 1000)));
@@ -453,12 +467,14 @@ describe('ChartsPieComponent', () => {
     await new Promise(resolve => setTimeout(resolve, 0));
 
     const option = mockLoader.setOption.mock.calls.at(-1)?.[1] as Record<string, any>;
+
     const expectedValue = formatDashboardNumericValue(
       DataPaceAvg.type,
       422.3478623928474,
-      undefined as any,
+      undefined,
       component.userUnitSettings,
     );
+
     expect(option.graphic[0].children[1].style.text).toBe(expectedValue);
     expect(option.tooltip.formatter({
       data: {
@@ -486,12 +502,14 @@ describe('ChartsPieComponent', () => {
     await new Promise(resolve => setTimeout(resolve, 0));
 
     const option = mockLoader.setOption.mock.calls.at(-1)?.[1] as Record<string, any>;
+
     const expectedValue = formatDashboardNumericValue(
       DataDistance.type,
       10000,
-      undefined as any,
+      undefined,
       component.userUnitSettings,
     );
+
     expect(option.graphic[0].children[1].style.text).toBe(expectedValue);
     expect(option.tooltip.formatter({
       data: {
@@ -640,7 +658,7 @@ describe('ChartsPieComponent', () => {
     component.chartDataTimeInterval = TimeIntervals.Daily;
     component.data = [];
     component.recoveryNow = null;
-    component.recoveryNowStatus = 'stale' as any;
+    component.recoveryNowStatus = 'stale';
 
     fixture.detectChanges();
     await fixture.whenStable();
@@ -664,7 +682,7 @@ describe('ChartsPieComponent', () => {
       totalSeconds: 3600,
       endTimeMs: nowMs - (2 * 3600 * 1000), // expired
     };
-    component.recoveryNowStatus = 'ready' as any;
+    component.recoveryNowStatus = 'ready';
 
     fixture.detectChanges();
     await fixture.whenStable();
@@ -686,7 +704,7 @@ describe('ChartsPieComponent', () => {
     component.chartDataTimeInterval = TimeIntervals.Daily;
     component.data = [];
     component.recoveryNow = null;
-    component.recoveryNowStatus = 'failed' as any;
+    component.recoveryNowStatus = 'failed';
 
     fixture.detectChanges();
     await fixture.whenStable();

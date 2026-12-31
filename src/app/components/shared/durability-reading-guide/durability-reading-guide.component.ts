@@ -41,6 +41,7 @@ export class DurabilityReadingGuideComponent implements OnDestroy {
 
   public openDialog(event: MouseEvent): void {
     event.stopPropagation();
+
     if (!this.dialogTemplate || this.dialogRef) {
       return;
     }
@@ -52,6 +53,7 @@ export class DurabilityReadingGuideComponent implements OnDestroy {
       restoreFocus: true,
       width: 'calc(100vw - 32px)',
     });
+
     this.dialogRef = dialogRef;
     dialogRef.afterClosed().subscribe(() => {
       if (this.dialogRef === dialogRef) {

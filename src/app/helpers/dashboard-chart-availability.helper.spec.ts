@@ -14,9 +14,12 @@ describe('chart availability', () => {
   it('requires coordinates for maps and real route geometry for saved routes', () => {
     const json = { id: 'map-activity', name: 'Run', startDate: Date.now(), endDate: Date.now() + 3600000,
       srcFileType: FileType.FIT, privacy: Privacy.Private, description: null, isMerge: false };
+
     const stats = { Duration: 3600, 'Activity Types': ['Running'] };
+
     const events = [new AppEventSummary({ ...json, stats: { ...stats,
       [DataStartPosition.type]: { latitudeDegrees: 60, longitudeDegrees: 24 } } })];
+
     const input = { previewEventsByRange: { '90d': events } };
     expect(preview('map-default-clustered', input).availability?.state).toBe('ready');
     input.previewEventsByRange['90d'] = [new AppEventSummary({ ...json, stats })];
@@ -50,9 +53,11 @@ describe('chart availability', () => {
 
   it('accepts partial sleep without requiring stages, scores, or overnight vitals', () => {
     const now = Date.now();
+
     const sessions = [{ id: 'partial-night', source: { provider: 'SuuntoApp' }, startTimeMs: now - 6 * 3600000,
       endTimeMs: now, durationSeconds: 6 * 3600, sleepDate: new Date(now).toISOString().slice(0, 10),
       stages: [], stageDurationsSeconds: {}, vitals: {} }] as never;
+
     expect(preview('curated-sleep', { sleepSessions: sessions,
       sleepTrendWindow: { startMs: now - 14 * 86400000, endMs: now, range: '14d' },
     }).availability?.state).toBe('ready');

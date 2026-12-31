@@ -31,6 +31,7 @@ export const userResolver: ResolveFn<UserResolverData> = (
 
             // Check Pro status. This might be async if it refreshes claims etc.
             const isPro = await userService.isPro();
+
             return { user, isPro };
         }),
         map(result => result as UserResolverData)

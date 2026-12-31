@@ -58,12 +58,14 @@ describe('unit-aware-display', () => {
   });
   it('formats elevation in feet independently of distance and preserves canonical metres', () => {
     const feet = normalizeUserUnitSettings({ distanceUnits: DistanceUnits.Kilometers, elevationUnits: ElevationUnits.Feet });
+
     for (const Metric of [DataAltitude, DataAscent, DataDescent]) {
       const stat = new Metric(30.48);
       expect(resolveUnitAwareDisplayStat(stat, feet)).toMatchObject({ value: '100', unit: 'ft' });
       expect(stat.toJSON()).toEqual({ [Metric.type]: 30.48 });
       expect(resolveUnitAwareDisplayStat(stat, normalizeUserUnitSettings({ distanceUnits: DistanceUnits.Miles }))).toMatchObject({ unit: 'm' });
     }
+
     expect(normalizeUserUnitSettings({ elevationUnits: 'invalid' }).elevationUnits).toBe(ElevationUnits.Meters);
   });
   it('rounds configured CSS only after unit conversion without changing the canonical stat or ordinary pace display', () => {
@@ -79,6 +81,7 @@ describe('unit-aware-display', () => {
       expect(stat.getValue()).toBe(before);
       expect(resolveUnitAwareDisplayStat(stat, settings)).toEqual(ordinary);
     }
+
     expect(resolveUnitAwareDisplayFromValue(DataSwimPace.type, 113.9)?.value).toBe('01:53');
     expect(resolveUnitAwareDisplayFromValue(DataSwimPace.type, 113.9, null,
       { roundSwimPaceSeconds: true })?.value).toBe('01:54');
@@ -89,9 +92,11 @@ describe('unit-aware-display', () => {
     const settings = [getDefaultUserUnitSettings(), normalizeUserUnitSettings({
       distanceUnits: DistanceUnits.Miles, speedUnits: [SpeedUnits.MilesPerHour], weightUnits: WeightUnits.Pounds,
     })];
+
     for (const DataClass of [DataRRRMSSD, DataRRCoverage, DataRRHeartRateAvg, DataRRDFAAlpha1Median]) {
       for (const value of [0, 42.125]) {
         const expected = new DataClass(value);
+
         for (const preference of settings) {
           expect(resolveUnitAwareDisplayFromValue(DataClass.type, value, preference)).toMatchObject({
             value: String(expected.getDisplayValue()), unit: expected.getDisplayUnit(),
@@ -103,8 +108,11 @@ describe('unit-aware-display', () => {
 
   it('formats sustainable-distance observations in the requested units without changing their canonical values', () => {
     let supported = false;
+
     try { supported = !!DynamicDataLoader.getDataClassFromDataType('Estimated Sustainable Distance'); } catch { /* Pending library release. */ }
+
     if (!supported) return;
+
     for (const type of ['Estimated Sustainable Distance', 'Minimum Estimated Sustainable Distance']) {
       expect(resolveUnitAwareDisplayFromValue(type, 10000, getDefaultUserUnitSettings())).toMatchObject({ value: '10.00', unit: 'Km' });
       expect(resolveUnitAwareDisplayFromValue(type, 10000, normalizeUserUnitSettings({ distanceUnits: DistanceUnits.Miles })))
@@ -170,6 +178,7 @@ describe('unit-aware-display', () => {
       distanceUnits: DistanceUnits.Kilometers,
       weightUnits: WeightUnits.Pounds,
     });
+
     expect(pounds.weightUnits).toBe(WeightUnits.Pounds);
     expect(formatUnitAwareDataValue(DataWeight.type, 80, pounds)).toBe('176.4 lb');
     expect(normalizeUserUnitSettings({
@@ -259,6 +268,7 @@ describe('unit-aware-display', () => {
   it('preserves native fractional length timing independently of swim unit preferences', () => {
     for (const swimPaceUnits of [[SwimPaceUnits.MinutesPer100Meter], [SwimPaceUnits.MinutesPer100Yard]]) {
       const settings = normalizeUserUnitSettings({ swimPaceUnits });
+
       for (const seconds of [0, 24.4, 61.8, 3661.2, 90061.2]) {
         expect(formatUnitAwareDataValue(DataDuration.type, seconds, settings, {
           durationMilliseconds: true,

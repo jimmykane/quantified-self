@@ -36,6 +36,7 @@ export class MapboxAutoResizeService {
       timeoutId: null,
       lastResizeAt: 0
     };
+
     const throttleMs = this.normalizeThrottleMs(config.throttleMs);
 
     const triggerResize = () => {
@@ -46,6 +47,7 @@ export class MapboxAutoResizeService {
           map.resize();
         } catch (error) {
           this.logger.warn('[MapboxAutoResizeService] Failed to resize map.', { error });
+
           return;
         }
 
@@ -58,10 +60,12 @@ export class MapboxAutoResizeService {
           if (binding.frameId !== null && typeof cancelAnimationFrame === 'function') {
             cancelAnimationFrame(binding.frameId);
           }
+
           binding.frameId = requestAnimationFrame(() => {
             binding.frameId = null;
             runResizeNow();
           });
+
           return;
         }
 
@@ -69,12 +73,15 @@ export class MapboxAutoResizeService {
       };
 
       const elapsedMs = Date.now() - binding.lastResizeAt;
+
       if (binding.lastResizeAt === 0 || elapsedMs >= throttleMs) {
         if (binding.timeoutId !== null) {
           clearTimeout(binding.timeoutId);
           binding.timeoutId = null;
         }
+
         runViaAnimationFrame();
+
         return;
       }
 
@@ -104,6 +111,7 @@ export class MapboxAutoResizeService {
     }
 
     const container = config.container;
+
     if (typeof ResizeObserver !== 'undefined' && container) {
       binding.observer = new ResizeObserver(() => triggerResize());
       binding.observer.observe(container);
@@ -117,6 +125,7 @@ export class MapboxAutoResizeService {
   public unbind(map: any): void {
     if (!map) return;
     const binding = this.bindingsByMap.get(map);
+
     if (!binding) return;
 
     const handler = binding.handler;
@@ -141,6 +150,7 @@ export class MapboxAutoResizeService {
       cancelAnimationFrame(binding.frameId);
       binding.frameId = null;
     }
+
     if (binding.timeoutId !== null) {
       clearTimeout(binding.timeoutId);
       binding.timeoutId = null;
@@ -153,6 +163,7 @@ export class MapboxAutoResizeService {
     if (typeof inputThrottleMs !== 'number' || !Number.isFinite(inputThrottleMs)) {
       return 300;
     }
+
     return Math.max(0, inputThrottleMs);
   }
 }

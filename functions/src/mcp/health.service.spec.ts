@@ -18,7 +18,7 @@ function entry(overrides = {}): HealthMetricEntry {
     aggregation: 'average', semanticVariant: 'daily_average', origin: 'provider_summary',
     recordingMethod: 'provider_calculated', quality: { status: 'valid' },
     normalizationStatus: 'canonical', canonical: { value: 60, unit: 'bpm' },
-    native: { metric: 'private-native-name', value: 60, qualifiers: { secret: 'private-qualifier' } }, ...overrides } as HealthMetricEntry;
+    native: { metric: 'private-native-name', value: 60, qualifiers: { secret: 'private-qualifier' } }, ...overrides };
 }
 
 function record(id = 'record-1', overrides: Record<string, unknown> = {}) {

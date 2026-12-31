@@ -28,6 +28,7 @@ export class AppNotificationInvitationService {
     && notificationInvitationDue(this.saved(), this.now()));
   readonly dueForAndroid = computed(() => {
     const shared = readNotificationInvitation(this.saved());
+
     return this.ready() && !this.saving() && shared !== null && shared?.choice !== 'dismissed'
       && notificationInvitationDue(this.androidReminder(), this.now());
   });
@@ -40,16 +41,20 @@ export class AppNotificationInvitationService {
 
   constructor() {
     this.destroy.onDestroy(() => { this.epoch++; this.stopListening(); });
+
     if (!this.browser) return;
     user(this.auth).pipe(takeUntilDestroyed()).subscribe(owner => { this.observing = this.observe(owner); });
+
     const refresh = () => {
       this.now.set(Date.now());
+
       // A failed storage write must not undo this session's explicit opt-out.
       if (this.owner) {
         if (this.readLocalStop(this.owner.uid)) this.locallyStopped.set(true);
         this.androidReminder.set(this.readAndroidReminder(this.owner.uid));
       }
     };
+
     this.window.addEventListener('focus', refresh);
     this.window.addEventListener('storage', refresh);
     this.destroy.onDestroy(() => {
@@ -64,17 +69,20 @@ export class AppNotificationInvitationService {
   private key(uid: string): string { return `qs.notification-invitation.stopped.${uid}`; }
   private readLocalStop(uid: string): boolean {
     if (this.stoppedAccounts.has(uid)) return true;
+
     try { return this.storage.getItem(this.key(uid)) !== null; } catch { return true; }
   }
   private androidReminderKey(uid: string): string { return `qs.notification-invitation.android.${uid}`; }
   private readAndroidReminder(uid: string): unknown {
     try {
       const value = this.storage.getItem(this.androidReminderKey(uid));
+
       return value === null ? undefined : JSON.parse(value);
     } catch { return null; }
   }
   private stopListening(): void {
     const unsubscribe = this.unsubscribe; this.unsubscribe = undefined;
+
     // Firestore can throw here after its queue has failed. The epoch already
     // fences callbacks; cleanup must not abort account reset or destruction.
     try { unsubscribe?.(); } catch { /* The invitation remains unavailable until a confirmed read. */ }
@@ -84,15 +92,22 @@ export class AppNotificationInvitationService {
     this.stopListening();
     this.owner = owner; this.uid.set(null); this.ready.set(false); this.writes = 0; this.saving.set(false); this.saved.set(null);
     this.message.set(''); this.locallyStopped.set(true); this.androidReminder.set(null);
+
     if (!owner) return;
+
     try {
       const token = await owner.getIdTokenResult();
+
       if (!this.current(owner, epoch) || 'impersonatedBy' in token.claims) return;
       this.uid.set(owner.uid); this.locallyStopped.set(this.readLocalStop(owner.uid));
       this.androidReminder.set(this.readAndroidReminder(owner.uid));
       this.unsubscribe = onSnapshot(doc(this.db, `users/${owner.uid}/config/settings`), { includeMetadataChanges: true }, snapshot => {
         if (!this.current(owner, epoch)) return;
-        if (snapshot.metadata.fromCache || snapshot.metadata.hasPendingWrites) { this.ready.set(false); return; }
+
+        if (snapshot.metadata.fromCache || snapshot.metadata.hasPendingWrites) { this.ready.set(false);
+
+          return; }
+
         this.saved.set(snapshot.data()?.appSettings?.notificationInvitation);
         this.now.set(Date.now()); this.ready.set(true);
       }, () => { if (this.current(owner, epoch)) this.ready.set(false); });
@@ -104,7 +119,9 @@ export class AppNotificationInvitationService {
     if (!this.browser || this.owner?.uid !== uid || this.auth.currentUser !== this.owner) return;
     const owner = this.owner, epoch = this.epoch;
     this.stoppedAccounts.add(uid);
+
     try { this.storage.setItem(this.key(uid), choice); } catch { /* Keep the in-memory stop even without storage. */ }
+
     this.locallyStopped.set(true);
     // Push and invitation state verify claims independently. A completed device gesture
     // must still save the browser discovery choice if our claim check has not finished yet.
@@ -115,36 +132,47 @@ export class AppNotificationInvitationService {
 
   async choose(choice: NotificationInvitationChoice, expectedUid = this.uid(), platform: 'web' | 'android' = 'web'): Promise<boolean> {
     const owner = this.owner, epoch = this.epoch;
+
     if (!this.browser || !owner || owner.uid !== expectedUid || this.uid() !== expectedUid
       || !this.current(owner, epoch) || (this.saving() && choice !== 'enabled' && choice !== 'disabled')) return false;
+
     if (platform === 'android' && choice === 'snoozed') {
       try {
         const next = nextNotificationInvitation(this.readAndroidReminder(owner.uid), choice, Date.now());
         this.storage.setItem(this.androidReminderKey(owner.uid), JSON.stringify(next));
         this.androidReminder.set(next);
+
         return true;
       } catch {
         this.message.set('Could not save this choice. Please try again.');
+
         return false;
       }
     }
+
     this.writes++;
     this.saving.set(true); this.message.set('');
+
     try {
       const value = await runTransaction(this.db, async tx => {
         if (!this.current(owner, epoch)) throw new Error('Account changed.');
         const ref = doc(this.db, `users/${owner.uid}/config/settings`);
         const [snapshot, account] = await Promise.all([tx.get(ref), tx.get(doc(this.db, `users/${owner.uid}`))]);
+
         if (!this.current(owner, epoch) || !account.exists()) throw new Error('Account changed.');
         const next = nextNotificationInvitation(snapshot.data()?.appSettings?.notificationInvitation, choice, Date.now());
         tx.set(ref, { appSettings: { notificationInvitation: next } }, { merge: true });
+
         return next;
       });
+
       if (!this.current(owner, epoch)) return false;
       this.saved.set(value); this.now.set(Date.now());
+
       return true;
     } catch {
       if (this.current(owner, epoch)) this.message.set('Could not save this choice. Please try again.');
+
       return false;
     } finally { if (this.current(owner, epoch)) { this.writes--; this.saving.set(this.writes > 0); } }
   }

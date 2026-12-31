@@ -11,6 +11,7 @@ export interface PlanFeature {
 export function buildPlanFeatures(role: Exclude<StripeRole, 'basic'>, dailyWorkoutBenefit?: string): PlanFeature[] {
     const standardIcon = role === 'pro' ? 'check_circle' : 'check';
     const standardIconClass = role === 'free' ? 'free-feature-icon' : 'qs-color-primary';
+
     const baseFeatures: PlanFeature[] = [
         {
             icon: standardIcon,
@@ -57,16 +58,19 @@ export function buildPlanFeatures(role: Exclude<StripeRole, 'basic'>, dailyWorko
 
 function getActivityLimitLabel(role: Exclude<StripeRole, 'basic'>): string {
     const limit = getUsageLimitForRole(role);
+
     return limit === null ? 'Unlimited activities' : `Up to ${limit} activities`;
 }
 
 function getRouteLimitLabel(role: Exclude<StripeRole, 'basic'>): string {
     const limit = getRouteUsageLimitForRole(role);
+
     return limit === null ? 'Unlimited saved routes' : `Up to ${limit} saved routes`;
 }
 
 function getAssistantLimitLabel(role: Exclude<StripeRole, 'basic'>): string {
     const limit = getAssistantRequestLimitForRole(role);
+
     if (limit <= 0) {
         return 'Assistant not included';
     }

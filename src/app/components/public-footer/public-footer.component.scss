@@ -57,6 +57,29 @@ address,
   margin-block: var(--space-3) var(--space-4);
 }
 
+.public-footer__trust {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  margin-block-start: var(--space-4);
+}
+
+.public-footer__trust img {
+  flex: none;
+  border-radius: var(--radius-xs);
+}
+
+.public-footer__trust p {
+  margin: 0;
+  font: var(--mat-sys-body-small);
+}
+
+.public-footer .public-footer__trust a:not([mat-stroked-button]) {
+  font: inherit;
+  text-decoration: underline;
+  white-space: nowrap;
+}
+
 .public-footer__column h2 {
   margin: 0 0 var(--space-3);
   font-size: 0.875rem;

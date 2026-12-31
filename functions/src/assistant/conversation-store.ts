@@ -25,8 +25,10 @@ const ASSISTANT_ACTIVE_CONVERSATION_DOC = 'active';
 const ASSISTANT_CHAT_CANCELLATIONS_DOC = 'chat-cancellations';
 const ASSISTANT_CANCELLATION_TTL_MS = 5 * 60 * 1_000;
 const ASSISTANT_MAX_CANCELLATIONS = 64;
+
 const ASSISTANT_CONVERSATION_RETENTION_MS = TTL_CONFIG.ASSISTANT_CONVERSATIONS_IN_DAYS
   * 24 * 60 * 60 * 1_000;
+
 const ASSISTANT_PENDING_TURN_TTL_MS = 4 * 60 * 1_000;
 const ASSISTANT_PENDING_TURN_CLOCK_SKEW_MS = 30 * 1_000;
 export const ASSISTANT_MAX_REPLAY_RECEIPTS = 512;
@@ -242,20 +244,29 @@ export function createAssistantRequestFingerprint(
     .update(requestId)
     .update('\0')
     .update(requestText);
+
   // Preserve existing coordinate-free receipts while binding wider consent
   // to a distinct idempotency fingerprint.
   if (locationAccess !== ASSISTANT_DEFAULT_LOCATION_ACCESS) {
     fingerprint.update('\0').update(locationAccess);
   }
+
   if (timelineNotesEnabled) fingerprint.update('\0timeline-notes:read');
+
   if (activityTagChangesEnabled) fingerprint.update('\0events:write');
+
   if (timelineNoteChangesEnabled) fingerprint.update('\0timeline-notes:write');
+
   if (measurementChangesEnabled) fingerprint.update('\0measurements:write');
 
   if (trainingThresholdsEnabled) fingerprint.update('\0training-thresholds:write');
+
   if (trainingPlansEnabled) fingerprint.update('\0training-plans:read');
+
   if (trainingPlanChangesEnabled) fingerprint.update('\0training-plans:write');
+
   if (trainingDeliveryEnabled) fingerprint.update('\0training-delivery:write');
+
   return fingerprint.digest('hex');
 }
 
@@ -263,8 +274,10 @@ function toMillis(value: unknown): number | null {
   if (value && typeof value === 'object'
     && typeof (value as { toMillis?: unknown }).toMillis === 'function') {
     const milliseconds = (value as { toMillis: () => number }).toMillis();
+
     return Number.isFinite(milliseconds) ? milliseconds : null;
   }
+
   return null;
 }
 
@@ -282,6 +295,7 @@ function normalizeReplayReceipts(
   trainingThresholdsEnabled: boolean,
 ): AssistantReplayReceipt[] {
   const receiptsByRequestId = new Map<string, AssistantReplayReceipt>();
+
   if (Array.isArray(value)) {
     for (const candidate of value.slice(-ASSISTANT_MAX_REPLAY_RECEIPTS)) {
       if (!candidate
@@ -296,6 +310,7 @@ function normalizeReplayReceipts(
         || candidate.completedAtMs <= 0) {
         continue;
       }
+
       receiptsByRequestId.set(candidate.requestId, {
         requestId: candidate.requestId,
         requestFingerprint: candidate.requestFingerprint,
@@ -310,11 +325,14 @@ function normalizeReplayReceipts(
     if (message.role !== 'user') {
       continue;
     }
+
     const completedAtMs = Date.parse(message.createdAt);
+
     if (!Number.isSafeInteger(completedAtMs)
       || completedAtMs <= 0) {
       continue;
     }
+
     receiptsByRequestId.set(message.id, {
       requestId: message.id,
       requestFingerprint: createAssistantRequestFingerprint(
@@ -352,19 +370,24 @@ function parseStoredConversation(
     || toMillis(data.expireAt) === null) {
     return null;
   }
+
   const publicConversation = {
     version: ASSISTANT_CONVERSATION_VERSION,
     conversationId: data.conversationId,
     messages: data.messages,
     expiresAt: new Date(toMillis(data.expireAt) as number).toISOString(),
   };
+
   if (!validateAssistantConversation(publicConversation).ok) {
     return null;
   }
+
   const messages = data.messages as AssistantMessage[];
+
   const locationAccess = isAssistantLocationAccess(data.locationAccess)
     ? data.locationAccess
     : ASSISTANT_DEFAULT_LOCATION_ACCESS;
+
   const pendingTurn = data.pendingTurn === null
     ? null
     : data.pendingTurn
@@ -394,13 +417,16 @@ function parseStoredConversation(
         expiresAtMs: data.pendingTurn.expiresAtMs,
       }
       : null;
+
   const pendingTrainingProposal = isAssistantTrainingProposal(data.pendingTrainingProposal) && data.pendingTrainingProposal.expiresAtMs > nowMs
     ? data.pendingTrainingProposal
     : null;
+
   const pendingContentProposal = isAssistantContentProposal(data.pendingContentProposal)
     && data.pendingContentProposal.expiresAtMs > nowMs
     ? data.pendingContentProposal
     : null;
+
   return {
     version: ASSISTANT_CONVERSATION_VERSION,
     conversationId: data.conversationId,
@@ -461,6 +487,7 @@ function createEmptyConversation(
   trainingThresholdsEnabled = false,
 ): StoredAssistantConversation {
   const timestamp = Timestamp.fromDate(now);
+
   return {
     version: ASSISTANT_CONVERSATION_VERSION,
     conversationId: createId(),
@@ -517,9 +544,11 @@ function findRequestStateInConversation(
   nowMs: number,
 ): AssistantRequestState | null {
   const receipt = findReplayReceipt(conversation, requestId);
+
   if (receipt) {
     return toReplayedTurn(conversation, receipt);
   }
+
   if (conversation.messages.some(
     message => message.id === requestId && message.role === 'assistant',
   )) {
@@ -528,7 +557,9 @@ function findRequestStateInConversation(
       'The Assistant request identifier conflicts with a saved message.',
     );
   }
+
   const pendingTurn = conversation.pendingTurn;
+
   if (requestFingerprint
     && pendingTurn
     && pendingTurn.expiresAtMs > nowMs
@@ -540,6 +571,7 @@ function findRequestStateInConversation(
         'The Assistant request identifier is already running with a different message.',
       );
     }
+
     return {
       kind: 'pending',
       conversation: toPublicConversation(conversation),
@@ -552,6 +584,7 @@ function findRequestStateInConversation(
         : {}),
     };
   }
+
   return null;
 }
 
@@ -572,7 +605,9 @@ function activeCancellationReceipts(
   nowMs: number,
 ): AssistantCancellationReceipt[] {
   const receipts: unknown = snapshot.data()?.receipts;
+
   if (!Array.isArray(receipts)) return [];
+
   return receipts.filter((receipt): receipt is AssistantCancellationReceipt => (
     isValidAssistantRequestId(receipt?.requestId)
     && Number.isSafeInteger(receipt?.expiresAtMs)
@@ -603,6 +638,7 @@ async function assertUserCanPersist(
     uid,
     nowMs,
   );
+
   if (deletionGuard.shouldSkip) {
     throw new AssistantConversationStoreError(
       'user_deleted',
@@ -624,14 +660,17 @@ export function createAssistantConversationStore(
   ): Promise<AssistantActiveConversationState> => {
     const db = dependencies.db();
     const conversationRef = getConversationRef(db, uid);
+
     return db.runTransaction(async (transaction) => {
       const nowMs = dependencies.now().getTime();
+
       const deletionGuard = await dependencies.getDeletionGuard(
         db,
         transaction,
         uid,
         nowMs,
       );
+
       if (deletionGuard.shouldSkip) {
         return {
           conversation: null,
@@ -639,10 +678,13 @@ export function createAssistantConversationStore(
           locationAccess: ASSISTANT_DEFAULT_LOCATION_ACCESS,
         };
       }
+
       const snapshot = await transaction.get(conversationRef);
+
       const conversation = snapshot.exists
         ? parseStoredConversation(snapshot.data(), nowMs)
         : null;
+
       if (!conversation || conversation.expireAt.toMillis() <= nowMs) {
         return {
           conversation: null,
@@ -650,6 +692,7 @@ export function createAssistantConversationStore(
           locationAccess: ASSISTANT_DEFAULT_LOCATION_ACCESS,
         };
       }
+
       return {
         conversation: toPublicConversation(conversation),
         pendingRequestId: conversation.pendingTurn
@@ -686,40 +729,48 @@ export function createAssistantConversationStore(
       const db = dependencies.db();
       const conversationRef = getConversationRef(db, uid);
       const cancellationsRef = getConversationRef(db, uid, ASSISTANT_CHAT_CANCELLATIONS_DOC);
+
       return db.runTransaction(async transaction => {
         const nowMs = dependencies.now().getTime();
         await assertUserCanPersist(dependencies, db, transaction, uid, nowMs);
         const snapshot = await transaction.get(conversationRef);
         const conversation = parseStoredConversation(snapshot.data(), nowMs);
         const activeConversation = conversation && conversation.expireAt.toMillis() > nowMs ? conversation : null;
+
         if (conversationId && conversationId !== activeConversation?.conversationId) {
           return { status: 'superseded' };
         }
+
         if (activeConversation && findReplayReceipt(activeConversation, requestId)) {
           return { status: 'completed' };
         }
 
         const cancellations = await transaction.get(cancellationsRef);
         const receipts = activeCancellationReceipts(cancellations, nowMs);
+
         if (!receipts.some(receipt => receipt.requestId === requestId)) {
           if (receipts.length >= ASSISTANT_MAX_CANCELLATIONS) {
             throw new AssistantConversationStoreError('cancellation_limit', 'Too many recent Assistant stops. Try again shortly.');
           }
+
           const expiresAtMs = nowMs + ASSISTANT_CANCELLATION_TTL_MS;
           transaction.set(cancellationsRef, {
             receipts: [...receipts, { requestId, expiresAtMs }],
             expireAt: Timestamp.fromMillis(expiresAtMs),
           });
         }
+
         if (activeConversation?.pendingTurn?.requestId === requestId) {
           transaction.update(conversationRef, { pendingTurn: null });
         }
+
         return { status: 'stopped' };
       });
     },
 
     isTurnCancelled: async (uid, requestId) => {
       const snapshot = await getConversationRef(dependencies.db(), uid, ASSISTANT_CHAT_CANCELLATIONS_DOC).get();
+
       return activeCancellationReceipts(snapshot, dependencies.now().getTime())
         .some(receipt => receipt.requestId === requestId);
     },
@@ -727,13 +778,17 @@ export function createAssistantConversationStore(
     observeTurn: (uid, turn, controller) => {
       const ref = getConversationRef(dependencies.db(), uid);
       let watchReady = false;
+
       const checkSnapshot = (snapshot: FirebaseFirestore.DocumentSnapshot) => {
         const data = snapshot.data();
+
         if (data?.conversationId !== turn.conversationId || data.pendingTurn?.id !== turn.turnId) {
           controller.abort(new AssistantConversationStoreError('turn_lost', 'The Assistant turn ended.'));
         }
       };
+
       let unsubscribe: (() => void) | undefined;
+
       try {
         unsubscribe = ref.onSnapshot(snapshot => {
           watchReady = true;
@@ -744,6 +799,7 @@ export function createAssistantConversationStore(
       } catch {
         // A watch that cannot start leaves lease checks on the direct read path.
       }
+
       return {
         assertActive: async () => {
           if (!watchReady && !controller.signal.aborted) checkSnapshot(await ref.get());
@@ -761,31 +817,40 @@ export function createAssistantConversationStore(
     ) => {
       const db = dependencies.db();
       const conversationRef = getConversationRef(db, uid);
+
       return db.runTransaction(async (transaction) => {
         const nowMs = dependencies.now().getTime();
+
         const deletionGuard = await dependencies.getDeletionGuard(
           db,
           transaction,
           uid,
           nowMs,
         );
+
         if (deletionGuard.shouldSkip) {
           return null;
         }
+
         const snapshot = await transaction.get(conversationRef);
+
         const conversation = snapshot.exists
           ? parseStoredConversation(snapshot.data(), nowMs)
           : null;
+
         if (conversation && conversation.expireAt.toMillis() > nowMs
           && (!expectedConversationId || expectedConversationId === conversation.conversationId)) {
           const requestState = findRequestStateInConversation(conversation, requestId, requestFingerprint, nowMs);
+
           if (requestState) return requestState;
         }
+
         assertRequestNotCancelled(
           await transaction.get(getConversationRef(db, uid, ASSISTANT_CHAT_CANCELLATIONS_DOC)),
           requestId,
           nowMs,
         );
+
         return null;
       });
     },
@@ -807,14 +872,17 @@ export function createAssistantConversationStore(
     ) => {
       const db = dependencies.db();
       const conversationRef = getConversationRef(db, uid);
+
       return db.runTransaction(async (transaction) => {
         const now = dependencies.now();
         const nowMs = now.getTime();
         await assertUserCanPersist(dependencies, db, transaction, uid, nowMs);
         const snapshot = await transaction.get(conversationRef);
+
         const storedConversation = snapshot.exists
           ? parseStoredConversation(snapshot.data(), nowMs)
           : null;
+
         const conversation = !storedConversation
           || storedConversation.expireAt.toMillis() <= nowMs
           ? createEmptyConversation(now, dependencies.createId, locationAccess, false, false, false,
@@ -828,6 +896,7 @@ export function createAssistantConversationStore(
             'The active Assistant conversation changed. Reload it before sending another message.',
           );
         }
+
         if (conversation.locationAccess !== locationAccess
           || conversation.timelineNotesEnabled !== timelineNotesEnabled
           || conversation.activityTagChangesEnabled !== activityTagChangesEnabled
@@ -842,6 +911,7 @@ export function createAssistantConversationStore(
             'The Assistant data-access setting changed. Reload before sending another message.',
           );
         }
+
         if (requestId) {
           const requestState = findRequestStateInConversation(
             conversation,
@@ -849,15 +919,18 @@ export function createAssistantConversationStore(
             requestFingerprint,
             nowMs,
           );
+
           if (requestState) {
             return requestState;
           }
+
           assertRequestNotCancelled(
             await transaction.get(getConversationRef(db, uid, ASSISTANT_CHAT_CANCELLATIONS_DOC)),
             requestId,
             nowMs,
           );
         }
+
         if (conversation.pendingTurn
           && conversation.pendingTurn.expiresAtMs > nowMs) {
           throw new AssistantConversationStoreError(
@@ -867,6 +940,7 @@ export function createAssistantConversationStore(
         }
 
         const turnId = dependencies.createId();
+
         const updatedConversation: StoredAssistantConversation = {
           ...conversation,
           expireAt: Timestamp.fromMillis(Math.max(
@@ -884,7 +958,9 @@ export function createAssistantConversationStore(
             expiresAtMs: nowMs + ASSISTANT_PENDING_TURN_TTL_MS,
           },
         };
+
         transaction.set(conversationRef, updatedConversation);
+
         return {
           kind: 'started',
           conversationId: updatedConversation.conversationId,
@@ -913,14 +989,17 @@ export function createAssistantConversationStore(
     ) => {
       const db = dependencies.db();
       const conversationRef = getConversationRef(db, uid);
+
       return db.runTransaction(async (transaction) => {
         const now = dependencies.now();
         const nowMs = now.getTime();
         await assertUserCanPersist(dependencies, db, transaction, uid, nowMs);
         const snapshot = await transaction.get(conversationRef);
+
         const conversation = snapshot.exists
           ? parseStoredConversation(snapshot.data(), nowMs)
           : null;
+
         if (!conversation
           || conversation.conversationId !== begunTurn.conversationId
           || conversation.pendingTurn?.id !== begunTurn.turnId) {
@@ -929,11 +1008,13 @@ export function createAssistantConversationStore(
             'The Assistant conversation changed before this response could be saved.',
           );
         }
+
         let messages = [
           ...conversation.messages,
           userMessage,
           assistantMessage,
         ].slice(-ASSISTANT_MAX_STORED_MESSAGES);
+
         const replayReceipts = [
           ...conversation.replayReceipts.filter(
             receipt => receipt.requestId !== userMessage.id,
@@ -956,9 +1037,11 @@ export function createAssistantConversationStore(
             completedAtMs: nowMs,
           },
         ].slice(-ASSISTANT_MAX_REPLAY_RECEIPTS);
+
         let updatedConversation: StoredAssistantConversation;
         let publicConversation: AssistantConversation;
         let validation: ReturnType<typeof validateAssistantConversation>;
+
         do {
           updatedConversation = {
             ...conversation,
@@ -972,21 +1055,26 @@ export function createAssistantConversationStore(
           };
           publicConversation = toPublicConversation(updatedConversation);
           validation = validateAssistantConversation(publicConversation);
+
           if (!validation.ok
             && validation.reason === 'conversation_too_large'
             && messages.length > 2) {
             messages = messages.slice(2);
             continue;
           }
+
           break;
         } while (messages.length >= 2);
+
         if (!validation.ok) {
           throw new AssistantConversationStoreError(
             'turn_lost',
             'The Assistant response could not be stored safely.',
           );
         }
+
         transaction.set(conversationRef, updatedConversation);
+
         return {
           conversation: publicConversation,
           ...(updatedConversation.pendingContentProposal
@@ -1003,14 +1091,17 @@ export function createAssistantConversationStore(
         const nowMs = dependencies.now().getTime();
         await assertUserCanPersist(dependencies, db, transaction, uid, nowMs);
         const snapshot = await transaction.get(conversationRef);
+
         const conversation = snapshot.exists
           ? parseStoredConversation(snapshot.data(), nowMs)
           : null;
+
         if (!conversation
           || conversation.conversationId !== begunTurn.conversationId
           || conversation.pendingTurn?.id !== begunTurn.turnId) {
           return;
         }
+
         transaction.set(conversationRef, {
           ...conversation,
           pendingTurn: null,
@@ -1026,19 +1117,26 @@ export function createAssistantConversationStore(
         await assertUserCanPersist(dependencies, db, transaction, uid, nowMs);
         const snapshot = await transaction.get(conversationRef);
         const conversation = snapshot.exists ? parseStoredConversation(snapshot.data(), nowMs) : null;
+
         if (!conversation || conversation.conversationId !== conversationId) {
           throw new AssistantConversationStoreError('conversation_changed', 'The Assistant conversation changed.');
         }
+
         if (conversation.pendingTrainingProposal?.proposalRef !== proposalRef) {
           throw new AssistantConversationStoreError('conversation_changed', 'The Training proposal is no longer current.');
         }
+
         let messages = conversation.messages;
+
         if (result) {
           let latestAssistant = messages.length - 1;
+
           while (latestAssistant >= 0 && messages[latestAssistant].role !== 'assistant') latestAssistant -= 1;
+
           if (latestAssistant >= 0) {
             const counts = ['applied', 'already_applied', 'failed'].map(status =>
               `${result.changes.filter(change => change.status === status).length} ${status.replace('_', ' ')}`);
+
             const confirmation = {
               toolName: 'assistant_training_confirmation',
               title: 'Training review result',
@@ -1050,25 +1148,31 @@ export function createAssistantConversationStore(
                 { label: 'Authored changes', value: counts.join('; ') },
                 { label: 'Service requests', value: (['garmin', 'coros', 'wahoo', 'suunto'] as const).flatMap(provider => {
                   const requests = result.providers.filter(request => request.provider === provider);
+
                   if (!requests.length) return [];
                   const statuses = new Set(requests.map(request => request.status));
+
                   return [`${provider}: ${statuses.size === 1 ? requests[0].status : 'mixed'} (${requests.length})`];
                 }).join('; ') || 'None' },
                 { label: 'Delivery', value: 'Accepted service requests are delivery intent, not confirmed provider delivery or app/watch receipt.' },
               ],
               links: [],
             };
+
             messages = messages.map((message, index) => index !== latestAssistant ? message : {
               ...message, evidence: [...(message.evidence ?? []).slice(0, ASSISTANT_MAX_EVIDENCE_ITEMS - 1), confirmation],
             });
+
             while (!validateAssistantConversation(toPublicConversation({ ...conversation, messages })).ok && messages.length > 2) {
               messages = messages.slice(2);
             }
+
             if (!validateAssistantConversation(toPublicConversation({ ...conversation, messages })).ok) {
               throw new AssistantConversationStoreError('turn_lost', 'The Training review result could not be stored safely.');
             }
           }
         }
+
         transaction.update(conversationRef, { pendingTrainingProposal: null, messages });
       });
     },
@@ -1081,12 +1185,15 @@ export function createAssistantConversationStore(
         await assertUserCanPersist(dependencies, db, transaction, uid, nowMs);
         const snapshot = await transaction.get(conversationRef);
         const conversation = snapshot.exists ? parseStoredConversation(snapshot.data(), nowMs) : null;
+
         if (!conversation || conversation.conversationId !== conversationId) {
           throw new AssistantConversationStoreError('conversation_changed', 'The Assistant conversation changed.');
         }
+
         if (conversation.pendingContentProposal?.proposalRef !== proposalRef) {
           throw new AssistantConversationStoreError('conversation_changed', 'The content proposal is no longer current.');
         }
+
         transaction.update(conversationRef, { pendingContentProposal: null });
       });
     },
@@ -1106,6 +1213,7 @@ export function createAssistantConversationStore(
     ) => {
       const db = dependencies.db();
       const conversationRef = getConversationRef(db, uid);
+
       return db.runTransaction(async (transaction) => {
         const now = dependencies.now();
         await assertUserCanPersist(
@@ -1127,6 +1235,7 @@ export function createAssistantConversationStore(
             'The Assistant conversation changed. Reload before changing data access.',
           );
         }
+
         const conversation = createEmptyConversation(
           now,
           dependencies.createId,
@@ -1140,7 +1249,9 @@ export function createAssistantConversationStore(
           trainingDeliveryEnabled,
           trainingThresholdsEnabled,
         );
+
         transaction.set(conversationRef, conversation);
+
         return toPublicConversation(conversation);
       });
     },

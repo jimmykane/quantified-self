@@ -7,10 +7,12 @@ import { describe, expect, it } from 'vitest';
 describe('native scrollbars', () => {
   it('leaves visible scrollbars to the browser in the shared stylesheet', () => {
     const sass = createRequire(createRequire(import.meta.url).resolve('@angular/build/package.json'))('sass') as typeof import('sass');
+
     const css = sass.compile(resolve(process.cwd(), 'src/styles.scss'), {
       loadPaths: [resolve(process.cwd(), 'node_modules')],
       quietDeps: true,
     }).css;
+
     const stylesheet = parse(css);
 
     stylesheet.walkDecls('scrollbar-width', declaration => {

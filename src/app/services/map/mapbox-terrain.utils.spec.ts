@@ -9,6 +9,7 @@ import {
 function createMapMock() {
   const handlers: Record<string, Array<(...args: any[]) => void>> = {};
   const sources = new Map<string, any>();
+
   const map = {
     isStyleLoaded: vi.fn().mockReturnValue(false),
     getSource: vi.fn((sourceId: string) => sources.get(sourceId)),
@@ -76,6 +77,7 @@ describe('mapbox-terrain.utils', () => {
   it('clearDeferredTerrainToggleState removes listeners', () => {
     const { map } = createMapMock();
     const cleanup = vi.fn();
+
     const state: DeferredTerrainToggleState = {
       pendingRequest: { enable: true, animate: false },
       cleanup,

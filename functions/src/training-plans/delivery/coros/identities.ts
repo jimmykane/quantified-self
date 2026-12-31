@@ -28,11 +28,13 @@ export function corosIntegerCandidate(kind: CorosIntegerIdentityV1['kind'], bind
   if (!/^[a-f0-9]{64}$/.test(bindingDigest) || !Number.isInteger(probe) || probe < 0 || probe >= MAX_COLLISION_PROBES) {
     throw new TrainingDeliveryTransportError('terminal');
   }
+
   return createStableProviderIntegerId('coros', `${kind}:${bindingDigest}:${probe}`);
 }
 
 function parseIdentity(value: unknown, expected: Pick<CorosIntegerIdentityV1, 'kind' | 'bindingDigest'>): CorosIntegerIdentityV1 {
   const record = value as Partial<CorosIntegerIdentityV1> | null;
+
   if (!record || record.schemaVersion !== 1 || record.provider !== 'coros' || record.kind !== expected.kind
     || record.bindingDigest !== expected.bindingDigest || !Number.isSafeInteger(record.integerId)
     || record.integerId! <= 0 || record.integerId! > 2_147_483_647
@@ -40,6 +42,7 @@ function parseIdentity(value: unknown, expected: Pick<CorosIntegerIdentityV1, 'k
     || !(record.workoutId === null || typeof record.workoutId === 'string')) {
     throw new TrainingDeliveryTransportError('uncertain');
   }
+
   return record as CorosIntegerIdentityV1;
 }
 
@@ -58,11 +61,13 @@ export async function reserveCorosIntegerIdentities(
   const state = db.collection('users').doc(uid).collection('trainingDeliveryState').doc('current');
   const mappings = state.collection('corosIntegerIdentities');
   const claims = db.collection(COROS_INTEGER_CLAIMS);
+
   const requested = [
     { kind: 'athlete' as const, bindingDigest: digest(['coros-athlete', uid]), destinationKey: null, workoutId: null },
     ...workoutIds.map(workoutId => ({ kind: 'workout' as const,
       bindingDigest: digest(['coros-workout', destinationKey, workoutId]), destinationKey, workoutId })),
   ];
+
   const mappingSnapshots = await Promise.all(requested.map(item => tx.get(mappings.doc(mappingId(item.kind, item.bindingDigest)))));
   const resolved = new Map<string, CorosIntegerIdentityV1>();
   const locallyClaimed = new Map<number, string>();
@@ -70,17 +75,22 @@ export async function reserveCorosIntegerIdentities(
   for (let index = 0; index < requested.length; index++) {
     const item = requested[index];
     const snapshot = mappingSnapshots[index];
+
     if (!snapshot.exists) continue;
     const identity = parseIdentity(snapshot.data(), item);
+
     if (identity.destinationKey !== item.destinationKey || identity.workoutId !== item.workoutId) {
       throw new TrainingDeliveryTransportError('uncertain');
     }
+
     const claim = await tx.get(claims.doc(String(identity.integerId)));
+
     if (!claim.exists || claim.data()?.schemaVersion !== 1 || claim.data()?.provider !== 'coros'
       || claim.data()?.uid !== uid || claim.data()?.bindingDigest !== item.bindingDigest
       || claim.data()?.kind !== item.kind || claim.data()?.integerId !== identity.integerId) {
       throw new TrainingDeliveryTransportError('uncertain');
     }
+
     resolved.set(item.bindingDigest, identity);
     locallyClaimed.set(identity.integerId, item.bindingDigest);
   }
@@ -88,11 +98,14 @@ export async function reserveCorosIntegerIdentities(
   for (const item of requested) {
     if (resolved.has(item.bindingDigest)) continue;
     let selected = 0;
+
     for (let probe = 0; probe < MAX_COLLISION_PROBES; probe++) {
       const candidate = corosIntegerCandidate(item.kind, item.bindingDigest, probe);
       const local = locallyClaimed.get(candidate);
+
       if (local && local !== item.bindingDigest) continue;
       const claim = await tx.get(claims.doc(String(candidate)));
+
       if (!claim.exists || (claim.data()?.schemaVersion === 1 && claim.data()?.provider === 'coros'
         && claim.data()?.uid === uid && claim.data()?.bindingDigest === item.bindingDigest
         && claim.data()?.kind === item.kind && claim.data()?.integerId === candidate)) {
@@ -100,15 +113,19 @@ export async function reserveCorosIntegerIdentities(
         break;
       }
     }
+
     if (!selected) throw new TrainingDeliveryTransportError('terminal');
+
     const identity: CorosIntegerIdentityV1 = { schemaVersion: 1, provider: 'coros', kind: item.kind,
       bindingDigest: item.bindingDigest, integerId: selected, destinationKey: item.destinationKey, workoutId: item.workoutId };
+
     resolved.set(item.bindingDigest, identity);
     locallyClaimed.set(selected, item.bindingDigest);
   }
 
   for (let index = 0; index < requested.length; index++) {
     const item = requested[index];
+
     if (mappingSnapshots[index].exists) continue;
     const identity = resolved.get(item.bindingDigest)!;
     tx.create(mappings.doc(mappingId(item.kind, item.bindingDigest)), identity);
@@ -122,6 +139,7 @@ export async function reserveCorosIntegerIdentities(
   }
 
   const athleteId = resolved.get(requested[0].bindingDigest)!.integerId;
+
   return new Map(requested.slice(1).map(item => [item.workoutId!, {
     athleteId,
     workoutId: resolved.get(item.bindingDigest)!.integerId,

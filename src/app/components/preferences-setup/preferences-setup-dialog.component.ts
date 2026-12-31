@@ -20,6 +20,7 @@ import { resolveUnitSetupPreset, UNIT_SETUP_PRESET_OPTIONS, type UnitSetupPreset
 import { APP_FORMAT_LOCALE_OPTIONS, buildAppFormatLocalePreview } from '../../shared/adapters/app-locale';
 
 type ArrayUnitKey = 'speedUnits' | 'paceUnits' | 'swimPaceUnits' | 'verticalSpeedUnits';
+
 @Component({
   selector: 'app-preferences-setup-dialog', standalone: true,
   imports: [MatDialogModule, MatButtonModule, MatButtonToggleModule, MatIconModule, MatSelectModule, MatProgressSpinnerModule, CompactSelectComponent],
@@ -72,6 +73,7 @@ export class PreferencesSetupDialogComponent {
       // Another tab can finish setup while this review is open. Our own write may publish
       // its completion flag before its promise resolves, so let it finish its save feedback.
       const completedElsewhere = !this.state.due() && !this.state.busy() && !this.saving();
+
       if (staleOwner || completedElsewhere) this.closeDialog();
       this.ref.disableClose = this.state.busy() || this.saving();
     });
@@ -106,14 +108,17 @@ export class PreferencesSetupDialogComponent {
     if (this.closing || this.state.busy() || this.saving() || !this.valid() || this.loadingThresholds()) return;
     const draft = this.draft();
     this.saving.set(true);
+
     try {
       if (!await this.state.complete(this.data.user.uid, preferencesSetupPatch(this.initial, draft), this.ownerRevision)) return;
+
       if (this.destroy.destroyed) return;
       this.analytics.logEvent('unit_setup_complete', { preset: this.preset() ?? 'custom' });
       const changedLocale = draft.formatLocale !== this.initial.formatLocale;
       const result = changedLocale ? this.locale.cachePreference(draft.formatLocale) : 'unchanged';
       this.snackBar.open(result === 'storage-unavailable' ? 'Preferences saved, but this browser could not apply the regional format.' : 'Preferences saved', undefined, { duration: 3000 });
       this.closeDialog();
+
       if (result === 'updated') this.locale.reload();
     } finally { this.saving.set(false); }
   }
@@ -124,12 +129,16 @@ export class PreferencesSetupDialogComponent {
   async openThresholds(): Promise<void> {
     if (this.state.busy() || this.loadingThresholds() || !this.activeReview()) return;
     this.loadingThresholds.set(true); this.thresholdError.set(''); this.haptics.selection();
+
     try {
       const { TrainingThresholdsDialogComponent } = await import('../training-load/training-thresholds-dialog.component');
+
       if (!this.activeReview()) return;
+
       // Reuse the existing editor; keep this unsaved preferences draft intact underneath.
       const dialog = this.dialogs.open(TrainingThresholdsDialogComponent, { width: '640px', maxWidth: '100vw',
         data: { uid: this.data.user.uid, unitSettings: this.state.user()?.settings?.unitSettings } });
+
       await new Promise<void>(resolve => dialog.afterClosed().subscribe(() => resolve()));
     } catch {
       if (this.activeReview()) { this.thresholdError.set('Could not open Training thresholds. Please try again.'); this.haptics.error(); }

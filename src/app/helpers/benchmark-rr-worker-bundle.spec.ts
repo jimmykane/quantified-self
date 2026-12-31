@@ -25,6 +25,7 @@ function worker() {
     },
     postMessage: (response: BenchmarkRRWorkerResponse) => messages.push(structuredClone(response)),
   }, { timeout: 5000 });
+
   return { send: (data: BenchmarkRRAnalysisInput) => receive({ data }), messages };
 }
 
@@ -38,15 +39,19 @@ describe('compiled benchmark R–R worker', () => {
 
   it('matches the public Sports Lib analysis with irregular timing, invalid barriers and rolling windows', () => {
     let time = 0;
+
     const samples = Array.from({ length: 500 }, (_, index) => {
       const interval = 800 + Math.sin(index * .3) * 30;
       time += interval + (index === 250 ? 10_000 : 0);
+
       return { time, interval: index === 50 ? NaN : interval };
     });
+
     const input = { samples, durationMs: time + 1000 };
     const instance = worker(); instance.send(input);
     expect(instance.messages[0]).toStrictEqual(structuredClone({ analysis: analyzeRRIntervals(samples, input.durationMs) }));
     const response = instance.messages[0];
+
     if ('error' in response) throw new Error(response.error);
     expect(response.analysis!.beats.length).toBeGreaterThan(0);
     expect(response.analysis!.windows.some(window => window.dfaAlpha1 !== null)).toBe(true);
@@ -59,7 +64,7 @@ describe('compiled benchmark R–R worker', () => {
   });
 
   it('sanitizes failures and can process the next request', () => {
-    const instance = worker(); instance.send(null as unknown as BenchmarkRRAnalysisInput);
+    const instance = worker(); instance.send(null);
     expect(instance.messages[0]).toEqual({ error: 'The recorded interval timing could not be analyzed.' });
     instance.send({ samples: [{ time: 800, interval: 800 }], durationMs: 1000 });
     expect(instance.messages[1]).toHaveProperty('analysis');

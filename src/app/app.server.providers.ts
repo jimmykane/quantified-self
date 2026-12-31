@@ -135,10 +135,12 @@ class ServerWhatsNewService {
 
   ensureChangelogsLoaded(): void {
     if (this.loaded) return;
+
     try {
       const snapshot = parsePublicReleasesSnapshot(JSON.parse(
         readFileSync(resolve(process.cwd(), PUBLIC_RELEASES_SNAPSHOT_FILE_PATH), 'utf8'),
       ));
+
       this.posts.set(snapshot.posts);
       this.loadStatus.set('snapshot');
       this.transferState.set(PUBLIC_RELEASES_TRANSFER_STATE_KEY, snapshot.posts);
@@ -152,6 +154,7 @@ class ServerWhatsNewService {
 
   getChangelogsOnceLoaded(): Observable<ChangelogPost[]> {
     this.ensureChangelogsLoaded();
+
     return of(this.posts());
   }
 
@@ -191,6 +194,7 @@ class ServerPublicPricingCatalogService {
 
   getProducts(): Observable<StripeProduct[]> {
     this.transferState.set(PUBLIC_PRICING_TRANSFER_STATE_KEY, this.products);
+
     return of(this.products);
   }
 }
@@ -199,6 +203,7 @@ function loadPublicPricingProducts(): StripeProduct[] {
   try {
     const snapshotPath = resolve(process.cwd(), PUBLIC_PRICING_SNAPSHOT_FILE_PATH);
     const snapshot = parsePublicPricingSnapshot(JSON.parse(readFileSync(snapshotPath, 'utf8')));
+
     return snapshot.products;
   } catch (error) {
     if (process.env['QS_REQUIRE_PUBLIC_PRICING_SNAPSHOT'] === 'true') {

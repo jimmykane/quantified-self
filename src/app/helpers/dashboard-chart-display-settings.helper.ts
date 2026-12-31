@@ -10,7 +10,6 @@ import type {
   AppDashboardChartTileDisplaySettingsInterface,
   AppDashboardDerivedChartRange,
   AppDashboardFormTimelineWindow,
-  AppDashboardPowerCurveCompareMode,
 } from '../models/app-user.interface';
 import {
   DASHBOARD_DERIVED_CHART_DEFAULT_RANGE,
@@ -46,6 +45,7 @@ function hasOwn(value: object, key: keyof AppDashboardChartTileDisplaySettingsIn
 
 export function normalizeDashboardFormTimelineWindow(value: unknown): AppDashboardFormTimelineWindow {
   const stringValue = `${value || ''}`;
+
   return DASHBOARD_FORM_TIMELINE_WINDOWS.has(stringValue as AppDashboardFormTimelineWindow)
     ? stringValue as AppDashboardFormTimelineWindow
     : DASHBOARD_FORM_TIMELINE_DEFAULT_WINDOW;
@@ -58,14 +58,19 @@ export function normalizeDashboardChartTileDisplaySettings(
   const source = value && typeof value === 'object'
     ? value as Partial<AppDashboardChartTileDisplaySettingsInterface>
     : {};
+
   const normalized: AppDashboardChartTileDisplaySettingsInterface = {};
+
   if (options.includeCalendarView === true && (hasOwn(source, 'calendarView') || options.includeDefaults === true)) {
     normalized.calendarView = source.calendarView === '30d' ? '30d' : 'month';
   }
+
   const shouldNormalizeDerivedRange = options.includeDerivedChartRange !== false
     && (hasOwn(source, 'derivedChartRange') || options.includeDefaults === true);
+
   const shouldNormalizeFormWindow = options.includeFormTimelineWindow !== false
     && (hasOwn(source, 'formTimelineWindow') || options.includeDefaults === true);
+
   const shouldNormalizePowerCurveCompareMode = options.includePowerCurveCompareMode !== false
     && (hasOwn(source, 'powerCurveCompareMode') || options.includeDefaults === true);
 
@@ -84,13 +89,15 @@ export function normalizeDashboardChartTileDisplaySettings(
   if (shouldNormalizePowerCurveCompareMode) {
     normalized.powerCurveCompareMode = normalizeDashboardPowerCurveCompareMode(
       source.powerCurveCompareMode || (options.includeDefaults ? DASHBOARD_POWER_CURVE_DEFAULT_COMPARE_MODE : undefined),
-    ) as AppDashboardPowerCurveCompareMode;
+    );
   }
 
   if (options.includePerformanceContext) {
     const context = normalizeDashboardPerformanceContext(source.performanceContext);
+
     if (context) normalized.performanceContext = context;
   }
+
   return Object.keys(normalized).length > 0 ? normalized : undefined;
 }
 

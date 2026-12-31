@@ -150,16 +150,20 @@ function expectDashboardSettingsOnlyWrite(
   includeToday = false,
 ): void {
   const dashboardSettings = dialogData.user.settings.dashboardSettings;
+
   const dashboardSettingsPatch: Record<string, unknown> = {
     tiles: dashboardSettings.tiles || [],
     showTodaySummary: dashboardSettings.showTodaySummary !== false,
   };
+
   if (dashboardSettings.autoTiles !== undefined) {
     dashboardSettingsPatch.autoTiles = dashboardSettings.autoTiles;
   }
+
   if (dashboardSettings.dismissedCuratedRecoveryNowTile !== undefined) {
     dashboardSettingsPatch.dismissedCuratedRecoveryNowTile = dashboardSettings.dismissedCuratedRecoveryNowTile;
   }
+
   if (includeToday) dashboardSettingsPatch.today = dashboardSettings.today;
   expect(userServiceMock.updateUserProperties.mock.calls[callIndex]).toEqual([
     dialogData.user,
@@ -184,11 +188,13 @@ describe('DashboardTileConfiguration', () => {
   let eventServiceMock: { getEventSummariesBy: ReturnType<typeof vi.fn> };
   let routeServiceMock: { watchHasAnyRoutePreview: ReturnType<typeof vi.fn> };
   let derivedMetricsServiceMock: { watch: ReturnType<typeof vi.fn> };
+
   let hapticsMock: {
     selection: ReturnType<typeof vi.fn>;
     success: ReturnType<typeof vi.fn>;
     error: ReturnType<typeof vi.fn>;
   };
+
   let dialogData: {
     user: any;
     initialMode?: 'add' | 'edit';
@@ -353,7 +359,7 @@ describe('DashboardTileConfiguration', () => {
 
   it('adds a map tile and persists map settings', async () => {
     component.mode = 'add';
-    component.category = 'map' as any;
+    component.category = 'map';
     component.mapStyle = 'satellite';
     component.mapClusterMarkers = false;
     component.mapEventRange = '1y';
@@ -376,7 +382,7 @@ describe('DashboardTileConfiguration', () => {
 
   it('adds a routes map tile without event filters', async () => {
     component.mode = 'add';
-    component.category = 'map' as any;
+    component.category = 'map';
     component.mapSource = 'routes';
     component.mapStyle = 'default';
     component.mapClusterMarkers = true;
@@ -410,8 +416,8 @@ describe('DashboardTileConfiguration', () => {
       },
     };
     component.mode = 'add';
-    component.category = 'kpi' as any;
-    component.kpiChartType = DASHBOARD_RAMP_RATE_KPI_CHART_TYPE as any;
+    component.category = 'kpi';
+    component.kpiChartType = DASHBOARD_RAMP_RATE_KPI_CHART_TYPE;
 
     await component.save();
 
@@ -434,7 +440,7 @@ describe('DashboardTileConfiguration', () => {
   it('adds freshness forecast curated tile with one-column default size', async () => {
     component.mode = 'add';
     component.category = 'curated';
-    component.curatedChartType = DASHBOARD_FRESHNESS_FORECAST_CHART_TYPE as any;
+    component.curatedChartType = DASHBOARD_FRESHNESS_FORECAST_CHART_TYPE;
 
     await component.save();
 
@@ -450,7 +456,7 @@ describe('DashboardTileConfiguration', () => {
   it('adds regular curated charts with one-column default size', async () => {
     component.mode = 'add';
     component.category = 'curated';
-    component.curatedChartType = DASHBOARD_RECOVERY_NOW_CHART_TYPE as any;
+    component.curatedChartType = DASHBOARD_RECOVERY_NOW_CHART_TYPE;
 
     await component.save();
 
@@ -473,7 +479,7 @@ describe('DashboardTileConfiguration', () => {
     };
     component.mode = 'add';
     component.category = 'curated';
-    component.curatedChartType = DASHBOARD_INTENSITY_DISTRIBUTION_CHART_TYPE as any;
+    component.curatedChartType = DASHBOARD_INTENSITY_DISTRIBUTION_CHART_TYPE;
 
     await component.save();
 
@@ -500,7 +506,7 @@ describe('DashboardTileConfiguration', () => {
     };
     component.mode = 'add';
     component.category = 'curated';
-    component.curatedChartType = DASHBOARD_POWER_CURVE_CHART_TYPE as any;
+    component.curatedChartType = DASHBOARD_POWER_CURVE_CHART_TYPE;
 
     await component.save();
 
@@ -522,7 +528,7 @@ describe('DashboardTileConfiguration', () => {
   it('adds curated Form with a wide one-row default size', async () => {
     component.mode = 'add';
     component.category = 'curated';
-    component.curatedChartType = DASHBOARD_FORM_CHART_TYPE as any;
+    component.curatedChartType = DASHBOARD_FORM_CHART_TYPE;
 
     await component.save();
 
@@ -555,7 +561,7 @@ describe('DashboardTileConfiguration', () => {
     };
     component.mode = 'add';
     component.category = 'curated';
-    component.curatedChartType = DASHBOARD_SLEEP_TREND_CHART_TYPE as any;
+    component.curatedChartType = DASHBOARD_SLEEP_TREND_CHART_TYPE;
 
     await component.save();
 
@@ -582,7 +588,7 @@ describe('DashboardTileConfiguration', () => {
     };
     component.mode = 'add';
     component.category = 'curated';
-    component.curatedChartType = DASHBOARD_ACTIVITY_CALENDAR_CHART_TYPE as any;
+    component.curatedChartType = DASHBOARD_ACTIVITY_CALENDAR_CHART_TYPE;
 
     await component.save();
 
@@ -620,7 +626,7 @@ describe('DashboardTileConfiguration', () => {
     component.mode = 'edit';
     component.editTileOrder = 0;
     component.category = 'curated';
-    component.curatedChartType = DASHBOARD_FORM_CHART_TYPE as any;
+    component.curatedChartType = DASHBOARD_FORM_CHART_TYPE;
 
     await component.save();
 
@@ -771,7 +777,7 @@ describe('DashboardTileConfiguration', () => {
     component.mode = 'edit';
     component.editTileOrder = 0;
     component.category = 'curated';
-    component.curatedChartType = DASHBOARD_POWER_CURVE_CHART_TYPE as any;
+    component.curatedChartType = DASHBOARD_POWER_CURVE_CHART_TYPE;
 
     await component.save();
 
@@ -993,7 +999,7 @@ describe('DashboardTileConfiguration', () => {
   });
 
   it('filters manual KPI options by selected KPI group', () => {
-    component.category = 'kpi' as any;
+    component.category = 'kpi';
     component.onKpiGroupChange('readiness');
 
     expect(component.filteredKpiChartDefinitions.map(definition => definition.chartType)).toEqual([
@@ -1092,6 +1098,7 @@ describe('DashboardTileConfiguration', () => {
     await component.addAllTiles();
 
     const tiles = dialogData.user.settings.dashboardSettings.tiles;
+
     const presetTiles = getDashboardManagerPresetDefinitions()
       .map((definition, index) => buildDashboardManagerPresetTile({
         presetId: definition.id,
@@ -1185,10 +1192,12 @@ describe('DashboardTileConfiguration', () => {
         source: 'default-kpi',
       },
     };
+
     const originalTiles = dashboardSettings.tiles.map((tile: any) => ({
       ...tile,
       size: tile.size ? { ...tile.size } : tile.size,
     }));
+
     userServiceMock.updateUserProperties.mockRejectedValueOnce(new Error('network down'));
 
     await component.resetToDefault();
@@ -1209,6 +1218,7 @@ describe('DashboardTileConfiguration', () => {
   it('restores absent auto-tile metadata when resetting a legacy dashboard fails', async () => {
     dialogMock.open.mockReturnValueOnce({ afterClosed: () => of(true) });
     const dashboardSettings = dialogData.user.settings.dashboardSettings;
+
     const recoveryTile = buildDashboardManagerPresetTile({
       presetId: DASHBOARD_MANAGER_PRESET_IDS.CURATED_RECOVERY,
       order: 0,
@@ -1217,6 +1227,7 @@ describe('DashboardTileConfiguration', () => {
           .find(definition => definition.id === DASHBOARD_MANAGER_PRESET_IDS.CURATED_RECOVERY)!,
       ),
     });
+
     dashboardSettings.tiles = [recoveryTile];
     delete dashboardSettings.autoTiles;
     delete dashboardSettings.dismissedCuratedRecoveryNowTile;
@@ -1249,7 +1260,7 @@ describe('DashboardTileConfiguration', () => {
       },
     ];
 
-    await (component as any).persistDashboardSettings(dashboardSettings);
+    await component['persistDashboardSettings'](dashboardSettings);
 
     expect(dashboardSettings.tiles).toHaveLength(1);
     expect(dashboardSettings.tiles[0]).toMatchObject({
@@ -1274,10 +1285,12 @@ describe('DashboardTileConfiguration', () => {
         source: 'default-kpi',
       },
     };
+
     const originalTiles = dialogData.user.settings.dashboardSettings.tiles.map((tile: any) => ({
       ...tile,
       size: tile.size ? { ...tile.size } : tile.size,
     }));
+
     userServiceMock.updateUserProperties.mockRejectedValueOnce(new Error('network down'));
 
     await component.addAllTiles();
@@ -1379,10 +1392,12 @@ describe('DashboardTileConfiguration', () => {
         source: 'default-curated',
       },
     };
+
     const originalTiles = dialogData.user.settings.dashboardSettings.tiles.map((tile: any) => ({
       ...tile,
       size: tile.size ? { ...tile.size } : tile.size,
     }));
+
     dialogMock.open.mockReturnValueOnce({
       afterClosed: () => of(true),
     });
@@ -1529,7 +1544,7 @@ describe('DashboardTileConfiguration', () => {
     });
 
     component.mode = 'add';
-    component.category = 'map' as any;
+    component.category = 'map';
 
     expect(component.isMapOptionDisabled()).toBe(true);
     expect(component.isSaveDisabled).toBe(true);
@@ -1554,7 +1569,7 @@ describe('DashboardTileConfiguration', () => {
     });
 
     component.mode = 'add';
-    component.category = 'map' as any;
+    component.category = 'map';
     component.mapSource = 'routes';
 
     expect(component.isMapOptionDisabled()).toBe(false);
@@ -1659,7 +1674,7 @@ describe('DashboardTileConfiguration', () => {
 
     component.mode = 'edit';
     component.editTileOrder = 0;
-    component.category = 'map' as any;
+    component.category = 'map';
     component.mapStyle = 'outdoors';
     component.mapClusterMarkers = false;
 
@@ -1689,7 +1704,7 @@ describe('DashboardTileConfiguration', () => {
 
     component.mode = 'edit';
     component.editTileOrder = 0;
-    component.category = 'map' as any;
+    component.category = 'map';
     component.mapSource = 'routes';
     component.mapShowRouteEndpointMarkers = true;
 
@@ -1710,7 +1725,7 @@ describe('DashboardTileConfiguration', () => {
   it('converts a chart tile to map in edit mode', async () => {
     component.mode = 'edit';
     component.editTileOrder = 0;
-    component.category = 'map' as any;
+    component.category = 'map';
     component.mapStyle = 'satellite';
     component.mapClusterMarkers = true;
 
@@ -1845,6 +1860,7 @@ describe('DashboardTileConfiguration', () => {
 
   it('restores dashboard settings when saving fails', async () => {
     dialogData.user.settings.dashboardSettings.dismissedCuratedRecoveryNowTile = true;
+
     const originalTiles = dialogData.user.settings.dashboardSettings.tiles.map((tile: any) => ({
       ...tile,
       size: tile.size ? { ...tile.size } : tile.size,
@@ -2032,8 +2048,8 @@ describe('DashboardTileConfiguration', () => {
       dataTimeInterval: TimeIntervals.Auto,
       size: { columns: 1, rows: 1 },
     });
-    (component as any).data.initialMode = 'edit';
-    (component as any).data.initialEditTileOrder = 1;
+    component.data.initialMode = 'edit';
+    component.data.initialEditTileOrder = 1;
 
     component.initialize();
 

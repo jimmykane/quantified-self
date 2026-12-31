@@ -5,6 +5,7 @@ describe('deferred-load area boundary', () => {
   it('uses fixed product labels while retaining distinct public preview identifiers', () => {
     expect(deferredLoadLabel('power-settings')).toBe('Workout power settings');
     expect(deferredLoadLabel('dashboard-map')).toBe('Map');
+
     for (const area of ['health-overview', 'activity-map', 'training-hero']) {
       expect(isDeferredLoadArea(area)).toBe(true); expect(deferredLoadLabel(area)).toBe('Preview');
     }

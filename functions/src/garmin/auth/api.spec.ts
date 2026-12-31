@@ -24,7 +24,7 @@ describe('Garmin API Utils', () => {
     describe('getGarminUserId', () => {
         it('should return userId when API returns valid response', async () => {
             const mockResponse = { userId: '12345' };
-            (requestPromise.get as any).mockResolvedValue(mockResponse);
+            vi.mocked(requestPromise.get).mockResolvedValue(mockResponse);
 
             const userId = await getGarminUserId(MOCK_ACCESS_TOKEN);
 
@@ -39,7 +39,7 @@ describe('Garmin API Utils', () => {
 
         it('should parse string response correctly', async () => {
             const mockResponse = JSON.stringify({ userId: '67890' });
-            (requestPromise.get as any).mockResolvedValue(mockResponse);
+            vi.mocked(requestPromise.get).mockResolvedValue(mockResponse);
 
             const userId = await getGarminUserId(MOCK_ACCESS_TOKEN);
 
@@ -47,14 +47,14 @@ describe('Garmin API Utils', () => {
         });
 
         it('should throw error when userId is missing in response', async () => {
-            (requestPromise.get as any).mockResolvedValue({});
+            vi.mocked(requestPromise.get).mockResolvedValue({});
 
             await expect(getGarminUserId(MOCK_ACCESS_TOKEN)).rejects.toThrow('User ID not found in response');
             expect(logger.error).toHaveBeenCalled();
         });
 
         it('should throw and log error when API call fails', async () => {
-            (requestPromise.get as any).mockRejectedValue(new Error('API Error'));
+            vi.mocked(requestPromise.get).mockRejectedValue(new Error('API Error'));
 
             await expect(getGarminUserId(MOCK_ACCESS_TOKEN)).rejects.toThrow('Failed to fetch Garmin User ID: API Error');
             expect(logger.error).toHaveBeenCalledWith('Failed to fetch Garmin User ID: Error: API Error');
@@ -65,7 +65,7 @@ describe('Garmin API Utils', () => {
         it('should return permissions array when API returns valid response', async () => {
             const mockPermissions = ['HISTORICAL_DATA_EXPORT', 'ACTIVITY_EXPORT'];
             const mockResponse = { permissions: mockPermissions };
-            (requestPromise.get as any).mockResolvedValue(mockResponse);
+            vi.mocked(requestPromise.get).mockResolvedValue(mockResponse);
 
             const permissions = await getGarminPermissions(MOCK_ACCESS_TOKEN);
 
@@ -81,7 +81,7 @@ describe('Garmin API Utils', () => {
         it('should parse string response correctly', async () => {
             const mockPermissions = ['HEALTH_EXPORT'];
             const mockResponse = JSON.stringify({ permissions: mockPermissions });
-            (requestPromise.get as any).mockResolvedValue(mockResponse);
+            vi.mocked(requestPromise.get).mockResolvedValue(mockResponse);
 
             const permissions = await getGarminPermissions(MOCK_ACCESS_TOKEN);
 
@@ -89,7 +89,7 @@ describe('Garmin API Utils', () => {
         });
 
         it('should return empty array when permissions are missing in response', async () => {
-            (requestPromise.get as any).mockResolvedValue({});
+            vi.mocked(requestPromise.get).mockResolvedValue({});
 
             const permissions = await getGarminPermissions(MOCK_ACCESS_TOKEN);
 
@@ -102,7 +102,7 @@ describe('Garmin API Utils', () => {
             const mockResponse = { permissions: mockPermissions };
 
             // First call fails, second succeeds
-            (requestPromise.get as any)
+            vi.mocked(requestPromise.get)
                 .mockRejectedValueOnce(new Error('403 Forbidden'))
                 .mockResolvedValueOnce(mockResponse);
 
@@ -125,7 +125,7 @@ describe('Garmin API Utils', () => {
             const mockResponse = { permissions: mockPermissions };
 
             // fails 3 times, succeeds on 4th call (retry #3)
-            (requestPromise.get as any)
+            vi.mocked(requestPromise.get)
                 .mockRejectedValueOnce(new Error('Fail 1'))
                 .mockRejectedValueOnce(new Error('Fail 2'))
                 .mockRejectedValueOnce(new Error('Fail 3'))
@@ -146,7 +146,7 @@ describe('Garmin API Utils', () => {
         });
 
         it('should return empty array and log error after exhausting retries', async () => {
-            (requestPromise.get as any).mockRejectedValue(new Error('API Error'));
+            vi.mocked(requestPromise.get).mockRejectedValue(new Error('API Error'));
 
             vi.useFakeTimers();
             const promise = getGarminPermissions(MOCK_ACCESS_TOKEN);

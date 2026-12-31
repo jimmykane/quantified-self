@@ -56,8 +56,10 @@ export class ActivityCalendarGridComponent implements OnChanges {
     this.isCalmGrid = this.calmMonth && isActivityCalendarGridView(this.model?.view);
     this.isMonthPicker = this.compact && !this.fillHeight && this.model?.view === 'month';
     const months = this.model?.months ?? [];
+
     const renderedDays = months.flatMap(month => month.days)
       .filter(day => !this.hideOutsideDays || day.inPrimaryPeriod);
+
     const families = [...new Map(renderedDays.flatMap(day => day.families).map(family => [family.id, family])).values()];
     this.legendFamilies = this.isCalmGrid ? families.slice(0, 4) : [];
     this.legendFamilyCount = families.length;
@@ -76,6 +78,7 @@ export class ActivityCalendarGridComponent implements OnChanges {
     weekdays.forEach((weekday, index) => {
       if (!weekday.isWeekend) return;
       const previous = bands[bands.length - 1];
+
       if (previous?.end === index) previous.end = index + 1;
       else bands.push({ start: index, end: index + 1 });
     });
@@ -83,12 +86,15 @@ export class ActivityCalendarGridComponent implements OnChanges {
     const percent = (column: number) => `${column * 100 / 7}%`;
     const stops: string[] = [];
     let column = 0;
+
     for (const band of bands) {
       if (column < band.start) stops.push(`transparent ${percent(column)} ${percent(band.start)}`);
       stops.push(`var(--activity-calendar-weekend-background) ${percent(band.start)} ${percent(band.end)}`);
       column = band.end;
     }
+
     if (column < 7) stops.push(`transparent ${percent(column)} 100%`);
+
     return `linear-gradient(to right, ${stops.join(', ')})`;
   }
 

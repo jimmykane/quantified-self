@@ -5,6 +5,7 @@ const identity = {
     activityIDRemap: new Map([['old-ref', 'new-ref'], ['old-test', 'new-test'], ['new-ref', 'new-ref'], ['new-test', 'new-test']]),
     currentActivityIDs: new Set(['new-ref', 'new-test']),
 };
+
 const report = {
     referenceId: 'old-ref', testId: 'old-test', timestamp: new Date(0),
     referenceName: 'Device A', testName: 'Device B', metrics: { gnss: null, streamMetrics: {} },
@@ -17,6 +18,7 @@ describe('benchmark reparse preservation', () => {
             activitiesCount: 2, hasBenchmark: true, benchmarkStatus: 'draft', benchmarkLatestAt: new Date(0),
             benchmarkDevices: ['device a', 'device b'], benchmarkResults: { 'old-ref_old-test': report },
         };
+
         const result = preserveBenchmarkMetadataOnReparse({ name: 'Fresh parse' }, existing, identity);
         const { benchmarkResults: _reports, ...metadata } = existing;
         expect(result).toMatchObject({ ...metadata, name: 'Fresh parse' });
@@ -33,6 +35,7 @@ describe('benchmark reparse preservation', () => {
         const result = preserveBenchmarkMetadataOnReparse({}, { benchmarkResults: { old: report } }, {
             activityIDRemap: new Map([['old-ref', 'new-ref']]), currentActivityIDs: identity.currentActivityIDs,
         });
+
         expect(result.benchmarkResults).toEqual({ old: { ...report, requiresRegeneration: true, activityLinksResolved: false } });
     });
 

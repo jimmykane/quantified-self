@@ -16,11 +16,13 @@ export function getSparseEqualWidthDashboardGridLayout(
 ): SparseEqualWidthDashboardGridLayout | null {
   const itemCount = normalizePositiveInteger(itemCountValue, 0);
   const maxColumns = normalizePositiveInteger(columnCount, 1);
+
   if (itemCount < 2 || maxColumns <= 1 || itemCount > maxColumns) {
     return null;
   }
 
   const itemColumns = Math.floor(maxColumns / itemCount);
+
   if (itemColumns < 1) {
     return null;
   }
@@ -36,6 +38,7 @@ export function getTrailingDashboardGridPlaceholderCount(
   columnCount: number | string | null | undefined,
 ): number {
   const maxColumns = normalizePositiveInteger(columnCount, 1);
+
   if (maxColumns <= 1 || !items.length) {
     return 0;
   }
@@ -47,6 +50,7 @@ export function getTrailingDashboardGridPlaceholderCount(
   items.forEach((item) => {
     const itemColumns = Math.min(normalizePositiveInteger(item.size?.columns, 1), maxColumns);
     const itemRows = normalizePositiveInteger(item.size?.rows, 1);
+
     const placement = findNextGridPlacement(
       occupiedCells,
       maxColumns,
@@ -64,6 +68,7 @@ export function getTrailingDashboardGridPlaceholderCount(
 
     cursorRow = placement.row;
     cursorColumn = placement.column + itemColumns;
+
     if (cursorColumn >= maxColumns) {
       cursorRow += 1;
       cursorColumn = 0;
@@ -72,6 +77,7 @@ export function getTrailingDashboardGridPlaceholderCount(
 
   const currentRowHasContent = Array.from({ length: maxColumns }, (_, column) => column)
     .some(column => occupiedCells.has(getGridCellKey(cursorRow, column)));
+
   if (!currentRowHasContent) {
     return 0;
   }
@@ -90,6 +96,7 @@ export function getTrailingDashboardGridPlaceholderCount(
       1,
       1,
     );
+
     if (placement.row > lastOccupiedRow) {
       break;
     }
@@ -98,6 +105,7 @@ export function getTrailingDashboardGridPlaceholderCount(
     placeholderCount += 1;
     placeholderCursorRow = placement.row;
     placeholderCursorColumn = placement.column + 1;
+
     if (placeholderCursorColumn >= maxColumns) {
       placeholderCursorRow += 1;
       placeholderCursorColumn = 0;
@@ -120,6 +128,7 @@ function findNextGridPlacement(
 
   while (!canPlaceGridItem(occupiedCells, maxColumns, row, column, itemColumns, itemRows)) {
     column += 1;
+
     if (column >= maxColumns) {
       row += 1;
       column = 0;
@@ -161,6 +170,7 @@ function getLastOccupiedRow(occupiedCells: Set<string>): number {
   occupiedCells.forEach((cellKey) => {
     const [rowValue] = cellKey.split(':');
     const row = Number(rowValue);
+
     if (Number.isFinite(row) && row > lastRow) {
       lastRow = row;
     }
@@ -171,6 +181,7 @@ function getLastOccupiedRow(occupiedCells: Set<string>): number {
 
 function normalizePositiveInteger(value: number | string | null | undefined, fallback: number): number {
   const parsed = Number(value);
+
   if (!Number.isFinite(parsed) || parsed < 1) {
     return fallback;
   }

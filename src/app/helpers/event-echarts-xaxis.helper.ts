@@ -14,6 +14,7 @@ import type { EventChartRange } from './event-chart-range.helper';
 import { getDateTimeFormatter } from './date-time-format.helper';
 
 export { normalizeEventRange } from './event-chart-range.helper';
+
 export type { EventChartRange } from './event-chart-range.helper';
 
 export interface EventXAxisFormatOptions {
@@ -31,6 +32,7 @@ export interface EventXAxisScaleOptions {
 
 const EVENT_X_AXIS_TARGET_TICK_COUNT = 6;
 const EVENT_X_AXIS_MOBILE_TARGET_TICK_COUNT = 4;
+
 const CANONICAL_DURATION_INTERVALS_SECONDS = [
   1,
   2,
@@ -72,6 +74,7 @@ export function resolveEventChartXAxisType(
 
 export function canSelectEventChartDistanceXAxis(activities: ActivityInterface[] | null | undefined): boolean {
   const selectedActivities = Array.isArray(activities) ? activities : [];
+
   return !selectedActivities.some((activity) => activity?.type === ActivityTypes.Swimming
     || !activityHasFiniteDistanceData(activity));
 }
@@ -89,15 +92,18 @@ export function resolveEventDistanceCursorSeconds(
   let closestSeconds: number | null = null;
   let smallestDelta = Number.POSITIVE_INFINITY;
   const length = Math.min(distanceValues.length, timeValues.length);
+
   for (let index = 0; index < length; index += 1) {
     const distance = distanceValues[index];
     const seconds = timeValues[index];
+
     if (typeof distance !== 'number' || !Number.isFinite(distance)
       || typeof seconds !== 'number' || !Number.isFinite(seconds)) {
       continue;
     }
 
     const delta = Math.abs(targetDistance - distance);
+
     if (delta < smallestDelta) {
       smallestDelta = delta;
       closestSeconds = seconds;
@@ -117,10 +123,13 @@ export function formatEventXAxisValue(value: number, axisType: XAxisTypes, optio
   switch (axisType) {
     case XAxisTypes.Time: {
       const date = new Date(value);
+
       if (!Number.isFinite(date.getTime())) {
         return '';
       }
+
       const includeDate = options?.includeDateForTime !== false;
+
       if (includeDate) {
         return getDateTimeFormatter(locale, {
           hour: '2-digit',
@@ -130,12 +139,14 @@ export function formatEventXAxisValue(value: number, axisType: XAxisTypes, optio
           month: 'short'
         }).format(date);
       }
+
       return getDateTimeFormatter(locale, {
         hour: '2-digit',
         minute: '2-digit',
         second: '2-digit',
       }).format(date);
     }
+
     case XAxisTypes.Duration:
       return formatDurationSeconds(value);
     case XAxisTypes.Distance:
@@ -151,11 +162,13 @@ export function buildEventCanonicalXAxisScaleOptions(
   isMobile = false
 ): EventXAxisScaleOptions | null {
   const normalizedRange = normalizeEventRange(range);
+
   if (!normalizedRange) {
     return null;
   }
 
   const span = normalizedRange.end - normalizedRange.start;
+
   if (!Number.isFinite(span) || span <= 0) {
     return null;
   }
@@ -171,14 +184,15 @@ export function buildEventCanonicalXAxisScaleOptions(
   }
 
   const interval = getCanonicalEventXAxisInterval(axisType, normalizedRange);
+
   if (!Number.isFinite(interval)) {
     return null;
   }
 
   return {
-    interval: interval as number,
-    minInterval: interval as number,
-    maxInterval: interval as number,
+    interval: interval,
+    minInterval: interval,
+    maxInterval: interval,
     splitNumber: EVENT_X_AXIS_TARGET_TICK_COUNT,
   };
 }
@@ -188,11 +202,13 @@ export function getCanonicalEventXAxisInterval(
   range: EventChartRange | null | undefined
 ): number | null {
   const normalized = normalizeEventRange(range);
+
   if (!normalized) {
     return null;
   }
 
   const span = normalized.end - normalized.start;
+
   if (!Number.isFinite(span) || span <= 0) {
     return null;
   }
@@ -212,6 +228,7 @@ export function getCanonicalEventXAxisInterval(
 
 export function clampEventRange(range: EventChartRange | null | undefined, domainStart: number, domainEnd: number): EventChartRange | null {
   const normalized = normalizeEventRange(range);
+
   if (!normalized) {
     return null;
   }
@@ -261,6 +278,7 @@ export function formatDistance(
     const display = formatUnitAwareDataValue(DataDistance.type, distanceMeters, unitSettings, {
       stripRepeatedUnit: true,
     });
+
     return display ? compactUnitSpacing(display) : `${distanceMeters.toFixed(0)}m`;
   } catch {
     return `${distanceMeters.toFixed(0)}m`;
@@ -285,12 +303,14 @@ function pickCanonicalInterval(span: number, candidates: number[]): number | nul
 
   for (let index = 0; index < candidates.length; index += 1) {
     const candidate = candidates[index];
+
     if (!Number.isFinite(candidate) || candidate <= 0) {
       continue;
     }
 
     const tickCount = span / candidate;
     const score = Math.abs(tickCount - EVENT_X_AXIS_TARGET_TICK_COUNT);
+
     if (score < bestScore || (score === bestScore && (bestCandidate === null || candidate < bestCandidate))) {
       bestCandidate = candidate;
       bestScore = score;
@@ -307,6 +327,7 @@ function activityHasFiniteDistanceData(activity: ActivityInterface | null | unde
 
   const distanceStream = getActivityStream(activity, DataDistance.type);
   const strydDistanceStream = getActivityStream(activity, DataStrydDistance.type);
+
   return streamHasFiniteData(distanceStream?.getData?.()) || streamHasFiniteData(strydDistanceStream?.getData?.());
 }
 
@@ -318,6 +339,7 @@ function getActivityStream(activity: ActivityInterface, streamType: string): { g
   if (typeof activity.getStream === 'function') {
     try {
       const stream = activity.getStream(streamType);
+
       if (stream) {
         return stream as { getData?: () => unknown };
       }
@@ -328,6 +350,7 @@ function getActivityStream(activity: ActivityInterface, streamType: string): { g
 
   const streams = activity.getAllStreams?.() || [];
   const matchingStream = streams.find((stream) => stream?.type === streamType);
+
   return matchingStream
     ? matchingStream as { getData?: () => unknown }
     : null;
@@ -340,6 +363,7 @@ function streamHasFiniteData(rawData: unknown): boolean {
 
   for (let index = 0; index < rawData.length; index += 1) {
     const numericValue = normalizeNumber(rawData[index] as unknown);
+
     if (Number.isFinite(numericValue)) {
       return true;
     }
@@ -355,9 +379,11 @@ function normalizeNumber(value: unknown): number {
 
   if (typeof value === 'string') {
     const trimmed = value.trim();
+
     if (!trimmed.length) {
       return Number.NaN;
     }
+
     return Number(trimmed);
   }
 

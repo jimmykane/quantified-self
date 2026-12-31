@@ -8,11 +8,14 @@ import { selectDailyWorkoutSuggestionSport } from './daily-workout-suggestion-ro
 import { createAssistantMcpSession, type AssistantMcpSession } from './mcp-session';
 
 vi.mock('./mcp-session', () => ({ createAssistantMcpSession: vi.fn() }));
+
 vi.mock('./daily-workout-suggestion-routine', async original => {
   const actual = await original<typeof import('./daily-workout-suggestion-routine')>();
   return { ...actual, selectDailyWorkoutSuggestionSport: vi.fn(actual.selectDailyWorkoutSuggestionSport) };
 });
+
 vi.mock('./day-workout-target-context', () => ({ withWorkoutTargetContext: vi.fn(async (_uid, _controls, _now, context) => context) }));
+
 vi.mock('./day-workout-context', async original => ({
   ...await original<typeof import('./day-workout-context')>(), readDayWorkoutTrainingContext: vi.fn(),
 }));
@@ -36,19 +39,27 @@ describe('daily Training preparation before weekday sport selection', () => {
       close: vi.fn(async () => undefined),
       callTool: vi.fn(async (name, input = {}) => {
         calls.push(name);
+
         if (name === 'prepare_training_metrics') {
           if (preparationFails) throw Error('Unavailable');
           readyKinds = new Set(status === 'ready' ? input.metricKinds as string[] : []);
+
           return { structuredContent: { status, readyMetricKinds: [...readyKinds] } };
         }
+
         if (name === 'query_activities' && input.start === '2026-10-17T00:00:00Z' && !input.activityTypes) {
           routineRequests.push(input);
+
           if (routineFails) throw Error('History unavailable');
+
           return { structuredContent: routinePages[routineRequests.length - 1] };
         }
+
         // Mirror the session's admission rule: snapshot reads require preparation on this session.
         if (name === 'get_training_metric' && (snapshotFails || !readyKinds.has(String(input.metricKind)))) throw Error('Not ready');
+
         if (name === 'get_daily_report') return { structuredContent: { sleep: { status: 'no_completed_session', latestSession: null } } };
+
         return { structuredContent: { ...input, scanComplete: true, scheduleRevision: 1,
           restDays: [], workouts: [], plans: [], activities: [], notes: [] } };
       }),
@@ -98,6 +109,7 @@ describe('daily Training preparation before weekday sport selection', () => {
   it.each(['followRoutine', 'routineContext', 'activityContext'] as const)('skips weekday history when %s is disabled', async disabled => {
     const prefs = disabled === 'followRoutine' ? { ...preferences, followRoutine: false }
       : { ...preferences, controls: { ...preferences.controls, [disabled]: false } };
+
     const result = await collectDailyWorkoutSuggestionContext('owner', prefs, now, false);
     expect(routineRequests).toEqual([]); expect(result.controls).toEqual(prefs.controls);
     expect(createAssistantMcpSession).toHaveBeenCalledOnce(); expect(session.close).toHaveBeenCalledOnce();
@@ -106,6 +118,7 @@ describe('daily Training preparation before weekday sport selection', () => {
     const prefs = { ...preferences, controls: { ...preferences.controls, freshnessContext: false, activityContext: !disabled } };
     const result = await collectDailyWorkoutSuggestionContext('owner', prefs, now, false);
     expect(result.evidence.trainingMetricsReady).toBe(true);
+
     if (disabled) expect(calls).not.toContain('prepare_training_metrics');
     else expect(session.callTool).toHaveBeenCalledWith('prepare_training_metrics', { metricKinds: ['training_summary'] });
     expect(session.close).toHaveBeenCalledOnce();

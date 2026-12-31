@@ -18,6 +18,7 @@ export class WorkoutPowerSettingsService {
     const session = this.auth.currentUser;
     let active = true;
     const assertCurrent = () => { if (!active || !this.current(uid, session)) throw Error('The signed-in account changed.'); };
+
     return firstValueFrom(from((async () => {
       assertCurrent();
       // A cached missing settings document is not evidence of an empty profile list.
@@ -25,6 +26,7 @@ export class WorkoutPowerSettingsService {
       assertCurrent();
       const snapshot = await getDoc(doc(getFirestore(this.db.app), 'users', uid, 'config', 'settings'));
       assertCurrent();
+
       return parseWorkoutPowerSettingsV1(snapshot.data()?.['workoutPower']);
     })()).pipe(timeout(30000), finalize(() => { active = false; })));
   }
@@ -32,9 +34,11 @@ export class WorkoutPowerSettingsService {
     const session = this.auth.currentUser;
     let active = true;
     const assertCurrent = () => { if (!active || !this.current(uid, session)) throw Error('The signed-in account changed.'); };
+
     return firstValueFrom(from((async () => {
       assertCurrent();
       const family = workoutFtpFamily(sport);
+
       if (!family) return null;
       const { getFirestore, doc, getDoc } = await import('firebase/firestore/lite');
       assertCurrent();
@@ -42,7 +46,9 @@ export class WorkoutPowerSettingsService {
       assertCurrent();
       const policy = snapshot.data();
       const reference = sharedWorkoutFtpReference(sport, policy, Date.now());
+
       if (policy?.['functionalThresholdPower'] !== undefined && !reference) throw Error('The shared FTP could not be verified.');
+
       return reference;
     })()).pipe(timeout(30000), finalize(() => { active = false; })));
   }
@@ -50,13 +56,16 @@ export class WorkoutPowerSettingsService {
     const session = this.auth.currentUser;
     let active = true;
     const assertCurrent = () => { if (!active || !this.current(uid, session)) throw Error('The signed-in account changed.'); };
+
     return firstValueFrom(from((async () => {
       assertCurrent();
+
       if (!workoutFtpFamily(sport)) return null;
       const { getFirestore, doc, getDoc } = await import('firebase/firestore/lite');
       assertCurrent();
       const snapshot = await getDoc(doc(getFirestore(this.db.app), 'users', uid, 'derivedMetrics', 'training_capacity'));
       assertCurrent();
+
       return importedWorkoutFtpReference(sport, snapshot.data(), Date.now());
     })()).pipe(timeout(30000), finalize(() => { active = false; })));
   }
@@ -64,17 +73,25 @@ export class WorkoutPowerSettingsService {
   async loadReference(uid: string, sport: WorkoutPowerProfileV1['sport'], timeZone: string, allowImported = true): Promise<WorkoutPowerReferenceV1 | null> {
     const session = this.auth.currentUser;
     const settings = await this.load(uid);
+
     if (!this.current(uid, session)) throw Error('The signed-in account changed.');
     const override = settings.profiles.find(profile => profile.sport === sport);
+
     if (override) {
       if (override.referenceDate > dayWorkoutLocalDate(new Date(), timeZone)) throw Error('The power override is future dated.');
+
       return override;
     }
+
     const shared = await this.loadSharedFtp(uid, sport);
+
     if (!this.current(uid, session)) throw Error('The signed-in account changed.');
+
     if (shared || !allowImported) return shared;
     const imported = await this.loadImportedFtp(uid, sport);
+
     if (!this.current(uid, session)) throw Error('The signed-in account changed.');
+
     return imported;
   }
   async save(uid: string, previous: WorkoutPowerSettingsV1, profiles: WorkoutPowerSettingsV1['profiles']): Promise<WorkoutPowerSettingsV1> {
@@ -83,20 +100,27 @@ export class WorkoutPowerSettingsService {
     const session = this.auth.currentUser;
     let active = true;
     const assertCurrent = () => { if (!active || !this.current(uid, session)) throw Error('The signed-in account changed.'); };
+
     return firstValueFrom(from((async () => {
       assertCurrent();
       const ref = doc(this.db, 'users', uid, 'config', 'settings');
+
       const result = await runTransaction(this.db, async tx => {
         assertCurrent();
         const snapshot = await tx.get(ref);
         const existing = parseWorkoutPowerSettingsV1(snapshot.data()?.['workoutPower']);
+
         if (JSON.stringify(existing) === JSON.stringify(next)) return existing;
+
         if (JSON.stringify(existing) !== JSON.stringify(before)) throw Error('Power settings changed in another session. Reload before saving.');
         assertCurrent();
         tx.set(ref, { workoutPower: next }, { merge: true });
+
         return next;
       });
+
       assertCurrent();
+
       return result;
     })()).pipe(timeout(30000), finalize(() => { active = false; })));
   }

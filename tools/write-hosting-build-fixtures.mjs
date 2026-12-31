@@ -43,5 +43,7 @@ const releases = {
 };
 
 await mkdir('tmp', { recursive: true });
+
 await writeFile('tmp/public-pricing-snapshot.json', JSON.stringify(pricing), { flag: 'wx' });
+
 await writeFile('tmp/public-releases-snapshot.json', JSON.stringify(releases), { flag: 'wx' });

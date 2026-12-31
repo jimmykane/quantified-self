@@ -11,26 +11,34 @@ describe('reconciliation transaction reads', () => {
   // References only; all reads below use the synthetic transaction.
   const db = new Firestore({ projectId: 'demo-training-delivery-cache' });
   afterAll(() => db.terminate());
+
   const fixture = () => {
     const get = vi.fn(async (reference: DocumentReference) => ({ ref: reference, exists: false, data: () => undefined, get: () => undefined }));
     const tx = { get } as unknown as Transaction;
+
     const connection = vi.fn<DeliveryRuntime['connection']>().mockResolvedValue(
       { state: 'connected', destinationKey: 'fixture-account', generation: 'one', epoch: 0 });
+
     const runtime: DeliveryRuntime = { db, now: () => 1, hasPro: async () => true, connection, transport: () => null };
+
     return { tx, get, runtime, connection };
   };
 
   it('reads a shared plan, settings and owner once per page; keeps workout-specific reads distinct', async () => {
     const { tx, get, runtime, connection } = fixture();
     const reads = new ReconciliationReads(runtime, tx, 'fixture');
+
     for (let index = 0; index < 25; index++) {
       const workout = { id: `w${index}`, planId: 'plan', structure: { sport: ActivityTypes.Running } } as ScheduledWorkoutV1;
+
       for (const provider of PLANNED_WORKOUT_PROVIDER_IDS) await readDeliveryContext(runtime, tx,
         'fixture', workout, provider, true, undefined, undefined, reads);
     }
+
     for (const provider of PLANNED_WORKOUT_PROVIDER_IDS) {
       expect(connection.mock.calls.filter(call => call[2] === provider)).toHaveLength(1);
     }
+
     const paths = get.mock.calls.map(call => call[0].path);
     expect(paths.filter(path => path === 'users/fixture/trainingPlans/plan')).toHaveLength(1);
     expect(paths.filter(path => path === 'users/fixture')).toHaveLength(1);
@@ -54,11 +62,13 @@ describe('reconciliation transaction reads', () => {
 
   it('rereads documents and connection authority for another attempt or owner', async () => {
     const { tx, get, runtime, connection } = fixture();
+
     for (const owner of ['first', 'first', 'second']) {
       const reads = new ReconciliationReads(runtime, tx, owner);
       await reads.get(db.doc(`users/${owner}`));
       await reads.connection('garmin');
     }
+
     expect(get).toHaveBeenCalledTimes(3);
     expect(connection.mock.calls.map(call => call[1])).toEqual(['first', 'first', 'second']);
   });

@@ -8,6 +8,7 @@ import { buildBenchmarkSummaryCards, buildBenchmarkSummaryPanels, getBenchmarkSu
 
 function recording(id: string, stats: DataInterface[], name = id, type = ActivityTypes.Running) {
   const byType = new Map(stats.map(stat => [stat.getType(), stat]));
+
   return { type, creator: { name }, getID: () => id, getStat: (type: string) => byType.get(type) } as ActivityInterface;
 }
 
@@ -24,6 +25,7 @@ describe('benchmark summary device rows', () => {
       recording('b', [new DataCadenceMin(116), new DataCadenceAvg(169), new DataCadenceMax(185)]),
       recording('c', [new DataCadenceAvg(168), new DataCadenceMax(191)]),
     ];
+
     const units = normalizeUserUnitSettings(unitSettings);
     const sources = sourcesFor(all, [DataCadenceMin.type, DataCadenceAvg.type, DataCadenceMax.type]);
     const panels = buildBenchmarkSummaryPanels(sources, 'id:a', units);
@@ -61,6 +63,7 @@ describe('benchmark summary device rows', () => {
       recording('a', [new DataAltitudeMin(30.48), new DataAltitudeAvg(60.96), new DataAltitudeMax(91.44)]),
       recording('b', [new DataAltitudeMin(60.96), new DataAltitudeAvg(91.44), new DataAltitudeMax(121.92)]),
     ], [DataAltitudeMin.type, DataAltitudeAvg.type, DataAltitudeMax.type]);
+
     const panels = buildBenchmarkSummaryPanels(sources, 'id:a', normalizeUserUnitSettings({ elevationUnits }));
     expect([...panels.keys()]).toEqual([DataAltitudeAvg.type]);
     expect(panels.get(DataAltitudeAvg.type)).toMatchObject([{
@@ -76,12 +79,15 @@ describe('benchmark summary device rows', () => {
       recording('a', [new DataPaceMin(240), new DataPaceAvg(300), new DataPaceMax(420)]),
       recording('b', [new DataPaceMin(250), new DataPaceAvg(310), new DataPaceMax(440)]),
     ], [DataPaceMin.type, DataPaceAvg.type, DataPaceMax.type]);
+
     const units = normalizeUserUnitSettings({ paceUnits: [PaceUnits.MinutesPerKilometer, PaceUnits.MinutesPerMile] });
     const panels = buildBenchmarkSummaryPanels(sources, 'id:a', units).get(DataPaceAvg.type);
     expect(panels).toHaveLength(2);
     expect(panels.map(panel => panel.unit)).toEqual(['min/km', 'min/m']);
+
     for (const panel of panels) {
       expect(panel.kind).toBe('family');
+
       if (panel.kind !== 'family') continue;
       expect(panel.columns.every(column => column.range && !column.range.includes(panel.unit))).toBe(true);
       expect(panel.rows[1].cells.every(cell => cell.value && cell.delta?.startsWith('+'))).toBe(true);
@@ -93,6 +99,7 @@ describe('benchmark summary device rows', () => {
       recording('a', [new DataJumpDistanceMin(900), new DataJumpDistanceAvg(980), new DataJumpDistanceMax(1100)]),
       recording('b', [new DataJumpDistanceMin(950), new DataJumpDistanceAvg(1050), new DataJumpDistanceMax(1500)]),
     ], [DataJumpDistanceMin.type, DataJumpDistanceAvg.type, DataJumpDistanceMax.type]);
+
     expect(buildBenchmarkSummaryPanels(sources, 'id:a', settings).get(DataJumpDistanceAvg.type)).toMatchObject([{
       unit: '',
       columns: [{ range: '900.0–950.0 m' }, { range: '980.0 m–1.05 Km' }, { range: '1.10–1.50 Km' }],
@@ -107,6 +114,7 @@ describe('benchmark summary device rows', () => {
   it('retains a separately stored value alongside its metric family', () => {
     const sources = sourcesFor([recording('a', [new DataPower(150), new DataPowerAvg(180)])],
       [DataPower.type, DataPowerAvg.type]);
+
     const panels = buildBenchmarkSummaryPanels(sources, 'id:a', settings);
     expect(panels.get(DataPower.type)[0]).toMatchObject({ kind: 'metric', label: 'Power (recorded value)', rows: [{ value: '150 watt' }] });
     expect(panels.get(DataPowerAvg.type)[0]).toMatchObject({ kind: 'family', label: 'Power', columns: [{ range: null }, { range: '180' }, { range: null }] });
@@ -119,6 +127,7 @@ describe('benchmark summary device rows', () => {
       recording('c', [new DataDistance(9900), new DataHeartRateAvg(120)]),
       recording('d', [new DataDistance(9270)]),
     ];
+
     const sources = sourcesFor(all, [DataDistance.type, DataHeartRateAvg.type, DataDuration.type]);
     const cards = buildBenchmarkSummaryCards(sources, 'id:a', settings);
     expect(cards.get(DataDistance.type)[0].range).toBe('9.25–9.90 Km');
@@ -137,10 +146,12 @@ describe('benchmark summary device rows', () => {
   it('uses selected units for both the readings and differences', () => {
     const units = normalizeUserUnitSettings({ distanceUnits: DistanceUnits.Miles, elevationUnits: ElevationUnits.Feet,
       paceUnits: [PaceUnits.MinutesPerMile] });
+
     const activities = [
       recording('a', [new DataDistance(1609.344), new DataAltitudeAvg(30.48), new DataPaceAvg(300)]),
       recording('b', [new DataDistance(3218.688), new DataAltitudeAvg(60.96), new DataPaceAvg(360)]),
     ];
+
     const cards = buildBenchmarkSummaryCards(sourcesFor(activities, [DataDistance.type, DataAltitudeAvg.type, DataPaceAvg.type]), 'id:a', units);
     expect(cards.get(DataDistance.type)[0].rows[1]).toMatchObject({ value: '2.00 mi', delta: '+1.00 mi' });
     expect(cards.get(DataDistance.type)[0].range).toBe('1.00–2.00 mi');
@@ -177,8 +188,10 @@ describe('benchmark summary device rows', () => {
 
   it('keeps swim distance in yards and compares qualitative readings as labels', () => {
     const units = normalizeUserUnitSettings({ swimPaceUnits: [SwimPaceUnits.MinutesPer100Yard] });
+
     const selected = [recording('a', [new DataDistance(91.44), new DataFeeling(2)], 'A', ActivityTypes.Swimming),
       recording('b', [new DataDistance(182.88), new DataFeeling(4)], 'B', ActivityTypes.Swimming)];
+
     const cards = buildBenchmarkSummaryCards(sourcesFor(selected, [DataDistance.type, DataFeeling.type]), 'id:a', units);
     expect(cards.get(DataDistance.type)[0].rows[1]).toMatchObject({ value: '200 yd', delta: '+100 yd' });
     expect(cards.get(DataFeeling.type)[0].rows[1].delta).toBe('Different');
@@ -191,6 +204,7 @@ describe('benchmark summary device rows', () => {
       recording('b', [new DataDuration(4119), new DataDistance(950)]),
       recording('c', []),
     ];
+
     const sources = sourcesFor(selected, [DataDuration.type, DataDistance.type]);
     const cards = buildBenchmarkSummaryCards(sources, 'id:c', settings);
     expect(cards.get(DataDuration.type)[0].range).toBe('1:08:39–1:08:45');

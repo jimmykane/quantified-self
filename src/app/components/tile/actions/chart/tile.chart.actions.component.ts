@@ -54,20 +54,23 @@ export class TileChartActionsComponent extends TileActionsAbstractDirective impl
 
   override async deleteTile(event: unknown) {
     const dashboardTiles = this.user?.settings?.dashboardSettings?.tiles || [];
+
     if (this.isSaving || !dashboardTiles.some(tile => tile.order === this.order)) return;
     this.captureDashboardBaseline();
 
-    const dashboardSettings = this.user.settings.dashboardSettings as AppDashboardSettingsInterface;
+    const dashboardSettings: AppDashboardSettingsInterface = this.user.settings.dashboardSettings;
     const previousTiles = this.cloneTiles(dashboardTiles);
     const previousDismissedRecoveryTile = dashboardSettings.dismissedCuratedRecoveryNowTile;
     const previousAutoTiles = this.cloneAutoTiles(dashboardSettings.autoTiles || {});
     const tile = dashboardTiles.find(candidate => candidate.order === this.order);
     const chartType = (tile as TileChartSettingsInterface | null)?.chartType || this.chartType;
     const autoTileDescriptor = getDashboardAutoTileDescriptorForTile(tile);
+
     if (isDashboardRecoveryNowChartType(chartType) || autoTileDescriptor?.id === DASHBOARD_AUTO_TILE_RECOVERY_NOW_ID) {
       dashboardSettings.dismissedCuratedRecoveryNowTile = true;
       this.persistAutoTileStateWithNextSave = true;
     }
+
     if (autoTileDescriptor || isDashboardSleepTrendTile(tile) || `${chartType}` === DASHBOARD_SLEEP_TREND_CHART_TYPE) {
       markDashboardAutoTileDismissed(
         dashboardSettings,
@@ -77,6 +80,7 @@ export class TileChartActionsComponent extends TileActionsAbstractDirective impl
       );
       this.persistAutoTileStateWithNextSave = true;
     }
+
     try {
       return await super.deleteTile(event);
     } catch (error) {
@@ -103,8 +107,9 @@ export class TileChartActionsComponent extends TileActionsAbstractDirective impl
   }
 
   protected override buildDashboardSettingsPersistencePatch(): Partial<AppDashboardSettingsInterface> {
-    const dashboardSettings = this.user?.settings?.dashboardSettings as AppDashboardSettingsInterface | undefined;
+    const dashboardSettings: AppDashboardSettingsInterface | undefined = this.user?.settings?.dashboardSettings;
     const patch = super.buildDashboardSettingsPersistencePatch();
+
     if (!dashboardSettings || !this.persistAutoTileStateWithNextSave) {
       return patch;
     }
@@ -112,9 +117,11 @@ export class TileChartActionsComponent extends TileActionsAbstractDirective impl
     if (dashboardSettings.autoTiles) {
       patch.autoTiles = dashboardSettings.autoTiles;
     }
+
     if (dashboardSettings.dismissedCuratedRecoveryNowTile !== undefined) {
       patch.dismissedCuratedRecoveryNowTile = dashboardSettings.dismissedCuratedRecoveryNowTile;
     }
+
     return patch;
   }
 
@@ -125,6 +132,7 @@ export class TileChartActionsComponent extends TileActionsAbstractDirective impl
       if (state) {
         cloned[id] = { ...state };
       }
+
       return cloned;
     }, {});
   }

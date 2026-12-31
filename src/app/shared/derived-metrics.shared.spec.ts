@@ -179,6 +179,7 @@ describe('derived-metrics shared helpers', () => {
       dailyLoads: [{ dayMs, load: 10, activityCount: 2 }],
       excludesMergedEvents: true,
     };
+
     expect(hasMatchingDerivedFormSourceEventCount(validPayload, 2)).toBe(true);
     expect(hasMatchingDerivedFormSourceEventCount(validPayload, 1)).toBe(false);
     expect(resolveDerivedFormMetricPayload({

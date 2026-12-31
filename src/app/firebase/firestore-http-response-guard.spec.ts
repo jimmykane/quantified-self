@@ -10,6 +10,7 @@ import './firestore';
 import { installFirestoreHttpResponseGuard } from './firestore-http-response-guard';
 
 interface MockResponse { status: number; body: string; readError?: Error }
+
 const responses: MockResponse[] = [];
 const requests: Array<{ url: string; body: string }> = [];
 const escapedErrors: unknown[] = [];
@@ -31,15 +32,19 @@ class MockXMLHttpRequest {
   send(body: string): void {
     requests.push({ url: this.url, body });
     const response = responses.shift();
+
     if (!response) throw new Error('Unexpected SDK request');
     queueMicrotask(() => {
       this.status = response.status;
       this.statusText = response.status === 504 ? 'Gateway Timeout' : '';
       this.responseText = response.body;
+
       if (response.readError) {
         Object.defineProperty(this, 'responseText', { get: () => { throw response.readError; } });
       }
+
       this.readyState = 4;
+
       try {
         this.onreadystatechange?.();
       } catch (error) {

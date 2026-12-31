@@ -10,6 +10,7 @@ export class DeferredLoadDiagnosticsService {
   report(area: DeferredLoadArea): void {
     if (!isDeferredLoadArea(area) || this.reported.has(area)) return;
     this.reported.add(area);
+
     try {
       // One warning per fixed area per app instance; no URLs, exception text or user content.
       this.logger.captureMessage('Deferred content failed to load', {

@@ -58,6 +58,7 @@ export class TypedPromptRotatorComponent implements AfterViewInit {
 
   private readonly promptAnimation = effect((onCleanup) => {
     const prompts = this.normalizedPrompts();
+
     if (!prompts.length) {
       this.animationPrompts = prompts;
       this.animationPromptIndex = 0;
@@ -67,6 +68,7 @@ export class TypedPromptRotatorComponent implements AfterViewInit {
       this.animationDelayStartedAtMs = null;
       this.activePrompt.set('');
       this.typedPrompt.set('');
+
       return;
     }
 
@@ -110,6 +112,7 @@ export class TypedPromptRotatorComponent implements AfterViewInit {
 
     const tick = (): void => {
       const prompt = prompts[this.animationPromptIndex] ?? '';
+
       if (!prompt) {
         return;
       }
@@ -118,17 +121,20 @@ export class TypedPromptRotatorComponent implements AfterViewInit {
         if (this.animationCharIndex < prompt.length) {
           applyPromptFrame(this.animationPromptIndex, this.animationCharIndex + 1);
           schedule(PROMPT_TYPING_DELAY_MS);
+
           return;
         }
 
         this.animationDeleting = true;
         schedule(PROMPT_HOLD_DELAY_MS);
+
         return;
       }
 
       if (this.animationCharIndex > 1) {
         applyPromptFrame(this.animationPromptIndex, this.animationCharIndex - 1);
         schedule(PROMPT_DELETING_DELAY_MS);
+
         return;
       }
 
@@ -144,6 +150,7 @@ export class TypedPromptRotatorComponent implements AfterViewInit {
       if (timer !== null) {
         clearTimeout(timer);
       }
+
       if (this.animationDelayStartedAtMs !== null) {
         const elapsedMs = Date.now() - this.animationDelayStartedAtMs;
         this.animationDelayRemainingMs = Math.max(0, this.animationDelayRemainingMs - elapsedMs);
@@ -160,6 +167,7 @@ export class TypedPromptRotatorComponent implements AfterViewInit {
 
   constructor() {
     const windowRef = globalThis.window;
+
     if (!windowRef) {
       return;
     }
@@ -194,12 +202,14 @@ export class TypedPromptRotatorComponent implements AfterViewInit {
 
     if (typeof IntersectionObserver === 'undefined') {
       this.isInViewport.set(true);
+
       return;
     }
 
     const observer = new IntersectionObserver(([entry]) => {
       this.isInViewport.set(entry?.isIntersecting ?? false);
     }, { threshold: 0 });
+
     observer.observe(this.hostElement.nativeElement);
     this.destroyRef.onDestroy(() => observer.disconnect());
   }
@@ -210,6 +220,7 @@ export class TypedPromptRotatorComponent implements AfterViewInit {
     }
 
     const prompt = this.activePrompt().trim();
+
     if (!prompt) {
       return;
     }
@@ -219,8 +230,10 @@ export class TypedPromptRotatorComponent implements AfterViewInit {
 
   private schedulePromptTrackSync(): void {
     const windowRef = globalThis.window;
+
     if (!windowRef || typeof windowRef.requestAnimationFrame !== 'function') {
       this.syncPromptTrackOffset();
+
       return;
     }
 
@@ -235,8 +248,10 @@ export class TypedPromptRotatorComponent implements AfterViewInit {
 
   private cancelPromptTrackSync(): void {
     const windowRef = globalThis.window;
+
     if (this.trackSyncFrame === null || !windowRef || typeof windowRef.cancelAnimationFrame !== 'function') {
       this.trackSyncFrame = null;
+
       return;
     }
 
@@ -247,14 +262,17 @@ export class TypedPromptRotatorComponent implements AfterViewInit {
   private syncPromptTrackOffset(): void {
     const viewportElement = this.promptViewport()?.nativeElement;
     const trackElement = this.promptTrack()?.nativeElement;
+
     if (!viewportElement || !trackElement) {
       this.promptTrackOffsetPx.set(0);
+
       return;
     }
 
     const viewportWidth = viewportElement.clientWidth;
     const trackWidth = trackElement.scrollWidth;
     const nextOffset = Math.max(0, trackWidth - viewportWidth);
+
     if (this.promptTrackOffsetPx() !== nextOffset) {
       this.promptTrackOffsetPx.set(nextOffset);
     }

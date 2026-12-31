@@ -28,12 +28,14 @@ export function coerceChangelogPostDate(value: unknown): Date | null {
 
     if (typeof value === 'string' || typeof value === 'number') {
         const parsed = new Date(value);
+
         return Number.isNaN(parsed.getTime()) ? null : parsed;
     }
 
     if (typeof value === 'object') {
         if ('toDate' in value && typeof value.toDate === 'function') {
             const parsed = value.toDate();
+
             return parsed instanceof Date && !Number.isNaN(parsed.getTime()) ? parsed : null;
         }
 
@@ -41,7 +43,9 @@ export function coerceChangelogPostDate(value: unknown): Date | null {
             const nanoseconds = 'nanoseconds' in value && typeof value.nanoseconds === 'number'
                 ? value.nanoseconds
                 : 0;
+
             const parsed = new Date((value.seconds * 1000) + Math.floor(nanoseconds / 1_000_000));
+
             return Number.isNaN(parsed.getTime()) ? null : parsed;
         }
     }
@@ -254,6 +258,7 @@ export class AppWhatsNewService {
 
     public getChangelogsOnceLoaded(): Observable<ChangelogPost[]> {
         this.ensureChangelogsLoaded();
+
         return this.changelogLoadState$.pipe(
             filter(state => this.isCurrentState(state) && state.status !== 'idle'),
             map(state => state.changelogs),
@@ -280,22 +285,27 @@ export class AppWhatsNewService {
         this._localStorageTrigger();
 
         const user = this.user();
+
         if (!user) {
             // Fallback for guest users
             const local = this.localStorage.getItem('whats_new_last_seen');
+
             return coerceChangelogPostDate(local) ?? new Date(0);
         }
 
         // Check nested generic settings first, if we move it there as per plan
         const settings = user.settings?.appSettings;
+
         if (settings && settings.lastSeenChangelogDate) {
             const lastSeenDate = coerceChangelogPostDate(settings.lastSeenChangelogDate);
+
             if (lastSeenDate) {
                 return lastSeenDate;
             }
         }
 
         const creationDate = coerceChangelogPostDate(user.creationDate);
+
         if (creationDate) {
             return creationDate;
         }
@@ -306,9 +316,11 @@ export class AppWhatsNewService {
     public isUnread(log: ChangelogPost): boolean {
         const lastSeen = this.userLastSeenDate();
         const logDate = coerceChangelogPostDate(log.date);
+
         if (!logDate) {
             return false;
         }
+
         return logDate > lastSeen;
     }
 
@@ -317,15 +329,18 @@ export class AppWhatsNewService {
         const user = this.user();
 
         if (!logs.length) return 0;
+
         if (!user) return 0;
 
         const lastSeen = this.userLastSeenDate();
 
         return logs.filter(log => {
             const logDate = coerceChangelogPostDate(log.date);
+
             if (!logDate) {
                 return false;
             }
+
             return logDate > lastSeen;
         }).length;
     });
@@ -335,10 +350,12 @@ export class AppWhatsNewService {
         this.logger.info('[AppWhatsNewService] Marking changelogs as read', now);
 
         const user = this.user();
+
         if (!user) {
             this.localStorage.setItem('whats_new_last_seen', now.toISOString());
             // For guests, we need to trigger re-evaluation. 
             this._localStorageTrigger.set(this._localStorageTrigger() + 1);
+
             return;
         }
 
@@ -365,6 +382,7 @@ export class AppWhatsNewService {
             if (released) {
                 return;
             }
+
             released = true;
             this._adminModeRequestCount.update(count => Math.max(0, count - 1));
         };

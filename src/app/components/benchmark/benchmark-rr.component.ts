@@ -101,6 +101,7 @@ export class BenchmarkRRComponent implements OnChanges, OnDestroy {
   readonly poincareSelection = signal<RRPoincareSelection | null>(null);
   readonly poincareDetail = computed(() => {
     const selection = this.poincareSelection();
+
     return selection ? formatRRPoincareSelection(selection, this.units()) : null;
   });
   private poincareData: RRPoincarePlot | null = null;
@@ -118,6 +119,7 @@ export class BenchmarkRRComponent implements OnChanges, OnDestroy {
   })));
   readonly chartRecordings = computed<BenchmarkRRChartRecording[]>(() => this.sourceLegends().flatMap(source => {
     const analysis = this.analyses().get(source.key);
+
     return analysis && source.raw ? [{ key: source.key, label: source.label, analysis, color: source.plotColor,
       lineStyle: source.lineStyle, startTimeMs: source.activity.startDate.getTime(), durationMs: source.raw.durationMs }] : [];
   }));
@@ -142,8 +144,10 @@ export class BenchmarkRRComponent implements OnChanges, OnDestroy {
 
   @ViewChild('poincareChart') set poincareChart(ref: ElementRef<HTMLElement> | undefined) {
     const element = ref?.nativeElement;
+
     if (element === this.poincareElement) return;
     this.poincareElement = element;
+
     if (element) this.scheduleCharts();
   }
 
@@ -162,6 +166,7 @@ export class BenchmarkRRComponent implements OnChanges, OnDestroy {
   @HostListener('document:webkitfullscreenchange')
   onFullscreenChange(): void {
     const fullscreen = !!this.fullscreenPanel && this.fullscreenElement === this.fullscreenPanel;
+
     if (fullscreen === this.poincareFullscreen()) return;
     this.poincareFullscreen.set(fullscreen);
     this.poincareHost.hideTooltip();
@@ -171,8 +176,10 @@ export class BenchmarkRRComponent implements OnChanges, OnDestroy {
 
   async togglePoincareFullscreen(): Promise<void> {
     const element = this.fullscreenPanel;
+
     if (!element || this.fullscreenPending() || !BrowserCompatibilityService.checkFullscreenSupport(element)) return;
     this.fullscreenPending.set(true); this.fullscreenError.set('');
+
     try {
       if (this.fullscreenElement === element) {
         await this.exitPoincareFullscreen();
@@ -182,11 +189,14 @@ export class BenchmarkRRComponent implements OnChanges, OnDestroy {
       } else {
         await element.webkitRequestFullscreen?.();
       }
+
       // A late permission response must not leave a removed chart in fullscreen.
       if (this.destroyed || this.fullscreenPanel !== element) {
         if (this.fullscreenElement === element) await this.exitPoincareFullscreen();
+
         return;
       }
+
       this.onFullscreenChange();
       this.haptics.selection();
     } catch (error) {
@@ -210,6 +220,7 @@ export class BenchmarkRRComponent implements OnChanges, OnDestroy {
   ngOnChanges(changes: Record<string, unknown>): void {
     this.units.set(this.unitSettings);
     this.themeIsDark.set(this.darkTheme);
+
     if (changes['event'] || changes['activities']) {
       const eventScope = this.event?.getID?.() || this.event;
       const differentEvent = eventScope !== this.eventScope;
@@ -224,11 +235,13 @@ export class BenchmarkRRComponent implements OnChanges, OnDestroy {
       const labels = getBenchmarkRRLabels(this.activities);
       const allActivities = this.event?.getActivities() ?? this.activities;
       const patterns: RRSource['lineStyle'][] = ['solid', 'dashed', 'dotted', 'dash-dot'];
+
       const sources = this.activities.map((activity, index): RRSource => {
         const id = activity.getID();
         const eventIndex = allActivities.indexOf(activity);
         const position = eventIndex >= 0 ? eventIndex : index;
         const uniqueID = id && allActivities.filter(item => item.getID() === id).length === 1;
+
         return {
           key: uniqueID ? `activity:${id}` : `recording:${position}`,
           column: `recording-${index}`, label: labels[index],
@@ -236,13 +249,17 @@ export class BenchmarkRRComponent implements OnChanges, OnDestroy {
           hasStats: hasBenchmarkRRStats(activity), raw: getBenchmarkRRIntervalSource(activity),
         };
       }).filter(source => source.hasStats || source.raw);
+
       this.sources.set(sources);
       this.visible.set(sources.length > 0);
+
       if (differentEvent || !this.visible()) { this.expanded.set(false); this.showSummary.set(false); this.chartView.set('time'); }
+
       const retained = sources.filter(source => differentEvent || !previousSources.length || selectedAll || previousKeys.includes(source.key));
       // A parent selection can remove every locally selected source. Recover to the
       // remaining event sources, while preserving a deliberate local clear.
       this.selectedSourceKeys.set((retained.length || !previousKeys.length ? retained : sources).map(source => source.key));
+
       if (this.expanded()) void this.loadAnalysis();
     } else {
       this.scheduleCharts();
@@ -251,7 +268,11 @@ export class BenchmarkRRComponent implements OnChanges, OnDestroy {
 
   toggleExpanded(): void {
     this.expanded.update(value => !value); this.haptics.selection();
-    if (this.expanded()) { void this.loadAnalysis(); return; }
+
+    if (this.expanded()) { void this.loadAnalysis();
+
+      return; }
+
     this.generation++; this.worker.cancel(); this.disposeCharts(); this.status.set('idle');
   }
 
@@ -261,12 +282,14 @@ export class BenchmarkRRComponent implements OnChanges, OnDestroy {
 
   onStatsChange(types: string[]): void {
     const next = BENCHMARK_RR_METRICS.filter(metric => types.includes(metric.type)).map(metric => metric.type);
+
     if (next.join('|') === this.selectedStats().join('|')) return;
     this.selectedStats.set(next); this.haptics.selection();
   }
 
   onSourcesChange(keys: string[]): void {
     const next = this.sources().filter(source => keys.includes(source.key)).map(source => source.key);
+
     if (next.join('|') === this.selectedSourceKeys().join('|')) return;
     this.selectedSourceKeys.set(next); this.haptics.selection();
     void this.loadAnalysis();
@@ -282,10 +305,12 @@ export class BenchmarkRRComponent implements OnChanges, OnDestroy {
 
   nextPoincareFlag(): void {
     const chart = this.poincareHost.getChart(), flagged = this.poincareData?.flagged;
+
     if (!chart || this.chartView() !== 'poincare' || this.excludeFlagged() || !flagged?.length) return;
     const selected = this.poincareSelection();
     const index = selected ? flagged.findIndex(point => point.seriesId === selected.seriesId && point.dataIndex === selected.dataIndex) : -1;
     const next = flagged[(index + 1) % flagged.length];
+
     if (next.seriesId === selected?.seriesId && next.dataIndex === selected.dataIndex) return;
     this.poincareSelection.set(next);
     chart.dispatchAction({ type: 'downplay' });
@@ -312,27 +337,36 @@ export class BenchmarkRRComponent implements OnChanges, OnDestroy {
     const generation = ++this.generation;
     this.worker.cancel(); this.disposeCharts(); this.analyses.set(new Map()); this.sourceErrors.set([]); this.errorMessage.set('');
     const sources = this.selectedSources().filter(source => source.raw);
-    if (!sources.length) { this.status.set('unavailable'); return; }
+
+    if (!sources.length) { this.status.set('unavailable');
+
+      return; }
+
     this.status.set('loading');
     const analyses = new Map<string, RRAnalysis>();
     const errors: { key: string; label: string; message: string }[] = [];
+
     // The worker owns one request at a time. Sequential source analysis bounds memory
     // and keeps cancellation effective without combining beats across devices.
     for (const source of sources) {
       try {
         let analysis = this.cache.get(source.activity);
+
         if (!this.cache.has(source.activity)) {
           const input = buildBenchmarkRRAnalysisInput(source.activity);
           analysis = input ? await this.worker.analyze(input) : null;
+
           if (generation !== this.generation || this.destroyed) return;
           this.cache.set(source.activity, analysis);
         }
+
         if (analysis) analyses.set(source.key, analysis);
       } catch (error) {
         if (generation !== this.generation || this.destroyed) return;
         errors.push({ key: source.key, label: source.label, message: error instanceof Error ? error.message : 'R–R chart calculation failed. Please try again.' });
       }
     }
+
     if (generation !== this.generation || this.destroyed) return;
     this.analyses.set(analyses); this.sourceErrors.set(errors);
     this.status.set(analyses.size ? 'ready' : errors.length ? 'error' : 'unavailable');
@@ -356,10 +390,12 @@ export class BenchmarkRRComponent implements OnChanges, OnDestroy {
 
   private captureChartForExport(kind: 'rr' | 'dfa' | 'poincare'): ChartExportSnapshot | null {
     const recordings = this.chartRecordings();
+
     if (this.status() !== 'ready' || !recordings.length) return null;
 
     const darkTheme = this.darkTheme;
     const poincare = kind === 'poincare';
+
     const input = {
       recordings,
       excludeFlagged: this.excludeFlagged(),
@@ -368,14 +404,18 @@ export class BenchmarkRRComponent implements OnChanges, OnDestroy {
       width: CHART_EXPORT_PLOT_WIDTH,
       unitSettings: this.units(),
     };
+
     const legend: ChartExportLegendItem[] = recordings.map(recording => ({
       label: recording.label,
       color: recording.color,
       lineStyle: recording.lineStyle,
       symbol: poincare ? RR_POINCARE_SYMBOLS[recording.lineStyle].symbol : undefined,
     }));
+
     const details: string[] = [];
+
     if (kind === 'dfa') details.push('Guides 0.75 and 0.50');
+
     if (input.excludeFlagged) {
       details.push('Flagged intervals excluded');
     } else if (kind === 'rr' || poincare) {
@@ -384,13 +424,17 @@ export class BenchmarkRRComponent implements OnChanges, OnDestroy {
         { label: 'Suspected pair', color: darkTheme ? '#eeeeee' : '#181c22', symbol: 'ring' },
       );
     }
+
     const option = poincare
       ? buildRRPoincareChartOptions({ ...input, height: CHART_EXPORT_SQUARE_HEIGHT }).option
       : buildBenchmarkRRChartOptions({ ...input, zoom: this.zoomRange() })[kind];
+
     if (kind === 'rr' && Array.isArray(option['dataZoom'])) {
       option['dataZoom'] = option['dataZoom'].map(zoom => zoom.type === 'slider' ? { ...zoom, show: false } : zoom);
     }
+
     const titles = { rr: 'R–R intervals', dfa: 'DFA α1', poincare: 'Poincaré plot' };
+
     return {
       title: titles[kind],
       darkTheme,
@@ -413,57 +457,76 @@ export class BenchmarkRRComponent implements OnChanges, OnDestroy {
 
   private zoomRange(): { start: number; end: number } {
     const zoom = (this.rrHost.getChart()?.getOption()?.['dataZoom'] as { start?: number; end?: number }[] | undefined)?.[0];
+
     return { start: zoom?.start ?? this.timelineZoom.start, end: zoom?.end ?? this.timelineZoom.end };
   }
 
   private async renderCharts(generation: number): Promise<void> {
     const recordings = this.chartRecordings();
+
     if (!recordings.length || !this.expanded() || this.status() !== 'ready' || this.destroyed) return;
+
     if (this.chartView() === 'poincare') {
       if (!this.poincareElement) return;
       const chart = await this.poincareHost.init(this.poincareElement, resolveEChartsThemeName(this.darkTheme));
+
       if (generation !== this.chartGeneration || this.destroyed) return;
+
       if (!chart) throw new Error('Poincaré chart initialization failed');
+
       const data = buildRRPoincareChartOptions({ recordings, excludeFlagged: this.excludeFlagged(), darkTheme: this.darkTheme,
         artifactColor: this.artifactColor(), width: this.poincareElement.clientWidth, height: this.poincareElement.clientHeight, unitSettings: this.units() });
+
       data.option.tooltip = { ...data.option.tooltip as TooltipComponentOption,
         ...resolveEChartsTooltipSurfaceConfig(this.poincareFullscreen() ? true : undefined), triggerOn: resolveEChartsTooltipTriggerOn() };
       this.poincareHost.setOption(data.option, { notMerge: true, lazyUpdate: false });
       this.poincareData = data; this.poincarePairCount.set(data.pairCount);
       this.poincareSampled.set(data.sampled); this.poincareHasFlags.set(data.flagged.length > 0);
+
       if (this.boundPoincareChart !== chart) {
         this.boundPoincareChart = chart;
         chart.on('click', (event: unknown) => {
           if (chart !== this.poincareHost.getChart() || !event || typeof event !== 'object') return;
           const params = event as { seriesId?: unknown; dataIndex?: unknown };
+
           if (typeof params.seriesId !== 'string' || typeof params.dataIndex !== 'number' || !Number.isInteger(params.dataIndex)) return;
           const row = this.poincareData?.series.find(row => row.id === params.seriesId), point = row?.points[params.dataIndex];
+
           if (row && point) this.poincareSelection.set({ seriesId: row.id, sourceKey: row.sourceKey, label: row.label, point, dataIndex: params.dataIndex });
           // The shared ECharts mobile feedback owns pointer haptics.
         });
       }
+
       return;
     }
+
     if (!this.rrElement || !this.dfaElement) return;
     const zoom = this.zoomRange();
     const charts = await Promise.all([this.rrHost.init(this.rrElement, resolveEChartsThemeName(this.darkTheme)), this.dfaHost.init(this.dfaElement, resolveEChartsThemeName(this.darkTheme))]);
+
     if (generation !== this.chartGeneration || this.destroyed) return;
+
     if (charts.some(chart => !chart)) throw new Error('R–R chart initialization failed');
+
     const options = buildBenchmarkRRChartOptions({ recordings,
       excludeFlagged: this.excludeFlagged(), darkTheme: this.darkTheme,
       artifactColor: this.artifactColor(), width: this.rrElement.clientWidth, unitSettings: this.units(), zoom });
+
     const tooltip = { ...resolveEChartsTooltipSurfaceConfig(), triggerOn: resolveEChartsTooltipTriggerOn() };
     options.rr.tooltip = { ...options.rr.tooltip as TooltipComponentOption, ...tooltip };
     options.dfa.tooltip = { ...options.dfa.tooltip as TooltipComponentOption, ...tooltip };
     this.rrHost.setOption(options.rr, { notMerge: false, replaceMerge: ['series'], lazyUpdate: false });
     this.dfaHost.setOption(options.dfa, { notMerge: false, replaceMerge: ['series'], lazyUpdate: false });
     this.markerSampling.set(options.markerSampling);
+
     if (this.boundChart !== charts[0]) {
       this.boundChart = charts[0];
       charts[0]!.on('datazoom', () => { const range = this.zoomRange(); this.zoomed.set(range.start > 0 || range.end < 100); });
     }
+
     if (this.connectedCharts.some((chart, index) => chart !== charts[index]) || !this.connectedCharts.length) {
       const core = await this.loader.load();
+
       if (generation !== this.chartGeneration || this.destroyed) return;
       this.disconnectCharts?.();
       const group = core.connect(charts as EChartsType[]);

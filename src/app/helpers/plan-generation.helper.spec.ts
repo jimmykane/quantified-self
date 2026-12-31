@@ -1,6 +1,8 @@
 import { buildPlanAssistantRequest, nextPlanMonday, type PlanGenerationOptions } from '@shared/training-plan-generation';
+
 const options: PlanGenerationOptions = { startLocalDate: '2026-11-09', weeks: 4, sport: null, days: null, minutes: null,
   goalNames: ['Spring marathon'], timelineNotesEnabled: true, instructions: '' };
+
 describe('plan generation request', () => {
   it('uses local date labels across month/year boundaries and the next Monday', () => {
     expect(nextPlanMonday('2026-11-04')).toBe('2026-11-09');

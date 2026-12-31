@@ -4,6 +4,7 @@ const path = require('path');
 // Initialize Firebase Admin
 // Expects GOOGLE_APPLICATION_CREDENTIALS or PROJECT_ID
 const projectId = 'quantified-self-io';
+
 if (!admin.apps.length) {
     if (projectId) {
         admin.initializeApp({ projectId });
@@ -41,6 +42,7 @@ async function processUser(user) {
         } else if (subData.role) {
             targetRole = subData.role;
             source = 'role';
+
             if (targetRole === 'premium') {
                 targetRole = 'pro';
                 source = 'role(premium->pro translated)';
@@ -54,10 +56,12 @@ async function processUser(user) {
 
     if ((currentRole || null) !== (targetRole || null)) {
         const action = targetRole ? `SET to ${targetRole}` : 'CLEAR';
+
         if (DRY_RUN) {
             console.log(`[DRY RUN] User ${email} (${uid}): Current=${currentRole}, New=${targetRole} (Source: ${source}). Action: ${action}`);
         } else {
             console.log(`User ${email} (${uid}): Updating... Current=${currentRole}, New=${targetRole} (Source: ${source})`);
+
             if (targetRole) {
                 await auth.setCustomUserClaims(uid, { ...currentClaims, stripeRole: targetRole });
             } else {
@@ -94,6 +98,7 @@ async function main() {
     try {
         if (targetEmail) {
             console.log(`Processing single user: ${targetEmail}`);
+
             try {
                 const user = await auth.getUserByEmail(targetEmail);
                 await processUser(user);
@@ -104,6 +109,7 @@ async function main() {
             // Process all users
             await listAllUsers();
         }
+
         console.log('Done.');
         process.exit(0);
     } catch (error) {

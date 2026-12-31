@@ -225,6 +225,7 @@ export class EventCardComponent implements OnInit {
     }
 
     const chartSettings = this.userSettingsQuery.chartSettings();
+
     const xAxisType = resolveEventChartXAxisType(
       event,
       chartSettings?.xAxisType ?? XAxisTypes.Duration,
@@ -244,6 +245,7 @@ export class EventCardComponent implements OnInit {
       this.selectedActivitiesDebounced()) !== XAxisTypes.Distance);
   public readonly swimChartFocus = computed(() => {
     const request = this.swimChartFocusRequest();
+
     return request && request.event === this.event() && this.canFocusSwimCharts()
       && this.selectedActivitiesInstant().includes(request.focus.activity)
       && this.selectedActivitiesDebounced().includes(request.focus.activity) ? request.focus : null;
@@ -252,25 +254,33 @@ export class EventCardComponent implements OnInit {
   private readonly analytics = inject(AppAnalyticsService);
   private lastMeasuredView = '';
   private readonly measureOwnedResult = effect(() => {
-    const viewer = this.currentUser() as AppUserInterface | null;
+    const viewer: AppUserInterface | null = this.currentUser();
     const event = this.event();
     const owner = this.targetUserID();
     const id = event?.getID?.();
+
     if (!viewer?.acceptedTrackingPolicy || !owner || viewer.uid !== owner || this.isPublicShare()
       || this.route.snapshot.paramMap.get('userID') !== owner
       || !event || !id || this.route.snapshot.paramMap.get('eventID') !== id) {
       this.lastMeasuredView = '';
+
       return;
     }
+
     const count = event.getActivities().length;
+
     const savedResults = event.toolSource === 'tools/compare' && count >= 2
       && this.route.snapshot.queryParamMap?.get('benchmark') !== '1'
       ? [...Object.values(event.benchmarkResults ?? {}), event.benchmarkResult] : [];
+
     const comparison = savedResults.some(result => result && !result.requiresRegeneration);
+
     const recording = !event.isMerge && !event.mergeType && !event.toolSource && count > 0
       && (event.originalFile?.path || event.originalFiles?.some(file => !!file?.path));
+
     if (!comparison && !recording) return;
     const key = owner + '/' + id;
+
     if (this.lastMeasuredView !== key && this.analytics.logOwnedResultView(owner,
       comparison ? 'comparison_result_opened' : 'recorded_workout_opened',
     )) this.lastMeasuredView = key;
@@ -299,6 +309,7 @@ export class EventCardComponent implements OnInit {
   public isOwner = computed(() => {
     const targetUID = this.targetUserID();
     const user = this.currentUser();
+
     return !!(targetUID && user && targetUID === user.uid);
   });
 
@@ -307,6 +318,7 @@ export class EventCardComponent implements OnInit {
   private trainingImpactSource = computed(() => {
     const uid = this.currentUser()?.uid;
     const event = this.trainingImpactEvent();
+
     return this.isOwner() && uid && event && !isBenchmarkEventForTrainingMetrics(event)
       ? this.trainingImpactService.watch(uid, [event])
       : of({ status: 'private', formPoints: null } as TrainingImpactSnapshotState);
@@ -319,8 +331,10 @@ export class EventCardComponent implements OnInit {
 
   public trainingImpact = computed(() => {
     const event = this.trainingImpactEvent();
+
     if (!event || !this.isOwner() || isBenchmarkEventForTrainingMetrics(event)) return null;
     const state = this.trainingImpactState();
+
     // Auth can identify the owner before the profile-backed impact stream hydrates.
     return buildTrainingSessionImpactView(event, state.status === 'private'
       ? { status: 'updating', formPoints: null }
@@ -375,6 +389,7 @@ export class EventCardComponent implements OnInit {
 
     if (this.progressiveDetails) {
       this.connectPrivateDetails();
+
       return;
     }
 
@@ -393,7 +408,7 @@ export class EventCardComponent implements OnInit {
           this.isPublicShare.set(resolvedData.publicShare === true);
           this.shareKind.set(resolvedData.shareKind === 'comparison' ? 'comparison' : 'event');
           this.loadError.set(resolvedData.loadError ?? null);
-          this.event.set(resolvedData.event as AppEventInterface | null);
+          this.event.set(resolvedData.event);
           this.currentUser.set(resolvedData.user);
           this.syncPublicViewerUser();
           this.logger.log('[EventCard] route.data applied wrapped resolver payload', {
@@ -406,7 +421,7 @@ export class EventCardComponent implements OnInit {
           this.shareKind.set('event');
           this.loadError.set(null);
           this.publicViewerUser.set(null);
-          this.event.set(resolvedData as AppEventInterface | null);
+          this.event.set(resolvedData);
           this.logger.log('[EventCard] route.data applied direct event payload', {
             eventID: resolvedData?.getID?.(),
             activityCount: resolvedData?.getActivities?.()?.length ?? 0,
@@ -438,6 +453,7 @@ export class EventCardComponent implements OnInit {
 
   retryPrivateDetails(): void {
     const state = this.privateLoadState();
+
     if (state !== 'record-error' && state !== 'source-error') return;
     this.haptics.selection();
     (state === 'record-error' ? this.retryPrivateRecord$ : this.retryPrivateSource$).next();
@@ -448,6 +464,7 @@ export class EventCardComponent implements OnInit {
       map(params => ({ ownerID: params.get('userID'), eventID: params.get('eventID') })),
       distinctUntilChanged((first, second) => first.ownerID === second.ownerID && first.eventID === second.eventID),
     );
+
     const viewer$ = combineLatest([this.authService.authState$, this.authService.user$]).pipe(
       map(([account, profile]) => account?.uid === profile?.uid ? profile : null),
       tap(user => this.currentUser.set(user)),
@@ -463,8 +480,10 @@ export class EventCardComponent implements OnInit {
         this.event.set(null);
         this.syncSelectedActivities([]);
         this.benchmarkAutoOpenAttemptedForEventID = null;
+
         if (!ownerID || !eventID || !viewer) {
           this.privateLoadState.set('unavailable');
+
           return EMPTY;
         }
 
@@ -472,6 +491,7 @@ export class EventCardComponent implements OnInit {
           activityPreview?: EventRead;
           ownerID?: string;
         } | undefined;
+
         if (viewer.uid === ownerID && info?.ownerID === ownerID && info.activityPreview?.getID?.() === eventID) {
           this.navigationPreview.set(info.activityPreview);
         }
@@ -491,13 +511,16 @@ export class EventCardComponent implements OnInit {
     let selectedIDs: string[] | undefined;
     const owner = new User(ownerID);
     const restoring = viewerID === ownerID && this.workspaceNavigation?.isRestoringWorkspaceDetail('activities', ownerID, eventID);
+
     return this.eventService.getEventDetailsLive(owner, eventID, {
       viewerID,
       ...(restoring ? { waitForServer: true } : {}),
       onEvent: summary => {
         this.privateSummary.set(summary);
         this.navigationPreview.set(null);
+
         if (viewerID === ownerID) this.workspaceNavigation?.reportWorkspaceDetail('activities', ownerID, eventID, !!summary);
+
         if (!summary) {
           this.storedEvent.set(null);
           this.event.set(null);
@@ -511,13 +534,17 @@ export class EventCardComponent implements OnInit {
         latest = event;
         this.storedEvent.set(event);
         const current = this.event();
+
         if (!event || !current) return;
         const ids = this.selectedActivitiesInstant().map(activity => activity.getID());
         const reconciled = reconcileEventDetailsLiveUpdate(current, event, ids);
+
         if (reconciled.needsFullReload) {
           selectedIDs = ids;
+
           return;
         }
+
         this.event.set(reconciled.reconciledEvent);
         this.applySelectedActivityIDs(reconciled.selectedActivityIDs, true);
         this.maybeOpenBenchmarkFromQuery();
@@ -528,21 +555,25 @@ export class EventCardComponent implements OnInit {
       switchMap(event => {
         this.event.set(null);
         this.syncSelectedActivities([]);
+
         if (!event) {
           this.privateLoadState.set('unavailable');
+
           return EMPTY;
         }
+
         return this.retryPrivateSource$.pipe(
           map(() => true),
           startWith(false),
           switchMap(retry => {
             this.privateLoadState.set('source');
+
             return defer(() => this.eventService.attachStreamsToEventWithActivities(
               owner, latest ?? event, this.getLiveStreamTypes(), true, false, 'attach_source_data',
               retry ? { metadataCacheTtlMs: 0, bypassCachedBytes: true } : undefined,
             )).pipe(
               tap(hydratedEvent => {
-                const hydrated = hydratedEvent as AppEventInterface;
+                const hydrated: AppEventInterface = hydratedEvent;
                 const current = latest ?? hydrated;
                 const ids = selectedIDs ?? current.getActivities().map(activity => activity.getID());
                 const reconciled = reconcileEventDetailsLiveUpdate(hydrated, current, ids);
@@ -554,6 +585,7 @@ export class EventCardComponent implements OnInit {
               catchError(error => {
                 this.logger.error('Could not load original activity data', error);
                 this.privateLoadState.set('source-error');
+
                 return EMPTY;
               }),
             );
@@ -562,10 +594,12 @@ export class EventCardComponent implements OnInit {
       }),
       catchError(error => {
         const startupFallback = viewerID === ownerID && this.workspaceNavigation?.reportWorkspaceDetail('activities', ownerID, eventID, false);
+
         if (!startupFallback) this.logger.error('Could not load activity details', error);
         this.event.set(null);
         this.syncSelectedActivities([]);
         this.navigationPreview.set(null);
+
         if (error?.code === 'permission-denied') {
           this.privateSummary.set(null);
           this.storedEvent.set(null);
@@ -573,6 +607,7 @@ export class EventCardComponent implements OnInit {
         } else if (this.privateLoadState() !== 'unavailable') {
           this.privateLoadState.set('record-error');
         }
+
         return EMPTY;
       }),
     );
@@ -585,6 +620,7 @@ export class EventCardComponent implements OnInit {
   private syncPublicViewerUser(): void {
     if (!this.isPublicShare() || this.currentUser()) {
       this.publicViewerUser.set(null);
+
       return;
     }
 
@@ -609,18 +645,22 @@ export class EventCardComponent implements OnInit {
     const targetUserID = this.route.snapshot.paramMap.get('userID');
     this.logger.log('[EventCard] startEventDetailsLiveSync called', { eventID, targetUserID });
     const requirePublic = this.isPublicActivityLink();
+
     if (!eventID || !targetUserID || (requirePublic && !this.event())) {
       this.stopEventDetailsLiveSync();
+
       return;
     }
 
     const liveSyncRouteKey = `${requirePublic ? 'public:' : ''}${targetUserID}:${eventID}`;
+
     if (
       this.liveSyncRouteKey === liveSyncRouteKey
       && this.liveSyncSubscription
       && !this.liveSyncSubscription.closed
     ) {
       this.logger.log('[EventCard] live sync already active for route key', { liveSyncRouteKey });
+
       return;
     }
 
@@ -629,9 +669,11 @@ export class EventCardComponent implements OnInit {
     this.liveSyncRouteKey = liveSyncRouteKey;
     this.pendingLiveEvent = undefined;
     const owner = new User(targetUserID);
+
     const live = requirePublic
       ? this.eventService.getEventDetailsLive(owner, eventID, { requirePublic: true })
       : this.eventService.getEventDetailsLive(owner, eventID);
+
     this.liveSyncSubscription = live
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
@@ -644,10 +686,13 @@ export class EventCardComponent implements OnInit {
         },
         error: (error) => {
           this.logger.error('Live event details sync failed', error);
+
           if (this.isPublicShare()) {
             this.clearPublicShareEvent('unavailable');
+
             return;
           }
+
           this.snackBar.open('Could not live-sync event details', undefined, { duration: 3000 });
           this.router.navigate(['/dashboard']);
         },
@@ -658,16 +703,21 @@ export class EventCardComponent implements OnInit {
     if (this.liveReloadInProgress && liveEvent) {
       // Reconcile the latest snapshot after loading, without discarding it or launching parallel downloads.
       this.pendingLiveEvent = liveEvent;
+
       return;
     }
+
     if (!liveEvent) {
       if (this.liveReloadInProgress) this.pendingLiveEvent = null;
       this.logger.log('[EventCard] applyLiveEventUpdate skipped because liveEvent is null');
+
       if (this.isPublicShare()) {
         this.clearPublicShareEvent('not_found');
       }
+
       return;
     }
+
     const selectedIDs = this.selectedActivitiesInstant().map((activity) => activity.getID());
     const reconcileResult = reconcileEventDetailsLiveUpdate(this.event(), liveEvent, selectedIDs);
     this.logger.log('[EventCard] reconcile result for live update', {
@@ -681,6 +731,7 @@ export class EventCardComponent implements OnInit {
     if (reconcileResult.needsFullReload) {
       this.logger.log('[EventCard] full reload required after live reconcile');
       this.reloadEventDetailsWithStreams();
+
       return;
     }
 
@@ -692,12 +743,16 @@ export class EventCardComponent implements OnInit {
   private async reloadEventDetailsWithStreams(): Promise<void> {
     if (this.liveReloadInProgress) {
       this.logger.log('[EventCard] reloadEventDetailsWithStreams skipped (already in progress)');
+
       return;
     }
+
     const eventID = this.route.snapshot.paramMap.get('eventID');
     const targetUserID = this.route.snapshot.paramMap.get('userID');
+
     if (!eventID || !targetUserID) {
       this.logger.log('[EventCard] reloadEventDetailsWithStreams skipped due to missing route params', { eventID, targetUserID });
+
       return;
     }
 
@@ -710,6 +765,7 @@ export class EventCardComponent implements OnInit {
       streamTypes,
     });
     this.liveReloadInProgress = true;
+
     try {
       const refreshedEvent = await firstValueFrom(
         this.eventService.getEventActivitiesAndSomeStreams(
@@ -719,24 +775,30 @@ export class EventCardComponent implements OnInit {
           this.isPublicActivityLink() ? { requirePublic: true } : undefined,
         ),
       );
+
       if (this.destroyRef.destroyed || this.liveSyncRouteKey !== liveSyncRouteKey || this.pendingLiveEvent === null) return;
+
       if (!refreshedEvent) {
         this.logger.log('[EventCard] reloadEventDetailsWithStreams completed with null refreshedEvent');
+
         if (this.isPublicShare()) {
           this.clearPublicShareEvent('not_found');
         }
+
         return;
       }
 
       // A user can change or clear their leg selection while source files are loading.
       const previousSelectedIDs = this.selectedActivitiesInstant().map((activity) => activity.getID());
-      this.event.set(refreshedEvent as AppEventInterface);
+      this.event.set(refreshedEvent);
       const refreshedActivityIDs = (refreshedEvent.getActivities() || []).map((activity) => activity.getID());
       const refreshedIDSet = new Set(refreshedActivityIDs);
       const preservedIDs = previousSelectedIDs.filter((activityID) => refreshedIDSet.has(activityID));
+
       const nextSelectedIDs = preservedIDs.length || previousSelectedIDs.length === 0
         ? preservedIDs
         : refreshedActivityIDs;
+
       this.logger.log('[EventCard] reloadEventDetailsWithStreams refreshed event applied', {
         refreshedEventID: refreshedEvent.getID(),
         refreshedActivityIDs,
@@ -749,16 +811,20 @@ export class EventCardComponent implements OnInit {
       if (this.destroyRef.destroyed || this.liveSyncRouteKey !== liveSyncRouteKey) return;
       this.pendingLiveEvent = undefined;
       this.logger.error('Could not refresh event details after live reconcile mismatch', error);
+
       if (this.isPublicShare()) {
         this.clearPublicShareEvent('unavailable');
+
         return;
       }
+
       this.snackBar.open('Could not refresh event details', undefined, { duration: 3000 });
       this.router.navigate(['/dashboard']);
     } finally {
       this.liveReloadInProgress = false;
       const pending = this.pendingLiveEvent;
       this.pendingLiveEvent = undefined;
+
       if (pending && !this.destroyRef.destroyed) this.applyLiveEventUpdate(pending);
     }
   }
@@ -777,6 +843,7 @@ export class EventCardComponent implements OnInit {
 
   private clearPublicShareEvent(loadError: EventResolverData['loadError']): void {
     if (this.isPublicActivityLink()) this.stopEventDetailsLiveSync();
+
     if (this.liveReloadInProgress) this.pendingLiveEvent = null;
     this.loadError.set(loadError);
     this.event.set(null);
@@ -791,6 +858,7 @@ export class EventCardComponent implements OnInit {
     });
     const nextSelection = [...selectedActivities];
     this.activitySelectionService.selectedActivities.clear(false);
+
     if (nextSelection.length > 0) {
       this.activitySelectionService.selectedActivities.select(...nextSelection);
     }
@@ -801,6 +869,7 @@ export class EventCardComponent implements OnInit {
 
   private hasSameSelectedActivities(nextActivities: ActivityInterface[]): boolean {
     const currentActivities = this.selectedActivitiesInstant();
+
     if (currentActivities.length !== nextActivities.length) {
       return false;
     }
@@ -815,6 +884,7 @@ export class EventCardComponent implements OnInit {
         if (currentID !== nextID) {
           return false;
         }
+
         continue;
       }
 
@@ -841,17 +911,21 @@ export class EventCardComponent implements OnInit {
     }
 
     const user = this.currentUser();
+
     if (user) {
       const userChartDataTypes = getUserChartDataTypesToUse(user);
+
       const nonUnitBasedDataTypes = getAppNonUnitBasedChartDataTypes(
         user.settings.chartSettings.showAllData,
         userChartDataTypes,
       );
+
       nonUnitBasedDataTypes.forEach((type) => {
         if (!streamTypes.includes(type)) {
           streamTypes.push(type);
         }
       });
+
       if (this.progressiveDetails && [DataAltitude.type, DataGPSAltitude.type, DataStrydAltitude.type]
         .some(type => nonUnitBasedDataTypes.includes(type))) {
         for (const type of [DataGradeSmooth.type, DataGrade.type]) {
@@ -861,12 +935,14 @@ export class EventCardComponent implements OnInit {
     }
 
     this.logger.log('[EventCard] computed live stream types', { streamTypes });
+
     return streamTypes;
   }
 
   private maybeOpenBenchmarkFromQuery(): void {
     const shouldOpenBenchmark = this.route.snapshot.queryParamMap?.get('benchmark') === '1'
       || (this.isPublicShare() && this.shareKind() === 'comparison');
+
     if (!shouldOpenBenchmark) {
       return;
     }
@@ -874,6 +950,7 @@ export class EventCardComponent implements OnInit {
     const event = this.event();
     const user = this.currentUser();
     const eventID = event?.getID?.();
+
     if (!event || !eventID) {
       return;
     }
@@ -883,6 +960,7 @@ export class EventCardComponent implements OnInit {
     }
 
     const activities = event.getActivities?.() || [];
+
     if (activities.length < 2) {
       return;
     }
@@ -890,6 +968,7 @@ export class EventCardComponent implements OnInit {
     if (this.isPublicShare()) {
       this.benchmarkAutoOpenAttemptedForEventID = eventID;
       void this.openExistingPublicBenchmarkReport(event);
+
       return;
     }
 
@@ -929,13 +1008,16 @@ export class EventCardComponent implements OnInit {
 
   private async openExistingPublicBenchmarkReport(event: AppEventInterface): Promise<void> {
     const result = this.resolveSavedBenchmarkResult(event);
+
     if (!result) {
       return;
     }
 
     const activities = event.getActivities?.() || [];
+
     const initialSelection = activities.filter(activity => {
       const activityID = activity.getID();
+
       return activityID === result.referenceId || activityID === result.testId;
     });
 
@@ -950,11 +1032,14 @@ export class EventCardComponent implements OnInit {
 
   private resolveSavedBenchmarkResult(event: AppEventInterface): BenchmarkResult | null {
     const selectedActivities = this.selectedActivitiesInstant();
+
     if (selectedActivities.length === 2) {
       const referenceID = selectedActivities[0].getID();
       const testID = selectedActivities[1].getID();
+
       if (referenceID && testID) {
         const savedResult = event.benchmarkResults?.[getBenchmarkPairKey(referenceID, testID)];
+
         if (savedResult) {
           return savedResult;
         }
@@ -962,6 +1047,7 @@ export class EventCardComponent implements OnInit {
     }
 
     const benchmarkResults = Object.values(event.benchmarkResults || {});
+
     return benchmarkResults[0] || event.benchmarkResult || null;
   }
 

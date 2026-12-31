@@ -111,6 +111,7 @@ export class AdminDashboardComponent implements OnInit, OnDestroy {
         }
 
         const health = this.healthSummary();
+
         if (health.queueIssues === 0) {
             return { value: 'All clear', subtitle: `${this.queueRows().length} queues monitored` };
         }
@@ -135,6 +136,7 @@ export class AdminDashboardComponent implements OnInit, OnDestroy {
         }
 
         const health = this.healthSummary();
+
         if (health.maintenanceIssues === 0 && health.maintenanceWarnings === 0) {
             return { value: 'All available', subtitle: 'Production, beta, and local' };
         }
@@ -159,6 +161,7 @@ export class AdminDashboardComponent implements OnInit, OnDestroy {
         }
 
         const summary = this.changelogSummary();
+
         return {
             value: summary.drafts === 0 ? 'No drafts' : `${summary.drafts} draft${summary.drafts === 1 ? '' : 's'}`,
             subtitle: `${summary.published} published release note${summary.published === 1 ? '' : 's'}`,
@@ -174,6 +177,7 @@ export class AdminDashboardComponent implements OnInit, OnDestroy {
         }
 
         const invoiceCount = this.healthSummary().revenueInvoiceCount;
+
         return {
             value: invoiceCount === null ? 'Not reported' : `${invoiceCount}`,
             subtitle: 'Paid invoices this month',

@@ -5,24 +5,36 @@ const mocks = vi.hoisted(() => ({
 }));
 
 vi.mock('firebase-functions/logger', () => ({ info: vi.fn(), warn: vi.fn(), error: vi.fn() }));
+
 vi.mock('firebase-functions/v2/tasks', () => ({ onTaskDispatched: vi.fn((_options: unknown, handler: unknown) => handler) }));
+
 vi.mock('firebase-functions/v2/firestore', () => ({ onDocumentWritten: mocks.onDocumentWritten }));
+
 vi.mock('firebase-functions/v2/scheduler', () => ({ onSchedule: vi.fn((_options: unknown, handler: unknown) => handler) }));
 
 vi.mock('../../shared/user-deletion-guard', () => ({ getUserDeletionGuardStateInTransaction: vi.fn() }));
+
 vi.mock('../../shared/cloud-tasks', () => ({
   enqueueTrainingDeliveryTask: vi.fn(),
   getCloudTaskQueueDepthForQueue: vi.fn(),
 }));
+
 vi.mock('../../shared/queue-config', () => ({ CLOUD_TASK_RETRY_CONFIG: {}, MAX_PENDING_TASKS: 100 }));
+
 vi.mock('../../config', () => ({ config: { cloudtasks: { trainingDeliveryQueue: 'training-delivery' } } }));
+
 vi.mock('../../secrets', () => ({ FUNCTION_SECRET_BINDINGS: { processTrainingDeliveryTask: [] } }));
+
 vi.mock('./contracts', () => ({ DELIVERY_QUEUE: 'trainingDeliveryQueue' }));
+
 vi.mock('./runtime', () => ({ productionDeliveryRuntime: vi.fn() }));
+
 vi.mock('./store', () => ({ reconcileTrainingDeliveryPage: vi.fn() }));
+
 vi.mock('./worker', () => ({ processTrainingDelivery: vi.fn() }));
 
 vi.mock('./verification-worker', () => ({ processTrainingVerification: vi.fn() }));
+
 vi.mock('./monitoring', () => ({ observeTrainingQueueHealth: vi.fn() }));
 
 import { dispatchTrainingDelivery, onTrainingDeliveryQueued, processTrainingDeliveryTask } from './tasks';
@@ -162,19 +174,28 @@ describe('Training delivery queue trigger', () => {
   });
   it.each([0, 92, 100])('bounds recovery dispatch and prioritizes writes, manual then ordinary at depth %s', async depth => {
     const scans: { filters: unknown[][]; limit: number }[] = [];
+
     const collection = () => {
       const filters: unknown[][] = []; let count = 0;
+
       const query = {
-        where: (...args: unknown[]) => { filters.push(args); return query; },
-        orderBy: () => query, limit: (value: number) => { count = value; return query; }, doc: () => ({}),
+        where: (...args: unknown[]) => { filters.push(args);
+
+          return query; },
+        orderBy: () => query, limit: (value: number) => { count = value;
+
+          return query; }, doc: () => ({}),
         get: async () => {
           scans.push({ filters: [...filters], limit: count });
           const size = Math.min(count, 5);
+
           return { size, docs: Array.from({ length: size }, (_, i) => ({ id: String(i) })) };
         },
       };
+
       return query;
     };
+
     vi.mocked(getCloudTaskQueueDepthForQueue).mockResolvedValue(depth);
     vi.mocked(productionDeliveryRuntime).mockReturnValue({ now: () => 100,
       db: { collection, runTransaction: vi.fn().mockResolvedValue(false) },
@@ -184,20 +205,25 @@ describe('Training delivery queue trigger', () => {
       vi.mocked(productionDeliveryRuntime).mock.results.at(-1)!.value.db, 100,
     );
     expect(scans.map(scan => scan.limit)).toEqual(depth === 100 ? [] : [25, 25, 25]);
+
     if (depth < 100) {
       expect(scans[0].filters[0]).toEqual(['kind', 'in', ['delivery', 'reconcile']]);
       expect(scans[1].filters[1]).toEqual(['priority', '==', 'manual']);
       expect(scans.every(scan => scan.filters.some(filter => filter[0] === 'dueAtMs'))).toBe(true);
     }
+
     if (depth === 0) expect(scans[2].filters[1]).toEqual(['priority', '==', 'ordinary']);
   });
 
   it('continues a bounded scan after coalescing a dense COROS group', async () => {
     let collectionCount = 0;
+
     const collection = () => {
       const current = collectionCount++;
+
       if (current >= 3) return { doc: (id: string) => ({ id }) };
       let page = 0;
+
       const query = {
         where: () => query,
         orderBy: () => query,
@@ -205,20 +231,26 @@ describe('Training delivery queue trigger', () => {
         limit: () => query,
         get: async () => {
           if (current !== 0) return { size: 0, docs: [] };
+
           if (page++ === 0) {
             const docs = Array.from({ length: 25 }, (_, index) => ({
               id: `coros-${index}`,
               data: () => ({ kind: 'delivery', provider: 'coros', uid: 'user',
                 destinationKey: 'destination', operationKind: 'upsert' }),
             }));
+
             return { size: docs.length, docs };
           }
+
           const docs = [{ id: 'garmin', data: () => ({ kind: 'delivery', provider: 'garmin', uid: 'user' }) }];
+
           return { size: docs.length, docs };
         },
       };
+
       return query;
     };
+
     vi.mocked(getCloudTaskQueueDepthForQueue).mockResolvedValue(0);
     vi.mocked(getUserDeletionGuardStateInTransaction).mockResolvedValue({ shouldSkip: false } as never);
     vi.mocked(productionDeliveryRuntime).mockReturnValue({ now: () => 100,

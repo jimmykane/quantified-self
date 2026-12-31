@@ -28,8 +28,10 @@ function setup(...launchLinks: string[]) {
   const enterWorkspace = vi.fn(() => true);
   const remove = vi.fn().mockResolvedValue(undefined);
   let notify = () => {};
+
   vi.mocked(listenForAndroidAppLink).mockReset().mockImplementation(async (_event, listener) => {
     notify = listener;
+
     return { remove };
   });
   vi.mocked(takeAndroidAppLink).mockReset().mockImplementation(async () => pending.shift() ?? null);
@@ -45,6 +47,7 @@ function setup(...launchLinks: string[]) {
     ]),
   ] });
   TestBed.inject(Location).replaceState(savedWorkspace);
+
   return {
     service: TestBed.inject(AndroidActivityShareService), router: TestBed.inject(Router),
     pending, notify: () => notify(), resolveShare, enterWorkspace, remove,

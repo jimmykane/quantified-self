@@ -11,6 +11,7 @@ import { RecordedHistoryStartService } from './recorded-history-start.service';
 
 const note = { startDate: '2026-09-30', timeZone: 'Europe/Helsinki' } as TimelineNote;
 const now = Date.parse('2026-10-15T10:00:00Z');
+
 describe('Timeline note comparison reads', () => {
   const queries = { isOwner: vi.fn(), loadMetricRange: vi.fn(), loadSleepSummaryRange: vi.fn() };
   const history = { firstSleepDate: vi.fn(), firstHealthDate: vi.fn() };
@@ -43,20 +44,24 @@ describe('Timeline note comparison reads', () => {
   });
   it('reuses native main-night Sleep and canonical daily HR without substituting sleep HR or naps', async () => {
     const endTimeMs = Date.parse('2026-10-01T06:00:00Z');
+
     const session: SleepSession = { id: 'night', userID: 'owner', source: { provider: 'SuuntoApp', sourceSessionKey: 'night', providerUserId: 'fixture' },
       sleepDate: '2026-10-01', startTimeMs: endTimeMs - 28_800_000, endTimeMs, durationSeconds: 28_800,
       isNap: false, stages: [], stageDurationsSeconds: {}, vitals: { overnightHrvMs: 55, restingHeartRateBpm: 49 },
       createdAtMs: endTimeMs, updatedAtMs: endTimeMs };
+
     queries.loadSleepSummaryRange.mockResolvedValue({ sessions: [session, { ...session, id: 'nap', isNap: true, durationSeconds: 1800 }], complete: true, limitReached: null });
     queries.loadMetricRange.mockImplementation(async (_uid, request) => {
       const result = projectLoadedHealthRange([], [], { ...request, metricIds: [request.metricId] }, { sourceRecordsComplete: true, samplesComplete: true });
+
       if (request.metricId === 'resting_heart_rate') {
         result.observations.push({ id: 'daily', sourceRecordId: 'daily', sourceRevisionOrder: 1, provider: 'GarminAPI', accountKey: 'garmin',
           calendarDate: '2026-10-01', startTimeMs: endTimeMs, endTimeMs, sourceRecordType: 'daily', sourceRecordKey: 'opaque', receivedAtMs: endTimeMs,
           coverage: { status: 'complete' }, device: null, entry: { kind: 'value', metricId: 'resting_heart_rate', valueType: 'number', aggregation: 'average',
             semanticVariant: 'daily_resting', origin: 'provider_summary', recordingMethod: 'provider_calculated', quality: { status: 'valid' }, normalizationStatus: 'canonical',
-            native: { metric: 'restingHeartRate', value: 64, unit: 'bpm' }, canonical: { value: 64, unit: 'bpm' } } } as HealthObservation);
+            native: { metric: 'restingHeartRate', value: 64, unit: 'bpm' }, canonical: { value: 64, unit: 'bpm' } } });
       }
+
       return { result, limitReached: null };
     });
     const evidence = await TestBed.inject(TimelineNoteComparisonService).load('owner', note, 14, new AbortController().signal, now);
@@ -74,7 +79,9 @@ describe('Timeline note comparison reads', () => {
     expect(queries.loadMetricRange).not.toHaveBeenCalled();
     queries.isOwner.mockReturnValue(true);
     const controller = new AbortController();
-    queries.loadSleepSummaryRange.mockImplementation(async () => { controller.abort(); return { sessions: [], complete: true }; });
+    queries.loadSleepSummaryRange.mockImplementation(async () => { controller.abort();
+
+      return { sessions: [], complete: true }; });
     await expect(service.load('owner', note, 14, controller.signal, now)).rejects.toThrow('view closed');
   });
   it('does not query wholly future windows and never requests future after-days', async () => {
@@ -105,7 +112,9 @@ describe('Timeline note comparison reads', () => {
     expect(result.historyStarts[0]).toEqual({ resource: 'sleep', firstDate: null, unavailable: true });
     expect(Object.values(result.complete).every(Boolean)).toBe(true);
     const controller = new AbortController();
-    history.firstHealthDate.mockImplementationOnce(async () => { controller.abort(); return null; });
+    history.firstHealthDate.mockImplementationOnce(async () => { controller.abort();
+
+      return null; });
     await expect(service.load('owner', note, 14, controller.signal, now)).rejects.toThrow('view closed');
   });
 });

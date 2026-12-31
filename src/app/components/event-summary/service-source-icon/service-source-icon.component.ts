@@ -41,22 +41,26 @@ export class ServiceSourceIconComponent implements OnChanges, OnDestroy {
         if (this.presentation) {
             this.metadataKeysSubscription?.unsubscribe();
             this.applyPresentation(this.presentation);
+
             return;
         }
 
         if (this.sourceServiceName) {
             this.metadataKeysSubscription?.unsubscribe();
             this.setServiceSource(this.sourceServiceName);
+
             return;
         }
 
         if (changes['showTooltip'] && this.serviceName) {
             this.setServiceSource(this.serviceName);
+
             return;
         }
 
         if (changes['sourceServiceName']) {
             this.checkServiceSource();
+
             return;
         }
 
@@ -69,10 +73,13 @@ export class ServiceSourceIconComponent implements OnChanges, OnDestroy {
         this.metadataKeysSubscription?.unsubscribe();
 
         const eventID = this.event?.getID?.();
+
         if (!this.user || !this.event || !eventID) {
             this.setServiceSource(null);
+
             return;
         }
+
         this.metadataKeysSubscription = this.eventService.getEventMetaDataKeys(this.user, eventID)
             .pipe(take(1))
             .subscribe(keys => {
@@ -108,6 +115,7 @@ export class ServiceSourceIconComponent implements OnChanges, OnDestroy {
         }
 
         const displayName = this.normalizeLabel(this.serviceDisplayName || this.serviceName);
+
         return !!displayName && !this.suppressedTextLabels
             .map(label => this.normalizeLabel(label))
             .some(label => label === displayName);

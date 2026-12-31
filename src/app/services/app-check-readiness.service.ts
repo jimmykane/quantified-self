@@ -26,6 +26,7 @@ export class AppCheckReadinessService {
 
     if (!forceRefresh && this.readyPromise && this.readyRevision === this.diagnostics.failureRevision) {
       await this.readyPromise;
+
       return;
     }
 
@@ -39,6 +40,7 @@ export class AppCheckReadinessService {
       if (this.readyPromise === readinessPromise) {
         this.readyPromise = null;
       }
+
       throw error;
     }
   }
@@ -51,11 +53,15 @@ export class AppCheckReadinessService {
     // Ordinary consumers may share a forced refresh, but a forced refresh must
     // not be satisfied by an older ordinary request. Never retain resolved tokens.
     const existing = this.pendingTokens.get(true) ?? (!forceRefresh ? this.pendingTokens.get(false) : undefined);
+
     if (existing) return existing;
+
     const request = this.fetchTokenWithDeadline(forceRefresh).finally(() => {
       if (this.pendingTokens.get(forceRefresh) === request) this.pendingTokens.delete(forceRefresh);
     });
+
     this.pendingTokens.set(forceRefresh, request);
+
     return request;
   }
 
@@ -63,12 +69,15 @@ export class AppCheckReadinessService {
     let timeout: ReturnType<typeof setTimeout> | undefined;
     let stopObserving: (() => void) | undefined;
     let settled = false;
+
     const tokenRequest = this.fetchToken(forceRefresh).catch(error => {
       // reCAPTCHA can fail while the SDK's existing refresh is about to recover.
       // Only an ordinary request may accept its next valid SDK token. Never
       // downgrade forced refresh or retry a rejected attestation/cooldown.
       if (settled || forceRefresh || appCheckFailureDetails(error)?.code !== 'appCheck/recaptcha-error') throw error;
+
       try { this.diagnostics.reportFailure(error, 'token-request'); } catch { /* Preserve verification. */ }
+
       return new Promise<string>((resolve, reject) => {
         stopObserving = onTokenChanged(this.appCheck!, result => {
           if (result.token) resolve(result.token);
@@ -77,6 +86,7 @@ export class AppCheckReadinessService {
         });
       });
     });
+
     const deadline = new Promise<never>((_, reject) => {
       timeout = setTimeout(() => {
         reject(Object.assign(new Error('App Check is taking too long. Please reload the page to try again.'), {
@@ -89,10 +99,12 @@ export class AppCheckReadinessService {
       return await Promise.race([tokenRequest, deadline]);
     } catch (error) {
       try { this.diagnostics.reportFailure(error, 'token-request'); } catch { /* Preserve the actual verification result. */ }
+
       throw error;
     } finally {
       settled = true;
       stopObserving?.();
+
       if (timeout !== undefined) {
         clearTimeout(timeout);
       }
@@ -106,6 +118,7 @@ export class AppCheckReadinessService {
 
     const appCheckResult = await getAppCheckToken(this.appCheck, forceRefresh);
     const appCheckToken = appCheckResult?.token;
+
     if (!appCheckToken) {
       throw new Error('Could not retrieve App Check token.');
     }

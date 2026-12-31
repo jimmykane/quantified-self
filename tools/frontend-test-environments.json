@@ -252,6 +252,7 @@
     "src/app/helpers/workout-time-input.helper.spec.ts",
     "src/app/services/auth-session-cleanup.service.spec.ts",
     "src/app/services/history-import-state.service.spec.ts",
+    "src/app/services/map/mapbox-style-ready.browser.spec.ts",
     "src/app/services/public-pricing-catalog.store.spec.ts",
     "src/app/services/public-pricing-snapshot.spec.ts",
     "src/app/services/public-releases-snapshot.spec.ts",

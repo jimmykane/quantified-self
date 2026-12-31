@@ -41,6 +41,7 @@ export abstract class ScreenSizeAbstractDirective extends LoadingAbstractDirecti
     if (this.screenWidth > 460) {
       return ScreenBreakPoints.Low
     }
+
     return ScreenBreakPoints.Lowest;
   }
 }

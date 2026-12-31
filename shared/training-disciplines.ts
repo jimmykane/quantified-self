@@ -2163,7 +2163,7 @@ export function hasTrainingSportCapability(
   sport: TrainingSportId,
   capability: TrainingSportCapability,
 ): boolean {
-  const capabilities = getTrainingSportDefinition(sport)?.capabilities as readonly TrainingSportCapability[] | undefined;
+  const capabilities: readonly TrainingSportCapability[] | undefined = getTrainingSportDefinition(sport)?.capabilities;
 
   return capabilities?.includes(capability) === true;
 }

@@ -254,6 +254,7 @@ describe('dashboard-chart-data.helper', () => {
     const metric = normalizeUserUnitSettings({
       distanceUnits: DistanceUnits.Kilometers,
     });
+
     const imperial = normalizeUserUnitSettings({
       distanceUnits: DistanceUnits.Miles,
     });

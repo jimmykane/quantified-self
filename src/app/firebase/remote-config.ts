@@ -3,6 +3,7 @@ import type { RemoteConfig as FirebaseRemoteConfig } from 'firebase/remote-confi
 import { FirebaseApp } from './app';
 
 export { getRemoteConfig } from 'firebase/remote-config';
+
 export type { RemoteConfig as FirebaseRemoteConfigType } from 'firebase/remote-config';
 
 export const RemoteConfig = new InjectionToken<FirebaseRemoteConfig>('RemoteConfig');

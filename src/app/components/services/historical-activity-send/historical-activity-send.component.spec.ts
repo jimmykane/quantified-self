@@ -63,6 +63,7 @@ describe('HistoricalActivitySendComponent', () => {
       await fixture.whenStable();
 
       const inputs: NodeListOf<HTMLInputElement> = fixture.nativeElement.querySelectorAll('input');
+
       for (const [index, text] of ['01/01/2025', '10/01/2025'].entries()) {
         inputs[index].value = text;
         inputs[index].dispatchEvent(new Event('input', { bubbles: true }));
@@ -70,6 +71,7 @@ describe('HistoricalActivitySendComponent', () => {
         fixture.detectChanges();
         await fixture.whenStable();
       }
+
       expect(dayjs.isDayjs(component.startDate)).toBe(true);
       expect(dayjs.isDayjs(component.endDate)).toBe(true);
       expect(component.canPreview).toBe(true);
@@ -79,6 +81,7 @@ describe('HistoricalActivitySendComponent', () => {
 
       const response = { scanned: 1, eligibleBySource: { manualUpload: 1 }, skippedBySource: {}, queued: 0,
         skippedByReason: {}, failedCount: 0, nextCursor: null };
+
       userService.historicalSendActivityPage.mockResolvedValueOnce(response);
       actionButtons[0].click();
       await fixture.whenStable();
@@ -118,11 +121,17 @@ describe('HistoricalActivitySendComponent', () => {
   it.each(['missing-start', 'missing-end', 'invalid-start', 'invalid-end', 'reversed', 'future'])(
     'blocks preview and sending for a %s date range', async invalid => {
       component.onSourceChange(component.sourceOptions[3], true);
+
       if (invalid === 'missing-start') component.startDate = null;
+
       if (invalid === 'missing-end') component.endDate = null;
+
       if (invalid === 'invalid-start') component.startDate = dayjs('invalid');
+
       if (invalid === 'invalid-end') component.endDate = dayjs('invalid');
+
       if (invalid === 'reversed') component.startDate = component.today.add(1, 'day');
+
       if (invalid === 'future') component.endDate = component.today.add(1, 'day');
       haptics.selection.mockClear();
       component.onDateInput();
@@ -167,6 +176,7 @@ describe('HistoricalActivitySendComponent', () => {
     haptics.selection.mockClear();
     const input: HTMLInputElement = fixture.nativeElement.querySelector('input');
     const original = input.value;
+
     for (const value of ['not a date', original]) {
       input.value = value;
       input.dispatchEvent(new Event('input', { bubbles: true }));
@@ -175,6 +185,7 @@ describe('HistoricalActivitySendComponent', () => {
       expect(component.preview()).toBeNull();
       expect(component.canSend).toBe(false);
     }
+
     expect(haptics.selection).not.toHaveBeenCalled();
   });
 
@@ -205,6 +216,7 @@ describe('HistoricalActivitySendComponent', () => {
       const input: HTMLInputElement = fixture.nativeElement.querySelector('input');
       haptics.selection.mockClear();
       input.value = value;
+
       for (const type of ['input', 'change', 'blur']) input.dispatchEvent(new Event(type, { bubbles: true }));
       fixture.detectChanges();
       await fixture.whenStable();
@@ -405,6 +417,7 @@ describe('HistoricalActivitySendComponent', () => {
     fixture = TestBed.createComponent(HistoricalActivitySendComponent);
     component = fixture.componentInstance;
     configureComponent(ServiceNames.COROSAPI);
+
     for (const option of component.sourceOptions) component.onSourceChange(option, true);
     userService.historicalSendActivityPage.mockResolvedValueOnce({
       scanned: 5, eligibleBySource: { [ServiceNames.GarminAPI]: 1 },
@@ -479,8 +492,10 @@ describe('HistoricalActivitySendComponent', () => {
 
   it('distinguishes an empty date range from incomplete checks even without a failure reason', async () => {
     component.onSourceChange(component.sourceOptions[3], true);
+
     const response: HistoricalSendResponse = { scanned: 0, eligibleBySource: {}, skippedBySource: {},
       skippedByReason: {}, queued: 0, failedCount: 0, nextCursor: null };
+
     userService.historicalSendActivityPage.mockResolvedValueOnce(response);
     await component.runPreview();
     expect(component.sendDisabledReason).toContain('No activities found in these dates');

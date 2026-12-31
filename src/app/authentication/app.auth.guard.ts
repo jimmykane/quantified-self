@@ -22,9 +22,11 @@ export const authGuard: CanMatchFn = (route, segments) => {
   const segmentUrl = '/' + segments.map(s => s.path).join('/');
   const navigation = router.getCurrentNavigation();
   const navigationUrl = navigation?.extractedUrl?.toString();
+
   const url = navigationUrl?.startsWith('/') && !navigationUrl.startsWith('//')
     ? navigationUrl
     : segmentUrl;
+
   const initialDashboard = route.path === 'dashboard' && router.lastSuccessfulNavigation === null;
   const androidLaunch = initialDashboard && url === '/dashboard' && isAndroidWebView(document.defaultView);
   const workspaceRestore = navigation?.extras?.info instanceof AndroidWorkspaceRestoreNavigation;
@@ -52,6 +54,7 @@ export const authGuard: CanMatchFn = (route, segments) => {
       const hasActionableProfileFailure = 'uid' in profileReadState
         && profileReadState.uid === firebaseUser.uid
         && isActionableProfileReadState(profileReadState);
+
       if (hasActionableProfileFailure) {
         return true;
       }
@@ -63,12 +66,15 @@ export const authGuard: CanMatchFn = (route, segments) => {
     take(1),
     map(([firebaseUser, user, profileReadState]) => {
       authService.redirectUrl = null;
+
       const hasActionableProfileFailure = !!firebaseUser
         && 'uid' in profileReadState
         && profileReadState.uid === firebaseUser.uid
         && isActionableProfileReadState(profileReadState);
+
       if (hasActionableProfileFailure) {
         authService.redirectUrl = returnUrl;
+
         return router.createUrlTree(['/login'], {
           queryParams: { returnUrl },
         });
@@ -76,13 +82,16 @@ export const authGuard: CanMatchFn = (route, segments) => {
 
       if (!firebaseUser || !user) {
         authService.redirectUrl = returnUrl;
+
         if (!androidLaunch && !workspaceRestore) {
           snackBar.open('You must login first', undefined, { duration: 2000 });
         }
+
         return router.createUrlTree(['/login'], {
           queryParams: { returnUrl },
         });
       }
+
       return true;
     })
   );

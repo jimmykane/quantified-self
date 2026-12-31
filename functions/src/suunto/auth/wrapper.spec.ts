@@ -102,8 +102,8 @@ function createMockRequest(overrides: Partial<{
 describe('Suunto Auth Wrapper', () => {
     beforeEach(() => {
         vi.clearAllMocks();
-        (utils.hasProAccess as any).mockResolvedValue(true);
-        (serviceOAuthAccess.hasServiceOAuthConnectAccess as any).mockResolvedValue(true);
+        vi.mocked(utils.hasProAccess).mockResolvedValue(true);
+        vi.mocked(serviceOAuthAccess.hasServiceOAuthConnectAccess).mockResolvedValue(true);
     });
 
     it.each([
@@ -137,7 +137,7 @@ describe('Suunto Auth Wrapper', () => {
         });
 
         it('should throw error when OAuth connect access is denied', async () => {
-            (serviceOAuthAccess.hasServiceOAuthConnectAccess as any).mockResolvedValue(false);
+            vi.mocked(serviceOAuthAccess.hasServiceOAuthConnectAccess).mockResolvedValue(false);
 
             const request = createMockRequest({
                 data: { redirectUri: 'https://app.com/callback' }
@@ -420,7 +420,7 @@ describe('Suunto Auth Wrapper', () => {
                     error_description: 'Invalid authorization code: secret-authorization-code',
                 },
             };
-            (oauth2.getAndSetServiceOAuth2AccessTokenForUser as any).mockRejectedValue(error);
+            vi.mocked(oauth2.getAndSetServiceOAuth2AccessTokenForUser).mockRejectedValue(error);
 
             const request = createMockRequest({
                 data: {
@@ -455,7 +455,7 @@ describe('Suunto Auth Wrapper', () => {
         });
 
         it('should throw error if state is invalid', async () => {
-            (oauth2.validateOAuth2State as any).mockResolvedValue(false);
+            vi.mocked(oauth2.validateOAuth2State).mockResolvedValue(false);
 
             const request = createMockRequest({
                 data: {
@@ -507,7 +507,7 @@ describe('Suunto Auth Wrapper', () => {
         });
 
         it('should throw error on deauthorization failure', async () => {
-            (oauth2.disconnectServiceForUser as any).mockRejectedValue(new Error('API Error'));
+            vi.mocked(oauth2.disconnectServiceForUser).mockRejectedValue(new Error('API Error'));
 
             const request = createMockRequest({
                 data: {}
@@ -525,7 +525,7 @@ describe('Suunto Auth Wrapper', () => {
                 retryDeadlineAt: Date.now() + 90_000,
             };
 
-            (oauth2.disconnectServiceForUser as any).mockRejectedValue(
+            vi.mocked(oauth2.disconnectServiceForUser).mockRejectedValue(
                 Object.assign(new Error('Suunto credentials are being refreshed.'), {
                     name: 'ServiceDisconnectInProgressError',
                     details,

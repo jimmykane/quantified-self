@@ -20,9 +20,11 @@ function buildEvent(options: {
 }): any {
   const startDate = options.startDate !== undefined ? new Date(options.startDate) : undefined;
   const endDate = options.endDate !== undefined ? new Date(options.endDate) : undefined;
+
   const recoveryStat = options.recoverySeconds !== undefined
     ? { getValue: () => options.recoverySeconds }
     : null;
+
   const durationStat = options.durationStatSeconds !== undefined
     ? { getValue: () => options.durationStatSeconds }
     : null;
@@ -34,9 +36,11 @@ function buildEvent(options: {
       if (type === DataRecoveryTime.type) {
         return recoveryStat;
       }
+
       if (type === DataDuration.type) {
         return durationStat;
       }
+
       return null;
     },
     getDuration: () => (
@@ -64,7 +68,7 @@ describe('dashboard-recovery-now.helper', () => {
         endDate: Date.UTC(2024, 0, 3, 10, 0, 0),
         recoverySeconds: 5400,
       }),
-    ] as any);
+    ]);
 
     expect(context).toEqual({
       totalSeconds: 6600,
@@ -84,6 +88,7 @@ describe('dashboard-recovery-now.helper', () => {
 
   it('resolves event end time from duration fallback when endDate is missing', () => {
     const startTime = Date.UTC(2024, 0, 10, 8, 0, 0);
+
     const endTimeMs = resolveRecoveryEventEndTimeMs(buildEvent({
       startDate: startTime,
       durationSeconds: 1800,
@@ -95,6 +100,7 @@ describe('dashboard-recovery-now.helper', () => {
 
   it('resolves event end time from duration stat fallback when getDuration is unavailable', () => {
     const startTime = Date.UTC(2024, 0, 10, 8, 0, 0);
+
     const endTimeMs = resolveRecoveryEventEndTimeMs(buildEvent({
       startDate: startTime,
       durationStatSeconds: 2700,
@@ -136,6 +142,7 @@ describe('dashboard-recovery-now.helper', () => {
 
   it('uses recovery segments instead of the aggregate payload total for recovery left', () => {
     const nowMs = 10_000_000;
+
     const context = {
       totalSeconds: 376 * 60 * 60,
       endTimeMs: nowMs,
@@ -149,6 +156,7 @@ describe('dashboard-recovery-now.helper', () => {
 
   it('resolves the estimated finish from the same active remaining recovery', () => {
     const nowMs = Date.UTC(2026, 6, 18, 12);
+
     const context = {
       totalSeconds: 7200,
       endTimeMs: nowMs,
@@ -165,6 +173,7 @@ describe('dashboard-recovery-now.helper', () => {
 
   it('builds one localized duration and recovered-by presentation for every recovery surface', () => {
     const nowMs = Date.UTC(2026, 6, 14, 8);
+
     const presentation = buildDashboardRecoveryPresentation({
       totalSeconds: (5 * 24 * 60 * 60) + (13 * 60 * 60) + (44 * 60),
       endTimeMs: nowMs - ((27 * 60 * 60 + 4 * 60) * 1000),
@@ -219,14 +228,14 @@ describe('dashboard-recovery-now.helper', () => {
 
   it('returns null for invalid or missing recovery contexts', () => {
     expect(resolveAggregatedRecoveryNowContext(null)).toBeNull();
-    expect(resolveAggregatedRecoveryNowContext([] as any)).toBeNull();
+    expect(resolveAggregatedRecoveryNowContext([])).toBeNull();
     expect(resolveAggregatedRecoveryNowContext([
       buildEvent({
         startDate: Date.UTC(2024, 0, 1, 9, 0, 0),
         endDate: Date.UTC(2024, 0, 1, 10, 0, 0),
         recoverySeconds: 15 * 24 * 60 * 60,
       }),
-    ] as any)).toBeNull();
+    ])).toBeNull();
 
     expect(resolveRemainingRecoverySeconds(null)).toBeNull();
     expect(resolveRemainingRecoverySeconds({
@@ -248,7 +257,7 @@ describe('dashboard-recovery-now.helper', () => {
         endDate: Date.UTC(2024, 0, 2, 10, 0, 0),
         recoverySeconds: 1800,
       }),
-    ] as any;
+    ];
 
     expect(resolveLatestRecoveryNowContext(events)).toEqual(
       resolveAggregatedRecoveryNowContext(events),

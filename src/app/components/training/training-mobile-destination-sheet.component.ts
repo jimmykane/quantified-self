@@ -65,10 +65,13 @@ export class TrainingMobileDestinationSheetComponent {
   private buildSections(): TrainingMobileDestinationSection[] {
     const optionById = new Map(this.data.options.map(option => [option.id, option]));
     const allTraining = optionById.get('overview');
+
     const shortcutOptions = this.data.shortcutIds
       .map(id => optionById.get(id))
       .filter((option): option is TrainingMobileDestinationOption => option !== undefined);
+
     const shortcutIds = new Set(shortcutOptions.map(option => option.id));
+
     const remainingOptions = this.data.options
       .filter(option => option.id !== 'overview' && !shortcutIds.has(option.id))
       .sort((left, right) => left.label.localeCompare(right.label));
@@ -90,6 +93,7 @@ export class TrainingMobileDestinationSheetComponent {
         options: remainingOptions,
       },
     ];
+
     return sections.filter(section => section.options.length > 0);
   }
 }

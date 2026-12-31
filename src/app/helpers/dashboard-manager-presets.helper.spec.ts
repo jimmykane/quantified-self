@@ -56,6 +56,7 @@ describe('dashboard-manager-presets.helper', () => {
       order: 3,
       size: { columns: 2, rows: 1 },
     });
+
     const formTile = buildDashboardManagerPresetTile({
       presetId: DASHBOARD_MANAGER_PRESET_IDS.CURATED_FORM,
       order: 5,
@@ -97,7 +98,7 @@ describe('dashboard-manager-presets.helper', () => {
       dataType: DataDuration.type,
       dataTimeInterval: TimeIntervals.Daily,
     });
-    expect((tile as { eventFilters?: unknown }).eventFilters).toBeUndefined();
+    expect((tile).eventFilters).toBeUndefined();
   });
 
   it('builds the Sleep preset as a curated dashboard manager tile', () => {
@@ -167,21 +168,25 @@ describe('dashboard-manager-presets.helper', () => {
       order: 1,
       size: { columns: 1, rows: 1 },
     });
+
     const weeklyTrainingTime = buildDashboardManagerPresetTile({
       presetId: DASHBOARD_MANAGER_PRESET_IDS.CUSTOM_WEEKLY_TRAINING_TIME,
       order: 3,
       size: { columns: 1, rows: 1 },
     });
+
     const weeklyDistance = buildDashboardManagerPresetTile({
       presetId: DASHBOARD_MANAGER_PRESET_IDS.CUSTOM_WEEKLY_DISTANCE_TREND,
       order: 2,
       size: { columns: 1, rows: 1 },
     });
+
     const defaultMap = buildDashboardManagerPresetTile({
       presetId: DASHBOARD_MANAGER_PRESET_IDS.MAP_DEFAULT_CLUSTERED,
       order: 4,
       size: { columns: 1, rows: 1 },
     });
+
     const routesMap = buildDashboardManagerPresetTile({
       presetId: DASHBOARD_MANAGER_PRESET_IDS.MAP_ROUTES_PREVIEW,
       order: 5,
@@ -272,6 +277,7 @@ describe('dashboard-manager-presets.helper', () => {
       order: 3,
       size: { columns: 1, rows: 1 },
     });
+
     expect(fitnessTile).toMatchObject({
       type: TileTypes.Chart,
       chartType: DASHBOARD_FITNESS_CTL_KPI_CHART_TYPE,
@@ -286,6 +292,7 @@ describe('dashboard-manager-presets.helper', () => {
       order: 4,
       size: { columns: 1, rows: 1 },
     });
+
     expect(loadStatusTile).toMatchObject({
       type: TileTypes.Chart,
       chartType: DASHBOARD_LOAD_STATUS_KPI_CHART_TYPE,
@@ -300,6 +307,7 @@ describe('dashboard-manager-presets.helper', () => {
       order: 5,
       size: { columns: 1, rows: 1 },
     });
+
     expect(fitnessTrendTile).toMatchObject({
       type: TileTypes.Chart,
       chartType: DASHBOARD_FITNESS_TREND_KPI_CHART_TYPE,

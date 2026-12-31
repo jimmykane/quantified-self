@@ -5,6 +5,7 @@ import { By } from '@angular/platform-browser';
 import { describe, expect, it, vi } from 'vitest';
 import { AppHapticsService } from '../../../services/app.haptics.service';
 import { SummaryDisclosureComponent } from './summary-disclosure.component';
+import { requireTestElement } from '../../../test-support/dom-elements';
 
 @Component({ standalone: true, imports: [SummaryDisclosureComponent, NgTemplateOutlet], template: `
   <ng-template #overview let-detailsControl="detailsControl">
@@ -33,8 +34,10 @@ describe('shared summary disclosure shell', () => {
     const fixture = TestBed.createComponent(ProjectedSummaryHost);
     fixture.detectChanges();
     const shell = fixture.debugElement.query(By.directive(SummaryDisclosureComponent)).componentInstance as SummaryDisclosureComponent;
-    return { fixture, shell, host: fixture.nativeElement as HTMLElement, haptics };
+
+    return { fixture, shell, host: requireTestElement(fixture.nativeElement, HTMLElement), haptics };
   }
+
   it('projects visible evidence and hidden details under one accessible neutral heading without initial feedback', async () => {
     const { host, haptics } = await render();
     expect(host.querySelector('section')?.getAttribute('aria-labelledby')).toBe('sample-title');

@@ -24,6 +24,7 @@ export class DashboardHrvService {
       const windows = dashboardHrvWindows(range, endMs);
       const key = JSON.stringify([uid, windows.visible.startDate, windows.visible.endDate, unitSettings]);
       let request$ = this.requests.get(key);
+
       if (!request$) {
         request$ = combineLatest([
           this.history.watch(uid, windows.history.startDate, windows.visible.endDate),
@@ -34,20 +35,25 @@ export class DashboardHrvService {
             // window. Read only that extra context if enrichment actually needs it.
             const missing = this.compatibility.checkWebCryptoSupport() ? nightlyHrvDateRange(sessions) : null;
             const sources: Observable<HealthSourceRecord[]>[] = [of(records)];
+
             if (missing && missing.startDate < windows.history.startDate) {
               sources.push(this.history.watch(uid, missing.startDate, adjacentDate(windows.history.startDate, -1)));
             }
+
             if (missing && missing.endDate > windows.visible.endDate) {
               sources.push(this.history.watch(uid, adjacentDate(windows.visible.endDate, 1), missing.endDate));
             }
+
             return combineLatest(sources).pipe(switchMap(async pages => {
               const allRecords = pages.flat();
               assertNightlyHrvRecordBudget(allRecords);
               const enriched = missing ? await enrichSleepWithNightlyHrv(uid, sessions, allRecords) : sessions;
               const matched = await withHealthSleepAccountKeys(uid, enriched);
+
               const project = (window: { startDate: string; endDate: string }) => projectLoadedHealthRange(records, [], {
                 ...window, metricIds: [HEALTH_METRIC_IDS.HeartRateVariability], includeSamples: false,
               }, { sourceRecordsComplete: true, samplesComplete: true });
+
               return buildDashboardHrvContext(project(windows.visible), project(windows.history), matched, windows.visible, unitSettings);
             }));
           }),
@@ -56,6 +62,7 @@ export class DashboardHrvService {
         );
         this.requests.set(key, request$);
       }
+
       return request$;
     });
   }

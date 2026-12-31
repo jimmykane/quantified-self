@@ -6,6 +6,7 @@ const runtime = vi.hoisted(() => ({ androidBeta: false }));
 vi.mock('../../environments/android-beta-profile', () => ({
   get isAndroidBeta() { return runtime.androidBeta; },
 }));
+
 vi.mock('../../environments/environment', () => ({
   environment: { appUrl: 'https://beta.quantified-self.io' },
 }));

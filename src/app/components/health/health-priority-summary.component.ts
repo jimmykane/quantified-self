@@ -116,6 +116,7 @@ export class HealthPrioritySummaryComponent {
   readonly renderedCards = computed<readonly RenderedHealthPriorityCardView[]>(() => this.cards().map(card => {
     const startTimeMs = card.chartWindow?.startTimeMs ?? this.startTimeMs();
     const endTimeMs = card.chartWindow?.endTimeMs ?? this.endTimeMs();
+
     // The headline and default source use the same bounded readings as the plot.
     const chartModels = buildHealthChartModels(
       card.chartSeries.map(series => ({ ...series, points: series.points.filter(point =>
@@ -126,9 +127,11 @@ export class HealthPrioritySummaryComponent {
     ).filter(model => model.displayedPointCount > 0).map(model => {
       const latestPoint = model.series.points.at(-1);
       const personalRangeStatus = card.chartStatuses?.[model.series.id] || null;
+
       const statusColor = personalRangeStatus
         ? healthHrvPersonalRangeToneColor(personalRangeStatus.tone)
         : null;
+
       return {
         model,
         latestValueText: latestPoint
@@ -155,6 +158,7 @@ export class HealthPrioritySummaryComponent {
         endTimeMs,
       };
     });
+
     const sources: HealthPrioritySourceView[] = chartModels.length
       ? chartModels.map(chart => ({
         key: chart.model.series.sourceSelectionKey || chart.model.series.id,
@@ -168,20 +172,24 @@ export class HealthPrioritySummaryComponent {
         valueText: row.valueText,
         row,
       }));
+
     const defaultKey = selectDefaultHealthSourceKey(chartModels.length
       ? chartModels.map(chart => ({ ...chart.model.series,
         key: chart.model.series.sourceSelectionKey || chart.model.series.id }))
       : card.rows.map(row => ({ key: row.sourceSelectionKey || row.id, metricId: HEALTH_METRIC_IDS.SleepDuration,
         points: row.sleepPoint ? [{ value: row.sleepPoint.totalSeconds, timestampMs: row.observedAtMs,
           calendarDate: row.sleepPoint.sleepDate }] : [] })));
+
     const preferredKey = this.preferredSources()[card.id];
     let preferredIndex = sources.findIndex(source => source.key === preferredKey);
+
     if (preferredKey && preferredIndex < 0) {
       // Retain an explicit empty selection rather than displaying another
       // account's graph as if it belonged to the remembered source.
       sources.unshift({ key: preferredKey, label: 'Preferred source', valueText: 'Unavailable', missing: true });
       preferredIndex = 0;
     }
+
     return {
       ...card,
       chartModels,
@@ -193,6 +201,7 @@ export class HealthPrioritySummaryComponent {
   selectSource(cardId: AppHealthHighlightId, index: number): void {
     const card = this.renderedCards().find(item => item.id === cardId);
     const source = card?.sources[index];
+
     // Material also emits on initialization and programmatic hydration. Only
     // a different, available selection represents a user action.
     if (!card || !source || source.missing || card.loading || card.error || index === card.selectedSourceIndex) return;

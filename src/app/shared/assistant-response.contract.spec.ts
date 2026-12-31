@@ -11,10 +11,12 @@ import {
 describe('complete first-party workout review boundary', () => {
   it('requires exact threshold review values and rejects private neighbors before Apply', () => {
     const empty = { functionalThresholdPower: null, lactateThresholdHR: null, swimThresholdSpeed: null };
+
     const proposal = { proposalRef: 'app-review', kind: 'apply_training_threshold_change', expiresAtMs: 1000,
       summary: 'Change future thresholds.', requiresConfirmation: true, arguments: { proposalRef: 'sealed-server-proposal' },
       thresholdReview: { family: 'cycling', familyLabel: 'Cycling', before: empty, after: { ...empty,
         functionalThresholdPower: { value: 220, unit: 'watt', displayValue: '220', displayUnit: 'watt' } } } };
+
     expect(isAssistantContentProposal(proposal)).toBe(true);
     expect(isAssistantContentProposal({ ...proposal, thresholdReview: undefined })).toBe(false);
     expect(isAssistantContentProposal({ ...proposal, thresholdReview: { ...proposal.thresholdReview, sourceRecordId: 'private' } })).toBe(false);
@@ -24,30 +26,37 @@ describe('complete first-party workout review boundary', () => {
     const empty = { functionalThresholdPower: null, lactateThresholdHR: null, swimThresholdSpeed: null, runningThresholdSpeed: null };
     const pace = { value: 1000 / 270, unit: 'm/s', displayValue: '04:30', displayUnit: 'min/km' };
     const review = { family: 'running', familyLabel: 'Running', before: empty, after: { ...empty, runningThresholdSpeed: pace } };
+
     const proposal = { proposalRef: 'app-review', kind: 'apply_training_threshold_change', expiresAtMs: 1000,
       summary: 'Change future thresholds.', requiresConfirmation: true, arguments: { proposalRef: 'sealed-server-proposal' }, thresholdReview: review };
+
     expect(isAssistantContentProposal(proposal)).toBe(true);
     const legacy = { functionalThresholdPower: null, lactateThresholdHR: null, swimThresholdSpeed: null };
+
     for (const invalid of [{ ...review, before: legacy }, { ...review, after: { ...review.after, runningThresholdSpeed: { ...pace, unit: 's/km' } } },
       { ...review, after: { ...review.after, runningThresholdSpeed: { ...pace, privateSource: 'PRIVATE' } } }])
       expect(isAssistantContentProposal({ ...proposal, thresholdReview: invalid })).toBe(false);
   });
+
   const preview = { proposalRef: 'opaque', expiresAtMs: 1000, permissionMode: 'schedule', scheduleRevision: 2,
     requiresConfirmation: true, summary: 'Review a workout.', changes: [{ index: 0, kind: 'update-workout', summary: 'Recovery edit.' }],
     providerPreviews: [], workoutReviews: [workoutReviewFixture()] };
+
   it('accepts full recipes and fails closed on missing fields, neighboring private fields and unmatched operations', () => {
     expect(isAssistantTrainingProposal(preview)).toBe(true);
+
     for (const review of [{ ...preview.workoutReviews[0], index: 1 }, { ...preview.workoutReviews[0], ownerUid: 'PRIVATE' },
       { ...preview.workoutReviews[0], after: { ...preview.workoutReviews[0].after, providerId: 'PRIVATE' } },
       { ...preview.workoutReviews[0], after: { ...preview.workoutReviews[0].after, structure: { version: 1, nodes: [] } } }]) {
       expect(isAssistantTrainingProposal({ ...preview, workoutReviews: [review] })).toBe(false);
     }
+
     expect(isAssistantTrainingProposal({ ...preview, workoutReviews: [preview.workoutReviews[0], preview.workoutReviews[0]] })).toBe(false);
   });
   it('enforces the total byte budget without silently omitting definitions', () => {
     const review = workoutReviewFixture();
     review.before!.structure.nodes = Array.from({ length: 100 }, (_, index) => ({ kind: 'step', id: `step-${index}`, purpose: 'work',
-      ending: { kind: 'time', seconds: 75 }, targets: [], note: 'x'.repeat(500) })) as never;
+      ending: { kind: 'time', seconds: 75 }, targets: [], note: 'x'.repeat(500) }));
     review.after = structuredClone(review.before);
     const reviews = Array.from({ length: 4 }, (_, index) => ({ ...review, index }));
     expect(isAssistantTrainingProposal({ ...preview, changes: reviews.map(({ index }) => ({ ...preview.changes[0], index })), workoutReviews: reviews })).toBe(false);
@@ -60,12 +69,15 @@ describe('dedicated Garmin replacement review boundary', () => {
     changes: [{ index: 0, kind: 'garmin-workout-replacement', summary: 'Run on 2026-10-06.' }],
     providerPreviews: [{ index: 0, provider: 'garmin', targetType: 'workout', action: 'replace', availability: 'ready',
       timeZone: 'Europe/Helsinki', eligibleCount: 1, warningCount: 1, summary: 'Queue, not receipt.' }] };
+
   it('accepts only a complete unmixed Garmin replacement review and rejects malformed rows without throwing', () => {
     expect(isAssistantTrainingProposal(preview)).toBe(true);
+
     for (const changes of [[], [null], [{ ...preview.changes[0], kind: 'update-workout' }],
       [...preview.changes, { index: 1, kind: 'update-workout', summary: 'Unrelated edit.' }]]) {
       expect(isAssistantTrainingProposal({ ...preview, changes })).toBe(false);
     }
+
     for (const extra of [{ provider: 'suunto' }, { targetType: 'plan' }, { action: 'retry' }, { index: 1 },
       { availability: 'unavailable' }, { evidence: 'PRIVATE' }]) {
       expect(isAssistantTrainingProposal({ ...preview, providerPreviews: [{ ...preview.providerPreviews[0], ...extra }] })).toBe(false);
@@ -77,8 +89,10 @@ describe('plan rest-day review boundary', () => {
   const preview = { proposalRef: 'opaque', expiresAtMs: 1000, permissionMode: 'schedule', scheduleRevision: 2,
     requiresConfirmation: true, summary: 'Replace rest days.', changes: [{ index: 0, kind: 'set-plan-rest-days', summary: 'Rest-day edit.' }],
     providerPreviews: [], restDayReview: { planName: 'Autumn', startDate: '2026-10-01', endDate: '2026-10-31', before: [], after: ['2026-10-30'] } };
+
   it('requires a complete date-only before/after review and rejects conflicting or private fields', () => {
     expect(isAssistantTrainingProposal(preview)).toBe(true);
+
     for (const patch of [{ restDayReview: undefined }, { permissionMode: 'delivery' },
       { changes: [{ ...preview.changes[0], index: 1 }] }, { changes: [...preview.changes, preview.changes[0]] },
       { restDayReview: { ...preview.restDayReview, providerId: 'PRIVATE' } },
@@ -92,12 +106,15 @@ describe('plan rest-day review boundary', () => {
 
 describe('plan phase review boundary', () => {
   const phase = { id: 'base', name: 'Base', startLocalDate: '2026-10-01', endLocalDate: '2026-10-10' };
+
   const preview = { proposalRef: 'opaque', expiresAtMs: 1000, permissionMode: 'schedule', scheduleRevision: 2,
     requiresConfirmation: true, summary: 'Replace phases.', changes: [{ index: 0, kind: 'set-plan-phases', summary: 'Plan phase edit.' }],
     providerPreviews: [], phaseReview: { planName: 'Autumn', previousStartDate: '2026-10-01', previousEndDate: '2026-10-31',
       startDate: '2026-10-01', endDate: '2026-10-31', before: { version: 1, items: [phase] }, after: { version: 1, items: [] } } };
+
   it('requires one focused complete review and rejects private fields, provider effects and malformed dates', () => {
     expect(isAssistantTrainingProposal(preview)).toBe(true);
+
     for (const patch of [{ phaseReview: undefined }, { permissionMode: 'combined' },
       { changes: [{ ...preview.changes[0], index: 1 }] }, { changes: [...preview.changes, preview.changes[0]] },
       { phaseReview: { ...preview.phaseReview, remoteId: 'PRIVATE' } },
@@ -111,6 +128,7 @@ describe('plan phase review boundary', () => {
 describe('manual measurement review boundary', () => {
   const fields = { metricId: 'body_weight', canonicalValue: 80,
     observedAtMs: Date.parse('2026-10-01T08:30:00Z'), timezoneOffsetSeconds: 10800 };
+
   const proposal = { proposalRef: 'proposal', kind: 'create_manual_measurement',
     expiresAtMs: Date.parse('2026-10-01T09:00:00Z'), summary: 'Log weight', requiresConfirmation: true,
     arguments: { mutationId: '00000000-0000-4000-8000-000000000000', metricId: 'body_weight',
@@ -226,6 +244,7 @@ describe('Assistant response contract', () => {
   it('keeps existing satellite map replies readable', () => {
     const response = buildResponse();
     const visual = response.conversation.messages[1].visuals?.[1];
+
     if (visual?.kind === 'map') {
       visual.style = 'satellite';
     }
@@ -334,16 +353,20 @@ describe('Assistant response contract', () => {
   it('accepts optional canonical chart types and rejects malformed ones', () => {
     const legacy = buildResponse();
     const legacyChart = legacy.conversation.messages[1].visuals![0];
+
     if (legacyChart.kind === 'chart') {
       delete legacyChart.series[0].dataType;
     }
+
     expect(validateAssistantConversation(legacy.conversation).ok).toBe(true);
 
     const malformed = buildResponse();
     const malformedChart = malformed.conversation.messages[1].visuals![0];
+
     if (malformedChart.kind === 'chart') {
       malformedChart.series[0].dataType = 'x'.repeat(121);
     }
+
     expect(validateAssistantConversation(malformed.conversation).ok).toBe(false);
   });
 
@@ -357,16 +380,20 @@ describe('Assistant response contract', () => {
 
     const invalidCoordinate = buildResponse();
     const map = invalidCoordinate.conversation.messages[1].visuals![1];
+
     if (map.kind === 'map') {
       map.markers[0].latitudeDegrees = 91;
     }
+
     expect(validateAssistantConversation(invalidCoordinate.conversation).ok).toBe(false);
 
     const arbitraryMapStyle = buildResponse();
     const styledMap = arbitraryMapStyle.conversation.messages[1].visuals![1];
+
     if (styledMap.kind === 'map') {
       (styledMap as unknown as Record<string, unknown>).style = 'attacker-authored-style';
     }
+
     expect(validateAssistantConversation(arbitraryMapStyle.conversation).ok).toBe(false);
 
     const rawConfig = buildResponse();
@@ -376,9 +403,11 @@ describe('Assistant response contract', () => {
 
     const invalidTimeZone = buildResponse();
     const timeChart = invalidTimeZone.conversation.messages[1].visuals![0];
+
     if (timeChart.kind === 'chart') {
       timeChart.xAxis.timeZone = 'Not/A_Time_Zone';
     }
+
     expect(validateAssistantConversation(invalidTimeZone.conversation).ok).toBe(false);
 
     const userVisual = buildResponse();
@@ -390,16 +419,19 @@ describe('Assistant response contract', () => {
   it('rejects visual series and payloads beyond their storage budgets', () => {
     const tooManyPoints = buildResponse();
     const chart = tooManyPoints.conversation.messages[1].visuals![0];
+
     if (chart.kind === 'chart') {
       chart.series[0].points = Array.from({ length: 301 }, (_, index) => ({
         x: new Date(Date.UTC(2026, 0, 1 + index)).toISOString(),
         y: index,
       }));
     }
+
     expect(validateAssistantConversation(tooManyPoints.conversation).ok).toBe(false);
 
     const oversized = buildResponse();
     const oversizedChart = oversized.conversation.messages[1].visuals![0];
+
     if (oversizedChart.kind === 'chart') {
       oversizedChart.series = Array.from({ length: 4 }, (_, seriesIndex) => ({
         label: `Series ${seriesIndex} ${'x'.repeat(90)}`,
@@ -412,6 +444,7 @@ describe('Assistant response contract', () => {
       oversizedChart.xAxis.type = 'category';
       oversizedChart.xAxis.timeZone = null;
     }
+
     expect(validateAssistantConversation(oversized.conversation).ok).toBe(false);
   });
 
@@ -511,8 +544,10 @@ describe('standalone calendar rest review boundary', () => {
   const preview = { proposalRef: 'opaque', expiresAtMs: 1000, permissionMode: 'schedule', scheduleRevision: 0,
     requiresConfirmation: true, summary: 'Mark date.', changes: [{ index: 0, kind: 'set-calendar-rest-day', summary: 'Calendar edit.' }],
     providerPreviews: [], calendarRestDayReview: { localDate: '2026-10-31', before: false, after: true } };
+
   it('requires the exact complete calendar-only review and rejects unrelated fields or changes', () => {
     expect(isAssistantTrainingProposal(preview)).toBe(true);
+
     for (const patch of [{ calendarRestDayReview: undefined }, { permissionMode: 'delivery' },
       { changes: [{ ...preview.changes[0], kind: 'set-plan-rest-days' }] },
       { calendarRestDayReview: { ...preview.calendarRestDayReview, after: 'true' } },
@@ -526,10 +561,13 @@ describe('standalone calendar rest review boundary', () => {
  describe('goal-only Assistant reviews', () => {
   const after = { name: 'Race', kind: 'event', lifecycle: 'active', priority: 'high', startLocalDate: '2026-11-01', targetLocalDate: '2026-11-08',
     sportScope: 'all', sport: null, objective: 'Finish', planName: null, weeklyTarget: null };
+
   const preview = { proposalRef: 'opaque', expiresAtMs: 1000, permissionMode: 'schedule', scheduleRevision: 0, requiresConfirmation: true,
     summary: 'Create goal', changes: [{ index: 0, kind: 'set-training-goal', summary: 'Create goal' }], providerPreviews: [], goalReview: { before: null, after } };
+
   it('requires the full review, rejects private fields and never mixes provider or recipe changes', () => {
     expect(isAssistantTrainingProposal(preview)).toBe(true);
+
     for (const patch of [{ goalReview: undefined }, { permissionMode: 'combined' }, { workoutReviews: [] },
       { goalReview: { before: null, after: { ...after, planId: 'PRIVATE' } } },
       { goalReview: { before: null, after: { ...after, targetLocalDate: '2026-02-30' } } },

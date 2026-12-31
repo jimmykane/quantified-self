@@ -98,6 +98,7 @@ describe('dashboard Today visuals', () => {
       latestMs: 29,
       latestAtMs: Date.UTC(2026, 8, 15),
     } satisfies ReadinessHrvPersonalRange;
+
     const indicator = buildDashboardTodayHrvRangeIndicator(range);
 
     expect(indicator).toEqual({ value: 30, min: 26.25, max: 48.75, rangeMin: 33, rangeMax: 45 });
@@ -134,6 +135,7 @@ describe('dashboard Today visuals', () => {
       napEndTimeMs: null,
       ...extra,
     });
+
     const trend: DashboardSleepTrendContext = {
       latestPoint: null,
       points: [

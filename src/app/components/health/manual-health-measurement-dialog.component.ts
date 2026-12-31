@@ -33,8 +33,10 @@ const VO2_METHOD_STORAGE_KEY = 'health.manual.vo2-method';
 // including the optional pulse, must instead match the server's finite, positive contract.
 const positiveFiniteMeasurement: ValidatorFn = control => {
   const value: unknown = control.value;
+
   // NumberValueAccessor maps a genuinely empty input to null, not an empty string.
   if (value === null) return null;
+
   return typeof value === 'number' && Number.isFinite(value) && value > 0
     ? null : { positiveFiniteMeasurement: true };
 };
@@ -102,6 +104,7 @@ export class ManualHealthMeasurementDialogComponent {
   readonly maximumInputValue = computed(() => {
     if (this.selectedMetric() !== HEALTH_METRIC_IDS.BodyWeight) return this.maximumValue();
     const displayMaximum = this.maximumValue() / DataWeight.fromDisplayValue(1, this.weightUnits).getValue();
+
     // The inverse conversion can round one ULP above the canonical maximum.
     return DataWeight.fromDisplayValue(displayMaximum, this.weightUnits).getValue() <= this.maximumValue()
       ? displayMaximum
@@ -169,15 +172,20 @@ export class ManualHealthMeasurementDialogComponent {
 
   submit(): void {
     this.submitError.set(null);
+
     if (this.form.invalid) {
       this.form.markAllAsTouched();
       this.haptics.error();
+
       return;
     }
+
     const value = this.form.getRawValue();
     const observedDate = new Date(`${value.observedDate}T${value.observedTime}:00`);
+
     const timezoneOffsetSeconds = this.data.existing?.timezoneOffsetSeconds
       ?? -observedDate.getTimezoneOffset() * 60;
+
     const observedAtMs = this.data.existing
       && value.observedDate === this.initialObservedDate
       && value.observedTime === this.initialObservedTime
@@ -185,7 +193,9 @@ export class ManualHealthMeasurementDialogComponent {
       : this.data.existing
         ? Date.parse(`${value.observedDate}T${value.observedTime}:00.000Z`) - (timezoneOffsetSeconds * 1000)
       : observedDate.getTime();
+
     const calendarTimestamp = Date.parse(`${value.observedDate}T${value.observedTime}:00.000Z`);
+
     if (!Number.isSafeInteger(observedAtMs) || observedAtMs < Date.UTC(2000, 0, 1)
       || !Number.isFinite(calendarTimestamp)
       || new Date(calendarTimestamp).toISOString().slice(0, 16) !== `${value.observedDate}T${value.observedTime}`
@@ -196,37 +206,47 @@ export class ManualHealthMeasurementDialogComponent {
       || observedAtMs > Date.now() + (5 * 60 * 1000)) {
       this.submitError.set('Choose a valid date and time from 2000 onward, not in the future.');
       this.haptics.error();
+
       return;
     }
+
     const inputValue = Number(value.canonicalValue);
+
     const canonicalValue = this.selectedMetric() === HEALTH_METRIC_IDS.BodyWeight
       ? this.data.existing && inputValue === this.initialWeightDisplayValue
         ? this.data.existing.canonicalValue
         : DataWeight.fromDisplayValue(inputValue, this.weightUnits).getValue()
       : inputValue;
+
     if (!Number.isFinite(canonicalValue) || canonicalValue <= 0 || canonicalValue > this.maximumValue()) {
       this.submitError.set(`Enter a ${this.valueLabel().toLowerCase()} within the supported range.`);
       this.haptics.error();
+
       return;
     }
+
     const result: ManualHealthMeasurementDialogResult = {
       metricId: this.selectedMetric(),
       canonicalValue,
       observedAtMs,
       timezoneOffsetSeconds,
     };
+
     if (this.isBloodPressure()) {
       result.diastolicValue = Number(value.diastolicValue);
+
       if (value.pulseValue !== null) result.pulseValue = Number(value.pulseValue);
     }
+
     if (this.isVo2()) {
-      const vo2Context = value.vo2Context as ManualVo2Context;
-      const vo2Method = value.vo2Method as ManualVo2Method;
+      const vo2Context: ManualVo2Context = value.vo2Context;
+      const vo2Method: ManualVo2Method = value.vo2Method;
       result.vo2Context = vo2Context;
       result.vo2Method = vo2Method;
       this.rememberVo2Choice(VO2_CONTEXT_STORAGE_KEY, vo2Context);
       this.rememberVo2Choice(VO2_METHOD_STORAGE_KEY, vo2Method);
     }
+
     // This only submits the draft; the workspace owns persisted success/error feedback.
     this.haptics.selection();
     this.dialogRef.close(result);
@@ -252,17 +272,20 @@ export class ManualHealthMeasurementDialogComponent {
     const rounded = Number(formatCanonicalHealthMetricSportsLibValue(
       HEALTH_METRIC_IDS.BodyWeight, kilograms, this.data.unitSettings,
     )?.value);
+
     // Sports Lib's one-decimal display can round a valid tiny reading to zero.
     return rounded > 0 ? rounded : kilograms / DataWeight.fromDisplayValue(1, WeightUnits.Pounds).getValue();
   }
 
   private initialVo2Context(): ManualVo2Context {
     if (this.data.existing?.vo2Context) return this.data.existing.vo2Context;
+
     return readRememberedChoice(this.storage, VO2_CONTEXT_STORAGE_KEY, MANUAL_VO2_CONTEXTS) || 'general';
   }
 
   private initialVo2Method(): ManualVo2Method {
     if (this.data.existing?.vo2Method) return this.data.existing.vo2Method;
+
     return readRememberedChoice(this.storage, VO2_METHOD_STORAGE_KEY, MANUAL_VO2_METHODS) || 'lab_test';
   }
 
@@ -282,6 +305,7 @@ function readRememberedChoice<T extends string>(
 ): T | null {
   try {
     const value = storage.getItem(key);
+
     return allowed.includes(value as T) ? value as T : null;
   } catch {
     return null;
@@ -294,21 +318,26 @@ function measurementRangeHint(
 ): string {
   const lower = formatCanonicalHealthMetricSportsLibValue(metricId, 0, unitSettings);
   const upper = formatCanonicalHealthMetricSportsLibValue(metricId, MANUAL_HEALTH_VALUE_MAXIMUMS[metricId], unitSettings);
+
   if (!lower || !upper) return 'Enter a positive number within the supported range.';
+
   if (metricId === HEALTH_METRIC_IDS.BodyWeight
     && normalizeUserUnitSettings(unitSettings).weightUnits === WeightUnits.Pounds) {
     return `Enter a number above ${lower.value} and up to about ${upper.value} ${upper.unit}.`;
   }
+
   return `Enter a number above ${lower.value} and up to ${[upper.value, upper.unit].filter(Boolean).join(' ')}.`;
 }
 
 function measurementDateValue(value: ManualHealthMeasurementDialogValue | undefined): string {
   if (!value) return localDateInputValue(new Date());
+
   return offsetDate(value).toISOString().slice(0, 10);
 }
 
 function measurementTimeValue(value: ManualHealthMeasurementDialogValue | undefined): string {
   if (!value) return localTimeInputValue(new Date());
+
   return offsetDate(value).toISOString().slice(11, 16);
 }
 
@@ -320,6 +349,7 @@ function localDateInputValue(value: Date): string {
   const year = value.getFullYear();
   const month = `${value.getMonth() + 1}`.padStart(2, '0');
   const day = `${value.getDate()}`.padStart(2, '0');
+
   return `${year}-${month}-${day}`;
 }
 
@@ -327,6 +357,7 @@ function latestEditableCalendarDate(
   value: ManualHealthMeasurementDialogValue | undefined,
 ): string {
   if (!value) return localDateInputValue(new Date());
+
   return new Date(Date.now() + value.timezoneOffsetSeconds * 1000).toISOString().slice(0, 10);
 }
 

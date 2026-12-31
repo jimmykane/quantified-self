@@ -20,6 +20,7 @@ import { USAGE_LIMITS } from '@shared/limits';
 import { UploadError } from '../../../services/upload-error';
 import { Subject } from 'rxjs';
 import { isUploadErrorUserActionHandled } from '../../../services/upload-error';
+import { requireTestElement } from '../../../test-support/dom-elements';
 
 describe('UploadActivitiesComponent', () => {
   let component: UploadActivitiesComponent;
@@ -108,8 +109,8 @@ describe('UploadActivitiesComponent', () => {
   function mockFileReaderResult(result: ArrayBuffer): void {
     const mockFileReader = {
       result,
-      onload: null as any,
-      onerror: null as any,
+      onload: null,
+      onerror: null,
       readAsArrayBuffer: vi.fn().mockImplementation(function () {
         this.onload?.();
       }),
@@ -125,15 +126,15 @@ describe('UploadActivitiesComponent', () => {
       extension,
       filename: name.replace(/\.[^/.]+$/, ''),
       status: UPLOAD_STATUS.PROCESSING,
-    } as any;
+    };
   }
 
   function mockFileReaderError(error: DOMException | null = null): void {
     const mockFileReader = {
       error,
-      result: null as any,
-      onload: null as any,
-      onerror: null as any,
+      result: null,
+      onload: null,
+      onerror: null,
       readAsArrayBuffer: vi.fn().mockImplementation(function () {
         this.onerror?.();
       }),
@@ -180,7 +181,7 @@ describe('UploadActivitiesComponent', () => {
     await component.ngOnInit();
     fixture.detectChanges();
 
-    const button = fixture.nativeElement.querySelector('button') as HTMLButtonElement;
+    const button = requireTestElement(fixture.nativeElement.querySelector('button'), HTMLButtonElement);
 
     expect(button.classList.contains('qs-mat-primary')).toBe(true);
     expect(button.classList.contains('prompt-action')).toBe(true);
@@ -196,7 +197,7 @@ describe('UploadActivitiesComponent', () => {
     await component.ngOnInit();
     fixture.detectChanges();
 
-    const button = fixture.nativeElement.querySelector('button') as HTMLButtonElement;
+    const button = requireTestElement(fixture.nativeElement.querySelector('button'), HTMLButtonElement);
 
     expect(button.classList.contains('full-width-action')).toBe(true);
   });
@@ -304,6 +305,7 @@ describe('UploadActivitiesComponent', () => {
     const action = new Subject<void>();
     snackBarMock.open.mockReturnValue({ onAction: () => action });
     await expect(component.processAndUploadFile(makeUploadFile('course.fit', 'fit'))).rejects.toBeInstanceOf(UploadError);
+
     if (change === 'destroy') fixture.destroy();
     else authServiceMock.currentUser = { uid: 'other-user' };
     action.next();
@@ -320,10 +322,12 @@ describe('UploadActivitiesComponent', () => {
       .mockImplementationOnce(() => new Promise((_resolve, reject) => { rejectSecond = reject; }));
     const action = new Subject<void>();
     snackBarMock.open.mockReturnValue({ onAction: () => action });
+
     const pending = component.getFiles({
       stopPropagation: vi.fn(), preventDefault: vi.fn(),
       target: { files: [new File(['route'], 'course.fit'), new File(['bad'], 'bad.fit')], value: 'file' },
     });
+
     await vi.waitFor(() => expect(fitUploadServiceMock.uploadActivityFile).toHaveBeenCalledTimes(2));
     expect(snackBarMock.open).not.toHaveBeenCalledWith(expect.any(String), 'Upload as route', expect.anything());
     rejectSecond(new UploadError('Could not parse file', 400, 'invalid_upload'));
@@ -350,10 +354,12 @@ describe('UploadActivitiesComponent', () => {
       .mockImplementationOnce(() => new Promise(resolve => { resolveSecond = resolve; }));
     const action = new Subject<void>();
     snackBarMock.open.mockReturnValue({ onAction: () => action });
+
     const fileEvent = (name: string) => ({
       stopPropagation: vi.fn(), preventDefault: vi.fn(),
       target: { files: [new File(['fit'], name)], value: 'file' },
     });
+
     const first = component.getFiles(fileEvent('course.fit'));
     const second = component.getFiles(fileEvent('workout.fit'));
     await vi.waitFor(() => expect(fitUploadServiceMock.uploadActivityFile).toHaveBeenCalledTimes(2));
@@ -387,6 +393,7 @@ describe('UploadActivitiesComponent', () => {
     const uploadCompleteSpy = vi.fn();
     component.activityUploadComplete.subscribe(uploadCompleteSpy);
     mockFileReaderResult(new Uint8Array([1, 2, 3]).buffer);
+
     const fileInputEvent = {
       stopPropagation: vi.fn(),
       preventDefault: vi.fn(),
@@ -455,10 +462,12 @@ describe('UploadActivitiesComponent', () => {
     component.user = { uid: 'u1' } as any;
     userServiceMock.hasProAccessSignal.mockReturnValue(true);
     mockFileReaderResult(new Uint8Array([1, 2, 3]).buffer);
+
     const timeout = new UploadError(
       'Upload timed out. Processing may still finish. Check your activities before uploading this file again.',
       408, 'upload_timeout',
     );
+
     fitUploadServiceMock.uploadActivityFile
       .mockResolvedValueOnce({ eventId: 'event-1' })
       .mockResolvedValueOnce({ eventId: 'event-2' })
@@ -557,11 +566,13 @@ describe('UploadActivitiesComponent', () => {
 
   it('should clear the matching stale session when account deletion rejects an upload', async () => {
     component.user = { uid: 'u1' } as any;
+
     const deletionError = new UploadError(
       'Account deletion is in progress. Please sign in again.',
       409,
       'user_deleted_or_deleting',
     );
+
     fitUploadServiceMock.uploadActivityFile.mockRejectedValueOnce(deletionError);
     mockFileReaderResult(new Uint8Array([1]).buffer);
 
@@ -578,11 +589,13 @@ describe('UploadActivitiesComponent', () => {
 
   it('should not clear a session that changed after an upload started', async () => {
     component.user = { uid: 'u1' } as any;
+
     const deletionError = new UploadError(
       'Account deletion is in progress. Please sign in again.',
       409,
       'user_deleted_or_deleting',
     );
+
     fitUploadServiceMock.uploadActivityFile.mockImplementationOnce(async () => {
       authServiceMock.currentUser = { uid: 'u2' };
       throw deletionError;

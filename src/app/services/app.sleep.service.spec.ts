@@ -231,9 +231,11 @@ describe('AppSleepService', () => {
     const health$ = new BehaviorSubject(empty);
     vi.mocked(TestBed.inject(AppHealthService).watchRange).mockReturnValue(health$);
     const values: Array<{ hr: number | undefined; hrv: number | null | undefined; calculated: boolean }> = [];
+
     const sub = service.watchForDashboard('user-1', start, end).subscribe(sessions => values.push({
       hr: sessions[0].vitals?.averageHeartRateBpm, hrv: sessions[0].vitals?.averageHrvMs, calculated: !!sessions[0].qsCalculatedHeartRate,
     }));
+
     await vi.waitFor(() => expect(values.at(-1)).toEqual({ hr: undefined, hrv: 44, calculated: false }));
     health$.next({ ...empty, sampleChunks: [{ userID: 'user-1', schemaVersion: 1, provider: 'GarminAPI', accountKey, metricId: 'heart_rate',
       valueType: 'number', aggregation: 'representative_sample', semanticVariant: 'daily_15_second', seriesKey: 'heart_rate_15_second_representative',
@@ -247,11 +249,13 @@ describe('AppSleepService', () => {
 
   it.each([false, true])('updates HRV without restarting HR listeners (HR read fails: %s)', async hrReadFails => {
     const start = Date.parse('2026-09-10T22:00:00Z'), end = start + 28800000;
+
     if (hrReadFails) vi.mocked(TestBed.inject(AppHealthService).watchRange).mockImplementation(() => throwError(() => new Error('offline')));
     const health$ = new BehaviorSubject<unknown[]>([]);
     const accountKey = await nightlyHealthAccountKey('user-1', 'GarminAPI', 'provider-account');
     vi.mocked(collectionData).mockImplementation(q => {
       const path = (q as unknown as {collectionRef: {path: string[]}}).collectionRef.path;
+
       return path.at(-1) === 'healthSourceRecords' ? health$ : of([{id: 'sleep', userID: 'user-1', source: {provider: 'GarminAPI', providerUserId: 'provider-account'},
         sleepDate: '2026-09-11', startTimeMs: start, endTimeMs: end, durationSeconds: 28800, isNap: false}]);
     });
@@ -272,9 +276,11 @@ describe('AppSleepService', () => {
 
   it('pages bounded native summaries without starting optional HRV enrichment', async () => {
     const start = Date.parse('2026-09-01T00:00:00Z'), end = Date.parse('2026-10-15T00:00:00Z');
+
     const docs = Array.from({ length: 33 }, (_, i) => ({ id: `night-${i}`, data: () => ({
       startTimeMs: start + i * 1000, endTimeMs: start + i * 1000 + 800, source: { provider: 'GarminAPI' },
     }) }));
+
     vi.mocked(getDocsFromServer).mockResolvedValueOnce({ docs, size: 33 } as never)
       .mockResolvedValueOnce({ docs: docs.slice(32), size: 1 } as never);
     const loaded = await service.loadSummaryRange('owner', start, end, () => true);
@@ -306,17 +312,21 @@ describe('AppSleepService', () => {
   it('listens beyond the first Health page and disposes every page', async () => {
     const start = Date.parse('2026-09-10T22:00:00Z'), end = start + 28800000;
     const accountKey = await nightlyHealthAccountKey('user-1', 'GarminAPI', 'provider-account');
+
     const hrv = {id: 'z-matching', userID: 'user-1', schemaVersion: 1, kind: 'interval_summary',
       source: {provider: 'GarminAPI', accountKey}, calendarDate: '2026-09-11', startTimeMs: start, endTimeMs: end,
       metrics: [{kind: 'value', metricId: 'heart_rate_variability', valueType: 'number', aggregation: 'average',
         semanticVariant: 'overnight_rmssd', origin: 'provider_summary', recordingMethod: 'provider_calculated',
         normalizationStatus: 'canonical', canonical: {value: 44, unit: 'ms'}}]};
+
     const first$ = new BehaviorSubject([...Array.from({length: 32}, (_, i) => ({...hrv, id: `a-${i}`, source: {...hrv.source, accountKey: 'other-account'}})), hrv]);
     const second$ = new BehaviorSubject([hrv]);
     vi.mocked(collectionData).mockImplementation(rawQuery => {
       const q = rawQuery as unknown as {collectionRef: {path: string[]}; constraints: Array<{type: string}>};
+
       if (q.collectionRef.path.at(-1) !== 'healthSourceRecords') return of([{id: 'sleep', source: {provider: 'GarminAPI', providerUserId: 'provider-account'},
         sleepDate: '2026-09-11', startTimeMs: start, endTimeMs: end, durationSeconds: 28800, isNap: false}]);
+
       return q.constraints.some(c => c.type === 'startAfter') ? second$ : first$;
     });
     const values: unknown[] = [];
@@ -335,6 +345,7 @@ describe('AppSleepService', () => {
     const start = Date.parse('2026-09-10T22:00:00Z'), end = start + 28800000;
     vi.mocked(collectionData).mockImplementation(rawQuery => {
       const q = rawQuery as unknown as {collectionRef: {path: string[]}};
+
       return q.collectionRef.path.at(-1) === 'healthSourceRecords' ? throwError(() => new Error('offline'))
         : of([{id: 'sleep', source: {provider: 'GarminAPI', providerUserId: 'provider-account'}, sleepDate: '2026-09-11',
           startTimeMs: start, endTimeMs: end, durationSeconds: 28800, isNap: false, vitals: {averageHeartRateBpm: 50}}]);
@@ -347,19 +358,25 @@ describe('AppSleepService', () => {
   it('waits for every HRV page and heart-rate enrichment before completing a server Sleep range', async () => {
     const start = Date.parse('2026-09-10T22:00:00Z'), end = start + 28_800_000;
     const accountKey = await nightlyHealthAccountKey('user-1', 'GarminAPI', 'provider-account');
+
     const session = { id: 'sleep', userID: 'user-1', source: { provider: 'GarminAPI', providerUserId: 'provider-account' },
       sleepDate: '2026-09-11', startTimeMs: start, endTimeMs: end, durationSeconds: 28_800, isNap: false };
+
     const hrv = { id: 'z-matching', userID: 'user-1', schemaVersion: 1, kind: 'interval_summary',
       source: { provider: 'GarminAPI', accountKey }, calendarDate: '2026-09-11', startTimeMs: start, endTimeMs: end,
       metrics: [{ kind: 'value', metricId: 'heart_rate_variability', valueType: 'number', aggregation: 'average',
         semanticVariant: 'overnight_rmssd', origin: 'provider_summary', recordingMethod: 'provider_calculated',
         normalizationStatus: 'canonical', canonical: { value: 44, unit: 'ms' } }] };
+
     const page = [...Array.from({ length: 32 }, (_, index) => ({ ...hrv, id: `a-${index}`, source: { ...hrv.source, accountKey: 'other' } })), hrv];
     let finishHrv!: () => void;
     vi.mocked(getDocsFromServer).mockImplementation(rawQuery => {
       const q = rawQuery as unknown as { collectionRef: { path: string[] }; constraints: Array<{ type: string }> };
+
       if (q.collectionRef.path.at(-1) === 'sleepSessions') return Promise.resolve({ docs: [{ id: 'sleep', data: () => session }] } as never);
+
       if (!q.constraints.some(c => c.type === 'startAfter')) return Promise.resolve({ docs: page.map(record => ({ id: record.id, data: () => record })) } as never);
+
       return new Promise(resolve => { finishHrv = () => resolve({ docs: [{ id: hrv.id, data: () => hrv }] } as never); });
     });
     const empty = projectHealthRange([], [], { startDate: '2026-09-10', endDate: '2026-09-11', includeSamples: true });
@@ -367,8 +384,12 @@ describe('AppSleepService', () => {
     vi.mocked(TestBed.inject(AppHealthService).watchRange).mockImplementation((_uid, _query, options) =>
       options?.serverRead ? heartRateServer$ : of(empty));
     const resolved = vi.fn();
+
     const result = firstValueFrom(service.watchForDashboard('user-1', start, end, { serverRead: true }))
-      .then(value => { resolved(); return value; });
+      .then(value => { resolved();
+
+        return value; });
+
     await vi.waitFor(() => expect(getDocsFromServer).toHaveBeenCalledTimes(3));
     expect(resolved).not.toHaveBeenCalled();
     finishHrv();
@@ -404,23 +425,32 @@ describe('AppSleepService', () => {
 
   it.each([false, true])('bounds one-shot overnight HR reads and releases pending work (read fails: %s)', async readFails => {
     const start = Date.parse('2026-09-01T22:00:00Z');
+
     const nights = Array.from({ length: 10 }, (_, index) => ({ id: `night-${index}`, userID: 'user-1',
       source: { provider: 'GarminAPI', providerUserId: 'account' }, sleepDate: `2026-09-${String(index + 2).padStart(2, '0')}`,
       startTimeMs: start + index * 86_400_000, endTimeMs: start + index * 86_400_000 + 28_800_000,
       durationSeconds: 28_800, isNap: false, vitals: { averageHrvMs: 44 } }));
+
     vi.mocked(getDocsFromServer).mockResolvedValueOnce({ docs: nights.map(night => ({ id: night.id, data: () => night })) } as never);
     const empty = projectHealthRange([], [], { startDate: '2026-09-01', endDate: '2026-09-01', includeSamples: true });
     const replies: Subject<typeof empty>[] = [];
     const health = TestBed.inject(AppHealthService);
     vi.mocked(health.watchRange).mockImplementation(() => {
-      const reply = new Subject<typeof empty>(); replies.push(reply); return reply;
+      const reply = new Subject<typeof empty>(); replies.push(reply);
+
+      return reply;
     });
     const resolved = vi.fn();
+
     const result = firstValueFrom(service.watchForDashboard('user-1', start, nights.at(-1)!.endTimeMs, { serverRead: true }))
-      .then(value => { resolved(); return value; });
+      .then(value => { resolved();
+
+        return value; });
+
     await vi.waitFor(() => expect(health.watchRange).toHaveBeenCalled());
     expect(health.watchRange).toHaveBeenCalledTimes(4);
     expect(resolved).not.toHaveBeenCalled();
+
     if (readFails) {
       replies[0].error(new Error('offline'));
       expect(await result).toHaveLength(10);
@@ -430,12 +460,15 @@ describe('AppSleepService', () => {
       replies.slice(1).forEach(reply => { reply.next(empty); reply.complete(); });
       expect(health.watchRange).toHaveBeenCalledTimes(4);
       expect(replies.every(reply => !reply.observed)).toBe(true);
+
       return;
     }
+
     for (let index = 0; index < replies.length; index++) {
       expect(replies.filter(reply => reply.observed).length).toBeLessThanOrEqual(4);
       replies[index].next(empty); replies[index].complete();
     }
+
     expect(await result).toHaveLength(10);
     expect(health.watchRange).toHaveBeenCalledTimes(13);
     const dates = vi.mocked(health.watchRange).mock.calls.map(([, query]) => query.startDate);
@@ -448,9 +481,11 @@ describe('AppSleepService', () => {
 
   it('matches native Sleep to its Health account for highlights without an extra Health read', async () => {
     const start = Date.parse('2026-09-10T22:00:00Z'), end = start + 28800000;
+
     const session = { id: 'sleep', userID: 'user-1', source: { provider: 'GarminAPI', providerUserId: 'provider-account' },
       sleepDate: '2026-09-11', startTimeMs: start, endTimeMs: end, durationSeconds: 28800, isNap: false,
       vitals: { overnightHrvMs: 33 } };
+
     vi.mocked(collectionData).mockReturnValue(of([session]));
     const result = await firstValueFrom(service.watchForDashboard('user-1', start, end));
     expect(result[0]).toMatchObject({
@@ -496,7 +531,7 @@ describe('AppSleepService', () => {
   it('checks sleep availability with a one-document query', async () => {
     vi.mocked(collectionData).mockReturnValue(of([
       { id: 'sleep-1', startTimeMs: 1, endTimeMs: 2 },
-    ] as any));
+    ]));
 
     await expect(firstValueFrom(service.watchHasAnySleepSession('user-1'))).resolves.toBe(true);
 
@@ -514,7 +549,7 @@ describe('AppSleepService', () => {
       { id: 'kept-day', startTimeMs: start + 1000, endTimeMs: start + 2000, source: { provider: 'GarminAPI' } },
       { id: 'kept-overnight', startTimeMs: start - (2 * 60 * 60 * 1000), endTimeMs: start + 1, source: { provider: 'SuuntoApp' } },
       { id: 'filtered-before', startTimeMs: start - (20 * 60 * 60 * 1000), endTimeMs: start - 1, source: { provider: 'COROSAPI' } },
-    ] as any));
+    ]));
 
     const sessions = await firstValueFrom(service.watchForDashboard('user-1', start, end));
 
@@ -545,7 +580,7 @@ describe('AppSleepService', () => {
           averageHrv: { 'Average Sleep HRV': 62 },
         },
       },
-    }] as any));
+    }]));
 
     const sessions = await firstValueFrom(service.watchForDashboard('user-1', start, end));
 
@@ -574,12 +609,14 @@ describe('AppSleepService', () => {
 
   it('loads a complete long range with one server query instead of accepting a short cached history', async () => {
     const start = Date.parse('2025-11-02T00:00:00Z'), end = Date.parse('2026-11-02T00:00:00Z');
+
     const nights = Array.from({ length: 344 }, (_, index) => ({ id: `night-${index}`,
       userID: 'user-1', source: { provider: 'SuuntoApp', providerUserId: 'account', sourceSessionKey: `night-${index}` },
       sleepDate: new Date(start + index * 86_400_000).toISOString().slice(0, 10),
       startTimeMs: start + index * 86_400_000, endTimeMs: start + index * 86_400_000 + 28_800_000,
       durationSeconds: 28_800, isNap: false, stages: [], stageDurationsSeconds: {},
       vitals: { averageHrvMs: 45 }, createdAtMs: 0, updatedAtMs: 0 }));
+
     vi.mocked(collectionData).mockReturnValue(of(nights.slice(-66)));
     let finish!: () => void;
     vi.mocked(getDocsFromServer).mockImplementationOnce(() => new Promise(resolve => {
@@ -618,7 +655,7 @@ describe('AppSleepService', () => {
     vi.mocked(collectionData).mockReturnValue(of([
       { id: 'later', startTimeMs: Date.UTC(2026, 0, 2), endTimeMs: Date.UTC(2026, 0, 2, 7), source: { provider: 'SuuntoApp' } },
       { id: 'earlier', startTimeMs: Date.UTC(2026, 0, 1), endTimeMs: Date.UTC(2026, 0, 1, 7), source: { provider: 'SuuntoApp' } },
-    ] as any));
+    ]));
 
     const sessions = await firstValueFrom(service.watchForDashboard('user-1', 0, end));
 
@@ -646,7 +683,7 @@ describe('AppSleepService', () => {
       status: 'ready',
       nextBackfillAllowedAtMs: 1_800_000_000_000,
       updatedAtMs: 1_700_000_000_000,
-    } as any));
+    }));
 
     const state = await firstValueFrom(service.watchSyncState('user-1', 'SuuntoApp'));
 

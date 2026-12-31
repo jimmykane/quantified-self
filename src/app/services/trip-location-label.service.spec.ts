@@ -5,6 +5,7 @@ import { LoggerService } from './logger.service';
 
 describe('TripLocationLabelService', () => {
   let service: TripLocationLabelService;
+
   const loggerMock = {
     log: vi.fn(),
   };

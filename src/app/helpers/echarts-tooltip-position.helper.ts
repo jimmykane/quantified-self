@@ -53,13 +53,16 @@ export function buildViewportHostedTooltipPosition(chartContainer: HTMLElement):
     const doc = chartContainer.ownerDocument;
     const width = doc.documentElement.clientWidth || doc.defaultView?.innerWidth || 0;
     const height = doc.documentElement.clientHeight || doc.defaultView?.innerHeight || 0;
+
     if (width <= 0 || height <= 0) return getViewportConstrainedTooltipPosition(point, params, dom, rect, size);
     // Read current bounds on every interaction: the grid can resize or scroll without new data.
     const bounds = chartContainer.getBoundingClientRect();
+
     const [left, top] = getViewportConstrainedTooltipPosition(
       [bounds.left + toFiniteCoordinate(point?.[0]), bounds.top + toFiniteCoordinate(point?.[1])],
       params, dom, rect, { ...size, viewSize: [width, height] },
     );
+
     return [left - bounds.left, top - bounds.top];
   };
 }

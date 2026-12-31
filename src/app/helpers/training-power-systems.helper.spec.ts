@@ -41,13 +41,18 @@ function entry(
         (status === 'partial'
           ? 'insufficient-maximum-power-range'
           : 'insufficient-history'));
+
   const componentStatus: DerivedTrainingPowerSystemsComponentStatus =
     status === 'partial' || status === 'ready' ? 'ready' : status;
+
   const wPrimeStatus: DerivedTrainingPowerSystemsComponentStatus =
     resolvedReason === 'unstable-w-prime-fit' ? 'unstable' : componentStatus;
+
   const maximumPowerStatus: DerivedTrainingPowerSystemsComponentStatus =
     status === 'partial' ? 'insufficient-evidence' : componentStatus;
+
   const hasUnstableWPrimeCandidates = resolvedReason === 'unstable-w-prime-fit';
+
   const current = {
     effectiveDayMs: asOfDayMs,
     status,
@@ -102,6 +107,7 @@ function entry(
       maximumPowerLeaveOneOutSpreadRatio: status === 'ready' ? 0.04 : null,
     },
   };
+
   return {
     activityType,
     current,
@@ -176,6 +182,7 @@ describe('training-power-systems.helper', () => {
       'Ultra Running', 'Crosscountry Running', 'Recumbent Cycling', 'Indoor Hand Cycle',
       'E-Mountain Biking', 'Mountain Bike Orienteering', 'E-Enduro MTB', 'BMX',
       'Kickbiking', 'Obstacle Racing'];
+
     const normalized = resolveTrainingPowerSystemsMetricPayload(payload(types.map(type => entry(type))));
     expect(normalized?.activityTypes.map(item => item.activityType)).toEqual([...types].sort());
     normalized?.activityTypes.forEach(item => expect(item.current.activityType).toBe(item.activityType));
@@ -189,6 +196,7 @@ describe('training-power-systems.helper', () => {
   it('groups all six wheelchair types without pooling their exact power entries', () => {
     const types = ['Wheel Chair', 'Wheelchair Push Walk', 'Wheelchair Push Run',
       'Indoor Wheelchair Push Walk', 'Indoor Wheelchair Push Run', 'Wheelchair Racing'];
+
     const normalized = resolveTrainingPowerSystemsMetricPayload(JSON.parse(JSON.stringify(payload(types.map(type => entry(type))))));
     expect(normalized?.activityTypes).toHaveLength(6);
     const groups = groupTrainingPowerSystemsActivityTypeViewModels(buildTrainingPowerSystemsActivityTypeViewModels(normalized));
@@ -235,6 +243,7 @@ describe('training-power-systems.helper', () => {
       'racket-sports': ['Badminton', 'Beach Tennis', 'Padel', 'Pickleball', 'Platform Tennis', 'Racket Sport', 'Racquet Ball', 'Squash', 'Table Tennis', 'Tennis', 'Wheelchair Tennis'],
 
     };
+
     const types = Object.values(expected).flat();
     const normalized = resolveTrainingPowerSystemsMetricPayload(JSON.parse(JSON.stringify(payload(types.map(type => entry(type))))));
     expect(normalized?.activityTypes).toHaveLength(50);
@@ -251,6 +260,7 @@ describe('training-power-systems.helper', () => {
       entry('Rowing'),
       entry('Elliptical Trainer'),
     ]));
+
     const groups = groupTrainingPowerSystemsActivityTypeViewModels(
       buildTrainingPowerSystemsActivityTypeViewModels(normalized),
     );
@@ -322,22 +332,27 @@ describe('training-power-systems.helper', () => {
     (value: any) => ({ ...value, activityTypes: [value.activityTypes[0], value.activityTypes[0]] }),
     (value: any) => {
       value.activityTypes[0].current.criticalPower.value = null;
+
       return value;
     },
     (value: any) => {
       value.activityTypes[0].history[1].criticalPowerWatts = 0;
+
       return value;
     },
     (value: any) => {
       value.activityTypes[0].history[2].maximumPowerWatts = 999;
+
       return value;
     },
     (value: any) => {
       value.activityTypes[0].current.diagnostics.sourceCount = 5;
+
       return value;
     },
     (value: any) => {
       value.activityTypes[0].history[0].effectiveDayMs = asOfDayMs - (85 * DAY_MS);
+
       return value;
     },
     (value: any) => {
@@ -350,16 +365,19 @@ describe('training-power-systems.helper', () => {
       );
       value.activityTypes[0].history[2].maximumPowerStatus = 'insufficient-evidence';
       value.activityTypes[0].history[2].maximumPowerWatts = null;
+
       return value;
     },
     (value: any) => {
       value.activityTypes[0].history[1].status = 'partial';
+
       return value;
     },
     (value: any) => {
       const unavailable = entry('Rowing', 'poor-fit', 'poor-critical-power-fit');
       unavailable.current.criticalPower.reason = 'invalid-source';
       value.activityTypes = [unavailable];
+
       return value;
     },
     (value: any) => {
@@ -371,6 +389,7 @@ describe('training-power-systems.helper', () => {
       const endpoint = unavailable.history.at(-1)!;
       endpoint.reason = 'invalid-source';
       value.activityTypes = [unavailable];
+
       return value;
     },
     (value: any) => {
@@ -382,6 +401,7 @@ describe('training-power-systems.helper', () => {
       );
       partial.history.at(-1)!.maximumPowerStatus = 'insufficient-evidence';
       value.activityTypes = [partial];
+
       return value;
     },
     (value: any) => {
@@ -391,6 +411,7 @@ describe('training-power-systems.helper', () => {
       value.activityTypes[0].current.diagnostics.historySpanDays = 0;
       value.activityTypes[0].evidenceCounts.usableCurveActivityCount = 0;
       value.activityTypes[0].evidenceCounts.excludedActivityCount = 5;
+
       return value;
     },
     (value: any) => {
@@ -401,28 +422,34 @@ describe('training-power-systems.helper', () => {
       value.activityTypes[0].current.sourceFingerprint = null;
       value.activityTypes[0].evidenceCounts.usableCurveActivityCount = 0;
       value.activityTypes[0].evidenceCounts.excludedActivityCount = 5;
+
       return value;
     },
     (value: any) => {
       value.activityTypes[0].current.diagnostics.criticalPowerAnchorCount = 5;
       value.activityTypes[0].current.diagnostics.earlyCriticalPowerAnchorCount = 4;
       value.activityTypes[0].current.diagnostics.longCriticalPowerAnchorCount = 4;
+
       return value;
     },
     (value: any) => {
       value.activityTypes[0].current.diagnostics.criticalPowerContributingSourceCount = 4;
+
       return value;
     },
     (value: any) => {
       value.activityTypes[0].current.diagnostics.maximumPowerContributingSourceCount = 0;
+
       return value;
     },
     (value: any) => {
       value.activityTypes[0].current.sourceFingerprint = 'invalid-capacity-fingerprint';
+
       return value;
     },
     (value: any) => {
       value.activityTypes[0].current.diagnostics.criticalPowerSourceRemovalFitCount = 0;
+
       return value;
     },
     (value: any) => {
@@ -433,6 +460,7 @@ describe('training-power-systems.helper', () => {
         maximumPowerStatus: 'insufficient-evidence',
         maximumPowerWatts: null,
       };
+
       return value;
     },
   ])('rejects malformed or internally inconsistent payloads for snapshot self-healing', (mutate) => {
@@ -452,6 +480,7 @@ describe('training-power-systems.helper', () => {
 
     expect(view.status).toBe(status);
     expect(view.reasonText.length).toBeGreaterThan(10);
+
     if (status === 'ready') {
       expect(view.cards.map(card => card.valueText)).toEqual(['260 W', '18.5 kJ', '1,200 W']);
     } else if (status === 'partial') {
@@ -465,6 +494,7 @@ describe('training-power-systems.helper', () => {
     const normalized = resolveTrainingPowerSystemsMetricPayload(payload([
       entry('Cycling', 'partial', 'unstable-w-prime-fit'),
     ]));
+
     const view = buildTrainingPowerSystemsActivityTypeViewModels(normalized)[0];
 
     expect(view).toMatchObject({
@@ -559,9 +589,11 @@ describe('training-power-systems.helper', () => {
       usableCurveActivityCount: 9,
       excludedActivityCount: 2,
     };
+
     const normalized = resolveTrainingPowerSystemsMetricPayload(
       payload([unstable]),
     );
+
     const view = buildTrainingPowerSystemsActivityTypeViewModels(normalized)[0];
 
     expect(view.reasonText).toContain('fitting methods disagree');
@@ -586,6 +618,7 @@ describe('training-power-systems.helper', () => {
     const normalized = resolveTrainingPowerSystemsMetricPayload(
       payload([entry('Rowing')]),
     );
+
     const view = buildTrainingPowerSystemsActivityTypeViewModels(normalized)[0];
 
     expect(view.trends.map((trend) => [trend.label, trend.unit])).toEqual([
@@ -633,12 +666,14 @@ describe('training-power-systems.helper', () => {
         'unstable-w-prime-fit',
       );
       current.diagnostics.wPrimeCandidateCount = 0;
+
       return value;
     },
     (value: ReturnType<typeof payload>) => {
       value.activityTypes[0].current.diagnostics.wPrimeCandidateCount = 3;
       value.activityTypes[0].current.diagnostics.wPrimeCandidateMinimumJoules = 14_000;
       value.activityTypes[0].current.diagnostics.wPrimeCandidateMaximumJoules = 10_000;
+
       return value;
     },
   ])('rejects inconsistent W′ candidate diagnostics', (mutate) => {

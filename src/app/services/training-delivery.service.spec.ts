@@ -14,6 +14,7 @@ vi.mock('app/firebase/firestore', async importOriginal => ({
   doc: vi.fn((_db, ...path: string[]) => ({ path: path.join('/') })),
   getDocFromServer: vi.fn(),
 }));
+
 vi.mock('firebase/firestore/lite', () => ({
   getFirestore: vi.fn(() => ({ transport: 'uncached' })),
   doc: vi.fn((_db, ...path: string[]) => ({ path: path.join('/') })),
@@ -21,16 +22,21 @@ vi.mock('firebase/firestore/lite', () => ({
 }));
 
 const state = { schemaVersion: 1, activePlanId: null, revision: 1, currentWorkoutCount: 1, updatedAtMs: 1 };
+
 const workout = { schemaVersion: 1, id: 'workout', planId: null, localDate: '2026-10-10', lifecycle: 'planned',
   title: 'Test workout', revision: 1, createdAtMs: 1, updatedAtMs: 1,
   structure: { version: 1, sport: 'Running', nodes: [{ kind: 'step', id: 'work', purpose: 'work',
     ending: { kind: 'time', seconds: 300 }, targets: [] }] } };
+
 const settings = { schemaVersion: 1, scope: 'workout', scopeId: 'workout', provider: 'garmin', revision: 134,
   enabled: true, suppressed: false, timeZone: 'UTC', destinationKey: 'safe', connectionEpoch: 1, scopeGeneration: 1,
   associationPlanId: null, approvedDigest: null, updatedAtMs: 1 };
+
 const command: TrainingDeliveryCommandV1 = { schemaVersion: 1, scope: 'workout', scopeId: 'workout', provider: 'garmin',
   mutationId: 'request', action: 'stop', expectedScheduleRevision: 1, expectedScopeRevision: 1, expectedSettingsRevision: 0 };
+
 const app = {};
+
 const snapshot = (data: unknown) =>
   ({ exists: () => data !== undefined, data: () => data }) as Awaited<ReturnType<typeof getDoc>>;
 
@@ -51,6 +57,7 @@ describe('TrainingDeliveryService boundary', () => {
     ] });
     const service = TestBed.inject(TrainingDeliveryService);
     expect(service.anyReady()).toBe(false);
+
     for (const provider of ['garmin', 'coros', 'wahoo', 'suunto'] as const) expect(service.isReady(provider)).toBe(false);
     user.set({ uid: 'owner' });
     expect(service.anyReady()).toBe(true);
@@ -64,13 +71,16 @@ describe('TrainingDeliveryService boundary', () => {
     user.set({ uid: 'another-user' });
     expect(service.anyReady()).toBe(true);
     expect(service.isReady('coros')).toBe(true);
+
     for (const provider of ['garmin', 'wahoo', 'suunto'] as const) expect(service.isReady(provider)).toBe(true);
     user.set({ uid: 'owner' });
     user.set(null);
     expect(service.anyReady()).toBe(false);
     expect(call).not.toHaveBeenCalled();
+
     const command = { schemaVersion: 1 as const, scope: 'workout' as const, scopeId: 'workout', provider: 'garmin' as const,
       mutationId: service.createMutationId(), action: 'stop' as const, expectedScheduleRevision: 1, expectedScopeRevision: 1, expectedSettingsRevision: 0 };
+
     user.set({ uid: 'owner' });
     await service.preview(command); await service.mutate(command);
     expect(call.mock.calls.map(args => args[0])).toEqual(['previewTrainingProviderDelivery', 'mutateTrainingProviderDelivery']);
@@ -79,6 +89,7 @@ describe('TrainingDeliveryService boundary', () => {
   });
   it('bounds readiness waits and fences late execution after timeout or account/view changes', async () => {
     vi.useFakeTimers();
+
     try {
       const user = signal<{ uid: string } | null>({ uid: 'owner' });
       const call = vi.fn((_name: string, _payload: unknown, _options?: { canExecute: () => boolean }) => new Promise(() => {}));
@@ -108,8 +119,10 @@ describe('TrainingDeliveryService boundary', () => {
       { provide: Firestore, useValue: { app } }, { provide: AppFunctionsService, useValue: { call } },
       { provide: BrowserCompatibilityService, useValue: { createRandomUUID: () => `approved-send-${++mutationCounter}` } }, { provide: AppUserService, useValue: { user } },
     ] });
+
     return { service: TestBed.inject(TrainingDeliveryService), user, call };
   }
+
   it('refreshes the exact Check revisions without changing consent or provider action', async () => {
     documents.set('users/owner/trainingPlanState/current', { ...state, revision: 20 });
     documents.set('users/owner/scheduledWorkouts/workout', { ...workout, revision: 8 });
@@ -154,14 +167,17 @@ describe('TrainingDeliveryService boundary', () => {
       workoutCount: 1, createdAtMs: 1, updatedAtMs: 1 });
     documents.set('users/owner/trainingDeliverySettings/plan_plan_garmin', { ...settings, scope: 'plan', scopeId: 'plan' });
     const { service, call } = configure();
+
     const review: TrainingDeliveryCommandV1 = { ...command, scope: 'plan', scopeId: 'plan', action: 'configure',
       timeZone: 'UTC', expectedScopeRevision: 8, expectedSettingsRevision: 134 };
+
     await service.preview(review);
     expect(vi.mocked(getDoc).mock.calls.map(([ref]) => ref.path)).toContain('users/owner/trainingPlans/plan');
     expect(call).toHaveBeenCalledWith('previewTrainingProviderDelivery', review, expect.anything());
   });
   it.each(['read failure', 'invalid document', 'wrong scope', 'wrong provider'] as const)('never invents revision zero after %s', async failure => {
     const { service, call } = configure();
+
     if (failure === 'read failure') vi.mocked(getDoc).mockRejectedValue(new Error('Offline'));
     else documents.set('users/owner/trainingDeliverySettings/workout_workout_garmin', failure === 'invalid document'
       ? { enabled: true } : { ...settings, ...(failure === 'wrong scope' ? { scopeId: 'another-workout' } : { provider: 'wahoo' }) });
@@ -194,6 +210,7 @@ describe('TrainingDeliveryService boundary', () => {
     const { service, user, call } = configure();
     let viewOpen = true;
     const pending = service.check({ ...command, action: 'check' }, () => viewOpen);
+
     if (change === 'account') user.set({ uid: 'other' });
     else viewOpen = false;
     await expect(pending).rejects.toMatchObject({ code: 'cancelled' });
@@ -214,6 +231,7 @@ describe('TrainingDeliveryService boundary', () => {
   });
   it('bounds server reads and prevents late dispatch after timeout', async () => {
     vi.useFakeTimers();
+
     try {
       const { service, call } = configure();
       let finish!: (value: Awaited<ReturnType<typeof getDoc>>) => void;

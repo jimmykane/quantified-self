@@ -1,8 +1,10 @@
 import { TRAINING_PREVIEW_TOOLS as PLAN_PREVIEW_TOOLS, TRAINING_READ_TOOLS as PLAN_READ_TOOLS } from '../mcp/training-plans.schemas';
 import { GOAL_PREVIEW_TOOLS, GOAL_READ_TOOLS } from '../mcp/training-goals.schemas';
 import { TEMPLATE_PREVIEW_TOOLS, TEMPLATE_READ_TOOLS } from '../mcp/plan-templates.schemas';
+
 const TRAINING_PREVIEW_TOOLS = [...PLAN_PREVIEW_TOOLS, ...GOAL_PREVIEW_TOOLS, ...TEMPLATE_PREVIEW_TOOLS] as const;
 const TRAINING_READ_TOOLS = [...PLAN_READ_TOOLS, ...GOAL_READ_TOOLS, ...TEMPLATE_READ_TOOLS] as const;
+
 import { MCP_MANUAL_MEASUREMENT_READ_TOOLS } from '../mcp/manual-measurements.schemas';
 import { InMemoryTransport } from '@modelcontextprotocol/server';
 import type { McpServer } from '@modelcontextprotocol/server';
@@ -116,6 +118,7 @@ type RecoverableAssistantToolErrorCode =
 const RECOVERABLE_ASSISTANT_TOOL_ERROR_CODE_SET = new Set<string>(
   RECOVERABLE_ASSISTANT_TOOL_ERROR_CODES,
 );
+
 const MCP_TOOL_ERROR_CODE_SET = new Set<string>([
   ...RECOVERABLE_ASSISTANT_TOOL_ERROR_CODES,
   'temporarily_unavailable',
@@ -124,6 +127,7 @@ const MCP_TOOL_ERROR_CODE_SET = new Set<string>([
 
 export type AssistantMcpToolFailureCode = McpDataErrorCode | 'internal_error'
   | 'invalid_tool_input' | 'client_call_failed' | 'missing_structured_result' | 'unclassified_error';
+
 export type AssistantMcpToolFailureStage = 'input_validation' | 'tool_response'
   | 'client_call' | 'result_validation';
 
@@ -137,6 +141,7 @@ export class AssistantMcpToolFailure extends Error {
   ) {
     super('The Assistant MCP tool could not complete the request.');
     this.name = 'AssistantMcpToolFailure';
+
     if (cause !== undefined) this.diagnostic = getAssistantErrorDiagnostic(cause);
   }
 }
@@ -228,26 +233,33 @@ const ASSISTANT_CONTENT_TOOL_COPY: Record<AssistantContentProposalTool, { title:
 
 function parseMcpToolErrorCode(message: string): McpDataErrorCode | 'internal_error' | null {
   let payload: unknown;
+
   try {
     payload = JSON.parse(message);
   } catch {
     return null;
   }
+
   if (!payload || typeof payload !== 'object' || Array.isArray(payload)) {
     return null;
   }
+
   const code = (payload as { error?: unknown }).error;
+
   if (typeof code !== 'string' || !MCP_TOOL_ERROR_CODE_SET.has(code)) {
     return null;
   }
+
   return code as McpDataErrorCode | 'internal_error';
 }
 
 function recoverableAssistantToolError(message: string, name: AssistantMcpToolName): AssistantRecoverableMcpToolError | null {
   const code = parseMcpToolErrorCode(message);
+
   if (!code || !RECOVERABLE_ASSISTANT_TOOL_ERROR_CODE_SET.has(code)) {
     return null;
   }
+
   // Strict input-validation failures remain correctable. A server rejection of
   // a valid replacement request is instead a closed review, not another Send.
   if (name === 'preview_garmin_workout_replacement'
@@ -255,6 +267,7 @@ function recoverableAssistantToolError(message: string, name: AssistantMcpToolNa
     return new AssistantRecoverableMcpToolError(code,
       ASSISTANT_GARMIN_REPLACEMENT_BLOCKED_GUIDANCE, false);
   }
+
   return new AssistantRecoverableMcpToolError(
     code as RecoverableAssistantToolErrorCode,
     ASSISTANT_TOOL_ERROR_GUIDANCE[code as RecoverableAssistantToolErrorCode],
@@ -276,38 +289,48 @@ async function callAssistantMcpTool(
   args: Record<string, unknown>,
 ): Promise<AssistantMcpToolResult> {
   let result: Awaited<ReturnType<Client['callTool']>>;
+
   try {
     result = await client.callTool({ name, arguments: args });
   } catch (error) {
     throw new AssistantMcpToolFailure('client_call_failed', 'client_call', error);
   }
+
   if ('isError' in result && result.isError) {
     const content = 'content' in result && Array.isArray(result.content)
       ? result.content
       : [];
+
     const message = content
       .filter(item => item.type === 'text')
       .map(item => item.text)
       .join(' ')
       .trim();
+
     const recoverableError = recoverableAssistantToolError(message, name);
+
     if (recoverableError) {
       throw recoverableError;
     }
+
     if (message.includes('Input validation error: Invalid arguments for tool ')) {
       throw new AssistantRecoverableMcpToolError(
         'invalid_tool_input',
         ASSISTANT_TOOL_ERROR_GUIDANCE.invalid_tool_input,
       );
     }
+
     throw new AssistantMcpToolFailure(parseMcpToolErrorCode(message) ?? 'unclassified_error', 'tool_response');
   }
+
   if (!('structuredContent' in result)
     || !result.structuredContent
     || typeof result.structuredContent !== 'object') {
     throw new AssistantMcpToolFailure('missing_structured_result', 'result_validation');
   }
+
   const structuredContent = result.structuredContent as Record<string, unknown>;
+
   if (name === 'prepare_training_metrics'
     && structuredContent.status === 'preparing') {
     throw new AssistantTrainingMetricsPreparingError(
@@ -316,6 +339,7 @@ async function callAssistantMcpTool(
         : 5,
     );
   }
+
   return {
     structuredContent: result.structuredContent as Record<string, unknown>,
   };
@@ -327,8 +351,10 @@ function projectAssistantInputSchema(
   activityLocationEnabled: boolean,
 ): AssistantMcpToolDefinition['inputSchema'] {
   let projectedSchema = inputSchema;
+
   if (name === 'search_activities_near_location') {
     const properties = inputSchema.properties;
+
     if (properties && typeof properties === 'object' && !Array.isArray(properties)) {
       const schemaWithoutExclusiveRangeMetadata = { ...inputSchema };
       delete schemaWithoutExclusiveRangeMetadata.oneOf;
@@ -366,18 +392,24 @@ function projectAssistantInputSchema(
       };
     }
   }
+
   if (activityLocationEnabled || !['get_activity_chart_data', 'get_activity_chart_data_v2', 'get_activity_chart_data_v3'].includes(name)) {
     return projectedSchema;
   }
+
   const properties = projectedSchema.properties;
+
   if (!properties || typeof properties !== 'object' || Array.isArray(properties)) {
     return projectedSchema;
   }
+
   const coordinateFreeProperties = {
     ...(properties as Record<string, unknown>),
   };
+
   delete coordinateFreeProperties.includeLocation;
   delete coordinateFreeProperties.maxLocationPoints;
+
   return {
     ...projectedSchema,
     properties: coordinateFreeProperties,
@@ -421,10 +453,13 @@ export async function createAssistantMcpSession(
   if ((activityTagChangesEnabled || timelineNoteChangesEnabled || measurementChangesEnabled || trainingThresholdsEnabled) && !conversationId) {
     throw new Error('Assistant content changes require a current conversation.');
   }
+
   if (timelineNoteChangesEnabled && !timelineNotesEnabled) {
     throw new Error('Assistant Timeline note changes require Timeline notes access.');
   }
+
   const activityLocationEnabled = locationAccess === 'precise_activity';
+
   const expectedToolNames: readonly AssistantMcpToolName[] = [
     ...ASSISTANT_BASE_MCP_TOOL_NAMES,
     ...(trainingThresholdsEnabled ? ['get_training_thresholds' as const, 'preview_training_threshold_change' as const] : []),
@@ -445,6 +480,7 @@ export async function createAssistantMcpSession(
       ? TRAINING_PREVIEW_TOOLS.filter(name => !['preview_training_deletion', 'preview_garmin_workout_replacement'].includes(name) || trainingDeliveryEnabled)
       : trainingDeliveryEnabled ? ['preview_training_changes' as const, 'preview_garmin_workout_replacement' as const] : []),
   ];
+
   const auth: AuthenticatedMcpRequest = {
     uid,
     clientId: ASSISTANT_CLIENT_ID,
@@ -473,8 +509,10 @@ export async function createAssistantMcpSession(
     ...(conversationId ? { assistantConversationId: conversationId } : {}),
     ...(activityDisciplines ? { assistantActivityDisciplines: activityDisciplines } : {}),
   };
+
   const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
   const server = dependencies.createServer(auth, publicBaseUrl);
+
   const client = new Client({
     name: 'quantified-self-first-party-assistant',
     version: '1.0.0',
@@ -485,9 +523,11 @@ export async function createAssistantMcpSession(
     await client.connect(clientTransport);
     const listedTools = (await client.listTools()).tools;
     const listedToolsByName = new Map(listedTools.map(tool => [tool.name, tool]));
+
     const tools = expectedToolNames.flatMap((name) => {
       if (isAssistantContentProposalTool(name)) {
         const copy = ASSISTANT_CONTENT_TOOL_COPY[name];
+
         return [{
           name,
           title: copy.title,
@@ -495,7 +535,9 @@ export async function createAssistantMcpSession(
           inputSchema: projectAssistantGeminiSchema(name, assistantContentProposalInputJsonSchema(name)),
         }];
       }
+
       const tool = listedToolsByName.get(name);
+
       return tool ? [{
         name: tool.name as AssistantMcpToolName,
         title: tool.title || tool.name,
@@ -515,18 +557,22 @@ export async function createAssistantMcpSession(
           : {}),
       }] : [];
     });
+
     const listedToolNames = new Set(tools.map(tool => tool.name));
     const missingToolNames = expectedToolNames.filter(name => !listedToolNames.has(name));
+
     if (missingToolNames.length > 0) {
       throw new Error(`Assistant MCP tools are unavailable: ${missingToolNames.join(', ')}`);
     }
 
     let contentProposalReserved = false;
     const readyTrainingKinds = new Set<string>();
+
     return {
       getTrainingWorkoutReviews: async (proposalRef, prompt) => {
         const { loadAssistantTrainingWorkoutReviews } = await import('../mcp/training-plans-write.service');
         const seconds = assistantRecoveryDurationSeconds(prompt);
+
         try {
           return await loadAssistantTrainingWorkoutReviews({ uid, connectionId: auth.connectionId, scopes: auth.scopes, proposalRef,
             ...(seconds === null ? {} : { recoveryDurationSeconds: seconds }) });
@@ -535,6 +581,7 @@ export async function createAssistantMcpSession(
             throw new AssistantRecoverableMcpToolError('invalid_request',
               'Prepare a fresh complete workout review. For a recovery-duration-only request preserve every other field, including the exact destination.');
           }
+
           throw error;
         }
       },
@@ -545,19 +592,23 @@ export async function createAssistantMcpSession(
         if (!isAssistantToolName(name) || !expectedToolNames.includes(name)) {
           throw new Error('The requested tool is not available to the Assistant.');
         }
+
         if (name === 'get_training_metric' && !readyTrainingKinds.has(`${args.metricKind || ''}`)) {
           throw new AssistantRecoverableMcpToolError(
             'metric_not_ready',
             'Call prepare_training_metrics for this metricKind first, then retry this read when it reports ready.',
           );
         }
+
         if (isAssistantContentProposalTool(name)) {
           if (contentProposalReserved) {
             throw new Error('The Assistant can prepare only one content change per response.');
           }
+
           try {
             const proposal = createAssistantContentProposal(name, args);
             contentProposalReserved = true;
+
             return { structuredContent: proposal as unknown as Record<string, unknown> };
           } catch (error) {
             // Only local note-input validation is correctable. Never turn
@@ -568,18 +619,23 @@ export async function createAssistantMcpSession(
                 `Correct the Timeline-note input to match the advertised schema. ${TIMELINE_NOTE_DATE_GUIDANCE}${name === 'prepare_timeline_note_create'
                   ? ' Reuse the same mutationId for this create attempt.' : ''}`);
             }
+
             throw error;
           }
         }
+
         if (name === 'preview_training_threshold_change') {
           if (contentProposalReserved) throw new Error('The Assistant can prepare only one content change per response.');
           // Reserve before awaiting the server so parallel tool calls cannot
           // silently replace another reviewed change. Failed previews release it.
           contentProposalReserved = true;
+
           try { return await callAssistantMcpTool(client, name, args); }
           catch (error) { contentProposalReserved = false; throw error; }
         }
+
         let metricHistoryPages: Record<string, unknown>[] | null;
+
         try {
           metricHistoryPages = splitAssistantMetricHistoryQuery(name, args);
         } catch (error) {
@@ -589,22 +645,29 @@ export async function createAssistantMcpSession(
               'Choose an explicit historical range within the Assistant processing limit.',
             );
           }
+
           throw error;
         }
+
         if (!metricHistoryPages) {
           const response = await callAssistantMcpTool(client, name, args);
+
           if (name === 'prepare_training_metrics') {
             for (const kind of Array.isArray(response.structuredContent.readyMetricKinds)
               ? response.structuredContent.readyMetricKinds : []) {
               if (typeof kind === 'string') readyTrainingKinds.add(kind);
             }
           }
+
           return response;
         }
+
         const responses: Record<string, unknown>[] = [];
+
         for (const page of metricHistoryPages) {
           responses.push((await callAssistantMcpTool(client, name, page)).structuredContent);
         }
+
         return {
           structuredContent: mergeAssistantMetricHistoryResponses(name, responses),
         };

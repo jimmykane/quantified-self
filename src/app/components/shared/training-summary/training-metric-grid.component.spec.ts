@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { TrainingMetricGridComponent } from './training-metric-grid.component';
 import { EChartsLoaderService } from '../../../services/echarts-loader.service';
+import { requireTestElement } from '../../../test-support/dom-elements';
 
 describe('TrainingMetricGridComponent', () => {
   async function createFixture(): Promise<ComponentFixture<TrainingMetricGridComponent>> {
@@ -11,6 +12,7 @@ describe('TrainingMetricGridComponent', () => {
       imports: [TrainingMetricGridComponent],
       providers: [{ provide: EChartsLoaderService, useValue: { init: vi.fn().mockResolvedValue(null), dispose: vi.fn() } }],
     }).compileComponents();
+
     return TestBed.createComponent(TrainingMetricGridComponent);
   }
 
@@ -47,7 +49,7 @@ describe('TrainingMetricGridComponent', () => {
     fixture.componentRef.setInput('ariaLabel', 'Training load metrics');
     fixture.detectChanges();
 
-    const element = fixture.nativeElement as HTMLElement;
+    const element = requireTestElement(fixture.nativeElement, HTMLElement);
     expect(element.querySelector('dl')?.getAttribute('aria-label')).toBe('Training load metrics');
     expect(element.querySelectorAll('dt')).toHaveLength(2);
     expect(element.querySelectorAll('.training-metric-token').length).toBeGreaterThan(1);
@@ -60,7 +62,7 @@ describe('TrainingMetricGridComponent', () => {
     fixture.componentRef.setInput('metrics', [{ id: 'efficiency', label: 'Efficiency', valueText: '+3.2%' }]);
     fixture.detectChanges();
 
-    const element = fixture.nativeElement as HTMLElement;
+    const element = requireTestElement(fixture.nativeElement, HTMLElement);
     expect(element.querySelector('.training-metric-grid--preview-context')).toBeTruthy();
     expect(element.querySelector('.qs-glass-card-panel')).toBeNull();
   });

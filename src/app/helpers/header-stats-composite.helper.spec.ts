@@ -39,8 +39,10 @@ import { buildHeaderStatCards, expandStatsTypesForCompositeDiff, resolveMetricFa
 describe('header-stats-composite.helper', () => {
   it('keeps ending and minimum sustainable distance as separate cards with stable canonical identity', () => {
     let stats;
+
     try { stats = ['Estimated Sustainable Distance', 'Minimum Estimated Sustainable Distance']
       .map(type => DynamicDataLoader.getDataInstanceFromDataType(type, 0)); } catch { return; } // Pending library release.
+
     const cards = buildHeaderStatCards(stats, new Map(stats.map(stat => [stat.getType(), stat])), undefined, { manufacturer: 'Suunto' });
     expect(cards.map(card => card.label)).toEqual(['Ending EnergySense Sustainable Distance', 'Minimum EnergySense Sustainable Distance']);
     expect(cards.every(card => !card.isComposite)).toBe(true);
@@ -128,6 +130,7 @@ describe('header-stats-composite.helper', () => {
       new DataContactTimeToFlightTimeRatioMin(160),
       new DataContactTimeToFlightTimeRatioMax(190),
     ];
+
     const expandedStats = new Map(stats.map(stat => [stat.getType(), stat]));
 
     const cards = buildHeaderStatCards([

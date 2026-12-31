@@ -130,14 +130,15 @@ describe('AppLocaleService', () => {
   });
 
   it('does not reload when browser storage rejects the update', () => {
-    const blockedStorage = {
+    const blockedStorage: Storage = {
       getItem: vi.fn(() => 'en-GB'),
       setItem: vi.fn(() => { throw new Error('blocked'); }),
       removeItem: vi.fn(),
       clear: vi.fn(),
       key: vi.fn(),
       length: 0,
-    } as Storage;
+    };
+
     TestBed.resetTestingModule();
     TestBed.configureTestingModule({
       providers: [
@@ -160,6 +161,7 @@ describe('AppLocaleService', () => {
       getItem: vi.fn(() => null),
       setItem: vi.fn(() => { throw new Error('blocked'); }),
     };
+
     TestBed.resetTestingModule();
     TestBed.configureTestingModule({
       providers: [

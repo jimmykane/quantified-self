@@ -5,6 +5,7 @@ import { CalendarPeriodSummaryComponent } from './calendar-period-summary.compon
 import { ActivityTypes, DataAscent, DataDistance, DataDuration, type EventInterface } from '@sports-alliance/sports-lib';
 import type { ScheduledWorkoutV1 } from '@shared/training-plans';
 import { writeFileSync } from 'node:fs';
+import { requireTestElement } from '../../../test-support/dom-elements';
 
 const workout: ScheduledWorkoutV1 = {
   schemaVersion: 1, id: 'synthetic', planId: null, localDate: '2026-10-06', lifecycle: 'planned', title: 'Easy run',
@@ -13,6 +14,7 @@ const workout: ScheduledWorkoutV1 = {
     { kind: 'step', id: 'manual', purpose: 'recovery', ending: { kind: 'manual' }, targets: [] },
   ] },
 };
+
 const input = () => ({
   period: 'month' as 'week' | 'month', window: { startMs: 1, endExclusiveMs: 2 },
   startLocalDate: '2026-10-01', endLocalDate: '2026-10-31',
@@ -20,6 +22,7 @@ const input = () => ({
   completions: { status: 'ready' as const, data: [], complete: true },
   schedule: { status: 'ready' as const, complete: true, data: { state: { activePlanId: null }, workouts: [] as ScheduledWorkoutV1[] } },
 });
+
 function exportFixture(fixture: ComponentFixture<CalendarPeriodSummaryComponent>, name: string): void {
   // Synthetic snapshots for browser layout QA; no account data or separate production markup.
   if (process.env.CALENDAR_PERIOD_QA_DIR) writeFileSync(`${process.env.CALENDAR_PERIOD_QA_DIR}/${name}.html`,
@@ -33,12 +36,15 @@ describe('Calendar period summary presentation', () => {
     await TestBed.configureTestingModule({ imports: [CalendarPeriodSummaryComponent],
       providers: [{ provide: AppHapticsService, useValue: { selection } }] }).compileComponents();
   });
+
   async function render(summary: CalendarPeriodSummary) {
     const fixture = TestBed.createComponent(CalendarPeriodSummaryComponent);
     fixture.componentRef.setInput('summary', summary);
     fixture.detectChanges(); await fixture.whenStable(); fixture.detectChanges();
+
     return fixture;
   }
+
   async function refresh(fixture: ComponentFixture<CalendarPeriodSummaryComponent>, summary: CalendarPeriodSummary) {
     fixture.componentRef.setInput('summary', summary);
     fixture.detectChanges(); await fixture.whenStable(); fixture.detectChanges();
@@ -71,7 +77,7 @@ describe('Calendar period summary presentation', () => {
   it('starts planning closed with counts visible and uses the same flexible header size when expanded', async () => {
     const value = input(); value.schedule.data.workouts = [workout];
     const fixture = await render(buildCalendarPeriodSummary(value));
-    const header = fixture.nativeElement.querySelector('mat-expansion-panel-header') as HTMLElement;
+    const header = requireTestElement(fixture.nativeElement.querySelector('mat-expansion-panel-header'), HTMLElement);
     expect(header.textContent).toContain('1 scheduled');
     expect(header.textContent).toContain('1 remaining');
     expect(header.getAttribute('aria-expanded')).toBe('false');
@@ -123,11 +129,13 @@ describe('Calendar period summary presentation', () => {
 
   it('hides the remaining totals when every planned workout has an activity', async () => {
     const value = input(); value.schedule.data.workouts = [workout];
+
     const summary = buildCalendarPeriodSummary({ ...value, completions: { status: 'ready', complete: true, data: [{
       schemaVersion: 1, workoutId: workout.id, planId: null, provider: 'garmin', matchMethod: 'provider_marker',
       eventId: 'synthetic-activity', activityId: null, sourceSessionIndex: null, activityStartAtMs: 1,
       scheduledLocalDate: workout.localDate, workoutRevisionAtLink: workout.revision, timing: 'on_date', linkedAtMs: 1, updatedAtMs: 1,
     }] } });
+
     const fixture = await render(summary);
     expect(fixture.nativeElement.querySelector('mat-expansion-panel-header').textContent).toContain('Nothing remaining');
     expect(fixture.nativeElement.querySelector('[aria-label="Planned workout totals"]')).toBeTruthy();
@@ -167,6 +175,7 @@ describe('Calendar period summary presentation', () => {
       events: { status: 'error', data: [], complete: false }, schedule: { status: 'error', data: null, complete: false },
       completions: { status: 'error', data: [], complete: false },
     }));
+
     fixture.componentRef.setInput('canRetry', true); fixture.detectChanges();
     const retry = vi.fn(); fixture.componentInstance.retryRequested.subscribe(retry);
     expect(selection).not.toHaveBeenCalled();

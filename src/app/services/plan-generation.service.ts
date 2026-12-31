@@ -25,18 +25,24 @@ export class PlanGenerationService {
   async open(uid: string, canExecute: () => boolean, adjustment?: PlanAssistantRequest): Promise<void> {
     const session = this.auth.currentUser;
     const current = () => this.isOwner(uid) && this.auth.currentUser === session && canExecute();
+
     if (this.opening || !current()) return;
     this.opening = true;
+
     try {
       let request = adjustment;
+
       if (!request) {
         const { PlanGenerationDialogComponent } = await import('../components/plans/plan-generation-dialog.component');
+
         if (!current()) return;
         request = await firstValueFrom(this.dialogs.open<InstanceType<typeof PlanGenerationDialogComponent>, { uid: string }, PlanAssistantRequest>(
           PlanGenerationDialogComponent, { data: { uid }, width: '640px', maxWidth: 'calc(100vw - 16px)', maxHeight: 'calc(100dvh - 16px)' }).afterClosed());
       }
+
       if (!request || !current()) return;
       this.pending = { session, request, expires: Date.now() + 15 * 60_000 };
+
       try {
         if (!await this.router.navigate(['/ai-insights'])) { this.pending = null; throw Error('Could not open Assistant. Please try again.'); }
       } catch (error) { this.pending = null; throw error; }
@@ -45,6 +51,7 @@ export class PlanGenerationService {
   take(uid: string): PlanAssistantRequest | null {
     const pending = this.pending;
     this.pending = null;
+
     return pending && this.isOwner(uid) && pending.session === this.auth.currentUser && pending.expires > Date.now()
       ? pending.request : null;
   }

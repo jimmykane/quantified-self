@@ -33,6 +33,7 @@ class TrainingDuplicateDateAdapter extends DayjsDateAdapter {
 
 export function duplicateWorkoutLocalDate(value: Dayjs | null): string | null {
   if (!dayjs.isDayjs(value) || !value.isValid()) return null;
+
   try {
     return normalizeTrainingLocalDate(
       `${value.year()}-${`${value.month() + 1}`.padStart(2, '0')}-${`${value.date()}`.padStart(2, '0')}`,
@@ -66,12 +67,14 @@ export class TrainingWorkoutDuplicateDialogComponent {
   readonly extendsPlan = computed(() => {
     const date = this.localDate();
     const range = this.data.planRange;
+
     return !!date && !!range && (date < range.startLocalDate || date > range.endLocalDate);
   });
 
   setDate(value: Dayjs | null): void { this.selected.set(value); }
   confirm(): void {
     const date = this.localDate();
+
     if (date) this.dialogRef.close(date);
   }
 }

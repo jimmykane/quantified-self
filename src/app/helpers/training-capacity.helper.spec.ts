@@ -20,6 +20,7 @@ function buildContext(options: { ftp?: number; vo2Max?: number; referenceVo2Max?
     previousSourceKey: null,
     changePct: null,
   });
+
   return {
     asOfDayMs: Date.UTC(2026, 6, 13),
     disciplines: [{

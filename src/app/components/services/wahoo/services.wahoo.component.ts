@@ -54,6 +54,7 @@ export class ServicesWahooComponent extends ServicesAbstractComponentDirective {
     if ((!this.inPanel || changes?.initialActivitySyncDestination) && (destination === 'suunto' || destination === 'coros')) {
       this.activeActivitySyncDestination = destination;
     }
+
     await super.ngOnChanges();
   }
 
@@ -91,16 +92,19 @@ export class ServicesWahooComponent extends ServicesAbstractComponentDirective {
 
   protected override onServiceDataChanged(): void {
     const providerUserId = `${this.serviceMeta?.providerUserId || ''}`.trim();
+
     if (!this.isConnectedToService() && !this.isReconnectRequired) {
       this.wahooAccountId.set(null);
       this.isLoadingWahooAccountId.set(false);
       this.wahooAccountIdHydrationAttempted = false;
+
       return;
     }
 
     if (providerUserId) {
       this.wahooAccountId.set(providerUserId);
       this.isLoadingWahooAccountId.set(false);
+
       return;
     }
 
@@ -119,6 +123,7 @@ export class ServicesWahooComponent extends ServicesAbstractComponentDirective {
 
   async requestAndSetToken(params = this.route.snapshot.queryParamMap) {
     const { state, code } = this.getOAuthCallbackParameters(params);
+
     return this.userService.requestAndSetCurrentUserWahooAPIAccessToken(state, code);
   }
 
@@ -127,7 +132,9 @@ export class ServicesWahooComponent extends ServicesAbstractComponentDirective {
       const response = await this.functionsService.call<void, WahooConnectionAccountResponse>(
         'getWahooAPIConnectionAccount',
       );
+
       const providerUserId = `${response.data?.providerUserId || ''}`.trim();
+
       if (providerUserId) {
         this.wahooAccountId.set(providerUserId);
       }

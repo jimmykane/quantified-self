@@ -28,11 +28,13 @@ export class DashboardTileCellComponent {
   private get resolvedColumns(): number {
     const columns = this.normalizePositiveInteger(this.columns, 1);
     const maxColumns = this.normalizePositiveInteger(this.maxColumns, columns);
+
     return Math.min(columns, maxColumns);
   }
 
   private normalizePositiveInteger(value: number | string | null, fallback: number): number {
     const parsed = Number(value);
+
     if (!Number.isFinite(parsed) || parsed < 1) {
       return fallback;
     }

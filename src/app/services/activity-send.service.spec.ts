@@ -12,7 +12,8 @@ import { AppCheckReadinessService } from './app-check-readiness.service';
 import { AppProcessingService } from './app.processing.service';
 import { ACTIVITY_SEND_LIMITS } from '@shared/activity-send';
 
-const streams = vi.hoisted(() => ({ reads: [] as Array<Subject<unknown>>, data: vi.fn(), count: vi.fn(), doc: vi.fn() }));
+const streams = vi.hoisted(() => ({ reads: [], data: vi.fn(), count: vi.fn(), doc: vi.fn() }));
+
 vi.mock('app/firebase/firestore', () => ({ Firestore: class {}, collection: vi.fn(), doc: vi.fn(), limit: vi.fn(), orderBy: vi.fn(), where: vi.fn(), query: vi.fn(), onSnapshot: vi.fn((_query, _options, next, error) => {
   const subscription = streams.data().subscribe({ next, error });
   return () => subscription.unsubscribe();
@@ -28,6 +29,7 @@ class FakeXHR {
   constructor() { FakeXHR.latest = this; }
   setRequestHeader(key: string, value: string) { this.headers[key] = value; }
 }
+
 function blobBytes(blob: Blob): Promise<Uint8Array> {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
@@ -36,6 +38,7 @@ function blobBytes(blob: Blob): Promise<Uint8Array> {
     reader.readAsArrayBuffer(blob);
   });
 }
+
 describe('ActivitySendService owner and upload boundaries', () => {
   let service: ActivitySendService;
   const user = { user: signal<{ uid: string } | null>(null) };
@@ -45,25 +48,32 @@ describe('ActivitySendService owner and upload boundaries', () => {
   const processing = { addJob: vi.fn(() => 'job'), updateJob: vi.fn(), removeJob: vi.fn() };
   beforeEach(() => {
     vi.clearAllMocks(); streams.count.mockReset(); streams.doc.mockReset(); streams.reads = []; FakeXHR.latest = undefined!;
-    streams.data.mockImplementation(() => { const subject = new Subject<unknown>(); streams.reads.push(subject); return subject; });
+    streams.data.mockImplementation(() => { const subject = new Subject<unknown>(); streams.reads.push(subject);
+
+      return subject; });
     auth.currentUser.uid = 'owner'; user.user.set({ uid: 'owner' });
     vi.stubGlobal('XMLHttpRequest', FakeXHR);
     TestBed.configureTestingModule({ providers: [ActivitySendService, { provide: Auth, useValue: auth }, { provide: FirebaseApp, useValue: { options: { projectId: 'demo-send' } } }, { provide: Firestore, useValue: {} }, { provide: AppUserService, useValue: user }, { provide: AppFunctionsService, useValue: functions }, { provide: AppCheckReadinessService, useValue: appCheck }, { provide: AppProcessingService, useValue: processing }] });
     service = TestBed.inject(ActivitySendService); TestBed.flushEffects();
   });
   afterEach(() => { TestBed.resetTestingModule(); vi.useRealTimers(); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
+
   function summaryBatch() {
     const batch = { id: 'batch', state: 'complete', total: 100, finished: 100, updatedAt: 10 };
     streams.doc.mockResolvedValue({ data: () => batch });
     [95, 3, 2, 0, 0].forEach(count => streams.count.mockResolvedValueOnce({ data: () => ({ count }) }));
     service.watchBatch('batch'); streams.reads[2].next(batch); streams.reads[3].next([{ id: 'visible-only' }]);
+
     return batch;
   }
+
   it('shows cached batches while waiting for authoritative recent history', () => {
     expect(onSnapshot).toHaveBeenCalledWith(undefined, { includeMetadataChanges: true }, expect.any(Function), expect.any(Function));
+
     const snapshot = (fromCache: boolean, records: object[]) => ({
       metadata: { fromCache }, docs: records.map(record => ({ data: () => record })),
     });
+
     streams.reads[0].next(snapshot(true, []));
     expect(service.loadingRecent()).toBe(true);
     streams.reads[0].next(snapshot(true, [{ id: 'cached' }]));
@@ -90,7 +100,9 @@ describe('ActivitySendService owner and upload boundaries', () => {
     await vi.advanceTimersByTimeAsync(3_600_000);
     expect(streams.count).toHaveBeenCalledTimes(5); expect(streams.doc).toHaveBeenCalledTimes(2);
     expect(service.summary()!.checkedAt).toBe(checkedAt);
+
     for (const updatedAt of [11, 12, 13]) { batch.updatedAt = updatedAt; streams.reads[2].next({ ...batch }); }
+
     [95, 3, 1, 0, 1].forEach(count => streams.count.mockResolvedValueOnce({ data: () => ({ count }) }));
     await vi.advanceTimersByTimeAsync(0);
     expect(service.summary()?.updatedAt).toBe(13); expect(streams.count).toHaveBeenCalledTimes(10);
@@ -226,6 +238,7 @@ describe('ActivitySendService owner and upload boundaries', () => {
     streams.reads[0].next([{ id: 'old-batch' }]);
     streams.reads[1].next([{ id: 'old-batch', provider: 'suunto', state: 'confirmed', total: 1, finished: 0 }]);
     streams.reads[2].next({ id: 'old-batch' }); streams.reads[3].next([{ id: 'old-row' }]);
+
     for (const stream of streams.reads) stream.error(new Error('Old owner is no longer authorized'));
     expect(service.recent()).toEqual([]); expect(service.batch()).toBeNull(); expect(service.rows()).toEqual([]);
     expect(service.readError()).toBeNull(); expect(processing.addJob).not.toHaveBeenCalled();
@@ -270,7 +283,7 @@ describe('ActivitySendService owner and upload boundaries', () => {
   it.each(['error', 'abort'])('gives recoverable guidance when reading the selected file emits %s', async event => {
     vi.spyOn(FileReader.prototype, 'readAsArrayBuffer').mockImplementation(function (this: FileReader) {
       const handler = event === 'error' ? this.onerror : this.onabort;
-      queueMicrotask(() => handler?.call(this, new ProgressEvent(event) as ProgressEvent<FileReader>));
+      queueMicrotask(() => handler?.call(this, new ProgressEvent(event)));
     });
     await expect(service.upload('batch', 'row', new File(['x'], 'private-name.fit'), vi.fn()))
       .rejects.toThrow('The file could not be read. Download it to this device and select it again.');

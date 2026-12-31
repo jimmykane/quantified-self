@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { type ActivityInterface, type LapInterface, XAxisTypes } from '@sports-alliance/sports-lib/metrics';
 import { getSwimLapFocusWindow, resolveSwimChartFocusRange } from './event-swim-chart-focus.helper';
+
 const activity = { startDate: new Date(100000), endDate: new Date(700000) } as ActivityInterface;
 const lap = (start: number, end: number) => ({ startDate: new Date(start), endDate: new Date(end) }) as LapInterface;
 
@@ -15,6 +16,7 @@ describe('swim interval chart focus', () => {
       [lap(130000, 140000), lap(150000, 160000)], [lap(130000, 150000), lap(140000, 160000)]]) {
       expect(getSwimLapFocusWindow(activity, laps)).toBeNull();
     }
+
     const rejected = Object.assign(lap(130000, 150000), { timingValidity: { version: 1, reason: 'exceeds-workout-envelope', timerTime: 999999 } });
     expect(getSwimLapFocusWindow(activity, [rejected])).toBeNull();
   });

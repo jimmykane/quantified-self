@@ -15,6 +15,7 @@ function display(activity: ActivityInterface, units = yards) {
   const context = getNominalSwimDistanceDisplayContext(activity);
   const lengths = getActivitySwimLengths(activity);
   const rawTotal = lengths.reduce((sum, length) => sum + (length.distance?.getValue() ?? 0), 0);
+
   return resolveUnitAwareDisplayStat(createSwimDistanceDisplayStat(rawTotal, units,
     getNominalSwimLengthsDisplayMeters(context, lengths)), units)?.text;
 }
@@ -43,6 +44,7 @@ describe('nominal yard-pool distance display evidence', () => {
   it('does not let a display override conceal zero, negative, or an invalid nominal amount', () => {
     expect(createSwimDistanceDisplayStat(0, yards, 22.86).getDisplayValue()).toBe('0');
     expect(createSwimDistanceDisplayStat(-22.86, yards, 22.86).getDisplayValue()).toBe('-25');
+
     for (const nominal of [0, -22.86, Number.NaN, Number.POSITIVE_INFINITY]) {
       expect(createSwimDistanceDisplayStat(22.896576, yards, nominal).getDisplayValue()).toBe('25.04');
     }
@@ -79,6 +81,7 @@ describe('nominal yard-pool distance display evidence', () => {
   it.each(['missing speed', 'missing elapsed', 'missing pool', 'missing distance', 'explicit zero', 'conflicting speed', 'non-FIT precision', 'unknown type', 'partial active count', 'duplicate index', 'duplicate start', 'rest distance'])('%s leaves fractional output unchanged', problem => {
     const { activity, rawLengths } = fixture();
     const row = rawLengths[0] as Record<string, unknown>;
+
     switch (problem) {
       case 'missing speed': row.avgSpeed = null; break;
       case 'missing elapsed': row.elapsedTime = null; break;
@@ -93,6 +96,7 @@ describe('nominal yard-pool distance display evidence', () => {
       case 'duplicate start': rawLengths[1].startDate = 0; break;
       case 'rest distance': row.type = 'idle'; break;
     }
+
     expect(getNominalSwimDistanceDisplayContext(activity)).toBeNull();
   });
 

@@ -20,6 +20,7 @@ import { HealthMetricSeriesChartComponent } from '../health/health-metric-series
 import { NoteComparisonSummaryComponent } from '../shared/note-comparison-summary/note-comparison-summary.component';
 import { By } from '@angular/platform-browser';
 import { TimelineNoteComparisonPageComponent } from './timeline-note-comparison-page.component';
+import { requireTestElement } from '../../test-support/dom-elements';
 
 @Component({ selector: 'app-health-metric-series-chart', standalone: true, template: '' })
 class ChartStub {
@@ -27,9 +28,12 @@ class ChartStub {
   @Input() darkTheme: boolean; @Input() unitSettings: unknown; @Input() comparisonWindow: unknown;
   @Input() statusDescription: string;
 }
+
 const now = Date.parse('2026-10-15T10:00:00Z');
+
 const note: TimelineNote = { id: 'a'.repeat(64), title: 'Stopped late coffee', details: '<b>Private note</b>',
   category: 'other', startDate: '2026-09-30', endDate: null, timeZone: 'Europe/Helsinki', revision: 1, createdAtMs: 1, updatedAtMs: 1 };
+
 function readings(id: string, metricId: string, variant: string): HealthWorkspaceSeries {
   return { id, metricId, provider: 'SuuntoApp', providerLabel: 'Suunto', sourceLabel: 'Suunto', accountLabel: null,
     semanticLabel: variant, semanticVariant: variant, aggregation: 'average', origin: 'provider_summary', recordingMethod: 'provider_calculated',
@@ -39,6 +43,7 @@ function readings(id: string, metricId: string, variant: string): HealthWorkspac
       return { timestampMs: Date.parse(`${calendarDate}T08:00:00Z`), calendarDate,
         value: metricId === 'sleep_duration' ? 26_640 : i < 14 ? 55 : 59, qualityCode: null }; }) } as HealthWorkspaceSeries;
 }
+
 describe('Timeline note comparison page', () => {
   const uid = signal<string | null>('owner');
   const params = new BehaviorSubject(convertToParamMap({ noteId: note.id }));
@@ -46,10 +51,13 @@ describe('Timeline note comparison page', () => {
   const comparisons = { load: vi.fn() }, queries = { invalidate: vi.fn() }, navigation = { returnToNotes: vi.fn() };
   const haptics = { selection: vi.fn(), success: vi.fn(), error: vi.fn() }, dialogs = { open: vi.fn() };
   const units = signal(normalizeUserUnitSettings({}));
+
   const flush = async (fixture: ReturnType<typeof TestBed.createComponent<TimelineNoteComparisonPageComponent>>) => {
     for (let i = 0; i < 8; i++) { fixture.detectChanges(); TestBed.flushEffects(); await Promise.resolve(); }
+
     fixture.detectChanges();
   };
+
   beforeEach(() => {
     vi.clearAllMocks(); vi.spyOn(Date, 'now').mockReturnValue(now); uid.set('owner'); params.next(convertToParamMap({ noteId: note.id }));
     notes.get.mockImplementation(async owner => owner === 'owner' ? note : null);
@@ -97,7 +105,7 @@ describe('Timeline note comparison page', () => {
     const summary = fixture.debugElement.query(By.directive(NoteComparisonSummaryComponent)).componentInstance as NoteComparisonSummaryComponent;
     expect(summary.rows()).toBe(component.rows()); expect(summary.days()).toBe(14);
     expect(summary.state()).toBe('ready'); expect(summary.headingLevel()).toBe(2);
-    const details = fixture.nativeElement.querySelector('#note-comparison-summary-details') as HTMLElement;
+    const details = requireTestElement(fixture.nativeElement.querySelector('#note-comparison-summary-details'), HTMLElement);
     expect(details.hidden).toBe(true);
     expect(fixture.nativeElement.querySelectorAll('.comparison-change')).toHaveLength(3);
     fixture.nativeElement.querySelector('[aria-controls="note-comparison-summary-details"]').click(); fixture.detectChanges();
@@ -113,6 +121,7 @@ describe('Timeline note comparison page', () => {
     comparisons.load.mockImplementationOnce(async (_uid, selected, days) => {
       const series = readings('hrv', 'heart_rate_variability', 'overnight_average');
       series.points = [series.points[0], series.points.at(-1)!];
+
       return { window: noteComparisonWindow(selected, days, now), series: [series],
         complete: { sleep_duration: true, heart_rate_variability: true, resting_heart_rate: true }, notices: [] };
     });
@@ -123,7 +132,7 @@ describe('Timeline note comparison page', () => {
   });
   it('discloses its method accessibly through the app Material button pattern', async () => {
     const fixture = TestBed.createComponent(TimelineNoteComparisonPageComponent); await flush(fixture);
-    const button = fixture.nativeElement.querySelector('[aria-controls="comparison-method"]') as HTMLButtonElement;
+    const button = requireTestElement(fixture.nativeElement.querySelector('[aria-controls="comparison-method"]'), HTMLButtonElement);
     button.click(); fixture.detectChanges();
     expect(button.getAttribute('aria-expanded')).toBe('true');
     expect(fixture.nativeElement.querySelector('#comparison-method').hidden).toBe(false);

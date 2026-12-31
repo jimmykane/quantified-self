@@ -58,18 +58,18 @@ describe('EChartsHostController', () => {
     globalThis.requestAnimationFrame = vi.fn((callback: FrameRequestCallback) => {
       callback(0);
       return 1;
-    }) as unknown as typeof requestAnimationFrame;
+    });
     globalThis.cancelAnimationFrame = vi.fn();
 
     vi.spyOn(window, 'addEventListener').mockImplementation(((type: string, listener: EventListenerOrEventListenerObject) => {
       if (typeof listener === 'function') {
         windowEventListeners.set(type, listener);
       }
-    }) as typeof window.addEventListener);
+    }));
 
     vi.spyOn(window, 'removeEventListener').mockImplementation(((type: string) => {
       windowEventListeners.delete(type);
-    }) as typeof window.removeEventListener);
+    }));
 
     Object.defineProperty(window, 'visualViewport', {
       configurable: true,
@@ -90,17 +90,19 @@ describe('EChartsHostController', () => {
     if (originalResizeObserver) {
       globalThis.ResizeObserver = originalResizeObserver;
     } else {
-      delete (globalThis as { ResizeObserver?: typeof ResizeObserver }).ResizeObserver;
+      delete (globalThis).ResizeObserver;
     }
+
     if (originalRequestAnimationFrame) {
       globalThis.requestAnimationFrame = originalRequestAnimationFrame;
     } else {
-      delete (globalThis as { requestAnimationFrame?: typeof requestAnimationFrame }).requestAnimationFrame;
+      delete (globalThis).requestAnimationFrame;
     }
+
     if (originalCancelAnimationFrame) {
       globalThis.cancelAnimationFrame = originalCancelAnimationFrame;
     } else {
-      delete (globalThis as { cancelAnimationFrame?: typeof cancelAnimationFrame }).cancelAnimationFrame;
+      delete (globalThis).cancelAnimationFrame;
     }
 
     Object.defineProperty(window, 'visualViewport', {
@@ -111,9 +113,11 @@ describe('EChartsHostController', () => {
 
   it('should initialize once and attach a resize observer', async () => {
     const loader = buildLoaderMock();
+
     const controller = new EChartsHostController({
       eChartsLoader: loader as any,
     });
+
     const container = document.createElement('div');
 
     await controller.init(container);
@@ -130,23 +134,28 @@ describe('EChartsHostController', () => {
 
   it('should initialize the replacement host when the first host is removed during lazy initialization', async () => {
     const loader = buildLoaderMock();
+
     const firstChart = {
       isDisposed: vi.fn().mockReturnValue(false),
       dispatchAction: vi.fn(),
     };
+
     const replacementChart = {
       isDisposed: vi.fn().mockReturnValue(false),
       dispatchAction: vi.fn(),
     };
+
     let resolveFirstInitialization: ((chart: typeof firstChart) => void) | null = null;
     loader.init
       .mockImplementationOnce(() => new Promise(resolve => {
         resolveFirstInitialization = resolve;
       }))
       .mockResolvedValueOnce(replacementChart);
+
     const controller = new EChartsHostController({
       eChartsLoader: loader as any,
     });
+
     const firstContainer = document.createElement('div');
     const replacementContainer = document.createElement('div');
 
@@ -166,10 +175,12 @@ describe('EChartsHostController', () => {
 
   it('should allow disabling mobile tap feedback attachment', async () => {
     const loader = buildLoaderMock();
+
     const controller = new EChartsHostController({
       eChartsLoader: loader as any,
       enableMobileTapFeedback: false,
     });
+
     const container = document.createElement('div');
 
     await controller.init(container);
@@ -180,10 +191,12 @@ describe('EChartsHostController', () => {
   it('should forward mobile tap feedback options to the loader', async () => {
     const loader = buildLoaderMock();
     const mobileTapFeedbackOptions = { axisPointerFeedback: 'afterFirstInteraction' as const };
+
     const controller = new EChartsHostController({
       eChartsLoader: loader as any,
       mobileTapFeedbackOptions,
     });
+
     const container = document.createElement('div');
 
     await controller.init(container);
@@ -195,10 +208,12 @@ describe('EChartsHostController', () => {
     const loader = buildLoaderMock();
     const mobileTapFeedbackOptions = { axisPointerFeedback: 'afterFirstInteraction' as const };
     const resolveMobileTapFeedbackOptions = vi.fn(() => mobileTapFeedbackOptions);
+
     const controller = new EChartsHostController({
       eChartsLoader: loader as any,
       mobileTapFeedbackOptions: resolveMobileTapFeedbackOptions,
     });
+
     const container = document.createElement('div');
 
     await controller.init(container);
@@ -209,9 +224,11 @@ describe('EChartsHostController', () => {
 
   it('should reinitialize the chart when the requested theme changes', async () => {
     const loader = buildLoaderMock();
+
     const controller = new EChartsHostController({
       eChartsLoader: loader as any,
     });
+
     const container = document.createElement('div');
 
     await controller.init(container, 'light');
@@ -223,12 +240,14 @@ describe('EChartsHostController', () => {
 
   it('should forward init options to the loader during initialization', async () => {
     const loader = buildLoaderMock();
+
     const controller = new EChartsHostController({
       eChartsLoader: loader as any,
       initOptions: {
         useDirtyRect: true,
       },
     });
+
     const container = document.createElement('div');
 
     await controller.init(container);
@@ -240,11 +259,12 @@ describe('EChartsHostController', () => {
 
   it('should no-op setOption before chart initialization', () => {
     const loader = buildLoaderMock();
+
     const controller = new EChartsHostController({
       eChartsLoader: loader as any,
     });
 
-    const didSet = controller.setOption({} as any, { notMerge: true });
+    const didSet = controller.setOption({}, { notMerge: true });
 
     expect(didSet).toBe(false);
     expect(loader.setOption).not.toHaveBeenCalled();
@@ -252,15 +272,17 @@ describe('EChartsHostController', () => {
 
   it('should forward setOption and resize calls after initialization', async () => {
     const loader = buildLoaderMock();
+
     const controller = new EChartsHostController({
       eChartsLoader: loader as any,
     });
+
     const container = document.createElement('div');
     Object.defineProperty(container, 'clientWidth', { configurable: true, value: 320 });
     Object.defineProperty(container, 'clientHeight', { configurable: true, value: 180 });
 
     await controller.init(container);
-    const didSet = controller.setOption({ series: [] } as any, { notMerge: true, lazyUpdate: true });
+    const didSet = controller.setOption({ series: [] }, { notMerge: true, lazyUpdate: true });
     controller.scheduleResize();
 
     expect(didSet).toBe(true);
@@ -275,12 +297,16 @@ describe('EChartsHostController', () => {
 
   it('releases fixed initialization dimensions when a preview grows to its live container', async () => {
     const frames: FrameRequestCallback[] = [];
-    globalThis.requestAnimationFrame = vi.fn(callback => { frames.push(callback); return frames.length; });
+    globalThis.requestAnimationFrame = vi.fn(callback => { frames.push(callback);
+
+      return frames.length; });
     const loader = buildLoaderMock();
+
     const controller = new EChartsHostController({
       eChartsLoader: loader as any,
       initOptions: { width: 96, height: 38 },
     });
+
     const container = document.createElement('div');
     Object.defineProperty(container, 'clientWidth', { configurable: true, value: 540 });
     Object.defineProperty(container, 'clientHeight', { configurable: true, value: 100 });
@@ -297,7 +323,9 @@ describe('EChartsHostController', () => {
 
   it('uses the measured content box when range controls appear or disappear, without auto-measurement reflow', async () => {
     const frames: FrameRequestCallback[] = [];
-    globalThis.requestAnimationFrame = vi.fn(callback => { frames.push(callback); return frames.length; });
+    globalThis.requestAnimationFrame = vi.fn(callback => { frames.push(callback);
+
+      return frames.length; });
     const loader = buildLoaderMock();
     const onContainerResize = vi.fn();
     const controller = new EChartsHostController({ eChartsLoader: loader as any, onContainerResize });
@@ -316,6 +344,7 @@ describe('EChartsHostController', () => {
       // A settled observer notification must not resize or rebuild the chart again.
       resizeObserverRecords[0].trigger(); frames.shift()!(0);
     }
+
     expect(loader.resize).toHaveBeenCalledTimes(3);
     expect(loader.init).toHaveBeenCalledOnce();
     expect(loader.setOption).not.toHaveBeenCalled();
@@ -326,6 +355,7 @@ describe('EChartsHostController', () => {
     const queuedFrames: FrameRequestCallback[] = [];
     globalThis.requestAnimationFrame = vi.fn(callback => {
       queuedFrames.push(callback);
+
       return queuedFrames.length;
     });
     const loader = buildLoaderMock();
@@ -349,16 +379,20 @@ describe('EChartsHostController', () => {
 
   it('ignores repeated viewport-height events when the chart size is unchanged', async () => {
     const frames: FrameRequestCallback[] = [];
-    globalThis.requestAnimationFrame = vi.fn(callback => { frames.push(callback); return frames.length; });
+    globalThis.requestAnimationFrame = vi.fn(callback => { frames.push(callback);
+
+      return frames.length; });
     const loader = buildLoaderMock();
     const controller = new EChartsHostController({ eChartsLoader: loader as any });
     const container = document.createElement('div');
     Object.defineProperty(container, 'clientWidth', { configurable: true, value: 360 });
     Object.defineProperty(container, 'clientHeight', { configurable: true, value: 240 });
     await controller.init(container);
+
     for (let frame = 0; frame < 30; frame++) {
       controller.scheduleResize(); frames.shift()!(frame * 16);
     }
+
     expect(loader.resize).toHaveBeenCalledTimes(1);
     Object.defineProperty(container, 'clientWidth', { configurable: true, value: 600 });
     controller.scheduleResize(); frames.shift()!(500);
@@ -368,7 +402,9 @@ describe('EChartsHostController', () => {
 
   it('settles a late dashboard alignment even when the observer reports no further size change', async () => {
     const frames: FrameRequestCallback[] = [];
-    globalThis.requestAnimationFrame = vi.fn(callback => { frames.push(callback); return frames.length; });
+    globalThis.requestAnimationFrame = vi.fn(callback => { frames.push(callback);
+
+      return frames.length; });
     const loader = buildLoaderMock();
     const controller = new EChartsHostController({ eChartsLoader: loader as any });
     const container = document.createElement('div');
@@ -396,7 +432,9 @@ describe('EChartsHostController', () => {
 
   it('updates only note layout after a real resize and leaves unchanged sizes alone', async () => {
     const frames: FrameRequestCallback[] = [];
-    globalThis.requestAnimationFrame = vi.fn(callback => { frames.push(callback); return frames.length; });
+    globalThis.requestAnimationFrame = vi.fn(callback => { frames.push(callback);
+
+      return frames.length; });
     const container = document.createElement('div');
     let width = 800;
     Object.defineProperty(container, 'clientWidth', { get: () => width });
@@ -424,8 +462,10 @@ describe('EChartsHostController', () => {
 
   it('refines native marker positions once, then ignores unchanged layouts and queued work after disposal', async () => {
     let finished: () => void;
+
     const chart = { ...chartMock, getWidth: () => 320, convertToPixel: () => 278,
       on: vi.fn((_event, handler) => { finished = handler; }), off: vi.fn() };
+
     const loader = buildLoaderMock(); loader.init.mockResolvedValue(chart);
     const controller = new EChartsHostController({ eChartsLoader: loader as any });
     await controller.init(document.createElement('div'));
@@ -447,9 +487,11 @@ describe('EChartsHostController', () => {
   });
 
   it('keeps chart reuse and size callbacks working without ResizeObserver', async () => {
-    delete (globalThis as { ResizeObserver?: typeof ResizeObserver }).ResizeObserver;
+    delete (globalThis).ResizeObserver;
     const frames: FrameRequestCallback[] = [];
-    globalThis.requestAnimationFrame = vi.fn(callback => { frames.push(callback); return frames.length; });
+    globalThis.requestAnimationFrame = vi.fn(callback => { frames.push(callback);
+
+      return frames.length; });
     const loader = buildLoaderMock();
     const onContainerResize = vi.fn();
     const controller = new EChartsHostController({ eChartsLoader: loader as any, onContainerResize });
@@ -459,7 +501,7 @@ describe('EChartsHostController', () => {
     await controller.init(container); await controller.init(container);
     expect(loader.init).toHaveBeenCalledOnce();
     expect(resizeObserverRecords).toHaveLength(0);
-    const viewportChanged = loader.subscribeToViewportResize.mock.calls[0][0] as () => void;
+    const viewportChanged: () => void = loader.subscribeToViewportResize.mock.calls[0][0];
     viewportChanged(); frames.shift()!(0);
     viewportChanged(); frames.shift()!(16);
     expect(onContainerResize).toHaveBeenCalledExactlyOnceWith({ width: 800, height: 400 });
@@ -516,9 +558,11 @@ describe('EChartsHostController', () => {
     let finish: (ready: boolean) => void;
     const ready = new Promise<boolean>(resolve => { finish = resolve; });
     const cancel = vi.fn(() => finish!(false));
+
     const wait = vi.spyOn(chartViewportQueue, 'wait')
       .mockReturnValueOnce({ ready, cancel })
       .mockReturnValue({ ready: Promise.resolve(true), cancel: vi.fn() });
+
     const loader = buildLoaderMock();
     const controller = new EChartsHostController({ eChartsLoader: loader as any, deferUntilNearViewport: true });
     const first = controller.init(firstContainer, 'light');
@@ -532,9 +576,11 @@ describe('EChartsHostController', () => {
 
   it('should hide the active tooltip after initialization', async () => {
     const loader = buildLoaderMock();
+
     const controller = new EChartsHostController({
       eChartsLoader: loader as any,
     });
+
     const container = document.createElement('div');
 
     await controller.init(container);
@@ -567,9 +613,11 @@ describe('EChartsHostController', () => {
     const chart = { ...chartMock, getWidth: () => 320 };
     loader.init.mockResolvedValue(chart);
     const controller = new EChartsHostController({ eChartsLoader: loader as any });
+
     const context = { notes: [{ id: 'sample', category: 'travel' as const, title: 'Trip', startDate: '2026-09-02',
       endDate: '2026-09-04', timeZone: 'UTC', revision: 1, createdAtMs: 1, updatedAtMs: 1 }],
       select: vi.fn(), reportRange: vi.fn() };
+
     controller.setTimelineNotes({ ...context, notes: [] }, { categoryDates: ['2026-09-02', '2026-09-04'] });
     controller.updateTimelineNotes(context);
     expect(loader.init).not.toHaveBeenCalled();
@@ -601,9 +649,11 @@ describe('EChartsHostController', () => {
 
   it('should resize from resize observer callback using raf throttling', async () => {
     const loader = buildLoaderMock();
+
     const controller = new EChartsHostController({
       eChartsLoader: loader as any,
     });
+
     const container = document.createElement('div');
     Object.defineProperty(container, 'clientWidth', { configurable: true, value: 400 });
     Object.defineProperty(container, 'clientHeight', { configurable: true, value: 220 });
@@ -623,13 +673,16 @@ describe('EChartsHostController', () => {
     let viewportResizeListener: (() => void) | undefined;
     loader.subscribeToViewportResize.mockImplementation((listener: () => void) => {
       viewportResizeListener = listener;
+
       return () => {
         viewportResizeListener = undefined;
       };
     });
+
     const controller = new EChartsHostController({
       eChartsLoader: loader as any,
     });
+
     const container = document.createElement('div');
     Object.defineProperty(container, 'clientWidth', { configurable: true, value: 360 });
     Object.defineProperty(container, 'clientHeight', { configurable: true, value: 240 });
@@ -647,9 +700,11 @@ describe('EChartsHostController', () => {
 
   it('should skip resize when container dimensions are zero', async () => {
     const loader = buildLoaderMock();
+
     const controller = new EChartsHostController({
       eChartsLoader: loader as any,
     });
+
     const container = document.createElement('div');
     Object.defineProperty(container, 'clientWidth', { configurable: true, value: 0 });
     Object.defineProperty(container, 'clientHeight', { configurable: true, value: 0 });
@@ -664,9 +719,11 @@ describe('EChartsHostController', () => {
     const loader = buildLoaderMock();
     const unsubscribeTapFeedback = vi.fn();
     loader.attachMobileSeriesTapFeedback.mockReturnValue(unsubscribeTapFeedback);
+
     const controller = new EChartsHostController({
       eChartsLoader: loader as any,
     });
+
     const container = document.createElement('div');
 
     await controller.init(container);
@@ -682,11 +739,13 @@ describe('EChartsHostController', () => {
     const logger = { error: vi.fn() };
     const loader = buildLoaderMock();
     loader.init.mockRejectedValue(new Error('boom'));
+
     const controller = new EChartsHostController({
       eChartsLoader: loader as any,
       logger,
       logPrefix: '[TestChart]'
     });
+
     const container = document.createElement('div');
 
     const chart = await controller.init(container);
@@ -700,6 +759,7 @@ describe('EChartsHostController', () => {
     const logger = { error: vi.fn() };
     const loader = buildLoaderMock();
     loader.init.mockResolvedValue(null);
+
     const controller = new EChartsHostController({
       eChartsLoader: loader as any,
       logger,

@@ -63,6 +63,7 @@ import { PerformanceCurveDataService } from '../../services/performance-curve-da
 import { AppBenchmarkFlowService } from '../../services/app.benchmark-flow.service';
 import { TrainingImpactService, type TrainingImpactSnapshotState } from '../../services/training-impact.service';
 import type { AppEventInterface, BenchmarkResult } from '@shared/app-event.interface';
+import { requireTestElement } from '../../test-support/dom-elements';
 
 vi.mock('../../helpers/intensity-zones-chart-data-helper', () => ({
     shouldRenderIntensityZonesChart: vi.fn(),
@@ -182,13 +183,16 @@ describe('EventCardComponent', () => {
                 paramMap: {
                     get: (key: string) => {
                         if (key === 'userID') return routeUserID;
+
                         if (key === 'eventID') return routeEventID;
+
                         return null;
                     }
                 },
                 queryParamMap: {
                     get: (key: string) => {
                         if (key === 'benchmark') return routeBenchmarkQuery;
+
                         return null;
                     }
                 }
@@ -221,9 +225,11 @@ describe('EventCardComponent', () => {
         mockEventService = {
             getEventDetailsLive: vi.fn((_user: User, eventID: string) => {
                 const routeKey = `${_user.uid}:${eventID}`;
+
                 if (!liveEventDetailsByRouteKey.has(routeKey)) {
                     liveEventDetailsByRouteKey.set(routeKey, new Subject<EventInterface | null>());
                 }
+
                 return liveEventDetailsByRouteKey.get(routeKey)!.asObservable();
             }),
             getEventActivitiesAndSomeStreams: vi.fn(() => of(mockEvent)),
@@ -297,6 +303,7 @@ describe('EventCardComponent', () => {
         mockActivatedRoute.snapshot.data = { progressiveDetails: true };
         mockActivatedRoute.paramMap = of(convertToParamMap({ userID: routeUserID, eventID: routeEventID }));
         mockAuthService.authState$ = of(mockUser);
+
         try {
             mockEventService.attachStreamsToEventWithActivities = vi.fn();
             fixture = TestBed.createComponent(EventCardComponent);
@@ -453,7 +460,7 @@ describe('EventCardComponent', () => {
         expect(component.isOwner()).toBe(true);
         expect(component.trainingImpact()?.availability).toBe('missing-tss');
         expect(mockTrainingImpactService.watch).toHaveBeenCalledWith('testUser', [component.event()]);
-        const impact = fixture.nativeElement.querySelector('app-training-impact') as HTMLElement;
+        const impact = requireTestElement(fixture.nativeElement.querySelector('app-training-impact'), HTMLElement);
         expect(impact.hasAttribute('after-summary')).toBe(true);
         expect(impact.getAttribute('variant')).toBe('strip');
         expect(impact.hasAttribute('after-stats')).toBe(false);
@@ -471,7 +478,7 @@ describe('EventCardComponent', () => {
         const initialComponent = initialFixture.componentInstance;
         initialComponent.currentUser.set(mockUser);
         initialComponent.targetUserID.set(mockUser.uid);
-        initialComponent.event.set(mockEvent as AppEventInterface);
+        initialComponent.event.set(mockEvent);
 
         expect(initialComponent.trainingImpact()).toMatchObject({
             availability: 'updating', message: 'Updating Training impact…', impact: null,
@@ -482,7 +489,7 @@ describe('EventCardComponent', () => {
     it('keeps owner hydration in updating and removes impact immediately when ownership changes', () => {
         const snapshots$ = new Subject<TrainingImpactSnapshotState>();
         mockTrainingImpactService.watch.mockReturnValueOnce(snapshots$.asObservable());
-        component.event.set(createEvent('loading', []) as AppEventInterface);
+        component.event.set(createEvent('loading', []));
         fixture.detectChanges();
         snapshots$.next({ status: 'private', formPoints: null });
         fixture.detectChanges();
@@ -513,17 +520,20 @@ describe('EventCardComponent', () => {
             hasCadencePower: false,
             hasAny: true,
         });
+
         const streams = [
             new Stream(DataHeartRate.type, [130, 135, 138]),
             new Stream(XAxisTypes.Time, [0, 10, 20]),
         ];
+
         const activity: ActivityInterface = {
             ...mockActivity,
             getAllStreams: () => streams,
             getStream: type => streams.find(stream => stream.type === type),
             getStat: type => type === DataRRRMSSD.type ? new DataRRRMSSD(12) : null,
         };
-        component.event.set({ ...mockEvent, ...classification, getActivities: () => [activity] } as AppEventInterface);
+
+        component.event.set({ ...mockEvent, ...classification, getActivities: () => [activity] });
         component.selectedActivitiesInstant.set([activity]);
         component.selectedActivitiesDebounced.set([activity]);
         fixture.detectChanges();
@@ -542,7 +552,7 @@ describe('EventCardComponent', () => {
 
     it.each([{ isMerge: false }, { isMerge: true, mergeType: 'multi' }])('shows HRV, performance charts, and Training impact for ordinary and sequential events %j', classification => {
         mockTrainingImpactService.watch.mockClear();
-        component.event.set({ ...mockEvent, ...classification } as AppEventInterface);
+        component.event.set({ ...mockEvent, ...classification });
         mockedShouldRenderIntensityZonesChart.mockReturnValue(true);
         component.selectedActivitiesInstant.set([{
             ...mockActivity, getStat: type => type === DataRRRMSSD.type ? new DataRRRMSSD(12) : null,
@@ -593,16 +603,18 @@ describe('EventCardComponent', () => {
     it('keeps the map mounted when sharing changes reuse the current live activity', () => {
         const startDate = new Date('2026-01-01T10:00:00Z');
         const endDate = new Date('2026-01-01T10:00:02Z');
+
         const activity = EventImporterJSON.getActivityFromJSON({
             startDate: +startDate, endDate: +endDate, type: ActivityTypes.Running,
             name: '', powerMeter: false, trainer: false, creator: { name: 'Watch', devices: [] },
             stats: {}, laps: [], streams: [], intensityZones: [], events: [],
         }).setID('act1');
+
         activity.addStreams([
             new Stream(DataLatitudeDegrees.type, [60, 60.001, 60.002]),
             new Stream(DataLongitudeDegrees.type, [24, 24.001, 24.002]),
         ]);
-        component.event.set(createEvent('evt1', [activity]) as AppEventInterface);
+        component.event.set(createEvent('evt1', [activity]));
         component.selectedActivitiesInstant.set([activity]);
         component.selectedActivitiesDebounced.set([activity]);
         fixture.detectChanges();
@@ -639,7 +651,8 @@ describe('EventCardComponent', () => {
         const version = (generation: string, name: string) => ({
             ...createEvent('evt1', [createActivity('act1')], name),
             originalFile: { path: 'original.fit', generation, startDate: new Date(0) },
-        }) as AppEventInterface;
+        });
+
         component.event.set(version('1', 'Old source'));
         const loading$ = new Subject<AppEventInterface>();
         const latest = version('3', 'Latest source');
@@ -677,10 +690,12 @@ describe('EventCardComponent', () => {
 
     it.each([{ selectedIDs: ['act2'] }, { selectedIDs: [] }])('keeps the selection changed to $selectedIDs during a source refresh', async ({ selectedIDs }) => {
         const activities = [createActivity('act1'), createActivity('act2')];
+
         const version = (generation: string, legs: ActivityInterface[]) => ({
             ...createEvent('evt1', legs),
             originalFile: { path: 'original.fit', generation, startDate: new Date(0) },
-        }) as AppEventInterface;
+        });
+
         component.event.set(version('1', activities));
         component.selectedActivitiesInstant.set(activities);
         const loading$ = new Subject<AppEventInterface>();
@@ -730,7 +745,7 @@ describe('EventCardComponent', () => {
         const activityA = createActivity('act-a');
         const activityB = createActivity('act-b');
         const initialEvent = createEvent('evt1', [activityA, activityB], 'Initial Multi Event');
-        component.event.set(initialEvent as any);
+        component.event.set(initialEvent);
         component.selectedActivitiesInstant.set([activityB]);
         component.selectedActivitiesDebounced.set([activityB]);
 
@@ -783,10 +798,12 @@ describe('EventCardComponent', () => {
 
     it('should consume the benchmark query once and then open the owned report from event details', async () => {
         routeBenchmarkQuery = '1';
+
         const comparisonEvent = createEvent('evt1', [
             createActivity('act-a'),
             createActivity('act-b'),
         ], 'Tool Comparison');
+
         Object.assign(comparisonEvent, { toolSource: 'tools/compare' });
 
         routeData$.next({ event: comparisonEvent });
@@ -820,6 +837,7 @@ describe('EventCardComponent', () => {
 
     it('should not pass a 3+ activity initial selection when auto-opening benchmark flow', async () => {
         routeBenchmarkQuery = '1';
+
         const comparisonEvent = createEvent('evt1', [
             createActivity('act-a'),
             createActivity('act-b'),
@@ -838,6 +856,7 @@ describe('EventCardComponent', () => {
     it('should auto-open an existing public comparison report without entering generation flow', () => {
         const referenceActivity = createActivity('act-a');
         const testActivity = createActivity('act-b');
+
         const savedResult = {
             referenceId: 'act-a',
             testId: 'act-b',
@@ -847,12 +866,13 @@ describe('EventCardComponent', () => {
                 streamMetrics: {},
             },
         };
+
         const comparisonEvent = {
             ...createEvent('evt1', [referenceActivity, testActivity], 'Public Tool Comparison'),
             benchmarkResults: {
                 'act-a_act-b': savedResult,
             },
-        } as any;
+        };
 
         routeData$.next({
             event: {
@@ -877,6 +897,7 @@ describe('EventCardComponent', () => {
     it('should omit signed-in non-owner users from public comparison reports', () => {
         const referenceActivity = createActivity('act-a');
         const testActivity = createActivity('act-b');
+
         const savedResult = {
             referenceId: 'act-a',
             testId: 'act-b',
@@ -886,12 +907,14 @@ describe('EventCardComponent', () => {
                 streamMetrics: {},
             },
         };
+
         const comparisonEvent = {
             ...createEvent('evt1', [referenceActivity, testActivity], 'Public Tool Comparison'),
             benchmarkResults: {
                 'act-a_act-b': savedResult,
             },
-        } as any;
+        };
+
         routeUserID = 'ownerUser';
 
         routeData$.next({
@@ -916,6 +939,7 @@ describe('EventCardComponent', () => {
     it('should pass the owner user into public comparison reports', () => {
         const referenceActivity = createActivity('act-a');
         const testActivity = createActivity('act-b');
+
         const savedResult = {
             referenceId: 'act-a',
             testId: 'act-b',
@@ -925,12 +949,14 @@ describe('EventCardComponent', () => {
                 streamMetrics: {},
             },
         };
+
         const comparisonEvent = {
             ...createEvent('evt1', [referenceActivity, testActivity], 'Public Tool Comparison'),
             benchmarkResults: {
                 'act-a_act-b': savedResult,
             },
-        } as any;
+        };
+
         routeUserID = 'testUser';
 
         routeData$.next({
@@ -1009,6 +1035,7 @@ describe('EventCardComponent', () => {
         const live$ = liveEventDetailsByRouteKey.get('ownerUser:evt1');
         live$?.next(createEvent('evt1', [createActivity('act2')]));
         live$?.next(createEvent('evt1', [createActivity('act3')]));
+
         if (reason === 'missing') live$?.next(null);
         else live$?.error(new Error(reason));
         expect(component.event()).toBeNull();
@@ -1073,6 +1100,7 @@ describe('EventCardComponent', () => {
 
     it('exposes a dive profile only for selected diving activities with depth samples', () => {
         const depthStream = { type: DataDepth.type, getData: () => [0, 1.25, 2.5] };
+
         const divingActivity = {
             ...mockActivity,
             type: ActivityTypes.Mermaiding,
@@ -1099,6 +1127,7 @@ describe('EventCardComponent', () => {
         const depthStream = { type: DataDepth.type, getData: () => [0, 1.25, 2.5] };
         const heartRateStream = { type: DataHeartRate.type, getData: () => [88, 82, 77] };
         const timeStream = { type: XAxisTypes.Time, getData: () => [0, 1, 2] };
+
         const divingActivity = {
             ...mockActivity,
             type: ActivityTypes.FreeDiving,
@@ -1107,6 +1136,7 @@ describe('EventCardComponent', () => {
             getStream: (type: string) => [depthStream, heartRateStream, timeStream]
                 .find((stream) => stream.type === type),
         } as ActivityInterface;
+
         component.event.set({
             ...component.event(),
             isMerge: false,
@@ -1117,9 +1147,10 @@ describe('EventCardComponent', () => {
 
         fixture.detectChanges();
 
-        const chartTags = Array.from((fixture.nativeElement as HTMLElement).querySelectorAll(
+        const chartTags = Array.from(requireTestElement(fixture.nativeElement, HTMLElement).querySelectorAll(
             'app-event-dive-profile, app-event-performance-charts, app-event-card-chart',
         )).map((element) => element.tagName.toLowerCase());
+
         expect(chartTags).toEqual([
             'app-event-performance-charts',
             'app-event-dive-profile',
@@ -1190,6 +1221,7 @@ describe('EventCardComponent', () => {
                 minimumWPrimeBalanceJoules: 12000,
             },
         };
+
         component.selectedActivitiesInstant.set([{
             ...mockActivity,
             type: ActivityTypes.Rowing,
@@ -1293,7 +1325,7 @@ describe('EventCardComponent', () => {
         });
 
         it('separates Jumps from Laps without leaving a divider when no jumps are selected', () => {
-            const divider = fixture.nativeElement.querySelector('.event-jumps-divider') as HTMLElement;
+            const divider = requireTestElement(fixture.nativeElement.querySelector('.event-jumps-divider'), HTMLElement);
             expect(divider.previousElementSibling?.tagName).toBe('APP-EVENT-CARD-LAPS');
             expect(divider.nextElementSibling?.tagName).toBe('APP-EVENT-CARD-JUMPS');
 
@@ -1317,6 +1349,7 @@ describe('EventCardComponent', () => {
                 getID: () => 'act-without-swim-lengths',
                 getSwimLengths: () => [],
             } as unknown as ActivityInterface;
+
             component.event.set({
                 ...eventWithData,
                 getActivities: () => [activityWithData, activityWithoutSwimLengths],
@@ -1335,6 +1368,7 @@ describe('EventCardComponent', () => {
                 getID: () => 'act-without-laps',
                 getLaps: () => [],
             } as unknown as ActivityInterface;
+
             component.event.set({
                 ...eventWithData,
                 getActivities: () => [activityWithData, activityWithoutLaps],
@@ -1359,7 +1393,8 @@ describe('EventCardComponent', () => {
                     endDate: new Date(600_000),
                     getDuration: () => new DataDuration(600),
                 }],
-            } as unknown as ActivityInterface;
+            };
+
             const sessionEndOnlyEvent = {
                 ...eventWithData,
                 getActivities: () => [sessionEndOnlyActivity],
@@ -1387,6 +1422,7 @@ describe('EventCardComponent', () => {
                     getDuration: () => new DataDuration(600),
                 }],
             } as unknown as ActivityInterface;
+
             const noLaps = { ...wholeActivity, getID: () => 'no-laps', getLaps: () => [] } as ActivityInterface;
             component.event.set({ ...eventWithData, ...flags, getActivities: () => [wholeActivity, noLaps] } as EventInterface);
             component.selectedActivitiesInstant.set([wholeActivity, noLaps]);
@@ -1445,10 +1481,12 @@ describe('EventCardComponent', () => {
                 type: DataSpeed.type,
                 getData: () => [3, 4, 5],
             };
+
             const timeStream = {
                 type: XAxisTypes.Time,
                 getData: () => [0, 10, 20],
             };
+
             const chartableActivity = {
                 ...activityWithData,
                 getID: () => 'activity-1',
@@ -1463,6 +1501,7 @@ describe('EventCardComponent', () => {
                     return null;
                 },
             } as unknown as ActivityInterface;
+
             const chartableEvent = {
                 ...eventWithData,
                 getActivities: () => [chartableActivity],
@@ -1489,10 +1528,12 @@ describe('EventCardComponent', () => {
                     type: DataHeartRate.type,
                     getData: () => [88, 82, 77, 72],
                 };
+
                 const timeStream = {
                     type: XAxisTypes.Time,
                     getData: () => [0, 1, 2, 3],
                 };
+
                 const divingActivity = {
                     ...activityWithData,
                     type: ActivityTypes.Diving,
@@ -1508,6 +1549,7 @@ describe('EventCardComponent', () => {
                         return null;
                     },
                 } as unknown as ActivityInterface;
+
                 const chartableEvent = {
                     ...eventWithData,
                     getActivities: () => [divingActivity],

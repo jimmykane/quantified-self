@@ -48,6 +48,7 @@ describe('event chart line continuity', () => {
 
   it('learns a sustained cadence change without learning from a viewport slice', () => {
     const times = [0];
+
     for (let i = 0; i < 100; i++) times.push(times.at(-1) + (i < 50 ? 1000 : 5000));
     expect(new Set(buildEventLineSegments(times, times.map(() => 1),
       { mode: 'detect', maxGapSeconds: 10 }))).toEqual(new Set([1]));

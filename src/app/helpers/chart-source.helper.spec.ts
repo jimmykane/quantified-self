@@ -4,15 +4,20 @@ import { healthChartSourceChoice } from './chart-source.helper';
 describe('compact chart source attribution', () => {
   const series = { id: 'stable-key', sourceLabel: 'Suunto · Account 2', aggregation: 'average', nativeOnly: false,
     semanticVariant: 'sleep_session_average_hrv', semanticLabel: 'Average HRV · Sleep session · Provider summary · Provider calculated' };
+
   it('leads HRV with overnight averages and names secondary recordings without equating their statistics', () => {
     const choice = (semanticVariant: string, nativeOnly = false) => healthChartSourceChoice({ ...series,
       metricId: 'heart_rate_variability', semanticVariant, nativeOnly });
+
     for (const variant of ['overnight_rmssd', 'overnight_average', 'sleep_overnight_hrv']) {
       expect(choice(variant)).toMatchObject({ readingKey: 'hrv-overnight', readingLabel: 'Overnight HRV', secondaryMeasurement: false });
     }
+
     const secondary = ['sleep_session_average_hrv', 'overnight_5_minute_rmssd', 'overnight_5_minute_high_rmssd',
       'health_snapshot_rmssd', 'health_snapshot_sdrr', 'activity_interval'];
+
     expect(new Set(secondary.map(variant => choice(variant).readingKey)).size).toBe(secondary.length);
+
     for (const variant of secondary) expect(choice(variant).secondaryMeasurement).toBe(true);
     expect(choice('sleep_session_average_hrv').readingLabel).toBe('Average sleep HRV');
     expect(choice('overnight_5_minute_high_rmssd').readingLabel).toBe('Highest five-minute HRV');
@@ -26,13 +31,17 @@ describe('compact chart source attribution', () => {
     const choice = (semanticVariant: string) => healthChartSourceChoice({ ...series, metricId: 'heart_rate', semanticVariant });
     expect(choice('daily_15_second').readingKey).toBe('daytime');
     expect(choice('activity_interval_average').readingKey).toBe('daytime');
+
     for (const variant of ['daily_15_second', 'activity_interval_average', 'qs_daily_sample_mean', 'qs_daily_interval_mean']) {
       expect(choice(variant)).toMatchObject({ readingKey: 'daytime', readingLabel: 'Heart rate', secondaryMeasurement: false });
     }
+
     expect(choice('sleep_session_average_heart_rate').secondaryMeasurement).toBe(false);
+
     for (const variant of ['sleep_session_minimum_heart_rate', 'rolling_7_day_average', 'activity_interval_minimum', 'qs_daily_interval_low']) {
       expect(choice(variant).secondaryMeasurement).toBe(true);
     }
+
     expect(choice('qs_daily_interval_mean').readingDescription).toContain('One average per recorded day');
     expect(choice('qs_daily_interval_low').readingLabel).toBe('Daily lowest average HR');
     expect(choice('qs_daily_interval_minimum_low').readingLabel).toBe('Daily lowest HR');
@@ -45,12 +54,16 @@ describe('compact chart source attribution', () => {
     expect(choice('sleep_session_minimum_heart_rate').readingKey).toBe('sleep-minimum');
     expect(choice('nap_average_heart_rate').readingKey).toBe('nap-average');
     expect(choice('unknown_provider_variant').readingKey).toContain('unknown_provider_variant');
+
     const calculated = healthChartSourceChoice({ ...series, semanticVariant: 'qs_sleep_session_average_heart_rate',
       semanticLabel: 'Average heart rate · Sleep session · Calculated by QS from recorded heart rate' });
+
     expect(calculated.detail).toBe('Average sleep HR · Calculated by QS');
     expect(calculated.key).toBe(series.id);
+
     const future = healthChartSourceChoice({ ...series, semanticVariant: 'new_average', origin: 'quantified_self_derived',
       semanticLabel: 'Average · New reading · Quantified self derived' });
+
     expect(future.detail).toBe('New reading · Calculated by QS');
     expect(future.shortLabel).toContain('Calculated by QS');
   });
@@ -65,16 +78,20 @@ describe('compact chart source attribution', () => {
   it.each(['average', 'minimum'] as const)('groups provider and calculated nap %s without losing provenance or series identity', kind => {
     const provider = healthChartSourceChoice({ ...series, id: `provider-${kind}`, metricId: 'heart_rate',
       aggregation: kind, semanticVariant: `nap_${kind}_heart_rate` });
+
     const calculated = healthChartSourceChoice({ ...series, id: `calculated-${kind}`, metricId: 'heart_rate',
       aggregation: kind, semanticVariant: `qs_nap_${kind}_heart_rate`, origin: 'quantified_self_derived' });
+
     expect(calculated.readingKey).toBe(provider.readingKey);
     expect(calculated.readingLabel).toBe(provider.readingLabel);
     expect(calculated.secondaryMeasurement).toBe(true);
     expect(calculated.key).not.toBe(provider.key);
     expect(calculated.detail).toContain('Calculated by QS');
     expect(provider.detail).not.toContain('Calculated by QS');
+
     const native = healthChartSourceChoice({ ...series, metricId: 'heart_rate', nativeOnly: true,
       aggregation: kind, semanticVariant: `qs_nap_${kind}_heart_rate` });
+
     expect(native.readingKey).not.toBe(provider.readingKey);
     expect(native.readingKey).not.toBe(healthChartSourceChoice({ ...series, metricId: 'heart_rate', nativeOnly: true,
       aggregation: kind, semanticVariant: `nap_${kind}_heart_rate` }).readingKey);
@@ -109,6 +126,7 @@ describe('compact chart source attribution', () => {
   it('distinguishes daily resting heart rate from sleep average and minimum heart rate in the visible label', () => {
     const resting = healthChartSourceChoice({ ...series, semanticVariant: 'daily_resting',
       semanticLabel: 'Average · Daily resting · Provider summary · Provider calculated', sourceLabel: 'Garmin' });
+
     const average = healthChartSourceChoice({ ...series, semanticVariant: 'sleep_session_average_heart_rate' });
     const minimum = healthChartSourceChoice({ ...series, semanticVariant: 'sleep_session_minimum_heart_rate' });
     expect(resting.shortLabel).toBe('Garmin · Daily resting HR');

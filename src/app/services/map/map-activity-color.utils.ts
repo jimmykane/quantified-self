@@ -28,6 +28,7 @@ const DEFAULT_FALLBACK_COLOR = '#2ca3ff';
 
 function isHexColor(value: string | undefined): value is string {
   if (!value) return false;
+
   return /^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/.test(value.trim());
 }
 
@@ -43,6 +44,7 @@ export function resolveThemedActivityColor(
     const baseColor = isHexColor(rawBaseColor) ? rawBaseColor : fallbackColor;
     const rawAdjustedColor = colorAdjuster.adjustColorForTheme(baseColor, theme);
     const adjustedColor = isHexColor(rawAdjustedColor) ? rawAdjustedColor : fallbackColor;
+
     return { baseColor, adjustedColor };
   } catch {
     return { baseColor: fallbackColor, adjustedColor: fallbackColor };

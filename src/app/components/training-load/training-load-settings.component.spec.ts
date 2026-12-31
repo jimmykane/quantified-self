@@ -12,6 +12,7 @@ import { AppHapticsService } from '../../services/app.haptics.service';
 import { AppUserService } from '../../services/app.user.service';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import { TrainingThresholdsDialogComponent } from './training-thresholds-dialog.component';
+import { requireTestElement } from '../../test-support/dom-elements';
 
 describe('dated Training load settings', () => {
   const savePolicy = vi.fn(); const success = vi.fn(); const error = vi.fn();
@@ -42,10 +43,10 @@ describe('dated Training load settings', () => {
     const instance = fixture.componentInstance, row = instance.rows.find(row => row.id === 'cycling')!;
     expect(row.form.controls.ftp.value).toBe('200'); expect(row.form.pristine).toBe(true);
     expect(savePolicy).not.toHaveBeenCalled(); expect(selection).not.toHaveBeenCalled();
-    const family = fixture.nativeElement.querySelector('section[aria-label="Cycling"]') as HTMLElement;
+    const family = requireTestElement(fixture.nativeElement.querySelector('section[aria-label="Cycling"]'), HTMLElement);
     expect(family.textContent).toContain('Found in recent activities:');
     expect(family.textContent).toContain('older setting'); expect(family.textContent).toContain('not a new FTP test');
-    const use = family.querySelector('button[aria-label="Use Cycling FTP from recent activities"]') as HTMLButtonElement;
+    const use = requireTestElement(family.querySelector('button[aria-label="Use Cycling FTP from recent activities"]'), HTMLButtonElement);
     use.click(); fixture.detectChanges();
     expect(row.form.controls.ftp.value).toBe('222.5'); expect(row.form.dirty).toBe(true);
     expect(row.form.controls.thresholdHr.value).toBe('165'); expect(row.form.controls.included.value).toBe(false);
@@ -61,12 +62,14 @@ describe('dated Training load settings', () => {
     fixture.componentRef.setInput('uid', 'owner'); fixture.componentRef.setInput('thresholdsOnly', thresholdsOnly);
     fixture.detectChanges(); await fixture.whenStable();
     const family = fixture.debugElement.query(By.css('section[aria-label="Cycling"]'));
+
     for (const name of ['thresholdHr', 'restingHr', 'maxHr']) {
       const field = family.queryAll(By.directive(MatFormField)).find(field => field.query(By.css(`input[formControlName="${name}"]`)))!;
       expect(field.componentInstance.floatLabel).toBe('always');
       expect(field.query(By.css('input')).nativeElement.value).toBe('');
       expect(field.nativeElement.textContent).toContain('bpm');
     }
+
     expect(selection).not.toHaveBeenCalled(); expect(savePolicy).not.toHaveBeenCalled(); fixture.destroy();
   });
   it.each([false, true])('edits manual HR calibration and formula only on Save (Health editor: %s)', async thresholdsOnly => {
@@ -174,7 +177,7 @@ describe('dated Training load settings', () => {
     instance.selectedFamily.set('running'); fixture.detectChanges();
     expect(running.runningPaceUnit).toBe('mi'); expect(running.form.controls.runningPace.value).toBe('07:40');
     expect(swimming.cssUnit).toBe('yd'); expect(swimming.form.controls.cssPace.value).toBe('01:43');
-    const input = fixture.nativeElement.querySelector('input[formControlName="runningPace"]') as HTMLInputElement;
+    const input = requireTestElement(fixture.nativeElement.querySelector('input[formControlName="runningPace"]'), HTMLInputElement);
     expect(input.placeholder).toBe('7:15'); expect(input.closest('section')?.textContent).toContain('mm:ss per mile');
     expect(watch).toHaveBeenCalledOnce(); expect(readFtpSuggestions).toHaveBeenCalledOnce();
     expect(selection).not.toHaveBeenCalled(); expect(savePolicy).not.toHaveBeenCalled();
@@ -229,13 +232,14 @@ describe('dated Training load settings', () => {
     const row = fixture.componentInstance.rows.find(row => row.id === 'running')!;
     row.form.controls.ftp.setValue('250'); row.form.markAsDirty();
     const pending = fixture.componentInstance.save(row); fixture.detectChanges();
-    const button = fixture.nativeElement.querySelector('section[aria-label="Running"] button[mat-flat-button]');
+    const button = requireTestElement(fixture.nativeElement.querySelector('section[aria-label="Running"] button[mat-flat-button]'), HTMLButtonElement);
 
     try {
       expect(button).toBeInstanceOf(HTMLButtonElement);
       expect(button.textContent).toContain('Saving Running'); expect(button.disabled).toBe(true);
       expect(success).not.toHaveBeenCalled();
     } finally { finish(); await pending; }
+
     fixture.detectChanges();
     expect(button.textContent).toContain('Save Running preferences'); expect(success).toHaveBeenCalledOnce();
   });
@@ -312,9 +316,11 @@ describe('dated Training load settings', () => {
   });
   it('rejects invalid thresholds without a write and keeps sport FTP values independent', async () => {
     const row = component.rows.find(row => row.id === 'running')!;
+
     for (const value of ['0', '-1', 'NaN', 'Infinity']) {
       row.form.controls.ftp.setValue(value); row.form.markAsDirty(); await component.save(row);
     }
+
     expect(savePolicy).not.toHaveBeenCalled();
     row.form.patchValue({ ftp: '250', thresholdHr: '165' }); await component.save(row);
     expect(savePolicy).toHaveBeenCalledWith('owner', 'running', 0,
@@ -390,19 +396,24 @@ describe('CSS input and units', () => {
     ['1:54', 114, '02:05', '01:54'],
   ] as const)('preserves CSS entered as %s per 100 yards through saving and reopening', async (input, seconds, metricLabel, yardLabel) => {
     const policies$ = new BehaviorSubject<TrainingLoadPolicyHead[]>([]);
+
     const savePolicy = vi.fn().mockImplementation(async (_uid, id, revision, policy) => {
       policies$.next([{ ...policy, id, revision: revision + 1 }]);
     });
+
     const selection = vi.fn();
     TestBed.configureTestingModule({ providers: [
       { provide: TrainingLoadService, useValue: { savePolicy, readFtpSuggestions: vi.fn().mockResolvedValue({}), watchPolicies: () => policies$ } },
       { provide: AppHapticsService, useValue: { success: vi.fn(), error: vi.fn(), selection } },
     ] });
+
     const open = () => {
       const fixture = TestBed.createComponent(TrainingLoadSettingsComponent);
       fixture.componentRef.setInput('uid', 'owner'); fixture.detectChanges();
+
       return fixture;
     };
+
     const fixture = open();
     const row = fixture.componentInstance.rows.find(row => row.id === 'swimming')!;
     const swimming = fixture.debugElement.query(By.css('section[aria-label="Swimming"]'));
@@ -424,12 +435,14 @@ describe('CSS input and units', () => {
     const reopened = open();
     const saved = reopened.componentInstance.rows.find(row => row.id === 'swimming')!;
     expect(saved.form.controls.cssPace.value).toBe(metricLabel);
+
     for (let i = 0; i < 10; i++) {
       reopened.componentInstance.changeCssUnit(saved, 'yd');
       expect(saved.form.controls.cssPace.value).toBe(yardLabel);
       reopened.componentInstance.changeCssUnit(saved, 'm');
       expect(saved.form.controls.cssPace.value).toBe(metricLabel);
     }
+
     expect(saved.form.pristine).toBe(true);
     saved.form.controls.included.setValue(false); saved.form.markAsDirty();
     await reopened.componentInstance.save(saved);
@@ -449,8 +462,10 @@ describe('CSS input and units', () => {
     expect(swimming.textContent).toContain('Critical swim speed');
     expect(swimming.textContent).toContain('Automatic prefers CSS pace, then calibrated HR, then MET.');
     expect(swimming.textContent).toContain('Power is not used for swimming TSS.');
+
     const choices = fixture.debugElement.queryAll(By.directive(MatSelect))
       .flatMap(element => (element.componentInstance as MatSelect).options.toArray().map(option => option.value));
+
     expect(choices.filter(value => value === 'SWIM_PACE')).toHaveLength(1);
     fixture.destroy();
   });
@@ -464,10 +479,12 @@ describe('CSS input and units', () => {
     const component = TestBed.runInInjectionContext(() => new TrainingLoadSettingsComponent());
     component.uid = 'owner'; component.ngOnChanges();
     const row = component.rows.find(row => row.id === 'swimming')!;
+
     for (const text of ['0:00', '1:60', 'garbage', '-1:00']) {
       row.form.controls.cssPace.setValue(text); row.form.markAsDirty();
       expect(component.validCss(row)).toBe(false); await component.save(row);
     }
+
     expect(savePolicy).not.toHaveBeenCalled();
     row.form.patchValue({ method: 'SWIM_PACE', cssPace: '1:53' });
     component.changeCssUnit(row, 'yd'); expect(row.form.controls.cssPace.value).toBe('01:43');

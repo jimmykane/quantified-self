@@ -105,6 +105,7 @@ describe('RouteDetailComponent', () => {
       [ServiceNames.COROSAPI]: false,
       [ServiceNames.WahooAPI]: false,
     });
+
     const parsedRoute = {
       name: 'Parsed Segment',
       activityType: 'Running',
@@ -115,19 +116,22 @@ describe('RouteDetailComponent', () => {
         { latitudeDegrees: 40.2, longitudeDegrees: 22.2 },
       ]),
       getStat: vi.fn((type: string) => type === DataDistance.type ? { getValue: () => 1200 } : undefined),
-    } as unknown as RouteInterface;
+    };
+
     const routeFile = {
       name: 'Parsed Route File',
       createdAt: new Date('2026-01-01T00:00:00.000Z'),
       getRoutes: vi.fn(() => [parsedRoute]),
       getWaypoints: vi.fn(() => []),
     } as unknown as RouteFileInterface;
+
     const resolvedData: HydratedRouteFile & { user: User } = {
       routeDocument,
       routeFile,
       sourceFile: routeDocument.originalFiles![0],
       user: new User('user-1'),
     };
+
     resolvedRouteData$ = new BehaviorSubject({ route: resolvedData });
     routeServiceMock = {
       getRoute: vi.fn(() => of(resolvedRouteData$.value.route.routeDocument)),
@@ -270,9 +274,9 @@ describe('RouteDetailComponent', () => {
     await TestBed.compileComponents();
     fixture = TestBed.createComponent(RouteDetailComponent);
     component = fixture.componentInstance;
-    (component as any).dialog = dialogMock;
-    (component as any).snackBar = snackBarMock;
-    (component as any).router = routerMock;
+    component['dialog'] = dialogMock;
+    component['snackBar'] = snackBarMock;
+    component['router'] = routerMock;
   });
 
   it.each(['missing', 'permission-denied'])('reports %s on a restored route without loading its source', reason => {
@@ -282,6 +286,7 @@ describe('RouteDetailComponent', () => {
       ? of(null) : throwError(() => Object.assign(new Error('Denied'), { code: reason })));
     const hydration = TestBed.inject(AppRouteHydrationService);
     vi.mocked(hydration.hydrateRouteFile).mockClear();
+
     try {
       fixture = TestBed.createComponent(RouteDetailComponent);
       expect(routeServiceMock.getRoute).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ uid: 'user-1' }),
@@ -614,6 +619,7 @@ describe('RouteDetailComponent', () => {
   it.each(['disconnected', 'non-pro', 'non-owner', 'no-originals'])(
     'hides and rejects Wahoo sends for %s routes/accounts', async reason => {
       connectAllDestinations();
+
       if (reason === 'disconnected') {
         // The shared watcher returns false for reconnect-required and pending disconnects too.
         activityServiceConnectionState$.next({ [ServiceNames.WahooAPI]: false });
@@ -624,6 +630,7 @@ describe('RouteDetailComponent', () => {
       } else {
         component.routeDocument.set({ ...routeDocument, originalFiles: [] });
       }
+
       expect(component.routeSendActions().some(action => action.serviceName === ServiceNames.WahooAPI)).toBe(false);
       await component.sendRouteToService(ServiceNames.WahooAPI);
       expect(routeSendServiceMock.sendRoutesToService).not.toHaveBeenCalled();
@@ -686,11 +693,13 @@ describe('RouteDetailComponent', () => {
     });
     await component.sendRouteToService(ServiceNames.WahooAPI);
     expect(component.routeSendStatus()).toBe(message);
+
     if (reason === 'DESTINATION_PERMISSION_REQUIRED') {
       expect(dialogMock.open).toHaveBeenCalledWith(WahooRouteAccessReconnectDialogComponent);
     } else {
       expect(snackBarMock.open).toHaveBeenLastCalledWith(message, undefined, { duration: 3500 });
     }
+
     expect(component.sendingToService()).toBe(false);
     expect(hapticsMock.error).toHaveBeenCalledTimes(1);
     expect(hapticsMock.success).not.toHaveBeenCalled();
@@ -756,6 +765,7 @@ describe('RouteDetailComponent', () => {
       const close = vi.fn();
       dialogMock.open.mockReturnValueOnce({ afterClosed: () => confirmation$, close });
       const sending = component.sendRouteToSuunto();
+
       if (transition === 'destroyed') {
         fixture.destroy();
       } else if (transition === 'another-owner') {
@@ -769,12 +779,15 @@ describe('RouteDetailComponent', () => {
         resolvedRouteData$.next({ route: { ...original.route, routeDocument: { ...routeDocument, id: 'route-2' } } });
         resolvedRouteData$.next(original);
       }
+
       snackBarMock.open.mockClear();
+
       if (transition === 'destroyed') {
         expect(close).toHaveBeenCalledTimes(1);
       } else {
         confirmation$.next(true);
       }
+
       await sending;
       expect(routeSendServiceMock.sendRoutesToService).not.toHaveBeenCalled();
       expect(snackBarMock.open).not.toHaveBeenCalled();
@@ -792,6 +805,7 @@ describe('RouteDetailComponent', () => {
       const sending = component.sendRouteToService(ServiceNames.WahooAPI);
       fixture.destroy();
       snackBarMock.open.mockClear();
+
       if (outcome === 'failure') {
         fail(new Error('Service unavailable.'));
       } else if (outcome === 'scope-failure') {
@@ -802,6 +816,7 @@ describe('RouteDetailComponent', () => {
       } else {
         finish(successfulSend(ServiceNames.WahooAPI));
       }
+
       await sending;
       expect(snackBarMock.open).not.toHaveBeenCalled();
       expect(dialogMock.open).not.toHaveBeenCalled();
@@ -828,6 +843,7 @@ describe('RouteDetailComponent', () => {
     'opens the existing Wahoo route-access recovery dialog for a scope %s', async outcome => {
       connectAllDestinations();
       const message = 'Reconnect Wahoo and allow route access before sending routes.';
+
       if (outcome === 'response') {
         routeSendServiceMock.sendRoutesToService.mockResolvedValueOnce({
           ...successfulSend(ServiceNames.WahooAPI), status: 'failure', successCount: 0, failureCount: 1,
@@ -836,6 +852,7 @@ describe('RouteDetailComponent', () => {
       } else {
         routeSendServiceMock.sendRoutesToService.mockRejectedValueOnce(new Error(message));
       }
+
       await component.sendRouteToService(ServiceNames.WahooAPI);
       expect(dialogMock.open).toHaveBeenCalledWith(WahooRouteAccessReconnectDialogComponent);
       expect(component.routeSendStatus()).toBe(message);
@@ -1328,6 +1345,7 @@ describe('RouteDetailComponent', () => {
       resolve(process.cwd(), 'src/app/components/routes/route-detail/route-detail.component.scss'),
       'utf8',
     );
+
     const template = readFileSync(
       resolve(process.cwd(), 'src/app/components/routes/route-detail/route-detail.component.html'),
       'utf8',

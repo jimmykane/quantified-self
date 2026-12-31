@@ -98,6 +98,7 @@ describe('event lap table grouping', () => {
   it('keeps Manual, Auto and Session end separate rather than guessing a sequence', () => {
     const laps = [createLap(LapTypes.Manual, 0, 120_000), createLap(LapTypes.AutoLap, 0, 120_000),
       createLap(LapTypes.session_end, 120_000, 600_000)];
+
     expect(getEventLapTableGroups(createActivity(laps))).toEqual(laps.map(lap => ({ lapType: lap.type, laps: [lap] })));
   });
 
@@ -109,13 +110,14 @@ describe('event lap table grouping', () => {
     ['empty interval', 600_000, 600_000],
   ])('keeps an uncertain %s separate', (_reason, start, end) => {
     const first = createLap(LapTypes.Manual, 0, 120_000);
-    const final = createLap(LapTypes.session_end, start as number, end as number);
+    const final = createLap(LapTypes.session_end, start, end);
     expect(getEventLapTableGroups(createActivity([first, final]))).toHaveLength(2);
   });
 
   it('keeps multiple session endings separate', () => {
     const laps = [createLap(LapTypes.Manual, 0, 120_000), createLap(LapTypes.session_end, 120_000, 300_000),
       createLap(LapTypes.session_end, 300_000, 600_000)];
+
     expect(getEventLapTableGroups(createActivity(laps))).toEqual([
       { lapType: LapTypes.Manual, laps: [laps[0]] }, { lapType: LapTypes.session_end, laps: laps.slice(1) },
     ]);
@@ -167,7 +169,9 @@ function createActivity(laps: LapInterface[]): ActivityInterface {
     stats: { [DataDuration.type]: 600, [DataDistance.type]: 2000 },
     laps: [], streams: [], intensityZones: [], events: [],
   });
+
   laps.forEach(lap => activity.addLap(lap));
+
   return activity;
 }
 
@@ -180,6 +184,7 @@ describe('event lap table visibility', () => {
 
     expect(getVisibleEventLaps(exact, activities)).toEqual([]);
     expect(getVisibleEventLaps(different, activities)).toHaveLength(1);
+
     for (const activity of activities) {
       const laps = activity.getLaps();
       expect(getVisibleEventLaps(activity, activities, {includeWholeActivityLaps: true})).toEqual(laps);
@@ -187,6 +192,7 @@ describe('event lap table visibility', () => {
         .toEqual([{lapType: LapTypes.Unknown, laps}]);
       expect(isWholeActivityLapSpan(activity, laps[0])).toBe(true);
     }
+
     expect(activities.map(activity => JSON.stringify(activity.toJSON()))).toEqual(before);
     expect(isEventLapTypeAllowed(LapTypes.session_end, [])).toBe(false);
   });
@@ -211,6 +217,7 @@ describe('event lap table visibility', () => {
       expect(getEventLapTableGroups(activity, activities, {includeWholeActivityLaps: true}))
         .toEqual([{lapType: LapTypes.Unknown, laps: activity.getLaps()}]);
     }
+
     expect(activities.map(activity => JSON.stringify(activity.toJSON()))).toEqual(before);
   });
 
@@ -286,6 +293,7 @@ describe('event lap table visibility', () => {
       createLap(LapTypes.Manual, 0, 599_000, 599, 1999),
       createLap(LapTypes.session_end, 599_000, 600_000, 1, 1),
     ];
+
     expect(getVisibleEventLaps(createActivity(laps))).toEqual(laps);
   });
 

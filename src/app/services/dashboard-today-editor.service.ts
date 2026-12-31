@@ -22,20 +22,26 @@ export class DashboardTodayEditorService {
     const ownerUid = user.uid;
     const isCurrent = () => !origin.destroyed && this.users.user()?.uid === ownerUid;
     this.haptics.selection();
+
     try {
       const { DashboardTodayEditorComponent } = await import(
         '../components/summaries/today/dashboard-today-editor.component'
       );
+
       if (!isCurrent()) return false;
+
       const ref = this.dialog.open(DashboardTodayEditorComponent, {
         data: user,
         width: '640px',
         maxWidth: 'calc(100vw - 24px)',
         maxHeight: 'calc(100dvh - 24px)',
       });
+
       const removeDestroy = origin.onDestroy(() => ref.close(false));
+
       try {
         const saved = await firstValueFrom(ref.afterClosed());
+
         return saved === true && isCurrent();
       } finally {
         removeDestroy();
@@ -50,6 +56,7 @@ export class DashboardTodayEditorService {
         );
         this.haptics.error();
       }
+
       return false;
     } finally {
       this.opening = false;

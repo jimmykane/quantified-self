@@ -9,9 +9,11 @@ import { Firestore, getDocsFromServer, where, orderBy } from 'app/firebase/fires
 
 vi.mock('app/firebase/firestore', () => ({ Firestore: class {}, collection: vi.fn(), query: vi.fn((...args) => args),
   where: vi.fn(), orderBy: vi.fn(), documentId: () => '__name__', limit: vi.fn(), startAfter: vi.fn(), getDocsFromServer: vi.fn() }));
+
 const range = { startDate: '2026-09-01', endDate: '2026-09-30' };
 const data = { category: 'vacation', title: 'Away', startDate: '2026-08-01', endDate: '2026-09-03', timeZone: 'UTC', revision: 1, createdAtMs: 1, updatedAtMs: 1 };
 const row = (i: number) => ({ id: i.toString(16).padStart(64, '0'), data });
+
 describe('bounded timeline pages', () => {
   it('starts both first-page reads before either network request completes', async () => {
     const finish: Array<(page: { rows: ReturnType<typeof row>[]; cursor: null }) => void> = [];
@@ -50,9 +52,12 @@ describe('bounded timeline pages', () => {
   });
   it('rejects cancellation after a page returns', async () => {
     let active = true;
-    await expect(loadTimelineNotePages(range, async () => { active = false; return { rows: [row(1)], cursor: null }; }, () => active)).rejects.toThrow('cancelled');
+    await expect(loadTimelineNotePages(range, async () => { active = false;
+
+      return { rows: [row(1)], cursor: null }; }, () => active)).rejects.toThrow('cancelled');
   });
 });
+
 describe('AppTimelineNotesService', () => {
   let service: AppTimelineNotesService;
   const user$ = new BehaviorSubject({ uid: 'owner', settings: { appSettings: {} } });
@@ -70,7 +75,7 @@ describe('AppTimelineNotesService', () => {
   afterEach(() => clock?.mockRestore());
   it('fences a selected-note read across mutation/account invalidation, even if the owner later matches again', async () => {
     let finish!: (value: unknown) => void;
-    vi.mocked(getDocsFromServer).mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }) as never);
+    vi.mocked(getDocsFromServer).mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }));
     const pending = service.get('owner', row(1).id);
     const rejected = expect(pending).rejects.toThrow('cancelled');
     service.invalidate();
@@ -86,7 +91,7 @@ describe('AppTimelineNotesService', () => {
     expect(getDocsFromServer).toHaveBeenCalledTimes(2);
     clock.mockReturnValue(Date.UTC(2026, 8, 12) + 60_001);
     const finish: Array<(value: unknown) => void> = [];
-    vi.mocked(getDocsFromServer).mockImplementation(() => new Promise(resolve => { finish.push(resolve); }) as never);
+    vi.mocked(getDocsFromServer).mockImplementation(() => new Promise(resolve => { finish.push(resolve); }));
     const loading = service.loadRange('owner', range);
     const duplicate = service.loadRange('owner', range);
     expect(getDocsFromServer).toHaveBeenCalledTimes(4);
@@ -101,7 +106,7 @@ describe('AppTimelineNotesService', () => {
     await service.loadRange('owner', range);
     const known = service.cachedRange('owner', range);
     const finish: Array<{ resolve: (value: unknown) => void; reject: (reason: unknown) => void }> = [];
-    vi.mocked(getDocsFromServer).mockImplementation(() => new Promise((resolve, reject) => { finish.push({ resolve, reject }); }) as never);
+    vi.mocked(getDocsFromServer).mockImplementation(() => new Promise((resolve, reject) => { finish.push({ resolve, reject }); }));
     const first = service.loadRange('owner', range, true);
     const second = service.loadRange('owner', range, true);
     expect(getDocsFromServer).toHaveBeenCalledTimes(4);
@@ -115,7 +120,7 @@ describe('AppTimelineNotesService', () => {
   });
   it('does not let a slow older window overwrite a newer completed snapshot', async () => {
     const finish: Array<(value: unknown) => void> = [];
-    vi.mocked(getDocsFromServer).mockImplementation(() => new Promise(resolve => { finish.push(resolve); }) as never);
+    vi.mocked(getDocsFromServer).mockImplementation(() => new Promise(resolve => { finish.push(resolve); }));
     const older = service.loadRange('owner', range);
     const expanded = { startDate: '2026-08-01', endDate: range.endDate };
     const newer = service.loadRange('owner', expanded);
@@ -149,7 +154,7 @@ describe('AppTimelineNotesService', () => {
     await expect(cached).rejects.toThrow('cancelled');
     expect(service.cachedRange('owner', range)).toBeNull();
     const finish: Array<(value: unknown) => void> = [];
-    vi.mocked(getDocsFromServer).mockImplementation(() => new Promise(resolve => { finish.push(resolve); }) as never);
+    vi.mocked(getDocsFromServer).mockImplementation(() => new Promise(resolve => { finish.push(resolve); }));
     const pending = service.loadRange('owner', range);
     const rejected = expect(pending).rejects.toThrow('cancelled');
     auth.currentUser = { uid: 'other' }; user$.next({ uid: 'other', settings: { appSettings: {} } });

@@ -78,6 +78,7 @@ export class TrainingPlansPreviewComponent {
 
   selectProfileWorkout(id: string): void {
     const workout = this.workouts.find(candidate => candidate.id === id);
+
     if (!workout || id === this.selectedWorkoutId()) return;
     this.selectWorkout(workout);
     this.haptics.selection();
@@ -95,6 +96,7 @@ export class TrainingPlansPreviewComponent {
 
   private formatDate(localDate: string, options: Intl.DateTimeFormatOptions): string {
     const [year, month, day] = localDate.split('-').map(Number);
+
     return getDateTimeFormatter(this.locale, options).format(new Date(year, month - 1, day));
   }
 

@@ -6,27 +6,38 @@ vi.mock('firebase-functions/logger', () => ({ info: vi.fn(), warn: vi.fn() }));
 
 function database(count: unknown, dated: unknown = null, immediate: unknown = null, updatedAt = 900_000) {
   const reads: { filters: unknown[][]; mask: string[]; limit: number }[] = [];
+
   const db = { collection: vi.fn(() => ({
     where: (...first: unknown[]) => {
       const filters = [first]; let mask: string[] = []; let limit = 0;
+
       const query = {
-        where: (...args: unknown[]) => { filters.push(args); return query; },
+        where: (...args: unknown[]) => { filters.push(args);
+
+          return query; },
         orderBy: () => query,
-        select: (...fields: string[]) => { mask = fields; return query; },
-        limit: (value: number) => { limit = value; return query; },
+        select: (...fields: string[]) => { mask = fields;
+
+          return query; },
+        limit: (value: number) => { limit = value;
+
+          return query; },
         count: () => ({ get: async () => ({ data: () => ({ count }) }) }),
         get: async () => {
           reads.push({ filters, mask, limit });
           const value = first[1] === '>' ? dated : immediate;
+
           return { docs: value === null ? [] : [{
             get: () => value, updateTime: { toMillis: () => updatedAt }, createTime: { toMillis: () => 1 },
             data: () => ({ uid: 'PRIVATE', deliveryId: 'PRIVATE' }),
           }] };
         },
       };
+
       return query;
     },
   })) };
+
   return { db: db as unknown as FirebaseFirestore.Firestore, reads };
 }
 
@@ -110,9 +121,11 @@ describe('Training queue aggregate telemetry', () => {
 
   it('does not block dispatch when a read times out or leaks its exception', async () => {
     vi.useFakeTimers();
+
     const db = { collection: () => ({ where: () => ({
       count: () => ({ get: () => new Promise(() => {}) }),
     }) }) } as unknown as FirebaseFirestore.Firestore;
+
     // Other queries can throw synchronously too; neither escapes into dispatch.
     await expect(observeTrainingQueueHealth(db, 1_000_000)).resolves.toBeUndefined();
     expect(logger.warn).toHaveBeenCalledTimes(1);
@@ -120,6 +133,7 @@ describe('Training queue aggregate telemetry', () => {
     vi.spyOn(hanging, 'collection').mockImplementation(() => {
       const q = { where: () => q, orderBy: () => q, select: () => q, limit: () => q,
         count: () => q, get: () => new Promise(() => {}) };
+
       return q as never;
     });
     const sample = observeTrainingQueueHealth(hanging, 1_000_000);

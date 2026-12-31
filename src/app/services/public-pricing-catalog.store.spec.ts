@@ -80,6 +80,7 @@ describe('getPublicPricingProductsFromFirestore', () => {
 
 import { applyBillingTrialPolicy, withoutIntroductoryTrialOffers } from './pricing-product-catalog';
 import type { StripeProduct } from './app.payment.service';
+
 describe('catalog trial offer projection', () => {
   const products = [{ id: 'basic', metadata: { firebaseRole: 'basic' }, prices: [
     { id: 'monthly', type: 'recurring', metadata: { trial_days: '30' } },

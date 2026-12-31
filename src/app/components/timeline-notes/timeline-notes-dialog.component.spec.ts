@@ -14,6 +14,7 @@ import { BrowserCompatibilityService } from '../../services/browser.compatibilit
 import { AppHapticsService } from '../../services/app.haptics.service';
 import { TimelineNoteDateAdapter, timelineNoteDateInput, timelineNoteDateLabel } from './timeline-note-date-adapter';
 import { TimelineNoteComparisonNavigationService } from '../../services/timeline-note-comparison-navigation.service';
+import { requireTestElement } from '../../test-support/dom-elements';
 
 describe('Timeline notes editor', () => {
   const note = { id: 'a'.repeat(64), category: 'sickness' as const, title: 'Sickness', startDate: '2026-01-01', endDate: null, timeZone: 'Europe/Helsinki', revision: 1, createdAtMs: 1, updatedAtMs: 1 };
@@ -58,6 +59,7 @@ describe('Timeline notes editor', () => {
   });
   it('uses the edited note zone for the Material calendar, date limit, and End today', async () => {
     vi.useFakeTimers(); vi.setSystemTime(new Date('2026-09-08T12:30:00Z'));
+
     try {
       const fixture = TestBed.createComponent(TimelineNotesDialogComponent);
       fixture.componentInstance.edit({ ...note, timeZone: 'Pacific/Kiritimati' });
@@ -89,7 +91,7 @@ describe('Timeline notes editor', () => {
     fixture.componentInstance.edit(null);
     expect(fixture.componentInstance.form.controls.color.value).toBe('default');
     fixture.detectChanges();
-    const defaultIcons = [...fixture.nativeElement.querySelectorAll('mat-select-trigger mat-icon')] as HTMLElement[];
+    const defaultIcons = [...fixture.nativeElement.querySelectorAll('mat-select-trigger mat-icon')];
     expect(defaultIcons).toHaveLength(2);
     expect(defaultIcons.every(icon => icon.style.color === 'rgb(125, 125, 125)')).toBe(true);
   });
@@ -99,11 +101,13 @@ describe('Timeline notes editor', () => {
     const dates = fixture.debugElement.queryAll(By.directive(MatDatepickerInput));
     expect(dates).toHaveLength(2);
     expect(fixture.nativeElement.querySelector('input[type="date"]')).toBeNull();
+
     const typeDate = (index: number, value: string) => {
       const input = dates[index].nativeElement as HTMLInputElement;
       input.value = value; input.dispatchEvent(new Event('input')); input.dispatchEvent(new Event('blur'));
       fixture.detectChanges();
     };
+
     typeDate(0, '02/29/2023');
     expect(fixture.componentInstance.form.controls.startDate.hasError('matDatepickerParse')).toBe(true);
     await fixture.componentInstance.save();
@@ -118,7 +122,7 @@ describe('Timeline notes editor', () => {
   it.each(['single', 'ongoing'] as const)('ignores hidden range errors in %s mode and restores validation on return', async mode => {
     const fixture = TestBed.createComponent(TimelineNotesDialogComponent);
     fixture.componentInstance.mode.set('range'); fixture.detectChanges();
-    const end = fixture.nativeElement.querySelector('input[formControlName="endDate"]') as HTMLInputElement;
+    const end = requireTestElement(fixture.nativeElement.querySelector('input[formControlName="endDate"]'), HTMLInputElement);
     end.value = 'not a date'; end.dispatchEvent(new Event('input')); fixture.detectChanges();
     expect(fixture.componentInstance.form.invalid).toBe(true);
     fixture.componentInstance.mode.set(mode); fixture.detectChanges();
@@ -158,7 +162,7 @@ describe('Timeline notes editor', () => {
     service.list.mockResolvedValueOnce({ notes: [{ ...note, showOnCharts: false }], cursor: null });
     const fixture = TestBed.createComponent(TimelineNotesDialogComponent);
     await fixture.componentInstance.showList(); fixture.detectChanges();
-    const row = fixture.nativeElement.querySelector('.note-row') as HTMLButtonElement;
+    const row = requireTestElement(fixture.nativeElement.querySelector('.note-row'), HTMLButtonElement);
     expect(row.textContent).toContain('Hidden');
     row.click(); fixture.detectChanges();
     expect(fixture.componentInstance.form.controls.showOnCharts.value).toBe(false);
@@ -259,8 +263,10 @@ describe('Timeline notes editor', () => {
     await fixture.componentInstance.showList(); fixture.detectChanges();
     service.list.mockRejectedValueOnce(new Error('offline'));
     await fixture.componentInstance.loadPage(1); fixture.detectChanges();
+
     const retry = Array.from(fixture.nativeElement.querySelectorAll('button') as NodeListOf<HTMLButtonElement>)
       .find(button => button.textContent?.trim() === 'Retry')!;
+
     retry.click(); await fixture.whenStable();
     expect(service.list).toHaveBeenLastCalledWith('owner', cursor);
   });

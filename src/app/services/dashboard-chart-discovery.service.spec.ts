@@ -5,6 +5,7 @@ import { DashboardChartDiscoveryService } from './dashboard-chart-discovery.serv
 import type { AppUserInterface } from '../models/app-user.interface';
 
 vi.mock('../firebase/firestore', () => ({ Firestore: 'Firestore', doc: vi.fn(), runTransaction: vi.fn() }));
+
 const user = (uid = 'owner', seen = 1) => ({ uid, settings: { appSettings: { dashboardChartLibrarySeen: { kpi: seen } } } } as AppUserInterface);
 
 describe('chart discovery acknowledgement', () => {

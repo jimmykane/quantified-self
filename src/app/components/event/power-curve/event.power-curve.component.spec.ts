@@ -72,7 +72,7 @@ describe('EventPowerCurveComponent', () => {
     globalThis.requestAnimationFrame = vi.fn((callback: FrameRequestCallback) => {
       callback(0);
       return 1;
-    }) as unknown as typeof requestAnimationFrame;
+    });
     globalThis.cancelAnimationFrame = vi.fn();
 
     class ResizeObserverMock {
@@ -151,19 +151,19 @@ describe('EventPowerCurveComponent', () => {
     if (originalResizeObserver) {
       globalThis.ResizeObserver = originalResizeObserver;
     } else {
-      delete (globalThis as { ResizeObserver?: typeof ResizeObserver }).ResizeObserver;
+      delete (globalThis).ResizeObserver;
     }
 
     if (originalRequestAnimationFrame) {
       globalThis.requestAnimationFrame = originalRequestAnimationFrame;
     } else {
-      delete (globalThis as { requestAnimationFrame?: typeof requestAnimationFrame }).requestAnimationFrame;
+      delete (globalThis).requestAnimationFrame;
     }
 
     if (originalCancelAnimationFrame) {
       globalThis.cancelAnimationFrame = originalCancelAnimationFrame;
     } else {
-      delete (globalThis as { cancelAnimationFrame?: typeof cancelAnimationFrame }).cancelAnimationFrame;
+      delete (globalThis).cancelAnimationFrame;
     }
 
     document.body.classList.remove('dark-theme');
@@ -192,9 +192,10 @@ describe('EventPowerCurveComponent', () => {
       duration: index + 1,
       power: 500 - index,
     }));
+
     mockPerformanceCurveDataService.buildPowerCurveSeries.mockReturnValue([
       {
-        activity: { getID: () => 'a1' } as any,
+        activity: { getID: () => 'a1' },
         activityId: 'a1',
         label: 'Ride',
         points: densePoints,
@@ -208,7 +209,7 @@ describe('EventPowerCurveComponent', () => {
 
     mockPerformanceCurveDataService.buildPowerCurveSeries.mockReturnValue([
       {
-        activity: { getID: () => 'a1' } as any,
+        activity: { getID: () => 'a1' },
         activityId: 'a1',
         label: 'Ride',
         points: densePoints.slice(0, 120),
@@ -223,7 +224,7 @@ describe('EventPowerCurveComponent', () => {
   it('should add aligned 2h marker points for long durations', async () => {
     mockPerformanceCurveDataService.buildPowerCurveSeries.mockReturnValue([
       {
-        activity: { getID: () => 'a1' } as any,
+        activity: { getID: () => 'a1' },
         activityId: 'a1',
         label: 'Ride',
         points: [
@@ -250,7 +251,7 @@ describe('EventPowerCurveComponent', () => {
   it('should skip some x-axis labels on mobile while keeping anchor labels', async () => {
     mockPerformanceCurveDataService.buildPowerCurveSeries.mockReturnValue([
       {
-        activity: { getID: () => 'a1' } as any,
+        activity: { getID: () => 'a1' },
         activityId: 'a1',
         label: 'Ride',
         points: [
@@ -306,13 +307,13 @@ describe('EventPowerCurveComponent', () => {
 
     mockPerformanceCurveDataService.buildPowerCurveSeries.mockReturnValue([
       {
-        activity: { getID: () => 'a1' } as any,
+        activity: { getID: () => 'a1' },
         activityId: 'a1',
         label: 'Ride',
         points: [{ duration: 60, power: 300 }],
       },
       {
-        activity: { getID: () => 'a2' } as any,
+        activity: { getID: () => 'a2' },
         activityId: 'a2',
         label: 'Run',
         points: [{ duration: 60, power: 280 }],

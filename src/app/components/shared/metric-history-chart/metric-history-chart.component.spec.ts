@@ -4,8 +4,10 @@ import { AppHapticsService } from '../../../services/app.haptics.service';
 import { EChartsLoaderService } from '../../../services/echarts-loader.service';
 import { LoggerService } from '../../../services/logger.service';
 import { MetricHistoryChartComponent } from './metric-history-chart.component';
+import { requireTestElement, optionalTestElement } from '../../../test-support/dom-elements';
 
 const time = Date.UTC(2026, 7, 3);
+
 const history = {
   caption: '8-week history', points: [
     { time, value: -2, valueText: '-2' },
@@ -17,10 +19,12 @@ const history = {
 async function setup() {
   const chart = { dispatchAction: vi.fn(), isDisposed: vi.fn(() => false) };
   const detach = vi.fn();
+
   const loader = {
     init: vi.fn().mockResolvedValue(chart), setOption: vi.fn(), dispose: vi.fn(), resize: vi.fn(),
     attachMobileSeriesTapFeedback: vi.fn(() => detach), subscribeToViewportResize: vi.fn((_callback: () => void) => () => undefined),
   };
+
   const haptics = { selection: vi.fn() };
   await TestBed.configureTestingModule({
     imports: [MetricHistoryChartComponent],
@@ -37,6 +41,7 @@ async function setup() {
   await fixture.whenStable();
   await vi.waitFor(() => expect(loader.setOption).toHaveBeenCalled());
   const option = () => loader.setOption.mock.calls.at(-1)![1] as any;
+
   return { fixture, loader, chart, detach, haptics, option };
 }
 
@@ -46,7 +51,7 @@ describe('MetricHistoryChartComponent', () => {
     expect(option().series[0].type).toBe('bar');
     expect(loader.attachMobileSeriesTapFeedback).toHaveBeenCalledTimes(1);
     expect(haptics.selection).not.toHaveBeenCalled();
-    const image = fixture.nativeElement.querySelector('[role="img"]') as HTMLElement;
+    const image = requireTestElement(fixture.nativeElement.querySelector('[role="img"]'), HTMLElement);
     expect(image.getAttribute('aria-label')).toContain('+3.2');
     expect(image.getAttribute('aria-label')).toContain('Unavailable');
 
@@ -72,6 +77,7 @@ describe('MetricHistoryChartComponent', () => {
   it('uses click tooltips on phones and identifies the forecast as a scenario', async () => {
     const original = window.matchMedia;
     window.matchMedia = vi.fn(() => ({ matches: true, addEventListener: vi.fn(), removeEventListener: vi.fn() })) as any;
+
     try {
       const { fixture, option, loader, haptics } = await setup();
       expect(option().tooltip.triggerOn).toBe('click');
@@ -96,12 +102,13 @@ describe('MetricHistoryChartComponent', () => {
     const original = window.matchMedia;
     let mobile = false;
     window.matchMedia = vi.fn(() => ({ matches: mobile, addEventListener: vi.fn(), removeEventListener: vi.fn() })) as any;
+
     try {
       const { fixture, loader, haptics, option } = await setup();
       expect(option().tooltip.triggerOn).toBe('mousemove|click');
-      const image = fixture.nativeElement.querySelector('[role="img"]') as HTMLElement;
+      const image = optionalTestElement(fixture.nativeElement.querySelector('[role="img"]'), HTMLElement);
       Object.defineProperties(image, { clientWidth: { value: 200, configurable: true }, clientHeight: { value: 38 } });
-      const resize = loader.subscribeToViewportResize.mock.calls[0][0] as () => void;
+      const resize: () => void = loader.subscribeToViewportResize.mock.calls[0][0];
       mobile = true;
       resize();
       await vi.waitFor(() => expect(option().tooltip.triggerOn).toBe('click'));

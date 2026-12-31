@@ -52,6 +52,7 @@ export function buildDashboardTodayLoadBars(
     .sort((left, right) => left.time - right.time)
     .slice(-MAX_HISTORY_BARS)
     .map(point => ({ key: `${point.time}`, value: point.trainingStressScore }));
+
   return normalizeHistoryBars(values, resolveTrainingStateTone(stateLabel));
 }
 
@@ -61,13 +62,16 @@ export function buildDashboardTodayHrvRangeIndicator(
   const value = finitePositive(range?.currentAverage);
   const rangeMin = finitePositive(range?.normalRange?.min);
   const rangeMax = finitePositive(range?.normalRange?.max);
+
   if (value === null || rangeMin === null || rangeMax === null || rangeMax <= rangeMin) {
     return null;
   }
+
   const lowest = Math.min(value, rangeMin);
   const highest = Math.max(value, rangeMax);
   const span = Math.max(highest - lowest, rangeMax - rangeMin, 1);
   const padding = span * 0.25;
+
   return {
     value,
     min: Math.max(0, lowest - padding),
@@ -86,20 +90,25 @@ export function buildDashboardTodayOvernightHeartRateBars(
     .flatMap(point => {
       const value = resolveOvernightHeartRateValue(point);
       const time = resolveSleepPointTime(point);
+
       return point.isPlaceholder === true || point.isNap === true || value === null || time > nowMs
         ? []
         : [{ point, value, time }];
     })
     .sort((left, right) => left.time - right.time || left.point.id.localeCompare(right.point.id));
+
   const latest = eligible[eligible.length - 1];
+
   if (!latest) {
     return [];
   }
+
   const values = eligible
     .filter(({ point }) => point.provider === latest.point.provider
       && (point.sourceKey ?? null) === (latest.point.sourceKey ?? null))
     .slice(-MAX_HISTORY_BARS)
     .map(({ point, value }) => ({ key: point.id, value }));
+
   return normalizeHistoryBars(values, currentTone);
 }
 
@@ -107,6 +116,7 @@ export function resolveDashboardTodayTrainingStateScale(
   label: string | null | undefined,
 ): DashboardTodayTrainingStateScale {
   const normalized = `${label || ''}`.trim().toLowerCase();
+
   const position = ({
     starting: 0,
     detraining: 0,
@@ -116,6 +126,7 @@ export function resolveDashboardTodayTrainingStateScale(
     fatigued: 4,
     overload: 5,
   } as Record<string, number>)[normalized];
+
   return {
     position: Number.isInteger(position) ? position : null,
     total: 6,
@@ -126,6 +137,7 @@ export function resolveDashboardTodayTrainingStateScale(
 /** Presentation only: direction never determines whether a signal is supportive. */
 export function buildDashboardTodayRampCue(value: number | null | undefined): DashboardTodayDirectionCue | null {
   if (value === null || value === undefined || !Number.isFinite(value)) return null;
+
   // Match the displayed one-decimal precision rather than showing a hidden change.
   return Math.abs(value) < 0.05 ? { icon: 'trending_flat', label: 'Stable ramp' }
     : value > 0 ? { icon: 'trending_up', label: 'Increasing ramp' }
@@ -134,6 +146,7 @@ export function buildDashboardTodayRampCue(value: number | null | undefined): Da
 
 export function buildDashboardTodayBaselineCue(ratio: number | null | undefined): DashboardTodayDirectionCue | null {
   if (ratio === null || ratio === undefined || !Number.isFinite(ratio)) return null;
+
   // Use the same neutral band as the existing overnight-HR assessment.
   return Math.abs(ratio - 1) < 0.005 ? { icon: 'trending_flat', label: 'Near your usual level' }
     : ratio > 1 ? { icon: 'trending_up', label: 'Above your usual level' }
@@ -149,6 +162,7 @@ export function buildDashboardTodayHrvCue(trend: ReadinessHrvRecentTrend | null)
 
 export function resolveDashboardTodayReadinessTone(label: string, score: number | null): DashboardTodayCueTone {
   if (score === null || !Number.isFinite(score)) return 'neutral';
+
   return label === 'Ready' ? 'positive' : label === 'Mixed' ? 'caution' : label === 'Recover' ? 'negative' : 'neutral';
 }
 
@@ -159,7 +173,9 @@ function normalizeHistoryBars(
   if (!values.length) {
     return [];
   }
+
   const maximum = Math.max(...values.map(point => point.value));
+
   return values.map((point, index) => ({
     key: point.key,
     heightPercent: point.value > 0 && maximum > 0
@@ -173,21 +189,26 @@ function normalizeHistoryBars(
 
 function resolveTrainingStateTone(label: string | null | undefined): DashboardTodayVisualTone {
   const normalized = `${label || ''}`.trim().toLowerCase();
+
   if (normalized === 'overload' || normalized === 'fatigued') {
     return 'negative';
   }
+
   if (normalized === 'fresh' || normalized === 'balanced' || normalized === 'building') {
     return 'positive';
   }
+
   return 'neutral';
 }
 
 function resolveOvernightHeartRateValue(point: DashboardSleepTrendPoint): number | null {
   const average = finitePositive(point.averageHeartRateBpm);
   const minimum = finitePositive(point.minimumHeartRateBpm);
+
   if (average !== null && minimum !== null) {
     return average * 0.7 + minimum * 0.3;
   }
+
   return average ?? minimum;
 }
 
@@ -197,5 +218,6 @@ function resolveSleepPointTime(point: DashboardSleepTrendPoint): number {
 
 function finitePositive(value: unknown): number | null {
   const numericValue = Number(value);
+
   return Number.isFinite(numericValue) && numericValue > 0 ? numericValue : null;
 }

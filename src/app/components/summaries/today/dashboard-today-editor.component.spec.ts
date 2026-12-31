@@ -15,6 +15,7 @@ import type { AppUserInterface } from '../../../models/app-user.interface';
 import { defaultDashboardTodaySettings } from '../../../helpers/dashboard-today-settings.helper';
 import { DashboardTodayAvailabilityService } from '../../../services/dashboard-today-availability.service';
 import { buildDashboardTodayAvailability } from '../../../helpers/dashboard-today-availability.helper';
+import { requireTestElement } from '../../../test-support/dom-elements';
 
 describe('Customize Today', () => {
   const haptics = { selection: vi.fn(), success: vi.fn(), error: vi.fn() };
@@ -49,14 +50,17 @@ describe('Customize Today', () => {
       { provide: DashboardTodayAvailabilityService, useValue: evidence },
     ] } });
   });
+
   const render = () => {
     const fixture = TestBed.createComponent(DashboardTodayEditorComponent);
     fixture.detectChanges();
+
     return fixture;
   };
+
   it('shows live availability for selected and unselected metrics without disabling choices or restarting checks', () => {
     const fixture = render(), editor = fixture.componentInstance;
-    const host = fixture.nativeElement as HTMLElement;
+    const host = requireTestElement(fixture.nativeElement, HTMLElement);
     expect(evidence.connect).toHaveBeenCalledExactlyOnceWith(user);
     expect(host.querySelector('#today-data-weight')?.textContent).toContain('Checking data');
     evidence.availability.update(current => ({ ...current,
@@ -83,6 +87,7 @@ describe('Customize Today', () => {
   it('opens silently, keeps edits in a draft and allows keyboard ordering without changing saved settings', () => {
     const fixture = render(),
       editor = fixture.componentInstance;
+
     expect(editor.selected().map((value) => value.id)).toEqual([
       'load',
       'sleep',
@@ -92,15 +97,17 @@ describe('Customize Today', () => {
     expect(haptics.selection).not.toHaveBeenCalled();
     expect(announcer.announce).not.toHaveBeenCalled();
     expect(
-      (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>(
+      requireTestElement(fixture.nativeElement, HTMLElement).querySelector<HTMLButtonElement>(
         'button[mat-flat-button]'
       )?.disabled
     ).toBe(true);
     editor.toggleMetric('weight', true);
     fixture.detectChanges();
+
     const button = (
-      fixture.nativeElement as HTMLElement
+      requireTestElement(fixture.nativeElement, HTMLElement)
     ).querySelector<HTMLButtonElement>('button[aria-label="Move Weight up"]')!;
+
     button.click();
     fixture.detectChanges();
     expect(editor.draft().metrics).toEqual([
@@ -118,6 +125,7 @@ describe('Customize Today', () => {
   it('restores the starter defaults and saves only the Today field once', async () => {
     const fixture = render(),
       editor = fixture.componentInstance;
+
     editor.reset();
     fixture.detectChanges();
     expect(editor.draft()).toEqual(defaultDashboardTodaySettings());
@@ -141,8 +149,10 @@ describe('Customize Today', () => {
           reject = rejectPromise;
         })
     );
+
     const fixture = render(),
       editor = fixture.componentInstance;
+
     editor.reset();
     const pending = editor.save();
     fixture.detectChanges();
@@ -158,7 +168,7 @@ describe('Customize Today', () => {
     await pending;
     fixture.detectChanges();
     expect(
-      (fixture.nativeElement as HTMLElement).querySelector('[role="alert"]')
+      requireTestElement(fixture.nativeElement, HTMLElement).querySelector('[role="alert"]')
         ?.textContent
     ).toContain('Your dashboard settings have changed.');
     expect(user.settings.dashboardSettings.today).toBeUndefined();
@@ -169,10 +179,12 @@ describe('Customize Today', () => {
   it('enables Save only for a changed draft and explains what restoring defaults will show', () => {
     const fixture = render(),
       editor = fixture.componentInstance;
+
     const save = () =>
-      (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>(
+      requireTestElement(fixture.nativeElement, HTMLElement).querySelector<HTMLButtonElement>(
         'button[mat-flat-button]'
       )!;
+
     expect(save().disabled).toBe(true);
     editor.toggleBlock('readiness', false);
     fixture.detectChanges();
@@ -194,13 +206,16 @@ describe('Customize Today', () => {
   it('retains focus when a metric moves between lists and announces accepted reorder actions', async () => {
     const fixture = render(),
       editor = fixture.componentInstance;
+
     editor.toggleMetric('weight', true);
     fixture.detectChanges();
     await fixture.whenStable();
+
     const input = () =>
-      (fixture.nativeElement as HTMLElement).querySelector<HTMLInputElement>(
+      requireTestElement(fixture.nativeElement, HTMLElement).querySelector<HTMLInputElement>(
         '#today-metric-weight input'
       )!;
+
     expect(document.activeElement).toBe(input());
     editor.move(4, -4);
     fixture.detectChanges();
@@ -222,14 +237,18 @@ describe('Customize Today', () => {
     persistence.save.mockRejectedValue(
       new Error('FirebaseError: permission-denied in users/config')
     );
+
     const fixture = render(),
       editor = fixture.componentInstance;
+
     editor.reset();
     await editor.save();
     fixture.detectChanges();
-    const error = (fixture.nativeElement as HTMLElement).querySelector(
+
+    const error = requireTestElement(fixture.nativeElement, HTMLElement).querySelector(
       '[role="alert"]'
     );
+
     expect(error?.textContent).toContain('Your selections have been retained.');
     expect(error?.closest('.today-editor-content')).toBeNull();
     expect(error?.textContent).not.toContain('Firebase');
@@ -239,6 +258,7 @@ describe('Customize Today', () => {
   it('closes on an account switch and rejects stale saves without feedback', async () => {
     const fixture = render(),
       editor = fixture.componentInstance;
+
     users.user.set(null);
     fixture.detectChanges();
     await editor.save();
@@ -249,8 +269,10 @@ describe('Customize Today', () => {
   it('offers recorded activities as a separate opt-in with data availability, draft saving and reset', async () => {
     const fixture = render(), editor = fixture.componentInstance;
     expect(editor.draft().recordedActivities).toBe(false);
+
     const checkbox = [...fixture.nativeElement.querySelectorAll('mat-checkbox')].find(
       (node: HTMLElement) => node.textContent?.trim() === 'Today’s activities') as HTMLElement;
+
     expect(checkbox.querySelector('input')?.getAttribute('aria-describedby')).toContain('today-data-recordedActivities');
     checkbox.querySelector('input').click(); fixture.detectChanges();
     expect(editor.draft().recordedActivities).toBe(true);

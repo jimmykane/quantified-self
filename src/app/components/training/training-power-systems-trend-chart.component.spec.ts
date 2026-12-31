@@ -44,6 +44,7 @@ describe('TrainingPowerSystemsTrendChartComponent', () => {
       dispatchAction: vi.fn(),
       isDisposed: vi.fn(() => false),
     };
+
     const eChartsLoader = {
       attachMobileSeriesTapFeedback: vi.fn(() => () => undefined),
       dispose: vi.fn(),
@@ -52,6 +53,7 @@ describe('TrainingPowerSystemsTrendChartComponent', () => {
       setOption: vi.fn(),
       subscribeToViewportResize: vi.fn(() => () => undefined),
     };
+
     await TestBed.configureTestingModule({
       imports: [TrainingPowerSystemsTrendChartComponent],
       providers: [
@@ -149,7 +151,7 @@ describe('TrainingPowerSystemsTrendChartComponent', () => {
     component.chartDiv = new ElementRef(document.createElement('div'));
 
     await refresh(component);
-    const option = (component as any).buildOption();
+    const option = component['buildOption']();
 
     expect(component.hasReadyValues).toBe(false);
     expect(component.chartAriaLabel)

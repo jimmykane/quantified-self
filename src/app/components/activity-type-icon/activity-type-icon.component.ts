@@ -30,6 +30,7 @@ export class ActivityTypeIconComponent {
 
     get activityTooltip(): string {
         const value = this.activityType;
+
         if (value === null || value === undefined) {
             return '';
         }
@@ -40,6 +41,7 @@ export class ActivityTypeIconComponent {
 
         if (typeof value === 'object') {
             const withType = value as { type?: unknown };
+
             if (withType.type !== undefined && withType.type !== null) {
                 return String(withType.type).trim();
             }
@@ -51,6 +53,7 @@ export class ActivityTypeIconComponent {
     private resolveColorActivityContext(): { activity: ActivityInterface; activities: ActivityInterface[] } | null {
         const resolvedActivities = this.activities ?? this.event?.getActivities?.() ?? [];
         const resolvedActivity = this.activity ?? resolvedActivities[0] ?? null;
+
         if (!resolvedActivity || !resolvedActivities.length) {
             return null;
         }
@@ -63,19 +66,23 @@ export class ActivityTypeIconComponent {
 
     public get resolvedIconColor(): string {
         const activityContext = this.resolveColorActivityContext();
+
         if (this.eventColorService && activityContext) {
             const activityColor = this.eventColorService.getActivityColor(activityContext.activities, activityContext.activity);
+
             if (activityColor) {
                 return activityColor;
             }
         }
 
         const activity = resolvePrimaryActivityType(this.activityType);
+
         if (!activity || !this.eventColorService) {
             return '';
         }
 
         const activityTypeEnum = ActivityTypesHelper.resolveActivityType(activity) || ActivityTypes.Other;
+
         return this.eventColorService.getColorForActivityTypeByActivityTypeGroup(activityTypeEnum) || '';
     }
 

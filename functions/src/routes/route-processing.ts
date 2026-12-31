@@ -225,7 +225,7 @@ export function maybeDecompressPayloadForParsing(
 }
 
 function getRouteImporter(): SportsLibRouteImporter {
-  const routeImporter = SportsLib as SportsLibRouteImporter;
+  const routeImporter: SportsLibRouteImporter = SportsLib;
 
   if (typeof routeImporter.importRoutesFromFit !== 'function' || typeof routeImporter.importRoutesFromGPX !== 'function') {
     throw new RouteProcessingHttpStatusError(500, 'Route parsing is not available in the installed sports-lib version.');
@@ -306,7 +306,7 @@ export function assignRouteSegmentIDs(
   const routes = routeFile.getRoutes();
 
   for (let i = 0; i < routes.length; i++) {
-    const route = routes[i] as AppRouteSegmentInterface;
+    const route: AppRouteSegmentInterface = routes[i];
     const existingSegmentID = existingSegmentIDs[i];
 
     if (existingSegmentID && typeof route.setID === 'function') {

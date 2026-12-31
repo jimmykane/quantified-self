@@ -15,6 +15,7 @@ vi.mock('file-saver', () => ({
 // Mock JSZip
 const mockZipGenerateAsync = vi.fn();
 const mockZipFile = vi.fn();
+
 const mockJSZipInstance = {
     file: mockZipFile,
     generateAsync: mockZipGenerateAsync
@@ -125,6 +126,7 @@ describe('AppFileService', () => {
                 { data: new Blob(['content1'], { type: 'text/plain' }), fileName: 'file1.txt' },
                 { data: new Blob(['content2'], { type: 'text/plain' }), fileName: 'file2.txt' }
             ];
+
             const zipName = 'archive.zip';
             const mockZipBlob = new Blob(['zip content'], { type: 'application/zip' });
 

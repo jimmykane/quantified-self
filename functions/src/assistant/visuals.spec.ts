@@ -120,6 +120,7 @@ describe('Assistant visual projection', () => {
         }],
       },
     });
+
     const source = createAssistantVisualSource('query_metrics', {
       results: [result('Average', 142), result('Maximum', 181)],
     }, 'source_2', 'Europe/Helsinki');
@@ -227,6 +228,7 @@ describe('Assistant visual projection', () => {
 
   it('reuses the canonical Training load engine for fitness, fatigue, and Form', () => {
     const firstDayMs = Date.parse('2026-08-01T00:00:00.000Z');
+
     const source = createAssistantVisualSource('get_training_metric', {
       metricKind: 'form',
       payload: {
@@ -291,6 +293,7 @@ describe('Assistant visual projection', () => {
       chart: null,
       map: { sourceId: 'source_2' },
     });
+
     expect(visuals).toEqual([expect.objectContaining({
       kind: 'map',
       style: 'user_preference',
@@ -335,6 +338,7 @@ describe('Assistant visual projection', () => {
 
   it('maps only the authoritative ranked jump record from the same activity', () => {
     const activityRef = 'opaque-record-activity-reference';
+
     const rankingSource = createAssistantVisualSource('rank_activities_by_metric', {
       metric: {
         type: 'Maximum Jump Distance',
@@ -348,6 +352,7 @@ describe('Assistant visual projection', () => {
         value: 10.41,
       }],
     }, 'source_2');
+
     const jumpSource = createAssistantVisualSource('list_activity_jumps', {
       items: [{
         index: 4,
@@ -396,6 +401,7 @@ describe('Assistant visual projection', () => {
 
   it('keeps every located jump tied for the ranked record', () => {
     const activityRef = 'opaque-tied-record-activity-reference';
+
     const rankingSource = createAssistantVisualSource('rank_activities_by_metric', {
       metric: {
         type: 'Maximum Jump Score',
@@ -409,6 +415,7 @@ describe('Assistant visual projection', () => {
         value: 92,
       }],
     }, 'source_2');
+
     const jumpSource = createAssistantVisualSource('list_activity_jumps', {
       items: [{
         index: 2,
@@ -439,6 +446,7 @@ describe('Assistant visual projection', () => {
 
   it('suppresses a record-jump map instead of showing unrelated page markers', () => {
     const activityRef = 'opaque-record-activity-reference';
+
     const rankingSource = createAssistantVisualSource('rank_activities_by_metric', {
       metric: {
         type: 'Maximum Jump Height',
@@ -452,6 +460,7 @@ describe('Assistant visual projection', () => {
         value: 2.5,
       }],
     }, 'source_2');
+
     const jumpSource = createAssistantVisualSource('list_activity_jumps', {
       items: [{
         index: 0,
@@ -475,6 +484,7 @@ describe('Assistant visual projection', () => {
 
   it('uses the latest matching jump ranking when one turn compares record metrics', () => {
     const activityRef = 'opaque-record-activity-reference';
+
     const ranking = (
       sourceId: string,
       type: string,
@@ -488,6 +498,7 @@ describe('Assistant visual projection', () => {
         value,
       }],
     }, sourceId);
+
     const jumpSource = createAssistantVisualSource('list_activity_jumps', {
       items: [{
         index: 0,
@@ -547,6 +558,7 @@ describe('Assistant visual projection', () => {
         {metric: 'estimated_sustainable_distance', canonicalUnit: 'meters', xValues: [0, 2], values: [0, 10000], sourceSampleCount: 3, returnedSampleCount: 2, missingSampleCount: 1},
       ],
     });
+
     const source = createAssistantVisualSource('get_activity_chart_data_v2', output, 'source_3');
     const result = resolveAssistantVisuals([source!], {chart: {sourceId: 'source_3', chartType: 'line', seriesKeys: ['series_0', 'series_1']}, map: null});
     expect(result[0]).toMatchObject({series: [
@@ -563,10 +575,13 @@ describe('Assistant visual projection', () => {
         {metric: 'depth', canonicalUnit: 'meters', values: [0, 6]},
       ].map(series => ({...series, xValues: [0, 2], sourceSampleCount: 3, returnedSampleCount: 2, missingSampleCount: 1})),
     });
+
     const source = createAssistantVisualSource('get_activity_chart_data_v3', output, 'source_3');
+
     const chart = resolveAssistantVisuals([source!], {
       chart: {sourceId: 'source_3', chartType: 'line', seriesKeys: ['series_0', 'series_1']}, map: null,
     });
+
     expect(chart[0]).toMatchObject({series: [
       {dataType: 'Temperature', label: 'Recorded temperature', unit: '°C', points: [{x: 0, y: 0}, {x: 2, y: -1}]},
       {dataType: 'Depth', label: 'Depth', unit: 'm', points: [{x: 0, y: 0}, {x: 2, y: 6}]},
@@ -577,6 +592,7 @@ describe('Assistant visual projection', () => {
         metric: 'grit', canonicalUnit: 'unitless', xValues: [0], values: [8.25],
       }],
     }, 'source_4');
+
     expect(grit?.chart?.series[0]).toMatchObject({dataType: 'Grit', unit: null, points: [{x: 0, y: 8.25}]});
   });
 
@@ -606,6 +622,7 @@ describe('Assistant visual projection', () => {
         missingSampleCount: 0,
       },
     });
+
     const source = createAssistantVisualSource(
       'get_activity_chart_data',
       output,
@@ -620,6 +637,7 @@ describe('Assistant visual projection', () => {
       },
       map: { sourceId: 'source_3' },
     });
+
     expect(visuals.map(visual => visual.kind)).toEqual(['chart', 'map']);
     expect(visuals[0]).toMatchObject({
       xAxis: {

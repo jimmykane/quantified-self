@@ -91,25 +91,31 @@ export abstract class UploadAbstractDirective implements OnInit {
       const snackBarRef = this.snackBar.open('This feature is available for Pro users.', 'UPGRADE', {
         duration: 5000,
       });
+
       snackBarRef.onAction().subscribe(() => {
         this.router.navigate(['/settings']);
       });
+
       return;
     }
 
     const rawFiles = [...(event.target.files || event.dataTransfer.files)];
+
     if (!rawFiles.length) return;
+
     // Size checks are handled in app.event.service.ts (after compression for text files)
     const filesToProcess = rawFiles.map(file => {
       const name = file.name;
       let extension = name.split('.').pop().toLowerCase();
       let filename = name.split('.').shift();
+
       if (extension === 'gz') {
         const parts = name.split('.');
         parts.pop(); // remove gz
         extension = parts.pop().toLowerCase();
         filename = parts.join('.');
       }
+
       const jobId = this.processingService.addJob('upload', `Uploading ${name}...`);
 
       return {
@@ -126,6 +132,7 @@ export abstract class UploadAbstractDirective implements OnInit {
       this.isUploading = false;
       // Clear the target
       event.target.value = '';
+
       return;
     }
 
@@ -133,17 +140,21 @@ export abstract class UploadAbstractDirective implements OnInit {
     if (!selectionAlreadyAcknowledged && filesToProcess.length > 0) {
       this.hapticsService.selection();
     }
+
     this.isUploading = true;
     let successfulUploads = 0;
     let failedUploads = 0;
     let duplicateUploads = 0;
     let userActionHandledFailures = 0;
+
     try {
       for (const fileItem of filesToProcess) {
         this.processingService.updateJob(fileItem.jobId, { status: 'processing', progress: 0 });
+
         try {
           const result = await this.processAndUploadFile(fileItem);
           this.processingService.completeJob(fileItem.jobId);
+
           // Check if result indicates a duplicate
           if (result && typeof result === 'object' && result.duplicate) {
             duplicateUploads++;
@@ -156,6 +167,7 @@ export abstract class UploadAbstractDirective implements OnInit {
           } else if (shouldReportUploadError(error)) {
             this.logger.error(error);
           }
+
           const errorMessage = error instanceof Error ? error.message : 'Upload failed';
           this.processingService.failJob(fileItem.jobId, errorMessage);
           failedUploads++;
@@ -166,6 +178,7 @@ export abstract class UploadAbstractDirective implements OnInit {
     }
 
     let message = '';
+
     if (filesToProcess.length === 1) {
       if (duplicateUploads === 1) {
         message = this.getDuplicateUploadMessage();
@@ -176,22 +189,28 @@ export abstract class UploadAbstractDirective implements OnInit {
       }
     } else {
       const parts = [];
+
       if (successfulUploads > 0) parts.push(`${successfulUploads} successful`);
+
       if (duplicateUploads > 0) parts.push(`${duplicateUploads} already exist`);
+
       if (failedUploads > 0) parts.push(`${failedUploads} failed`);
       message = `Processed ${filesToProcess.length} files: ${parts.join(', ')}`;
     }
+
     if (failedUploads === 0 || failedUploads !== userActionHandledFailures) {
       this.snackBar.open(message, 'OK', {
         duration: 5000,
       });
     }
+
     const summary = {
       totalFiles: filesToProcess.length,
       successfulUploads,
       duplicateUploads,
       failedUploads,
     };
+
     this.triggerUploadBatchHaptic(summary);
     this.onUploadBatchFinished(summary);
 
@@ -203,6 +222,7 @@ export abstract class UploadAbstractDirective implements OnInit {
       // Use DataTransfer interface to remove the drag data
       event.dataTransfer.clearData();
     }
+
     // Clear the target
     event.target.value = '';
   }
@@ -214,11 +234,13 @@ export abstract class UploadAbstractDirective implements OnInit {
       } else {
         this.hapticsService.error();
       }
+
       return;
     }
 
     if (summary.duplicateUploads > 0) {
       this.hapticsService.warning();
+
       return;
     }
 

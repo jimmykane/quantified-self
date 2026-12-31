@@ -30,6 +30,7 @@ import { of, Subject } from 'rxjs';
 import { ConfirmationDialogComponent } from '../confirmation-dialog/confirmation-dialog.component';
 import { CalendarDayDetailsNavigationService } from '../../services/calendar-day-details-navigation.service';
 import { AppHapticsService } from '../../services/app.haptics.service';
+import { requireTestElement } from '../../test-support/dom-elements';
 
 vi.mock('app/firebase/analytics', () => ({
     Analytics: class { },
@@ -93,10 +94,15 @@ describe('EventActionsComponent', () => {
             downloadNamedFile: vi.fn(),
             toDate: vi.fn((rawDate: any) => {
                 if (!rawDate) return null;
+
                 if (rawDate instanceof Date) return rawDate;
+
                 if (rawDate.toDate && typeof rawDate.toDate === 'function') return rawDate.toDate();
+
                 if (typeof rawDate === 'number') return new Date(rawDate);
+
                 if (typeof rawDate === 'string') return new Date(rawDate);
+
                 return null;
             }),
             resolveOriginalSourceFileName: vi.fn((file: { originalFilename?: string; path?: string }, fallbackExtension = 'fit') => (
@@ -108,21 +114,27 @@ describe('EventActionsComponent', () => {
             generateDateBasedFilename: vi.fn((date, extension, _index, _totalFiles, fallbackId) => {
                 const dateStr = date ? date.toISOString().split('T')[0] : null;
                 const baseStr = dateStr || fallbackId || 'activity';
+
                 return `${baseStr}.${extension}`;
             }),
             generateDateRangeZipFilename: vi.fn((minDate, _maxDate, suffix = 'originals') => {
                 const dateStr = minDate ? minDate.toISOString().split('T')[0] : 'unknown';
+
                 return `${dateStr}_${suffix}.zip`;
             }),
             getExtensionFromPath: vi.fn((path: string) => {
                 const parts = path.split('.');
+
                 if (parts.length <= 1) {
                     return 'fit';
                 }
+
                 let extension = parts[parts.length - 1].toLowerCase();
+
                 if (extension === 'gz' && parts.length > 2) {
                     extension = parts[parts.length - 2].toLowerCase();
                 }
+
                 return extension;
             })
         };
@@ -230,7 +242,7 @@ describe('EventActionsComponent', () => {
             const closed = new Subject<boolean>();
             mockDialog.open.mockReturnValueOnce({ afterClosed: () => closed });
             const work = component[action]();
-            component.event = { ...component.event, getID: () => 'other-event' } as any;
+            component.event = { ...component.event, getID: () => 'other-event' };
             closed.next(true);
             await work;
             expect(mockEventService.getEventAndActivitiesOnce).not.toHaveBeenCalled();
@@ -247,8 +259,10 @@ describe('EventActionsComponent', () => {
             component.event.originalFile = { path: 'source.fit' } as any;
             mockEventService.getEventAndActivitiesOnce.mockImplementation(() => { throw new Error('Cannot restore malformed source'); });
             await component[action]();
+
             const reprocess = action === 'reGenerateStatistics' ? mockEventReprocessService.regenerateEventStatistics
                 : mockEventReprocessService.reimportEventFromOriginalFiles;
+
             expect(reprocess).toHaveBeenCalledWith(component.user, component.event, expect.any(Object));
             expect(mockEventService.getEventAndActivitiesOnce).not.toHaveBeenCalled();
             expect(mockProcessingService.completeJob).toHaveBeenCalled();
@@ -263,16 +277,20 @@ describe('EventActionsComponent', () => {
             (component.event as any).originalFile = { path: 'source.fit' };
             let ready!: () => void;
             const preparation = new Promise<void>(resolve => { ready = resolve; });
+
             const reprocess = action === 'reGenerateStatistics' ? mockEventReprocessService.regenerateEventStatistics
                 : mockEventReprocessService.reimportEventFromOriginalFiles;
+
             const dispatch = vi.fn();
             reprocess.mockImplementation(async (_owner, _event, options) => {
                 await preparation;
+
                 if (!options.canExecute()) throw new ReprocessError('CANCELLED', 'Operation cancelled');
                 dispatch();
             });
             const work = component[action]();
             await vi.waitFor(() => expect(reprocess).toHaveBeenCalledOnce());
+
             if (changed === 'owner') component.user = { uid: 'new-owner' } as any;
             else (TestBed.inject(Auth) as unknown as { currentUser: { uid: string } }).currentUser = { uid: 'new-account' };
             ready();
@@ -287,8 +305,10 @@ describe('EventActionsComponent', () => {
     it.each(['reGenerateStatistics', 'reImportActivityFromFile'] as const)(
         'reports %s as saved when only the refreshed read fails', async action => {
             (component.event as any).originalFile = { path: 'source.fit' };
+
             const reprocess = action === 'reGenerateStatistics' ? mockEventReprocessService.regenerateEventStatistics
                 : mockEventReprocessService.reimportEventFromOriginalFiles;
+
             const message = 'Activity was reprocessed, but its updated data could not be loaded. Refresh the page.';
             reprocess.mockRejectedValueOnce(new ReprocessError('PERSIST_FAILED', message));
             await component[action]();
@@ -336,8 +356,10 @@ describe('EventActionsComponent', () => {
             const selector = action === 'reGenerateStatistics' ? '.regenerate-stat-item' : '.reimport-stat-item';
             const button = document.getElementById(trigger.menu!.panelId)!.querySelector<HTMLButtonElement>(selector)!;
             let fail!: (reason: Error) => void;
+
             const reprocess = action === 'reGenerateStatistics' ? mockEventReprocessService.regenerateEventStatistics
                 : mockEventReprocessService.reimportEventFromOriginalFiles;
+
             reprocess.mockReturnValueOnce(new Promise((_resolve, reject) => { fail = reject; }));
 
             const work = component[action]();
@@ -398,7 +420,7 @@ describe('EventActionsComponent', () => {
         mockEventService.getEventAsGPXBloB.mockReturnValue(new Promise<Blob>(resolve => finish = resolve));
         const work = component.downloadGPX();
         await vi.waitFor(() => expect(mockEventService.getEventAsGPXBloB).toHaveBeenCalledOnce());
-        component.event = { ...component.event, getID: () => 'other-event' } as any;
+        component.event = { ...component.event, getID: () => 'other-event' };
         finish(new Blob());
         await work;
         expect(mockFileService.downloadFile).not.toHaveBeenCalled();
@@ -441,7 +463,9 @@ describe('EventActionsComponent', () => {
 
     it.each(['shared', 'benchmark', 'processing'])('does not open ascent editing for %s recordings', async kind => {
         component.user = { uid: kind === 'shared' ? 'other-user' : 'test-user' } as any;
+
         if (kind === 'benchmark') (component.event as any).mergeType = 'benchmark';
+
         if (kind === 'processing') component.isReprocessing = true;
         await component.editAscent();
         expect(mockDialog.open).not.toHaveBeenCalled();
@@ -591,19 +615,24 @@ describe('EventActionsComponent', () => {
         { action: 'stopSharingEvent' as const, enabled: false, privacy: 'private' as const },
     ])('shows a visible loader and blocks repeated actions during $action', async ({ action, enabled, privacy }) => {
         let resolveSharing!: (response: SetEventSharingResponse) => void;
+
         const pendingSharing = new Promise<SetEventSharingResponse>(resolve => {
             resolveSharing = resolve;
         });
+
         let notifySharingStarted!: () => void;
         const sharingStarted = new Promise<void>(resolve => { notifySharingStarted = resolve; });
         mockEventSharingService.setEventSharing.mockImplementationOnce(() => {
             notifySharingStarted();
+
             return pendingSharing;
         });
+
         if (!enabled) {
             component.event.privacy = Privacy.Public;
         }
-        const trigger = fixture.nativeElement.querySelector('button') as HTMLButtonElement;
+
+        const trigger = requireTestElement(fixture.nativeElement.querySelector('button'), HTMLButtonElement);
         expect(trigger.disabled).toBe(false);
         expect(trigger.querySelector('mat-spinner')).toBeNull();
 
@@ -646,7 +675,7 @@ describe('EventActionsComponent', () => {
         await component.shareEventLink();
         fixture.detectChanges();
 
-        const trigger = fixture.nativeElement.querySelector('button') as HTMLButtonElement;
+        const trigger = requireTestElement(fixture.nativeElement.querySelector('button'), HTMLButtonElement);
         expect(component.isSharing).toBe(false);
         expect(trigger.disabled).toBe(false);
         expect(trigger.querySelector('mat-spinner')).toBeNull();

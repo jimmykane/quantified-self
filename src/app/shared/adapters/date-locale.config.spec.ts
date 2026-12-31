@@ -24,6 +24,7 @@ describe('date-locale.config', () => {
             } else {
                 Reflect.deleteProperty(globalThis, 'navigator');
             }
+
             vi.restoreAllMocks();
         });
 

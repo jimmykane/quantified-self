@@ -43,12 +43,14 @@ describe('BenchmarkBottomSheetComponent', () => {
     let snackBarMock: { open: ReturnType<typeof vi.fn> };
     let dialogMock: { open: ReturnType<typeof vi.fn> };
     let onEventTagsSavedMock: ReturnType<typeof vi.fn>;
+
     let benchmarkReviewServiceMock: {
         normalizeTags: ReturnType<typeof vi.fn>;
         getEventTags: ReturnType<typeof vi.fn>;
         copySummary: ReturnType<typeof vi.fn>;
         saveEventTags: ReturnType<typeof vi.fn>;
     };
+
     let originalMatchMedia: typeof window.matchMedia | undefined;
 
     const mockResult: BenchmarkResult = {
@@ -192,6 +194,7 @@ describe('BenchmarkBottomSheetComponent', () => {
         const afterClosed$ = new Subject<string[] | null>();
         dialogMock.open.mockImplementationOnce((_component, config) => {
             dialogData = config.data;
+
             return { afterClosed: () => afterClosed$ };
         });
 
@@ -222,9 +225,9 @@ describe('BenchmarkBottomSheetComponent', () => {
         component.data.brandText = '  My Brand  ';
         component.shareFrame = {
             nativeElement: document.createElement('div'),
-        } as any;
+        };
 
-        await (component as any).buildSharePayload();
+        await component['buildSharePayload']();
 
         expect(shareServiceMock.shareBenchmarkAsImage).toHaveBeenCalledWith(
             expect.any(HTMLElement),
@@ -241,9 +244,9 @@ describe('BenchmarkBottomSheetComponent', () => {
         component.data.brandText = '   ';
         component.shareFrame = {
             nativeElement: document.createElement('div'),
-        } as any;
+        };
 
-        await (component as any).buildSharePayload();
+        await component['buildSharePayload']();
 
         expect(shareServiceMock.shareBenchmarkAsImage).toHaveBeenCalledWith(
             expect.any(HTMLElement),

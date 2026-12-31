@@ -46,6 +46,7 @@ export class EventDetailsSummaryBottomSheetComponent {
   }
   setRating(kind: 'feeling' | 'rpe', value: number): void {
     const state = kind === 'rpe' ? this.rpe : this.feeling;
+
     if (this.busy() || value === state()) return;
     state.set(value); this.haptics.selection();
   }
@@ -58,13 +59,18 @@ export class EventDetailsSummaryBottomSheetComponent {
     const generation = this.generation;
     const current = () => !this.destroyRef.destroyed && generation === this.generation;
     this.busy.set(true); this.error.set(''); this.ref.disableClose = true;
+
     try {
       await this.service.saveEventDetails(this.data.user.uid, this.data.event.getID(), changes);
 
       if (!current()) return;
+
       if (changes.name) this.data.event.name = changes.name.after;
+
       if (changes.description) this.data.event.description = changes.description.after;
+
       if (changes.feeling) this.data.event.addStat(new DataFeeling(changes.feeling.after));
+
       if (changes.rpe) this.data.event.addStat(new DataRPE(changes.rpe.after));
       this.haptics.success(); this.snackBar.open('Event details saved', undefined, { duration: 2000 }); this.ref.dismiss(true);
     } catch (error) {

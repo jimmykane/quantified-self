@@ -42,6 +42,7 @@ describe('ChartsFormComponent', () => {
     subscribeToViewportResize: ReturnType<typeof vi.fn>;
     attachMobileSeriesTapFeedback: ReturnType<typeof vi.fn>;
   };
+
   const waitForChartStabilization = async (): Promise<void> => {
     await fixture.whenStable();
     await new Promise<void>((resolve) => setTimeout(resolve, 0));
@@ -78,6 +79,7 @@ describe('ChartsFormComponent', () => {
     Array.from({ length: count }, (_, index) => {
       const ctl = 10 + index * 0.15;
       const atl = 11 + index * 0.1;
+
       return {
         time: Date.UTC(2024, 0, index + 1),
         trainingStressScore: index % 5 === 0 ? 40 : 0,
@@ -113,7 +115,7 @@ describe('ChartsFormComponent', () => {
     globalThis.requestAnimationFrame = vi.fn((callback: FrameRequestCallback) => {
       callback(0);
       return 1;
-    }) as unknown as typeof requestAnimationFrame;
+    });
     globalThis.cancelAnimationFrame = vi.fn();
 
     mockChart = {
@@ -153,21 +155,25 @@ describe('ChartsFormComponent', () => {
   afterEach(() => {
     dateNowSpy?.mockRestore();
     dateNowSpy = null;
+
     if (originalResizeObserver) {
       globalThis.ResizeObserver = originalResizeObserver;
     } else {
-      delete (globalThis as { ResizeObserver?: typeof ResizeObserver }).ResizeObserver;
+      delete (globalThis).ResizeObserver;
     }
+
     if (originalRequestAnimationFrame) {
       globalThis.requestAnimationFrame = originalRequestAnimationFrame;
     } else {
-      delete (globalThis as { requestAnimationFrame?: typeof requestAnimationFrame }).requestAnimationFrame;
+      delete (globalThis).requestAnimationFrame;
     }
+
     if (originalCancelAnimationFrame) {
       globalThis.cancelAnimationFrame = originalCancelAnimationFrame;
     } else {
-      delete (globalThis as { cancelAnimationFrame?: typeof cancelAnimationFrame }).cancelAnimationFrame;
+      delete (globalThis).cancelAnimationFrame;
     }
+
     document.body.classList.remove('dark-theme');
   });
 
@@ -175,6 +181,7 @@ describe('ChartsFormComponent', () => {
     const call = [...mockLoader.setOption.mock.calls]
       .reverse()
       .find(([, option]) => Array.isArray((option as Record<string, unknown>)?.series));
+
     return (call?.[1] || {}) as Record<string, any>;
   };
 
@@ -182,6 +189,7 @@ describe('ChartsFormComponent', () => {
     const frames: FrameRequestCallback[] = [];
     globalThis.requestAnimationFrame = vi.fn((callback: FrameRequestCallback) => {
       frames.push(callback);
+
       return frames.length;
     });
     const flushFrames = () => { while (frames.length) frames.shift()!(0); };
@@ -287,6 +295,7 @@ describe('ChartsFormComponent', () => {
     const labels = Array.from(
       fixture.nativeElement.querySelectorAll('.form-stat-label')
     ).map((element: Element) => element.textContent?.trim());
+
     expect(labels).toEqual([
       'Current CTL',
       'Current ATL',
@@ -325,7 +334,7 @@ describe('ChartsFormComponent', () => {
   });
 
   it('should show updating no-data messaging while form derived metrics are pending', async () => {
-    component.formStatus = 'stale' as any;
+    component.formStatus = 'stale';
     component.data = [];
 
     fixture.detectChanges();
@@ -458,6 +467,7 @@ describe('ChartsFormComponent', () => {
   it.each(['w', 'm'] as const)('scales both %s-view panes to the visible period rather than older extremes', async timelineWindow => {
     const history = buildLongRangePoints(1200).map((point, index) => index < 40
       ? { ...point, ctl: 1000, atl: 2000, formSameDay: -1000 } : point);
+
     component.data = history;
     component.timelineWindow = timelineWindow;
     fixture.detectChanges();
@@ -509,11 +519,13 @@ describe('ChartsFormComponent', () => {
       null,
       { contentSize: [320, 150], viewSize: [360, 400] },
     );
+
     expect(position).toEqual([20, 8]);
   });
 
   it('should enable draggable x-axis tooltip handle on mobile viewport', async () => {
     const originalMatchMedia = window.matchMedia;
+
     const matchMediaSpy = vi.fn().mockImplementation(() => ({
       matches: true,
       media: '',
@@ -524,7 +536,8 @@ describe('ChartsFormComponent', () => {
       removeEventListener: vi.fn(),
       dispatchEvent: vi.fn(),
     }));
-    window.matchMedia = matchMediaSpy as unknown as typeof window.matchMedia;
+
+    window.matchMedia = matchMediaSpy;
 
     try {
       fixture.detectChanges();

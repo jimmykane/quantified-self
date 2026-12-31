@@ -11,6 +11,7 @@ import { AppNotificationPreferencesService } from '../../services/app.notificati
 import { AppPushService } from '../../services/app.push.service';
 import { AppHapticsService } from '../../services/app.haptics.service';
 import { AppNotificationDevicesService, type NotificationDevice } from '../../services/app.notification-devices.service';
+
 function createPushMock() {
   return {
     state: signal('disabled'),
@@ -31,19 +32,24 @@ function createPushMock() {
 const push = createPushMock();
 const androidPush = createPushMock();
 const categoryEnabled = signal(true);
+
 const preferences = { status: signal('ready'), saving: signal<string | null>(null), message: signal(''), canEdit: signal(true), reloadRequired: signal(false),
   categories: computed(() => NOTIFICATION_CATEGORIES.map(category => ({ ...category, enabled: categoryEnabled() }))),
   isEnabled: () => categoryEnabled(), setEnabled: vi.fn(), reload: vi.fn() };
+
 const haptics = { selection: vi.fn(), success: vi.fn(), error: vi.fn() };
+
 const device: NotificationDevice & { current: boolean } = { id: '00000000-0000-4000-8000-000000000001', generation: 'generation', origin: 'https://quantified-self.io',
   label: 'Chrome on macOS', site: 'Production', registeredAt: new Date(1000), current: true };
 
 const devices = { androidLimitReached: signal(false), devices: signal([device]), status: signal('ready'), saving: signal<string | null>(null), message: signal(''),
   canManage: signal(true), canReload: signal(true), hasMore: signal(false), loadingMore: signal(false),
   reload: vi.fn(), loadMore: vi.fn(), disable: vi.fn() };
+
 beforeEach(() => {
   vi.clearAllMocks(); categoryEnabled.set(true); preferences.status.set('ready'); preferences.saving.set(null);
   preferences.message.set(''); preferences.canEdit.set(true); preferences.reloadRequired.set(false); preferences.setEnabled.mockResolvedValue(true);
+
   for (const service of [push, androidPush]) {
     service.state.set('disabled');
     service.operation.set(null);
@@ -69,6 +75,7 @@ beforeEach(() => {
     { provide: AppHapticsService, useValue: haptics },
   ] }).overrideComponent(PushNotificationSettingsComponent, { set: { providers: [{ provide: AppNotificationDevicesService, useValue: devices }] } });
 });
+
 describe('notification Settings', () => {
   it('renders real controls and stays silent on initialization', () => {
     const fixture = TestBed.createComponent(PushNotificationSettingsComponent); fixture.detectChanges();
@@ -95,6 +102,7 @@ describe('notification Settings', () => {
       service.canEnable.set(true);
       service.canDisable.set(false);
       service.canTest.set(false);
+
       return true;
     });
 
@@ -205,7 +213,7 @@ describe('notification Settings', () => {
     const fixture = TestBed.createComponent(PushNotificationSettingsComponent);
     fixture.detectChanges();
 
-    const buttons = [...fixture.nativeElement.querySelectorAll('.notification-actions button')] as HTMLButtonElement[];
+    const buttons = [...fixture.nativeElement.querySelectorAll('.notification-actions button')];
     const rows = fixture.nativeElement.querySelectorAll('.notification-device-row');
 
     expect(fixture.nativeElement.querySelectorAll('app-notification-device-controls [role="status"]')).toHaveLength(1);
@@ -288,7 +296,7 @@ describe('notification Settings', () => {
     const fixture = TestBed.createComponent(PushNotificationSettingsComponent);
     fixture.detectChanges();
 
-    const buttons = [...fixture.nativeElement.querySelectorAll('.notification-actions button')] as HTMLButtonElement[];
+    const buttons = [...fixture.nativeElement.querySelectorAll('.notification-actions button')];
     buttons.find(button => button.textContent.trim() === 'Retry')!.click();
     await fixture.whenStable();
     expect(push.refreshRegistration).toHaveBeenCalledOnce();
@@ -310,7 +318,7 @@ describe('notification Settings', () => {
     const fixture = TestBed.createComponent(PushNotificationSettingsComponent);
     fixture.detectChanges();
 
-    const buttons = [...fixture.nativeElement.querySelectorAll('.notification-actions button')] as HTMLButtonElement[];
+    const buttons = [...fixture.nativeElement.querySelectorAll('.notification-actions button')];
     const enable = buttons.find(button => button.textContent.includes('Enable on this device'));
     const disable = buttons.find(button => button.textContent.includes('Disable on this device'));
     expect(enable?.disabled).toBe(false);
@@ -453,7 +461,7 @@ describe('notification Settings', () => {
   it('renders site and current-browser labels with accessible individual controls', () => {
     const fixture = TestBed.createComponent(PushNotificationSettingsComponent);
     devices.devices.set([device, { ...device, id: 'beta-id', site: 'Beta', current: false }]); fixture.detectChanges();
-    const rows = [...fixture.nativeElement.querySelectorAll('.notification-device-row')] as HTMLElement[];
+    const rows = [...fixture.nativeElement.querySelectorAll('.notification-device-row')];
     expect(rows).toHaveLength(2); expect(rows[0].textContent).toContain('Production · This browser');
     expect(rows[1].textContent).toContain('Beta'); expect(rows[1].textContent).not.toContain('This browser');
     expect(rows[0].querySelector('button')?.getAttribute('aria-label')).toContain('Chrome on macOS on Production');

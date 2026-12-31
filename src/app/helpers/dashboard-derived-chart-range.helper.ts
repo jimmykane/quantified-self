@@ -26,6 +26,7 @@ const VALID_DERIVED_CHART_RANGES = new Set<DashboardDerivedChartRange>(
 
 export function normalizeDashboardDerivedChartRange(value: unknown): DashboardDerivedChartRange {
   const stringValue = `${value || ''}`;
+
   return VALID_DERIVED_CHART_RANGES.has(stringValue as DashboardDerivedChartRange)
     ? stringValue as DashboardDerivedChartRange
     : DASHBOARD_DERIVED_CHART_DEFAULT_RANGE;
@@ -42,13 +43,16 @@ export function filterDashboardDerivedWeeklyRange<T extends { weekStartMs: numbe
   const sortedItems = [...(items || [])]
     .filter(item => Number.isFinite(item?.weekStartMs))
     .sort((left, right) => left.weekStartMs - right.weekStartMs);
+
   const normalizedRange = normalizeDashboardDerivedChartRange(range);
   const weeks = dashboardDerivedChartRangeWeeks(normalizedRange);
+
   if (weeks === null || sortedItems.length === 0) {
     return sortedItems;
   }
 
   const latestWeekStartMs = sortedItems[sortedItems.length - 1].weekStartMs;
   const earliestWeekStartMs = latestWeekStartMs - ((weeks - 1) * WEEK_MS);
+
   return sortedItems.filter(item => item.weekStartMs >= earliestWeekStartMs && item.weekStartMs <= latestWeekStartMs);
 }

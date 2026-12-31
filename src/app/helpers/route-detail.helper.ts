@@ -87,11 +87,13 @@ export function buildRouteSegmentDetailViews(
   unitSettings: UserUnitSettingsInterface | null,
 ): RouteSegmentDetailView[] {
   const storedSegments = Array.isArray(routeDocument.routes) ? routeDocument.routes : [];
+
   return (routeFile.getRoutes?.() || []).map((route, index) => {
     const storedSegment = resolveStoredSegment(route, index, storedSegments);
     const segmentID = route.getID?.() || storedSegment?.id || `segment-${index + 1}`;
     const label = route.name || storedSegment?.name || `Segment ${index + 1}`;
     const activityType = `${route.activityType || storedSegment?.activityType || ''}`.trim() || 'Route';
+
     return {
       id: segmentID,
       routeIndex: index,
@@ -159,6 +161,7 @@ export function buildRouteWaypointDetailViews(
       const presentation = resolveRouteWaypointPresentation(waypoint);
       const sourceTypeLabel = toRouteWaypointSourceLabel(waypoint.type);
       const sourceSymbolLabel = toRouteWaypointSourceLabel(waypoint.symbol);
+
       return {
         id: `waypoint-${index}`,
         name: getWaypointName(waypoint, index),
@@ -169,10 +172,10 @@ export function buildRouteWaypointDetailViews(
         isRouteShapingPoint: presentation.isRouteShapingPoint,
         isRouteTurnInstruction: presentation.isRouteTurnInstruction,
         distanceLabel: Number.isFinite(waypoint.distance)
-          ? formatRouteMetricValue(DataDistance.type, waypoint.distance as number, unitSettings)
+          ? formatRouteMetricValue(DataDistance.type, waypoint.distance, unitSettings)
           : null,
-        routeIndex: Number.isFinite(waypoint.routeIndex) ? waypoint.routeIndex as number : null,
-        routePointIndex: Number.isFinite(waypoint.routePointIndex) ? waypoint.routePointIndex as number : null,
+        routeIndex: Number.isFinite(waypoint.routeIndex) ? waypoint.routeIndex : null,
+        routePointIndex: Number.isFinite(waypoint.routePointIndex) ? waypoint.routePointIndex : null,
         latitudeDegrees: waypoint.latitudeDegrees,
         longitudeDegrees: waypoint.longitudeDegrees,
       };
@@ -184,11 +187,13 @@ export function filterRouteWaypointsForSegments(
   segments: RouteSegmentDetailView[],
 ): RouteWaypointDetailView[] {
   const selectedSegments = Array.isArray(segments) ? segments : [];
+
   if (selectedSegments.length === 0) {
     return [];
   }
 
   const selectedRouteIndexes = new Set(selectedSegments.map(segment => segment.routeIndex));
+
   return (Array.isArray(waypoints) ? waypoints : [])
     .filter(waypoint => Number.isFinite(waypoint.latitudeDegrees) && Number.isFinite(waypoint.longitudeDegrees))
     .filter(waypoint => waypoint.routeIndex === null || selectedRouteIndexes.has(waypoint.routeIndex));
@@ -213,6 +218,7 @@ export function getRouteWaypointDisplayColor(
   segments: RouteSegmentDetailView[],
 ): string {
   const segment = resolveWaypointSegment(waypoint, segments);
+
   if (segment?.color) {
     return segment.color;
   }
@@ -225,9 +231,11 @@ export function getRouteWaypointSegmentLabel(
   segments: RouteSegmentDetailView[],
 ): string {
   const segment = resolveWaypointSegment(waypoint, segments);
+
   if (segment?.label) {
     return segment.label;
   }
+
   return waypoint.routeIndex === null ? 'Global' : 'Unmatched';
 }
 
@@ -235,6 +243,7 @@ export function getRoutePositions(route: RouteInterface): Array<{ latitudeDegree
   const positionData = route.getSquashedPositionData?.()
     || route.getPositionData?.()?.filter((position): position is { latitudeDegrees: number; longitudeDegrees: number } => !!position)
     || [];
+
   const pointData = positionData.length > 0
     ? positionData
     : (route.getPointData?.() || []);
@@ -272,17 +281,20 @@ export function readStoredRouteSegmentStat(
   dataType: string,
 ): number | null {
   const stats = storedSegment?.stats;
+
   if (!stats || typeof stats !== 'object') {
     return null;
   }
 
   const aliases = ROUTE_STAT_ALIASES[dataType] || [dataType];
+
   for (const alias of aliases) {
     if (!Object.prototype.hasOwnProperty.call(stats, alias)) {
       continue;
     }
 
     const value = readRouteStatValue(stats[alias]);
+
     if (value !== null) {
       return value;
     }
@@ -296,17 +308,20 @@ export function readStoredRouteDocumentStat(
   dataType: string,
 ): number | null {
   const stats = routeDocument?.stats;
+
   if (!stats || typeof stats !== 'object') {
     return null;
   }
 
   const aliases = ROUTE_STAT_ALIASES[dataType] || [dataType];
+
   for (const alias of aliases) {
     if (!Object.prototype.hasOwnProperty.call(stats, alias)) {
       continue;
     }
 
     const value = readRouteStatValue(stats[alias]);
+
     if (value !== null) {
       return value;
     }
@@ -336,6 +351,7 @@ function resolveStoredSegment(
   storedSegments: FirestoreRouteSegmentJSON[],
 ): FirestoreRouteSegmentJSON | null {
   const routeID = route.getID?.();
+
   return (routeID ? storedSegments.find(segment => segment.id === routeID) : null)
     || storedSegments[index]
     || null;
@@ -349,6 +365,7 @@ function getRoutePointCount(
 
 function readRouteStatValue(value: unknown): number | null {
   const directValue = toFiniteNumber(value);
+
   if (directValue !== null) {
     return directValue;
   }
@@ -358,6 +375,7 @@ function readRouteStatValue(value: unknown): number | null {
   }
 
   const statObject = value as Record<string, unknown>;
+
   return toFiniteNumber(statObject.value)
     ?? toFiniteNumber(statObject.rawValue)
     ?? toFiniteNumber(statObject._value);
@@ -367,14 +385,19 @@ function toFiniteNumber(value: unknown): number | null {
   if (typeof value === 'number') {
     return Number.isFinite(value) ? value : null;
   }
+
   if (typeof value === 'string') {
     const normalizedValue = value.trim();
+
     if (!normalizedValue) {
       return null;
     }
+
     const numericValue = Number(normalizedValue);
+
     return Number.isFinite(numericValue) ? numericValue : null;
   }
+
   return null;
 }
 

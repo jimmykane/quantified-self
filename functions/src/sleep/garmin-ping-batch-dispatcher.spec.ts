@@ -89,7 +89,7 @@ describe('Garmin Ping batch Firestore dispatcher', () => {
         currentItem = afterItem) {
         const ref = {
             get: vi.fn().mockResolvedValue({ exists: !!currentItem, data: () => currentItem }),
-        } as unknown as admin.firestore.DocumentReference;
+        };
 
         const event = {
             data: {

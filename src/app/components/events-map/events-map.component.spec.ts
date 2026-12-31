@@ -13,7 +13,6 @@ import {
   DataLatitudeDegrees,
   DataLongitudeDegrees,
   DataPaceAvg,
-  DataPositionInterface,
   DataStartPosition,
   EventInterface,
   User,
@@ -75,7 +74,7 @@ describe('EventsMapComponent', () => {
   const createEvent = (eventId: string, latitudeDegrees = 40.64, longitudeDegrees = 22.94): EventInterface => {
     const startPosition = {
       getValue: () => ({ latitudeDegrees, longitudeDegrees }),
-    } as DataStartPosition;
+    };
 
     const event = {
       getID: () => eventId,
@@ -104,6 +103,7 @@ describe('EventsMapComponent', () => {
         if (typeof layerOrHandler === 'function') {
           mapEventHandlers[event] = mapEventHandlers[event] || [];
           mapEventHandlers[event].push(layerOrHandler);
+
           return;
         }
 
@@ -114,6 +114,7 @@ describe('EventsMapComponent', () => {
       off: vi.fn((event: string, layerOrHandler: any, maybeHandler?: any) => {
         if (typeof layerOrHandler === 'function') {
           mapEventHandlers[event] = (mapEventHandlers[event] || []).filter((handler) => handler !== layerOrHandler);
+
           return;
         }
 
@@ -308,10 +309,11 @@ describe('EventsMapComponent', () => {
   });
 
   it('normalizes lowercase event activity type before resolving marker color', async () => {
-    const cyclingEvent = {
+    const cyclingEvent: EventInterface = {
       ...createEvent('event-lower'),
       getActivityTypesAsArray: () => ['cycling'],
-    } as EventInterface;
+    };
+
     component.events = [cyclingEvent];
 
     mockColorService.getColorForActivityTypeByActivityTypeGroup = vi.fn().mockImplementation((activityType: ActivityTypes) => {
@@ -350,16 +352,19 @@ describe('EventsMapComponent', () => {
 
   it('hydrates selected event and renders selected track polylines on click', async () => {
     const clickedEvent = component.events[0];
+
     const populatedActivity = {
       getSquashedPositionData: vi.fn().mockReturnValue([
         { latitudeDegrees: 40.64, longitudeDegrees: 22.94 },
         { latitudeDegrees: 40.66, longitudeDegrees: 22.96 },
-      ] as DataPositionInterface[]),
+      ]),
     };
+
     const populatedEvent = {
       ...clickedEvent,
       getActivities: () => [populatedActivity],
-    } as EventInterface;
+    };
+
     mockEventService.getEventActivitiesAndSomeStreams.mockReturnValue(of(populatedEvent));
 
     await initMap();
@@ -383,6 +388,7 @@ describe('EventsMapComponent', () => {
 
   it('does not render selected tracks when hydration returns no position streams', async () => {
     const clickedEvent = component.events[0];
+
     const populatedEvent = {
       ...clickedEvent,
       getActivities: () => [
@@ -390,7 +396,8 @@ describe('EventsMapComponent', () => {
           getSquashedPositionData: () => [],
         },
       ],
-    } as EventInterface;
+    };
+
     mockEventService.getEventActivitiesAndSomeStreams.mockReturnValue(of(populatedEvent));
 
     await initMap();
@@ -409,6 +416,7 @@ describe('EventsMapComponent', () => {
 
   it('reclicking same selected marker refits bounds without re-hydration', async () => {
     const clickedEvent = component.events[0];
+
     const populatedEvent = {
       ...clickedEvent,
       getActivities: () => [
@@ -419,7 +427,8 @@ describe('EventsMapComponent', () => {
           ],
         },
       ],
-    } as EventInterface;
+    };
+
     mockEventService.getEventActivitiesAndSomeStreams.mockReturnValue(of(populatedEvent));
 
     await initMap();
@@ -452,6 +461,7 @@ describe('EventsMapComponent', () => {
       if (eventId === 'event-1') {
         return firstHydration$.asObservable();
       }
+
       return secondHydration$.asObservable();
     });
 
@@ -728,13 +738,14 @@ describe('EventsMapComponent', () => {
 
   it('should use mytracks-like popup metric slots without activities count', () => {
     const event = createEvent('event-1');
-    (event as any).getActivities = () => [];
+    event.getActivities = () => [];
     (event as any).getDuration = () => ({ getType: () => DataDuration.type, getDisplayValue: () => '42:10', getDisplayUnit: () => '' });
     (event as any).getDistance = () => ({ getType: () => DataDistance.type, getDisplayValue: () => '10.0', getDisplayUnit: () => 'km' });
     (event as any).getStat = (type: string) => {
       if (type === DataPaceAvg.type) {
         return { getType: () => type, getDisplayValue: () => '4:13', getDisplayUnit: () => 'min/km' };
       }
+
       return null;
     };
 

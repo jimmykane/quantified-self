@@ -94,9 +94,11 @@ function series(overrides: Partial<HealthWorkspaceSeries> = {}): HealthWorkspace
 describe('Health metric chart helpers', () => {
   it('opts into daily before/after phases with explicit null gaps, without changing ordinary charts', () => {
     const window = noteComparisonWindow({ startDate: '2026-09-30', timeZone: 'Europe/Helsinki' }, 7, Date.parse('2026-10-15T10:00:00Z'));
+
     const points = ['2026-09-23', '2026-09-24', '2026-09-26', '2026-10-01', '2026-10-03'].map(calendarDate => ({
       calendarDate, timestampMs: comparisonDateCarrier(calendarDate), timezoneOffsetSeconds: 0, value: 55, qualityCode: null,
     }));
+
     const model = buildHealthChartModels([series({ points })], comparisonDateCarrier(window.before.startDate), comparisonDateCarrier(window.after.endDate))[0];
     const style = buildDashboardEChartsStyleTokens(false, 800);
     const ordinary = buildHealthMetricEChartsOption(model, points[0].timestampMs, comparisonDateCarrier(window.after.endDate), style, false);
@@ -114,10 +116,13 @@ describe('Health metric chart helpers', () => {
       { timestampMs: 0, calendarDate: '1970-01-01', value: 72, qualityCode: null },
       { timestampMs: 30 * DAY_MS, calendarDate: '1970-01-31', value: 71, qualityCode: null },
     ];
+
     for (const unitSettings of [null, normalizeUserUnitSettings({ weightUnits: WeightUnits.Pounds })]) {
       const model = buildHealthChartModels([series({ metricId: HEALTH_METRIC_IDS.BodyWeight, unit: 'kilogram', points: [...points].reverse() })], 0, 31 * DAY_MS, unitSettings)[0];
+
       const dates = points.map(point => getDateTimeFormatter(undefined, { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' })
         .format(Date.parse(`${point.calendarDate}T12:00:00Z`)));
+
       expect(model.twoReadingComparisonText).toBe(`Recorded change: −${formatHealthValue(HEALTH_METRIC_IDS.BodyWeight, 1, 'kilogram', false, unitSettings)} · ${dates[0]} → ${dates[1]}`);
       expect(model.latestText).toBe(unitSettings ? '156.5 lb' : '71.0 kg');
       expect(model.plotKind).toBe('point'); expect(model.evidenceText).toContain('No trend inferred');
@@ -128,6 +133,7 @@ describe('Health metric chart helpers', () => {
   it.each([0, 2])('shows the recorded two-reading difference of %s without a trend claim', change => {
     const model = buildHealthChartModels([series({ points: [0, 1].map(index => ({ timestampMs: index * DAY_MS,
       calendarDate: `1970-01-0${index + 1}`, value: 50 + index * change, qualityCode: null })) })], 0, 2 * DAY_MS)[0];
+
     expect(model.twoReadingComparisonText).toContain(`Recorded change: ${change > 0 ? '+' : ''}${formatHealthValue(HEALTH_METRIC_IDS.RestingHeartRate, change, 'bpm', false)}`);
   });
 
@@ -143,12 +149,14 @@ describe('Health metric chart helpers', () => {
 
   it('does not compare native scales, categories, totals, invalid dates, repeated timestamps or more than two records', () => {
     const base = series({ points: series().points.slice(0, 2) });
+
     for (const candidate of [series(), { ...base, nativeOnly: true }, { ...base, chartKind: 'bar' as const },
       { ...base, chartKind: 'step' as const }, { ...base, points: [base.points[0]] },
       { ...base, points: [base.points[0], { ...base.points[1], calendarDate: '1970-02-30' }] },
       { ...base, points: [base.points[0], { ...base.points[1], timestampMs: 0 }] }]) {
       expect(buildHealthChartModels([candidate], 0, 10 * DAY_MS)[0].twoReadingComparisonText).toBeNull();
     }
+
     const separate = buildHealthChartModels([{ ...base, points: [base.points[0]] }, { ...base, id: 'another-source', points: [base.points[1]] }], 0, 2 * DAY_MS);
     expect(separate.every(model => model.twoReadingComparisonText === null)).toBe(true);
   });
@@ -157,17 +165,20 @@ describe('Health metric chart helpers', () => {
     const model = buildHealthChartModels([series({ points: [0, 3_600_000].map(timestampMs => ({
       timestampMs, calendarDate: '1970-01-01', value: 50, qualityCode: null, timezoneOffsetSeconds: 7200,
     })) })], 0, DAY_MS)[0];
+
     expect(model.twoReadingComparisonText).toContain('02:00'); expect(model.twoReadingComparisonText).toContain('03:00');
     expect(model.twoReadingComparisonText).toContain('UTC+2');
   });
   it.each([false, true])('keeps Health strokes light at rest and on hover (compact: %s)', compact => {
     const model = buildHealthChartModels([series()], 0, DAY_MS * 13)[0];
+
     for (const darkTheme of [false, true]) {
       for (const width of [320, 1000]) {
         const option = buildHealthMetricEChartsOption(model, 0, DAY_MS * 13,
           buildDashboardEChartsStyleTokens(darkTheme, width), width < 600, null, compact) as {
           series: Array<{ lineStyle: { width: number }; emphasis: { lineStyle: { width: number } } }>;
         };
+
         expect(option.series[0].lineStyle.width).toBe(1);
         expect(option.series[0].emphasis.lineStyle.width).toBe(1);
       }
@@ -177,16 +188,19 @@ describe('Health metric chart helpers', () => {
   it.each([1, 14, 30, 90, 365])('keeps %i-day date axes collision-safe without changing readings or the selected window', days => {
     const start = Date.UTC(2026, 5, 11);
     const end = start + days * DAY_MS - 1;
+
     const model = buildHealthChartModels([series({
       metricId: HEALTH_METRIC_IDS.HeartRate,
       points: [{ timestampMs: end, calendarDate: new Date(end).toISOString().slice(0, 10), value: 80, qualityCode: null }],
     })], start, end)[0];
+
     for (const width of [280, 360, 640, 1000]) {
       const option = buildHealthMetricEChartsOption(model, start, end,
         buildDashboardEChartsStyleTokens(false, width), width < 600) as {
         xAxis: { type: string; min: number; max: number; splitNumber: number; axisLabel: { hideOverlap: boolean } };
         series: Array<{ data: unknown }>;
       };
+
       expect(option.xAxis).toMatchObject({
         type: 'time', min: start, max: end, splitNumber: width < 680 ? 3 : 6,
         axisLabel: { hideOverlap: true },
@@ -204,8 +218,9 @@ describe('Health metric chart helpers', () => {
   it.each([false, true])('shows two monthly weigh-ins as dots, not a trend (compact: %s)', compact => {
     const readings = [0, 30].map(day => ({ timestampMs: day * DAY_MS,
       calendarDate: day ? '1970-01-31' : '1970-01-01', value: 70 + day / 30, qualityCode: null }));
+
     const model = buildHealthChartModels([series({ metricId: HEALTH_METRIC_IDS.BodyWeight, unit: 'kilogram', points: readings })], 0, 31 * DAY_MS)[0];
-    const option = buildHealthMetricEChartsOption(model, 0, 31 * DAY_MS, buildDashboardEChartsStyleTokens(false, 320), true, null, compact) as { series: Array<{ type: string; data: unknown; showSymbol: boolean }> };
+    const option = buildHealthMetricEChartsOption(model, 0, 31 * DAY_MS, buildDashboardEChartsStyleTokens(false, 320), true, null, compact);
     expect(option.series[0]).toMatchObject({ type: 'scatter', showSymbol: true });
     expect(option.series[0].data).toEqual([[0, 70], [30 * DAY_MS, 71]]);
     expect(model.ariaLabel).toContain('No trend inferred');
@@ -215,6 +230,7 @@ describe('Health metric chart helpers', () => {
     const model = buildHealthChartModels([series({ points: [0, 30, 60].map(day => ({
       timestampMs: day * DAY_MS, calendarDate: new Date(day * DAY_MS).toISOString().slice(0, 10), value: 50, qualityCode: null,
     })) })], 0, 61 * DAY_MS)[0];
+
     const option = buildHealthMetricEChartsOption(model, 0, 61 * DAY_MS, buildDashboardEChartsStyleTokens(false, 1000), false);
     expect(option.series[0].type).toBe('scatter');
     expect(model.displayedPoints).toHaveLength(3);
@@ -227,6 +243,7 @@ describe('Health metric chart helpers', () => {
   ])('uses recorded cadence for occasional $metricId observations without inventing intermediate values', ({ metricId, unit, intervalDays }) => {
     const points = [0, 1, 2, 3].map(index => ({ timestampMs: index * intervalDays * DAY_MS,
       calendarDate: new Date(index * intervalDays * DAY_MS).toISOString().slice(0, 10), value: 60 + index, qualityCode: null }));
+
     const model = buildHealthChartModels([series({ metricId, unit, points })], 0, 100 * DAY_MS)[0];
     expect(model.plotKind).toBe('line');
     expect(model.data).toEqual(points.map(point => [point.timestampMs, point.value]));
@@ -240,6 +257,7 @@ describe('Health metric chart helpers', () => {
       const model = buildHealthChartModels([series({ metricId, points: [0, 7, 14].map(day => ({
         timestampMs: day * DAY_MS, calendarDate: new Date(day * DAY_MS).toISOString().slice(0, 10), value: 50, qualityCode: null,
       })) })], 0, 15 * DAY_MS)[0];
+
       expect(model.plotKind).toBe('point'); expect(model.evidenceText).toContain('No trend inferred');
     });
 
@@ -247,6 +265,7 @@ describe('Health metric chart helpers', () => {
     const model = buildHealthChartModels([series({ metricId: HEALTH_METRIC_IDS.Vo2Max, points: [0, 30].map(day => ({
       timestampMs: day * DAY_MS, calendarDate: new Date(day * DAY_MS).toISOString().slice(0, 10), value: 50, qualityCode: null,
     })) })], 0, 31 * DAY_MS)[0];
+
     expect(model.plotKind).toBe('point');
   });
 
@@ -254,6 +273,7 @@ describe('Health metric chart helpers', () => {
     const model = buildHealthChartModels([series({ points: [0, 1, 2].map(day => ({
       timestampMs: day * DAY_MS, calendarDate: `1970-01-0${day + 1}`, value: day, qualityCode: null,
     })) })], 0, 3 * DAY_MS)[0];
+
     const option = buildHealthMetricEChartsOption(model, 0, 3 * DAY_MS, buildDashboardEChartsStyleTokens(false, 1000), false);
     expect(option.series[0].type).toBe('line');
     expect(model.data).toEqual([[0, 0], [DAY_MS, 1], [2 * DAY_MS, 2]]);
@@ -264,6 +284,7 @@ describe('Health metric chart helpers', () => {
       points: [0, 7, 14].map(day => ({ timestampMs: day * DAY_MS,
         calendarDate: new Date(day * DAY_MS).toISOString().slice(0, 10), value: 'normal', qualityCode: null })),
     })], 0, 15 * DAY_MS)[0];
+
     expect(model.plotKind).toBe('step');
     expect(model.data).toEqual([[0, 'normal'], [7 * DAY_MS, 'normal'], [14 * DAY_MS, 'normal']]);
     expect(model.evidenceText).not.toContain('No trend inferred');
@@ -275,11 +296,13 @@ describe('Health metric chart helpers', () => {
     expect(model.series).toBe(source);
     expect(model.readingLabel).toBe('Daily resting HR');
     expect(model.recordedDateText).toContain('13');
+
     for (const calendarDate of ['2026-99-99', '2026-02-30', '2025-02-29']) {
       const invalid = buildHealthChartModels([series({ points: [{ ...source.points[0], calendarDate }] })], 0, Date.UTC(2026, 9, 31))[0];
       expect(invalid.recordedDateText).toBeNull();
       expect(invalid.ariaLabel).not.toContain(', recorded ');
     }
+
     const leapDay = buildHealthChartModels([series({ points: [{ ...source.points[0], calendarDate: '2028-02-29' }] })], 0, Date.UTC(2028, 2, 1))[0];
     expect(leapDay.recordedDateText).toContain('29');
   });
@@ -288,18 +311,23 @@ describe('Health metric chart helpers', () => {
     'ends a complete nightly HRV window at its final morning reading (%s)', semanticVariant => {
       const start = new Date(2026, 9, 1).getTime();
       const end = new Date(2026, 9, 14, 23, 59, 59, 999).getTime();
+
       const points = Array.from({ length: 14 }, (_, index) => ({
         timestampMs: new Date(2026, 9, index + 1, 7, 4).getTime(),
         calendarDate: `2026-10-${String(index + 1).padStart(2, '0')}`,
         value: 34 + index, qualityCode: null,
       }));
+
       const model = buildHealthChartModels([series({ metricId: HEALTH_METRIC_IDS.HeartRateVariability,
         unit: 'millisecond', semanticVariant, points })], start, end)[0];
+
       const latest = points.at(-1)!;
+
       const overlay = { normalRangeColor: AppDataColors.Altitude, statusColor: AppDataColors.Altitude,
         rangePoints: [...points.map(point => ({ timestampMs: point.timestampMs, normalRange: { min: 30, max: 50 } })),
           { timestampMs: end, normalRange: { min: 100, max: 200 } }],
       };
+
       for (const compact of [false, true]) {
         for (const darkTheme of [false, true]) {
           for (const width of [320, 1000]) {
@@ -311,6 +339,7 @@ describe('Health metric chart helpers', () => {
               series: Array<{ id?: string; data: unknown[]; markPoint?: { data: Array<{ coord: number[] }> } }>;
               tooltip: { formatter: (params: { value: number[] }) => string };
             };
+
             expect(option.xAxis).toMatchObject({ min: start, max: latest.timestampMs });
             expect(option.series[0].data).toBe(model.data);
             expect(option.series[0].markPoint?.data[0].coord).toEqual([latest.timestampMs, latest.value]);
@@ -333,9 +362,11 @@ describe('Health metric chart helpers', () => {
     const start = new Date(2026, 9, startDay).getTime();
     const end = new Date(2026, 9, startDay + days - 1, 23, 59, 59, 999).getTime();
     const timestampMs = new Date(2026, 9, readingDay, 7, 4).getTime();
+
     const model = buildHealthChartModels([series({ metricId, semanticVariant,
       points: [{ timestampMs, calendarDate: `2026-10-${String(readingDay).padStart(2, '0')}`, value: 34, qualityCode: null }],
     })], start, end)[0];
+
     const option = buildHealthMetricEChartsOption(model, start, end, buildDashboardEChartsStyleTokens(false, 320), true);
     expect(option.xAxis).toMatchObject({ min: start, max: end });
   });
@@ -346,7 +377,9 @@ describe('Health metric chart helpers', () => {
       unit: 'ml_per_kg_per_min',
       points: [{ timestampMs: 0, calendarDate: '1970-01-01', value: 52, qualityCode: null }],
     });
+
     const model = buildHealthChartModels([vo2Series], 0, DAY_MS)[0];
+
     const option = buildHealthMetricEChartsOption(
       model,
       0,
@@ -361,6 +394,7 @@ describe('Health metric chart helpers', () => {
 
   it.each([280, 320, 480, 1000])('keeps compact Health axes visible without expanding the grid (%i px)', width => {
     const model = buildHealthChartModels([series()], 0, DAY_MS * 13)[0];
+
     const option = buildHealthMetricEChartsOption(
       model,
       0,
@@ -388,6 +422,7 @@ describe('Health metric chart helpers', () => {
     const sparseModel = buildHealthChartModels([
       series({ points: [series().points[0]] }),
     ], 0, DAY_MS * 13)[0];
+
     const sparseOption = buildHealthMetricEChartsOption(
       sparseModel,
       0,
@@ -396,7 +431,8 @@ describe('Health metric chart helpers', () => {
       false,
       null,
       true,
-    ) as { series: Array<{ showSymbol: boolean; symbolSize: number }> };
+    );
+
     expect(sparseOption.series[0]).toMatchObject({ showSymbol: true, symbolSize: 4 });
   });
 
@@ -406,15 +442,18 @@ describe('Health metric chart helpers', () => {
   ])('shows recorded-local $days-day time/date labels in Health highlights', ({ days, metricId, unit }) => {
     const start = Date.parse('2026-09-06T21:00:00.000Z');
     const end = start + days * DAY_MS - 1;
+
     const model = buildHealthChartModels([series({
       metricId,
       unit,
       points: [{ timestampMs: start, calendarDate: '2026-09-07', timezoneOffsetSeconds: 10800, value: 50, qualityCode: null }],
     })], start, end)[0];
+
     const option = buildHealthMetricEChartsOption(model, start, end,
       buildDashboardEChartsStyleTokens(false, 320), true, null, true) as {
       xAxis: { axisLabel: { formatter: (value: number) => string } };
     };
+
     const formatter = new Intl.DateTimeFormat(undefined, days === 1
       ? { hour: '2-digit', minute: '2-digit', timeZone: 'UTC' }
       : { month: 'short', day: 'numeric', timeZone: 'UTC' });
@@ -433,7 +472,9 @@ describe('Health metric chart helpers', () => {
         { timestampMs: DAY_MS, calendarDate: '1970-01-02', value: 46, qualityCode: null },
       ],
     });
+
     const model = buildHealthChartModels([hrvSeries], 0, DAY_MS)[0];
+
     const option = buildHealthMetricEChartsOption(
       model,
       0,
@@ -502,8 +543,10 @@ describe('Health metric chart helpers', () => {
   it('keeps date-colored HRV line segments for dense history', () => {
     const points = [0, 1, 2].map(day => ({ timestampMs: day * DAY_MS,
       calendarDate: `1970-01-0${day + 1}`, value: 40 + day, qualityCode: null }));
+
     const model = buildHealthChartModels([series({ metricId: HEALTH_METRIC_IDS.HeartRateVariability,
       unit: 'millisecond', points })], 0, 2 * DAY_MS)[0];
+
     const option = buildHealthMetricEChartsOption(model, 0, 2 * DAY_MS,
       buildDashboardEChartsStyleTokens(false, 320), false, null, true, {
         normalRangeColor: AppDataColors.Altitude, statusColor: AppDataColors.Stress,
@@ -511,6 +554,7 @@ describe('Health metric chart helpers', () => {
           color: index === 1 ? AppDataColors.Stress : AppDataColors.Altitude,
           label: 'Recorded personal range', normalRange: null })),
       });
+
     expect(option.series[0].type).toBe('line');
     expect(option.series[1]).toMatchObject({ data: [[0, 40], [DAY_MS, 41]],
       lineStyle: { color: AppDataColors.Stress, width: 1 }, showSymbol: false, silent: true });
@@ -524,12 +568,14 @@ describe('Health metric chart helpers', () => {
         { timestampMs: 0, calendarDate: '1970-01-01', value: 40, qualityCode: null },
         { timestampMs: DAY_MS * 4, calendarDate: '1970-01-05', value: 42, qualityCode: null },
       ] })], 0, DAY_MS * 4)[0];
+
     const option = buildHealthMetricEChartsOption(model, 0, DAY_MS * 4,
       buildDashboardEChartsStyleTokens(false, 320), false, null, compact, {
         normalRangeColor: AppDataColors.Altitude, statusColor: AppDataColors.Altitude,
         rangePoints: Array.from({ length: 5 }, (_, day) => ({ timestampMs: day * DAY_MS,
           normalRange: day === 3 ? null : { min: 30 + day, max: 45 + day } })),
       });
+
     const plots = option.series as Array<{ id?: string; data: unknown[]; connectNulls?: boolean; step?: string }>;
     expect(plots.find(plot => plot.id === 'hrv-personal-range-lower')).toMatchObject({
       data: [[0, 30], [DAY_MS, 31], [DAY_MS * 2, 32], [DAY_MS * 3, null], [DAY_MS * 4, 34]],
@@ -548,7 +594,9 @@ describe('Health metric chart helpers', () => {
         { timestampMs: DAY_MS * 8, calendarDate: '1970-01-09', value: 46, qualityCode: null },
       ],
     });
+
     const model = buildHealthChartModels([hrvSeries], 0, DAY_MS * 8)[0];
+
     const option = buildHealthMetricEChartsOption(
       model,
       0,
@@ -581,24 +629,29 @@ describe('Health metric chart helpers', () => {
 
   it('does not fabricate a band when the point-in-time baseline is unavailable', () => {
     const model = buildHealthChartModels([series({ metricId: HEALTH_METRIC_IDS.HeartRateVariability })], 0, DAY_MS * 13)[0];
+
     const option = buildHealthMetricEChartsOption(model, 0, DAY_MS * 13,
       buildDashboardEChartsStyleTokens(false, 320), false, null, false, {
         normalRangeColor: AppDataColors.Altitude, statusColor: AppColors.MediumGray,
         pointStatuses: model.displayedPoints.map(point => ({ timestampMs: point.timestampMs,
           color: AppColors.MediumGray, label: 'Building personal range', normalRange: null })),
       }) as { series: Array<{ id?: string; markArea?: unknown }> };
+
     expect(option.series.some(item => item.id?.startsWith('hrv-personal-range'))).toBe(false);
     expect(option.series.every(item => !item.markArea)).toBe(true);
   });
 
   it.each([false, true])('uses the selected Sports Lib unit conversion consistently across a chart (compact: %s)', compact => {
     const unitSettings = normalizeUserUnitSettings({ distanceUnits: DistanceUnits.Miles });
+
     const distanceSeries = series({
       metricId: HEALTH_METRIC_IDS.Distance,
       unit: 'meter',
       points: [{ timestampMs: 0, calendarDate: '1970-01-01', value: 10_000, qualityCode: null }],
     });
+
     const model = buildHealthChartModels([distanceSeries], 0, DAY_MS, unitSettings)[0];
+
     const option = buildHealthMetricEChartsOption(
       model,
       0,
@@ -629,13 +682,15 @@ describe('Health metric chart helpers', () => {
         { timestampMs: DAY_MS, calendarDate: '1970-01-02', value: 200, qualityCode: null },
       ],
     })], 0, DAY_MS)[0];
+
     const option = buildHealthMetricEChartsOption(
       model,
       0,
       DAY_MS,
       buildDashboardEChartsStyleTokens(false, 640),
       false,
-    ) as any;
+    );
+
     expect(option.series[0].type).toBe('bar');
     expect(option.series[0].data).toEqual([[0, 100], [DAY_MS, 200]]);
     expect(model.numericBounds?.min).toBe(0);
@@ -652,6 +707,7 @@ describe('Health metric chart helpers', () => {
         { timestampMs: DAY_MS, calendarDate: '1970-01-02', value: 15, qualityCode: null },
       ],
     })], 0, DAY_MS)[0];
+
     expect(model.numericBounds).toEqual({ min: -10, max: 15 });
     expect(model.data).toEqual([[0, -10], [DAY_MS, 15]]);
   });
@@ -665,6 +721,7 @@ describe('Health metric chart helpers', () => {
         { timestampMs: DAY_MS, calendarDate: '1970-01-02', value: 99, qualityCode: null },
       ],
     })], 0, DAY_MS)[0];
+
     const option = buildHealthMetricEChartsOption(
       model,
       0,
@@ -689,6 +746,7 @@ describe('Health metric chart helpers', () => {
       unit: 'percent',
       points: [],
     })], 0, DAY_MS)[0];
+
     expect(emptyModel.numericBounds).toEqual({ min: 0, max: 100 });
     expect(emptyModel.yMaxLabel).toBe('100%');
   });
@@ -703,8 +761,10 @@ describe('Health metric chart helpers', () => {
         { timestampMs: DAY_MS, calendarDate: '1970-01-02', value: 'high', qualityCode: null },
       ],
     })], 0, DAY_MS)[0];
+
     expect(model.categoryLabels).toEqual(['rest', 'high']);
     expect(model.data).toEqual([[0, 'rest'], [DAY_MS, 'high']]);
+
     const option = buildHealthMetricEChartsOption(
       model,
       0,
@@ -713,13 +773,15 @@ describe('Health metric chart helpers', () => {
       false,
       null,
       compact,
-    ) as any;
+    );
+
     expect(option.series[0]).toMatchObject({ type: 'line', step: 'end', connectNulls: false });
     expect(option.yAxis).toMatchObject({ show: true, type: 'category', data: ['rest', 'high'] });
   });
 
   it('uses the established app data colors for matching Health metrics', () => {
     const style = buildDashboardEChartsStyleTokens(false, 640);
+
     const cases = [
       [HEALTH_METRIC_IDS.HeartRate, AppDataColors['Heart Rate']],
       [HEALTH_METRIC_IDS.BloodOxygenSaturation, AppDataColors['Blood Oxygen']],
@@ -735,13 +797,15 @@ describe('Health metric chart helpers', () => {
 
     for (const [metricId, color] of cases) {
       const model = buildHealthChartModels([series({ metricId })], 0, DAY_MS)[0];
+
       const option = buildHealthMetricEChartsOption(
         model,
         0,
         DAY_MS,
         style,
         false,
-      ) as HealthMetricColorOption;
+      );
+
       expect(option.series[0].lineStyle.color).toBe(color);
       expect(option.series[0].lineStyle.width).toBe(1);
       expect(option.series[0].itemStyle.color).toBe(color);
@@ -749,13 +813,15 @@ describe('Health metric chart helpers', () => {
 
     for (const metricId of Object.values(HEALTH_METRIC_IDS)) {
       const model = buildHealthChartModels([series({ metricId })], 0, DAY_MS)[0];
+
       const option = buildHealthMetricEChartsOption(
         model,
         0,
         DAY_MS,
         style,
         false,
-      ) as HealthMetricColorOption;
+      );
+
       expect(option.series[0].lineStyle.color).not.toBe(style.trendLineColor);
     }
   });
@@ -774,7 +840,9 @@ describe('Health metric chart helpers', () => {
         { timestampMs: DAY_MS * 4, calendarDate: '1970-01-05', value: 'provider-specific', qualityCode: null },
       ],
     })], 0, DAY_MS * 4)[0];
+
     const style = buildDashboardEChartsStyleTokens(false, 640);
+
     const option = buildHealthMetricEChartsOption(
       model,
       0,
@@ -818,6 +886,7 @@ describe('Health metric chart helpers', () => {
         visual: visualType => ({ color: AppDataColors['Heart Rate_0'], opacity: 0.65 })[visualType],
       },
     );
+
     expect(rendered).toMatchObject({
       type: 'rect',
       shape: { x: 30, y: 84, width: 20, height: 12, r: 2 },
@@ -838,13 +907,14 @@ describe('Health metric chart helpers', () => {
         { timestampMs: DAY_MS * 10, calendarDate: '1970-01-11', value: 'active', qualityCode: null },
       ],
     })], 0, DAY_MS * 11)[0];
+
     const option = buildHealthMetricEChartsOption(
       model,
       0,
       DAY_MS * 11,
       buildDashboardEChartsStyleTokens(false, 640),
       false,
-    ) as StressStateColorOption;
+    );
 
     expect(model.data).toEqual([
       [0, 'passive'],
@@ -873,13 +943,14 @@ describe('Health metric chart helpers', () => {
         { timestampMs: DAY_MS * 3, calendarDate: '1970-01-04', value: 'stressful_awake', qualityCode: null },
       ],
     })], 0, DAY_MS * 3)[0];
+
     const option = buildHealthMetricEChartsOption(
       model,
       0,
       DAY_MS * 3,
       buildDashboardEChartsStyleTokens(false, 640),
       false,
-    ) as StressStateColorOption;
+    );
 
     expect(option.series[0].data.map(item => item.itemStyle.color)).toEqual([
       AppDataColors.Altitude,
@@ -905,6 +976,7 @@ describe('Health metric chart helpers', () => {
         { timestampMs: DAY_MS * 3, calendarDate: '1970-01-04', value: 90, qualityCode: null },
       ],
     })], 0, DAY_MS * 3)[0];
+
     const option = buildHealthMetricEChartsOption(
       model,
       0,
@@ -912,6 +984,7 @@ describe('Health metric chart helpers', () => {
       buildDashboardEChartsStyleTokens(false, 640),
       false,
     ) as RecoveryBalanceColorOption;
+
     const color = option.series[0].itemStyle.color;
 
     expect(option.series[0].type).toBe('bar');
@@ -928,13 +1001,15 @@ describe('Health metric chart helpers', () => {
       chartKind: 'bar',
       points: [{ timestampMs: 0, calendarDate: '1970-01-01', value: 45, qualityCode: null }],
     })], 0, DAY_MS)[0];
+
     const garminOption = buildHealthMetricEChartsOption(
       garminModel,
       0,
       DAY_MS,
       buildDashboardEChartsStyleTokens(false, 640),
       false,
-    ) as RecoveryBalanceColorOption;
+    );
+
     expect(garminOption.series[0].itemStyle.color({ value: [0, 45] }))
       .toBe(AppDataColors['Body Energy Reduced']);
   });
@@ -946,6 +1021,7 @@ describe('Health metric chart helpers', () => {
       value: index,
       qualityCode: null,
     }));
+
     const model = buildHealthChartModels([series({ points })], 0, 999_000)[0];
     expect(model.displayedPoints).toHaveLength(600);
     expect(model.data).toHaveLength(600);
@@ -967,6 +1043,7 @@ describe('Health metric chart helpers', () => {
   it('formats Health axes and tooltips in each reading recorded timezone', () => {
     const timestampMs = Date.parse('2026-09-06T21:00:00.000Z');
     const timezoneOffsetSeconds = 3 * 60 * 60;
+
     const stressSeries = series({
       metricId: HEALTH_METRIC_IDS.StressState,
       valueType: HEALTH_VALUE_TYPES.Category,
@@ -980,8 +1057,10 @@ describe('Health metric chart helpers', () => {
         qualityCode: '3',
       }],
     });
+
     const endTimeMs = timestampMs + DAY_MS - 1;
     const model = buildHealthChartModels([stressSeries], timestampMs, endTimeMs)[0];
+
     const option = buildHealthMetricEChartsOption(
       model,
       timestampMs,
@@ -992,17 +1071,21 @@ describe('Health metric chart helpers', () => {
       xAxis: { axisLabel: { formatter: (value: number) => string } };
       tooltip: { formatter: (params: { value?: unknown }) => string };
     };
+
     const providerLocalTimestampMs = timestampMs + timezoneOffsetSeconds * 1_000;
+
     const expectedAxisDate = new Intl.DateTimeFormat(undefined, {
       month: 'short',
       day: 'numeric',
       timeZone: 'UTC',
     }).format(new Date(providerLocalTimestampMs));
+
     const expectedAxisTime = new Intl.DateTimeFormat(undefined, {
       hour: '2-digit',
       minute: '2-digit',
       timeZone: 'UTC',
     }).format(new Date(providerLocalTimestampMs));
+
     const expectedTooltipDate = new Intl.DateTimeFormat(undefined, {
       year: 'numeric',
       month: 'short',
@@ -1033,9 +1116,11 @@ describe('nightly HRV reading summary', () => {
     metricId: HEALTH_METRIC_IDS.HeartRateVariability, semanticVariant: 'overnight_rmssd', unit: 'millisecond',
     points: [{ timestampMs: 0, calendarDate: '1970-01-01', value: 45, qualityCode: null }], ...overrides,
   })], 0, 1)[0];
+
   const ready = { tone: 'positive' as const, label: 'Within personal range', detailText: 'existing range',
     observationDayCount: 30, requiredObservationDayCount: 14, currentAverage: 42,
     normalRange: { min: 35, max: 48 }, pointStatuses: [] };
+
   it('keeps the existing weekly average, latest night and range distinct with Sports Lib formatting', () => {
     expect(buildHealthHrvReadingSummary(makeModel(), ready, normalizeUserUnitSettings({ distanceUnits: DistanceUnits.Miles })))
       .toMatchObject({ headlineLabel: '7-day average', headlineText: '42 ms', latestText: '45 ms', rangeText: '35 ms–48 ms' });

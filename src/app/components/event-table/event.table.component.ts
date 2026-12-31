@@ -113,8 +113,13 @@ export class EventTableComponent extends DataTableAbstractDirective implements O
   async sendToService(): Promise<void> {
     if (!this.canSendOwnedActivities) return;
     const ids = this.selection.selected.map(row => row.Event.getID());
-    if (!ids.length || ids.length > 50) { this.snackBar.open('Select up to 50 activities to send.', undefined, { duration: 4000 }); return; }
+
+    if (!ids.length || ids.length > 50) { this.snackBar.open('Select up to 50 activities to send.', undefined, { duration: 4000 });
+
+      return; }
+
     const opened = await this.router.navigate(['/send-activities'], { queryParams: { source: 'saved' }, state: { activitySendSelection: ids, activitySendOwner: this.user.uid } });
+
     if (opened) this.hapticsService.selection();
   }
 
@@ -194,6 +199,7 @@ export class EventTableComponent extends DataTableAbstractDirective implements O
 
   private get awaitingOwnerEvents(): boolean {
     const owner = this.events && this.eventInputOwners.get(this.events);
+
     return !!owner && owner !== this.currentOwnerKey;
   }
 
@@ -222,6 +228,7 @@ export class EventTableComponent extends DataTableAbstractDirective implements O
   get showEmptyNotice(): boolean {
     if (this.tableIsLoading || this.hasLoadError || !this.events) return false;
     const rows = this.data.filteredData ?? this.data.data;
+
     return rows.length === 0 && (this.events.length === 0 || this.data.data.length > 0);
   }
 
@@ -322,17 +329,20 @@ export class EventTableComponent extends DataTableAbstractDirective implements O
 
   get tableSortActive(): string {
     if (this.isLibraryPresentation) return this.librarySort.active;
+
     return this.user?.settings?.dashboardSettings?.tableSettings?.active || 'Start Date';
   }
 
   get tableSortDirection(): 'asc' | 'desc' {
     if (this.isLibraryPresentation) return this.librarySort.direction;
+
     return this.user?.settings?.dashboardSettings?.tableSettings?.direction === 'asc' ? 'asc' : 'desc';
   }
 
   get tablePageSize(): number {
     if (this.isLibraryPresentation) return this.libraryPageSize;
     const pageSize = this.user?.settings?.dashboardSettings?.tableSettings?.eventsPerPage;
+
     return Number.isFinite(pageSize) && pageSize > 0 ? pageSize : 10;
   }
 
@@ -342,12 +352,15 @@ export class EventTableComponent extends DataTableAbstractDirective implements O
       this.columnsSaving.set(false);
       this.columnSaveError.set(null);
     }
+
     const preferencesChanged = this.user && (simpleChanges.user || simpleChanges.presentation);
+
     // A live profile refresh can carry the old layout while its replacement is saving.
     if (preferencesChanged && !this.columnsSaving()) {
       this.selectedColumns = this.isLibraryPresentation ? this.libraryColumns
         : this.user.settings?.dashboardSettings?.tableSettings?.selectedColumns || AppUserUtilities.getDefaultSelectedTableColumns();
     }
+
     if (this.renderedOwnerKey !== null && this.renderedOwnerKey !== this.currentOwnerKey) {
       // Retained rows belong only to the viewer/owner pair that produced them.
       this.data.data = [];
@@ -358,25 +371,32 @@ export class EventTableComponent extends DataTableAbstractDirective implements O
       this.totalsExpanded = false;
       this.mutationLoading.set(false);
     }
+
     if (preferencesChanged && this.sort) {
       // Input bindings update the header without emitting sortChange. Set the
       // destination view's sort before rebuilding data, including identical ranges.
       this.sort.active = this.tableSortActive;
       this.sort.direction = this.tableSortDirection;
     }
+
     if (simpleChanges.events || preferencesChanged || simpleChanges.hideGeneratedNames || simpleChanges.targetUser || this.pendingLoadingInputs) {
       this.pendingLoadingInputs = !!this.isLoading || !this.events || this.awaitingOwnerEvents;
+
       if (!this.pendingLoadingInputs && this.paginator && this.sort) {
         this.processChanges(simpleChanges.presentation ? 'on_changes_presentation' : 'on_changes_events', true);
       }
     }
+
     if (preferencesChanged) {
       const nextPageSize = this.tablePageSize;
+
       if (!this.isLibraryPresentation && this.paginator && this.paginator.pageSize !== nextPageSize) {
         this.changePageSilently(() => this.paginator._changePageSize(nextPageSize));
       }
+
       this.updateDisplayedColumns();
     }
+
     if (simpleChanges.showActions || simpleChanges.presentation) {
       if (this.isBrowsePresentation) {
         this.searchTerm = '';
@@ -385,19 +405,24 @@ export class EventTableComponent extends DataTableAbstractDirective implements O
         this.selection.clear();
         this.applyTableFilter();
       }
+
       this.updateDisplayedColumns();
     }
+
     if (simpleChanges.showTagFilter && !this.showTagFilter) {
       this.tagFilters = [];
       this.untaggedFilter = false;
       this.applyTableFilter();
     }
+
     if (simpleChanges.filterContext) {
       this.pendingFilterContextReset = true;
     }
+
     this.settleDeferredFilters();
     this.restoreHistoryView();
     this.updateSportTotals();
+
     if (simpleChanges.user || simpleChanges.targetUser || simpleChanges.presentation
       || (this.pendingTagCatalog && !this.tableIsLoading)) {
       void this.loadAllHistoryTags();
@@ -406,12 +431,15 @@ export class EventTableComponent extends DataTableAbstractDirective implements O
 
   private settleDeferredFilters(): void {
     if (this.tableIsLoading) return;
+
     if (this.pendingFilterContextReset) {
       this.pendingFilterContextReset = false;
+
       if (!this.preserveSearchOnFilterChange) {
         this.searchTerm = '';
         this.searchSubject.next('');
       }
+
       this.tagFilters = [];
       this.untaggedFilter = false;
       this.selection.clear();
@@ -420,6 +448,7 @@ export class EventTableComponent extends DataTableAbstractDirective implements O
       this.dashboardPageIndex = 0;
       this.applyTableFilter();
     }
+
     if (this.pendingTableFilter) {
       this.applyTableFilter();
     }
@@ -429,6 +458,7 @@ export class EventTableComponent extends DataTableAbstractDirective implements O
     if (!this.user) {
       throw new Error(`Component needs user`)
     }
+
     void this.loadAllHistoryTags();
     this.updateDisplayedColumns();
     this.searchSubscription = this.searchSubject.pipe(
@@ -441,14 +471,18 @@ export class EventTableComponent extends DataTableAbstractDirective implements O
       .observe([AppBreakpoints.HandsetOrTabletPortrait])
       .subscribe(result => {
         const nextIsHandset = result.matches;
+
         if (nextIsHandset === this.isHandset) {
           return;
         }
+
         this.isHandset = nextIsHandset;
         this.updateDisplayedColumns();
+
         if (this.events && this.paginator && this.sort) {
           this.processChanges('breakpoint_change', true);
         }
+
         this.changeDetector.markForCheck();
       });
   }
@@ -458,15 +492,20 @@ export class EventTableComponent extends DataTableAbstractDirective implements O
     this.data.sort = this.sort;
     this.data.sortingDataAccessor = (statRowElement: StatRowElement, header) => {
       const value = (statRowElement as any)[`sort.${header}`];
+
       // Keep unavailable GAP after recorded values in either direction, including zero.
       if (header === DataGradeAdjustedPaceAvg.type && value == null) return this.sort.direction === 'asc' ? Infinity : -Infinity;
+
       return value;
     };
+
     this.data.filterPredicate = (row: any, filter: string) => {
       const filterState = this.parseTableFilter(filter);
+
       if (filterState.tags.length || filterState.untagged) {
         const selected = new Set(filterState.tags.map(tag => tag.toLowerCase()));
         const rowTags: string[] = Array.isArray(row['Tag Values']) ? row['Tag Values'] : [];
+
         if (!rowTags.some(tag => selected.has(tag.toLowerCase())) && !(filterState.untagged && !rowTags.length)) return false;
       }
 
@@ -486,20 +525,27 @@ export class EventTableComponent extends DataTableAbstractDirective implements O
 
       return terms.some(term => rowText.includes(term));
     };
+
     this.sortSubscription = this.sort.sortChange.subscribe(async (sort) => {
       if (this.isBrowsePresentation) {
         return;
       }
+
       if (this.isLibraryPresentation) {
         const direction = sort.direction === 'asc' ? 'asc' : 'desc';
+
         if (sort.active !== this.librarySort.active || direction !== this.librarySort.direction) this.hapticsService.selection();
         this.librarySort = { active: sort.active, direction };
+
         return;
       }
+
       const tableSettings = this.user?.settings?.dashboardSettings?.tableSettings;
+
       if (!tableSettings) {
         return;
       }
+
       if (tableSettings.active !== sort.active || tableSettings.direction !== sort.direction) {
         this.hapticsService.selection();
         tableSettings.active = sort.active;
@@ -512,6 +558,7 @@ export class EventTableComponent extends DataTableAbstractDirective implements O
         });
       }
     });
+
     if (this.restoreListOnBack) {
       this.navigationHistory = this.historyInjector.get(ShellNavigationEffectsService);
       this.detachHistory = this.navigationHistory.registerHistoryState(() => this.user ? {
@@ -527,19 +574,23 @@ export class EventTableComponent extends DataTableAbstractDirective implements O
         queueMicrotask(() => this.restoreHistoryView());
       });
     }
+
     if (this.events && !this.tableIsLoading) {
       this.processChanges('after_view_init');
     } else {
       this.pendingLoadingInputs = true;
     }
+
     this.restoreHistoryView();
   }
 
   private restoreHistoryView(): void {
     const history = this.navigationHistory;
     const id = history?.restoredNavigationId;
+
     if (id === undefined || id === this.restoredViewID || !this.user || this.tableIsLoading) return;
     const saved = history.getRestoredListState('eventTable', this.user.uid);
+
     if (!saved) return;
 
     this.restoredViewID = id;
@@ -566,6 +617,7 @@ export class EventTableComponent extends DataTableAbstractDirective implements O
   activityHistoryPath(event: EventRead): string | null {
     if (!this.restoreListOnBack || !event || !this.user) return null;
     const id = event.getID();
+
     return id ? '/user/' + encodeURIComponent((this.targetUser || this.user).uid) + '/event/' + encodeURIComponent(id) : null;
   }
 
@@ -577,9 +629,11 @@ export class EventTableComponent extends DataTableAbstractDirective implements O
   clearSelection(event?: Event): void {
     event?.preventDefault();
     event?.stopPropagation();
+
     if (this.selection.selected.length === 0) {
       return;
     }
+
     this.selection.clear();
     this.hapticsService.selection();
   }
@@ -588,11 +642,14 @@ export class EventTableComponent extends DataTableAbstractDirective implements O
     if (!eventID || !this.events || !this.user) {
       return;
     }
+
     const nextEvents = this.events.filter(event => event?.getID() !== eventID);
+
     if (nextEvents.length !== this.events.length) {
       this.events = nextEvents;
       this.processChanges('after_delete_row');
     }
+
     this.eventsChange.emit({ userID: this.user.uid, updatedTags: {}, deletedEventIDs: [eventID] });
   }
 
@@ -604,6 +661,7 @@ export class EventTableComponent extends DataTableAbstractDirective implements O
 
   private persistDashboardSettings(dashboardSettingsPatch: Record<string, unknown>): Promise<void> {
     const dashboardSettings = this.user?.settings?.dashboardSettings;
+
     if (!dashboardSettings) {
       return Promise.resolve();
     }
@@ -626,9 +684,12 @@ export class EventTableComponent extends DataTableAbstractDirective implements O
     const owner = this.targetUser || user;
     const ownerID = owner?.uid;
     const viewerID = this.sendAuth?.currentUser?.uid;
+
     const isCurrent = () => !this.destroyed && this.user?.uid === user?.uid && (this.targetUser || this.user)?.uid === ownerID
       && this.sendAuth?.currentUser?.uid === viewerID;
+
     let appEvent;
+
     try {
       appEvent = await this.loadCompleteEvent(eventRead, owner);
     } catch (error) {
@@ -636,8 +697,10 @@ export class EventTableComponent extends DataTableAbstractDirective implements O
       this.logger.error('Could not load activity for benchmark', error);
       this.snackBar.open('Could not load activity', undefined, { duration: 3000 });
       this.hapticsService.error();
+
       return;
     }
+
     if (!isCurrent()) return;
     const initialSelection = appEvent.getActivities().slice(0, 2);
     const result = this.getFirstBenchmarkResult(appEvent);
@@ -671,24 +734,31 @@ export class EventTableComponent extends DataTableAbstractDirective implements O
 
   getBenchmarkColor(appEvent: EventRead): string {
     const result = this.getFirstBenchmarkResult(appEvent);
+
     if (!result) return '';
 
     const grade = resolveBenchmarkOverallGrade(result);
+
     if (grade === 'excellent' || grade === 'good') return AppColors.Green;
+
     if (grade === 'poor') return AppColors.Red;
+
     return AppColors.Orange;
   }
 
   private getFirstBenchmarkResult(appEvent: EventRead): BenchmarkResult | null {
     const results = appEvent.benchmarkResults;
+
     if (results) {
       const keys = Object.keys(results);
+
       if (keys.length > 0) {
         return results[keys[0]];
       }
     }
 
     const legacy = (appEvent as { benchmarkResult?: BenchmarkResult }).benchmarkResult;
+
     return legacy ?? null;
   }
 
@@ -714,24 +784,29 @@ export class EventTableComponent extends DataTableAbstractDirective implements O
 
   private getSelectableRows(): any[] {
     const rows = Array.isArray(this.data.filteredData) ? this.data.filteredData : this.data.data;
+
     if (!this.isLibraryPresentation) return rows;
     const sortedRows = this.data.sort ? this.data.sortData([...rows], this.data.sort) : rows;
     const pageSize = this.paginator?.pageSize || this.tablePageSize;
     const pageIndex = this.paginator?.pageIndex || 0;
+
     return sortedRows.slice(pageIndex * pageSize, (pageIndex + 1) * pageSize);
   }
 
   get isSelectionIndeterminate(): boolean {
     const rows = this.getSelectableRows();
     const selectedCount = rows.filter(row => this.selection.isSelected(row)).length;
+
     return selectedCount > 0 && selectedCount < rows.length;
   }
 
   isAllSelected() {
     const selectableRows = this.getSelectableRows();
+
     if (selectableRows.length === 0) {
       return false;
     }
+
     return selectableRows.every(row => this.selection.isSelected(row));
   }
 
@@ -739,14 +814,17 @@ export class EventTableComponent extends DataTableAbstractDirective implements O
   /** Selects all rows if they are not all selected; otherwise clear selection. */
   masterToggle() {
     const selectableRows = this.getSelectableRows();
+
     if (selectableRows.length === 0) {
       return;
     }
+
     if (this.isAllSelected()) {
       selectableRows.forEach(row => this.selection.deselect(row));
     } else {
       selectableRows.forEach(row => this.selection.select(row));
     }
+
     this.hapticsService.selection();
   }
 
@@ -763,6 +841,7 @@ export class EventTableComponent extends DataTableAbstractDirective implements O
     }
 
     const legacyPath = `${appEvent.originalFile?.path || ''}`.trim();
+
     return legacyPath.length > 0 ? [legacyPath] : [];
   }
 
@@ -771,10 +850,12 @@ export class EventTableComponent extends DataTableAbstractDirective implements O
 
     for (const appEvent of events) {
       const sourcePaths = this.collectSourceFilePaths(appEvent);
+
       for (const path of sourcePaths) {
         if (seenPaths.has(path)) {
           return true;
         }
+
         seenPaths.add(path);
       }
     }
@@ -785,30 +866,36 @@ export class EventTableComponent extends DataTableAbstractDirective implements O
   async mergeSelection(event) {
     if (this.selection.selected.length < 2) {
       this.snackBar.open('Select at least two activities to merge', undefined, { duration: 2000 });
+
       return;
     }
 
     const selectedRows = [...this.selection.selected] as StatRowElement[];
+
     const selectedEvents = selectedRows
       .map((selected) => selected?.Event as EventRead | undefined)
       .filter((selectedEvent): selectedEvent is EventRead => !!selectedEvent);
 
     if (this.hasDuplicateSourceFilePaths(selectedEvents)) {
       this.snackBar.open(this.duplicateSourceFilesMessage, undefined, { duration: 4000 });
+
       return;
     }
 
     this.hapticsService.selection();
     const dialogRef = this.dialog.open(MergeOptionsDialogComponent);
+
     const mergeSelection = await firstValueFrom(
       race(
         dialogRef.componentInstance.mergeRequested.pipe(map((option) => option)),
         dialogRef.afterClosed().pipe(map(() => null))
       )
     ).catch(() => null);
+
     if (!mergeSelection) {
       return;
     }
+
     dialogRef.disableClose = true;
     dialogRef.componentInstance.isMerging = true;
     const mergeType = mergeSelection as MergeType;
@@ -826,14 +913,17 @@ export class EventTableComponent extends DataTableAbstractDirective implements O
       dialogRef.disableClose = false;
       dialogRef.componentInstance.isMerging = false;
       dialogRef.close(null);
+
       return;
     }
 
     let result: MergeEventResponse;
+
     try {
       result = await this.eventMergeService.mergeEvents(eventIDs, mergeType);
     } catch (error) {
       this.restoreEventSelection(selectedRows);
+
       try {
         if (error instanceof EventMergeError && error.code === 'LIMIT_REACHED') {
           this.logger.captureMessage('Activity comparison rejected: account limit reached', {
@@ -845,6 +935,7 @@ export class EventTableComponent extends DataTableAbstractDirective implements O
           });
         }
       } catch { /* Diagnostics must not prevent the existing error feedback. */ }
+
       this.loaded();
       this.snackBar.open(this.eventMergeService.getMergeErrorMessage(error), undefined, {
         duration: 5000,
@@ -853,6 +944,7 @@ export class EventTableComponent extends DataTableAbstractDirective implements O
       dialogRef.disableClose = false;
       dialogRef.componentInstance.isMerging = false;
       dialogRef.close(null);
+
       return;
     }
 
@@ -869,10 +961,12 @@ export class EventTableComponent extends DataTableAbstractDirective implements O
 
     try {
       const navigated = await this.router.navigate(['/user', this.user.uid, 'event', result.eventId], {});
+
       if (navigated) {
         this.snackBar.open('Activities merged', undefined, {
           duration: 2000,
         });
+
         return;
       }
     } catch (error) {
@@ -894,11 +988,14 @@ export class EventTableComponent extends DataTableAbstractDirective implements O
 
   async deleteSelection() {
     const user = this.user;
+
     const eventIDs = [...new Set(this.selection.selected
       .map(selected => selected.Event?.getID())
       .filter((eventID): eventID is string => !!eventID))];
+
     if (!user || !eventIDs.length) return;
     this.loading();
+
     const dialogRef = this.dialog.open(ConfirmationDialogComponent, {
       data: {
         title: eventIDs.length === 1 ? 'Delete activity?' : `Delete ${eventIDs.length} activities?`,
@@ -908,15 +1005,20 @@ export class EventTableComponent extends DataTableAbstractDirective implements O
         confirmColor: 'warn',
       }
     });
+
     this.deleteConfirmationSubscription = dialogRef.afterClosed().subscribe(async (result) => {
       if (!result || !this.isCurrentMutationOwner(user)) {
         if (this.isCurrentMutationOwner(user)) this.loaded();
+
         return;
       }
+
       try {
         this.selection.clear();
+
         const outcomes = await Promise.allSettled(eventIDs.map(eventID =>
           this.eventService.deleteAllEventData(user, eventID)));
+
         if (!this.isCurrentMutationOwner(user)) return;
         const deletedIds = new Set(eventIDs.filter((_eventID, index) => outcomes[index].status === 'fulfilled'));
 
@@ -926,9 +1028,12 @@ export class EventTableComponent extends DataTableAbstractDirective implements O
             this.events = this.events.filter(e => !deletedIds.has(e.getID()));
             this.processChanges('after_delete_selection');
           }
+
           this.eventsChange.emit({ userID: user.uid, updatedTags: {}, deletedEventIDs: [...deletedIds] });
         }
+
         const failure = outcomes.find(outcome => outcome.status === 'rejected');
+
         if (failure?.status === 'rejected') throw failure.reason;
 
         this.analyticsService.logEvent('delete_events');
@@ -953,6 +1058,7 @@ export class EventTableComponent extends DataTableAbstractDirective implements O
     if (this.selection.selected.length > 0) {
       this.hapticsService.selection();
     }
+
     this.dialog.open(EventsExportFormComponent, {
       // width: '100vw',
       disableClose: false,
@@ -968,25 +1074,33 @@ export class EventTableComponent extends DataTableAbstractDirective implements O
       // Full readers can be passed through; summaries must be fetched explicitly.
       return event;
     }
+
     const fullEvent = await firstValueFrom(this.eventService.getEventAndActivitiesOnce(owner, event.getID()));
+
     if (!fullEvent) throw new Error('Activity no longer exists');
+
     return fullEvent;
   }
 
   public async downloadGPXSelection() {
     const viewer = this.user, owner = this.targetUser || viewer;
     const viewerID = this.sendAuth?.currentUser?.uid;
+
     const isCurrent = () => !this.destroyed && this.user?.uid === viewer?.uid
       && (this.targetUser || this.user)?.uid === owner?.uid && this.sendAuth?.currentUser?.uid === viewerID;
+
     const jobId = this.processingService.addJob('download', 'Preparing GPX export...');
 
     try {
       const selectedEvents = this.selection.selected.map(selected => selected.Event) as EventRead[];
+
       if (selectedEvents.length === 0) {
         this.snackBar.open('No activities selected', undefined, { duration: 2000 });
         this.processingService.removeJob(jobId);
+
         return;
       }
+
       this.hapticsService.selection();
 
       this.processingService.updateJob(jobId, {
@@ -1003,32 +1117,44 @@ export class EventTableComponent extends DataTableAbstractDirective implements O
       for (const event of selectedEvents) {
         if (!isCurrent()) {
           this.processingService.removeJob(jobId);
+
           return;
         }
+
         const eventDate = this.fileService.toDate(event.startDate);
         const eventId = event.getID ? event.getID() : null;
 
         try {
           const fullEvent = await this.loadCompleteEvent(event, owner);
+
           if (!isCurrent()) {
             this.processingService.removeJob(jobId);
+
             return;
           }
+
           const data = await this.eventService.getEventAsGPXBloB(owner, fullEvent);
+
           if (!isCurrent()) {
             this.processingService.removeJob(jobId);
+
             return;
           }
+
           generatedFiles.push({ data, eventDate, eventId });
+
           if (eventDate) {
             if (!minDate || eventDate < minDate) minDate = eventDate;
+
             if (!maxDate || eventDate > maxDate) maxDate = eventDate;
           }
         } catch (error) {
           if (!isCurrent()) {
             this.processingService.removeJob(jobId);
+
             return;
           }
+
           failedCount++;
           this.logger.error('Failed to export GPX for selected event:', eventId, error);
         }
@@ -1044,6 +1170,7 @@ export class EventTableComponent extends DataTableAbstractDirective implements O
         this.snackBar.open('Could not export GPX for selected activities', undefined, { duration: 3000 });
         this.processingService.failJob(jobId, 'No GPX files exported');
         this.hapticsService.error();
+
         return;
       }
 
@@ -1089,6 +1216,7 @@ export class EventTableComponent extends DataTableAbstractDirective implements O
           { duration: 4000 },
         );
         this.hapticsService.warning();
+
         return;
       }
 
@@ -1110,11 +1238,14 @@ export class EventTableComponent extends DataTableAbstractDirective implements O
 
     try {
       const selectedEvents = this.selection.selected.map(s => s.Event) as EventRead[];
+
       if (selectedEvents.length === 0) {
         this.snackBar.open('No activities selected', undefined, { duration: 2000 });
         this.processingService.removeJob(jobId);
+
         return;
       }
+
       this.hapticsService.selection();
 
       // Collect all file metadata from selected events
@@ -1124,6 +1255,7 @@ export class EventTableComponent extends DataTableAbstractDirective implements O
 
       for (const event of selectedEvents) {
         const originalFiles = this.eventService.getOriginalEventDownloadSources(event as any);
+
         for (const fileMeta of originalFiles) {
           filesToDownload.push(fileMeta);
         }
@@ -1133,6 +1265,7 @@ export class EventTableComponent extends DataTableAbstractDirective implements O
         this.snackBar.open('No original files available for selected activities', undefined, { duration: 3000 });
         this.processingService.removeJob(jobId);
         this.hapticsService.error();
+
         return;
       }
 
@@ -1160,6 +1293,7 @@ export class EventTableComponent extends DataTableAbstractDirective implements O
         this.snackBar.open('Failed to download any files', undefined, { duration: 3000 });
         this.processingService.failJob(jobId, 'No files downloaded');
         this.hapticsService.error();
+
         return;
       }
 
@@ -1168,6 +1302,7 @@ export class EventTableComponent extends DataTableAbstractDirective implements O
         count: result.downloadedCount,
         failedCount: result.failedCount,
       });
+
       if (result.failedCount > 0) {
         this.snackBar.open(
           `Downloaded ${result.downloadedCount} file${result.downloadedCount === 1 ? '' : 's'}. Failed ${result.failedCount}.`,
@@ -1175,8 +1310,10 @@ export class EventTableComponent extends DataTableAbstractDirective implements O
           { duration: 4000 },
         );
         this.hapticsService.warning();
+
         return;
       }
+
       this.hapticsService.success();
     } catch (e) {
       this.logger.error('Error downloading originals:', e);
@@ -1193,6 +1330,7 @@ export class EventTableComponent extends DataTableAbstractDirective implements O
 
   override isColumnHeaderSortable(columnName: string): boolean {
     if (columnName === 'Name' && this.isLibraryPresentation) return true;
+
     return columnName === 'Shared' || super.isColumnHeaderSortable(columnName);
   }
 
@@ -1205,14 +1343,18 @@ export class EventTableComponent extends DataTableAbstractDirective implements O
 
       return;
     }
+
     const sortedSelectedColumns = (this.selectedColumns || [])
       .filter(column => column !== 'Tags' && (column !== 'Description' && column !== 'Shared'));
 
     const activityTypeColumn = sortedSelectedColumns.find(column => column === 'Activity Types');
+
     const remainingSelectedColumns = activityTypeColumn
       ? sortedSelectedColumns.filter(column => column !== activityTypeColumn)
       : sortedSelectedColumns;
+
     const tagColumn = this.isBrowsePresentation ? [] : ['Tags'];
+
     const dataColumns = this.isHandset
       ? [...(activityTypeColumn ? [activityTypeColumn] : []), ...tagColumn, ...remainingSelectedColumns]
       : [...sortedSelectedColumns, ...tagColumn];
@@ -1229,9 +1371,11 @@ export class EventTableComponent extends DataTableAbstractDirective implements O
       if (column === 'Checkbox' || column === 'Shared') {
         return this.canManageEvents;
       }
+
       if (column === 'Actions') {
         return this.showRowActions;
       }
+
       return true;
     });
   }
@@ -1262,11 +1406,14 @@ export class EventTableComponent extends DataTableAbstractDirective implements O
     if (this.isLibraryPresentation) {
       const pageIndex = pageEvent.pageIndex ?? this.paginator?.pageIndex ?? 0;
       const previousPageIndex = pageEvent.previousPageIndex ?? this.libraryPageIndex;
+
       if (!this.suppressPageFeedback && (pageIndex !== previousPageIndex || pageEvent.pageSize !== this.libraryPageSize)) this.hapticsService.selection();
       this.libraryPageIndex = pageIndex;
       this.libraryPageSize = pageEvent.pageSize;
+
       return;
     }
+
     if (this.isBrowsePresentation) {
       return;
     }
@@ -1302,6 +1449,7 @@ export class EventTableComponent extends DataTableAbstractDirective implements O
   private changePageSilently(change: () => void): void {
     const previous = this.suppressPageFeedback;
     this.suppressPageFeedback = true;
+
     try { change(); } finally { this.suppressPageFeedback = previous; }
   }
 
@@ -1315,6 +1463,7 @@ export class EventTableComponent extends DataTableAbstractDirective implements O
   updateTagFilters(values: readonly string[]): void {
     const tags = this.tagFilterOptions.filter(tag => values.includes(`tag:${tag.toLowerCase()}`));
     const untagged = values.includes('untagged');
+
     if (tags.length === this.tagFilters.length && tags.every(tag => this.tagFilters.includes(tag)) && untagged === this.untaggedFilter) return;
     this.tagFilters = tags;
     this.untaggedFilter = untagged;
@@ -1332,9 +1481,11 @@ export class EventTableComponent extends DataTableAbstractDirective implements O
   async openEventTagsDialog(domEvent: Event, event: EventRead): Promise<void> {
     domEvent.preventDefault();
     domEvent.stopPropagation();
+
     if (!this.showActions || !this.user || !event?.getID?.()) {
       return;
     }
+
     const user = this.user;
     this.hapticsService.selection();
     const originalTags = this.eventTagService.getTags(event);
@@ -1348,15 +1499,19 @@ export class EventTableComponent extends DataTableAbstractDirective implements O
         suggestions: this.tagFilterOptions,
         save: async (tags: string[]) => {
           const savedTags = await this.eventTagService.saveTags(user, event, tags, originalTags);
+
           if (this.isCurrentMutationOwner(user)) {
             this.applySavedTagsToLoadedEvent(event.getID(), savedTags, event);
             this.eventsChange.emit({ userID: user.uid, updatedTags: { [event.getID()]: savedTags }, deletedEventIDs: [] });
           }
+
           return savedTags;
         },
       },
     });
+
     const savedTags = await firstValueFrom(dialogRef.afterClosed());
+
     if (!Array.isArray(savedTags) || !this.isCurrentMutationOwner(user)) {
       return;
     }
@@ -1369,27 +1524,35 @@ export class EventTableComponent extends DataTableAbstractDirective implements O
   async openBulkEventTagsDialog(domEvent: Event): Promise<void> {
     domEvent.preventDefault();
     domEvent.stopPropagation();
+
     if (this.isBulkTagSaving || !this.user || !this.selection.selected.length) {
       return;
     }
+
     const user = this.user;
+
     if (this.selection.selected.length > EVENT_TAG_BULK_LIMIT) {
       this.snackBar.open(
         `Select up to ${EVENT_TAG_BULK_LIMIT} activities to update tags.`,
         undefined,
         { duration: 3000 },
       );
+
       return;
     }
 
     const selectedEvents = this.selection.selected
       .map(row => row?.Event as EventRead | undefined)
       .filter((event): event is EventRead => !!event?.getID?.());
+
     const selectedEventIDs = selectedEvents.map(event => event.getID());
+
     if (!selectedEventIDs.length) {
       this.snackBar.open('Select at least one valid activity to update tags.', undefined, { duration: 2500 });
+
       return;
     }
+
     this.hapticsService.selection();
     const removeSuggestions = normalizeEventTagSuggestions(selectedEvents.flatMap(event => getEventTags(event)));
     let savedResults: Record<string, string[]> | null = null;
@@ -1403,8 +1566,10 @@ export class EventTableComponent extends DataTableAbstractDirective implements O
         removeSuggestions,
         save: async (changes: { add: string[]; remove: string[] }) => {
           this.isBulkTagSaving = true;
+
           try {
             savedResults = await this.eventTagService.applyBulkChanges(user, selectedEventIDs, changes);
+
             if (this.isCurrentMutationOwner(user)) {
               selectedEvents.forEach((event) => {
                 const eventID = event.getID();
@@ -1412,6 +1577,7 @@ export class EventTableComponent extends DataTableAbstractDirective implements O
               });
               this.eventsChange.emit({ userID: user.uid, updatedTags: savedResults, deletedEventIDs: [] });
             }
+
             return savedResults;
           } finally {
             this.isBulkTagSaving = false;
@@ -1421,9 +1587,11 @@ export class EventTableComponent extends DataTableAbstractDirective implements O
     });
 
     const didSave = await firstValueFrom(dialogRef.afterClosed());
+
     if (!didSave || !savedResults || !this.isCurrentMutationOwner(user)) {
       return;
     }
+
     this.processChanges('bulk_event_tags_saved');
     void this.loadAllHistoryTags(true);
     this.snackBar.open(
@@ -1444,11 +1612,13 @@ export class EventTableComponent extends DataTableAbstractDirective implements O
   ): void {
     fallbackEvent.tags = tags;
     delete fallbackEvent.benchmarkReviewTags;
-    const loadedEvent = this.events.find(event => event.getID() === eventID) as EventRead | undefined;
+    const loadedEvent: EventRead | undefined = this.events.find(event => event.getID() === eventID);
+
     if (loadedEvent && loadedEvent !== fallbackEvent) {
       loadedEvent.tags = tags;
       delete loadedEvent.benchmarkReviewTags;
     }
+
     this.invalidateRowCacheForEvent(loadedEvent || fallbackEvent);
   }
 
@@ -1457,6 +1627,7 @@ export class EventTableComponent extends DataTableAbstractDirective implements O
     const currentRowsByEventID = new Map<string, StatRowElement>();
     currentRows.forEach((row) => {
       const eventID = row?.Event?.getID?.();
+
       if (eventID) {
         currentRowsByEventID.set(eventID, row);
       }
@@ -1466,6 +1637,7 @@ export class EventTableComponent extends DataTableAbstractDirective implements O
     selectedRows.forEach((fallbackRow) => {
       const eventID = fallbackRow?.Event?.getID?.();
       const currentRow = eventID ? currentRowsByEventID.get(eventID) : undefined;
+
       if (currentRow) {
         this.selection.select(currentRow);
       } else if (eventID && currentRows.length === 0) {
@@ -1491,8 +1663,10 @@ export class EventTableComponent extends DataTableAbstractDirective implements O
   private applyTableFilter(): void {
     if (this.tableIsLoading) {
       this.pendingTableFilter = true;
+
       return;
     }
+
     this.pendingTableFilter = false;
     this.tagPickerValues = [...this.tagFilters.map(tag => `tag:${tag.toLowerCase()}`), ...(this.untaggedFilter ? ['untagged'] : [])];
     this.data.filter = JSON.stringify({
@@ -1505,6 +1679,7 @@ export class EventTableComponent extends DataTableAbstractDirective implements O
     const totals = !this.isBrowsePresentation && !this.tableIsLoading && !this.hasLoadError
       ? buildTrainingLogTotals((this.data.filteredData ?? this.data.data).map(row => row.Event),
         this.user?.settings?.unitSettings, this.user?.settings?.summariesSettings) : { overall: null, sports: [] };
+
     this.sportTotals = totals.sports;
     this.periodTotal = totals.overall;
   }
@@ -1518,6 +1693,7 @@ export class EventTableComponent extends DataTableAbstractDirective implements O
   private parseTableFilter(filter: string): { text: string; tags: string[]; untagged: boolean } {
     try {
       const parsed = JSON.parse(filter || '{}') as { text?: unknown; tags?: unknown; untagged?: unknown };
+
       return {
         text: typeof parsed.text === 'string' ? parsed.text : '',
         tags: Array.isArray(parsed.tags) ? parsed.tags.filter((tag): tag is string => typeof tag === 'string') : [],
@@ -1537,15 +1713,19 @@ export class EventTableComponent extends DataTableAbstractDirective implements O
     if (this.isBrowsePresentation || this.columnsSaving() || !this.user) {
       return;
     }
+
     if (event.length === this.selectedColumns.length && event.every((column, index) => column === this.selectedColumns[index])) {
       return;
     }
+
     if (this.isLibraryPresentation) {
       this.libraryColumns = [...new Set(event)].filter(column => this.libraryAvailableColumns.includes(column));
       this.selectedColumns = this.libraryColumns;
       this.updateDisplayedColumns();
+
       return;
     }
+
     const previous = [...this.selectedColumns];
     const context = this.columnPickerContext;
     const generation = ++this.columnSaveGeneration;
@@ -1554,8 +1734,10 @@ export class EventTableComponent extends DataTableAbstractDirective implements O
     this.columnSaveError.set(null);
     this.selectedColumns = [...event];
     this.updateDisplayedColumns();
+
     try {
       await this.persistDashboardSettings({ tableSettings: { selectedColumns: this.selectedColumns } });
+
       if (isCurrent()) {
         this.user.settings.dashboardSettings.tableSettings.selectedColumns = [...event];
         this.hapticsService.success();
@@ -1579,9 +1761,11 @@ export class EventTableComponent extends DataTableAbstractDirective implements O
     this.destroyed = true;
     this.tagCatalogRequestVersion += 1;
     this.unsubscribeFromAll();
+
     if (this.breakpointSubscription) {
       this.breakpointSubscription.unsubscribe();
     }
+
     this.rowCache.clear();
     this.data.disconnect();
   }
@@ -1597,6 +1781,7 @@ export class EventTableComponent extends DataTableAbstractDirective implements O
   private async loadAllHistoryTags(force = false, checkCache = false): Promise<void> {
     // Event collection listing is owner-only. Public/other-user views retain their loaded-row tags.
     const userID = this.user?.uid;
+
     if (!this.showToolbar || !userID || (this.targetUser && this.targetUser.uid !== userID)) {
       this.pendingTagCatalog = false;
       this.canLoadTagCatalog = false;
@@ -1606,13 +1791,17 @@ export class EventTableComponent extends DataTableAbstractDirective implements O
       this.tagCatalogIsLoading = false;
       this.tagCatalogLoadFailed = false;
       this.updateTagFilterOptions();
+
       return;
     }
+
     this.canLoadTagCatalog = true;
     const sameUser = this.tagCatalogUserID === userID;
+
     if (!force && sameUser && (this.tagCatalogIsLoading
       || (!checkCache && this.allHistoryTags !== null && !this.tagCatalogLoadFailed))) {
       this.pendingTagCatalog = false;
+
       return;
     }
 
@@ -1624,22 +1813,28 @@ export class EventTableComponent extends DataTableAbstractDirective implements O
       this.tagCatalogLoadFailed = false;
       this.updateTagFilterOptions();
     }
+
     // Calendar can mount this table for skeletons and remove it on an empty or
     // failed result. Mounting placeholders must not start a new catalog read.
     if (!force && !checkCache && this.tableIsLoading) {
       this.pendingTagCatalog = true;
+
       return;
     }
+
     this.pendingTagCatalog = false;
     this.tagCatalogUserID = userID;
     this.tagCatalogIsLoading = true;
     this.tagCatalogLoadFailed = false;
     const requestVersion = ++this.tagCatalogRequestVersion;
+
     try {
       const tags = await this.eventTagCatalogService.listAllTags(userID, force);
+
       if (requestVersion !== this.tagCatalogRequestVersion) {
         return;
       }
+
       this.allHistoryTags = tags;
       this.tagCatalogIsLoading = false;
       this.updateTagFilterOptions();
@@ -1675,9 +1870,10 @@ export class EventTableComponent extends DataTableAbstractDirective implements O
     if (!this.events || !this.user || this.pendingLoadingInputs || this.awaitingOwnerEvents) {
       return;
     }
+
     const processStart = performance.now();
     const dateFormat = this.isHandset ? 'd MMM yy' : 'EEEEEE d MMM yy HH:mm';
-    const removedAscentTypes = new Set((this.user.settings.summariesSettings?.removeAscentForEventTypes || []) as ActivityTypes[]);
+    const removedAscentTypes = new Set((this.user.settings.summariesSettings?.removeAscentForEventTypes || []));
     const removedDescentTypes = new Set((((this.user.settings.summariesSettings as any)?.removeDescentForEventTypes || [])) as ActivityTypes[]);
     const renderContextKey = this.buildRowRenderContextKey(dateFormat);
     const previousRowCacheSize = this.rowCache.size;
@@ -1690,6 +1886,7 @@ export class EventTableComponent extends DataTableAbstractDirective implements O
     let cacheReferenceMismatches = 0;
     let cacheContextMismatches = 0;
     let cacheContentMismatches = 0;
+
     const selectedEventIDs = preserveSelection
       ? new Set(
         this.selection.selected
@@ -1706,20 +1903,25 @@ export class EventTableComponent extends DataTableAbstractDirective implements O
       const eventID = this.getEventID(event);
       const cachedEntry = eventID ? this.rowCache.get(eventID) : null;
       const eventRowContentKey = this.buildEventRowContentKey(event);
+
       if (cachedEntry && eventID) {
         cacheEntriesFound += 1;
+
         if (cachedEntry.event === event) {
           cacheReferenceMatches += 1;
         } else {
           cacheReferenceMismatches += 1;
         }
+
         if (cachedEntry.renderContextKey !== renderContextKey) {
           cacheContextMismatches += 1;
         }
+
         if (cachedEntry.eventRowContentKey !== eventRowContentKey) {
           cacheContentMismatches += 1;
         }
       }
+
       if (
         cachedEntry &&
         eventID &&
@@ -1739,6 +1941,7 @@ export class EventTableComponent extends DataTableAbstractDirective implements O
         removedAscentTypes,
         removedDescentTypes,
       );
+
       rows.push(statRowElement);
 
       if (eventID) {
@@ -1749,21 +1952,26 @@ export class EventTableComponent extends DataTableAbstractDirective implements O
           row: statRowElement,
         });
       }
+
       rebuiltRows += 1;
     }
+
     this.rowCache = nextRowCache;
     this.renderedOwnerKey = this.currentOwnerKey;
     this.eventInputOwners.set(this.events, this.currentOwnerKey);
     this.data.data = rows;
     this.selection.clear();
+
     if (selectedEventIDs.size > 0) {
       rows.forEach((row) => {
         const eventID = this.getEventID(row?.Event);
+
         if (eventID && selectedEventIDs.has(eventID)) {
           this.selection.select(row);
         }
       });
     }
+
     this.updateTagFilterOptions();
     this.logger.info('[perf] event_table_process_changes', {
       durationMs: Number((performance.now() - processStart).toFixed(2)),
@@ -1793,15 +2001,18 @@ export class EventTableComponent extends DataTableAbstractDirective implements O
     removedDescentTypes: Set<ActivityTypes>,
   ): StatRowElement {
     const activityTypes = event.getActivityTypesAsArray();
+
     const statRowElement = this.getStatsRowElementFromReader(
       event,
       activityTypes.length ? activityTypes : [ActivityTypes.unknown],
       this.user.settings.unitSettings,
       event.isMerge
     );
+
     const primaryActivityType = activityTypes.length > 1
       ? ActivityTypes.Multisport
       : (ActivityTypes[activityTypes[0] as keyof typeof ActivityTypes] || ActivityTypes.unknown);
+
     const startDate = event.startDate instanceof Date && !isNaN(+event.startDate)
       ? event.startDate
       : null;
@@ -1814,15 +2025,17 @@ export class EventTableComponent extends DataTableAbstractDirective implements O
     statRowElement['Name'] = this.hideGeneratedNames && !activityName ? '' : resolveEventDisplayName(event.name) || '';
     statRowElement['Start Date'] = startDate ? this.datePipe.transform(startDate, dateFormat) : 'None?';
     statRowElement['Activity Types'] = event.getActivityTypesAsString();
+
     if (this.isLibraryPresentation || this.hideGeneratedNames) {
       const name = activityName;
       const date = startDate ? this.datePipe.transform(startDate, 'd MMM y, HH:mm') : '';
       statRowElement['Library Activity Name'] = name;
       statRowElement['Library Activity Label'] = name || `${statRowElement['Activity Types'] || 'Activity'}${date ? ` on ${date}` : ''}`;
     }
+
     statRowElement['Merged Event'] = event.isMerge;
     statRowElement['Description'] = event.description;
-    const tags = getEventTags(event as EventRead);
+    const tags = getEventTags(event);
     statRowElement['Tags'] = tags.join(' ');
     statRowElement['Tag Values'] = tags;
     statRowElement['Tags Title'] = tags.join('\n');
@@ -1869,6 +2082,7 @@ export class EventTableComponent extends DataTableAbstractDirective implements O
 
   private buildDeviceNameDisplayItems(event: EventRead): DeviceNameDisplayItem[] {
     const activities = event.getActivities?.() ?? [];
+
     if (!activities.length) {
       return this.buildDeviceNameDisplayItemsFromNames(this.getDeviceNamesFromStat(event));
     }
@@ -1879,6 +2093,7 @@ export class EventTableComponent extends DataTableAbstractDirective implements O
   private buildDeviceNameDisplayItemsFromActivities(activities: ActivityInterface[]): DeviceNameDisplayItem[] {
     return activities.reduce<DeviceNameDisplayItem[]>((items, activity, index) => {
       const label = this.getDeviceNameLabel(activity);
+
       if (!label) {
         return items;
       }
@@ -1888,6 +2103,7 @@ export class EventTableComponent extends DataTableAbstractDirective implements O
         color: this.getDeviceNameColor(activities, activity),
         trackKey: activity.getID?.() || `${label}-${index}`,
       });
+
       return items;
     }, []);
   }
@@ -1908,6 +2124,7 @@ export class EventTableComponent extends DataTableAbstractDirective implements O
 
   private getDeviceNamesFromStat(event: EventRead): string[] {
     const deviceNamesStat = this.safeCallForCacheKey(() => event.getStat(DataDeviceNames.type), null);
+
     if (!deviceNamesStat || typeof (deviceNamesStat as any).getValue !== 'function') {
       return [];
     }
@@ -1939,15 +2156,16 @@ export class EventTableComponent extends DataTableAbstractDirective implements O
         activityID: activity.getID?.() ?? null,
         error,
       });
+
       return AppColors.Blue;
     }
   }
 
   private buildRowRenderContextKey(dateFormat: string): string {
-    const summariesSettings = this.user?.settings?.summariesSettings as {
+    const summariesSettings: {
       removeAscentForEventTypes?: ActivityTypes[];
       removeDescentForEventTypes?: ActivityTypes[];
-    } | undefined;
+    } | undefined = this.user?.settings?.summariesSettings;
 
     return JSON.stringify({
       owner: this.targetUser?.uid || this.user?.uid,
@@ -1963,6 +2181,7 @@ export class EventTableComponent extends DataTableAbstractDirective implements O
   private buildEventRowContentKey(event: EventRead): string {
     const stats = this.readStatsForCacheKey(event);
     const benchmarkResults = (event as any).benchmarkResults;
+
     const startDate = event.startDate instanceof Date && !isNaN(+event.startDate)
       ? event.startDate.getTime()
       : null;
@@ -1970,7 +2189,7 @@ export class EventTableComponent extends DataTableAbstractDirective implements O
     return JSON.stringify({
       name: event.name ?? null,
       description: event.description ?? null,
-      tags: getEventTags(event as EventRead),
+      tags: getEventTags(event),
       privacy: event.privacy ?? null,
       isMerge: event.isMerge ?? false,
       startDate,
@@ -1990,6 +2209,7 @@ export class EventTableComponent extends DataTableAbstractDirective implements O
 
   private readDeviceNameItemsForCacheKey(event: EventRead): unknown[] {
     const activities = this.safeCallForCacheKey(() => event.getActivities?.() ?? [], []);
+
     if (!Array.isArray(activities)) {
       return [];
     }
@@ -2005,11 +2225,13 @@ export class EventTableComponent extends DataTableAbstractDirective implements O
 
   private readStatsForCacheKey(event: EventRead): unknown[] {
     if (event.getReadRevision) return [event.getReadRevision()];
+
     const types = [
       ...EVENT_TABLE_STAT_TYPES,
       ...event.getActivityTypesAsArray().flatMap(type => ActivityTypesHelper.averageSpeedDerivedDataTypesToUseForActivityType(
         ActivityTypes[type as keyof typeof ActivityTypes])),
     ];
+
     return [...new Set(types)].map(type => [type, this.normalizeCacheValue((event.getStat(type) || undefined)?.getValue())]);
   }
 
@@ -2025,25 +2247,33 @@ export class EventTableComponent extends DataTableAbstractDirective implements O
     if (value == null || typeof value === 'number' || typeof value === 'string' || typeof value === 'boolean') {
       return value;
     }
+
     if (value instanceof Date) {
       return value.getTime();
     }
+
     if (depth >= 2) {
       return String(value);
     }
+
     if (Array.isArray(value)) {
       return value.map(item => this.normalizeCacheValue(item, depth + 1, seen));
     }
+
     if (typeof value === 'object') {
       const cacheSeen = seen || new WeakSet<object>();
+
       if (cacheSeen.has(value)) {
         return '[Circular]';
       }
+
       cacheSeen.add(value);
       const normalized: Record<string, unknown> = {};
+
       for (const key of Object.keys(value).sort()) {
         normalized[key] = this.normalizeCacheValue(value[key], depth + 1, cacheSeen);
       }
+
       return normalized;
     }
 
@@ -2055,7 +2285,8 @@ export class EventTableComponent extends DataTableAbstractDirective implements O
       return null;
     }
 
-    const eventWithID = event as EventRead & { id?: string };
+    const eventWithID: EventRead & { id?: string } = event;
+
     if (typeof eventWithID.getID === 'function') {
       return eventWithID.getID() || null;
     }
@@ -2065,9 +2296,11 @@ export class EventTableComponent extends DataTableAbstractDirective implements O
 
   private invalidateRowCacheForEvent(event: EventRead | undefined): void {
     const eventID = this.getEventID(event);
+
     if (!eventID) {
       return;
     }
+
     this.rowCache.delete(eventID);
   }
 
@@ -2075,9 +2308,11 @@ export class EventTableComponent extends DataTableAbstractDirective implements O
     if (this.deleteConfirmationSubscription) {
       this.deleteConfirmationSubscription.unsubscribe();
     }
+
     if (this.searchSubscription) {
       this.searchSubscription.unsubscribe();
     }
+
     if (this.sortSubscription) {
       this.sortSubscription.unsubscribe();
     }

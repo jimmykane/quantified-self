@@ -33,6 +33,7 @@ import { AppPaymentService, StripeProduct } from '../../services/app.payment.ser
 import { AppHapticsService } from '../../services/app.haptics.service';
 import { HistoryImportProgressService } from '../../services/history-import-progress.service';
 import { buildHistoryImportItems, type HistoryImportProgressItem } from '../../helpers/history-import-progress.helper';
+import { requireTestElement, optionalTestElement } from '../../test-support/dom-elements';
 
 @Component({ selector: 'app-services-coros', template: '', standalone: true })
 class CorosStatusStub {
@@ -87,6 +88,7 @@ describe('ServicesComponent', () => {
             getDefaultFontSetClass: vi.fn(() => ['material-icons']),
             getNamedSvgIcon: vi.fn(() => {
                 const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+
                 return of(svg);
             }),
         };
@@ -206,8 +208,9 @@ describe('ServicesComponent', () => {
         expect(mockDialog.open).not.toHaveBeenCalled();
         expect(mockPaymentService.appendCheckoutSession).not.toHaveBeenCalled();
         expect(mockHapticsService.selection).not.toHaveBeenCalled();
+
         if (!isPro) {
-            (fixture.nativeElement.querySelector('.service-data-flow__upgrade') as HTMLButtonElement).click();
+            requireTestElement(fixture.nativeElement.querySelector('.service-data-flow__upgrade'), HTMLButtonElement).click();
             expect(mockRouter.navigate).toHaveBeenCalledWith(['/subscriptions']);
             expect(mockHapticsService.selection).toHaveBeenCalledOnce();
             expect(mockPaymentService.appendCheckoutSession).not.toHaveBeenCalled();
@@ -374,6 +377,7 @@ describe('ServicesComponent', () => {
             id: 'price_pro_month', active: true, type: 'recurring', recurring: { interval: 'month' }, interval: 'month', interval_count: 1,
             unit_amount: 299, currency: 'eur', description: null, trial_period_days: null, metadata: { trial_days: '30' },
         }] };
+
         mockPaymentService.getProducts.mockReturnValue(of([product]));
         component.processUser({ uid: 'starter', stripeRole: 'free' } as User, false);
     }
@@ -546,15 +550,15 @@ describe('ServicesComponent', () => {
 
     it('defaults non-Pro users to MCP and Pro users to Garmin without overriding explicit provider links', () => {
         component.hasProAccess = false;
-        expect((component as any).getSectionFromServiceName(null)).toBe('mcp');
-        expect((component as any).getSectionFromServiceName('unknown')).toBe('mcp');
-        expect((component as any).getSectionFromServiceName(ServiceNames.GarminAPI)).toBe('garmin');
-        expect((component as any).getSectionFromServiceName(ServiceNames.SuuntoApp)).toBe('suunto');
-        expect((component as any).getSectionFromServiceName(ServiceNames.COROSAPI)).toBe('coros');
-        expect((component as any).getSectionFromServiceName(ServiceNames.WahooAPI)).toBe('wahoo');
+        expect(component['getSectionFromServiceName'](null)).toBe('mcp');
+        expect(component['getSectionFromServiceName']('unknown')).toBe('mcp');
+        expect(component['getSectionFromServiceName'](ServiceNames.GarminAPI)).toBe('garmin');
+        expect(component['getSectionFromServiceName'](ServiceNames.SuuntoApp)).toBe('suunto');
+        expect(component['getSectionFromServiceName'](ServiceNames.COROSAPI)).toBe('coros');
+        expect(component['getSectionFromServiceName'](ServiceNames.WahooAPI)).toBe('wahoo');
 
         component.hasProAccess = true;
-        expect((component as any).getSectionFromServiceName(null)).toBe('garmin');
+        expect(component['getSectionFromServiceName'](null)).toBe('garmin');
     });
 
     it('should expose service navigation sections in display order', () => {
@@ -614,7 +618,7 @@ describe('ServicesComponent', () => {
     });
 
     it('maps the Suunto query parameter to the Suunto panel', () => {
-        expect((component as any).getSectionFromServiceName(ServiceNames.SuuntoApp)).toBe('suunto');
+        expect(component['getSectionFromServiceName'](ServiceNames.SuuntoApp)).toBe('suunto');
     });
 
     it('selects MCP through a stable query parameter', async () => {
@@ -626,7 +630,7 @@ describe('ServicesComponent', () => {
             queryParams: { serviceName: 'mcp' },
             queryParamsHandling: '',
         });
-        expect((component as any).getSectionFromServiceName('mcp')).toBe('mcp');
+        expect(component['getSectionFromServiceName']('mcp')).toBe('mcp');
     });
 
     it('keeps full provider labels in the shared Material tab selector', () => {
@@ -634,6 +638,7 @@ describe('ServicesComponent', () => {
         fixture.detectChanges();
 
         const providerSelector = fixture.nativeElement.querySelector('.provider-selector');
+
         const providerLabels = Array.from(providerSelector.querySelectorAll('.provider-selector__name'))
             .map((label: Element) => label.textContent?.trim());
 
@@ -649,8 +654,10 @@ describe('ServicesComponent', () => {
         fixture.detectChanges();
 
         const selector = fixture.nativeElement.querySelector('.provider-selector');
+
         const entitlementLabels = Array.from(selector.querySelectorAll('.provider-selector__entitlement mat-chip'))
             .map((chip: Element) => chip.textContent?.trim());
+
         const ariaLabels = Array.from(selector.querySelectorAll('a[mat-tab-link]'))
             .map((button: Element) => button.getAttribute('aria-label'));
 
@@ -703,6 +710,7 @@ describe('ServicesComponent', () => {
         fixture.detectChanges();
 
         const providerSelector = fixture.nativeElement.querySelector('.provider-selector');
+
         const providerLabels = Array.from(providerSelector.querySelectorAll('.provider-selector__name'))
             .map((label: Element) => label.textContent?.trim());
 
@@ -744,7 +752,7 @@ describe('ServicesComponent', () => {
         fixture.detectChanges();
 
         const dataFlow = fixture.nativeElement.querySelector('.service-data-flow');
-        const upgradeButton = dataFlow.querySelector('.service-data-flow__upgrade') as HTMLButtonElement;
+        const upgradeButton = optionalTestElement(dataFlow.querySelector('.service-data-flow__upgrade'), HTMLButtonElement);
 
         expect(dataFlow.textContent).toContain('Unlock provider data flow with Pro');
         expect(dataFlow.textContent).not.toContain('Connect a service below');
@@ -780,9 +788,9 @@ describe('ServicesComponent', () => {
     it('starts the data-flow panel collapsed and lets the user expand it', () => {
         fixture.detectChanges();
 
-        const dataFlowHeader = fixture.nativeElement.querySelector(
+        const dataFlowHeader = requireTestElement(fixture.nativeElement.querySelector(
             '.service-data-flow mat-expansion-panel-header',
-        ) as HTMLElement;
+        ), HTMLElement);
 
         expect(dataFlowHeader.getAttribute('aria-expanded')).toBe('false');
 
@@ -798,6 +806,7 @@ describe('ServicesComponent', () => {
             resolve(process.cwd(), 'src/app/components/services/services.component.scss'),
             'utf8',
         );
+
         const dataFlowRule = styles.match(/\.service-data-flow\s*\{[^}]*\}/)?.[0] ?? '';
 
         expect(dataFlowRule).toContain('--mat-expansion-container-elevation-shadow: none');
@@ -951,10 +960,12 @@ describe('ServicesComponent', () => {
             resolve(process.cwd(), 'src/app/components/shared/provider-data-flow-matrix/provider-data-flow-matrix.component.html'),
             'utf8',
         );
+
         const styles = readFileSync(
             resolve(process.cwd(), 'src/app/components/shared/provider-data-flow-matrix/provider-data-flow-matrix.component.scss'),
             'utf8',
         );
+
         const routeContentRule = styles.match(/\.provider-data-flow-matrix__route-content\s*\{[^}]*\}/)?.[0] ?? '';
 
         expect(template).toContain('class="provider-data-flow-matrix__route-content"');
@@ -972,6 +983,7 @@ describe('ServicesComponent', () => {
         const matrix = fixture.nativeElement.querySelector('.provider-data-flow-matrix__table');
         const columnStatuses = matrix.querySelectorAll('thead .provider-data-flow-matrix__provider-status');
         const rowStatuses = matrix.querySelectorAll('tbody .provider-data-flow-matrix__provider-status');
+
         const mobileSourceStatuses = fixture.nativeElement.querySelectorAll(
             '.provider-data-flow-matrix__mobile-group > h2 .provider-data-flow-matrix__provider-status',
         );
@@ -1001,12 +1013,13 @@ describe('ServicesComponent', () => {
         component.setServiceConnectionState('suunto', true);
         fixture.detectChanges();
 
-        const activityRoute = fixture.nativeElement.querySelector(
+        const activityRoute = requireTestElement(fixture.nativeElement.querySelector(
             '.provider-data-flow-matrix__route--activity',
-        ) as HTMLButtonElement;
-        const routeDelivery = fixture.nativeElement.querySelector(
+        ), HTMLButtonElement);
+
+        const routeDelivery = requireTestElement(fixture.nativeElement.querySelector(
             '.provider-data-flow-matrix__route--route',
-        ) as HTMLButtonElement;
+        ), HTMLButtonElement);
 
         expect(activityRoute.getAttribute('aria-label')).toBe('Manage activity delivery from Garmin to Suunto App, On');
         activityRoute.click();
@@ -1036,6 +1049,7 @@ describe('ServicesComponent', () => {
         fixture.detectChanges();
 
         const mobileMatrix = fixture.nativeElement.querySelector('.provider-data-flow-matrix__mobile');
+
         const styles = readFileSync(
             resolve(process.cwd(), 'src/app/components/shared/provider-data-flow-matrix/provider-data-flow-matrix.component.scss'),
             'utf8'
@@ -1855,11 +1869,13 @@ describe('ServicesComponent', () => {
         const buttons = panel.querySelectorAll('.service-overview-card button') as NodeListOf<HTMLButtonElement>;
         expect(buttons).toHaveLength(3);
         expect(panel.textContent).not.toContain('Sleep & Health history');
+
         const expected = [
             { label: 'Choose dates & data', tool: 'history', title: 'Import history' },
             { label: 'Send route file', tool: 'uploads', title: 'Send route files to Garmin' },
             { label: 'Set up automatic sending', tool: 'auto-sync', title: 'Send activities to connected services' },
         ];
+
         expected.forEach((action, index) => {
             expect(buttons[index].textContent).toContain(action.label);
             expect(buttons[index].getAttribute('aria-label')).toBe(action.label + ' for Garmin');
@@ -1949,11 +1965,12 @@ describe('ServicesComponent', () => {
         fixture.detectChanges();
         component.activeSection = section;
         fixture.detectChanges();
-        const overview = fixture.nativeElement.querySelector('.service-detail:not([hidden]) .service-overview') as HTMLElement;
+        const overview = requireTestElement(fixture.nativeElement.querySelector('.service-detail:not([hidden]) .service-overview'), HTMLElement);
         expect(overview.querySelectorAll('.service-overview-card')).toHaveLength(component.serviceOverviewCardsBySection[section].length);
         expect(overview.querySelector('.service-overview-card__detail')).toBeNull();
         expect(overview.textContent).not.toContain('cooldown');
         expect(overview.textContent).not.toContain('check_circle');
+
         for (const card of component.serviceOverviewCardsBySection[section]) {
             expect(overview.textContent).toContain(card.title);
             expect(overview.textContent).toContain(card.description);
@@ -2063,6 +2080,7 @@ describe('ServicesComponent', () => {
             id: ROUTE_DELIVERY_SYNC_ROUTE_IDS.SuuntoApp_to_COROSAPI,
             label: 'Suunto → COROS',
         };
+
         expect(component.automaticSyncSummaryBySection.suunto.routes).toEqual([expectedRoute]);
         expect(component.automaticSyncSummaryBySection.coros.routes).toEqual([expectedRoute]);
     });
@@ -2211,10 +2229,12 @@ describe('ServicesComponent', () => {
             resolve(process.cwd(), 'src/app/components/services/services.component.html'),
             'utf8'
         );
+
         const styles = readFileSync(
             resolve(process.cwd(), 'src/app/components/services/services.component.scss'),
             'utf8'
         );
+
         const actionRule = styles.match(/\.service-overview-card__action\s*\{[^}]*\}/)?.[0] ?? '';
 
         expect(template).toContain('class="service-overview-card__action"');
@@ -2233,18 +2253,23 @@ describe('ServicesComponent', () => {
             resolve(process.cwd(), 'src/app/components/services/services.component.html'),
             'utf8'
         );
+
         const toolsOnlyBindings = template.match(/\[showConnectionSummary\]="false"/g) ?? [];
         const initialToolBindings = template.match(/\[activeProviderTool\]="tool"/g) ?? [];
         const focusedToolBindings = template.match(/\[showOnlyActiveProviderTool\]="true"/g) ?? [];
+
         const styles = readFileSync(
             resolve(process.cwd(), 'src/app/components/services/services-abstract-component.directive.scss'),
             'utf8'
         );
+
         const toolsOnlyRule = styles.match(/\.service-container--tools-only\s*\{[^}]*\}/)?.[0] ?? '';
+
         const historyFormStyles = readFileSync(
             resolve(process.cwd(), 'src/app/components/history-import-form/history-import.form.component.css'),
             'utf8'
         );
+
         const historyFormRule = historyFormStyles.match(/\.history-import-form\s*\{[^}]*\}/)?.[0] ?? '';
 
         expect(toolsOnlyBindings).toHaveLength(5);
@@ -2270,6 +2295,7 @@ describe('ServicesComponent', () => {
             resolve(process.cwd(), 'src/app/components/services/services.component.scss'),
             'utf8'
         );
+
         const connectionStateRule = styles.match(/\.provider-selector__connection-state\s*\{[^}]*\}/)?.[0] ?? '';
         expect(connectionStateRule).toContain('color: var(--qs-theme-success)');
     });
@@ -2279,6 +2305,7 @@ describe('ServicesComponent', () => {
             resolve(process.cwd(), 'src/app/components/services/services.component.scss'),
             'utf8'
         );
+
         const settingsContainerRule = styles.match(/\.settings-container\s*\{[^}]*\}/)?.[0] ?? '';
 
         expect(settingsContainerRule).not.toContain('min-height');
@@ -2290,6 +2317,7 @@ describe('ServicesComponent', () => {
             resolve(process.cwd(), 'src/app/components/services/services.component.scss'),
             'utf8'
         );
+
         const contentRule = styles.match(/\.settings-content\s*\{[^}]*\}/)?.[0] ?? '';
 
         expect(contentRule).toContain('max-width: var(--qs-page-width-focused)');
@@ -2302,6 +2330,7 @@ describe('ServicesComponent', () => {
             resolve(process.cwd(), 'src/app/components/services/services.component.scss'),
             'utf8'
         );
+
         const workspaceRule = styles.match(/\.services-workspace-main\s*\{[^}]*\}/)?.[0] ?? '';
         const mcpWorkspaceRule = styles.match(/\.services-workspace-main--mcp\s*\{[^}]*\}/)?.[0] ?? '';
         const hiddenPanelRule = styles.match(/\.service-detail\[hidden\]\s*\{[^}]*\}/)?.[0] ?? '';
@@ -2318,6 +2347,7 @@ describe('ServicesComponent', () => {
             resolve(process.cwd(), 'src/app/components/services/services-abstract-component.directive.scss'),
             'utf8'
         );
+
         const wrappers = [
             '.service-container',
             '.connection-details',

@@ -23,6 +23,7 @@ import { ReviewerBenchmarkPreviewComponent } from './reviewer-benchmark-preview.
 
 describe('ReviewerBenchmarkPreviewComponent', () => {
   let fixture: ComponentFixture<ReviewerBenchmarkPreviewComponent>;
+
   const createChart = () => ({
     on: vi.fn(),
     off: vi.fn(),
@@ -31,7 +32,9 @@ describe('ReviewerBenchmarkPreviewComponent', () => {
     getOption: vi.fn(() => ({ dataZoom: [] })),
     isDisposed: vi.fn(() => false),
   });
+
   const theme = signal(AppThemes.Normal);
+
   const loader = {
     init: vi.fn().mockImplementation(async () => createChart()),
     setOption: vi.fn(),
@@ -118,10 +121,13 @@ describe('ReviewerBenchmarkPreviewComponent', () => {
       // display:none hosts never enter the viewport, so a retry must retain its target's layout box.
       if (element.classList.contains('rr-preview__chart') && element.hidden) {
         let finish: (ready: boolean) => void;
+
         return { ready: new Promise<boolean>(resolve => { finish = resolve; }), cancel: () => finish(false) };
       }
+
       return waitForViewport(element, prepare);
     });
+
     if (failure === 'initialization') {
       loader.init.mockImplementation(async (container: HTMLElement) => container.classList.contains('rr-preview__chart') ? null : createChart());
     } else {
@@ -129,6 +135,7 @@ describe('ReviewerBenchmarkPreviewComponent', () => {
         if (option.series?.[0]?.id === 'recorded-rr-sample:rr') throw new Error('Transient draw failure');
       });
     }
+
     theme.set(AppThemes.Dark); fixture.detectChanges();
     await vi.waitFor(() => expect(fixture.componentInstance.rrChartUnavailable()).toBe(true));
     fixture.detectChanges();
@@ -155,16 +162,20 @@ describe('ReviewerBenchmarkPreviewComponent', () => {
       if (container.classList.contains('rr-preview__chart') && !finish) {
         return new Promise<typeof lateChart>(resolve => { finish = resolve; });
       }
+
       return createChart();
     });
     theme.set(AppThemes.Dark); fixture.detectChanges();
     await vi.waitFor(() => expect(finish).toBeDefined());
     loader.setOption.mockClear();
+
     if (action === 'destruction') fixture.destroy();
     else { theme.set(AppThemes.Normal); fixture.detectChanges(); }
+
     finish!(lateChart);
     await vi.waitFor(() => expect(loader.dispose).toHaveBeenCalledWith(lateChart));
     expect(loader.setOption.mock.calls.some(call => call[0] === lateChart)).toBe(false);
+
     if (action === 'theme change') {
       await vi.waitFor(() => expect(loader.setOption.mock.calls.some(call => call[1].series?.[0]?.id === 'recorded-rr-sample:rr')).toBe(true));
       expect(fixture.componentInstance.rrChartUnavailable()).toBe(false);
@@ -175,6 +186,7 @@ describe('ReviewerBenchmarkPreviewComponent', () => {
     const chartComponents = fixture.debugElement
       .queryAll(By.directive(EventCardChartPanelComponent))
       .map(debugElement => debugElement.componentInstance as EventCardChartPanelComponent);
+
     const text = fixture.nativeElement.textContent as string;
 
     expect(chartComponents).toHaveLength(2);

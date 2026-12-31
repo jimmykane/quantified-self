@@ -104,6 +104,7 @@ export class CalendarDayContextComponent implements OnChanges {
     if (this.calmMonth()) {
       this.healthDateKey();
       const scrollBody = this.elementRef.nativeElement.querySelector<HTMLElement>('.calendar-day-context-body');
+
       if (scrollBody) scrollBody.scrollTop = 0;
     }
   });
@@ -163,37 +164,44 @@ export class CalendarDayContextComponent implements OnChanges {
     ? this.data().scheduleSource?.()?.restDays?.find(record => record.localDate === this.data().day.dateKey) ?? null : null);
   readonly restDayBlockedReason = computed(() => {
     const schedule = this.data().scheduleSource?.();
+
     return this.plannedStatus() !== 'ready' || !schedule || schedule.restoreUnavailable || schedule.restDays === undefined
       ? 'Wait for the day’s rest information to finish loading.' : '';
   });
   readonly planRestDay = computed(() => {
     if (!this.canPlan() || this.plannedStatus() !== 'ready') return null;
     const schedule = this.data().scheduleSource?.();
+
     return schedule ? buildPlannedWorkoutCalendarOverlay([], schedule.plans, schedule.state.activePlanId)[this.data().day.dateKey]?.restDay ?? null : null;
   });
   readonly planPhase = computed(() => {
     if (!this.canPlan() || this.plannedStatus() !== 'ready') return null;
     const schedule = this.data().scheduleSource?.();
+
     return schedule ? buildCalendarPlanPhases(schedule.plans, schedule.state.activePlanId)[this.data().day.dateKey] ?? null : null;
   });
   readonly plannedRestDay = computed(() => {
     if (!this.canPlan() || this.plannedStatus() !== 'ready') return null;
     const schedule = this.data().scheduleSource?.();
+
     return schedule ? buildPlannedWorkoutCalendarOverlay([], schedule.plans, schedule.state.activePlanId, [], true, schedule.restDays)[this.data().day.dateKey]?.restDay ?? null : null;
   });
   readonly healthState = signal<HealthState>({ status: 'loading', dateKey: null, ownerUid: null, summary: null, sleepPoint: null });
   readonly sleepFacts = computed(() => {
     const health = this.healthState();
+
     if (!this.standaloneDayPage() || !this.privateHealthEnabled() || this.hideDayHealth()
       || this.users.user()?.uid !== this.healthOwnerUid()
       || health.status !== 'ready' || health.dateKey !== this.healthDateKey()
       || health.ownerUid !== this.healthOwnerUid()) return null;
+
     return buildCalendarDaySleepFacts(this.healthDateKey(), health.sleepPoint, {
       locale: this.data().locale, unitSettings: this.data().unitSettings,
     });
   });
   readonly fullDayReady = computed(() => {
     const health = this.healthState();
+
     return health.dateKey === this.healthDateKey()
       && health.ownerUid === this.healthOwnerUid()
       && health.status !== 'loading'
@@ -233,19 +241,25 @@ export class CalendarDayContextComponent implements OnChanges {
   private readonly loadHealth = effect((onCleanup) => {
     if (this.hideDayHealth()) {
       this.healthState.set({ status: 'hidden', dateKey: this.healthDateKey(), ownerUid: this.healthOwnerUid(), summary: null, sleepPoint: null });
+
       return;
     }
+
     const dateKey = this.healthDateKey();
     const dayOwnerUid = this.healthOwnerUid();
     const ownerUid = this.users.user()?.uid;
     const data = untracked(() => this.data());
+
     if (!this.privateHealthEnabled() || !ownerUid || ownerUid !== dayOwnerUid) {
       this.healthState.set({ status: 'private', dateKey, ownerUid: dayOwnerUid, summary: null, sleepPoint: null });
+
       return;
     }
+
     const controller = new AbortController();
     const nowMs = Date.now();
     this.healthState.set({ status: 'loading', dateKey, ownerUid, summary: null, sleepPoint: null });
+
     const subscription = this.health.watch(ownerUid, dateKey, nowMs, controller.signal).subscribe({
       next: evidence => {
         if (controller.signal.aborted || this.users.user()?.uid !== ownerUid) return;
@@ -270,6 +284,7 @@ export class CalendarDayContextComponent implements OnChanges {
         } });
       },
     });
+
     onCleanup(() => {
       controller.abort();
       subscription.unsubscribe();
@@ -295,6 +310,7 @@ export class CalendarDayContextComponent implements OnChanges {
 
   selectTimelineNote(id: string): void {
     const note = this.noteRows().find(row => row.note.id === id)?.note;
+
     if (note) this.selectNote(note);
   }
 
@@ -310,6 +326,7 @@ export class CalendarDayContextComponent implements OnChanges {
 
   openRestDayPlan(): void {
     const rest = this.planRestDay();
+
     if (!this.canPlan() || !rest?.planId) return;
     this.prepareNavigation();
     void this.router.navigate(['/training/plans/plan', rest.planId], { queryParams: { date: this.data().day.dateKey } });
@@ -317,19 +334,26 @@ export class CalendarDayContextComponent implements OnChanges {
 
   async markRestDay(isRestDay = true): Promise<void> {
     const data = this.data(), record = this.calendarRestDay();
+
     if (!this.canPlan() || this.restDayBlockedReason() || this.restDaySaving()
       || (record?.isRestDay ?? false) === isRestDay || !this.dayWorkouts.isOwner(data.userId)) return;
     const generation = this.restDayGeneration;
+
     const current = () => !this.destroy.destroyed && generation === this.restDayGeneration && this.canPlan()
       && this.data().userId === data.userId && this.data().day.dateKey === data.day.dateKey
       && !this.restDayBlockedReason() && this.dayWorkouts.isOwner(data.userId);
+
     this.restDaySaving.set(true);
+
     try {
       await this.plans.setCalendarRestDay(data.userId, data.day.dateKey, isRestDay, record?.revision ?? 0, current);
+
       if (!current()) return;
       this.haptics.success();
+
       const message = isRestDay ? 'Rest day added.' : this.planRestDay()
         ? 'Calendar rest day removed. Your plan still marks this date as rest.' : 'Rest day removed.';
+
       this.snackBar.open(message, 'Dismiss', { duration: 4000 });
     } catch {
       if (!current()) return;
@@ -349,12 +373,16 @@ export class CalendarDayContextComponent implements OnChanges {
   async duplicateWorkout(workoutId: string): Promise<void> {
     const data = this.data();
     const workout = this.plannedWorkouts().find(entry => entry.workout.id === workoutId)?.workout;
+
     if (!this.canPlan() || !workout || !data.scheduleSource || this.duplicatingId()) return;
     this.duplicatingId.set(workout.id);
+
     try {
       const result = await this.duplicateService.duplicate(data.userId, workout, data.scheduleSource);
+
       if (!result || !this.canPlan()) return;
       this.navigation.prepareWorkoutDestination(data.userId, result.localDate);
+
       if (this.standaloneDayPage()) {
         void this.router.navigate(['/calendar/day', result.localDate]);
       } else {
@@ -368,5 +396,6 @@ export class CalendarDayContextComponent implements OnChanges {
 
 function localDateKey(value: number): string {
   const date = new Date(value);
+
   return `${date.getFullYear()}-${`${date.getMonth() + 1}`.padStart(2, '0')}-${`${date.getDate()}`.padStart(2, '0')}`;
 }

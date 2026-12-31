@@ -22,6 +22,7 @@ export function wahooFixtureWorkout(): ScheduledWorkoutV1 {
       ] },
     ] } };
 }
+
 describe('Wahoo delivery mapping (no editor changes)', () => {
   it.each([30, 90, 96, 150])('blocks the dated Workout API rejection for %s seconds without changing the prescription', seconds => {
     const workout = wahooFixtureWorkout();
@@ -83,7 +84,9 @@ describe('Wahoo delivery mapping (no editor changes)', () => {
       ActivityTypes.WeightTraining, ActivityTypes.Kettlebell, ActivityTypes.Calisthenics, ActivityTypes.CoreTraining,
       ActivityTypes.LesMillsCore, ActivityTypes.LesMillsGritStrength, ActivityTypes['LES MILLS BODYPUMP'],
     ]));
+
     for (const row of WAHOO_SPORT_FIXTURES) expect(WAHOO_PLANNED_WORKOUT_SPORTS_V1).toContain(row.sport);
+
     for (const sport of MANUAL_WORKOUT_EDITOR_SPORTS_V1) expect(WAHOO_PLANNED_WORKOUT_SPORTS_V1).toContain(sport);
   });
   it.each([ActivityTypes.Walking, ActivityTypes.Hiking, ActivityTypes.Swimming, ActivityTypes.OpenWaterSwimming,
@@ -101,7 +104,9 @@ describe('Wahoo delivery mapping (no editor changes)', () => {
     [ActivityTypes.IndoorRowing, '4c185661176a0c59ecc8ee69a9326a61d524d6abe713da92ea893bfdaa82a439', 'bc91be6f001ab1cd8a20c19c3fb988d46ba34b9fee82c16a3778062a8129dfc8'],
   ] as const)('preserves the pre-proof %s v4 payload and digest when only the warning changes', (sport, digest, payloadHash) => {
     const workout = wahooFixtureWorkout(); workout.structure.sport = sport;
-    const repeat = workout.structure.nodes[1]; if (repeat.kind !== 'repeat') throw new Error('Expected repeat');
+    const repeat = workout.structure.nodes[1];
+
+    if (repeat.kind !== 'repeat') throw new Error('Expected repeat');
     repeat.steps[0].ending = { kind: 'time', seconds: 31 };
     expect(assessWahooDelivery(workout, 'destination', 'UTC')).toMatchObject({ level: 'unsupported', mappingVersion: 'wahoo-plans-v4', digest });
     expect(createHash('sha256').update(wahooPlanBody(workout, 'destination', true)
@@ -120,6 +125,7 @@ describe('Wahoo delivery mapping (no editor changes)', () => {
     expect(fields.get('workout[workout_type_id]')).toBe(String(type));
     expect(fields.get('workout[minutes]')).toBe('3');
     expect(workout).toEqual(before);
+
     if (level === 'degraded') {
       expect(assessWahooDelivery(workout, 'destination', 'UTC').requiresApproval).not.toBe(false);
       expect(() => serializeWahooPlanJsonV1(workout.structure, { name: workout.title,
@@ -133,7 +139,9 @@ describe('Wahoo delivery mapping (no editor changes)', () => {
   });
   it.each(WAHOO_SPORT_FIXTURES.filter(row => row.family === 0 || row.family === 1))('preserves the authored absolute HR target for $sport', ({ sport }) => {
     const workout = wahooFixtureWorkout(); workout.structure.sport = sport;
-    const step = workout.structure.nodes[0]; if (step.kind !== 'step') throw new Error('Expected step');
+    const step = workout.structure.nodes[0];
+
+    if (step.kind !== 'step') throw new Error('Expected step');
     step.targets = [{ kind: 'heart-rate', mode: 'absolute', minimumBpm: 100, maximumBpm: 130 }];
     const encoded = new URLSearchParams(wahooPlanBody(workout, 'destination', true)).get('plan[file]')!;
     const recipe = JSON.parse(Buffer.from(encoded.split(',')[1], 'base64').toString());
@@ -156,6 +164,7 @@ describe('Wahoo delivery mapping (no editor changes)', () => {
   it.each([ActivityTypes.Walking, ActivityTypes.Hiking, ActivityTypes.Swimming, ActivityTypes.OpenWaterSwimming, ActivityTypes.Rowing, ActivityTypes.IndoorRowing])('blocks an intensity target hidden inside a %s repeat even with mapping approval', sport => {
     const workout = { ...wahooFixtureWorkout(), structure: { ...wahooFixtureWorkout().structure, sport } };
     const repeat = workout.structure.nodes[1];
+
     if (repeat.kind !== 'repeat') throw new Error('Expected fixture repeat');
     repeat.steps[0].targets = [{ kind: 'heart-rate', mode: 'absolute', minimumBpm: 100, maximumBpm: 130 }];
     expect(assessWahooDelivery(workout, 'destination', 'UTC').level).toBe('unsupported');
@@ -182,12 +191,14 @@ describe('Wahoo delivery mapping (no editor changes)', () => {
     changed.exercises[0].sets[0].externalLoadKg = 2.5;
     expect(projectStrengthWorkoutToV1(changed)).toEqual(workout.structure);
     expect(assessWahooDelivery(workout, 'destination', 'UTC', changed).digest).not.toBe(result.digest);
+
     for (const invalid of [undefined, null, { ...details, workoutId: 'foreign' },
       { ...details, exercises: [{ ...details.exercises[0], name: 'Changed' }] },
       { ...details, exercises: [{ ...details.exercises[0], sets: [{ ...details.exercises[0].sets[0], externalLoadKg: NaN }] }] }]) {
       expect(assessWahooDelivery(workout, 'destination', 'UTC', invalid).level).toBe('unsupported');
       expect(() => wahooPlanBody(workout, 'destination', true, invalid)).toThrow();
     }
+
     const encoded = new URLSearchParams(wahooPlanBody(workout, 'destination', true, changed)).get('plan[file]')!;
     expect(JSON.parse(Buffer.from(encoded.split(',')[1], 'base64').toString()).header)
       .toMatchObject({ workout_type_family: 6, workout_type_location: 0 });
@@ -213,12 +224,15 @@ describe('Wahoo delivery mapping (no editor changes)', () => {
     { seconds: [1e-7, 59.9999999], repeats: 1, digest: null },
   ])('admits exact decimal whole-minute recipes without changing their steps: $seconds x $repeats', ({ seconds, repeats, digest }) => {
     const workout = wahooFixtureWorkout();
+
     const steps = seconds.map((value, index) => ({ kind: 'step' as const, id: `step-${index}`, purpose: 'work' as const,
       ending: { kind: 'time' as const, seconds: value }, targets: [] }));
+
     workout.structure.nodes = repeats === 1 ? steps : [{ kind: 'repeat', id: 'round', count: repeats, steps }];
     const before = structuredClone(workout);
     const assessment = assessWahooDelivery(workout, 'destination', 'UTC');
     expect(assessment.level).toBe('exact');
+
     // Frozen pre-fix identity continues to bind older attempts to this recipe.
     if (digest) expect(assessment.digest).toBe(digest);
     expect(new URLSearchParams(wahooWorkoutBody(workout, 'destination', 'UTC', '123')).get('workout[minutes]')).toBe('1');
@@ -273,13 +287,16 @@ describe('Wahoo delivery mapping (no editor changes)', () => {
     expect(wahooIdentities('a', 'workout', 1)).toEqual(renewed);
     expect(wahooIdentities('a', 'workout', 2).externalId).not.toBe(renewed.externalId);
     expect(wahooIdentities('b', 'workout', 1).externalId).not.toBe(renewed.externalId);
+
     for (const generation of [-1, 0.5, NaN, Infinity, 2_147_483_648]) {
       expect(() => wahooIdentities('a', 'workout', generation)).toThrow();
     }
   });
   it('retains old OAuth scopes and requires explicit new grants', () => {
     expect(hasWahooTrainingScopes(WAHOO_API_SCOPES)).toBe(true);
+
     for (const scope of ['routes_read', 'routes_write', 'offline_data']) expect(WAHOO_API_SCOPES.split(' ')).toContain(scope);
+
     for (const scope of [undefined, '', 'user_read workouts_read workouts_write routes_read routes_write offline_data', ['plans_read']]) {
       expect(hasWahooTrainingScopes(scope)).toBe(false);
     }

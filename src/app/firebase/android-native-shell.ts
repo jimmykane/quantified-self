@@ -5,6 +5,7 @@ import { AndroidActivityShareService } from '../services/android-activity-share.
 
 export function prepareAndroidActivityShare(): Promise<void> | undefined {
   if (!isAndroidBeta || !isPlatformBrowser(inject(PLATFORM_ID))) return;
+
   // Hosted Android bootstrap has already verified App Check and restored Auth.
   return inject(AndroidActivityShareService).prepareInitialUrl().catch(() => undefined);
 }

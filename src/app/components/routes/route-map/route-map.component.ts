@@ -23,7 +23,7 @@ import { LoggerService } from '../../../services/logger.service';
 import { MarkerFactoryService } from '../../../services/map/marker-factory.service';
 import { MapboxAutoResizeService } from '../../../services/map/mapbox-auto-resize.service';
 import { MapboxStyleSynchronizer } from '../../../services/map/mapbox-style-synchronizer';
-import { isStyleReady } from '../../../services/map/mapbox-style-ready.utils';
+import { deferStyleDataHandler, isStyleReady } from '../../../services/map/mapbox-style-ready.utils';
 import {
   hasTrackMapLayerSettingsDelta,
   normalizeTrackMapViewSettings,
@@ -126,6 +126,7 @@ export class RouteMapComponent extends MapAbstractDirective implements AfterView
       const hasTerrainDelta = previous.is3D !== normalized.is3D;
 
       this.mapViewSettings.set(normalized);
+
       if (!this.mapInstance()) {
         return;
       }
@@ -134,6 +135,7 @@ export class RouteMapComponent extends MapAbstractDirective implements AfterView
         if (hasLayerSettingsDelta) {
           this.renderRouteData(false);
         }
+
         if (hasTerrainDelta) {
           this.mapManager.toggleTerrain(normalized.is3D, false);
         }
@@ -170,12 +172,15 @@ export class RouteMapComponent extends MapAbstractDirective implements AfterView
 
   ngOnDestroy(): void {
     this.destroyed = true;
+
     if (this.pendingFitBoundsTimeout) {
       clearTimeout(this.pendingFitBoundsTimeout);
       this.pendingFitBoundsTimeout = null;
     }
+
     this.cancelPendingMapInitialization();
     const map = this.mapInstance();
+
     try {
       this.mapManager.clearAll({ mapWillBeRemoved: true });
       this.mapboxAutoResizeService.unbind(map);
@@ -206,14 +211,17 @@ export class RouteMapComponent extends MapAbstractDirective implements AfterView
     }
 
     const mapElement = this.mapDiv.nativeElement;
+
     if (!this.hasRenderableMapContainer(mapElement)) {
       this.deferMapInitializationUntilContainerReady(mapElement);
+
       return;
     }
 
     try {
       const resolvedStyle = this.mapStyleService.resolve(this.mapStyle, this.appTheme());
       const initialCamera = this.resolveInitialCamera();
+
       const mapOptions: any = {
         center: initialCamera.center,
         zoom: initialCamera.zoom,
@@ -245,11 +253,13 @@ export class RouteMapComponent extends MapAbstractDirective implements AfterView
       }), 'bottom-left');
 
       const applyStyleReadyState = () => {
-        if (!isStyleReady(map)) {
+        if (this.destroyed || this.mapInstance() !== map || !isStyleReady(map)) {
           return;
         }
+
         const wasReady = this.mapReady;
         this.mapReady = true;
+
         if (!wasReady) {
           this.renderRouteData(true);
           this.mapManager.toggleTerrain(this.is3D, false);
@@ -259,7 +269,8 @@ export class RouteMapComponent extends MapAbstractDirective implements AfterView
       };
 
       ['style.load', 'style.import.load', 'styledata', 'idle', 'load'].forEach((eventName) => {
-        map.on(eventName, () => this.zone.run(() => applyStyleReadyState()));
+        const handler = () => this.zone.run(() => applyStyleReadyState());
+        map.on(eventName, eventName === 'styledata' ? deferStyleDataHandler(handler) : handler);
       });
 
       this.mapInstance.set(map);
@@ -275,12 +286,14 @@ export class RouteMapComponent extends MapAbstractDirective implements AfterView
 
   private renderRouteData(shouldFitBounds: boolean): void {
     const map = this.mapInstance();
+
     if (!this.mapReady || !map || !isStyleReady(map)) {
       return;
     }
 
     const routeSegments = buildRouteMapSegmentRenderData(this.segments, this.waypoints);
     this.noMapData = routeSegments.length === 0;
+
     const tracks: TrackMapRenderData[] = routeSegments.map((segment) => ({
       id: segment.id,
       label: segment.label,
@@ -340,6 +353,7 @@ export class RouteMapComponent extends MapAbstractDirective implements AfterView
     if (this.pendingFitBoundsTimeout) {
       clearTimeout(this.pendingFitBoundsTimeout);
     }
+
     this.pendingFitBoundsTimeout = setTimeout(() => {
       this.pendingFitBoundsTimeout = null;
       this.fitBoundsToRoutes();
@@ -354,11 +368,13 @@ export class RouteMapComponent extends MapAbstractDirective implements AfterView
     const tryInitialize = () => {
       if (this.destroyed || this.mapInstance()) {
         this.cancelPendingMapInitialization();
+
         return;
       }
 
       if (!this.hasRenderableMapContainer(mapElement)) {
         this.pendingMapInitTimeout = setTimeout(tryInitialize, 100);
+
         return;
       }
 
@@ -370,6 +386,7 @@ export class RouteMapComponent extends MapAbstractDirective implements AfterView
       this.mapInitResizeObserver = new ResizeObserver(() => tryInitialize());
       this.mapInitResizeObserver.observe(mapElement);
     }
+
     this.pendingMapInitTimeout = setTimeout(tryInitialize, 100);
   }
 
@@ -378,6 +395,7 @@ export class RouteMapComponent extends MapAbstractDirective implements AfterView
       clearTimeout(this.pendingMapInitTimeout);
       this.pendingMapInitTimeout = null;
     }
+
     if (this.mapInitResizeObserver) {
       this.mapInitResizeObserver.disconnect();
       this.mapInitResizeObserver = null;
@@ -386,6 +404,7 @@ export class RouteMapComponent extends MapAbstractDirective implements AfterView
 
   private hasRenderableMapContainer(mapElement: HTMLElement): boolean {
     const rect = mapElement.getBoundingClientRect();
+
     return rect.width > 0 && rect.height > 0;
   }
 
@@ -396,6 +415,7 @@ export class RouteMapComponent extends MapAbstractDirective implements AfterView
 
     const animate = this.hasAppliedInitialBounds;
     const didFit = this.mapManager.fitBoundsToTracks(animate);
+
     if (didFit) {
       this.hasAppliedInitialBounds = true;
     }

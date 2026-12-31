@@ -71,6 +71,7 @@ describe('AppModule menu defaults', () => {
 
     expect(styles).toMatch(/body\.dark-theme\s*{[^}]*background-color:\s*var\(--mat-sys-surface\);/s);
     expect(styles).toMatch(/\.cdk-overlay-container\.dark-theme\s*{[^}]*background-color:\s*transparent;/s);
+
     const topLevelDarkThemeBlocks = Array.from(
       styles.matchAll(/^\.dark-theme\s*\{([\s\S]*?)^\}/gm),
       (match) => match[1]

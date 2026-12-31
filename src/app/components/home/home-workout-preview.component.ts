@@ -43,6 +43,7 @@ const PREVIEW_ZOOM_DURATION_MS = 720;
 const PREVIEW_ZOOM_HOLD_MS = 1_000;
 const PREVIEW_ZOOM_STEPS = 8;
 const DIVE_PROFILE_COLORS = AppActivityTypeGroupGradients[ActivityTypeGroups.DivingGroup];
+
 const INTENSITY_ZONE_COLORS = [
   AppColors.LightBlue,
   AppColors.Blue,
@@ -116,8 +117,10 @@ function buildPanel(
   options: PreviewPanelOptions = {},
 ): EventChartPanelModel {
   const finalIndex = values.length - 1;
+
   const points = values.map((value, index) => {
     const x = Math.round((index / finalIndex) * PREVIEW_DURATION_SECONDS);
+
     return { x, y: value, time: x };
   });
 
@@ -229,6 +232,7 @@ export class HomeWorkoutPreviewComponent implements AfterViewInit, OnDestroy {
 
     if (typeof IntersectionObserver === 'undefined') {
       this.startAnimationOnce();
+
       return;
     }
 
@@ -285,6 +289,7 @@ export class HomeWorkoutPreviewComponent implements AfterViewInit, OnDestroy {
       this.scheduleAnimationStep((durationMs / PREVIEW_ZOOM_STEPS) * step, () => {
         if (step === PREVIEW_ZOOM_STEPS) {
           this.sharedZoomRange.set(to);
+
           return;
         }
 
@@ -307,6 +312,7 @@ export class HomeWorkoutPreviewComponent implements AfterViewInit, OnDestroy {
       this.animationTimers.delete(timer);
       callback();
     }, delayMs);
+
     this.animationTimers.add(timer);
   }
 }

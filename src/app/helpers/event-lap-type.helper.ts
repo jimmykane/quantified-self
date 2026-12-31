@@ -1,6 +1,7 @@
 import { ActivityInterface, LapInterface, LapTypes } from '@sports-alliance/sports-lib/metrics';
 
 export type EventLapTypeInput = LapTypes | string | null | undefined;
+
 type EventLapActivityLike = Pick<ActivityInterface, 'getLaps'> & Partial<Pick<
   ActivityInterface, 'startDate' | 'endDate' | 'getDuration' | 'getDistance' | 'type'
 >>;
@@ -13,6 +14,7 @@ export interface EventLapVisibilityOptions {
 export const EXCLUDED_EVENT_LAP_TYPES = [LapTypes.session_end] as const satisfies readonly LapTypes[];
 
 const LAP_TYPE_ALIASES = LapTypes as unknown as Record<string, string>;
+
 const NORMALIZED_LAP_TYPE_ALIASES = new Map<string, string>([
   ['auto', LapTypes.AutoLap],
   ['autolap', LapTypes.AutoLap],
@@ -25,17 +27,20 @@ const NORMALIZED_LAP_TYPE_ALIASES = new Map<string, string>([
   ['heart rate', LapTypes.HeartRate],
   ['heartrate', LapTypes.HeartRate],
 ]);
+
 const EXCLUDED_EVENT_LAP_TYPE_SET = new Set(
   EXCLUDED_EVENT_LAP_TYPES.map((lapType) => `${lapType}`)
 );
 
 export function normalizeEventLapType(lapType: EventLapTypeInput): string {
   const rawValue = `${lapType ?? ''}`.trim();
+
   if (!rawValue) {
     return '';
   }
 
   const normalizedLookupKey = rawValue.toLowerCase();
+
   return NORMALIZED_LAP_TYPE_ALIASES.get(normalizedLookupKey)
     || LAP_TYPE_ALIASES[rawValue]
     || rawValue;
@@ -43,6 +48,7 @@ export function normalizeEventLapType(lapType: EventLapTypeInput): string {
 
 export function isExcludedEventLapType(lapType: EventLapTypeInput): boolean {
   const normalizedLapType = normalizeEventLapType(lapType);
+
   return normalizedLapType !== '' && EXCLUDED_EVENT_LAP_TYPE_SET.has(normalizedLapType);
 }
 
@@ -56,11 +62,13 @@ export function buildAllowedEventLapTypeSet(lapTypes: readonly EventLapTypeInput
 
 export function isEventLapTypeAllowed(lapType: EventLapTypeInput, allowedLapTypes: readonly EventLapTypeInput[]): boolean {
   const normalizedLapType = normalizeEventLapType(lapType);
+
   if (normalizedLapType === '' || EXCLUDED_EVENT_LAP_TYPE_SET.has(normalizedLapType)) {
     return false;
   }
 
   const allowedLapTypeSet = buildAllowedEventLapTypeSet(allowedLapTypes);
+
   return allowedLapTypeSet.size === 0 || allowedLapTypeSet.has(normalizedLapType);
 }
 
@@ -70,6 +78,7 @@ export function isWholeActivityLapSpan(activity: EventLapActivityLike, lap: LapI
   const activityEnd = activity.endDate?.getTime();
   const lapStart = lap.startDate?.getTime();
   const lapEnd = lap.endDate?.getTime();
+
   return [activityStart, activityEnd, lapStart, lapEnd].every(Number.isFinite)
     && activityEnd > activityStart && lapEnd > lapStart
     && Math.abs(lapStart - activityStart) <= 1000
@@ -104,13 +113,17 @@ export function isEventLapEndpointInActivity(activity: EventLapActivityLike, lap
   const start = activity.startDate?.getTime();
   const end = activity.endDate?.getTime();
   const point = lap.endDate?.getTime();
+
   if (![start, end, point].every(Number.isFinite)) return true;
+
   // Some saved laps have collapsed dates but an explicit, leg-local sample index.
   // Retain the existing index fallback without accepting a shared boundary on both legs.
   if (point === start && lap.startDate?.getTime() === start) {
     const index = lap.getEndIndex?.(activity as ActivityInterface);
+
     return Number.isFinite(index) && index > 0;
   }
+
   return point > start && point <= end;
 }
 
@@ -123,16 +136,21 @@ export function getEventLapContextLabel(
   const end = lap.endDate?.getTime();
   const activityStart = activity.startDate?.getTime();
   const activityEnd = activity.endDate?.getTime();
+
   if (![start, end, activityStart, activityEnd].every(Number.isFinite)
     || (start >= activityStart && end <= activityEnd)) {
     return '';
   }
+
   const overlapping = activities.filter(a => Math.min(end, +a.endDate) > Math.max(start, +a.startDate));
+
   // A later source end alone does not establish another sport or activity leg.
   if (start >= activityStart && !overlapping.some(a => a !== activity)) {
     return '';
   }
+
   const sports = new Set(overlapping.map(a => a.type).filter(Boolean));
+
   return sports.size > 1 ? 'Multisport lap' : 'Across activity legs';
 }
 
@@ -141,8 +159,10 @@ export function getVisibleEventLaps(
   options: EventLapVisibilityOptions = {},
 ): LapInterface[] {
   const laps = activity.getLaps?.() || [];
+
   const includeWholeActivityLap = options.includeWholeActivityLaps && laps.length === 1
     && isWholeActivityLapSpan(activity, laps[0]);
+
   if (!options.includeWholeActivityLaps && laps.length === 1 && isWholeActivityLap(activity, laps[0])) {
     return [];
   }
@@ -151,13 +171,16 @@ export function getVisibleEventLaps(
   // remainders. The provider's trigger does not determine table visibility.
   return laps.filter(lap => {
     if (!normalizeEventLapType(lap.type)) return false;
+
     // A rounded source boundary must not transfer its whole-activity lap to
     // another compared device with the same recorded lap timestamps.
     if (includeWholeActivityLap || isEventLapEndpointInActivity(activity, lap)) return true;
+
     const owners = activities.filter(a => a !== activity && isEventLapEndpointInActivity(a, lap)
       && Number.isFinite(a.startDate?.getTime()) && Number.isFinite(a.endDate?.getTime())
       && a.getLaps().filter(other => +other.startDate === +lap.startDate && +other.endDate === +lap.endDate
         && normalizeEventLapType(other.type) === normalizeEventLapType(lap.type)).length === 1);
+
     // Missing or ambiguous ownership stays visible. This is a display projection;
     // stored laps and source statistics are never rewritten here.
     return owners.length !== 1;
@@ -186,21 +209,25 @@ export function getEventLapTableGroups(
   });
   const groups = Array.from(lapsByType, ([lapType, laps]) => ({ lapType, laps }));
   const terminal = groups.find(group => normalizeEventLapType(group.lapType) === LapTypes.session_end);
+
   if (groups.length !== 2 || terminal?.laps.length !== 1) return groups;
 
   const sequence = groups.find(group => group !== terminal)!;
+
   if (normalizeEventLapType(sequence.lapType) === LapTypes.session_end) return groups;
   const final = terminal.laps[0];
   const ordered = [...sequence.laps].sort((a, b) => +a.startDate - +b.startDate);
   const combined = [...ordered, final];
   const activityStart = activity.startDate?.getTime();
   const activityEnd = activity.endDate?.getTime();
+
   // Never guess an assignment for mixed schemes, overlapping/unknown intervals,
   // multiple session endings or cross-leg laps. Gaps can be recorded pauses.
   if (!Number.isFinite(activityStart) || !Number.isFinite(activityEnd) || activityEnd <= activityStart
     || combined.some((lap, index) => {
       const start = lap.startDate?.getTime();
       const end = lap.endDate?.getTime();
+
       return !Number.isFinite(start) || !Number.isFinite(end) || end <= start
         || start < activityStart || end > activityEnd + 1000
         || (index > 0 && start < +combined[index - 1].endDate)
@@ -208,5 +235,6 @@ export function getEventLapTableGroups(
     }) || Math.abs(+final.endDate - activityEnd) > 1000) {
     return groups;
   }
+
   return [{ lapType: sequence.lapType, laps: combined }];
 }

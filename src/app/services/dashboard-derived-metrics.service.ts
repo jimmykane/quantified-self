@@ -173,6 +173,7 @@ export function createDashboardDerivedMetricsMissingState(): DashboardDerivedMet
 }
 
 type UserUIDCarrier = { uid?: string | null } | null | undefined;
+
 type SnapshotRecord = Record<string, unknown> | undefined;
 
 type DerivedMetricStateContextKey =
@@ -406,33 +407,42 @@ export class DashboardDerivedMetricsService {
     options?: DashboardDerivedMetricsScopeOptions & { reportReadErrors?: boolean; waitForServer?: boolean },
   ): Observable<DashboardDerivedMetricsState> {
     const uid = `${user?.uid || ''}`.trim();
+
     if (!uid) {
       return of(createDashboardDerivedMetricsMissingState());
     }
+
     const metricDescriptors = this.resolveMetricDescriptors(options?.metricKinds);
+
     const snapshotStreams = metricDescriptors
       .map(descriptor => this.watchMetricSnapshot(uid, descriptor.kind, options?.reportReadErrors, options?.waitForServer));
+
     return combineLatest(snapshotStreams).pipe(
       map((snapshots) => {
         const nextState = createDashboardDerivedMetricsMissingState();
+
         const mutableState = nextState as unknown as Record<
           DerivedMetricStateStatusKey | DerivedMetricStateContextKey,
           unknown
         >;
+
         const trainingSnapshots: Array<[DerivedMetricKind, DashboardDerivedMetricStatus, number | null]> = [];
         snapshots.forEach((snapshot, index) => {
           const descriptor = metricDescriptors[index];
           const status = this.resolveSnapshotStatus(descriptor.kind, snapshot);
           mutableState[descriptor.statusKey] = status;
           mutableState[descriptor.contextKey] = descriptor.resolveContext(snapshot);
+
           if ([DERIVED_METRIC_KINDS.Form, DERIVED_METRIC_KINDS.FormNow, DERIVED_METRIC_KINDS.RampRate,
             DERIVED_METRIC_KINDS.TrainingSummary].some(kind => kind === descriptor.kind)) {
             // Each snapshot can arrive separately; a maximum timestamp hides later updates to other kinds.
             trainingSnapshots.push([descriptor.kind, status, this.toFiniteNumber(snapshot?.updatedAtMs)]);
           }
+
           if (descriptor.kind === DERIVED_METRIC_KINDS.Form) nextState.formUpdatedAtMs = this.toFiniteNumber(snapshot?.updatedAtMs);
         });
         nextState.trainingSnapshotKey = JSON.stringify(trainingSnapshots);
+
         return nextState;
       }),
     );
@@ -444,6 +454,7 @@ export class DashboardDerivedMetricsService {
     options?: { force?: boolean } & DashboardDerivedMetricsScopeOptions,
   ): void {
     const uid = `${user?.uid || ''}`.trim();
+
     if (!uid) {
       return;
     }
@@ -451,18 +462,22 @@ export class DashboardDerivedMetricsService {
     const metricDescriptors = this.resolveMetricDescriptors(options?.metricKinds);
     const scopeMetricKinds = metricDescriptors.map(descriptor => descriptor.kind);
     const scopeKey = this.resolveEnsureScopeKey(uid, scopeMetricKinds);
+
     const staleOrMissingMetricKinds = metricDescriptors
       .filter((descriptor) => {
         const status = state[descriptor.statusKey];
+
         return status === 'missing' || status === 'failed' || status === 'stale';
       })
       .map(descriptor => descriptor.kind);
+
     // Even when tiles currently look "ready", always send a lightweight freshness probe.
     // Backend compares latest event shape/timestamps to derived snapshots and only requeues
     // when stale/failure conditions are detected.
     const requestedMetricKinds = staleOrMissingMetricKinds.length
       ? staleOrMissingMetricKinds
       : metricDescriptors.map(descriptor => descriptor.kind);
+
     const requestCooldownMs = staleOrMissingMetricKinds.length
       ? DashboardDerivedMetricsService.ENSURE_COOLDOWN_MS
       : DashboardDerivedMetricsService.HEALTHY_PROBE_COOLDOWN_MS;
@@ -470,6 +485,7 @@ export class DashboardDerivedMetricsService {
     const nowMs = Date.now();
     const lastRequestedAtMs = this.ensureLastRequestedAtByScopeKey.get(scopeKey) || 0;
     const shouldRespectCooldown = options?.force !== true;
+
     if (
       this.ensureInFlightByScopeKey.has(scopeKey)
       || (
@@ -493,10 +509,12 @@ export class DashboardDerivedMetricsService {
           if (response?.data?.accepted === false) {
             throw new Error('ensureDerivedMetrics request was not accepted');
           }
+
           this.resetEnsureFailureState(scopeKey);
         }),
         catchError((error) => {
           this.handleEnsureFailure(scopeKey, user, state, scopeMetricKinds, error);
+
           return of(null);
         }),
         finalize(() => {
@@ -512,16 +530,22 @@ export class DashboardDerivedMetricsService {
     const metricKinds = requestedMetricKinds?.length
       ? requestedMetricKinds
       : DASHBOARD_DERIVED_METRIC_KINDS;
+
     const seen = new Set<DerivedMetricKind>();
+
     return metricKinds.flatMap((kind) => {
       if (seen.has(kind)) {
         return [];
       }
+
       const descriptor = this.metricDescriptorByKind[kind];
+
       if (!descriptor) {
         return [];
       }
+
       seen.add(kind);
+
       return [{ kind, ...descriptor }];
     });
   }
@@ -538,9 +562,11 @@ export class DashboardDerivedMetricsService {
       DERIVED_METRICS_COLLECTION_ID,
       getDerivedMetricDocId(metricKind),
     );
+
     return defer(() => {
       if (waitForServer) return docData(metricDocRef, { waitForServer: true }) as Observable<SnapshotRecord>;
       let lastSnapshot: SnapshotRecord;
+
       return (docData(metricDocRef) as Observable<SnapshotRecord>).pipe(
         tap(snapshot => { lastSnapshot = snapshot; }),
         // Read-only discovery needs to distinguish a failed read from a missing
@@ -555,6 +581,7 @@ export class DashboardDerivedMetricsService {
     snapshot: Record<string, unknown> | undefined,
   ): DashboardDerivedMetricStatus {
     const status = `${snapshot?.status || ''}` as DashboardDerivedMetricStatus;
+
     if (
       status !== 'ready'
       && status !== 'building'
@@ -572,6 +599,7 @@ export class DashboardDerivedMetricsService {
 
     const schemaVersion = this.toFiniteNumber(snapshot?.schemaVersion);
     const updatedAtMs = this.toFiniteNumber(snapshot?.updatedAtMs);
+
     // Self-heal old snapshot documents by requeueing ensureDerivedMetrics when schema is behind.
     if (
       status === 'ready'
@@ -679,6 +707,7 @@ export class DashboardDerivedMetricsService {
     ) {
       const asOfDayMs = this.resolveSnapshotAsOfDayMs(snapshot);
       const todayUtcDayMs = this.resolveUtcDayStartMs(Date.now());
+
       if (!Number.isFinite(asOfDayMs) || (asOfDayMs as number) < todayUtcDayMs) {
         return 'stale';
       }
@@ -694,34 +723,43 @@ export class DashboardDerivedMetricsService {
     if (!Number.isFinite(updatedAtMs)) {
       return false;
     }
+
     const ageMs = Date.now() - (updatedAtMs as number);
+
     if (status === 'stale') {
       return ageMs >= DashboardDerivedMetricsService.STUCK_STALE_THRESHOLD_MS;
     }
+
     if (status === 'building' || status === 'queued' || status === 'processing') {
       return ageMs >= DashboardDerivedMetricsService.STUCK_BUILDING_THRESHOLD_MS;
     }
+
     return false;
   }
 
   private resolveSnapshotPayload(snapshot: SnapshotRecord): unknown {
     const payload = snapshot?.payload;
+
     if (!payload || typeof payload !== 'object') {
       return null;
     }
+
     return payload;
   }
 
   private resolveSnapshotAsOfDayMs(snapshot: SnapshotRecord): number | null {
     const payload = snapshot?.payload;
+
     if (!payload || typeof payload !== 'object') {
       return null;
     }
+
     return this.toFiniteNumber((payload as Record<string, unknown>).asOfDayMs);
   }
 
   private resolveUtcDayStartMs(timeMs: number): number {
     const date = new Date(timeMs);
+
     return Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate());
   }
 
@@ -733,10 +771,13 @@ export class DashboardDerivedMetricsService {
     if (!hasMatchingDerivedFormSourceEventCount(snapshot?.payload, snapshot?.sourceEventCount)) {
       return null;
     }
+
     const payload = resolveDerivedFormMetricPayload(snapshot?.payload);
+
     if (!payload) {
       return null;
     }
+
     return buildDashboardFormPointsFromDailyLoads(payload.dailyLoads);
   }
 
@@ -749,12 +790,14 @@ export class DashboardDerivedMetricsService {
       latestWorkoutEndTimeMs?: unknown;
       maxSupportedRecoverySeconds?: unknown;
     } | undefined;
+
     if (!payload) {
       return null;
     }
 
     const totalSeconds = this.toFiniteNonNegativeNumber(payload.totalSeconds);
     const endTimeMs = this.toFiniteNumber(payload.endTimeMs);
+
     if (totalSeconds === null || endTimeMs === null) {
       return null;
     }
@@ -765,9 +808,11 @@ export class DashboardDerivedMetricsService {
           const segmentObject = (segment && typeof segment === 'object') ? segment as Record<string, unknown> : {};
           const segmentTotalSeconds = this.toFinitePositiveNumber(segmentObject.totalSeconds);
           const segmentEndTimeMs = this.toFiniteNumber(segmentObject.endTimeMs);
+
           if (segmentTotalSeconds === null || segmentEndTimeMs === null) {
             return null;
           }
+
           return {
             totalSeconds: segmentTotalSeconds,
             endTimeMs: segmentEndTimeMs,
@@ -775,6 +820,7 @@ export class DashboardDerivedMetricsService {
         })
         .filter((segment): segment is { totalSeconds: number; endTimeMs: number } => !!segment)
       : [];
+
     const latestWorkoutSeconds = this.toFinitePositiveNumber(payload.latestWorkoutSeconds);
     const latestWorkoutEndTimeMs = this.toFiniteNumber(payload.latestWorkoutEndTimeMs);
     const maxSupportedRecoverySeconds = this.toFinitePositiveNumber(payload.maxSupportedRecoverySeconds);
@@ -793,23 +839,29 @@ export class DashboardDerivedMetricsService {
     if (value === null || value === undefined || value === '') {
       return null;
     }
+
     const numericValue = typeof value === 'number' ? value : Number(value);
+
     return Number.isFinite(numericValue) ? numericValue : null;
   }
 
   private toFinitePositiveNumber(value: unknown): number | null {
     const numericValue = this.toFiniteNumber(value);
+
     if (numericValue === null || numericValue <= 0) {
       return null;
     }
+
     return numericValue;
   }
 
   private toFiniteNonNegativeNumber(value: unknown): number | null {
     const numericValue = this.toFiniteNumber(value);
+
     if (numericValue === null || numericValue < 0) {
       return null;
     }
+
     return numericValue;
   }
 
@@ -834,19 +886,23 @@ export class DashboardDerivedMetricsService {
 
     const nowMs = Date.now();
     const lastNotifiedAtMs = this.ensureLastFailureNotifiedAtByScopeKey.get(scopeKey) || 0;
+
     if ((nowMs - lastNotifiedAtMs) < DashboardDerivedMetricsService.ENSURE_FAILURE_NOTIFICATION_COOLDOWN_MS) {
       return;
     }
 
     this.ensureLastFailureNotifiedAtByScopeKey.set(scopeKey, nowMs);
+
     const surfaceLabel = scopeMetricKinds.includes(DERIVED_METRIC_KINDS.TrainingBuildComparison)
       ? 'training insights'
       : 'dashboard derived metrics';
+
     const snackBarRef = this.snackBar.open(
       `Could not refresh ${surfaceLabel}. Showing last known values.`,
       'Retry',
       { duration: 7000 },
     );
+
     snackBarRef.onAction().subscribe(() => {
       this.ensureForDashboard(user, state, {
         force: true,

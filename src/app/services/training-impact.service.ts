@@ -33,8 +33,10 @@ export class TrainingImpactService {
 
   watch(uid: string, events: readonly EventRead[] = []): Observable<TrainingImpactSnapshotState> {
     const normalizedUid = `${uid || ''}`.trim();
+
     if (!normalizedUid) return of(PRIVATE_STATE);
     const loadEvents = events.filter(event => !isBenchmarkEventForTrainingMetrics(event));
+
     return this.users.user$.pipe(
       map(viewer => `${viewer?.uid || ''}`.trim()),
       distinctUntilChanged(),
@@ -50,8 +52,10 @@ export class TrainingImpactService {
 
   private watchOwner(uid: string): Observable<TrainingImpactSnapshotState> {
     const existing = this.ownerStreams.get(uid);
+
     if (existing) return existing;
     const metricKinds = [DERIVED_METRIC_KINDS.Form] as const;
+
     const stream = this.derived.watch({ uid }, { metricKinds, reportReadErrors: true }).pipe(
       tap(state => this.derived.ensureForDashboard({ uid }, state, { metricKinds })),
       map(state => this.toImpactState(state)),
@@ -60,15 +64,19 @@ export class TrainingImpactService {
       finalize(() => this.ownerStreams.delete(uid)),
       shareReplay({ bufferSize: 1, refCount: true }),
     );
+
     this.ownerStreams.set(uid, stream);
+
     return stream;
   }
 
   private toImpactState(state: DashboardDerivedMetricsState): TrainingImpactSnapshotState {
     if (state.formStatus === 'failed') return ERROR_STATE;
+
     if (state.formStatus === 'ready' && Array.isArray(state.formPoints)) {
       return { status: 'ready', formPoints: state.formPoints, formUpdatedAtMs: state.formUpdatedAtMs };
     }
+
     return UPDATING_STATE;
   }
 }

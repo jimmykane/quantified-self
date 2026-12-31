@@ -23,7 +23,8 @@ function getNormalizedSourceSummary(route: FirestoreRouteJSON | null | undefined
         return null;
     }
 
-    const sourceSummary = route.sourceSummary as RouteSourceSummary;
+    const sourceSummary: RouteSourceSummary = route.sourceSummary;
+
     return normalizeNonEmptyString(sourceSummary.sourceType) ? sourceSummary : null;
 }
 
@@ -69,6 +70,7 @@ export function getRouteSourceSummaryLabel(route: FirestoreRouteJSON | null | un
 
 export function getRouteSourceSummary(route: FirestoreRouteJSON | null | undefined): RouteProvenanceServiceSummary {
     const sourceSummary = getNormalizedSourceSummary(route);
+
     if (!sourceSummary) {
         return {
             label: 'Saved route',
@@ -81,6 +83,7 @@ export function getRouteSourceSummary(route: FirestoreRouteJSON | null | undefin
         const serviceName = normalizeRouteServiceName(sourceSummary.sourceServiceName);
         const presentation = buildSourceProviderPresentation(serviceName);
         const displayLabel = presentation?.displayLabel || getRouteServiceDisplayName(sourceSummary.sourceServiceName);
+
         return {
             label: `Synced from ${displayLabel}`,
             serviceName,
@@ -114,6 +117,7 @@ export function getRouteSyncedDestinationSummaries(route: FirestoreRouteJSON | n
         const normalizedServiceName = normalizeRouteServiceName(serviceName);
         const presentation = buildDestinationProviderPresentation(normalizedServiceName);
         const displayLabel = presentation?.displayLabel || getProviderDisplayName(serviceName, 'destination');
+
         return {
             label: `Sent to ${displayLabel}`,
             serviceName: normalizedServiceName,
@@ -137,6 +141,7 @@ export function getRouteLatestDeliveryProviderUserId(
 ): string | null {
     const deliverySummary = getRouteDeliverySummaryForService(route, serviceName);
     const latestProviderUserId = normalizeNonEmptyString(deliverySummary?.latestProviderUserId);
+
     if (latestProviderUserId) {
         return latestProviderUserId;
     }
@@ -155,6 +160,7 @@ export function hasRouteDeliveryForService(
     serviceName: ServiceNames | string,
 ): boolean {
     const normalizedServiceName = normalizeNonEmptyString(serviceName);
+
     if (!normalizedServiceName) {
         return false;
     }
@@ -181,17 +187,21 @@ export function getGarminRouteSendDisabledReason(
     context: GarminRouteSendContext,
 ): string | null {
     const targetProviderUserId = getRouteLatestDeliveryProviderUserId(route, ServiceNames.GarminAPI);
+
     if (!targetProviderUserId) {
         return null;
     }
 
     const providerState = getGarminProviderState(context, targetProviderUserId);
+
     if (!providerState) {
         return 'Reconnect the Garmin account previously used for this route before sending it again.';
     }
+
     if (!providerState.permissionsLoaded) {
         return 'Checking Garmin permissions for the Garmin account previously used for this route.';
     }
+
     if (providerState.missingPermissions.includes('COURSE_IMPORT')) {
         return 'Grant Garmin Course Import permission for the Garmin account previously used for this route, then reconnect before sending routes.';
     }
@@ -203,12 +213,15 @@ export function getGarminRouteSendMenuLabel(disabledReason: string | null): stri
     if (!disabledReason) {
         return 'Garmin';
     }
+
     if (/course import/i.test(disabledReason)) {
         return 'Garmin (Course Import required)';
     }
+
     if (/checking garmin permissions/i.test(disabledReason)) {
         return 'Garmin (checking permissions)';
     }
+
     if (/previously used for this route/i.test(disabledReason)) {
         return 'Garmin (reconnect original account)';
     }
@@ -225,6 +238,7 @@ export function canSendRouteToConnectedGarminAccount(
     }
 
     const routeSpecificDisabledReason = getGarminRouteSendDisabledReason(route, context);
+
     if (routeSpecificDisabledReason) {
         return false;
     }
@@ -241,11 +255,13 @@ export function canSendRouteToConnectedSuuntoAccounts(
     connectedProviderUserIds: readonly string[],
 ): boolean {
     const sourceSummary = getNormalizedSourceSummary(route);
+
     if (sourceSummary?.sourceServiceName !== ServiceNames.SuuntoApp) {
         return true;
     }
 
     const sourceProviderUserId = normalizeNonEmptyString(sourceSummary.providerUserId);
+
     if (!sourceProviderUserId) {
         return false;
     }

@@ -58,6 +58,7 @@ describe('ServicesWahooComponent', () => {
     it.each(['denied', 'incomplete'])('settles a %s callback in the main view without claiming a connection', async kind => {
         const values: Record<string, string> = {serviceName: component.serviceName, state: 'synthetic-state',
             ...(kind === 'denied' ? {error: 'access_denied'} : {})};
+
         vi.spyOn(TestBed.inject(ActivatedRoute).snapshot.queryParamMap, 'get').mockImplementation(key => values[key] ?? null);
         const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
         const notice = vi.spyOn(TestBed.inject(MatSnackBar), 'open').mockReturnValue(undefined);
@@ -77,6 +78,7 @@ describe('ServicesWahooComponent', () => {
     it.each(['callback', 'connect link'])('keeps a tools-only history dialog from consuming an OAuth %s', async kind => {
         const values: Record<string, string> = {serviceName: component.serviceName, tool: 'history',
             ...(kind === 'callback' ? {code: 'synthetic-code', state: 'synthetic-state'} : {connect: '1'})};
+
         vi.spyOn(TestBed.inject(ActivatedRoute).snapshot.queryParamMap, 'get').mockImplementation(key => values[key] ?? null);
         vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
         Object.assign(TestBed.inject(AppUserService), {getServiceToken: vi.fn(() => of([])),
@@ -141,7 +143,7 @@ describe('ServicesWahooComponent', () => {
       providerUserId: '60462',
     } as any;
 
-    (component as any).onServiceDataChanged();
+    component['onServiceDataChanged']();
     fixture.detectChanges();
 
     expect(component.wahooAccountId()).toBe('60462');
@@ -153,7 +155,7 @@ describe('ServicesWahooComponent', () => {
 
   it('shows the safe Wahoo account ID instead of a generic connected label', () => {
     component.serviceMeta = { connectionState: 'connected', providerUserId: '60462' } as any;
-    (component as any).onServiceDataChanged();
+    component['onServiceDataChanged']();
 
     fixture.detectChanges();
 
@@ -168,7 +170,7 @@ describe('ServicesWahooComponent', () => {
     functionsService.call.mockResolvedValue({ data: { providerUserId: '60462' } });
     component.serviceMeta = { connectionState: 'connected' } as any;
 
-    (component as any).onServiceDataChanged();
+    component['onServiceDataChanged']();
     await vi.waitFor(() => expect(component.wahooAccountId()).toBe('60462'));
 
     expect(functionsService.call).toHaveBeenCalledWith('getWahooAPIConnectionAccount');
@@ -179,7 +181,7 @@ describe('ServicesWahooComponent', () => {
     component.hasProAccess = false;
 
     expect(component.canConnectServiceWithCurrentAccess).toBe(false);
-    expect((component as any).canDisconnectWithoutProAccess).toBe(true);
+    expect(component['canDisconnectWithoutProAccess']).toBe(true);
   });
 
   it('keeps non-Pro upsell actions keyboard-accessible through Material buttons', () => {

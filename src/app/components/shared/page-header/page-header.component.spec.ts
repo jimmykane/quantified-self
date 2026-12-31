@@ -2,6 +2,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Component } from '@angular/core';
 import { describe, expect, it } from 'vitest';
 import { PageHeaderComponent } from './page-header.component';
+import { requireTestElement } from '../../../test-support/dom-elements';
 
 @Component({
   standalone: true,
@@ -48,6 +49,7 @@ describe('PageHeaderComponent', () => {
     await TestBed.configureTestingModule({ imports: [PageHeaderHostComponent] }).compileComponents();
     const fixture = TestBed.createComponent(PageHeaderHostComponent);
     fixture.detectChanges();
+
     return fixture;
   }
 
@@ -76,7 +78,7 @@ describe('PageHeaderComponent', () => {
 
   it('renders a route heading with contextual copy and projected controls', async () => {
     const fixture = await createFixture();
-    const header = fixture.nativeElement.querySelector('.qs-page-header') as HTMLElement;
+    const header = requireTestElement(fixture.nativeElement.querySelector('.qs-page-header'), HTMLElement);
 
     expect(header.getAttribute('aria-labelledby')).toBe('test-page-title');
     expect(header.querySelector('.qs-page-header__eyebrow')?.textContent?.trim()).toBe('28-day training analysis');
@@ -99,7 +101,7 @@ describe('PageHeaderComponent', () => {
     fixture.componentInstance.status = 'warning';
     fixture.detectChanges();
 
-    const header = fixture.nativeElement.querySelector('.qs-page-header') as HTMLElement;
+    const header = requireTestElement(fixture.nativeElement.querySelector('.qs-page-header'), HTMLElement);
     expect(header.getAttribute('role')).toBe('alert');
     expect(header.classList).toContain('qs-page-header--compact');
     expect(header.querySelector('.qs-page-header__status-icon')?.textContent?.trim()).toBe('error_outline');
@@ -113,7 +115,7 @@ describe('PageHeaderComponent', () => {
     fixture.componentInstance.leadingAction = true;
     fixture.detectChanges();
 
-    const titleRow = fixture.nativeElement.querySelector('.qs-page-header__title-row') as HTMLElement;
+    const titleRow = requireTestElement(fixture.nativeElement.querySelector('.qs-page-header__title-row'), HTMLElement);
     expect(titleRow.classList).toContain('qs-page-header__title-row--leading-action');
     expect(titleRow.querySelector('[pageHeaderLeading]')?.textContent?.trim()).toBe('Open calendar');
   });
@@ -125,7 +127,7 @@ describe('PageHeaderComponent', () => {
     fixture.componentInstance.showProjectedLeading = false;
     fixture.detectChanges();
 
-    const header = fixture.nativeElement.querySelector('.qs-page-header') as HTMLElement;
+    const header = requireTestElement(fixture.nativeElement.querySelector('.qs-page-header'), HTMLElement);
     expect(header.querySelector('.qs-page-header__leading-icon')?.textContent?.trim()).toBe('monitoring');
     expect(header.querySelector('h2#test-page-title')?.textContent?.trim()).toBe('Training');
   });

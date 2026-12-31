@@ -16,6 +16,7 @@ export function normalizeEventRange(range: EventChartRange | null | undefined): 
 
   const start = Number(range.start);
   const end = Number(range.end);
+
   if (!Number.isFinite(start) || !Number.isFinite(end)) {
     return null;
   }

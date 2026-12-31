@@ -34,6 +34,9 @@ function checkCompanyFooter(footer) {
   assert.equal(company.textContent, QUANTIFIED_SELF_OPERATOR.brandName);
   assert.equal(footer.querySelector('address span').textContent, 'Ioannina, Greece');
   assert.equal(footer.querySelector('address a[href^="mailto:"]').href, 'mailto:contact@quantified-self.io');
+  const privacy = footer.querySelector('address .footer-privacy');
+  assert.match(privacy.textContent, /Independently built\. EU-hosted activity and health data\. We never sell athlete data\./);
+  assert.equal(privacy.querySelector('img').getAttribute('src'), 'assets/eu-flag.svg');
   assert.equal(footer.querySelector('#year').textContent, String(new Date().getFullYear()));
   const details = footer.querySelector('#business-details');
   assert.ok(details.querySelector('address').textContent.includes(QUANTIFIED_SELF_OPERATOR.addressLines.join(', ')));
@@ -74,6 +77,7 @@ test('the sitemap lists exactly the crawlable, self-canonical pages served witho
   const image = readFileSync(join(output, 'assets/social.png'));
   assert.equal(image.readUInt32BE(16), 1200);
   assert.equal(image.readUInt32BE(20), 630);
+  assert.equal(read('assets/eu-flag.svg'), readFileSync(new URL('../src/assets/icons/eu-flag.svg', import.meta.url), 'utf8'));
 
   const titles = new Set();
   const descriptions = new Set();
@@ -137,6 +141,8 @@ test('the sitemap lists exactly the crawlable, self-canonical pages served witho
 
     if (path === 'security') {
       assert.match(get('#security').textContent, /Google Cloud/);
+      assert.match(get('#security').textContent, /Frankfurt, Germany/);
+      assert.match(get('#security').textContent.replace(/\s+/g, ' '), /We never sell athletes’ personal, activity or health data\./);
       assert.match(get('#security').textContent, /Revocation and retention/);
       assert.ok(get('#security a[href="https://quantified-self.io/privacy#ai-and-third-party-processing"]'));
       assert.equal(get('#security a[data-concept="catalog"]').href, origin + '/catalog');

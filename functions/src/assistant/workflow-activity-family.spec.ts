@@ -11,9 +11,11 @@ import { createAssistantRuntime } from './runtime';
 
 const now = new Date('2026-10-17T12:00:00.000Z');
 const startDate = Date.parse('2026-10-16T08:00:00.000Z');
+
 const cyclingTypes = [...new Set(getTrainingSportDefinition('cycling')!.contexts
   .flatMap(context => context.activityTypes)
   .flatMap(type => ActivityTypesHelper.resolveActivityType(type) || []))];
+
 const metricInput = {
   metric: DataTrainingStressScore.type,
   start: '2026-10-01T00:00:00.000Z', end: now.toISOString(),
@@ -28,32 +30,40 @@ function fixture() {
     { types: [cyclingTypes[0], cyclingTypes[cyclingTypes.length - 1]], score: 7 },
     { types: [ActivityTypes.Running], score: 1000 },
   ];
+
   const events = activities.map(({ types, score }, index) => ({
     id: `event-${index}`, cursor: index + 1,
     data: { startDate, endDate: startDate + 3_600_000,
       stats: { [DataActivityTypes.type]: types, [DataTrainingStressScore.type]: score } },
   }));
+
   const routes = activities.map(({ types }, index) => ({
     id: `route-${index}`, data: { name: `Route ${index}`, importedAt: new Date(startDate - index * 1000),
       activityTypes: types, routeCount: 1, waypointCount: 0, pointCount: 2, stats: {},
       sourceSummary: { providerRouteId: 'private-source' } },
   }));
+
   const fetchEventDocuments = vi.fn<McpDataServiceDependencies['fetchEventDocuments']>(
     async (_uid, _start, _end, _stats, limit, cursor) => {
       const offset = typeof cursor === 'number' ? cursor : 0;
+
       return events.slice(offset, offset + limit);
     },
   );
+
   const fetchRouteDocuments = vi.fn<McpDataServiceDependencies['fetchRouteDocuments']>(async (_uid, limit, cursor) => {
     const offset = cursor ? routes.findIndex(route => route.id === cursor.id) + 1 : 0;
+
     return routes.slice(offset, offset + limit);
   });
+
   // All executed reads are supplied here; no Firebase or provider access is used.
   const service = createMcpDataService({
     now: () => now.getTime(), fetchEventDocuments, fetchRouteDocuments,
     fetchSleepDocuments: vi.fn().mockResolvedValue([]),
     importEvent: (json, id) => EventImporterJSON.getEventFromJSON(json).setID(id),
   } as McpDataServiceDependencies);
+
   return { service, events, routes, fetchEventDocuments, fetchRouteDocuments };
 }
 
@@ -63,6 +73,7 @@ describe('Assistant workflow family queries through real MCP validation', () => 
       const f = fixture();
       const metric = vi.spyOn(f.service, 'queryMetric');
       const routes = vi.spyOn(f.service, 'listRoutes');
+
       const runtime = createAssistantRuntime({
         now: () => now,
         createMcpSession: (uid, url, ...options) => createAssistantMcpSession(uid, url, {
@@ -76,12 +87,16 @@ describe('Assistant workflow family queries through real MCP validation', () => 
               ...metricInput, activityTypes: Array(25).fill(ActivityTypes.Running),
             });
           }
+
           return 'Compared the recorded evidence.';
         },
       });
+
       const answer = await runtime.answer({ uid: 'owner', appBaseUrl: 'https://quantified-self.io',
         prompt: workflow.examplePrompt, timeZone: 'UTC', history: [] });
+
       expect(answer.toolNames).toEqual(workflow.toolWorkflow);
+
       if (workflow.toolWorkflow.includes('query_metric')) {
         expect(metric).toHaveBeenCalledOnce();
         expect(metric.mock.calls[0][0].activityTypes).toBeUndefined();
@@ -111,16 +126,20 @@ describe('Assistant workflow family queries through real MCP validation', () => 
 
   it('keeps both public and service explicit-type limits at 20, including internal family calls', async () => {
     const f = fixture();
+
     const session = await createAssistantMcpSession('owner', 'https://quantified-self.io', {
       createServer: (auth, url) => createMcpServer(auth, url, f.service),
     });
+
     const activityTypes = Array(21).fill(ActivityTypes.Cycling);
+
     try {
       await expect(session.callTool('query_metric', { ...metricInput, activityTypes }))
         .rejects.toMatchObject({ code: 'invalid_tool_input' });
       await expect(session.callTool('list_routes', { activityTypes }))
         .rejects.toMatchObject({ code: 'invalid_tool_input' });
     } finally { await session.close(); }
+
     await expect(f.service.queryMetric({ uid: 'owner', metric: DataTrainingStressScore.type,
       startTimeMs: Date.parse(metricInput.start), endTimeMs: now.getTime(), aggregation: 'total',
       groupBy: 'date', interval: 'weekly', timeZone: 'UTC', activityTypes }, 'cycling'))
@@ -134,17 +153,22 @@ describe('Assistant workflow family queries through real MCP validation', () => 
 
   it('ignores internal family context for external clients and unadvertised tool arguments', async () => {
     const f = fixture();
+
     const session = await createAssistantMcpSession('owner', 'https://quantified-self.io', {
       createServer: (auth, url) => createMcpServer({ ...auth, clientId: 'external-client',
         assistantActivityDisciplines: { query_metric: 'cycling', list_routes: 'cycling' } }, url, f.service),
     });
+
     try {
       const result = await session.callTool('query_metric', { ...metricInput,
         activityTypes: [ActivityTypes.Running], assistantActivityDisciplines: { query_metric: 'cycling' } });
+
       expect(result.structuredContent.matchedEventCount).toBe(1);
+
       const routeResult = await session.callTool('list_routes', {
         activityTypes: [ActivityTypes.Running], assistantActivityDisciplines: { list_routes: 'cycling' },
       });
+
       expect(routeResult.structuredContent.routes).toHaveLength(1);
     } finally { await session.close(); }
   });

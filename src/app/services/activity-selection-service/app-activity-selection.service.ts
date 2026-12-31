@@ -17,9 +17,11 @@ export class AppActivitySelectionService {
     selectedActivities: ActivityInterface[] = this.selectedActivities.selected,
   ): ActivityInterface | undefined {
     const activityID = activity?.getID?.();
+
     if (activityID) {
       return selectedActivities.find((selectedActivity) => selectedActivity?.getID?.() === activityID);
     }
+
     return selectedActivities.find((selectedActivity) => selectedActivity === activity);
   }
 
@@ -34,7 +36,9 @@ export class AppActivitySelectionService {
     if (this.isActivitySelected(activity, selectedActivities)) {
       return false;
     }
+
     this.selectedActivities.select(activity);
+
     return true;
   }
 
@@ -44,13 +48,17 @@ export class AppActivitySelectionService {
     keepAtLeastOneSelected: boolean = false,
   ): boolean {
     const selectedActivityRef = this.findSelectedActivity(activity, selectedActivities);
+
     if (!selectedActivityRef) {
       return false;
     }
+
     if (keepAtLeastOneSelected && selectedActivities.length <= 1) {
       return false;
     }
+
     this.selectedActivities.deselect(selectedActivityRef);
+
     return true;
   }
 
@@ -62,6 +70,7 @@ export class AppActivitySelectionService {
     if (this.isActivitySelected(activity, selectedActivities)) {
       return this.deselectActivity(activity, selectedActivities, keepAtLeastOneSelected);
     }
+
     return this.selectActivity(activity, selectedActivities);
   }
 }

@@ -73,7 +73,7 @@ describe('NetworkAwarePreloadingStrategy', () => {
     });
 
     it('does not preload while the current document is public content', () => {
-        (documentRef.location as Location).pathname = '/';
+        (documentRef.location).pathname = '/';
         const load = vi.fn(() => of('loaded'));
         let result: unknown;
 
@@ -136,9 +136,11 @@ describe('NetworkAwarePreloadingStrategy', () => {
 
     it('continues the queue when a route loader throws synchronously', () => {
         const loadError = new Error('route loader failed');
+
         const firstLoad = vi.fn(() => {
             throw loadError;
         });
+
         const secondLoad = vi.fn(() => of('second'));
         let observedError: unknown;
 
@@ -191,10 +193,13 @@ describe('NetworkAwarePreloadingStrategy', () => {
 
     it('waits for an idle callback with enough main-thread budget', () => {
         const idleCallbacks: IdleRequestCallback[] = [];
+
         const requestIdleCallback = vi.fn((callback: IdleRequestCallback) => {
             idleCallbacks.push(callback);
+
             return idleCallbacks.length;
         });
+
         Object.defineProperty(documentRef, 'defaultView', {
             value: { requestIdleCallback, cancelIdleCallback: vi.fn() },
             configurable: true,
@@ -216,10 +221,13 @@ describe('NetworkAwarePreloadingStrategy', () => {
 
     it('cancels browser idle work while hidden and resumes it when visible', () => {
         const idleCallbacks: IdleRequestCallback[] = [];
+
         const requestIdleCallback = vi.fn((callback: IdleRequestCallback) => {
             idleCallbacks.push(callback);
+
             return idleCallbacks.length;
         });
+
         const cancelIdleCallback = vi.fn();
         Object.defineProperty(documentRef, 'defaultView', {
             value: { requestIdleCallback, cancelIdleCallback },

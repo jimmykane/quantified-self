@@ -54,18 +54,22 @@ export class EventDiveProfileComponent implements OnChanges {
   })));
   public readonly selectedOverlayPanel = computed<EventChartPanelModel | null>(() => {
     const selectedDataType = this.selectedOverlayDataType();
+
     return this.overlayPanels().find((panel) => panel.dataType === selectedDataType) || null;
   });
   public readonly xDomain = computed<EventChartRange | null>(() => {
     const depthPanel = this.model()?.depthPanel;
+
     if (!depthPanel || !Number.isFinite(depthPanel.minX) || !Number.isFinite(depthPanel.maxX)) {
       return null;
     }
+
     return { start: depthPanel.minX, end: depthPanel.maxX };
   });
   public readonly showActivityNames = computed(() => (this.model()?.activities.length || 0) > 1);
   public readonly strokeWidth = computed(() => {
     const value = Number(this.userSettingsQuery.chartSettings()?.strokeWidth);
+
     return Number.isFinite(value) && value > 0 ? value : AppUserUtilities.getDefaultChartStrokeWidth();
   });
   public readonly fillOpacity = 1;
@@ -84,6 +88,7 @@ export class EventDiveProfileComponent implements OnChanges {
     if (!changes.activities && !changes.unitSettings) {
       return;
     }
+
     this.rebuildProfile();
   }
 
@@ -97,6 +102,7 @@ export class EventDiveProfileComponent implements OnChanges {
     if (!this.unitSettings) {
       this.model.set(null);
       this.selectedOverlayDataType.set(null);
+
       return;
     }
 
@@ -105,9 +111,11 @@ export class EventDiveProfileComponent implements OnChanges {
       userUnitSettings: this.unitSettings,
       eventColorService: this.eventColorService,
     });
+
     this.model.set(model);
 
     const selectedDataType = this.selectedOverlayDataType();
+
     if (selectedDataType && !this.getOverlayPanels(model).some((panel) => panel.dataType === selectedDataType)) {
       this.selectedOverlayDataType.set(null);
     }
@@ -117,6 +125,7 @@ export class EventDiveProfileComponent implements OnChanges {
     if (!model) {
       return [];
     }
+
     return model.overlayPanels;
   }
 }

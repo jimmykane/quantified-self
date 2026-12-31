@@ -56,6 +56,7 @@ import {
 import type { AppDashboardFormTimelineWindow as DashboardFormTimelineWindow } from '../../../models/app-user.interface';
 
 type ChartOption = Parameters<EChartsType['setOption']>[0];
+
 type EChartsTooltipPositionSize = {
   contentSize?: [number, number];
   viewSize?: [number, number];
@@ -96,16 +97,20 @@ export class ChartsFormComponent implements AfterViewInit, OnChanges, OnDestroy 
     if (value !== 'w' && value !== 'm' && value !== 'y') {
       return;
     }
+
     if (this.selectedTimelineWindowSignal() === value) {
       return;
     }
+
     this.selectedTimelineWindowSignal.set(value);
+
     if (this.chartDiv?.nativeElement) {
       void this.refreshChart();
     }
   }
   @Input() set data(value: DashboardFormPoint[] | null | undefined) {
     this.pointsSignal.set(Array.isArray(value) ? value : []);
+
     if (this.chartDiv?.nativeElement) {
       void this.refreshChart();
     }
@@ -135,6 +140,7 @@ export class ChartsFormComponent implements AfterViewInit, OnChanges, OnDestroy 
   readonly headlineStats = computed(() => {
     const latestCurrent = this.latestCurrentDayPoint();
     const latestReal = this.latestRealWorkoutPoint();
+
     return {
       fitness: {
         value: this.formatRoundedValue(latestCurrent?.ctl),
@@ -164,6 +170,7 @@ export class ChartsFormComponent implements AfterViewInit, OnChanges, OnDestroy 
       onContainerResize: ({ height }) => {
         if (height === this.panelLayoutHeight) return;
         const grid = dashboardChartPanelGrids(this.chartDiv?.nativeElement, height);
+
         if (!grid) return;
         this.panelLayoutHeight = height;
         // Merge geometry only: keep series, axes, notes and interaction state.
@@ -179,9 +186,12 @@ export class ChartsFormComponent implements AfterViewInit, OnChanges, OnDestroy 
   ngOnChanges(changes: SimpleChanges): void {
     if (changes.timelineNotes && Object.keys(changes).length === 1) {
       this.chartHost.updateTimelineNotes(this.timelineNotes);
+
       return;
     }
+
     this.updateNoDataOverlayState();
+
     if (!this.chartDiv?.nativeElement) {
       return;
     }
@@ -201,10 +211,12 @@ export class ChartsFormComponent implements AfterViewInit, OnChanges, OnDestroy 
 
   private async refreshChart(): Promise<void> {
     this.updateNoDataOverlayState();
+
     const chart = await this.chartHost.init(
       this.chartDiv?.nativeElement,
       resolveEChartsThemeName(this.darkTheme),
     );
+
     if (!chart) {
       return;
     }
@@ -220,12 +232,15 @@ export class ChartsFormComponent implements AfterViewInit, OnChanges, OnDestroy 
     this.noDataErrorMessage = 'No data yet';
     this.noDataErrorHint = 'Needs events with a Training Stress Score';
     this.noDataErrorIcon = 'monitoring';
+
     if (this.pointsSignal().length > 0) {
       return;
     }
+
     if (!isDerivedMetricPendingStatus(this.formStatus)) {
       return;
     }
+
     this.noDataErrorMessage = 'Training metrics are updating';
     this.noDataErrorHint = 'We are recalculating your fitness, fatigue, and form.';
     this.noDataErrorIcon = 'autorenew';
@@ -235,6 +250,7 @@ export class ChartsFormComponent implements AfterViewInit, OnChanges, OnDestroy 
     option: ChartOption;
   } {
     const sourcePoints = this.pointsSignal();
+
     if (!sourcePoints.length) {
       return {
         option: {
@@ -254,18 +270,21 @@ export class ChartsFormComponent implements AfterViewInit, OnChanges, OnDestroy 
     const pointsUntilToday = extendDashboardFormPointsWithZeroLoadUntil(sourcePoints, Date.now());
     const points = buildDashboardFormRenderPoints(pointsUntilToday, renderTimeInterval);
     const viewBounds = this.resolveVisibleBounds(points, this.selectedTimelineWindowSignal());
+
     const labelConfig = resolveDashboardFormXAxisLabelConfig(
       viewBounds.minTime,
       viewBounds.maxTime,
       viewBounds.visiblePointCount,
       chartStyle.isCompactLayout ? 4 : 7,
     );
+
     const hasSingleVisiblePoint = viewBounds.visiblePointCount <= 1;
 
     const ctlSeriesValues = points.map(point => [point.time, point.ctl] as const);
     const atlSeriesValues = points.map(point => [point.time, point.atl] as const);
     const formSeriesValues = points.map(point => [point.time, resolveDashboardFormValue(point, ChartsFormComponent.FORM_MODE)] as const);
     const isMobileTooltipViewport = isEChartsMobileTooltipViewport();
+
     const mobileAxisPointerHandle = isMobileTooltipViewport && this.showMobileAxisPointerHandle
       ? {
         show: true,
@@ -381,6 +400,7 @@ export class ChartsFormComponent implements AfterViewInit, OnChanges, OnDestroy 
     const panelHeight = isMobileTooltipViewport ? '36%' : chartStyle.isCompactLayout ? '39%' : '40%';
     const topPanelTop = isMobileTooltipViewport ? '3%' : '4%';
     const dashboardPanels = dashboardChartPanelGrids(this.chartDiv.nativeElement);
+
     if (dashboardPanels) this.panelLayoutHeight = this.chartDiv.nativeElement.clientHeight;
 
     return {
@@ -526,6 +546,7 @@ export class ChartsFormComponent implements AfterViewInit, OnChanges, OnDestroy 
   ): { minTime: number; maxTime: number; visiblePointCount: number } {
     const firstTime = Number(points[0]?.time);
     const lastTime = Number(points[points.length - 1]?.time);
+
     if (!Number.isFinite(firstTime) || !Number.isFinite(lastTime) || firstTime > lastTime) {
       return {
         minTime: 0,
@@ -537,6 +558,7 @@ export class ChartsFormComponent implements AfterViewInit, OnChanges, OnDestroy 
     const minTime = window === 'y'
       ? firstTime
       : Math.max(firstTime, lastTime - (window === 'm' ? MONTH_VIEW_SPAN_MS : WEEK_VIEW_SPAN_MS));
+
     const visiblePointCount = points.filter(point => point.time >= minTime && point.time <= lastTime).length;
 
     return {
@@ -550,9 +572,11 @@ export class ChartsFormComponent implements AfterViewInit, OnChanges, OnDestroy 
     if (window === 'm') {
       return TimeIntervals.Weekly;
     }
+
     if (window === 'y') {
       return TimeIntervals.Monthly;
     }
+
     return TimeIntervals.Daily;
   }
 
@@ -567,11 +591,13 @@ export class ChartsFormComponent implements AfterViewInit, OnChanges, OnDestroy 
     }
 
     const index = params[0]?.dataIndex;
+
     if (!Number.isFinite(index)) {
       return '';
     }
 
     const point = points[index];
+
     if (!point) {
       return '';
     }
@@ -579,6 +605,7 @@ export class ChartsFormComponent implements AfterViewInit, OnChanges, OnDestroy 
     const formValue = resolveDashboardFormValue(point, ChartsFormComponent.FORM_MODE);
     const statusTitle = resolveDashboardFormStatus(formValue).title;
     const previousPoint = index > 0 ? points[index - 1] : null;
+
     const fitnessChange = previousPoint
       ? point.ctl - previousPoint.ctl
       : null;
@@ -601,17 +628,20 @@ export class ChartsFormComponent implements AfterViewInit, OnChanges, OnDestroy 
   }
 
   private formatRoundedValue(value: number | null | undefined): string {
-    return Number.isFinite(value as number) ? `${Math.round(value as number)}` : '--';
+    return Number.isFinite(value) ? `${Math.round(value)}` : '--';
   }
 
   private formatSignedRoundedValue(value: number | null | undefined): string {
-    if (!Number.isFinite(value as number)) {
+    if (!Number.isFinite(value)) {
       return '--';
     }
-    const rounded = Math.round(value as number);
+
+    const rounded = Math.round(value);
+
     if (rounded > 0) {
       return `+${rounded}`;
     }
+
     return `${rounded}`;
   }
 
@@ -620,10 +650,12 @@ export class ChartsFormComponent implements AfterViewInit, OnChanges, OnDestroy 
     const viewWidth = size?.viewSize?.[0] || contentWidth;
     const horizontalPadding = 8;
     const centeredLeft = (viewWidth - contentWidth) / 2;
+
     const left = Math.max(horizontalPadding, Math.min(
       centeredLeft,
       viewWidth - contentWidth - horizontalPadding,
     ));
+
     return [left, 8];
   }
 }

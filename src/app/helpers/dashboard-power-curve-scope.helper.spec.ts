@@ -30,6 +30,7 @@ describe('dashboard-power-curve-scope.helper', () => {
     const runningTile = makePowerCurveTile({
       eventFilters: { range: '1y', activityTypes: [ActivityTypes.Running] },
     });
+
     const cyclingTile = makePowerCurveTile({
       eventFilters: { range: '1y', activityTypes: [ActivityTypes.Cycling, ActivityTypes.MountainBiking] },
     });
@@ -75,6 +76,7 @@ describe('dashboard-power-curve-scope.helper', () => {
       name: 'Cycling Power Curve',
       eventFilters: { range: '1y', activityTypes: [ActivityTypes.Cycling, ActivityTypes.Running] },
     });
+
     const mixedGenericTile = makePowerCurveTile({
       name: 'Power Curve',
       eventFilters: { range: '1y', activityTypes: [ActivityTypes.Cycling, ActivityTypes.Running] },
@@ -92,8 +94,10 @@ describe('dashboard-power-curve-scope.helper', () => {
       ActivityTypes['Enduro MTB'], ActivityTypes.Handcycle, ActivityTypes.IndoorCycling,
       ActivityTypes.MountainBiking, ActivityTypes.Velomobile, ActivityTypes.VirtualCycling,
     ];
+
     const running = [ActivityTypes.IndoorRunning, ActivityTypes.Running, ActivityTypes.TrailRunning,
       ActivityTypes.Treadmill, ActivityTypes.VirtualRunning];
+
     expect(expandHistoricalDashboardPowerCurveDefaultTypes([...cycling].reverse()))
       .toEqual(getDashboardPowerCurveActivityTypes('cycling'));
     expect(expandHistoricalDashboardPowerCurveDefaultTypes(running))
@@ -134,7 +138,7 @@ function makePowerCurveTile(overrides: Record<string, unknown> = {}): any {
     type: TileTypes.Chart,
     order: 0,
     size: { columns: 1, rows: 1 },
-    chartType: DASHBOARD_POWER_CURVE_CHART_TYPE as unknown as ChartTypes,
+    chartType: DASHBOARD_POWER_CURVE_CHART_TYPE,
     dataType: DASHBOARD_FORM_TRAINING_STRESS_SCORE_TYPE,
     dataValueType: ChartDataValueTypes.Total,
     dataCategoryType: ChartDataCategoryTypes.DateType,

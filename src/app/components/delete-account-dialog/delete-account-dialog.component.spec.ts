@@ -79,6 +79,7 @@ describe('DeleteAccountDialogComponent', () => {
       resolve(process.cwd(), 'src/app/components/delete-account-dialog/delete-account-dialog.component.scss'),
       'utf8',
     );
+
     const contentRule = styles.match(/mat-dialog-content\s*\{[^}]*\}/)?.[0] ?? '';
     const actionsRule = styles.match(/mat-dialog-actions\s*\{[^}]*\}/)?.[0] ?? '';
 

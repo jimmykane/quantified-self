@@ -83,6 +83,7 @@ describe('DataTableAbstractDirective', () => {
     const changeDetectorRef = { detectChanges: vi.fn() } as unknown as ChangeDetectorRef;
     const directive = new TestDataTableDirective(changeDetectorRef);
     const distance = new DataDistance(10000);
+
     const unitSettings = normalizeUserUnitSettings({
       distanceUnits: DistanceUnits.Miles,
     });

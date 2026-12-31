@@ -17,10 +17,12 @@ import { HomeSignalChartsPreviewComponent } from './home-signal-charts-preview.c
 describe('HomeSignalChartsPreviewComponent', () => {
   let fixture: ComponentFixture<HomeSignalChartsPreviewComponent>;
   const appTheme = signal(AppThemes.Normal);
+
   const chart = {
     dispatchAction: vi.fn(),
     isDisposed: vi.fn(() => false),
   };
+
   const loader = {
     init: vi.fn().mockResolvedValue(chart),
     setOption: vi.fn(),
@@ -64,14 +66,19 @@ describe('HomeSignalChartsPreviewComponent', () => {
 
     const widgets = fixture.nativeElement.querySelectorAll('.signal-preview-widget');
     const text = fixture.nativeElement.textContent as string;
+
     const formComponent = fixture.debugElement.query(By.directive(ChartsFormComponent))
       .componentInstance as ChartsFormComponent;
+
     const freshnessComponent = fixture.debugElement.query(By.directive(ChartsFreshnessForecastComponent))
       .componentInstance as ChartsFreshnessForecastComponent;
+
     const intensityComponent = fixture.debugElement.query(By.directive(ChartsIntensityDistributionComponent))
       .componentInstance as ChartsIntensityDistributionComponent;
+
     const efficiencyComponent = fixture.debugElement.query(By.directive(ChartsEfficiencyTrendComponent))
       .componentInstance as ChartsEfficiencyTrendComponent;
+
     const powerCurveComponent = fixture.debugElement.query(By.directive(ChartsPowerCurveComponent))
       .componentInstance as ChartsPowerCurveComponent;
 
@@ -107,8 +114,10 @@ describe('HomeSignalChartsPreviewComponent', () => {
     expect(text).toContain('Cycling Power Curve');
     expect(text).toContain('Form (TSS)');
     expect(text).toContain('Fitness, fatigue, and form from daily training stress');
+
     const options = loader.setOption.mock.calls
       .map(call => call[1] as { animation?: boolean });
+
     expect(options.some(option => option.animation === true)).toBe(true);
     expect(loader.attachMobileSeriesTapFeedback.mock.calls.filter(
       call => call[1] === DASHBOARD_ECHARTS_MOBILE_TAP_FEEDBACK_OPTIONS,
@@ -176,6 +185,7 @@ describe('HomeSignalChartsPreviewComponent', () => {
 
     const formComponent = fixture.debugElement.query(By.directive(ChartsFormComponent))
       .componentInstance as ChartsFormComponent;
+
     expect(formComponent.useAnimations).toBe(false);
   });
 
@@ -190,6 +200,7 @@ describe('HomeSignalChartsPreviewComponent', () => {
       ChartsPowerCurveComponent,
       ChartsFormComponent,
     ].map(component => fixture.debugElement.query(By.directive(component)).componentInstance as { darkTheme: boolean });
+
     expect(sharedCharts.every(component => component.darkTheme === false)).toBe(true);
 
     appTheme.set(AppThemes.Dark);

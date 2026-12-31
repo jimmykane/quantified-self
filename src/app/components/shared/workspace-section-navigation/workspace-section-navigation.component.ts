@@ -82,6 +82,7 @@ export class WorkspaceSectionNavigationComponent implements AfterViewChecked, On
 
   public scrollMobileNavigation(direction: -1 | 1): void {
     const navigation = this.mobileNavigation?.nativeElement;
+
     if (!navigation) {
       return;
     }
@@ -94,10 +95,12 @@ export class WorkspaceSectionNavigationComponent implements AfterViewChecked, On
 
   public updateMobileNavigationScrollState(): void {
     const navigation = this.mobileNavigation?.nativeElement;
+
     if (!navigation) {
       const activeIndex = this.sections.findIndex(section => section.id === this.activeSection);
       this.canScrollMobileBackward = activeIndex > 0;
       this.canScrollMobileForward = activeIndex >= 0 && activeIndex < this.sections.length - 1;
+
       return;
     }
 
@@ -116,6 +119,7 @@ export class WorkspaceSectionNavigationComponent implements AfterViewChecked, On
 
       const activeIndex = this.sections.findIndex(section => section.id === this.activeSection);
       const activeTab = activeIndex >= 0 ? this.mobileSectionTabs.get(activeIndex)?.nativeElement : undefined;
+
       if (!activeTab || activeTab.getClientRects().length === 0 || typeof activeTab.scrollIntoView !== 'function') {
         return;
       }

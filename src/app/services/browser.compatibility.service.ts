@@ -20,11 +20,13 @@ export class BrowserCompatibilityService {
 
     public static checkFullscreenSupport(element: HTMLElement | null | undefined): boolean {
         if (!element) return false;
-        const host = element as HTMLElement & { webkitRequestFullscreen?: () => void };
-        const documentRef = element.ownerDocument as Document & {
+        const host: HTMLElement & { webkitRequestFullscreen?: () => void } = element;
+
+        const documentRef: Document & {
             webkitFullscreenEnabled?: boolean;
             webkitExitFullscreen?: () => void;
-        };
+        } = element.ownerDocument;
+
         return (documentRef.fullscreenEnabled !== false && typeof host.requestFullscreen === 'function'
             && typeof documentRef.exitFullscreen === 'function')
             || (documentRef.webkitFullscreenEnabled !== false && typeof host.webkitRequestFullscreen === 'function'
@@ -37,8 +39,10 @@ export class BrowserCompatibilityService {
 
     /** Optional Intl API: older browsers still get useful timezone choices. */
     public static getSupportedTimeZones(): string[] {
-        const intl = Intl as typeof Intl & { supportedValuesOf?: (key: string) => string[] };
+        const intl: typeof Intl & { supportedValuesOf?: (key: string) => string[] } = Intl;
+
         if (typeof intl.supportedValuesOf === 'function') return intl.supportedValuesOf('timeZone');
+
         return ['America/Los_Angeles', 'America/New_York', 'Asia/Kolkata', 'Asia/Tokyo',
             'Australia/Sydney', 'Europe/Berlin', 'Europe/Helsinki', 'Europe/London', 'Pacific/Auckland'];
     }
@@ -73,6 +77,7 @@ export class BrowserCompatibilityService {
     public checkPushSupport(): boolean {
         try {
             const window = this.windowService.windowRef;
+
             return window.isSecureContext && 'Notification' in window && 'PushManager' in window
                 && 'serviceWorker' in window.navigator;
         } catch { return false; }
@@ -98,6 +103,7 @@ export class BrowserCompatibilityService {
     public canShareFile(file: File): boolean {
         try {
             const navigator = this.windowService.windowRef.navigator;
+
             return typeof navigator.share === 'function' && navigator.canShare?.({ files: [file] }) === true;
         } catch { return false; }
     }

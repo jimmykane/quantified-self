@@ -39,6 +39,7 @@ export class MapboxStyleSynchronizer {
         if (this.isLoading) {
             this.pendingState = targetState;
             this.logger.info('[MapboxStyleSynchronizer] Map loading, queued state', targetState);
+
             return;
         }
 
@@ -67,12 +68,14 @@ export class MapboxStyleSynchronizer {
                 this.logger.error('[MapboxStyleSynchronizer] Error setting style', err);
                 this.isLoading = false; // Reset if sync fail
             }
+
             return;
         }
 
         if (!isStyleReady(this.map)) {
             this.pendingState = state;
             this.logger.info('[MapboxStyleSynchronizer] Style not ready, queued preset update', state);
+
             return;
         }
 
@@ -94,6 +97,7 @@ export class MapboxStyleSynchronizer {
         // Terrain operations are valid only when the style is fully ready.
         if (!isStyleReady(this.map)) {
             this.logger.info('[MapboxStyleSynchronizer] Skipping terrain clear; style not ready.');
+
             return;
         }
 
@@ -162,6 +166,7 @@ export class MapboxStyleSynchronizer {
         if (!this.pendingState) return;
 
         const next = this.pendingState;
+
         // If the pending state requests a DIFFERENT style URL than what we just loaded,
         // we must start over.
         if (next.styleUrl !== this.currentStyleUrl) {
@@ -170,6 +175,7 @@ export class MapboxStyleSynchronizer {
                 target: next.styleUrl
             });
             this.applyState(next); // This will set isLoading=true again
+
             return;
         }
 

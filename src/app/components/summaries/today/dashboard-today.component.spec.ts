@@ -10,10 +10,13 @@ import { AppEventColorService } from '../../../services/color/app.event.color.se
 import { CalendarDayDetailsNavigationService } from '../../../services/calendar-day-details-navigation.service';
 import { defaultDashboardTodaySettings } from '../../../helpers/dashboard-today-settings.helper';
 import type { AppUserInterface } from '../../../models/app-user.interface';
+import { requireTestElement } from '../../../test-support/dom-elements';
 
 const owner = { uid: 'owner' } as AppUserInterface;
+
 const row = { id: 'ride', name: 'Morning mountain bike ride', tags: ['Race'], activityType: 'Mountain Biking',
   duration: '1h 36m', route: ['/user', 'owner', 'event', 'ride'] };
+
 const ready = (): TodayRecordedActivities => ({ ownerUid: 'owner', date: '2026-11-11', status: 'ready', rows: [row], complete: true });
 
 describe('Today recorded activities', () => {
@@ -21,8 +24,10 @@ describe('Today recorded activities', () => {
   const data = { connect: vi.fn(), metrics: signal({}), activities: signal(ready()), retryActivities: vi.fn() };
   const haptics = { selection: vi.fn() };
   const navigation = { prepareReturn: vi.fn() };
+
   const config = (enabled: boolean) => ({ ...defaultDashboardTodaySettings(), trainingState: false,
     readiness: false, metrics: [], recordedActivities: enabled });
+
   beforeEach(() => {
     vi.clearAllMocks(); users.user.set(owner); data.activities.set(ready()); data.retryActivities.mockReturnValue(true);
     TestBed.configureTestingModule({ imports: [DashboardTodayComponent], providers: [provideRouter([]),
@@ -32,14 +37,19 @@ describe('Today recorded activities', () => {
     ] });
     TestBed.overrideComponent(DashboardTodayComponent, { set: { providers: [{ provide: DashboardTodayDataService, useValue: data }] } });
   });
+
   const render = (enabled = true) => {
     const fixture = TestBed.createComponent(DashboardTodayComponent);
+
     for (const [key, value] of Object.entries({ account: owner, owner: true, localDate: '2026-11-11',
       settings: config(enabled), readiness: {}, trainingState: {} })) fixture.componentRef.setInput(key, value);
-    fixture.detectChanges(); return fixture;
+    fixture.detectChanges();
+
+    return fixture;
   };
+
   it('renders the reused calendar row only when selected, with tags, duration and event navigation', () => {
-    const fixture = render(false), host = fixture.nativeElement as HTMLElement;
+    const fixture = render(false), host = requireTestElement(fixture.nativeElement, HTMLElement);
     expect(host.querySelector('app-calendar-activity-row')).toBeNull();
     expect(host.textContent).toContain('No items selected');
     fixture.componentRef.setInput('settings', config(true)); fixture.detectChanges();
@@ -52,7 +62,7 @@ describe('Today recorded activities', () => {
     expect(haptics.selection).not.toHaveBeenCalled();
   });
   it('distinguishes loading, empty, failed and partial reads; retry emits one accepted-action haptic', () => {
-    const fixture = render(), host = fixture.nativeElement as HTMLElement;
+    const fixture = render(), host = requireTestElement(fixture.nativeElement, HTMLElement);
     data.activities.set({ ...ready(), status: 'loading', rows: [] }); fixture.detectChanges();
     expect(host.querySelector('[aria-busy="true"]')).not.toBeNull();
     expect(host.textContent).toContain('Loading today’s activities');
@@ -69,7 +79,7 @@ describe('Today recorded activities', () => {
     expect(host.querySelector('app-calendar-activity-row')).not.toBeNull();
   });
   it('never displays an old owner’s or previous day’s activity rows, including before the data effect reconnects', () => {
-    const fixture = render(), host = fixture.nativeElement as HTMLElement;
+    const fixture = render(), host = requireTestElement(fixture.nativeElement, HTMLElement);
     fixture.componentRef.setInput('localDate', '2026-11-12'); fixture.detectChanges();
     expect(host.querySelector('app-calendar-activity-row')).toBeNull();
     fixture.componentRef.setInput('localDate', '2026-11-11');
@@ -79,7 +89,7 @@ describe('Today recorded activities', () => {
     expect(host.querySelector('.dashboard-today-activities')).toBeNull();
   });
   it('retains the calendar return date and gives event and full-day navigation one feedback owner each', () => {
-    const fixture = render(), host = fixture.nativeElement as HTMLElement;
+    const fixture = render(), host = requireTestElement(fixture.nativeElement, HTMLElement);
     vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
     const activity = host.querySelector<HTMLAnchorElement>('app-calendar-activity-row a')!;
     activity.addEventListener('click', event => event.preventDefault()); activity.click();

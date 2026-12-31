@@ -12,6 +12,7 @@ describe('ToolsHubPageComponent', () => {
     const analyticsServiceMock = {
       logToolCompareEntry: vi.fn(),
     };
+
     const haptics = { selection: vi.fn() };
 
     TestBed.configureTestingModule({
@@ -33,7 +34,7 @@ describe('ToolsHubPageComponent', () => {
     expect(text).not.toMatch(/\bprivate\b/i);
     expect(compareLink?.textContent).toContain('Compare GPX or FIT files');
 
-    const cards = [...fixture.nativeElement.querySelectorAll('mat-card')] as HTMLElement[];
+    const cards = [...fixture.nativeElement.querySelectorAll('mat-card')];
     const analysis = cards.find(card => card.textContent!.includes('File analysis'))!;
     const benchmarks = cards.find(card => card.textContent!.includes('Device benchmarks'))!;
     expect(analysis.querySelector('a')?.getAttribute('href')).toBe('/dashboard');

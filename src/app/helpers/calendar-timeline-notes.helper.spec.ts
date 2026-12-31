@@ -6,6 +6,7 @@ import { AppColors } from '../services/color/app.colors';
 import { TIMELINE_NOTE_DEFAULT_COLOR } from './timeline-note-appearance.helper';
 
 const note: TimelineNote = { id: 'a'.repeat(64), category: 'travel', title: '<b>Private context</b>', startDate: '2024-02-28', endDate: '2024-03-01', timeZone: 'Pacific/Honolulu', revision: 1, createdAtMs: 1, updatedAtMs: 1 };
+
 const model = (view: 'week' | 'month' | '30d' | 'year' = 'month') => buildActivityCalendarViewModel([], {
   view, anchorDate: new Date(2024, 1, 28), locale: 'en-US',
 });
@@ -21,6 +22,7 @@ describe('calendar Timeline note projection', () => {
 
   it('excludes hidden notes from dates, accessible counts and day details in every view', () => {
     const hidden = { ...note, id: 'b'.repeat(64), showOnCharts: false };
+
     for (const view of ['week', 'month', '30d', 'year'] as const) {
       const calendar = model(view);
       expect(calendarTimelineNotesByDate(calendar, [hidden]).size).toBe(0);
@@ -38,8 +40,10 @@ describe('calendar Timeline note projection', () => {
       { ...note, id: 'c'.repeat(64), color: 'purple' as const },
       { ...note, id: 'd'.repeat(64), color: 'red' as const, showOnCharts: false },
     ];
+
     const days = calendarTimelineNotesByDate(model(view), notes);
     expect([...days.keys()]).toEqual(['2024-02-28', '2024-02-29', '2024-03-01']);
+
     for (const day of days.values()) {
       expect(day.accentColors).toEqual([AppColors.Purple, AppColors.Green]);
       expect(day.color).toBe(TIMELINE_NOTE_DEFAULT_COLOR);
@@ -54,6 +58,7 @@ describe('calendar Timeline note projection', () => {
       const dates = days.map(day => day.dateKey).sort();
       expect(calendarTimelineNoteRange(calendar)).toEqual({ startDate: dates[0], endDate: dates.at(-1) });
     }
+
     expect(calendarTimelineNoteRange(model('year'))).toEqual({ startDate: '2024-01-01', endDate: '2024-12-31' });
   });
   it('includes leap days and inclusive endpoints without moving dates to the viewer timezone or changing totals', () => {

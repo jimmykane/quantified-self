@@ -8,7 +8,9 @@ export function assistantTrainingDeletionReview(proposal: AssistantTrainingPropo
 } | null {
   if (!proposal || proposal.changes.length !== 1) return null;
   const kind = proposal.changes[0].kind;
+
   if (kind !== 'delete-plan' && kind !== 'delete-workout') return null;
+
   return {
     title: kind === 'delete-plan' ? 'Review plan deletion' : 'Review workout deletion',
     applyLabel: kind === 'delete-plan' ? 'Delete plan' : 'Delete workout',

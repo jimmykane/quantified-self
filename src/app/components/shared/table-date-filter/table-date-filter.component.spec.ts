@@ -11,6 +11,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { MaterialModule } from '../../../modules/material.module';
 import { AppHapticsService } from '../../../services/app.haptics.service';
 import { TableDateFilterComponent } from './table-date-filter.component';
+import { requireTestElement } from '../../../test-support/dom-elements';
 
 async function setup() {
   const haptics = { selection: vi.fn() };
@@ -29,14 +30,17 @@ async function setup() {
   fixture.componentInstance.selectionChange.subscribe(selected); fixture.componentInstance.applied.subscribe(applied);
   fixture.componentInstance.cancelled.subscribe(cancelled); fixture.componentInstance.cleared.subscribe(cleared); fixture.componentInstance.calendarOpened.subscribe(opened);
   const settle = async () => { fixture.detectChanges(); await fixture.whenStable(); fixture.detectChanges(); };
+
   await settle();
   const overlay = TestBed.inject(OverlayContainer).getContainerElement();
-  const trigger = fixture.nativeElement.querySelector('button[aria-label^="Date range:"]') as HTMLButtonElement;
+  const trigger = requireTestElement(fixture.nativeElement.querySelector('button[aria-label^="Date range:"]'), HTMLButtonElement);
+
   const chooseCustom = async () => {
     trigger.click(); await settle();
     [...overlay.querySelectorAll<HTMLButtonElement>('button[role="menuitemradio"]')].find(button => button.textContent?.includes('Custom dates'))!.click();
     await settle();
   };
+
   return { fixture, form, haptics, selected, applied, cancelled, cleared, opened, trigger, overlay, settle, chooseCustom };
 }
 
@@ -59,6 +63,7 @@ describe('TableDateFilterComponent', () => {
     const week = [...c.overlay.querySelectorAll<HTMLButtonElement>('[role="menuitemradio"]')].find(button => button.textContent?.includes('7 days'))!;
     week.click();
     expect(c.selected).not.toHaveBeenCalled();
+
     if (action === 'destroy') c.fixture.destroy();
     else c.fixture.componentRef.setInput('disabled', true);
     await c.settle();
@@ -162,11 +167,13 @@ describe('TableDateFilterComponent', () => {
     expect(c.selected).toHaveBeenCalledExactlyOnceWith('custom'); expect(c.opened).toHaveBeenCalledOnce();
     expect(c.overlay.querySelector('mat-calendar')).toBeTruthy(); expect(picker.touchUi).toBe(true);
     const adapter = TestBed.inject(DateAdapter) as DateAdapter<Dayjs>;
+
     for (const date of ['2026-09-03', '2026-09-04']) {
       const label = adapter.format(dayjs(date), 'LL');
       [...c.overlay.querySelectorAll<HTMLElement>('[aria-label]')].find(element => element.getAttribute('aria-label') === label)!.click(); await c.settle();
       expect(c.form.controls.start.value).toBeNull(); expect(c.applied).not.toHaveBeenCalled();
     }
+
     c.overlay.querySelector<HTMLButtonElement>('button[matDateRangePickerApply]')!.click(); await c.settle();
     expect(c.form.controls.start.value?.format('YYYY-MM-DD')).toBe('2026-09-03');
     expect(c.form.controls.end.value?.format('YYYY-MM-DD')).toBe('2026-09-04'); expect(c.applied).toHaveBeenCalledOnce();
@@ -181,7 +188,7 @@ describe('TableDateFilterComponent', () => {
     expect(c.trigger.textContent).toContain('1–29 Oct 2026');
     await c.chooseCustom(); c.overlay.querySelector<HTMLButtonElement>('button[matDateRangePickerCancel]')!.click(); await c.settle();
     expect(c.cancelled).toHaveBeenCalledOnce(); expect(c.applied).not.toHaveBeenCalled(); expect(document.activeElement).toBe(c.trigger);
-    (c.fixture.nativeElement.querySelector('button[aria-label="Clear custom dates and show date presets"]') as HTMLButtonElement).click(); await c.settle();
+    requireTestElement(c.fixture.nativeElement.querySelector('button[aria-label="Clear custom dates and show date presets"]'), HTMLButtonElement).click(); await c.settle();
     expect(c.cleared).toHaveBeenCalledOnce(); expect(document.activeElement).toBe(c.trigger);
   });
 

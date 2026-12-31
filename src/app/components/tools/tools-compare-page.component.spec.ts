@@ -42,6 +42,7 @@ import { BenchmarkReviewTagsDialogComponent } from '../benchmark/benchmark-revie
 import { AppBreakpoints } from '../../constants/breakpoints';
 import { AppEventSharingService } from '../../services/app.event-sharing.service';
 import { ConfirmationDialogComponent } from '../confirmation-dialog/confirmation-dialog.component';
+import { requireTestElement, optionalTestElement } from '../../test-support/dom-elements';
 
 function makeComparisonEvent(id: string, overrides: {
   title?: string;
@@ -89,12 +90,15 @@ function makeActivity(id: string, options: {
   rrStats?: ReturnType<typeof makeStat>[];
 }) {
   const stats = new Map<string, ReturnType<typeof makeStat>>();
+
   if (typeof options.distance === 'number') {
     stats.set(DataDistance.type, makeStat(DataDistance.type, options.distance, `${(options.distance / 1000).toFixed(2)}`, 'km'));
   }
+
   if (typeof options.ascent === 'number') {
     stats.set(DataAscent.type, makeStat(DataAscent.type, options.ascent, `${Math.round(options.ascent)}`, 'm'));
   }
+
   if (typeof options.descent === 'number') {
     stats.set(DataDescent.type, makeStat(DataDescent.type, options.descent, `${Math.round(options.descent)}`, 'm'));
   }
@@ -148,54 +152,65 @@ describe('ToolsComparePageComponent', () => {
   let userSubject: BehaviorSubject<User | null>;
   let profileReadState: WritableSignal<AppUserProfileReadState>;
   let routerNavigateSpy: ReturnType<typeof vi.spyOn>;
+
   let eventServiceMock: {
     deleteAllEventData: ReturnType<typeof vi.fn>;
     getActivitiesOnceByEventWithOptions: ReturnType<typeof vi.fn>;
     getActivitiesOnceByEventsWithOptions: ReturnType<typeof vi.fn>;
     updateEventProperties: ReturnType<typeof vi.fn>;
   };
+
   let authServiceMock: {
     user$: ReturnType<BehaviorSubject<User | null>['asObservable']>;
     redirectUrl: string | null;
   };
+
   let comparisonServiceMock: {
     validateFiles: ReturnType<typeof vi.fn>;
     createComparison: ReturnType<typeof vi.fn>;
     getBenchmarkComparisonCount: ReturnType<typeof vi.fn>;
     getBenchmarkComparisonPage: ReturnType<typeof vi.fn>;
   };
+
   let eventColorServiceMock: {
     getActivityColor: ReturnType<typeof vi.fn>;
     getAutomaticActivityColor: ReturnType<typeof vi.fn>;
     getColorForActivityTypeByActivityTypeGroup: ReturnType<typeof vi.fn>;
     getDifferenceColor: ReturnType<typeof vi.fn>;
   };
+
   let benchmarkFlowServiceMock: {
     openBenchmarkReport: ReturnType<typeof vi.fn>;
     openBenchmarkSelectionDialog: ReturnType<typeof vi.fn>;
   };
+
   let hapticsServiceMock: {
     selection: ReturnType<typeof vi.fn>;
     success: ReturnType<typeof vi.fn>;
     warning: ReturnType<typeof vi.fn>;
     error: ReturnType<typeof vi.fn>;
   };
+
   let processingServiceMock: {
     addJob: ReturnType<typeof vi.fn>;
     updateJob: ReturnType<typeof vi.fn>;
     completeJob: ReturnType<typeof vi.fn>;
     failJob: ReturnType<typeof vi.fn>;
   };
+
   let benchmarkReviewServiceMock: {
     normalizeTags: ReturnType<typeof vi.fn>;
     getEventTags: ReturnType<typeof vi.fn>;
     saveEventTags: ReturnType<typeof vi.fn>;
   };
+
   let eventSharingServiceMock: {
     setEventSharing: ReturnType<typeof vi.fn>;
     copyShareUrl: ReturnType<typeof vi.fn>;
   };
+
   let deviceColorByNameState: Record<string, string>;
+
   let deviceColorPreferenceServiceMock: {
     deviceColorByName: ReturnType<typeof vi.fn>;
     normalizeDeviceColorKey: ReturnType<typeof vi.fn>;
@@ -216,9 +231,11 @@ describe('ToolsComparePageComponent', () => {
     warn: ReturnType<typeof vi.fn>;
     error: ReturnType<typeof vi.fn>;
   };
+
   let breakpointObserverMock: {
     observe: ReturnType<typeof vi.fn>;
   };
+
   let overlayContainer: OverlayContainer;
 
   beforeEach(async () => {
@@ -464,7 +481,8 @@ describe('ToolsComparePageComponent', () => {
     expect(comparisonServiceMock.getBenchmarkComparisonPage).not.toHaveBeenCalled();
 
     const addFilesButton = Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('button'))
-      .find(button => button.textContent?.includes('Add files')) as HTMLButtonElement | undefined;
+      .find(button => button.textContent?.includes('Add files'));
+
     expect(addFilesButton?.disabled).toBe(true);
   });
 
@@ -519,7 +537,7 @@ describe('ToolsComparePageComponent', () => {
     await Promise.resolve();
     fixture.detectChanges();
 
-    const fileInput = fixture.nativeElement.querySelector('input[type="file"]') as HTMLInputElement | null;
+    const fileInput = optionalTestElement(fixture.nativeElement.querySelector('input[type="file"]'), HTMLInputElement);
 
     expect(fileInput?.accept).toBe('.fit,.gpx,.tcx,.json,.sml,.fit.gz,.gpx.gz,.tcx.gz,.json.gz,.sml.gz');
   });
@@ -527,14 +545,17 @@ describe('ToolsComparePageComponent', () => {
   it('loads later saved benchmark comparison pages with stored cursors', async () => {
     const user = new User('user-1');
     const nextCursor = { id: 'page-1-last-doc' };
+
     const firstPageEvents = Array.from({ length: 25 }, (_value, index) =>
       makeComparisonEvent(`page-1-comparison-${index + 1}`, {
         startDate: new Date(Date.UTC(2026, 0, 31 - index)),
       }),
     );
+
     const secondPageEvent = makeComparisonEvent('page-2-comparison-1', {
       startDate: new Date('2026-01-01T00:00:00.000Z'),
     });
+
     comparisonServiceMock.getBenchmarkComparisonCount.mockReturnValue(of(26));
     comparisonServiceMock.getBenchmarkComparisonPage
       .mockReturnValueOnce(of({
@@ -577,11 +598,13 @@ describe('ToolsComparePageComponent', () => {
   it('uses warning haptics when user pagination cannot load the requested comparison page', async () => {
     const user = new User('user-1');
     const nextCursor = { id: 'page-1-last-doc' };
+
     const firstPageEvents = Array.from({ length: 25 }, (_value, index) =>
       makeComparisonEvent(`page-1-comparison-${index + 1}`, {
         startDate: new Date(Date.UTC(2026, 0, 31 - index)),
       }),
     );
+
     const pageError = { message: 'page load failed' };
     comparisonServiceMock.getBenchmarkComparisonCount.mockReturnValue(of(26));
     comparisonServiceMock.getBenchmarkComparisonPage
@@ -731,6 +754,7 @@ describe('ToolsComparePageComponent', () => {
       code: 'failed-precondition',
       message: 'The query requires an index. Create it here: https://console.firebase.google.com/index-url',
     };
+
     comparisonServiceMock.getBenchmarkComparisonPage.mockReturnValue(throwError(() => missingIndexError));
 
     userSubject.next(new User('user-1'));
@@ -884,7 +908,7 @@ describe('ToolsComparePageComponent', () => {
 
     expect(component.needsAccountSetup()).toBe(true);
 
-    const input = fixture.nativeElement.querySelector('input[type="file"]') as HTMLInputElement;
+    const input = requireTestElement(fixture.nativeElement.querySelector('input[type="file"]'), HTMLInputElement);
     expect(input.disabled).toBe(true);
 
     const setupButton = (Array.from(fixture.nativeElement.querySelectorAll('button')) as HTMLButtonElement[])
@@ -960,6 +984,7 @@ describe('ToolsComparePageComponent', () => {
 
   it('logs comparison file selection summaries without filenames', () => {
     userSubject.next(new User('user-1'));
+
     const inputTarget = {
       files: [
         new File([new Uint8Array([1])], 'review-alpha.json'),
@@ -986,6 +1011,7 @@ describe('ToolsComparePageComponent', () => {
 
   it('uses haptics for accepted staged files and file list changes', () => {
     userSubject.next(new User('user-1'));
+
     const inputTarget = {
       files: [
         new File([new Uint8Array([1])], 'review-alpha.fit'),
@@ -1055,7 +1081,7 @@ describe('ToolsComparePageComponent', () => {
       new File([new Uint8Array([index])], `file-${index}.fit`),
     );
 
-    (component as any).addFiles(files);
+    component['addFiles'](files);
 
     expect(component.selectedFiles()).toHaveLength(10);
   });
@@ -1066,7 +1092,7 @@ describe('ToolsComparePageComponent', () => {
     component.comparisonTitle.set('Locked title');
     component.isCreating.set(true);
 
-    (component as any).addFiles([
+    component['addFiles']([
       new File([new Uint8Array([2])], 'next.gpx'),
     ]);
     component.removeFile(0);
@@ -1105,7 +1131,7 @@ describe('ToolsComparePageComponent', () => {
       new File([new Uint8Array([2])], 'activity.fit', { lastModified: 1000 }),
     ];
 
-    (component as any).addFiles(files);
+    component['addFiles'](files);
 
     expect(component.selectedFiles()).toEqual(files);
   });
@@ -1141,11 +1167,13 @@ describe('ToolsComparePageComponent', () => {
 
   it('logs saved comparison open actions without event metadata', async () => {
     const user = new User('user-1');
+
     const reportResult = makeBenchmarkResult({
       referenceId: 'activity-1',
       testId: 'activity-2',
       timestamp: new Date('2026-01-02T00:00:00.000Z'),
     });
+
     userSubject.next(user);
     await Promise.resolve();
     await Promise.resolve();
@@ -1218,6 +1246,7 @@ describe('ToolsComparePageComponent', () => {
 
   it('updates saved comparison report metadata after an in-place benchmark run', async () => {
     const user = new User('user-1');
+
     const generatedResult = makeBenchmarkResult({
       referenceId: 'activity-1',
       testId: 'activity-2',
@@ -1225,6 +1254,7 @@ describe('ToolsComparePageComponent', () => {
       testName: 'Suunto Race',
       timestamp: new Date('2026-01-03T00:00:00.000Z'),
     });
+
     benchmarkFlowServiceMock.openBenchmarkSelectionDialog.mockImplementationOnce(async (config: { onResult?: (result: BenchmarkResult) => void }) => {
       config.onResult?.(generatedResult);
     });
@@ -1251,9 +1281,11 @@ describe('ToolsComparePageComponent', () => {
   it('runs a benchmark from an empty metric cell with a loading state', async () => {
     const user = new User('user-1');
     let resolveFlow: (() => void) | null = null;
+
     const flowPromise = new Promise<void>((resolve) => {
       resolveFlow = resolve;
     });
+
     benchmarkFlowServiceMock.openBenchmarkSelectionDialog.mockReturnValueOnce(flowPromise);
     userSubject.next(user);
     await Promise.resolve();
@@ -1275,7 +1307,7 @@ describe('ToolsComparePageComponent', () => {
     ]);
     fixture.detectChanges();
 
-    const metricButton = (fixture.nativeElement as HTMLElement).querySelector('.mat-column-gnss .benchmark-summary-action') as HTMLButtonElement;
+    const metricButton = requireTestElement(requireTestElement(fixture.nativeElement, HTMLElement).querySelector('.mat-column-gnss .benchmark-summary-action'), HTMLButtonElement);
     expect(metricButton).toBeTruthy();
     expect(metricButton.getAttribute('title')).toContain('Run the benchmark report');
     expect(metricButton.textContent).toContain('Run');
@@ -1284,7 +1316,7 @@ describe('ToolsComparePageComponent', () => {
     fixture.detectChanges();
 
     expect(component.benchmarkingEventID()).toBe('draft-comparison');
-    expect((fixture.nativeElement as HTMLElement).querySelector('.mat-column-gnss mat-progress-spinner')).toBeTruthy();
+    expect(requireTestElement(fixture.nativeElement, HTMLElement).querySelector('.mat-column-gnss mat-progress-spinner')).toBeTruthy();
     expect(benchmarkFlowServiceMock.openBenchmarkSelectionDialog).toHaveBeenCalledWith(expect.objectContaining({
       event: component.comparisonItems()[0].event,
       persistEvent: component.comparisonItems()[0].event,
@@ -1347,7 +1379,7 @@ describe('ToolsComparePageComponent', () => {
     expect(item.gnssBenchmark.canRerunReport).toBe(true);
     expect(item.gnssBenchmark.title).toContain('Click to rerun the benchmark');
 
-    const metricButton = (fixture.nativeElement as HTMLElement).querySelector('.mat-column-gnss .benchmark-rerun-action') as HTMLButtonElement;
+    const metricButton = requireTestElement(requireTestElement(fixture.nativeElement, HTMLElement).querySelector('.mat-column-gnss .benchmark-rerun-action'), HTMLButtonElement);
     expect(metricButton).toBeTruthy();
     expect(metricButton.textContent).toContain('Rerun');
     expect(metricButton.getAttribute('aria-label')).toContain('Rerun benchmark report');
@@ -1375,10 +1407,12 @@ describe('ToolsComparePageComponent', () => {
 
   it('keeps row loading feedback active while benchmark generation callbacks are pending', async () => {
     const user = new User('user-1');
+
     let capturedConfig: {
       onGenerationStart?: () => void;
       onGenerationComplete?: (status: 'success' | 'failure', failureReason?: 'no_overlap' | 'unknown') => void;
     } | null = null;
+
     benchmarkFlowServiceMock.openBenchmarkSelectionDialog.mockImplementationOnce(async (config) => {
       capturedConfig = config;
     });
@@ -1408,7 +1442,7 @@ describe('ToolsComparePageComponent', () => {
     fixture.detectChanges();
 
     expect(component.benchmarkingEventID()).toBe('draft-comparison');
-    expect((fixture.nativeElement as HTMLElement).querySelector('.mat-column-gnss mat-progress-spinner')).toBeTruthy();
+    expect(requireTestElement(fixture.nativeElement, HTMLElement).querySelector('.mat-column-gnss mat-progress-spinner')).toBeTruthy();
 
     capturedConfig?.onGenerationComplete?.('failure');
     fixture.detectChanges();
@@ -1419,10 +1453,12 @@ describe('ToolsComparePageComponent', () => {
 
   it('shows no-overlap benchmark failures as a comparison row error', async () => {
     const user = new User('user-1');
+
     let capturedConfig: {
       onGenerationStart?: () => void;
       onGenerationComplete?: (status: 'success' | 'failure', failureReason?: 'no_overlap' | 'unknown') => void;
     } | null = null;
+
     benchmarkFlowServiceMock.openBenchmarkSelectionDialog.mockImplementationOnce(async (config) => {
       capturedConfig = config;
       config.onGenerationStart?.();
@@ -1456,7 +1492,7 @@ describe('ToolsComparePageComponent', () => {
     expect(item.statusState).toBe('error');
     expect(item.statusTitle).toContain('Last benchmark attempt failed');
     expect(item.statusTitle).toContain('Activities do not overlap in time.');
-    const statusCell = (fixture.nativeElement as HTMLElement).querySelector('.mat-column-status .status-cell') as HTMLElement;
+    const statusCell = requireTestElement(requireTestElement(fixture.nativeElement, HTMLElement).querySelector('.mat-column-status .status-cell'), HTMLElement);
     expect(statusCell.classList.contains('status-cell--error')).toBe(true);
     expect(statusCell.textContent).toContain('No time overlap');
     expect(statusCell.getAttribute('title')).toContain('Choose overlapping activities');
@@ -1506,9 +1542,11 @@ describe('ToolsComparePageComponent', () => {
     expect(component.displayedComparisonColumns.indexOf('sharing')).toBeLessThan(
       component.displayedComparisonColumns.indexOf('actions'),
     );
-    const tableHeaders = Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('th'))
+
+    const tableHeaders = Array.from(requireTestElement(fixture.nativeElement, HTMLElement).querySelectorAll('th'))
       .map(header => header.textContent?.replace(/\s+/g, ' ').trim())
       .filter(Boolean);
+
     expect(tableHeaders).not.toContain('Activities');
     const template = readFileSync('src/app/components/tools/tools-compare-page.component.html', 'utf8');
     const sortHeaderColumns = [...template.matchAll(/mat-sort-header="([^"]+)"/g)].map(match => match[1]);
@@ -1597,7 +1635,7 @@ describe('ToolsComparePageComponent', () => {
 
     fixture.detectChanges();
 
-    const sharingCells = Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('.sharing-cell'));
+    const sharingCells = Array.from(requireTestElement(fixture.nativeElement, HTMLElement).querySelectorAll('.sharing-cell'));
     const publicCell = sharingCells.find(cell => cell.textContent?.includes('Shared'));
     const privateCell = sharingCells.find(cell => cell.getAttribute('aria-label') === 'Not shared');
     expect(publicCell?.textContent).toContain('Shared');
@@ -1717,7 +1755,7 @@ describe('ToolsComparePageComponent', () => {
     ]);
     fixture.detectChanges();
 
-    const titleCell = fixture.nativeElement.querySelector('.title-cell') as HTMLElement;
+    const titleCell = requireTestElement(fixture.nativeElement.querySelector('.title-cell'), HTMLElement);
     expect(titleCell.getAttribute('title')).toBe(fullTitle);
   });
 
@@ -1752,7 +1790,7 @@ describe('ToolsComparePageComponent', () => {
       { id: 'unknown-devices', devicesLabel: 'Devices unknown' },
     ]);
 
-    const devicesCell = fixture.nativeElement.querySelector('.devices-cell') as HTMLElement;
+    const devicesCell = requireTestElement(fixture.nativeElement.querySelector('.devices-cell'), HTMLElement);
     expect(devicesCell.getAttribute('title')).toBe('Garmin Forerunner 265, COROS PACE 3');
 
     component.updateComparisonFilter('pace 3');
@@ -1840,25 +1878,29 @@ describe('ToolsComparePageComponent', () => {
       },
     ]);
 
-    expect((fixture.nativeElement as HTMLElement).textContent).toContain('Distance');
-    expect((fixture.nativeElement as HTMLElement).textContent).toContain('Ascent');
-    expect((fixture.nativeElement as HTMLElement).textContent).toContain('Descent');
-    expect((fixture.nativeElement as HTMLElement).textContent).toContain('Garmin Edge 3130');
-    expect((fixture.nativeElement as HTMLElement).textContent).toContain('10.02 km');
-    const deviceLines = Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('.device-summary-line'))
+    expect(requireTestElement(fixture.nativeElement, HTMLElement).textContent).toContain('Distance');
+    expect(requireTestElement(fixture.nativeElement, HTMLElement).textContent).toContain('Ascent');
+    expect(requireTestElement(fixture.nativeElement, HTMLElement).textContent).toContain('Descent');
+    expect(requireTestElement(fixture.nativeElement, HTMLElement).textContent).toContain('Garmin Edge 3130');
+    expect(requireTestElement(fixture.nativeElement, HTMLElement).textContent).toContain('10.02 km');
+
+    const deviceLines = Array.from(requireTestElement(fixture.nativeElement, HTMLElement).querySelectorAll('.device-summary-line'))
       .map(line => ({
         label: line.querySelector('.device-name-label')?.textContent?.trim(),
         style: line.getAttribute('style') || '',
       }));
+
     expect(deviceLines).toContainEqual({ label: 'Garmin Edge 3130', style: '--device-accent-color: #123456;' });
     expect(deviceLines).toContainEqual({ label: 'Suunto Race', style: '--device-accent-color: #abcdef;' });
-    expect((fixture.nativeElement as HTMLElement).querySelectorAll('.device-name-swatch').length).toBeGreaterThanOrEqual(2);
-    const sportTypeLines = Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('.summary-type-line'))
+    expect(requireTestElement(fixture.nativeElement, HTMLElement).querySelectorAll('.device-name-swatch').length).toBeGreaterThanOrEqual(2);
+
+    const sportTypeLines = Array.from(requireTestElement(fixture.nativeElement, HTMLElement).querySelectorAll('.summary-type-line'))
       .map(line => line.querySelector('.summary-type-value')?.textContent?.trim());
-    expect((fixture.nativeElement as HTMLElement).querySelector('.summary-type-device')).toBeNull();
+
+    expect(requireTestElement(fixture.nativeElement, HTMLElement).querySelector('.summary-type-device')).toBeNull();
     expect(sportTypeLines).toContain('Cycling');
     expect(sportTypeLines).toContain('Running');
-    const activityTypeIcons = Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('.summary-type-line app-activity-type-icon'));
+    const activityTypeIcons = Array.from(requireTestElement(fixture.nativeElement, HTMLElement).querySelectorAll('.summary-type-line app-activity-type-icon'));
     expect(activityTypeIcons.length).toBeGreaterThanOrEqual(4);
     const firstActivityTypeIconStyle = activityTypeIcons[0].querySelector('mat-icon')?.getAttribute('style') || '';
     expect(firstActivityTypeIconStyle).toContain('var(--qs-icon-size-sm)');
@@ -2060,7 +2102,7 @@ describe('ToolsComparePageComponent', () => {
     expect(draft?.heartRateBenchmark.title).toBe(draft?.gnssBenchmark.title);
     expect(draft?.altitudeBenchmark.title).toBe(draft?.gnssBenchmark.title);
 
-    const text = (fixture.nativeElement as HTMLElement).textContent;
+    const text = requireTestElement(fixture.nativeElement, HTMLElement).textContent;
     expect(text).toContain('GNSS');
     expect(text).toContain('HR');
     expect(text).toContain('Alt');
@@ -2068,7 +2110,7 @@ describe('ToolsComparePageComponent', () => {
     expect(text).toContain('Rerun');
     expect(text).toContain('+6.5 m');
     expect(text).toContain('Garmin Forerunner 965 -> Suunto Race');
-    const renderedGnssCells = Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('.mat-column-gnss .benchmark-summary-stack'));
+    const renderedGnssCells = Array.from(requireTestElement(fixture.nativeElement, HTMLElement).querySelectorAll('.mat-column-gnss .benchmark-summary-stack'));
     expect(renderedGnssCells.map(cell => cell.getAttribute('data-severity'))).toEqual([
       'moderate error',
       'moderate error',
@@ -2106,7 +2148,8 @@ describe('ToolsComparePageComponent', () => {
     fixture.detectChanges();
 
     const colorButton = Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('button'))
-      .find(button => button.textContent?.includes('Device colors')) as HTMLButtonElement | undefined;
+      .find(button => button.textContent?.includes('Device colors'));
+
     expect(colorButton?.disabled).toBe(false);
     expect(colorButton?.closest('.workspace-header-actions')).not.toBeNull();
     expect(colorButton?.closest('.comparison-table-controls')).toBeNull();
@@ -2130,7 +2173,7 @@ describe('ToolsComparePageComponent', () => {
     });
 
     dialogOpenSpy.mockClear();
-    const deviceDotButton = (fixture.nativeElement as HTMLElement).querySelector('.device-color-trigger') as HTMLButtonElement;
+    const deviceDotButton = requireTestElement(requireTestElement(fixture.nativeElement, HTMLElement).querySelector('.device-color-trigger'), HTMLButtonElement);
     deviceDotButton.click();
 
     await vi.waitFor(() => {
@@ -2154,17 +2197,21 @@ describe('ToolsComparePageComponent', () => {
 
   it('filters loaded comparisons by review tags and saves row tag edits', async () => {
     const user = new User('user-1');
+
     const firmwareEvent = makeComparisonEvent('firmware-comparison', {
       title: 'Firmware comparison',
       benchmarkReviewTags: ['Firmware'],
     });
+
     const routeEvent = makeComparisonEvent('route-comparison', {
       title: 'Route comparison',
       benchmarkReviewTags: ['Route'],
     });
+
     const untaggedEvent = makeComparisonEvent('untagged-comparison', {
       title: 'Untagged comparison',
     });
+
     component.authResolved.set(true);
     component.firebaseSignedIn.set(true);
     component.currentUser.set(user);
@@ -2174,8 +2221,10 @@ describe('ToolsComparePageComponent', () => {
     expect(component.displayedComparisonColumns.indexOf('tags')).toBeLessThan(
       component.displayedComparisonColumns.indexOf('devices'),
     );
-    const tagButtonLabels = Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('.tags-summary-button'))
+
+    const tagButtonLabels = Array.from(requireTestElement(fixture.nativeElement, HTMLElement).querySelectorAll('.tags-summary-button'))
       .map(button => button.textContent?.replace(/\s+/g, ' ').trim() || '');
+
     expect(tagButtonLabels).toEqual(expect.arrayContaining([
       expect.stringContaining('Firmware'),
       expect.stringContaining('Route'),
@@ -2194,8 +2243,10 @@ describe('ToolsComparePageComponent', () => {
 
     let dialogData: any;
     const afterClosed$ = new Subject<string[] | null>();
-    const dialogOpenSpy = vi.spyOn((component as any).dialog, 'open').mockImplementationOnce((_component, config) => {
+
+    const dialogOpenSpy = vi.spyOn(component['dialog'], 'open').mockImplementationOnce((_component, config) => {
       dialogData = config.data;
+
       return { afterClosed: () => afterClosed$ } as any;
     });
 
@@ -2239,14 +2290,16 @@ describe('ToolsComparePageComponent', () => {
       title: 'Firmware comparison',
       benchmarkReviewTags: ['Firmware'],
     });
+
     component.comparisons.set([firmwareEvent]);
 
     component.updateComparisonTagFilter('firmware');
     expect(component.comparisonTagFilter()).toBe('Firmware');
     expect(component.filteredComparisonItems().map(item => item.id)).toEqual(['firmware-comparison']);
 
-    (component as any).updateComparisonEventInLoadedRows('firmware-comparison', (event: AppEventInterface) => {
+    component['updateComparisonEventInLoadedRows']('firmware-comparison', (event: AppEventInterface) => {
       event.tags = ['firmware'];
+
       return event;
     });
 
@@ -2254,8 +2307,9 @@ describe('ToolsComparePageComponent', () => {
     expect(component.comparisonTagFilter()).toBe('firmware');
     expect(component.filteredComparisonItems().map(item => item.id)).toEqual(['firmware-comparison']);
 
-    (component as any).updateComparisonEventInLoadedRows('firmware-comparison', (event: AppEventInterface) => {
+    component['updateComparisonEventInLoadedRows']('firmware-comparison', (event: AppEventInterface) => {
       event.tags = [];
+
       return event;
     });
 
@@ -2287,7 +2341,7 @@ describe('ToolsComparePageComponent', () => {
 
     fixture.detectChanges();
 
-    const headerLabels = Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('th .comparison-header-label'));
+    const headerLabels = Array.from(requireTestElement(fixture.nativeElement, HTMLElement).querySelectorAll('th .comparison-header-label'));
     const headerTexts = headerLabels.map(header => header.textContent?.replace(/\s+/g, ' ').trim() || '');
     expect(headerTexts).toEqual(expect.arrayContaining([
       expect.stringContaining('Date'),
@@ -2309,9 +2363,10 @@ describe('ToolsComparePageComponent', () => {
       expect.stringContaining('Actions'),
     ]));
 
-    const headerIcons = Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('th .comparison-header-label mat-icon'))
+    const headerIcons = Array.from(requireTestElement(fixture.nativeElement, HTMLElement).querySelectorAll('th .comparison-header-label mat-icon'))
       .map(icon => icon.textContent?.replace(/\s+/g, ' ').trim())
       .filter(Boolean);
+
     expect(headerIcons).toEqual(expect.arrayContaining([
       'date_range',
       'badge',
@@ -2334,10 +2389,12 @@ describe('ToolsComparePageComponent', () => {
 
   it('keeps the saved reference/test selection when reparsed comparison activities are reordered', () => {
     const activities = ['third', 'test', 'ref'].map(id => ({ getID: () => id }));
+
     const event = { getActivities: () => activities, benchmarkResults: { pair: {
       referenceId: 'ref', testId: 'test', timestamp: new Date(), requiresRegeneration: true,
     } } } as any;
-    expect((component as any).resolveBenchmarkInitialSelection(event)).toEqual([activities[2], activities[1]]);
+
+    expect(component['resolveBenchmarkInitialSelection'](event)).toEqual([activities[2], activities[1]]);
   });
 
   it('shows retained reports as requiring regeneration and offers rerun for every metric', () => {
@@ -2345,13 +2402,16 @@ describe('ToolsComparePageComponent', () => {
       referenceId: 'old-a', testId: 'old-b', timestamp: new Date(), requiresRegeneration: true,
       metrics: { gnss: null, streamMetrics: {} },
     };
+
     const event = {
       getID: () => 'retained-report', getActivities: () => [], startDate: new Date(),
       benchmarkResults: { 'old-a_old-b': result },
     } as any;
-    const row = (component as any).toComparisonListItem(event);
+
+    const row = component['toComparisonListItem'](event);
     expect(row.hasReport).toBe(true);
     expect(row.statusLabel).toBe('Regeneration required');
+
     for (const metric of [row.gnssBenchmark, row.heartRateBenchmark, row.altitudeBenchmark]) {
       expect(metric.isPlaceholder).toBe(true);
       expect(metric.canRerunReport).toBe(true);
@@ -2398,9 +2458,10 @@ describe('ToolsComparePageComponent', () => {
       { deviceLabel: 'Suunto Race', activityTypeLabel: roadRunning },
     ]);
 
-    const sportTypeLines = Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('.summary-type-line'))
+    const sportTypeLines = Array.from(requireTestElement(fixture.nativeElement, HTMLElement).querySelectorAll('.summary-type-line'))
       .map(line => line.querySelector('.summary-type-value')?.textContent?.trim());
-    expect((fixture.nativeElement as HTMLElement).querySelector('.summary-type-device')).toBeNull();
+
+    expect(requireTestElement(fixture.nativeElement, HTMLElement).querySelector('.summary-type-device')).toBeNull();
     expect(sportTypeLines).toContain('Cycling');
     expect(sportTypeLines).toContain(roadRunning);
     expect(item.activityTypesTitle).toBe(`Cycling\n${roadRunning}`);
@@ -2479,7 +2540,7 @@ describe('ToolsComparePageComponent', () => {
       ] }),
     ] })]);
     fixture.detectChanges();
-    const button = fixture.nativeElement.querySelector('.rr-summary-button') as HTMLButtonElement;
+    const button = requireTestElement(fixture.nativeElement.querySelector('.rr-summary-button'), HTMLButtonElement);
     // Native keyboard activation belongs to the button, never to the row's open-details handler.
     button.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
     expect(routerNavigateSpy).not.toHaveBeenCalled();
@@ -2488,20 +2549,23 @@ describe('ToolsComparePageComponent', () => {
     await fixture.whenStable();
     fixture.detectChanges();
     const overlay = overlayContainer.getContainerElement();
+
     try {
       expect(hapticsServiceMock.selection).toHaveBeenCalledTimes(1);
       expect(overlay.querySelectorAll('.rr-dialog-source')).toHaveLength(1);
       expect(overlay.querySelector('.rr-dialog-device')?.textContent).toBe('Recorded RR device');
       expect(overlay.querySelectorAll('.rr-dialog-metric')).toHaveLength(20);
+
       const displayedMetrics = Array.from(overlay.querySelectorAll('.rr-dialog-metric'), metric => [
         metric.querySelector('dt')?.textContent?.trim(), metric.querySelector('dd')?.textContent?.trim(),
       ]);
+
       expect(displayedMetrics).toEqual(expect.arrayContaining([
         ['RMSSD', '8.1 ms'], ['SDNN', '37.2 ms'], ['Strap artifacts', '0.0 %'], ['Longest gap', '2.5 s'],
       ]));
       expect(overlay.textContent).toContain('HRV values do not measure device accuracy');
       expect(overlay.textContent).not.toContain('No RR device');
-      expect((overlay.querySelector('.rr-dialog-device') as HTMLElement).style.borderColor).toBe('rgb(171, 205, 239)');
+      expect(requireTestElement(overlay.querySelector('.rr-dialog-device'), HTMLElement).style.borderColor).toBe('rgb(171, 205, 239)');
       expect(routerNavigateSpy).not.toHaveBeenCalled();
       expect(benchmarkFlowServiceMock.openBenchmarkReport).not.toHaveBeenCalled();
       expect(eventServiceMock.getActivitiesOnceByEventsWithOptions).not.toHaveBeenCalled();
@@ -2524,11 +2588,13 @@ describe('ToolsComparePageComponent', () => {
       makeActivity('rr', { deviceName: 'RR device', activityType: 'Running', rrStats: [new DataRRRMSSD(12)] }),
     ] })]);
     fixture.detectChanges();
-    (fixture.nativeElement.querySelector('.rr-summary-button') as HTMLButtonElement).click();
+    requireTestElement(fixture.nativeElement.querySelector('.rr-summary-button'), HTMLButtonElement).click();
     fixture.detectChanges();
+
     try {
       const openDetails = Array.from(overlayContainer.getContainerElement().querySelectorAll('button'))
         .find(candidate => candidate.textContent?.trim() === 'Open event details')!;
+
       openDetails.click();
       fixture.detectChanges();
       await Promise.resolve();
@@ -2556,7 +2622,7 @@ describe('ToolsComparePageComponent', () => {
     ] })]);
     component.bulkActionInProgress.set(true);
     fixture.detectChanges();
-    const button = fixture.nativeElement.querySelector('.rr-summary-button') as HTMLButtonElement;
+    const button = requireTestElement(fixture.nativeElement.querySelector('.rr-summary-button'), HTMLButtonElement);
     expect(button.disabled).toBe(true);
     button.click();
     component.openRRStats(component.comparisonItems()[0], null!);
@@ -2566,6 +2632,7 @@ describe('ToolsComparePageComponent', () => {
 
   it('hydrates previous comparison report rows cache-first when activity summaries are missing', async () => {
     const user = new User('user-1');
+
     const activity = {
       getID: () => 'activity-1',
       creator: {
@@ -2574,6 +2641,7 @@ describe('ToolsComparePageComponent', () => {
       },
       getStat: (type: string) => type === DataRRRMSSD.type ? new DataRRRMSSD(8.14) : null,
     };
+
     eventServiceMock.getActivitiesOnceByEventsWithOptions.mockReturnValueOnce(of(new Map([
       ['comparison-1', [activity]],
     ])));
@@ -2723,9 +2791,10 @@ describe('ToolsComparePageComponent', () => {
     expect(fixture.nativeElement.querySelector('.description-editor')).toBeNull();
     expect(fixture.nativeElement.querySelector('.description-display mat-icon')).toBeNull();
 
-    const editButton = fixture.nativeElement.querySelector(
+    const editButton = requireTestElement(fixture.nativeElement.querySelector(
       'button[aria-label="Edit comparison description"]',
-    ) as HTMLButtonElement;
+    ), HTMLButtonElement);
+
     expect(editButton.textContent).toContain('Original note');
     editButton.click();
     fixture.detectChanges();
@@ -2753,9 +2822,9 @@ describe('ToolsComparePageComponent', () => {
     ]);
     fixture.detectChanges();
 
-    const addButton = fixture.nativeElement.querySelector(
+    const addButton = requireTestElement(fixture.nativeElement.querySelector(
       'button[aria-label="Add comparison description"]',
-    ) as HTMLButtonElement;
+    ), HTMLButtonElement);
 
     expect(addButton.textContent?.trim()).toBe('Add note');
     expect(addButton.querySelector('mat-icon')).toBeNull();
@@ -2766,11 +2835,13 @@ describe('ToolsComparePageComponent', () => {
     userSubject.next(user);
     await Promise.resolve();
     await Promise.resolve();
+
     const event = makeComparisonEvent('comparison-1', {
       title: 'Comparison',
       description: 'Original note',
       startDate: new Date('2026-01-01T00:00:00.000Z'),
     });
+
     component.comparisons.set([event]);
     const item = component.comparisonItems()[0];
 
@@ -2827,11 +2898,13 @@ describe('ToolsComparePageComponent', () => {
   it('reverts previous comparison description drafts when saving fails', async () => {
     userSubject.next(new User('user-1'));
     eventServiceMock.updateEventProperties.mockRejectedValueOnce(new Error('write failed'));
+
     const event = makeComparisonEvent('comparison-1', {
       title: 'Comparison',
       description: 'Original note',
       startDate: new Date('2026-01-01T00:00:00.000Z'),
     });
+
     component.comparisons.set([event]);
 
     component.updateDescriptionDraft(component.comparisonItems()[0], 'Failed note');
@@ -2908,9 +2981,11 @@ describe('ToolsComparePageComponent', () => {
     userSubject.next(user);
     await Promise.resolve();
     await Promise.resolve();
+
     const dialogOpen = vi.fn().mockReturnValue({
       afterClosed: () => of(false),
     });
+
     (component as any).dialog = {
       open: dialogOpen,
     };
@@ -2942,7 +3017,7 @@ describe('ToolsComparePageComponent', () => {
         throw dialogError;
       }),
     };
-    const snackBarOpen = vi.spyOn((component as any).snackBar, 'open');
+    const snackBarOpen = vi.spyOn(component['snackBar'], 'open');
     component.comparisons.set([
       makeComparisonEvent('comparison-1', { privacy: 'private' }),
     ]);
@@ -3190,6 +3265,7 @@ describe('ToolsComparePageComponent', () => {
       'src/app/components/tools/tools-compare-page.component.html',
       'utf8',
     );
+
     const styles = readFileSync(
       'src/app/components/tools/tools-compare-page.component.scss',
       'utf8',

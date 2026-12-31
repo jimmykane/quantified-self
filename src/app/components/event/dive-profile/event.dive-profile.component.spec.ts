@@ -64,7 +64,9 @@ function buildDivingActivity(): ActivityInterface {
     { type: DataTemperature.type, getData: () => [22, 21.5, null, 21] },
     { type: DataHeartRate.type, getData: () => [88, 92, null, 98] },
   ];
+
   const timeStream = { type: XAxisTypes.Time, getData: () => [0, 1, 2, 3] };
+
   return {
     type: ActivityTypes.FreeDiving,
     startDate: new Date('2026-08-10T12:00:00.000Z'),
@@ -121,7 +123,7 @@ describe('EventDiveProfileComponent', () => {
       swimPaceUnits: [SwimPaceUnits.MinutesPer100Meter],
       distanceUnits: DistanceUnits.Kilometers,
       startOfTheWeek: 1,
-    } as never);
+    });
   });
 
   it('renders depth through the standard Event Details chart panel', () => {
@@ -129,6 +131,7 @@ describe('EventDiveProfileComponent', () => {
 
     const panelDebugElement = fixture.debugElement.query(By.directive(EventChartPanelStubComponent));
     const panel = panelDebugElement.componentInstance as EventChartPanelStubComponent;
+
     const sectionHeader = fixture.debugElement.query(By.directive(EventSectionHeaderStubComponent))
       .componentInstance as EventSectionHeaderStubComponent;
 
@@ -153,6 +156,7 @@ describe('EventDiveProfileComponent', () => {
 
     const panel = fixture.debugElement.query(By.directive(EventChartPanelStubComponent))
       .componentInstance as EventChartPanelStubComponent;
+
     expect(panel.areaFillColor).toBe('#72E3DE');
   });
 
@@ -161,6 +165,7 @@ describe('EventDiveProfileComponent', () => {
 
     let panel = fixture.debugElement.query(By.directive(EventChartPanelStubComponent))
       .componentInstance as EventChartPanelStubComponent;
+
     panel.overlayDataTypeChange.emit(DataTemperature.type);
     fixture.detectChanges();
 

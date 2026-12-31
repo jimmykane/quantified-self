@@ -42,6 +42,7 @@ const quota = {
   isEligible: true,
   blockedReason: null,
 };
+
 const REQUEST_ID = 'assistant-request-0001';
 
 function createDependencies() {
@@ -65,6 +66,7 @@ function createDependencies() {
     ],
     expiresAt: '2026-08-10T12:00:00.000Z',
   };
+
   const store: AssistantConversationStore = {
     getActiveConversation: vi.fn().mockResolvedValue(null),
     getActiveConversationState: vi.fn().mockResolvedValue({
@@ -89,18 +91,20 @@ function createDependencies() {
     releaseTurn: vi.fn().mockResolvedValue(undefined),
     resetConversation: vi.fn().mockResolvedValue(conversation),
   };
+
   const reservation = {
     userID: 'user-1',
     reservationID: 'reservation-1',
     periodDocId: 'period-1',
     role: 'pro' as const,
     limit: 100,
-    periodStart: quota.periodStart as string,
-    periodEnd: quota.periodEnd as string,
+    periodStart: quota.periodStart,
+    periodEnd: quota.periodEnd,
     periodKind: quota.periodKind,
     resetMode: quota.resetMode,
     isEligible: true,
   };
+
   const dependencies: AssistantCallableDependencies = {
     assertLegalAccess: vi.fn().mockResolvedValue(undefined),
     getQuotaStatus: vi.fn().mockResolvedValue(quota),
@@ -112,6 +116,7 @@ function createDependencies() {
       input: Parameters<AssistantCallableDependencies['answer']>[0],
     ) => {
       await input.onBillableAttempt();
+
       return {
         answer: 'Your readiness is 72 today.',
         evidence: [],
@@ -122,6 +127,7 @@ function createDependencies() {
     createId: vi.fn().mockReturnValue('assistant-message'),
     now: () => new Date('2026-08-03T12:00:00.000Z'),
   };
+
   return { dependencies, store, reservation, conversation };
 }
 
@@ -167,6 +173,7 @@ describe('Assistant callable', () => {
     let controller: AbortController;
     vi.mocked(store.observeTurn).mockImplementation((_uid, _turn, signalController) => {
       controller = signalController;
+
       return { assertActive: async () => controller.signal.throwIfAborted(), dispose };
     });
     vi.mocked(store.isTurnCancelled).mockResolvedValue(true);
@@ -181,6 +188,7 @@ describe('Assistant callable', () => {
     expect(dependencies.answer).toHaveBeenCalledOnce();
     expect(store.completeTurn).not.toHaveBeenCalled();
     expect(dispose).toHaveBeenCalledOnce();
+
     if (billable) {
       expect(dependencies.finalizeQuota).toHaveBeenCalledExactlyOnceWith(reservation);
       expect(dependencies.releaseQuota).not.toHaveBeenCalled();
@@ -194,10 +202,13 @@ describe('Assistant callable', () => {
     'logs rejected model calls on both attempts without raw model data: %s', async requested => {
       const warn = vi.spyOn(logger, 'warn').mockImplementation(() => undefined);
       const logError = vi.spyOn(logger, 'error').mockImplementation(() => undefined);
+
       const generate = vi.spyOn(assistantGenkit, 'generate').mockResolvedValue({
         toolRequests: [{ toolRequest: { name: requested, input: { secret: 'private-value' } } }], messages: [],
       } as never);
+
       const dynamicTool = vi.spyOn(assistantGenkit, 'dynamicTool').mockReturnValue({} as never);
+
       try {
         const { dependencies, store } = createDependencies();
         const execute = vi.fn();
@@ -205,15 +216,19 @@ describe('Assistant callable', () => {
           const result = await generateAssistantModelAnswer({ ...input, currentTime: '2026-10-16T10:00:00Z',
             mcpInstructions: 'Use current data.', tools: [{ name: 'get_daily_report', description: 'Read current data.',
               inputJsonSchema: { type: 'object' }, execute }], workflow: null });
+
           return { answer: result.answer, evidence: [], toolNames: [], visuals: [] };
         };
+
         await expect(runAssistantChat({ requestId: REQUEST_ID, message: 'private-prompt', timeZone: 'UTC' }, context, dependencies))
           .rejects.toMatchObject({ code: 'unavailable' });
+
         const fields = { errorReason: 'unavailable_model_tool',
           toolName: requested === 'apply_training_changes' ? requested : 'unknown',
           toolFailureStage: 'model_tool_selection',
           toolRejectionReason: requested === 'apply_training_changes' ? 'not_in_turn_catalog' : 'unknown_tool',
           modelGeneration: 1, requestedToolCount: 1, toolCallCount: 1, toolCallLimit: 6 };
+
         expect(warn).toHaveBeenCalledWith('[Assistant] Retrying grounded response generation.', expect.objectContaining(fields));
         expect(logError).toHaveBeenCalledWith('[Assistant] Grounded response generation failed.', expect.objectContaining(fields));
         expect(JSON.stringify([...warn.mock.calls, ...logError.mock.calls])).not.toMatch(/private|secret|user-1|conversation-1/);
@@ -227,11 +242,14 @@ describe('Assistant callable', () => {
   it('logs bounded cause diagnostics on retry and final failure without private request/schema data', async () => {
     const warn = vi.spyOn(logger, 'warn').mockImplementation(() => undefined);
     const logError = vi.spyOn(logger, 'error').mockImplementation(() => undefined);
+
     try {
       const { dependencies } = createDependencies();
+
       const invalid = z.object({ title: z.string() }).strict().safeParse({
         title: { token: 'private-token' }, 'private-user-id': 'private-activity',
       });
+
       const runtime = createAssistantRuntime({
         createMcpSession: vi.fn().mockResolvedValue({
           instructions: 'Use current evidence.',
@@ -240,12 +258,15 @@ describe('Assistant callable', () => {
         }),
         generateAnswer: async ({ tools }) => {
           await tools[0].execute({});
+
           return { answer: 'unreachable', visualRequest: { chart: null, map: null } };
         },
       });
+
       dependencies.answer = runtime.answer;
       await expect(runAssistantChat({ requestId: REQUEST_ID, message: 'private-prompt', timeZone: 'UTC' }, context, dependencies))
         .rejects.toMatchObject({ code: 'unavailable' });
+
       const fields = {
         errorReason: 'mcp_tool_failed', toolName: 'get_daily_report',
         toolErrorCode: 'invalid_assistant_preview', toolFailureStage: 'assistant_tool_execution',
@@ -254,6 +275,7 @@ describe('Assistant callable', () => {
           { code: 'invalid_type', path: '$.title' }, { code: 'unrecognized_keys', path: '$' },
         ],
       };
+
       expect(warn).toHaveBeenCalledWith('[Assistant] Retrying grounded response generation.', expect.objectContaining(fields));
       expect(logError).toHaveBeenCalledWith('[Assistant] Grounded response generation failed.', expect.objectContaining(fields));
       expect(JSON.stringify([...warn.mock.calls, ...logError.mock.calls]))
@@ -264,12 +286,15 @@ describe('Assistant callable', () => {
   it.each(['create_manual_measurement', 'update_manual_measurement', 'delete_manual_measurement'] as const)('applies %s only with the current independent choice and review', async kind => {
     const { store, conversation } = createDependencies();
     const fields = { metricId: 'body_weight' as const, canonicalValue: 80, observedAtMs: Date.now(), timezoneOffsetSeconds: 0 };
+
     const args = kind === 'create_manual_measurement' ? { mutationId: '00000000-0000-4000-8000-000000000000', metricId: 'body_weight', value: 80, unit: 'kg', observedAt: new Date().toISOString() }
       : { measurementRef: 'manual-ref', expectedRevision: 1, ...(kind === 'update_manual_measurement' ? { value: 81, unit: 'kg' } : {}) };
+
     const proposal = { proposalRef: 'manual-proposal', kind, expiresAtMs: Date.now() + 60000,
       summary: 'Review manual measurement', requiresConfirmation: true as const, arguments: args,
       measurementReview: { before: kind === 'create_manual_measurement' ? null : fields,
         after: kind === 'delete_manual_measurement' ? null : fields } };
+
     const state = { conversation, pendingRequestId: null, measurementChangesEnabled: true, pendingContentProposal: proposal };
     vi.mocked(store.getActiveConversationState).mockResolvedValue(state as never);
     const manualMeasurement = vi.fn().mockResolvedValue({ deleted: true });
@@ -278,19 +303,23 @@ describe('Assistant callable', () => {
     expect(manualMeasurement).toHaveBeenCalledWith(kind, expect.objectContaining({ scopes: ['measurements:write'], arguments: args,
       assistantConversationId: conversation.conversationId, assistantProposalRef: proposal.proposalRef }));
     manualMeasurement.mockClear();
+
     for (const changed of [{ measurementChangesEnabled: false }, { pendingContentProposal: { ...proposal, measurementReview: undefined } }]) {
       vi.mocked(store.getActiveConversationState).mockResolvedValue({ ...state, ...changed } as never);
       await expect(runApplyAssistantContentProposal(request, context, store, { manualMeasurement } as never)).rejects.toMatchObject({ code: 'aborted' });
     }
+
     expect(manualMeasurement).not.toHaveBeenCalled();
   });
   it('applies threshold changes only from the current independently enabled app review', async () => {
     const { store, conversation } = createDependencies();
     const empty = { functionalThresholdPower: null, lactateThresholdHR: null, swimThresholdSpeed: null };
+
     const proposal = { proposalRef: 'local-review', kind: 'apply_training_threshold_change' as const,
       expiresAtMs: Date.now() + 60000, requiresConfirmation: true as const, summary: 'Review thresholds',
       arguments: { proposalRef: 'sealed-mcp-proposal' }, thresholdReview: { family: 'cycling', familyLabel: 'Cycling',
         before: empty, after: { ...empty, functionalThresholdPower: { value: 220, unit: 'watt', displayValue: '220', displayUnit: 'W' } } } };
+
     const state = { conversation, pendingRequestId: null, trainingThresholdsEnabled: true, pendingContentProposal: proposal };
     vi.mocked(store.getActiveConversationState).mockResolvedValue(state as never);
     const trainingThresholds = vi.fn().mockResolvedValue({ status: 'applied' });
@@ -301,17 +330,20 @@ describe('Assistant callable', () => {
       scopes: ['training-thresholds:read', 'training-thresholds:write'], arguments: proposal.arguments,
       assistantConversationId: conversation.conversationId, assistantProposalRef: 'local-review' }));
     trainingThresholds.mockClear();
+
     for (const changed of [{ trainingThresholdsEnabled: false },
       { pendingContentProposal: { ...proposal, thresholdReview: undefined } }]) {
       vi.mocked(store.getActiveConversationState).mockResolvedValue({ ...state, ...changed } as never);
       await expect(runApplyAssistantContentProposal(request, context, store, { trainingThresholds } as never))
         .rejects.toMatchObject({ code: 'aborted' });
     }
+
     expect(trainingThresholds).not.toHaveBeenCalled();
   });
 
   it('applies a current content proposal through the existing mutation service and clears it', async () => {
     const { store, conversation } = createDependencies();
+
     const proposal = {
       proposalRef: 'content-proposal-1',
       kind: 'update_event_tags' as const,
@@ -320,6 +352,7 @@ describe('Assistant callable', () => {
       requiresConfirmation: true as const,
       arguments: { activityRef: 'activity-ref', expectedTags: ['Easy'], tags: ['Quality'] },
     };
+
     vi.mocked(store.getActiveConversationState).mockResolvedValue({
       conversation,
       pendingRequestId: null,
@@ -350,6 +383,7 @@ describe('Assistant callable', () => {
 
   it('reports an accepted idempotent content write even if proposal cleanup loses a race', async () => {
     const { store, conversation } = createDependencies();
+
     const proposal = {
       proposalRef: 'content-proposal-1',
       kind: 'update_event_tags' as const,
@@ -358,6 +392,7 @@ describe('Assistant callable', () => {
       requiresConfirmation: true as const,
       arguments: { activityRef: 'activity-ref', expectedTags: ['Easy'], tags: ['Quality'] },
     };
+
     vi.mocked(store.getActiveConversationState).mockResolvedValue({
       conversation, pendingRequestId: null, locationAccess: 'coordinate_free',
       activityTagChangesEnabled: true, pendingContentProposal: proposal,
@@ -380,6 +415,7 @@ describe('Assistant callable', () => {
 
   it('reports when an accepted event-tag proposal was already satisfied', async () => {
     const { store, conversation } = createDependencies();
+
     const proposal = {
       proposalRef: 'content-proposal-1',
       kind: 'update_event_tags' as const,
@@ -388,6 +424,7 @@ describe('Assistant callable', () => {
       requiresConfirmation: true as const,
       arguments: { activityRef: 'activity-ref', expectedTags: ['Quality'], tags: ['Quality'] },
     };
+
     vi.mocked(store.getActiveConversationState).mockResolvedValue({
       conversation, pendingRequestId: null, locationAccess: 'coordinate_free',
       activityTagChangesEnabled: true, pendingContentProposal: proposal,
@@ -408,6 +445,7 @@ describe('Assistant callable', () => {
 
   it('dismisses a content proposal without calling a mutation service', async () => {
     const { store, conversation } = createDependencies();
+
     const proposal = {
       proposalRef: 'content-proposal-1',
       kind: 'delete_timeline_note' as const,
@@ -416,6 +454,7 @@ describe('Assistant callable', () => {
       requiresConfirmation: true as const,
       arguments: { noteRef: 'note-ref', expectedRevision: 2 },
     };
+
     vi.mocked(store.getActiveConversationState).mockResolvedValue({
       conversation, pendingRequestId: null, locationAccess: 'coordinate_free', timelineNotesEnabled: true,
       timelineNoteChangesEnabled: true, pendingContentProposal: proposal,
@@ -429,10 +468,12 @@ describe('Assistant callable', () => {
 
   it('dismisses only the current server-owned Training proposal without applying it', async () => {
     const { store } = createDependencies();
+
     const proposal = { proposalRef: 'opaque-proposal', permissionMode: 'combined' as const,
       expiresAtMs: Date.parse('2026-08-03T12:15:00Z'), scheduleRevision: 7,
       summary: 'Create and send a workout.', requiresConfirmation: true as const,
       changes: [{ index: 0, kind: 'create-workout', summary: 'Create it.' }], providerPreviews: [] };
+
     vi.mocked(store.getActiveConversationState).mockResolvedValue({
       conversation: { version: 1, conversationId: 'conversation-1', messages: [],
         expiresAt: '2026-08-10T12:00:00.000Z' }, pendingRequestId: null, locationAccess: 'coordinate_free',
@@ -448,16 +489,19 @@ describe('Assistant callable', () => {
 
   it('applies the current proposal with the exact Assistant conversation authority and then clears it', async () => {
     const { store } = createDependencies();
+
     const proposal = { proposalRef: 'opaque-proposal', permissionMode: 'combined' as const,
       expiresAtMs: Date.parse('2026-08-03T12:15:00Z'), scheduleRevision: 7,
       summary: 'Create and send a workout.', requiresConfirmation: true as const,
       changes: [{ index: 0, kind: 'create-workout', summary: 'Create it.' }], providerPreviews: [] };
+
     vi.mocked(store.getActiveConversationState).mockResolvedValue({
       conversation: { version: 1, conversationId: 'conversation-1', messages: [],
         expiresAt: '2026-08-10T12:00:00.000Z' }, pendingRequestId: null, locationAccess: 'coordinate_free',
       trainingPlansEnabled: true, trainingPlanChangesEnabled: true, trainingDeliveryEnabled: true,
       pendingTrainingProposal: proposal,
     });
+
     const applyProposal = vi.fn().mockResolvedValue({ proposalRef: proposal.proposalRef, status: 'applied' as const,
       scheduleRevision: 8, changes: [{ index: 0, kind: 'create-workout', status: 'applied' as const,
         message: 'Created the workout.' }], providers: [{ index: 1, provider: 'garmin' as const,
@@ -483,12 +527,15 @@ describe('Assistant callable', () => {
 
   it('routes a confirmed saved-workout proposal only to the library apply path', async () => {
     const { store } = createDependencies();
+
     const proposalRef = encodeOpaqueValue('training_proposal', { kind: 'library-proposal',
       id: 'library-proposal-1', createdAtMs: 1 }, 'user-1', 'first-party-assistant-v1:conversation-1');
+
     const proposal = { proposalRef, permissionMode: 'schedule' as const,
       expiresAtMs: Date.now() + 60_000, scheduleRevision: 7,
       summary: 'Place a saved workout.', requiresConfirmation: true as const,
       changes: [{ index: 0, kind: 'place', summary: 'Add two copies.' }], providerPreviews: [] };
+
     vi.mocked(store.getActiveConversationState).mockResolvedValue({
       conversation: { version: 1, conversationId: 'conversation-1', messages: [],
         expiresAt: '2026-10-10T12:00:00.000Z' }, pendingRequestId: null, locationAccess: 'coordinate_free',
@@ -496,8 +543,10 @@ describe('Assistant callable', () => {
       pendingTrainingProposal: proposal,
     });
     const applySchedule = vi.fn();
+
     const applyLibrary = vi.fn().mockResolvedValue({ proposalRef, status: 'applied', kind: 'place',
       libraryRevision: 1, scheduleRevision: 8, savedWorkoutRef: 'saved', workoutRefs: ['one', 'two'] });
+
     await expect(runApplyAssistantTrainingProposal({ proposalRef, permissionMode: 'schedule',
       conversationId: 'conversation-1', confirm: true }, context, store, applySchedule, applyLibrary))
       .resolves.toMatchObject({ status: 'applied', scheduleRevision: 8,
@@ -513,28 +562,36 @@ describe('Assistant callable', () => {
 
   it.each(['delete-workout', 'delete-plan'] as const)('keeps %s cleanup behind the current app-owned approval and both permissions', async kind => {
     const { store } = createDependencies();
+
     const proposal = { proposalRef: 'opaque-deletion', permissionMode: 'combined' as const,
       expiresAtMs: Date.parse('2026-08-03T12:15:00Z'), scheduleRevision: 7,
       summary: 'Review deletion and service-copy choice.', requiresConfirmation: true as const,
       changes: [{ index: 0, kind, summary: 'Request older uncompleted service-copy cleanup.' }], providerPreviews: [] };
+
     const state = { conversation: { version: 1 as const, conversationId: 'conversation-1', messages: [],
       expiresAt: '2026-08-10T12:00:00.000Z' }, pendingRequestId: null, locationAccess: 'coordinate_free' as const,
     trainingPlansEnabled: true, trainingPlanChangesEnabled: true, trainingDeliveryEnabled: true,
     pendingTrainingProposal: proposal };
+
     vi.mocked(store.getActiveConversationState).mockResolvedValue(state);
+
     const result = { proposalRef: proposal.proposalRef, status: 'applied' as const, scheduleRevision: 8,
       changes: [{ index: 0, kind, status: 'applied' as const,
         message: 'Deletion applied. Service-copy cleanup was requested; removal is not yet confirmed.' }],
       providers: [], createdReferences: [] };
+
     const applyProposal = vi.fn().mockResolvedValue(result);
+
     const request = { proposalRef: proposal.proposalRef, permissionMode: proposal.permissionMode,
       conversationId: 'conversation-1', confirm: true };
+
     for (const revoked of [{ trainingDeliveryEnabled: false }, { trainingPlanChangesEnabled: false },
       { trainingPlansEnabled: false }, { conversation: { ...state.conversation, conversationId: 'new-chat' } }]) {
       vi.mocked(store.getActiveConversationState).mockResolvedValue({ ...state, ...revoked });
       await expect(runApplyAssistantTrainingProposal(request, context, store, applyProposal)).rejects.toMatchObject({ code: 'aborted' });
       expect(applyProposal).not.toHaveBeenCalled();
     }
+
     vi.mocked(store.getActiveConversationState).mockResolvedValue(state);
     await expect(runApplyAssistantTrainingProposal({ ...request, confirm: false }, context, store, applyProposal))
       .resolves.toMatchObject({ status: 'dismissed' });
@@ -556,10 +613,12 @@ describe('Assistant callable', () => {
 
   it('does not expose unexpected apply failures through the Assistant callable', async () => {
     const { store } = createDependencies();
+
     const proposal = { proposalRef: 'opaque-proposal', permissionMode: 'schedule' as const,
       expiresAtMs: Date.now() + 60_000, scheduleRevision: 7,
       summary: 'Create a workout.', requiresConfirmation: true as const,
       changes: [{ index: 0, kind: 'create-workout', summary: 'Create it.' }], providerPreviews: [] };
+
     vi.mocked(store.getActiveConversationState).mockResolvedValue({
       conversation: { version: 1, conversationId: 'conversation-1', messages: [],
         expiresAt: '2026-08-10T12:00:00.000Z' }, pendingRequestId: null, locationAccess: 'coordinate_free',
@@ -570,6 +629,7 @@ describe('Assistant callable', () => {
 
     const response = runApplyAssistantTrainingProposal({ proposalRef: proposal.proposalRef,
       permissionMode: proposal.permissionMode, conversationId: 'conversation-1', confirm: true }, context, store, applyProposal);
+
     await expect(response).rejects.toMatchObject({ code: 'internal',
       message: 'The Training proposal could not be applied safely.' });
     await expect(response).rejects.not.toThrow('private-provider-account-token');
@@ -637,6 +697,7 @@ describe('Assistant callable', () => {
           acceptedTos: true,
         }),
       });
+
     const db = {
       doc: vi.fn(() => ({ get })),
     };
@@ -724,9 +785,11 @@ describe('Assistant callable', () => {
     { trainingPlanChangesEnabled: true, trainingDeliveryEnabled: true },
   ])('accepts independent Training consent with omitted off switches: %j', async permissions => {
     const { dependencies, store, conversation } = createDependencies();
+
     const consent = { trainingPlansEnabled: true,
       ...(permissions.trainingPlanChangesEnabled ? { trainingPlanChangesEnabled: true } : {}),
       ...(permissions.trainingDeliveryEnabled ? { trainingDeliveryEnabled: true } : {}) };
+
     vi.mocked(store.beginTurn).mockResolvedValue({ kind: 'started', conversationId: conversation.conversationId,
       turnId: 'turn-1', history: [], locationAccess: 'coordinate_free', ...consent });
     vi.mocked(store.getActiveConversationState).mockResolvedValue({ conversation, pendingRequestId: null,
@@ -735,6 +798,7 @@ describe('Assistant callable', () => {
       await input.assertTrainingWriteAccess!();
       await input.onBillableAttempt();
       await input.assertTrainingWriteAccess!();
+
       return { answer: 'Review the proposal before applying.', evidence: [], toolNames: [] };
     });
     await expect(runAssistantChat({ requestId: REQUEST_ID, message: 'Prepare a Training change.',
@@ -751,14 +815,17 @@ describe('Assistant callable', () => {
     vi.mocked(store.beginTurn).mockResolvedValue({ kind: 'started', conversationId: conversation.conversationId,
       turnId: 'turn-1', history: [], locationAccess: 'coordinate_free', ...consent });
     const current = { conversation, pendingRequestId: null, locationAccess: 'coordinate_free' as const, ...consent };
+
     const changed = { ...current, ...(revoked === 'generation' ? { conversation: { ...conversation, conversationId: 'new-chat' } }
       : revoked === 'read' ? { trainingPlansEnabled: undefined }
       : revoked === 'schedule' ? { trainingPlanChangesEnabled: undefined } : { trainingDeliveryEnabled: undefined }) };
+
     vi.mocked(store.getActiveConversationState).mockResolvedValueOnce(current).mockResolvedValue(changed);
     vi.mocked(dependencies.answer).mockImplementation(async input => {
       await input.assertTrainingWriteAccess!();
       await input.onBillableAttempt();
       await input.assertTrainingWriteAccess!();
+
       return { answer: 'Must not release this proposal.', evidence: [], toolNames: [] };
     });
     await expect(runAssistantChat({ requestId: REQUEST_ID, message: 'Prepare a Training change.',
@@ -815,6 +882,7 @@ describe('Assistant callable', () => {
 
   it('returns a proposal retained by the authoritative conversation completion', async () => {
     const { dependencies, store, conversation } = createDependencies();
+
     const proposal = {
       proposalRef: 'content-proposal-retained',
       kind: 'update_event_tags' as const,
@@ -823,6 +891,7 @@ describe('Assistant callable', () => {
       requiresConfirmation: true as const,
       arguments: { activityRef: 'activity-ref', expectedTags: ['Easy'], tags: ['Quality'] },
     };
+
     vi.mocked(store.completeTurn).mockResolvedValue({
       conversation,
       pendingContentProposal: proposal,
@@ -883,10 +952,13 @@ describe('Assistant callable', () => {
       expect(input.timelineNotesEnabled).toBe(true);
       await input.assertTimelineNotesAccess!();
       await input.onBillableAttempt();
+
       return { answer: 'User-reported context.', evidence: [], toolNames: ['query_timeline_notes'], visuals: [] };
     });
+
     const request = { requestId: REQUEST_ID, message: 'What did my note say?', timeZone: 'UTC',
       locationAccess: 'coordinate_free', timelineNotesEnabled: true, conversationId: 'conversation-1' };
+
     expect(await runAssistantChat(request, context, dependencies)).toMatchObject({ timelineNotesEnabled: true });
     expect(store.beginTurn).toHaveBeenCalledWith('user-1', 'conversation-1', REQUEST_ID,
       createAssistantRequestFingerprint(REQUEST_ID, request.message, 'coordinate_free', true), 'coordinate_free', true,
@@ -932,6 +1004,7 @@ describe('Assistant callable', () => {
     const { dependencies, store } = createDependencies();
     vi.mocked(dependencies.answer).mockImplementation(async input => {
       await input.onBillableAttempt();
+
       return {
         answer: 'Your HRV trend is shown below.',
         evidence: [],
@@ -1051,6 +1124,7 @@ describe('Assistant callable', () => {
 
   it('acknowledges an existing in-flight request before reserving its last quota slot', async () => {
     const { dependencies, store, conversation } = createDependencies();
+
     const exhaustedQuota = {
       ...quota,
       successfulRequestCount: quota.limit - 1,
@@ -1058,6 +1132,7 @@ describe('Assistant callable', () => {
       remainingCount: 0,
       blockedReason: 'limit_reached' as const,
     };
+
     vi.mocked(store.findRequestState).mockResolvedValue({
       kind: 'pending',
       conversation,
@@ -1136,6 +1211,7 @@ describe('Assistant callable', () => {
       timeZone: 'UTC',
       conversationId: 'conversation-1',
     };
+
     await expect(runAssistantChat(request, context, dependencies)).resolves.toEqual({
       conversation,
       quota,
@@ -1234,10 +1310,12 @@ describe('Assistant callable', () => {
 
   it('does not retry a permanent Genkit provider error', async () => {
     const { dependencies, store } = createDependencies();
+
     const providerError = Object.assign(new Error('Invalid model request.'), {
       name: 'GenkitError',
       status: 'INVALID_ARGUMENT',
     });
+
     vi.mocked(dependencies.answer).mockImplementation(async input => {
       await input.onBillableAttempt();
       throw providerError;
@@ -1293,6 +1371,7 @@ describe('Assistant callable', () => {
 
   it('replays a completed request after it consumed the final quota slot', async () => {
     const { dependencies, store, conversation } = createDependencies();
+
     const completedConversation = {
       ...conversation,
       messages: [
@@ -1300,12 +1379,14 @@ describe('Assistant callable', () => {
         conversation.messages[1],
       ],
     };
+
     const exhaustedQuota = {
       ...quota,
       successfulRequestCount: quota.limit,
       remainingCount: 0,
       blockedReason: 'limit_reached' as const,
     };
+
     vi.mocked(dependencies.getQuotaStatus).mockResolvedValue(exhaustedQuota);
     vi.mocked(store.findRequestState).mockResolvedValue({
       kind: 'replayed',
@@ -1338,6 +1419,7 @@ describe('Assistant callable', () => {
 
   it('rechecks replay when the final quota slot completes during reservation', async () => {
     const { dependencies, store, conversation } = createDependencies();
+
     const completedConversation = {
       ...conversation,
       messages: [
@@ -1345,12 +1427,14 @@ describe('Assistant callable', () => {
         conversation.messages[1],
       ],
     };
+
     const exhaustedQuota = {
       ...quota,
       successfulRequestCount: quota.limit,
       remainingCount: 0,
       blockedReason: 'limit_reached' as const,
     };
+
     vi.mocked(store.findRequestState)
       .mockResolvedValueOnce(null)
       .mockResolvedValueOnce({
@@ -1385,6 +1469,7 @@ describe('Assistant callable', () => {
 
   it('rechecks a pending retry when its final quota slot is reserved concurrently', async () => {
     const { dependencies, store, conversation } = createDependencies();
+
     const exhaustedQuota = {
       ...quota,
       successfulRequestCount: quota.limit - 1,
@@ -1392,6 +1477,7 @@ describe('Assistant callable', () => {
       remainingCount: 0,
       blockedReason: 'limit_reached' as const,
     };
+
     vi.mocked(store.findRequestState)
       .mockResolvedValueOnce(null)
       .mockResolvedValueOnce({

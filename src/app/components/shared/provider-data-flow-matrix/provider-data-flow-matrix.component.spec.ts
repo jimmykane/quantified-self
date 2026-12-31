@@ -6,6 +6,7 @@ import {
   buildProviderDataFlowSummary,
   buildPublicProviderDataFlowRows,
 } from './provider-data-flow-matrix.helper';
+import { requireTestElement } from '../../../test-support/dom-elements';
 
 describe('ProviderDataFlowMatrixComponent', () => {
   let fixture: ComponentFixture<ProviderDataFlowMatrixComponent>;
@@ -109,14 +110,16 @@ describe('ProviderDataFlowMatrixComponent', () => {
         GarminAPI_to_SuuntoApp: { enabled: true },
       },
     });
+
     const selectedRoutes: string[] = [];
     fixture.componentRef.setInput('rows', summary.matrixRows);
     fixture.componentInstance.routeSelect.subscribe(route => selectedRoutes.push(route.id));
     fixture.detectChanges();
 
-    const activeRoute = fixture.nativeElement.querySelector(
+    const activeRoute = requireTestElement(fixture.nativeElement.querySelector(
       '.provider-data-flow-matrix__route--active',
-    ) as HTMLButtonElement;
+    ), HTMLButtonElement);
+
     activeRoute.click();
 
     expect(activeRoute.textContent).toContain('On');

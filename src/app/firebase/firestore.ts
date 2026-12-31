@@ -54,6 +54,7 @@ export {
   where,
   writeBatch
 } from 'firebase/firestore';
+
 export type {
   DocumentData,
   DocumentReference,
@@ -96,6 +97,7 @@ export function provideFirestore(factory: () => FirebaseFirestore): EnvironmentP
         const zone = inject(NgZone, { optional: true });
         const firestore = runOutsideAngular(zone, factory);
         rememberFirestoreZone(firestore, zone);
+
         return firestore;
       },
       deps: [FirebaseApp]
@@ -123,6 +125,7 @@ function listenOutsideAngular(zone: NgZone | null, register: () => () => void): 
   // Firebase has no Angular scheduling API. Keep SDK transport, IndexedDB and teardown
   // tasks outside Angular; only application snapshot/error callbacks re-enter below.
   const unsubscribe = runOutsideAngular(zone, register);
+
   return () => runOutsideAngular(zone, unsubscribe);
 }
 
@@ -131,18 +134,23 @@ function listenOutsideAngular(zone: NgZone | null, register: () => () => void): 
 export const getDoc: typeof firebaseGetDoc = reference => (
   runOutsideAngular(resolveNgZoneForSource(reference), () => firebaseGetDoc(reference))
 );
+
 export const getDocFromServer: typeof firebaseGetDocFromServer = reference => (
   runOutsideAngular(resolveNgZoneForSource(reference), () => firebaseGetDocFromServer(reference))
 );
+
 export const getDocs: typeof firebaseGetDocs = query => (
   runOutsideAngular(resolveNgZoneForSource(query), () => firebaseGetDocs(query))
 );
+
 export const getDocsFromCache: typeof firebaseGetDocsFromCache = query => (
   runOutsideAngular(resolveNgZoneForSource(query), () => firebaseGetDocsFromCache(query))
 );
+
 export const getDocsFromServer: typeof firebaseGetDocsFromServer = query => (
   runOutsideAngular(resolveNgZoneForSource(query), () => firebaseGetDocsFromServer(query))
 );
+
 export const getCountFromServer: typeof firebaseGetCountFromServer = query => (
   runOutsideAngular(resolveNgZoneForSource(query), () => firebaseGetCountFromServer(query))
 );
@@ -150,6 +158,7 @@ export const getCountFromServer: typeof firebaseGetCountFromServer = query => (
 function runInAngularZone(zone: NgZone | null, callback: () => void): void {
   if (!zone) {
     callback();
+
     return;
   }
 
@@ -167,6 +176,7 @@ function isSnapshotObserverLike(value: unknown): value is SnapshotObserverLike {
   if (!value || typeof value !== 'object') {
     return false;
   }
+
   return 'next' in value || 'error' in value || 'complete' in value;
 }
 
@@ -232,24 +242,30 @@ function withOptionalID<T>(payload: T, id: string, options?: FirestoreDataOption
 
 export function observePreferredQuerySnapshots<T>(query: Query<T>, cacheGraceMs: number): Observable<FirebaseQuerySnapshot<T>> {
   const zone = resolveNgZoneForSource(query);
+
   return new Observable(subscriber => {
     let waiting = true;
     let cached: FirebaseQuerySnapshot<T> | undefined;
     let timer: ReturnType<typeof setTimeout> | undefined;
+
     const deliver = (snapshot: FirebaseQuerySnapshot<T>) => {
       waiting = false;
       cached = undefined;
       clearTimeout(timer);
       runInAngularZone(zone, () => subscriber.next(snapshot));
     };
+
     const stop = listenOutsideAngular(zone, () => firebaseOnSnapshot(query, { includeMetadataChanges: true }, snapshot => {
       if (!waiting || (!snapshot.metadata.fromCache && !snapshot.metadata.hasPendingWrites)) {
         deliver(snapshot);
+
         return;
       }
+
       cached = snapshot;
       timer ??= setTimeout(() => { if (cached) deliver(cached); }, cacheGraceMs);
     }, error => runInAngularZone(zone, () => subscriber.error(error))));
+
     return () => {
       clearTimeout(timer);
       stop();
@@ -262,9 +278,11 @@ export function collectionData<T = DocumentData>(
   options?: FirestoreCollectionDataOptions,
 ): Observable<T[]> {
   const toValues = (snapshot: FirebaseQuerySnapshot<T>) => snapshot.docs.map(document => withOptionalID(document.data(), document.id, options));
+
   if (!options?.waitForServer && options?.preferFirstServerSnapshotMs) {
     return observePreferredQuerySnapshots(query, options.preferFirstServerSnapshotMs).pipe(map(toValues));
   }
+
   const zone = resolveNgZoneForSource(query);
 
   return new Observable<T[]>((subscriber) => {
@@ -276,7 +294,9 @@ export function collectionData<T = DocumentData>(
       const values = toValues(snapshot);
       runInAngularZone(zone, () => subscriber.next(values));
     };
+
     const error = (snapshotError: Error) => runInAngularZone(zone, () => subscriber.error(snapshotError));
+
     return listenOutsideAngular(zone, () => options?.waitForServer
       ? firebaseOnSnapshot(query, { includeMetadataChanges: true }, next, error)
       : firebaseOnSnapshot(query, next, error));
@@ -296,19 +316,23 @@ export function docData<T = DocumentData>(
           fromCache: snapshot.metadata.fromCache, hasPendingWrites: snapshot.metadata.hasPendingWrites,
         });
       } catch { /* Diagnostic observers must not affect delivery or server-confirmation checks. */ }
+
       if (options?.waitForServer && (snapshot.metadata.fromCache || snapshot.metadata.hasPendingWrites)) {
         return;
       }
 
       if (!snapshot.exists()) {
         runInAngularZone(zone, () => subscriber.next(undefined));
+
         return;
       }
 
-      const value = withOptionalID(snapshot.data() as T, snapshot.id, options);
+      const value = withOptionalID(snapshot.data(), snapshot.id, options);
       runInAngularZone(zone, () => subscriber.next(value));
     };
+
     const error = (snapshotError: Error) => runInAngularZone(zone, () => subscriber.error(snapshotError));
+
     return listenOutsideAngular(zone, () => options?.waitForServer || options?.onSnapshotMetadata
       ? firebaseOnSnapshot(reference, { includeMetadataChanges: true }, next, error)
       : firebaseOnSnapshot(reference, next, error));

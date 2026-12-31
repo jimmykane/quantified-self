@@ -22,9 +22,11 @@ function event(
     getID: () => id,
     getStat: (type: string) => {
       if (type === 'Training Stress Score' && tss !== null) return { getValue: () => tss };
+
       if (type === 'Power Training Stress Score' && options.legacyTss != null) {
         return { getValue: () => options.legacyTss };
       }
+
       return null;
     },
   };
@@ -64,6 +66,7 @@ describe('training impact view helper', () => {
     const dayMs = Date.UTC(2026, 0, 1);
     const source = ready([{ dayMs, load: 42 }]);
     const workout = event('multi', '2026-01-01T10:00:00Z', 42);
+
     for (const classification of [{ isMerge: true, mergeType: 'multi' }, { hasBenchmark: true }]) {
       expect(buildTrainingSessionImpactView({ ...workout, ...classification }, source))
         .toMatchObject({ availability: 'ready', impact: { trainingStressScore: 42 } });
@@ -77,6 +80,7 @@ describe('training impact view helper', () => {
     expect(buildTrainingDayImpactView([walk], state)).toMatchObject({ availability: 'excluded', unavailableSessionCount: 0 });
     state.loadsByEventId = new Map([['walk', { ...load, score: 9, status: 'partial' }]]);
     expect(buildTrainingSessionImpactView(walk, state).message).toContain('available legs only');
+
     for (const [reason, availability] of [['source-updating', 'updating'], ['activity-match-needs-review', 'unavailable']]) {
       state.loadsByEventId = new Map([['walk', { ...load, score: null, status: 'unavailable', reasons: [reason] }]]);
       expect(buildTrainingSessionImpactView(walk, state).availability).toBe(availability);
@@ -106,10 +110,13 @@ describe('training impact view helper', () => {
     const dayMs = Date.UTC(2026, 0, 1);
     const events = [event('ready', '2026-01-01T10:00:00Z', 9), event('changing', '2026-01-01T12:00:00Z', 87.3)];
     const state = ready([{ dayMs, load: 96.3 }]);
+
     const loads = new Map<string, TrainingLoadView>([['ready', {
       score: 9, status: 'available', method: 'MET', estimated: true, reasons: [],
     }]]);
+
     state.loadsByEventId = loads;
+
     if (reason === 'source-updating') loads.set('changing', {
       score: null, status: 'unavailable', method: null, estimated: false, reasons: [reason],
     });
@@ -135,10 +142,12 @@ describe('training impact view helper', () => {
 
   it('uses the legacy TSS fallback when the current stat is missing', () => {
     const dayMs = Date.UTC(2026, 0, 1);
+
     const view = buildTrainingSessionImpactView(
       event('legacy', '2026-01-01T10:00:00Z', null, { legacyTss: 84 }),
       ready([{ dayMs, load: 84 }]),
     );
+
     expect(view.impact).toMatchObject({ trainingStressScore: 84, ctlContribution: 2 });
   });
 
@@ -158,10 +167,12 @@ describe('training impact view helper', () => {
   it('sums visible session contributions and keeps UTC-day outcomes separate', () => {
     const firstDayMs = Date.UTC(2026, 0, 1);
     const secondDayMs = Date.UTC(2026, 0, 2);
+
     const source = ready([
       { dayMs: firstDayMs, load: 42 },
       { dayMs: secondDayMs, load: 84 },
     ]);
+
     const view = buildTrainingDayImpactView([
       event('late', '2026-01-01T23:30:00Z', 42),
       event('early', '2026-01-02T00:30:00Z', 84),
@@ -178,19 +189,23 @@ describe('training impact view helper', () => {
 
   it('waits when selected contributions together exceed the saved Form day', () => {
     const dayMs = Date.UTC(2026, 0, 1);
+
     // Each workout fits individually, but Form has not yet incorporated the second workout.
     const view = buildTrainingDayImpactView([
       event('first', '2026-01-01T10:00:00Z', 42), event('second', '2026-01-01T12:00:00Z', 42),
     ], ready([{ dayMs, load: 42 }]));
+
     expect(view).toMatchObject({ availability: 'updating', trainingStressScore: 0, outcomes: [], unavailableSessionCount: 2 });
   });
 
   it('allows rounding differences when the selected loads match the saved Form day', () => {
     const dayMs = Date.UTC(2026, 0, 1);
     expect(33.1 + 33.2).toBeGreaterThan(66.3 + Number.EPSILON);
+
     const view = buildTrainingDayImpactView([
       event('first', '2026-01-01T10:00:00Z', 33.1), event('second', '2026-01-01T12:00:00Z', 33.2),
     ], ready([{ dayMs, load: 66.3 }]));
+
     expect(view.availability).toBe('ready');
     expect(view.trainingStressScore).toBeCloseTo(66.3);
   });
@@ -198,6 +213,7 @@ describe('training impact view helper', () => {
   it('retains a ready partial total while counting unavailable activities', () => {
     const firstDayMs = Date.UTC(2026, 0, 1);
     const secondDayMs = Date.UTC(2026, 0, 2);
+
     const view = buildTrainingDayImpactView([
       event('loaded', '2026-01-01T10:00:00Z', 42),
       event('missing', '2026-01-02T00:30:00Z', null),
@@ -205,6 +221,7 @@ describe('training impact view helper', () => {
       { dayMs: firstDayMs, load: 42 },
       { dayMs: secondDayMs, load: 0 },
     ]));
+
     expect(view.availability).toBe('ready');
     expect(view.unavailableSessionCount).toBe(1);
     expect(view.message).toContain('Some completed activities');
@@ -215,6 +232,7 @@ describe('training impact view helper', () => {
   it('does not add an outcome for an excluded benchmark Training day', () => {
     const firstDayMs = Date.UTC(2026, 0, 1);
     const secondDayMs = Date.UTC(2026, 0, 2);
+
     const view = buildTrainingDayImpactView([
       event('loaded', '2026-01-01T10:00:00Z', 42),
       event('benchmark', '2026-01-02T00:30:00Z', 84, { isBenchmark: true }),

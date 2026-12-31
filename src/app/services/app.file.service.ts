@@ -25,17 +25,21 @@ export class AppFileService {
 
   public downloadNamedFile(blob: Blob, fileName: string, fallbackExtension: string = 'bin'): void {
     const normalizedFileName = this.ensureFilenameHasExtension(fileName, fallbackExtension);
+
     const mimeType = this.resolveDownloadMimeType(
       this.getTrailingExtension(normalizedFileName, fallbackExtension),
       blob.type,
     );
+
     const normalizedBlob = blob.type === mimeType
       ? blob
       : new Blob([blob], { type: mimeType });
+
     const namedFile = this.createNamedFile(normalizedBlob, normalizedFileName, mimeType);
 
     if (namedFile) {
       saveAs(namedFile);
+
       return;
     }
 
@@ -53,6 +57,7 @@ export class AppFileService {
       compression: 'DEFLATE',
       compressionOptions: { level: 6 } // Good balance between speed and compression
     });
+
     saveAs(content, zipFileName);
   }
 
@@ -62,17 +67,23 @@ export class AppFileService {
    */
   public toDate(rawDate: any): Date | null {
     if (!rawDate && rawDate !== 0) return null;
+
     if (rawDate instanceof Date) return rawDate;
+
     if (rawDate.toDate && typeof rawDate.toDate === 'function') {
       // Firestore Timestamp instance
       return rawDate.toDate();
     }
+
     if (typeof rawDate.seconds === 'number' && (rawDate.nanoseconds == null || typeof rawDate.nanoseconds === 'number')) {
       // Firestore Timestamp POJO
       return new Date(rawDate.seconds * 1000 + (rawDate.nanoseconds ?? 0) / 1000000);
     }
+
     if (typeof rawDate === 'number') return new Date(rawDate);
+
     if (typeof rawDate === 'string') return new Date(rawDate);
+
     return null;
   }
 
@@ -98,6 +109,7 @@ export class AppFileService {
     if (index !== undefined && totalFiles !== undefined && totalFiles > 1) {
       return `${baseStr}_${index}.${extension}`;
     }
+
     return `${baseStr}.${extension}`;
   }
 
@@ -111,9 +123,11 @@ export class AppFileService {
   public generateDateRangeZipFilename(minDate: Date | null, maxDate: Date | null, suffix: string = 'originals'): string {
     const startStr = minDate ? this.datePipe.transform(minDate, 'yyyy-MM-dd') : 'unknown';
     const endStr = maxDate ? this.datePipe.transform(maxDate, 'yyyy-MM-dd') : 'unknown';
+
     if (startStr === endStr) {
       return `${startStr}_${suffix}.zip`;
     }
+
     return `${startStr}_to_${endStr}_${suffix}.zip`;
   }
 
@@ -125,18 +139,23 @@ export class AppFileService {
    */
   public getExtensionFromPath(path: string, defaultExt: string = 'fit'): string {
     const parts = path.split('.');
+
     // If only one part, there's no extension
     if (parts.length <= 1) {
       return defaultExt;
     }
+
     let extension = parts.pop()?.toLowerCase();
+
     // If extension contains a slash, it's actually a path segment, not an extension
     if (extension?.includes('/')) {
       return defaultExt;
     }
+
     if (extension === 'gz' && parts.length > 1) {
       extension = parts.pop()?.toLowerCase();
     }
+
     return extension || defaultExt;
   }
 
@@ -150,13 +169,16 @@ export class AppFileService {
         ? file.extension
         : fallbackExtension,
     );
+
     const originalFilename = this.normalizeSourceFilename(file.originalFilename);
+
     if (originalFilename) {
       return this.ensureFilenameHasExtension(originalFilename, normalizedExtension);
     }
 
     const path = typeof file.path === 'string' ? file.path : '';
     const basename = this.extractPathBasename(path);
+
     if (basename) {
       return this.ensureFilenameHasExtension(basename, normalizedExtension);
     }
@@ -176,6 +198,7 @@ export class AppFileService {
     }
 
     usedNames.add(candidate.toLowerCase());
+
     return candidate;
   }
 
@@ -184,27 +207,35 @@ export class AppFileService {
     // Gzip magic number: 0x1F 0x8B
     // We skip .fit files as a safeguard, as requested by the user, even if they somehow start with these bytes
     const isFit = path?.toLowerCase().endsWith('.fit');
+
     if (!isFit && bytes.length > 2 && bytes[0] === 0x1F && bytes[1] === 0x8B) {
       try {
         if (path) {
           this.logger.log(`[AppFileService] Decompressing file: ${path}`);
         }
+
         if (!this.compatibilityService.checkCompressionSupport()) {
           this.logger.warn(`[AppFileService] Decompression skipped: unsupported browser`);
+
           return buffer;
         }
+
         const stream = new Response(buffer).body.pipeThrough(new DecompressionStream('gzip'));
+
         return await new Response(stream).arrayBuffer();
       } catch (e) {
         this.logger.error(`[AppFileService] Decompression failed`, e);
+
         return buffer;
       }
     }
+
     return buffer;
   }
 
   private normalizeExtension(extension: string): string {
     const normalizedExtension = extension?.trim().replace(/^\./, '').toLowerCase();
+
     return normalizedExtension || 'bin';
   }
 
@@ -241,11 +272,13 @@ export class AppFileService {
     }
 
     const trimmed = value.trim().replace(/\s+/g, ' ');
+
     if (!trimmed) {
       return null;
     }
 
     let decoded = trimmed;
+
     try {
       decoded = decodeURIComponent(trimmed);
     } catch {
@@ -253,6 +286,7 @@ export class AppFileService {
     }
 
     const basename = this.extractPathBasename(decoded) || decoded;
+
     return basename.trim() || null;
   }
 
@@ -260,19 +294,23 @@ export class AppFileService {
     const normalizedFileName = this.normalizeSourceFilename(fileName) || 'download';
     const normalizedFallbackExtension = this.normalizeExtension(fallbackExtension);
     const currentExtension = this.getExtensionFromPath(normalizedFileName, '');
+
     if (currentExtension) {
       return normalizedFileName;
     }
+
     return `${normalizedFileName}.${normalizedFallbackExtension}`;
   }
 
   private extractPathBasename(value: string): string | null {
     const parts = value.split(/[\\/]/).filter(Boolean);
+
     return parts.length > 0 ? parts[parts.length - 1] : null;
   }
 
   private splitFileName(fileName: string): { stem: string; extension: string } {
     const lastDotIndex = fileName.lastIndexOf('.');
+
     if (lastDotIndex <= 0 || lastDotIndex === fileName.length - 1) {
       return {
         stem: fileName,
@@ -288,11 +326,13 @@ export class AppFileService {
 
   private getTrailingExtension(fileName: string, fallbackExtension: string): string {
     const parts = fileName.split('.');
+
     if (parts.length <= 1) {
       return this.normalizeExtension(fallbackExtension);
     }
 
     const extension = parts.pop()?.trim().toLowerCase();
+
     if (!extension || extension.includes('/')) {
       return this.normalizeExtension(fallbackExtension);
     }

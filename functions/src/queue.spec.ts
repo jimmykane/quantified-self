@@ -601,7 +601,7 @@ describe('queue', () => {
             // Should verify batch delete and set (DLQ logic)
             expect(batch.delete).toHaveBeenCalledWith(mockRef);
             expect(batch.set).toHaveBeenCalled();
-            expect((batch.set as any).mock.calls[0][1]).not.toHaveProperty('destinationUploadContinuation');
+            expect(vi.mocked(batch.set).mock.calls[0][1]).not.toHaveProperty('destinationUploadContinuation');
             expect(batch.commit).toHaveBeenCalled();
         });
 
@@ -769,7 +769,7 @@ describe('queue', () => {
 
 
             // Verify explicit expiration date calculation
-            const calledArg = (batch.set as any).mock.calls[0][1];
+            const calledArg = vi.mocked(batch.set).mock.calls[0][1];
             expect(calledArg).not.toHaveProperty('destinationUploadContinuation');
             // Allow small delta for execution time difference if not mocking system time
             const expectedExpiry = Date.now() + TTL_CONFIG.QUEUE_ITEM_IN_DAYS * 24 * 60 * 60 * 1000;
@@ -1261,17 +1261,17 @@ describe('queue', () => {
 
             mockCollection.get
                 .mockResolvedValueOnce({
-                    docs: [legacyDoc] as any,
+                    docs: [legacyDoc],
                     size: 1,
                     empty: false,
                     isEqual: vi.fn(),
-                } as any)
+                })
                 .mockResolvedValueOnce({
-                    docs: [resolvedTokenDoc] as any,
+                    docs: [resolvedTokenDoc],
                     size: 1,
                     empty: false,
                     isEqual: vi.fn(),
-                } as any);
+                });
 
             await dispatchQueueItemTasks(ServiceNames.SuuntoApp);
 
@@ -1301,17 +1301,17 @@ describe('queue', () => {
 
             mockCollection.get
                 .mockResolvedValueOnce({
-                    docs: [orphanDoc] as any,
+                    docs: [orphanDoc],
                     size: 1,
                     empty: false,
                     isEqual: vi.fn(),
-                } as any)
+                })
                 .mockResolvedValueOnce({
                     docs: [],
                     size: 0,
                     empty: true,
                     isEqual: vi.fn(),
-                } as any);
+                });
 
             await dispatchQueueItemTasks(ServiceNames.SuuntoApp);
 
@@ -3569,7 +3569,7 @@ describe('queue', () => {
             vi.mocked(utils.setEvent).mockResolvedValueOnce({
                 eventID: 'standardized-event-id',
                 savedOriginalFiles: [],
-            } as any);
+            });
 
             const result = await parseWorkoutQueueItemForServiceName(ServiceNames.SuuntoApp, suuntoQueueItem);
 
@@ -3704,7 +3704,7 @@ describe('queue', () => {
                 size: 0,
                 docs: [],
                 empty: true,
-            } as any);
+            });
 
             const result = await parseWorkoutQueueItemForServiceName(ServiceNames.SuuntoApp, suuntoQueueItem);
 
@@ -3721,7 +3721,7 @@ describe('queue', () => {
                 size: 0,
                 docs: [],
                 empty: true,
-            } as any);
+            });
 
             const corosItem: COROSAPIWorkoutQueueItemInterface = {
                 id: 'test-coros-item',

@@ -1029,10 +1029,10 @@ const defaultDependencies: McpDataServiceDependencies = {
     cursor,
     includeLocation,
   ) => {
-    let query = admin.firestore()
+    let query: admin.firestore.Query = admin.firestore()
       .collection('users')
       .doc(uid)
-      .collection('activities') as admin.firestore.Query;
+      .collection('activities');
 
     if (startTimeMs !== undefined && endTimeMs !== undefined) {
       query = query
@@ -1075,10 +1075,10 @@ const defaultDependencies: McpDataServiceDependencies = {
     limit,
     cursor,
   ) => {
-    let query = admin.firestore()
+    let query: admin.firestore.Query = admin.firestore()
       .collection('users')
       .doc(uid)
-      .collection('activities') as admin.firestore.Query;
+      .collection('activities');
 
     if (startTimeMs !== undefined && endTimeMs !== undefined) {
       query = query
@@ -1219,10 +1219,10 @@ const defaultDependencies: McpDataServiceDependencies = {
   ) => {
     const persistedMetricTypes = getPersistedSportsLibMetricReadTypes([metricType]);
 
-    let query = admin.firestore()
+    let query: admin.firestore.Query = admin.firestore()
       .collection('users')
       .doc(uid)
-      .collection('activities') as admin.firestore.Query;
+      .collection('activities');
 
     if (startTimeMs !== undefined && endTimeMs !== undefined) {
       query = query

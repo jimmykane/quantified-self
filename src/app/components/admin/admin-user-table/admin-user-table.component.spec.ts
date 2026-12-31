@@ -11,14 +11,14 @@ import { LoggerService } from '../../../services/logger.service';
 import { AdminUserTableComponent } from './admin-user-table.component';
 import { AdminSubscriptionGiftDialogComponent } from '../admin-subscription-gift-dialog/admin-subscription-gift-dialog.component';
 
-const firstUser = {
+const firstUser: AdminUser = {
     uid: 'user-1',
     email: 'first@example.com',
     customClaims: {},
     metadata: { creationTime: '2026-01-01', lastSignInTime: '2026-02-01' },
     disabled: false,
     providerIds: ['password'],
-} as AdminUser;
+};
 
 describe('AdminUserTableComponent', () => {
     let component: AdminUserTableComponent;
@@ -140,6 +140,7 @@ describe('AdminUserTableComponent', () => {
             customClaims: { stripeRole: 'pro' },
             subscription: { status: 'active' },
         };
+
         adminService.getUsers.mockClear();
         dialog.open.mockReturnValueOnce({
             afterClosed: () => of({

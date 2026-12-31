@@ -64,61 +64,78 @@ export abstract class DataTableAbstractDirective extends LoadingAbstractDirectiv
   getStatsRowElement(stats: DataInterface[], activityTypes: string[], unitSettings?: UserUnitSettingsInterface, isMerge: boolean = false): StatRowElement {
     const byType = new Map<string, DataInterface>();
     stats.forEach(stat => { if (!byType.has(stat.getType())) byType.set(stat.getType(), stat); });
+
     return this.getStatsRowElementFromReader({ getStat: type => byType.get(type) } as Pick<EventRead, 'getStat'>, activityTypes, unitSettings, isMerge);
   }
 
   getStatsRowElementFromReader(reader: Pick<EventRead, 'getStat'>, activityTypes: string[], unitSettings?: UserUnitSettingsInterface, isMerge = false): StatRowElement {
     const statRowElement = {} as StatRowElement;
+
     const lazy = (key: string, read: () => unknown) => Object.defineProperty(statRowElement, key, {
       enumerable: true, configurable: true,
       get() {
         const value = read();
         Object.defineProperty(this, key, { value, enumerable: true, configurable: true, writable: true });
+
         return value;
       },
       set(value) { Object.defineProperty(this, key, { value, enumerable: true, configurable: true, writable: true }); },
     });
+
     const getStat = (type: string) => reader.getStat(type) || undefined;
 
     for (const type of EVENT_TABLE_STAT_TYPES) {
       if ([DataSpeedAvg.type, DataDistance.type, DataDuration.type, DataRPE.type, DataFeeling.type].includes(type)) continue;
       lazy(type, () => {
         const stat = getStat(type);
+
         return stat ? resolveUnitAwareDisplayStat(stat, unitSettings, { stripRepeatedUnit: true })?.text
           ?? `${stat.getDisplayValue()} ${stat.getDisplayUnit()}` : '';
       });
     }
+
     lazy(DataDuration.type, () => {
       const stat = getStat(DataDuration.type);
+
       return stat ? `${stat.getDisplayValue()}` : '';
     });
     lazy(DataDistance.type, () => {
       const stat = getStat(DataDistance.type);
+
       return stat ? resolveUnitAwareDisplayStat(stat, unitSettings, { stripRepeatedUnit: true })?.text
         ?? `${stat.getDisplayValue()} ${stat.getDisplayUnit()}` : '';
     });
+
     for (const type of [DataRPE.type, DataFeeling.type]) lazy(type, () => getStat(type)?.getValue());
     lazy(DataSpeedAvg.type, () => {
       const averageSpeed = getStat(DataSpeedAvg.type);
+
       if (isMerge && averageSpeed) {
         return DynamicDataLoader.getUnitBasedDataFromDataInstance(averageSpeed, unitSettings)
           .map(data => `${data.getDisplayValue()}${data.getDisplayUnit()}`).join(', ');
       }
+
       const speedValues: string[] = [];
+
       for (const activityType of activityTypes) {
         const types = ActivityTypesHelper.averageSpeedDerivedDataTypesToUseForActivityType(
           ActivityTypes[activityType as keyof typeof ActivityTypes]);
+
         for (const type of types) {
           if (type === DataGradeAdjustedPace.type || type === 'GradeAdjustedPace' || type === 'Average Grade Adjusted Pace') continue;
           const stat = getStat(type);
+
           if (!stat) continue;
+
           for (const data of DynamicDataLoader.getUnitBasedDataFromDataInstance(stat, unitSettings)) {
             speedValues.push(`${data.getDisplayValue()}${data.getDisplayUnit()}`);
           }
         }
       }
+
       return speedValues.join(', ');
     });
+
     for (const type of EVENT_TABLE_STAT_TYPES) {
       if (type === DataRPE.type || type === DataFeeling.type) continue;
       lazy(`sort.${type}`, () => getStat(type)?.getValue() ?? (type === DataGradeAdjustedPaceAvg.type ? null : 0));

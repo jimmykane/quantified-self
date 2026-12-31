@@ -18,8 +18,12 @@ import { AssistantQuotaService } from '../../services/assistant-quota.service';
 import { TrainingGoalsService, type TrainingGoalsState } from '../../services/training-goals.service';
 import { PlanGenerationDialogComponent } from './plan-generation-dialog.component';
 import { ActivityFilterPickerComponent } from '../shared/activity-filter-picker/activity-filter-picker.component';
+import { requireTestElement } from '../../test-support/dom-elements';
+
 const sdk = vi.hoisted(() => ({ authState: vi.fn() }));
+
 vi.mock('app/firebase/auth', original => original<typeof import('app/firebase/auth')>().then(module => Object.assign({}, module, { authState: sdk.authState })));
+
 const goal: TrainingGoalV1 = { id: 'race', name: 'Spring race', schemaVersion: 1, revision: 1, kind: 'event', lifecycle: 'active',
   priority: 'high', startLocalDate: '2026-11-04', targetLocalDate: '2027-03-01', sportScope: 'all', sport: null, objective: '',
   planId: null, weeklyTarget: null, createdAtMs: 1, updatedAtMs: 1 };
@@ -39,8 +43,10 @@ async function setup(goals: TrainingGoalV1[] = [], remaining = 88, notes = true,
     { provide: AssistantQuotaService, useValue: { loadQuotaStatus } },
   ] }).compileComponents();
   const fixture = TestBed.createComponent(PlanGenerationDialogComponent); fixture.detectChanges(); await fixture.whenStable(); fixture.detectChanges();
+
   return { fixture, component: fixture.componentInstance, close, open, watch, state, haptics, auth, changes };
 }
+
 describe('PlanGenerationDialogComponent', () => {
   beforeEach(() => { vi.useFakeTimers({ toFake: ['Date'] }); vi.setSystemTime(new Date('2026-11-04T12:00:00Z')); });
   afterEach(() => vi.useRealTimers());
@@ -72,15 +78,19 @@ describe('PlanGenerationDialogComponent', () => {
   it('lets the shared sport picker return to automatic selection without closing setup', async () => {
     const { fixture, component, close, haptics } = await setup([goal]);
     const picker = fixture.debugElement.query(By.directive(ActivityFilterPickerComponent)).componentInstance as ActivityFilterPickerComponent;
+
     const choose = async (label: string, changesSelection = true) => {
       picker.openPicker(); fixture.detectChanges(); await fixture.whenStable();
+
       const option = [...TestBed.inject(OverlayContainer).getContainerElement().querySelectorAll('mat-list-option')]
         .find(element => element.getAttribute('aria-label') === label) as HTMLElement | undefined;
+
       expect(option, `Sport option: ${label}`).toBeDefined();
       option!.click(); fixture.detectChanges(); await fixture.whenStable(); fixture.detectChanges();
       expect(picker.pickerOpen(), label).toBe(!changesSelection);
       expect(close).not.toHaveBeenCalled();
     };
+
     await choose('Running');
     expect(component.options().sport).toBe('Running');
     await choose('Suggest from goals & routine');
@@ -107,7 +117,7 @@ describe('PlanGenerationDialogComponent', () => {
     const { fixture, component, close } = await setup();
     const checkbox = fixture.debugElement.queryAll(By.directive(MatCheckbox))[1].componentInstance as MatCheckbox;
     checkbox.change.emit({ source: checkbox, checked: false }); fixture.detectChanges(); await fixture.whenStable();
-    const input = fixture.nativeElement.querySelector('input[type="number"]') as HTMLInputElement;
+    const input = requireTestElement(fixture.nativeElement.querySelector('input[type="number"]'), HTMLInputElement);
     input.value = ''; input.dispatchEvent(new Event('input')); fixture.detectChanges(); await fixture.whenStable(); fixture.detectChanges();
     expect(fixture.nativeElement.querySelector('input[type="number"]')).not.toBeNull();
     expect(checkbox.checked).toBe(false); expect(component.canContinue()).toBe(false);

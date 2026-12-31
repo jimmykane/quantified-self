@@ -1,7 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Firestore } from 'firebase-admin/firestore';
 import { decodeTimelineNote, isTimelineNoteVisible, timelineToday, timelineNoteOverlaps, validateTimelineFields } from '../../../shared/timeline-notes';
+
 const mocks = vi.hoisted(() => ({ guard: vi.fn() }));
+
 vi.mock('../shared/user-deletion-guard', () => ({ getUserDeletionGuardStateInTransaction: mocks.guard }));
 
 import { deleteTimelineNote, saveTimelineNote, TimelineNoteUnavailableError, validateSaveTimelineNote } from './mutations';
@@ -9,15 +11,22 @@ import { deleteTimelineNote, saveTimelineNote, TimelineNoteUnavailableError, val
 const now = Date.UTC(2026, 8, 7, 12);
 const fields = { category: 'sickness', title: 'A private note', details: '<b>plain text</b>', startDate: '2026-09-01', endDate: null, timeZone: 'Europe/Helsinki' };
 const create = { ...fields, mode: 'create', clientMutationId: '123e4567-e89b-42d3-a456-426614174000' };
+
 function database() {
   const stored = new Map<string, unknown>();
+
   interface Ref { path: string; doc: (id: string) => Ref; collection: (id: string) => Ref }
+
   const ref = (path: string): Ref => ({ path, doc: id => ref(`${path}/${id}`), collection: id => ref(`${path}/${id}`) });
+
   const tx = { get: vi.fn(async (r: Ref) => ({ exists: stored.has(r.path), data: () => stored.get(r.path) })),
     set: vi.fn((r: Ref, data: unknown) => stored.set(r.path, data)), delete: vi.fn((r: Ref) => stored.delete(r.path)) };
+
   const db = { collection: (name: string) => ref(name), runTransaction: async (run: (t: typeof tx) => unknown) => run(tx) } as unknown as Firestore;
+
   return { deps: { db, now: () => now }, stored, tx };
 }
+
 describe('Timeline notes', () => {
   beforeEach(() => mocks.guard.mockResolvedValue({ shouldSkip: false }));
 
@@ -116,6 +125,7 @@ describe('Timeline notes', () => {
         expect(() => validateTimelineFields({ ...fields, [field]: `Before${String.fromCharCode(code)}after` }, now)).toThrow();
       }
     }
+
     expect(validateTimelineFields({ ...fields, details: 'Notes\twith\nnewlines\r\nand Unicode: ταξίδι 🧳' }, now).details)
       .toBe('Notes\twith\nnewlines\r\nand Unicode: ταξίδι 🧳');
   });

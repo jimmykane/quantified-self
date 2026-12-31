@@ -25,20 +25,26 @@ export class FakeTrainingTransport implements TrainingDeliveryTransport {
   async execute(operation: DeliveryOperation, checkpoint: DeliveryCheckpoint): Promise<DeliveryArtifact | null> {
     this.calls.push(operation);
     await this.beforeAccept?.();
+
     if (this.accepted.has(operation.id)) return this.accepted.get(operation.id)!;
+
     const artifact: DeliveryArtifact | null = operation.kind === 'remove' ? null : {
       ids: { workout: `fake-${operation.deliveryId}`, schedule: `date-${operation.deliveryId}` },
       localDate: operation.workout!.localDate, completed: false,
     };
+
     this.accepted.set(operation.id, artifact);
+
     if (artifact) this.artifacts.set(operation.deliveryId, artifact);
     else this.artifacts.delete(operation.deliveryId);
     await this.afterAccept?.();
     await checkpoint(artifact, { version: 1, step: 'fake-apply', state: 'accepted' });
+
     return artifact;
   }
   async recover(operation: DeliveryOperation): Promise<DeliveryRecovery> {
     if (this.unknownRecovery) return { kind: 'uncertain' };
+
     return this.accepted.has(operation.id) ? { kind: 'accepted', artifact: this.accepted.get(operation.id)! } : { kind: 'not-accepted' };
   }
 }

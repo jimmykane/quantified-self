@@ -65,7 +65,7 @@ function collectUndefinedPaths(
             return;
         }
 
-        const nodeObject = node as object;
+        const nodeObject: object = node;
 
         if (visited.has(nodeObject)) {
             return;
@@ -120,7 +120,7 @@ function removeUndefinedAndInvalidNumbers<T>(value: T, visited = new WeakMap<obj
         return new Date(value.getTime()) as T;
     }
 
-    const cached = visited.get(value as object);
+    const cached = visited.get(value);
 
     if (cached) {
         return cached as T;
@@ -142,7 +142,7 @@ function removeUndefinedAndInvalidNumbers<T>(value: T, visited = new WeakMap<obj
     }
 
     const sanitizedObject: JsonObject = {};
-    visited.set(value as object, sanitizedObject);
+    visited.set(value, sanitizedObject);
     Object.entries(value as JsonObject).forEach(([key, child]) => {
         const sanitizedChild = removeUndefinedAndInvalidNumbers(child, visited);
 

@@ -22,12 +22,14 @@ function getPayloadCode(payload: unknown): string {
   }
 
   const record = payload as Record<string, unknown>;
+
   if (typeof record.code === 'string') {
     return record.code.trim();
   }
 
   if (record.error && typeof record.error === 'object') {
     const nestedCode = (record.error as Record<string, unknown>).code;
+
     return typeof nestedCode === 'string' ? nestedCode.trim() : '';
   }
 
@@ -65,6 +67,7 @@ export function shouldReportUploadError(error: unknown): boolean {
 
 export function markUploadErrorUserActionHandled(error: unknown): Error {
   const errorMessage = (error as { message?: unknown } | null)?.message;
+
   const handledError = error instanceof Error
     ? error as UserActionHandledUploadError
     : new Error(typeof errorMessage === 'string' ? errorMessage : 'Upload failed');
@@ -74,6 +77,7 @@ export function markUploadErrorUserActionHandled(error: unknown): Error {
       value: true,
       enumerable: false,
     });
+
     return handledError;
   } catch {
     const fallback = new Error(handledError.message) as UserActionHandledUploadError;
@@ -81,6 +85,7 @@ export function markUploadErrorUserActionHandled(error: unknown): Error {
       value: true,
       enumerable: false,
     });
+
     return fallback;
   }
 }

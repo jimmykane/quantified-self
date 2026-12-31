@@ -85,6 +85,7 @@ export class DashboardTodayComponent {
   readonly recordedActivities = computed(() => {
     if (!this.showActivities()) return null;
     const state = this.data.activities();
+
     return state.ownerUid === this.account()?.uid && state.date === this.localDate() ? state : null;
   });
   readonly fullDayRoute = computed(() => ['/calendar/day', this.localDate()]);

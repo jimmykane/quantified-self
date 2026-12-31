@@ -6,6 +6,7 @@ describe('dashboard chart catalog', () => {
     const entries = getDashboardChartCatalog();
     expect(entries).toHaveLength(74);
     expect(new Set(entries.map(entry => entry.definition.id)).size).toBe(74);
+
     for (const entry of entries) {
       expect(entry.tile.size.columns).toBeGreaterThan(0);
       expect(matchesDashboardPreset(entry.tile, entry.tile)).toBe(true);
@@ -16,12 +17,14 @@ describe('dashboard chart catalog', () => {
   it('offers all five evidence-backed performance additions and removes them independently', () => {
     const ids = ['curated-critical-power', 'curated-w-prime', 'curated-maximum-power', 'curated-durability', 'health:vo2_max'];
     const entries = getAvailableDashboardCharts('section:performancePower', []);
+
     for (const id of ids) {
       const entry = entries.find(item => item.definition.id === id)!;
       expect(entry, id).toBeDefined();
       expect(entry.definition.introducedIn).toBe(3);
       expect(getAvailableDashboardCharts('section:performancePower', [entry.tile]).some(item => item.definition.id === id)).toBe(false);
     }
+
     expect(getAvailableDashboardCharts('section:health', []).some(item => item.definition.id === 'health:vo2_max')).toBe(false);
   });
   it('offers HRV beside Sleep and keeps both charts independently available', () => {
@@ -49,6 +52,7 @@ describe('dashboard chart catalog', () => {
   });
   it('keeps running and cycling power, and the two map sources, independently available', () => {
     const entries = getDashboardChartCatalog();
+
     for (const category of ['power', 'map']) {
       const pair = entries.filter(entry => category === 'map' ? entry.definition.category === 'map' : entry.definition.id.includes('power-curve'));
       expect(pair).toHaveLength(2);

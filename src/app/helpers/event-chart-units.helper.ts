@@ -2,6 +2,7 @@ import { DataDistance, DataDistanceMiles, DynamicDataLoader, Stream, type Stream
 
 const groups = DynamicDataLoader.dataTypeUnitGroups;
 const owners = new Map<string, string[]>();
+
 Object.entries(groups).forEach(([source, variants]) => Object.keys(variants).forEach(variant => {
   owners.set(variant, [...(owners.get(variant) ?? []), source]);
 }));
@@ -9,8 +10,10 @@ Object.entries(groups).forEach(([source, variants]) => Object.keys(variants).for
 /** Only unambiguous unit aliases identify the same source. Generic miles is recorded Distance. */
 export function getEventChartUnitSource(type: string): string {
   if (Object.prototype.hasOwnProperty.call(groups, type)) return type;
+
   if (type === DataDistanceMiles.type) return DataDistance.type;
   const sources = owners.get(type);
+
   return sources?.length === 1 ? sources[0] : type;
 }
 
@@ -21,12 +24,15 @@ export function retainEventChartSourceValues(type: string): boolean {
 
 export function getEventChartUnitTypes(types: string[], settings: UserUnitSettingsInterface, includeDerivedTypes: boolean): string[] {
   const recordedTypes = new Set(types);
+
   const convertible = types.filter(type => {
     if (retainEventChartSourceValues(type)) return false;
     const source = getEventChartUnitSource(type);
+
     // When a canonical source exists, its selected units govern pre-existing variants too.
     return source === type || !recordedTypes.has(source);
   });
+
   return [...new Set([
     ...DynamicDataLoader.getUnitBasedDataTypesFromDataTypes(convertible, settings, { includeDerivedTypes }),
     ...convertible.flatMap(type => DynamicDataLoader.getUnitBasedDataTypesFromDataType(type, settings) ?? [type]),
@@ -41,8 +47,10 @@ export function createMissingEventChartUnitStreams(
   const existing = new Set(recorded.map(stream => stream.type));
   const allowed = new Set(allowedTypes);
   const result: StreamInterface[] = [];
+
   for (const stream of recorded) {
     if (retainEventChartSourceValues(stream.type) || !Object.prototype.hasOwnProperty.call(groups, stream.type)) continue;
+
     for (const [type, convert] of Object.entries(groups[stream.type])) {
       if (!allowed.has(type) || existing.has(type)) continue;
       result.push(new Stream(type, stream.getData().map(value =>
@@ -50,5 +58,6 @@ export function createMissingEventChartUnitStreams(
       existing.add(type);
     }
   }
+
   return result;
 }

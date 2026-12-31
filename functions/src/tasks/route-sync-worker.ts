@@ -87,7 +87,7 @@ export const processRouteSyncTask = onTaskDispatched({
         const result = await processRouteSyncQueueItem(Object.assign({
             id: queueDoc.id,
             ref: queueDoc.ref,
-        }, queueItem) as RouteSyncQueueItemInterface);
+        }, queueItem));
 
         switch (result) {
             case QueueResult.Processed:

@@ -9,16 +9,19 @@ import { AppHapticsService } from '../../../services/app.haptics.service';
 import { AppUserService } from '../../../services/app.user.service';
 import { ConnectionHistoryOptionComponent, ConnectionHistoryStatusComponent } from './connection-history.component';
 import { RecordedHistoryStartService } from '../../../services/recorded-history-start.service';
+import { requireTestElement } from '../../../test-support/dom-elements';
 
 const haptics = { selection: vi.fn(), success: vi.fn(), error: vi.fn() };
 const users = { retryConnectionHistoryImport: vi.fn(), user: signal<{ uid: string; isAnonymous?: boolean } | null>({ uid: 'owner' }) };
 const history = { firstSleepDate: vi.fn(), firstHealthDate: vi.fn(), lastReportedGarminSleepCutoff: vi.fn() };
+
 beforeEach(() => { vi.clearAllMocks(); users.user.set({ uid: 'owner' });
   history.firstSleepDate.mockResolvedValue('2026-09-12'); history.firstHealthDate.mockResolvedValue('2026-09-13');
   history.lastReportedGarminSleepCutoff.mockResolvedValue(Date.parse('2026-09-12T05:00:00Z'));
   TestBed.configureTestingModule({ imports: [ConnectionHistoryOptionComponent, ConnectionHistoryStatusComponent],
   providers: [{ provide: AppHapticsService, useValue: haptics }, { provide: AppUserService, useValue: users },
     { provide: RecordedHistoryStartService, useValue: history }] }); });
+
 describe('recent history option', () => {
   it('states the fixed Google Health range before opt-in without opening a single-choice menu', () => {
     const fixture = TestBed.createComponent(ConnectionHistoryOptionComponent);
@@ -46,11 +49,13 @@ describe('recent history option', () => {
     const changed = vi.fn((value: ConnectionHistoryRangePreset) => fixture.componentRef.setInput('range', value));
     fixture.componentInstance.rangeChange.subscribe(changed);
     const settle = async () => { fixture.detectChanges(); await fixture.whenStable(); fixture.detectChanges(); };
+
     await settle();
-    const trigger = (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>('.history-range-button')!;
+    const trigger = requireTestElement(fixture.nativeElement, HTMLElement).querySelector<HTMLButtonElement>('.history-range-button')!;
     const overlay = TestBed.inject(OverlayContainer).getContainerElement();
     const choices = () => Array.from(overlay.querySelectorAll<HTMLButtonElement>('[role="menuitemradio"]'));
     const open = async () => { trigger.click(); await settle(); };
+
     return { fixture, trigger, overlay, choices, changed, settle, open };
   }
 
@@ -161,11 +166,13 @@ describe('recent history option', () => {
     expect(fixture.nativeElement.textContent).toContain('History availability varies by data type and Garmin account.');
     expect(fixture.componentInstance.range()).toBe('maximum');
     expect(fixture.componentInstance.rangeOptions().at(-1)?.value).toBe('maximum');
+
     for (const service of [ServiceNames.SuuntoApp, ServiceNames.COROSAPI, ServiceNames.WahooAPI]) {
       fixture.componentRef.setInput('service', service); fixture.detectChanges();
       expect(fixture.nativeElement.textContent).not.toContain('Garmin account');
       expect(fixture.componentInstance.range()).toBe('maximum');
     }
+
     expect(haptics.selection).not.toHaveBeenCalled();
   });
   it('emits a choice once and preserves it while pending', () => {
@@ -178,6 +185,7 @@ describe('recent history option', () => {
     expect(changed).toHaveBeenCalledTimes(1); expect(fixture.nativeElement.querySelector('input').checked).toBe(false);
   });
 });
+
 describe('recent history status', () => {
   const status = { runId: 'opaque', rangePreset: '30_days' as const, startMs: 1, endMs: 2, updatedAtMs: 3, active: false, canRetry: true,
     steps: [{ id: 'activities', resources: ['activities'], status: 'failed', count: 1 }] };
@@ -264,7 +272,7 @@ describe('recent history status', () => {
     fixture.componentRef.setInput('status', {...status, active: true, canRetry: false, steps: [{...status.steps[0],
       status: 'retrying', count: 128, message: 'History scan finished. Workouts: 1 waiting to retry.'}]});
     fixture.detectChanges();
-    const host = fixture.nativeElement as HTMLElement;
+    const host = requireTestElement(fixture.nativeElement, HTMLElement);
     expect(host.querySelector('mat-expansion-panel')).toBeNull();
     expect(host.querySelector('app-history-import-summary')).not.toBeNull();
     expect(host.querySelector('.history-step')?.textContent).toContain('Activities');
@@ -295,6 +303,7 @@ describe('recent history status', () => {
     users.retryConnectionHistoryImport.mockReturnValue(new Promise<void>((yes, no) => { resolve = yes; reject = no; }));
     const pending = fixture.componentInstance.retry();
     fixture.destroy();
+
     if (outcome === 'success') resolve(); else reject(new Error('Delayed failure'));
     await pending;
     expect(haptics.success).not.toHaveBeenCalled();
@@ -340,20 +349,24 @@ describe('recent history status', () => {
     expect(fixture.componentInstance.error()).toBe('');
     expect(haptics.error).not.toHaveBeenCalled();
   });
+
   const sleepHealthStatus = { runId: 'opaque', rangePreset: 'maximum', startMs: Date.parse('2021-10-13T00:00:00Z'),
     endMs: Date.parse('2026-10-13T05:00:00Z'), updatedAtMs: 3, active: false, canRetry: false,
     steps: [{ id: 'sleep', resources: ['sleep'], status: 'requested', count: 2 },
       { id: 'health', resources: ['health'], status: 'requested', count: 10 }] };
+
   const flush = async (fixture: ReturnType<typeof TestBed.createComponent<ConnectionHistoryStatusComponent>>) => {
     fixture.detectChanges(); TestBed.flushEffects();
     await fixture.whenStable(); fixture.detectChanges();
   };
+
   const waitForStoredHistory = async (fixture: ReturnType<typeof TestBed.createComponent<ConnectionHistoryStatusComponent>>) => {
     await flush(fixture);
     // Background reads run untracked; render stability alone does not mean they finished.
     await vi.waitFor(() => expect(fixture.componentInstance.checkingHistory()).toBe(false));
     fixture.detectChanges();
   };
+
   it('keeps stored calendar dates in UTC and avoids new reads when only progress counts change in an inline dialog', async () => {
     const fixture = TestBed.createComponent(ConnectionHistoryStatusComponent);
     fixture.componentRef.setInput('inline', true); fixture.componentRef.setInput('status', sleepHealthStatus);
@@ -401,17 +414,24 @@ describe('recent history status', () => {
     const fixture = TestBed.createComponent(ConnectionHistoryStatusComponent);
     fixture.componentRef.setInput('status', sleepHealthStatus); fixture.componentInstance.setExpanded(true); await flush(fixture);
     const oldSignal = history.firstSleepDate.mock.calls[0][2];
+
     if (change === 'provider') fixture.componentRef.setInput('service', ServiceNames.WahooAPI);
+
     if (change === 'run') fixture.componentRef.setInput('status', { ...sleepHealthStatus, runId: 'replacement', steps: [] });
+
     if (change === 'owner') users.user.set(null);
+
     if (change === 'closed') fixture.componentInstance.setExpanded(false);
+
     if (change === 'destroyed') fixture.destroy(); else await flush(fixture);
     expect(oldSignal.aborted).toBe(true); finish('2020-01-01');
+
     if (change !== 'destroyed') {
       await flush(fixture);
       expect(fixture.componentInstance.storedHistory()).toEqual([]);
       expect(fixture.componentInstance.sleepCutoff()).toBeNull();
     }
+
     expect(haptics.error).not.toHaveBeenCalled();
   });
 });

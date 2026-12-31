@@ -122,6 +122,7 @@ export function buildHealthHrvChartStatusOverlay(
   if (!status) {
     return null;
   }
+
   return {
     normalRangeColor: AppDataColors.Altitude,
     rangePoints: status.rangePoints,
@@ -145,11 +146,13 @@ export function healthHrvChartStatusDescription(
 export function buildHealthHrvReadingSummary(model: HealthChartSeriesModel, status: HealthHrvPersonalRangeStatus | null,
   units: UserUnitSettingsInterface | null = null) {
   const series = model.series;
+
   if (series.metricId !== HEALTH_METRIC_IDS.HeartRateVariability || series.nativeOnly
     || !(HEALTH_HRV_PERSONAL_RANGE_SEMANTIC_VARIANTS as readonly string[]).includes(series.semanticVariant)) return null;
   const average = status?.currentAverage;
   const hasAverage = typeof average === 'number' && Number.isFinite(average);
   const format = (value: number) => formatHealthValue(series.metricId, value, series.unit, false, units);
+
   return {
     headlineLabel: hasAverage ? '7-day average' : 'Latest night',
     headlineText: hasAverage ? format(average) : model.latestText,
@@ -162,6 +165,7 @@ export function buildHealthHrvReadingSummary(model: HealthChartSeriesModel, stat
 
 const MAX_DISPLAY_POINTS = 600;
 const DAY_MS = 24 * 60 * 60 * 1000;
+
 // Match the app's light KPI strokes, including hover and coloured HRV segments.
 const HEALTH_TREND_LINE_WIDTH = 1;
 
@@ -196,11 +200,14 @@ export function buildHealthMetricEChartsOption(
   const pointsByTimestamp = new Map(model.displayedPoints.map(point => [point.timestampMs, point]));
   const seriesColor = resolveHealthMetricColor(model.series.metricId, style.trendLineColor);
   const useStressStateColors = model.series.metricId === HEALTH_METRIC_IDS.StressState && isCategorical;
+
   const hrvPointStatuses = model.series.metricId === HEALTH_METRIC_IDS.HeartRateVariability
     ? new Map(statusOverlay?.pointStatuses?.map(point => [point.timestampMs, point]) || [])
     : new Map<number, HealthChartPointStatus>();
+
   const useHrvPointColors = hrvPointStatuses.size > 0;
   const useBodyEnergyColors = isProviderBodyEnergySeries(model.series);
+
   const stressStateBlocks = useStressStateColors
     ? buildStressStateBlockData(
       model.data,
@@ -211,10 +218,13 @@ export function buildHealthMetricEChartsOption(
       style.trendLineColor,
     )
     : [];
+
   const latestNumericPoint = [...model.displayedPoints].reverse().find(point =>
     typeof point.value === 'number' && Number.isFinite(point.value));
+
   const isNightlyHrv = model.series.metricId === HEALTH_METRIC_IDS.HeartRateVariability
     && HEALTH_HRV_PERSONAL_RANGE_SEMANTIC_VARIANTS.some(variant => variant === model.series.semanticVariant);
+
   // Nightly values arrive in the morning. Remove unused hours after the final
   // day's reading, but retain the selected days when its last night is missing.
   const plotEndTimeMs = isNightlyHrv && latestNumericPoint
@@ -222,6 +232,7 @@ export function buildHealthMetricEChartsOption(
     && latestNumericPoint.timestampMs > startTimeMs && latestNumericPoint.timestampMs <= endTimeMs
     && localCalendarDate(latestNumericPoint.timestampMs) === localCalendarDate(endTimeMs)
     ? latestNumericPoint.timestampMs : endTimeMs;
+
   // Baselines have their own daily timeline; missing readings stay missing.
   const rangeData: Array<[number, number | null, number | null]> = statusOverlay?.rangePoints
     && model.series.metricId === HEALTH_METRIC_IDS.HeartRateVariability
@@ -230,13 +241,17 @@ export function buildHealthMetricEChartsOption(
     : model.data.map(([timestampMs, value]) => {
     const range = typeof value === 'number' && timestampMs >= startTimeMs && timestampMs <= plotEndTimeMs
       ? hrvPointStatuses.get(timestampMs)?.normalRange : null;
+
     return range ? [timestampMs, range.min, range.max] : [timestampMs, null, null];
   });
+
   const numericBounds = rangeData.reduce((bounds, [, min, max]) =>
     bounds && min !== null && max !== null
       ? { min: Math.min(bounds.min, min), max: Math.max(bounds.max, max) }
       : bounds, model.numericBounds);
+
   const showTimeOnXAxis = endTimeMs - startTimeMs < DAY_MS;
+
   const option = {
     animation: false,
     backgroundColor: 'transparent',
@@ -261,15 +276,20 @@ export function buildHealthMetricEChartsOption(
       ...buildDashboardEChartsTooltipChrome(style),
       formatter: (params: HealthTooltipParam | HealthTooltipParam[]) => {
         const entries = Array.isArray(params) ? params : [params];
+
         const datum = entries
           .map(entry => Array.isArray(entry?.value) ? entry.value : null)
           .find(value => value && value.length >= 2 && value[1] !== null);
+
         const timestampMs = Number(datum?.[0]);
         const point = Number.isFinite(timestampMs) ? pointsByTimestamp.get(timestampMs) : null;
+
         if (!point) {
           return '';
         }
+
         const pointStatus = hrvPointStatuses.get(point.timestampMs);
+
         return renderDashboardEChartsTooltipCard(style, {
           title: comparison ? getDateTimeFormatter(undefined, { dateStyle: 'medium', timeZone: 'UTC' }).format(point.timestampMs)
             : formatTooltipDate(point.timestampMs, point.timezoneOffsetSeconds),
@@ -324,6 +344,7 @@ export function buildHealthMetricEChartsOption(
         fontSize: style.axisFontSize,
         formatter: (value: number) => {
           const timezoneOffsetSeconds = nearestTimezoneOffsetSeconds(model.displayedPoints, value);
+
           return showTimeOnXAxis
             ? formatAxisTime(value, timezoneOffsetSeconds)
             : formatAxisDate(value, timezoneOffsetSeconds);
@@ -446,9 +467,12 @@ export function buildHealthMetricEChartsOption(
     const byDate = new Map(model.displayedPoints.map(point => [point.calendarDate, point.value]));
     const endDate = comparison.after.endDate < comparison.today ? comparison.after.endDate : addComparisonDays(comparison.today, -1);
     const dates: string[] = [];
+
     for (let date = comparison.before.startDate; date <= endDate; date = addComparisonDays(date, 1)) dates.push(date);
+
     const phases = [{ name: 'Before', color: style.secondaryTextColor, before: true },
       { name: 'After', color: seriesColor, before: false }];
+
     Object.assign(option, { legend: { data: ['Before', 'After'], bottom: 0, textStyle: { color: style.textColor, fontSize: style.axisFontSize } } });
     option.grid.bottom = 32;
     option.series = phases.map(phase => ({ ...first, name: phase.name,
@@ -462,7 +486,8 @@ export function buildHealthMetricEChartsOption(
         lineStyle: { color: style.secondaryTextColor, width: 1, type: 'dashed' }, data: [{ xAxis: comparisonDateCarrier(comparison.anchor) }] },
     })) as typeof option.series;
   }
-  return option as ChartOption;
+
+  return option;
 }
 
 function buildPersonalRangeBandSeries(
@@ -470,6 +495,7 @@ function buildPersonalRangeBandSeries(
   color: string | undefined,
 ): object[] {
   if (!color || !data.some(([, min, max]) => min !== null && max !== null)) return [];
+
   // Native ECharts stacked-area band: invisible lower boundary + range width.
   // https://echarts.apache.org/examples/en/editor.html?c=confidence-band
   const common = {
@@ -485,6 +511,7 @@ function buildPersonalRangeBandSeries(
     emphasis: { disabled: true },
     z: 0,
   };
+
   return [{
     ...common,
     id: 'hrv-personal-range-lower',
@@ -562,9 +589,11 @@ function resolveHealthValueColor(
   if (isProviderBodyEnergy) {
     return resolveBodyEnergyColor(value, seriesColor);
   }
+
   if (metricId !== HEALTH_METRIC_IDS.StressState || typeof value !== 'string') {
     return seriesColor;
   }
+
   switch (value.trim().toLowerCase()) {
     case 'relaxing':
     case 'recovering':
@@ -595,24 +624,30 @@ function isProviderBodyEnergySeries(series: HealthWorkspaceSeries): boolean {
   if (series.metricId !== HEALTH_METRIC_IDS.BodyEnergy) {
     return false;
   }
+
   return (series.provider === HEALTH_PROVIDERS.SuuntoApp && series.semanticVariant === 'recovery_balance')
     || (series.provider === HEALTH_PROVIDERS.GarminAPI && series.semanticVariant === 'garmin_body_battery');
 }
 
 function resolveBodyEnergyColor(value: unknown, fallback: string): string {
   const numericValue = Number(value);
+
   if (!Number.isFinite(numericValue)) {
     return fallback;
   }
+
   if (numericValue >= 75) {
     return AppDataColors['Body Energy High'];
   }
+
   if (numericValue >= 50) {
     return AppDataColors['Body Energy Moderate'];
   }
+
   if (numericValue >= 25) {
     return AppDataColors['Body Energy Reduced'];
   }
+
   return AppDataColors['Body Energy Low'];
 }
 
@@ -629,38 +664,52 @@ function buildStressStateBlockData(
   neutralColor: string,
 ): StressStateBlockDatum[] {
   const categoryIndexes = new Map(categoryLabels.map((value, index) => [value, index]));
+
   const positiveDeltas = data.slice(1)
     .map((datum, index) => datum[0] - data[index][0])
     .filter(delta => delta > 0)
     .sort((left, right) => left - right);
+
   const fallbackDurationMs = positiveDeltas.length
     ? positiveDeltas[Math.floor((positiveDeltas.length - 1) / 2)]
     : Math.max(1, Math.floor((endTimeMs - startTimeMs) / 100));
+
   const maximumBlockDurationMs = fallbackDurationMs * 3;
 
   const blocks: StressStateBlockDatum[] = [];
   let previousWasGap = true;
   data.forEach((datum, index) => {
     const [timestampMs, value] = datum;
+
     if (typeof value !== 'string') {
       previousWasGap = true;
+
       return;
     }
+
     const categoryIndex = categoryIndexes.get(value);
+
     if (categoryIndex === undefined) {
       previousWasGap = true;
+
       return;
     }
+
     const nextTimestampMs = data[index + 1]?.[0] ?? timestampMs + fallbackDurationMs;
+
     const endTime = Math.min(
       endTimeMs,
       Math.max(timestampMs, Math.min(nextTimestampMs, timestampMs + maximumBlockDurationMs)),
     );
+
     const previous = blocks.at(-1);
+
     if (!previousWasGap && previous?.value[3] === value && previous.value[1] === timestampMs) {
       previous.value[1] = endTime;
+
       return;
     }
+
     blocks.push({
       value: [
         timestampMs,
@@ -679,6 +728,7 @@ function buildStressStateBlockData(
     });
     previousWasGap = false;
   });
+
   return blocks;
 }
 
@@ -691,6 +741,7 @@ function renderStressStateBlock(
   const startTimeMs = Number(api.value(0));
   const endTimeMs = Number(api.value(1));
   const categoryIndex = Number(api.value(2));
+
   if (!coordSys || !Number.isFinite(startTimeMs) || !Number.isFinite(endTimeMs)
     || !Number.isFinite(categoryIndex)) {
     return null;
@@ -704,6 +755,7 @@ function renderStressStateBlock(
   const right = Math.min(coordSys.x + coordSys.width, Math.max(start[0], end[0]));
   const width = Math.max(2, right - left);
   const x = Math.max(coordSys.x, Math.min(left, coordSys.x + coordSys.width - width));
+
   const top = Math.max(coordSys.y, Math.min(
     coordSys.y + coordSys.height - height,
     start[1] - height / 2,
@@ -733,11 +785,13 @@ function buildPointStatusLineSeries(
 ): object[] {
   const series: object[] = [];
   let previous: HealthChartDatum | null = null;
+
   for (const current of data) {
     if (typeof current[1] !== 'number' || !Number.isFinite(current[1])) {
       previous = null;
       continue;
     }
+
     if (previous) {
       series.push({
         type: 'line',
@@ -754,8 +808,10 @@ function buildPointStatusLineSeries(
         z: 2,
       });
     }
+
     previous = current;
   }
+
   return series;
 }
 
@@ -763,7 +819,9 @@ function chartTimestamp(value: unknown): number {
   if (!Array.isArray(value)) {
     return Number.NaN;
   }
+
   const timestampMs = Number(value[0]);
+
   return Number.isFinite(timestampMs) ? timestampMs : Number.NaN;
 }
 
@@ -777,22 +835,28 @@ function buildSeriesModel(
   const sortedPoints = [...series.points].sort((left, right) => left.timestampMs - right.timestampMs);
   const displayedPoints = downsamplePoints(sortedPoints, MAX_DISPLAY_POINTS);
   const gapThreshold = resolveGapThreshold(displayedPoints, series.chartKind, series.metricId);
+
   const numericTimestamps = new Set(sortedPoints.filter(point => typeof point.value === 'number' && Number.isFinite(point.value))
     .map(point => point.timestampMs));
+
   const hasConnectedReadings = displayedPoints.some((point, index) => index > 0
     && point.timestampMs > displayedPoints[index - 1].timestampMs
     && point.timestampMs - displayedPoints[index - 1].timestampMs <= gapThreshold);
+
   const plotKind = series.chartKind === 'line' && (numericTimestamps.size <= 2 || !hasConnectedReadings)
     ? 'point' : series.chartKind;
+
   const categoryLabels = series.chartKind === 'step'
     ? orderedCategoryLabels(
       [...new Set(displayedPoints.map(point => categoryValueLabel(point.value)))],
       series.metricId,
     )
     : [];
+
   const numericValues = displayedPoints
     .map(point => typeof point.value === 'number' && Number.isFinite(point.value) ? point.value : null)
     .filter((value): value is number => value !== null);
+
   const numericBounds = series.chartKind === 'step'
     ? null
     : resolveYBounds(
@@ -800,16 +864,21 @@ function buildSeriesModel(
       series.chartKind,
       getHealthMetricDefinition(series.metricId).canonicalUnit === HEALTH_UNITS.Percent ? 100 : null,
     );
+
   const latest = sortedPoints.at(-1);
+
   const latestText = latest
     ? formatHealthValue(series.metricId, latest.value, series.unit, series.nativeOnly, unitSettings)
     : 'No reading';
+
   const displayUnit = latest
     ? formatHealthUnit(series.metricId, latest.value, series.unit, series.nativeOnly, unitSettings)
     : '';
+
   const readingCountText = `${getNumberFormatter().format(sortedPoints.length)} ${sortedPoints.length === 1 ? 'reading' : 'readings'}`;
   const evidenceText = `${readingCountText} recorded${plotKind === 'point' ? ' · No trend inferred' : ''}`;
   const recordedDateText = latest ? formatRecordedDate(latest.calendarDate) : null;
+
   const twoReadingComparisonText = options.includeTwoReadingComparison === false ? null
     : buildTwoReadingComparison(series, sortedPoints, plotKind, unitSettings);
 
@@ -842,6 +911,7 @@ function buildSeriesModel(
 
 function formatRecordedDate(calendarDate: string): string | null {
   const timestampMs = /^\d{4}-\d{2}-\d{2}$/.test(calendarDate) ? Date.parse(`${calendarDate}T12:00:00.000Z`) : NaN;
+
   return Number.isFinite(timestampMs) && new Date(timestampMs).toISOString().slice(0, 10) === calendarDate
     ? getDateTimeFormatter(undefined, { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' }).format(timestampMs) : null;
 }
@@ -854,18 +924,23 @@ function buildTwoReadingComparison(
 ): string | null {
   if (series.nativeOnly || plotKind !== 'point' || points.length !== 2) return null;
   const [first, last] = points;
+
   if (typeof first.value !== 'number' || typeof last.value !== 'number'
     || !Number.isFinite(first.value) || !Number.isFinite(last.value)
     || !Number.isFinite(first.timestampMs) || !Number.isFinite(last.timestampMs)
     || first.timestampMs >= last.timestampMs) return null;
   let firstDate = formatRecordedDate(first.calendarDate), lastDate = formatRecordedDate(last.calendarDate);
+
   if (!firstDate || !lastDate) return null;
+
   if (first.calendarDate === last.calendarDate) {
     firstDate = formatTooltipDate(first.timestampMs, first.timezoneOffsetSeconds);
     lastDate = formatTooltipDate(last.timestampMs, last.timezoneOffsetSeconds);
   }
+
   const difference = last.value - first.value;
   const formatted = formatHealthValue(series.metricId, Math.abs(difference), series.unit, false, unitSettings);
+
   // A difference between two comparable records is not a slope or a trend.
   return `Recorded change: ${difference > 0 ? '+' : difference < 0 ? '−' : ''}${formatted} · ${firstDate} → ${lastDate}`;
 }
@@ -874,8 +949,10 @@ function orderedCategoryLabels(labels: readonly string[], metricId: HealthMetric
   if (metricId !== HEALTH_METRIC_IDS.StressState) {
     return [...labels];
   }
+
   const providerOrder = ['relaxing', 'active', 'passive', 'stressful'];
   const present = new Set(labels);
+
   return [
     ...providerOrder.filter(label => present.has(label)),
     ...labels.filter(label => !providerOrder.includes(label)),
@@ -897,6 +974,7 @@ function buildChartData(
       const previousTimestampMs = points[index - 1].timestampMs;
       data.push([previousTimestampMs + Math.max(1, Math.floor((point.timestampMs - previousTimestampMs) / 2)), null]);
     }
+
     data.push([
       point.timestampMs,
       chartKind === 'step'
@@ -904,6 +982,7 @@ function buildChartData(
         : typeof point.value === 'number' && Number.isFinite(point.value) ? point.value : null,
     ]);
   });
+
   return data;
 }
 
@@ -916,15 +995,18 @@ function resolveGapThreshold(
     .map((point, index) => point.timestampMs - points[index].timestampMs)
     .filter(delta => delta > 0)
     .sort((left, right) => left - right);
+
   const medianDelta = positiveDeltas.length
     ? positiveDeltas[Math.floor((positiveDeltas.length - 1) / 2)]
     : DAY_MS;
+
   // Preserve the existing categorical cadence. The sparse policy is numeric only.
   if (chartKind === 'step') return Math.max(medianDelta * 3, 1);
   // Presentation continuity limits, not physiological thresholds. Occasional
   // measurements may have a regular weekly/monthly cadence; daily signals must
   // still expose missing days. Neither can infer a trend from only two readings.
   let maximumDays = 3;
+
   switch (metricId) {
     case HEALTH_METRIC_IDS.BodyWeight:
     case HEALTH_METRIC_IDS.BodyMassIndex:
@@ -941,6 +1023,7 @@ function resolveGapThreshold(
       maximumDays = 35;
       break;
   }
+
   return Math.min(medianDelta * 3, maximumDays * DAY_MS);
 }
 
@@ -951,13 +1034,17 @@ function downsamplePoints(
   if (points.length <= maximum) {
     return [...points];
   }
+
   const result: HealthWorkspaceSeriesPoint[] = [points[0]];
   const interiorSlots = maximum - 2;
   const bucketSize = (points.length - 2) / interiorSlots;
+
   for (let index = 0; index < interiorSlots; index += 1) {
     result.push(points[Math.min(points.length - 2, 1 + Math.floor(index * bucketSize))]);
   }
+
   result.push(points[points.length - 1]);
+
   return result;
 }
 
@@ -969,14 +1056,18 @@ function resolveYBounds(
   if (!values.length) {
     return { min: 0, max: maximum ?? 1 };
   }
+
   let min = Math.min(...values);
   let max = Math.max(...values);
+
   if (chartKind === 'bar' && min >= 0) {
     min = 0;
   }
+
   if (chartKind === 'bar' && max <= 0) {
     max = 0;
   }
+
   if (min === max) {
     const padding = Math.max(1, Math.abs(min) * 0.1);
     min -= chartKind === 'bar' && min >= 0 ? 0 : padding;
@@ -986,9 +1077,11 @@ function resolveYBounds(
     min -= padding;
     max += padding;
   }
+
   if (maximum !== null) {
     max = maximum;
   }
+
   return { min, max };
 }
 
@@ -996,23 +1089,27 @@ function categoryValueLabel(value: number | string | boolean): string {
   if (typeof value === 'boolean') {
     return value ? 'Yes' : 'No';
   }
+
   return humanize(`${value}`) || 'Unknown';
 }
 
 function formatAxisDate(timestampMs: number, timezoneOffsetSeconds?: number | null): string {
   const localTimestampMs = timestampInFixedOffset(timestampMs, timezoneOffsetSeconds);
+
   return getDateTimeFormatter(undefined, { month: 'short', day: 'numeric', timeZone: 'UTC' })
     .format(new Date(localTimestampMs));
 }
 
 function formatAxisTime(timestampMs: number, timezoneOffsetSeconds?: number | null): string {
   const localTimestampMs = timestampInFixedOffset(timestampMs, timezoneOffsetSeconds);
+
   return getDateTimeFormatter(undefined, { hour: '2-digit', minute: '2-digit', timeZone: 'UTC' })
     .format(new Date(localTimestampMs));
 }
 
 function formatTooltipDate(timestampMs: number, timezoneOffsetSeconds?: number | null): string {
   const normalizedOffsetSeconds = normalizeTimezoneOffsetSeconds(timezoneOffsetSeconds);
+
   const dateTime = getDateTimeFormatter(undefined, {
     year: 'numeric',
     month: 'short',
@@ -1021,6 +1118,7 @@ function formatTooltipDate(timestampMs: number, timezoneOffsetSeconds?: number |
     minute: '2-digit',
     timeZone: 'UTC',
   }).format(new Date(timestampMs + (normalizedOffsetSeconds * 1_000)));
+
   return `${dateTime} ${formatFixedTimezoneOffset(normalizedOffsetSeconds)}`;
 }
 
@@ -1030,13 +1128,16 @@ export function nearestTimezoneOffsetSeconds(
 ): number | null {
   let nearest: HealthWorkspaceSeriesPoint | null = null;
   let nearestDistance = Number.POSITIVE_INFINITY;
+
   for (const point of points) {
     const distance = Math.abs(point.timestampMs - timestampMs);
+
     if (distance < nearestDistance) {
       nearest = point;
       nearestDistance = distance;
     }
   }
+
   return nearest?.timezoneOffsetSeconds ?? null;
 }
 
@@ -1046,6 +1147,7 @@ function timestampInFixedOffset(timestampMs: number, timezoneOffsetSeconds?: num
 
 function normalizeTimezoneOffsetSeconds(timezoneOffsetSeconds?: number | null): number {
   const value = Number(timezoneOffsetSeconds);
+
   return Number.isFinite(value) && Math.abs(value) <= 18 * 60 * 60 ? value : 0;
 }
 
@@ -1053,10 +1155,12 @@ function formatFixedTimezoneOffset(timezoneOffsetSeconds: number): string {
   if (timezoneOffsetSeconds === 0) {
     return 'UTC';
   }
+
   const absoluteMinutes = Math.abs(timezoneOffsetSeconds) / 60;
   const hours = Math.floor(absoluteMinutes / 60);
   const minutes = Math.floor(absoluteMinutes % 60);
   const suffix = minutes > 0 ? `:${minutes.toString().padStart(2, '0')}` : '';
+
   return `UTC${timezoneOffsetSeconds > 0 ? '+' : '-'}${hours}${suffix}`;
 }
 

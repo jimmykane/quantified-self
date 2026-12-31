@@ -142,6 +142,7 @@ describe('WhatsNewDialogComponent', () => {
             version: '1.0.0',
             published: true
         };
+
         changelogsSignal.set([release, { ...release, id: 'release-2', title: 'Previous release' }]);
         fixture.detectChanges();
 

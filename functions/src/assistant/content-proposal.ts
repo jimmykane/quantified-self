@@ -92,11 +92,13 @@ export function createAssistantContentProposal(
   const dependencies = { ...defaultDependencies, ...overrides };
   const parsed = ASSISTANT_CONTENT_PROPOSAL_INPUTS[tool].parse(value) as Record<string, unknown>;
   const kind = TOOL_TO_KIND[tool];
+
   const args = kind === 'create_timeline_note'
     ? completeCreateArguments(parsed as z.infer<typeof MCP_CONTENT_WRITE_INPUTS.create_timeline_note>)
     : kind === 'update_event_tags'
       ? canonicalTagArguments(parsed as z.infer<typeof MCP_CONTENT_WRITE_INPUTS.update_event_tags>)
       : parsed;
+
   return {
     proposalRef: dependencies.createId(),
     kind,

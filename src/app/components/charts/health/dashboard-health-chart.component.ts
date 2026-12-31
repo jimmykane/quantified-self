@@ -23,6 +23,7 @@ import { ChartsSleepTrendComponent } from '../sleep-trend/charts.sleep-trend.com
 import { chartViewportObserverOptions, shouldPreloadChartInBackground } from '../../../helpers/chart-viewport-queue';
 import { getDateTimeFormatter } from '../../../helpers/date-time-format.helper';
 import { healthMetricReadingTitle, restingHeartRateSupportNote } from '../../../helpers/chart-source.helper';
+
 /** Same projection, source identity and chart renderer as Health; navigation belongs to this tile. */
 @Component({ selector: 'app-dashboard-health-chart', standalone: true,
     host: { '[class.health-dashboard-tile]': '!preview() && !thumbnail() && !overview()' },
@@ -83,8 +84,10 @@ export class DashboardHealthChartComponent {
     readonly supportNote = computed(() => this.overview() ? restingHeartRateSupportNote(this.settings().metric) : null);
     readonly recordedDate = computed(() => {
         const context = this.displayContext();
+
         if (context?.selected) return context.selected.model.recordedDateText;
         const date = context?.sleep.latestPoint?.sleepDate;
+
         return date ? getDateTimeFormatter(undefined, { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' })
             .format(new Date(`${date}T12:00:00.000Z`)) : null;
     });
@@ -94,6 +97,7 @@ export class DashboardHealthChartComponent {
     readonly window = computed(() => resolveHealthWorkspaceWindow({ ...this.settings(), endDate: this.effectiveEndDate() }));
     private readonly previewEvidence = computed(() => {
         const shared = this.thumbnailContext(), settings = this.settings();
+
         return this.thumbnail() && this.preview() && shared?.uid === this.user().uid && this.data.isOwner(this.user().uid)
             && shared.context.window.metric === settings.metric && shared.context.window.range === settings.range
             && shared.context.window.endDate === this.window().endDate
@@ -107,6 +111,7 @@ export class DashboardHealthChartComponent {
         : this.previewEvidence());
     readonly selectedSourceLabel = computed(() => {
         const view = this.displayContext();
+
         return this.showingExample() ? 'Example data'
             : view?.sources.find(source => source.key === view.selectedKey)?.sourceLabel || null;
     });
@@ -145,9 +150,11 @@ export class DashboardHealthChartComponent {
             this.requestKey();
             untracked(() => {
                 const user = this.user(), settings = this.settings(), endDate = this.effectiveEndDate();
+
                 if (settings.range !== '1y') this.sampleRangeCorrectionPending = false;
                 const identity = `${user.uid}:${settings.metric}`;
                 const visible = this.visible(), priority = this.priority();
+
                 if (identity !== this.identity) {
                     this.identity = identity;
                     this.context.set(null);
@@ -155,23 +162,30 @@ export class DashboardHealthChartComponent {
                     this.evidence = null;
                     this.sampleRangeCorrectionPending = false;
                 }
+
                 const version = ++this.version;
+
                 if (this.exampleOnly() || !visible || !this.data.isOwner(user.uid)) {
                     this.context.set(null);
                     this.evidence = null;
                     this.sampleRangeCorrectionPending = false;
+
                     if (this.exampleOnly()) this.error.set(false);
                     this.loading.set(false);
+
                     return;
                 }
+
                 this.loading.set(true);
                 this.error.set(false);
+
                 const live$ = this.data.watch(user.uid, settings, endDate, priority, () => {
                     if (version === this.version) {
                         this.loading.set(true);
                         this.error.set(false);
                     }
                 });
+
                 const onError = () => {
                     if (version === this.version) {
                         this.error.set(true);
@@ -179,13 +193,18 @@ export class DashboardHealthChartComponent {
                         this.readFailed.emit();
                     }
                 };
+
                 const source$ = this.dashboardRefresh && !this.preview() && !this.overview()
                     ? watchDashboardRead<DashboardHealthEvidence | null>(this.dashboardRefresh, user.uid, 'Tiles', live$, async attempt => {
                         const evidence = await this.data.refresh(user.uid, settings, endDate, priority, attempt.signal);
+
                         return evidence.errors.length || evidence.health?.limitReached || evidence.history?.limitReached || evidence.activities?.complete === false
                             ? { status: 'failed' } : { status: 'fresh', value: evidence };
-                    }, () => { onError(); return undefined; })
+                    }, () => { onError();
+
+                        return undefined; })
                     : live$;
+
                 const subscription = source$.subscribe({
                     next: evidence => {
                         if (version !== this.version)
@@ -195,6 +214,7 @@ export class DashboardHealthChartComponent {
                         this.loading.set(false);
                     }, error: onError,
                 });
+
                 onCleanup(() => subscription.unsubscribe());
             });
         });
@@ -207,12 +227,15 @@ export class DashboardHealthChartComponent {
     private startLoading(): void {
         if (typeof IntersectionObserver === 'undefined' || shouldPreloadChartInBackground(this.element.nativeElement)) {
             this.visible.set(true);
+
             return;
         }
+
         const observer = new IntersectionObserver(entries => { if (entries.some(entry => entry.isIntersecting)) {
             this.visible.set(true);
             observer.disconnect();
         } }, chartViewportObserverOptions(this.element.nativeElement));
+
         observer.observe(this.element.nativeElement);
         this.destroy.onDestroy(() => observer.disconnect());
     }
@@ -223,6 +246,7 @@ export class DashboardHealthChartComponent {
         const preferred = user.settings.appSettings?.healthWorkspace?.highlightSources?.heart_rate_variability;
         const evidence = this.overview() ? filterDashboardHealthEvidence(this.evidence, this.providerFilter()) : this.evidence;
         const context = buildDashboardHealthContext(evidence, this.effectiveSettings(), user.settings.unitSettings, preferred, this.providerFilter());
+
         // Overview defaults remain automatic as readings refresh. Only a user's
         // source action pins a reading in that workspace; saved dashboard tiles
         // retain their existing source-persistence contract.
@@ -230,10 +254,12 @@ export class DashboardHealthChartComponent {
             this.initialSource.set(context.selectedKey);
             this.settingsChange.emit({ settings: { ...settings, sourceKey: context.selectedKey }, initial: true });
         }
+
         // Persisting the automatically chosen source must not rebuild or redraw it.
         this.projectionKey = this.viewKey();
         this.context.set(context);
         this.contextChange.emit(context);
+
         if (settings.range === '1y' && context.sampleRangeLimited) {
             if (!this.sampleRangeCorrectionPending) {
                 this.sampleRangeCorrectionPending = true;
@@ -267,6 +293,7 @@ export class DashboardHealthChartComponent {
         if (this.exampleOnly() || this.loading() || this.disabled()) return;
         this.haptics.selection();
         this.data.invalidate(this.user().uid);
+
         // An errored observable is closed, so invalidation alone cannot restart it.
         if (this.error()) this.retry.update(value => value + 1);
     }

@@ -19,9 +19,11 @@ import { RestDayReadTimeoutError } from './training-rest-days.service';
 
 function storage() {
   const values = new Map<string, string>();
+
   return { values, getItem: (key: string) => values.get(key) ?? null,
     setItem: (key: string, value: string) => { values.set(key, value); }, removeItem: (key: string) => { values.delete(key); } };
 }
+
 function setup(saved = storage(), enabled = true, sport = ActivityTypes.Running, knownRevision?: number | null) {
   TestBed.resetTestingModule();
   vi.useFakeTimers({ toFake: ['Date'] }); vi.setSystemTime(new Date('2026-10-30T07:00Z'));
@@ -33,13 +35,16 @@ function setup(saved = storage(), enabled = true, sport = ActivityTypes.Running,
   const restRevisions = new Map<string, number>([['owner|2026-10-30', 0]]);
   const pro = signal(true), revisions = new Subject<{ uid: string; revision: number | null }>();
   const verifiedRevisions = new Map<string, number | null>();
+
   if (knownRevision !== undefined) verifiedRevisions.set('owner', knownRevision);
   revisions.subscribe(({ uid, revision }) => verifiedRevisions.set(uid, revision));
   const updateUserProperties = vi.fn().mockResolvedValue(undefined), logEvent = vi.fn();
   const logger = { getUser: vi.fn(() => ({ id: 'owner' })), captureMessage: vi.fn() };
+
   const result = (): DailyWorkoutSuggestionStatus => ({ localDate: service.preferences().controls.localDate, state: 'ready', controls,
     result: { requestId: `daily-suggestion:${service.preferences().controls.localDate}`, observedAt: new Date().toISOString(), kind: 'rest',
       rationale: 'An easy day.', draft: null, usedContext: [], missingContext: [], previousLoads: [] } });
+
   const call = vi.fn(async (_name?: string, _request?: { action: string }, _options?: Parameters<AppFunctionsService['call']>[2]) => ({ data: result() }));
   TestBed.configureTestingModule({ providers: [DailyWorkoutSuggestionService,
     { provide: Auth, useValue: auth }, { provide: AppUserService, useValue: { user, updateUserProperties, isProSignal: pro } },
@@ -53,10 +58,12 @@ function setup(saved = storage(), enabled = true, sport = ActivityTypes.Running,
         tap(record => restRevisions.set(uid + '|' + date, record?.revision ?? 0))) } },
   ] });
   const service = TestBed.inject(DailyWorkoutSuggestionService);
+
   return { service, auth, user, pro, revisions, call, updateUserProperties, logEvent, saved, result, restDay$, restChanges, restRevisions, logger,
     setRest: (record: TrainingRestDayV1) => { restRevisions.set('owner|' + record.localDate, record.revision);
       restChanges.next({ uid: 'owner', localDate: record.localDate, revision: record.revision }); restDay$.next(record); } };
 }
+
 afterEach(() => vi.useRealTimers());
 
 describe('DailyWorkoutSuggestionService daily browser cache', () => {
@@ -142,9 +149,12 @@ describe('DailyWorkoutSuggestionService daily browser cache', () => {
     const previous = result(); service.remember('owner', previous);
     let resolve!: (value: { data: DailyWorkoutSuggestionStatus }) => void;
     call.mockImplementationOnce(() => new Promise(done => { resolve = done; }));
+
     const pending = service.regenerate('owner', previous.result!.requestId,
       { requestId: 'new-generation', controls: previous.controls! }, () => true);
+
     const rejected = expect(pending).rejects.toThrow('access changed');
+
     if (change === 'coverage') revisions.next({ uid: 'owner', revision: 2 });
     const latest: DailyWorkoutSuggestionStatus = { localDate: previous.localDate, state: change === 'coverage' ? 'planned' : 'dismissed' };
     service.remember('owner', latest);
@@ -157,8 +167,10 @@ describe('DailyWorkoutSuggestionService daily browser cache', () => {
     const previous = result(); service.remember('owner', previous);
     let resolve!: (value: { data: DailyWorkoutSuggestionStatus }) => void;
     call.mockImplementationOnce(() => new Promise(done => { resolve = done; }));
+
     const pending = service.regenerate('owner', previous.result!.requestId,
       { requestId: 'new-generation', controls: previous.controls! }, () => true);
+
     const latest: DailyWorkoutSuggestionStatus = { localDate: previous.localDate, state };
     call.mockResolvedValueOnce({ data: latest });
     await service.request('owner', 'status', () => true, undefined, true);
@@ -174,10 +186,13 @@ describe('DailyWorkoutSuggestionService daily browser cache', () => {
     const next = { ...previous, result: { ...previous.result!, requestId: 'new-generation' } };
     let resolve!: (value: { data: DailyWorkoutSuggestionStatus }) => void;
     call.mockImplementationOnce(() => new Promise(done => { resolve = done; }));
+
     const pending = service.regenerate('owner', previous.result!.requestId,
       { requestId: next.result.requestId, controls: previous.controls! }, () => true);
+
     const latest = { ...previous, result: { ...previous.result!, requestId: source === 'previous' ? previous.result!.requestId
       : source === 'same-request' ? next.result.requestId : 'another-regeneration' } };
+
     call.mockResolvedValueOnce({ data: latest });
     await service.request('owner', 'status', () => true, undefined, true);
     const settled = source === 'another-request' ? expect(pending).rejects.toThrow('access changed') : expect(pending).resolves.toEqual(next);
@@ -187,9 +202,11 @@ describe('DailyWorkoutSuggestionService daily browser cache', () => {
   });
   it('retains versioned event guidance across recreation without another generation ', async () => {
     const { service, call, saved, result } = setup();
+
     const ready = { ...result(), result: { version: 1 as const, kind: 'event-advice' as const, requestId: 'daily-suggestion:2026-10-30',
       observedAt: new Date().toISOString(), rationale: 'Follow your event routine.', events: [{ name: 'Race', localDate: '2026-10-30' }],
       draft: null, previousLoads: [] as [], usedContext: ['Goals'], missingContext: [] } };
+
     call.mockResolvedValue({ data: ready }); await service.request('owner', 'prepare', () => true);
     const recreated = setup(saved);
     expect(recreated.service.cached('owner')?.status.result).toEqual(ready.result);
@@ -241,6 +258,7 @@ describe('DailyWorkoutSuggestionService daily browser cache', () => {
     const pending = service.request('owner', 'status', () => true);
     const rejected = expect(pending).rejects.toThrow('access changed');
     await vi.advanceTimersByTimeAsync(0);
+
     if (change === 'account') auth.currentUser = { uid: 'other' };
     else if (change === 'day') vi.setSystemTime(new Date('2026-10-31T07:00Z'));
     else setRest({ schemaVersion: 1, localDate: '2026-10-30', isRestDay: true, revision: 1 });
@@ -309,6 +327,7 @@ describe('DailyWorkoutSuggestionService daily browser cache', () => {
   it.each(['session', 'date'] as const)('does not report a retired rest-day read as a failure of the new %s', async change => {
     const { service, auth, restDay$, logger } = setup(); TestBed.flushEffects();
     await service.request('owner', 'prepare', () => true);
+
     if (change === 'session') auth.currentUser = { uid: 'owner' };
     else vi.setSystemTime(new Date('2026-10-31T07:00Z'));
     restDay$.error({ code: 'cancelled' });
@@ -349,6 +368,7 @@ describe('DailyWorkoutSuggestionService daily browser cache', () => {
     const pendingRead = new Subject<TrainingRestDayV1 | null>();
     vi.spyOn(TestBed.inject(TrainingPlansService), 'watchCalendarRestDay').mockReturnValue(pendingRead);
     const pending = service.request('owner', 'prepare', () => true);
+
     if (change === 'session') auth.currentUser = { uid: 'owner' };
     else user.update(value => ({ ...value, settings: { appSettings: { dailyWorkoutSuggestion: {
       ...value.settings.appSettings.dailyWorkoutSuggestion, followRoutine: false } } } }));
@@ -513,11 +533,13 @@ describe('DailyWorkoutSuggestionService daily browser cache', () => {
     call.mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }));
     const status = service.request('owner', 'status', () => true);
     const generation = service.request('owner', 'prepare', () => true);
+
     if (change === 'rest') setRest({ schemaVersion: 1, localDate: '2026-10-30', isRestDay: true, revision: 1 });
     else {
       call.mockResolvedValueOnce({ data: { localDate: '2026-10-30', state: 'dismissed' } });
       await service.request('owner', 'dismiss', () => true, '2026-10-30');
     }
+
     finish({ data: { localDate: '2026-10-30', state: 'waiting' } });
     const results = await Promise.allSettled([status, generation]); expect(results.every(result => result.status === 'rejected')).toBe(true);
     expect(call).toHaveBeenCalledTimes(change === 'rest' ? 1 : 2);
@@ -548,8 +570,10 @@ describe('DailyWorkoutSuggestionService daily browser cache', () => {
   it.each([ActivityTypes.Running, ActivityTypes.StrengthTraining])('round-trips the full %s recipe through a reload', async sport => {
     const first = setup(storage(), true, sport);
     const ready = first.result();
+
     const strength: StrengthWorkoutDraftV1 = { version: 1, exercises: [{ id: 'squat', name: 'Goblet squat',
       sets: [{ id: 'set-a', ending: { kind: 'repetitions', repetitions: 8 }, restAfterSeconds: 90, externalLoadKg: 12.5 }] }] };
+
     ready.result = { ...ready.result!, kind: 'workout', draft: { title: 'Canonical recipe', structure: sport === ActivityTypes.StrengthTraining
       ? projectStrengthWorkoutToV1({ ...strength, workoutId: 'draft', revision: 1 }, sport)
       : { version: 1, sport, nodes: [{ kind: 'repeat', id: 'intervals', count: 3, steps: [
@@ -687,10 +711,14 @@ describe('DailyWorkoutSuggestionService daily browser cache', () => {
   });
   it.each(['day', 'preferences', 'account'] as const)('does not reuse another %s scope', async change => {
     const { service, user, auth, call } = setup(); await service.request('owner', 'status', () => true);
+
     if (change === 'day') vi.setSystemTime(new Date('2026-10-31T07:00Z'));
+
     if (change === 'preferences') user.update(value => ({ ...value, settings: { appSettings: { dailyWorkoutSuggestion: {
       ...value.settings.appSettings.dailyWorkoutSuggestion, followRoutine: false } } } }));
+
     if (change === 'account') { auth.currentUser = { uid: 'other' }; user.update(value => ({ ...value, uid: 'other' })); }
+
     const uid = change === 'account' ? 'other' : 'owner';
     expect(service.cached(uid)).toBeNull(); await service.request(uid, 'status', () => true); expect(call).toHaveBeenCalledTimes(2);
   });
@@ -706,6 +734,7 @@ describe('DailyWorkoutSuggestionService daily browser cache', () => {
   it.each(['temporary-service', 'invalid-output', 'unknown', undefined] as const)('restores a terminal failure with %s reason without another API call', async failureReason => {
     const first = setup(), status: DailyWorkoutSuggestionStatus = { localDate: '2026-10-30', state: 'failed',
       ...(failureReason ? { failureReason } : {}) };
+
     first.service.remember('owner', status);
     const next = setup(first.saved);
     expect(next.service.cached('owner')?.status).toEqual(status);
@@ -720,6 +749,7 @@ describe('DailyWorkoutSuggestionService daily browser cache', () => {
   });
   it('continues caching in memory when browser storage is blocked', async () => {
     const saved = storage(); saved.setItem = () => { throw Error('Blocked'); };
+
     const { service, call } = setup(saved); await service.request('owner', 'status', () => true);
     await service.request('owner', 'status', () => true); expect(call).toHaveBeenCalledOnce();
   });
@@ -727,19 +757,27 @@ describe('DailyWorkoutSuggestionService daily browser cache', () => {
     'rejects a restored recipe with inconsistent %s', async change => {
       const sport = change.includes('strength') && !change.startsWith('endurance') ? ActivityTypes.StrengthTraining : ActivityTypes.Running;
       const first = setup(storage(), true, sport), ready = first.result();
+
       const strength: StrengthWorkoutDraftV1 = { version: 1, exercises: [{ id: 'squat', name: 'Squat',
         sets: [{ id: 'set-a', ending: { kind: 'repetitions', repetitions: 8 } }] }] };
+
       ready.result = { ...ready.result!, kind: 'workout', draft: { title: 'Workout', structure: sport === ActivityTypes.StrengthTraining
         ? projectStrengthWorkoutToV1({ ...strength, workoutId: 'draft', revision: 1 }, sport)
         : { version: 1, sport, nodes: [{ kind: 'step', id: 'work', purpose: 'work', ending: { kind: 'time', seconds: 1800 }, targets: [] }] },
         ...(sport === ActivityTypes.StrengthTraining ? { strength } : {}) } };
       first.call.mockResolvedValueOnce({ data: ready }); await first.service.request('owner', 'prepare', () => true);
       const key = [...first.saved.values.keys()][0], saved = JSON.parse(first.saved.getItem(key)!);
+
       if (change === 'date') saved.status.controls.localDate = '2026-10-31';
+
       if (change === 'zone') saved.status.controls.timeZone = 'UTC';
+
       if (change === 'missing-strength') delete saved.status.result.draft.strength;
+
       if (change === 'different-strength') saved.status.result.draft.strength.exercises[0].sets[0].ending.repetitions = 12;
+
       if (change === 'endurance-strength') saved.status.result.draft.strength = strength;
+
       if (change === 'endurance-estimate') saved.status.result.draft.estimatedMinutes = { minimum: 20, maximum: 30 };
       first.saved.setItem(key, JSON.stringify(saved));
       expect(setup(first.saved, true, sport).service.cached('owner')).toBeNull();

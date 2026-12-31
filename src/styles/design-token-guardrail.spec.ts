@@ -18,8 +18,10 @@ const scannedFiles = ['src/styles.scss'];
 
 const SPACE_PX = new Set([2, 4, 8, 12, 16, 20, 24, 32, 48]);
 const RADIUS_PX = new Set([4, 8, 12, 16, 999]);
+
 const SPACING_PROPERTY =
   /^(?:gap|row-gap|column-gap|padding(?:-(?:top|right|bottom|left|inline|block)(?:-(?:start|end))?)?|margin(?:-(?:top|right|bottom|left|inline|block)(?:-(?:start|end))?)?)$/;
+
 const RADIUS_PROPERTY = /^border(?:-(?:top|bottom|start|end)-(?:left|right|start|end))?-radius$/;
 const DECLARATION = /(?<![-\w$])([a-z-]+)\s*:\s*([^;{}]+)(?=[;}\n])/g;
 const PX = /(?<![-\w.$#])(\d+)px\b/g;
@@ -50,8 +52,10 @@ function templateStyleCounts(source: string) {
 function countLiterals(source: string): LiteralCounts {
   const css = stripComments(source);
   let tokens = 0;
+
   for (const [, property, value] of css.matchAll(DECLARATION)) {
     if (value.includes('#{') || value.includes('$') || value.includes('math.')) continue;
+
     if (SPACING_PROPERTY.test(property)) {
       tokens += [...value.matchAll(PX)].filter(([, n]) => SPACE_PX.has(Number(n))).length;
     } else if (RADIUS_PROPERTY.test(property)) {
@@ -61,7 +65,9 @@ function countLiterals(source: string): LiteralCounts {
       tokens += (value.match(/(?<![\w.])(?:0?\.2s|200ms|120ms)(?=\s)/g) ?? []).length;
     }
   }
+
   const colours = (css.match(COLOUR) ?? []).length;
+
   return { tokens, colours };
 }
 
@@ -166,10 +172,13 @@ function unmatchedRegularValues(file: string, source: string): string[] {
 
 function currentCounts(): Record<string, LiteralCounts> {
   const counts: Record<string, LiteralCounts> = {};
+
   for (const file of [...scannedFiles, ...scannedRoots.flatMap(dir => stylesheets(resolve(root, dir)))].sort()) {
     const result = countLiterals(readFileSync(resolve(root, file), 'utf8'));
+
     if (result.tokens || result.colours) counts[file] = result;
   }
+
   return counts;
 }
 
@@ -186,20 +195,26 @@ describe('design token guardrail', () => {
 
   it('never adds hardcoded token values or colours beyond the committed baseline', () => {
     const current = currentCounts();
+
     if (process.env['UPDATE_DESIGN_TOKEN_BASELINE'] === '1') {
       writeFileSync(baselinePath, `${JSON.stringify(current, null, 2)}\n`);
     }
+
     const baseline = JSON.parse(readFileSync(baselinePath, 'utf8')) as Record<string, LiteralCounts>;
     const regressions: string[] = [];
     const improvements: string[] = [];
+
     for (const file of new Set([...Object.keys(current), ...Object.keys(baseline)])) {
       const now = current[file] ?? { tokens: 0, colours: 0 };
       const allowed = baseline[file] ?? { tokens: 0, colours: 0 };
+
       for (const kind of ['tokens', 'colours'] as const) {
         if (now[kind] > allowed[kind]) regressions.push(`${file}: ${now[kind]} ${kind} (baseline ${allowed[kind]})`);
+
         if (now[kind] < allowed[kind]) improvements.push(`${file}: ${now[kind]} ${kind} (baseline ${allowed[kind]})`);
       }
     }
+
     expect(regressions, 'Use the shared tokens (src/styles/_tokens.scss, --mat-sys-*, --qs-*) instead of new literals').toEqual([]);
     expect(improvements, 'Literals were removed: lower the baseline with UPDATE_DESIGN_TOKEN_BASELINE=1').toEqual([]);
   });

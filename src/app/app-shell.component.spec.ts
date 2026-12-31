@@ -38,6 +38,7 @@ import { NoopAnimationsModule } from '@angular/platform-browser/animations';
 import { CUSTOM_ELEMENTS_SCHEMA } from '@angular/core';
 import { RouterTestingModule } from '@angular/router/testing';
 import { AppThemes } from '@sports-alliance/sports-lib';
+import { optionalTestElement } from './test-support/dom-elements';
 
 const { WhatsNewDialogStub } = vi.hoisted(() => ({
     WhatsNewDialogStub: class WhatsNewDialogStub {},
@@ -69,7 +70,7 @@ describe('AppShellComponent', () => {
 
     const syncRoute = (url: string) => {
         mockRouter.url = url;
-        (component as any).syncCurrentRouteState();
+        component['syncCurrentRouteState']();
     };
 
     const mockAppAuthService = {
@@ -85,7 +86,7 @@ describe('AppShellComponent', () => {
         createUrlTree: vi.fn(),
         serializeUrl: vi.fn(),
         routerState,
-        lastSuccessfulNavigation: {} as object | null,
+        lastSuccessfulNavigation: {},
         url: '/'
     };
 
@@ -120,15 +121,18 @@ describe('AppShellComponent', () => {
     const mockAnalyticsService = {
         setAnalyticsCollectionEnabled: vi.fn()
     };
+
     const mockThemeService = {
         getAppTheme: vi.fn().mockReturnValue(of(AppThemes.Normal)),
         applyBodyTheme: vi.fn(),
         setAppTheme: vi.fn(),
         themeChange$: new Subject()
     };
+
     const mockHapticsService = {
         selection: vi.fn()
     };
+
     const mockLocaleService = {
         reconcileAccountPreference: vi.fn()
     };
@@ -144,10 +148,12 @@ describe('AppShellComponent', () => {
         let resumeIdle: () => void;
         vi.stubGlobal('requestIdleCallback', (callback: () => void) => {
             resumeIdle = callback;
+
             return 1;
         });
         vi.stubGlobal('cancelIdleCallback', vi.fn());
         TestBed.configureTestingModule({ deferBlockBehavior: DeferBlockBehavior.Playthrough });
+
         return () => resumeIdle();
     };
 
@@ -238,6 +244,7 @@ describe('AppShellComponent', () => {
         const escape = vi.fn();
         document.body.append(overlay);
         document.body.addEventListener('keydown', escape);
+
         try {
             const shell = TestBed.createComponent(AppShellComponent);
             shell.detectChanges();
@@ -257,6 +264,7 @@ describe('AppShellComponent', () => {
     it('consumes Android Back for an open drawer and lets Android handle the next Back', () => {
         const platform = vi.spyOn(androidWebView, 'isAndroidWebView').mockReturnValue(true);
         mockAppSideNavService.closeIfOpen.mockReturnValueOnce(true).mockReturnValueOnce(false);
+
         try {
             const shell = TestBed.createComponent(AppShellComponent);
             shell.detectChanges();
@@ -285,6 +293,7 @@ describe('AppShellComponent', () => {
         mockAppAuthService.user$ = authUser.asObservable();
         const pendingFixture = TestBed.createComponent(AppShellComponent);
         pendingFixture.detectChanges();
+
         return { pendingFixture, pendingComponent: pendingFixture.componentInstance, authUser };
     };
 
@@ -292,6 +301,7 @@ describe('AppShellComponent', () => {
         vi.useFakeTimers();
         const report = vi.spyOn(TestBed.inject(LoggerService), 'captureMessage').mockImplementation(() => {});
         const { pendingFixture, pendingComponent } = createPendingStartup();
+
         try {
             await vi.advanceTimersByTimeAsync(14_999);
             expect(pendingComponent.startupStalled()).toBe(false);
@@ -315,6 +325,7 @@ describe('AppShellComponent', () => {
         mockRouter.lastSuccessfulNavigation = null;
         const { pendingFixture, pendingComponent, authUser } = createPendingStartup();
         const startupScreen = () => pendingFixture.nativeElement.querySelector('.qs-app-boot-screen');
+
         try {
             const initialScreen = startupScreen();
             expect(initialScreen.querySelector('.qs-app-boot-mark').getAttribute('aria-hidden')).toBe('true');
@@ -343,6 +354,7 @@ describe('AppShellComponent', () => {
         document.body.append(screen);
         mockRouter.lastSuccessfulNavigation = null;
         const { pendingFixture, pendingComponent, authUser } = createPendingStartup();
+
         try {
             authUser.next({ uid: 'u1' });
             mockRouter.events.next(new NavigationEnd(1, '/user/u1/event/item', '/user/u1/event/item'));
@@ -369,6 +381,7 @@ describe('AppShellComponent', () => {
         const fallback = vi.spyOn(shell, 'fallbackFromWorkspaceRestore').mockReturnValueOnce(true);
         mockRouter.lastSuccessfulNavigation = null;
         const { pendingFixture, pendingComponent, authUser } = createPendingStartup();
+
         try {
             authUser.next({ uid: 'u1' });
             mockRouter.events.next(new NavigationEnd(1, '/user/u1/event/item', '/user/u1/event/item'));
@@ -386,6 +399,7 @@ describe('AppShellComponent', () => {
         vi.useFakeTimers();
         mockRouter.lastSuccessfulNavigation = null;
         const { pendingFixture, authUser } = createPendingStartup();
+
         try {
             await vi.advanceTimersByTimeAsync(300);
             pendingFixture.detectChanges();
@@ -404,6 +418,7 @@ describe('AppShellComponent', () => {
         vi.spyOn(TestBed.inject(AppWindowService), 'windowRef', 'get').mockReturnValue({ location } as unknown as Window);
         mockRouter.lastSuccessfulNavigation = null;
         const { pendingFixture, pendingComponent, authUser } = createPendingStartup();
+
         try {
             authUser.next(null);
             mockRouter.events.next(new NavigationError(1, '/dashboard', new Error('Chunk failed')));
@@ -429,6 +444,7 @@ describe('AppShellComponent', () => {
         document.body.append(screen);
         mockRouter.lastSuccessfulNavigation = null;
         const { pendingFixture, pendingComponent, authUser } = createPendingStartup();
+
         try {
             authUser.next(null);
             mockRouter.events.next(new NavigationError(1, '/dashboard', new Error('Chunk failed')));
@@ -459,6 +475,7 @@ describe('AppShellComponent', () => {
         vi.useFakeTimers();
         const report = vi.spyOn(TestBed.inject(LoggerService), 'captureMessage').mockImplementation(() => {});
         const { pendingFixture, pendingComponent, authUser } = createPendingStartup();
+
         try {
             await vi.advanceTimersByTimeAsync(timing === 'before' ? 14_999 : 15_000);
             authUser.next(null);
@@ -474,12 +491,15 @@ describe('AppShellComponent', () => {
     it('attaches the pending startup stage and document types to a stalled-shell report', async () => {
         vi.useFakeTimers();
         const report = vi.spyOn(TestBed.inject(LoggerService), 'captureMessage').mockImplementation(() => {});
+
         const diagnostic = { elapsedMs: 15_000, activeStages: ['profile-listener'] as const,
             activeStageElapsedMs: { 'profile-listener': 10_000 }, completedStageMs: { 'auth-token': 200 },
             pendingProfileDocuments: ['settings'] as const, lastFailedStage: null };
+
         vi.spyOn(TestBed.inject(AppUserService), 'getStartupDiagnostics').mockReturnValue({ ...diagnostic,
             activeStages: [...diagnostic.activeStages], pendingProfileDocuments: [...diagnostic.pendingProfileDocuments] });
         const { pendingFixture } = createPendingStartup();
+
         try {
             await vi.advanceTimersByTimeAsync(15_000);
             expect(report).toHaveBeenCalledWith('App startup stalled', expect.objectContaining({
@@ -493,6 +513,7 @@ describe('AppShellComponent', () => {
         vi.useFakeTimers();
         vi.spyOn(TestBed.inject(LoggerService), 'captureMessage').mockImplementation(() => {});
         const { pendingFixture, pendingComponent, authUser } = createPendingStartup();
+
         try {
             await vi.advanceTimersByTimeAsync(15_000);
             authUser.next({ uid: 'u1', acceptedPrivacyPolicy: true, acceptedDataPolicy: true,
@@ -511,6 +532,7 @@ describe('AppShellComponent', () => {
         mockAppAuthService.user$ = new Subject<{ uid: string } | null>().asObservable();
         const publicFixture = TestBed.createComponent(AppShellComponent);
         publicFixture.detectChanges();
+
         try {
             await vi.advanceTimersByTimeAsync(30_000);
             expect(publicFixture.componentInstance.startupStalled()).toBe(false);
@@ -623,6 +645,7 @@ describe('AppShellComponent', () => {
     it.each(['error', 'complete'])('shows startup recovery when the user stream ends with %s before emitting', end => {
         const report = vi.spyOn(TestBed.inject(LoggerService), 'captureMessage').mockImplementation(() => {});
         const { pendingFixture, pendingComponent, authUser } = createPendingStartup();
+
         try {
             if (end === 'error') authUser.error(new Error('stream failed'));
             else authUser.complete();
@@ -637,6 +660,7 @@ describe('AppShellComponent', () => {
         const report = vi.spyOn(TestBed.inject(LoggerService), 'captureMessage').mockImplementation(() => {});
         const { pendingFixture } = createPendingStartup();
         pendingFixture.destroy();
+
         try {
             await vi.advanceTimersByTimeAsync(120_000);
             expect(report).not.toHaveBeenCalled();
@@ -651,6 +675,7 @@ describe('AppShellComponent', () => {
         vi.spyOn(TestBed.inject(AppWindowService), 'windowRef', 'get').mockReturnValue({
             location: { href: window.location.href, reload }
         } as unknown as Window);
+
         try {
             await vi.advanceTimersByTimeAsync(15_000);
             pendingFixture.detectChanges();
@@ -748,7 +773,7 @@ describe('AppShellComponent', () => {
         const compareComponent = compareFixture.componentInstance;
         mockRouter.url = '/features/fit-gpx-tcx-file-analyzer';
 
-        (compareComponent as any).syncCurrentRouteState();
+        compareComponent['syncCurrentRouteState']();
 
         expect(compareComponent.renderPublicShellWhileAuthPending).toBe(false);
 
@@ -843,8 +868,8 @@ describe('AppShellComponent', () => {
         fixture.detectChanges();
 
         const expectedTopOffsetPx = `${component.bannerHeight + APP_SHELL_HEADER_HEIGHT_PX}px`;
-        const wrapper = fixture.nativeElement.querySelector('.app-layout-wrapper') as HTMLElement | null;
-        const scrollContent = fixture.nativeElement.querySelector('.app-shell-scroll-content') as HTMLElement | null;
+        const wrapper = optionalTestElement(fixture.nativeElement.querySelector('.app-layout-wrapper'), HTMLElement);
+        const scrollContent = optionalTestElement(fixture.nativeElement.querySelector('.app-shell-scroll-content'), HTMLElement);
         expect(wrapper).toBeTruthy();
         expect(scrollContent).toBeTruthy();
         expect(component.layoutTopOffsetPx).toBe(component.bannerHeight + APP_SHELL_HEADER_HEIGHT_PX);
@@ -863,8 +888,8 @@ describe('AppShellComponent', () => {
         component.onBannerHeightChanged(36);
         fixture.detectChanges();
 
-        const wrapper = fixture.nativeElement.querySelector('.app-layout-wrapper') as HTMLElement | null;
-        const scrollContent = fixture.nativeElement.querySelector('.app-shell-scroll-content') as HTMLElement | null;
+        const wrapper = optionalTestElement(fixture.nativeElement.querySelector('.app-layout-wrapper'), HTMLElement);
+        const scrollContent = optionalTestElement(fixture.nativeElement.querySelector('.app-shell-scroll-content'), HTMLElement);
         expect(wrapper).toBeTruthy();
         expect(scrollContent).toBeTruthy();
         expect(wrapper?.style.getPropertyValue('--qs-layout-top-offset')).toBe('0px');
@@ -879,9 +904,9 @@ describe('AppShellComponent', () => {
         component.onboardingCompleted = true;
         component.bannerHeight = 24;
         component.headerHidden = false;
-        (component as any).lastShellScrollTop = 0;
+        component['lastShellScrollTop'] = 0;
 
-        (component as any).updateHeaderVisibilityFromScroll(90);
+        component['updateHeaderVisibilityFromScroll'](90);
 
         expect(component.headerHidden).toBe(true);
         expect(component.layoutTopOffsetPx).toBe(24 + APP_SHELL_HEADER_HEIGHT_PX);
@@ -893,9 +918,9 @@ describe('AppShellComponent', () => {
         renderShellFixture();
         component.onboardingCompleted = true;
         component.headerHidden = true;
-        (component as any).lastShellScrollTop = 90;
+        component['lastShellScrollTop'] = 90;
 
-        (component as any).updateHeaderVisibilityFromScroll(24);
+        component['updateHeaderVisibilityFromScroll'](24);
 
         expect(component.headerHidden).toBe(false);
         expect(component.layoutTopOffsetPx).toBe(APP_SHELL_HEADER_HEIGHT_PX);
@@ -923,13 +948,13 @@ describe('AppShellComponent', () => {
         renderShellFixture();
         component.onboardingCompleted = true;
         component.headerHidden = false;
-        (component as any).lastShellScrollTop = 60;
-        (component as any).headerVisibilityAnchorScrollTop = 60;
+        component['lastShellScrollTop'] = 60;
+        component['headerVisibilityAnchorScrollTop'] = 60;
 
-        (component as any).updateHeaderVisibilityFromScroll(61);
+        component['updateHeaderVisibilityFromScroll'](61);
         expect(component.headerHidden).toBe(false);
 
-        (component as any).updateHeaderVisibilityFromScroll(85);
+        component['updateHeaderVisibilityFromScroll'](85);
         expect(component.headerHidden).toBe(true);
     });
 
@@ -937,13 +962,13 @@ describe('AppShellComponent', () => {
         renderShellFixture();
         component.onboardingCompleted = true;
         component.headerHidden = true;
-        (component as any).lastShellScrollTop = 120;
-        (component as any).headerVisibilityAnchorScrollTop = 120;
+        component['lastShellScrollTop'] = 120;
+        component['headerVisibilityAnchorScrollTop'] = 120;
 
-        (component as any).updateHeaderVisibilityFromScroll(119);
+        component['updateHeaderVisibilityFromScroll'](119);
         expect(component.headerHidden).toBe(true);
 
-        (component as any).updateHeaderVisibilityFromScroll(95);
+        component['updateHeaderVisibilityFromScroll'](95);
         expect(component.headerHidden).toBe(false);
     });
 
@@ -951,10 +976,10 @@ describe('AppShellComponent', () => {
         renderShellFixture();
         component.onboardingCompleted = true;
         component.headerHidden = false;
-        (component as any).lastShellScrollTop = 0;
+        component['lastShellScrollTop'] = 0;
         fixture.detectChanges();
 
-        const shellScroller = fixture.nativeElement.querySelector('.app-sidenav-container .mat-drawer-content') as HTMLElement | null;
+        const shellScroller = optionalTestElement(fixture.nativeElement.querySelector('.app-sidenav-container .mat-drawer-content'), HTMLElement);
         expect(shellScroller).toBeTruthy();
 
         const nestedPanel = document.createElement('div');
@@ -973,8 +998,8 @@ describe('AppShellComponent', () => {
 
         component.onboardingCompleted = true;
         component.headerHidden = false;
-        (component as any).lastShellScrollTop = 0;
-        (component as any).currentSidenavContainer = null;
+        component['lastShellScrollTop'] = 0;
+        component['currentSidenavContainer'] = null;
 
         Object.defineProperty(window, 'scrollY', {
             configurable: true,
@@ -1002,11 +1027,12 @@ describe('AppShellComponent', () => {
             onboardingCompleted: true
         };
         component.headerHidden = true;
-        (component as any).lastShellScrollTop = 120;
+        component['lastShellScrollTop'] = 120;
         fixture.detectChanges();
 
-        const shellScroller = fixture.nativeElement.querySelector('.app-sidenav-container .mat-drawer-content') as HTMLElement | null;
+        const shellScroller = optionalTestElement(fixture.nativeElement.querySelector('.app-sidenav-container .mat-drawer-content'), HTMLElement);
         expect(shellScroller).toBeTruthy();
+
         if (shellScroller) {
             shellScroller.scrollTop = 120;
         }
@@ -1382,7 +1408,7 @@ describe('AppShellComponent', () => {
         mockRemoteConfigService.maintenanceMode.set(false);
         fixture.detectChanges();
 
-        const sidenavContent = fixture.nativeElement.querySelector('mat-sidenav-content') as HTMLElement | null;
+        const sidenavContent = optionalTestElement(fixture.nativeElement.querySelector('mat-sidenav-content'), HTMLElement);
         const banner = sidenavContent?.querySelector('app-impersonation-banner');
         expect(banner).toBeTruthy();
     });
@@ -1426,7 +1452,7 @@ describe('AppShellComponent', () => {
     it('should open whats new dialog with expected config', async () => {
         renderShellFixture();
         const dialog = TestBed.inject(MatDialog) as any;
-        const whatsNewService = TestBed.inject(AppWhatsNewService) as any;
+        const whatsNewService = TestBed.inject(AppWhatsNewService);
         await component.openWhatsNew();
         const [, config] = dialog.open.mock.calls.at(-1);
 
@@ -1560,7 +1586,8 @@ describe('AppShellComponent', () => {
         fixture.detectChanges();
         component.headerHidden = true;
 
-        const shellScroller = fixture.nativeElement.querySelector('.mat-drawer-content') as HTMLElement | null;
+        const shellScroller = optionalTestElement(fixture.nativeElement.querySelector('.mat-drawer-content'), HTMLElement);
+
         if (shellScroller) {
             shellScroller.scrollTop = 120;
             shellScroller.scrollLeft = 20;
@@ -1574,6 +1601,7 @@ describe('AppShellComponent', () => {
             expect(shellScroller.scrollTop).toBe(0);
             expect(shellScroller.scrollLeft).toBe(0);
         }
+
         expect(component.headerHidden).toBe(false);
         expect(scrollSpy).not.toHaveBeenCalled();
     });
@@ -1617,7 +1645,7 @@ describe('AppShellComponent', () => {
         };
         mockRouter.url = '/dashboard';
 
-        (component as any).updateOnboardingState();
+        component['updateOnboardingState']();
 
         expect(appUserService.updateUserProperties).toHaveBeenCalledWith(
             component['currentUser'],
@@ -1641,7 +1669,7 @@ describe('AppShellComponent', () => {
         };
         mockRouter.url = '/dashboard';
 
-        (component as any).updateOnboardingState();
+        component['updateOnboardingState']();
 
         expect(appUserService.updateUserProperties).toHaveBeenCalledWith(
             component['currentUser'],
@@ -1666,7 +1694,7 @@ describe('AppShellComponent', () => {
         };
         mockRouter.url = '/dashboard';
 
-        (component as any).updateOnboardingState();
+        component['updateOnboardingState']();
 
         expect(component.onboardingCompleted).toBe(true);
         expect(appUserService.updateUserProperties).not.toHaveBeenCalled();

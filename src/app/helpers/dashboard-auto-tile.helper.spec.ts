@@ -63,7 +63,7 @@ function makePowerCurveTile(overrides: Record<string, unknown> = {}): any {
     type: TileTypes.Chart,
     order: 0,
     size: { columns: 1, rows: 1 },
-    chartType: DASHBOARD_POWER_CURVE_CHART_TYPE as unknown as ChartTypes,
+    chartType: DASHBOARD_POWER_CURVE_CHART_TYPE,
     dataType: DASHBOARD_FORM_TRAINING_STRESS_SCORE_TYPE,
     dataValueType: ChartDataValueTypes.Total,
     dataCategoryType: ChartDataCategoryTypes.DateType,

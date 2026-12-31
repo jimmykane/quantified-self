@@ -8,6 +8,7 @@ type FullscreenCapableDocument = Document & {
 
 function resolveTooltipHostParent(chartContainer: HTMLElement, doc: FullscreenCapableDocument): Element {
   const fullscreenElement = doc.fullscreenElement ?? doc.webkitFullscreenElement ?? null;
+
   if (fullscreenElement?.contains(chartContainer)) {
     return fullscreenElement;
   }
@@ -16,13 +17,15 @@ function resolveTooltipHostParent(chartContainer: HTMLElement, doc: FullscreenCa
 }
 
 export function getOrCreateEChartsTooltipHost(chartContainer: HTMLElement): HTMLElement {
-  const doc = (chartContainer?.ownerDocument ?? document) as FullscreenCapableDocument;
+  const doc: FullscreenCapableDocument = (chartContainer?.ownerDocument ?? document);
   const hostParent = resolveTooltipHostParent(chartContainer, doc);
   const existingHost = doc.getElementById(ECHARTS_TOOLTIP_HOST_ID);
+
   if (existingHost) {
     if (existingHost.parentElement !== hostParent) {
       hostParent.appendChild(existingHost);
     }
+
     return existingHost;
   }
 
@@ -37,5 +40,6 @@ export function getOrCreateEChartsTooltipHost(chartContainer: HTMLElement): HTML
   host.style.pointerEvents = 'none';
   host.style.zIndex = ECHARTS_TOOLTIP_HOST_Z_INDEX;
   hostParent.appendChild(host);
+
   return host;
 }

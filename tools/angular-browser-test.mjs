@@ -14,6 +14,7 @@ const root = fileURLToPath(new URL('../', import.meta.url));
 const LOOPBACK = '127.0.0.1';
 const CHROME_STARTUP_TIMEOUT_MS = 30_000;
 const CHROME_STDERR_TAIL_LENGTH = 4096;
+
 const CONTENT_TYPES = {
   '.html': 'text/html; charset=utf-8',
   '.js': 'text/javascript',
@@ -29,20 +30,25 @@ const CONTENT_TYPES = {
 export async function waitFor(check, description, timeout = 10000, signal) {
   const deadline = Date.now() + timeout;
   let cause;
+
   while (Date.now() < deadline) {
     try {
       const result = await check();
+
       if (result) return result;
     } catch (error) {
       cause = error;
     }
+
     await delay(50, undefined, { signal });
   }
+
   throw new Error(`Timed out waiting for ${description}`, { cause });
 }
 
 async function findChrome() {
   const names = ['google-chrome', 'google-chrome-stable', 'chromium', 'chromium-browser'];
+
   const candidates = process.env.CHROME_BIN
     ? [process.env.CHROME_BIN]
     : [
@@ -53,8 +59,10 @@ async function findChrome() {
 
   for (const candidate of candidates) {
     const executable = resolve(candidate);
+
     try {
       await access(executable, constants.X_OK);
+
       return executable;
     } catch (error) {
       if (process.env.CHROME_BIN) {
@@ -62,6 +70,7 @@ async function findChrome() {
       }
     }
   }
+
   throw new Error('Chrome or Chromium is required. Set CHROME_BIN to the browser executable.');
 }
 
@@ -71,18 +80,22 @@ export function serveBrowserBuild(directory, { appOrigins, spaRoutes = false } =
       + "; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:;"
       + " worker-src 'self' blob:; base-uri 'self'; form-action 'self'"
     : "connect-src 'self'";
+
   return createServer(async (request, response) => {
     try {
       const pathname = decodeURIComponent(new URL(request.url, `http://${LOOPBACK}`).pathname);
       const file = resolve(directory, pathname === '/' ? 'index.html' : `.${pathname}`);
       const name = relative(directory, file);
+
       if (!name || name === '..' || name.startsWith(`..${sep}`) || isAbsolute(name)) {
         response.writeHead(404).end();
+
         return;
       }
 
       let document = file;
       let content;
+
       try {
         content = await readFile(file);
       } catch (error) {
@@ -91,6 +104,7 @@ export function serveBrowserBuild(directory, { appOrigins, spaRoutes = false } =
         document = join(directory, 'index.html');
         content = await readFile(document);
       }
+
       response.writeHead(200, {
         'Content-Type': CONTENT_TYPES[extname(document)] ?? 'application/octet-stream',
         'Content-Security-Policy': policy,
@@ -109,15 +123,19 @@ async function connectToPage(debuggerUrl) {
 
   socket.addEventListener('message', ({ data }) => {
     const { id, result, error, method, params } = JSON.parse(data);
+
     if (pending.has(id)) {
       const { resolve: receive, reject } = pending.get(id);
       pending.delete(id);
+
       if (error) reject(new Error(error.message));
       else receive(result);
     }
+
     if (method === 'Runtime.exceptionThrown') {
       errors.push({ source: 'exception', message: params.exceptionDetails.exception?.description ?? params.exceptionDetails.text });
     }
+
     if (method === 'Runtime.consoleAPICalled' && params.type === 'error') {
       errors.push({ source: 'console', message: params.args.map(value => value.value ?? value.description).join(' ') });
     }
@@ -147,9 +165,11 @@ async function connectToPage(debuggerUrl) {
 
   async function send(method, params = {}) {
     const id = ++sequence;
+
     const timeout = setTimeout(() => {
       pending.get(id)?.reject(new Error(`Chrome DevTools timed out: ${method}`));
     }, 10000);
+
     try {
       return await new Promise((receive, reject) => {
         pending.set(id, { resolve: receive, reject });
@@ -163,9 +183,11 @@ async function connectToPage(debuggerUrl) {
 
   async function evaluate(expression) {
     const result = await send('Runtime.evaluate', { expression, returnByValue: true, awaitPromise: true });
+
     if (result.exceptionDetails) {
       throw new Error(result.exceptionDetails.exception?.description ?? result.exceptionDetails.text);
     }
+
     return result.result.value;
   }
 
@@ -174,6 +196,7 @@ async function connectToPage(debuggerUrl) {
 
 async function waitForChromeExit(stopped, timeout) {
   let timer;
+
   try {
     return await Promise.race([
       stopped.then(() => true, () => true),
@@ -193,11 +216,13 @@ export async function cleanupChrome({ browser, stopped, page, server, profile },
       // Browser.close can disconnect DevTools before its response arrives.
       if (page) void page.send('Browser.close').catch(() => {});
       let exited = page && await waitForChromeExit(stopped, shutdownTimeout);
+
       for (const signal of ['SIGTERM', 'SIGKILL']) {
         if (exited) break;
         browser.kill(signal);
         exited = await waitForChromeExit(stopped, shutdownTimeout);
       }
+
       if (!exited) throw new Error('Chrome did not exit; its temporary profile was retained');
     }
   } finally {
@@ -205,6 +230,7 @@ export async function cleanupChrome({ browser, stopped, page, server, profile },
     server.close();
     server.closeAllConnections();
   }
+
   // Chrome's helper processes can finish writing after the main process exits.
   // Retry transient ENOTEMPTY/EBUSY errors, but still fail on exhausted retries.
   await remove(profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
@@ -213,9 +239,11 @@ export async function cleanupChrome({ browser, stopped, page, server, profile },
 export async function waitForChromePort(browser, stopped, profile) {
   const startup = new AbortController();
   let stderr = '';
+
   function collectStderr(chunk) {
     stderr = (stderr + chunk).slice(-CHROME_STDERR_TAIL_LENGTH);
   }
+
   browser.stderr.setEncoding('utf8');
   browser.stderr.on('data', collectStderr);
 
@@ -227,6 +255,7 @@ export async function waitForChromePort(browser, stopped, profile) {
     ]);
   } catch (error) {
     const diagnostic = stderr.trim();
+
     if (!diagnostic) throw error;
     throw new Error(`${error.message}\nChrome stderr (tail):\n${diagnostic}`, { cause: error });
   } finally {
@@ -236,7 +265,7 @@ export async function waitForChromePort(browser, stopped, profile) {
   }
 }
 
-export function chromeLaunchArguments(profile) {
+export function chromeLaunchArguments(profile, { softwareWebGL = false } = {}) {
   return [
     '--headless=new',
     '--remote-debugging-port=0',
@@ -246,19 +275,22 @@ export function chromeLaunchArguments(profile) {
     '--disable-background-networking',
     '--no-first-run',
     '--no-default-browser-check',
+    ...(softwareWebGL ? ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] : []),
     'about:blank',
   ];
 }
 
-async function withChrome(executable, directory, profile, verify, { appOrigins, signal, spaRoutes } = {}) {
+async function withChrome(executable, directory, profile, verify, { appOrigins, signal, spaRoutes, softwareWebGL } = {}) {
   const server = serveBrowserBuild(directory, { appOrigins, spaRoutes });
   let browser;
   let page;
   let stopped;
+
   const interrupt = () => {
     page?.close();
     browser?.kill('SIGTERM');
   };
+
   try {
     signal?.throwIfAborted();
     signal?.addEventListener('abort', interrupt, { once: true });
@@ -268,15 +300,18 @@ async function withChrome(executable, directory, profile, verify, { appOrigins, 
     const host = appOrigins ? 'localhost' : LOOPBACK;
     const url = `http://${host}:${server.address().port}/`;
 
-    browser = spawn(executable, chromeLaunchArguments(profile), { stdio: ['ignore', 'ignore', 'pipe'] });
+    browser = spawn(executable, chromeLaunchArguments(profile, { softwareWebGL }), { stdio: ['ignore', 'ignore', 'pipe'] });
     stopped = once(browser, 'exit').catch(error => { throw new Error('Could not launch Chrome', { cause: error }); });
 
     const port = await waitForChromePort(browser, stopped, profile);
     const devtools = `http://${LOOPBACK}:${port}/json`;
+
     const loadDevTools = async path => {
       const response = await fetch(`${devtools}/${path}`, { signal: AbortSignal.timeout(3000) });
+
       return response.json();
     };
+
     const target = await waitFor(async () => (await loadDevTools('list')).find(tab => tab.type === 'page'), 'a Chrome page');
     page = await connectToPage(target.webSocketDebuggerUrl);
     await page.send('Runtime.enable');
@@ -295,7 +330,7 @@ export async function withBuiltAngularApp(directory, appOrigins, verify, signal)
   await withChrome(executable, directory, profile, verify, { appOrigins, signal });
 }
 
-export async function withAngularBrowser(entry, selector, verify, { spaRoutes = false } = {}) {
+export async function withAngularBrowser(entry, selector, verify, { spaRoutes = false, softwareWebGL = false } = {}) {
   const executable = await findChrome();
   // Angular resolves the entry, index and tsconfig from its workspace.
   await mkdir(join(root, 'tmp'), { recursive: true });
@@ -303,6 +338,7 @@ export async function withAngularBrowser(entry, selector, verify, { spaRoutes = 
   const index = join(work, 'index.html');
   const tsconfig = join(work, 'tsconfig.json');
   const build = join(work, 'site');
+
   try {
     await Promise.all([
       writeFile(index, `<!doctype html><html lang="en"><head><meta charset="utf-8">
@@ -331,8 +367,9 @@ export async function withAngularBrowser(entry, selector, verify, { spaRoutes = 
     const profile = await mkdtemp(join(tmpdir(), 'qs-browser-profile-'));
     await withChrome(executable, join(build, 'browser'), profile, async page => {
       await verify(page);
+
       if (page.errors.length) throw new Error(page.errors.map(error => error.message).join('\n'));
-    }, { spaRoutes });
+    }, { spaRoutes, softwareWebGL });
   } finally {
     await rm(work, { recursive: true, force: true });
   }

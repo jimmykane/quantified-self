@@ -73,8 +73,11 @@ import { ClassifiedReparseSource, NonActivitySourceAssessment, NonActivitySource
 export const SPORTS_LIB_REPARSE_JOBS_COLLECTION = 'sportsLibReparseJobs';
 export const SPORTS_LIB_REPARSE_STATUS_DOC_ID = 'reparseStatus';
 export const SPORTS_LIB_REPARSE_SKIP_REASON_NO_ORIGINAL_FILES = 'NO_ORIGINAL_FILES';
+
 export { SPORTS_LIB_PRIMARY_BUCKET } from './non-activity-sources';
+
 const MERGE_TYPE_VALUES = new Set(['benchmark', 'multi']);
+
 export {
     SPORTS_LIB_REPARSE_HEAVY_DURATION_THRESHOLD_MS,
     SPORTS_LIB_REPARSE_HEAVY_REASONS,
@@ -123,6 +126,7 @@ function isSportsLibReparseTooHeavyFailureMessage(errorMessage: string): boolean
 
 export function getSportsLibReparseFailureReason(errorMessage: string): SportsLibReparseFailureReason {
     if (errorMessage === ACTIVITY_IDENTITY_CONFLICT_MESSAGE) return SPORTS_LIB_REPARSE_FAILURE_REASONS.IdentityConflict;
+
     return isSportsLibReparseTooHeavyFailureMessage(errorMessage)
         ? SPORTS_LIB_REPARSE_FAILURE_REASONS.TooHeavyForAutoReparse
         : SPORTS_LIB_REPARSE_FAILURE_REASONS.ReparseFailed;
@@ -149,6 +153,7 @@ const REPARSE_TRANSACTION_RETRY_BASE_DELAY_MS = 100;
 
 function getFirestoreErrorCode(error: unknown): unknown {
     const firestoreError = getNestedFirestoreError(error);
+
     return firestoreError && typeof firestoreError === 'object'
         ? (firestoreError as { code?: unknown }).code
         : undefined;
@@ -156,6 +161,7 @@ function getFirestoreErrorCode(error: unknown): unknown {
 
 function getFirestoreErrorDetails(error: unknown): string | undefined {
     const firestoreError = getNestedFirestoreError(error);
+
     return firestoreError && typeof firestoreError === 'object'
         ? `${(firestoreError as { details?: unknown }).details || ''}`.trim() || undefined
         : undefined;
@@ -171,11 +177,13 @@ function getNestedFirestoreError(error: unknown): unknown {
     }
 
     const errorRecord = error as { originalError?: unknown; cause?: unknown };
+
     return errorRecord.originalError ?? errorRecord.cause ?? error;
 }
 
 function getErrorSearchText(error: unknown): string {
     const nestedError = getNestedFirestoreError(error);
+
     return [
         toErrorMessage(error),
         nestedError === error ? undefined : toErrorMessage(nestedError),
@@ -192,6 +200,7 @@ function isRetryableReparseTransactionError(error: unknown): boolean {
 
     const code = getFirestoreErrorCode(error);
     const normalizedCode = typeof code === 'string' ? code.toLowerCase() : code;
+
     if (normalizedCode === 3 || normalizedCode === '3' || normalizedCode === 'invalid_argument') {
         return /invalid transaction/i.test(getErrorSearchText(error));
     }
@@ -337,6 +346,7 @@ export interface ReparseExecutionResult {
 }
 
 type MergeType = 'benchmark' | 'multi';
+
 export type ReparseMode = 'reimport' | 'regenerate';
 
 export interface SportsLibReparseRoutingDecision {
@@ -349,6 +359,7 @@ function toErrorMessage(error: unknown): string {
     if (error instanceof Error) {
         return error.message;
     }
+
     return `${error}`;
 }
 
@@ -432,24 +443,32 @@ function toDateOrUndefined(value: unknown): Date | undefined {
     if (!value) {
         return undefined;
     }
+
     if (value instanceof Date) {
         return value;
     }
+
     if (typeof (value as any).toDate === 'function') {
         return (value as any).toDate();
     }
+
     if (typeof (value as any).toMillis === 'function') {
         return new Date((value as any).toMillis());
     }
+
     if (typeof value === 'object' && value !== null && 'seconds' in (value as any)) {
         const seconds = Number((value as any).seconds);
         const nanos = Number((value as any).nanoseconds || 0);
+
         return new Date((seconds * 1000) + Math.floor(nanos / 1000000));
     }
+
     if (typeof value === 'number' || typeof value === 'string') {
         const date = new Date(value);
+
         return Number.isNaN(date.getTime()) ? undefined : date;
     }
+
     return undefined;
 }
 
@@ -477,6 +496,7 @@ function maybeDecompressOriginalFile(path: string, rawBytes: Buffer): Buffer {
                 `Original file is too large after decompression. Maximum decompressed size is ${MAX_ACTIVITY_DECOMPRESSED_BYTES_LABEL}.`,
             );
         }
+
         throw error;
     }
 }
@@ -491,6 +511,7 @@ export function getSportsLibReparseEventDurationMs(eventData: FirestoreEventJSON
     }
 
     const durationMs = endMs - startMs;
+
     return Number.isFinite(durationMs) && durationMs > 0 ? durationMs : null;
 }
 
@@ -515,6 +536,7 @@ export function resolveSportsLibReparseRoutingDecision(
 ): SportsLibReparseRoutingDecision {
     const eventDurationMs = getSportsLibReparseEventDurationMs(eventData);
     const isHeavy = isSportsLibReparseDurationHeavy(eventDurationMs);
+
     return {
         processingTier: isHeavy
             ? SPORTS_LIB_REPARSE_PROCESSING_TIERS.Heavy
@@ -528,15 +550,19 @@ function normalizeBucketName(bucketName?: string): string | null {
     if (!bucketName) {
         return null;
     }
+
     const normalized = bucketName.trim();
+
     return normalized.length > 0 ? normalized : null;
 }
 
 function pushBucketCandidate(candidates: string[], bucketName?: string | null): void {
     const normalized = normalizeBucketName(bucketName || undefined);
+
     if (!normalized) {
         return;
     }
+
     if (!candidates.includes(normalized)) {
         candidates.push(normalized);
     }
@@ -559,11 +585,14 @@ function resolveBucketCandidates(metadataBucket?: string): string[] {
 
 function isObjectNotFoundError(error: unknown): boolean {
     const code = (error as { code?: unknown })?.code;
+
     if (typeof code === 'number' && code === 404) {
         return true;
     }
+
     if (typeof code === 'string') {
         const normalizedCode = code.toLowerCase();
+
         if (
             normalizedCode === '404'
             || normalizedCode === 'not_found'
@@ -574,6 +603,7 @@ function isObjectNotFoundError(error: unknown): boolean {
     }
 
     const message = ((error as { message?: unknown })?.message || '').toString().toLowerCase();
+
     return message.includes('no such object') || message.includes('not found');
 }
 
@@ -585,6 +615,7 @@ async function downloadSourceBytesWithBucketFallback(sourceFile: SourceFileMeta)
     for (const bucketName of bucketCandidates) {
         try {
             const [rawBytes] = await admin.storage().bucket(bucketName).file(sourceFile.path).download();
+
             if (sourceFile.bucket && bucketName !== sourceFile.bucket) {
                 logger.warn('[sports-lib-reparse] Source file loaded from fallback bucket', {
                     path: sourceFile.path,
@@ -592,6 +623,7 @@ async function downloadSourceBytesWithBucketFallback(sourceFile: SourceFileMeta)
                     resolvedBucket: bucketName,
                 });
             }
+
             return {
                 rawBytes,
                 resolvedBucket: bucketName,
@@ -602,6 +634,7 @@ async function downloadSourceBytesWithBucketFallback(sourceFile: SourceFileMeta)
                 lastNotFoundReason = (error as Error)?.message || `${error}`;
                 continue;
             }
+
             throw error;
         }
     }
@@ -614,12 +647,15 @@ async function downloadSourceBytesWithBucketFallback(sourceFile: SourceFileMeta)
 
 function ensureEventPath(path: string): { uid: string; eventId: string } | null {
     const parts = path.split('/');
+
     if (parts.length !== 4) {
         return null;
     }
+
     if (parts[0] !== 'users' || parts[2] !== 'events') {
         return null;
     }
+
     return { uid: parts[1], eventId: parts[3] };
 }
 
@@ -640,11 +676,13 @@ export function classifySportsLibReparseVersionDisposition(
     runtimeSportsLibVersion: string = SPORTS_LIB_VERSION,
 ): SportsLibReparseVersionDisposition {
     const normalizedTargetVersion = semver.valid(targetSportsLibVersion);
+
     if (!normalizedTargetVersion) {
         throw new Error(`[sports-lib-reparse] Invalid target sports-lib version "${targetSportsLibVersion}"`);
     }
 
     const normalizedRuntimeVersion = semver.valid(runtimeSportsLibVersion);
+
     if (!normalizedRuntimeVersion) {
         throw new Error(`[sports-lib-reparse] Invalid runtime sports-lib version "${runtimeSportsLibVersion}"`);
     }
@@ -663,11 +701,13 @@ export function assertSportsLibRuntimeVersionMatchesTarget(
     runtimeSportsLibVersion: string = SPORTS_LIB_VERSION,
 ): void {
     const normalizedTargetVersion = semver.valid(targetSportsLibVersion);
+
     if (!normalizedTargetVersion) {
         throw new Error(`[sports-lib-reparse] Invalid target sports-lib version "${targetSportsLibVersion}"`);
     }
 
     const normalizedRuntimeVersion = semver.valid(runtimeSportsLibVersion);
+
     if (!normalizedRuntimeVersion) {
         throw new Error(`[sports-lib-reparse] Invalid runtime sports-lib version "${runtimeSportsLibVersion}"`);
     }
@@ -685,9 +725,11 @@ const SPORTS_LIB_VERSION_CODE_FACTOR_MAJOR = 1_000_000;
 
 export function sportsLibVersionToCode(version: string): number {
     const parsedVersion = semver.parse(version);
+
     if (!parsedVersion) {
         throw new Error(`[sports-lib-reparse] Invalid sports-lib version "${version}"`);
     }
+
     if (parsedVersion.major > 999 || parsedVersion.minor > 999 || parsedVersion.patch > 999) {
         throw new Error(`[sports-lib-reparse] sports-lib version "${version}" exceeds encoding bounds`);
     }
@@ -705,10 +747,12 @@ export function parseUIDAllowlist(input?: string | null): Set<string> | null {
     if (!input) {
         return null;
     }
+
     const values = input
         .split(',')
         .map(value => value.trim())
         .filter(Boolean);
+
     return values.length > 0 ? new Set(values) : null;
 }
 
@@ -721,6 +765,7 @@ export async function hasPaidOrGraceAccess(uid: string): Promise<boolean> {
         const userRecord = await admin.auth().getUser(uid);
         const role = userRecord.customClaims?.['stripeRole'] as string | undefined;
         const gracePeriodUntil = userRecord.customClaims?.['gracePeriodUntil'] as number | undefined;
+
         if (role === 'pro' || isGracePeriodActive(gracePeriodUntil)) {
             return true;
         }
@@ -740,8 +785,10 @@ export async function hasPaidOrGraceAccess(uid: string): Promise<boolean> {
     }
 
     const systemDoc = await admin.firestore().doc(`users/${uid}/system/status`).get();
+
     if (hasComplimentaryPro(systemDoc.data())) return true;
     const gracePeriodUntil = systemDoc.data()?.gracePeriodUntil as { toMillis?: () => number } | undefined;
+
     if (gracePeriodUntil && typeof gracePeriodUntil.toMillis === 'function' && gracePeriodUntil.toMillis() > Date.now()) {
         return true;
     }
@@ -795,6 +842,7 @@ async function restoreGoogleExerciseType(uid: string, eventId: string, event: Fi
 
 function assertReparseRuntimeBudget(budget: ReparseRuntimeBudget | undefined, stage: string): void {
     const deadlineMs = budget?.deadlineMs;
+
     if (!deadlineMs || Date.now() < deadlineMs) {
         return;
     }
@@ -822,6 +870,7 @@ export async function parseFromOriginalFilesStrict(
     for (let sourceFileIndex = 0; sourceFileIndex < sourceFiles.length; sourceFileIndex += 1) {
         const sourceFile = sourceFiles[sourceFileIndex];
         const sourceFileStartedAtMs = Date.now();
+
         const sourceFileLogContext = {
             path: sourceFile.path,
             originalFilename: sourceFile.originalFilename || null,
@@ -829,7 +878,9 @@ export async function parseFromOriginalFilesStrict(
             sourceFilesCount: sourceFiles.length,
             runtimeBudgetRemainingMs: getReparseRuntimeBudgetRemainingMs(runtimeBudget),
         };
+
         logReparseStageStarted(uid, eventId, 'source_file', sourceFileStartedAtMs, sourceFileLogContext);
+
         try {
             assertReparseRuntimeBudget(runtimeBudget, `download_source_file:${sourceFile.path}`);
             const downloadStartedAtMs = Date.now();
@@ -842,6 +893,7 @@ export async function parseFromOriginalFilesStrict(
                 usedFallbackBucket: downloadResult.usedFallbackBucket,
                 runtimeBudgetRemainingMs: getReparseRuntimeBudgetRemainingMs(runtimeBudget),
             });
+
             if (downloadResult.resolvedBucket) {
                 resolvedSourceBuckets.push({
                     path: sourceFile.path,
@@ -850,6 +902,7 @@ export async function parseFromOriginalFilesStrict(
                     usedFallbackBucket: downloadResult.usedFallbackBucket,
                 });
             }
+
             const rawBytes = downloadResult.rawBytes;
             const decompressStartedAtMs = Date.now();
             logReparseStageStarted(uid, eventId, 'prepare_source_file', decompressStartedAtMs, {
@@ -874,22 +927,27 @@ export async function parseFromOriginalFilesStrict(
                 preparedBytes: fileBytes.byteLength,
                 runtimeBudgetRemainingMs: getReparseRuntimeBudgetRemainingMs(runtimeBudget),
             });
+
             const inspected: ClassifiedReparseSource = {
                 path: sourceFile.path, bucket: downloadResult.resolvedBucket, referenceBucket: sourceFile.bucket || '', kind: 'activity',
                 sha256: isGzip(sourceFile.path) ? createHash('sha256').update(rawBytes).digest('hex') : sourceContentHash,
                 md5: createHash('md5').update(rawBytes).digest('base64'), generation: '',
             };
+
             inspectedSources.push(inspected);
             let parsedEvent: EventInterface;
+
             try {
                 parsedEvent = await parseOriginalActivityFile(fileBytes, sourceFile);
             } catch (error) {
                 const kind = await classifyRejectedActivitySource(fileBytes, sourceFile.path, error);
+
                 if (!kind) throw error;
                 inspected.kind = kind;
                 logger.info('[sports-lib-reparse] Classified non-activity source.', { uid, eventId, kind, sourceFileIndex });
                 continue;
             }
+
             logReparseStageCompleted(uid, eventId, 'parse_source_file', parseStartedAtMs, {
                 ...sourceFileLogContext,
                 preparedBytes: fileBytes.byteLength,
@@ -927,11 +985,14 @@ export async function parseFromOriginalFilesStrict(
         for (const source of inspectedSources) {
             assertReparseRuntimeBudget(runtimeBudget, 'verify_source_classification');
             const [metadata] = await admin.storage().bucket(source.bucket).file(source.path).getMetadata();
+
             if (!metadata.generation || metadata.md5Hash !== source.md5) {
                 throw new Error('Original source changed while classifying non-activity files; retry reparse.');
             }
+
             source.generation = `${metadata.generation}`;
         }
+
         throw new NonActivitySourcesError({ schemaVersion: 1,
             sourceFingerprint: sourceReferenceFingerprint(sourceFiles), sources: inspectedSources });
     }
@@ -941,26 +1002,32 @@ export async function parseFromOriginalFilesStrict(
     }
 
     const finalEvent = parsedEvents.length > 1 ? EventUtilities.mergeEvents(parsedEvents) : parsedEvents[0];
+
     const combinedSourceContentHash = createHash('sha256')
         .update(sourceContentHashes.slice().sort().join('|'))
         .digest('hex');
+
     // Equal summaries can be legitimate comparisons of two recordings from the same model.
     // Use each original file's provenance only for these collisions; retain existing keys
     // and the combined-source identity scheme for all other activities.
     const equalSummaries = new Map<string, ActivityIdentityLike[]>();
+
     for (const activity of finalEvent.getActivities() as ActivityIdentityLike[]) {
         const fingerprint = getSourceActivityFingerprintDescriptor(activity);
         const key = `${fingerprint.primary}|${fingerprint.secondary}`;
         equalSummaries.set(key, [...(equalSummaries.get(key) || []), activity]);
     }
+
     for (const group of equalSummaries.values()) {
         if (group.length < 2) continue;
         const hashes = group.map(activity => sourceHashByActivity.get(activity));
+
         if (hashes.some(hash => !hash) || new Set(hashes).size !== group.length) continue;
         group.forEach((activity, index) => stampSourceActivityKeysForActivities([activity], hashes[index]!, {
             strictAmbiguity: false,
         }));
     }
+
     stampSourceActivityKeysForActivities(finalEvent.getActivities() as ActivityIdentityLike[], combinedSourceContentHash, {
         strictAmbiguity: false,
     });
@@ -979,10 +1046,12 @@ export function applyAutoHealedSourceBucketMetadata(
     resolvedSourceBuckets: ResolvedSourceBucketInfo[],
 ): { eventData: FirestoreEventJSON | Record<string, unknown>; healedEntries: number } {
     const pathToResolvedBucket = new Map<string, string>();
+
     for (const resolved of resolvedSourceBuckets) {
         if (!resolved.path || !resolved.resolvedBucket) {
             continue;
         }
+
         if (
             resolved.usedFallbackBucket
             || !resolved.metadataBucket
@@ -1001,8 +1070,10 @@ export function applyAutoHealedSourceBucketMetadata(
     let healedEntries = 0;
 
     const originalFile = eventAny['originalFile'] as Record<string, unknown> | undefined;
+
     if (originalFile && typeof originalFile['path'] === 'string') {
         const resolvedBucket = pathToResolvedBucket.get(originalFile['path'] as string);
+
         if (resolvedBucket && originalFile['bucket'] !== resolvedBucket) {
             nextEvent['originalFile'] = {
                 ...originalFile,
@@ -1013,24 +1084,31 @@ export function applyAutoHealedSourceBucketMetadata(
     }
 
     const originalFiles = Array.isArray(eventAny['originalFiles']) ? eventAny['originalFiles'] as Record<string, unknown>[] : null;
+
     if (originalFiles) {
         let changed = false;
+
         const rewrittenOriginalFiles = originalFiles.map((sourceFile) => {
             if (!sourceFile || typeof sourceFile !== 'object') {
                 return sourceFile;
             }
+
             const sourcePath = typeof sourceFile['path'] === 'string' ? sourceFile['path'] as string : '';
             const resolvedBucket = sourcePath ? pathToResolvedBucket.get(sourcePath) : undefined;
+
             if (!resolvedBucket || sourceFile['bucket'] === resolvedBucket) {
                 return sourceFile;
             }
+
             changed = true;
             healedEntries++;
+
             return {
                 ...sourceFile,
                 bucket: resolvedBucket,
             };
         });
+
         if (changed) {
             nextEvent['originalFiles'] = rewrittenOriginalFiles;
         }
@@ -1049,6 +1127,7 @@ export function applyPreservedFields(parsedEvent: EventInterface, existingEventD
     if (Object.prototype.hasOwnProperty.call(existingAny, 'isMerge') && typeof existingAny.isMerge === 'boolean') {
         parsedAny.isMerge = existingAny.isMerge;
     }
+
     if (
         Object.prototype.hasOwnProperty.call(existingAny, 'mergeType')
         && typeof existingAny.mergeType === 'string'
@@ -1056,7 +1135,9 @@ export function applyPreservedFields(parsedEvent: EventInterface, existingEventD
     ) {
         parsedAny.mergeType = existingAny.mergeType;
     }
+
     copyPreservedReparseEventFields(parsedAny, existingAny);
+
     if (Array.isArray(existingAny.tags) || Array.isArray(existingAny.benchmarkReviewTags)) {
         parsedAny.tags = getEventTags(existingAny);
     }
@@ -1079,12 +1160,14 @@ function preserveReparseEventEditsOnRewrite(
     identity: BenchmarkReparseIdentity,
 ): admin.firestore.DocumentData {
     const preservedData = preserveImportedEventEdits(incomingData, existingData);
+
     if (!existingData) {
         return sanitizeEventFirestoreWritePayload(preservedData);
     }
 
     const finalData = { ...preservedData, ...extractPreservedMergeMetadata(existingData) };
     copyPreservedReparseEventFields(finalData, existingData);
+
     return sanitizeEventFirestoreWritePayload(preserveBenchmarkMetadataOnReparse(finalData, existingData, identity));
 }
 
@@ -1096,10 +1179,13 @@ export interface ActivityEditCarryoverResult {
 
 function toTimestampMs(value: unknown): number | null {
     const date = toDateOrUndefined(value);
+
     if (!date) {
         return null;
     }
+
     const timestamp = date.getTime();
+
     return Number.isFinite(timestamp) ? timestamp : null;
 }
 
@@ -1113,14 +1199,17 @@ function normalizeText(value: unknown): string {
 
 function getActivitySourceActivityKey(activity: ActivityIdentityLike): string | null {
     const key = normalizeText(activity.sourceActivityKey);
+
     return key.length > 0 ? key : null;
 }
 
 function setActivitySourceActivityKey(activity: ActivityIdentityLike, sourceActivityKey: string): void {
     const normalizedKey = normalizeText(sourceActivityKey);
+
     if (!normalizedKey) {
         return;
     }
+
     (activity as Record<string, unknown>).sourceActivityKey = normalizedKey;
 }
 
@@ -1128,20 +1217,25 @@ function parseFiniteNumber(value: unknown): number | null {
     if (typeof value === 'number') {
         return Number.isFinite(value) ? value : null;
     }
+
     if (typeof value === 'string') {
         const asNumber = Number(value);
+
         return Number.isFinite(asNumber) ? asNumber : null;
     }
+
     return null;
 }
 
 function getStatValueFromJson(stats: Record<string, unknown>, statType: string): number | null {
     const raw = stats?.[statType];
+
     if (raw === null || raw === undefined) {
         return null;
     }
 
     const directValue = parseFiniteNumber(raw);
+
     if (directValue !== null) {
         return directValue;
     }
@@ -1149,21 +1243,28 @@ function getStatValueFromJson(stats: Record<string, unknown>, statType: string):
     if (typeof raw === 'object') {
         const rawAny = raw as Record<string, unknown>;
         const getValue = rawAny.getValue;
+
         if (typeof getValue === 'function') {
             const value = parseFiniteNumber(getValue.call(rawAny));
+
             if (value !== null) {
                 return value;
             }
         }
+
         const valueField = parseFiniteNumber(rawAny.value);
+
         if (valueField !== null) {
             return valueField;
         }
+
         const privateValueField = parseFiniteNumber(rawAny._value);
+
         if (privateValueField !== null) {
             return privateValueField;
         }
     }
+
     return null;
 }
 
@@ -1171,25 +1272,32 @@ function getActivityStatValue(activity: ActivityIdentityLike, statType: string):
     if (typeof activity.getStat !== 'function') {
         return null;
     }
+
     const stat = activity.getStat(statType);
+
     if (!stat || typeof stat.getValue !== 'function') {
         return null;
     }
+
     const value = Number(stat.getValue.call(stat));
+
     return Number.isFinite(value) ? value : null;
 }
 
 function getRoundedStat(activity: ActivityIdentityLike, statType: string): string {
     const value = getActivityStatValue(activity, statType);
+
     return value === null ? 'na' : `${Math.round(value)}`;
 }
 
 function buildSourceActivityKey(sourceContentHash: string, sourceActivityFingerprint: string, occurrence: number): string {
     const normalizedHash = normalizeText(sourceContentHash).toLowerCase();
     const normalizedFingerprint = normalizeText(sourceActivityFingerprint).toLowerCase();
+
     const normalizedOccurrence = Number.isFinite(occurrence) && occurrence >= 0
         ? Math.floor(occurrence)
         : 0;
+
     return `${normalizedHash}:${normalizedFingerprint}:${normalizedOccurrence}`;
 }
 
@@ -1203,17 +1311,21 @@ function toRecord(value: unknown): Record<string, unknown> | null {
 
 function resolveRawActivityFingerprintPayload(activity: ActivityIdentityLike): Record<string, unknown> | null {
     const explicitPayload = toRecord(activity.fingerprintPayload);
+
     if (explicitPayload) {
         return explicitPayload;
     }
+
     if (typeof activity.toJSON === 'function') {
         try {
             const serialized = activity.toJSON();
+
             return toRecord(serialized);
         } catch (_error) {
             return null;
         }
     }
+
     return null;
 }
 
@@ -1223,21 +1335,27 @@ function getActivityFingerprintStats(
 ): Record<string, string> {
     const statsEntries = new Map<string, string>();
     const rawStats = rawPayload ? toRecord(rawPayload.stats) : null;
+
     if (rawStats) {
         Object.keys(rawStats).sort().forEach((statType) => {
             const value = getStatValueFromJson(rawStats, statType);
+
             if (value === null) {
                 return;
             }
+
             statsEntries.set(statType, `${Math.round(value)}`);
         });
     }
 
     const roundedDuration = getRoundedStat(activity, DataDuration.type);
+
     if (roundedDuration !== 'na') {
         statsEntries.set(DataDuration.type, roundedDuration);
     }
+
     const roundedDistance = getRoundedStat(activity, DataDistance.type);
+
     if (roundedDistance !== 'na') {
         statsEntries.set(DataDistance.type, roundedDistance);
     }
@@ -1265,6 +1383,7 @@ function getSourceActivityFingerprintDescriptor(activity: ActivityIdentityLike):
         type,
         stats,
     };
+
     const secondaryPayload = {
         ...primaryPayload,
         creatorName,
@@ -1278,6 +1397,7 @@ function getSourceActivityFingerprintDescriptor(activity: ActivityIdentityLike):
 
 function addUniqueMapValue(map: Map<string, string[]>, key: string, value: string): void {
     const current = map.get(key) || [];
+
     if (!current.includes(value)) {
         current.push(value);
         current.sort();
@@ -1291,13 +1411,17 @@ function parseFingerprintOccurrenceFromKey(
     sourceActivityFingerprint: string,
 ): number | null {
     const match = normalizeText(sourceActivityKey).toLowerCase().match(/^([a-f0-9]{64}):([a-f0-9]{64}):([0-9]+)$/);
+
     if (!match) {
         return null;
     }
+
     if (match[1] !== sourceContentHash || match[2] !== sourceActivityFingerprint) {
         return null;
     }
+
     const occurrence = Number(match[3]);
+
     return Number.isFinite(occurrence) ? occurrence : null;
 }
 
@@ -1307,16 +1431,21 @@ function getNextOccurrenceForFingerprint(
     sourceActivityFingerprint: string,
 ): number {
     const usedOccurrences = new Set<number>();
+
     for (const key of reservedKeys) {
         const occurrence = parseFingerprintOccurrenceFromKey(key, sourceContentHash, sourceActivityFingerprint);
+
         if (occurrence !== null) {
             usedOccurrences.add(occurrence);
         }
     }
+
     let candidate = 0;
+
     while (usedOccurrences.has(candidate)) {
         candidate++;
     }
+
     return candidate;
 }
 
@@ -1331,9 +1460,11 @@ function stampSourceActivityKeysForActivities(
     options: SourceActivityKeyStampOptions = {},
 ): void {
     const normalizedHash = normalizeText(sourceContentHash).toLowerCase();
+
     if (!normalizedHash || !Array.isArray(activities) || activities.length === 0) {
         return;
     }
+
     const strictAmbiguity = options.strictAmbiguity ?? true;
 
     const parsedEntries = activities.map((activity, index) => ({
@@ -1346,13 +1477,16 @@ function stampSourceActivityKeysForActivities(
         activity,
         ...getSourceActivityFingerprintDescriptor(activity),
     }));
+
     const existingKeysByFingerprint = new Map<string, string[]>();
     const existingKeysByPrimary = new Map<string, string[]>();
     existingEntries.forEach((entry) => {
         const sourceActivityKey = getActivitySourceActivityKey(entry.activity);
+
         if (!sourceActivityKey || !isShaDerivedSourceActivityKey(sourceActivityKey)) {
             return;
         }
+
         addUniqueMapValue(existingKeysByPrimary, entry.primary, sourceActivityKey);
         addUniqueMapValue(existingKeysByFingerprint, `${entry.primary}|${entry.secondary}`, sourceActivityKey);
     });
@@ -1367,17 +1501,22 @@ function stampSourceActivityKeysForActivities(
     Array.from(parsedByPrimary.keys()).sort().forEach((primaryFingerprint) => {
         const primaryGroup = parsedByPrimary.get(primaryFingerprint) || [];
         const usedKeys = new Set<string>();
+
         for (const entry of primaryGroup) {
             const sourceActivityKey = getActivitySourceActivityKey(entry.activity);
+
             if (!sourceActivityKey || !isShaDerivedSourceActivityKey(sourceActivityKey)) {
                 continue;
             }
+
             if (usedKeys.has(sourceActivityKey)) {
                 if (strictAmbiguity) {
                     throw new ActivityIdentityConflictError();
                 }
+
                 continue;
             }
+
             usedKeys.add(sourceActivityKey);
         }
 
@@ -1390,10 +1529,13 @@ function stampSourceActivityKeysForActivities(
 
         Array.from(parsedBySecondary.keys()).sort().forEach((secondaryFingerprint) => {
             const secondaryGroup = parsedBySecondary.get(secondaryFingerprint) || [];
+
             const missingEntries = secondaryGroup.filter((entry) => {
                 const key = getActivitySourceActivityKey(entry.activity);
+
                 return !key || !isShaDerivedSourceActivityKey(key);
             });
+
             if (missingEntries.length === 0) {
                 return;
             }
@@ -1405,23 +1547,28 @@ function stampSourceActivityKeysForActivities(
                 if (strictAmbiguity) {
                     throw new ActivityIdentityConflictError();
                 }
+
                 return;
             }
 
             const entry = missingEntries[0];
             let resolvedKey = existingBucketKeys[0];
+
             if (!resolvedKey) {
                 const reservedKeys = new Set<string>([
                     ...Array.from(usedKeys),
                     ...(existingKeysByPrimary.get(primaryFingerprint) || []),
                 ]);
+
                 const occurrence = getNextOccurrenceForFingerprint(
                     reservedKeys,
                     normalizedHash,
                     primaryFingerprint,
                 );
+
                 resolvedKey = buildSourceActivityKey(normalizedHash, primaryFingerprint, occurrence);
             }
+
             setActivitySourceActivityKey(entry.activity, resolvedKey);
             usedKeys.add(resolvedKey);
         });
@@ -1430,9 +1577,11 @@ function stampSourceActivityKeysForActivities(
 
 function toComparableExistingActivity(existingDoc: Pick<admin.firestore.QueryDocumentSnapshot, 'id' | 'data'>): ActivityIdentityLike {
     const raw = existingDoc.data() as Record<string, unknown> || {};
+
     const stats = raw.stats && typeof raw.stats === 'object'
         ? raw.stats as Record<string, unknown>
         : {};
+
     return {
         getID: () => existingDoc.id,
         startDate: raw.startDate,
@@ -1444,9 +1593,11 @@ function toComparableExistingActivity(existingDoc: Pick<admin.firestore.QueryDoc
         fingerprintPayload: raw,
         getStat: (statType: string) => {
             const value = getStatValueFromJson(stats, statType);
+
             if (value === null) {
                 return null;
             }
+
             return {
                 getValue: () => value,
             };
@@ -1475,6 +1626,7 @@ export function resolveActivityEditCarryover(
 ): ActivityEditCarryoverResult {
     const activities = parsedEvent.getActivities();
     const existingComparableActivities = existingActivityDocs.map(toComparableExistingActivity);
+
     const assignmentResult = resolveActivityIdentityAssignments(
         existingComparableActivities,
         activities as ActivityIdentityLike[],
@@ -1484,10 +1636,13 @@ export function resolveActivityEditCarryover(
     assignmentResult.assignments.forEach((existingIndex, parsedIndex) => {
         const activity = activities[parsedIndex] as ActivityIdentityLike | undefined;
         const existingActivity = existingComparableActivities[existingIndex];
+
         if (!activity || !existingActivity) {
             return;
         }
+
         const existingSourceActivityKey = getActivitySourceActivityKey(existingActivity);
+
         if (!getActivitySourceActivityKey(activity) && existingSourceActivityKey) {
             setActivitySourceActivityKey(activity, existingSourceActivityKey);
         }
@@ -1496,6 +1651,7 @@ export function resolveActivityEditCarryover(
             existingActivity.creator?.name,
             activity.creator?.name,
         );
+
         if (!existingCreatorName) {
             return;
         }
@@ -1519,6 +1675,7 @@ export async function assignReimportActivityIds(
     options: AssignReimportActivityIdsOptions,
 ): Promise<void> {
     const normalizedCombinedSourceContentHash = normalizeText(options.combinedSourceContentHash).toLowerCase();
+
     if (!/^[a-f0-9]{64}$/.test(normalizedCombinedSourceContentHash)) {
         throw new Error('[sports-lib-reparse] Missing or invalid combinedSourceContentHash for activity ID assignment');
     }
@@ -1532,12 +1689,15 @@ export async function assignReimportActivityIds(
     for (let index = 0; index < activities.length; index++) {
         const activity = activities[index] as ActivityIdentityLike;
         const sourceActivityKey = getActivitySourceActivityKey(activity);
+
         if (!sourceActivityKey || !isShaDerivedSourceActivityKey(sourceActivityKey)) {
             throw new Error(
                 `[sports-lib-reparse] Missing or invalid SHA-derived sourceActivityKey for parsed activity at index ${index}`,
             );
         }
+
         setActivitySourceActivityKey(activity, sourceActivityKey);
+
         if (typeof activity.setID === 'function') {
             // Provisional ID only. Guarded source preparation owns saved-ID reuse.
             activity.setID(await generateActivityIDFromSourceKey(eventID, sourceActivityKey));
@@ -1560,6 +1720,7 @@ async function assertReparsePersistenceUserActiveInTransaction(
     phase: string,
 ): Promise<void> {
     let deletionGuard;
+
     try {
         deletionGuard = await getUserDeletionGuardStateInTransaction(db, transaction, uid);
     } catch (error) {
@@ -1601,21 +1762,26 @@ async function setReparseDocIfUserActive(
         const isEventDocument = path.length === 4 && path[0] === 'users' && path[1] === uid && path[2] === 'events';
         const isActivityDocument = path.length === 4 && path[0] === 'users' && path[1] === uid && path[2] === 'activities';
         let existingSnapshot: admin.firestore.DocumentSnapshot | undefined;
+
         if (isActivityDocument) {
             // The parent read shares this transaction, so a concurrent event delete also fences child writes.
             const [parent, child] = await transaction.getAll(db.doc(`users/${uid}/events/${incomingData.eventID}`), docRef);
+
             if (!parent.exists) throw new EventWriteSkippedForDeletedEventError(uid, incomingData.eventID);
             existingSnapshot = child;
         } else if (isEventDocument || transformExistingData) {
             existingSnapshot = await transaction.get(docRef);
+
             if (isEventDocument && !existingSnapshot.exists) throw new EventWriteSkippedForDeletedEventError(uid, docRef.id);
         }
+
         if (transformExistingData && existingSnapshot) {
             resolvedData = transformExistingData(
                 incomingData,
                 existingSnapshot.exists ? existingSnapshot.data() || null : null,
             );
         }
+
         transaction.set(docRef, resolvedData, options as admin.firestore.SetOptions);
     }));
 }
@@ -1649,11 +1815,14 @@ async function completeReparsedSource(
         await sourceWrite.assertCurrent(db, transaction);
         const eventRef = db.doc(`users/${uid}/events/${eventId}`);
         const snapshot = await transaction.get(eventRef);
+
         if (!snapshot.exists) throw new EventWriteSkippedForDeletedEventError(uid, eventId);
         const patch = completeBenchmarkSourceWrite(snapshot.data() || {});
+
         if (Object.keys(patch).length) {
             transaction.set(eventRef, sanitizeEventFirestoreWritePayload(patch), { merge: true });
         }
+
         // A retry must never see the target version while the source barrier is still pending.
         transaction.set(db.doc(`users/${uid}/events/${eventId}/metaData/processing`), processingMetaData, { merge: true });
     }));
@@ -1662,17 +1831,21 @@ async function completeReparsedSource(
 function getFirestoreAdapter(uid: string, sourceWrite: TrainingLoadSourceWrite,
     existingActivities: Array<Pick<admin.firestore.QueryDocumentSnapshot, 'id' | 'data'>>): FirestoreAdapter {
     let identity: BenchmarkReparseIdentity = { activityIDRemap: new Map(), currentActivityIDs: new Set() };
+
     return {
         prepareTrainingLoad: async event => {
             const finish = await sourceWrite.prepareTrainingLoad(event);
             // Preparation is the only place that restores saved IDs. Build report links from its final result.
             const activities = event.getActivities();
             const ids = new Set(activities.map(activity => activity.getID()).filter((id): id is string => !!id));
+
             const matches = resolveActivityIdentityAssignments(existingActivities.map(toComparableExistingActivity),
                 activities as ActivityIdentityLike[], { requireStrictMatch: true, allowSourceWindowMatch: true, verifiedActivityIds: ids });
+
             identity = { currentActivityIDs: ids, activityIDRemap: new Map([...matches.assignments].map(([parsedIndex, existingIndex]) =>
                 [existingActivities[existingIndex].id, activities[parsedIndex].getID()!])) };
             await beginBenchmarkSourceWrite(uid, event.getID()!, sourceWrite);
+
             return finish;
         },
         setDoc: async (path: string[], data: unknown) => {
@@ -1705,22 +1878,29 @@ async function deleteStaleActivities(
     const PAGE_LIMIT = 400;
     let deleted = 0;
     let afterId: string | undefined;
+
     // Refresh membership after writing: the initial parsing snapshot can predate partial writes
     // from an interrupted attempt. The reservation and query share the deletion transaction.
     for (;;) {
         const phase = 'sports_lib_reparse_delete_stale_activities';
+
         const page = await runReparseFirestoreTransactionWithRetry(uid, phase, async () => db.runTransaction(async (transaction) => {
             await assertReparsePersistenceUserActiveInTransaction(db, transaction, uid, phase);
             await sourceWrite.assertCurrent(db, transaction);
+
             let query = db.collection(`users/${uid}/activities`).where('eventID', '==', eventId)
                 .orderBy(FieldPath.documentId()).limit(PAGE_LIMIT);
+
             if (afterId) query = query.startAfter(afterId);
             const snapshot = await transaction.get(query);
             const stale = snapshot.docs.filter(doc => !newActivityIDs.has(doc.id));
             stale.forEach(doc => transaction.delete(doc.ref));
+
             return { deleted: stale.length, count: snapshot.docs.length, afterId: snapshot.docs[snapshot.docs.length - 1]?.id };
         }));
+
         deleted += page.deleted;
+
         if (page.count < PAGE_LIMIT) return deleted;
         afterId = page.afterId;
     }
@@ -1751,6 +1931,7 @@ async function runReparsePersistencePhase<T>(
             durationMs: Date.now() - startedAt,
             ...(completedContext ? completedContext(result) : {}),
         });
+
         return result;
     } catch (error) {
         logger.error('[sports-lib-reparse] Persistence phase failed.', {
@@ -1774,6 +1955,7 @@ function extractPreservedMergeMetadata(existingEventDoc: FirestoreEventJSON | Re
     if (Object.prototype.hasOwnProperty.call(existingAny, 'isMerge') && typeof existingAny.isMerge === 'boolean') {
         preserved.isMerge = existingAny.isMerge;
     }
+
     if (
         Object.prototype.hasOwnProperty.call(existingAny, 'mergeType')
         && typeof existingAny.mergeType === 'string'
@@ -1801,14 +1983,17 @@ export async function persistReparsedEvent(
     if (existingEventAny.originalFiles) {
         parsedEventAny.originalFiles = existingEventAny.originalFiles;
     }
+
     if (existingEventAny.originalFile) {
         parsedEventAny.originalFile = existingEventAny.originalFile;
     }
 
     const sourceWrite = new TrainingLoadSourceWrite(uid, event => prepareReparsedEventWrite(uid, event,
         expectedSourceRevision));
+
     const writer = new EventWriter(getFirestoreAdapter(uid, sourceWrite, existingActivityDocs),
         undefined, undefined, getWriterLogAdapter());
+
     await runReparsePersistencePhase(
         uid,
         eventId,
@@ -1820,6 +2005,7 @@ export async function persistReparsedEvent(
     );
 
     const mergeMetadata = extractPreservedMergeMetadata(existingEventDoc);
+
     if (Object.keys(mergeMetadata).length > 0) {
         await runReparsePersistencePhase(
             uid,
@@ -1850,6 +2036,7 @@ export async function persistReparsedEvent(
     const staleActivityCandidateCount = existingActivityDocs
         .filter(activityDoc => !newActivityIDs.has(activityDoc.id))
         .length;
+
     const staleActivitiesDeleted = await runReparsePersistencePhase(
         uid,
         eventId,
@@ -1869,6 +2056,7 @@ export async function persistReparsedEvent(
         sportsLibVersionCode: sportsLibVersionToCode(targetSportsLibVersion),
         processedAt: FieldValue.serverTimestamp(),
     };
+
     await runReparsePersistencePhase(
         uid,
         eventId,
@@ -1887,21 +2075,25 @@ export async function shouldEventBeReparsed(
     targetSportsLibVersion: string,
 ): Promise<boolean> {
     const validatedTargetVersion = semver.valid(targetSportsLibVersion);
+
     if (!validatedTargetVersion) {
         throw new Error(`[sports-lib-reparse] Invalid target sports-lib version "${targetSportsLibVersion}"`);
     }
 
     const processingDoc = await eventRef.collection('metaData').doc('processing').get();
+
     if (!processingDoc.exists) {
         return true;
     }
 
     const rawVersion = processingDoc.data()?.sportsLibVersion;
+
     if (!rawVersion) {
         return true;
     }
 
     const storedVersion = semver.valid(`${rawVersion}`);
+
     if (!storedVersion) {
         throw new Error(
             `[sports-lib-reparse] Invalid stored sports-lib version "${rawVersion}" at ${eventRef.path}. ` +
@@ -1929,7 +2121,9 @@ export async function writeReparseStatus(
             // Guard every status outcome, including the failure write after a skipped
             // classification, so no handler can recreate metadata below a deleted event.
             const event = await transaction.get(admin.firestore().doc(`users/${uid}/events/${eventId}`));
+
             if (!event.exists) throw new EventWriteSkippedForDeletedEventError(uid, eventId);
+
             if (payload.nonActivitySources && 'schemaVersion' in payload.nonActivitySources
                 && sourceReferenceFingerprint(extractSourceFiles(event.data() || {})) !== payload.nonActivitySources.sourceFingerprint) {
                 throw new Error('Original source references changed before classification was saved; retry reparse.');
@@ -1949,6 +2143,7 @@ export async function getEventAndActivitiesForReparse(uid: string, eventId: stri
 }> {
     const eventRef = admin.firestore().doc(`users/${uid}/events/${eventId}`);
     const eventDoc = await eventRef.get();
+
     if (!eventDoc.exists) {
         throw new Error(`Event ${eventId} was not found for user ${uid}`);
     }
@@ -1957,6 +2152,7 @@ export async function getEventAndActivitiesForReparse(uid: string, eventId: stri
         .collection(`users/${uid}/activities`)
         .where('eventID', '==', eventId)
         .get();
+
     // Keep deterministic ordering for diagnostics/tie-breaking without relying on a composite index.
     // We intentionally include docs missing startDate (legacy/malformed records),
     // then place them after dated docs.
@@ -1965,18 +2161,23 @@ export async function getEventAndActivitiesForReparse(uid: string, eventId: stri
         const bStart = toDateOrUndefined(b.data()?.startDate)?.getTime();
         const aHasStart = typeof aStart === 'number';
         const bHasStart = typeof bStart === 'number';
+
         if (aHasStart && bHasStart) {
             if (aStart !== bStart) {
                 return (aStart as number) - (bStart as number);
             }
+
             return a.id.localeCompare(b.id);
         }
+
         if (aHasStart) {
             return -1;
         }
+
         if (bHasStart) {
             return 1;
         }
+
         return a.id.localeCompare(b.id);
     });
 
@@ -2003,6 +2204,7 @@ export async function reparseEventFromOriginalFiles(
     let stage = 'validate_target_version';
     const mode = options?.mode || 'reimport';
     const targetSportsLibVersion = options?.targetSportsLibVersion || resolveTargetSportsLibVersion();
+
     try {
         logReparseStageStarted(uid, eventId, 'reparse_event', startedAtMs, {
             mode,
@@ -2018,12 +2220,14 @@ export async function reparseEventFromOriginalFiles(
             providedEventData: !!options?.eventData,
             providedActivityDocs: !!options?.activityDocs,
         });
+
         const eventAndActivities = options?.eventData && options?.activityDocs
             ? {
                 eventData: options.eventData,
                 activityDocs: options.activityDocs,
             }
             : await getEventAndActivitiesForReparse(uid, eventId);
+
         const loadEventAndActivitiesDurationMs = Date.now() - loadEventAndActivitiesStartedAtMs;
         logReparseStageCompleted(uid, eventId, stage, loadEventAndActivitiesStartedAtMs, {
             mode,
@@ -2046,6 +2250,7 @@ export async function reparseEventFromOriginalFiles(
             sourceFilesCount: sourceFiles.length,
             sourceFilePaths: sourceFiles.map(sourceFile => sourceFile.path),
         });
+
         if (sourceFiles.length === 0) {
             const totalDurationMs = Date.now() - startedAtMs;
             logger.info('[sports-lib-reparse] Reparse timing', {
@@ -2064,6 +2269,7 @@ export async function reparseEventFromOriginalFiles(
                 persistDurationMs: 0,
                 totalDurationMs,
             });
+
             return {
                 status: 'skipped',
                 reason: SPORTS_LIB_REPARSE_SKIP_REASON_NO_ORIGINAL_FILES,
@@ -2081,11 +2287,13 @@ export async function reparseEventFromOriginalFiles(
             sourceFilesCount: sourceFiles.length,
             runtimeBudgetRemainingMs: getReparseRuntimeBudgetRemainingMs({ deadlineMs: options?.deadlineMs }),
         });
+
         const parseResult = await parseFromOriginalFilesStrict(sourceFiles, {
             deadlineMs: options?.deadlineMs,
             uid,
             eventId,
         });
+
         const parseFromSourcesDurationMs = Date.now() - parseFromSourcesStartedAtMs;
         logReparseStageCompleted(uid, eventId, stage, parseFromSourcesStartedAtMs, {
             mode,
@@ -2100,6 +2308,7 @@ export async function reparseEventFromOriginalFiles(
             sourceEvent,
             parseResult.resolvedSourceBuckets,
         );
+
         if (autoHealResult.healedEntries > 0) {
             logger.warn('[sports-lib-reparse] Auto-healed original-file bucket metadata', {
                 uid,
@@ -2116,14 +2325,18 @@ export async function reparseEventFromOriginalFiles(
             existingActivityDocsCount: eventAndActivities.activityDocs.length,
         });
         const reparsedEvent = parseResult.finalEvent;
+
         const restoreSourceEventSummary = preserveFreshSourceEventSummary(
             reparsedEvent, parseResult.parsedEvents, autoHealResult.eventData.isMerge === true,
         );
+
         reparsedEvent.setID(eventId);
         applyPreservedFields(reparsedEvent, autoHealResult.eventData);
         const existingComparableActivities = eventAndActivities.activityDocs.map(toComparableExistingActivity);
+
         const activityEditCarryoverResult = resolveActivityEditCarryover(reparsedEvent, eventAndActivities.activityDocs,
             { allowSourceWindowMatch: true });
+
         if (
             activityEditCarryoverResult.unmatchedParsedIndexes.length > 0
             || activityEditCarryoverResult.unmatchedExistingIndexes.length > 0
@@ -2140,13 +2353,16 @@ export async function reparseEventFromOriginalFiles(
                     .map((index) => describeActivityIdentity(existingComparableActivities[index], index)),
             });
         }
+
         await assignReimportActivityIds(reparsedEvent, eventId, {
             combinedSourceContentHash: parseResult.combinedSourceContentHash,
             existingActivities: existingComparableActivities,
         });
+
         if (mode === 'regenerate') {
             reparsedEvent.getActivities().forEach((activity) => {
                 const activityAny = activity as any;
+
                 if (
                     typeof activityAny.getStats !== 'function'
                     || typeof activityAny.clearStats !== 'function'
@@ -2160,6 +2376,7 @@ export async function reparseEventFromOriginalFiles(
                 const parsedDistance = activityAny.getStat(DataDistance.type);
                 const preserveParsedDistance = shouldPreserveParsedDistance(activityAny, parsedDistance?.getValue());
                 activityAny.clearStats();
+
                 // These freshly parsed inputs must be present before generation: otherwise
                 // sports-lib can estimate a different FTP or substitute wall-clock duration.
                 // Stream-derived outputs (for example NP and IF) are still regenerated.
@@ -2170,8 +2387,10 @@ export async function reparseEventFromOriginalFiles(
                     'Stamina', 'Minimum Stamina',
                     'Estimated Sustainable Distance', 'Minimum Estimated Sustainable Distance']) {
                     const parsedStat = previousStats.get(type);
+
                     if (parsedStat) activityAny.addStat(parsedStat);
                 }
+
                 // Keep the total selected by the fresh parse, including sports-lib's
                 // source-backed corrections. Even a monotonic counter can be partial
                 // or stalled. Seed this before dependent statistics are regenerated.
@@ -2179,21 +2398,26 @@ export async function reparseEventFromOriginalFiles(
                 ActivityUtilities.generateMissingStreamsAndStatsForActivity(activity as any);
                 previousStats.forEach((stat, type) => {
                     if (type === DataTrainingStressScore.type || type === DataTrainingStressScoreMethod.type) return;
+
                     if (!activityAny.getStat(type)) {
                         activityAny.addStat(stat);
                     }
                 });
+
                 // Restore score and provenance together unless recalculation was explicitly
                 // requested. Sports-lib 21.6.1 always preserves an imported stat, so passing
                 // preserveImportedTss=false alone is insufficient; remove both here.
                 for (const type of [DataTrainingStressScore.type, DataTrainingStressScoreMethod.type]) {
                     activity.removeStat(type);
                     const parsedStat = previousStats.get(type);
+
                     if (parsedStat && activity.parseOptions?.tss?.preserveImportedTss !== false) {
                         activityAny.addStat(parsedStat);
                     }
                 }
+
                 const automatic = ActivityUtilities.evaluateTrainingStressScore(activity).automatic;
+
                 if (automatic.score !== null && automatic.method !== null) {
                     activity.addStat(new DataTrainingStressScore(automatic.score));
                     activity.addStat(new DataTrainingStressScoreMethod(automatic.method));
@@ -2203,6 +2427,7 @@ export async function reparseEventFromOriginalFiles(
                 }
             });
         }
+
         EventUtilities.reGenerateStatsForEvent(reparsedEvent);
         restoreSourceEventSummary();
         // Event regeneration may hydrate source-level name/description values. User edits remain authoritative.
@@ -2229,6 +2454,7 @@ export async function reparseEventFromOriginalFiles(
                 targetSportsLibVersion,
             });
         }
+
         assertReparseRuntimeBudget({ deadlineMs: options?.deadlineMs, uid, eventId }, 'persist_reparsed_event');
         stage = 'persist_reparsed_event';
         const persistStartedAtMs = Date.now();
@@ -2237,6 +2463,7 @@ export async function reparseEventFromOriginalFiles(
             targetSportsLibVersion,
             parsedActivitiesCount: reparsedEvent.getActivities().length,
         });
+
         const persistResult = await persistReparsedEvent(
             uid,
             eventId,
@@ -2246,6 +2473,7 @@ export async function reparseEventFromOriginalFiles(
             targetSportsLibVersion,
             retainedSourceRevision(eventAndActivities.eventData),
         );
+
         const persistDurationMs = Date.now() - persistStartedAtMs;
         const totalDurationMs = Date.now() - startedAtMs;
         logReparseStageCompleted(uid, eventId, stage, persistStartedAtMs, {
@@ -2283,9 +2511,11 @@ export async function reparseEventFromOriginalFiles(
             logger.info('[sports-lib-reparse] Existing event retained: source reparse skipped.', {
                 uid, eventId, reason: error.reason, sourceFilesCount: error.assessment.sources.length,
             });
+
             return { status: 'skipped', reason: error.reason, nonActivitySources: error.assessment,
                 sourceFilesCount: error.assessment.sources.length, parsedActivitiesCount: 0, staleActivitiesDeleted: 0 };
         }
+
         logReparseStageFailed(uid, eventId, stage, startedAtMs, error, {
             mode,
             targetSportsLibVersion,

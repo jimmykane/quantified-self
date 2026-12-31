@@ -25,6 +25,7 @@ vi.mock('firebase/firestore', async (importOriginal) => {
 });
 
 type SnapshotListener<T> = (snapshot: T) => void;
+
 type ErrorListener = (error: unknown) => void;
 
 interface QueryDocSnapshot<T> {
@@ -56,14 +57,18 @@ describe('Firebase firestore observables', () => {
 
   it.each([false, true])('observes only snapshot metadata before filtering and tolerates diagnostic failure=%s', throws => {
     let deliver: (value: unknown) => void;
-    firebaseFirestoreMocks.onSnapshot.mockImplementation((_ref, _options, next) => { deliver = next; return vi.fn(); });
+    firebaseFirestoreMocks.onSnapshot.mockImplementation((_ref, _options, next) => { deliver = next;
+
+      return vi.fn(); });
     const metadata = vi.fn((_value: { fromCache: boolean; hasPendingWrites: boolean }) => { if (throws) throw Error('diagnostics unavailable'); });
     const next = vi.fn();
     const subscription = docData({} as DocumentReference, { waitForServer: true, onSnapshotMetadata: metadata }).subscribe(next);
+
     for (const [fromCache, hasPendingWrites] of [[true, false], [false, true], [false, false]]) {
       deliver({ id: 'private-document', exists: () => true, data: () => ({ secret: 'private-payload' }),
         metadata: { fromCache, hasPendingWrites, secret: 'private-metadata' } });
     }
+
     expect(metadata.mock.calls.map(([value]) => value)).toEqual([
       { fromCache: true, hasPendingWrites: false }, { fromCache: false, hasPendingWrites: true },
       { fromCache: false, hasPendingWrites: false },
@@ -78,10 +83,12 @@ describe('Firebase firestore observables', () => {
     firebaseFirestoreMocks.onSnapshot.mockImplementation((_ref, options, next) => {
       expect(options).toEqual({ includeMetadataChanges: true });
       deliver = next;
+
       return vi.fn();
     });
     let fromCache = false;
     const observed: boolean[] = [];
+
     const subscription = docData({} as DocumentReference, {
       onSnapshotMetadata: snapshot => { fromCache = snapshot.fromCache; },
     }).subscribe(() => observed.push(fromCache));
@@ -96,11 +103,14 @@ describe('Firebase firestore observables', () => {
   it('initializes Firestore outside Angular while preserving the factory injection context', () => {
     const app = {};
     const firestore = {} as FirebaseFirestoreType;
+
     const factory = vi.fn(() => {
       expect(NgZone.isInAngularZone()).toBe(false);
       expect(inject(FirebaseApp)).toBe(app);
+
       return firestore;
     });
+
     TestBed.configureTestingModule({ providers: [
       { provide: FirebaseApp, useValue: app }, provideFirestore(factory),
     ] });
@@ -115,24 +125,30 @@ describe('Firebase firestore observables', () => {
     const stop = vi.fn();
     firebaseFirestoreMocks.onSnapshot.mockImplementation((_ref, optionsOrNext, next) => {
       deliver = typeof optionsOrNext === 'function' ? optionsOrNext : next;
+
       return stop;
     });
     const observed = vi.fn();
     const subscription = collectionData({} as Query, { preferFirstServerSnapshotMs: 2000 }).subscribe(observed);
+
     try {
       const makeRow = (value: string) => ({ id: value, data: () => ({ value }) });
       deliver({ docs: [], metadata: { fromCache: true, hasPendingWrites: false } });
       vi.advanceTimersByTime(1999);
       expect(observed).not.toHaveBeenCalled();
       deliver({ docs: [makeRow('cached')], metadata: { fromCache: true, hasPendingWrites: false } });
+
       if (serverResponds) {
         deliver({ docs: [makeRow('cached'), makeRow('additional')], metadata: { fromCache: false, hasPendingWrites: false } });
         expect(observed).toHaveBeenCalledExactlyOnceWith([{ value: 'cached' }, { value: 'additional' }]);
       }
+
       vi.advanceTimersByTime(1);
       expect(observed).toHaveBeenCalledTimes(1);
+
       if (!serverResponds) expect(observed).toHaveBeenCalledWith([{ value: 'cached' }]);
     } finally { subscription.unsubscribe(); vi.useRealTimers(); }
+
     expect(firebaseFirestoreMocks.onSnapshot).toHaveBeenCalledOnce();
     expect(stop).toHaveBeenCalledOnce();
   });
@@ -152,6 +168,7 @@ describe('Firebase firestore observables', () => {
       firebaseFirestoreMocks.onSnapshot.mockImplementation((_source: unknown, ...args: unknown[]) => {
         expect(NgZone.isInAngularZone()).toBe(false);
         const observerOrCallback = args.find(arg => typeof arg === 'function' || (arg && typeof arg === 'object' && 'next' in arg));
+
         if (typeof observerOrCallback === 'function') {
           nextListener = observerOrCallback as (snapshot: unknown) => void;
           completeListener = args[args.indexOf(observerOrCallback) + 2] as (() => void) | undefined;
@@ -160,36 +177,48 @@ describe('Firebase firestore observables', () => {
           nextListener = observer.next;
           completeListener = observer.complete;
         }
+
         return () => teardownStates.push(NgZone.isInAngularZone());
       });
       const deliveredStates: boolean[] = [];
+
       const observer = {
         next: () => deliveredStates.push(NgZone.isInAngularZone()),
         error: vi.fn(),
         complete: () => deliveredStates.push(NgZone.isInAngularZone()),
       };
+
       const unsubscribe = zone.run(() => {
         if (kind === 'collectionData') {
           const subscription = collectionData(source).subscribe(observer);
+
           return () => subscription.unsubscribe();
         }
+
         if (kind === 'docData') {
           const subscription = docData(source).subscribe(observer);
+
           return () => subscription.unsubscribe();
         }
+
         if (kind === 'callbacks') return onSnapshot(source, observer.next, observer.error, observer.complete);
+
         if (kind === 'observer with options') return onSnapshot(source, { includeMetadataChanges: true }, observer);
+
         return onSnapshot(source, observer);
       });
+
       zone.runOutsideAngular(() => nextListener({
         id: 'doc', exists: () => true, data: () => ({ value: 1 }),
         docs: [{ id: 'doc', data: () => ({ value: 1 }) }],
       }));
       expect(deliveredStates).toEqual([true]);
+
       if (kind !== 'collectionData' && kind !== 'docData') {
         zone.runOutsideAngular(() => completeListener?.());
         expect(deliveredStates).toEqual([true, true]);
       }
+
       zone.run(unsubscribe);
       expect(teardownStates).toEqual([false]);
     },
@@ -202,6 +231,7 @@ describe('Firebase firestore observables', () => {
     firebaseFirestoreMocks.onSnapshot.mockImplementation((_source, _next, error: ErrorListener) => {
       expect(NgZone.isInAngularZone()).toBe(false);
       errorListener = error;
+
       return () => teardownStates.push(NgZone.isInAngularZone());
     });
     const failure = new Error('unavailable');
@@ -230,7 +260,8 @@ describe('Firebase firestore observables', () => {
         { provide: FirebaseApp, useValue: {} }, provideFirestore(() => firestore),
       ] });
       TestBed.inject(Firestore);
-      return { firestore } as Query & DocumentReference;
+
+      return { firestore };
     };
 
     it('starts the SDK read outside Angular and preserves the caller continuation zone', async () => {
@@ -238,13 +269,17 @@ describe('Firebase firestore observables', () => {
       const result = { value: 'snapshot' };
       sdk.mockImplementation(() => {
         expect(NgZone.isInAngularZone()).toBe(false);
+
         return Promise.resolve(result);
       });
       const continuationStates: boolean[] = [];
+
       const returned = TestBed.inject(NgZone).run(() => read(source).then(snapshot => {
         continuationStates.push(NgZone.isInAngularZone());
+
         return snapshot;
       }));
+
       expect(await returned).toBe(result);
       expect(continuationStates).toEqual([true]);
       expect(sdk).toHaveBeenCalledExactlyOnceWith(source);
@@ -255,13 +290,17 @@ describe('Firebase firestore observables', () => {
       const failure = new Error('permission-denied');
       sdk.mockImplementation(() => {
         expect(NgZone.isInAngularZone()).toBe(false);
+
         return Promise.reject(failure);
       });
       const continuationStates: boolean[] = [];
+
       const returned = TestBed.inject(NgZone).run(() => read(source).catch(error => {
         continuationStates.push(NgZone.isInAngularZone());
+
         return error;
       }));
+
       expect(await returned).toBe(failure);
       expect(continuationStates).toEqual([true]);
     });
@@ -273,15 +312,18 @@ describe('Firebase firestore observables', () => {
     firebaseFirestoreMocks.onSnapshot.mockImplementation(
       (_source: unknown, next: SnapshotListener<QuerySnapshot<{ name: string }>>) => {
         nextListener = next;
+
         return vi.fn();
       }
     );
 
     const emittedValues: Array<Array<{ name: string; id: string }>> = [];
     const zoneStates: boolean[] = [];
+
     const observable = TestBed.runInInjectionContext(() =>
       collectionData<{ name: string }>({} as Query<{ name: string }>, { idField: 'id' })
     );
+
     const subscription = observable.subscribe((value) => {
       emittedValues.push(value as Array<{ name: string; id: string }>);
       zoneStates.push(NgZone.isInAngularZone());
@@ -307,15 +349,18 @@ describe('Firebase firestore observables', () => {
     firebaseFirestoreMocks.onSnapshot.mockImplementation(
       (_source: unknown, _next: SnapshotListener<unknown>, error?: ErrorListener) => {
         errorListener = error;
+
         return vi.fn();
       }
     );
 
     const emittedErrors: unknown[] = [];
     const zoneStates: boolean[] = [];
+
     const observable = TestBed.runInInjectionContext(() =>
       collectionData({} as Query<{ name: string }>)
     );
+
     const subscription = observable.subscribe({
       error: (error) => {
         emittedErrors.push(error);
@@ -340,14 +385,17 @@ describe('Firebase firestore observables', () => {
       (_source: unknown, options: unknown, next: SnapshotListener<QuerySnapshot<{ name: string }>>) => {
         expect(options).toEqual({ includeMetadataChanges: true });
         nextListener = next;
+
         return vi.fn();
       }
     );
 
     const emittedValues: Array<Array<{ name: string }>> = [];
+
     const observable = TestBed.runInInjectionContext(() =>
       collectionData<{ name: string }>({} as Query<{ name: string }>, { waitForServer: true })
     );
+
     const subscription = observable.subscribe((value) => emittedValues.push(value));
 
     nextListener?.({
@@ -375,18 +423,21 @@ describe('Firebase firestore observables', () => {
     firebaseFirestoreMocks.onSnapshot.mockImplementation(
       (_source: unknown, next: SnapshotListener<DocumentSnapshot<{ name: string }>>) => {
         nextListener = next;
+
         return vi.fn();
       }
     );
 
     const emittedValues: Array<{ name: string; id: string } | undefined> = [];
     const zoneStates: boolean[] = [];
+
     const observable = TestBed.runInInjectionContext(() =>
       docData<{ name: string }>(
         {} as DocumentReference<{ name: string }>,
         { idField: 'id' }
       )
     );
+
     const subscription = observable.subscribe((value) => {
       emittedValues.push(value as { name: string; id: string } | undefined);
       zoneStates.push(NgZone.isInAngularZone());
@@ -411,15 +462,18 @@ describe('Firebase firestore observables', () => {
     firebaseFirestoreMocks.onSnapshot.mockImplementation(
       (_source: unknown, next: SnapshotListener<DocumentSnapshot<{ name: string }>>) => {
         nextListener = next;
+
         return vi.fn();
       }
     );
 
     const emittedValues: Array<{ name: string } | undefined> = [];
     const zoneStates: boolean[] = [];
+
     const observable = TestBed.runInInjectionContext(() =>
       docData<{ name: string }>({} as DocumentReference<{ name: string }>)
     );
+
     const subscription = observable.subscribe((value) => {
       emittedValues.push(value);
       zoneStates.push(NgZone.isInAngularZone());
@@ -445,17 +499,20 @@ describe('Firebase firestore observables', () => {
       (_source: unknown, options: unknown, next: SnapshotListener<DocumentSnapshot<{ name: string }>>) => {
         expect(options).toEqual({ includeMetadataChanges: true });
         nextListener = next;
+
         return vi.fn();
       }
     );
 
     const emittedValues: Array<{ name: string } | undefined> = [];
+
     const observable = TestBed.runInInjectionContext(() =>
       docData<{ name: string }>(
         {} as DocumentReference<{ name: string }>,
         { waitForServer: true }
       )
     );
+
     const subscription = observable.subscribe((value) => emittedValues.push(value));
 
     nextListener?.({
@@ -504,6 +561,7 @@ describe('Firebase firestore observables', () => {
     firebaseFirestoreMocks.onSnapshot.mockImplementation(
       (_source: unknown, next: SnapshotListener<QuerySnapshot<{ name: string }>>) => {
         nextListener = next;
+
         return vi.fn();
       }
     );
@@ -519,6 +577,7 @@ describe('Firebase firestore observables', () => {
     const emittedValues: Array<Array<{ name: string }>> = [];
     const zoneStates: boolean[] = [];
     const querySource = { firestore: firestoreInstance } as Query<{ name: string }>;
+
     const subscription = collectionData(querySource).subscribe((value) => {
       emittedValues.push(value);
       zoneStates.push(NgZone.isInAngularZone());
@@ -547,6 +606,7 @@ describe('Firebase firestore observables', () => {
         const errorArg = hasOptionsArg ? thirdArg : secondArg;
         nextListener = nextArg as SnapshotListener<QuerySnapshot<{ name: string }>>;
         errorListener = errorArg as ErrorListener | undefined;
+
         return vi.fn();
       }
     );
@@ -562,6 +622,7 @@ describe('Firebase firestore observables', () => {
     const nextZoneStates: boolean[] = [];
     const errorZoneStates: boolean[] = [];
     const querySource = { firestore: firestoreInstance } as Query<{ name: string }>;
+
     const unsubscribe = onSnapshot(
       querySource,
       { includeMetadataChanges: false },
@@ -590,11 +651,13 @@ describe('Firebase firestore observables', () => {
     firebaseFirestoreMocks.onSnapshot.mockImplementation(
       (_source: unknown, next: SnapshotListener<QuerySnapshot<{ name: string }>>) => {
         nextListener = next;
+
         return vi.fn();
       }
     );
 
     const emittedValues: Array<Array<{ name: string }>> = [];
+
     const subscription = collectionData<{ name: string }>(
       {} as Query<{ name: string }>
     ).subscribe((value) => {

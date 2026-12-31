@@ -19,29 +19,37 @@ export class DashboardTileBoardComponent {
     afterNextRender(() => {
       const board = this.element.nativeElement;
       const observed = new Set<Element>();
+
       const task = new CoalescedFrameTask(() => {
         const plots = alignDashboardChartPlots(board, this.normalizePositiveInteger(this.cols, 1) > 1);
         const targets = new Set<Element>([board, ...plots, ...Array.from(board.children)]);
+
         for (const target of observed) {
           if (!targets.has(target)) { resize?.unobserve(target); observed.delete(target); }
         }
+
         for (const target of targets) {
           if (!observed.has(target)) { resize?.observe(target); observed.add(target); }
         }
       });
+
       const resize = BrowserCompatibilityService.checkResizeObserverSupport()
         ? new ResizeObserver(() => task.request()) : null;
+
       const mutations = new MutationObserver(records => {
         if (hasDashboardChartLayoutChanges(board, records)) task.request();
       });
+
       mutations.observe(board, { childList: true, subtree: true, characterData: true,
         attributes: true, attributeFilter: ['data-dashboard-chart-plot', 'data-dashboard-chart-heading-height', 'data-dashboard-chart-footer-height'] });
       const onResize = () => task.request();
+
       if (!resize) window.addEventListener('resize', onResize);
       task.request();
       this.destroyRef.onDestroy(() => {
         resize?.disconnect();
         mutations.disconnect();
+
         if (!resize) window.removeEventListener('resize', onResize);
         task.dispose();
       });
@@ -78,6 +86,7 @@ export class DashboardTileBoardComponent {
 
   private normalizePositiveInteger(value: number | string | null, fallback: number): number {
     const parsed = Number(value);
+
     if (!Number.isFinite(parsed) || parsed < 1) {
       return fallback;
     }

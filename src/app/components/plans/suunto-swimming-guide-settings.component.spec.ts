@@ -8,6 +8,7 @@ import { defaultSuuntoSwimmingGuideSettings } from '@shared/suunto-swimming-guid
 import { AppUserService } from '../../services/app.user.service';
 import { AppHapticsService } from '../../services/app.haptics.service';
 import { SuuntoSwimmingGuideSettingsComponent } from './suunto-swimming-guide-settings.component';
+import { requireTestElement } from '../../test-support/dom-elements';
 
 describe('Suunto swimming screen preferences', () => {
   const user = signal({ uid: 'owner', settings: { suuntoSwimmingGuide: defaultSuuntoSwimmingGuideSettings() } });
@@ -18,9 +19,13 @@ describe('Suunto swimming screen preferences', () => {
     await TestBed.configureTestingModule({ imports: [SuuntoSwimmingGuideSettingsComponent], providers: [provideNoopAnimations(),
       { provide: AppUserService, useValue: { user, updateUserProperties: save } }, { provide: AppHapticsService, useValue: haptics }] }).compileComponents();
   });
-  const render = () => { const fixture = TestBed.createComponent(SuuntoSwimmingGuideSettingsComponent); fixture.detectChanges(); return fixture; };
+
+  const render = () => { const fixture = TestBed.createComponent(SuuntoSwimmingGuideSettingsComponent); fixture.detectChanges();
+
+    return fixture; };
+
   it('initializes silently, keeps controls disclosed and explains previous-lap limitations', () => {
-    const fixture = render(); const element = fixture.nativeElement as HTMLElement;
+    const fixture = render(); const element = requireTestElement(fixture.nativeElement, HTMLElement);
     expect(element.querySelector('section')?.hidden).toBe(true);
     expect(element.textContent).toContain('planned, not measured');
     expect(element.textContent).toContain('only its final segment');
@@ -41,15 +46,20 @@ describe('Suunto swimming screen preferences', () => {
     // TestBed's root renderer may detach the earlier fixture. Keep both real
     // component hosts attached, as overlapping Material dialogs would be.
     document.body.append(first.nativeElement, second.nativeElement);
+
     const structure: WorkoutStructureV1 = { version: 1, sport: ActivityTypes.Swimming, nodes: [
       { kind: 'step', id: 'work', purpose: 'work', ending: { kind: 'distance', meters: 100 }, targets: [] },
     ] };
+
     for (const fixture of [first, second]) {
       fixture.componentRef.setInput('structure', structure); fixture.detectChanges();
     }
+
     const ids = new Set<string>();
+
     for (const fixture of [first, second]) {
-      const host = fixture.nativeElement as HTMLElement;
+      const host = requireTestElement(fixture.nativeElement, HTMLElement);
+
       for (const toggle of Array.from(host.querySelectorAll('button[aria-controls]'))) {
         const id = toggle.getAttribute('aria-controls')!;
         expect(ids.has(id)).toBe(false);
@@ -58,6 +68,7 @@ describe('Suunto swimming screen preferences', () => {
         expect(document.getElementById(id)).toBe(host.querySelector(`[id="${id}"]`));
       }
     }
+
     expect(ids.size).toBe(4); expect(haptics.selection).not.toHaveBeenCalled();
   });
   it('explains planned Work distances and repetition counts without changing saved choices or Guide behavior', async () => {
@@ -65,16 +76,18 @@ describe('Suunto swimming screen preferences', () => {
     const original = structuredClone(component.draft());
     component.toggle(); fixture.detectChanges();
     await fixture.whenStable(); fixture.detectChanges();
-    const element = fixture.nativeElement as HTMLElement;
+    const element = requireTestElement(fixture.nativeElement, HTMLElement);
     const selectedLabels = Array.from(element.querySelectorAll('mat-select')).map(select => select.textContent?.trim());
     expect(selectedLabels).toContain('Last work block: planned distance');
     expect(selectedLabels).toContain('Next work block: planned distance');
+
     for (const phrase of ['Work blocks before/after this Rest', 'same value for both',
       'not measured distance', 'Lap-only Work has no prescribed distance',
       'regardless of titles/notes', 'Work 1/10 is the first of ten Work blocks',
       'Rest 1/10 follows it', "Suunto controls the heading's font size"]) {
       expect(element.textContent).toContain(phrase);
     }
+
     expect(element.textContent).not.toContain('Previous planned interval distance');
     expect(element.textContent).not.toContain('Next planned interval distance');
     expect(component.draft()).toEqual(original);
@@ -125,8 +138,10 @@ describe('Suunto swimming screen preferences', () => {
   });
   it('blocks previous-lap early-Lap paths above the screen limit without blocking frozen default screens', () => {
     const fixture = render(); const component = fixture.componentInstance;
+
     const target: WorkoutStepV1['targets'] = [{ kind: 'speed', mode: 'absolute', presentation: 'speed',
       minimumMetersPerSecond: 1, maximumMetersPerSecond: 2 }];
+
     fixture.componentRef.setInput('structure', { version: 1, sport: ActivityTypes.Swimming,
       nodes: Array.from({ length: 4 }, (_, index) => ({ kind: 'repeat', id: `set-${index}`, count: 100, steps: [
         { kind: 'step', id: `work-${index}`, purpose: 'work', ending: { kind: 'distance', meters: 100, allowEarlyLap: true }, targets: target, note: 'Relax' },
@@ -141,10 +156,12 @@ describe('Suunto swimming screen preferences', () => {
   });
   it('reports per-step target pressure, heading allocation and absent planned distances using the saved recipe', () => {
     const fixture = render(); const component = fixture.componentInstance;
+
     const structure: WorkoutStructureV1 = { version: 1, sport: ActivityTypes.Swimming, nodes: [
       { kind: 'step', id: 'work', purpose: 'work', ending: { kind: 'distance', meters: 100 },
         targets: [{ kind: 'heart-rate', mode: 'absolute', minimumBpm: 120, maximumBpm: 150 }] },
       { kind: 'step', id: 'rest', purpose: 'rest', ending: { kind: 'time', seconds: 15 }, targets: [] }] };
+
     fixture.componentRef.setInput('structure', structure);
     component.add('workFields'); component.choose('workFields', 4, 'workoutDistance');
     component.toggle(); component.toggleAvailability(); fixture.detectChanges();
@@ -163,6 +180,7 @@ describe('Suunto swimming screen preferences', () => {
   });
   it('shows omissions beside choices with the detailed report closed and updates after reordering', () => {
     const fixture = render(); const component = fixture.componentInstance;
+
     const structure: WorkoutStructureV1 = { version: 1, sport: ActivityTypes.Swimming, nodes: [
       { kind: 'repeat', id: 'set', count: 10, steps: [
         { kind: 'step', id: 'work', purpose: 'work', ending: { kind: 'distance', meters: 100 },
@@ -171,10 +189,11 @@ describe('Suunto swimming screen preferences', () => {
           targets: [{ kind: 'heart-rate', mode: 'absolute', minimumBpm: 80, maximumBpm: 120 }] },
       ] },
     ] };
+
     fixture.componentRef.setInput('structure', structure);
     component.add('workFields'); component.choose('workFields', 4, 'workoutDistance');
     component.toggle(); fixture.detectChanges();
-    const element = fixture.nativeElement as HTMLElement;
+    const element = requireTestElement(fixture.nativeElement, HTMLElement);
     const total = component.sections()[0].fields.find(row => row.field === 'workoutDistance')!;
     expect(total.allocation).toMatchObject({ omitted: true, summary: 'Omitted on 10 of 10 Work steps.' });
     expect(total.allocation?.reasons).toHaveLength(1);
@@ -238,13 +257,16 @@ describe('Suunto swimming screen preferences', () => {
   });
   it('keeps size fallback and unsupported-layout warnings visible while the detailed report is closed', () => {
     const fixture = render(); const component = fixture.componentInstance;
+
     const work: WorkoutStepV1 = { kind: 'step', id: 'work', purpose: 'work',
       ending: { kind: 'manual' }, targets: [] };
+
     const rest: WorkoutStepV1 = { kind: 'step', id: 'rest', purpose: 'rest',
       ending: { kind: 'time', seconds: 15 }, targets: [] };
+
     const structure: WorkoutStructureV1 = { version: 1, sport: ActivityTypes.Swimming, nodes: [work, rest] };
     component.toggle(); fixture.componentRef.setInput('structure', structure); fixture.detectChanges();
-    const element = fixture.nativeElement as HTMLElement;
+    const element = requireTestElement(fixture.nativeElement, HTMLElement);
     const summary = () => element.querySelector('.allocation-summary');
     expect(summary()?.textContent).toContain('Large Guides may omit');
     expect(summary()?.closest('[hidden]')).toBeNull();
@@ -270,10 +292,12 @@ describe('Suunto swimming screen preferences', () => {
   });
   it('bounds availability rendering and silently resets paging when the recipe changes', () => {
     const fixture = render(); const component = fixture.componentInstance;
+
     const structure: WorkoutStructureV1 = { version: 1, sport: ActivityTypes.OpenWaterSwimming, nodes: [
       { kind: 'repeat', id: 'sets', count: 10, steps: [
         { kind: 'step', id: 'work', purpose: 'work', ending: { kind: 'distance', meters: 100 }, targets: [] },
         { kind: 'step', id: 'rest', purpose: 'rest', ending: { kind: 'time', seconds: 15 }, targets: [] }] }] };
+
     fixture.componentRef.setInput('structure', structure); component.toggleAvailability(); fixture.detectChanges();
     expect(fixture.nativeElement.querySelectorAll('.availability-step')).toHaveLength(6);
     expect(component.visibleAvailabilityRows().map(row => row.title)).toEqual([
@@ -298,6 +322,7 @@ describe('Suunto swimming screen preferences', () => {
   });
   it('bounds choices at five and restores defaults without sending or changing a recipe', () => {
     const component = render().componentInstance;
+
     for (let i = 0; i < 10; i++) component.add('workFields');
     expect(component.draft().workFields).toHaveLength(5);
     component.remove('workFields', 1); component.reset();

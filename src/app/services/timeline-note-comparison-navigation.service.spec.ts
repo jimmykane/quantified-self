@@ -13,7 +13,9 @@ describe('Timeline comparison return navigation', () => {
   beforeEach(() => {
     vi.clearAllMocks(); uid.set('owner'); router.url = '/dashboard?range=90d'; router.navigate.mockResolvedValue(true);
     router.navigateByUrl.mockImplementation(async url => {
-      router.url = url; events$.next(new NavigationEnd(4, url, url)); return true;
+      router.url = url; events$.next(new NavigationEnd(4, url, url));
+
+      return true;
     });
     TestBed.configureTestingModule({ providers: [{ provide: Router, useValue: router },
       { provide: AppTimelineNotesService, useValue: { uid, isOwner: (id: string) => id === uid() } }] });

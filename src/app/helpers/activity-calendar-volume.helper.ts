@@ -67,8 +67,10 @@ export function buildActivityCalendarFamilyVolumeRows(
 ): ActivityCalendarFamilyVolumeRow[] {
   const barMetric = ACTIVITY_CALENDAR_VOLUME_METRIC_OPTIONS[0];
   const metric = barMetric.value;
+
   const maximumValue = summary.families.reduce((maximum, family) => {
     const aggregate = family.metrics[metric];
+
     return aggregate.recordedEventCount > 0 ? Math.max(maximum, aggregate.value) : maximum;
   }, 0);
 
@@ -76,9 +78,11 @@ export function buildActivityCalendarFamilyVolumeRows(
     const aggregate = family.metrics[metric];
     const hasData = aggregate.recordedEventCount > 0;
     const valueLabel = hasData ? formatActivityCalendarVolumeMetricValue(barMetric, aggregate.value, unitSettings, locale) : '--';
+
     const metricStatus = hasData
       ? `${barMetric.label} ${valueLabel}`
       : `${barMetric.label} unavailable`;
+
     // Duration already labels the bar; the supporting strip contains only other metrics.
     const stats = buildActivityCalendarVolumeStats(family.metrics, unitSettings, locale, { includeDuration: false });
 
@@ -114,17 +118,20 @@ export function buildActivityCalendarVolumeStats(
   options: BuildActivityCalendarVolumeStatsOptions = {},
 ): ActivityCalendarFamilyVolumeStat[] {
   const includeDuration = options.includeDuration ?? true;
+
   return ACTIVITY_CALENDAR_VOLUME_METRIC_OPTIONS.flatMap((option): ActivityCalendarFamilyVolumeStat[] => {
     if (option.value === 'duration' && !includeDuration) {
       return [];
     }
 
     const aggregate = metrics[option.value];
+
     if (aggregate.recordedEventCount <= 0 || aggregate.value <= 0) {
       return [];
     }
 
     const valueLabel = formatActivityCalendarVolumeMetricValue(option, aggregate.value, unitSettings, locale);
+
     return [{
       metric: option.value,
       icon: option.icon,

@@ -200,6 +200,7 @@ interface ComparisonBenchmarkMetricLine {
 }
 
 type ComparisonSortColumn = SavedBenchmarkComparisonSortColumn;
+
 type ComparisonDeviceSource = 'report' | 'legacy-report' | 'metadata' | 'activity';
 
 interface ComparisonSortState {
@@ -384,6 +385,7 @@ export class ToolsComparePageComponent implements OnInit {
   );
   readonly needsAccountSetup = computed(() => {
     const profile = this.userService.profileReadState();
+
     return profile.status === 'ready'
       && profile.uid === this.currentUser()?.uid
       && !profile.profileExists;
@@ -404,12 +406,15 @@ export class ToolsComparePageComponent implements OnInit {
 
   readonly validationMessage = computed(() => {
     const files = this.selectedFiles();
+
     if (files.length === 0) {
       return null;
     }
+
     if (files.length === 1) {
       return 'Add one more file to create a comparison.';
     }
+
     return this.comparisonService.validateFiles(files);
   });
 
@@ -432,6 +437,7 @@ export class ToolsComparePageComponent implements OnInit {
     const activityTypeFilter = this.comparisonActivityTypeFilter();
     const tagFilter = this.comparisonTagFilter().toLowerCase();
     const items = this.comparisonItems();
+
     if (!filter && !deviceFilter && !activityTypeFilter && !tagFilter) {
       return items;
     }
@@ -440,15 +446,19 @@ export class ToolsComparePageComponent implements OnInit {
       if (filter && !item.filterText.includes(filter)) {
         return false;
       }
+
       if (deviceFilter && !item.deviceFilterValues.includes(deviceFilter)) {
         return false;
       }
+
       if (activityTypeFilter && !item.activityTypeFilterValues.includes(activityTypeFilter)) {
         return false;
       }
+
       if (tagFilter && !item.tagFilterValues.some(tag => tag.toLowerCase() === tagFilter)) {
         return false;
       }
+
       return true;
     });
   });
@@ -509,6 +519,7 @@ export class ToolsComparePageComponent implements OnInit {
   readonly allVisibleComparisonsSelected = computed(() => {
     const visibleItems = this.paginatedComparisonItems();
     const selectedIDs = this.selectedComparisonIDSet();
+
     return visibleItems.length > 0
       && visibleItems.every(item => selectedIDs.has(item.id));
   });
@@ -516,17 +527,20 @@ export class ToolsComparePageComponent implements OnInit {
     const visibleItems = this.paginatedComparisonItems();
     const selectedIDs = this.selectedComparisonIDSet();
     const visibleSelectedCount = visibleItems.filter(item => selectedIDs.has(item.id)).length;
+
     return visibleSelectedCount > 0 && visibleSelectedCount < visibleItems.length;
   });
 
   readonly paginatedComparisonItems = computed<ComparisonListItem[]>(() => {
     const page = this.comparisonPage();
     const start = page.pageIndex * page.pageSize;
+
     return this.sortedComparisonItems().slice(start, start + page.pageSize);
   });
 
   private readonly hydrateVisibleComparisonActivitySummaries = effect(() => {
     const user = this.currentUser();
+
     if (!user) {
       return;
     }
@@ -546,21 +560,26 @@ export class ToolsComparePageComponent implements OnInit {
     if (this.isComparisonFilterActive()) {
       return this.filteredComparisonCount();
     }
+
     return Math.max(this.comparisonTotalCount(), this.comparisonItems().length);
   });
   readonly comparisonResultSummary = computed(() => {
     const total = Math.max(this.comparisonTotalCount(), this.comparisonItems().length);
     const loaded = this.comparisonItems().length;
     const filtered = this.filteredComparisonCount();
+
     if (loaded === 0 && total === 0) {
       return 'No comparisons';
     }
+
     if (this.isComparisonFilterActive()) {
       return `${filtered} of ${loaded} loaded comparison${loaded === 1 ? '' : 's'}`;
     }
+
     if (loaded >= total) {
       return `${total} comparison${total === 1 ? '' : 's'}`;
     }
+
     return `${loaded} of ${total} loaded`;
   });
 
@@ -581,6 +600,7 @@ export class ToolsComparePageComponent implements OnInit {
         if (result.matches === this.passiveComparisonTableTooltipsDisabled()) {
           return;
         }
+
         this.passiveComparisonTableTooltipsDisabled.set(result.matches);
       });
 
@@ -601,6 +621,7 @@ export class ToolsComparePageComponent implements OnInit {
           this.sampleOpen.set(false);
           this.resetComparisonData();
         }
+
         if (!user || (previousUserID && previousUserID !== nextUserID)) {
           this.selectedFiles.set([]);
           this.comparisonTitle.set('');
@@ -628,18 +649,22 @@ export class ToolsComparePageComponent implements OnInit {
 
   onFilesSelected(event: Event): void {
     const input = event.target as HTMLInputElement;
+
     if (!this.currentUser()) {
       this.hapticsService.warning();
       input.value = '';
+
       return;
     }
 
     const files = Array.from(input.files || []);
     const summary = this.addFiles(files);
+
     if (summary) {
       this.triggerFileSelectionHaptic(summary);
       this.analyticsService.logToolCompareFileSelection(summary);
     }
+
     input.value = '';
   }
 
@@ -649,6 +674,7 @@ export class ToolsComparePageComponent implements OnInit {
     }
 
     const files = this.selectedFiles();
+
     if (index < 0 || index >= files.length) {
       return;
     }
@@ -687,6 +713,7 @@ export class ToolsComparePageComponent implements OnInit {
     this.comparisonFilter.set(value);
     this.resetComparisonPage();
     this.reconcileComparisonSelectionWithItems(this.filteredComparisonItems());
+
     if (this.isComparisonFilterActive() !== wasFilterActive) {
       this.hapticsService.selection();
       this.analyticsService.logToolCompareSavedAction('filter', {
@@ -729,10 +756,12 @@ export class ToolsComparePageComponent implements OnInit {
     }
 
     const requestedValue = `${value || ''}`;
+
     const canonicalValue = requestedValue
       ? this.comparisonTagFilterOptions()
         .find(option => option.value.toLowerCase() === requestedValue.toLowerCase())?.value || ''
       : '';
+
     if (this.comparisonTagFilter() === canonicalValue) {
       return;
     }
@@ -748,11 +777,13 @@ export class ToolsComparePageComponent implements OnInit {
 
     let active: ComparisonSortColumn = 'date';
     let requestedDirection: SortDirection = '';
+
     if (this.isComparisonSortColumn(sort.active)) {
       active = sort.active;
       requestedDirection = sort.direction;
     }
-    const direction = (requestedDirection || (active === 'date' ? 'desc' : 'asc')) as Exclude<SortDirection, ''>;
+
+    const direction: Exclude<SortDirection, ''> = (requestedDirection || (active === 'date' ? 'desc' : 'asc'));
     const previousSort = this.comparisonSort();
     const nextSort: ComparisonSortState = { active, direction };
 
@@ -762,6 +793,7 @@ export class ToolsComparePageComponent implements OnInit {
 
     this.comparisonSort.set(nextSort);
     const user = this.currentUser();
+
     if (user) {
       await this.loadInitialComparisonPage(user);
     } else {
@@ -791,15 +823,19 @@ export class ToolsComparePageComponent implements OnInit {
         pageSize: event.pageSize,
       });
       const user = this.currentUser();
+
       if (user) {
         await this.loadInitialComparisonPage(user);
       }
     } else {
       const pageReady = await this.ensureComparisonPageLoaded(event.pageIndex);
+
       if (!pageReady) {
         this.hapticsService.warning();
+
         return;
       }
+
       this.comparisonPage.set({
         pageIndex: event.pageIndex,
         pageSize: event.pageSize,
@@ -829,6 +865,7 @@ export class ToolsComparePageComponent implements OnInit {
     } else {
       this.comparisonSelection.deselect(item.id);
     }
+
     this.syncSelectedComparisonIDs();
     this.hapticsService.selection();
   }
@@ -839,11 +876,13 @@ export class ToolsComparePageComponent implements OnInit {
     }
 
     const visibleIDs = this.paginatedComparisonItems().map(item => item.id);
+
     if (checked) {
       this.comparisonSelection.select(...visibleIDs);
     } else {
       visibleIDs.forEach(eventID => this.comparisonSelection.deselect(eventID));
     }
+
     this.syncSelectedComparisonIDs();
     this.hapticsService.selection();
   }
@@ -884,11 +923,13 @@ export class ToolsComparePageComponent implements OnInit {
 
     this.descriptionDrafts.update((drafts) => {
       const nextDrafts = { ...drafts };
+
       if (value === item.description) {
         delete nextDrafts[item.id];
       } else {
         nextDrafts[item.id] = value;
       }
+
       return nextDrafts;
     });
   }
@@ -899,27 +940,33 @@ export class ToolsComparePageComponent implements OnInit {
     }
 
     const user = this.currentUser();
+
     if (!user) {
       this.clearDescriptionEdit(item.id);
       this.hapticsService.warning();
+
       return;
     }
 
     const nextDescription = this.descriptionDrafts()[item.id] ?? item.description;
+
     if (nextDescription === item.description) {
       this.clearDescriptionDraft(item.id);
       this.clearDescriptionEdit(item.id);
       this.hapticsService.selection();
+
       return;
     }
 
     this.savingDescriptionEventID.set(item.id);
+
     try {
       await this.eventService.updateEventProperties(user, item.id, {
         description: nextDescription,
       });
       this.updateComparisonEventInLoadedRows(item.id, (event) => {
         event.description = nextDescription;
+
         return event;
       });
       this.clearDescriptionDraft(item.id);
@@ -950,17 +997,21 @@ export class ToolsComparePageComponent implements OnInit {
     }
 
     const user = this.currentUser();
+
     if (!user) {
       await this.signIn('/tools/compare', 'guest_create');
+
       return;
     }
 
     if (this.needsAccountSetup()) {
       await this.completeAccountSetup();
+
       return;
     }
 
     const validationError = this.comparisonService.validateFiles(this.selectedFiles());
+
     if (validationError) {
       this.snackBar.open(validationError, undefined, { duration: 3000 });
       this.hapticsService.warning();
@@ -968,17 +1019,20 @@ export class ToolsComparePageComponent implements OnInit {
         ...this.getComparisonCreateAnalytics(),
         errorCategory: this.resolveComparisonErrorCategory(validationError),
       });
+
       return;
     }
 
     this.isCreating.set(true);
     this.hapticsService.selection();
     this.analyticsService.logToolCompareCreate('start', this.getComparisonCreateAnalytics());
+
     try {
       const result = await this.comparisonService.createComparison(
         this.selectedFiles(),
         this.comparisonTitle(),
       );
+
       this.analyticsService.logToolCompareCreate('success', {
         ...this.getComparisonCreateAnalytics(),
         alreadyExists: result.alreadyExists === true,
@@ -1007,6 +1061,7 @@ export class ToolsComparePageComponent implements OnInit {
     if (this.bulkActionInProgress() || !item.hasRRStats) return;
 
     const unitSettings = this.currentUser()?.settings?.unitSettings;
+
     const sources = item.activitySummaries.filter(summary => summary.rrStats.length > 0).map(summary => ({
       id: summary.id,
       deviceLabel: summary.deviceLabel,
@@ -1014,9 +1069,11 @@ export class ToolsComparePageComponent implements OnInit {
       metrics: summary.rrStats.flatMap(stat => {
         const display = formatBenchmarkRRValue(stat.getType(), stat.getValue(), unitSettings);
         const metric = RR_METRICS.find(candidate => candidate.type === stat.getType());
+
         return display && metric ? [{ type: metric.type, label: metric.label, display: display.text }] : [];
       }),
     }));
+
     this.hapticsService.selection();
     this.dialog.open(template, {
       data: { item, sources } satisfies ComparisonRRDialogData,
@@ -1032,8 +1089,10 @@ export class ToolsComparePageComponent implements OnInit {
 
   async openComparison(item: ComparisonListItem, benchmark: boolean): Promise<void> {
     const user = this.currentUser();
+
     if (!user) {
       await this.signIn('/tools/compare/saved', 'saved_action');
+
       return;
     }
 
@@ -1049,6 +1108,7 @@ export class ToolsComparePageComponent implements OnInit {
 
     if (benchmark) {
       this.benchmarkingEventID.set(item.id);
+
       try {
         await this.openBenchmarkFlowFromComparison(item, user);
       } catch (error) {
@@ -1063,6 +1123,7 @@ export class ToolsComparePageComponent implements OnInit {
           this.benchmarkingEventID.set(null);
         }
       }
+
       return;
     }
 
@@ -1077,12 +1138,15 @@ export class ToolsComparePageComponent implements OnInit {
     }
 
     const user = this.currentUser();
+
     if (!user) {
       await this.signIn('/tools/compare/saved', 'saved_action');
+
       return;
     }
 
     this.hapticsService.selection();
+
     const confirmed = await this.confirmComparisonAction({
       title: 'Share comparison publicly?',
       message: 'Anyone with the link will be able to view this comparison, its benchmark report, activities, and every source-file object stored under this event folder while sharing is enabled.',
@@ -1090,6 +1154,7 @@ export class ToolsComparePageComponent implements OnInit {
       cancelLabel: 'Cancel',
       confirmColor: 'primary',
     });
+
     if (!confirmed) {
       return;
     }
@@ -1099,8 +1164,10 @@ export class ToolsComparePageComponent implements OnInit {
 
   async copyComparisonShareLink(item: ComparisonListItem): Promise<void> {
     const user = this.currentUser();
+
     if (!user) {
       await this.signIn('/tools/compare/saved', 'saved_action');
+
       return;
     }
 
@@ -1116,12 +1183,15 @@ export class ToolsComparePageComponent implements OnInit {
     }
 
     const user = this.currentUser();
+
     if (!user) {
       await this.signIn('/tools/compare/saved', 'saved_action');
+
       return;
     }
 
     this.hapticsService.selection();
+
     const confirmed = await this.confirmComparisonAction({
       title: 'Stop sharing this comparison?',
       message: 'The public comparison and event links will stop working. The comparison remains available to you.',
@@ -1129,6 +1199,7 @@ export class ToolsComparePageComponent implements OnInit {
       cancelLabel: 'Cancel',
       confirmColor: 'warn',
     });
+
     if (!confirmed) {
       return;
     }
@@ -1141,12 +1212,15 @@ export class ToolsComparePageComponent implements OnInit {
       const { ConfirmationDialogComponent } = await import(
         '../confirmation-dialog/confirmation-dialog.component'
       );
+
       const dialogRef = this.dialog.open(ConfirmationDialogComponent, { data });
+
       return !!await firstValueFrom(dialogRef.afterClosed());
     } catch (error) {
       this.logger.error('[ToolsComparePageComponent] Failed to open confirmation dialog', error);
       this.snackBar.open('Could not open confirmation dialog.', undefined, { duration: 3000 });
       this.hapticsService.error();
+
       return false;
     }
   }
@@ -1158,18 +1232,22 @@ export class ToolsComparePageComponent implements OnInit {
     copyLink: boolean,
   ): Promise<void> {
     this.sharingEventID.set(item.id);
+
     try {
       const response = await this.eventSharingService.setEventSharing(user, item.id, enabled);
       this.updateComparisonEventInLoadedRows(item.id, (event) => {
         event.privacy = response.privacy === 'public' ? Privacy.Public : Privacy.Private;
+
         return event;
       });
+
       if (enabled && copyLink) {
         const copied = this.eventSharingService.copyShareUrl('comparison', user.uid, item.id);
         this.snackBar.open(copied ? 'Public comparison link copied.' : 'Sharing enabled.', undefined, { duration: 2500 });
       } else {
         this.snackBar.open('Sharing stopped.', undefined, { duration: 2500 });
       }
+
       this.hapticsService.success();
     } catch (error) {
       this.logger.error('[ToolsComparePageComponent] Failed to update comparison sharing', { eventID: item.id }, error);
@@ -1216,6 +1294,7 @@ export class ToolsComparePageComponent implements OnInit {
     if (event.key === ' ') {
       event.preventDefault();
     }
+
     void this.openComparison(item, false);
   }
 
@@ -1233,6 +1312,7 @@ export class ToolsComparePageComponent implements OnInit {
 
     if (item.hasReport) {
       await this.rerunBenchmarkReport(item);
+
       return;
     }
 
@@ -1241,8 +1321,10 @@ export class ToolsComparePageComponent implements OnInit {
 
   private async rerunBenchmarkReport(item: ComparisonListItem): Promise<void> {
     const user = this.currentUser();
+
     if (!user) {
       await this.signIn('/tools/compare/saved', 'saved_action');
+
       return;
     }
 
@@ -1257,6 +1339,7 @@ export class ToolsComparePageComponent implements OnInit {
     );
 
     this.benchmarkingEventID.set(item.id);
+
     try {
       await this.openBenchmarkSelectionFlowFromComparison(item, user);
     } catch (error) {
@@ -1293,16 +1376,20 @@ export class ToolsComparePageComponent implements OnInit {
         if (this.benchmarkingEventID() === item.id) {
           this.benchmarkingEventID.set(null);
         }
+
         if (status === 'success') {
           this.clearBenchmarkFailureForComparison(item.id);
+
           return;
         }
+
         if (failureReason === 'no_overlap') {
           this.setBenchmarkFailureForComparison(item.id, {
             type: 'no_overlap',
             message: BENCHMARK_NO_OVERLAP_MESSAGE,
           });
         }
+
         if (status === 'failure') {
           this.hapticsService.warning();
         }
@@ -1319,6 +1406,7 @@ export class ToolsComparePageComponent implements OnInit {
         ...config,
         result,
       });
+
       return;
     }
 
@@ -1332,17 +1420,21 @@ export class ToolsComparePageComponent implements OnInit {
   private resolveBenchmarkInitialSelection(event: AppEventInterface): ActivityInterface[] | undefined {
     const activities = event.getActivities?.() || [];
     const result = this.resolvePrimaryBenchmarkResult(event);
+
     if (result && result.activityLinksResolved !== false) {
       const reference = activities.find(activity => activity.getID() === result.referenceId);
       const test = activities.find(activity => activity.getID() === result.testId);
+
       if (reference && test && reference !== test) return [reference, test];
     }
+
     return activities.length >= 2 ? activities.slice(0, 2) : undefined;
   }
 
   private applyBenchmarkResultToComparisonRow(eventID: string, benchmarkResult: BenchmarkResult): void {
     const referenceId = benchmarkResult.referenceId;
     const testId = benchmarkResult.testId;
+
     if (!referenceId || !testId) {
       return;
     }
@@ -1354,10 +1446,12 @@ export class ToolsComparePageComponent implements OnInit {
         ...(event.benchmarkResults || {}),
         [pairKey]: benchmarkResult,
       };
+
       event.benchmarkResults = benchmarkResults;
       event.hasBenchmark = true;
       event.benchmarkLatestAt = benchmarkResult.timestamp;
       event.benchmarkDevices = this.buildBenchmarkDeviceKeys(benchmarkResults);
+
       return event;
     });
     this.hapticsService.success();
@@ -1375,8 +1469,10 @@ export class ToolsComparePageComponent implements OnInit {
       if (!failures[eventID]) {
         return failures;
       }
+
       const nextFailures = { ...failures };
       delete nextFailures[eventID];
+
       return nextFailures;
     });
   }
@@ -1385,6 +1481,7 @@ export class ToolsComparePageComponent implements OnInit {
     this.updateComparisonEventInLoadedRows(eventID, (event) => {
       event.tags = this.benchmarkReviewService.normalizeTags(tags);
       delete event.benchmarkReviewTags;
+
       return event;
     });
   }
@@ -1392,6 +1489,7 @@ export class ToolsComparePageComponent implements OnInit {
   async confirmDeleteSelectedComparisons(): Promise<void> {
     const user = this.currentUser();
     const selectedItems = this.getSelectedLoadedComparisonItems();
+
     if (
       !user
       || selectedItems.length === 0
@@ -1406,6 +1504,7 @@ export class ToolsComparePageComponent implements OnInit {
 
     this.hapticsService.selection();
     const comparisonLabel = selectedItems.length === 1 ? 'comparison' : 'comparisons';
+
     const confirmed = await this.confirmComparisonAction({
       title: `Delete ${selectedItems.length} selected ${comparisonLabel}?`,
       message: `This removes ${selectedItems.length} selected saved benchmark ${comparisonLabel} and their source files.`,
@@ -1413,6 +1512,7 @@ export class ToolsComparePageComponent implements OnInit {
       cancelLabel: 'Cancel',
       confirmColor: 'warn',
     });
+
     if (!confirmed) {
       return;
     }
@@ -1432,6 +1532,7 @@ export class ToolsComparePageComponent implements OnInit {
     try {
       for (let index = 0; index < selectedItems.length; index += 1) {
         const item = selectedItems[index];
+
         try {
           await this.eventService.deleteAllEventData(user, item.id);
           deletedComparisonIDs.push(item.id);
@@ -1468,12 +1569,14 @@ export class ToolsComparePageComponent implements OnInit {
         });
         this.snackBar.open('Could not delete selected comparisons.', undefined, { duration: 3000 });
         this.hapticsService.error();
+
         return;
       }
 
       const statusMessage = failedComparisonIDs.length > 0
         ? `Deleted ${deletedComparisonIDs.length} ${deletedComparisonIDs.length === 1 ? 'comparison' : 'comparisons'}. Failed ${failedComparisonIDs.length}.`
         : `Deleted ${deletedComparisonIDs.length} ${deletedComparisonIDs.length === 1 ? 'comparison' : 'comparisons'}.`;
+
       const analyticsStatus = failedComparisonIDs.length > 0 ? 'partial_success' : 'success';
       this.processingService.completeJob(jobId, statusMessage);
       this.analyticsService.logToolCompareSavedAction('delete', {
@@ -1485,6 +1588,7 @@ export class ToolsComparePageComponent implements OnInit {
         failedCount: failedComparisonIDs.length,
       });
       this.snackBar.open(statusMessage, undefined, { duration: failedComparisonIDs.length > 0 ? 4000 : 2500 });
+
       if (failedComparisonIDs.length > 0) {
         this.hapticsService.warning();
       } else {
@@ -1514,11 +1618,13 @@ export class ToolsComparePageComponent implements OnInit {
     }
 
     const user = this.currentUser();
+
     if (!user) {
       return;
     }
 
     this.hapticsService.selection();
+
     const confirmed = await this.confirmComparisonAction({
       title: 'Delete comparison?',
       message: 'This removes the saved benchmark event and its source files.',
@@ -1526,6 +1632,7 @@ export class ToolsComparePageComponent implements OnInit {
       cancelLabel: 'Cancel',
       confirmColor: 'warn',
     });
+
     if (!confirmed) {
       return;
     }
@@ -1534,6 +1641,7 @@ export class ToolsComparePageComponent implements OnInit {
       status: 'confirmed',
     }));
     this.deletingEventID.set(item.id);
+
     try {
       await this.eventService.deleteAllEventData(user, item.id);
       this.removeComparisonEventFromLoadedRows(item.id);
@@ -1561,15 +1669,18 @@ export class ToolsComparePageComponent implements OnInit {
     }
 
     const devices = this.comparisonDeviceColorItems();
+
     if (devices.length === 0) {
       return;
     }
 
     this.hapticsService.selection();
+
     try {
       const { DeviceColorPreferencesDialogComponent } = await import(
         './device-color-preferences-dialog.component'
       );
+
       this.dialog.open(DeviceColorPreferencesDialogComponent, {
         width: 'min(40rem, calc(100vw - 32px))',
         maxWidth: 'calc(100vw - 32px)',
@@ -1591,8 +1702,10 @@ export class ToolsComparePageComponent implements OnInit {
     }
 
     const user = this.currentUser();
+
     if (!user) {
       this.hapticsService.warning();
+
       return;
     }
 
@@ -1606,6 +1719,7 @@ export class ToolsComparePageComponent implements OnInit {
       const { BenchmarkReviewTagsDialogComponent } = await import(
         '../benchmark/benchmark-review-tags-dialog.component'
       );
+
       const dialogRef = this.dialog.open(BenchmarkReviewTagsDialogComponent, {
         width: 'min(34rem, calc(100vw - 32px))',
         maxWidth: 'calc(100vw - 32px)',
@@ -1618,14 +1732,17 @@ export class ToolsComparePageComponent implements OnInit {
             this.updateComparisonEventInLoadedRows(item.id, (event) => {
               event.tags = savedTags;
               delete event.benchmarkReviewTags;
+
               return event;
             });
+
             return savedTags;
           },
         },
       });
 
       const savedTags = await firstValueFrom(dialogRef.afterClosed());
+
       if (!Array.isArray(savedTags)) {
         return;
       }
@@ -1678,6 +1795,7 @@ export class ToolsComparePageComponent implements OnInit {
 
     try {
       const pageSize = this.comparisonPage().pageSize;
+
       const [totalCount, firstPage] = await Promise.all([
         firstValueFrom(this.comparisonService.getBenchmarkComparisonCount(user)),
         firstValueFrom(this.comparisonService.getBenchmarkComparisonPage(user, {
@@ -1710,6 +1828,7 @@ export class ToolsComparePageComponent implements OnInit {
     }
 
     const user = this.currentUser();
+
     if (!user) {
       return true;
     }
@@ -1719,12 +1838,14 @@ export class ToolsComparePageComponent implements OnInit {
 
     try {
       const pageSize = this.comparisonPage().pageSize;
+
       for (let pageIndex = 1; pageIndex <= targetPageIndex; pageIndex += 1) {
         if (this.loadedComparisonPages.has(pageIndex)) {
           continue;
         }
 
         const cursor = this.comparisonPageCursors.get(pageIndex);
+
         if (!cursor) {
           return false;
         }
@@ -1734,20 +1855,24 @@ export class ToolsComparePageComponent implements OnInit {
           cursor,
           sort: this.comparisonSort(),
         }));
+
         if (!this.isCurrentComparisonLoad(loadGeneration, user)) {
           return false;
         }
 
         this.storeComparisonPage(pageIndex, page);
+
         if (!page.hasMore) {
           return pageIndex >= targetPageIndex;
         }
       }
+
       return true;
     } catch (error) {
       if (this.isCurrentComparisonLoad(loadGeneration, user)) {
         this.handleComparisonLoadError(error);
       }
+
       return false;
     } finally {
       if (this.isCurrentComparisonLoad(loadGeneration, user)) {
@@ -1764,14 +1889,17 @@ export class ToolsComparePageComponent implements OnInit {
 
   private storeComparisonPage(pageIndex: number, page: SavedBenchmarkComparisonsPage): void {
     this.loadedComparisonPages.set(pageIndex, page.events);
+
     if (page.nextCursor) {
       this.comparisonPageCursors.set(pageIndex + 1, page.nextCursor);
     } else {
       this.comparisonPageCursors.delete(pageIndex + 1);
     }
+
     if (!page.hasMore) {
       this.comparisonPageCursors.delete(pageIndex + 1);
     }
+
     this.syncComparisonPages();
   }
 
@@ -1779,6 +1907,7 @@ export class ToolsComparePageComponent implements OnInit {
     const events = Array.from(this.loadedComparisonPages.entries())
       .sort(([firstPageIndex], [secondPageIndex]) => firstPageIndex - secondPageIndex)
       .flatMap(([, pageEvents]) => pageEvents);
+
     this.comparisons.set(events);
     this.reconcileComparisonTagFilterWithOptions();
     this.reconcileComparisonSelectionWithItems(this.comparisonItems());
@@ -1789,19 +1918,24 @@ export class ToolsComparePageComponent implements OnInit {
     updateEvent: (event: AppEventInterface) => AppEventInterface,
   ): void {
     let updatedLoadedPage = false;
+
     for (const [pageIndex, pageEvents] of this.loadedComparisonPages.entries()) {
       const nextPageEvents = pageEvents.map((event) => {
         if (event.getID() !== eventID) {
           return event;
         }
+
         updatedLoadedPage = true;
+
         return updateEvent(event);
       });
+
       this.loadedComparisonPages.set(pageIndex, nextPageEvents);
     }
 
     if (updatedLoadedPage) {
       this.syncComparisonPages();
+
       return;
     }
 
@@ -1809,6 +1943,7 @@ export class ToolsComparePageComponent implements OnInit {
       if (event.getID() !== eventID) {
         return event;
       }
+
       return updateEvent(event);
     }));
     this.reconcileComparisonTagFilterWithOptions();
@@ -1820,17 +1955,21 @@ export class ToolsComparePageComponent implements OnInit {
 
   private removeComparisonEventsFromLoadedRows(eventIDs: string[]): void {
     const eventIDSet = new Set(eventIDs);
+
     if (eventIDSet.size === 0) {
       return;
     }
 
     eventIDSet.forEach(eventID => this.clearBenchmarkFailureForComparison(eventID));
     let removedLoadedPage = false;
+
     for (const [pageIndex, pageEvents] of this.loadedComparisonPages.entries()) {
       const nextPageEvents = pageEvents.filter(event => !eventIDSet.has(event.getID()));
+
       if (nextPageEvents.length !== pageEvents.length) {
         removedLoadedPage = true;
       }
+
       this.loadedComparisonPages.set(pageIndex, nextPageEvents);
     }
 
@@ -1838,6 +1977,7 @@ export class ToolsComparePageComponent implements OnInit {
       this.syncComparisonPages();
       eventIDs.forEach(eventID => this.comparisonSelection.deselect(eventID));
       this.syncSelectedComparisonIDs();
+
       return;
     }
 
@@ -1854,17 +1994,20 @@ export class ToolsComparePageComponent implements OnInit {
 
   private reconcileComparisonTagFilterWithOptions(): void {
     const currentValue = this.comparisonTagFilter();
+
     if (!currentValue) {
       return;
     }
 
     const canonicalValue = this.comparisonTagFilterOptions()
       .find(option => option.value.toLowerCase() === currentValue.toLowerCase())?.value || '';
+
     if (canonicalValue === currentValue) {
       return;
     }
 
     this.comparisonTagFilter.set(canonicalValue);
+
     if (!canonicalValue) {
       this.resetComparisonPage();
       this.reconcileComparisonSelectionWithItems(this.filteredComparisonItems());
@@ -1897,6 +2040,7 @@ export class ToolsComparePageComponent implements OnInit {
 
   private getSelectedLoadedComparisonItems(): ComparisonListItem[] {
     const selectedIDs = this.selectedComparisonIDSet();
+
     return this.comparisonItems().filter(item => selectedIDs.has(item.id));
   }
 
@@ -1953,42 +2097,54 @@ export class ToolsComparePageComponent implements OnInit {
 
   private resolveComparisonErrorCategory(error: unknown): ToolCompareErrorCategory {
     const message = (error instanceof Error ? error.message : `${error ?? ''}`).toLowerCase();
+
     if (message.includes('select at least')) {
       return 'too_few_files';
     }
+
     if (message.includes('up to') || message.includes('at once')) {
       return 'too_many_files';
     }
+
     if (message.includes('only fit') || message.includes('unsupported') || message.includes('format')) {
       return 'unsupported_format';
     }
+
     if (message.includes('duplicate')) {
       return 'duplicate_source';
     }
+
     if (message.includes('empty')) {
       return 'empty_file';
     }
+
     if (message.includes('too large') || message.includes('larger than')) {
       return 'file_size';
     }
+
     if (message.includes('limit reached') || message.includes('quota')) {
       return 'quota';
     }
+
     if (message.includes('authenticated') || message.includes('authorized') || message.includes('sign in')) {
       return 'auth';
     }
+
     if (message.includes('app check') || message.includes('appcheck')) {
       return 'app_check';
     }
+
     if (message.includes('network') || message.includes('failed to fetch') || message.includes('temporarily unavailable')) {
       return 'network';
     }
+
     return 'unknown';
   }
 
   private triggerFileSelectionHaptic(summary: ToolCompareFileSelectionAnalytics): void {
     if (summary.acceptedCount > 0 && summary.rejectedCount === 0 && !summary.limitReached) {
       this.hapticsService.success();
+
       return;
     }
 
@@ -2004,9 +2160,11 @@ export class ToolsComparePageComponent implements OnInit {
     const acceptedFileTypes: ToolCompareFileType[] = [];
     const rejectedNames: string[] = [];
     const previousFileCount = nextFiles.length;
+
     const compressedCount = files
       .map(file => this.resolveExtensionFromFilename(file.name))
       .filter(extension => extension.endsWith('.gz')).length;
+
     let rejectedForLimit = false;
 
     for (const file of files) {
@@ -2017,6 +2175,7 @@ export class ToolsComparePageComponent implements OnInit {
 
       const extension = this.resolveExtensionFromFilename(file.name);
       const baseExtension = extension.endsWith('.gz') ? extension.slice(0, -3) : extension;
+
       if (!this.isToolCompareFileType(baseExtension)) {
         rejectedNames.push(file.name || 'Selected file');
         continue;
@@ -2027,6 +2186,7 @@ export class ToolsComparePageComponent implements OnInit {
     }
 
     this.selectedFiles.set(nextFiles);
+
     if (rejectedForLimit) {
       this.snackBar.open(`You can compare up to ${MAX_COMPARISON_FILES} files at once.`, undefined, { duration: 3000 });
     } else if (rejectedNames.length > 0) {
@@ -2034,6 +2194,7 @@ export class ToolsComparePageComponent implements OnInit {
     }
 
     const acceptedCount = nextFiles.length - previousFileCount;
+
     return {
       selectedCount: files.length,
       acceptedCount,
@@ -2061,6 +2222,7 @@ export class ToolsComparePageComponent implements OnInit {
 
       eventIDs.forEach((eventID) => {
         const activities = activitiesByEvent.get(eventID) || [];
+
         if (!activities.length) {
           return;
         }
@@ -2069,6 +2231,7 @@ export class ToolsComparePageComponent implements OnInit {
           if ((event.getActivities?.() || []).length > 0) {
             return event;
           }
+
           return this.attachActivitiesToEvent(event, activities);
         });
       });
@@ -2088,6 +2251,7 @@ export class ToolsComparePageComponent implements OnInit {
     }
 
     const activities = item.event.getActivities?.() || [];
+
     if (activities.length > 0) {
       return false;
     }
@@ -2114,23 +2278,27 @@ export class ToolsComparePageComponent implements OnInit {
     if (typeof mutableEvent.clearActivities === 'function') {
       mutableEvent.clearActivities();
     }
+
     if (typeof mutableEvent.addActivities === 'function') {
       mutableEvent.addActivities(activities);
+
       return event;
     }
 
     mutableEvent.activities = activities;
     mutableEvent.getActivities = () => mutableEvent.activities || [];
+
     return event;
   }
 
   private toComparisonListItem(event: AppEventInterface): ComparisonListItem | null {
     const eventID = event.getID();
+
     if (!eventID) {
       return null;
     }
 
-    const comparisonEvent = event as ComparisonEventFields;
+    const comparisonEvent: ComparisonEventFields = event;
     const title = comparisonEvent.comparisonTitle || resolveEventDisplayName(event.name, event.startDate) || 'Benchmark comparison';
     const benchmarkResults = event.benchmarkResults || {};
     const savedReportCount = Object.keys(benchmarkResults).length;
@@ -2138,12 +2306,15 @@ export class ToolsComparePageComponent implements OnInit {
     const hasReport = reportCount > 0;
     const description = typeof event.description === 'string' ? event.description : '';
     const benchmarkReviewTags = this.benchmarkReviewService.getEventTags(event);
+
     const benchmarkReviewTagsTitle = benchmarkReviewTags.length > 0
       ? benchmarkReviewTags.join('\n')
       : 'Add reviewer tags for this comparison.';
+
     const sourceFilesCount = typeof comparisonEvent.sourceFilesCount === 'number'
       ? comparisonEvent.sourceFilesCount
       : this.getOriginalFilesCount(event);
+
     const sourceFilesLabel = this.formatCountLabel(sourceFilesCount, 'file', 'Files unknown');
     const sourceFilesTitle = this.buildSourceFilesTitle(event, sourceFilesLabel);
     const isShared = this.isEventPubliclyShared(event);
@@ -2156,13 +2327,17 @@ export class ToolsComparePageComponent implements OnInit {
     const deviceFilterValues = deviceNames;
     const activityTypeLabels = this.getDistinctLabels(activitySummaries.map(summary => summary.activityTypeLabel));
     const activityTypeFilterValues = activityTypeLabels;
+
     const activityTypesLabel = activityTypeLabels.length > 0
       ? activityTypeLabels.join(', ')
       : 'Types unknown';
+
     const primaryBenchmarkResult = this.resolvePrimaryBenchmarkResult(event);
+
     const reportLabel = hasReport
       ? `${reportCount} report${reportCount === 1 ? '' : 's'}`
       : 'No reports';
+
     const benchmarkPairLabel = this.formatBenchmarkPairLabel(primaryBenchmarkResult);
     const benchmarkPairTitle = this.formatBenchmarkPairTitle(primaryBenchmarkResult);
     const reportTitle = this.buildComparisonReportTitle(reportLabel, benchmarkPairTitle, hasReport);
@@ -2170,6 +2345,7 @@ export class ToolsComparePageComponent implements OnInit {
     const statusPresentation = this.resolveComparisonStatusPresentation(hasReport, benchmarkFailure, primaryBenchmarkResult?.requiresRegeneration === true);
     const reportContext = this.buildBenchmarkReportContext(reportCount, benchmarkPairTitle);
     const gnssBenchmark = this.buildGnssBenchmarkMetricCell(primaryBenchmarkResult, reportContext);
+
     const heartRateBenchmark = this.buildStreamBenchmarkMetricCell(
       primaryBenchmarkResult,
       DataHeartRate.type,
@@ -2178,6 +2354,7 @@ export class ToolsComparePageComponent implements OnInit {
       'bpm',
       reportContext,
     );
+
     const altitudeBenchmark = this.buildStreamBenchmarkMetricCell(
       primaryBenchmarkResult,
       DataAltitude.type,
@@ -2300,9 +2477,10 @@ export class ToolsComparePageComponent implements OnInit {
 
   private resolvePrimaryBenchmarkResult(event: AppEventInterface): BenchmarkResult | null {
     const benchmarkResults = Object.values(event.benchmarkResults || {});
+
     const candidates = benchmarkResults.length > 0
       ? benchmarkResults
-      : [event.benchmarkResult as BenchmarkResult | undefined].filter((result): result is BenchmarkResult => !!result);
+      : [event.benchmarkResult].filter((result): result is BenchmarkResult => !!result);
 
     if (candidates.length === 0) {
       return null;
@@ -2318,12 +2496,15 @@ export class ToolsComparePageComponent implements OnInit {
         if (candidate.timestampMs !== null && selected.timestampMs !== null) {
           return candidate.timestampMs >= selected.timestampMs ? candidate : selected;
         }
+
         if (candidate.timestampMs !== null) {
           return candidate;
         }
+
         if (selected.timestampMs !== null) {
           return selected;
         }
+
         return candidate.index > selected.index ? candidate : selected;
       }).result;
   }
@@ -2342,19 +2523,23 @@ export class ToolsComparePageComponent implements OnInit {
 
     const reference = this.formatBenchmarkParticipantLabel(result.referenceName, result.referenceId);
     const test = this.formatBenchmarkParticipantLabel(result.testName, result.testId);
+
     return reference && test ? `${reference} -> ${test}` : '';
   }
 
   private formatBenchmarkPairTitle(result: BenchmarkResult | null): string {
     const pairLabel = this.formatBenchmarkPairLabel(result);
+
     return pairLabel ? `Benchmark pair: ${pairLabel}.` : '';
   }
 
   private formatBenchmarkParticipantLabel(name: unknown, fallbackID: unknown): string {
     const label = `${name ?? ''}`.trim().replace(/\s+/g, ' ');
+
     if (label) {
       return label;
     }
+
     return `${fallbackID ?? ''}`.trim().replace(/\s+/g, ' ');
   }
 
@@ -2377,6 +2562,7 @@ export class ToolsComparePageComponent implements OnInit {
     if (result.requiresRegeneration) return this.buildRegenerationBenchmarkMetricCell();
 
     const gnss = result.metrics?.gnss;
+
     if (!gnss) {
       return this.buildPlaceholderBenchmarkMetricCell(this.appendReportContext('No GNSS metrics in latest benchmark report.', reportContext));
     }
@@ -2386,6 +2572,7 @@ export class ToolsComparePageComponent implements OnInit {
     const cep50 = this.getFiniteNumber(gnss.cep50);
     const rmse = this.getFiniteNumber(gnss.rmse);
     const hasLegacyGnssMeanGap = (meanDeviation === null || meanAbsoluteError === null) && (cep50 !== null || rmse !== null);
+
     const lines: ComparisonBenchmarkMetricLine[] = [
       this.buildBenchmarkMetricLine('MD', this.formatMetricValue(meanDeviation, 'm', 1)),
       this.buildBenchmarkMetricLine('MAE', this.formatMetricValue(meanAbsoluteError, 'm', 1)),
@@ -2394,9 +2581,11 @@ export class ToolsComparePageComponent implements OnInit {
     if (cep50 !== null) {
       lines.push(this.buildBenchmarkMetricLine('CEP50', this.formatMetricValue(cep50, 'm', 1)));
     }
+
     if (rmse !== null) {
       lines.push(this.buildBenchmarkMetricLine('RMSE', this.formatMetricValue(rmse, 'm', 1)));
     }
+
     const colorSource = this.resolveBenchmarkMetricColorSource([
       { label: 'MAE', value: meanAbsoluteError },
       { label: 'CEP50', value: cep50 },
@@ -2441,6 +2630,7 @@ export class ToolsComparePageComponent implements OnInit {
     if (result.requiresRegeneration) return this.buildRegenerationBenchmarkMetricCell();
 
     const metrics = resolveBenchmarkStreamMetrics(result.metrics?.streamMetrics || {}, streamType, streamAliases);
+
     if (!metrics) {
       return this.buildPlaceholderBenchmarkMetricCell(
         this.appendReportContext(`No ${streamLabel} stream in latest benchmark report.`, reportContext),
@@ -2450,10 +2640,12 @@ export class ToolsComparePageComponent implements OnInit {
     const meanDeviation = this.getFiniteNumber(resolveBenchmarkStreamMeanDeviation(metrics));
     const meanAbsoluteError = this.getFiniteNumber(metrics.meanAbsoluteError);
     const decimals = unit === 'bpm' ? 0 : 1;
+
     const lines: ComparisonBenchmarkMetricLine[] = [
       this.buildBenchmarkMetricLine('MD', this.formatMetricValue(meanDeviation, unit, decimals, true)),
       this.buildBenchmarkMetricLine('MAE', this.formatMetricValue(meanAbsoluteError, unit, decimals)),
     ];
+
     const title = [
       `${this.capitalizeMetricLabel(streamLabel)} benchmark metrics.`,
       'MD: signed mean deviation, test minus reference.',
@@ -2525,9 +2717,11 @@ export class ToolsComparePageComponent implements OnInit {
     candidates: Array<{ label: string; value: number | null }>,
   ): { label: string; value: number } | null {
     const candidate = candidates.find(item => item.value !== null);
+
     if (!candidate || candidate.value === null) {
       return null;
     }
+
     return {
       label: candidate.label,
       value: candidate.value,
@@ -2538,6 +2732,7 @@ export class ToolsComparePageComponent implements OnInit {
     if (value === null) {
       return null;
     }
+
     return this.eventColorService.getDifferenceColor(Math.abs(value));
   }
 
@@ -2547,12 +2742,15 @@ export class ToolsComparePageComponent implements OnInit {
     }
 
     const absoluteValue = Math.abs(value);
+
     if (absoluteValue <= 2) {
       return 'low error';
     }
+
     if (absoluteValue <= 5) {
       return 'moderate error';
     }
+
     return 'high error';
   }
 
@@ -2564,27 +2762,36 @@ export class ToolsComparePageComponent implements OnInit {
     if (!source) {
       return '';
     }
+
     return `Color: ${this.resolveBenchmarkMetricSeverityLabel(source.value)} (${source.label} ${this.formatMetricValue(source.value, unit, decimals)}; green <=2, orange <=5, red >5).`;
   }
 
   private getBenchmarkTimestampMs(result: BenchmarkResult): number | null {
     const timestamp = (result as { timestamp?: unknown }).timestamp;
+
     if (timestamp instanceof Date) {
       const timestampMs = timestamp.getTime();
+
       return Number.isFinite(timestampMs) ? timestampMs : null;
     }
+
     if (timestamp && typeof (timestamp as { toDate?: unknown }).toDate === 'function') {
       const date = (timestamp as { toDate: () => Date }).toDate();
       const timestampMs = date.getTime();
+
       return Number.isFinite(timestampMs) ? timestampMs : null;
     }
+
     if (timestamp && typeof timestamp === 'object' && typeof (timestamp as { seconds?: unknown }).seconds === 'number') {
       return (timestamp as { seconds: number }).seconds * 1000;
     }
+
     if (typeof timestamp === 'string' || typeof timestamp === 'number') {
       const timestampMs = new Date(timestamp).getTime();
+
       return Number.isFinite(timestampMs) ? timestampMs : null;
     }
+
     return null;
   }
 
@@ -2604,6 +2811,7 @@ export class ToolsComparePageComponent implements OnInit {
 
     const roundedValue = Number(value.toFixed(maxDecimals));
     const prefix = signed && roundedValue > 0 ? '+' : '';
+
     return `${prefix}${roundedValue} ${unit}`;
   }
 
@@ -2627,14 +2835,18 @@ export class ToolsComparePageComponent implements OnInit {
       const distanceLabel = this.formatActivityStat(distanceStat, unitSettings);
       const ascentLabel = this.formatActivityStat(ascentStat, unitSettings);
       const descentLabel = this.formatActivityStat(descentStat, unitSettings);
+
       // Read saved stats only. Never inspect streams, parse originals or start analysis for a table row.
       const rrStats = buildRRStatSummary(RR_METRICS.flatMap(metric => {
         const stat = this.getActivityStat(activity, metric.type);
+
         return stat ? [stat] : [];
       })).stats;
+
       const rmssd = rrStats.find(stat => stat.getType() === DataRRRMSSD.type);
       const rmssdDisplay = rmssd ? formatBenchmarkRRValue(rmssd.getType(), rmssd.getValue(), unitSettings) : null;
       const rrLabel = rmssdDisplay?.text ?? (rrStats.length ? 'Stats available' : '—');
+
       const rrTitle = `${deviceLabel}: ${rmssdDisplay ? `RMSSD ${rmssdDisplay.text}`
         : rrStats.length ? 'Saved R–R / HRV stats available; RMSSD unavailable' : 'No saved R–R / HRV stats'}`;
 
@@ -2671,6 +2883,7 @@ export class ToolsComparePageComponent implements OnInit {
         activityID: activity.getID?.() ?? null,
         error,
       });
+
       return AppColors.Blue;
     }
   }
@@ -2683,6 +2896,7 @@ export class ToolsComparePageComponent implements OnInit {
         activityID: activity.getID?.() ?? null,
         error,
       });
+
       return AppColors.Blue;
     }
   }
@@ -2690,14 +2904,17 @@ export class ToolsComparePageComponent implements OnInit {
   private resolveActivityDeviceLabel(activity: ActivityInterface, index: number): string {
     const name = `${activity.creator?.name ?? ''}`.trim().replace(/\s+/g, ' ');
     const swInfo = `${activity.creator?.swInfo ?? ''}`.trim().replace(/\s+/g, ' ');
+
     if (name && swInfo) {
       return `${name} ${swInfo}`;
     }
+
     return name || `Device ${index + 1}`;
   }
 
   private resolveActivityTypeLabel(activity: ActivityInterface): string {
     const labels = this.resolveActivityTypeLabels(activity);
+
     return labels.length > 0 ? labels.join(', ') : 'Type unknown';
   }
 
@@ -2719,21 +2936,25 @@ export class ToolsComparePageComponent implements OnInit {
 
     const distinctLabels = this.getDistinctLabels(labels);
     const knownLabels = distinctLabels.filter(label => !this.isUnknownActivityTypeLabel(label));
+
     return knownLabels.length > 0 ? knownLabels : distinctLabels;
   }
 
   private addActivityTypeLabels(labels: string[], value: unknown): void {
     if (Array.isArray(value)) {
       value.forEach(item => this.addActivityTypeLabels(labels, item));
+
       return;
     }
 
     if (typeof value === 'string' && value.includes(',')) {
       value.split(',').forEach(item => this.addActivityTypeLabels(labels, item));
+
       return;
     }
 
     const label = this.formatActivityTypeName(value);
+
     if (label) {
       labels.push(label);
     }
@@ -2742,6 +2963,7 @@ export class ToolsComparePageComponent implements OnInit {
   private formatActivityTypeName(type: unknown): string {
     if (typeof type === 'number') {
       const numericActivityType = (ActivityTypes as Record<string, string>)[String(type)];
+
       return numericActivityType || `${type}`;
     }
 
@@ -2750,16 +2972,19 @@ export class ToolsComparePageComponent implements OnInit {
     }
 
     const raw = type.trim();
+
     if (!raw) {
       return '';
     }
 
     const resolvedActivityType = ActivityTypesHelper.resolveActivityType(raw);
+
     if (resolvedActivityType) {
       return resolvedActivityType;
     }
 
     const enumActivityType = (ActivityTypes as Record<string, string>)[raw];
+
     if (enumActivityType) {
       return enumActivityType;
     }
@@ -2773,6 +2998,7 @@ export class ToolsComparePageComponent implements OnInit {
       .replace(/[_-]+/g, ' ')
       .replace(/([a-z])([A-Z])/g, '$1 $2')
       .replace(/\s+/g, ' ');
+
     return normalized ? normalized.charAt(0).toUpperCase() + normalized.slice(1) : '';
   }
 
@@ -2782,6 +3008,7 @@ export class ToolsComparePageComponent implements OnInit {
 
   private getActivityStat(activity: ActivityInterface, statType: string): DataInterface | null {
     const stat = (activity as { getStat?: (type: string) => DataInterface | null | undefined }).getStat?.(statType);
+
     return stat || null;
   }
 
@@ -2802,6 +3029,7 @@ export class ToolsComparePageComponent implements OnInit {
   private formatActivityStatFallback(stat: DataInterface): string {
     const displayValue = `${stat.getDisplayValue?.() ?? ''}`.trim();
     const displayUnit = `${stat.getDisplayUnit?.() ?? ''}`.trim();
+
     return displayUnit ? `${displayValue} ${displayUnit}`.trim() : displayValue;
   }
 
@@ -2812,6 +3040,7 @@ export class ToolsComparePageComponent implements OnInit {
     for (const label of labels) {
       const normalized = label.trim();
       const key = normalized.toLowerCase();
+
       if (!normalized || seen.has(key)) {
         continue;
       }
@@ -2837,11 +3066,13 @@ export class ToolsComparePageComponent implements OnInit {
     Object.values(benchmarkResults).forEach((result) => {
       [result.referenceName, result.testName].forEach((name) => {
         const normalized = this.normalizeDeviceNameKey(name);
+
         if (normalized) {
           deviceKeys.add(normalized);
         }
       });
     });
+
     return Array.from(deviceKeys);
   }
 
@@ -2861,11 +3092,13 @@ export class ToolsComparePageComponent implements OnInit {
 
   private resolveComparisonDeviceNames(event: AppEventInterface, activities: ActivityInterface[]): string[] {
     const devices = new Map<string, { label: string; source: ComparisonDeviceSource }>();
+
     const addDevice = (
       name: unknown,
       options: { forceFormatted?: boolean; source: ComparisonDeviceSource },
     ): void => {
       const normalized = this.normalizeDeviceNameKey(name);
+
       if (!normalized || devices.has(normalized)) {
         return;
       }
@@ -2874,6 +3107,7 @@ export class ToolsComparePageComponent implements OnInit {
         const moreSpecificActivityLabelExists = Array.from(devices.entries()).some(([deviceKey, device]) =>
           device.source === 'activity' && deviceKey.startsWith(`${normalized} `),
         );
+
         if (moreSpecificActivityLabelExists) {
           return;
         }
@@ -2884,6 +3118,7 @@ export class ToolsComparePageComponent implements OnInit {
           if (device.source === 'metadata' && deviceKey.startsWith(`${normalized} `)) {
             return;
           }
+
           if (device.source === 'metadata' && normalized.startsWith(`${deviceKey} `)) {
             devices.delete(deviceKey);
           }
@@ -2901,7 +3136,7 @@ export class ToolsComparePageComponent implements OnInit {
       addDevice(result.testName, { source: 'report' });
     });
 
-    const legacyBenchmarkResult = event.benchmarkResult as BenchmarkResult | undefined;
+    const legacyBenchmarkResult: BenchmarkResult | undefined = event.benchmarkResult;
     addDevice(legacyBenchmarkResult?.referenceName, { source: 'legacy-report' });
     addDevice(legacyBenchmarkResult?.testName, { source: 'legacy-report' });
 
@@ -2924,6 +3159,7 @@ export class ToolsComparePageComponent implements OnInit {
     }
 
     const normalized = name.trim().replace(/\s+/g, ' ').toLowerCase();
+
     return normalized || null;
   }
 
@@ -2937,6 +3173,7 @@ export class ToolsComparePageComponent implements OnInit {
       suunto: 'Suunto',
       wahoo: 'Wahoo',
     };
+
     return normalizedName
       .split(' ')
       .map(part => brandLabels[part] || this.capitalizeDeviceNamePart(part))
@@ -2956,8 +3193,10 @@ export class ToolsComparePageComponent implements OnInit {
       if (!(eventID in drafts)) {
         return drafts;
       }
+
       const nextDrafts = { ...drafts };
       delete nextDrafts[eventID];
+
       return nextDrafts;
     });
   }
@@ -2972,11 +3211,13 @@ export class ToolsComparePageComponent implements OnInit {
     if (Array.isArray(event.originalFiles)) {
       return event.originalFiles.length;
     }
+
     return event.originalFile ? 1 : null;
   }
 
   private buildSourceFilesTitle(event: AppEventInterface, fallbackLabel: string): string {
     const filenames = this.getOriginalFileDisplayNames(event);
+
     return filenames.length > 0 ? filenames.join('\n') : fallbackLabel;
   }
 
@@ -2994,12 +3235,14 @@ export class ToolsComparePageComponent implements OnInit {
 
   private resolveOriginalFileDisplayName(file: { originalFilename?: unknown; path?: unknown }): string | null {
     const originalFilename = this.normalizeSourceFilename(file.originalFilename);
+
     if (originalFilename) {
       return originalFilename;
     }
 
     const path = typeof file.path === 'string' ? file.path : '';
     const basename = path.split('/').filter(Boolean).pop();
+
     return this.normalizeSourceFilename(basename);
   }
 
@@ -3009,6 +3252,7 @@ export class ToolsComparePageComponent implements OnInit {
     }
 
     const trimmed = value.trim().replace(/\s+/g, ' ');
+
     if (!trimmed) {
       return null;
     }
@@ -3024,23 +3268,28 @@ export class ToolsComparePageComponent implements OnInit {
     if (count === null) {
       return emptyLabel;
     }
+
     const pluralLabel = singularLabel.endsWith('y')
       ? `${singularLabel.slice(0, -1)}ies`
       : `${singularLabel}s`;
+
     return `${count} ${count === 1 ? singularLabel : pluralLabel}`;
   }
 
   private resolveExtensionFromFilename(filename: string): string {
     const normalized = filename.trim().toLowerCase();
     const parts = normalized.split('.').filter(Boolean);
+
     if (parts.length < 2) {
       return '';
     }
 
     const last = parts[parts.length - 1];
+
     if (last === 'gz' && parts.length >= 3) {
       return `${parts[parts.length - 2]}.gz`;
     }
+
     return last;
   }
 
@@ -3048,9 +3297,11 @@ export class ToolsComparePageComponent implements OnInit {
     if (size < 1024) {
       return `${size} B`;
     }
+
     if (size < 1024 * 1024) {
       return `${(size / 1024).toFixed(1)} KB`;
     }
+
     return `${(size / 1024 / 1024).toFixed(1)} MB`;
   }
 }

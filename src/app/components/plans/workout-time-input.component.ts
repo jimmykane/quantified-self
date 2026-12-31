@@ -41,6 +41,7 @@ export class WorkoutTimeInputComponent {
   readonly longRestWarning = computed(() => {
     const seconds = workoutDurationPartsToSeconds(this.parts());
     const previous = this.previousRestSeconds();
+
     return this.durationSummary() && this.previousRestSummary() && seconds >= 300 && seconds >= previous * 5
       ? `This rest is ${this.durationSummary()}. The previous rest is ${this.previousRestSummary()}.` : null;
   });
@@ -51,11 +52,14 @@ export class WorkoutTimeInputComponent {
   constructor() {
     effect(() => {
       const value = this.value(), mode = this.mode(), label = this.label();
+
       // Do not normalize partial typing or cleared fields when the parent echoes our change.
       if (this.echo && Object.is(value, this.echo.value) && mode === this.echo.mode && label === this.echo.label) {
         this.echo = null;
+
         return;
       }
+
       this.echo = null;
       this.parts.set(splitWorkoutEditorMinutes(value));
       this.paceText.set(formatWorkoutEditorPace(value));

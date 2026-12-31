@@ -4,6 +4,7 @@ import { activityRangeDates, currentActivityDateRange, resolveActivityDateRange,
 
 const now = new Date(2026, 9, 21, 12);
 const filters: ActivityExplorerFilters = { tags: [], untagged: false, sports: [], period: 'all' };
+
 const event = (tags: string[], sports = ['Running'], date = new Date(2026, 9, 20)) => ({
   tags, startDate: date, getActivityTypesAsArray: () => sports,
 });
@@ -23,6 +24,7 @@ describe('Activity explorer date-range filters', () => {
   it.each(['week', 'month', 'quarter', 'custom'] as const)(
     'lands an off-cycle %s window on the current period instead of overshooting it across DST', preset => {
       const previousTimezone = process.env.TZ; process.env.TZ = 'Europe/Helsinki';
+
       try {
         const today = new Date(2026, 9, 26);
         const range = resolveActivityDateRange(preset, today, { startDate: '2026-10-19', endDate: '2026-10-25' }, 1, '2026-10-25')!;
@@ -54,6 +56,7 @@ describe('Activity explorer date-range filters', () => {
   });
   it.each(['Europe/Helsinki', 'America/New_York'])('keeps adjacent windows and exact round trips across DST in %s', timezone => {
     const previous = process.env.TZ; process.env.TZ = timezone;
+
     try {
       for (const day of ['2026-03-30', '2026-11-02']) {
         const range = resolveActivityDateRange('week', now, null, 1, day)!;
@@ -66,6 +69,7 @@ describe('Activity explorer date-range filters', () => {
   });
   it('keeps each calendar boundary at the start of its own day when DST skips midnight', () => {
     const previous = process.env.TZ; process.env.TZ = 'America/Santiago';
+
     try {
       const today = new Date(2026, 8, 6, 12);
       const range = resolveActivityDateRange('week', today)!;
@@ -88,6 +92,7 @@ describe('Activity explorer date-range filters', () => {
 
   it('places All dates after every bounded date range', () => {
     expect(ACTIVITY_EXPLORER_PERIODS.at(-1)).toEqual({ value: 'all', label: 'All dates' });
+
     for (const period of ACTIVITY_EXPLORER_PERIODS.slice(0, -1)) {
       expect(activityExplorerDateRange(period.value, now, { startDate: '2026-10-01', endDate: '2026-10-21' })).toBeTruthy();
     }
@@ -100,12 +105,14 @@ describe('Activity explorer date-range filters', () => {
     expect(activityExplorerDateRange('custom', now, customDates)).toEqual({
       start: new Date(2026, 9, 24), end: new Date(2026, 9, 26),
     });
+
     const records = [
       event([], ['Running'], new Date(2026, 9, 23, 23, 59, 59)),
       event([], ['Running'], new Date(2026, 9, 24)),
       event([], ['Running'], new Date(2026, 9, 25, 23, 59, 59, 999)),
       event([], ['Running'], new Date(2026, 9, 26)),
     ];
+
     expect(filterActivityExplorerEvents(records, { ...filters, period: 'custom', customDates }, now)).toEqual(records.slice(1, 3));
     expect(activityExplorerDateRange('custom', now, { startDate: '2024-02-29', endDate: '2024-02-29' }))
       .toEqual({ start: new Date(2024, 1, 29), end: new Date(2024, 2, 1) });
@@ -114,6 +121,7 @@ describe('Activity explorer date-range filters', () => {
   it('preserves local day boundaries across both daylight-saving transitions', () => {
     const previousTimezone = process.env.TZ;
     process.env.TZ = 'Europe/Helsinki';
+
     try {
       const autumn = activityExplorerDateRange('custom', now, { startDate: '2026-10-24', endDate: '2026-10-25' })!;
       const spring = activityExplorerDateRange('custom', now, { startDate: '2026-03-28', endDate: '2026-03-29' })!;
@@ -168,6 +176,7 @@ describe('Activity explorer date-range filters', () => {
       event([], ['Running'], new Date(2026, 9, 22)),
       event([], ['Running'], new Date(NaN)),
     ];
+
     expect(filterActivityExplorerEvents(records, { ...filters, period: 'week' }, now)).toEqual(records.slice(1, 3));
     expect(filterActivityExplorerEvents(records, filters, now)).toEqual(records);
   });

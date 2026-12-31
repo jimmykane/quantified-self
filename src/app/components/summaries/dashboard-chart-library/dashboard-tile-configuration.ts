@@ -201,7 +201,9 @@ export interface DashboardTileConfigurationResult {
 }
 
 type DashboardManagerCategory = DashboardManagerPresetCategory;
+
 type DashboardMapTileSettings = AppDashboardMapTileSettingsInterface;
+
 type DashboardManagerWorkflowTab = 'manual' | 'presets';
 
 interface DataGroupInterface {
@@ -482,14 +484,17 @@ export class DashboardTileConfiguration {
     if (!this.data.user.settings) {
       this.data.user.settings = {} as any;
     }
+
     if (!this.data.user.settings.dashboardSettings) {
       this.data.user.settings.dashboardSettings = {
         tiles: [],
       } as any;
     }
+
     if (!Array.isArray(this.data.user.settings.dashboardSettings.tiles)) {
       this.data.user.settings.dashboardSettings.tiles = [];
     }
+
     this.showTodaySummary = this.data.user.settings.dashboardSettings.showTodaySummary !== false;
 
     this.dataGroups = this.buildDataGroups();
@@ -500,13 +505,17 @@ export class DashboardTileConfiguration {
     }
 
     const requestedInitialMode = this.data?.initialMode;
+
     if (requestedInitialMode === 'edit' && this.dashboardTiles.length > 0) {
       const requestedEditOrder = Number(this.data?.initialEditTileOrder);
+
       const hasRequestedOrder = Number.isFinite(requestedEditOrder)
         && this.dashboardTiles.some(tile => tile.order === requestedEditOrder);
+
       this.mode = 'edit';
       this.editTileOrder = hasRequestedOrder ? requestedEditOrder : this.dashboardTiles[0].order;
       const editTarget = this.resolveEditTile();
+
       if (editTarget) {
         this.syncFormStateFromTile(editTarget);
       }
@@ -541,9 +550,11 @@ export class DashboardTileConfiguration {
       if (definition.category !== this.presetCategory) {
         return false;
       }
+
       if (definition.category !== 'kpi') {
         return true;
       }
+
       return definition.kpiGroup === this.presetKpiGroup;
     });
   }
@@ -556,6 +567,7 @@ export class DashboardTileConfiguration {
     if (!this.selectedPresetId) {
       return null;
     }
+
     return getDashboardManagerPresetDefinition(this.selectedPresetId);
   }
 
@@ -563,10 +575,13 @@ export class DashboardTileConfiguration {
     if (this.activeWorkflowTab !== 'presets') {
       return null;
     }
+
     const selectedPreset = this.selectedPresetDefinition;
+
     if (!selectedPreset) {
       return 'Select a preset.';
     }
+
     return this.getPresetDisabledReason(selectedPreset);
   }
 
@@ -577,22 +592,29 @@ export class DashboardTileConfiguration {
     if (this.isSaving) {
       return true;
     }
+
     if (this.mode === 'edit' && this.editTileOrder === null) {
       return true;
     }
+
     if (this.activeWorkflowTab === 'presets') {
       return this.selectedPresetDisabledReason !== null;
     }
+
     if (this.healthMetric && this.dashboardTiles.some(tile => tile.order !== this.editTileOrder && dashboardHealthMetric(tile) === this.healthMetric.metric)) return true;
+
     if (this.category === 'curated' && this.isCuratedOptionDisabled(this.curatedChartType)) {
       return true;
     }
+
     if (this.category === 'kpi' && this.isKpiOptionDisabled(this.kpiChartType)) {
       return true;
     }
+
     if (this.category === 'map' && this.isMapOptionDisabled()) {
       return true;
     }
+
     return false;
   }
 
@@ -655,12 +677,14 @@ export class DashboardTileConfiguration {
 
   async onCalendarVisibilityChange(visible: boolean): Promise<void> {
     const dashboardSettings = this.data.user.settings.dashboardSettings;
+
     if (this.isSaving || dashboardSettings.tiles.some(isDashboardActivityCalendarTile) === visible) return;
 
     this.hapticsService.selection();
     this.startSaving('calendar');
     this.saveError = '';
     const previousSettings = this.snapshotDashboardSettings(dashboardSettings);
+
     try {
       const tiles = this.cloneTiles(dashboardSettings.tiles);
       dashboardSettings.tiles = visible
@@ -685,10 +709,13 @@ export class DashboardTileConfiguration {
 
     if (nextMode === 'edit') {
       const editTarget = this.resolveEditTile();
+
       if (editTarget) {
         this.syncFormStateFromTile(editTarget);
       }
+
       this.ensurePresetSelection();
+
       return;
     }
 
@@ -710,10 +737,13 @@ export class DashboardTileConfiguration {
     this.hapticsService.selection();
     this.editTileOrder = Number(nextOrder);
     const editTarget = this.resolveEditTile();
+
     if (!editTarget) {
       this.ensurePresetSelection();
+
       return;
     }
+
     this.syncFormStateFromTile(editTarget);
     this.ensurePresetSelection();
   }
@@ -725,35 +755,43 @@ export class DashboardTileConfiguration {
 
     if (nextCategory === 'curated') {
       const availableCurated = this.curatedChartDefinitions.find(def => !this.isCuratedOptionDisabled(def.chartType));
+
       if (availableCurated) {
         this.curatedChartType = availableCurated.chartType;
+
         if (availableCurated.chartType === DASHBOARD_POWER_CURVE_CHART_TYPE) {
           this.curatedPowerCurveScope = 'cycling';
         }
       }
+
       return;
     }
 
     if (nextCategory === 'kpi') {
       const availableKpi = this.filteredKpiChartDefinitions.find(def => !this.isKpiOptionDisabled(def.chartType));
+
       if (availableKpi) {
         this.kpiChartType = availableKpi.chartType;
       }
+
       return;
     }
 
     if (nextCategory === 'custom') {
       const editTile = this.resolveEditTile();
+
       if (editTile?.type === TileTypes.Chart && !isDashboardSpecialChartType((editTile as TileChartSettingsInterface).chartType)) {
         this.syncFormStateFromTile(editTile);
       } else {
         this.resetCustomEventFilters();
       }
+
       return;
     }
 
     if (nextCategory === 'map') {
       const editTile = this.resolveEditTile();
+
       if (editTile?.type === TileTypes.Map) {
         this.syncFormStateFromTile(editTile);
       } else {
@@ -774,6 +812,7 @@ export class DashboardTileConfiguration {
     this.kpiGroup = nextGroup;
     this.saveError = '';
     const nextAvailable = this.filteredKpiChartDefinitions.find(def => !this.isKpiOptionDisabled(def.chartType));
+
     if (nextAvailable) {
       this.kpiChartType = nextAvailable.chartType;
     }
@@ -828,6 +867,7 @@ export class DashboardTileConfiguration {
   onCustomChartTypeChange(nextChartType: ChartTypes): void {
     this.hapticsService.selection();
     this.customChartType = nextChartType;
+
     if (nextChartType === ChartTypes.Pie) {
       this.customDataValueType = ChartDataValueTypes.Total;
     }
@@ -835,13 +875,17 @@ export class DashboardTileConfiguration {
 
   async onCustomEventRangeChange(nextRange: AppDashboardTileEventFilterRange): Promise<void> {
     const previousRange = this.customEventRange;
+
     if (nextRange === 'all') {
       const confirmed = await this.confirmAllTileEventRangeSelection();
+
       if (!confirmed) {
         this.customEventRange = previousRange;
+
         return;
       }
     }
+
     this.hapticsService.selection();
     this.customEventRange = nextRange;
   }
@@ -852,13 +896,17 @@ export class DashboardTileConfiguration {
 
   async onMapEventRangeChange(nextRange: AppDashboardTileEventFilterRange): Promise<void> {
     const previousRange = this.mapEventRange;
+
     if (nextRange === 'all') {
       const confirmed = await this.confirmAllTileEventRangeSelection();
+
       if (!confirmed) {
         this.mapEventRange = previousRange;
+
         return;
       }
     }
+
     this.hapticsService.selection();
     this.mapEventRange = nextRange;
   }
@@ -878,6 +926,7 @@ export class DashboardTileConfiguration {
     }
 
     const editedOrder = this.mode === 'edit' ? this.editTileOrder : null;
+
     return this.chartTiles.some((tile) => (
       this.isTileForCuratedChartType(tile, chartType)
       && (editedOrder === null || tile.order !== editedOrder)
@@ -886,6 +935,7 @@ export class DashboardTileConfiguration {
 
   private isPowerCurveScopeOptionDisabled(scope: 'cycling' | 'running'): boolean {
     const editedOrder = this.mode === 'edit' ? this.editTileOrder : null;
+
     return this.chartTiles.some((tile) => (
       isDashboardPowerCurveTileForScope(tile, scope)
       && (editedOrder === null || tile.order !== editedOrder)
@@ -894,6 +944,7 @@ export class DashboardTileConfiguration {
 
   isKpiOptionDisabled(chartType: DashboardKpiChartType): boolean {
     const editedOrder = this.mode === 'edit' ? this.editTileOrder : null;
+
     return this.chartTiles.some((tile) => (
       `${tile.chartType}` === `${chartType}`
       && (editedOrder === null || tile.order !== editedOrder)
@@ -902,6 +953,7 @@ export class DashboardTileConfiguration {
 
   isMapOptionDisabled(source: AppDashboardMapTileSource = this.mapSource): boolean {
     const editedOrder = this.mode === 'edit' ? this.editTileOrder : null;
+
     return this.dashboardTiles.some((tile) => (
       tile.type === TileTypes.Map
       && ((tile as AppDashboardMapTileSettingsInterface).mapSource || 'events') === source
@@ -912,10 +964,13 @@ export class DashboardTileConfiguration {
   getEditTileLabel(tile: TileSettingsInterface): string {
     const tileName = `${tile.name || ''}`.trim();
     const tileKindLabel = tile.type === TileTypes.Map ? 'Map' : 'Chart';
+
     const fallbackName = tile.type === TileTypes.Map
       ? 'Map'
       : `${(tile as TileChartSettingsInterface).chartType || 'Chart'}`;
+
     const displayName = tileName || fallbackName;
+
     return `${displayName} (${tileKindLabel} #${tile.order + 1})`;
   }
 
@@ -941,34 +996,44 @@ export class DashboardTileConfiguration {
 
       if (this.mode === 'add') {
         const defaultSizeForAdd = this.resolveDefaultAddTileSize();
+
         const newTile = this.activeWorkflowTab === 'presets'
           ? this.buildPresetTileForMode(clonedTiles.length, defaultSizeForAdd)
           : this.buildTileForMode(clonedTiles.length, defaultSizeForAdd, null);
+
         if (!newTile) {
           this.stopSaving();
+
           return;
         }
+
         clonedTiles.push(newTile);
       } else {
         const editTile = this.resolveEditTile();
+
         if (!editTile) {
           this.saveError = 'Select a tile to edit.';
           this.stopSaving();
+
           return;
         }
 
         const editIndex = clonedTiles.findIndex(tile => tile.order === editTile.order);
+
         if (editIndex < 0) {
           this.saveError = 'Could not find the selected tile.';
           this.stopSaving();
+
           return;
         }
 
         const replacement = this.activeWorkflowTab === 'presets'
           ? this.buildPresetTileForMode(editTile.order, editTile.size || { columns: 1, rows: 1 }, editTile)
           : this.buildTileForMode(editTile.order, editTile.size || { columns: 1, rows: 1 }, editTile);
+
         if (!replacement) {
           this.stopSaving();
+
           return;
         }
 
@@ -978,19 +1043,23 @@ export class DashboardTileConfiguration {
       if (this.hasDuplicateSpecialTiles(clonedTiles)) {
         this.saveError = 'Each curated tile and KPI can only be added once.';
         this.stopSaving();
+
         return;
       }
 
       if (this.hasDuplicateMapTiles(clonedTiles)) {
         this.saveError = 'Each map source can only be added once.';
         this.stopSaving();
+
         return;
       }
 
       dashboardSettings.tiles = clonedTiles;
+
       if (dashboardSettings.tiles.some(tile => tile.type === TileTypes.Chart && isDashboardRecoveryNowChartType((tile as TileChartSettingsInterface).chartType))) {
         dashboardSettings.dismissedCuratedRecoveryNowTile = false;
       }
+
       this.syncAutoTileStateAfterSave(dashboardSettings, previousSettings.tiles, clonedTiles);
 
       await this.persistDashboardSettings(dashboardSettings);
@@ -1019,17 +1088,21 @@ export class DashboardTileConfiguration {
     try {
       const clonedTiles = this.cloneTiles(dashboardSettings.tiles || []);
       const missingTiles = this.getMissingAllDashboardTiles(clonedTiles);
+
       if (!missingTiles.length && this.showTodaySummary
         && normalizeDashboardHiddenSections(dashboardSettings.hiddenSections).length === 0) {
         this.saveError = 'All available dashboard tiles are already on your dashboard.';
         this.stopSaving();
+
         return;
       }
 
       const bulkAppendError = this.appendBulkTiles(clonedTiles, missingTiles);
+
       if (bulkAppendError) {
         this.saveError = bulkAppendError;
         this.stopSaving();
+
         return;
       }
 
@@ -1054,11 +1127,13 @@ export class DashboardTileConfiguration {
     }
 
     this.hapticsService.selection();
+
     const confirmed = await firstValueFrom(this.dialog.open(ConfirmationDialogComponent, { data: {
       title: 'Reset to starter dashboard?',
       message: 'This replaces your current layout with Today, Weekly Training Time, and Calendar. Your recorded data is kept.',
       confirmLabel: 'Reset dashboard', cancelLabel: 'Cancel',
     } }).afterClosed().pipe(take(1)));
+
     if (confirmed !== true || this.isSaving) return;
     this.startSaving('resetToDefault');
     this.saveError = '';
@@ -1090,6 +1165,7 @@ export class DashboardTileConfiguration {
 
     this.hapticsService.selection();
     const confirmed = await this.confirmRemoveAllTiles();
+
     if (!confirmed) {
       return;
     }
@@ -1133,16 +1209,20 @@ export class DashboardTileConfiguration {
     if (this.editTileOrder === null) {
       return null;
     }
+
     return this.dashboardTiles.find(tile => tile.order === this.editTileOrder) || null;
   }
 
   public syncFormStateFromTile(tile: TileSettingsInterface): void {
     this.healthMetric = dashboardHealthSettings(tile, this.data.user.settings.dashboardSettings);
     this.healthSection = (tile as AppDashboardChartTileSettingsInterface).healthSection;
+
     if (this.healthMetric) {
       this.category = 'health';
+
       return;
     }
+
     if (tile.type === TileTypes.Map) {
       const mapTile = tile as DashboardMapTileSettings;
       this.category = 'map';
@@ -1153,6 +1233,7 @@ export class DashboardTileConfiguration {
       const mapFilters = normalizeDashboardTileEventFilters((mapTile as AppDashboardMapTileSettingsInterface).eventFilters);
       this.mapEventRange = mapFilters.range;
       this.mapEventActivityTypes = mapFilters.activityTypes || [];
+
       return;
     }
 
@@ -1162,9 +1243,11 @@ export class DashboardTileConfiguration {
     if (isDashboardCuratedChartType(chartTile.chartType)) {
       this.curatedChartType = chartTile.chartType;
       this.performanceContext = (chartTile as AppDashboardChartTileSettingsInterface).displaySettings?.performanceContext;
+
       if (chartTile.chartType === DASHBOARD_POWER_CURVE_CHART_TYPE) {
         this.curatedPowerCurveScope = resolveDashboardPowerCurveTileScope(chartTile) || 'cycling';
       }
+
       return;
     }
 
@@ -1172,6 +1255,7 @@ export class DashboardTileConfiguration {
       this.kpiChartType = chartTile.chartType;
       this.kpiGroup = this.resolveKpiGroupForChartType(chartTile.chartType);
       this.presetKpiGroup = this.kpiGroup;
+
       return;
     }
 
@@ -1194,28 +1278,36 @@ export class DashboardTileConfiguration {
         eventFilters?: AppDashboardTileEventFiltersInterface;
         displaySettings?: AppDashboardChartTileDisplaySettingsInterface;
       };
+
       const eventFilters = cloneDashboardTileEventFilters(
         (tile as AppDashboardChartTileSettingsInterface | AppDashboardMapTileSettingsInterface).eventFilters,
       );
+
       if (eventFilters) {
         clonedTile.eventFilters = eventFilters;
       } else {
         delete clonedTile.eventFilters;
       }
+
       if (tile.type === TileTypes.Chart) {
         const chartTile = tile as AppDashboardChartTileSettingsInterface;
+
         const displaySettings = cloneDashboardChartTileDisplaySettingsForChartType(
           chartTile.chartType,
           chartTile.displaySettings,
         );
+
         if (displaySettings) {
           clonedTile.displaySettings = displaySettings;
         } else {
           delete clonedTile.displaySettings;
         }
       }
+
       const healthMetric = (tile as AppDashboardChartTileSettingsInterface).healthMetric;
+
       if (healthMetric) (clonedTile as AppDashboardChartTileSettingsInterface).healthMetric = { ...healthMetric };
+
       return clonedTile as TileSettingsInterface;
     });
   }
@@ -1227,6 +1319,7 @@ export class DashboardTileConfiguration {
       if (state) {
         cloned[id] = { ...state };
       }
+
       return cloned;
     }, {});
   }
@@ -1250,22 +1343,27 @@ export class DashboardTileConfiguration {
     previousSettings: DashboardManagerSettingsSnapshot,
   ): void {
     dashboardSettings.tiles = this.cloneTiles(previousSettings.tiles);
+
     if (this.savingAction === 'resetToDefault') {
       if (previousSettings.today) dashboardSettings.today = previousSettings.today;
       else delete dashboardSettings.today;
     }
+
     if (previousSettings.showTodaySummary === undefined) {
       delete dashboardSettings.showTodaySummary;
     } else {
       dashboardSettings.showTodaySummary = previousSettings.showTodaySummary;
     }
+
     this.showTodaySummary = previousSettings.showTodaySummary !== false;
     this.data.previewTodaySummaryVisibility?.(this.showTodaySummary);
+
     if (previousSettings.dismissedCuratedRecoveryNowTile === undefined) {
       delete dashboardSettings.dismissedCuratedRecoveryNowTile;
     } else {
       dashboardSettings.dismissedCuratedRecoveryNowTile = previousSettings.dismissedCuratedRecoveryNowTile;
     }
+
     if (previousSettings.autoTiles === undefined) {
       delete dashboardSettings.autoTiles;
     } else {
@@ -1296,15 +1394,20 @@ export class DashboardTileConfiguration {
       ))
       .sort((left, right) => left.order - right.order)
       .map((tile, index) => ({ ...tile, order: index } as TileSettingsInterface));
+
     dashboardSettings.tiles = tiles;
+
     const dashboardSettingsPatch: Partial<AppDashboardSettingsInterface> = {
       tiles,
       showTodaySummary: dashboardSettings.showTodaySummary !== false,
     };
+
     if (this.savingAction === 'resetToDefault') dashboardSettingsPatch.today = dashboardSettings.today;
+
     if (dashboardSettings.autoTiles !== undefined) {
       dashboardSettingsPatch.autoTiles = dashboardSettings.autoTiles;
     }
+
     if (dashboardSettings.dismissedCuratedRecoveryNowTile !== undefined) {
       dashboardSettingsPatch.dismissedCuratedRecoveryNowTile = dashboardSettings.dismissedCuratedRecoveryNowTile;
     }
@@ -1333,6 +1436,7 @@ export class DashboardTileConfiguration {
         DASHBOARD_AUTO_TILE_SLEEP_TREND_SOURCE,
         nowMs,
       );
+
       return;
     }
 
@@ -1355,6 +1459,7 @@ export class DashboardTileConfiguration {
     const previousDescriptors = previousTiles
       .map(tile => getDashboardAutoTileDescriptorForTile(tile))
       .filter((descriptor): descriptor is DashboardAutoTileDescriptor => !!descriptor);
+
     const nextDescriptors = nextTiles
       .map(tile => getDashboardAutoTileDescriptorForTile(tile))
       .filter((descriptor): descriptor is DashboardAutoTileDescriptor => !!descriptor);
@@ -1363,10 +1468,13 @@ export class DashboardTileConfiguration {
       if (descriptor.id === DASHBOARD_AUTO_TILE_SLEEP_TREND_ID) {
         return;
       }
+
       const wasPresent = previousDescriptors.some(previous => previous.id === descriptor.id);
       const currentState = dashboardSettings.autoTiles?.[descriptor.id]?.state;
+
       if (!wasPresent || currentState === 'dismissed') {
         markDashboardAutoTileAdded(dashboardSettings, descriptor.id, descriptor.source, nowMs);
+
         if (descriptor.id === DASHBOARD_AUTO_TILE_RECOVERY_NOW_ID) {
           dashboardSettings.dismissedCuratedRecoveryNowTile = false;
         }
@@ -1377,9 +1485,12 @@ export class DashboardTileConfiguration {
       if (descriptor.id === DASHBOARD_AUTO_TILE_SLEEP_TREND_ID) {
         return;
       }
+
       const isPresent = nextDescriptors.some(next => next.id === descriptor.id);
+
       if (!isPresent) {
         markDashboardAutoTileDismissed(dashboardSettings, descriptor.id, descriptor.source, nowMs);
+
         if (descriptor.id === DASHBOARD_AUTO_TILE_RECOVERY_NOW_ID) {
           dashboardSettings.dismissedCuratedRecoveryNowTile = true;
         }
@@ -1405,16 +1516,22 @@ export class DashboardTileConfiguration {
   ): TileSettingsInterface | null {
     if (this.category === 'map' && this.isMapOptionDisabled()) {
       this.saveError = 'This map source already exists.';
+
       return null;
     }
+
     if (this.category === 'curated' && this.isCuratedOptionDisabled(this.curatedChartType)) {
       this.saveError = 'This curated chart already exists.';
+
       return null;
     }
+
     if (this.category === 'kpi' && this.isKpiOptionDisabled(this.kpiChartType)) {
       this.saveError = 'This KPI is already on your dashboard.';
+
       return null;
     }
+
     return this.buildPreviewTile(order, size, existingTile);
   }
 
@@ -1429,14 +1546,21 @@ export class DashboardTileConfiguration {
         ...(existingTile || buildDashboardManagerPresetTile({ presetId: dashboardHealthPresetId(this.healthMetric.metric), order, size })),
         order, size,
       } as AppDashboardChartTileSettingsInterface;
+
       tile.healthMetric = { ...this.healthMetric };
+
       if (this.healthSection) tile.healthSection = this.healthSection;
       else delete tile.healthSection;
+
       return tile;
     }
+
     if (this.category === 'map') return this.buildMapTile(order, size, existingTile);
+
     if (this.category === 'curated') return this.buildCuratedTile(this.curatedChartType, order, size, existingTile);
+
     if (this.category === 'kpi') return this.buildKpiTile(this.kpiChartType, order, size);
+
     return this.buildCustomTile(order, size, existingTile);
   }
 
@@ -1446,14 +1570,18 @@ export class DashboardTileConfiguration {
     existingTile: TileSettingsInterface | null = null,
   ): TileSettingsInterface | null {
     const selectedPreset = this.selectedPresetDefinition;
+
     if (!selectedPreset) {
       this.saveError = 'Select a preset.';
+
       return null;
     }
 
     const disabledReason = this.getPresetDisabledReason(selectedPreset);
+
     if (disabledReason) {
       this.saveError = disabledReason;
+
       return null;
     }
 
@@ -1462,6 +1590,7 @@ export class DashboardTileConfiguration {
       order,
       size,
     });
+
     return this.mergeExistingDisplaySettingsForSameChart(tile, existingTile);
   }
 
@@ -1470,8 +1599,9 @@ export class DashboardTileConfiguration {
     order: number,
     size: { columns: number; rows: number },
     existingTile: TileSettingsInterface | null,
-  ): TileChartSettingsInterface {
-    let tile: TileChartSettingsInterface;
+  ): AppDashboardChartTileSettingsInterface {
+    let tile: AppDashboardChartTileSettingsInterface;
+
     if (chartType === DASHBOARD_ACTIVITY_CALENDAR_CHART_TYPE) {
       tile = buildDashboardActivityCalendarTile(order, size);
     } else if (chartType === DASHBOARD_SLEEP_TREND_CHART_TYPE) {
@@ -1486,9 +1616,11 @@ export class DashboardTileConfiguration {
     }
 
     const merged = this.mergeExistingDisplaySettingsForSameChart(tile, existingTile) as AppDashboardChartTileSettingsInterface;
+
     if (isDashboardPerformanceChartType(chartType) && this.performanceContext) {
       merged.displaySettings = { ...merged.displaySettings, performanceContext: this.performanceContext };
     }
+
     return merged;
   }
 
@@ -1496,7 +1628,7 @@ export class DashboardTileConfiguration {
     chartType: DashboardKpiChartType,
     order: number,
     size: { columns: number; rows: number },
-  ): TileChartSettingsInterface {
+  ): AppDashboardChartTileSettingsInterface {
     return buildDashboardKpiAutoTile(chartType, order, size);
   }
 
@@ -1507,8 +1639,10 @@ export class DashboardTileConfiguration {
     if (!tile || tile.type !== TileTypes.Chart || existingTile?.type !== TileTypes.Chart) {
       return tile;
     }
+
     const nextChartTile = tile as AppDashboardChartTileSettingsInterface;
     const existingChartTile = existingTile as AppDashboardChartTileSettingsInterface;
+
     if (`${nextChartTile.chartType}` !== `${existingChartTile.chartType}`) {
       return tile;
     }
@@ -1518,27 +1652,33 @@ export class DashboardTileConfiguration {
       nextChartTile.displaySettings,
       true,
     );
+
     const existingDisplaySettings = normalizeDashboardChartTileDisplaySettingsForChartType(
       nextChartTile.chartType,
       existingChartTile.displaySettings,
       false,
     );
+
     const mergedDisplaySettings = {
       ...(defaultDisplaySettings || {}),
       ...(existingDisplaySettings || {}),
     };
+
     if (Object.keys(mergedDisplaySettings).length > 0) {
       nextChartTile.displaySettings = mergedDisplaySettings;
     } else {
       delete nextChartTile.displaySettings;
     }
+
     const nextDescriptor = getDashboardAutoTileDescriptorForTile(nextChartTile);
     const existingDescriptor = getDashboardAutoTileDescriptorForTile(existingChartTile);
     const shouldMergeEventFilters = !nextDescriptor || !existingDescriptor || nextDescriptor.id === existingDescriptor.id;
+
     if (isDashboardEventBackedSpecialChartType(nextChartTile.chartType) && shouldMergeEventFilters) {
       nextChartTile.eventFilters = cloneDashboardTileEventFilters(existingChartTile.eventFilters)
         || cloneDashboardTileEventFilters(nextChartTile.eventFilters);
     }
+
     return nextChartTile;
   }
 
@@ -1552,6 +1692,7 @@ export class DashboardTileConfiguration {
     const existingName = `${existingMapTile?.name || ''}`.trim();
     const existingMapSource = existingMapTile?.mapSource === 'routes' ? 'routes' : 'events';
     const fallbackName = this.mapSource === 'routes' ? 'Routes' : `${defaultMapTile.name || 'Map'}`;
+
     const tileName = existingMapTile && existingMapSource === this.mapSource && existingName
       ? existingName
       : fallbackName;
@@ -1575,11 +1716,13 @@ export class DashboardTileConfiguration {
         ? { eventFilters: this.buildTileEventFilters(this.mapEventRange, this.mapEventActivityTypes) }
         : {}),
     };
+
     if (this.mapSource === 'routes') {
       delete mapTile.eventFilters;
     } else {
       delete mapTile.showRouteEndpointMarkers;
     }
+
     return mapTile;
   }
 
@@ -1640,7 +1783,9 @@ export class DashboardTileConfiguration {
         confirmColor: 'warn',
       },
     });
+
     const confirmed = await firstValueFrom(dialogRef.afterClosed().pipe(take(1)));
+
     return confirmed === true;
   }
 
@@ -1654,7 +1799,9 @@ export class DashboardTileConfiguration {
         confirmColor: 'warn',
       },
     });
+
     const confirmed = await firstValueFrom(dialogRef.afterClosed().pipe(take(1)));
+
     return confirmed === true;
   }
 
@@ -1662,6 +1809,7 @@ export class DashboardTileConfiguration {
     tiles: TileSettingsInterface[] = this.dashboardTiles,
   ): TileSettingsInterface[] {
     const allTiles = this.getAllDashboardManagerPresetTiles();
+
     return allTiles.filter(candidateTile => !tiles.some(tile => this.isTileForBulkDashboardTile(tile, candidateTile)));
   }
 
@@ -1702,6 +1850,7 @@ export class DashboardTileConfiguration {
 
   private cloneTileForAddAll(tile: TileSettingsInterface, order: number): TileSettingsInterface {
     const clonedTile = this.cloneTiles([tile])[0];
+
     return {
       ...clonedTile,
       order,
@@ -1713,6 +1862,7 @@ export class DashboardTileConfiguration {
     if (!tiles.length) {
       return 0;
     }
+
     return Math.max(...tiles.map(tile => Number(tile?.order || 0))) + 1;
   }
 
@@ -1767,20 +1917,26 @@ export class DashboardTileConfiguration {
 
   private hasDuplicateSpecialTiles(tiles: TileSettingsInterface[]): boolean {
     const seen = new Set<string>();
+
     for (const tile of tiles) {
       if (tile.type !== TileTypes.Chart) {
         continue;
       }
+
       const chartTile = tile as TileChartSettingsInterface;
       const uniquenessKey = this.getSpecialTileUniquenessKey(chartTile);
+
       if (!uniquenessKey) {
         continue;
       }
+
       if (seen.has(uniquenessKey)) {
         return true;
       }
+
       seen.add(uniquenessKey);
     }
+
     return false;
   }
 
@@ -1801,11 +1957,14 @@ export class DashboardTileConfiguration {
 
   private getSpecialTileUniquenessKey(tile: TileChartSettingsInterface): string | null {
     const metric = dashboardHealthMetric(tile);
+
     if (metric) return `health:${metric}`;
     const descriptor = getDashboardAutoTileDescriptorForTile(tile);
+
     if (descriptor) {
       return descriptor.id;
     }
+
     return isDashboardSpecialChartType(tile.chartType) ? `${tile.chartType}` : null;
   }
 
@@ -1815,6 +1974,7 @@ export class DashboardTileConfiguration {
     const resolvedPresetDefinition = presetDefinition === undefined
       ? this.selectedPresetDefinition
       : presetDefinition;
+
     if ((presetDefinition !== undefined || this.activeWorkflowTab === 'presets') && resolvedPresetDefinition) {
       return this.resolveDefaultPresetTileSize(resolvedPresetDefinition);
     }
@@ -1850,23 +2010,30 @@ export class DashboardTileConfiguration {
 
   private hasDuplicateMapTiles(tiles: TileSettingsInterface[]): boolean {
     const seenSources = new Set<AppDashboardMapTileSource>();
+
     for (const tile of tiles) {
       if (tile.type !== TileTypes.Map) {
         continue;
       }
+
       const source = ((tile as AppDashboardMapTileSettingsInterface).mapSource || 'events') as AppDashboardMapTileSource;
+
       if (seenSources.has(source)) {
         return true;
       }
+
       seenSources.add(source);
     }
+
     return false;
   }
 
   private ensurePresetSelection(forceCategoryFallback = false): void {
     const presetsForCategory = this.filteredPresetDefinitions;
+
     if (!presetsForCategory.length) {
       this.selectedPresetId = null;
+
       return;
     }
 
@@ -1967,6 +2134,7 @@ export class DashboardTileConfiguration {
       FeetPerMinute: [DataSpeedAvgFeetPerMinute.type, DataSpeedMinFeetPerMinute.type, DataSpeedMaxFeetPerMinute.type],
       Knots: [DataSpeedAvgKnots.type, DataSpeedMinKnots.type, DataSpeedMaxKnots.type],
     };
+
     try {
       const speedUnits: string[] = [];
       const unitSettings = this.data.user?.settings?.unitSettings;
@@ -1974,6 +2142,7 @@ export class DashboardTileConfiguration {
         const unit = SpeedUnitsToGradeAdjustedSpeedUnits[speedUnitKey];
         speedUnits.push(...speedTypesByUnit[unit]);
       });
+
       if (speedUnits.length > 0) {
         groups.push({
           name: 'Speed',
@@ -1989,9 +2158,11 @@ export class DashboardTileConfiguration {
 
   private normalizeMapStyle(mapStyle: unknown): MapStyleName {
     const mapStyleCandidate = `${mapStyle || ''}`.trim().toLowerCase() as MapStyleName;
+
     if (this.mapStyleOptions.some(option => option.value === mapStyleCandidate)) {
       return mapStyleCandidate;
     }
+
     return AppUserUtilities.getDefaultDashboardMapStyle() as MapStyleName;
   }
 }

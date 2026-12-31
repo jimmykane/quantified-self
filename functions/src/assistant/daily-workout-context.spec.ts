@@ -57,37 +57,54 @@ function fixtureRead() {
 describe('daily workout context', () => {
   it.each(['rest', 'none', 'unavailable'] as const)('checks standalone calendar rest days even without a plan: %s', async state => {
     const base = fixtureRead();
+
     const read = vi.fn(async (name: string, args: Record<string, unknown>) => {
       if (name === 'get_training_metric') return { metricKind: args.metricKind, payload: {} };
+
       if (name === 'get_training_calendar_rest_days') {
         if (state === 'unavailable') throw Error('Calendar unavailable');
+
         return { ...args, scanComplete: true, restDays: state === 'rest' ? ['2026-09-25'] : [] };
       }
+
       return base(name, args);
     });
+
     const result = await collectDailyWorkoutContext({ now: NOW, timeZone: 'UTC', timelineNotesEnabled: false, trainingPlansEnabled: true, read });
     expect(result.plannedWorkouts.restDayContext?.status).toBe(state);
+
     if (state === 'rest') expect(result.plannedWorkouts.restDayContext?.planName).toBe('Calendar');
   });
   it.each(['rest', 'none', 'unavailable'] as const)('preserves explicit rest intent and fails closed when it cannot be checked: %s', async status => {
     const base = fixtureRead();
+
     const read = vi.fn(async (name: string, args: Record<string, unknown>) => {
       if (name === 'get_training_metric') return { metricKind: args.metricKind, payload: {} };
+
       if (name === 'list_training_plans') return { scheduleRevision: 7, scanComplete: true, plans: [{ planRef: 'plan-ref', name: 'Autumn', revision: 3 }] };
+
       if (name === 'get_training_plan_phases') throw new Error('Unavailable phase');
+
       if (name === 'get_training_plan_rest_days') {
         if (status === 'unavailable') throw new Error('Unavailable rest dates');
+
         return { scheduleRevision: 7, planRevision: 3, planRef: args.planRef, restDays: status === 'rest' ? ['2026-09-25'] : [] };
       }
+
       return base(name, args);
     });
+
     const result = await collectDailyWorkoutContext({ now: NOW, timeZone: 'UTC', timelineNotesEnabled: false,
       trainingPlansEnabled: true, read });
+
     expect(result.plannedWorkouts.restDayContext?.status).toBe(status);
     expect(canPreviewDailyWorkout('Create a workout for today', result)).toBe(status === 'none');
+
     if (status === 'rest') expect(dailyWorkoutFacts(result)).toContain('Planned rest day on 2026-09-25');
+
     if (status === 'unavailable') expect(dailyWorkoutFacts(result)).toContain('rest days could not be checked');
   });
+
   const history = [
     { role: 'user' as const, text: 'Suggest a workout for today using readiness and my plan.',
       createdAt: '2026-10-03T09:00:00Z' },
@@ -103,6 +120,7 @@ describe('daily workout context', () => {
       expect(resolveDailyWorkoutRequest(prompt, history, new Date('2026-10-03T10:00:00Z'), 'Europe/Helsinki').targetDate)
         .toBe('2026-10-04');
     }
+
     expect(resolveDailyWorkoutRequest("Today was done so no other session. If I didn't have that plan, for tomorrow please.",
       history, new Date('2026-10-03T10:00:00Z'), 'Europe/Helsinki')).toEqual({
       targetDate: '2026-10-04', hypotheticalWithoutPlan: true, noAdditionalWorkoutToday: true,
@@ -124,6 +142,7 @@ describe('daily workout context', () => {
   it('retains hypothetical and same-day constraints for short follow-ups but not a new request or new day', () => {
     const constrained = [...history, { role: 'user' as const, createdAt: '2026-10-03T09:03:00Z',
       text: "Today was done so no other session. If I didn't have that plan what would you propose taking into account all the above?" }];
+
     expect(resolveDailyWorkoutRequest('For tomorrow please.', constrained, new Date('2026-10-03T12:00:00Z'), 'Europe/Helsinki'))
       .toEqual({ targetDate: '2026-10-04', hypotheticalWithoutPlan: true, noAdditionalWorkoutToday: true });
     expect(resolveDailyWorkoutRequest('Please reassess the session.', constrained, new Date('2026-10-04T12:00:00Z'), 'Europe/Helsinki'))
@@ -154,23 +173,30 @@ describe('daily workout context', () => {
       expect(requestsDailyWorkoutContext(prompt, history)).toBe(false);
       expect(requestsDailyWorkoutContext('What about tomorrow?', [...history, { role: 'user', text: prompt }])).toBe(false);
     }
+
     expect(requestsDailyWorkoutContext('Create a workout for tomorrow using my plan.', history)).toBe(true);
   });
 
   it('checks the requested day calendar and weekday while keeping current readiness and completed activity dated today', async () => {
     const base = fixtureRead();
+
     const read = vi.fn(async (name: string, args: Record<string, unknown>) => {
       if (name === 'get_training_metric') return { metricKind: args.metricKind, payload: {} };
+
       if (name === 'query_planned_workouts_by_date') return { scheduleRevision: 7, scanComplete: true, workouts: [] };
+
       if (name === 'query_timeline_notes') return { scanComplete: true, notes: [{
         category: 'travel', title: 'Trip', startDate: '2026-09-26', endDate: '2026-09-27',
         effectiveEndDate: '2026-09-27', timeZone: 'Europe/Helsinki',
       }] };
+
       return base(name, args);
     });
+
     const result = await collectDailyWorkoutContext({ now: NOW, timeZone: 'Europe/Helsinki',
-      timelineNotesEnabled: true, trainingPlansEnabled: true, read: read as never,
+      timelineNotesEnabled: true, trainingPlansEnabled: true, read: read,
       request: { targetDate: '2026-09-26', hypotheticalWithoutPlan: true, noAdditionalWorkoutToday: true } });
+
     expect(result.localDate).toBe('2026-09-25');
     expect(result.weekday).toBe('Saturday');
     expect(result.weekdayConsistency.matchingWeekdayCount).toBe(0);
@@ -191,25 +217,34 @@ describe('daily workout context', () => {
 
   it.each(['known', 'gap', 'stale', 'missing', 'disabled'])('keeps target-day phase context %s and separate from measured readiness', async state => {
     const base = fixtureRead();
+
     const read = vi.fn(async (name: string, args: Record<string, unknown>) => {
       if (name === 'get_training_metric') return { metricKind: args.metricKind, payload: {} };
+
       if (name === 'list_training_plans') return { scheduleRevision: 7, scanComplete: true,
         plans: [{ planRef: 'plan-ref', revision: 3, name: 'Autumn' }] };
+
       if (name === 'get_training_plan_phases') {
         if (state === 'missing') throw new Error('Not in this catalog');
+
         return { scheduleRevision: state === 'stale' ? 8 : 7, planRevision: 3, phases: { version: 1, items: [{
           id: 'base', name: 'Base', startLocalDate: '2026-10-24', endLocalDate: '2026-10-25',
           description: 'private-description-canary',
         }] } };
       }
+
       return base(name, args);
     });
+
     const result = await collectDailyWorkoutContext({ now: new Date('2026-10-24T12:00:00Z'), timeZone: 'Europe/Helsinki',
-      timelineNotesEnabled: false, trainingPlansEnabled: state !== 'disabled', read: read as never,
+      timelineNotesEnabled: false, trainingPlansEnabled: state !== 'disabled', read: read,
       request: { targetDate: state === 'gap' ? '2026-10-26' : '2026-10-25', hypotheticalWithoutPlan: false, noAdditionalWorkoutToday: false } });
+
     expect(result.plannedWorkouts.phaseContext?.status).toBe(state === 'known' ? 'known' : state === 'gap' ? 'none' : state === 'disabled' ? undefined : 'unavailable');
     expect(dailyWorkoutFacts(result)).not.toContain('private-description-canary');
+
     if (state === 'known') expect(dailyWorkoutFacts(result)).toContain('Base');
+
     if (state === 'disabled') expect(read.mock.calls.map(call => call[0])).not.toContain('get_training_plan_phases');
   });
   it('recognizes a today recommendation and its reassessment, but not an unrelated plan question', () => {
@@ -231,11 +266,14 @@ describe('daily workout context', () => {
 
   it('keeps distant-date notes inside the existing query contract without claiming a complete scan', async () => {
     const base = fixtureRead();
+
     const read = vi.fn(async (name: string, args: Record<string, unknown>) => name === 'get_training_metric'
       ? { metricKind: args.metricKind, payload: {} } : base(name, args));
+
     const result = await collectDailyWorkoutContext({ now: NOW, timeZone: 'UTC',
-      timelineNotesEnabled: true, trainingPlansEnabled: false, read: read as never,
+      timelineNotesEnabled: true, trainingPlansEnabled: false, read: read,
       request: { targetDate: '2027-12-31', hypotheticalWithoutPlan: false, noAdditionalWorkoutToday: false } });
+
     expect(read).toHaveBeenCalledWith('query_timeline_notes', expect.objectContaining({
       startDate: '2026-08-29', endDate: '2027-08-29',
     }));
@@ -256,12 +294,15 @@ describe('daily workout context', () => {
 
   it('reads exact completion and prepared snapshots, counts today, and dates an ended note', async () => {
     const base = fixtureRead();
+
     const read = vi.fn(async (name: Parameters<typeof base>[0], args: Record<string, unknown>) =>
       name === 'get_training_metric'
         ? { metricKind: args.metricKind, payload: { measured: true } }
         : base(name, args));
+
     const result = await collectDailyWorkoutContext({ now: NOW, timeZone: 'Europe/Helsinki',
       timelineNotesEnabled: true, trainingPlansEnabled: true, read });
+
     expect(result.localDate).toBe('2026-09-25');
     expect(result.windowStartDate).toBe('2026-08-29');
     expect(result.weekdayConsistency.matchingWeekdayDates).toEqual(['2026-09-11', '2026-09-25']);
@@ -298,12 +339,15 @@ describe('daily workout context', () => {
 
   it('keeps disabled access and incomplete scans explicit', async () => {
     const base = fixtureRead();
+
     const read = vi.fn(async (name: string, args: Record<string, unknown>) =>
       name === 'get_training_metric'
         ? { metricKind: args.metricKind, payload: {} }
         : base(name, args));
+
     const result = await collectDailyWorkoutContext({ now: NOW, timeZone: 'Europe/Helsinki',
-      timelineNotesEnabled: false, trainingPlansEnabled: false, read: read as never });
+      timelineNotesEnabled: false, trainingPlansEnabled: false, read: read });
+
     expect(read.mock.calls.map(([name]) => name)).not.toContain('query_timeline_notes');
     expect(read.mock.calls.map(([name]) => name)).not.toContain('query_planned_workouts_by_date');
     expect(dailyWorkoutFacts(result)).toContain('Timeline notes were not checked because access is off');
@@ -312,10 +356,13 @@ describe('daily workout context', () => {
 
   it('keeps missing records distinct from incomplete reads in the readable summary', async () => {
     const base = fixtureRead();
+
     const read = vi.fn(async (name: string, args: Record<string, unknown>) =>
       name === 'get_training_metric' ? { metricKind: args.metricKind, payload: {} } : base(name, args));
+
     const result = await collectDailyWorkoutContext({ now: NOW, timeZone: 'Europe/Helsinki',
-      timelineNotesEnabled: true, trainingPlansEnabled: true, read: read as never });
+      timelineNotesEnabled: true, trainingPlansEnabled: true, read: read });
+
     result.activitiesToday.scanComplete = false;
     result.timelineNotes.scanComplete = false;
     result.plannedWorkouts.scanComplete = false;
@@ -332,19 +379,22 @@ describe('daily workout context', () => {
 
   it('fails closed when batch completion results do not match the listed workouts', async () => {
     const base = fixtureRead();
+
     const read = vi.fn(async (name: string, args: Record<string, unknown>) =>
       name === 'get_planned_workout_completions'
         ? { scheduleRevision: 7, completions: [{ workoutRef: 'wrong-ref', state: 'unlinked' }] }
         : name === 'get_training_metric'
           ? { metricKind: args.metricKind, payload: {} }
           : base(name, args));
+
     await expect(collectDailyWorkoutContext({ now: NOW, timeZone: 'Europe/Helsinki',
-      timelineNotesEnabled: false, trainingPlansEnabled: true, read: read as never }))
+      timelineNotesEnabled: false, trainingPlansEnabled: true, read: read }))
       .rejects.toThrow('incomplete planned workout completion evidence');
   });
 
   it('follows a note continuation so closed notes cannot hide an ongoing note', async () => {
     const base = fixtureRead();
+
     const read = vi.fn(async (name: string, args: Record<string, unknown>) => {
       if (name === 'query_timeline_notes') return args.cursor
         ? { scanComplete: true, nextCursor: null, notes: [{ category: 'injury',
@@ -353,11 +403,15 @@ describe('daily workout context', () => {
         : { scanComplete: false, nextCursor: 'next-note-page', notes: [{ category: 'sickness',
           title: 'Past illness', details: null, startDate: '2026-09-04', endDate: '2026-09-10',
           effectiveEndDate: '2026-09-10', timeZone: 'Europe/Helsinki' }] };
+
       if (name === 'get_training_metric') return { metricKind: args.metricKind, payload: {} };
+
       return base(name, args);
     });
+
     const result = await collectDailyWorkoutContext({ now: NOW, timeZone: 'Europe/Helsinki',
-      timelineNotesEnabled: true, trainingPlansEnabled: false, read: read as never });
+      timelineNotesEnabled: true, trainingPlansEnabled: false, read: read });
+
     expect(result.timelineNotes.scanComplete).toBe(true);
     expect(result.timelineNotes.notes.map(note => note.status)).toEqual(['ended', 'ongoing']);
     expect(dailyWorkoutFacts(result)).toContain('**Timeline notes (last 28 days):** Found 1 ongoing, 1 ended');
@@ -366,11 +420,14 @@ describe('daily workout context', () => {
 
   it('does not label a prepared but unavailable Training snapshot as read', async () => {
     const base = fixtureRead();
+
     const read = vi.fn(async (name: string, args: Record<string, unknown> = {}) => name === 'prepare_training_metrics'
       ? { status: 'unavailable', readyMetricKinds: [] }
       : base(name, args));
+
     const result = await collectDailyWorkoutContext({ now: NOW, timeZone: 'Europe/Helsinki',
-      timelineNotesEnabled: false, trainingPlansEnabled: false, read: read as never });
+      timelineNotesEnabled: false, trainingPlansEnabled: false, read: read });
+
     expect(result.trainingSnapshots).toMatchObject({ form: null, rampRate: null,
       trainingSummary: null });
     expect(read.mock.calls.map(([name]) => name)).not.toContain('get_training_metric');

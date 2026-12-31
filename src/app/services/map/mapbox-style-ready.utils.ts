@@ -28,21 +28,25 @@ const styleReloadHandlerRegistry = new WeakMap<object, Map<string, (...args: any
 
 export function isStyleReady(map: MapboxLikeMap | null | undefined): boolean {
   if (!map) return false;
+
   try {
     if (typeof map.isStyleLoaded === 'function') {
       return map.isStyleLoaded();
     }
+
     if (typeof map.loaded === 'function') {
       return map.loaded();
     }
   } catch {
     return false;
   }
+
   return true;
 }
 
 export function isMapboxStyleLifecycleError(error: any): boolean {
   const details = `${error?.message || error || ''}\n${error?.stack || ''}`;
+
   return details.includes('Style is not done loading')
     || details.includes('getOwnLayer')
     || details.includes('getOwnSource')
@@ -55,6 +59,21 @@ export function shouldDeferForMapboxStyle(
   error: any
 ): boolean {
   return !isStyleReady(map) || isMapboxStyleLifecycleError(error);
+}
+
+// Mapbox can emit styledata after evaluating layer layouts but before symbol placement.
+// Let that render finish before adding or updating layers in response to the event.
+export function deferStyleDataHandler(callback: () => void): () => void {
+  let scheduled = false;
+
+  return () => {
+    if (scheduled) return;
+    scheduled = true;
+    queueMicrotask(() => {
+      scheduled = false;
+      callback();
+    });
+  };
 }
 
 export function runWhenStyleReady(
@@ -70,16 +89,24 @@ export function runWhenStyleReady(
   const cleanup = () => {
     if (cleanedUp) return;
     cleanedUp = true;
-    events.forEach((event) => map.off?.(event, readyHandler));
+    listeners.forEach(({ event, handler }) => map.off?.(event, handler));
   };
 
   const readyHandler = () => {
-    if (!isStyleReady(map)) return;
+    if (cleanedUp || !isStyleReady(map)) return;
     cleanup();
     callback();
   };
 
-  events.forEach((event) => map.on?.(event, readyHandler));
+  const deferredReadyHandler = deferStyleDataHandler(readyHandler);
+
+  const listeners = events.map(event => ({
+    event,
+    handler: event === 'styledata' ? deferredReadyHandler : readyHandler,
+  }));
+
+  listeners.forEach(({ event, handler }) => map.on?.(event, handler));
+
   if (options.runImmediately !== false) {
     readyHandler();
   }
@@ -98,12 +125,14 @@ export function attachStyleReloadHandler(
 
   const mapObject = map as unknown as object;
   let handlersForMap = styleReloadHandlerRegistry.get(mapObject);
+
   if (!handlersForMap) {
     handlersForMap = new Map<string, (...args: any[]) => void>();
     styleReloadHandlerRegistry.set(mapObject, handlersForMap);
   }
 
   const existingHandler = handlersForMap.get(key);
+
   if (existingHandler) {
     map.off?.('style.load', existingHandler);
   }
@@ -114,11 +143,14 @@ export function attachStyleReloadHandler(
   return () => {
     const latestHandlersForMap = styleReloadHandlerRegistry.get(mapObject);
     const latestHandler = latestHandlersForMap?.get(key);
+
     if (latestHandler !== onStyleLoad) {
       return;
     }
+
     map.off?.('style.load', onStyleLoad);
     latestHandlersForMap?.delete(key);
+
     if (latestHandlersForMap && latestHandlersForMap.size === 0) {
       styleReloadHandlerRegistry.delete(mapObject);
     }

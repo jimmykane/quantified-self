@@ -18,6 +18,7 @@ import { EChartsLoaderService } from '../../services/echarts-loader.service';
 import { LoggerService } from '../../services/logger.service';
 import { HealthMetricSeriesChartComponent } from './health-metric-series-chart.component';
 import { DASHBOARD_ECHARTS_MOBILE_TAP_FEEDBACK_OPTIONS } from '../../helpers/echarts-tooltip-interaction.helper';
+import { requireTestElement } from '../../test-support/dom-elements';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -55,6 +56,7 @@ describe('HealthMetricSeriesChartComponent', () => {
   it('gives Highlights a readable plot height on both breakpoints without enlarging full charts', () => {
     const styles = readFileSync(resolve(process.cwd(),
       'src/app/components/health/health-metric-series-chart.component.scss'), 'utf8');
+
     expect(styles).toContain('height: var(--health-metric-series-chart-height, 190px);');
     expect(styles).toContain('contain: size;');
     expect(styles).toMatch(/@media[^}]+height:\s*210px/);
@@ -65,6 +67,7 @@ describe('HealthMetricSeriesChartComponent', () => {
 
   let fixture: ComponentFixture<HealthMetricSeriesChartComponent>;
   let chart: { isDisposed: ReturnType<typeof vi.fn>; dispatchAction: ReturnType<typeof vi.fn>; on: ReturnType<typeof vi.fn>; off: ReturnType<typeof vi.fn>; getWidth: ReturnType<typeof vi.fn> };
+
   let eChartsLoader: {
     init: ReturnType<typeof vi.fn>;
     setOption: ReturnType<typeof vi.fn>;
@@ -109,7 +112,7 @@ describe('HealthMetricSeriesChartComponent', () => {
   });
 
   it('renders through the shared ECharts host instead of a custom SVG', () => {
-    const host = fixture.nativeElement as HTMLElement;
+    const host = requireTestElement(fixture.nativeElement, HTMLElement);
     expect(host.querySelector('.health-metric-series-chart')).toBeTruthy();
     expect(host.querySelector('svg')).toBeNull();
     expect(eChartsLoader.init).toHaveBeenCalledWith(expect.any(HTMLDivElement), 'light', undefined);
@@ -165,6 +168,7 @@ describe('HealthMetricSeriesChartComponent', () => {
   it('keeps two monthly measurements as dots in the thumbnail and restored full chart', async () => {
     const points = [0, 30].map(day => ({ timestampMs: day * DAY_MS,
       calendarDate: new Date(day * DAY_MS).toISOString().slice(0, 10), value: 70 + day / 30, qualityCode: null }));
+
     const model = buildHealthChartModels([series({ metricId: 'body_weight', unit: 'kilogram', points })], 0, 31 * DAY_MS)[0];
     fixture.componentRef.setInput('model', model);
     fixture.componentRef.setInput('endTimeMs', 31 * DAY_MS);
@@ -180,6 +184,7 @@ describe('HealthMetricSeriesChartComponent', () => {
   it('retains dense line history and its light thumbnail stroke', async () => {
     const points = [0, 1, 2].map(day => ({ timestampMs: day * DAY_MS,
       calendarDate: `1970-01-0${day + 1}`, value: 50 + day, qualityCode: null }));
+
     fixture.componentRef.setInput('model', buildHealthChartModels([series({ points })], 0, 2 * DAY_MS)[0]);
     fixture.componentRef.setInput('endTimeMs', 2 * DAY_MS);
     fixture.componentRef.setInput('thumbnail', true); fixture.detectChanges(); await fixture.whenStable();
@@ -217,6 +222,7 @@ describe('HealthMetricSeriesChartComponent', () => {
       tooltip: { formatter: (params: { value?: unknown }) => string };
       yAxis: { axisLabel: { formatter: (value: number) => string } };
     };
+
     expect(option.tooltip.formatter({ value: [0, 10_000] })).toContain('6.22 mi');
     expect(option.yAxis.axisLabel.formatter(10_000)).toBe('6.22');
   });
@@ -239,13 +245,15 @@ describe('HealthMetricSeriesChartComponent', () => {
         (call[1] as { series?: Array<{ id?: string }> })?.series?.some(item => item.id === 'hrv-personal-range-band'))).toBe(true);
     });
 
-    const chart = (fixture.nativeElement as HTMLElement).querySelector<HTMLElement>('[role="img"]');
+    const chart = requireTestElement(fixture.nativeElement, HTMLElement).querySelector<HTMLElement>('[role="img"]');
     expect(chart?.getAttribute('aria-label')).toContain('Outside personal range. 7-day average 58 ms.');
+
     const option = eChartsLoader.setOption.mock.calls
       .map(call => call[1] as { series: Array<{ id?: string; markPoint: unknown }> })
       .find(candidate => candidate.series.some(item => item.id === 'hrv-personal-range-band')) as {
       series: Array<{ id?: string; markPoint: unknown }>;
     };
+
     expect(option.series.some(item => item.id === 'hrv-personal-range-band')).toBe(true);
     expect(option.series[0].markPoint).toBeTruthy();
   });
@@ -263,8 +271,11 @@ describe('HealthMetricSeriesChartComponent', () => {
     });
     fixture.detectChanges(); await fixture.whenStable();
     await vi.waitFor(() => expect(eChartsLoader.setOption).toHaveBeenCalledTimes(2));
+
     type Axis = { type: string; min: number; max: number; show: boolean };
+
     type Option = { xAxis: Axis; yAxis: Axis; series: Array<{ id?: string; data: unknown[]; markArea?: unknown; markLine?: { data: Array<{ name: string; tooltip: { formatter: () => string } }> } }> };
+
     const before = eChartsLoader.setOption.mock.calls.at(-1)?.[1] as Option;
     expect(before.xAxis.show).toBe(true);
     expect(before.yAxis.show).toBe(true);

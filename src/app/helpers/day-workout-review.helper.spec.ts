@@ -27,6 +27,7 @@ describe('Calendar workout draft review', () => {
       { id: 'two', ending: { kind: 'repetitions' as const, repetitions: 8 }, externalLoadKg: 12.5, restAfterSeconds: 90 },
       { id: 'three', ending: { kind: 'repetitions' as const, repetitions: 6 } },
     ] }] };
+
     const structure = projectStrengthWorkoutToV1({ ...strength, workoutId: 'draft', revision: 1 });
     const draft = { title: 'Strength', structure, strength, estimatedMinutes: { minimum: 20, maximum: 30 } };
     const metric = dayWorkoutReview(draft, undefined, [{ exerciseId: 'squat', localDate: '2026-10-25' }]);
@@ -46,6 +47,7 @@ describe('Calendar workout draft review', () => {
     const strength = { version: 1 as const, exercises: [{ id: 'squat', name: 'Squat', sets: Array.from({ length: 6 }, (_, index) => ({
       id: `set-${index}`, ending: { kind: 'repetitions' as const, repetitions: 8 }, restAfterSeconds: 95,
     })) }] };
+
     const structure = projectStrengthWorkoutToV1({ ...strength, workoutId: 'draft', revision: 1 });
     const draft = { title: 'Strength', structure, strength };
     const estimated = dayWorkoutReviewTiming({ ...draft, estimatedMinutes: { minimum: 20, maximum: 30 } }, units);
@@ -58,6 +60,7 @@ describe('Calendar workout draft review', () => {
     const strength = { version: 1 as const, exercises: [{ id: 'plank', name: 'Plank', sets: [
       { id: 'hold', ending: { kind: 'time' as const, seconds: 60 }, restAfterSeconds: 30 },
     ] }] };
+
     const structure = projectStrengthWorkoutToV1({ ...strength, workoutId: 'draft', revision: 1 });
     expect(dayWorkoutReviewTiming({ title: 'Timed strength', structure, strength, estimatedMinutes: { minimum: 2, maximum: 3 } }))
       .toEqual({ summary: '01m 30s', timingDetails: 'AI planning estimate: 02m 00s–03m 00s' });
@@ -69,6 +72,7 @@ describe('Calendar workout draft review', () => {
         { kind: 'step', id: 'rest', purpose: 'recovery', ending: { kind: 'time', seconds: 60 }, targets: [] },
       ] },
     ] } });
+
     expect(review.intervals[0].repeat).toBe('4 passes');
     expect(review.intervals[0].steps).toHaveLength(2);
     expect(review.intervals[0].steps[1]).toMatch(/recovery/i);
@@ -81,6 +85,7 @@ describe('Calendar workout draft review', () => {
         { kind: 'step', id: 'recover', purpose: 'recovery', ending: { kind: 'time', seconds: 60 }, targets: [], note: 'Walk until comfortable' },
       ] },
     ] } });
+
     expect(review.intervals[0].steps[0]).toContain('Conversational effort');
     expect(review.intervals[1].steps[0]).toContain('Controlled, not an all-out sprint');
     expect(review.intervals[1].steps[1]).toContain('Walk until comfortable');

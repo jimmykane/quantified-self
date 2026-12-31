@@ -5,14 +5,17 @@ import { selectLatestHealthReading } from './health-latest-reading.helper';
 
 function reading(accountKey: string, date: string, value: number, metricId: 'body_weight' | 'steps' = 'body_weight') {
   const time = Date.parse(date), unit = metricId === 'body_weight' ? 'kg' : 'count';
+
   const record: HealthSourceRecord = { schemaVersion: 1, id: accountKey + date, userID: 'owner', kind: metricId === 'steps' ? 'daily_summary' : 'point_measurement',
     calendarDate: date, startTimeMs: time, endTimeMs: time, source: { provider: 'GarminAPI', accountKey, sourceRecordType: 'measurement',
       sourceRecordKey: accountKey + date, revision: { order: 1, token: '1', digest: '1' }, receivedAtMs: time },
     metricIds: [metricId], metrics: [{ kind: 'value', metricId, valueType: 'number', aggregation: metricId === 'steps' ? 'total' : 'measurement',
       semanticVariant: 'recorded', origin: 'recorded', recordingMethod: 'device', quality: { status: 'valid' }, normalizationStatus: 'canonical',
       native: { metric: metricId, value, unit }, canonical: { value, unit } }], coverage: { status: 'complete' }, sampleChunkIds: [], createdAtMs: time, updatedAtMs: time };
+
   return projectLoadedHealthRange([record], [], { startDate: date, endDate: date, metricIds: [metricId], includeSamples: false }, { sourceRecordsComplete: true, samplesComplete: true });
 }
+
 describe('latest Health reading', () => {
   it('selects one latest measurement across date windows, while retaining a pinned older source', () => {
     const old = reading('older-scale', '2024-01-01', 68), recent = reading('new-scale', '2026-11-09', 71);

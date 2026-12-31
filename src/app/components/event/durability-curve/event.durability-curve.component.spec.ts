@@ -13,6 +13,7 @@ import { getOrCreateEChartsTooltipHost } from '../../../helpers/echarts-tooltip-
 import { getViewportConstrainedTooltipPosition } from '../../../helpers/echarts-tooltip-position.helper';
 import { AppHapticsService } from '../../../services/app.haptics.service';
 import { DASHBOARD_ECHARTS_MOBILE_TAP_FEEDBACK_OPTIONS } from '../../../helpers/echarts-tooltip-interaction.helper';
+import { requireTestElement } from '../../../test-support/dom-elements';
 
 describe('EventDurabilityCurveComponent', () => {
   let fixture: ComponentFixture<EventDurabilityCurveComponent>;
@@ -56,7 +57,7 @@ describe('EventDurabilityCurveComponent', () => {
     globalThis.requestAnimationFrame = vi.fn((callback: FrameRequestCallback) => {
       callback(0);
       return 1;
-    }) as unknown as typeof requestAnimationFrame;
+    });
 
     class ResizeObserverMock {
       observe = vi.fn();
@@ -143,13 +144,13 @@ describe('EventDurabilityCurveComponent', () => {
     if (originalResizeObserver) {
       globalThis.ResizeObserver = originalResizeObserver;
     } else {
-      delete (globalThis as { ResizeObserver?: typeof ResizeObserver }).ResizeObserver;
+      delete (globalThis).ResizeObserver;
     }
 
     if (originalRequestAnimationFrame) {
       globalThis.requestAnimationFrame = originalRequestAnimationFrame;
     } else {
-      delete (globalThis as { requestAnimationFrame?: typeof requestAnimationFrame }).requestAnimationFrame;
+      delete (globalThis).requestAnimationFrame;
     }
 
     document.body.classList.remove('dark-theme');
@@ -199,7 +200,7 @@ describe('EventDurabilityCurveComponent', () => {
     mockService.buildDurabilitySeriesWithMarkerSource.mockReturnValue({
       renderSeries: [
         {
-          activity: { getID: () => 'a1' } as any,
+          activity: { getID: () => 'a1' },
           activityId: 'a1',
           label: 'Cycling',
           outputUnit: 'W',
@@ -211,7 +212,7 @@ describe('EventDurabilityCurveComponent', () => {
       ],
       markerSourceSeries: [],
       activitySummaries: [{
-        activity: { getID: () => 'a1' } as any,
+        activity: { getID: () => 'a1' },
         activityId: 'a1',
         label: 'Cycling',
         eligibilityLabel: 'Comparable first and second halves',
@@ -279,7 +280,7 @@ describe('EventDurabilityCurveComponent', () => {
     mockService.buildDurabilitySeriesWithMarkerSource.mockReturnValue({
       renderSeries: [
         {
-          activity: { getID: () => 'a1' } as any,
+          activity: { getID: () => 'a1' },
           activityId: 'a1',
           label: 'Ride',
           points: [
@@ -288,7 +289,7 @@ describe('EventDurabilityCurveComponent', () => {
           ],
         },
         {
-          activity: { getID: () => 'a2' } as any,
+          activity: { getID: () => 'a2' },
           activityId: 'a2',
           label: 'Run',
           points: [
@@ -299,7 +300,7 @@ describe('EventDurabilityCurveComponent', () => {
       ],
       markerSourceSeries: [
         {
-          activity: { getID: () => 'a1' } as any,
+          activity: { getID: () => 'a1' },
           activityId: 'a1',
           label: 'Ride',
           points: [
@@ -308,7 +309,7 @@ describe('EventDurabilityCurveComponent', () => {
           ],
         },
         {
-          activity: { getID: () => 'a2' } as any,
+          activity: { getID: () => 'a2' },
           activityId: 'a2',
           label: 'Run',
           points: [
@@ -332,7 +333,7 @@ describe('EventDurabilityCurveComponent', () => {
     mockService.buildDurabilitySeriesWithMarkerSource.mockReturnValue({
       renderSeries: [
         {
-          activity: { getID: () => 'a1' } as any,
+          activity: { getID: () => 'a1' },
           activityId: 'a1',
           label: 'Ride',
           points: [
@@ -343,7 +344,7 @@ describe('EventDurabilityCurveComponent', () => {
       ],
       markerSourceSeries: [
         {
-          activity: { getID: () => 'a1' } as any,
+          activity: { getID: () => 'a1' },
           activityId: 'a1',
           label: 'Ride',
           points: [
@@ -355,7 +356,7 @@ describe('EventDurabilityCurveComponent', () => {
     });
     mockService.buildBestEffortMarkers.mockReturnValue([
       {
-        activity: { getID: () => 'a1' } as any,
+        activity: { getID: () => 'a1' },
         activityId: 'a1',
         activityLabel: 'Ride',
         windowSeconds: 5,
@@ -367,7 +368,7 @@ describe('EventDurabilityCurveComponent', () => {
         endDuration: 14,
       },
       {
-        activity: { getID: () => 'a1' } as any,
+        activity: { getID: () => 'a1' },
         activityId: 'a1',
         activityLabel: 'Ride',
         windowSeconds: 30,
@@ -385,6 +386,7 @@ describe('EventDurabilityCurveComponent', () => {
 
     const option = getLastOption();
     const lineColor = option.series.find((entry: { type?: string }) => entry.type === 'line')?.lineStyle?.color;
+
     const markerColors = option.series
       .filter((entry: { type?: string }) => entry.type === 'scatter')
       .map((entry: { itemStyle?: { color?: string } }) => entry.itemStyle?.color);
@@ -426,7 +428,7 @@ describe('EventDurabilityCurveComponent', () => {
       renderSeries: [],
       markerSourceSeries: [],
       activitySummaries: [{
-        activity: { getID: () => 'swim-1' } as any,
+        activity: { getID: () => 'swim-1' },
         activityId: 'swim-1',
         label: 'Pool Swimming',
         eligibilityLabel: 'Comparable early and late thirds',
@@ -480,7 +482,7 @@ describe('EventDurabilityCurveComponent', () => {
       renderSeries: [],
       markerSourceSeries: [],
       activitySummaries: [{
-        activity: { getID: () => 'a1' } as any,
+        activity: { getID: () => 'a1' },
         activityId: 'a1',
         label: 'Cycling',
         eligibilityLabel: 'Output varied too much for a steady comparison',
@@ -518,7 +520,7 @@ describe('EventDurabilityCurveComponent', () => {
     await waitForChartStabilization();
     fixture.detectChanges();
 
-    const toggle = fixture.nativeElement.querySelector('.durability-summary-toggle') as HTMLButtonElement;
+    const toggle = requireTestElement(fixture.nativeElement.querySelector('.durability-summary-toggle'), HTMLButtonElement);
     expect(toggle).not.toBeNull();
     expect(toggle.getAttribute('aria-expanded')).toBe('false');
     expect(fixture.nativeElement.querySelector('.durability-summary-list')).toBeNull();

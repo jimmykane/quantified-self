@@ -75,10 +75,12 @@ export function buildDashboardEChartsStyleTokens(
 ): DashboardEChartsStyleTokens {
   const isCompactLayout = chartWidth > 0 && chartWidth < compactWidth;
   const themeTokens = buildOfficialEChartsThemeTokens(darkTheme);
+
   const errorColor = resolveDashboardCssColor(
     '--mat-sys-error',
     darkTheme ? '#ffb4ab' : '#ba1a1a',
   );
+
   const tooltipTypography: DashboardEChartsTooltipTypography = {
     bodyFontSize: isCompactLayout ? 12 : 13,
     labelFontSize: isCompactLayout ? 11 : 12,
@@ -115,9 +117,11 @@ function resolveDashboardCssColor(variableName: string, fallback: string): strin
   if (typeof window === 'undefined' || typeof document === 'undefined') {
     return fallback;
   }
+
   const value = window.getComputedStyle(document.documentElement)
     .getPropertyValue(variableName)
     .trim();
+
   return value && !value.startsWith('var(') ? value : fallback;
 }
 
@@ -156,6 +160,7 @@ export function renderDashboardEChartsTooltipCard(
   const hasBody = rows.length > 0 || notes.length > 0;
   const useTwoColumnRows = options.rowColumnCount === 2 && rows.length > 1;
   const useBoundedWidth = useTwoColumnRows || rows.some(row => row.detail?.trim());
+
   const maxWidthPx = Number.isFinite(options.maxWidthPx) && Number(options.maxWidthPx) > 0
     ? Number(options.maxWidthPx)
     : typography.maxWidthPx;
@@ -172,9 +177,11 @@ export function renderDashboardEChartsTooltipCard(
       + `</div>`
     )
     : '';
+
   const dividerHtml = hasHeader && hasBody
     ? `<div style="height:1px;background:${styleTokens.tooltipBorderColor};margin:9px 0 10px;"></div>`
     : '';
+
   const rowsHtml = rows.length > 0
     ? (
       (
@@ -186,6 +193,7 @@ export function renderDashboardEChartsTooltipCard(
       + `</div>`
     )
     : '';
+
   const notesHtml = notes.length > 0
     ? (
       `<div style="display:flex;flex-direction:column;gap:4px;margin-top:${rows.length > 0 ? 8 : 0}px;">`
@@ -227,6 +235,7 @@ function renderDashboardEChartsTooltipMetricRow(
   const detail = `${row.detail || ''}`.trim();
   const labelColor = row.labelColor || styleTokens.secondaryTextColor;
   const valueColor = row.valueColor || styleTokens.tooltipTextColor;
+
   const markerHtml = row.markerColor
     ? `<span style="display:inline-block;width:10px;height:10px;border-radius:2px;background:${escapeDashboardEChartsTooltipHtml(row.markerColor)};margin-right:6px;flex:0 0 auto;"></span>`
     : '';

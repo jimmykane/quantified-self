@@ -154,13 +154,17 @@ export class AppUserSettingsQueryService {
         if (!expectedUserUID) {
             throw new Error('A signed-in account and Training preference are required.');
         }
+
         const normalizedPreferences = this.normalizeTrainingWorkspacePreferences(preferences);
+
         if (normalizedPreferences.plansView !== undefined) {
             // Shared across route instances, so a closed page cannot overwrite a newer choice.
             const write = this.plansViewWrites.then(() => this.writeTrainingWorkspacePreferences(expectedUserUID, normalizedPreferences));
             this.plansViewWrites = write.catch(() => undefined);
+
             return write;
         }
+
         return this.writeTrainingWorkspacePreferences(expectedUserUID, normalizedPreferences);
     }
 
@@ -169,6 +173,7 @@ export class AppUserSettingsQueryService {
         normalizedPreferences: Partial<TrainingWorkspacePreferences>,
     ): Promise<void> {
         const user = await this.getCurrentUser();
+
         if (!user?.uid || user.uid !== expectedUserUID) {
             throw new Error('The signed-in account changed before the Training preference could be saved.');
         }
@@ -182,6 +187,7 @@ export class AppUserSettingsQueryService {
                 ? normalizedPreferences.sportShortcuts.length
                 : 0,
         });
+
         return this.userService.updateUserProperties(user, {
             settings: {
                 appSettings: {
@@ -200,28 +206,35 @@ export class AppUserSettingsQueryService {
         if (!preferences || typeof preferences !== 'object' || Array.isArray(preferences)) {
             throw new Error('A Training workspace preference map is required.');
         }
+
         const supportedKeys = new Set<keyof TrainingWorkspacePreferences>([
             'preferredDestination',
             'plansView',
             'sportShortcuts',
         ]);
+
         if (Object.keys(preferences).some(key => !supportedKeys.has(key as keyof TrainingWorkspacePreferences))) {
             throw new Error('The Training workspace preference is not supported.');
         }
 
         const normalized: Partial<TrainingWorkspacePreferences> = {};
+
         if (Object.prototype.hasOwnProperty.call(preferences, 'plansView')) {
             if (preferences.plansView !== 'plans' && preferences.plansView !== 'standalone') {
                 throw new Error('The Training Plans view is not supported.');
             }
+
             normalized.plansView = preferences.plansView;
         }
+
         if (Object.prototype.hasOwnProperty.call(preferences, 'preferredDestination')) {
             if (!isTrainingDestinationId(preferences.preferredDestination)) {
                 throw new Error('The Training destination is not supported.');
             }
+
             normalized.preferredDestination = preferences.preferredDestination;
         }
+
         if (Object.prototype.hasOwnProperty.call(preferences, 'sportShortcuts')) {
             if (
                 Array.isArray(preferences.sportShortcuts)
@@ -229,15 +242,20 @@ export class AppUserSettingsQueryService {
             ) {
                 throw new Error(`Choose no more than ${TRAINING_SPORT_SHORTCUT_LIMIT} Training sport shortcuts.`);
             }
+
             const sportShortcuts = normalizeTrainingSportShortcuts(preferences.sportShortcuts);
+
             if (sportShortcuts === undefined) {
                 throw new Error('Training sport shortcuts must be automatic or a non-empty unique supported list.');
             }
+
             normalized.sportShortcuts = sportShortcuts;
         }
+
         if (Object.keys(normalized).length === 0) {
             throw new Error('A signed-in account and Training preference are required.');
         }
+
         return normalized;
     }
 
@@ -259,26 +277,34 @@ export class AppUserSettingsQueryService {
         ) {
             throw new Error('A signed-in account and supported Health metric and range are required.');
         }
+
         const highlightSources = normalizeHealthHighlightSources(preferences.highlightSources);
+
         if (preferences.highlightSources !== undefined && !equal(highlightSources, preferences.highlightSources)) {
             throw new Error('Supported opaque Health highlight source selections are required.');
         }
+
         const metricSources = normalizeHealthMetricSources(preferences.metricSources);
+
         if (preferences.metricSources !== undefined && !equal(metricSources, preferences.metricSources)) {
             throw new Error('Supported opaque Health metric source selections are required.');
         }
+
         const normalized = {
             metric: preferences.metric,
             range: preferences.range,
             ...(Object.keys(highlightSources).length ? { highlightSources } : {}),
             ...(Object.keys(metricSources).length ? { metricSources } : {}),
         };
+
         const user = await this.getCurrentUser();
+
         if (!user?.uid || user.uid !== expectedUserUID) {
             throw new Error('The signed-in account changed before the Health workspace preferences could be saved.');
         }
 
         this.logger.info('[AppUserSettingsQueryService] Updating Health workspace preferences.');
+
         return this.userService.updateUserProperties(user, {
             settings: {
                 appSettings: {
@@ -298,14 +324,17 @@ export class AppUserSettingsQueryService {
     public async updateMyTracksSettings(settings: Partial<AppMyTracksSettings>): Promise<void> {
         const currentSettings = this.myTracksSettings();
         const hasChanges = Object.keys(settings).some(key => !equal(settings[key as keyof AppMyTracksSettings], currentSettings[key as keyof AppMyTracksSettings]));
+
         if (!hasChanges) {
             return;
         }
 
         this.logger.info(`[AppUserSettingsQueryService] Updating My Tracks Settings:`, settings);
         const user = await this.getCurrentUser();
+
         if (!user) {
             this.logger.warn(`[AppUserSettingsQueryService] Cannot update My Tracks Settings. No user logged in.`);
+
             return;
         }
 
@@ -324,14 +353,17 @@ export class AppUserSettingsQueryService {
     public async updateMapSettings(settings: Partial<AppMapSettingsInterface>): Promise<void> {
         const currentSettings = this.mapSettings();
         const hasChanges = Object.keys(settings).some(key => !equal(settings[key as keyof AppMapSettingsInterface], currentSettings[key as keyof AppMapSettingsInterface]));
+
         if (!hasChanges) {
             return;
         }
 
         this.logger.info(`[AppUserSettingsQueryService] Updating Map Settings:`, settings);
         const user = await this.getCurrentUser();
+
         if (!user) {
             this.logger.warn(`[AppUserSettingsQueryService] Cannot update Map Settings. No user logged in.`);
+
             return;
         }
 
@@ -355,12 +387,14 @@ export class AppUserSettingsQueryService {
     ): Promise<void> {
         if (!options.force) {
             const currentSettings = this.chartSettings();
+
             const hasChanges = Object.keys(settings).some(key =>
                 !equal(
                     settings[key as keyof AppChartSettingsInterface],
                     currentSettings[key as keyof AppChartSettingsInterface],
                 )
             );
+
             if (!hasChanges) {
                 return;
             }
@@ -368,10 +402,12 @@ export class AppUserSettingsQueryService {
 
         this.logger.info(`[AppUserSettingsQueryService] Updating Chart Settings:`, settings);
         const user = await this.getCurrentUser();
+
         if (!user) {
             this.logger.warn(`[AppUserSettingsQueryService] Cannot update Chart Settings. No user logged in.`);
             throw new Error('Sign in to save chart settings.');
         }
+
         if (options.expectedUserID !== undefined && user.uid !== options.expectedUserID) {
             throw new Error('The signed-in account changed before chart settings could be saved.');
         }
@@ -394,14 +430,17 @@ export class AppUserSettingsQueryService {
     public async updateSummariesSettings(settings: Partial<UserSummariesSettingsInterface>): Promise<void> {
         const currentSettings = this.summariesSettings();
         const hasChanges = Object.keys(settings).some(key => !equal(settings[key as keyof UserSummariesSettingsInterface], currentSettings[key as keyof UserSummariesSettingsInterface]));
+
         if (!hasChanges) {
             return;
         }
 
         this.logger.info(`[AppUserSettingsQueryService] Updating Summaries Settings:`, settings);
         const user = await this.getCurrentUser();
+
         if (!user) {
             this.logger.warn(`[AppUserSettingsQueryService] Cannot update Summaries Settings. No user logged in.`);
+
             return;
         }
 
@@ -426,17 +465,20 @@ export class AppUserSettingsQueryService {
         }
 
         const normalizedMetricTypes = normalizeEventLapMetricTypes(selectedMetricTypes);
+
         if (normalizedMetricTypes === null) {
             throw new Error('Lap table columns must be selected from the supported event metrics.');
         }
 
         const currentMetricTypes = this.eventDetailsSettings()
             .lapTableColumnsBySportFamily?.[sportFamily];
+
         if (equal(currentMetricTypes, normalizedMetricTypes)) {
             return;
         }
 
         const user = await this.getCurrentUser();
+
         if (!user) {
             throw new Error('Sign in to save lap table columns.');
         }
@@ -450,6 +492,7 @@ export class AppUserSettingsQueryService {
         this.logger.info(`[AppUserSettingsQueryService] Updating ${sportFamily} lap table columns.`, {
             selectedMetricCount: normalizedMetricTypes.length,
         });
+
         return this.userService.updateUserProperties(user, {
             settings: { eventDetailsSettings: updatedSettings },
         })
@@ -466,8 +509,10 @@ export class AppUserSettingsQueryService {
     public async updateAppTheme(theme: string): Promise<void> {
         this.logger.info(`[AppUserSettingsQueryService] Updating App Theme:`, theme);
         const user = await this.getCurrentUser();
+
         if (!user) {
             this.logger.warn(`[AppUserSettingsQueryService] Cannot update App Theme. No user logged in.`);
+
             return;
         }
 
@@ -488,8 +533,10 @@ export class AppUserSettingsQueryService {
     public async updateAppLastSeenChangelogDate(date: Date): Promise<void> {
         this.logger.info(`[AppUserSettingsQueryService] Updating Last Seen Changelog Date:`, date);
         const user = await this.getCurrentUser();
+
         if (!user) {
             this.logger.warn(`[AppUserSettingsQueryService] Cannot update Last Seen Changelog Date. No user logged in.`);
+
             return;
         }
 
@@ -524,6 +571,7 @@ export class AppUserSettingsQueryService {
         // OR better: rely on the injected Auth object if possible, but keeping consistent with app flow:
         const { take } = await import('rxjs/operators');
         const { firstValueFrom } = await import('rxjs');
+
         return firstValueFrom(this.authService.user$.pipe(take(1)));
     }
 

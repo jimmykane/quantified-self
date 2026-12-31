@@ -21,16 +21,20 @@ export class TimelineNoteDateAdapter extends DayjsDateAdapter {
   }
   override parse(value: unknown, format: string | string[]): Dayjs | null {
     if (value === null || value === undefined || value === '') return null;
+
     if (typeof value === 'string') {
       // The app's L format is numeric and localized (day/month ordering and separators). Resolve
       // it explicitly so parsing does not depend on another adapter's global Dayjs locale.
       for (const pattern of Array.isArray(format) ? format : [format]) {
         const resolved = pattern === 'L' ? dayjs().locale(this.locale).localeData().longDateFormat('L') : pattern;
         const parsed = dayjs.utc(value, resolved, true).locale(this.locale);
+
         if (parsed.isValid()) return parsed;
       }
+
       return this.invalid();
     }
+
     return dayjs.isDayjs(value) ? value.utc(true) : this.invalid();
   }
 }
@@ -39,6 +43,7 @@ export class TimelineNoteDateAdapter extends DayjsDateAdapter {
 export function timelineNoteDateInput(date: string): Dayjs {
   return isTimelineDate(date) ? dayjs.utc(Date.parse(`${date}T00:00:00Z`)) : dayjs.utc(null);
 }
+
 export function timelineNoteDateLabel(date: Dayjs | null): string {
   return date?.isValid() ? date.format('YYYY-MM-DD') : '';
 }

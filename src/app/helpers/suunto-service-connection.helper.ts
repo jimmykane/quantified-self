@@ -26,8 +26,10 @@ export function buildSuuntoServiceConnectionViewModel(options: {
   serviceMeta?: AppUserServiceMetaInterface | null | undefined;
 }): SuuntoServiceConnectionViewModel {
   const disconnectPending = isDisconnectPendingServiceConnection(options.serviceMeta);
+
   const disconnectManualReviewRequired = disconnectPending
     && options.serviceMeta?.disconnectManualReviewRequired === true;
+
   const connected = !disconnectPending && (options.hasToken || options.forceConnected === true);
   const reconnectRequired = options.serviceMeta?.connectionState === SERVICE_CONNECTION_STATES.ReconnectRequired;
 

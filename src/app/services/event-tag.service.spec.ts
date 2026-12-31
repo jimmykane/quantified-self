@@ -37,9 +37,11 @@ describe('EventTagService', () => {
     vi.mocked(runTransaction).mockImplementation(async (_firestore, callback: any) => callback({
       get: vi.fn(async (ref: { pathParts: unknown[] }) => {
         const eventID = `${ref.pathParts.at(-1)}`;
+
         if (ref.pathParts.at(-2) === 'eventTagCatalog') {
           return { exists: () => catalogDocuments.has(eventID), data: () => ({ name: 'Race' }) };
         }
+
         return {
           exists: () => !!documents[eventID],
           data: () => documents[eventID],
@@ -67,7 +69,7 @@ describe('EventTagService', () => {
     documents = { 'event-1': { tags: [], benchmarkReviewTags: ['legacy'] } };
 
     await expect(service.saveTags(
-      { uid: 'user-1' } as any,
+      { uid: 'user-1' },
       event,
       [' race ', 'Race'],
       [],
@@ -93,7 +95,7 @@ describe('EventTagService', () => {
     documents = { 'event-1': { tags: ['Concurrent'] } };
 
     await expect(service.saveTags(
-      { uid: 'user-1' } as any,
+      { uid: 'user-1' },
       event,
       ['Updated'],
       ['Original'],
@@ -108,12 +110,12 @@ describe('EventTagService', () => {
   it('keeps an existing catalog spelling and skips catalog writes for removals', async () => {
     const event = { getID: () => 'event-1', tags: ['Race', 'Recovery'] } as any;
     documents = { 'event-1': { tags: ['Race', 'Recovery'] } };
-    await service.saveTags({ uid: 'user-1' } as any, event, ['Race']);
+    await service.saveTags({ uid: 'user-1' }, event, ['Race']);
     expect(transactionSet).not.toHaveBeenCalled();
 
     documents = { 'event-1': { tags: [] } };
     catalogDocuments.add(createHash('sha256').update('race').digest('hex'));
-    await service.saveTags({ uid: 'user-1' } as any, event, ['race'], []);
+    await service.saveTags({ uid: 'user-1' }, event, ['race'], []);
     expect(transactionSet).not.toHaveBeenCalled();
   });
 
@@ -121,7 +123,7 @@ describe('EventTagService', () => {
     const event = { getID: () => 'event-1', tags: [] } as any;
     documents = { 'event-1': { tags: [] } };
     webCryptoSupported = false;
-    await expect(service.saveTags({ uid: 'user-1' } as any, event, ['Race']))
+    await expect(service.saveTags({ uid: 'user-1' }, event, ['Race']))
       .rejects.toThrow('Secure event tag storage');
     expect(transactionUpdate).not.toHaveBeenCalled();
     expect(transactionSet).not.toHaveBeenCalled();
@@ -134,7 +136,7 @@ describe('EventTagService', () => {
     };
 
     const result = await service.applyBulkChanges(
-      { uid: 'user-1' } as any,
+      { uid: 'user-1' },
       ['event-1', 'event-2'],
       { add: ['Long run'], remove: ['race'] },
     );
@@ -161,7 +163,7 @@ describe('EventTagService', () => {
     };
 
     await expect(service.applyBulkChanges(
-      { uid: 'user-1' } as any,
+      { uid: 'user-1' },
       ['event-1', 'event-2'],
       { add: ['overflow'], remove: [] },
     )).rejects.toThrow('would exceed 10 tags');
@@ -171,13 +173,13 @@ describe('EventTagService', () => {
 
   it('rejects missing events and selections above the bulk limit', async () => {
     await expect(service.applyBulkChanges(
-      { uid: 'user-1' } as any,
+      { uid: 'user-1' },
       ['missing'],
       { add: ['tag'], remove: [] },
     )).rejects.toThrow('no longer exist');
 
     await expect(service.applyBulkChanges(
-      { uid: 'user-1' } as any,
+      { uid: 'user-1' },
       Array.from({ length: 251 }, (_value, index) => `event-${index}`),
       { add: ['tag'], remove: [] },
     )).rejects.toThrow('up to 250 events');

@@ -11,5 +11,6 @@ export function maybeConnectAuthEmulator(auth: FirebaseAuthType): FirebaseAuthTy
   const isolated = isolatedEmulatorsFor(environment.firebase?.projectId);
   const url = isolated ? `http://127.0.0.1:${isolated.auth}` : 'http://localhost:9099';
   connectAuthEmulator(auth, url, { disableWarnings: true });
+
   return auth;
 }

@@ -8,18 +8,24 @@ import customParseFormat from 'dayjs/plugin/customParseFormat';
 import { getBrowserLocale } from './app-locale';
 
 dayjs.extend(localeData);
+
 dayjs.extend(localizedFormat);
+
 dayjs.extend(customParseFormat);
 
 const IMPORTED_DAYJS_BASE_LOCALES = new Set(['de', 'fr', 'es', 'it', 'nl', 'pl', 'el']);
 
 function localeRegion(locale: string): string | null {
     const subtags = locale.split('-');
+
     for (let index = 1; index < subtags.length; index += 1) {
         const subtag = subtags[index];
+
         if (subtag.length === 1) break;
+
         if (/^[a-z]{2}$/i.test(subtag) || /^\d{3}$/.test(subtag)) return subtag.toUpperCase();
     }
+
     return null;
 }
 
@@ -75,9 +81,11 @@ export class DayjsDateAdapter extends DateAdapter<Dayjs> {
 
         // Try the base language (e.g., 'el-GR' -> 'el')
         const baseLang = lowerLocale.split('-')[0];
+
         if (baseLang === 'en') {
             return localeRegion(locale) === 'US' ? 'en' : 'en-gb';
         }
+
         return IMPORTED_DAYJS_BASE_LOCALES.has(baseLang) ? baseLang : 'en-gb';
     }
 
@@ -103,9 +111,11 @@ export class DayjsDateAdapter extends DateAdapter<Dayjs> {
 
     getDateNames(): string[] {
         const dates = [];
+
         for (let i = 1; i <= 31; i++) {
             dates.push(String(i));
         }
+
         return dates;
     }
 
@@ -113,9 +123,11 @@ export class DayjsDateAdapter extends DateAdapter<Dayjs> {
         if (style === 'long') {
             return dayjs.weekdays();
         }
+
         if (style === 'short') {
             return dayjs.weekdaysShort();
         }
+
         return dayjs.weekdaysMin();
     }
 
@@ -150,12 +162,15 @@ export class DayjsDateAdapter extends DateAdapter<Dayjs> {
             const formats = (Array.isArray(parseFormat) ? parseFormat : [parseFormat]).flatMap(pattern => {
                 if (pattern !== 'L') return [pattern];
                 const localized = dayjs().locale(this.locale).localeData().longDateFormat('L');
+
                 // Accept common single-digit day/month input without rolling impossible dates forward.
                 return [localized, localized.replace('DD', 'D'), localized.replace('MM', 'M'),
                     localized.replace('DD', 'D').replace('MM', 'M')];
             });
+
             return dayjs(value.trim(), formats, this.locale, true);
         }
+
         return value ? dayjs(value).locale(this.locale) : null;
     }
 
@@ -163,6 +178,7 @@ export class DayjsDateAdapter extends DateAdapter<Dayjs> {
         if (!this.isValid(date)) {
             throw Error('DayjsDateAdapter: Cannot format invalid date.');
         }
+
         return date.locale(this.locale).format(displayFormat);
     }
 
@@ -184,21 +200,26 @@ export class DayjsDateAdapter extends DateAdapter<Dayjs> {
 
     override deserialize(value: any): Dayjs | null {
         let date;
+
         if (value instanceof Date) {
             date = dayjs(value);
         } else if (this.isDateInstance(value)) {
             // NOTE: assumes that creating a Dayjs instance from another Dayjs instance works.
             return this.clone(value as Dayjs);
         }
+
         if (typeof value === 'string') {
             if (!value) {
                 return null;
             }
+
             date = dayjs(value).locale(this.locale);
         }
+
         if (date && this.isValid(date)) {
             return this.clone(date);
         }
+
         return super.deserialize(value);
     }
 

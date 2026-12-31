@@ -84,6 +84,7 @@ describe('public prerender metadata', () => {
   it('keeps the comparison build verifier aligned with route metadata and guest copy', () => {
     const routeSource = readFileSync(new URL('../app.routing.module.ts', import.meta.url), 'utf8');
     const compareRoute = routeSource.split("path: 'tools/compare',")[1]?.split("path: 'tools/compare/saved',")[0];
+
     const template = readFileSync(
       new URL('../components/tools/tools-compare-page.component.html', import.meta.url),
       'utf8',
@@ -93,6 +94,7 @@ describe('public prerender metadata', () => {
     expect(compareRoute).toContain(`description: '${TOOLS_COMPARE_PRERENDER_METADATA.description}'`);
     expect(template.match(/<h1[^>]*id="tools-compare-title"[^>]*>([^<]*)<\/h1>/)?.[1])
       .toBe(TOOLS_COMPARE_PRERENDER_METADATA.h1);
+
     for (const copy of TOOLS_COMPARE_PRERENDER_METADATA.visibleCopy) {
       expect(template.replace(/\s+/g, ' ')).toContain(copy);
     }

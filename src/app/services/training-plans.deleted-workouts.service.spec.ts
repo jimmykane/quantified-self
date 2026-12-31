@@ -25,6 +25,7 @@ vi.mock('app/firebase/firestore', () => {
 });
 
 const NOW_MS = Date.UTC(2026, 8, 29);
+
 const STRUCTURE = { version: 1, sport: ActivityTypes.Running, nodes: [{
   kind: 'step', id: 'steady', purpose: 'work', ending: { kind: 'time', seconds: 300 }, targets: [],
 }] };

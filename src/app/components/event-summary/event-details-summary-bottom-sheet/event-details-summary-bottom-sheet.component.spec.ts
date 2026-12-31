@@ -26,6 +26,7 @@ describe('Combined event details and post-workout feedback', () => {
     fixture = TestBed.createComponent(EventDetailsSummaryBottomSheetComponent);
     component = fixture.componentInstance; fixture.detectChanges(); await fixture.whenStable(); fixture.detectChanges();
   }
+
   beforeEach(async () => {
     vi.clearAllMocks(); ref.disableClose = false;
     getStat.mockReturnValue(null);

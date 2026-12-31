@@ -52,6 +52,7 @@ function normalizeNumber(value: unknown): number | null {
 
   if (typeof value === 'string' && value.trim().length > 0) {
     const parsed = Number(value);
+
     return Number.isFinite(parsed) ? parsed : null;
   }
 
@@ -72,12 +73,14 @@ function normalizeDataNumber<T extends DataInterface>(
 ): T | null {
   const rawValue = isDataInterface(value) ? value.getValue() : value;
   const numericValue = normalizeNumber(rawValue);
+
   return numericValue === null ? null : new dataConstructor(numericValue);
 }
 
 function normalizeString(value: unknown): string | null {
   if (typeof value === 'string') {
     const trimmed = value.trim();
+
     return trimmed.length > 0 ? trimmed : null;
   }
 
@@ -90,8 +93,10 @@ function normalizeDate(value: unknown): Date | null {
   }
 
   const timestamp = normalizeNumber(value);
+
   if (timestamp !== null) {
     const date = new Date(timestamp);
+
     return Number.isNaN(date.getTime()) ? null : date;
   }
 
@@ -115,6 +120,7 @@ export function normalizeSwimLength(value: unknown): AppSwimLength | null {
 
   const rawDistance = getRecordValue(record, 'distance');
   const distance = normalizeDataNumber(rawDistance, DataSwimDistance);
+
   // Retain rejection through repeated normalization of the interval display adapter.
   const distanceIsInvalid = distance === null
     && (record.distanceIsInvalid === true || (rawDistance !== null && rawDistance !== undefined));
@@ -147,7 +153,8 @@ export function getActivitySwimLengths(activity: ActivityInterface | null | unde
     return [];
   }
 
-  const activityWithSwimLengths = activity as ActivityWithSwimLengths;
+  const activityWithSwimLengths: ActivityWithSwimLengths = activity;
+
   const rawSwimLengths = typeof activityWithSwimLengths.getSwimLengths === 'function'
     ? activityWithSwimLengths.getSwimLengths()
     : [];
@@ -157,6 +164,7 @@ export function getActivitySwimLengths(activity: ActivityInterface | null | unde
   }
 
   const laps = activity.getLaps?.() || [];
+
   return rawSwimLengths
     .map(normalizeSwimLength)
     .filter((swimLength): swimLength is AppSwimLength => swimLength !== null)
@@ -165,11 +173,14 @@ export function getActivitySwimLengths(activity: ActivityInterface | null | unde
 
 function getDisplaySwimLengthLapIndex(length: AppSwimLength, laps: LapInterface[]): number | null {
   const recordedIndex = length.lapIndex;
+
   if (!Number.isInteger(recordedIndex) || recordedIndex < 1 || recordedIndex > laps.length) {
     return recordedIndex;
   }
+
   const active = isRestSwimLength(length) ? false : length.type.trim().toLowerCase() === 'active' ? true : null;
   const recordedActive = getRecordedLapActive(laps[recordedIndex - 1]);
+
   if (active === null || recordedActive === null || recordedActive === active) {
     return recordedIndex;
   }
@@ -179,17 +190,20 @@ function getDisplaySwimLengthLapIndex(length: AppSwimLength, laps: LapInterface[
   const matches = laps.map((lap, index) => ({ lap, index })).filter(({ lap }) =>
     lap.startDate?.getTime() === length.startDate.getTime()
       && getRecordedLapActive(lap) === active);
+
   return matches.length === 1 ? matches[0].index + 1 : recordedIndex;
 }
 
 export function getRecordedLapActive(lap: LapInterface): boolean | null {
   const stat = lap.getStat?.(DataActiveLap.type);
   const value = stat ? stat.getValue() : null;
+
   return typeof value === 'boolean' ? value : null;
 }
 
 export function isRestSwimLength(swimLength: AppSwimLength | null | undefined): boolean {
   const type = `${swimLength?.type || ''}`.trim().toLowerCase();
+
   return type === 'idle' || type === 'rest';
 }
 
@@ -199,12 +213,15 @@ export function getSwimStrokeLabel(swimLengths: readonly AppSwimLength[]): strin
     .filter(length => !isRestSwimLength(length))
     .map(length => length.stroke?.trim().toLowerCase())
     .filter((stroke): stroke is string => !!stroke));
+
   if (strokes.size === 0) {
     return '';
   }
+
   if (strokes.size > 1) {
     return 'Mixed';
   }
+
   return [...strokes][0].replace(/[_-]+/g, ' ').replace(/\s+/g, ' ')
     .replace(/\b\w/g, match => match.toUpperCase());
 }
@@ -219,14 +236,17 @@ export function getSwimLapStrokeLabels(activity: ActivityInterface): Map<LapInte
 /** Recorded length membership, using the complete lap list rather than displayed row numbers. */
 export function getSwimLapLengths(activity: ActivityInterface): Map<LapInterface, AppSwimLength[]> {
   const lengthsByLapIndex = new Map<number, AppSwimLength[]>();
+
   for (const length of getActivitySwimLengths(activity)) {
     if (!Number.isInteger(length.lapIndex) || length.lapIndex < 1) {
       continue;
     }
+
     const lengths = lengthsByLapIndex.get(length.lapIndex) || [];
     lengths.push(length);
     lengthsByLapIndex.set(length.lapIndex, lengths);
   }
+
   return new Map((activity.getLaps?.() || []).map((lap, index) => [
     lap, lengthsByLapIndex.get(index + 1) || [],
   ]));

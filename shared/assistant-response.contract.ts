@@ -697,7 +697,7 @@ export function validateAssistantChatResponse(
   const successfulRequestCount = quota.successfulRequestCount as number;
   const activeRequestCount = quota.activeRequestCount as number;
   const remainingCount = quota.remainingCount as number;
-  const isEligible = quota.isEligible as boolean;
+  const isEligible: boolean = quota.isEligible;
 
   const expectedRemainingCount = isEligible
     ? Math.max(0, limit - successfulRequestCount - activeRequestCount)

@@ -119,6 +119,7 @@ export class ActivityCalendarTileComponent {
   private previousOwnerUid: string | null = null;
   private readonly ownerEffect = effect(() => {
     const uid = this.user()?.uid ?? null;
+
     if (uid === this.previousOwnerUid) return;
     this.previousOwnerUid = uid;
     this.anchorDate.set(untracked(() => this.view()) === '30d' ? parseActivityCalendarDate(localDateKey(new Date())) : startOfCurrentMonth());
@@ -131,6 +132,7 @@ export class ActivityCalendarTileComponent {
   readonly user = input<User | null | undefined>(null);
   readonly hasTrainingPlanningUIAccess = computed(() => {
     const viewerUid = this.users.user()?.uid;
+
     return !!viewerUid && this.user()?.uid === viewerUid;
   });
   /** Keep the workspace signal live even when the month popup is replaced by a day sheet. */
@@ -138,6 +140,7 @@ export class ActivityCalendarTileComponent {
   readonly timelineNotesStatus = input<Signal<'loading' | 'ready' | 'error'> | null>(null);
   private readonly notesContext = computed(() => {
     const context = this.timelineNotes()?.();
+
     return this.user()?.uid && context?.ownerUid === this.user()?.uid ? context : null;
   });
   private readonly reportNotesRange = computed(() => this.notesContext()?.reportRange);
@@ -160,24 +163,30 @@ export class ActivityCalendarTileComponent {
     const user = this.user();
     const anchorDate = this.anchorDate();
     this.reloadSequence();
-    if (!user?.uid) return of({ status: 'ready', events: [] } as ActivityCalendarTileState);
+
+    if (!user?.uid) return of<ActivityCalendarTileState>({ status: 'ready', events: [] });
+
     const queryWindow = resolveActivityCalendarQueryWindow(
       this.mode(), anchorDate, user.settings?.unitSettings?.startOfTheWeek,
     );
+
     const live$ = defer(() => this.calendarService.watchEvents(user, queryWindow)).pipe(
-      map(events => ({ status: 'ready', events }) as ActivityCalendarTileState),
+      map((events): ActivityCalendarTileState => ({ status: 'ready', events })),
     );
+
     const source$ = this.dashboardRefresh && this.dayContextEnabled() && !this.calmMonth()
       ? watchDashboardRead<ActivityCalendarTileState>(this.dashboardRefresh, user.uid, 'Tiles', live$,
         async attempt => {
           const result = await freshDashboardRead(attempt, ['calendar', user.uid, queryWindow.startMs, queryWindow.endExclusiveMs],
             () => this.calendarService.watchEvents(user, queryWindow, { waitForServer: true }));
+
           return result.status === 'fresh' ? { status: 'fresh', value: { status: 'ready', events: result.value } } : result;
         }, () => ({ status: 'error', events: [] }))
       : live$;
+
     return source$.pipe(
-      startWith({ status: 'loading', events: [] } as ActivityCalendarTileState),
-      catchError(() => of({ status: 'error', events: [] } as ActivityCalendarTileState)),
+      startWith<ActivityCalendarTileState>({ status: 'loading', events: [] }),
+      catchError(() => of<ActivityCalendarTileState>({ status: 'error', events: [] })),
       shareReplay({ bufferSize: 1, refCount: true }),
     );
   });
@@ -186,12 +195,14 @@ export class ActivityCalendarTileComponent {
   readonly goalsState = toSignal(toObservable(this.goalOwner).pipe(switchMap(uid => this.goalsService.watch(uid))),
     { initialValue: { status: 'loading' as const, goals: [] } });
   readonly goalsByDate = computed(() => trainingGoalMarkers(this.goalsState().goals));
-  readonly eventState = toSignal(toObservable(this.eventsSource).pipe(switchMap(source => source)),
-    { initialValue: { status: 'loading', events: [] } as ActivityCalendarTileState });
+  readonly eventState = toSignal<ActivityCalendarTileState, ActivityCalendarTileState>(toObservable(this.eventsSource).pipe(switchMap(source => source)),
+    { initialValue: { status: 'loading', events: [] } });
   private readonly plansSource = computed(() => {
     const user = this.user();
-    if (!user?.uid) return of({ status: 'ready', schedule: null } as ActivityCalendarTilePlansState);
+
+    if (!user?.uid) return of<ActivityCalendarTilePlansState>({ status: 'ready', schedule: null });
     const window = resolveActivityCalendarQueryWindow(this.mode(), this.anchorDate(), user.settings?.unitSettings?.startOfTheWeek);
+
     // A popup's user input is a snapshot. Keep the live viewer fence inside the shared
     // stream so it also cancels a day-sheet listener after Material destroys this tile.
     return this.users.user$.pipe(
@@ -199,20 +210,22 @@ export class ActivityCalendarTileComponent {
       distinctUntilChanged(),
       switchMap(viewerUid => viewerUid === user.uid ? this.plansService.watchCalendarSchedule(user.uid, formatActivityCalendarDateParam(new Date(window.startMs)),
         formatActivityCalendarDateParam(new Date(window.endExclusiveMs - 1))).pipe(
-        map(schedule => schedule.restoreUnavailable
-          ? ({ status: 'error', schedule: null, restoreInProgress: true } as ActivityCalendarTilePlansState)
-          : ({ status: 'ready', schedule } as ActivityCalendarTilePlansState)),
-        startWith({ status: 'loading', schedule: null } as ActivityCalendarTilePlansState),
-        catchError(() => of({ status: 'error', schedule: null } as ActivityCalendarTilePlansState)),
-      ) : of({ status: 'ready', schedule: null } as ActivityCalendarTilePlansState)),
+        map((schedule): ActivityCalendarTilePlansState => schedule.restoreUnavailable
+          ? { status: 'error', schedule: null, restoreInProgress: true }
+          : { status: 'ready', schedule }),
+        startWith<ActivityCalendarTilePlansState>({ status: 'loading', schedule: null }),
+        catchError(() => of<ActivityCalendarTilePlansState>({ status: 'error', schedule: null })),
+      ) : of<ActivityCalendarTilePlansState>({ status: 'ready', schedule: null })),
       shareReplay({ bufferSize: 1, refCount: true }),
     );
   });
-  readonly plansState = toSignal(toObservable(this.plansSource).pipe(switchMap(source => source)),
-    { initialValue: { status: 'loading', schedule: null } as ActivityCalendarTilePlansState });
+  readonly plansState = toSignal<ActivityCalendarTilePlansState, ActivityCalendarTilePlansState>(toObservable(this.plansSource).pipe(switchMap(source => source)),
+    { initialValue: { status: 'loading', schedule: null } });
   private readonly completionsSource = computed(() => {
     const user = this.user();
+
     if (!user?.uid) return of([]);
+
     return this.users.user$.pipe(
       map(viewer => viewer?.uid ?? null),
       distinctUntilChanged(),
@@ -229,7 +242,9 @@ export class ActivityCalendarTileComponent {
     { initialValue: [] });
   readonly plannedWorkoutsByDate = computed<PlannedWorkoutCalendarOverlay>(() => {
     const schedule = this.plansState().schedule;
+
     if (!this.hasTrainingPlanningUIAccess() || !schedule) return {};
+
     return buildPlannedWorkoutCalendarOverlay(
       selectCalendarVisibleScheduledWorkouts(schedule),
       schedule.plans,
@@ -259,20 +274,23 @@ export class ActivityCalendarTileComponent {
   }));
   private readonly trainingImpactSource = computed(() => {
     const uid = this.user()?.uid;
+
     return uid
       ? this.trainingImpact.watch(uid, this.selectedDay()?.events ?? [])
-      : of({ status: 'private', formPoints: null } as TrainingImpactSnapshotState);
+      : of<TrainingImpactSnapshotState>({ status: 'private', formPoints: null });
   });
-  readonly trainingImpactState = toSignal(
+  readonly trainingImpactState = toSignal<TrainingImpactSnapshotState, TrainingImpactSnapshotState>(
     toObservable(this.trainingImpactSource).pipe(switchMap(source => source)),
-    { initialValue: { status: 'private', formPoints: null } as TrainingImpactSnapshotState },
+    { initialValue: { status: 'private', formPoints: null } },
   );
   readonly selectedDayNotes = computed(() => this.notesByDate().get(this.selectedDay()?.dateKey || '')?.notes ?? []);
   readonly selectedDayPlanned = computed(() => this.plannedWorkoutsByDate()[this.selectedDay()?.dateKey || '']?.entries ?? []);
   readonly selectedDayData = computed<CalendarDayDetailsData | null>(() => {
     const day = this.selectedDay();
     const user = this.user();
+
     if (!day || !user?.uid) return null;
+
     return {
       day, userId: user.uid, locale: this.locale,
       calendarReturn: { view: this.mode(), anchor: formatActivityCalendarDateParam(this.anchorDate()) },
@@ -293,12 +311,14 @@ export class ActivityCalendarTileComponent {
   selectDayNote(noteId: string): void {
     const note = this.selectedDayNotes().find(candidate => candidate.id === noteId);
     const context = this.notesContext();
+
     if (note && context?.ownerUid === this.users.user()?.uid) context.select([note]);
   }
   readonly notesByDate = computed(() => calendarTimelineNotesByDate(this.calendarModel(), this.notesContext()?.notes ?? [], this.today().getTime(), this.selectedDay()));
   private readonly notesRange = computed(() => calendarTimelineNoteRange(this.calendarModel(), this.selectedDay()), { equal: calendarTimelineNoteRangesEqual });
   private readonly notesRangeEffect = effect(onCleanup => {
     const report = this.reportNotesRange();
+
     if (!report) return;
     report(this, this.notesRange());
     onCleanup(() => report(this, null));
@@ -306,6 +326,7 @@ export class ActivityCalendarTileComponent {
   private readonly goalProgressInvalidation = effect(() => {
     const events = this.eventState();
     const uid = this.goalOwner();
+
     if (uid && events.status === 'ready') this.goalsService.invalidateProgress(uid);
   });
   readonly hasError = computed(() => this.eventState().status === 'error');
@@ -314,6 +335,7 @@ export class ActivityCalendarTileComponent {
   )));
   private readonly restoreDayDetailsEffect = effect(() => {
     const restoration = this.dayDetailsNavigation.restorationFor(this.router.url);
+
     if (!restoration || restoration.surface === 'today-sheet') {
       return;
     }
@@ -323,14 +345,19 @@ export class ActivityCalendarTileComponent {
     }
 
     const returnState = restoration.calendarReturn;
+
     if (returnState && this.mode() !== returnState.view) this.mode.set(returnState.view === '30d' ? '30d' : 'month');
+
     const restoredMonth = returnState ? parseActivityCalendarDate(returnState.anchor)
       : resolveActivityCalendarViewAnchor(this.mode(), parseActivityCalendarDate(restoration.dateKey), this.today());
+
     if (restoredMonth.getTime() !== this.anchorDate().getTime()) {
       this.followsCurrentMonth.set(false);
       this.anchorDate.set(restoredMonth);
+
       return;
     }
+
     if (this.eventState().status !== 'ready') {
       return;
     }
@@ -338,30 +365,39 @@ export class ActivityCalendarTileComponent {
     const day = this.calendarModel().months
       .flatMap(month => month.days)
       .find(candidate => candidate.dateKey === restoration.dateKey);
+
     if (restoration.deletedEventId && day?.events.some(event => event.getID() === restoration.deletedEventId)) {
       return;
     }
+
     if (!this.dayDetailsNavigation.consumeRestoration(restoration)) {
       return;
     }
+
     if (day) {
       this.openDay(day, false);
     }
   });
   private readonly openInitialDayEffect = effect(() => {
     const dateKey = this.initialDateKey();
+
     if (!dateKey || !this.user()?.uid || this.dayContextEnabled() || this.openedInitialDateKey === dateKey) return;
     const date = parseActivityCalendarDate(dateKey);
+
     const month = this.initialPeriodContext()?.anchor
       ? parseActivityCalendarDate(this.initialPeriodContext()!.anchor, date)
       : startOfCurrentMonth(date);
+
     if (month.getTime() !== this.anchorDate().getTime()) {
       this.followsCurrentMonth.set(false);
       this.anchorDate.set(month);
+
       return;
     }
+
     const day = this.calendarModel().months.flatMap(value => value.days)
       .find(candidate => candidate.dateKey === dateKey);
+
     if (!day) return;
     this.openedInitialDateKey = dateKey;
     this.openDay(day, false);
@@ -371,13 +407,17 @@ export class ActivityCalendarTileComponent {
   refreshCalendarDate(): void {
     const now = new Date();
     this.today.set(now);
+
     if (!this.followsCurrentMonth()) {
       return;
     }
+
     const currentMonth = this.mode() === '30d' ? parseActivityCalendarDate(localDateKey(now)) : startOfCurrentMonth(now);
+
     if (currentMonth.getTime() !== this.anchorDate().getTime()) {
       this.anchorDate.set(currentMonth);
     }
+
     this.selectDate(localDateKey(now));
   }
 
@@ -392,8 +432,10 @@ export class ActivityCalendarTileComponent {
 
   navigateMonth(direction: -1 | 1): void {
     this.followsCurrentMonth.set(false);
+
     const target = navigateActivityCalendarPeriod({ view: this.mode(), anchorDate: this.anchorDate(),
       selectedDate: parseActivityCalendarDate(this.selectedDateKey()) }, direction);
+
     this.anchorDate.set(target.anchorDate);
     this.selectDate(localDateKey(target.selectedDate));
   }
@@ -408,6 +450,7 @@ export class ActivityCalendarTileComponent {
 
   selectView(value: unknown): void {
     const mode = value === '30d' ? '30d' : 'month';
+
     if (this.viewSaving() || mode === this.mode()) return;
     this.mode.set(mode);
     this.anchorDate.set(resolveActivityCalendarViewAnchor(mode, parseActivityCalendarDate(this.selectedDateKey()), this.today()));
@@ -426,14 +469,19 @@ export class ActivityCalendarTileComponent {
     if (this.dayContextEnabled()) {
       if (day.dateKey !== localDateKey(this.today())) this.followsCurrentMonth.set(false);
       this.selectDate(day.dateKey);
+
       if (revealDay) requestAnimationFrame(() => revealCalendarDayContext(this.elementRef.nativeElement));
+
       return;
     }
+
     const user = this.user();
     const userId = `${user?.uid || ''}`.trim();
+
     if (!userId) {
       return;
     }
+
     const source = this.timelineNotes();
     const range = { startDate: day.dateKey, endDate: day.dateKey };
     const context = source?.();
@@ -442,15 +490,19 @@ export class ActivityCalendarTileComponent {
     // The month sheet is destroyed when Material opens the day sheet. Retain its selected day's
     // range and the workspace signal until that sheet closes, independently of this tile's lifetime.
     report?.(rangeKey, range);
+
     const timelineNotes = computed(() => {
       const current = source?.();
+
       return current?.ownerUid === userId
         ? current.notes.filter(note => isTimelineNoteVisible(note) && timelineNoteOverlaps(note, range)) : [];
     });
+
     const subscriptions = new Subscription();
     const eventState = signal(this.eventState());
     const plansState = signal(this.plansState());
     const workoutCompletions = signal(this.workoutCompletions());
+
     const monthOptions = {
       view: 'month' as const,
       anchorDate: day.date,
@@ -458,27 +510,35 @@ export class ActivityCalendarTileComponent {
       locale: this.locale,
       now: this.today(),
     };
+
     const activities = computed(() => {
       const state = eventState();
+
       const currentDay = buildActivityCalendarViewModel(state.events, monthOptions).months
         .flatMap(month => month.days).find(candidate => candidate.dateKey === day.dateKey);
+
       return { status: state.status, day: currentDay ?? day };
     });
+
     const plannedWorkouts = computed(() => {
       const schedule = plansState().schedule;
+
       return schedule ? buildPlannedWorkoutCalendarOverlay(
         selectCalendarVisibleScheduledWorkouts(schedule), schedule.plans, schedule.state.activePlanId,
         workoutCompletions().map(completion => completion.workoutId), true, schedule.restDays,
       )[day.dateKey]?.entries ?? [] : [];
     });
+
     const release = () => {
       subscriptions.unsubscribe();
       report?.(rangeKey, null);
     };
+
     try {
       subscriptions.add(this.eventsSource().subscribe(state => eventState.set(state)));
       subscriptions.add(this.plansSource().subscribe(state => plansState.set(state)));
       subscriptions.add(this.completionsSource().subscribe(completions => workoutCompletions.set(completions)));
+
       const sheet = this.bottomSheet.open<CalendarDayDetailsComponent, CalendarDayDetailsData, CalendarDayDetailsResult>(CalendarDayDetailsComponent, {
         data: {
           day,
@@ -500,8 +560,10 @@ export class ActivityCalendarTileComponent {
           trainingImpact: this.trainingImpactState,
         },
       });
+
       sheet.afterDismissed().pipe(take(1), finalize(release)).subscribe(result => {
         const note = timelineNotes().find(note => note.id === result);
+
         if (note) source?.()?.select([note]);
       });
     } catch (error) {

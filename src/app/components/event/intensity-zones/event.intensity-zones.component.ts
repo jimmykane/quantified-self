@@ -112,6 +112,7 @@ export class EventIntensityZonesComponent implements AfterViewInit, OnChanges, O
       .subscribe(result => {
         const wasMobile = this.isMobile;
         this.isMobile = result.matches;
+
         if (this.chartDiv?.nativeElement && wasMobile !== this.isMobile) {
           void this.refreshChart();
         }
@@ -126,6 +127,7 @@ export class EventIntensityZonesComponent implements AfterViewInit, OnChanges, O
     if (!this.chartDiv?.nativeElement) {
       return;
     }
+
     if (changes.activities || changes.darkTheme || changes.useAnimations || changes.orientation || changes.allowMetricSelection) {
       void this.refreshChart();
     }
@@ -135,6 +137,7 @@ export class EventIntensityZonesComponent implements AfterViewInit, OnChanges, O
     if (this.breakpointSubscription) {
       this.breakpointSubscription.unsubscribe();
     }
+
     this.chartHost.dispose();
   }
 
@@ -144,13 +147,16 @@ export class EventIntensityZonesComponent implements AfterViewInit, OnChanges, O
       this.chartSettings = this.injector.get(AppChartSettingsLocalStorageService);
       this.hiddenMetricTypes = new Set(this.chartSettings.getHiddenIntensityZoneMetrics());
     }
+
     const statsClassInstances = Array.isArray(this.activities) ? this.activities : [];
     this.chartData = convertIntensityZonesStatsToEchartsData(statsClassInstances, this.isMobile);
     this.updateMetricOptions();
+
     const chart = await this.chartHost.init(
       this.chartDiv?.nativeElement,
       resolveEChartsThemeName(this.darkTheme)
     );
+
     if (!chart) {
       return;
     }
@@ -166,8 +172,10 @@ export class EventIntensityZonesComponent implements AfterViewInit, OnChanges, O
   toggleMetric(type: string): void {
     if (!this.canChooseMetrics || !this.chartSettings || !this.metricOptions.some(metric => metric.type === type)) return;
     const hidden = new Set(this.hiddenMetricTypes);
+
     if (hidden.has(type)) hidden.delete(type);
     else hidden.add(type);
+
     try {
       this.chartSettings.setHiddenIntensityZoneMetrics([...hidden]);
       this.metricPreferenceSaveFailed.set(false);
@@ -175,6 +183,7 @@ export class EventIntensityZonesComponent implements AfterViewInit, OnChanges, O
       this.metricPreferenceSaveFailed.set(true);
       this.logger.error('[EventIntensityZonesComponent] Could not save metric visibility', error);
     }
+
     this.hiddenMetricTypes = hidden;
     this.updateMetricOptions();
     // Tap tooltips retain their content across series changes.
@@ -205,6 +214,7 @@ export class EventIntensityZonesComponent implements AfterViewInit, OnChanges, O
 
   private visibleChartData(data: IntensityZonesEChartsData): IntensityZonesEChartsData {
     if (!this.canChooseMetrics) return data;
+
     return { ...data, series: data.series.filter(series => !this.hiddenMetricTypes.has(series.type)) };
   }
 
@@ -224,6 +234,7 @@ export class EventIntensityZonesComponent implements AfterViewInit, OnChanges, O
     const zoneBackgroundColors = data.zones.map(zone =>
       this.toTransparentColor(this.eventColorService.getColorForZoneHex(zone), zoneBackgroundOpacity)
     );
+
     const series = data.series.map((seriesEntry, seriesIndex) => {
       const displayName = this.getLegendLabel(seriesEntry.type);
       const borderRadius = this.orientation === 'vertical' ? [8, 8, 0, 0] : [0, 8, 8, 0];
@@ -253,10 +264,13 @@ export class EventIntensityZonesComponent implements AfterViewInit, OnChanges, O
           formatter: (params: { dataIndex: number }) => {
             const dataIndex = params.dataIndex;
             const value = seriesEntry.values[dataIndex] ?? 0;
+
             if (value <= 0.1) {
               return '';
             }
+
             const percent = this.formatPercentage(seriesEntry.percentages[dataIndex] ?? 0);
+
             return `{zone_${dataIndex}|${percent}%}`;
           },
           rich: zoneBulletRichStyles
@@ -268,8 +282,10 @@ export class EventIntensityZonesComponent implements AfterViewInit, OnChanges, O
           if (this.orientation !== 'horizontal') {
             return {};
           }
+
           // Preserve the full-width plot; anchor overflowing badges inside its right edge.
           const rightEdge = this.chartDiv.nativeElement.clientWidth - 2;
+
           return params.labelRect.x + params.labelRect.width > rightEdge
             ? {
               x: rightEdge,
@@ -329,9 +345,11 @@ export class EventIntensityZonesComponent implements AfterViewInit, OnChanges, O
         fontFamily: ECHARTS_GLOBAL_FONT_FAMILY,
         formatter: (value: string) => {
           const zoneIndex = data.zones.indexOf(value);
+
           if (zoneIndex === -1) {
             return value;
           }
+
           return `{zone_${zoneIndex}|${value}}`;
         },
         rich: zoneAxisRichStyles
@@ -382,6 +400,7 @@ export class EventIntensityZonesComponent implements AfterViewInit, OnChanges, O
           const seriesIndex = params.seriesIndex;
           const zone = data.zones[dataIndex];
           const currentSeries = data.series[seriesIndex];
+
           if (!zone || !currentSeries) {
             return '';
           }
@@ -389,6 +408,7 @@ export class EventIntensityZonesComponent implements AfterViewInit, OnChanges, O
           const value = currentSeries.values[dataIndex] ?? 0;
           const percent = this.formatPercentage(currentSeries.percentages[dataIndex] ?? 0);
           const duration = new DataDuration(value).getDisplayValue();
+
           return `${params.marker}<b>${zone}</b><br/>${currentSeries.type}: <b>${percent}%</b><br/>Time: <b>${duration}</b>`;
         }
       },
@@ -413,15 +433,19 @@ export class EventIntensityZonesComponent implements AfterViewInit, OnChanges, O
     padding: number[];
   }> {
     const isVertical = this.orientation === 'vertical';
+
     const badgeWidth = isVertical
       ? (this.isMobile ? 36 : 64)
       : (this.isMobile ? 28 : 56);
+
     const badgeFontSize = isVertical
       ? (this.isMobile ? 11 : 13)
       : (this.isMobile ? 10 : 11);
+
     const badgeLineHeight = isVertical
       ? (this.isMobile ? 18 : 22)
       : (this.isMobile ? 16 : 18);
+
     const badgePadding = [2, 6, 2, 6];
 
     return zones.reduce((styles, zone, zoneIndex) => {
@@ -437,6 +461,7 @@ export class EventIntensityZonesComponent implements AfterViewInit, OnChanges, O
         lineHeight: badgeLineHeight,
         padding: badgePadding,
       };
+
       return styles;
     }, {} as Record<string, {
       backgroundColor: string;
@@ -478,6 +503,7 @@ export class EventIntensityZonesComponent implements AfterViewInit, OnChanges, O
         lineHeight: bulletLineHeight,
         padding: compactBadge ? [0, 4, 0, 4] : [2, 6, 2, 6],
       };
+
       return styles;
     }, {});
   }
@@ -486,6 +512,7 @@ export class EventIntensityZonesComponent implements AfterViewInit, OnChanges, O
     if (!Number.isFinite(value)) {
       return 0;
     }
+
     return Math.round(Math.max(0, value));
   }
 
@@ -494,6 +521,7 @@ export class EventIntensityZonesComponent implements AfterViewInit, OnChanges, O
       const seriesMax = seriesEntry.values.reduce((entryMax, value) => {
         return Number.isFinite(value) ? Math.max(entryMax, value) : entryMax;
       }, 0);
+
       return Math.max(currentMax, seriesMax);
     }, 0);
 
@@ -509,20 +537,24 @@ export class EventIntensityZonesComponent implements AfterViewInit, OnChanges, O
     const clampedAlpha = Math.max(0, Math.min(1, alpha));
 
     const sixDigit = normalized.match(/^#([a-fA-F0-9]{6})$/);
+
     if (sixDigit) {
       const value = sixDigit[1];
       const red = parseInt(value.substring(0, 2), 16);
       const green = parseInt(value.substring(2, 4), 16);
       const blue = parseInt(value.substring(4, 6), 16);
+
       return `rgba(${red}, ${green}, ${blue}, ${clampedAlpha})`;
     }
 
     const threeDigit = normalized.match(/^#([a-fA-F0-9]{3})$/);
+
     if (threeDigit) {
       const value = threeDigit[1];
       const red = parseInt(`${value[0]}${value[0]}`, 16);
       const green = parseInt(`${value[1]}${value[1]}`, 16);
       const blue = parseInt(`${value[2]}${value[2]}`, 16);
+
       return `rgba(${red}, ${green}, ${blue}, ${clampedAlpha})`;
     }
 
@@ -531,20 +563,25 @@ export class EventIntensityZonesComponent implements AfterViewInit, OnChanges, O
 
   private getLegendLabel(type: string): string {
     const normalizedType = `${type}`.trim().toLowerCase();
+
     if (type === DataHeartRate.type || normalizedType === 'heart rate') {
       return 'HR';
     }
+
     if (normalizedType === 'power') {
       return 'PWR';
     }
+
     if (normalizedType === 'speed') {
       return 'SPD';
     }
+
     return type;
   }
 
   private getSeriesColor(type: string): string {
     const colorMap = AppDataColors as unknown as Record<string, string>;
+
     return colorMap[type] ?? AppColors.Blue;
   }
 

@@ -25,10 +25,12 @@ const base: DeliveryContext = {
   override: null, scopeGeneration: 0, planActive: true, hasPro: true, nowMs: Date.parse('2026-09-10T10:00:00Z'), pastCleanup: null,
   connection: { state: 'connected', destinationKey: 'account-a', epoch: 0, generation: 'g1' }, transport: new FakeTrainingTransport(),
 };
+
 describe('delivery intent', () => {
   it('automatically syncs edited relative HR when a later plan workout enters the Suunto window', () => {
     const request = vi.fn(async () => { throw Error('No HTTP during assessment'); });
     const transport = new SuuntoGuideTransport(request, 'Quantified Self');
+
     const context: DeliveryContext = { ...base, transport,
       setting: { ...base.setting!, provider: 'suunto', scope: 'plan', scopeId: 'plan' },
       workout: { ...base.workout!, planId: 'plan', localDate: '2026-09-24', structure: {
@@ -37,6 +39,7 @@ describe('delivery intent', () => {
             minimumPercent: 65, maximumPercent: 80, reference: { kind: 'max-heart-rate', bpm: 190 } }] }],
       } },
     };
+
     expect(resolveDeliveryIntent(context)).toMatchObject({ desired: 'absent', status: 'outside_horizon' });
     const eligible = { ...context, nowMs: Date.parse('2026-09-18T10:00:00Z') };
     const intent = resolveDeliveryIntent(eligible);
@@ -58,25 +61,31 @@ describe('delivery intent', () => {
     [ActivityTypes.EllipticalTrainer, 'Crosstrainer'], [ActivityTypes.Meditation, null], [ActivityTypes.Breathwork, 'Meditation'],
   ] as const)('reassesses unsupported %s with the approved profile and existing consent', (sport, fallback) => {
     const request = vi.fn(async () => { throw Error('No HTTP during assessment'); });
+
     const context: DeliveryContext = { ...base,
       transport: new SuuntoGuideTransport(request, 'Quantified Self'),
       setting: { ...base.setting!, provider: 'suunto' },
       workout: { ...base.workout!, structure: { ...base.workout!.structure, sport } },
     };
+
     // The previous mapper hashed the complete workout when it rejected this sport.
     const previousDigest = hashTrainingScheduleRequestPayload({ mappingVersion: 'suunto-guides-v13',
       destination: 'account-a', zone: 'Europe/Helsinki', owner: 'Quantified Self', workout: context.workout });
+
     const previous = { connectionEpoch: 0, destinationKey: 'account-a', status: 'unsupported',
       desired: 'preserve', desiredDigest: previousDigest, acceptedDigest: null } as DeliveryLedgerV1;
+
     const before = structuredClone(context.setting);
     const reviewed = resolveDeliveryIntent(context, previous);
     expect(reviewed.digest).not.toBe(previous.desiredDigest);
+
     if (fallback) {
       expect(reviewed).toMatchObject({ desired: 'present', status: 'pending', approvalDigest: null });
       expect(reviewed.issues).toContainEqual(expect.stringContaining(`${sport} using its ${fallback} profile`));
     } else {
       expect(reviewed).toMatchObject({ desired: 'present', status: 'pending', approvalDigest: null, issues: [] });
     }
+
     expect(resolveDeliveryIntent({ ...context, setting: { ...context.setting!, approvedDigest: reviewed.digest } }, previous))
       .toMatchObject({ desired: 'present', status: 'pending', digest: reviewed.digest, approvalDigest: null });
     expect(resolveDeliveryIntent({ ...context, setting: null }, previous).desired).toBe('absent');
@@ -88,27 +97,34 @@ describe('delivery intent', () => {
 
   it.each(['garmin', 'wahoo'] as const)('syncs previously unsupported Virtual Rowing with disclosed adjustments on %s', provider => {
     const request = vi.fn(async () => { throw Error('No HTTP during assessment'); });
+
     const context: DeliveryContext = { ...base,
       transport: provider === 'garmin' ? new GarminTrainingTransport(request) : new WahooTrainingTransport(request),
       setting: { ...base.setting!, provider },
       workout: { ...base.workout!, structure: { ...base.workout!.structure, sport: ActivityTypes.VirtualRowing } },
     };
+
     const digest = context.transport!.assess(context.workout!, 'account-a', 'Europe/Helsinki').digest;
+
     // Generic mappers hash the prescription even while unsupported; a status change must still be reassessed.
     const previous = { connectionEpoch: 0, destinationKey: 'account-a', status: 'unsupported',
       desired: 'preserve', desiredDigest: digest, acceptedDigest: null } as DeliveryLedgerV1;
+
     expect(resolveDeliveryIntent(context, previous)).toMatchObject({ desired: 'present', status: 'pending',
       digest, approvalDigest: null });
     expect(resolveDeliveryIntent({ ...context, setting: { ...context.setting!, approvedDigest: digest } }, previous))
       .toMatchObject({ desired: 'present', status: 'pending', digest });
     expect(resolveDeliveryIntent({ ...context, setting: null }, previous).desired).toBe('absent');
+
     if (provider === 'wahoo') {
       const targeted = structuredClone(context.workout!);
       const step = targeted.structure.nodes[0];
+
       if (step.kind === 'step') step.targets = [{ kind: 'heart-rate', mode: 'absolute', minimumBpm: 100, maximumBpm: 130 }];
       expect(resolveDeliveryIntent({ ...context, workout: targeted,
         setting: { ...context.setting!, approvedDigest: digest } }, previous).status).toBe('unsupported');
     }
+
     expect(request).not.toHaveBeenCalled();
   });
 
@@ -124,10 +140,12 @@ describe('delivery intent', () => {
     const transport = new GarminTrainingTransport(request, () => nowMs);
     expect(transport.horizonDays).toBe(365);
     const context: DeliveryContext = { ...base, nowMs, transport, setting: { ...base.setting!, timeZone } };
+
     for (const localDate of [today, last]) {
       expect(resolveDeliveryIntent({ ...context, workout: { ...base.workout!, localDate } }))
         .toMatchObject({ desired: 'present', status: 'pending' });
     }
+
     expect(resolveDeliveryIntent({ ...context, workout: { ...base.workout!, localDate: outside } }))
       .toMatchObject({ desired: 'preserve', status: 'outside_horizon' });
     expect(resolveDeliveryIntent({ ...context, workout: { ...base.workout!, localDate: past } }))
@@ -197,18 +215,25 @@ describe('delivery intent', () => {
   it.each(['current', 'legacy-v7'].flatMap(version => [WeightUnits.Kilograms, WeightUnits.Pounds]
     .map(units => ({ version, units }))))('retains the same approved strength losses after $version / $units unit changes', ({ version, units }) => {
     const transport = new SuuntoGuideTransport(async () => { throw Error('No HTTP during assessment'); }, 'Quantified Self');
+
     const strength: StrengthWorkoutDetailsV1 = { version: 1, workoutId: base.workout!.id, revision: 1,
       exercises: [{ id: 'exercise', name: 'A'.repeat(60), sets: [{ id: 'set',
         ending: { kind: 'repetitions', repetitions: 5 }, externalLoadKg: 80 }] }] };
+
     const workout = { ...base.workout!, structure: projectStrengthWorkoutToV1(strength) };
     const assess = (weightUnits: WeightUnits) => transport.assess(workout, 'account-a', 'Europe/Helsinki', strength, weightUnits);
+
     const prior = version === 'current' ? assess(units)
       : assessSuuntoGuideV7ForRecovery(workout, 'account-a', 'Europe/Helsinki', 'Quantified Self', strength);
+
     expect(prior.requiresApproval).toBe(true);
+
     const context: DeliveryContext = { ...base, workout, strength, transport, suuntoWeightUnits: units,
       setting: { ...base.setting!, provider: 'suunto', approvedDigest: prior.digest } };
+
     const ledger = { connectionEpoch: 0, destinationKey: 'account-a', acceptedDigest: prior.digest,
       acceptedContentDigest: deliveryContentDigest(workout, 'Europe/Helsinki', strength) } as DeliveryLedgerV1;
+
     const first = resolveDeliveryIntent(context, ledger);
     expect(first.desired).toBe('present');
     // Model the accepted presentation upgrade before the owner changes units again.
@@ -236,10 +261,12 @@ describe('delivery intent', () => {
   it.each([ActivityTypes.Running, ActivityTypes.Cycling, ActivityTypes.StrengthTraining])(
     'does not retain unrelated swimming preferences in %s timed-Rest approval evidence', sport => {
     const transport = new SuuntoGuideTransport(async () => { throw Error('No HTTP during assessment'); }, 'Quantified Self');
+
     const strength: StrengthWorkoutDetailsV1 | undefined = sport === ActivityTypes.StrengthTraining
       ? { version: 1, workoutId: base.workout!.id, revision: 1, exercises: [{ id: 'exercise', name: 'A'.repeat(60), sets: [
         { id: 'set', ending: { kind: 'repetitions', repetitions: 5 }, externalLoadKg: 80, restAfterSeconds: 15 },
       ] }] } : undefined;
+
     const workout = { ...base.workout!, structure: strength ? projectStrengthWorkoutToV1(strength) : {
       version: 1 as const, sport, nodes: [
         { kind: 'step' as const, id: 'work', purpose: 'work' as const, ending: { kind: 'time' as const, seconds: 90 },
@@ -247,15 +274,20 @@ describe('delivery intent', () => {
         { kind: 'step' as const, id: 'rest', purpose: 'rest' as const, ending: { kind: 'time' as const, seconds: 15 }, targets: [] },
       ],
     } };
+
     const units = normalizeUserUnitSettings({ weightUnits: WeightUnits.Pounds });
     const preferences = defaultSuuntoSwimmingGuideSettings();
+
     const assessment = transport.assess(workout, 'account-a', 'Europe/Helsinki', strength, units.weightUnits, units,
       undefined, preferences);
+
     expect(assessment).toMatchObject({ level: 'degraded', mappingVersion: 'suunto-guides-v16' });
     expect(assessment.requiresApproval).not.toBe(false);
+
     const context: DeliveryContext = { ...base, workout, strength, transport, suuntoUnitSettings: units,
       suuntoWeightUnits: units.weightUnits, suuntoSwimmingSettings: preferences,
       setting: { ...base.setting!, provider: 'suunto', approvedDigest: assessment.digest } };
+
     const original = resolveDeliveryIntent(context);
     expect(original).toMatchObject({ desired: 'present', status: 'pending', mappingApprovalProof: {
       approvedDigest: assessment.digest, suuntoMappingUnitSettings: units,
@@ -268,16 +300,22 @@ describe('delivery intent', () => {
 
   it('retains proved app-preview approval across repeated distance-unit changes, while prescription edits sync and authority stays fenced', () => {
     const transport = new SuuntoGuideTransport(async () => { throw Error('No HTTP during assessment'); }, 'Quantified Self');
+
     const workout = { ...base.workout!, structure: { ...base.workout!.structure, nodes: [{ kind: 'step' as const,
       id: 'step', purpose: 'work' as const, ending: { kind: 'distance' as const, meters: 1609.344 }, targets: [], note: 'A'.repeat(45) }] } };
+
     const units = normalizeUserUnitSettings({ distanceUnits: DistanceUnits.Miles });
     const approval = transport.assess(workout, 'account-a', 'Europe/Helsinki', null, undefined, units).digest;
+
     const context: DeliveryContext = { ...base, workout, transport, suuntoUnitSettings: units,
       setting: { ...base.setting!, provider: 'suunto', approvedDigest: approval } };
+
     let current = resolveDeliveryIntent(context);
     expect(current.desired).toBe('present');
+
     let ledger = { connectionEpoch: 0, destinationKey: 'account-a', acceptedDigest: current.digest,
       acceptedContentDigest: deliveryContentDigest(workout, 'Europe/Helsinki'), mappingApprovalProof: current.mappingApprovalProof } as DeliveryLedgerV1;
+
     for (const distanceUnits of [DistanceUnits.Kilometers, DistanceUnits.Miles, DistanceUnits.Kilometers]) {
       const changed = { ...context, suuntoUnitSettings: normalizeUserUnitSettings({ distanceUnits }) };
       current = resolveDeliveryIntent(changed, ledger);
@@ -285,6 +323,7 @@ describe('delivery intent', () => {
       expect(current.mappingApprovalProof!.suuntoApprovedUnitSettings).toEqual(units);
       expect(resolveDeliveryIntent({ ...changed, workout: { ...workout, title: 'Edited' } }, ledger).status).toBe('pending');
       expect(resolveDeliveryIntent({ ...changed, connection: { ...context.connection, epoch: 1 } }, ledger).status).toBe('fresh_consent_required');
+
       if (current.digest !== approval) expect(resolveDeliveryIntent(changed, { ...ledger,
         mappingApprovalProof: { ...ledger.mappingApprovalProof!, contentDigest: 'mismatch' },
         acceptedContentDigest: 'mismatch' }).status).toBe('pending');
@@ -293,16 +332,23 @@ describe('delivery intent', () => {
   });
   it.each([false, true])('carries only proved unchanged losses across swimming display choices (initial previous lap=%s)', previousLap => {
     const transport = new SuuntoGuideTransport(async () => { throw Error('No HTTP during assessment'); }, 'Quantified Self');
+
     const workout = { ...base.workout!, structure: { ...base.workout!.structure, sport: ActivityTypes.Swimming, nodes: [
       { kind: 'step' as const, id: 'work', purpose: 'work' as const, ending: { kind: 'time' as const, seconds: 90 }, targets: [], note: 'A'.repeat(45) }] } };
+
     const initial = defaultSuuntoSwimmingGuideSettings();
+
     if (previousLap) initial.restFields = ['previousLapPace', 'previousLapDuration', 'previousLapStrokes'];
     const approval = transport.assess(workout, 'account-a', 'Europe/Helsinki', undefined, undefined, undefined, undefined, initial).digest;
+
     const context: DeliveryContext = { ...base, workout, transport, suuntoSwimmingSettings: initial,
       setting: { ...base.setting!, provider: 'suunto', approvedDigest: approval } };
+
     let current = resolveDeliveryIntent(context);
+
     let ledger = { connectionEpoch: 0, destinationKey: 'account-a', acceptedDigest: current.digest,
       acceptedContentDigest: deliveryContentDigest(workout, 'Europe/Helsinki'), mappingApprovalProof: current.mappingApprovalProof } as DeliveryLedgerV1;
+
     for (const preferences of [
       { ...initial, workFields: ['strokes'] as const }, { ...initial, workFields: ['duration'] as const },
       { ...initial, workFields: ['distance', 'pace'] as const },
@@ -331,15 +377,20 @@ describe('delivery intent', () => {
     const transport = new SuuntoGuideTransport(async () => { throw Error('No HTTP during assessment'); }, 'Quantified Self');
     const preferences = defaultSuuntoSwimmingGuideSettings();
     const units = normalizeUserUnitSettings({ distanceUnits: DistanceUnits.Miles });
+
     const workout = { ...base.workout!, structure: { ...base.workout!.structure, sport: ActivityTypes.Swimming, nodes: [
       { kind: 'step' as const, id: 'work', purpose: 'work' as const, ending: { kind: 'time' as const, seconds: 90 }, targets: [], note: 'A'.repeat(45) },
       ...(rest ? [{ kind: 'step' as const, id: 'rest', purpose: 'rest' as const, ending: { kind: 'time' as const, seconds: 15 }, targets: [] }] : []),
     ] } };
+
     const approved = assess(workout, 'account-a', 'Europe/Helsinki', 'Quantified Self', units, preferences);
+
     const context = { ...base, workout, transport, suuntoUnitSettings: units, suuntoSwimmingSettings: preferences,
       setting: { ...base.setting!, provider: 'suunto' as const, approvedDigest: approved.digest } };
+
     const ledger = { connectionEpoch: 0, destinationKey: 'account-a', acceptedDigest: approved.digest,
       acceptedContentDigest: deliveryContentDigest(workout, 'Europe/Helsinki') } as DeliveryLedgerV1;
+
     expect(resolveDeliveryIntent(context, ledger)).toMatchObject({ desired: 'present', status: 'pending', approvalDigest: null });
     expect(resolveDeliveryIntent(context).status).toBe('pending');
     expect(resolveDeliveryIntent({ ...context, workout: { ...workout, title: 'Edited' } }, ledger).status).toBe('pending');
@@ -347,23 +398,29 @@ describe('delivery intent', () => {
   it.each([assessSuuntoGuideV7ForRecovery, assessSuuntoGuideV12ForRecovery])(
     'retains legacy approval after the app-preview upgrade and subsequent unit changes (%#)', assessLegacy => {
       const transport = new SuuntoGuideTransport(async () => { throw Error('No HTTP during assessment'); }, 'Quantified Self');
+
       const workout = { ...base.workout!, structure: { ...base.workout!.structure, nodes: [
         { kind: 'step' as const, id: 'work', purpose: 'work' as const,
           ending: { kind: 'distance' as const, meters: 1609.344 }, targets: [], note: 'A'.repeat(45) },
         { kind: 'step' as const, id: 'rest', purpose: 'rest' as const,
           ending: { kind: 'time' as const, seconds: 15 }, targets: [] },
       ] } };
+
       const units = normalizeUserUnitSettings({ distanceUnits: DistanceUnits.Miles });
       const legacy = assessLegacy(workout, 'account-a', 'Europe/Helsinki', 'Quantified Self');
+
       const context: DeliveryContext = { ...base, workout, transport, suuntoUnitSettings: units,
         setting: { ...base.setting!, provider: 'suunto', approvedDigest: legacy.digest } };
+
       let ledger = { connectionEpoch: 0, destinationKey: 'account-a', acceptedDigest: legacy.digest,
         acceptedContentDigest: deliveryContentDigest(workout, 'Europe/Helsinki') } as DeliveryLedgerV1;
+
       const upgraded = resolveDeliveryIntent(context, ledger);
       expect(upgraded).toMatchObject({ desired: 'present', status: 'pending', approvalDigest: null });
       expect(upgraded.mappingApprovalProof!.suuntoMappingUnitSettings).toEqual(units);
       expect(upgraded.mappingApprovalProof).not.toHaveProperty('suuntoApprovedUnitSettings');
       ledger = { ...ledger, acceptedDigest: upgraded.digest, mappingApprovalProof: upgraded.mappingApprovalProof };
+
       for (const distanceUnits of [DistanceUnits.Kilometers, DistanceUnits.Miles, DistanceUnits.Kilometers]) {
         const changed = { ...context, suuntoUnitSettings: normalizeUserUnitSettings({ distanceUnits }) };
         const current = resolveDeliveryIntent(changed, ledger);
@@ -378,6 +435,7 @@ describe('delivery intent', () => {
     });
   it('does not inherit strength approval when pounds adds a loss beyond the bounded public warning list', () => {
     const transport = new SuuntoGuideTransport(async () => { throw Error('No HTTP during assessment'); }, 'Quantified Self');
+
     const strength: StrengthWorkoutDetailsV1 = { version: 1, workoutId: base.workout!.id, revision: 1, exercises: [
       { id: 'long', name: 'A'.repeat(60), sets: Array.from({ length: 20 }, (_, index) => ({ id: `long-set-${index}`,
         ending: { kind: 'repetitions' as const, repetitions: 5 }, externalLoadKg: 80 })) },
@@ -385,6 +443,7 @@ describe('delivery intent', () => {
       { id: 'boundary', name: 'B'.repeat(27), sets: [{ id: 'last',
         ending: { kind: 'repetitions', repetitions: 5 }, externalLoadKg: 80 }] },
     ] };
+
     const workout = { ...base.workout!, structure: projectStrengthWorkoutToV1(strength) };
     const kg = transport.assess(workout, 'account-a', 'Europe/Helsinki', strength, WeightUnits.Kilograms);
     const lb = transport.assess(workout, 'account-a', 'Europe/Helsinki', strength, WeightUnits.Pounds);
@@ -394,11 +453,14 @@ describe('delivery intent', () => {
     expect(lb).not.toHaveProperty('lossSignature');
     expect(lb.compatibleApprovalDigests ?? []).not.toContain(legacy.digest);
     expect(lb.compatibleApprovalDigests ?? []).not.toContain(kg.digest);
+
     for (const prior of [kg, legacy]) {
       const context: DeliveryContext = { ...base, workout, strength, transport, suuntoWeightUnits: WeightUnits.Pounds,
         setting: { ...base.setting!, provider: 'suunto', approvedDigest: prior.digest } };
+
       const ledger = { connectionEpoch: 0, destinationKey: 'account-a', acceptedDigest: prior.digest,
         acceptedContentDigest: deliveryContentDigest(workout, 'Europe/Helsinki', strength) } as DeliveryLedgerV1;
+
       expect(resolveDeliveryIntent(context, ledger).status).toBe('pending');
     }
   });
@@ -418,17 +480,22 @@ describe('delivery intent', () => {
     'keeps exact legacy loss approval for $sport across Suunto display upgrades, while edits sync and changed authority stays fenced (manual=$manual)', ({ assessLegacy, sport, manual }) => {
     const transport = new SuuntoGuideTransport(async () => { throw Error('No HTTP during assessment'); }, 'Quantified Self');
     const restPresentation = assessLegacy === assessSuuntoGuideV10ForRecovery || assessLegacy === assessSuuntoGuideV11ForRecovery;
+
     const workout = { ...base.workout!, structure: { ...base.workout!.structure, sport, nodes: [
       ...(manual ? [{ kind: 'step' as const, id: 'manual', purpose: 'warmup' as const, ending: { kind: 'manual' as const }, targets: [] }] : []),
       { ...base.workout!.structure.nodes[0],
       note: 'A'.repeat(45) }, ...(restPresentation ? [{ kind: 'step' as const, id: 'rest', purpose: 'rest' as const,
         ending: { kind: 'time' as const, seconds: 15 }, targets: [] }] : [])] } };
+
     const destination = base.connection.destinationKey;
     const prior = assessLegacy(workout, destination, 'Europe/Helsinki', 'Quantified Self');
+
     const context: DeliveryContext = { ...base, workout, transport,
       setting: { ...base.setting!, provider: 'suunto', approvedDigest: prior.digest } };
+
     const ledger = { connectionEpoch: 0, destinationKey: 'account-a', acceptedDigest: prior.digest,
       acceptedContentDigest: deliveryContentDigest(workout, 'Europe/Helsinki') } as DeliveryLedgerV1;
+
     expect(transport.assess(workout, 'account-a', 'Europe/Helsinki')).toMatchObject({
       mappingVersion: [ActivityTypes.Swimming, ActivityTypes.OpenWaterSwimming].includes(sport) ? 'suunto-guides-v18'
         : restPresentation ? 'suunto-guides-v16' : 'suunto-guides-v13',
@@ -443,17 +510,21 @@ describe('delivery intent', () => {
     expect(resolveDeliveryIntent(context, retired)).toMatchObject({ desired: 'present', status: 'pending', mappingApprovalProof: proof });
     // Approval evidence never asserts provider acceptance, even with a retained copy.
     expect(resolveDeliveryIntent(context, retired).status).not.toBe('delivered');
+
     for (const key of ['approvedDigest', 'mappingDigest', 'contentDigest'] as const) {
       expect(resolveDeliveryIntent(context, { ...retired, mappingApprovalProof: { ...proof, [key]: 'mismatch' } }).status)
         .toBe('pending');
     }
+
     const editNote = (note: string) => ({ ...workout, structure: { ...workout.structure,
       nodes: workout.structure.nodes.map(node => 'note' in node ? { ...node, note } : node) } });
+
     for (const edited of [{ ...workout, title: 'Changed' }, { ...workout, localDate: '2026-09-11' },
       editNote('B'.repeat(45)), editNote('A'.repeat(40) + 'BBBBB')]) {
       expect(resolveDeliveryIntent({ ...context, workout: edited }, ledger).status).toBe('pending');
       expect(resolveDeliveryIntent({ ...context, workout: edited }, retired).status).toBe('pending');
     }
+
     expect(resolveDeliveryIntent(context).status).toBe('pending');
     const attempt = { digest: prior.digest, contentDigest: ledger.acceptedContentDigest } as NonNullable<DeliveryLedgerV1['attempt']>;
     expect(resolveDeliveryIntent(context, { ...ledger, acceptedDigest: null, attempt }).desired).toBe('present');
@@ -476,8 +547,10 @@ describe('delivery intent', () => {
   it('keeps an earlier provider copy when the current workout becomes unsupported', () => {
     const transport = new FakeTrainingTransport();
     transport.level = 'unsupported';
+
     const ledger = { connectionEpoch: 0, destinationKey: 'account-a',
       actual: { ids: { workout: 'earlier-copy' }, localDate: '2026-09-10', completed: false } } as DeliveryLedgerV1;
+
     expect(resolveDeliveryIntent({ ...base, transport, workout: { ...base.workout!, title: 'Unsupported edit' } }, ledger))
       .toMatchObject({ desired: 'preserve', status: 'unsupported' });
     expect(ledger.actual?.ids.workout).toBe('earlier-copy');
@@ -491,14 +564,17 @@ describe('delivery intent', () => {
   it('protects the retained copy using its original zone after a settings edit', () => {
     const context = { ...base, setting: { ...base.setting!, timeZone: 'Pacific/Pago_Pago' },
       nowMs: Date.parse('2026-09-10T10:30:00Z') };
+
     const ledger = { actual: { ids: { workout: 'id' }, localDate: '2026-09-10', completed: false,
       timeZone: 'Pacific/Kiritimati' } } as DeliveryLedgerV1;
+
     // The old copy is already September 11's past, even though new settings say September 9.
     expect(resolveDeliveryIntent(context, ledger).status).toBe('past');
   });
   it('protects original artifacts retained during a repair even when no replacement was accepted', () => {
     const ledger = { actual: null, repair: { original: { ids: { workout: 'old', schedule: 'original' },
       localDate: '2026-09-09', completed: false } } } as DeliveryLedgerV1;
+
     const stopped = { ...base, setting: { ...base.setting!, enabled: false } };
     expect(resolveDeliveryIntent(stopped, ledger).status).toBe('past');
     ledger.repair!.original.completed = true;
@@ -507,10 +583,13 @@ describe('delivery intent', () => {
   it('only withdraws an old uncompleted copy after explicit deletion opt-in', () => {
     const ledger = { provider: 'garmin', connectionEpoch: 0, destinationKey: 'account-a',
       actual: { ids: { workout: 'id' }, localDate: '2026-09-09', completed: false } } as DeliveryLedgerV1;
+
     const stopped = { ...base, workout: { ...base.workout!, lifecycle: 'deleted' as const, deletedAtMs: 7 } };
     expect(resolveDeliveryIntent(stopped, ledger)).toMatchObject({ desired: 'preserve', status: 'past' });
+
     const authorized = { ...stopped, pastCleanup: { scope: 'workout' as const, scopeId: 'workout', mutationId: 'delete-1',
       requestedAtMs: 7, deletedAtMs: 7 } };
+
     expect(resolveDeliveryIntent(authorized, ledger)).toMatchObject({ desired: 'absent', status: 'stopped' });
     ledger.actual!.completed = true;
     expect(resolveDeliveryIntent(authorized, ledger)).toMatchObject({ desired: 'preserve', status: 'completed' });
@@ -519,9 +598,11 @@ describe('delivery intent', () => {
     const transport = new FakeTrainingTransport();
     transport.canRemove = (artifact, today) => !artifact.completed && artifact.localDate >= today;
     const ledger = { provider: 'coros', actual: { ids: { workout: 'id' }, localDate: '2026-09-09', completed: false } } as DeliveryLedgerV1;
+
     const intent = resolveDeliveryIntent({ ...base, workout: null, transport, pastCleanup: {
       scope: 'plan', scopeId: 'plan', mutationId: 'delete-plan', requestedAtMs: 7,
     } }, ledger);
+
     expect(intent).toMatchObject({ desired: 'preserve', status: 'past' });
     expect(intent.issues).toContain('COROS permits removal only for unexecuted workouts dated today or later.');
   });

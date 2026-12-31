@@ -23,6 +23,7 @@ describe('AssistantVisualMapComponent', () => {
   const sources = new Map<string, { setData: ReturnType<typeof vi.fn> }>();
   const layers = new Map<string, unknown>();
   const handlers = new Map<string, Set<() => void>>();
+
   const map = {
     addControl: vi.fn(),
     addLayer: vi.fn((layer: { id: string }) => layers.set(layer.id, layer)),
@@ -43,32 +44,39 @@ describe('AssistantVisualMapComponent', () => {
     removeSource: vi.fn((id: string) => sources.delete(id)),
     setPaintProperty: vi.fn(),
   };
+
   class Marker {
     setLngLat = vi.fn(() => this);
     addTo = vi.fn(() => this);
     remove = vi.fn();
     constructor(readonly options: unknown) {}
   }
+
   class LngLatBounds {
     extend = vi.fn(() => this);
   }
+
   const mapboxgl = {
     LngLatBounds,
     Marker,
     NavigationControl: class {},
     ScaleControl: class {},
   };
+
   const loader = {
     createMap: vi.fn().mockResolvedValue(map),
     loadMapbox: vi.fn().mockResolvedValue(mapboxgl),
   };
+
   const autoResize = {
     bind: vi.fn(),
     unbind: vi.fn(),
   };
+
   const styleSynchronizer = {
     update: vi.fn(),
   };
+
   const mapStyleService = {
     normalizeStyle: vi.fn((value: string | undefined) => value || 'default'),
     resolve: vi.fn((style: string) => ({
@@ -81,7 +89,9 @@ describe('AssistantVisualMapComponent', () => {
     })),
     createSynchronizer: vi.fn(() => styleSynchronizer),
   };
+
   const appUser = { uid: 'assistant-map-user' };
+
   const userSettingsQuery = {
     mapSettings: signal<{
       mapStyle: AppMapStyleName;
@@ -92,22 +102,26 @@ describe('AssistantVisualMapComponent', () => {
     }),
     updateMapSettings: vi.fn().mockResolvedValue(undefined),
   };
+
   const mapLayersControlHandle = {
     control: { onAdd: vi.fn(), onRemove: vi.fn() },
     instance: {},
     updateInputs: vi.fn(),
     destroy: vi.fn(),
   };
+
   let mapLayersControlConfig: {
     inputs?: Partial<MapboxLayersControlInputs>;
     outputs?: MapboxLayersControlOutputs;
   } | undefined;
+
   const mapLayersControl = {
     create: vi.fn((config: {
       inputs?: Partial<MapboxLayersControlInputs>;
       outputs?: MapboxLayersControlOutputs;
     }) => {
       mapLayersControlConfig = config;
+
       return mapLayersControlHandle;
     }),
   };

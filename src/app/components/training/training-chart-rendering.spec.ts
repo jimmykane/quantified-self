@@ -24,6 +24,7 @@ describe.each(charts)('Training $label chart rendering', ({ component: ChartComp
     const cancel = vi.fn(() => reveal(false));
     vi.spyOn(chartViewportQueue, 'wait').mockReturnValue({ ready, cancel });
     const chart = { isDisposed: vi.fn(() => false), dispatchAction: vi.fn() };
+
     const loader = {
       init: vi.fn().mockResolvedValue(chart),
       load: vi.fn().mockResolvedValue(undefined),
@@ -33,12 +34,15 @@ describe.each(charts)('Training $label chart rendering', ({ component: ChartComp
       subscribeToViewportResize: vi.fn(() => () => undefined),
       attachMobileSeriesTapFeedback: vi.fn(() => () => undefined),
     };
+
     const component = new ChartComponent(
       loader as unknown as EChartsLoaderService,
       { error: vi.fn() } as unknown as LoggerService,
     );
+
     const element = document.createElement('div');
     component.chartDiv = new ElementRef(element);
+
     return { component, element, loader, reveal, cancel };
   }
 

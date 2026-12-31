@@ -260,6 +260,7 @@ export class UserSettingsComponent implements OnChanges, OnDestroy, OnInit {
     const selected = normalizeAppFormatLocalePreference(
       this.userSettingsFormGroup?.get('formatLocale')?.value,
     );
+
     return this.formatLocaleOptions.find(option => option.value === selected)?.label
       ?? this.formatLocaleOptions[0].label;
   }
@@ -305,7 +306,9 @@ export class UserSettingsComponent implements OnChanges, OnDestroy, OnInit {
     if (this.user?.photoURL) {
       return this.user.photoURL;
     }
+
     const name = this.user?.displayName || 'Guest';
+
     return `https://ui-avatars.com/api/?name=${encodeURIComponent(name)}&background=random`;
   }
 
@@ -454,19 +457,23 @@ export class UserSettingsComponent implements OnChanges, OnDestroy, OnInit {
     });
 
     const draft = this.userSettingsFormGroup;
+
     if (draft?.dirty && this.initializedUserUID === this.user.uid) {
       // Refresh untouched fields from the account while keeping explicit local edits.
       const savedValues = savedForm.getRawValue();
       const continuityEdited = draft.get('eventLineContinuityMode').dirty || draft.get('eventLineGapSeconds').dirty;
+
       if (continuityEdited) {
         delete savedValues.eventLineContinuityMode;
         delete savedValues.eventLineGapSeconds;
       }
+
       draft.patchValue(Object.fromEntries(Object.entries(savedValues)
         .filter(([name]) => draft.get(name).pristine)), { emitEvent: false });
       draft.get('eventLineGapSeconds').updateValueAndValidity({ emitEvent: false });
     } else {
       this.formSubscription?.unsubscribe();
+
       if (this.initializedUserUID !== this.user.uid) {
         this.localeReloadPending = false;
         this.themeSaved = false;
@@ -482,10 +489,12 @@ export class UserSettingsComponent implements OnChanges, OnDestroy, OnInit {
       this.initializedUserUID = this.user.uid;
       this.formSubscription = savedForm.valueChanges.subscribe(() => {
         savedForm.get('eventLineGapSeconds').updateValueAndValidity({ emitEvent: false });
+
         if (!this.isSaving) {
           this.errorSaving = null;
           this.clearSaveNotice();
         }
+
         this.refreshSectionSummaries();
       });
     }
@@ -504,6 +513,7 @@ export class UserSettingsComponent implements OnChanges, OnDestroy, OnInit {
     if (!field) {
       return !this.userSettingsFormGroup.valid;
     }
+
     return !(this.userSettingsFormGroup.get(field).valid && this.userSettingsFormGroup.get(field).touched);
   }
 
@@ -638,6 +648,7 @@ export class UserSettingsComponent implements OnChanges, OnDestroy, OnInit {
 
   copyUserId(): void {
     const userId = `${this.user?.uid || ''}`.trim();
+
     if (!userId) {
       return;
     }
@@ -645,6 +656,7 @@ export class UserSettingsComponent implements OnChanges, OnDestroy, OnInit {
     if (this.clipboard.copy(userId)) {
       this.snackBar.open('User ID copied.', undefined, { duration: 2000 });
       this.hapticsService.success();
+
       return;
     }
 
@@ -666,6 +678,7 @@ export class UserSettingsComponent implements OnChanges, OnDestroy, OnInit {
       swimPaceUnitsToUse: presetSettings.swimPaceUnits,
       verticalSpeedUnitsToUse: presetSettings.verticalSpeedUnits,
     };
+
     for (const name of Object.keys(presetValues)) this.userSettingsFormGroup.get(name).markAsDirty();
     this.userSettingsFormGroup.patchValue(presetValues);
     this.hapticsService.selection();
@@ -674,9 +687,12 @@ export class UserSettingsComponent implements OnChanges, OnDestroy, OnInit {
   changeElevationExclusions(metric: 'ascent' | 'descent', values: readonly ActivityTypes[]): void {
     if (this.isDeleting) return;
     const mandatory = metric === 'ascent' ? this.mandatoryAscentExclusions : this.mandatoryDescentExclusions;
+
     const control = this.userSettingsFormGroup.get(metric === 'ascent'
       ? 'removeAscentForActivitiesSummaries' : 'removeDescentForActivitiesSummaries');
+
     const next = normalizeActivityTypeSelection([...values, ...mandatory]);
+
     if (isSameActivityTypeSelection(normalizeActivityTypeSelection(control.value || []), next)) return;
     control.setValue(next);
     control.markAsDirty();
@@ -698,6 +714,7 @@ export class UserSettingsComponent implements OnChanges, OnDestroy, OnInit {
     if (this.isDeleting || enabled === this.lastDistinctLinePatternsValue) {
       return;
     }
+
     this.lastDistinctLinePatternsValue = enabled;
     this.hapticsService.selection();
   }
@@ -706,11 +723,14 @@ export class UserSettingsComponent implements OnChanges, OnDestroy, OnInit {
     if (this.isDeleting) return;
     const mode = this.userSettingsFormGroup.get('eventLineContinuityMode').value;
     const limitControl = this.userSettingsFormGroup.get('eventLineGapSeconds');
+
     // A hidden invalid custom limit must not block saving another mode.
     if (mode !== 'custom' && !isValidEventLineGapSeconds(limitControl.value)) {
       limitControl.setValue(this.lastLineContinuity.maxGapSeconds);
     }
+
     const settings = { mode, maxGapSeconds: limitControl.value } as EventLineContinuitySettings;
+
     if (!isValidEventLineGapSeconds(settings.maxGapSeconds) || equalEventLineContinuity(settings, this.lastLineContinuity)) return;
     this.lastLineContinuity = settings;
     this.hapticsService.selection();
@@ -741,18 +761,21 @@ export class UserSettingsComponent implements OnChanges, OnDestroy, OnInit {
 
     try {
       await this.themeService.setPreferredTheme(preference);
+
       if (this.isCurrentThemeSave(userId, requestId)) {
         this.themeSaved = true;
         this.hapticsService.success();
       }
     } catch (error) {
       this.logger.error('[UserSettingsComponent] Theme save failed.', error);
+
       if (this.isCurrentThemeSave(userId, requestId)) {
         this.themeSaveError = true;
         this.hapticsService.error();
       }
     } finally {
       finishProgress();
+
       if (requestId === this.themeSaveId) {
         this.isSavingTheme = false;
         this.reloadLocaleWhenReady();
@@ -766,8 +789,10 @@ export class UserSettingsComponent implements OnChanges, OnDestroy, OnInit {
 
   private releaseOnDestroy(finish: () => void): () => void {
     const unregister = this.destroyRef.onDestroy(finish);
+
     return () => {
       finish();
+
       if (!this.destroyRef.destroyed) unregister();
     };
   }
@@ -816,6 +841,7 @@ export class UserSettingsComponent implements OnChanges, OnDestroy, OnInit {
     const continuityLimit = form.get('eventLineGapSeconds');
     const tracking = form.get('acceptedTrackingPolicy');
     const marketing = form.get('acceptedMarketingPolicy');
+
     try {
       const editedValues = (fields: Record<string, string>): Record<string, unknown> => {
         const entries = Object.entries(fields).filter(([, control]) => isEdited(control));
@@ -840,6 +866,7 @@ export class UserSettingsComponent implements OnChanges, OnDestroy, OnInit {
         gainAndLossThreshold: 'chartGainAndLossThreshold',
         downSamplingLevel: 'chartDownSamplingLevel',
       });
+
       const chartMetrics = form.get('dataTypesToUse');
 
       if (isEdited('dataTypesToUse')) {
@@ -853,11 +880,13 @@ export class UserSettingsComponent implements OnChanges, OnDestroy, OnInit {
           mode: continuityMode.value, maxGapSeconds: continuityLimit.value,
         });
       }
+
       const cursor = form.get('chartCursorBehaviour');
 
       if (isEdited('chartCursorBehaviour')) {
         chartSettings['chartCursorBehaviour'] = cursor.value ? ChartCursorBehaviours.SelectX : ChartCursorBehaviours.ZoomX;
       }
+
       if ('fillOpacity' in chartSettings) chartSettings['fillOpacityVersion'] = 1;
 
       const unitSettings = editedValues({
@@ -877,6 +906,7 @@ export class UserSettingsComponent implements OnChanges, OnDestroy, OnInit {
       if ('speedUnits' in unitSettings) {
         unitSettings['gradeAdjustedSpeedUnits'] = AppUserUtilities.getGradeAdjustedSpeedUnitsFromSpeedUnits(form.get('speedUnitsToUse').value);
       }
+
       if ('paceUnits' in unitSettings) {
         unitSettings['gradeAdjustedPaceUnits'] = AppUserUtilities.getGradeAdjustedPaceUnitsFromPaceUnits(form.get('paceUnitsToUse').value);
       }
@@ -893,6 +923,7 @@ export class UserSettingsComponent implements OnChanges, OnDestroy, OnInit {
       }
 
       const tableSettings = editedValues({ eventsPerPage: 'eventsPerPage' });
+
       const settings = Object.fromEntries(Object.entries({
         appSettings,
         chartSettings,
@@ -912,6 +943,7 @@ export class UserSettingsComponent implements OnChanges, OnDestroy, OnInit {
       }).filter(([, section]) => Object.keys(section).length));
 
       const propertiesToUpdate = editedValues({ displayName: 'displayName' });
+
       if (Object.keys(settings).length) propertiesToUpdate['settings'] = settings;
 
       if (isEdited('acceptedTrackingPolicy')) propertiesToUpdate['acceptedTrackingPolicy'] = tracking.value === true;
@@ -930,11 +962,15 @@ export class UserSettingsComponent implements OnChanges, OnDestroy, OnInit {
 
         return;
       }
+
       if (savesLocale) {
         resumeLocaleReconciliation = this.releaseOnDestroy(this.localeService.pauseAccountReconciliation(this.user.uid));
       }
+
       await this.userService.updateUserProperties(this.user, propertiesToUpdate);
+
       if (this.destroyRef.destroyed || this.userSettingsFormGroup !== form) return;
+
       const localeSyncResult = savesLocale
         ? this.localeService.cachePreference(selectedFormatLocale)
         : 'unchanged';
@@ -959,19 +995,23 @@ export class UserSettingsComponent implements OnChanges, OnDestroy, OnInit {
         this.localeReloadPending = false;
         this.showSaveNotice('Settings saved, but this browser could not apply the regional format.', 5000);
         this.hapticsService.warning();
+
         return;
       }
 
       let notice = form.dirty ? 'Settings saved. New edits still need saving.' : 'Settings saved.';
+
       if (this.localeReloadPending) {
         notice = form.dirty
           ? 'Settings saved. Save your remaining edits to apply the regional format.'
           : 'Settings saved. Applying regional format…';
       }
+
       this.showSaveNotice(notice);
       this.hapticsService.success();
     } catch (e) {
       this.logger.error('[UserSettingsComponent] onSubmit FAILED. Error details:', e);
+
       if (this.destroyRef.destroyed || this.userSettingsFormGroup !== form) return;
       this.errorSaving = 'Changes could not be saved. Try again.';
       this.hapticsService.error();
@@ -997,12 +1037,14 @@ export class UserSettingsComponent implements OnChanges, OnDestroy, OnInit {
 
   private syncBrandTextControlState(): void {
     const brandTextControl = this.userSettingsFormGroup?.get('brandText');
+
     if (!brandTextControl) return;
 
     if (this.canEditBrandText) {
       if (brandTextControl.disabled) {
         brandTextControl.enable({ emitEvent: false });
       }
+
       return;
     }
 
@@ -1014,6 +1056,7 @@ export class UserSettingsComponent implements OnChanges, OnDestroy, OnInit {
   private applyRouteSectionParam(): void {
     const section = this.route.snapshot.queryParamMap?.get('section')
       || this.route.snapshot.queryParams?.['section'];
+
     this.applySectionParam(section);
   }
 
@@ -1137,10 +1180,13 @@ export class UserSettingsComponent implements OnChanges, OnDestroy, OnInit {
       if (typeof control.value !== 'string') {
         return null;
       }
+
       const trimmedLength = control.value.trim().length;
+
       if (trimmedLength <= maxLength) {
         return null;
       }
+
       return {
         maxTrimmedLength: {
           requiredLength: maxLength,
@@ -1152,6 +1198,7 @@ export class UserSettingsComponent implements OnChanges, OnDestroy, OnInit {
 
   public deleteUser(event: Event) {
     event.preventDefault();
+
     if (this.isSaving || this.isSavingTheme || this.isDeleting) {
       return;
     }
@@ -1161,6 +1208,7 @@ export class UserSettingsComponent implements OnChanges, OnDestroy, OnInit {
     const hasActiveSubscription = stripeRole === 'pro';
 
     this.hapticsService.selection();
+
     const dialogRef = this.dialog.open(DeleteAccountDialogComponent, {
       data: {
         displayName: this.user.displayName,
@@ -1174,6 +1222,7 @@ export class UserSettingsComponent implements OnChanges, OnDestroy, OnInit {
       }
 
       this.isDeleting = true;
+
       try {
         await this.userService.deleteAllUserData(this.user);
         this.analyticsService.logEvent('user_delete', {});

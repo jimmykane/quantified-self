@@ -16,13 +16,13 @@ describe('Suunto Token Refresh Scheduler', () => {
     });
 
     it('should delegate to refreshStaleTokens', async () => {
-        await (refreshSuuntoAppRefreshTokens as any)({});
+        await (refreshSuuntoAppRefreshTokens)({});
 
         expect(tokens.refreshStaleTokens).toHaveBeenCalledTimes(1);
 
         const expected90DaysAgo = Date.now() - 90 * 24 * 60 * 60 * 1000;
         // Verify the date is within a reasonable range (e.g., +/- 1000ms delta for execution time)
-        const callArgs = (tokens.refreshStaleTokens as any).mock.calls[0];
+        const callArgs = vi.mocked(tokens.refreshStaleTokens).mock.calls[0];
         expect(callArgs[0]).toBe(SERVICE_NAME);
         expect(callArgs[1]).toBeGreaterThan(expected90DaysAgo - 2000);
         expect(callArgs[1]).toBeLessThan(expected90DaysAgo + 2000);

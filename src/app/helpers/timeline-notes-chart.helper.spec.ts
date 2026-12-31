@@ -4,10 +4,13 @@ import type { TimelineNote } from '@shared/timeline-notes';
 import { buildDashboardEChartsStyleTokens, buildDashboardEChartsTooltipChrome, renderDashboardEChartsTooltipCard } from './dashboard-echarts-style.helper';
 import { AppColors } from '../services/color/app.colors';
 import { TIMELINE_NOTE_DEFAULT_COLOR } from './timeline-note-appearance.helper';
+
 const date = (day: string) => Date.parse(`${day}T00:00:00Z`);
 const note: TimelineNote = { id: 'a'.repeat(64), category: 'sickness', title: '<script>private</script>', startDate: '2026-09-02', endDate: '2026-09-04', timeZone: 'UTC', revision: 1, createdAtMs: 1, updatedAtMs: 1 };
+
 const option = { xAxis: { type: 'time', min: date('2026-09-01'), max: date('2026-09-10') }, yAxis: { min: 0 },
   series: [{ name: 'HR', type: 'line', data: [[date('2026-09-01'), 65], [date('2026-09-03'), null]], markArea: { data: [[{ yAxis: 60 }, { yAxis: 70 }]] } }] };
+
 describe('timeline chart overlays', () => {
   it('brackets a period at its start and inclusive end without duplicating its title', () => {
     const result = addTimelineNotesToChart(option, [note]);
@@ -40,8 +43,10 @@ describe('timeline chart overlays', () => {
     const offsetSeconds = 10_800;
     const min = date('2026-09-03') - offsetSeconds * 1000;
     const max = date('2026-09-04') - offsetSeconds * 1000 - 1;
+
     const source = { ...option, xAxis: { type: 'time', min, max },
       series: [{ ...option.series[0], data: [[min, 65], [min + 9 * 3600_000, 80]] }] };
+
     const period = { ...note, startDate, endDate, timeZone: 'Europe/Helsinki' };
     const result = addTimelineNotesToChart(source, [period], { offsetSeconds: () => offsetSeconds }, min + 10 * 3600_000);
     const overlay = result.option.series[1];
@@ -114,18 +119,23 @@ describe('timeline chart overlays', () => {
   });
   it.each([[320, 100], [1000, 160]])('bounds long marker titles at chart width %s without losing the full title', (width, labelWidth) => {
     const named = { ...note, title: 'A long vacation title '.repeat(5).trim() };
+
     const marker = addTimelineNotesToChart(option, [named], {}, date('2026-09-10'),
       buildDashboardEChartsStyleTokens(false, width)).option.series[1].markLine.data[0];
+
     expect(marker.label).toMatchObject({ width: labelWidth, overflow: 'truncate', ellipsis: '…' });
     expect(marker.label.formatter()).toBe(named.title);
     expect(marker.tooltip.formatter()).toContain(named.title);
   });
   it.each([320, 1000])('faces edge titles into the plot on every Form grid at width %s', width => {
     const notes = ['2026-09-01', '2026-09-10'].map((startDate, i) => ({ ...note, id: String(i), title: `Edge ${i}`, startDate, endDate: startDate }));
+
     const source = { ...option, grid: [{ left: 40, right: 20 }, { left: '10%', right: '10%' }],
       xAxis: [{ ...option.xAxis, gridIndex: 0 }, { ...option.xAxis, gridIndex: 1 }],
       series: [option.series[0], { ...option.series[0], xAxisIndex: 1, yAxisIndex: 1 }] };
+
     const result = addTimelineNotesToChart(source, notes, {}, date('2026-09-10'), buildDashboardEChartsStyleTokens(false, width), width);
+
     for (const overlay of result.overlays as any[]) {
       const [left, right] = overlay.markLine.data;
       expect(left.label).toMatchObject({ align: 'left', distance: [6, 6] });
@@ -135,10 +145,13 @@ describe('timeline chart overlays', () => {
   });
   it.each([true, false])('bounds category titles on narrow weekly/Sleep plots (boundaryGap: %s)', boundaryGap => {
     const notes = ['2026-09-01', '2026-09-03'].map((startDate, i) => ({ ...note, id: String(i), startDate, endDate: startDate }));
+
     const source = { grid: { left: 20, right: 20 },
       xAxis: { type: 'category', boundaryGap, data: notes.map(item => date(item.startDate)) }, series: [{ data: [1, 2] }] };
+
     const overlay = addTimelineNotesToChart(source, notes, {}, date('2026-09-10'), buildDashboardEChartsStyleTokens(false, 160), 160).overlays[0] as any;
     expect(overlay.markLine.data.map(marker => marker.label.align)).toEqual(['left', 'right']);
+
     for (const marker of overlay.markLine.data) {
       expect(marker.label.width).toBeGreaterThan(0);
       expect(marker.label.width).toBeLessThanOrEqual(boundaryGap ? 84 : 114);
@@ -146,10 +159,12 @@ describe('timeline chart overlays', () => {
   });
   it('anchors titles inside the bottom of each series value axis, including reversed pace axes', () => {
     const notes = ['2026-09-01', '2026-09-10'].map((startDate, i) => ({ ...note, id: String(i), startDate, endDate: startDate }));
+
     const source = { ...option, grid: [{ left: 32, right: 16 }, { left: 32, right: 16 }],
       xAxis: [{ ...option.xAxis, gridIndex: 0 }, { ...option.xAxis, gridIndex: 1 }],
       yAxis: [{ inverse: false, gridIndex: 1 }, { inverse: true, gridIndex: 0 }],
       series: [{ ...option.series[0], yAxisIndex: 1 }, { ...option.series[0], xAxisIndex: 1, yAxisIndex: 0 }] };
+
     const result = addTimelineNotesToChart(source, notes, {}, date('2026-09-10'), buildDashboardEChartsStyleTokens(false, 320), 320);
     const [reversed, normal] = result.overlays as any[];
     expect(reversed.yAxisIndex).toBe(1);
@@ -184,6 +199,7 @@ describe('timeline chart overlays', () => {
     const notes = ['2026-09-02', '2026-09-04', '2026-09-06'].map((startDate, index) => ({
       ...note, id: String(index), title: `Travel ${index}`, startDate, endDate: startDate,
     }));
+
     const result = addTimelineNotesToChart(option, notes, {}, date('2026-09-10'), buildDashboardEChartsStyleTokens(false, width));
     const markers = result.option.series[1].markLine.data;
     expect(markers.map(marker => marker.label.offset)).toEqual([[0, 0], [0, offset], [0, 0]]);
@@ -221,13 +237,16 @@ describe('timeline chart overlays', () => {
   it.each([false, true])('uses the shared default colour independently of chart text (dark: %s)', darkTheme => {
     const style = buildDashboardEChartsStyleTokens(darkTheme, 320);
     const source = { ...option, textStyle: { color: style.textColor } };
+
     for (const defaultNote of [note, { ...note, color: 'default' as const }]) {
       const result = addTimelineNotesToChart(source, [defaultNote], {}, date('2026-09-10'), style);
       const overlay = result.option.series[1];
+
       for (const marker of overlay.markLine.data) {
         expect(marker.itemStyle.color).toBe(TIMELINE_NOTE_DEFAULT_COLOR);
         expect(marker.lineStyle.color).toBe(TIMELINE_NOTE_DEFAULT_COLOR);
       }
+
       expect(overlay.markArea.data[0][0].itemStyle.color).toBe(TIMELINE_NOTE_DEFAULT_COLOR);
       expect(overlay.markLine.data[0].label.color).toBe(style.textColor);
       expect(result.option.series[0]).toBe(source.series[0]);
@@ -255,12 +274,14 @@ describe('timeline chart overlays', () => {
   it('groups overlaps, leaves unrelated periods distinct, and clips ongoing at today', () => {
     const groups = groupTimelineNotes([note, { ...note, id: 'b', startDate: '2026-09-03', endDate: null },
       { ...note, id: 'c', startDate: '2026-09-09', endDate: '2026-09-09' }], { startDate: '2026-09-01', endDate: '2026-09-10' }, date('2026-09-05'));
+
     expect(groups.map(group => group.notes.length)).toEqual([2, 1]);
     expect(groups[0].endDate).toBe('2026-09-05');
   });
   it('uses normalized Sleep dates, including duplicate source dates', () => {
     const result = addTimelineNotesToChart({ xAxis: { type: 'category', data: ['a', 'b', 'c'] }, series: [{ data: [1, 2, 3] }] },
       [note], { categoryDates: ['2026-09-02', '2026-09-02', '2026-09-03'] });
+
     expect(result.range).toEqual({ startDate: '2026-09-02', endDate: '2026-09-03' });
     expect(result.option.series[1].markArea.data[0][0].xAxis).toBe(0);
     expect(result.option.series[1].markArea.data[0][1].xAxis).toBe(2);
@@ -279,8 +300,10 @@ describe('timeline chart overlays', () => {
   it('groups distinct days that occupy the same weekly marker, retaining every actual date', () => {
     const first = { ...note, startDate: '2026-09-01', endDate: '2026-09-01' };
     const second = { ...note, id: 'b'.repeat(64), startDate: '2026-09-04', endDate: '2026-09-04' };
+
     const result = addTimelineNotesToChart({ xAxis: { type: 'category', data: [date('2026-08-31'), date('2026-09-07')] },
       series: [{ data: [1, 2] }] }, [first, second], { bucketDays: 7 });
+
     const markers = result.option.series[1].markLine.data;
     expect(markers).toHaveLength(1);
     expect(result.groups.get(markers[0].name)).toEqual([first, second]);
@@ -292,8 +315,10 @@ describe('timeline chart overlays', () => {
     const first = { ...note, startDate: '2026-09-08', endDate: '2026-09-08' };
     const second = { ...note, id: 'b'.repeat(64), startDate: '2026-09-11', endDate: '2026-09-11' };
     const period = { ...note, id: 'c'.repeat(64) };
+
     const source = { xAxis: { type: 'time', min: date('2026-08-31'), max: date('2026-09-07') },
       series: [{ data: [[date('2026-08-31'), 1], [date('2026-09-07'), 2]] }] };
+
     const result = addTimelineNotesToChart(source, [first, second, period], { bucketDays: 7 });
     const overlay = result.option.series[1];
     expect(overlay.markLine.data).toHaveLength(3);

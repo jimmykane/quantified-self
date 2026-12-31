@@ -9,6 +9,7 @@ describe('daily workout preferences', () => {
   const controls = defaultDayWorkoutControls('2020-01-01', 'Europe/Helsinki');
   it('keeps private cached prescriptions and TTL on existing exempt fields', () => {
     const indexes = JSON.parse(readFileSync(new URL('../../../firestore.indexes.json', import.meta.url), 'utf8'));
+
     for (const fieldPath of ['messages', 'version', 'expireAt']) {
       expect(indexes.fieldOverrides).toContainEqual({ collectionGroup: 'assistantConversations', fieldPath, indexes: [], ttl: fieldPath === 'expireAt' });
     }
@@ -16,6 +17,7 @@ describe('daily workout preferences', () => {
   it('refreshes only the saved date, preserves opt-outs, and defaults all sources on', () => {
     const value = parseDailyWorkoutSuggestionPreferences({ enabled: true, followRoutine: true,
       controls: { ...controls, timelineContext: false } }, now);
+
     expect(value.controls.localDate).toBe('2026-10-30');
     expect(value.controls.timelineContext).toBe(false);
     expect(value.controls.hrvContext).toBe(true);
@@ -43,31 +45,44 @@ import type { DayWorkoutDependencies } from './day-workout-callable';
 vi.mock('../utils', async original => ({ ...await original<typeof import('../utils')>(), enforceAppCheck: (context: { app?: unknown }) => {
   if (!context.app) throw Error('App Check required');
 }, getUserRoleAndGracePeriod: vi.fn() }));
+
 const dailyNow = new Date('2026-10-30T07:00:00Z');
+
 // Saved fixed-duration preferences remain supported alongside the new Auto default.
 const dailyControls = { ...defaultDayWorkoutControls('2026-10-30', 'Europe/Helsinki'), durationMode: 'manual' as const, minutes: 30 };
+
 function evidence(): DayWorkoutContext {
   return { evidence: { daily: { dailyReport: { sleep: { status: 'no_completed_session', latestSession: null } }, activitiesToday: { scanComplete: true, activities: [] },
     plannedWorkouts: { scanComplete: true, completionChecked: true, workouts: [], restDayContext: { status: 'none' } } } },
   usedContext: [], missingContext: [], previousStrength: [], references: [] };
 }
+
 function dependencies() {
   const preferences = { enabled: true, followRoutine: true, controls: dailyControls };
   let status: any = { localDate: '2026-10-30', state: 'waiting' };
-  const store = { replace: vi.fn(async (_uid, _preferences, _expected, controls, result) => { status = { localDate: controls.localDate, state: 'ready', controls, result }; return status; }), read: vi.fn(async () => ({ preferences, status })), begin: vi.fn(async () => 'lease'),
+
+  const store = { replace: vi.fn(async (_uid, _preferences, _expected, controls, result) => { status = { localDate: controls.localDate, state: 'ready', controls, result };
+
+    return status; }), read: vi.fn(async () => ({ preferences, status })), begin: vi.fn(async () => 'lease'),
     assertActive: vi.fn(), charge: vi.fn(async () => true), finish: vi.fn(async (_uid, _date, _token, state, controls, result, failureReason?) => { status = { localDate: '2026-10-30', state, ...(controls ? { controls } : {}), ...(result ? { result } : {}), ...(failureReason ? { failureReason } : {}) }; }),
     dismiss: vi.fn(async () => ({ localDate: '2026-10-30', state: 'dismissed' as const })) };
+
   const deps = { store, regenerate: vi.fn(async request => ({ requestId: request.requestId, observedAt: dailyNow.toISOString(), kind: 'rest' as const, rationale: 'Recovery.', draft: null, usedContext: [], missingContext: [], previousLoads: [] })), now: () => dailyNow, legal: vi.fn(), pro: vi.fn(async () => true), selectSport: vi.fn<() => Promise<DayWorkoutControls>>(async () => dailyControls),
     prepareContext: vi.fn<DailyWorkoutSuggestionDependencies['prepareContext']>(async (uid, ...[, now, useAvailable]) => {
       const controls = await deps.selectSport();
+
       return { controls, evidence: await deps.context(uid, { requestId: `daily-suggestion:${controls.localDate}`, controls }, now,
         { allowEventAdvice: true, deferUntilTrainingReady: !useAvailable }) };
     }),
-    importActive: vi.fn(async () => false), coverage: vi.fn(async () => null as 'planned' | 'completed' | 'rest-day' | null), context: vi.fn<DayWorkoutDependencies['context']>(async () => evidence()), generate: vi.fn(async (_request, _evidence, _correction, usage) => {
-      usage?.({ available: true, inputTokens: 100, outputTokens: 20, thoughtsTokens: 40 }); return { kind: 'rest', rationale: 'Keep today easy.' };
+    importActive: vi.fn(async () => false), coverage: vi.fn(async () => null), context: vi.fn<DayWorkoutDependencies['context']>(async () => evidence()), generate: vi.fn(async (_request, _evidence, _correction, usage) => {
+      usage?.({ available: true, inputTokens: 100, outputTokens: 20, thoughtsTokens: 40 });
+
+      return { kind: 'rest', rationale: 'Keep today easy.' };
     }), log: vi.fn() };
+
   return deps satisfies DailyWorkoutSuggestionDependencies;
 }
+
 describe('daily workout preparation', () => {
   const identity = { auth: { uid: 'owner' }, app: {} };
   it('persists an early Training deferral without model calls, charges or failure telemetry', async () => {
@@ -110,10 +125,10 @@ describe('daily workout preparation', () => {
     const automatic = defaultDayWorkoutControls('2026-10-30', 'Europe/Helsinki', ActivityTypes.Cycling);
     let selected = automatic;
     deps.store.read.mockImplementation(async () => ({ ...await read(), preferences: { enabled: true, followRoutine: true, controls: selected } }));
-    deps.selectSport.mockResolvedValue(automatic as never);
+    deps.selectSport.mockResolvedValue(automatic);
     deps.generate.mockResolvedValue({ kind: 'workout', title: 'Usual ride', rationale: 'Fits recent rides and recovery.',
       structure: { version: 1, sport: ActivityTypes.Cycling, nodes: [{ kind: 'step', id: 'ride', purpose: 'work',
-        ending: { kind: 'time', seconds: 3600 }, targets: [] }] } } as never);
+        ending: { kind: 'time', seconds: 3600 }, targets: [] }] } });
     const input = { mode: 'daily-suggestion', action: 'prepare' };
     const result = await runDailyWorkoutSuggestion(input, identity, deps);
     expect(result).toMatchObject({ state: 'ready', controls: { durationMode: 'auto', sport: ActivityTypes.Cycling } });
@@ -124,10 +139,12 @@ describe('daily workout preparation', () => {
   });
   it.each([false, true])('recovers a temporary outage within one daily charge (event guidance: %s)', async eventDay => {
     const deps = dependencies();
+
     if (eventDay) {
       deps.context.mockResolvedValue({ ...evidence(), eventGoals: [{ name: 'Race', localDate: dailyControls.localDate }] });
-      deps.generate.mockResolvedValue({ kind: 'event-advice', rationale: 'Follow your practiced routine.' } as never);
+      deps.generate.mockResolvedValue({ kind: 'event-advice', rationale: 'Follow your practiced routine.' });
     }
+
     deps.generate.mockRejectedValueOnce(new DayWorkoutModelError('unavailable'));
     const input = { mode: 'daily-suggestion', action: 'prepare', resultVersion: 2 };
     const result = await runDailyWorkoutSuggestion(input, identity, deps);
@@ -137,6 +154,7 @@ describe('daily workout preparation', () => {
   });
   it.each([false, true])('returns and retains a confirmed outage after at most two attempts (event guidance: %s)', async eventDay => {
     const deps = dependencies();
+
     if (eventDay) deps.context.mockResolvedValue({ ...evidence(), eventGoals: [{ name: 'Race', localDate: dailyControls.localDate }] });
     deps.generate.mockRejectedValue(new DayWorkoutModelError('unavailable'));
     const input = { mode: 'daily-suggestion', action: 'prepare', resultVersion: 2 };
@@ -150,7 +168,7 @@ describe('daily workout preparation', () => {
     expect(await runDailyWorkoutSuggestion(input, identity, deps)).toEqual({ localDate: dailyControls.localDate, state: 'planned' });
   });
   it('reports exhausted validation without generating again or exposing the invalid response', async () => {
-    const deps = dependencies(); deps.generate.mockResolvedValue({ bad: 'PRIVATE_MODEL_REPLY' } as never);
+    const deps = dependencies(); deps.generate.mockResolvedValue({ bad: 'PRIVATE_MODEL_REPLY' });
     const input = { mode: 'daily-suggestion', action: 'prepare' };
     const result = await runDailyWorkoutSuggestion(input, identity, deps);
     expect(result).toEqual({ localDate: dailyControls.localDate, state: 'failed', failureReason: 'invalid-output' });
@@ -166,7 +184,7 @@ describe('daily workout preparation', () => {
     expect(deps.generate).toHaveBeenCalledTimes(2);
   });
   it('sanitizes a read failure after recording a confirmed model failure and retrieves the same receipt later', async () => {
-    const deps = dependencies(); deps.generate.mockResolvedValue({ bad: 'PRIVATE_MODEL_REPLY' } as never);
+    const deps = dependencies(); deps.generate.mockResolvedValue({ bad: 'PRIVATE_MODEL_REPLY' });
     const finish = deps.store.finish.getMockImplementation()!;
     deps.store.finish.mockImplementationOnce(async (...args) => {
       await finish(...args);
@@ -183,21 +201,24 @@ describe('daily workout preparation', () => {
   });
   it.each(['override', 'shared', 'imported'] as const)('resolves %s power after routine sport selection and retains it after settings change', async origin => {
     const deps = dependencies(), controls = { ...dailyControls, sport: ActivityTypes.Cycling };
+
     const powerReference = origin === 'imported' ? { kind: 'imported-ftp' as const, sport: ActivityTypes.Cycling, family: 'cycling' as const,
       source: 'Imported device', lastSeenAtMs: Date.parse('2026-10-25T12:00Z'), reference: { kind: 'functional-threshold-power' as const, watts: 205 } }
       : origin === 'shared' ? { kind: 'training-ftp' as const, sport: ActivityTypes.Cycling, family: 'cycling' as const,
       revision: 3, effectiveAtMs: Date.parse('2026-10-25T12:00Z'), reference: { kind: 'functional-threshold-power' as const, watts: 280 } }
       : { sport: ActivityTypes.Cycling, provider: 'garmin' as const, source: 'Bike power meter',
         reference: { kind: 'functional-threshold-power' as const, watts: 240 }, referenceDate: '2026-10-25', zoneUpperBoundsWatts: [150, 200] };
+
     deps.selectSport.mockResolvedValue(controls);
     deps.context.mockImplementation(async (_uid, request) => {
       expect(request.controls.sport).toBe(ActivityTypes.Cycling);
+
       return { ...evidence(), powerReference, references: [{ kind: 'power', mode: 'relative' as const,
         minimumPercent: 100, maximumPercent: 100, reference: powerReference.reference }] };
     });
     deps.generate.mockResolvedValue({ kind: 'workout', title: 'Easy ride', rationale: 'Keep it easy.', structure: { version: 1,
       sport: ActivityTypes.Cycling, nodes: [{ kind: 'step', id: 'ride', purpose: 'work', ending: { kind: 'time', seconds: 600 },
-        targets: [{ kind: 'power', mode: 'relative', minimumPercent: 60, maximumPercent: 80, reference: powerReference.reference }] }] } } as never);
+        targets: [{ kind: 'power', mode: 'relative', minimumPercent: 60, maximumPercent: 80, reference: powerReference.reference }] }] } });
     const input = { mode: 'daily-suggestion', action: 'prepare' };
     const result = await runDailyWorkoutSuggestion(input, identity, deps);
     expect(result.result).toMatchObject({ kind: 'workout', powerReference });
@@ -208,11 +229,13 @@ describe('daily workout preparation', () => {
 
   it('does not attribute an unused power source to a prepared effort-only workout', async () => {
     const deps = dependencies();
+
     const powerReference = { sport: dailyControls.sport, provider: 'suunto' as const, source: 'Watch power',
       reference: { kind: 'critical-power' as const, watts: 250 }, referenceDate: '2026-10-25', zoneUpperBoundsWatts: [] };
+
     deps.context.mockResolvedValue({ ...evidence(), powerReference });
     deps.generate.mockResolvedValue({ kind: 'workout', title: 'Easy effort', rationale: 'Keep it easy.', structure: { version: 1,
-      sport: dailyControls.sport, nodes: [{ kind: 'step', id: 'work', purpose: 'work', ending: { kind: 'time', seconds: 600 }, targets: [] }] } } as never);
+      sport: dailyControls.sport, nodes: [{ kind: 'step', id: 'work', purpose: 'work', ending: { kind: 'time', seconds: 600 }, targets: [] }] } });
     const result = await runDailyWorkoutSuggestion({ mode: 'daily-suggestion', action: 'prepare' }, identity, deps);
     expect(result.result?.kind).toBe('workout'); expect(result.result).not.toHaveProperty('powerReference');
   });
@@ -245,7 +268,7 @@ describe('daily workout preparation', () => {
   it('prepares event guidance once, without a workout or provider context, and replays it after goal edits', async () => {
     const deps = dependencies();
     deps.context.mockResolvedValue({ ...evidence(), goalsRevision: 4, eventGoals: [{ name: 'Marathon', localDate: dailyControls.localDate }] });
-    deps.generate.mockResolvedValue({ kind: 'event-advice', rationale: 'Follow your practiced event routine.' } as never);
+    deps.generate.mockResolvedValue({ kind: 'event-advice', rationale: 'Follow your practiced event routine.' });
     const input = { mode: 'daily-suggestion', action: 'prepare', resultVersion: 2 };
     const result = await runDailyWorkoutSuggestion(input, identity, deps);
     expect(result).toMatchObject({ state: 'ready', result: { version: 1, kind: 'event-advice', draft: null, previousLoads: [] } });
@@ -343,6 +366,7 @@ describe('daily workout preparation', () => {
   it.each(['active', 'unavailable'])('discloses %s import status when available data is requested from sleep deferral', async state => {
     const deps = dependencies(), read = deps.store.read.getMockImplementation()!;
     deps.store.read.mockImplementation(async () => ({ ...await read(), status: { localDate: dailyControls.localDate, state: 'waiting-sleep' } }));
+
     if (state === 'active') deps.importActive.mockResolvedValue(true);
     else deps.importActive.mockRejectedValueOnce(Error('Import status unavailable'));
     await runDailyWorkoutSuggestion({ mode: 'daily-suggestion', action: 'use-available-data', localDate: dailyControls.localDate }, identity, deps);
@@ -359,6 +383,7 @@ describe('daily workout preparation', () => {
     const snapshot = { get: vi.fn(field => field === 'connectionState' ? connectionState : {
       active: true, steps: [{ status: 'requesting', resources: ['activities'] }],
     }) };
+
     const db = { doc: vi.fn(path => ({ path })), getAll: vi.fn(async () => [snapshot]) };
     expect(await readDailyWorkoutHistoryImportActive('owner', db as unknown as FirebaseFirestore.Firestore)).toBe(false);
   });
@@ -372,12 +397,14 @@ describe('daily workout preparation', () => {
   });
   it('uses selected provider formats for new suggestions without regenerating a cached day after provider changes', async () => {
     const deps = dependencies(), originalRead = deps.store.read.getMockImplementation()!;
-    let deliveryPreferences = { enabled: true, providers: ['wahoo' as 'wahoo' | 'garmin'] };
+    let deliveryPreferences = { enabled: true, providers: ['wahoo'] };
     deps.store.read.mockImplementation(async () => ({ ...await originalRead(), deliveryPreferences }));
+
     const generated = (ending: { kind: 'time'; seconds: number } | { kind: 'distance'; meters: number }) => ({
       kind: 'workout' as const, title: 'Easy run', rationale: 'Keep it controlled', structure: { version: 1 as const,
         sport: dailyControls.sport, nodes: [{ kind: 'step' as const, id: 'work', purpose: 'work' as const, ending, targets: [] }] },
     });
+
     deps.generate.mockResolvedValueOnce(generated({ kind: 'distance', meters: 1000 }))
       .mockResolvedValueOnce(generated({ kind: 'time', seconds: 1200 }));
     const result = await runDailyWorkoutSuggestion({ mode: 'daily-suggestion', action: 'prepare' }, identity, deps);
@@ -412,6 +439,7 @@ describe('daily workout preparation', () => {
     deps.generate.mockResolvedValueOnce({ kind: 'workout', title: 'Easy run', rationale: 'Controlled training', structure: {
       version: 1, sport: dailyControls.sport, nodes: [{ kind: 'step', id: 'work', purpose: 'work', ending: { kind: 'distance', meters: 1000 }, targets: [] }],
     } });
+
     if (failure === 'model-error') deps.generate.mockRejectedValueOnce(Error('Provider response unavailable'));
     else if (failure === 'still-incompatible') deps.generate.mockResolvedValueOnce({ kind: 'workout', title: 'Different run', rationale: 'Another prescription', structure: {
       version: 1, sport: dailyControls.sport, nodes: [{ kind: 'step', id: 'work', purpose: 'work', ending: { kind: 'distance', meters: 2000 }, targets: [] }],
@@ -444,8 +472,11 @@ describe('daily workout preparation', () => {
   it.each(['planned', 'completed', 'rest-day'] as const)('keeps the allowance unused while today is %s and resumes when coverage is removed', async state => {
     const deps = dependencies(), context = evidence();
     const daily = context.evidence.daily as any;
+
     if (state === 'planned') daily.plannedWorkouts.workouts.push({ lifecycle: 'planned' });
+
     if (state === 'completed') daily.activitiesToday.activities.push({});
+
     if (state === 'rest-day') context.plannedRestDay = { localDate: '2026-10-30', planName: 'Plan' };
     deps.context.mockResolvedValue(context);
     expect((await runDailyWorkoutSuggestion({ mode: 'daily-suggestion', action: 'prepare' }, identity, deps)).state).toBe(state);
@@ -464,6 +495,7 @@ describe('daily workout preparation', () => {
       const context = evidence(); (context.evidence.daily as any)[key].scanComplete = false;
       expect(() => dailyWorkoutSuggestionSkip(context)).toThrow();
     }
+
     const context = evidence(); (context.evidence.daily as any).plannedWorkouts.restDayContext.status = 'unavailable';
     expect(() => dailyWorkoutSuggestionSkip(context)).toThrow();
   });
@@ -480,17 +512,19 @@ describe('daily workout preparation', () => {
     const deps = dependencies(), { preferences } = await deps.store.read('owner');
     deps.store.read.mockResolvedValueOnce({ preferences, status: { localDate: '2026-10-30', state: 'preparing' } });
     expect((await runDailyWorkoutSuggestion({ mode: 'daily-suggestion', action: 'prepare' }, identity, deps)).state).toBe('preparing');
-    deps.store.read.mockResolvedValueOnce({ preferences: null as any, status: { localDate: '', state: 'off' } });
+    deps.store.read.mockResolvedValueOnce({ preferences: null, status: { localDate: '', state: 'off' } });
     expect((await runDailyWorkoutSuggestion({ mode: 'daily-suggestion', action: 'prepare' }, identity, deps)).state).toBe('off');
     expect(deps.store.begin).not.toHaveBeenCalled();
   });
   it('rechecks cached suggestions after Add, completed activity sync or an authored rest day', async () => {
     const deps = dependencies(), input = { mode: 'daily-suggestion', action: 'prepare' };
     await runDailyWorkoutSuggestion(input, identity, deps);
+
     for (const state of ['planned', 'completed', 'rest-day'] as const) {
       deps.coverage.mockResolvedValue(state);
       expect(await runDailyWorkoutSuggestion({ mode: 'daily-suggestion', action: 'status' }, identity, deps)).toEqual({ localDate: '2026-10-30', state });
     }
+
     deps.coverage.mockResolvedValue(null);
     expect((await runDailyWorkoutSuggestion(input, identity, deps)).state).toBe('ready');
     expect(deps.generate).toHaveBeenCalledOnce(); expect(deps.store.charge).toHaveBeenCalledOnce();
@@ -532,7 +566,7 @@ describe('daily workout preparation', () => {
     deps.store.read.mockResolvedValueOnce(ready).mockResolvedValueOnce({ ...ready, status: { localDate: '2026-10-30', state: 'dismissed' } });
     deps.coverage.mockResolvedValue('planned');
     expect((await runDailyWorkoutSuggestion({ mode: 'daily-suggestion', action: 'status' }, identity, deps)).state).toBe('dismissed');
-    deps.store.read.mockResolvedValueOnce(ready).mockResolvedValueOnce({ preferences: null as any, status: { localDate: '', state: 'off' } });
+    deps.store.read.mockResolvedValueOnce(ready).mockResolvedValueOnce({ preferences: null, status: { localDate: '', state: 'off' } });
     expect((await runDailyWorkoutSuggestion({ mode: 'daily-suggestion', action: 'status' }, identity, deps)).state).toBe('off');
   });
   it('records both model attempts when the first prescription fails validation', async () => {
@@ -589,7 +623,9 @@ describe('daily workout preparation', () => {
       readiness: { drivers: { sleep: { status: 'available', latestSleepAtMs: endedAt } } },
     };
     deps.now = () => now;
-    deps.context.mockImplementation(async () => { now = new Date(dailyNow.getTime() + 60_000); return context; });
+    deps.context.mockImplementation(async () => { now = new Date(dailyNow.getTime() + 60_000);
+
+      return context; });
     const result = await runDailyWorkoutSuggestion({ mode: 'daily-suggestion', action: 'prepare' }, identity, deps);
     expect(result.state).toBe('ready'); expect(result.result?.observedAt).toBe(now.toISOString());
     expect(deps.generate).toHaveBeenCalledOnce(); expect(deps.store.charge).toHaveBeenCalledOnce();
@@ -607,13 +643,17 @@ describe('daily workout preparation', () => {
     expect(deps.generate).toHaveBeenCalledOnce(); expect(deps.store.charge).toHaveBeenCalledOnce();
   });
 });
+
 describe('current-night sleep admission', () => {
   function context(end?: string, processed = true): DayWorkoutContext {
     const value = evidence(); (value.evidence.daily as Record<string, unknown>).dailyReport = end ? {
       sleep: { status: 'available', latestSession: { endTimeMs: Date.parse(end) } },
       readiness: { drivers: { sleep: { status: 'available', latestSleepAtMs: processed ? Date.parse(end) : null } } },
-    } : { sleep: { status: 'no_completed_session', latestSession: null } }; return value;
+    } : { sleep: { status: 'no_completed_session', latestSession: null } };
+
+    return value;
   }
+
   it('does not block no-history, inactive tracking or opted-out sleep, but does not mistake a failed read for no history', () => {
     expect(dailyWorkoutSuggestionAwaitsSleep(dailyControls, context(), dailyNow)).toBe(false);
     expect(dailyWorkoutSuggestionAwaitsSleep(dailyControls, context('2026-10-01T05:00Z'), dailyNow)).toBe(false);
@@ -629,10 +669,13 @@ describe('current-night sleep admission', () => {
     expect(dailyWorkoutSuggestionAwaitsSleep(dailyControls, context('2026-10-29T05:00Z'), dailyNow)).toBe(true);
   });
 });
+
 describe('daily sport preference from recorded weekday history', () => {
   const preferences = { enabled: true, followRoutine: true, controls: dailyControls };
+
   const activities = (sport: ActivityTypes, dates: string[]) => dates.map((date, i) => ({ activityRef: `${sport}-${i}`,
     activityType: sport, startTimeMs: Date.parse(`${date}T10:00Z`), stats: { durationSeconds: 1800 } }));
+
   it('chooses repeated strength Fridays, excludes today and falls back for sparse or tied evidence', () => {
     const strength = activities(ActivityTypes.StrengthTraining, ['2026-10-09', '2026-10-16', '2026-10-30']);
     expect(dailyWorkoutSuggestionRoutineSport(preferences, dailyNow, strength)).toBe(ActivityTypes.StrengthTraining);
@@ -651,6 +694,7 @@ describe('bounded current-day coverage for cached suggestions', () => {
       ? { activities: [], scanComplete: true } : name === 'query_planned_workouts_by_date'
       ? { workouts: [], scanComplete: true, scheduleRevision: 1 }
       : { plans: [], scanComplete: true, scheduleRevision: 1 } }));
+
     expect(await collectDailyWorkoutSuggestionCoverage(dailyControls, { callTool })).toBeNull();
     expect(callTool.mock.calls.map(call => call[0])).toEqual(['query_activities', 'query_planned_workouts_by_date', 'list_training_plans', 'get_training_calendar_rest_days']);
     expect(callTool).toHaveBeenCalledWith('query_activities', { relativePeriod: 'today', timeZone: 'Europe/Helsinki', limit: 1 });

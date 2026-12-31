@@ -46,15 +46,19 @@ describe('EventJSONSanitizer', () => {
             if (type === mockKnownType || extraKnownTypes.includes(type)) {
                 return MockData as any;
             }
+
             return null;
         };
+
         DynamicDataLoader.getDataInstanceFromDataType = (type: string, payload: any) => {
             if (type === mockKnownType || extraKnownTypes.includes(type)) {
                 if (invalidPayload?.(type, payload)) {
                     throw new Error('Invalid payload');
                 }
+
                 return { type, payload } as any;
             }
+
             throw new Error(`Class type of '${type}' is not in the store`);
         };
     };
@@ -72,9 +76,11 @@ describe('EventJSONSanitizer', () => {
                     streams: [], laps: [], creator: { name: 'test', devices: [] },
                     intensityZones: [], events: [],
                 };
+
                 const { sanitizedJson, unknownTypes, issues } = EventJSONSanitizer.sanitize(
                     JSON.parse(JSON.stringify(json)),
                 );
+
                 expect(unknownTypes).toEqual([]);
                 expect(issues).toEqual([]);
                 const reconstructed = EventImporterJSON.getActivityFromJSON(sanitizedJson);
@@ -91,11 +97,13 @@ describe('EventJSONSanitizer', () => {
         { type: 'IBI', data: [800, null, 900], sampling: '1Hz' },
     ])('preserves raw and resampled IBI identity through native JSON sanitization: %j', stream => {
         const stats = { [DataRRRMSSD.type]: 42.125, [DataRRGapCount.type]: 0 };
+
         const json = {
             name: 'Synthetic beats', startDate: 0, endDate: 10_000, stats,
             activities: [{ startDate: 0, endDate: 10_000, type: ActivityTypes.Running, stats,
                 creator: { name: 'Synthetic', devices: [] }, laps: [], events: [], intensityZones: [], streams: [stream] }],
         };
+
         const before = JSON.stringify(json);
         const result = EventJSONSanitizer.sanitize(json);
         expect(result.unknownTypes).toEqual([]);
@@ -111,12 +119,14 @@ describe('EventJSONSanitizer', () => {
 
     it('should remove unknown types from Event stats', () => {
         setupMock();
+
         const json = {
             stats: {
                 [mockKnownType]: 123,
                 [mockUnknownType]: 456
             }
         };
+
         const { sanitizedJson, unknownTypes, issues } = EventJSONSanitizer.sanitize(json);
 
         expect(sanitizedJson.stats[mockKnownType]).toBe(123);
@@ -135,6 +145,7 @@ describe('EventJSONSanitizer', () => {
 
     it('should remove unknown types from Activity stats', () => {
         setupMock();
+
         const json = {
             activities: [{
                 stats: {
@@ -143,6 +154,7 @@ describe('EventJSONSanitizer', () => {
                 }
             }]
         };
+
         const { sanitizedJson, unknownTypes } = EventJSONSanitizer.sanitize(json);
 
         expect(sanitizedJson.activities[0].stats[mockKnownType]).toBe(123);
@@ -152,6 +164,7 @@ describe('EventJSONSanitizer', () => {
 
     it('should remove unknown types from single Activity lap stats before hydration', () => {
         setupMock();
+
         const json = {
             name: 'Stored activity',
             startDate: 0,
@@ -194,6 +207,7 @@ describe('EventJSONSanitizer', () => {
 
     it('should remove unknown types from embedded Activity lap stats', () => {
         setupMock();
+
         const json = {
             activities: [{
                 laps: [{
@@ -222,6 +236,7 @@ describe('EventJSONSanitizer', () => {
 
     it('should remove unknown types from Activity streams (Array)', () => {
         setupMock();
+
         const json = {
             activities: [{
                 streams: [
@@ -230,6 +245,7 @@ describe('EventJSONSanitizer', () => {
                 ]
             }]
         };
+
         const { sanitizedJson, unknownTypes } = EventJSONSanitizer.sanitize(json);
 
         expect(sanitizedJson.activities[0].streams.length).toBe(1);
@@ -239,6 +255,7 @@ describe('EventJSONSanitizer', () => {
 
     it('should remove unknown types from Activity streams (Object)', () => {
         setupMock();
+
         const json = {
             activities: [{
                 streams: {
@@ -247,6 +264,7 @@ describe('EventJSONSanitizer', () => {
                 }
             }]
         };
+
         const { sanitizedJson, unknownTypes } = EventJSONSanitizer.sanitize(json);
 
         expect(sanitizedJson.activities[0].streams[mockKnownType]).toBeDefined();
@@ -286,6 +304,7 @@ describe('EventJSONSanitizer', () => {
                 pressure: 198.4,
             }],
         };
+
         const { sanitizedJson, unknownTypes, issues } = EventJSONSanitizer.sanitize({
             name: 'Stored dive',
             startDate: 0,
@@ -324,6 +343,7 @@ describe('EventJSONSanitizer', () => {
         // Keep the persisted type literal here and avoid importing DataDurabilityEvidence.
         // Importing the class could register it as a side effect and hide a bundle regression.
         const durabilityEvidenceType = 'Durability Evidence';
+
         const durabilityEvidence = {
             protocolVersion: 1,
             sourceFingerprint: 'durability-source-fingerprint',
@@ -337,6 +357,7 @@ describe('EventJSONSanitizer', () => {
                 reason: 'insufficient-duration'
             }
         };
+
         const json = {
             stats: {
                 [durabilityEvidenceType]: durabilityEvidence
@@ -366,6 +387,7 @@ describe('EventJSONSanitizer', () => {
     it('should retain Stroke Rate stats registered by the real sports-lib bundle', () => {
         // Keep the persisted type literal here so this verifies eager registry coverage.
         const strokeRateType = 'Stroke Rate';
+
         const json = {
             stats: { [strokeRateType]: 31 },
             activities: [{ stats: { [strokeRateType]: 32 } }],
@@ -389,6 +411,7 @@ describe('EventJSONSanitizer', () => {
     it('should retain Metabolic Calories stats registered by the real sports-lib bundle', () => {
         // Keep the persisted type literal here so this verifies eager registry coverage.
         const metabolicCaloriesType = 'Metabolic Calories';
+
         const json = {
             stats: { [metabolicCaloriesType]: 412 },
             activities: [{ stats: { [metabolicCaloriesType]: 413 } }],
@@ -416,6 +439,7 @@ describe('EventJSONSanitizer', () => {
             'Average Running Flight Time': 118,
             'Average Contact Time to Flight Time Ratio': 175,
         };
+
         const json = {
             stats: runningDynamicsStats,
             activities: [{ stats: runningDynamicsStats }],
@@ -441,6 +465,7 @@ describe('EventJSONSanitizer', () => {
     it('should retain Intensity lap stats registered by the real sports-lib bundle', () => {
         // Keep the persisted type literal here so this detects a registry regression.
         const intensityType = 'Intensity';
+
         const json = {
             name: 'Stored activity',
             startDate: 0,
@@ -481,6 +506,7 @@ describe('EventJSONSanitizer', () => {
         // Keep the persisted type literal here and avoid importing the data class. Importing it
         // could register the type as a side effect and hide a production bundle regression.
         const strainEvidenceType = 'Three Dimensional Strain Evidence';
+
         const strainEvidence = {
             protocolVersion: 2,
             sourceFingerprint: 'three-dimensional-strain-v2:0000000000000001',
@@ -501,6 +527,7 @@ describe('EventJSONSanitizer', () => {
             fit: null,
             evidence: null,
         };
+
         const json = {
             stats: { [strainEvidenceType]: strainEvidence },
             activities: [{ stats: { [strainEvidenceType]: strainEvidence } }],
@@ -523,6 +550,7 @@ describe('EventJSONSanitizer', () => {
 
     it('should normalize generic type/data shape in Activity events', () => {
         setupMock();
+
         const json = {
             activities: [{
                 events: [
@@ -543,6 +571,7 @@ describe('EventJSONSanitizer', () => {
 
     it('should remove unknown types from Activity events', () => {
         setupMock();
+
         const json = {
             activities: [{
                 events: [
@@ -569,6 +598,7 @@ describe('EventJSONSanitizer', () => {
 
     it('should normalize generic dataType/payload shape in Activity events', () => {
         setupMock();
+
         const json = {
             activities: [{
                 events: [{ dataType: mockKnownType, payload: { value: 99 } }]
@@ -584,6 +614,7 @@ describe('EventJSONSanitizer', () => {
 
     it('should prefer a recognized event key when object has mixed keys', () => {
         setupMock();
+
         const json = {
             activities: [{
                 events: [{ timestamp: 15, [mockKnownType]: { value: 77 }, extra: true }]
@@ -599,6 +630,7 @@ describe('EventJSONSanitizer', () => {
 
     it('should return empty array for non-array Activity events', () => {
         setupMock();
+
         const json = {
             activities: [{
                 events: {
@@ -622,6 +654,7 @@ describe('EventJSONSanitizer', () => {
 
     it('should sanitize top-level Activity events for single activity payloads', () => {
         setupMock();
+
         const json = {
             events: [
                 { [mockKnownType]: { value: 1 } },
@@ -645,6 +678,7 @@ describe('EventJSONSanitizer', () => {
 
     it('should sanitize top-level Activity streams for single activity payloads', () => {
         setupMock();
+
         const json = {
             streams: [
                 { type: mockKnownType, values: [1, 2] },
@@ -660,6 +694,7 @@ describe('EventJSONSanitizer', () => {
 
     it('should remove duplicate stream types from top-level stream arrays', () => {
         setupMock();
+
         const json = {
             streams: [
                 { type: mockKnownType, values: [1, 2] },
@@ -682,6 +717,7 @@ describe('EventJSONSanitizer', () => {
 
     it('should remove duplicate stream array entries by canonical alias type', () => {
         setupMock(['LegacyKnownType']);
+
         const json = {
             streams: [
                 { type: 'LegacyKnownType', values: [1, 2] },
@@ -704,6 +740,7 @@ describe('EventJSONSanitizer', () => {
 
     it('should drop known event types with malformed payloads', () => {
         setupMock([], (type, payload) => type === mockKnownType && payload === undefined);
+
         const json = {
             events: [
                 { [mockKnownType]: undefined }

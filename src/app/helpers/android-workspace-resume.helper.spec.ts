@@ -6,11 +6,13 @@ const MINUTE = 60_000;
 
 function localStorageFixture() {
   const entries = new Map<string, string>();
+
   const storage = () => ({
     getItem: (key: string) => entries.get(key) ?? null,
     setItem: (key: string, value: string) => { entries.set(key, value); },
     removeItem: (key: string) => { entries.delete(key); },
   });
+
   return { entries, storage };
 }
 
@@ -81,9 +83,11 @@ describe('Android workspace resume', () => {
 
   it('overwrites the private snapshot with a non-restorable marker if removal fails during sign-out', () => {
     const { entries, storage } = localStorageFixture();
+
     const resume = new AndroidWorkspaceResume(() => ({
       ...storage(), removeItem: () => { throw new Error('Remove unavailable'); },
     }), () => SAVED_AT);
+
     const session = resume.accountChanged('owner');
     resume.capture(session, { workspace: 'routes', detailId: 'private-item' }, 'owner');
 
@@ -187,8 +191,10 @@ describe('Android workspace resume', () => {
       merged: true, untagged: false, search: 'hill', sortBy: 'date', sortDirection: 'asc',
       pageIndex: 2, scrollTop: 620, scrollLeft: 35,
     } as const;
+
     const { entries, storage } = localStorageFixture();
     const resume = new AndroidWorkspaceResume(storage, () => SAVED_AT);
+
     const target = {
       workspace: 'activities', detailId: 'item-17', list: { ...list, selectedIds: ['other-workout'] },
       event: { title: 'storage-exclusion-fixture' },
@@ -204,6 +210,7 @@ describe('Android workspace resume', () => {
     const list = { fileType: 'gpx', activityType: 'cycling', sortBy: 'name', sortDirection: 'asc', scrollTop: 720 } as const;
     const { entries, storage } = localStorageFixture();
     const resume = new AndroidWorkspaceResume(storage, () => SAVED_AT);
+
     const target = {
       workspace: 'routes',
       list: { ...list, search: 'https://example.test/share/event/owner/item-17', draft: 'private-draft', tags: ['wrong-list-filter'] },
@@ -237,10 +244,12 @@ describe('Android workspace resume', () => {
     const { storage } = localStorageFixture();
     const resume = new AndroidWorkspaceResume(storage, () => SAVED_AT);
     const session = resume.accountChanged('owner');
+
     const result = resume.capture(session, {
       workspace: 'routes',
       list: { get search(): string { throw new Error('Invalid list owner'); } },
     });
+
     expect(result).toBe(false);
   });
 

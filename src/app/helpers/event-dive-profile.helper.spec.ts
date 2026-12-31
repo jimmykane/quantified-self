@@ -33,7 +33,7 @@ function unitSettings(swimPaceUnit: SwimPaceUnits) {
     swimPaceUnits: [swimPaceUnit],
     distanceUnits: DistanceUnits.Kilometers,
     startOfTheWeek: 1,
-  } as any;
+  };
 }
 
 function buildActivity(input: {
@@ -48,6 +48,7 @@ function buildActivity(input: {
   nextStopDepth?: Array<number | null>;
 }) {
   const depth = input.depth || [];
+
   const sampleCount = Math.max(
     depth.length,
     input.temperature?.length || 0,
@@ -58,32 +59,42 @@ function buildActivity(input: {
     input.nextStopDepth?.length || 0,
     1,
   );
+
   const streams: any[] = [];
+
   const timeStream = {
     type: XAxisTypes.Time,
     getData: () => Array.from({ length: sampleCount }, (_, index) => index),
   };
+
   if (depth.length > 0) {
     streams.push({ type: DataDepth.type, getData: () => depth });
   }
+
   if (input.temperature) {
     streams.push({ type: DataTemperature.type, getData: () => input.temperature });
   }
+
   if (input.heartRate) {
     streams.push({ type: DataHeartRate.type, getData: () => input.heartRate });
   }
+
   if (input.airTimeRemaining) {
     streams.push({ type: DataAirTimeRemaining.type, getData: () => input.airTimeRemaining });
   }
+
   if (input.diveAscentRate) {
     streams.push({ type: DataDiveAscentRate.type, getData: () => input.diveAscentRate });
   }
+
   if (input.noDecompressionLimit) {
     streams.push({ type: DataNoDecompressionLimit.type, getData: () => input.noDecompressionLimit });
   }
+
   if (input.nextStopDepth) {
     streams.push({ type: DataNextStopDepth.type, getData: () => input.nextStopDepth });
   }
+
   return {
     type: input.type,
     startDate: new Date('2026-08-01T10:00:00.000Z'),
@@ -115,6 +126,7 @@ describe('event-dive-profile.helper', () => {
           factor: 3.28084,
         },
       ];
+
       return unitConversions.flatMap(({ sourceType, unitType, factor }) => (
         !unitTypes.includes(unitType)
           ? []
@@ -209,11 +221,13 @@ describe('event-dive-profile.helper', () => {
       temperature: [22, 21.5, null, 21],
       heartRate: [88, 92, null, 98],
     });
+
     const model = buildEventDiveProfile({
       activities: [activity],
       userUnitSettings: unitSettings(SwimPaceUnits.MinutesPer100Meter),
       eventColorService,
     });
+
     const depthSeries = model!.depthPanel.series[0];
     expect(getEventChartSeriesY(depthSeries, 0)).toBe(0);
     expect(getEventChartSeriesY(depthSeries, 1)).toBe(1.5);

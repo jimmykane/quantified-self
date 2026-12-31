@@ -26,6 +26,7 @@ export interface UserProfileDocuments {
 export async function mergeUserProfileDocuments(userID: string, documents: UserProfileDocuments): Promise<AppUserInterface | null> {
   const { user, legal, system, settings } = documents;
   const hasData = (value: object | undefined) => !!value && Object.keys(value).length > 0;
+
   if (!user && !hasData(legal) && !hasData(system) && !hasData(settings)) {
     return null;
   }
@@ -34,15 +35,20 @@ export async function mergeUserProfileDocuments(userID: string, documents: UserP
   const profile = { ...user, ...legal, ...system } as AppUserInterface;
   profile.uid = userID;
   const expiry = complimentaryProExpiry(system?.['complimentaryProUntil']);
+
   if (expiry !== undefined) profile.complimentaryProUntil = expiry;
   else delete profile.complimentaryProUntil;
+
   if (system?.['basicRetirementCompleted'] === true) profile.basicRetirementCompleted = true;
   else delete profile.basicRetirementCompleted;
+
   if (hasData(settings)) {
     profile.settings = settings as unknown as AppUserInterface['settings'];
   }
+
   const settingsUtilities = await loadUserSettingsUtilities();
   profile.settings = settingsUtilities.fillMissingAppSettings(profile);
+
   return profile;
 }
 
@@ -66,25 +72,30 @@ export class UserProfileVerificationService {
     if (!profile) {
       return true;
     }
+
     const termsAccepted = REQUIRED_POLICY_CONSENT_FORM_CONTROL_NAMES.every(name =>
       profile[name.replace(/^accept/, 'accepted') as keyof AppUserInterface] === true
     );
+
     // Onboarding also depends on completion/subscription history. A missing
     // root document can lose that history while the legal document survives.
     const hasCompletedSetup = profile.onboardingCompleted === true
       || profile.hasSubscribedOnce === true
       || AppUserAccess.hasPaidAccessUser(profile, profile.admin === true);
+
     return !termsAccepted || !hasCompletedSetup;
   }
 
   verifyIfIncomplete(userID: string, profile: AppUserInterface | null): Promise<AppUserInterface | null> {
     if (!this.needsVerification(profile)) {
       this.invalidatePendingRead(userID);
+
       return Promise.resolve(profile);
     }
 
     const firebaseUser = this.auth.currentUser;
     const pending = this.pendingReads.get(userID);
+
     if (pending && pending.firebaseUser === firebaseUser && pending.profile === profile) {
       return pending.read;
     }
@@ -101,17 +112,21 @@ export class UserProfileVerificationService {
         this.pendingReads.delete(userID);
       }
     });
+
     this.pendingReads.set(userID, { firebaseUser, profile, read });
+
     return read;
   }
 
   private async readFromServer(userID: string): Promise<AppUserInterface | null> {
     const firebaseUser = this.auth.currentUser;
+
     const assertCurrentUser = () => {
       if (!firebaseUser || firebaseUser.uid !== userID || this.auth.currentUser !== firebaseUser) {
         throw Object.assign(new Error('The signed-in account changed during profile verification.'), { code: 'cancelled' });
       }
     };
+
     assertCurrentUser();
 
     // The full SDK's getDocFromServer still uses the watch/local-store path and
@@ -121,6 +136,7 @@ export class UserProfileVerificationService {
     const { getFirestore, doc, getDoc } = await import('firebase/firestore/lite');
     assertCurrentUser();
     const firestore = getFirestore(this.firestore.app);
+
     const [user, legal, system, settings] = await Promise.all([
       `users/${userID}`,
       getUserLegalAgreementsPath(userID),
@@ -128,8 +144,10 @@ export class UserProfileVerificationService {
       `users/${userID}/config/settings`,
     ].map(async path => {
       const reference = doc(firestore, path);
+
       const snapshot = await getDoc(reference).catch((cause: unknown) => {
         assertCurrentUser();
+
         // Lite uses unknown for fetch rejections without HTTP status. Newer SDKs
         // preserve the browser's message instead of the old undefined signature.
         // Keep an exact allowlist at the read boundary for the existing retry budget.
@@ -140,13 +158,17 @@ export class UserProfileVerificationService {
             code: 'unavailable', cause,
           });
         }
+
         throw cause;
       });
+
       return snapshot.data();
     }));
+
     assertCurrentUser();
     const profile = await mergeUserProfileDocuments(userID, { user, legal, system, settings });
     assertCurrentUser();
+
     return profile;
   }
 }

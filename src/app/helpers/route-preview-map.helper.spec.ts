@@ -56,11 +56,13 @@ describe('route-preview-map.helper', () => {
       { latitudeDegrees: 39.1, longitudeDegrees: 20.1 },
       { latitudeDegrees: 39.2, longitudeDegrees: 20.2 },
     ]);
+
     const firstRoute = buildMapPreviewRoute('route-1', encodedPolyline);
     const secondRoute = buildMapPreviewRoute('route-2', encodedPolyline);
 
     const initialColors = new Map(buildRoutePreviewMapTracks([firstRoute, secondRoute])
       .map(track => [track.id, track.strokeColor]));
+
     const reorderedColors = new Map(buildRoutePreviewMapTracks([secondRoute, firstRoute])
       .map(track => [track.id, track.strokeColor]));
 
@@ -69,6 +71,7 @@ describe('route-preview-map.helper', () => {
 
   it('invalidates cached segment geometry when an encoded polyline changes in place', () => {
     const segmentCache = new WeakMap();
+
     const route = buildMapPreviewRoute('route-1', encodeRoutePolyline5([
       { latitudeDegrees: 39.1, longitudeDegrees: 20.1 },
       { latitudeDegrees: 39.2, longitudeDegrees: 20.2 },
@@ -77,10 +80,12 @@ describe('route-preview-map.helper', () => {
     const initialPositions = buildRoutePreviewMapTracks([route], {
       decodedSegmentCache: segmentCache,
     })[0].positions;
+
     route.preview.segments[0].encodedPolyline = encodeRoutePolyline5([
       { latitudeDegrees: 41.1, longitudeDegrees: 22.1 },
       { latitudeDegrees: 41.2, longitudeDegrees: 22.2 },
     ]);
+
     const updatedPositions = buildRoutePreviewMapTracks([route], {
       decodedSegmentCache: segmentCache,
     })[0].positions;

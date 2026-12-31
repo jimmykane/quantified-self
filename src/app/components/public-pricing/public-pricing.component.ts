@@ -16,6 +16,7 @@ import { AppHapticsService } from '../../services/app.haptics.service';
 import { SeoService } from '../../services/seo.service';
 import { PUBLIC_PRICING_FAQS, PUBLIC_PRICING_SHARED_FEATURES } from './public-pricing.content';
 import { membershipReturnUrl } from '../../helpers/membership-selection.helper';
+import { AppChartSharedModule } from '../../modules/app-chart-shared.module';
 
 type PublicPlanRole = 'free' | 'pro';
 
@@ -74,6 +75,7 @@ const PUBLIC_PLAN_COPY: Record<PublicPlanRole, { title: string; subtitle: string
     selector: 'app-public-pricing',
     standalone: true,
     imports: [
+        AppChartSharedModule,
         CommonModule,
         MatCardModule,
         MatButtonToggleModule,
@@ -105,6 +107,7 @@ export class PublicPricingComponent {
         map((products) => buildPublicPricingCatalog(products)),
         catchError((error: unknown) => {
             this.logger.error('[PublicPricingComponent] Paid plans are unavailable.', error);
+
             return of(buildPublicPricingCatalog([]));
         }),
         tap(catalog => this.seo.updateRouteJsonLd(this.route, buildPublicPricingCatalogJsonLd(catalog))),
@@ -121,6 +124,7 @@ export class PublicPricingComponent {
         if ((value !== 'month' && value !== 'year') || value === this.billing()) {
             return;
         }
+
         this.billing.set(value);
         this.haptics.selection();
     }
@@ -208,9 +212,12 @@ function buildPaidPlan(product: StripeProduct): PublicPlanViewModel | null {
     }
 
     const role = 'pro';
+
     const offers = (product.prices ?? [])
         .filter(price => isDisplayablePaidPrice(price) && isProSubscriptionOffer(product.metadata, price.metadata));
+
     const prices = offers.map(price => buildPaidPrice({ ...product, prices: offers }, price));
+
     if (prices.length === 0) {
         return null;
     }
@@ -225,9 +232,11 @@ function buildPaidPlan(product: StripeProduct): PublicPlanViewModel | null {
 
 function buildPlanDetails(role: PublicPlanRole, prices: PublicPlanPriceViewModel[]): Pick<PublicPlanViewModel, 'features' | 'highlights' | 'prices' | 'billingChoices'> {
     const features = buildPlanFeatures(role);
+
     const choice = (period: BillingPeriod) => {
         const otherPeriod = period === 'month' ? 'year' : 'month';
         const hasSelectedPeriod = prices.some(price => price.intervalLabel === period);
+
         // Keep nonstandard cadences and currency variants reachable. If a plan lacks
         // the preferred cadence, retain its actual prices with an explicit notice.
         return {
@@ -237,6 +246,7 @@ function buildPlanDetails(role: PublicPlanRole, prices: PublicPlanPriceViewModel
                 : null,
         };
     };
+
     return {
         prices,
         features,
@@ -283,6 +293,7 @@ function normalizeCurrency(currency: unknown): string | null {
     }
 
     const normalizedCurrency = currency.trim().toUpperCase();
+
     return /^[A-Z]{3}$/.test(normalizedCurrency) ? normalizedCurrency : null;
 }
 
@@ -293,6 +304,7 @@ function getRecurringCadence(price: StripePrice): RecurringCadence | null {
 
     const interval = normalizeRecurringInterval(price.recurring?.interval ?? price.interval);
     const intervalCount = price.recurring?.interval_count ?? price.interval_count ?? 1;
+
     if (!interval || !Number.isInteger(intervalCount) || intervalCount <= 0) {
         return null;
     }
@@ -322,6 +334,7 @@ function getCtaLabel(cadence: RecurringCadence): string {
             month: 'Monthly',
             year: 'Yearly',
         };
+
         return `Choose ${intervalLabels[cadence.interval]}`;
     }
 
@@ -342,6 +355,7 @@ function resolveMetadataTrialDays(metadataTrialDays: string | undefined): number
     }
 
     const normalizedTrialDays = metadataTrialDays.trim();
+
     return /^[1-9]\d*$/.test(normalizedTrialDays)
         ? Number.parseInt(normalizedTrialDays, 10)
         : null;
@@ -349,11 +363,13 @@ function resolveMetadataTrialDays(metadataTrialDays: string | undefined): number
 
 function getYearlySavingsLabel(product: StripeProduct, price: StripePrice): string | null {
     const yearlyCadence = getRecurringCadence(price);
+
     if (yearlyCadence?.interval !== 'year') {
         return null;
     }
 
     const yearlyAnnualizedAmount = getAnnualizedAmount(price);
+
     if (yearlyAnnualizedAmount === null) {
         return null;
     }
@@ -363,19 +379,24 @@ function getYearlySavingsLabel(product: StripeProduct, price: StripePrice): stri
             && isDisplayablePaidPrice(candidate)
             && getRecurringCadence(candidate)?.interval === 'month')
         .filter((candidate) => normalizeCurrency(candidate.currency) === normalizeCurrency(price.currency));
+
     const monthlyPrice = monthlyPrices.find((candidate) => getRecurringCadence(candidate)?.intervalCount === 1)
         ?? monthlyPrices[0];
+
     const monthlyAnnualizedAmount = monthlyPrice ? getAnnualizedAmount(monthlyPrice) : null;
+
     if (monthlyAnnualizedAmount === null) {
         return null;
     }
 
     const savingsMinor = monthlyAnnualizedAmount - yearlyAnnualizedAmount;
+
     if (savingsMinor <= 0) {
         return null;
     }
 
     const savingsPercent = Math.round((savingsMinor / monthlyAnnualizedAmount) * 100);
+
     return savingsPercent > 0 ? `Save ${savingsPercent}% vs monthly` : null;
 }
 
@@ -388,6 +409,7 @@ function getAnnualizedAmount(price: StripePrice): number | null {
     }
 
     const cadence = getRecurringCadence(price);
+
     if (!cadence) {
         return null;
     }

@@ -28,6 +28,7 @@ import { AppHapticsService } from '../../../services/app.haptics.service';
 import { HapticTapDirective } from '../../../directives/haptic-tap.directive';
 import { getSwimIntervalActivity } from '../../../helpers/event-swim-interval.helper';
 import { createSwimIntervalFixture } from '../../../helpers/event-swim-interval.test-fixtures';
+import { requireTestElement, optionalTestElement } from '../../../test-support/dom-elements';
 
 function createActivity(swimLengths: unknown[]): ActivityInterface {
   return {
@@ -66,6 +67,7 @@ function createSwimLength(overrides: Record<string, unknown> = {}): Record<strin
 
 function formatExpectedSwimDistance(distance: number): string {
   const swimDistance = new DataSwimDistance(distance);
+
   return `${swimDistance.getDisplayValue()} ${swimDistance.getDisplayUnit()}`;
 }
 
@@ -130,9 +132,11 @@ describe('EventCardSwimLengthsComponent', () => {
 
   it.each([6, 10])('renders each recorded 25-yard length of a %s-length interval inline without duplicating set headers', count => {
     const laps = [{}, {}] as LapInterface[];
-    const activity = { ...createActivity(Array.from({ length: count }, (_, index) => createSwimLength({
+
+    const activity: ActivityInterface = { ...createActivity(Array.from({ length: count }, (_, index) => createSwimLength({
       index: index + 1, lapIndex: 2, timerTime: 30, distance: 22.86, avgSpeed: null, strokes: 10,
-    }))), getLaps: () => laps } as ActivityInterface;
+    }))), getLaps: () => laps };
+
     component.lap = laps[1];
     component.selectedActivities = [activity];
     component.unitSettings = { swimPaceUnits: [SwimPaceUnits.MinutesPer100Yard] } as UserUnitSettingsInterface;
@@ -245,6 +249,7 @@ describe('EventCardSwimLengthsComponent', () => {
       createSwimLength({ index: 4, type: 'idle', distance: 0 }),
       createSwimLength({ index: 5, distance: example.pool, poolLength: example.pool }),
     ]);
+
     const before = JSON.stringify(source.getSwimLengths());
     component.selectedActivities = [source];
     component.unitSettings = { swimPaceUnits: [example.unit] } as UserUnitSettingsInterface;
@@ -266,6 +271,7 @@ describe('EventCardSwimLengthsComponent', () => {
   it.each([SwimPaceUnits.MinutesPer100Meter, SwimPaceUnits.MinutesPer100Yard])(
     'does not replace an explicitly invalid distance with pool length in %s', unit => {
       component.unitSettings = { swimPaceUnits: [unit] } as UserUnitSettingsInterface;
+
       for (const distance of [Number.NaN, Number.POSITIVE_INFINITY, -1, 'invalid']) {
         const lengths = [createSwimLength(), createSwimLength({ index: 2, distance }), createSwimLength({ index: 3 })];
         component.selectedActivities = [createActivity(lengths)];
@@ -301,6 +307,7 @@ describe('EventCardSwimLengthsComponent', () => {
       createSwimLength({ index: 2, calories: 5 }),
       createSwimLength({ index: 3, type: 'idle', distance: 0, calories: 0 }),
     ];
+
     lengths[example.missingIndex].calories = null;
     component.selectedActivities = [createActivity(lengths)];
     component.ngOnChanges();
@@ -345,6 +352,7 @@ describe('EventCardSwimLengthsComponent', () => {
 
   it('should format swim pace with selected 100-yard units', () => {
     const speedGetValueSpy = vi.spyOn(DataSpeed.prototype, 'getValue');
+
     const activity = createActivity([
       createSwimLength(),
     ]);
@@ -405,6 +413,7 @@ describe('EventCardSwimLengthsComponent', () => {
         createSwimLength({ index: 3, type: 'idle', timerTime: 10, elapsedTime: 12, distance: null }),
         createSwimLength({ index: 4, timerTime: 23, distance: 25 }),
       ];
+
       const originalLengths = structuredClone(lengths);
       component.unitSettings = { swimPaceUnits: [swimPaceUnit] } as UserUnitSettingsInterface;
       component.selectedActivities = [createActivity(lengths)];
@@ -425,13 +434,13 @@ describe('EventCardSwimLengthsComponent', () => {
       expect(groups[1].restDuration).toBe('');
       expect(groups[1].summaryRow.Duration).toBe('23s');
 
-      const header = fixture.nativeElement.querySelector('mat-expansion-panel-header') as HTMLElement;
+      const header = requireTestElement(fixture.nativeElement.querySelector('mat-expansion-panel-header'), HTMLElement);
       expect(header.textContent).toMatch(/Swim\s+50\.8s/);
       expect(header.textContent).toMatch(/Rest\s+10s/);
       expect(header.textContent).toMatch(/Total\s+01m 00\.8s/);
       header.click();
       fixture.detectChanges();
-      const table = fixture.nativeElement.querySelector('table') as HTMLElement;
+      const table = requireTestElement(fixture.nativeElement.querySelector('table'), HTMLElement);
       expect(table.querySelectorAll('mat-row')).toHaveLength(3);
       expect(table.textContent).toContain('24.4s');
       expect(table.textContent).toContain('26.4s');
@@ -504,7 +513,7 @@ describe('EventCardSwimLengthsComponent', () => {
     component.ngOnChanges();
     fixture.detectChanges();
     expect(haptics.selection).not.toHaveBeenCalled();
-    let header = fixture.nativeElement.querySelector('mat-expansion-panel-header') as HTMLElement;
+    let header = requireTestElement(fixture.nativeElement.querySelector('mat-expansion-panel-header'), HTMLElement);
     header.click();
     fixture.detectChanges();
     expect(component.swimLengthViews[0].groups[0].expanded).toBe(true);
@@ -515,7 +524,7 @@ describe('EventCardSwimLengthsComponent', () => {
     fixture.detectChanges();
     expect(component.swimLengthViews[0].groups[0].expanded).toBe(true);
     expect(haptics.selection).toHaveBeenCalledTimes(1);
-    header = fixture.nativeElement.querySelector('mat-expansion-panel-header') as HTMLElement;
+    header = optionalTestElement(fixture.nativeElement.querySelector('mat-expansion-panel-header'), HTMLElement);
     expect(header.getAttribute('aria-expanded')).toBe('true');
     header.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', keyCode: 13, bubbles: true }));
     fixture.detectChanges();
@@ -601,10 +610,12 @@ describe('EventCardSwimLengthsComponent', () => {
   it('shows corroborated nominal yard lengths and long totals while preserving all calculation cells', () => {
     const lengths = Array.from({ length: 80 }, (_, index) => createSwimLength({ index: index + 1,
       distance: 22.896576, poolLength: 22.896576, avgSpeed: 0.762, elapsedTime: 30, timerTime: 30 }));
+
     const activity = { ...createActivity(lengths), creator: { name: 'Suunto synthetic' },
       getDistance: () => new DataDistance(1828.8), getStat: (type: string) => type === DataPoolLength.type
         ? new DataPoolLength(22.896576) : type === DataActiveLengths.type ? new DataActiveLengths(80) : undefined,
     } as unknown as ActivityInterface;
+
     component.selectedActivities = [activity];
     component.unitSettings = { swimPaceUnits: [SwimPaceUnits.MinutesPer100Yard] } as UserUnitSettingsInterface;
     // Without complete corroboration, capture the existing canonical calculation cells.
@@ -690,7 +701,7 @@ describe('EventCardSwimLengthsComponent', () => {
     ])];
     component.ngOnChanges();
     fixture.detectChanges();
-    const headers = [...fixture.nativeElement.querySelectorAll('mat-expansion-panel-header')] as HTMLElement[];
+    const headers = [...fixture.nativeElement.querySelectorAll('mat-expansion-panel-header')];
     expect(headers[0].textContent).toContain('Stroke: Freestyle');
     expect(headers[1].textContent).toContain('Stroke: Breaststroke');
     expect(headers[2].textContent).not.toContain('Stroke:');

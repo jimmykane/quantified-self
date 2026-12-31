@@ -152,9 +152,12 @@ export class EventSearchComponent extends LoadingAbstractDirective implements On
       this.selectedStartDate = this.dateSelection.startDate == null ? null : new Date(this.dateSelection.startDate);
       this.selectedEndDate = this.dateSelection.endDate == null ? null : new Date(this.dateSelection.endDate);
     }
+
     // A clock/zone refresh updates navigation state without replacing calendar drafts.
     if (changes.dateContext) this.syncToolbarRange();
+
     if (changes.selectedActivityTypes || changes.availableActivityTypes) this.syncToolbarSports();
+
     if (changes['selectedDateRange'] || changes['dateRangesToShow'] || changes['compact'] || changes['rangeNavigation'] || changes['toolbarRangeLayout'] || changes.dateSelection) {
       this.syncToolbarDateRangeOptions();
     }
@@ -182,13 +185,16 @@ export class EventSearchComponent extends LoadingAbstractDirective implements On
     if (!field) {
       return !this.searchFormGroup.valid;
     }
+
     const control = this.searchFormGroup.get(field);
+
     return !(control?.valid && control?.touched);
   }
 
   async search(includeMergedEvents = this.includeMergedEvents) {
     if (!this.toolbarRangeLayout && !this.searchFormGroup.valid) {
       this.validateAllFormFields(this.searchFormGroup);
+
       return;
     }
 
@@ -228,6 +234,7 @@ export class EventSearchComponent extends LoadingAbstractDirective implements On
 
   async dateToggleChange(event: MatButtonToggleChange) {
     const nextRange = event.value ?? event.source?.value;
+
     return this.selectDateRange(nextRange);
   }
 
@@ -270,14 +277,17 @@ export class EventSearchComponent extends LoadingAbstractDirective implements On
 
     this.hapticsService?.selection();
     const previousRange = this.selectedDateRange;
+
     if (nextRange === DateRanges.all) {
       const confirmed = await this.confirmAllRangeSelection();
+
       if (!confirmed) {
         this.selectedDateRange = previousRange;
         const previousRangeDates = this.resolveCurrentRangeDates();
         this.startDateControl?.setValue(previousRangeDates.startDate);
         this.endDateControl?.setValue(previousRangeDates.endDate);
         this.syncToolbarDateRangeOptions();
+
         return;
       }
     }
@@ -287,6 +297,7 @@ export class EventSearchComponent extends LoadingAbstractDirective implements On
     this.endDateControl?.setValue(computedRange.endDate);
     this.selectedDateRange = nextRange;
     this.syncToolbarDateRangeOptions();
+
     return this.search();
   }
 
@@ -294,18 +305,23 @@ export class EventSearchComponent extends LoadingAbstractDirective implements On
     if (!event.value) {
       return;
     }
+
     if (!this.startDateControl?.value || !this.endDateControl?.value) {
       return;
     }
+
     if (this.startDateControl.hasError('matStartDateInvalid') || this.endDateControl.hasError('matEndDateInvalid')) {
       return;
     }
+
     if (this.searchFormGroup.hasError('endDateSmallerThanStartDate') || this.searchFormGroup.hasError('dateRange')) {
       return;
     }
+
     this.hapticsService?.selection();
     this.selectedDateRange = this.dateRanges.custom;
     this.syncToolbarDateRangeOptions();
+
     return this.search();
   }
 
@@ -317,9 +333,11 @@ export class EventSearchComponent extends LoadingAbstractDirective implements On
 
   private syncToolbarSports(): void {
     this.toolbarSelectedSports = normalizeActivityTypeSelection(this.selectedActivityTypes || []);
+
     const sports = Array.isArray(this.availableActivityTypes)
       ? normalizeActivityTypeSelection([...this.availableActivityTypes, ...this.toolbarSelectedSports])
       : activityExplorerSports([], this.toolbarSelectedSports, true);
+
     this.toolbarSportOptions = sports.map(sport => ({ value: sport, label: sport, activityType: sport }));
     this.toolbarSportShortcuts = getActivityTypeFamilyFilterOptions(this.toolbarSelectedSports, sports)
       .map(family => ({ label: family.label, values: family.activityTypes }));
@@ -327,6 +345,7 @@ export class EventSearchComponent extends LoadingAbstractDirective implements On
 
   async onToolbarSportsChange(values: string[]): Promise<void> {
     const next = normalizeActivityTypeSelection(values);
+
     if (isSameActivityTypeSelection(next, normalizeActivityTypeSelection(this.selectedActivityTypes || []))) return;
     this.hapticsService?.selection();
     const search = this.onActivityTypesChange(next);
@@ -336,19 +355,25 @@ export class EventSearchComponent extends LoadingAbstractDirective implements On
 
   async onToolbarDateRangeChange(value: ActivityDateRangePreset | DateRanges, source?: MatSelect): Promise<void> {
     if (this.isLoading) return;
+
     const navigation = typeof value === 'number' ? resolveDashboardEventTableNavigation({ dateRange: value }, new Date(), this.startOfTheWeek)
       : { preset: value, anchor: null };
+
     if (navigation.preset === 'custom') {
       if (this.customRangeOpen) return;
       const { startDate, endDate } = this.resolveCurrentRangeDates();
+
       const inclusiveEnd = endDate && endDate.getHours() === 0 && endDate.getMinutes() === 0
         && endDate.getSeconds() === 0 && endDate.getMilliseconds() === 0 ? new Date(+endDate - 1) : endDate;
+
       this.searchFormGroup.patchValue({ startDate, endDate: inclusiveEnd }, { emitEvent: false });
       this.customRangeOpen = true;
     } else {
       const previous = this.resolveToolbarNavigation();
+
       if (navigation.preset !== previous.preset || navigation.anchor !== previous.anchor) {
         this.hapticsService?.selection();
+
         if (navigation.preset !== 'all' || await this.confirmAllRangeSelection()) {
           this.customRangeOpen = false;
           const range = resolveDashboardEventTableRange({ dateRange: dashboardDateRangeForNavigation(navigation), rangeNavigation: navigation }, new Date(), this.startOfTheWeek);
@@ -357,20 +382,26 @@ export class EventSearchComponent extends LoadingAbstractDirective implements On
         }
       }
     }
+
     if (source) source.value = typeof value === 'number' ? this.selectedDateRange : this.toolbarRangePreset;
   }
 
   async applyToolbarCustomRange(): Promise<void> {
     const start = this.coerceDate(this.startDateControl.value);
     const end = this.coerceDate(this.endDateControl.value);
+
     if (!start || !end || !this.searchFormGroup.valid) {
       this.searchFormGroup.markAllAsTouched();
+
       return;
     }
+
     const unchanged = this.resolveToolbarNavigation().preset === 'custom'
       && this.normalizeStartDate(start).getTime() === this.selectedStartDate?.getTime()
       && this.normalizeEndDate(end).getTime() === this.selectedEndDate?.getTime();
+
     this.customRangeOpen = false;
+
     if (unchanged) return;
     this.selectedDateRange = DateRanges.custom;
     this.rangeNavigation = { preset: 'custom', anchor: null, customDates: { startDate: formatActivityRangeDate(start), endDate: formatActivityRangeDate(end) } };
@@ -386,6 +417,7 @@ export class EventSearchComponent extends LoadingAbstractDirective implements On
     const range = this.resolveToolbarRange();
     const current = currentActivityDateRange(navigation.preset, new Date(), range, this.startOfTheWeek);
     const next = range && shiftActivityDateRange(navigation.preset, range, direction, current);
+
     if (!next) return;
     const anchor = navigation.preset === 'custom' || sameActivityDateRange(next, current) ? null : activityDateRangeAnchor(navigation.preset, next);
     this.setToolbarRange({ preset: navigation.preset, anchor }, next);
@@ -398,6 +430,7 @@ export class EventSearchComponent extends LoadingAbstractDirective implements On
     const navigation = this.resolveToolbarNavigation();
     const range = this.resolveToolbarRange();
     const current = currentActivityDateRange(navigation.preset, new Date(), range, this.startOfTheWeek);
+
     if (!current || (sameActivityDateRange(range, current) && !navigation.anchor)) return;
     this.setToolbarRange({ preset: navigation.preset, anchor: null }, current);
     this.hapticsService?.selection();
@@ -446,21 +479,27 @@ export class EventSearchComponent extends LoadingAbstractDirective implements On
   async clearToolbarCustomRange(): Promise<void> {
     if (this.customRangeOpen && this.resolveToolbarNavigation().preset !== 'custom') {
       this.cancelToolbarCustomRange();
+
       return;
     }
+
     this.customRangeOpen = false;
+
     const fallback = this.dateRangesToShow.includes(DateRanges.lastThirtyDays) ? DateRanges.lastThirtyDays
       : this.dateRangesToShow.find(value => value !== DateRanges.custom && value !== DateRanges.all) ?? DateRanges.lastThirtyDays;
+
     await this.onToolbarDateRangeChange(fallback);
   }
 
   async onActivityTypesChange(activityTypes) {
     this.selectedActivityTypes = activityTypes;
+
     return this.search();
   }
 
   async onMergedEventsToggleChange(event: MatButtonToggleChange) {
     const selected = Array.isArray(event.value) ? event.value : [];
+
     return this.onMergedEventsChange(selected.includes('merged'));
   }
 
@@ -468,7 +507,9 @@ export class EventSearchComponent extends LoadingAbstractDirective implements On
     if (this.mergedEventsToggleDisabled || this.includeMergedEvents === includeMergedEvents) {
       return;
     }
+
     this.hapticsService?.selection();
+
     // The parent owns the accepted filter state, including save-failure rollback.
     return this.search(includeMergedEvents);
   }
@@ -476,15 +517,19 @@ export class EventSearchComponent extends LoadingAbstractDirective implements On
   private resolveCurrentRangeDates(): { startDate: Date | null; endDate: Date | null } {
     if (this.toolbarRangeLayout) {
       const range = this.resolveToolbarRange();
+
       return { startDate: range?.start ?? null, endDate: range ? new Date(+range.end - 1) : null };
     }
+
     if (this.selectedDateRange === DateRanges.custom) {
       return {
         startDate: this.selectedStartDate ?? null,
         endDate: this.selectedEndDate ?? null,
       };
     }
+
     const range = getDatesForDateRange(this.selectedDateRange, this.startOfTheWeek);
+
     return {
       startDate: range.startDate ?? null,
       endDate: range.endDate ?? null,
@@ -519,6 +564,7 @@ export class EventSearchComponent extends LoadingAbstractDirective implements On
       { value: 'custom', label: 'Custom dates', ranges: [DateRanges.custom] },
       { value: 'all', label: 'All dates', ranges: [DateRanges.all] },
     ];
+
     this.toolbarDateRangeOptions = options.filter(option => option.ranges.some(range => visibleDateRanges.has(range)))
       .map(({ value, label }) => ({ value, label }));
     this.syncToolbarRange();
@@ -528,26 +574,33 @@ export class EventSearchComponent extends LoadingAbstractDirective implements On
     if (!value) {
       return null;
     }
+
     if (value instanceof Date) {
       return Number.isFinite(value.getTime()) ? value : null;
     }
+
     if (dayjs.isDayjs(value)) {
-      const dayJsValue = value as Dayjs;
+      const dayJsValue: Dayjs = value;
       const dateValue = dayJsValue.toDate();
+
       return Number.isFinite(dateValue.getTime()) ? dateValue : null;
     }
+
     const dateValue = new Date(value as string | number);
+
     return Number.isFinite(dateValue.getTime()) ? dateValue : null;
   }
 
   private normalizeStartDate(date: Date): Date {
     const normalizedStartDate = new Date(date);
     normalizedStartDate.setHours(0, 0, 0, 0);
+
     return normalizedStartDate;
   }
 
   private normalizeEndDate(date: Date): Date {
     const normalizedEndDate = new Date(date);
+
     const isStartOfDay = normalizedEndDate.getHours() === 0
       && normalizedEndDate.getMinutes() === 0
       && normalizedEndDate.getSeconds() === 0
@@ -556,7 +609,9 @@ export class EventSearchComponent extends LoadingAbstractDirective implements On
     if (this.selectedDateRange !== DateRanges.custom && isStartOfDay) {
       return normalizedEndDate;
     }
+
     normalizedEndDate.setHours(23, 59, 59, 999);
+
     return normalizedEndDate;
   }
 
@@ -574,13 +629,16 @@ export class EventSearchComponent extends LoadingAbstractDirective implements On
         confirmColor: 'warn',
       },
     });
+
     const confirmed = await firstValueFrom(dialogRef.afterClosed().pipe(take(1)));
+
     return confirmed === true;
   }
 
   validateAllFormFields(formGroup: UntypedFormGroup) {
     Object.keys(formGroup.controls).forEach(field => {
       const control = formGroup.get(field);
+
       if (control instanceof UntypedFormControl) {
         control.markAsTouched({ onlySelf: true });
       } else if (control instanceof UntypedFormGroup) {
@@ -593,18 +651,22 @@ export class EventSearchComponent extends LoadingAbstractDirective implements On
 export const startDateToEndDateValidator: ValidatorFn = (control: AbstractControl): ValidationErrors | null => {
   const startDate = control.get('startDate');
   const endDate = control.get('endDate');
+
   if (endDate && startDate && endDate.value < startDate.value) {
     return { 'endDateSmallerThanStartDate': true };
   }
+
   return null;
 };
 
 export const maxDateDistanceValidator: ValidatorFn = (control: AbstractControl): ValidationErrors | null => {
   const startDate = control.get('startDate');
   const endDate = control.get('endDate');
+
   if (endDate && startDate && (endDate.value - startDate.value > new Date(365 * 5 * 24 * 3600 * 1000).getTime())) { // @todo improve this
     return { 'dateRange': true };
   }
+
   return null;
 };
 

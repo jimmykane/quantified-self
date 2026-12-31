@@ -33,8 +33,9 @@ export class WorkoutTargetsEditorComponent {
   readonly kinds = computed(() => {
     const labels = workoutProfileMetricLabels(this.sport());
     const order = workoutProfileMetricOrder(this.sport()).filter(value => value !== (this.speedFirst() ? 'pace' : 'speed'));
+
     return order.filter(value => value !== 'cadence' || this.supportsCadence())
-      .map(value => ({ value: (value === 'pace' ? 'speed' : value) as WorkoutTargetKindV1,
+      .map(value => ({ value: (value === 'pace' ? 'speed' : value),
         label: value === 'pace' || value === 'speed' ? `${labels[value]} / ${labels[value === 'pace' ? 'speed' : 'pace']}` : labels[value] }));
   });
   readonly supportsGarminZone = computed(() => isGarminPowerZoneSportV1(this.sport()));
@@ -43,6 +44,7 @@ export class WorkoutTargetsEditorComponent {
   readonly rows = computed(() => this.targets().map(target => {
     const unit = workoutEditorTargetUnit(target, this.sport(), this.unitSettings());
     const pace = target.kind === 'speed' && target.mode === 'absolute' && target.presentation === 'pace';
+
     return { target, unit, pace, references: WORKOUT_EDITOR_REFERENCE_OPTIONS[target.kind],
       kinds: [...this.kinds(), ...(target.kind === 'cadence' && !this.supportsCadence() ? [{ value: 'cadence' as const, label: 'Cadence' }] : [])]
         .map(option => ({ ...option, disabled: option.value !== target.kind && this.targets().some(other => other.kind === option.value) })),
@@ -57,6 +59,7 @@ export class WorkoutTargetsEditorComponent {
   add(): void {
     if (this.disabled() || !this.canAdd()) return;
     const kind = this.kinds().find(option => !this.targets().some(target => target.kind === option.value))?.value;
+
     if (!kind) return;
     this.haptics.selection();
     this.targetsChange.emit([...this.targets(), this.newTarget(kind)]);
@@ -68,6 +71,7 @@ export class WorkoutTargetsEditorComponent {
   }
   move(index: number, direction: -1 | 1): void {
     const destination = index + direction;
+
     if (this.disabled() || !this.targets()[index] || !this.targets()[destination]) return;
     const targets = [...this.targets()];
     targets.splice(destination, 0, ...targets.splice(index, 1));
@@ -75,8 +79,10 @@ export class WorkoutTargetsEditorComponent {
   }
   select(index: number, field: 'kind' | 'mode' | 'presentation' | 'rangeMode' | 'referenceKind', value: string): void {
     const target = this.targets()[index];
+
     if (this.disabled() || !target || target[field] === value) return;
     let changed: ManualWorkoutEditorTarget;
+
     if (field === 'kind') {
       if (!this.kinds().some(option => option.value === value) || this.targets().some(other => other.kind === value)) return;
       changed = this.newTarget(value as WorkoutTargetKindV1);
@@ -91,6 +97,7 @@ export class WorkoutTargetsEditorComponent {
       changed = { ...target, rangeMode: value, maximum: value === 'single' ? target.minimum : target.maximum };
     } else if (field === 'referenceKind') {
       const option = WORKOUT_EDITOR_REFERENCE_OPTIONS[target.kind].find(option => option.value === value);
+
       if (!option) return;
       changed = { ...target, referenceKind: option.value, referenceValue: null };
     } else return;
@@ -98,20 +105,24 @@ export class WorkoutTargetsEditorComponent {
   }
   averaging(index: number, value: number): void {
     const target = this.targets()[index];
+
     if (this.disabled() || target?.kind !== 'power' || (value !== 0 && !GARMIN_POWER_AVERAGING_SECONDS.some(seconds => seconds === value))
       || (target.garminPowerAveragingSeconds ?? 0) === value) return;
     const changed = { ...target };
+
     if (value === 0) delete changed.garminPowerAveragingSeconds;
     else changed.garminPowerAveragingSeconds = value as 3 | 10 | 30;
     this.haptics.selection(); this.replace(index, changed);
   }
   zone(index: number, value: number): void {
     const target = this.targets()[index];
+
     if (this.disabled() || target?.mode !== 'garmin-zone' || !this.zones.includes(value) || target.minimum === value) return;
     this.haptics.selection(); this.number(index, 'minimum', value);
   }
   number(index: number, field: 'minimum' | 'maximum' | 'referenceValue', value: number | null): void {
     const target = this.targets()[index];
+
     if (this.disabled() || !target || Object.is(target[field], value)) return;
     this.replace(index, { ...target, [field]: value,
       ...(field === 'minimum' && target.rangeMode === 'single' ? { maximum: value } : {}) });

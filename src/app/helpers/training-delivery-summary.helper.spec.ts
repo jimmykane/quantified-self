@@ -8,18 +8,23 @@ const workout = (id: string, changes: Partial<ScheduledWorkoutV1> = {}): Schedul
   schemaVersion: 1, id, planId: 'p', localDate: '2027-01-01', lifecycle: 'planned', title: id, revision: 1,
   createdAtMs: 1, updatedAtMs: 1, structure: { version: 1, sport: ActivityTypes.Running, nodes: [] }, ...changes,
 });
+
 const plan: TrainingPlanV1 = { schemaVersion: 1, id: 'p', name: 'Winter', lifecycle: 'active', startLocalDate: '2026-12-01',
   endLocalDate: '2027-03-01', revision: 1, lastCheckpointRevision: 1, workoutCount: 3, createdAtMs: 1, updatedAtMs: 1 };
+
 const setting: TrainingDeliverySettingsV1 = { schemaVersion: 1, scope: 'plan', scopeId: 'p', provider: 'garmin', revision: 1,
   enabled: true, suppressed: false, timeZone: 'Europe/Helsinki', destinationKey: 'safe-account-fingerprint', connectionEpoch: 0,
   scopeGeneration: 0, associationPlanId: null, approvedDigest: null, updatedAtMs: 1 };
+
 const identity = (id: string, destinationKey = setting.destinationKey, provider = setting.provider) =>
   createHash('sha256').update(JSON.stringify(['owner', provider, destinationKey, id])).digest('hex');
+
 const status = (id: string, changes: Partial<TrainingDeliveryStatusV1> = {}): TrainingDeliveryStatusV1 => ({
   schemaVersion: 1, id: identity(id), workoutId: id, planId: 'p', provider: 'garmin', status: 'delivered',
   hasRemoteCopy: true, differsFromQS: false, timeZone: 'Europe/Helsinki', approvalDigest: null, issues: [],
   lastAcceptedAtMs: 2, lastAttemptAtMs: 2, updatedAtMs: 3, retryCount: 0, nextRetryAtMs: null, ...changes,
 });
+
 const input = () => ({ uid: 'owner', scope: 'plan' as const, id: 'p', workouts: [workout('a'), workout('b'), workout('c')],
   plan, settings: [setting], statuses: [status('a'), status('b')], completions: [], complete: true,
   nowMs: Date.parse('2026-09-18T10:00:00Z') });
@@ -46,34 +51,47 @@ describe('Training delivery service summaries', () => {
   });
   it('uses sent language for Suunto acceptance without changing the machine projection', async () => {
     const suuntoSetting = { ...setting, provider: 'suunto' as const };
+
     const suuntoStatus = (id: string) => status(id, {
       provider: 'suunto', id: identity(id, suuntoSetting.destinationKey, 'suunto'),
     });
+
     const [row] = await buildTrainingDeliverySummaries({ ...input(), settings: [suuntoSetting],
       statuses: [suuntoStatus('a'), suuntoStatus('b')] });
+
     expect(row.label).toBe('2 of 3 workouts sent');
     expect(row.detail).toContain('1 waiting to send');
     expect(row.planFocus?.label).toBe('2 of 3 upcoming workouts sent');
     expect(row.projection).toMatchObject({ provider: 'suunto', syncedWorkouts: 2,
       outcomes: [{ status: 'waiting', count: 1 }, { status: 'delivered', count: 2 }] });
+
     const [single] = await buildTrainingDeliverySummaries({ ...input(), scope: 'workout', id: 'a',
       workouts: [workout('a')], settings: [suuntoSetting], statuses: [suuntoStatus('a')] });
+
     expect(single.label).toBe('Sent to Suunto');
+
     const [removed] = await buildTrainingDeliverySummaries({ ...input(), workouts: [workout('a')],
       settings: [suuntoSetting], statuses: [{ ...suuntoStatus('a'), status: 'removed', hasRemoteCopy: false }] });
+
     expect(removed.detail).toBe('1 no active delivery');
+
     const [completed] = await buildTrainingDeliverySummaries({ ...input(), workouts: [workout('a')],
       settings: [suuntoSetting], statuses: [{ ...suuntoStatus('a'), status: 'completed' }] });
+
     expect(completed.detail).toBe('1 completed workout · sent Guide kept');
+
     const [retained] = await buildTrainingDeliverySummaries({ ...input(), scope: 'workout', id: 'a', workouts: [workout('a')],
       settings: [{ ...suuntoSetting, enabled: false }], statuses: [{ ...suuntoStatus('a'), status: 'stopped', differsFromQS: true }] });
+
     expect(retained.label).toBe('Sending off · copy remains');
     expect(retained.detail).toBe('A previously sent Guide remains; this status does not confirm current app or watch visibility');
     expect(`${retained.label} ${retained.detail}`).not.toContain('sync');
     const [empty] = await buildTrainingDeliverySummaries({ ...input(), workouts: [], settings: [suuntoSetting], statuses: [] });
     expect(empty.label).toBe('Sending enabled · no workouts');
+
     const [history] = await buildTrainingDeliverySummaries({ ...input(), workouts: [workout('a')], settings: [],
       statuses: [suuntoStatus('old')] });
+
     expect(history.label).toBe('Delivery history');
     expect(history.detail).toContain('retained copy from earlier delivery');
   });
@@ -90,11 +108,13 @@ describe('Training delivery service summaries', () => {
     const [row] = await buildTrainingDeliverySummaries({ ...input(), statuses: [
       status('a', { hasRemoteCopy: false, differsFromQS: true }), status('b'),
     ] });
+
     expect(row.label).toBe('1 of 3 workouts synced');
   });
   it('does not double-count earlier accounts or let their success stand in for the new destination', async () => {
     const [row] = await buildTrainingDeliverySummaries({ ...input(), statuses: [status('a'), status('a', { id: identity('a', 'old') }),
       status('b', { id: identity('b', 'old') }), status('removed', { id: identity('removed', 'old') })] });
+
     expect(row.label).toBe('1 of 3 workouts synced'); expect(row.detail).toContain('3 retained copies from earlier sync');
   });
   it('invalidates confirmations after authored edits, settings changes, transfers or a new workout Stop', async () => {
@@ -104,6 +124,7 @@ describe('Training delivery service summaries', () => {
       { ...input(), workouts: [workout('a')], statuses: [status('a', { planId: 'previous' })] },
       { ...input(), workouts: [workout('a')], settings: [setting, { ...setting, scope: 'workout' as const, scopeId: 'a', associationPlanId: 'p', suppressed: true, updatedAtMs: 10 }] },
     ];
+
     for (const data of cases) {
       const [row] = await buildTrainingDeliverySummaries(data);
       expect(row.label).toBe('0 of 1 workout synced'); expect(row.detail).toContain('awaiting latest check');
@@ -113,9 +134,12 @@ describe('Training delivery service summaries', () => {
   });
   it('distinguishes stopped, skipped, inactive, Pro-paused, horizon and removed states', async () => {
     const states = ['stopped', 'paused_pro', 'outside_horizon', 'removed', 'provider_unavailable', 'retrying', 'paused_plan'] as const;
+
     const [row] = await buildTrainingDeliverySummaries({ ...input(), workouts: states.map(id => workout(id)),
       statuses: states.map(id => status(id, { status: id, hasRemoteCopy: id !== 'removed' })) });
+
     expect(row.label).toBe('0 of 7 workouts synced');
+
     for (const phrase of ['removals pending', 'Pro required', 'scheduled for later', 'copy removed', 'sync unavailable', 'retry scheduled']) expect(row.detail).toContain(phrase);
     const [inactive] = await buildTrainingDeliverySummaries({ ...input(), plan: { ...plan, lifecycle: 'paused' } });
     expect(inactive.label).toBe('Plan inactive · 0 of 3 workouts synced');
@@ -133,10 +157,12 @@ describe('Training delivery service summaries', () => {
   });
   it('uses the activity-link provider as provenance while marking every confirmed provider copy completed', async () => {
     const providers = ['garmin', 'suunto'] as const;
+
     const rows = await buildTrainingDeliverySummaries({ ...input(), workouts: [workout('a')],
       settings: providers.map(provider => ({ ...setting, provider })),
       statuses: providers.map(provider => status('a', { provider, id: identity('a', setting.destinationKey, provider), status: 'past' })),
       completions: [{ workoutId: 'a', planId: 'p', provider: 'suunto' }] });
+
     expect(rows.find(row => row.provider === 'suunto')).toMatchObject({ detail: '1 completed · activity linked',
       projection: { syncedWorkouts: 1, outcomes: [{ status: 'completed', count: 1 }] } });
     expect(rows.find(row => row.provider === 'garmin')).toMatchObject({ detail: '1 sent · workout completed',
@@ -144,6 +170,7 @@ describe('Training delivery service summaries', () => {
   });
   it('emphasizes healthy current and upcoming workouts without hiding earlier outcomes', async () => {
     const providers = ['wahoo', 'suunto'] as const;
+
     const workouts = [
       workout('past-completed', { localDate: '2026-09-16' }),
       workout('past', { localDate: '2026-09-17' }),
@@ -151,6 +178,7 @@ describe('Training delivery service summaries', () => {
       workout('next', { localDate: '2026-09-20' }),
       workout('later', { localDate: '2026-09-22' }),
     ];
+
     const rows = await buildTrainingDeliverySummaries({ ...input(), workouts,
       settings: providers.map(provider => ({ ...setting, provider })),
       statuses: providers.flatMap(provider => workouts.map((item, index) => status(item.id, {
@@ -159,6 +187,7 @@ describe('Training delivery service summaries', () => {
         ...(provider === 'wahoo' && index < 2 ? { lastAcceptedAtMs: null } : {}),
       }))),
       completions: [{ workoutId: 'past-completed', planId: 'p', provider: 'suunto' }] });
+
     const wahoo = rows.find(row => row.provider === 'wahoo')!;
     const suunto = rows.find(row => row.provider === 'suunto')!;
     expect(wahoo.projection).toMatchObject({ totalWorkouts: 5, syncedWorkouts: 3 });
@@ -176,16 +205,20 @@ describe('Training delivery service summaries', () => {
     const workouts = [workout('today-complete', { localDate: '2026-09-18' }),
       workout('future-skipped', { localDate: '2026-09-20', lifecycle: 'skipped' }),
       workout('future', { localDate: '2026-09-22' })];
+
     const [row] = await buildTrainingDeliverySummaries({ ...input(), workouts,
       statuses: workouts.map(item => status(item.id, { status: item.id === 'today-complete' ? 'completed' : 'delivered' })),
       completions: [{ workoutId: 'today-complete', planId: 'p', provider: 'garmin' }] });
+
     expect(row.planFocus).toEqual({ totalWorkouts: 1, syncedWorkouts: 1, earlierWorkouts: 0,
       label: 'Upcoming workout synced', detail: '1 completed workout · 1 skipped workout' });
   });
   it('separates workouts outside the service window from the due-soon sync count', async () => {
     const workouts = [workout('due'), workout('later', { localDate: '2027-02-01' })];
+
     const [row] = await buildTrainingDeliverySummaries({ ...input(), workouts,
       statuses: [status('due'), status('later', { status: 'outside_horizon', hasRemoteCopy: false })] });
+
     expect(row.planFocus).toEqual({ totalWorkouts: 1, syncedWorkouts: 1, earlierWorkouts: 0,
       label: 'Next workout synced', detail: '1 scheduled for later' });
   });
@@ -204,8 +237,10 @@ describe('Training delivery service summaries', () => {
   ] as const)('agrees with one or many %s outcomes without changing the machine projection', async (state, singular, plural) => {
     for (const count of [1, 2, 400]) {
       const workouts = Array.from({ length: count }, (_, index) => workout(String(index)));
+
       const [row] = await buildTrainingDeliverySummaries({ ...input(), workouts,
         statuses: workouts.map(item => status(item.id, { status: state, hasRemoteCopy: state !== 'removed' })) });
+
       expect(row.detail).toBe(`${count} ${count === 1 ? singular : plural}`);
       expect(row.projection.outcomes).toEqual([{ status: state, count }]);
     }
@@ -214,9 +249,11 @@ describe('Training delivery service summaries', () => {
     for (const count of [1, 2]) {
       for (const mode of ['skipped', 'inactive', 'off']) {
         const workouts = Array.from({ length: count }, (_, index) => workout(String(index), { lifecycle: mode === 'skipped' ? 'skipped' : 'planned' }));
+
         const [row] = await buildTrainingDeliverySummaries({ ...input(), workouts,
           plan: { ...plan, lifecycle: mode === 'inactive' ? 'paused' : 'active' },
           settings: [{ ...setting, enabled: mode !== 'off' }], statuses: workouts.map(item => status(item.id)) });
+
         expect(row.detail).toContain(`sent ${count === 1 ? 'copy' : 'copies'} kept`);
       }
     }
@@ -240,10 +277,13 @@ describe('Training delivery service summaries', () => {
   it('supports 400 current workouts across four providers without turning record count into workout count', async () => {
     const providers = ['garmin', 'coros', 'wahoo', 'suunto'] as const;
     const workouts = Array.from({ length: 400 }, (_, index) => workout(`w-${index}`));
+
     const rows = await buildTrainingDeliverySummaries({ ...input(), workouts,
       settings: providers.map(provider => ({ ...setting, provider })), statuses: providers.flatMap(provider => workouts.map(workout =>
         status(workout.id, { provider, id: identity(workout.id, setting.destinationKey, provider) }))) });
+
     expect(rows).toHaveLength(4);
+
     for (const row of rows) expect(row.label).toBe(row.provider === 'suunto'
       ? '400 of 400 workouts sent' : '400 of 400 workouts synced');
   });
@@ -258,6 +298,7 @@ describe('Training delivery service summaries', () => {
     for (const protectedStatus of ['past', 'completed'] as const) {
       const [row] = await buildTrainingDeliverySummaries({ ...input(), workouts: [workout('a', { lifecycle: 'skipped' })],
         statuses: [status('a', { status: protectedStatus })] });
+
       expect(row.label).toBe('0 of 1 workout synced'); expect(row.detail).toContain('copy kept');
       expect(row.detail).not.toContain('left unchanged'); expect(row.detail).not.toContain('removal pending');
     }
@@ -265,6 +306,7 @@ describe('Training delivery service summaries', () => {
   it('does not label an unconfirmed earlier artifact as previously synced or an extant copy as removed', async () => {
     const [earlier] = await buildTrainingDeliverySummaries({ ...input(), scope: 'workout', id: 'a', plan: null,
       workouts: [workout('a', { planId: null })], settings: [], statuses: [status('a', { lastAcceptedAtMs: null, status: 'needs_attention' })] });
+
     expect(earlier.label).toBe('Earlier synced copy'); expect(earlier.detail).toContain('needs attention');
     const [removed] = await buildTrainingDeliverySummaries({ ...input(), workouts: [workout('a')], statuses: [status('a', { status: 'removed' })] });
     expect(removed.detail).toContain('removal unconfirmed');

@@ -13,8 +13,10 @@ import { getProviderDisplayName } from '@shared/provider-presentation';
 
 const routes = Object.values({ ...ACTIVITY_SYNC_ROUTES, ...HISTORICAL_MANUAL_ACTIVITY_ROUTES });
 const byDocument = new Map(routes.map(route => ['activitySync_' + route.id, route]));
+
 export function deliveryLabel(row: Record<string, unknown>): string {
   const error = row['lastError'] as { message?: string } | null;
+
   switch (row['status']) {
     case 'success': return row['infoCode'] === 'ALREADY_EXISTS' ? 'Already at destination' : 'Delivered';
     case 'queued': return 'Queued';
@@ -22,8 +24,10 @@ export function deliveryLabel(row: Record<string, unknown>): string {
     case 'retrying':
       for (const provider of Object.values(ServiceNames)) {
         if (error?.message === `Reconnect ${provider} to resume this activity delivery.`) return 'Reconnect in Connections';
+
         if (error?.message === `${provider} disconnect is pending.`) return 'Waiting for disconnect';
       }
+
       return 'Waiting to retry';
     case 'skipped':
       switch (row['skippedReason']) {
@@ -38,6 +42,7 @@ export function deliveryLabel(row: Record<string, unknown>): string {
         case 'unsupported_original_file': return 'File format unsupported';
         default: return 'Skipped';
       }
+
     case 'failed': return 'Needs attention';
     default: return 'Status unavailable';
   }
@@ -62,12 +67,15 @@ export class ActivityDeliveryStatusDialog {
 
   readonly view$ = user(inject(Auth)).pipe(switchMap(account => {
     if (!account || account.uid !== this.data.owner) return of({ state: 'forbidden' } as const);
+
     return this.refresh.pipe(startWith(undefined), switchMap(() => {
       const records = collection(this.db, 'users', account.uid, 'events', this.data.id, 'metaData');
+
       return from(getDocsFromServer(query(records, where(documentId(), 'in', [...byDocument.keys()])))).pipe(
         map(snapshot => ({ state: 'ready', rows: snapshot.docs.map(doc => {
           const route = byDocument.get(doc.id)!;
           const row = doc.data();
+
           return {
             direction: (route.sourceServiceName === 'manualUpload' ? 'File upload' : getProviderDisplayName(route.sourceServiceName))
               + ' → ' + getProviderDisplayName(route.destinationServiceName, 'destination'),

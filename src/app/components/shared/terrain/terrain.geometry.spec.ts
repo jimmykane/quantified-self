@@ -21,8 +21,10 @@ describe('shared terrain geometry', () => {
     expect(progress.length).toBeGreaterThan(20);
     expect(progress[0]).toBe(0);
     expect(progress[progress.length - 1]).toBe(1);
+
     for (let i = 0; i < progress.length; i++) {
       expect(highlight[i * 3 + 1]).toBeCloseTo(2.762, 4);
+
       if (i === 0) continue;
       expect(progress[i]).toBeGreaterThanOrEqual(progress[i - 1]);
       expect(
@@ -32,6 +34,7 @@ describe('shared terrain geometry', () => {
         )
       ).toBeLessThan(0.5);
     }
+
     expect(geometry.span).toBeGreaterThan(0);
     expect(geometry.span).toBeLessThanOrEqual(0.15);
     expect(geometry.startProgress).toBeGreaterThan(0);

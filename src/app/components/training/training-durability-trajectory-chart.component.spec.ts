@@ -13,6 +13,7 @@ import { TrainingDurabilityTrajectoryChartComponent } from './training-durabilit
 
 function trajectory(): TrainingDurabilityTrajectoryViewModel {
   const weekMs = 7 * 24 * 60 * 60 * 1000;
+
   return {
     contextKey: 'running|power|W|-|-',
     contextLabel: 'Running · Power',
@@ -58,6 +59,7 @@ describe('TrainingDurabilityTrajectoryChartComponent', () => {
       dispatchAction: vi.fn(),
       isDisposed: vi.fn(() => false),
     };
+
     const eChartsLoader = {
       attachMobileSeriesTapFeedback: vi.fn(() => () => undefined),
       dispose: vi.fn(),
@@ -66,6 +68,7 @@ describe('TrainingDurabilityTrajectoryChartComponent', () => {
       setOption: vi.fn(),
       subscribeToViewportResize: vi.fn(() => () => undefined),
     };
+
     await TestBed.configureTestingModule({
       imports: [TrainingDurabilityTrajectoryChartComponent],
       providers: [
@@ -104,6 +107,7 @@ describe('TrainingDurabilityTrajectoryChartComponent', () => {
       dispatchAction: vi.fn(),
       isDisposed: vi.fn(() => false),
     };
+
     const eChartsLoader = {
       attachMobileSeriesTapFeedback: vi.fn(() => () => undefined),
       dispose: vi.fn(),
@@ -112,6 +116,7 @@ describe('TrainingDurabilityTrajectoryChartComponent', () => {
       setOption: vi.fn(),
       subscribeToViewportResize: vi.fn(() => () => undefined),
     };
+
     await TestBed.configureTestingModule({
       imports: [TrainingDurabilityTrajectoryChartComponent],
       providers: [
@@ -139,11 +144,14 @@ describe('TrainingDurabilityTrajectoryChartComponent', () => {
       dispatchAction: vi.fn(),
       isDisposed: vi.fn(() => false),
     };
+
     const replacementChart = {
       dispatchAction: vi.fn(),
       isDisposed: vi.fn(() => false),
     };
+
     let resolveFirstInitialization: ((chart: typeof firstChart) => void) | null = null;
+
     const eChartsLoader = {
       attachMobileSeriesTapFeedback: vi.fn(() => () => undefined),
       dispose: vi.fn(),
@@ -156,6 +164,7 @@ describe('TrainingDurabilityTrajectoryChartComponent', () => {
       setOption: vi.fn(),
       subscribeToViewportResize: vi.fn(() => () => undefined),
     };
+
     await TestBed.configureTestingModule({
       imports: [TrainingDurabilityTrajectoryChartComponent],
       providers: [
@@ -300,7 +309,7 @@ describe('TrainingDurabilityTrajectoryChartComponent', () => {
       addEventListener: vi.fn(),
       removeEventListener: vi.fn(),
       dispatchEvent: vi.fn(),
-    }) as unknown as typeof window.matchMedia;
+    });
 
     try {
       const component = createComponent();

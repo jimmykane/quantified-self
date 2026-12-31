@@ -7,6 +7,7 @@ import { AppHapticsService } from '../../services/app.haptics.service';
 import { WorkoutProfileComponent } from '../plans/workout-profile.component';
 
 let nextReviewId = 0;
+
 @Component({
   selector: 'app-assistant-workout-review', standalone: true, imports: [MatButtonModule, WorkoutProfileComponent],
   templateUrl: './assistant-workout-review.component.html', styleUrls: ['./assistant-workout-review.component.scss'],

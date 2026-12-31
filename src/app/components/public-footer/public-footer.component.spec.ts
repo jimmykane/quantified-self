@@ -1,9 +1,11 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { RouterTestingModule } from '@angular/router/testing';
+import { Router } from '@angular/router';
 import { MatButtonModule } from '@angular/material/button';
 import { describe, expect, it, beforeEach, vi } from 'vitest';
 import { AppHapticsService } from '../../services/app.haptics.service';
 import { PublicFooterComponent } from './public-footer.component';
+import { optionalTestElement } from '../../test-support/dom-elements';
 
 describe('PublicFooterComponent', () => {
   let fixture: ComponentFixture<PublicFooterComponent>;
@@ -30,8 +32,19 @@ describe('PublicFooterComponent', () => {
     expect(selection).toHaveBeenCalledTimes(1);
   });
 
+  it('shows the EU privacy statement and links to public data and privacy Help', () => {
+    vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
+    const trust: HTMLElement = fixture.nativeElement.querySelector('.public-footer__brand .public-footer__trust');
+    expect(trust.textContent).toContain('Independently built. EU-hosted activity and health data.');
+    expect(trust.textContent).toContain('We never sell your data.');
+    const link = trust.querySelector<HTMLAnchorElement>('a[href="/help#data-and-privacy"]')!;
+    expect(selection).not.toHaveBeenCalled();
+    link.click();
+    expect(selection).toHaveBeenCalledExactlyOnceWith();
+  });
+
   it('renders product, support, legal, and company information', () => {
-    const footer = fixture.nativeElement.querySelector('.public-footer') as HTMLElement | null;
+    const footer = optionalTestElement(fixture.nativeElement.querySelector('.public-footer'), HTMLElement);
     const text = footer?.textContent ?? '';
 
     expect(footer).toBeTruthy();
@@ -54,7 +67,7 @@ describe('PublicFooterComponent', () => {
     expect(footer?.querySelector('a[href="/privacy"]')).toBeTruthy();
     expect(footer?.querySelector('a[href="/terms"]')).toBeTruthy();
     expect(footer?.querySelector('a[href="/policies"]')).toBeTruthy();
-    const statusLink = footer?.querySelector('a[href="https://status.quantified-self.io"]') as HTMLAnchorElement | null;
+    const statusLink = optionalTestElement(footer?.querySelector('a[href="https://status.quantified-self.io"]'), HTMLAnchorElement);
     expect(statusLink).toBeTruthy();
     expect(statusLink?.textContent).toContain('System status');
     expect(statusLink?.target).toBe('_blank');

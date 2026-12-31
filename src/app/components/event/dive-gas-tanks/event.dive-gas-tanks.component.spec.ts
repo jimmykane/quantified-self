@@ -93,8 +93,10 @@ describe('EventDiveGasTanksComponent', () => {
         })],
       }),
     ]);
+
     const sectionHeader = fixture.debugElement.query(By.directive(EventSectionHeaderStubComponent))
       .componentInstance as EventSectionHeaderStubComponent;
+
     expect(sectionHeader).toMatchObject({ icon: 'scuba_diving', title: 'Gas & Tanks' });
     expect(fixture.nativeElement.textContent).toContain('Tank pressure updates');
   });

@@ -87,7 +87,7 @@ describe('ChartsXYComponent', () => {
     globalThis.requestAnimationFrame = vi.fn((callback: FrameRequestCallback) => {
       callback(0);
       return 1;
-    }) as unknown as typeof requestAnimationFrame;
+    });
     globalThis.cancelAnimationFrame = vi.fn();
 
     mockLoader = {
@@ -132,18 +132,21 @@ describe('ChartsXYComponent', () => {
     if (originalResizeObserver) {
       globalThis.ResizeObserver = originalResizeObserver;
     } else {
-      delete (globalThis as { ResizeObserver?: typeof ResizeObserver }).ResizeObserver;
+      delete (globalThis).ResizeObserver;
     }
+
     if (originalRequestAnimationFrame) {
       globalThis.requestAnimationFrame = originalRequestAnimationFrame;
     } else {
-      delete (globalThis as { requestAnimationFrame?: typeof requestAnimationFrame }).requestAnimationFrame;
+      delete (globalThis).requestAnimationFrame;
     }
+
     if (originalCancelAnimationFrame) {
       globalThis.cancelAnimationFrame = originalCancelAnimationFrame;
     } else {
-      delete (globalThis as { cancelAnimationFrame?: typeof cancelAnimationFrame }).cancelAnimationFrame;
+      delete (globalThis).cancelAnimationFrame;
     }
+
     document.body.classList.remove('dark-theme');
   });
 
@@ -189,9 +192,11 @@ describe('ChartsXYComponent', () => {
     await waitForChartStabilization();
 
     const option = getLastOption();
+
     const trendSeries = option.series.find((seriesEntry: { type?: string; name?: string }) => (
       seriesEntry.type === 'line' && seriesEntry.name === 'Trend'
     ));
+
     expect(trendSeries).toBeDefined();
     expect(trendSeries.lineStyle.type).toBe('dashed');
   });
@@ -288,12 +293,14 @@ describe('ChartsXYComponent', () => {
     await waitForChartStabilization();
 
     const option = getLastOption();
+
     const expectedValue = formatDashboardNumericValue(
       DataPaceAvg.type,
       422.3478623928474,
-      undefined as any,
+      undefined,
       component.userUnitSettings,
     );
+
     expect(option.graphic[0].children[1].style.text).toBe(expectedValue);
     expect(option.yAxis.axisLabel.formatter(422.3478623928474)).toBe(expectedValue);
   });
@@ -313,17 +320,19 @@ describe('ChartsXYComponent', () => {
     await waitForChartStabilization();
 
     const option = getLastOption();
+
     const expectedValue = formatDashboardNumericValue(
       DataDistance.type,
       10000,
-      undefined as any,
+      undefined,
       component.userUnitSettings,
     );
+
     expect(option.graphic[0].children[1].style.text).toBe(expectedValue);
     expect(option.yAxis.axisLabel.formatter(10000)).toBe(formatDashboardAxisNumericValue(
       DataDistance.type,
       10000,
-      undefined as any,
+      undefined,
       component.userUnitSettings,
       option.yAxis.max,
     ));
@@ -375,9 +384,11 @@ describe('ChartsXYComponent', () => {
     await waitForChartStabilization();
 
     const option = getLastOption();
+
     const trendSeries = option.series.find((seriesEntry: { type?: string; name?: string }) => (
       seriesEntry.type === 'line' && seriesEntry.name === 'Trend'
     ));
+
     expect(trendSeries).toBeUndefined();
   });
 
@@ -395,15 +406,18 @@ describe('ChartsXYComponent', () => {
     const option = getLastOption();
     expect(option.xAxis.data).toHaveLength(3);
     expect(option.series[0].data.map((entry: { value: number }) => entry.value)).toEqual([10, 0, 30]);
+
     const trendSeries = option.series.find((seriesEntry: { type?: string; name?: string }) => (
       seriesEntry.type === 'line' && seriesEntry.name === 'Trend'
     ));
+
     expect(trendSeries).toBeDefined();
     expect(trendSeries.data).toHaveLength(3);
   });
 
   it('should enable the mobile axis drag handle for vertical date charts', async () => {
     const originalMatchMedia = window.matchMedia;
+
     const matchMediaSpy = vi.fn().mockImplementation(() => ({
       matches: true,
       media: '',
@@ -414,7 +428,8 @@ describe('ChartsXYComponent', () => {
       removeEventListener: vi.fn(),
       dispatchEvent: vi.fn(),
     }));
-    window.matchMedia = matchMediaSpy as unknown as typeof window.matchMedia;
+
+    window.matchMedia = matchMediaSpy;
 
     try {
       component.chartDataCategoryType = ChartDataCategoryTypes.DateType;
@@ -475,9 +490,11 @@ describe('ChartsXYComponent', () => {
     const option = getLastOption();
     expect(option.xAxis.data).toHaveLength(3);
     expect(option.series[0].data.map((entry: { value: number }) => entry.value)).toEqual([0, 10, 0]);
+
     const trendSeries = option.series.find((seriesEntry: { type?: string; name?: string }) => (
       seriesEntry.type === 'line' && seriesEntry.name === 'Trend'
     ));
+
     expect(trendSeries).toBeUndefined();
   });
 
@@ -486,9 +503,11 @@ describe('ChartsXYComponent', () => {
     await waitForChartStabilization();
 
     const option = getLastOption();
+
     const trendSeries = option.series.find((seriesEntry: { type?: string; name?: string }) => (
       seriesEntry.type === 'line' && seriesEntry.name === 'Trend'
     ));
+
     expect(trendSeries).toBeUndefined();
   });
 
@@ -515,7 +534,8 @@ describe('ChartsXYComponent', () => {
       Number.isNaN(Number(key))
       && typeof (ActivityTypes as any)[key] === 'string'
       && `${(ActivityTypes as any)[key]}`.toLowerCase() !== 'unknown sport'
-    )) as string;
+    ));
+
     const normalizedActivityType = (ActivityTypes as any)[activityTypeAlias] as ActivityTypes;
     component.data = [
       { type: activityTypeAlias, [ChartDataValueTypes.Total]: 10, count: 1 }

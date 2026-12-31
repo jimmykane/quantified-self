@@ -17,17 +17,22 @@ describe('AdminBillingPolicyComponent', () => {
   const close = vi.fn();
   beforeEach(() => {
     vi.clearAllMocks(); service.currentUid.mockReturnValue('admin'); service.read.mockResolvedValue(view); service.save.mockResolvedValue(undefined);
-    service.watchOwner.mockImplementation(callback => { ownerChange = callback; return vi.fn(); });
+    service.watchOwner.mockImplementation(callback => { ownerChange = callback;
+
+      return vi.fn(); });
     dialog.open.mockReturnValue({ afterClosed: () => of(true), close });
     TestBed.configureTestingModule({ imports: [AdminBillingPolicyComponent, NoopAnimationsModule], providers: [provideRouter([]),
       { provide: AdminBillingTrialPolicyService, useValue: service }, { provide: AppHapticsService, useValue: haptics }, { provide: MatDialog, useValue: dialog }] });
   });
+
   async function render() {
     TestBed.overrideProvider(MatDialog, { useValue: dialog });
     const fixture = TestBed.createComponent(AdminBillingPolicyComponent);
     fixture.detectChanges(); await fixture.whenStable(); fixture.detectChanges();
+
     return fixture;
   }
+
   it('renders only the Pro trial choice, preserves initialization silence and guards no-op selections', async () => {
     const fixture = await render(), component = fixture.componentInstance;
     expect(fixture.nativeElement.textContent).not.toContain('Basic free trial');

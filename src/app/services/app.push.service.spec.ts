@@ -14,21 +14,31 @@ import { BrowserCompatibilityService } from './browser.compatibility.service';
 import { APP_STORAGE } from './storage/app.storage.token';
 import { AuthSessionCleanupService } from './auth-session-cleanup.service';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+
 vi.mock('app/firebase/auth', async original => ({ ...await original<typeof import('app/firebase/auth')>(), user: vi.fn() }));
+
 vi.mock('app/firebase/firestore', async original => ({ ...await original<typeof import('app/firebase/firestore')>(),
   doc: vi.fn((_db, path) => ({ path })), getDocFromServer: vi.fn(), setDoc: vi.fn(), updateDoc: vi.fn(), deleteDoc: vi.fn() }));
+
 const logRemoval = vi.hoisted(() => vi.fn());
+
 vi.mock('../helpers/push-removal-log.helper', () => ({ logBrowserPushRemoval: logRemoval }));
+
 const id = '00000000-0000-4000-8000-000000000001';
 const key = 'B' + 'A'.repeat(86);
 const categoryEnabled = signal(true);
 const preferences = { isEnabled: () => categoryEnabled(), initializeMorningCheckIn: vi.fn().mockResolvedValue(undefined) };
 const localKey = 'qs.web-push.installation.v1';
 const invitation = { recordDeviceChoice: vi.fn() };
+
 const registration = { schemaVersion: 1, origin: 'https://quantified-self.io', vapidPublicKey: key, generation: id,
   endpoint: 'https://web.push.apple.com/test', keys: { p256dh: key, auth: 'A'.repeat(22) },
   device: { browser: 'Browser', platform: 'Unknown device' } };
-const tick = async () => { TestBed.tick(); for (let n = 0; n < 30; n++) await Promise.resolve(); };
+
+const tick = async () => { TestBed.tick();
+
+  for (let n = 0; n < 30; n++) await Promise.resolve(); };
+
 let owner: { uid: string; getIdTokenResult: ReturnType<typeof vi.fn> };
 let owner$: BehaviorSubject<typeof owner | null>;
 let auth: { currentUser: typeof owner | null };
@@ -42,6 +52,7 @@ let rotations: Subject<unknown>;
 let workerReady: Subject<unknown>;
 let notifications: { permission: string; requestPermission: ReturnType<typeof vi.fn> };
 let support: { checkPushSupport: ReturnType<typeof vi.fn>; createRandomUUID: ReturnType<typeof vi.fn> };
+
 function setup(platform = 'browser', conventional = false) {
   TestBed.configureTestingModule({ providers: [
     AppPushService, AuthSessionCleanupService,
@@ -53,8 +64,10 @@ function setup(platform = 'browser', conventional = false) {
     { provide: BrowserCompatibilityService, useValue: support }, { provide: PLATFORM_ID, useValue: platform },
     { provide: SwPush, useValue: { isEnabled: conventional, subscription: workerReady, pushSubscriptionChanges: rotations } },
   ] });
+
   return TestBed.inject(AppPushService);
 }
+
 beforeEach(() => {
   vi.clearAllMocks(); categoryEnabled.set(true); storage = window.localStorage; storage.clear();
   owner = { uid: 'owner', getIdTokenResult: vi.fn().mockResolvedValue({ claims: {} }) };
@@ -72,7 +85,9 @@ beforeEach(() => {
   vi.mocked(getDocFromServer).mockResolvedValue({ exists: () => true, data: () => registration } as never);
   vi.mocked(setDoc).mockResolvedValue(undefined); vi.mocked(updateDoc).mockResolvedValue(undefined); vi.mocked(deleteDoc).mockResolvedValue(undefined);
 });
+
 afterEach(() => { TestBed.resetTestingModule(); vi.unstubAllGlobals(); });
+
 describe('device notification lifecycle', () => {
   it('reuses this account’s installation when retrying a failed server check', async () => {
     const retainedId = '00000000-0000-4000-8000-000000000002';
@@ -90,12 +105,16 @@ describe('device notification lifecycle', () => {
     storage.setItem(localKey, JSON.stringify({ uid: 'previous-owner', installationId: id }));
     manager.getSubscription.mockRejectedValue(new Error('Temporary browser failure'));
     const service = setup(); await tick(); expect(service.state()).toBe('unavailable');
+
     const replacement = { ...subscription, endpoint: 'https://web.push.apple.com/new-owner',
       toJSON: vi.fn(() => ({ endpoint: 'https://web.push.apple.com/new-owner', keys: registration.keys })) };
+
     notifications.permission = 'granted'; manager.getSubscription.mockResolvedValue(subscription);
     manager.subscribe.mockImplementation(async () => {
       expect(subscription.unsubscribe).toHaveBeenCalledOnce();
-      manager.getSubscription.mockResolvedValue(replacement); return replacement;
+      manager.getSubscription.mockResolvedValue(replacement);
+
+      return replacement;
     });
     vi.mocked(getDocFromServer).mockResolvedValue({ exists: () => true, data: () => ({ ...registration, endpoint: replacement.endpoint }) } as never);
     await service.enable(); await tick();
@@ -112,7 +131,9 @@ describe('device notification lifecycle', () => {
     manager.getSubscription.mockResolvedValue(previous);
     manager.subscribe.mockImplementation(async () => {
       expect(previous.unsubscribe).toHaveBeenCalledOnce();
-      manager.getSubscription.mockResolvedValue(subscription); return subscription;
+      manager.getSubscription.mockResolvedValue(subscription);
+
+      return subscription;
     });
     await service.enable(); await tick();
     expect(setDoc).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ path: `users/owner/pushSubscriptions/${retainedId}` }), expect.anything());
@@ -144,6 +165,7 @@ describe('device notification lifecycle', () => {
   });
   it.each(['flag', 'key'])('stops offering enable immediately when the site %s changes', async change => {
     const service = setup(); await tick(); expect(service.canEnable()).toBe(true);
+
     if (change === 'flag') config.webPushEnabled.set(false); else config.webPushPublicKey.set('');
     expect(service.canEnable()).toBe(false); await service.enable();
     expect(notifications.requestPermission).not.toHaveBeenCalled();
@@ -175,7 +197,9 @@ describe('device notification lifecycle', () => {
     expect(service.canInvite()).toBe(false); expect(service.unavailableReason()).toContain('not ready');
     expect(notifications.requestPermission).not.toHaveBeenCalled();
     windows.pushManager = manager; manager.getSubscription.mockResolvedValue(subscription);
-    notifications.requestPermission.mockImplementation(() => { notifications.permission = 'granted'; return Promise.resolve('granted'); });
+    notifications.requestPermission.mockImplementation(() => { notifications.permission = 'granted';
+
+      return Promise.resolve('granted'); });
     const enabling = service.enable();
     expect(notifications.requestPermission).toHaveBeenCalledOnce();
     await enabling; await tick();
@@ -290,8 +314,11 @@ describe('device notification lifecycle', () => {
   });
   it.each(['flag', 'key', 'origin', 'browser'])('does not prompt when %s is unavailable', async missing => {
     if (missing === 'flag') config.webPushEnabled.set(false);
+
     if (missing === 'key') config.webPushPublicKey.set('');
+
     if (missing === 'origin') Object.assign(windows.location, { origin: 'https://evil.example' });
+
     if (missing === 'browser') support.checkPushSupport.mockReturnValue(false);
     const service = setup(); await tick(); expect(service.canEnable()).toBe(false); await service.enable(); expect(notifications.requestPermission).not.toHaveBeenCalled();
   });
@@ -303,6 +330,7 @@ describe('device notification lifecycle', () => {
   });
   it('recovers when the conventional worker registers after the initial readiness timeout', async () => {
     vi.useFakeTimers();
+
     try {
       delete windows.pushManager;
       Object.assign(windows.navigator.serviceWorker, { ready: new Promise(() => undefined) });
@@ -348,6 +376,7 @@ describe('device notification lifecycle', () => {
     let finish!: () => void;
     const pending = new Promise<void>(resolve => { finish = resolve; });
     vi.mocked(updateDoc).mockImplementation(() => mode === 'failed' ? Promise.reject(new Error('Write unavailable')) : pending);
+
     try {
       const service = setup(); await tick();
       expect(updateDoc).toHaveBeenCalledWith(expect.anything(), { device, updatedAt: expect.anything() });
@@ -417,8 +446,10 @@ describe('device notification lifecycle', () => {
     let finishOldRead!: (value: typeof subscription) => void;
     manager.getSubscription.mockImplementationOnce(() => new Promise(resolve => { finishOldRead = resolve; }));
     workerReady.next(null); await tick();
+
     const replacement = { ...subscription, endpoint: 'https://web.push.apple.com/replacement',
       toJSON: vi.fn(() => ({ endpoint: 'https://web.push.apple.com/replacement', keys: registration.keys })) };
+
     manager.getSubscription.mockResolvedValue(replacement);
     let finishServerRead!: (value: unknown) => void;
     vi.mocked(getDocFromServer).mockImplementationOnce(() => new Promise(resolve => { finishServerRead = resolve; }));
@@ -434,8 +465,10 @@ describe('device notification lifecycle', () => {
     let finishTest!: (value: unknown) => void;
     functions.call.mockImplementationOnce(() => new Promise(resolve => { finishTest = resolve; }));
     const test = service.sendTest();
+
     const replacement = { ...subscription, endpoint: 'https://web.push.apple.com/replacement', unsubscribe: vi.fn().mockResolvedValue(true),
       toJSON: vi.fn(() => ({ endpoint: 'https://web.push.apple.com/replacement', keys: registration.keys })) };
+
     manager.getSubscription.mockResolvedValue(replacement);
     vi.mocked(getDocFromServer).mockResolvedValue({ exists: () => true,
       data: () => ({ ...registration, endpoint: replacement.endpoint, generation: '00000000-0000-4000-8000-000000000002' }) } as never);
@@ -448,27 +481,36 @@ describe('device notification lifecycle', () => {
     ['lookup', false], ['lookup', true], ['unsubscribe', false], ['unsubscribe', true],
   ])('preserves replacement consent after late cleanup (%s, account change %s)', async (stage, accountChange) => {
     vi.useFakeTimers();
+
     try {
       notifications.permission = 'granted'; manager.getSubscription.mockResolvedValue(subscription);
       storage.setItem(localKey, JSON.stringify({ uid: 'owner', installationId: id }));
       const service = setup(); await tick();
+
       const replacementOwner = accountChange
         ? { uid: 'replacement-owner', getIdTokenResult: vi.fn().mockResolvedValue({ claims: {} }) } : owner;
+
       const replacementId = '00000000-0000-4000-8000-000000000002';
+
       const replacement = { ...subscription, endpoint: 'https://web.push.apple.com/replacement', unsubscribe: vi.fn().mockResolvedValue(true),
         toJSON: vi.fn(() => ({ endpoint: 'https://web.push.apple.com/replacement', keys: registration.keys })) };
+
       let finishCleanup!: () => void;
+
       if (stage === 'lookup') {
         manager.getSubscription.mockImplementationOnce(() => new Promise(resolve => { finishCleanup = () => resolve(replacement); }));
       } else {
         subscription.unsubscribe.mockImplementationOnce(() => new Promise(resolve => { finishCleanup = () => resolve(true); }));
       }
+
       const cleanup = TestBed.inject(AuthSessionCleanupService).run('signed_out'); await tick();
       await vi.advanceTimersByTimeAsync(2000); await cleanup;
       manager.getSubscription.mockResolvedValue(replacement);
       storage.setItem(localKey, JSON.stringify({ uid: replacementOwner.uid, installationId: replacementId }));
       vi.mocked(getDocFromServer).mockResolvedValue({ exists: () => true, data: () => ({ ...registration, endpoint: replacement.endpoint }) } as never);
+
       if (accountChange) { auth.currentUser = replacementOwner; owner$.next(replacementOwner); }
+
       await tick(); expect(service.state()).toBe('enabled');
       finishCleanup(); await tick();
       expect(JSON.parse(storage.getItem(localKey)!)).toEqual({ uid: replacementOwner.uid, installationId: replacementId });
@@ -486,8 +528,10 @@ describe('device notification lifecycle', () => {
     vi.mocked(getDocFromServer).mockResolvedValueOnce({ exists: () => false, data: () => undefined } as never);
     rotations.next({}); await tick(); expect(service.state()).toBe('loading');
     const replacementId = '00000000-0000-4000-8000-000000000002';
+
     const replacement = { ...subscription, endpoint: 'https://web.push.apple.com/replacement', unsubscribe: vi.fn().mockResolvedValue(true),
       toJSON: vi.fn(() => ({ endpoint: 'https://web.push.apple.com/replacement', keys: registration.keys })) };
+
     manager.getSubscription.mockResolvedValue(replacement);
     storage.setItem(localKey, JSON.stringify({ uid: 'owner', installationId: replacementId }));
     vi.mocked(getDocFromServer).mockResolvedValue({ exists: () => true, data: () => ({ ...registration, endpoint: replacement.endpoint }) } as never);
@@ -504,7 +548,9 @@ describe('device notification lifecycle', () => {
   });
   it('unsubscribes if account changes while registration is pending', async () => {
     let finish!: () => void; vi.mocked(setDoc).mockImplementation(() => new Promise(resolve => { finish = resolve; }));
-    const service = setup(); await tick(); const task = service.enable(); for (let n = 0; n < 20; n++) await Promise.resolve();
+    const service = setup(); await tick(); const task = service.enable();
+
+    for (let n = 0; n < 20; n++) await Promise.resolve();
     auth.currentUser = null; owner$.next(null); finish(); await expect(task).rejects.toThrow(); await tick();
     expect(subscription.unsubscribe).toHaveBeenCalled(); expect(storage.getItem(localKey)).toBeNull(); expect(service.canTest()).toBe(false);
   });
@@ -515,6 +561,7 @@ describe('device notification lifecycle', () => {
     await expect(service.sendTest()).rejects.toThrow(); expect(service.message()).toContain('one per minute'); expect(service.message()).not.toContain('private-canary');
     functions.call.mockImplementationOnce(async () => {
       vi.mocked(getDocFromServer).mockResolvedValue({ exists: () => false, data: () => undefined } as never);
+
       return { data: { status: 'subscription_expired' } };
     });
     await service.sendTest(); await tick(); expect(service.state()).toBe('disabled'); expect(subscription.unsubscribe).toHaveBeenCalled();
@@ -593,8 +640,11 @@ describe('one-import notification device consent', () => {
   async function enabled() {
     storage.setItem(localKey, JSON.stringify({ uid: 'owner', installationId: id }));
     notifications.permission = 'granted'; manager.getSubscription.mockResolvedValue(subscription);
-    const service = setup(); await tick(); return service;
+    const service = setup(); await tick();
+
+    return service;
   }
+
   it('returns only the current installation and generation, never endpoint or keys', async () => {
     const service = await enabled();
     expect(service.canNotifyHistory()).toBe(true);
@@ -630,7 +680,7 @@ describe('one-import notification device consent', () => {
   it('rechecks category opt-out after the device lookup', async () => {
     const service = await enabled();
     let resolve!: (value: unknown) => void;
-    vi.mocked(getDocFromServer).mockReturnValueOnce(new Promise(done => { resolve = done; }) as never);
+    vi.mocked(getDocFromServer).mockReturnValueOnce(new Promise(done => { resolve = done; }));
     const pending = service.historyNotificationTarget('owner'); categoryEnabled.set(false);
     resolve({ exists: () => true, data: () => registration });
     await expect(pending).rejects.toThrow('changed');
@@ -638,7 +688,7 @@ describe('one-import notification device consent', () => {
   it('rejects account changes during the authoritative registration lookup', async () => {
     const service = await enabled();
     let resolve: (value: unknown) => void;
-    vi.mocked(getDocFromServer).mockReturnValueOnce(new Promise(done => { resolve = done; }) as never);
+    vi.mocked(getDocFromServer).mockReturnValueOnce(new Promise(done => { resolve = done; }));
     const pending = service.historyNotificationTarget('owner'); auth.currentUser = null;
     resolve!({ exists: () => true, data: () => registration });
     await expect(pending).rejects.toThrow('changed');
