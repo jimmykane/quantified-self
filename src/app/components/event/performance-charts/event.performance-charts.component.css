@@ -40,9 +40,6 @@
 .performance-mobile-chart-picker {
   flex: 1 1 auto;
   min-width: 0;
-  --compact-select-border-color: transparent;
-  --compact-select-font-size: var(--mat-sys-title-medium-size);
-  --compact-select-padding-inline: var(--space-1);
 }
 
 .performance-durability-notice {

@@ -10,7 +10,7 @@ export interface ChartRangeSelectorOption {
 @Component({
   selector: 'app-chart-range-selector',
   templateUrl: './chart-range-selector.component.html',
-  styleUrls: ['./chart-range-selector.component.css'],
+  styleUrls: ['./chart-range-selector.component.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
   standalone: false,
 })

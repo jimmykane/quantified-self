@@ -15,7 +15,7 @@
 }
 
 .efficiency-header.efficiency-header-reserve-actions {
-  padding-right: 132px;
+  padding-right: var(--qs-chart-header-action-reserve, 132px);
 }
 
 .title-row {
@@ -38,7 +38,7 @@
 
 @media (max-width: bp.$bp-max-640) {
   .efficiency-header.efficiency-header-reserve-actions {
-    padding-right: 104px;
+    padding-right: var(--qs-chart-header-action-reserve, 104px);
   }
 }
 

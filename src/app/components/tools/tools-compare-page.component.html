@@ -305,13 +305,13 @@
           </button>
           }
         </mat-form-field>
-        <app-activity-filter-picker class="facet-filter-field" label="Device" allLabel="All devices" searchLabel="Search device"
+        <app-activity-filter-picker class="facet-filter-field" label="Device" allLabel="All devices" searchLabel="Search device" [textButton]="true" triggerIcon="watch"
           [multiple]="false" [options]="comparisonDeviceFilterChoices()" [selectedValues]="[comparisonDeviceFilter()]"
           [disabled]="bulkActionInProgress() || comparisonDeviceFilterOptions().length === 0" (selectionChange)="updateComparisonDeviceFilter($event[0] ?? '')" />
-        <app-activity-filter-picker class="facet-filter-field" label="Activity type" allLabel="All types" searchLabel="Search activity type"
+        <app-activity-filter-picker class="facet-filter-field" label="Activity type" allLabel="All types" searchLabel="Search activity type" [textButton]="true" triggerIcon="directions_run"
           [multiple]="false" [options]="comparisonActivityTypeFilterChoices()" [selectedValues]="[comparisonActivityTypeFilter()]"
           [disabled]="bulkActionInProgress() || comparisonActivityTypeFilterOptions().length === 0" (selectionChange)="updateComparisonActivityTypeFilter($event[0] ?? '')" />
-        <app-activity-filter-picker class="facet-filter-field" label="Tag" allLabel="All tags" searchLabel="Search tag"
+        <app-activity-filter-picker class="facet-filter-field" label="Tag" allLabel="All tags" searchLabel="Search tag" [textButton]="true" triggerIcon="sell"
           [multiple]="false" [options]="comparisonTagFilterChoices()" [selectedValues]="[comparisonTagFilter()]"
           [disabled]="bulkActionInProgress() || comparisonTagFilterOptions().length === 0" (selectionChange)="updateComparisonTagFilter($event[0] ?? '')" />
         <div class="comparison-table-actions">

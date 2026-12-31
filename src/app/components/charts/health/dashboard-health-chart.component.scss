@@ -1,14 +1,22 @@
+@use '../../../../styles/breakpoints' as bp;
+@use '../../../../styles/table-filters' as filters;
+
 :host { display:block; width:100%; height:100%; min-width:0; }
 .health-tile { display:flex; flex-direction:column; height:100%; min-height:0; box-sizing:border-box; padding:var(--space-2) 0; gap:var(--space-2); }
 .health-tile-header { min-height:30px; display:flex; align-items:center; color:var(--mat-sys-on-surface-variant); }
 .health-tile-header,.health-tile-controls,.health-tile-summary,.health-source-empty,.health-preview-source,.health-notice,.health-sleep-attribution { padding-inline:var(--qs-dashboard-chart-content-inset, var(--space-3)); }
-.reserve-actions { padding-inline-end:70px; }
+.reserve-actions { padding-inline-end: calc(var(--qs-filter-hit-size) + var(--space-2)); }
 .health-tile-controls { position:relative; display:flex; align-items:center; justify-content:space-between; gap:var(--space-2); min-width:0; }
 .health-tile-window { font-size:0.65rem; color:var(--mat-sys-on-surface-variant); }
-.health-range-controls { display:flex; align-items:center; flex-shrink:0; }
-.health-range-trigger { --mat-button-text-label-text-color:var(--mat-sys-on-surface); min-width:58px; height:32px; padding:0 var(--space-2); font-size:0.82rem; }
-.health-range-trigger > mat-icon { width:var(--qs-icon-size-md); height:var(--qs-icon-size-md); font-size:var(--qs-icon-size-md); margin:0; }
-.health-range-controls > button[mat-icon-button] { --mdc-icon-button-state-layer-size:32px; padding:var(--space-1); width:32px; height:32px; }
+.health-range-controls {
+  flex-shrink: 0;
+  @include filters.range-shell;
+}
+.health-range-trigger {
+  @include filters.text-button;
+  & { min-width: 58px; border: 0; }
+}
+.health-range-controls > button[mat-icon-button] { @include filters.icon-control; }
 .health-sleep-source { flex:1; min-width:0; }
 .health-source-empty { display:flex; justify-content:flex-end; min-width:0; }
 /* Progress shares the toolbar edge, so idle and loading states reserve no extra row. */
@@ -35,7 +43,7 @@ app-health-metric-series-chart, app-sleep-trend-chart { flex:1; min-height:120px
 .health-evidence-text { flex-basis:100%; }
 .health-example-attribution { font:var(--mat-sys-label-medium); color:var(--mat-sys-on-surface); overflow-wrap:anywhere; }
 .health-thumbnail-empty,.health-sleep-thumbnail { margin:auto; color:var(--mat-sys-on-surface-variant); font-size:12px; }
-@media(max-width:640px) { .health-tile-controls { flex-wrap:wrap; } .health-tile-window { flex:1; min-width:120px; } }
+@media(max-width: bp.$bp-max-640) { .health-tile-controls { flex-wrap:wrap; } .health-tile-window { flex:1; min-width:120px; } }
 
 .health-preview { padding:0; gap:var(--space-2); }
 .health-preview-source { display:flex; flex-direction:column; gap:var(--space-1); font:var(--mat-sys-body-small); color:var(--mat-sys-on-surface-variant); }

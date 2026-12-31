@@ -15,7 +15,7 @@
 }
 
 .power-curve-header.power-curve-header-reserve-actions {
-  padding-right: 132px;
+  padding-right: var(--qs-chart-header-action-reserve, 176px);
 }
 
 .title-row {

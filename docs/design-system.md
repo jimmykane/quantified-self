@@ -234,6 +234,8 @@ Use `panel-surface`, `panel-frame` or `panel-outline` for ordinary custom conten
 
 Full-page Activities, Saved comparisons and Routes tables use the workspace surface, a 40px header and 1px theme-aware row dividers. Saved comparisons and Routes use the shared table presentation and horizontal scroll shell; their rows can expand for multi-line content and route previews. Embedded Activities tables keep their bounded panel presentation.
 
+Filter buttons use `--qs-control-height` for their visible 40px presentation and `--qs-filter-hit-size` for 48px targets at narrow widths or with coarse pointers. `_table-filters.scss` provides the shared text button, date-range shell, icon control and compact search-field styles. Use the date menu for short and custom period selections, searchable activity/facet pickers for larger catalogs, and segmented buttons for persistent view choices. Keep chart controls in their own row when viewport space is narrow.
+
 For CSS typography, use `--qs-font-numeric` for the standard Barlow Condensed stack or `--qs-font-numeric-face` when a component has an explicit fallback. The `--qs-icon-size-{xs,sm,md,lg,xl}` tokens represent 14, 16, 18, 20 and 24px glyph boxes. Use the `size` mixin for equal width, height and font size. Keep accessible button hit areas independent of glyph dimensions.
 
 Use the existing shared components for page headings, compact rows, loading overlays, deferred errors and status content. Component-specific geometry and semantic states stay close to the consuming feature. The global Sass entry point controls theme and stylesheet ordering, with shared modules defining presentation.

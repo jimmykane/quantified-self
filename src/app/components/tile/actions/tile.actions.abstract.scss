@@ -1,3 +1,5 @@
+@use '../../../../styles/table-filters' as filters;
+
 .tile-actions-menu-shell {
   box-sizing: border-box;
   min-width: 0;
@@ -50,36 +52,8 @@
 
 button[mat-icon-button],
 .tile-actions-trigger {
-  flex: 0 0 auto;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
   box-sizing: border-box;
-  width: 24px;
-  min-width: 24px;
-  height: 24px;
-  min-height: 24px;
-  padding: 0;
-  line-height: 1;
   align-self: center;
   border-radius: var(--radius-circle);
-  overflow: hidden;
-  --mdc-icon-button-state-layer-size: 24px;
-  --mat-icon-button-state-layer-size: 24px;
-  --mat-icon-button-touch-target-size: 24px;
-  --mat-icon-button-touch-target-display: none;
-}
-
-button[mat-icon-button] mat-icon,
-.tile-actions-trigger mat-icon {
-  display: block;
-  width: var(--qs-icon-size-md);
-  height: var(--qs-icon-size-md);
-  line-height: var(--qs-icon-size-md);
-  font-size: var(--qs-icon-size-md);
-}
-
-button[mat-icon-button] .mat-mdc-button-touch-target,
-.tile-actions-trigger .mat-mdc-button-touch-target {
-  display: none;
+  @include filters.icon-control;
 }

@@ -36,7 +36,7 @@ app-loading-overlay {
 }
 
 .intensity-header.intensity-header-reserve-actions {
-  padding-right: 132px;
+  padding-right: var(--qs-chart-header-action-reserve, 132px);
 }
 
 .title-row {
@@ -59,7 +59,7 @@ app-loading-overlay {
 
 @media (max-width: bp.$bp-max-640) {
   .intensity-header.intensity-header-reserve-actions {
-    padding-right: 104px;
+    padding-right: var(--qs-chart-header-action-reserve, 104px);
   }
 }
 

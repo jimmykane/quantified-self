@@ -44,7 +44,7 @@
 }
 
 .sleep-header.sleep-header-reserve-actions {
-  padding-right: 180px;
+  padding-right: var(--qs-chart-header-action-reserve, 180px);
 }
 
 .title-row {
@@ -144,6 +144,6 @@
 
 @media (max-width: bp.$bp-max-640) {
   .sleep-header.sleep-header-reserve-actions {
-    padding-right: 132px;
+    padding-right: var(--qs-chart-header-action-reserve, 132px);
   }
 }

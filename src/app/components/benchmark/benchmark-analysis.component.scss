@@ -1,6 +1,7 @@
 @use '../../../styles/breakpoints' as bp;
 
 @use '@angular/material' as mat;
+@use '../../../styles/table-filters' as filters;
 
 :host { display: block; }
 .configuration-summary, .generation-line, .inline-status {
@@ -19,6 +20,7 @@ p { margin: 0; overflow-wrap: anywhere; }
   align-items: center;
   gap: var(--space-3);
 }
+.analysis-controls mat-form-field { @include filters.search-field; }
 .generation-line { padding-block: var(--space-2); }
 .generation-line p { margin-block-start: var(--space-1); }
 .generation-line button { flex: none; }

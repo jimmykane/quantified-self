@@ -1,23 +1,29 @@
 @use 'breakpoints' as *;
 
+mat-button-toggle-group {
+    --mat-button-toggle-height: var(--qs-filter-hit-size);
+    --mat-button-toggle-shape: var(--radius-sm);
+    --mat-button-toggle-divider-color: var(--mat-sys-outline-variant);
+}
+
 /* ==========================================================================
    Global Segmented Button Group
    Standardized styling for sets of toggle buttons (like charts, maps).
    ========================================================================== */
 .qs-segmented-button-group {
-    border: 1px solid var(--mat-sys-outline-variant);
-    border-radius: var(--qs-glass-panel-radius);
+    border: 1px solid var(--mat-sys-outline);
+    border-radius: var(--radius-sm);
     overflow: hidden;
-    height: 32px;
+    min-height: var(--qs-filter-hit-size);
     display: inline-flex;
     align-items: center;
     background: transparent;
 
     @include xsmall {
         height: auto;
-        min-height: 32px;
+        min-height: var(--qs-filter-hit-size);
         flex-wrap: wrap;
-        border-radius: var(--radius-md);
+        border-radius: var(--radius-sm);
     }
 
     mat-button-toggle {
@@ -33,7 +39,7 @@
             border-left: none;
             border-bottom: 1px solid var(--mat-sys-outline-variant);
             flex: 1 1 auto;
-            min-height: 32px;
+            min-height: var(--qs-filter-hit-size);
 
             &:last-child {
                 border-bottom: none;

@@ -301,7 +301,7 @@ describe('EventIntensityZonesComponent', () => {
     fixture.detectChanges();
     const plot = fixture.nativeElement.querySelector('.intensity-zones-plot');
     const reservedHeight = plot.style.minHeight;
-    expect(reservedHeight).toBe('88px');
+    expect(reservedHeight).toBe('60px');
     component.toggleMetric('Heart Rate');
     fixture.detectChanges();
     expect(plot.style.minHeight).toBe(reservedHeight);

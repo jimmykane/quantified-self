@@ -43,6 +43,7 @@
   /* Touch: minimum tap target (Material 48dp). */
   --qs-tap-min: 48px;
   --qs-control-height: 40px;
+  --qs-filter-hit-size: var(--qs-control-height);
   --qs-icon-size-xs: 14px;
   --qs-icon-size-sm: 16px;
   --qs-icon-size-md: 18px;
@@ -63,6 +64,10 @@
   --qs-text-caption: 13px;
   --qs-text-micro: 12px;
   --qs-text-fine: 11px;
+}
+
+@media (max-width: bp.$bp-max-768), (pointer: coarse) {
+  :root { --qs-filter-hit-size: var(--qs-tap-min); }
 }
 
 @media (max-width: bp.$bp-max-640) {

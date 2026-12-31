@@ -1,5 +1,5 @@
 @if (textButton()) {
-  <button mat-button type="button" class="activity-picker-text-trigger" [class.is-active]="selectedValues().length > 0"
+  <button mat-button type="button" class="activity-picker-text-trigger" [class.is-active]="hasActiveSelection()"
     [disabled]="disabled()" aria-haspopup="dialog" [attr.aria-label]="accessibleTriggerLabel()" [attr.aria-expanded]="pickerOpen()"
     [attr.aria-controls]="pickerOpen() ? dialogId : null" [matTooltip]="selectedLabels()" [matTooltipDisabled]="selectedValues().length < 2" (click)="openPicker()">
     <span class="table-filter-button-content">
@@ -9,7 +9,7 @@
     </span>
   </button>
 } @else if (compact()) {
-  <button mat-icon-button type="button" class="activity-picker-compact-trigger" [class.is-active]="selectedValues().length > 0"
+  <button mat-icon-button type="button" class="activity-picker-compact-trigger" [class.is-active]="hasActiveSelection()"
     [disabled]="disabled()" aria-haspopup="dialog" [attr.aria-label]="accessibleTriggerLabel()" [attr.aria-expanded]="pickerOpen()"
     [attr.aria-controls]="pickerOpen() ? dialogId : null" (click)="openPicker()"><mat-icon>filter_list</mat-icon></button>
 } @else {

@@ -368,12 +368,12 @@
         }
         @if (!placementItem()) {
         <div class="library-filters" aria-label="Filter saved workouts">
-          <mat-form-field><mat-label>Search saved workouts</mat-label>
+          <mat-form-field appearance="outline" subscriptSizing="dynamic"><mat-label>Search saved workouts</mat-label>
             <input matInput type="search" maxlength="120" [ngModel]="librarySearch()" (ngModelChange)="librarySearch.set($event)">
           </mat-form-field>
-          <app-activity-filter-picker label="Sport" allLabel="All sports" searchLabel="Search sports" [multiple]="false"
+          <app-activity-filter-picker label="Sport" allLabel="All sports" searchLabel="Search sports" [multiple]="false" [textButton]="true" triggerIcon="directions_run" unfilteredValue="all"
             [options]="librarySportOptions()" [selectedValues]="[librarySport() ?? 'all']" (selectionChange)="selectLibrarySport($event)" />
-          <app-compact-select label="Saved workout status" [options]="libraryStatusOptions" [value]="libraryStatus()"
+          <app-compact-select label="Saved workout status" [hideLabel]="true" [options]="libraryStatusOptions" [value]="libraryStatus()"
             (selectionChange)="setLibraryStatusFilter($event)" />
         </div>
         @if (libraryState().status === 'loading') {

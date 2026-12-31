@@ -4,6 +4,7 @@
 
 @use '../../../styles/breakpoints' as bp;
 @use '../../../styles/table-controls' as tableControls;
+@use '../../../styles/table-filters' as filters;
 @use '@angular/material' as mat;
 
 // Density uses Material's public tokens; phone controls retain their normal touch targets.
@@ -79,6 +80,7 @@
 }
 
 .table-toolbar-main .qs-search-field {
+  @include filters.search-field;
   --mat-form-field-container-height: var(--qs-table-filter-height);
   --mat-form-field-container-text-size: var(--qs-table-filter-text-size);
   --mat-form-field-container-vertical-padding: var(--qs-table-filter-padding);
@@ -111,7 +113,7 @@
 }
 
 .table-toolbar-actions {
-  min-height: var(--qs-table-filter-height);
+  min-height: var(--qs-filter-hit-size);
   flex: 0 0 auto;
   display: flex;
   align-items: center;

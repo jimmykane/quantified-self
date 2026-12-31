@@ -6,7 +6,7 @@
 
 .tile-map-layout {
   display: grid;
-  grid-template-rows: var(--tile-header-controls-height, 48px) minmax(0, 1fr);
+  grid-template-rows: minmax(var(--tile-header-controls-height, 48px), auto) minmax(0, 1fr);
   height: 100%;
   min-width: 0;
   min-height: 0;
@@ -16,6 +16,7 @@
   position: relative;
   z-index: 2;
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   box-sizing: border-box;
@@ -38,7 +39,8 @@
   position: static;
   z-index: auto;
   flex: 0 1 auto;
-  max-width: min(78%, 420px);
+  max-width: 100%;
+  margin-inline-start: auto;
 }
 
 .tile-map-body {
@@ -71,7 +73,4 @@
     padding-inline: var(--space-2);
   }
 
-  .tile-map-layout .tile-header-controls {
-    max-width: min(84%, 360px);
-  }
 }

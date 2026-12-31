@@ -58,8 +58,10 @@
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    width: 36px;
-    height: 36px;
+    width: var(--qs-filter-hit-size);
+    height: var(--qs-filter-hit-size);
+    --mat-icon-button-state-layer-size: var(--qs-filter-hit-size);
+    --mat-icon-button-touch-target-size: var(--qs-filter-hit-size);
     padding: 0;
     transform: translateY(-50%);
     border: 1px solid var(--mat-sys-outline-variant);

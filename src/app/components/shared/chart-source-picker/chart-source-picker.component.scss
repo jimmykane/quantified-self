@@ -1,13 +1,17 @@
 @use '../../../../styles/icon-primitives' as icons;
+@use '../../../../styles/table-filters' as filters;
 
 :host { display:block; min-width:0; max-width:100%; }
 .chart-reading-picker { display:flex; flex-direction:column; gap:var(--space-1); max-width:100%; margin-block:var(--space-1) var(--space-2); }
 .chart-reading-picker > span, .chart-reading-method { color:var(--mat-sys-on-surface-variant); font:var(--mat-sys-body-small); }
-.chart-reading-picker .chart-reading-trigger { min-height:44px; font:var(--mat-sys-body-medium); width:100%; }
+.chart-reading-picker .chart-reading-trigger { font:var(--mat-sys-body-medium); width:100%; }
 .chart-reading-trigger .chart-source-trigger-content { justify-content:space-between; }
 .chart-reading-method { display:block; margin-block:var(--space-1); }
 // Bound the projected label without reaching into Material's internal elements.
-.chart-source-trigger { display:inline-grid; grid-template-columns:minmax(0,1fr); align-items:center; max-width:100%; height:auto; min-height:40px; padding:var(--space-2) var(--space-2); font:var(--mat-sys-label-medium); }
+.chart-source-trigger {
+  @include filters.text-button;
+  & { display: inline-grid; grid-template-columns: minmax(0, 1fr); align-items: center; padding: var(--space-2); font: var(--mat-sys-label-medium); }
+}
 .chart-source-trigger-content { display:flex; align-items:center; justify-content:center; gap:var(--space-1); min-width:0; }
 .chart-source-trigger-content > span, .chart-source-caption { white-space:normal; overflow-wrap:anywhere; text-align:start; }
 .chart-source-trigger-content mat-icon { @include icons.size(var(--qs-icon-size-md)); flex-shrink:0; }

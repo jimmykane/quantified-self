@@ -3,6 +3,7 @@
 @use '../../../styles/typography' as typography;
 
 @use '../../../styles/icon-primitives' as icons;
+@use '../../../styles/table-filters' as filters;
 
 :host {
   display: block;
@@ -206,11 +207,7 @@
 
 .health-window-navigation > .health-window-older,
 .health-window-navigation > .health-window-newer {
-  --mat-icon-button-state-layer-size: 40px;
-  --mat-icon-button-touch-target-size: 40px;
-
-  height: 40px;
-  width: 40px;
+  @include filters.icon-control;
 }
 
 .health-range-save-status {
@@ -235,7 +232,8 @@
 }
 
 .health-range-selector {
-  --mat-button-toggle-height: 36px;
+  --mat-button-toggle-height: var(--qs-filter-hit-size);
+  --mat-button-toggle-shape: var(--radius-sm);
 
   box-sizing: border-box;
   min-width: 0;
@@ -363,17 +361,8 @@
   }
 
   .health-window-navigation {
-    display: flex;
     margin-inline-start: auto;
-  }
-
-  .health-window-navigation > .health-window-older,
-  .health-window-navigation > .health-window-newer {
-    --mat-icon-button-state-layer-size: 44px;
-    --mat-icon-button-touch-target-size: 44px;
-
-    height: 44px;
-    width: 44px;
+    @include filters.range-shell;
   }
 
   .health-range-save-status {
@@ -384,11 +373,8 @@
   .health-range-selector { display: none; }
 
   .health-range-menu-button {
-    --mat-button-text-container-height: 44px;
-
-    display: inline-flex;
-    min-width: 56px;
-    padding-inline: var(--space-1);
+    @include filters.text-button;
+    & { display: inline-flex; min-width: 56px; padding-inline: var(--space-1); border: 0; }
   }
 
   .health-sleep-chart {

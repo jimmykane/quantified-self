@@ -1,5 +1,3 @@
-@use '../../../../styles/icon-primitives' as icons;
-
 @use '../../../../styles/table-filters' as filters;
 
 :host { display: block; min-width: 0; }
@@ -9,9 +7,10 @@
 .activity-picker-field { width: 100%; }
 
 .activity-picker-field--filter {
-  --mat-form-field-container-height: var(--qs-table-filter-height, 46px);
-  --mat-form-field-container-text-size: var(--qs-table-filter-text-size, 0.95rem);
-  --mat-form-field-container-vertical-padding: var(--qs-table-filter-padding, var(--space-3));
+  @include filters.search-field;
+  --mat-form-field-container-height: var(--qs-table-filter-height, var(--qs-control-height));
+  --mat-form-field-container-text-size: var(--qs-table-filter-text-size, var(--qs-text-caption));
+  --mat-form-field-container-vertical-padding: var(--qs-table-filter-padding, var(--space-2));
 }
 
 .activity-picker-field input { cursor: pointer; }
@@ -24,10 +23,6 @@
 .activity-picker-option .activity-picker-option-label { display: block; white-space: normal; overflow-wrap: anywhere; }
 
 .activity-picker-compact-trigger {
-  --mat-icon-button-state-layer-size: 30px;
-  width: 30px;
-  height: 30px;
-  padding: var(--space-2);
+  @include filters.icon-control;
 }
-.activity-picker-compact-trigger mat-icon { @include icons.size(var(--qs-icon-size-md)); }
 .activity-picker-compact-trigger.is-active { color: var(--mat-sys-primary); }

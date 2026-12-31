@@ -1,3 +1,5 @@
+@use '../../../styles/table-filters' as filters;
+
 section{
   position: relative;
   isolation: isolate;
@@ -59,36 +61,13 @@ section > :not(.tile-header-controls) {
 }
 
 .tile-header-controls .tile-local-range-navigation {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-0-5);
   flex: 0 0 auto;
-  min-width: 0;
-  border-radius: var(--radius-md);
-  box-shadow: inset 0 0 0 1px var(--mat-sys-outline-variant);
+  --chart-range-selector-border: 0;
+  @include filters.range-shell;
 }
 
 .tile-local-range-nav-button {
-  width: 30px;
-  min-width: 30px;
-  height: 30px;
-  min-height: 30px;
-  line-height: 30px;
-  padding: 0;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  --mdc-icon-button-state-layer-size: 30px;
-  --mat-icon-button-state-layer-size: 30px;
-  --mat-icon-button-touch-target-size: 30px;
-  --mat-icon-button-touch-target-display: none;
-}
-
-.tile-local-range-nav-button mat-icon {
-  width: var(--qs-icon-size-lg);
-  height: var(--qs-icon-size-lg);
-  line-height: var(--qs-icon-size-lg);
-  font-size: var(--qs-icon-size-lg);
+  @include filters.icon-control;
 }
 
 .actions app-tile-chart-actions,
@@ -99,36 +78,9 @@ section > :not(.tile-header-controls) {
 
 .calendar-route-action,
 .drag-handle-indicator {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
   box-sizing: border-box;
-  width: 24px;
-  min-width: 24px;
-  height: 24px;
-  min-height: 24px;
-  padding: 0;
-  line-height: 1;
   border-radius: var(--radius-circle);
-  overflow: hidden;
-  --mdc-icon-button-state-layer-size: 24px;
-  --mat-icon-button-state-layer-size: 24px;
-  --mat-icon-button-touch-target-size: 24px;
-  --mat-icon-button-touch-target-display: none;
-}
-
-.calendar-route-action mat-icon,
-.drag-handle-indicator mat-icon {
-  display: block;
-  width: var(--qs-icon-size-md);
-  height: var(--qs-icon-size-md);
-  line-height: var(--qs-icon-size-md);
-  font-size: var(--qs-icon-size-md);
-}
-
-.calendar-route-action .mat-mdc-button-touch-target,
-.drag-handle-indicator .mat-mdc-button-touch-target {
-  display: none;
+  @include filters.icon-control;
 }
 
 .drag-handle-indicator {
@@ -139,15 +91,28 @@ section > :not(.tile-header-controls) {
   cursor: grabbing;
 }
 
-@media (max-width: 640px) {
+@media (max-width: 859px) {
+  .tile-has-filter-row {
+    box-sizing: border-box;
+    padding-block-start: var(--tile-header-controls-height);
+    --loading-overlay-top-offset: 0px;
+    --qs-chart-header-action-reserve: 0px;
+  }
+
+  .tile-has-filter-row > .tile-header-controls {
+    top: 0;
+    right: 0;
+    max-width: 100%;
+  }
+
   .tile-has-stacked-mobile-controls {
     --tile-header-controls-height: 48px;
   }
 
   .tile-has-stacked-mobile-controls .tile-header-controls {
-    right: 2px;
-    top: 8px;
-    max-width: calc(100% - 16px);
+    right: 0;
+    top: 0;
+    max-width: 100%;
     flex-wrap: nowrap;
     gap: var(--space-0-5) var(--space-1);
     justify-content: flex-end;
@@ -157,12 +122,7 @@ section > :not(.tile-header-controls) {
     flex: 0 0 auto;
   }
 
-  .tile-has-stacked-mobile-controls .tile-local-range-selector {
-    --chart-range-selector-mobile-min-width: 52px;
-    --chart-range-selector-mobile-horizontal-padding: var(--space-2);
-  }
-
   .tile-has-stacked-mobile-controls app-power-curve-chart {
-    --power-curve-mobile-header-reserve-right: 214px;
+    --power-curve-mobile-header-reserve-right: var(--qs-chart-header-action-reserve, 176px);
   }
 }

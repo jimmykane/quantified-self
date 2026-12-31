@@ -81,9 +81,9 @@
         </button>
         }
       </mat-form-field>
-      <app-compact-select class="facet-filter-field" label="Source" [options]="routeFileTypeFilterChoices()"
+      <app-compact-select class="facet-filter-field" label="Source" [hideLabel]="true" [options]="routeFileTypeFilterChoices()"
           [value]="routeFileTypeFilter()" [disabled]="routeFileTypeFilterOptions().length === 0" (selectionChange)="updateRouteFileTypeFilter($event ?? '')" />
-      <app-activity-filter-picker class="facet-filter-field" label="Activity type" allLabel="All types" searchLabel="Search activity type"
+      <app-activity-filter-picker class="facet-filter-field" label="Activity type" allLabel="All types" searchLabel="Search activity type" [textButton]="true" triggerIcon="directions_run"
           [multiple]="false" [options]="routeActivityTypeFilterChoices()" [selectedValues]="[routeActivityTypeFilter()]"
           [disabled]="routeActivityTypeFilterOptions().length === 0" (selectionChange)="updateRouteActivityTypeFilter($event[0] ?? '')" />
       <div class="comparison-table-actions">

@@ -14,7 +14,7 @@ import type { DashboardTileEventNavigationDirection } from '../../../helpers/das
 @Component({
   selector: 'app-tile-map',
   templateUrl: './tile.map.component.html',
-  styleUrls: ['../tile.abstract.css', './tile.map.component.css'],
+  styleUrls: ['../tile.abstract.scss', './tile.map.component.css'],
   changeDetection: ChangeDetectionStrategy.OnPush,
   standalone: false
 })

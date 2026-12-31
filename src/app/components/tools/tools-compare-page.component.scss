@@ -1051,8 +1051,7 @@ mat-paginator {
     white-space: normal;
   }
 
-  .upload-composer,
-  .comparison-table-controls {
+  .upload-composer {
     grid-template-columns: minmax(0, 1fr);
   }
 

@@ -21,7 +21,8 @@ import { DASHBOARD_TILE_SECTION_DEFINITIONS, DashboardTileLaneKey, getDashboardT
 import { DashboardPreviewInput, buildDashboardThumbnailPreview, dashboardPreviewSourceLabel } from '../../../helpers/dashboard-chart-preview.helper';
 import { DashboardChartLibraryState } from './dashboard-chart-library-state.service';
 import { DashboardChartPreviewService } from '../../../services/dashboard-chart-preview.service';
-@Component({ selector: 'app-dashboard-chart-library', standalone: false, templateUrl: './dashboard-chart-library.component.html', styleUrls: ['./dashboard-chart-library.component.css'], providers: [DashboardChartPreviewService] })
+@Component({ selector: 'app-dashboard-chart-library', standalone: false, templateUrl: './dashboard-chart-library.component.html', styleUrls: ['./dashboard-chart-library.component.scss'], providers: [DashboardChartPreviewService] })
+
 export class DashboardChartLibraryComponent {
   private readonly todayEditor = inject(DashboardTodayEditorService);
   private handingOffToday = false;

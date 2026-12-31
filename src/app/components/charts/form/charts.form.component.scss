@@ -30,7 +30,7 @@
 }
 
 .form-chart-header-reserve-actions .form-status-row {
-  padding-right: 132px;
+  padding-right: var(--qs-chart-header-action-reserve, 132px);
 }
 
 .form-status-title-row {
@@ -124,7 +124,7 @@
   }
 
   .form-chart-header-reserve-actions .form-status-row {
-    padding-right: 100px;
+    padding-right: var(--qs-chart-header-action-reserve, 100px);
   }
 
   .form-stats-row {

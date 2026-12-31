@@ -85,6 +85,7 @@ export class EventSearchComponent extends LoadingAbstractDirective implements On
   public dateRanges = DateRanges;
   public currentYear = new Date().getFullYear();
   public toolbarDateRangeOptions: DateRangeShortcutOption[] = [];
+  public compactDateRangeOptions: { value: DateRanges; label: string }[] = [];
   public toolbarSportOptions: ActivityFilterPickerOption[] = [];
   public toolbarSportShortcuts: ActivityFilterPickerShortcut[] = [];
   public toolbarSelectedSports: string[] = [];
@@ -226,6 +227,31 @@ export class EventSearchComponent extends LoadingAbstractDirective implements On
     return this.selectDateRange(nextRange);
   }
 
+  async onCompactDateRangeChange(value: DateRanges): Promise<void> {
+    if (this.isLoading || value === DateRanges.custom || value === this.selectedDateRange) return;
+    await this.selectDateRange(value);
+  }
+
+  async applyCompactCustomRange(): Promise<void> {
+    if (this.isLoading || this.searchFormGroup.invalid) return;
+    this.hapticsService?.selection();
+    this.selectedDateRange = DateRanges.custom;
+    await this.search();
+  }
+
+  cancelCompactCustomRange(): void {
+    const { startDate, endDate } = this.resolveCurrentRangeDates();
+    this.searchFormGroup.patchValue({ startDate, endDate }, { emitEvent: false });
+  }
+
+  async clearCompactCustomRange(): Promise<void> {
+    const fallback = this.dateRangesToShow.includes(DateRanges.lastThirtyDays)
+      ? DateRanges.lastThirtyDays
+      : this.dateRangesToShow.find(range => range !== DateRanges.custom);
+
+    if (fallback !== undefined) await this.onCompactDateRangeChange(fallback);
+  }
+
   private async selectDateRange(nextRange: DateRanges) {
     if (nextRange === undefined || nextRange === null) {
       return;
@@ -292,8 +318,9 @@ export class EventSearchComponent extends LoadingAbstractDirective implements On
     const next = normalizeActivityTypeSelection(values);
     if (isSameActivityTypeSelection(next, normalizeActivityTypeSelection(this.selectedActivityTypes || []))) return;
     this.hapticsService?.selection();
-    await this.onActivityTypesChange(next);
+    const search = this.onActivityTypesChange(next);
     this.syncToolbarSports();
+    await search;
   }
 
   async onToolbarDateRangeChange(value: ActivityDateRangePreset | DateRanges, source?: MatSelect): Promise<void> {
@@ -455,6 +482,21 @@ export class EventSearchComponent extends LoadingAbstractDirective implements On
 
   private syncToolbarDateRangeOptions(): void {
     const visibleDateRanges = new Set(this.dateRangesToShow ?? []);
+
+    const compactOptions = [
+      { value: DateRanges.thisWeek, label: 'This week' },
+      { value: DateRanges.lastWeek, label: 'Last week' },
+      { value: DateRanges.lastSevenDays, label: '7 days' },
+      { value: DateRanges.thisMonth, label: 'This month' },
+      { value: DateRanges.lastMonth, label: 'Last month' },
+      { value: DateRanges.lastThirtyDays, label: '30 days' },
+      { value: DateRanges.thisYear, label: 'This year' },
+      { value: DateRanges.lastYear, label: 'Last year' },
+      { value: DateRanges.custom, label: 'Custom dates' },
+      { value: DateRanges.all, label: 'All dates' },
+    ];
+
+    this.compactDateRangeOptions = compactOptions.filter(option => visibleDateRanges.has(option.value));
 
     const options: (DateRangeShortcutOption & { ranges: DateRanges[] })[] = [
       { value: 'month', label: '30 days', ranges: [DateRanges.lastThirtyDays] },

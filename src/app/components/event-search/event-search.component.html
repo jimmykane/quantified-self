@@ -20,6 +20,26 @@
           [label]="mergedEventsToggleLabel" [hint]="mergedEventsToggleDisabled ? mergedEventsToggleHint : ''" (checkedChange)="onMergedEventsChange($event)"></app-merged-activities-toggle>
       }
     </div>
+  } @else if (compact) {
+    <div class="toolbar-controls">
+      @if (showDatePicker) {
+        <app-table-date-filter [options]="compactDateRangeOptions" [value]="selectedDateRange" [customValue]="dateRanges.custom" [allValue]="dateRanges.all"
+          [rangeForm]="searchFormGroup" startControlName="startDate" endControlName="endDate"
+          [startDate]="startDateControl.value" [endDate]="endDateControl.value" [disabled]="isLoading"
+          invalidRangeMessage="Choose valid dates, up to 5 years, with the end on or after the start."
+          (selectionChange)="onCompactDateRangeChange($event)" (applied)="applyCompactCustomRange()"
+          (cancelled)="cancelCompactCustomRange()" (cleared)="clearCompactCustomRange()" />
+      }
+      @if (showActivityTypePicker) {
+        <app-activity-filter-picker label="Sports" allLabel="All sports" searchLabel="Search sports" [textButton]="true" triggerIcon="directions_run"
+          [options]="toolbarSportOptions" [selectedValues]="toolbarSelectedSports" [shortcuts]="toolbarSportShortcuts" [disabled]="isLoading"
+          (selectionChange)="onToolbarSportsChange($event)" />
+      }
+      @if (showMergedEventsToggle) {
+        <app-merged-activities-toggle [checked]="includeMergedEvents" [disabled]="isLoading || mergedEventsToggleDisabled"
+          [label]="mergedEventsToggleLabel" [hint]="mergedEventsToggleDisabled ? mergedEventsToggleHint : ''" (checkedChange)="onMergedEventsChange($event)" />
+      }
+    </div>
   } @else {
     <form [formGroup]="searchFormGroup" autocomplete="off">
       <app-loading-overlay class="search-overlay" [isLoading]="isLoading" [showSkeleton]="false" height="auto">

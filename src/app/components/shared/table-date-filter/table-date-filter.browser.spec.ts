@@ -73,5 +73,29 @@ it('keeps date selector and Next period boundary taps separate above 768px', asy
       assert.equal(await evaluate(`document.querySelector('${dateButton}').getAttribute('aria-expanded')`), 'false');
       console.log(`${version} verified ${coarse ? 'touch' : 'mouse'} date-range and Next divider taps at 1024px`);
     }
+
+    for (const width of [320, 390]) {
+      await send('Emulation.setDeviceMetricsOverride', { width, height: 768, mobile: true, deviceScaleFactor: 1 });
+      await send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 1 });
+      await send('Page.navigate', { url });
+      await waitFor(() => evaluate('!!document.querySelector(".tile-event-filters .activity-picker-compact-trigger")'), 'chart and table filter groups');
+
+      const layout = await evaluate(`(() => {
+        const table = document.querySelector('.table-date-filter-control');
+        const chart = document.querySelector('.tile-event-filters');
+        const touches = [...chart.querySelectorAll('button')].map(button => {
+          const target = button.querySelector('.mat-mdc-button-touch-target');
+          return Math.max(button.getBoundingClientRect().height, target?.getBoundingClientRect().height ?? 0);
+        });
+        return { table: getComputedStyle(table, '::before').borderTopWidth, chart: getComputedStyle(chart, '::before').borderTopWidth,
+          tableRadius: getComputedStyle(table, '::before').borderTopLeftRadius, chartRadius: getComputedStyle(chart, '::before').borderTopLeftRadius,
+          touches, width: chart.getBoundingClientRect().width, viewport: innerWidth };
+      })()`);
+
+      assert.deepEqual([layout.table, layout.chart], ['1px', '1px']);
+      assert.deepEqual([layout.tableRadius, layout.chartRadius], ['8px', '8px']);
+      assert.ok(layout.touches.every(height => height >= 48), 'Every chart filter has a full touch target');
+      assert.ok(layout.width <= layout.viewport, 'Chart filters fit on a narrow phone');
+    }
   });
 }, 90_000);

@@ -1,11 +1,12 @@
 @use 'breakpoints' as bp;
 @use '@angular/material' as mat;
+@use 'table-filters' as filters;
 
 @mixin comparisonTableControlsLayout($includeDeviceColorsButton: false) {
   .comparison-table-controls {
     display: flex;
     flex-wrap: wrap;
-    gap: var(--space-3) var(--space-4);
+    gap: var(--space-2);
     align-items: center;
     justify-content: space-between;
   }
@@ -20,11 +21,14 @@
   }
 
   .filter-field {
-    width: min(100%, 28rem);
+    flex: 1 1 240px;
+    min-width: 0;
+    @include filters.search-field;
   }
 
   .facet-filter-field {
-    width: min(100%, 13rem);
+    min-width: 0;
+    max-width: 100%;
   }
 
   .result-summary {
@@ -34,13 +38,13 @@
 
   @include bp.max-768 {
     .comparison-table-controls {
-      display: grid;
-      align-items: stretch;
-      grid-template-columns: minmax(0, 1fr);
+      justify-content: flex-start;
     }
 
-    .filter-field,
-    .facet-filter-field,
+    .filter-field {
+      flex-basis: 100%;
+    }
+
     .comparison-table-actions,
     .result-summary {
       width: 100%;

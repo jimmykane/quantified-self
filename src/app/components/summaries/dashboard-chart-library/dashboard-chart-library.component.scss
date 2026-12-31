@@ -1,3 +1,6 @@
+@use '../../../../styles/breakpoints' as bp;
+@use '../../../../styles/table-filters' as filters;
+
 :host { display: block; min-width: 0; }
 .chart-library { display: flex; flex-direction: column; height: 100%; min-height: 0; overflow: hidden; color: var(--mat-sys-on-surface); }
 .chart-library-heading { flex: 0 0 auto; padding: var(--space-3) var(--space-6); border-bottom: 1px solid var(--mat-sys-outline-variant); }
@@ -8,7 +11,7 @@ h3 { font: var(--mat-sys-title-medium); margin-block: var(--space-2); }
 .chart-library-browser, .chart-library-detail { min-width: 0; min-height: 0; }
 .chart-library-browser { display: flex; flex-direction: column; overflow: hidden; border-inline-end: 1px solid var(--mat-sys-outline-variant); padding-inline-end: var(--space-4); }
 .chart-library-detail { overflow: auto; }
-.chart-library-browser > mat-form-field { width: 100%; margin-block: var(--space-2) var(--space-3); }
+.chart-library-browser > mat-form-field { width: 100%; margin-block: var(--space-2) var(--space-3); @include filters.search-field; }
 /* Intrinsic width keeps Material's chip row from wrapping as selection/fonts settle.
    The app-owned scroll rail preserves chip touch/focus space without styling Material internals. */
 .chart-library-filters { flex: 0 0 auto; min-width: 0; overflow-x: auto; padding-block: var(--space-1); scrollbar-width: none; }
@@ -44,7 +47,7 @@ h3 { font: var(--mat-sys-title-medium); margin-block: var(--space-2); }
 .chart-library-properties, .chart-library-preview { min-width: 0; }
 .chart-library-editor-layout > section { min-height: 0; overflow: auto; }
 .chart-library-properties h3, .chart-library-editor-layout .chart-library-preview h3 { margin-block: 0 var(--space-4); }
-@media (max-width: 959.98px) {
+@media (max-width: bp.$bp-small-max) {
   /* A desktop dialog can stay open while the viewport becomes mobile-sized. Sheets already supply this inset. */
   .chart-library-dialog { padding-inline: var(--space-4); box-sizing: border-box; }
   .chart-library-heading, .chart-library-layout, .chart-library-save { padding-inline: 0; }
@@ -70,13 +73,13 @@ h3 { font: var(--mat-sys-title-medium); margin-block: var(--space-2); }
 
 .chart-library-health-thumbnail { width:88px; height:42px; display:block; }
 .chart-library-health-preview { --qs-dashboard-chart-content-inset:var(--space-2); display:block; height:clamp(360px, 48vh, 430px); min-height:360px; }
-@media(max-width:640px) { .chart-library-health-preview { height:420px; } }
+@media(max-width: bp.$bp-max-640) { .chart-library-health-preview { height:420px; } }
 
 .pin-preview { grid-template-columns:minmax(0,1fr); }
 .pin-preview .chart-library-preview-heading .chart-library-back { display:inline-flex; }
 .pin-preview .chart-library-preview-heading { justify-content:flex-start; }
 
-@media(min-width:960px) { .health-library .chart-library-layout:not(.pin-preview) { grid-template-columns:minmax(320px, 380px) minmax(0, 1fr); } }
+@media(min-width: bp.$bp-medium-min) { .health-library .chart-library-layout:not(.pin-preview) { grid-template-columns:minmax(320px, 380px) minmax(0, 1fr); } }
 .health-library .chart-library-list button { min-height:72px; }
 .health-library .chart-library-list [matListItemTitle] { white-space:normal; line-height:1.3; }
 .health-library .chart-library-row-meta { margin-inline:var(--space-2) var(--space-1); gap:var(--space-1); }

@@ -1,6 +1,5 @@
 @use '../../../styles/icon-primitives' as icons;
-
-@use '@angular/material' as mat;
+@use '../../../styles/table-filters' as filters;
 
 :host { display: block; min-width: 0; }
 .benchmark-rr { --event-section-header-padding: var(--space-1) 0; border-top: 1px solid var(--mat-sys-outline-variant); color: var(--mat-sys-on-surface); font: var(--mat-sys-body-small); }
@@ -8,8 +7,8 @@
 .rr-note, .rr-secondary { color: var(--mat-sys-on-surface-variant); font: var(--mat-sys-body-small); }
 .rr-note { margin: var(--space-2) 0; }
 .rr-disclosure, .rr-summary-toggle { min-height: 44px; }
-.rr-summary-toolbar, .rr-chart-toolbar { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-2) var(--space-4); padding: var(--space-2) 0; @include mat.form-field-density(-3); @include mat.checkbox-density(-3); }
-.rr-summary-toolbar mat-form-field, .rr-chart-toolbar mat-form-field { width: 200px; max-width: 100%; }
+.rr-summary-toolbar, .rr-chart-toolbar { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-2); padding: var(--space-2) 0; }
+.rr-summary-toolbar mat-form-field, .rr-chart-toolbar mat-form-field { width: 200px; max-width: 100%; @include filters.search-field; }
 .rr-source-legends { display: grid; gap: var(--space-2); max-width: 100%; overflow-x: auto; margin: var(--space-1) 0 var(--space-3); }
 .rr-source-legends:focus-visible { outline: 2px solid var(--mat-sys-primary); outline-offset: -2px; }
 .rr-source-legend { display: flex; align-items: baseline; gap: var(--space-3); width: max-content; min-width: 100%; }
@@ -57,8 +56,8 @@
   .rr-dfa-chart { height: 220px; }
 }
 
-.rr-view-toggle { min-height: 44px; height: auto; @include mat.button-toggle-overrides((height: 44px)); }
-.rr-view-toggle mat-button-toggle { min-height: 44px; }
+.rr-view-toggle { min-height: var(--qs-filter-hit-size); height: auto; }
+.rr-view-toggle mat-button-toggle { min-height: var(--qs-filter-hit-size); }
 .rr-device-symbol { width: var(--qs-icon-size-xs); height: var(--qs-icon-size-xs); font-size: var(--qs-icon-size-xs); flex: 0 0 auto; }
 .rr-poincare-chart { width: 100%; max-width: 816px; height: auto; aspect-ratio: 1; margin-inline: auto; }
 .rr-poincare-actions, .rr-poincare-sources { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-2) var(--space-4); }
