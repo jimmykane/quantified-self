@@ -12,6 +12,7 @@ import { AppAuthService } from '../../authentication/app.auth.service';
 import { AppAnalyticsService } from '../../services/app.analytics.service';
 import { AppHapticsService } from '../../services/app.haptics.service';
 import { QUANTIFIED_SELF_OPERATOR } from '../../shared/company-contact';
+import { QUANTIFIED_SELF_SOURCE_URL } from '../../shared/open-source-license';
 import { getNumberFormatter } from '../../helpers/number-format.helper';
 import { CompactRowComponent } from '../shared/compact-row/compact-row.component';
 import { PublicFeaturePreviewComponent } from '../public-seo/public-feature-preview.component';
@@ -77,6 +78,7 @@ export class HomeComponent implements OnInit {
   private currentFeatureFragment = '';
   private readonly featureScroll = afterEveryRender(() => this.flushFeatureScroll());
   readonly brandName = QUANTIFIED_SELF_OPERATOR.brandName;
+  readonly sourceCodeUrl = QUANTIFIED_SELF_SOURCE_URL;
   readonly features = HOME_FEATURES;
   readonly featuredPress = FEATURED_PRESS_PUBLICATIONS;
   readonly additionalPress = HOME_ADDITIONAL_PRESS_PUBLICATIONS;
@@ -124,6 +126,8 @@ export class HomeComponent implements OnInit {
       answer: 'With Pro, send compatible planned workouts to Garmin, Suunto, COROS, or Wahoo. Check the Training Plans overview for workout compatibility and watch sync details.' },
     { id: 'exports', question: 'Can I export my original activity files?',
       answer: 'Yes. Download your original activity files for a backup, a change of service, or analysis elsewhere.' },
+    { id: 'privacy', question: 'Where is my data stored?',
+      answer: 'Your activity and health data is stored encrypted in the European Union. Our activity database is in Frankfurt, Germany. We never sell your data. Connected services and AI features may process data you choose to share under their own privacy policies.' },
   ];
 
   constructor() {

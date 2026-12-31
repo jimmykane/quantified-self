@@ -6,6 +6,13 @@
       </h2>
       <p>Your activities, training, and health data in one place.</p>
       <a mat-stroked-button routerLink="/pricing">Explore membership</a>
+      <div class="public-footer__trust">
+        <img src="assets/icons/eu-flag.svg" width="24" height="16" alt="" />
+        <p>
+          Independently built. EU-hosted activity and health data. We never sell your data.
+          <a routerLink="/help" fragment="data-and-privacy" (click)="onLinkClick()">Privacy &amp; data</a>
+        </p>
+      </div>
     </section>
 
     <nav class="public-footer__column" aria-labelledby="footer-product-title">
@@ -19,7 +26,7 @@
         <li><a routerLink="/features/activity-map">Activity map</a></li>
         <li><a routerLink="/features/supported-activities">Supported activity types</a></li>
         <li><a routerLink="/features/mcp-server">MCP server</a></li>
-        <li><a href="https://developers.quantified-self.io/" (click)="onDevelopersClick()">Developers</a></li>
+        <li><a href="https://developers.quantified-self.io/" (click)="onLinkClick()">Developers</a></li>
         <li><a routerLink="/integrations">Integrations</a></li>
         <li><a routerLink="/integrations/wahoo">Wahoo integration</a></li>
         <li><a routerLink="/tools">Workout data tools</a></li>
