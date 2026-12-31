@@ -33,8 +33,8 @@ describe('PublicFooterComponent', () => {
 
   it('shows the EU privacy statement and links to public data and privacy Help', () => {
     vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
-    const trust: HTMLElement = fixture.nativeElement.querySelector('.public-footer__trust');
-    expect(trust.textContent).toContain('EU-hosted data. Independently built.');
+    const trust: HTMLElement = fixture.nativeElement.querySelector('.public-footer__brand .public-footer__trust');
+    expect(trust.textContent).toContain('Independently built. EU-hosted activity and health data.');
     expect(trust.textContent).toContain('We never sell your data.');
     const link = trust.querySelector<HTMLAnchorElement>('a[href="/help#data-and-privacy"]')!;
     expect(selection).not.toHaveBeenCalled();

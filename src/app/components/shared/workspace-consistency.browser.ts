@@ -1,7 +1,6 @@
 import { provideHttpClient } from '@angular/common/http';
 import { ApplicationRef, Component, DoBootstrap, NgModule, inject, signal } from '@angular/core';
 import { BrowserModule, platformBrowser } from '@angular/platform-browser';
-import { provideRouter } from '@angular/router';
 import { MAT_ICON_DEFAULT_OPTIONS } from '@angular/material/icon';
 import { MatDialog } from '@angular/material/dialog';
 import { ActivityTypes, DataJumpEvent, DateRanges, DaysOfTheWeek, EventImporterJSON, FileType, Privacy, ServiceNames } from '@sports-alliance/sports-lib';
@@ -114,7 +113,6 @@ class WorkspaceConsistencyBrowserFixture {
   declarations: [WorkspaceConsistencyBrowserFixture, EventDiveGasTanksComponent, EventCardJumpsComponent],
   providers: [
     provideHttpClient(),
-    provideRouter([]),
     { provide: MAT_ICON_DEFAULT_OPTIONS, useValue: { fontSet: 'material-symbols-rounded' } },
     { provide: AppHapticsService, useValue: { selection: () => undefined, error: () => undefined } },
     { provide: AppEventService, useValue: {} },

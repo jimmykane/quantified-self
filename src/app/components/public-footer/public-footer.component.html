@@ -1,14 +1,4 @@
 <footer class="public-footer" aria-label="Quantified Self site footer">
-  <div class="public-footer__trust">
-    <div class="public-footer__trust-content">
-      <img src="assets/icons/eu-flag.svg" width="48" height="32" alt="" />
-      <div class="public-footer__trust-copy">
-        <p><strong>EU-hosted data. Independently built.</strong></p>
-        <p>We never sell your data. Your activity and health data is stored in the EU.</p>
-      </div>
-      <a mat-button routerLink="/help" fragment="data-and-privacy" (click)="onLinkClick()">Privacy &amp; data</a>
-    </div>
-  </div>
   <div class="public-footer__content">
     <section class="public-footer__brand" aria-labelledby="footer-brand-title">
       <h2 class="public-footer__wordmark">
@@ -16,6 +6,13 @@
       </h2>
       <p>Your activities, training, and health data in one place.</p>
       <a mat-stroked-button routerLink="/pricing">Explore membership</a>
+      <div class="public-footer__trust">
+        <img src="assets/icons/eu-flag.svg" width="24" height="16" alt="" />
+        <p>
+          Independently built. EU-hosted activity and health data. We never sell your data.
+          <a routerLink="/help" fragment="data-and-privacy" (click)="onLinkClick()">Privacy &amp; data</a>
+        </p>
+      </div>
     </section>
 
     <nav class="public-footer__column" aria-labelledby="footer-product-title">

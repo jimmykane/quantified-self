@@ -3,8 +3,6 @@ import { ChangeDetectionStrategy, Component, computed, input, output } from '@an
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { MatChipsModule } from '@angular/material/chips';
-import { RouterLink } from '@angular/router';
-import { AppChartSharedModule } from '../../../modules/app-chart-shared.module';
 import type { ServiceNames } from '@sports-alliance/sports-lib';
 import { getProviderDisplayName } from '@shared/provider-presentation';
 import type { HistoryImportProgressItem } from '../../../helpers/history-import-progress.helper';
@@ -77,7 +75,7 @@ function importStep(item?: HistoryImportProgressItem) {
 
 @Component({
   selector: 'app-connections-directory',
-  imports: [DatePipe, MatButtonModule, MatIconModule, MatChipsModule, PageHeaderComponent, ServiceSourceIconComponent, RouterLink, AppChartSharedModule],
+  imports: [DatePipe, MatButtonModule, MatIconModule, MatChipsModule, PageHeaderComponent, ServiceSourceIconComponent],
   templateUrl: './connections-directory.component.html',
   styleUrl: './connections-directory.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
