@@ -221,7 +221,7 @@ export class EventCardChartActionsComponent {
     this.analyticsService.logEvent('event_chart_settings_change', { property: 'useDistinctComparisonLinePatterns' });
   }
 
-  onColorIntensityZoneLinesChange(change: MatSlideToggleChange): void {
+  onColorIntensityZoneLinesChange(change: Pick<MatSlideToggleChange, 'checked'> & { source: Pick<MatSlideToggleChange['source'], 'checked'> }): void {
     change.source.checked = this.colorIntensityZoneLines;
 
     if (!this.user || !this.showIntensityZoneColorsToggle || !this.canChangeZoneColors

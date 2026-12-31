@@ -675,7 +675,7 @@ export class EventCardLapsComponent extends DataTableAbstractDirective implement
 
   public async onLapColumnSelectionChange(
     sportFamily: AppEventLapSportFamily,
-    event: MatSelectionListChange,
+    event: { options: readonly Pick<MatSelectionListChange['options'][number], 'value' | 'selected'>[] },
   ): Promise<void> {
     if (!this.canCustomize || this.savingLapColumnSportFamilies().has(sportFamily)) {
       return;

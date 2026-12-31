@@ -588,7 +588,7 @@ describe('EventTableComponent', () => {
         component.presentation = 'tag-library';
         component.ngOnChanges({ presentation: new SimpleChange('dashboard', 'tag-library', false) });
         await component.selectedColumnsChange(['Distance', 'Ascent', 'Activity Types']);
-        await component.pageChanges({ pageSize: 10 } as any);
+        await component.pageChanges({ pageSize: 10 });
         component.sort.sortChange.next({ active: 'Name', direction: 'asc' });
         expect(component.selectedColumns).toEqual(['Distance', 'Ascent']);
         expect(component.displayedColumns).toContain('Name');
@@ -742,10 +742,10 @@ describe('EventTableComponent', () => {
         expect(mockHapticsService.selection).not.toHaveBeenCalled();
         component.sort.sortChange.next({ active: 'Distance', direction: 'asc' });
         component.sort.sortChange.next({ active: 'Distance', direction: 'asc' });
-        await component.pageChanges({ pageIndex: 1, pageSize } as any);
-        await component.pageChanges({ pageIndex: 1, pageSize } as any);
+        await component.pageChanges({ pageIndex: 1, pageSize });
+        await component.pageChanges({ pageIndex: 1, pageSize });
         expect(mockHapticsService.selection).toHaveBeenCalledTimes(2);
-        component.paginator.firstPage = () => { void component.pageChanges({ pageIndex: 0, pageSize } as any); };
+        component.paginator.firstPage = () => { void component.pageChanges({ pageIndex: 0, pageSize }); };
 
         component.ngOnChanges({ filterContext: new SimpleChange('endurance', 'recovery', false) });
         expect(mockHapticsService.selection).toHaveBeenCalledTimes(2);
@@ -789,19 +789,19 @@ describe('EventTableComponent', () => {
     it.each(['tag-library'] as const)('gives %s page feedback after a silent filtered-page clamp', async presentation => {
         const pageSize = presentation === 'tag-library' ? 5 : 25;
         component.presentation = presentation;
-        await component.pageChanges({ pageIndex: 1, previousPageIndex: 0, pageSize } as any);
+        await component.pageChanges({ pageIndex: 1, previousPageIndex: 0, pageSize });
         mockHapticsService.selection.mockClear();
         // Material can clamp pageIndex without emitting a page event after filtering.
         component.paginator.pageIndex = 0;
-        await component.pageChanges({ pageIndex: 1, previousPageIndex: 0, pageSize } as any);
+        await component.pageChanges({ pageIndex: 1, previousPageIndex: 0, pageSize });
         expect(mockHapticsService.selection).toHaveBeenCalledOnce();
     });
 
     it.each(['tag-library'] as const)('gives one %s tag-filter haptic when resetting the paginator', async presentation => {
         component.presentation = presentation;
         const pageSize = presentation === 'tag-library' ? 5 : 25;
-        await component.pageChanges({ pageIndex: 1, pageSize } as any);
-        component.paginator.firstPage = () => { void component.pageChanges({ pageIndex: 0, previousPageIndex: 1, pageSize } as any); };
+        await component.pageChanges({ pageIndex: 1, pageSize });
+        component.paginator.firstPage = () => { void component.pageChanges({ pageIndex: 0, previousPageIndex: 1, pageSize }); };
 
         mockHapticsService.selection.mockClear();
         component.updateTagFilters(['untagged']);
@@ -879,7 +879,7 @@ describe('EventTableComponent', () => {
         expect(fixture.nativeElement.querySelector('app-event-table-actions')).toBeNull();
         expect(component.showRowActions).toBe(true);
 
-        await component.pageChanges({ pageSize: 50 } as any);
+        await component.pageChanges({ pageSize: 50 });
         await component.selectedColumnsChange(['Name', 'Start Date']);
         component.sort.sortChange.next({ active: 'Start Date', direction: 'asc' });
 
@@ -1212,7 +1212,7 @@ describe('EventTableComponent', () => {
     it('should not persist page size when page event does not change size', async () => {
         component.user.settings.dashboardSettings.tableSettings.eventsPerPage = 25;
 
-        await component.pageChanges({ pageSize: 25 } as any);
+        await component.pageChanges({ pageSize: 25 });
 
         expect(mockUserService.updateUserProperties).not.toHaveBeenCalled();
     });
@@ -1220,7 +1220,7 @@ describe('EventTableComponent', () => {
     it('should persist page size without writing unrelated user settings', async () => {
         component.user.settings.dashboardSettings.tableSettings.eventsPerPage = 25;
 
-        await component.pageChanges({ pageSize: 50 } as any);
+        await component.pageChanges({ pageSize: 50 });
 
         expectDashboardSettingsWrite({ tableSettings: { eventsPerPage: 50 } });
     });

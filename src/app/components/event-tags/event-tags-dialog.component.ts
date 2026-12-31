@@ -77,13 +77,13 @@ export class EventTagsDialogComponent implements OnInit {
     });
   }
 
-  addTagFromInput(event: MatChipInputEvent): void {
+  addTagFromInput(event: { value: MatChipInputEvent['value']; chipInput?: Pick<NonNullable<MatChipInputEvent['chipInput']>, 'clear'> | null }): void {
     this.addTag(event.value || this.tagInput());
     event.chipInput?.clear();
     this.tagInput.set('');
   }
 
-  selectSuggestion(event: MatAutocompleteSelectedEvent): void {
+  selectSuggestion(event: { option: Pick<MatAutocompleteSelectedEvent['option'], 'value'> }): void {
     this.addTag(event.option.value);
     this.clearInputElement();
   }

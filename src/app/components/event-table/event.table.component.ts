@@ -1419,7 +1419,7 @@ export class EventTableComponent extends DataTableAbstractDirective implements O
     });
   }
 
-  async pageChanges(pageEvent: PageEvent) {
+  async pageChanges(pageEvent: Pick<PageEvent, 'pageSize'> & Partial<PageEvent>) {
     if (this.isLibraryPresentation) {
       const pageIndex = pageEvent.pageIndex ?? this.paginator?.pageIndex ?? 0;
       const previousPageIndex = pageEvent.previousPageIndex ?? this.libraryPageIndex;

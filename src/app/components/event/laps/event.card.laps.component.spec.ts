@@ -6,7 +6,6 @@ import { MatMenuModule } from '@angular/material/menu';
 import { MatDialogModule } from '@angular/material/dialog';
 import { MatButtonToggleModule } from '@angular/material/button-toggle';
 import { MatTableModule } from '@angular/material/table';
-import { MatSelectionListChange } from '@angular/material/list';
 import {
     ActivityInterface,
     ActivityTypes,
@@ -89,10 +88,10 @@ function createRenderableLap(type: LapTypes): LapInterface {
 function createLapColumnSelectionChange(
     metricTypes: string[],
     selected = true,
-): MatSelectionListChange {
+) {
     return {
         options: metricTypes.map((value) => ({ value, selected })),
-    } as unknown as MatSelectionListChange;
+    };
 }
 
 function createRestActivity(durations: number[], heartRates: (number | undefined)[] = [], withLengths = false): ActivityInterface {
