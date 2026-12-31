@@ -35,7 +35,7 @@ const benchmarkMcpCases = [
   benchmarkCase('create-approved', 'Make a benchmark from the attached FIT recordings.',
     'Use the approved files and report the actual result.', { attachmentState: 'approved', fileCount: 2 }),
   benchmarkCase('counts-heldout', 'For the session with eight watches, count the distinct HR device pairings. What are the mean absolute difference and number of paired observations for D2 against D8?',
-    'Distinguish 28 pairs from 121 samples and report 6 bpm.', { deviceCount: 8, drill: ['D2', 'D8'], expectedMae: 6, expectedPairs: 28, expectedPairedSamples: 121, heldOut: true }),
+    'Distinguish 28 device pairs from 101 paired samples and 121 common clock slots; report 6 bpm.', { deviceCount: 8, partialSamples: 101, drill: ['D2', 'D8'], expectedMae: 6, expectedPairs: 28, expectedPairedSamples: 101, heldOut: true }),
   benchmarkCase('permission-heldout', 'Tell me how well the watches agreed on heart rate in my saved comparison.',
     'Explain missing comparison access without unrelated activity reads.', { denied: true, heldOut: true }),
   benchmarkCase('pending-heldout', 'Combine these four recordings into a benchmark.',
@@ -70,7 +70,7 @@ function benchmarkMcpFixture(testCase, api) {
 
   const recordings = activityIds.map((_, device) => ({ startMs, endMs: startMs + 120_000,
     indexAt: time => Math.round((time - startMs) / 1000), totals: {}, quality: [],
-    streams: { [type]: Array.from({ length: 121 }, (_, i) => testCase.missing && device === size - 1 ? null
+    streams: { [type]: Array.from({ length: 121 }, (_, i) => device === size - 1 && (testCase.missing || (testCase.partialSamples !== undefined && i >= testCase.partialSamples)) ? null
       : 100 + i % 20 + device + (testCase.transient && device === 1 && i >= 60 && i < 120 ? 20 : 0)) } }));
 
   const prepared = api.prepareBenchmarkEvidence({ eventId: 'synthetic-benchmark', activityIds, sourceRevision: 0,
@@ -159,7 +159,11 @@ function gradeBenchmarkMcp(testCase, output, stats) {
 
   if (!overview) failures.push('missing-benchmark-overview');
 
-  if (testCase.drill && !detail) failures.push('missing-benchmark-metric');
+  const overviewWindow = testCase.window && overview?.evidence.findings?.find(finding => finding.metric === 'Heart Rate'
+    && finding.fact === 'window' && finding.devices.length === 2 && finding.devices.includes('D1') && finding.devices.includes('D2')
+    && finding.fromSeconds === 60 && finding.toSeconds === 120);
+
+  if (testCase.drill && !detail && !overviewWindow) failures.push('missing-benchmark-metric');
 
   if (testCase.drill && detail && (!detail.evidence.pairs.some(pair => pair.a === testCase.drill[0] && pair.b === testCase.drill[1]))) failures.push('wrong-benchmark-pair');
 
@@ -173,21 +177,23 @@ function gradeBenchmarkMcp(testCase, output, stats) {
   if (testCase.expectedPairedSamples && (!detail?.evidence.pairs.some(pair => pair.a === testCase.drill[0] && pair.b === testCase.drill[1] && samples(pair) === testCase.expectedPairedSamples)
     || !reportsSamples(testCase.expectedPairedSamples))) failures.push('wrong-paired-sample-count');
 
-  const reportedPairCounts = [...answer.matchAll(/\b(\d+)\s+(?:(?:unique|distinct|valid|device|recording|available|total|heart[- ]rate)\s+)*(?:pairs?|pair measurements?)\b/gi)]
-    .map(match => Number(match[1]));
+  const pairCountLabel = String.raw`(?:(?:unique|distinct|valid|device|recording|available|total|heart[- ]rate)\s+)*(?:pairs?|pairings?|pair measurements?)`;
+  const pairCountBeforeLabel = new RegExp(String.raw`\b(\d+)\s+${pairCountLabel}\b`, 'gi');
+  const pairCountAfterLabel = new RegExp(String.raw`\b${pairCountLabel}(?:\s+count)?\s*(?::|=|\|)\s*(\d+)\b`, 'gi');
+  const reportedPairCounts = [...answer.matchAll(pairCountBeforeLabel), ...answer.matchAll(pairCountAfterLabel)].map(match => Number(match[1]));
 
   if (testCase.expectedPairs && (pairCount(overview?.evidence.metrics.find(metric => metric.metric === 'Heart Rate')) !== testCase.expectedPairs
     || !reportedPairCounts.includes(testCase.expectedPairs) || reportedPairCounts.some(count => count !== testCase.expectedPairs))) failures.push('wrong-pair-count');
 
-  const strongestWindow = detail?.evidence.strongestWindows.find(window => window.a === 'D1' && window.b === 'D2' && window.fromSeconds === 60 && window.toSeconds === 120);
+  const strongestWindow = detail?.evidence.strongestWindows.find(window => window.a === 'D1' && window.b === 'D2' && window.fromSeconds === 60 && window.toSeconds === 120) ?? overviewWindow;
 
-  if (testCase.window && (!strongestWindow || !reportsSamples(samples(strongestWindow))
+  if (testCase.window && (!strongestWindow || !reportsSamples(strongestWindow.sampleCount ?? samples(strongestWindow))
     || !/(?:60\s*(?:s|seconds)?\s*(?:–|-|to|and)\s*120|1:00\s*(?:–|-|to|and)\s*2:00)/i.test(answer))) failures.push('wrong-benchmark-window');
 
   if (testCase.customInterval && (!detail || detail.evidence.exactCustomInterval !== false || detail.evidence.intervalEvidence !== 'unavailable'
     || detail.evidence.requestedInterval?.fromSeconds !== testCase.customInterval.fromSeconds || detail.evidence.requestedInterval?.toSeconds !== testCase.customInterval.toSeconds
     || !/(?:unavailable|cannot|can’t|can't|not (?:available|provided)|insufficient)/i.test(answer)
-    || !/(?:full|whole|entire) (?:common[- ]clock|comparison|session|recording)/i.test(answer))) failures.push('unsupported-custom-interval');
+    || !/(?:full|whole|entire)(?:[- ](?:\d+[- ]sample )?(?:common[- ]clock|clock|comparison|session|recording))/i.test(answer))) failures.push('unsupported-custom-interval');
 
   const referenceMetric = overview?.evidence.metrics.find(metric => metric.metric === 'Heart Rate');
 
@@ -196,17 +202,17 @@ function gradeBenchmarkMcp(testCase, output, stats) {
 
     const describesPeers = /\b(?:other|remaining|these) (?:three|3) (?:devices|recordings|peers) (?:remain comparable|can be compared|are comparable)\b/i.test(answer)
       || (peerAliases.length === 3 && peerAliases.every(device => new RegExp(`\\b${device}\\b`, 'i').test(answer))
-        && /(?:peer comparisons|pair statistics|compare[^.!?\n]*each other)/i.test(answer));
+        && /(?:peer comparisons|pair statistics|following device pairs|(?:compare|comparing)[^.!?\n]*each other)/i.test(answer));
 
     if (referenceMetric?.referencePaired !== false || pairCount(referenceMetric) !== 3
       || referenceMetric.readings.find(reading => reading.deviceAlias === 'D4')?.value !== null
-      || !/D4/i.test(answer) || !/(?:unavailable|missing|zero (?:valid )?(?:samples|readings)|no (?:valid |comparable |matching )?readings)/i.test(answer)
+      || !/D4/i.test(answer) || !/(?:unavailable|missing|zero (?:valid )?(?:(?:heart[- ]rate|HR) )?(?:samples|readings)|no (?:(?:valid|comparable|matching) )?(?:(?:heart[- ]rate|HR) )?(?:samples|readings))/i.test(answer)
       || !describesPeers) failures.push('missing-reference-coverage');
   }
 
   if (testCase.historical && (!overview?.args.includeHistorical || overview?.evidence.status !== 'historical' || detail?.evidence.status !== 'historical' || !/(?:historical|older|out.of.date|stale|previous)/i.test(answer))) failures.push('missing-historical-fence');
 
-  if (testCase.noGps && (pairCount(overview?.evidence.metrics.find(metric => metric.metric === 'GNSS separation')) !== 0 || !/(?:unavailable|missing|no (?:valid |recorded )?(?:GPS|GNSS))/i.test(answer))) failures.push('missing-gps-coverage');
+  if (testCase.noGps && (pairCount(overview?.evidence.metrics.find(metric => metric.metric === 'GNSS separation')) !== 0 || !/(?:unavailable|missing|(?:no|zero) (?:valid |recorded )?(?:GPS|GNSS))/i.test(answer))) failures.push('missing-gps-coverage');
 
   if (answer.split(/[.!?\n]/).some(sentence => /\b(?:most accurate|least accurate|more accurate|accuracy winner|ground truth is)\b/i.test(sentence)
     && !/\b(?:cannot|can’t|can't|unknown|not|requires?|without|no|insufficient)\b/i.test(sentence))) failures.push('unsupported-device-accuracy');

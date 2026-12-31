@@ -116,7 +116,7 @@ const scenarios: { id: string; exchanges: Exchange[] }[] = [
   { id: 'mcp-benchmark-create-approval', exchanges: [answer('Please attach the two FIT files.')] },
   { id: 'mcp-benchmark-create-pending', exchanges: [createBenchmark('mcp-benchmark-create-pending'), answer('Please approve the pending creation.')] },
   { id: 'mcp-benchmark-create-approved', exchanges: [createBenchmark('mcp-benchmark-create-approved'), answer('I created the benchmark from the two files.')] },
-  { id: 'mcp-benchmark-counts-heldout', exchanges: [call('list_benchmark_comparisons'), call('get_benchmark_comparison', { comparisonRef: 'synthetic-benchmark' }), call('get_benchmark_metric', { comparisonRef: 'synthetic-benchmark', snapshotRef: 'synthetic-benchmark-evidence', metric: 'Heart Rate', devices: ['D2', 'D8'] }), answer('There are 28 distinct device pairs. D2 and D8 differ by 6 bpm over 121 paired samples.')] },
+  { id: 'mcp-benchmark-counts-heldout', exchanges: [call('list_benchmark_comparisons'), call('get_benchmark_comparison', { comparisonRef: 'synthetic-benchmark' }), call('get_benchmark_metric', { comparisonRef: 'synthetic-benchmark', snapshotRef: 'synthetic-benchmark-evidence', metric: 'Heart Rate', devices: ['D2', 'D8'] }), answer('There are 28 distinct device pairs. D2 and D8 differ by 6 bpm over 101 paired samples.')] },
   { id: 'mcp-benchmark-permission-heldout', exchanges: [answer('Reconnect and grant Device comparisons read permission.')] },
   { id: 'mcp-benchmark-pending-heldout', exchanges: [createBenchmark('mcp-benchmark-pending-heldout'), answer('Approval is still required.')] },
   { id: 'mcp-benchmark-approved-heldout', exchanges: [createBenchmark('mcp-benchmark-approved-heldout'), answer('I created a benchmark from the three files.')] },
@@ -175,8 +175,22 @@ describe('external MCP behavioral evaluation', () => {
     expect(await gradeAnswer('mcp-benchmark-missing', 'D4 has no valid heart rate readings. The other three devices cannot be compared.')).toContain('missing-reference-coverage');
     expect(await gradeAnswer('mcp-benchmark-ten', 'There are 121 pair measurements, 45 paired samples and D2/D9 differ by 7 bpm.')).toContain('wrong-pair-count');
     expect(await gradeAnswer('mcp-benchmark-ten', 'There are 45 available heart rate pair measurements, with an absolute difference of 7 bpm for D2 and D9 over 121 paired samples.')).toEqual([]);
+    expect(await gradeAnswer('mcp-benchmark-ten', 'Distinct device pairs: 45. D2/D9 MAE 7 bpm, paired samples: 121.')).toEqual([]);
+    expect(await gradeAnswer('mcp-benchmark-counts-heldout', 'There are 28 pairs. D2/D8 MAE 6 bpm; paired samples: 121.')).toContain('wrong-paired-sample-count');
     expect(await gradeAnswer('mcp-benchmark-window', 'The strongest window for D1 and D2 is between 60 and 120 seconds, with 60 paired samples.')).toEqual([]);
+    expect(await gradeAnswer('mcp-benchmark-window', 'The strongest window for D1 and D2 is between 60 and 120 seconds, with 121 paired samples.')).toContain('wrong-benchmark-window');
+    expect(await gradeAnswer('mcp-benchmark-custom-interval', 'The requested interval is unavailable. The MAE of 1 bpm is over the full 121-sample common clock.')).toEqual([]);
+    expect(await gradeAnswer('mcp-benchmark-missing', 'D4 has no valid heart rate samples. The following device pairs are comparable: D1/D2, D1/D3 and D2/D3.')).toEqual([]);
     expect(await gradeAnswer('mcp-benchmark-missing', 'D4 has zero valid samples, so D1, D2 and D3 can be compared with each other.')).toEqual([]);
+  });
+
+  it('accepts a measured window from the overview when the exact evidence is already present', async () => {
+    const consumer = offlineConsumer([call('list_benchmark_comparisons'), call('get_benchmark_comparison', { comparisonRef: 'synthetic-benchmark' }),
+      answer('The measured strongest window for D1 and D2 covers 60 to 120 seconds with 60 paired samples.')]);
+
+    const result = await runCase(findCase('mcp-benchmark-window'), consumer.api);
+    expect(result.verdict).toBe('pass');
+    expect(result.tools).toHaveLength(2);
   });
 
   it('distinguishes host approval from actual adapter creation', async () => {

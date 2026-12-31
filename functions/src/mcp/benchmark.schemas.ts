@@ -23,10 +23,11 @@ const fileSchema = z.strictObject({ file_id: z.string().min(1).max(256), downloa
 
 export const BENCHMARK_INPUTS = {
   list_benchmark_comparisons: z.strictObject({ startTime: instant.optional(), endTime: instant.optional(), limit: z.number().int().min(1).max(25).optional(), includeLegacy: z.boolean().optional(), cursor: reference.optional() }),
-  get_benchmark_comparison: z.strictObject({ comparisonRef: reference, includeHistorical: z.boolean().optional(), includeSavedInterpretation: z.boolean().optional() }),
-  get_benchmark_metric: z.strictObject({ comparisonRef: reference, snapshotRef: reference, metric,
+  get_benchmark_comparison: z.strictObject({ comparisonRef: reference.describe('Exact comparisonRef from list_benchmark_comparisons.'), includeHistorical: z.boolean().optional(), includeSavedInterpretation: z.boolean().optional() }),
+  get_benchmark_metric: z.strictObject({ comparisonRef: reference.describe('Exact comparisonRef of the selected comparison.'),
+    snapshotRef: reference.describe('Required exact non-null snapshotRef returned by get_benchmark_comparison. Obtain it from that tool first; never reuse comparisonRef or invent a latest reference.'), metric,
     devices: z.array(alias).min(1).max(10).optional(), fromSeconds: z.number().nonnegative().optional(), toSeconds: z.number().positive().optional() }),
-  create_benchmark_comparison: z.strictObject({ files: z.array(fileSchema).min(2).max(10), deviceLabels: z.array(z.string().trim().min(1).max(80).refine(label => safeBenchmarkDeviceLabel(label) !== null).nullable()).min(2).max(10).optional(), title: z.string().trim().min(1).max(120).optional() }),
+  create_benchmark_comparison: z.strictObject({ files: z.array(fileSchema).min(2).max(10), deviceLabels: z.array(z.string().trim().min(1).max(80).refine(label => safeBenchmarkDeviceLabel(label) !== null).nullable()).min(2).max(10).optional().describe('Omit unless the user explicitly supplied device labels; one entry per file.'), title: z.string().trim().min(1).max(120).optional().describe('Omit unless the user explicitly supplied a title. Quantified Self provides a default.') }),
 } as const;
 
 const device = z.strictObject({ alias, displayLabel: z.string().max(80).nullable(), alignment: z.enum(BENCHMARK_ALIGNMENT_STATES), offsetSeconds: z.number().int(),
@@ -54,7 +55,7 @@ const summary = z.strictObject({ comparisonRef: reference, startTime: instant, r
 
 export const BENCHMARK_OUTPUTS = {
   list_benchmark_comparisons: z.strictObject({ comparisons: z.array(summary).max(25), nextCursor: reference.nullable(), scanComplete: z.boolean(), includesLegacy: z.boolean() }),
-  get_benchmark_comparison: z.strictObject({ comparisonRef: reference, status, snapshotRef: reference.nullable(),
+  get_benchmark_comparison: z.strictObject({ comparisonRef: reference.describe('Exact comparisonRef from list_benchmark_comparisons.'), status, snapshotRef: reference.nullable(),
     startTime: instant.nullable(), preparedAtMs: count.nullable(), reference: alias.nullable(), clock: z.strictObject({ durationSeconds: z.number().positive(), stepSeconds: count, expectedCommonClockSampleCount: count.describe('Expected observation slots on the common time grid, regardless of available readings.') }).nullable(),
     devices: z.array(device).max(10), metrics: z.array(metricSummary).max(16), findings: z.array(finding).max(40),
     savedInterpretation: savedInterpretation.nullable() }),
