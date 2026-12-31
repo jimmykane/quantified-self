@@ -16,6 +16,7 @@ import {
     mockTransactionSet,
 } from './test-utils/admin-test-harness';
 import { SPORTS_LIB_REPARSE_TARGET_VERSION } from '../reparse/sports-lib-reparse.config';
+import { createTestCallableRequest } from '../test-support/callable-request';
 
 const HISTORICAL_SPORTS_LIB_REPARSE_TARGET_VERSION = '0.0.1';
 
@@ -2205,11 +2206,11 @@ describe('getQueueStats Cloud Function', () => {
     });
 
     it('should require admin auth for heavy retry', async () => {
-        const request = {
+        const request = createTestCallableRequest({
             data: { jobId: 'job-1' },
             auth: { uid: 'user1', token: { admin: false } },
             app: { appId: 'mock-app-id' },
-        } as unknown as CallableRequest<any>;
+        });
 
         await expect((retrySportsLibReparseHeavyJob as any)(request))
             .rejects.toThrow('Only admins can call this function.');

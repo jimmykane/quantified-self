@@ -68,6 +68,7 @@ import {
     getAdminDashboardHistory,
     scheduleAdminDashboardSnapshot,
 } from './handlers/dashboard-history.handlers';
+import { createTestCallableRequest } from '../test-support/callable-request';
 
 const invokeHistory = getAdminDashboardHistory as unknown as (
     request: CallableRequest<GetAdminDashboardHistoryRequest>,
@@ -156,11 +157,11 @@ function storedDocument(
 }
 
 function historyRequest(days?: 30 | 90 | 365): CallableRequest<GetAdminDashboardHistoryRequest> {
-    return {
+    return createTestCallableRequest({
         data: days === undefined ? {} : { days },
         auth: { uid: 'admin', token: { admin: true } },
         app: { appId: 'test-app' },
-    } as unknown as CallableRequest<GetAdminDashboardHistoryRequest>;
+    });
 }
 
 describe('admin dashboard history', () => {
