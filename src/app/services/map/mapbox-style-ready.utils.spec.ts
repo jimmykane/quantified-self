@@ -88,6 +88,62 @@ describe('mapbox-style-ready.utils', () => {
     expect(callback).toHaveBeenCalledTimes(1);
   });
 
+  it('defers styledata until the render callback returns and runs only once', async () => {
+    const { map, handlers, emit } = createMapMock();
+    const callback = vi.fn();
+    runWhenStyleReady(map, callback, { runImmediately: false });
+
+    map.isStyleLoaded.mockReturnValue(true);
+    emit('styledata');
+    emit('styledata');
+    expect(callback).not.toHaveBeenCalled();
+
+    await Promise.resolve();
+    expect(callback).toHaveBeenCalledTimes(1);
+    expect(handlers['styledata']).toHaveLength(0);
+  });
+
+  it('rechecks style readiness after the render callback', async () => {
+    const { map, emit } = createMapMock();
+    const callback = vi.fn();
+    runWhenStyleReady(map, callback, { runImmediately: false });
+
+    map.isStyleLoaded.mockReturnValue(true);
+    emit('styledata');
+    map.isStyleLoaded.mockReturnValue(false);
+    await Promise.resolve();
+    expect(callback).not.toHaveBeenCalled();
+
+    map.isStyleLoaded.mockReturnValue(true);
+    emit('idle');
+    expect(callback).toHaveBeenCalledTimes(1);
+  });
+
+  it('ignores a queued styledata callback when its registration is cancelled', async () => {
+    const { map, emit } = createMapMock();
+    const callback = vi.fn();
+    const cleanup = runWhenStyleReady(map, callback, { runImmediately: false });
+
+    map.isStyleLoaded.mockReturnValue(true);
+    emit('styledata');
+    cleanup();
+    await Promise.resolve();
+    expect(callback).not.toHaveBeenCalled();
+  });
+
+  it('ignores queued styledata when another readiness event completes the registration', async () => {
+    const { map, emit } = createMapMock();
+    const callback = vi.fn();
+    runWhenStyleReady(map, callback, { runImmediately: false });
+
+    map.isStyleLoaded.mockReturnValue(true);
+    emit('styledata');
+    emit('idle');
+    expect(callback).toHaveBeenCalledTimes(1);
+    await Promise.resolve();
+    expect(callback).toHaveBeenCalledTimes(1);
+  });
+
   it('attachStyleReloadHandler keeps one active handler per key', () => {
     const { map, emit } = createMapMock();
     const first = vi.fn();

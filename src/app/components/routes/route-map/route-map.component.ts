@@ -23,7 +23,7 @@ import { LoggerService } from '../../../services/logger.service';
 import { MarkerFactoryService } from '../../../services/map/marker-factory.service';
 import { MapboxAutoResizeService } from '../../../services/map/mapbox-auto-resize.service';
 import { MapboxStyleSynchronizer } from '../../../services/map/mapbox-style-synchronizer';
-import { isStyleReady } from '../../../services/map/mapbox-style-ready.utils';
+import { deferStyleDataHandler, isStyleReady } from '../../../services/map/mapbox-style-ready.utils';
 import {
   hasTrackMapLayerSettingsDelta,
   normalizeTrackMapViewSettings,
@@ -253,7 +253,7 @@ export class RouteMapComponent extends MapAbstractDirective implements AfterView
       }), 'bottom-left');
 
       const applyStyleReadyState = () => {
-        if (!isStyleReady(map)) {
+        if (this.destroyed || this.mapInstance() !== map || !isStyleReady(map)) {
           return;
         }
 
@@ -269,7 +269,8 @@ export class RouteMapComponent extends MapAbstractDirective implements AfterView
       };
 
       ['style.load', 'style.import.load', 'styledata', 'idle', 'load'].forEach((eventName) => {
-        map.on(eventName, () => this.zone.run(() => applyStyleReadyState()));
+        const handler = () => this.zone.run(() => applyStyleReadyState());
+        map.on(eventName, eventName === 'styledata' ? deferStyleDataHandler(handler) : handler);
       });
 
       this.mapInstance.set(map);
