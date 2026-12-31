@@ -78,7 +78,13 @@ export function shouldProvideClientHydrationForRuntime(
   documentRef: Document | null | undefined,
   hasBrowserWindow: boolean,
 ): boolean {
-  return !hasBrowserWindow || (!isGoogleTranslateProxyDocument(documentRef) && hasAngularServerContext(documentRef));
+  if (!hasBrowserWindow) return true;
+
+  if (isGoogleTranslateProxyDocument(documentRef) || !hasAngularServerContext(documentRef)) return false;
+
+  // Hydrating the guest header can leave its Login button beside Dashboard until Angular stabilizes.
+  // Rebuild Compare behind the returning visitor's startup screen while the resolver checks the session.
+  return !(isAuthSensitivePublicStartupDocument(documentRef) && documentRef.getElementById('qs-home-startup'));
 }
 
 export function documentRoutePath(documentRef: Document | null | undefined): string {

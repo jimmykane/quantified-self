@@ -1634,11 +1634,13 @@ activity and comparison links use their existing resolver and error handling.
 
 On the web, the shell stores `qsReturningUser=1` in local storage after a confirmed profile and clears it
 only when Firebase Auth confirms sign-out. A profile or claims read failure reveals the page and preserves
-the hint for the next visit. This flag controls presentation only. On a direct visit to `/` without a query or fragment,
-`theme-init.js` can show the same branded screen outside the prerendered Angular root before first paint.
-The screen stays through the existing homepage redirect until navigation finishes. A missing profile, startup
-error or independent three-second timeout reveals the page. A late successful profile still redirects normally.
-First visits and browsers without the flag keep the immediate public homepage. When the browser denies access
+the hint for the next visit. This flag controls presentation only. Before first paint, `theme-init.js` can cover
+the prerendered Angular root with the branded screen on `/` without a query or fragment and on `/tools/compare`
+including links with a query or fragment. The screen stays through the homepage redirect or until Compare
+finishes navigation. Under this screen Angular renders Compare afresh so the prerendered Login button cannot
+remain alongside Dashboard. The route resolver still checks Firebase. A missing profile, startup error or
+independent three-second timeout reveals the page. A late successful profile still redirects normally on home.
+First visits and browsers without the flag see the public page immediately. When the browser denies access
 to local storage, the app uses in-memory storage for that page and follows the system theme until a user
 preference is available. Startup must also tolerate a storage object that rejects individual reads or writes.
 

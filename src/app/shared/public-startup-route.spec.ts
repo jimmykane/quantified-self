@@ -88,6 +88,29 @@ describe('public-startup-route', () => {
     expect(shouldProvideClientHydrationForRuntime(testDocument, true)).toBe(true);
   });
 
+  it('rebuilds the guest DOM only for a covered Compare visit', () => {
+    const previousUrl = location.href;
+    const root = document.createElement('app-root');
+    root.setAttribute('ng-server-context', 'ssg');
+    const screen = document.createElement('div');
+    screen.id = 'qs-home-startup';
+    document.body.append(root);
+
+    try {
+      history.replaceState(null, '', '/tools/compare/?source=link#compare');
+      expect(shouldProvideClientHydrationForRuntime(document, true)).toBe(true);
+      root.before(screen);
+      expect(shouldProvideClientHydrationForRuntime(document, true)).toBe(false);
+      expect(shouldProvideClientHydrationForRuntime(document, false)).toBe(true);
+      history.replaceState(null, '', '/');
+      expect(shouldProvideClientHydrationForRuntime(document, true)).toBe(true);
+    } finally {
+      screen.remove();
+      root.remove();
+      history.replaceState(null, '', previousUrl);
+    }
+  });
+
   it('skips hydration for Google Translate proxy documents even when prerendered', () => {
     const appRoot = document.createElement('app-root');
     appRoot.setAttribute('ng-server-context', 'ssg');

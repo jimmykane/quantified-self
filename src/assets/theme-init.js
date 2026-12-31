@@ -13,14 +13,16 @@ const shouldUseDarkTheme = theme === 'Dark' || (followsSystem && prefersDark);
 
 document.body.classList.toggle('dark-theme', shouldUseDarkTheme);
 
+const isPlainHome = location.pathname === '/' && !location.search && !location.hash;
+const isPrerenderedCompare = location.pathname === '/tools/compare' || location.pathname === '/tools/compare/';
+
 // The packaged Android app shows its native splash mark on the boot screen. WebBackActivity waits for this image.
 if (location.origin === 'https://localhost' && /Android/i.test(navigator.userAgent)) {
   document.body.classList.add('qs-android-app');
   window.qsBootMark = new Image();
   window.qsBootMark.src = 'assets/logos/app/logo-mark.png';
-} else if (location.pathname === '/' && !location.search && !location.hash
-  && readStartupPreference('qsReturningUser') === '1') {
-  // Keep the prerendered DOM intact. The hint only covers the page while the existing redirect resolves.
+} else if ((isPlainHome || isPrerenderedCompare) && readStartupPreference('qsReturningUser') === '1') {
+  // Cover the public page until the home redirect or Compare resolver finishes.
   const screen = document.createElement('div');
   screen.id = 'qs-home-startup';
   screen.className = 'qs-app-boot-screen qs-app-boot-screen--pending';

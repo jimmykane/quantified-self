@@ -41,7 +41,7 @@ vi.mock('./app/shared/adapters/date-locale.config', () => ({ registerAppLocale: 
 
 vi.mock('./app/shared/adapters/firebase-hosting-redirect', () => ({ redirectFromFirebaseHostingAlias: startup.redirect }));
 
-describe('homepage before Angular starts', () => {
+describe('returning visits before Angular starts', () => {
   const script = readFileSync('src/assets/theme-init.js', 'utf8');
 
   function start(path = '/', userAgent = 'Browser') {
@@ -65,9 +65,9 @@ describe('homepage before Angular starts', () => {
     localStorage.clear();
   });
 
-  it('covers only the plain home document and releases it after three seconds without Angular', () => {
+  it.each(['/', '/tools/compare', '/tools/compare/?source=link#compare'])('covers %s and releases it after three seconds without Angular', path => {
     localStorage.setItem('appTheme', 'Dark');
-    const page = start();
+    const page = start(path);
     const screen = page.getElementById('qs-home-startup');
     expect(page.body.classList.contains('dark-theme')).toBe(true);
     expect(screen?.classList.contains('qs-app-boot-screen--pending')).toBe(true);
@@ -79,23 +79,23 @@ describe('homepage before Angular starts', () => {
     expect(screen?.isConnected).toBe(false);
   });
 
-  it.each(['/help', '/dashboard', '/?source=link', '/#home-plans'])('leaves %s alone', path => {
+  it.each(['/help', '/dashboard', '/?source=link', '/#home-plans', '/tools', '/tools/compare/saved', '/share/comparison/user/id'])('leaves %s alone', path => {
     expect(start(path).getElementById('qs-home-startup')).toBeNull();
   });
 
-  it('preserves the packaged Android startup screen', () => {
-    const page = start('/', 'Android');
+  it.each(['/', '/tools/compare'])('preserves the packaged Android startup screen on %s', path => {
+    const page = start(path, 'Android');
     expect(page.body.classList.contains('qs-android-app')).toBe(true);
     expect(page.getElementById('qs-home-startup')).toBeNull();
   });
 
-  it('shows public content immediately without a valid hint or access to storage', () => {
+  it.each(['/', '/tools/compare'])('shows %s immediately without a valid hint or access to storage', path => {
     localStorage.clear();
-    expect(start().getElementById('qs-home-startup')).toBeNull();
+    expect(start(path).getElementById('qs-home-startup')).toBeNull();
     localStorage.setItem('qsReturningUser', 'invalid');
-    expect(start().getElementById('qs-home-startup')).toBeNull();
+    expect(start(path).getElementById('qs-home-startup')).toBeNull();
     vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => { throw new Error('Blocked'); });
-    expect(start().getElementById('qs-home-startup')).toBeNull();
+    expect(start(path).getElementById('qs-home-startup')).toBeNull();
   });
 });
 
