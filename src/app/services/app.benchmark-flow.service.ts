@@ -69,6 +69,7 @@ export class AppBenchmarkFlowService {
     if (initialSelection?.length === 2) {
       return initialSelection;
     }
+
     return fallbackActivities.slice(0, 2);
   }
 
@@ -85,6 +86,7 @@ export class AppBenchmarkFlowService {
       import('../components/benchmark/benchmark-bottom-sheet.component'),
       this.resolveEventWithActivitiesOnly(config),
     ]);
+
     const nextConfig: BenchmarkFlowConfig = {
       ...config,
       event: activeEvent,
@@ -133,6 +135,7 @@ export class AppBenchmarkFlowService {
     const { BenchmarkSelectionDialogComponent } = await import(
       '../components/benchmark/benchmark-selection-dialog.component'
     );
+
     const seededActivities = config.event.getActivities?.() || [];
     const initialSelection = this.resolveInitialBenchmarkSelection(config.initialSelection, seededActivities);
 
@@ -173,6 +176,7 @@ export class AppBenchmarkFlowService {
           test: result.activities[1],
           options: result.options
         });
+
         return;
       }
     });
@@ -181,6 +185,7 @@ export class AppBenchmarkFlowService {
       void this.resolveEventWithActivities(config)
         .then((activeEvent) => {
           resolvedEvent = activeEvent;
+
           if (closed) return;
           const activities = activeEvent.getActivities?.() || [];
           const nextSelection = this.resolveInitialBenchmarkSelection(config.initialSelection, activities);
@@ -188,9 +193,11 @@ export class AppBenchmarkFlowService {
         })
         .catch((error) => {
           this.logger.error('[AppBenchmarkFlowService] Failed to resolve event activities for benchmark dialog', error);
+
           if (closed) {
             return;
           }
+
           dialogRef.componentInstance?.setActivities([], []);
           this.snackBar.open('Could not load activities for benchmarking', undefined, { duration: 3000 });
         });
@@ -239,22 +246,27 @@ export class AppBenchmarkFlowService {
 
   async openBenchmarkEntry(config: BenchmarkFlowConfig): Promise<void> {
     const activeEvent = await this.resolveEventWithActivities(config);
+
     const nextConfig: BenchmarkFlowConfig = {
       ...config,
       event: activeEvent,
       persistEvent: config.persistEvent ?? config.event,
     };
+
     const activities = activeEvent.getActivities?.() || [];
 
     if (activities.length === 2) {
       const referenceID = activities[0].getID();
       const testID = activities[1].getID();
+
       if (referenceID && testID) {
         const key = getBenchmarkPairKey(referenceID, testID);
         const savedResult = activeEvent.benchmarkResults?.[key] || nextConfig.persistEvent?.benchmarkResults?.[key];
+
         if (savedResult) {
           nextConfig.onResult?.(savedResult);
           await this.openBenchmarkReport({ ...nextConfig, result: savedResult });
+
           return;
         }
 
@@ -264,6 +276,7 @@ export class AppBenchmarkFlowService {
           test: activities[1],
           options: { autoAlignTime: true },
         });
+
         return;
       }
     }
@@ -286,16 +299,20 @@ export class AppBenchmarkFlowService {
       const generationConfig = await this.resolveBenchmarkGenerationConfig(config);
       const expectedSourceRevision = generationConfig.event.benchmarkSourceRevision ?? 0;
       this.analyticsService.logEvent('benchmark_generate_start');
+
       const benchmarkResult = await this.benchmarkService.generateBenchmark(
         generationConfig.ref,
         generationConfig.test,
         generationConfig.options
       );
+
       const referenceID = generationConfig.ref.getID();
       const testID = generationConfig.test.getID();
+
       if (!referenceID || !testID) {
         throw new Error('Benchmark activities are missing IDs');
       }
+
       const key = getBenchmarkPairKey(referenceID, testID);
 
       const persistEvent = generationConfig.persistEvent ?? generationConfig.event;
@@ -304,10 +321,12 @@ export class AppBenchmarkFlowService {
       const benchmarkLatestAt = benchmarkResult.timestamp;
       let resultPatch = { benchmarkResults, hasBenchmark: true, benchmarkDevices, benchmarkLatestAt };
       const persistEventID = persistEvent.getID();
+
       if (generationConfig.user && persistEventID) {
         resultPatch = await this.eventService.saveBenchmarkResult(generationConfig.user, persistEventID, benchmarkResult,
           expectedSourceRevision);
       }
+
       Object.assign(persistEvent, resultPatch);
       Object.assign(generationConfig.event, resultPatch);
 
@@ -320,23 +339,29 @@ export class AppBenchmarkFlowService {
       generationSucceeded = true;
     } catch (error) {
       this.analyticsService.logEvent('benchmark_generate_failure');
+
       if (error instanceof BenchmarkStreamsUnavailableError || error instanceof BenchmarkSourceChangedError) {
         failureReason = 'streams_unavailable';
         this.snackBar.open(error.message, 'Retry')?.onAction().pipe(take(1)).subscribe(() => {
           this.haptics.selection();
           void this.reloadBenchmarkSelection(config);
         });
+
         return;
       }
+
       if (error instanceof BenchmarkNoSharedDataError) {
         failureReason = 'no_shared_data';
         this.snackBar.open(error.message, 'Close');
+
         return;
       }
+
       if (error instanceof BenchmarkNoOverlapError) {
         failureReason = 'no_overlap';
         this.snackBar.open(BENCHMARK_NO_OVERLAP_MESSAGE, 'Close');
         this.logger.info('Benchmark skipped because activities do not overlap in time.', error);
+
         return;
       }
 
@@ -364,6 +389,7 @@ export class AppBenchmarkFlowService {
     const eventID = config.event.getID?.();
     const referenceID = config.ref.getID();
     const testID = config.test.getID();
+
     if (!config.user || !eventID || !referenceID || !testID) {
       throw new BenchmarkStreamsUnavailableError();
     }
@@ -394,8 +420,10 @@ export class AppBenchmarkFlowService {
   private async reloadBenchmarkSelection(config: BenchmarkFlowConfig): Promise<void> {
     try {
       const eventID = config.event.getID?.();
+
       if (!config.user || !eventID) throw new BenchmarkStreamsUnavailableError();
       const event = await firstValueFrom(this.eventService.getEventAndActivities(config.user, eventID));
+
       if (!event) throw new BenchmarkStreamsUnavailableError();
       await this.openBenchmarkSelectionDialog({ ...config, event, persistEvent: event, initialSelection: undefined });
     } catch (error) {
@@ -406,60 +434,72 @@ export class AppBenchmarkFlowService {
 
   private async resolveEventWithActivities(config: BenchmarkFlowConfig): Promise<AppEventInterface> {
     const activities = config.event.getActivities?.() || [];
+
     if (activities.length > 0) {
       return config.event;
     }
 
     const eventID = config.event.getID?.();
+
     if (!config.user || !eventID) {
       return config.event;
     }
 
     try {
       const fullEvent = await firstValueFrom(this.eventService.getEventActivitiesAndAllStreams(config.user, eventID));
+
       return fullEvent || config.event;
     } catch (error) {
       this.logger.error('Failed to load activities for benchmark selection', error);
+
       return config.event;
     }
   }
 
   private async resolveEventWithActivitiesOnly(config: BenchmarkFlowConfig): Promise<AppEventInterface> {
     const activities = config.event.getActivities?.() || [];
+
     if (activities.length > 0) {
       return config.event;
     }
 
     const eventID = config.event.getID?.();
+
     if (!config.user || !eventID) {
       return config.event;
     }
 
     try {
       const eventWithActivities = await firstValueFrom(this.eventService.getEventAndActivities(config.user, eventID));
+
       return eventWithActivities || config.event;
     } catch (error) {
       this.logger.error('Failed to load activities for benchmark report', error);
+
       return config.event;
     }
   }
 
   private buildBenchmarkDevices(results: Record<string, BenchmarkResult>): string[] {
     const devices = new Set<string>();
+
     if (results) {
       Object.values(results).forEach(result => {
         const names = [result.referenceName, result.testName];
         names.forEach(name => {
           const normalized = this.normalizeBenchmarkDevice(name);
+
           if (normalized) devices.add(normalized);
         });
       });
     }
+
     return Array.from(devices);
   }
 
   private normalizeBenchmarkDevice(name?: string): string | null {
     if (!name) return null;
+
     return name.trim().replace(/\s+/g, ' ').toLowerCase();
   }
 }

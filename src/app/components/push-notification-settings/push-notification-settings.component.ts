@@ -7,6 +7,7 @@ import type { NotificationCategoryId } from '@shared/notification-categories';
 import { DatePipe } from '@angular/common';
 import { AppNotificationDevicesService, type NotificationDevice } from '../../services/app.notification-devices.service';
 import { type DeviceAction, NotificationDeviceControlsComponent } from '../notification-device-controls/notification-device-controls.component';
+
 @Component({
   selector: 'app-push-notification-settings', standalone: true, imports: [MaterialModule, DatePipe, NotificationDeviceControlsComponent],
   providers: [AppNotificationDevicesService],
@@ -44,8 +45,10 @@ export class PushNotificationSettingsComponent {
   async setCategory(category: NotificationCategoryId, enabled: boolean, toggle?: MatSlideToggle): Promise<void> {
     // Material toggles before emitting change; retain the saved value until the write is acknowledged.
     if (toggle) toggle.checked = this.preferences.isEnabled(category);
+
     if (!this.preferences.canEdit() || this.preferences.isEnabled(category) === enabled) return;
     this.haptics.selection();
+
     try { if (await this.preferences.setEnabled(category, enabled)) this.haptics.success(); }
     catch { this.haptics.error(); }
   }
@@ -56,6 +59,7 @@ export class PushNotificationSettingsComponent {
   async disableDevice(device: NotificationDevice): Promise<void> {
     if (!this.devices.canManage()) return;
     this.haptics.selection();
+
     try { if (await this.devices.disable(device)) this.haptics.success(); }
     catch { this.haptics.error(); }
   }
@@ -63,6 +67,7 @@ export class PushNotificationSettingsComponent {
     if (more ? !this.devices.canManage() || !this.devices.hasMore() : !this.devices.canReload()) return;
     this.haptics.selection();
     await (more ? this.devices.loadMore() : this.devices.reload());
+
     if (this.devices.status() === 'error') this.haptics.error();
   }
 }

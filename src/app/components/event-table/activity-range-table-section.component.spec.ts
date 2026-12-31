@@ -68,6 +68,7 @@ describe('ActivityRangeTableSectionComponent', () => {
 
     const table = fixture.debugElement.query(By.directive(EventTableStubComponent))
       .componentInstance as EventTableStubComponent;
+
     expect(table.presentation).toBe('dashboard');
     expect(table.showActions).toBe(true);
     expect(table.hideGeneratedNames).toBe(true);
@@ -80,6 +81,7 @@ describe('ActivityRangeTableSectionComponent', () => {
     fixture.componentRef.setInput('user', user);
     fixture.componentRef.setInput('range', { startMs: 1000, endExclusiveMs: 2000 });
     const settle = async () => { fixture.detectChanges(); await fixture.whenStable(); fixture.detectChanges(); };
+
     await settle();
     const table = fixture.debugElement.query(By.directive(EventTableStubComponent)).componentInstance as EventTableStubComponent;
     expect(table.isLoading).toBe(true);
@@ -109,8 +111,10 @@ describe('ActivityRangeTableSectionComponent', () => {
     fixture.detectChanges();
 
     expect(getEventSummariesBy).toHaveBeenCalledWith(targetUser, expect.any(Array), 'startDate', false, 0);
+
     const table = fixture.debugElement.query(By.directive(EventTableStubComponent))
       .componentInstance as EventTableStubComponent;
+
     expect(table.user).toBe(user);
     expect(table.targetUser).toBe(targetUser);
   });

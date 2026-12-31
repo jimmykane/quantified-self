@@ -67,6 +67,7 @@ export class EventTagsBulkDialogComponent implements OnInit {
 
   ngOnInit(): void {
     const user = this.auth.currentUser;
+
     if (!user) return;
     void this.catalog.listAllTags(user.uid).then(tags => {
       if (this.destroyRef.destroyed || this.auth.currentUser !== user) return;
@@ -95,6 +96,7 @@ export class EventTagsBulkDialogComponent implements OnInit {
     if (this.isSaving()) {
       return;
     }
+
     const target = kind === 'add' ? this.addTags : this.removeTags;
     target.update(tags => tags.filter(value => value.toLowerCase() !== tag.toLowerCase()));
   }
@@ -103,8 +105,10 @@ export class EventTagsBulkDialogComponent implements OnInit {
     if (this.isSaving() || !this.hasChanges()) {
       return;
     }
+
     this.isSaving.set(true);
     this.dialogRef.disableClose = true;
+
     try {
       await this.data.save({ add: this.addTags(), remove: this.removeTags() });
       this.hapticsService.success();
@@ -126,24 +130,33 @@ export class EventTagsBulkDialogComponent implements OnInit {
     if (this.isSaving()) {
       return;
     }
+
     const [tag] = normalizeEventTags([rawValue]);
+
     if (!tag) {
       return;
     }
+
     const target = kind === 'add' ? this.addTags : this.removeTags;
     const opposite = kind === 'add' ? this.removeTags() : this.addTags();
+
     if (opposite.some(value => value.toLowerCase() === tag.toLowerCase())) {
       this.snackBar.open('A tag cannot be added and removed in the same update.', undefined, { duration: 2500 });
+
       return;
     }
+
     target.update((tags) => {
       if (tags.some(value => value.toLowerCase() === tag.toLowerCase())) {
         return tags;
       }
+
       if (tags.length >= this.tagLimit) {
         this.snackBar.open(`Use up to ${this.tagLimit} tags per change.`, undefined, { duration: 2500 });
+
         return tags;
       }
+
       return [...tags, tag];
     });
   }
@@ -154,9 +167,11 @@ export class EventTagsBulkDialogComponent implements OnInit {
 
   private clearInput(kind: ChangeKind): void {
     const element = kind === 'add' ? this.addInputElement : this.removeInputElement;
+
     if (element?.nativeElement) {
       element.nativeElement.value = '';
     }
+
     this.setInput(kind, '');
   }
 
@@ -167,6 +182,7 @@ export class EventTagsBulkDialogComponent implements OnInit {
   private filterSuggestions(suggestions: string[], selected: string[], queryValue: string): string[] {
     const query = queryValue.trim().toLowerCase();
     const selectedKeys = new Set(selected.map(tag => tag.toLowerCase()));
+
     return suggestions
       .filter(tag => !selectedKeys.has(tag.toLowerCase()))
       .filter(tag => !query || tag.toLowerCase().includes(query));

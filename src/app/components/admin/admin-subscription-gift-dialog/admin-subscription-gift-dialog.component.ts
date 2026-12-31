@@ -86,13 +86,16 @@ export class AdminSubscriptionGiftDialogComponent implements OnInit, OnDestroy {
     ));
     readonly notificationRetryStatus = computed((): 'queued' | 'failed' | null => {
         const outcome = this.outcome();
+
         if (
             outcome?.status === 'succeeded'
             && (outcome.notificationStatus === 'queued' || outcome.notificationStatus === 'failed')
         ) {
             return outcome.notificationStatus;
         }
+
         const resumableOperation = this.resumableOperation();
+
         return resumableOperation?.status === 'succeeded'
             && (resumableOperation.notificationStatus === 'queued' || resumableOperation.notificationStatus === 'failed')
             ? resumableOperation.notificationStatus
@@ -101,6 +104,7 @@ export class AdminSubscriptionGiftDialogComponent implements OnInit, OnDestroy {
     readonly retryingNotification = computed(() => this.notificationRetryStatus() !== null);
     readonly closeResult = computed<AdminSubscriptionGiftDialogResult | null>(() => {
         const outcome = this.outcome();
+
         return outcome?.status === 'succeeded'
             ? { uid: this.data.user.uid, response: outcome }
             : null;
@@ -124,13 +128,17 @@ export class AdminSubscriptionGiftDialogComponent implements OnInit, OnDestroy {
         if (this.requiresReview()) {
             return 'Reconcile same gift';
         }
+
         const notificationStatus = this.notificationRetryStatus();
+
         if (notificationStatus === 'failed') {
             return 'Retry email';
         }
+
         if (notificationStatus === 'queued') {
             return 'Check email delivery';
         }
+
         return this.requestLockedForRetry() ? 'Retry same gift' : 'Grant time';
     });
 
@@ -147,9 +155,11 @@ export class AdminSubscriptionGiftDialogComponent implements OnInit, OnDestroy {
         if (this.controlsDisabled() || typeof value !== 'number' || !Number.isSafeInteger(value)) {
             return;
         }
+
         if (value < 1 || value > 12 || value === this.months()) {
             return;
         }
+
         this.months.set(value);
         this.invalidateGrantState();
         void this.refreshPreview();
@@ -159,7 +169,9 @@ export class AdminSubscriptionGiftDialogComponent implements OnInit, OnDestroy {
         if (this.controlsDisabled()) {
             return;
         }
+
         const target = event.target;
+
         if (target instanceof HTMLTextAreaElement) {
             this.reason.set(target.value);
         }
@@ -175,6 +187,7 @@ export class AdminSubscriptionGiftDialogComponent implements OnInit, OnDestroy {
         if (this.submitting() || this.requestLockedForRetry() || this.requiresReview()) {
             return;
         }
+
         const requestSequence = ++this.previewRequestSequence;
         const requestedMonths = this.months();
         this.previewLoading.set(true);
@@ -188,11 +201,14 @@ export class AdminSubscriptionGiftDialogComponent implements OnInit, OnDestroy {
                 uid: this.data.user.uid,
                 months: requestedMonths,
             }));
+
             if (this.destroyed || requestSequence !== this.previewRequestSequence || requestedMonths !== this.months()) {
                 return;
             }
+
             this.preview.set(preview);
             const resumableOperation = preview.resumableOperation;
+
             if (resumableOperation) {
                 this.months.set(resumableOperation.months);
                 this.reason.set(resumableOperation.reason);
@@ -224,18 +240,24 @@ export class AdminSubscriptionGiftDialogComponent implements OnInit, OnDestroy {
         if (!this.canGrant()) {
             return;
         }
+
         const preview = this.preview();
+
         if (!preview) {
             return;
         }
 
         let request = this.retryRequest();
+
         if (!request) {
             const operationId = this.browserCompatibility.createRandomUUID();
+
             if (!operationId) {
                 this.error.set('This browser cannot create a secure operation ID. Update the browser and try again.');
+
                 return;
             }
+
             request = {
                 uid: this.data.user.uid,
                 months: this.months(),
@@ -250,21 +272,29 @@ export class AdminSubscriptionGiftDialogComponent implements OnInit, OnDestroy {
         this.submitting.set(true);
         this.error.set(null);
         this.outcome.set(null);
+
         try {
             const response = await firstValueFrom(this.adminService.grantSubscriptionGift(request));
+
             if (this.destroyed) {
                 return;
             }
+
             if (response.status === 'succeeded') {
                 this.outcome.set(response);
+
                 if (response.notificationStatus === 'failed') {
                     this.error.set('Subscription time was granted, but the optional email could not be queued. Retry this same operation or close the dialog.');
+
                     return;
                 }
+
                 if (response.notificationStatus === 'queued') {
                     return;
                 }
+
                 this.dialogRef.close({ uid: this.data.user.uid, response });
+
                 return;
             }
 
@@ -274,6 +304,7 @@ export class AdminSubscriptionGiftDialogComponent implements OnInit, OnDestroy {
                     ? 'Stripe’s outcome requires manual review. Do not start another gift for this user.'
                     : 'Stripe rejected the gift. Refresh the preview before trying again.'
             ));
+
             if (response.status === 'failed') {
                 this.retryRequest.set(null);
                 this.preview.set(null);
@@ -282,11 +313,13 @@ export class AdminSubscriptionGiftDialogComponent implements OnInit, OnDestroy {
         } catch (error) {
             if (!this.destroyed) {
                 const definitive = this.isDefinitiveCallableError(error);
+
                 if (definitive) {
                     this.retryRequest.set(null);
                     this.preview.set(null);
                     this.previewedMonths.set(null);
                 }
+
                 this.error.set(definitive
                     ? this.errorMessage(error, 'The gift was not applied. Refresh the preview and try again.')
                     : 'The response was interrupted. Retry this same operation so it can be reconciled safely.');
@@ -308,19 +341,23 @@ export class AdminSubscriptionGiftDialogComponent implements OnInit, OnDestroy {
 
     private isDefinitiveCallableError(error: unknown): boolean {
         const code = this.callableErrorCode(error);
+
         return DEFINITIVE_CALLABLE_ERROR_CODES.has(code);
     }
 
     private callableErrorCode(error: unknown): string {
         const rawCode = (error as { code?: unknown } | null)?.code;
+
         if (typeof rawCode !== 'string') {
             return '';
         }
+
         return rawCode.startsWith('functions/') ? rawCode.slice('functions/'.length) : rawCode;
     }
 
     private errorMessage(error: unknown, fallback: string): string {
         const message = (error as { message?: unknown } | null)?.message;
+
         return typeof message === 'string' && message.trim() ? message : fallback;
     }
 }

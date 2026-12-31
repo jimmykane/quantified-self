@@ -10,9 +10,11 @@ import type { TrainingMixDetailsViewModel } from '../shared/training-summary/tra
 // Inspired by mixed running/cycling/open-water training. No user, event, route or source IDs.
 const DAY = 86_400_000;
 const END = Date.UTC(2026, 7, 31);
+
 // Only complete Monday–Sunday UTC weeks precede the shared example cutoff.
 const CURRENT_WEEK_START = END - ((new Date(END).getUTCDay() + 6) % 7) * DAY;
 export const TRAINING_PREVIEW_SPORTS = ['Running', 'Cycling', 'Swimming'] as const;
+
 export type TrainingPreviewSport = typeof TRAINING_PREVIEW_SPORTS[number];
 
 export const TRAINING_PREVIEW_READINESS: readonly TrainingReadinessTrendPointViewModel[] =
@@ -32,7 +34,9 @@ export function buildTrainingPreviewMix(
     Cycling: { workouts: 16, usualWorkouts: 14, time: 111600, usualTime: 97200, zones: [68, 25, 7], usual: [75, 20, 5] },
     Swimming: { workouts: 7, usualWorkouts: 5, time: 20700, usualTime: 15300, zones: [81, 16, 3], usual: [84, 14, 2] },
   }[sport];
+
   const duration = (value: number) => formatUnitAwareDataValue(DataDuration.type, value, units) ?? '—';
+
   return {
     label: sport,
     activityCountText: String(fixtures.workouts), baselineActivityCountText: String(fixtures.usualWorkouts),
@@ -52,11 +56,13 @@ export function buildTrainingPreviewMix(
 
 export function buildTrainingPreviewBuildRows(units: UserUnitSettingsInterface | null = null): TrainingBuildMetricRowViewModel[] {
   const stat = (type: string, value: number) => formatUnitAwareDataValue(type, value, units) ?? '—';
+
   const metric = (label: string, type: string, current: number, benchmark: number): TrainingBuildMetricRowViewModel => ({
     label, currentText: stat(type, current), benchmarkText: stat(type, benchmark),
     deltaText: `${current >= benchmark ? '+' : '−'}${stat(type, Math.abs(current - benchmark))}`,
     deltaTone: 'neutral', isIntensity: false,
   });
+
   return [
     metric('Distance', DataDistance.type, 812000, 746000),
     metric('Time', DataDuration.type, 216000, 198000),

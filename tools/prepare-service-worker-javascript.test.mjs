@@ -5,6 +5,7 @@ import { splitServiceWorkerJavaScript } from './prepare-service-worker-javascrip
 
 const output = (entryPoint, imports = []) => ({ entryPoint, imports });
 const link = (path, kind = 'import-statement') => ({ path, kind });
+
 const outputs = {
   'main.js': output('src/main.ts', [link('shared.js'), link('help.js', 'dynamic-import'), link('settings.js', 'dynamic-import')]),
   'polyfills.js': output('angular:polyfills'),
@@ -23,6 +24,7 @@ const outputs = {
   'chart.js': output(),
   'worker.js': output('src/app/workers/feature.worker.ts'),
 };
+
 const html = `
   <base href="/">
   <script src="assets/theme-init.js"></script>
@@ -31,6 +33,7 @@ const html = `
   <script src="polyfills.js"></script>
   <link rel="modulepreload" href="/preload.js">
 `;
+
 const urls = ['/index.csr.html', '/assets/theme-init.js', ...Object.keys(outputs).map(file => '/' + file)];
 const app = { name: 'app', installMode: 'prefetch', updateMode: 'prefetch', urls, patterns: [], cacheQueryOptions: { ignoreVary: true } };
 const assets = { name: 'assets', urls: ['/media/font.woff2'] };
@@ -62,10 +65,12 @@ test('caches authenticated settings and their static dependencies while keeping 
   const shell = assetGroups.find(group => group.name === 'app');
   const features = assetGroups.find(group => group.name === 'feature-js');
   assert.equal(shell.installMode, 'prefetch');
+
   for (const url of ['/settings.js', '/settings-defaults.js', '/shared.js']) {
     assert.ok(shell.urls.includes(url));
     assert.ok(!features.urls.includes(url));
   }
+
   assert.ok(features.urls.includes('/help.js'));
 });
 
@@ -73,6 +78,7 @@ test('both Hosting builds prepare JavaScript groups before verifying the release
   const readConfig = name => JSON.parse(readFileSync(new URL('../' + name, import.meta.url), 'utf8'));
   const { scripts } = readConfig('package.json');
   const configurations = readConfig('angular.json').projects['track-tools'].architect.build.configurations;
+
   for (const name of ['production', 'beta']) {
     assert.equal(configurations[name].statsJson, true);
     const steps = scripts[`build-${name}:output`].split(' && ');

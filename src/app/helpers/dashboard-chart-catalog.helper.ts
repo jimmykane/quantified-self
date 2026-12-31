@@ -15,16 +15,22 @@ export interface DashboardChartCatalogEntry {
  * do not turn an existing template into another available preset. */
 export function matchesDashboardPreset(tile: TileSettingsInterface, preset: TileSettingsInterface): boolean {
   const healthMetric = dashboardHealthMetric(preset);
+
   if (healthMetric) return dashboardHealthMetric(tile) === healthMetric;
+
   if (preset.type === TileTypes.Map) {
     return tile.type === TileTypes.Map && (tile['mapSource'] || 'events') === (preset['mapSource'] || 'events');
   }
+
   if (tile.type !== TileTypes.Chart) return false;
+
   if (isDashboardSleepTrendTile(preset)) return isDashboardSleepTrendTile(tile);
   const descriptor = getDashboardAutoTileDescriptorForTile(preset);
+
   if (descriptor) return getDashboardAutoTileDescriptorForTile(tile)?.id === descriptor.id;
   const current = tile as TileChartSettingsInterface;
   const candidate = preset as TileChartSettingsInterface;
+
   return ['chartType', 'dataType', 'dataValueType', 'dataCategoryType', 'dataTimeInterval']
     .every(key => current[key] === candidate[key]);
 }
@@ -35,6 +41,7 @@ export function getDashboardChartCatalog(): DashboardChartCatalogEntry[] {
     tile.size = tile.type === TileTypes.Map
       ? getDefaultDashboardMapTileSizeForSource(tile['mapSource'] || 'events')
       : getDefaultDashboardChartTileSizeForChartType((tile as TileChartSettingsInterface).chartType);
+
     return { definition, tile, lane: resolveDashboardTileLaneKey(tile) };
   });
 }

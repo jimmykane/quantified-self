@@ -35,12 +35,16 @@ export class DeferredLoadErrorComponent implements OnChanges {
   reload(): void {
     if (!this.isBrowser || this.reloading()) return;
     this.reloading.set(true); this.reloadFailed.set(false);
+
     try { this.haptics.selection(); } catch { /* Optional feedback must never block recovery. */ }
+
     // A browser/unsaved-change prompt can cancel navigation. Permit another explicit try.
     this.reloadTimeout = setTimeout(() => { this.reloadTimeout = null; this.reloading.set(false); }, 5_000);
+
     try { this.window.windowRef.location.reload(); }
     catch {
       this.clearReloadTimeout(); this.reloading.set(false); this.reloadFailed.set(true);
+
       try { this.haptics.error(); } catch { /* Keep the fallback usable if feedback is unavailable. */ }
     }
   }

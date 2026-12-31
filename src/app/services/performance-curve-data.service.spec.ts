@@ -90,6 +90,7 @@ describe('PerformanceCurveDataService', () => {
 
   it('keeps a missing-output durability state out of the chart tabs', () => {
     const activity = createActivity({ id: 'a1', type: 'Cycling' });
+
     const durabilitySpy = vi.spyOn(service, 'buildDurabilitySeriesWithMarkerSource').mockReturnValue({
       renderSeries: [],
       markerSourceSeries: [],
@@ -266,22 +267,28 @@ describe('PerformanceCurveDataService', () => {
 
   it.each(['Enduro MTB', 'E-Enduro MTB', 'Downhill Cycling'])('rejects legacy eligible %s evidence and preserves explicit exclusion', (type) => {
     const activity = createActivity({ id: 'gravity', type, durationSeconds: 3600 });
+
     const ordinary = createActivity({ id: 'ordinary', type: 'Cycling', durationSeconds: 3600, streams: {
       [DataPower.type]: Array.from({ length: 3600 }, () => 220),
       [DataHeartRate.type]: Array.from({ length: 3600 }, () => 130),
     } });
+
     const analyzed = analyzeActivityDurability(ordinary, { includeTimeline: true });
+
     const legacy = { ...analyzed, summary: { ...analyzed.summary!,
       eligibility: { ...analyzed.summary!.eligibility, eligible: true, reason: null },
     } };
+
     vi.mocked(analyzeActivityDurability).mockReturnValueOnce(legacy);
     expect(service.buildDurabilitySeriesWithMarkerSource([activity])).toEqual({
       renderSeries: [], markerSourceSeries: [], activitySummaries: [],
     });
+
     const explicit = { ...legacy, summary: { ...legacy.summary!,
       eligibility: { ...legacy.summary!.eligibility, eligible: false, reason: 'unsupported-context' as const },
       evidence: null,
     } };
+
     vi.mocked(analyzeActivityDurability).mockReturnValueOnce(explicit);
     const result = service.buildDurabilitySeriesWithMarkerSource([activity]);
     expect(result.activitySummaries).toHaveLength(1);
@@ -387,6 +394,7 @@ describe('PerformanceCurveDataService', () => {
       [DataPower.type]: Array(3600).fill(200),
       [DataHeartRate.type]: Array(3600).fill(150),
     };
+
     const unavailable = createActivity({ id: 'unknown-duration', type: 'Cycling', streams });
     const eligible = createActivity({ id: 'recorded-duration', type: 'Cycling', durationSeconds: 3600, streams });
 
@@ -492,6 +500,7 @@ describe('PerformanceCurveDataService', () => {
     });
 
     const durabilitySeries = service.buildDurabilitySeries([activity]);
+
     const markers = service.buildBestEffortMarkers(durabilitySeries, {
       windowDurations: [5, 30, 60, 120],
     });
@@ -523,6 +532,7 @@ describe('PerformanceCurveDataService', () => {
     });
 
     const durabilitySeries = service.buildDurabilitySeries([activity]);
+
     const markers = service.buildBestEffortMarkers(durabilitySeries, {
       windowDurations: [7200],
     });

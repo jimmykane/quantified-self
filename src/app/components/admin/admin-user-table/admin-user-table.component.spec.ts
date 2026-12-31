@@ -140,6 +140,7 @@ describe('AdminUserTableComponent', () => {
             customClaims: { stripeRole: 'pro' },
             subscription: { status: 'active' },
         };
+
         adminService.getUsers.mockClear();
         dialog.open.mockReturnValueOnce({
             afterClosed: () => of({

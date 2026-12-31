@@ -94,6 +94,7 @@ export class AppAuthService {
 
           const profileStateMatchesUser = 'uid' in currentProfileReadState
             && currentProfileReadState.uid === currentFirebaseUser.uid;
+
           if (profileStateMatchesUser && isActionableProfileReadState(currentProfileReadState)) {
             return true;
           }
@@ -112,6 +113,7 @@ export class AppAuthService {
       && 'uid' in profileReadState
       && profileReadState.uid === firebaseUser.uid
       && isActionableProfileReadState(profileReadState);
+
     if (!firebaseUser || hasActionableProfileFailure || appUser?.uid !== firebaseUser.uid) {
       return null;
     }
@@ -126,44 +128,55 @@ export class AppAuthService {
    */
   public async signInWithProvider(provider: AuthProvider) {
     this.logger.log('[Auth] signInWithProvider - localhost:', environment.localhost);
+
     if (environment.localhost) {
       this.logger.log('[Auth] Using popup...');
       const result = await signInWithPopup(this.auth, provider);
       this.logger.log('[Auth] Popup succeeded:', result);
+
       return result;
     }
 
     this.logger.log('[Auth] Using redirect...');
+
     return signInWithRedirect(this.auth, provider);
   }
 
   public async signInWithPopup(provider: AuthProvider) {
     if (isAndroidBeta) {
       if (provider.providerId === 'google.com') return this.googleLogin();
+
       if (provider.providerId === 'github.com') return this.githubLogin();
       throw new Error('Choose Google, GitHub, or an email sign-in link.');
     }
+
     return signInWithPopup(this.auth, provider);
   }
 
   async googleLogin() {
     if (isAndroidBeta) return signInToAndroidBeta(this.auth);
     const provider = new GoogleAuthProvider();
+
     return this.signInWithProvider(provider);
   }
 
   async githubLogin() {
     if (isAndroidBeta) {
       const result = await signInWithAndroidGitHub(this.auth);
+
       if (!result) throw new Error('GitHub sign-in did not finish.');
+
       return result;
     }
+
     const provider = new GithubAuthProvider();
+
     return this.signInWithProvider(provider);
   }
 
   async getRedirectResult() {
     if (isAndroidBeta) return this.auth.currentUser ? null : signInWithAndroidGitHub(this.auth, true);
+
     return getRedirectResult(this.auth);
   }
 
@@ -178,34 +191,43 @@ export class AppAuthService {
     const redirectSource = returnUrl === undefined ? this.redirectUrl : returnUrl;
     const sanitizedReturnUrl = sanitizeLocalAuthRedirectUrl(redirectSource);
     let attempt: AppCheckOperationAttempt | undefined;
+
     try { attempt = this.appCheckDiagnostics.beginOperation(); } catch { /* Diagnostics must not gate sign-in. */ }
 
     try {
       const packageName = isAndroidBeta ? await getAndroidPackageName() : undefined;
       const actionCodeSettings = this.buildActionCodeSettings(true, sanitizedReturnUrl, packageName);
       await sendSignInLinkToEmail(this.auth, email, actionCodeSettings);
+
       try {
         if (attempt) this.appCheckDiagnostics.reportOperationSucceeded('email-link-send', attempt);
       } catch { /* Preserve the actual Auth result. */ }
+
       this.localStorageService.setItem('emailForSignIn', email);
+
       if (sanitizedReturnUrl) {
         this.localStorageService.setItem(EMAIL_LINK_RETURN_URL_STORAGE_KEY, sanitizedReturnUrl);
       } else {
         this.localStorageService.removeItem(EMAIL_LINK_RETURN_URL_STORAGE_KEY);
       }
+
       this.snackBar.open(`Magic link sent to ${email} `, 'Close', {
         duration: 5000
       });
+
       return true;
     } catch (error: any) {
       if (isAppCheckVerificationFailure(error)) {
         try {
           if (attempt) this.appCheckDiagnostics.reportOperationBlocked(error, 'email-link-send', attempt);
         } catch { /* Preserve the original rejection. */ }
+
         // The login view owns persistent recovery; do not capture raw Auth error data.
         throw error;
       }
+
       this.handleError(error);
+
       return false;
     }
   }
@@ -218,14 +240,17 @@ export class AppAuthService {
     if (isAndroidBeta && this.auth.currentUser) {
       throw Object.assign(new Error('Sign out before using another sign-in link.'), { code: 'android-beta/already-signed-in' });
     }
+
     try {
       const result = await signInWithEmailLink(this.auth, email, url);
       this.localStorageService.removeItem('emailForSignIn');
+
       return result;
     } catch (error: any) {
       if (this.shouldClearEmailLinkReturnUrlAfterSignInError(error)) {
         this.localStorageService.removeItem(EMAIL_LINK_RETURN_URL_STORAGE_KEY);
       }
+
       throw error;
     }
   }
@@ -252,6 +277,7 @@ export class AppAuthService {
 
   async loginWithCustomToken(token: string, reason: 'account_switch' | 'custom_token_sign_in' = 'custom_token_sign_in') {
     await this.sessionCleanup.run(reason);
+
     try {
       return await signInWithCustomToken(this.auth, token);
     } catch (e: any) {
@@ -277,10 +303,13 @@ export class AppAuthService {
   async signOut(): Promise<void> {
     await this.sessionCleanup.run('signed_out');
     await signOut(this.auth);
+
     if (isAndroidBeta) await clearAndroidBetaGoogleSession().catch(() => undefined);
+
     try { this.window.windowRef.sessionStorage.removeItem(DAILY_WORKOUT_SUGGESTION_SESSION_CACHE_KEY);
       this.window.windowRef.sessionStorage.removeItem('qs.daily-workout-suggestion.v1'); }
     catch { /* Blocked browser storage must not prevent sign-out cleanup. */ }
+
     await terminate(this.firestore);
     this.clearStorageForSignOut();
     await clearIndexedDbPersistence(this.firestore);
@@ -290,18 +319,23 @@ export class AppAuthService {
   private clearStorageForSignOut(): void {
     // Retain only account/provider-scoped dismissal receipts, never cached import or activity data.
     const dismissed = new Map<string, string>();
+
     try {
       for (let i = 0; i < this.storage.length; i++) {
         const key = this.storage.key(i);
+
         if (!key?.startsWith(HISTORY_IMPORT_RESULT_DISMISSAL_PREFIX)) continue;
         const receipt = parseHistoryImportResultDismissal(this.storage.getItem(key));
         const suffix = receipt ? `.${encodeURIComponent(receipt.serviceName)}` : '';
+
         if (receipt && key.endsWith(suffix) && key.length > HISTORY_IMPORT_RESULT_DISMISSAL_PREFIX.length + suffix.length) {
           dismissed.set(key, JSON.stringify(receipt));
         }
       }
     } catch { /* Unreadable preferences must not prevent private-data cleanup. */ }
+
     this.localStorageService.clearAllStorage();
+
     for (const [key, receipt] of dismissed) {
       try { this.storage.setItem(key, receipt); }
       catch { /* Blocked preference writes must not prevent sign-out. */ }
@@ -319,12 +353,17 @@ export class AppAuthService {
   async linkWithPopup(user: FirebaseUserType, provider: AuthProvider) {
     if (isAndroidBeta) {
       if (this.auth.currentUser?.uid !== user.uid) throw new Error('Sign in again before linking accounts.');
+
       const credential = provider.providerId === GoogleAuthProvider.PROVIDER_ID ? await getAndroidGoogleCredential()
         : provider.providerId === GithubAuthProvider.PROVIDER_ID ? await getAndroidGitHubCredential() : null;
+
       if (!credential) throw new Error('Could not get the sign-in credential.');
+
       if (this.auth.currentUser?.uid !== user.uid) throw new Error('Sign in again before linking accounts.');
+
       return linkWithCredential(user, credential);
     }
+
     return linkWithPopup(user, provider);
   }
 
@@ -358,16 +397,20 @@ export class AppAuthService {
   private getLoginActionUrl(returnUrl?: string | null): string {
     const billingDemo = environment.firebase?.projectId === 'demo-stripe-billing';
     const baseUrl = billingDemo ? window.location.origin : normalizeUrlOrHost(environment.appUrl) || window.location.origin;
+
     const loginUrl = buildAppUrl(baseUrl, APP_LOGIN_PATH, {
       preferHttpsForLocalhost: environment.localhost && !billingDemo
     });
+
     const sanitizedReturnUrl = sanitizeLocalAuthRedirectUrl(returnUrl);
+
     if (!sanitizedReturnUrl) {
       return loginUrl;
     }
 
     const parsedLoginUrl = new URL(loginUrl);
     parsedLoginUrl.searchParams.set('returnUrl', sanitizedReturnUrl);
+
     return parsedLoginUrl.toString();
   }
 
@@ -380,12 +423,14 @@ export class AppAuthService {
 
     if (handleCodeInApp) {
       actionCodeSettings.handleCodeInApp = true;
+
       if (androidPackageName) {
         actionCodeSettings.android = { packageName: androidPackageName, installApp: false };
       }
     }
 
     const linkDomain = this.getHostingLinkDomain();
+
     if (linkDomain) {
       actionCodeSettings.linkDomain = linkDomain;
     }
@@ -399,6 +444,7 @@ export class AppAuthService {
     }
 
     const authDomain = normalizeUrlOrHost(environment.firebase?.authDomain);
+
     if (!authDomain) {
       return undefined;
     }

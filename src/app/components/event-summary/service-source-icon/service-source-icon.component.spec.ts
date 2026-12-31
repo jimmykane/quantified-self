@@ -11,6 +11,7 @@ describe('ServiceSourceIconComponent', () => {
     let component: ServiceSourceIconComponent;
     let fixture: ComponentFixture<ServiceSourceIconComponent>;
     let eventService: any;
+
     let iconRegistry: {
         getDefaultFontSetClass: ReturnType<typeof vi.fn>;
         getNamedSvgIcon: ReturnType<typeof vi.fn>;

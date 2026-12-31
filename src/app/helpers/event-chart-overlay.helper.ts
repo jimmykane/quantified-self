@@ -21,18 +21,24 @@ export function resolveEventChartOverlayDataType(
   overlayMap: EventChartOverlayDataTypeByPrimary,
 ): string | null {
   const available = new Set(availableTypes);
+
   const resolveTarget = (saved: string): string | null => {
     const matches = available.has(saved) ? [saved] : availableTypes.filter(type =>
       getEventChartOverlaySelectionKey(type) === getEventChartOverlaySelectionKey(saved));
+
     return matches.length === 1 && matches[0] !== primary ? matches[0] : null;
   };
+
   if (Object.prototype.hasOwnProperty.call(overlayMap, primary)) return resolveTarget(overlayMap[primary]);
 
   const source = getEventChartOverlaySelectionKey(primary);
+
   if (availableTypes.filter(type => getEventChartOverlaySelectionKey(type) === source).length !== 1) return null;
+
   const inherited = new Set(Object.entries(overlayMap)
     .filter(([key]) => getEventChartOverlaySelectionKey(key) === source)
     .map(([, target]) => resolveTarget(target)));
+
   return inherited.size === 1 ? [...inherited][0] : null;
 }
 
@@ -59,6 +65,7 @@ export function normalizeEventChartOverlayDataTypeByPrimary(
       }
 
       normalized[primary] = overlay;
+
       return normalized;
     }, {});
 }

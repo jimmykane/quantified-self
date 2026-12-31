@@ -37,9 +37,11 @@ describe('EventTagService', () => {
     vi.mocked(runTransaction).mockImplementation(async (_firestore, callback: any) => callback({
       get: vi.fn(async (ref: { pathParts: unknown[] }) => {
         const eventID = `${ref.pathParts.at(-1)}`;
+
         if (ref.pathParts.at(-2) === 'eventTagCatalog') {
           return { exists: () => catalogDocuments.has(eventID), data: () => ({ name: 'Race' }) };
         }
+
         return {
           exists: () => !!documents[eventID],
           data: () => documents[eventID],

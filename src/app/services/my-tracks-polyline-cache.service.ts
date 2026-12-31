@@ -61,6 +61,7 @@ export class MyTracksPolylineCacheService {
   ): Promise<string | null> {
     const eventId = event?.getID?.();
     const sourcePaths = this.getSourceFilePaths(event);
+
     if (!eventId || sourcePaths.length === 0) {
       return null;
     }
@@ -78,6 +79,7 @@ export class MyTracksPolylineCacheService {
         sourcePaths,
         error,
       });
+
       return null;
     }
   }
@@ -90,6 +92,7 @@ export class MyTracksPolylineCacheService {
         cacheKey,
         error,
       });
+
       return undefined;
     }
   }
@@ -118,11 +121,13 @@ export class MyTracksPolylineCacheService {
 
   public extractTrackPolylines(activities: ActivityInterface[]): CachedMyTracksEventPolylines {
     const normalizedActivities = activities || [];
+
     return {
       activityCount: normalizedActivities.length,
       activityIdentitySignature: this.buildActivityIdentitySignature(normalizedActivities),
       trackActivities: normalizedActivities.reduce<CachedMyTracksActivityPolyline[]>((accumulator, activity, activityIndex) => {
         const coordinates = this.extractCoordinatesFromActivity(activity);
+
         if (coordinates.length <= 1) {
           return accumulator;
         }
@@ -142,6 +147,7 @@ export class MyTracksPolylineCacheService {
           effortStatType: null,
           jumpHeatPoints: [],
         });
+
         return accumulator;
       }, []),
     };
@@ -157,6 +163,7 @@ export class MyTracksPolylineCacheService {
     }
 
     const signature = this.buildActivityIdentitySignature(activities || []);
+
     if (allowUnknownIdentity && signature.length === 0 && cachedPolylines.activityCount > 0) {
       return true;
     }
@@ -212,6 +219,7 @@ export class MyTracksPolylineCacheService {
         coordinates: cachedActivity.coordinates,
         cachedActivity,
       });
+
       return accumulator;
     }, []);
   }
@@ -231,9 +239,11 @@ export class MyTracksPolylineCacheService {
     const activitiesById = new Map<string, { activity: ActivityInterface; activityIndex: number }>();
     activities.forEach((activity, activityIndex) => {
       const activityId = this.getActivityId(activity);
+
       if (!activityId || activitiesById.has(activityId)) {
         return;
       }
+
       activitiesById.set(activityId, { activity, activityIndex });
     });
 
@@ -254,6 +264,7 @@ export class MyTracksPolylineCacheService {
         coordinates: cachedActivity.coordinates,
         cachedActivity,
       });
+
       return accumulator;
     }, []);
   }
@@ -264,11 +275,13 @@ export class MyTracksPolylineCacheService {
     }
 
     const precisionFactor = Math.pow(10, GNSS_DEGREES_PRECISION_NUMBER_OF_DECIMAL_PLACES);
+
     return activity.getPositionData()
       .filter((position) => !!position)
       .map((position) => {
         const lng = Math.round(position.longitudeDegrees * precisionFactor) / precisionFactor;
         const lat = Math.round(position.latitudeDegrees * precisionFactor) / precisionFactor;
+
         return [lng, lat];
       })
       .filter((coordinate) =>
@@ -281,6 +294,7 @@ export class MyTracksPolylineCacheService {
 
   private getActivityId(activity: ActivityInterface): string | null {
     const activityId = activity?.getID?.();
+
     return typeof activityId === 'string' && activityId.trim().length > 0
       ? activityId
       : null;
@@ -288,29 +302,36 @@ export class MyTracksPolylineCacheService {
 
   private getActivityTypeValue(activity: ActivityInterface): string | number | null {
     const rawType = (activity as any)?.type;
+
     if (typeof rawType === 'string' && rawType.length > 0) {
       return rawType;
     }
+
     if (typeof rawType === 'number' && Number.isFinite(rawType)) {
       return rawType;
     }
+
     return null;
   }
 
   private resolveActivityTypeLabel(activity: ActivityInterface): string {
     const rawType = this.getActivityTypeValue(activity);
+
     if (rawType === null || rawType === undefined) {
       return 'Activity';
     }
+
     if (typeof rawType === 'number' && ActivityTypes[rawType]) {
       return String(ActivityTypes[rawType]);
     }
+
     return String(rawType);
   }
 
   private buildSyntheticActivityFromCached(cachedActivity: CachedMyTracksActivityPolyline): ActivityInterface {
     const activityId = cachedActivity.activityId;
     const typeValue = cachedActivity.activityTypeValue;
+
     return {
       type: typeValue ?? undefined,
       getID: () => activityId,
@@ -320,6 +341,7 @@ export class MyTracksPolylineCacheService {
   private buildActivityIdentitySignature(activities: ActivityInterface[]): string[] {
     return (activities || []).map((activity, activityIndex) => {
       const activityId = this.getActivityId(activity);
+
       if (activityId) {
         return `id:${activityId}`;
       }
@@ -327,6 +349,7 @@ export class MyTracksPolylineCacheService {
       const activityType = typeof activity?.type === 'string' && activity.type.trim().length > 0
         ? activity.type
         : 'unknown';
+
       return `idx:${activityIndex}:type:${activityType}`;
     });
   }
@@ -397,6 +420,7 @@ export class MyTracksPolylineCacheService {
     }
 
     const legacyPath = event?.originalFile?.path;
+
     return legacyPath ? [legacyPath] : [];
   }
 

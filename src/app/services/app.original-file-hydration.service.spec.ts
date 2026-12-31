@@ -81,11 +81,15 @@ describe('AppOriginalFileHydrationService', () => {
 
   it('matches the bound source without replacing file sport or mutating saved data', () => {
     const sourceIdentity = { version: 1, activityId: 'stable', startMs: 1000, endMs: 61000, importedType: 'Yoga' };
+
     const saved = { getID: () => 'stable', startDate: new Date(1000), endDate: new Date(61000), type: 'Pilates',
       sourceIdentity, getStat: () => null, creator: { name: 'Owner device' } };
+
     let id: string | null = null;
+
     const parsed = { getID: () => id, setID: (next: string) => { id = next; }, startDate: new Date(1000),
       endDate: new Date(61000), type: 'Yoga', getStat: () => null, creator: { name: 'Source device' } };
+
     (service as any).applyExistingActivityIdentity({ getActivities: () => [saved] }, { getActivities: () => [parsed] });
     expect(parsed).toMatchObject({ type: 'Yoga', creator: { name: 'Owner device' }, sourceIdentity });
     expect(parsed.getID()).toBe('stable');
@@ -97,6 +101,7 @@ describe('AppOriginalFileHydrationService', () => {
   it('hydrates sparse distance from the original without moving HR readings onto invented distances', async () => {
     const start = Date.parse('2026-01-01T00:00:00Z');
     const iso = (second: number) => new Date(start + second * 1000).toISOString();
+
     const source = JSON.stringify({ DeviceLog: {
       Device: { Name: 'Synthetic', Info: { HW: '1', SW: '1' } },
       Header: { DateTime: iso(0), Duration: 6, Distance: 20 },
@@ -108,9 +113,11 @@ describe('AppOriginalFileHydrationService', () => {
         ...([2, 4, 6].includes(second) ? { Distance: (second - 2) * 5 } : {}),
       })),
     } });
+
     vi.spyOn(service, 'downloadFile').mockResolvedValue(new TextEncoder().encode(source).buffer as ArrayBuffer);
     const enrichment = new AppEventUtilities(loggerMock);
     eventUtilitiesMock.enrich.mockImplementation((activity, streams) => enrichment.enrich(activity, streams));
+
     const result = await service.parseEventFromOriginalFiles({
       originalFile: { path: 'users/u/events/e/synthetic.json' },
       getActivities: () => [],
@@ -135,9 +142,11 @@ describe('AppOriginalFileHydrationService', () => {
       originalFile: { path: 'users/u/events/e/original.fit' },
       getActivities: () => [],
     } as any;
+
     const parsedEvent = {
       getActivities: () => [],
     } as any;
+
     vi.spyOn(service as any, 'fetchAndParseOneFile').mockResolvedValue({ event: parsedEvent });
 
     const result = await service.parseEventFromOriginalFiles(event, {
@@ -157,18 +166,22 @@ describe('AppOriginalFileHydrationService', () => {
       setID: vi.fn(),
       creator: { name: 'Parser name' },
     };
+
     const existingActivity = {
       startDate: new Date(1000), endDate: new Date(61000), type: 'Running',
       getID: () => 'existing-activity-id',
       creator: { name: 'User renamed device' },
     };
+
     const event = {
       originalFile: { path: 'users/u/events/e/original.fit' },
       getActivities: () => [existingActivity],
     } as any;
+
     const parsedEvent = {
       getActivities: () => [parsedActivity],
     } as any;
+
     vi.spyOn(service as any, 'fetchAndParseOneFile').mockResolvedValue({ event: parsedEvent });
 
     await service.parseEventFromOriginalFiles(event);
@@ -184,18 +197,22 @@ describe('AppOriginalFileHydrationService', () => {
       setID: vi.fn(),
       creator: { name: 'Garmin Edge 1030 Plus' },
     };
+
     const existingActivity = {
       startDate: new Date(1000), endDate: new Date(61000), type: 'Running',
       getID: () => 'existing-activity-id',
       creator: { name: 'Unknown' },
     };
+
     const event = {
       originalFile: { path: 'users/u/events/e/original.fit' },
       getActivities: () => [existingActivity],
     } as any;
+
     const parsedEvent = {
       getActivities: () => [parsedActivity],
     } as any;
+
     vi.spyOn(service as any, 'fetchAndParseOneFile').mockResolvedValue({ event: parsedEvent });
 
     await service.parseEventFromOriginalFiles(event);
@@ -218,6 +235,7 @@ describe('AppOriginalFileHydrationService', () => {
       creator: { name: 'Renamed Device A' },
       getStat: vi.fn().mockReturnValue(null),
     };
+
     const existingSecond = {
       getID: () => 'existing-b',
       startDate: secondStart,
@@ -236,6 +254,7 @@ describe('AppOriginalFileHydrationService', () => {
       creator: { name: 'Parser Device B' },
       getStat: vi.fn().mockReturnValue(null),
     };
+
     const parsedFirst = {
       getID: () => '',
       setID: vi.fn(),
@@ -251,9 +270,11 @@ describe('AppOriginalFileHydrationService', () => {
       originalFile: { path: 'users/u/events/e/original.fit' },
       getActivities: () => [existingFirst, existingSecond],
     } as any;
+
     const parsedEvent = {
       getActivities: () => [parsedSecond, parsedFirst],
     } as any;
+
     vi.spyOn(service as any, 'fetchAndParseOneFile').mockResolvedValue({ event: parsedEvent });
 
     await service.parseEventFromOriginalFiles(event);
@@ -278,6 +299,7 @@ describe('AppOriginalFileHydrationService', () => {
       creator: { name: 'Renamed Device A' },
       getStat: vi.fn().mockReturnValue(null),
     };
+
     const existingSecond = {
       getID: () => 'existing-b',
       sourceActivityKey: keyB,
@@ -298,6 +320,7 @@ describe('AppOriginalFileHydrationService', () => {
       creator: { name: 'Parser Device B' },
       getStat: vi.fn().mockReturnValue(null),
     };
+
     const parsedSecond = {
       getID: () => 'existing-b',
       setID: vi.fn(),
@@ -313,9 +336,11 @@ describe('AppOriginalFileHydrationService', () => {
       originalFile: { path: 'users/u/events/e/original.fit' },
       getActivities: () => [existingFirst, existingSecond],
     } as any;
+
     const parsedEvent = {
       getActivities: () => [parsedFirst, parsedSecond],
     } as any;
+
     vi.spyOn(service as any, 'fetchAndParseOneFile').mockResolvedValue({ event: parsedEvent });
 
     await service.parseEventFromOriginalFiles(event);
@@ -330,6 +355,7 @@ describe('AppOriginalFileHydrationService', () => {
     const firstStart = new Date('2026-01-01T10:00:00.000Z');
     const firstEnd = new Date('2026-01-01T10:30:00.000Z');
     const existingKey = `${'c'.repeat(64)}:fingerprint-c:0`;
+
     const existingActivity = {
       getID: () => 'existing-c',
       sourceActivityKey: existingKey,
@@ -339,6 +365,7 @@ describe('AppOriginalFileHydrationService', () => {
       creator: { name: 'Renamed Device C' },
       getStat: vi.fn().mockReturnValue(null),
     };
+
     const parsedActivity = {
       getID: () => '',
       setID: vi.fn(),
@@ -354,9 +381,11 @@ describe('AppOriginalFileHydrationService', () => {
       originalFile: { path: 'users/u/events/e/original.fit' },
       getActivities: () => [existingActivity],
     } as any;
+
     const parsedEvent = {
       getActivities: () => [parsedActivity],
     } as any;
+
     vi.spyOn(service as any, 'fetchAndParseOneFile').mockResolvedValue({ event: parsedEvent });
 
     await service.parseEventFromOriginalFiles(event);
@@ -375,6 +404,7 @@ describe('AppOriginalFileHydrationService', () => {
       creator: { name: 'Renamed Device A' },
       getStat: vi.fn().mockReturnValue(null),
     };
+
     const existingB = {
       getID: () => 'existing-b',
       startDate: sharedStart,
@@ -391,6 +421,7 @@ describe('AppOriginalFileHydrationService', () => {
       creator: { name: 'Parser Device A' },
       getStat: vi.fn().mockReturnValue(null),
     };
+
     const parsedB = {
       getID: () => '',
       setID: vi.fn(),
@@ -405,9 +436,11 @@ describe('AppOriginalFileHydrationService', () => {
       originalFile: { path: 'users/u/events/e/original.fit' },
       getActivities: () => [existingA, existingB],
     } as any;
+
     const parsedEvent = {
       getActivities: () => [parsedA, parsedB],
     } as any;
+
     vi.spyOn(service as any, 'fetchAndParseOneFile').mockResolvedValue({ event: parsedEvent });
 
     await service.parseEventFromOriginalFiles(event);
@@ -435,6 +468,7 @@ describe('AppOriginalFileHydrationService', () => {
       ],
       getActivities: () => [],
     } as any;
+
     const parsedEvent1 = { getActivities: () => [] } as any;
     const parsedEvent2 = { getActivities: () => [] } as any;
     const mergedEvent = { getActivities: () => [] } as any;
@@ -461,6 +495,7 @@ describe('AppOriginalFileHydrationService', () => {
       ],
       getActivities: () => [],
     } as any;
+
     const parsedEvent1 = { getActivities: () => [] } as any;
     const parsedEvent2 = { getActivities: () => [] } as any;
     vi.spyOn(service as any, 'fetchAndParseOneFile')
@@ -485,6 +520,7 @@ describe('AppOriginalFileHydrationService', () => {
       ],
       getActivities: () => [],
     } as any;
+
     const parsedEvent = { getActivities: () => [] } as any;
     vi.spyOn(service as any, 'fetchAndParseOneFile')
       .mockResolvedValueOnce({ event: parsedEvent })
@@ -510,6 +546,7 @@ describe('AppOriginalFileHydrationService', () => {
       ],
       getActivities: () => [],
     } as any;
+
     vi.spyOn(service as any, 'fetchAndParseOneFile')
       .mockResolvedValueOnce({ event: null, reason: 'first failed' })
       .mockResolvedValueOnce({ event: null, reason: 'second failed' });
@@ -537,6 +574,7 @@ describe('AppOriginalFileHydrationService', () => {
   it('should return source file from legacy originalFile metadata', async () => {
     const parsedEvent = { getActivities: () => [] } as any;
     vi.spyOn(service as any, 'fetchAndParseOneFile').mockResolvedValue({ event: parsedEvent });
+
     const event = {
       originalFile: { path: 'legacy.fit' },
       getActivities: () => [],
@@ -718,6 +756,7 @@ describe('AppOriginalFileHydrationService', () => {
 
     storageMocks.getMetadata.mockImplementation(async () => {
       await Promise.resolve();
+
       return { generation: 'gen-1' };
     });
 
@@ -738,6 +777,7 @@ describe('AppOriginalFileHydrationService', () => {
     for (let round = 0; round < 15; round += 1) {
       await Promise.all(Array.from({ length: 100 }, () => service.downloadFile(path)));
     }
+
     expect(storageMocks.getMetadata).toHaveBeenCalledTimes(1);
 
     vi.setSystemTime(new Date('2025-01-01T00:00:31.000Z'));

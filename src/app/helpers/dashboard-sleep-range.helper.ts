@@ -19,6 +19,7 @@ export type DashboardSleepTrendNavigationDirection = 'older' | 'newer';
 
 export function normalizeDashboardSleepTrendRange(value: unknown): AppDashboardSleepTrendRange {
   const stringValue = `${value || ''}`;
+
   return DASHBOARD_SLEEP_TREND_RANGE_OPTIONS.some(option => option.range === stringValue)
     ? stringValue as AppDashboardSleepTrendRange
     : DASHBOARD_SLEEP_TREND_DEFAULT_RANGE;

@@ -18,6 +18,7 @@ export class ActiveSicknessNoteComponent {
   private readonly owner = computed(() => this.context()?.ownerUid ?? null);
   private readonly registration = computed(() => {
     const context = this.context();
+
     return context?.ownerUid ? { owner: context.ownerUid, report: context.reportRange, current: context.reportCurrentRange } : null;
   }, { equal: (a, b) => a?.owner === b?.owner && a?.report === b?.report && a?.current === b?.current });
   private readonly currentRange = () => currentSicknessNoteRange(Date.now());
@@ -26,6 +27,7 @@ export class ActiveSicknessNoteComponent {
   });
   readonly activeNotes = computed(() => {
     const context = this.context();
+
     return context?.ownerUid ? activeSicknessNotes(context.currentNotes ?? context.notes, this.now()) : [];
   }, { equal: (a, b) => a.length === b.length && a.every((note, index) => note === b[index]) });
   readonly hasActiveSickness = computed(() => this.activeNotes().length > 0);
@@ -34,8 +36,10 @@ export class ActiveSicknessNoteComponent {
   constructor() {
     effect(onCleanup => {
       const registration = this.registration();
+
       if (!registration) return;
       const range = this.range(); // Revalidate on a new UTC day, never on same-day minute ticks.
+
       if (registration.current) {
         registration.current(this, this.currentRange);
         onCleanup(() => registration.current!(this, null));
@@ -49,13 +53,16 @@ export class ActiveSicknessNoteComponent {
       // Keep ended/single-day notes correct in an open tab, as well as on foreground return.
       let interval: number | undefined;
       const update = () => { if (document.visibilityState !== 'hidden') this.now.set(Date.now()); };
+
       const visibility = () => {
         window.clearInterval(interval);
         interval = undefined;
+
         if (document.visibilityState === 'hidden') return;
         update();
         interval = window.setInterval(update, 60_000);
       };
+
       // Passive wall-clock work must not hold Angular's stability/SSR boundary open.
       // Signals schedule their own rendering; no zone entry or manual change detection is needed.
       this.zone.runOutsideAngular(() => {
@@ -73,8 +80,10 @@ export class ActiveSicknessNoteComponent {
 
   open(): void {
     const context = this.context();
+
     if (!context?.ownerUid) return;
     const notes = activeSicknessNotes(context.currentNotes ?? context.notes, Date.now());
+
     if (notes.length) context.select(notes);
   }
 }

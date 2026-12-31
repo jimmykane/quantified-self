@@ -42,11 +42,13 @@ export class EventStatsBottomSheetComponent implements AfterViewInit {
         }
 
         const sheetContainer = this.sheetContainerRef?.nativeElement;
+
         if (!sheetContainer) {
             return;
         }
 
         let measuredHeight = sheetContainer.getBoundingClientRect().height;
+
         if (!(measuredHeight > 0)) {
             measuredHeight = sheetContainer.offsetHeight;
         }
@@ -70,11 +72,13 @@ export class EventStatsBottomSheetComponent implements AfterViewInit {
 
         const sheetContainer = this.sheetContainerRef?.nativeElement;
         const matBottomSheetContainer = sheetContainer?.closest('.mat-bottom-sheet-container') as HTMLElement | null;
+
         if (!matBottomSheetContainer) {
             return;
         }
 
         const measuredWidth = matBottomSheetContainer.getBoundingClientRect().width || matBottomSheetContainer.offsetWidth;
+
         if (!(measuredWidth > 0)) {
             return;
         }
@@ -86,9 +90,11 @@ export class EventStatsBottomSheetComponent implements AfterViewInit {
 
     private getViewportMaxHeight(): number {
         const viewportHeight = typeof window !== 'undefined' ? window.innerHeight : 0;
+
         if (!(viewportHeight > 0)) {
             return Number.POSITIVE_INFINITY;
         }
+
         return Math.max(viewportHeight - 32, 0);
     }
 }

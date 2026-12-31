@@ -15,10 +15,13 @@ const sdk = vi.hoisted(() => ({
   credential: vi.fn(),
   githubCredential: vi.fn(),
 }));
+
 vi.mock('../../environments/environment', () => ({
   environment: { androidBeta: true, firebase: { projectId: 'test-android' } },
 }));
+
 vi.mock('firebase/app', () => ({ initializeApp: () => sdk.app }));
+
 vi.mock('firebase/app-check', () => ({
   CustomProvider: class {
     constructor(readonly options: { getToken: () => Promise<unknown> }) {}
@@ -26,6 +29,7 @@ vi.mock('firebase/app-check', () => ({
   initializeAppCheck: sdk.initializeAppCheck,
   getToken: sdk.getAppCheckToken,
 }));
+
 vi.mock('firebase/auth', () => ({
   ...sdk,
   GoogleAuthProvider: { credential: sdk.credential },
@@ -44,6 +48,7 @@ describe('Android beta sign-in boundary', () => {
     sdk.initializeAppCheck.mockReturnValue(sdk.appCheck);
     sdk.getAppCheckToken.mockImplementation(() => {
       const { provider } = sdk.initializeAppCheck.mock.lastCall![1];
+
       return provider.options.getToken();
     });
     native.mockImplementation((_plugin: string, method: string) => {

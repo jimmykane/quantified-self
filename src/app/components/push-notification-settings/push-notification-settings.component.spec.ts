@@ -11,6 +11,7 @@ import { AppNotificationPreferencesService } from '../../services/app.notificati
 import { AppPushService } from '../../services/app.push.service';
 import { AppHapticsService } from '../../services/app.haptics.service';
 import { AppNotificationDevicesService, type NotificationDevice } from '../../services/app.notification-devices.service';
+
 function createPushMock() {
   return {
     state: signal('disabled'),
@@ -31,19 +32,24 @@ function createPushMock() {
 const push = createPushMock();
 const androidPush = createPushMock();
 const categoryEnabled = signal(true);
+
 const preferences = { status: signal('ready'), saving: signal<string | null>(null), message: signal(''), canEdit: signal(true), reloadRequired: signal(false),
   categories: computed(() => NOTIFICATION_CATEGORIES.map(category => ({ ...category, enabled: categoryEnabled() }))),
   isEnabled: () => categoryEnabled(), setEnabled: vi.fn(), reload: vi.fn() };
+
 const haptics = { selection: vi.fn(), success: vi.fn(), error: vi.fn() };
+
 const device: NotificationDevice & { current: boolean } = { id: '00000000-0000-4000-8000-000000000001', generation: 'generation', origin: 'https://quantified-self.io',
   label: 'Chrome on macOS', site: 'Production', registeredAt: new Date(1000), current: true };
 
 const devices = { androidLimitReached: signal(false), devices: signal([device]), status: signal('ready'), saving: signal<string | null>(null), message: signal(''),
   canManage: signal(true), canReload: signal(true), hasMore: signal(false), loadingMore: signal(false),
   reload: vi.fn(), loadMore: vi.fn(), disable: vi.fn() };
+
 beforeEach(() => {
   vi.clearAllMocks(); categoryEnabled.set(true); preferences.status.set('ready'); preferences.saving.set(null);
   preferences.message.set(''); preferences.canEdit.set(true); preferences.reloadRequired.set(false); preferences.setEnabled.mockResolvedValue(true);
+
   for (const service of [push, androidPush]) {
     service.state.set('disabled');
     service.operation.set(null);
@@ -69,6 +75,7 @@ beforeEach(() => {
     { provide: AppHapticsService, useValue: haptics },
   ] }).overrideComponent(PushNotificationSettingsComponent, { set: { providers: [{ provide: AppNotificationDevicesService, useValue: devices }] } });
 });
+
 describe('notification Settings', () => {
   it('renders real controls and stays silent on initialization', () => {
     const fixture = TestBed.createComponent(PushNotificationSettingsComponent); fixture.detectChanges();
@@ -95,6 +102,7 @@ describe('notification Settings', () => {
       service.canEnable.set(true);
       service.canDisable.set(false);
       service.canTest.set(false);
+
       return true;
     });
 

@@ -27,16 +27,22 @@ export class ActivityAscentService {
 
   async load(uid: string, eventId: string, metric: ActivityElevationMetric = 'ascent'): Promise<ActivityAscentRow[]> {
     this.owner(uid);
+
     const [parent, children] = await Promise.all([
       getDocFromServer(doc(this.firestore, 'users', uid, 'events', eventId)),
       getDocsFromServer(query(collection(this.firestore, 'users', uid, 'activities'), where('eventID', '==', eventId), limit(101))),
     ]);
+
     this.owner(uid);
+
     if (!parent.exists() || isBenchmarkEvent(parent.data())) throw new Error('This recording cannot be edited.');
+
     if (children.size > 100) throw new Error('This recording has too many activities to edit.');
+
     const sources = children.docs.map(child => ({ id: child.id, data: child.data() }))
       .filter(child => isTerrainAscentActivity(child.data['type']))
       .sort((left, right) => trainingLoadTimeMs(left.data['startDate']) - trainingLoadTimeMs(right.data['startDate']));
+
     return Promise.all(sources.map(async (child, index) => ({
       id: child.id, label: `Activity ${index + 1} · ${child.data['type']}`,
       value: readActivityAscent(child.data['stats'], metric), correction: readAscentCorrection(child.data[activityElevationMetric(metric).field]),
@@ -46,8 +52,10 @@ export class ActivityAscentService {
 
   async save(uid: string, eventId: string, row: ActivityAscentRow, value: number | null, metric: ActivityElevationMetric = 'ascent'): Promise<ActivityElevationUpdate> {
     this.owner(uid);
+
     const response = await this.functions.call<unknown, { elevation: ActivityElevationUpdate }>('reprocessEvent', { eventId, mode: 'correct_elevation', expectedOwner: uid,
       edit: { activityId: row.id, metric, value, expectedSourceFingerprint: row.fingerprint, expectedCorrection: row.correction } });
+
     return response.data.elevation;
   }
 }

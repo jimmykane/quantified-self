@@ -8,6 +8,7 @@ export interface SwimCoverageField {
   explanation: string;
   affected: { index: number; lapIndex: number | null }[];
 }
+
 export interface SwimCoverage {
   total: number;
   incomplete: number;
@@ -22,6 +23,7 @@ export function getSwimCoverage(lengths: readonly AppSwimLength[], recordedCount
   const recordedActiveCount = typeof recordedCount === 'number' && Number.isSafeInteger(recordedCount) && recordedCount >= 0 ? recordedCount : null;
   const countMismatch = recordedActiveCount !== null && recordedActiveCount !== active.length;
   const incomplete = new Set<AppSwimLength>();
+
   const definitions: { key: SwimCoverageField['key']; label: string; explanation: string;
     usable: (length: AppSwimLength) => boolean }[] = [
     { key: 'strokes', label: 'Stroke counts',
@@ -34,11 +36,14 @@ export function getSwimCoverage(lengths: readonly AppSwimLength[], recordedCount
       explanation: 'Length-derived duration, pace and SWOLF need usable timing for every active length. Rejected timing stays unavailable.',
       usable: length => getSwimLengthDuration(length) !== null },
   ];
+
   const fields = definitions.flatMap(({ usable, ...definition }) => {
     const missing = active.filter(length => !usable(length));
     missing.forEach(length => incomplete.add(length));
+
     return missing.length ? [{ ...definition, available: active.length - missing.length,
       affected: missing.map(length => ({ index: length.index, lapIndex: length.lapIndex })) }] : [];
   });
+
   return fields.length || countMismatch ? { total: active.length, incomplete: incomplete.size, fields, recordedActiveCount, countMismatch } : null;
 }

@@ -17,6 +17,7 @@ import type { AppUserInterface, AppDashboardTodaySettings } from '../models/app-
 function healthReading(metricId: 'steps' | 'body_weight', value: number) {
   const timestamp = Date.parse(metricId === 'steps' ? '2026-11-10T10:00:00Z' : '2026-11-09T10:00:00Z');
   const unit = metricId === 'steps' ? 'count' : 'kg';
+
   const record: HealthSourceRecord = {
     schemaVersion: 1, id: 'reading', userID: 'owner', calendarDate: '2026-11-09',
     kind: metricId === 'steps' ? 'daily_summary' : 'point_measurement',
@@ -29,6 +30,7 @@ function healthReading(metricId: 'steps' | 'body_weight', value: number) {
       native: { metric: metricId, value, unit }, canonical: { value, unit } }],
     coverage: { status: 'complete' }, sampleChunkIds: [], createdAtMs: timestamp, updatedAtMs: timestamp,
   };
+
   return projectLoadedHealthRange([record], [], {
     startDate: '2026-11-09', endDate: '2026-11-09', metricIds: [metricId], includeSamples: false,
   }, { sourceRecordsComplete: true, samplesComplete: true });
@@ -156,10 +158,12 @@ describe('Today optional data', () => {
     const config = { ...settings(['activities', 'tss']), recordedActivities: true };
     service.connect(user, config, '2026-11-09');
     expect(service.activities().status).toBe('loading');
+
     const ride = new AppEventSummary({ id: 'ride', name: 'Morning ride', description: null,
       startDate: new Date(2026, 10, 9, 8).getTime(), endDate: new Date(2026, 10, 9, 9).getTime(),
       srcFileType: FileType.FIT, privacy: Privacy.Private, isMerge: false,
       stats: { 'Activity Types': [ActivityTypes.Cycling], Duration: 3600, 'Training Stress Score': 50 } });
+
     // ActivityCalendarService owns this historical projection contract.
     stream.next({ events: [ride, ride] as unknown as EventInterface[], complete: false });
     expect(service.activities()).toMatchObject({ ownerUid: 'owner', date: '2026-11-09', status: 'ready', complete: false });

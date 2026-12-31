@@ -15,6 +15,7 @@ import { COROS_INTEGER_CLAIMS, corosIntegerCandidate, reserveCorosIntegerIdentit
 
 describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('COROS Training batch Firestore transactions', { timeout: 60_000 }, () => {
   const host = process.env.FIRESTORE_EMULATOR_HOST;
+
   if (host && !/^(127\.0\.0\.1|localhost):\d+$/.test(host)) throw new Error('Loopback emulator required.');
   const db = new Firestore({ projectId: 'demo-training-delivery' });
   const users: string[] = [];
@@ -36,15 +37,18 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('COROS Training batch Fire
     const user = db.collection('users').doc(uid);
     const ids: string[] = [];
     const batch = db.batch();
+
     for (let index = 0; index < count; index++) {
       const current = workout(index);
       current.structure.sport = sports[index] ?? current.structure.sport;
       const id = deliveryIdentity(uid, 'coros', 'destination', current.id);
       const assessment = transport.assess(current, 'destination', 'Europe/Helsinki');
+
       const setting: TrainingDeliverySettingsV1 = { schemaVersion: 1, scope: 'workout', scopeId: current.id,
         provider: 'coros', revision: 1, enabled: true, suppressed: false, timeZone: 'Europe/Helsinki',
         destinationKey: 'destination', connectionEpoch: 0, scopeGeneration: 0, associationPlanId: null,
         approvedDigest: assessment.level === 'degraded' ? assessment.digest : null, updatedAtMs: now };
+
       const ledger: DeliveryLedgerV1 = { schemaVersion: 1, id, workoutId: current.id, planId: null, provider: 'coros',
         destinationKey: 'destination', desiredGeneration: 1, connectionEpoch: 0, settingsRevision: 1,
         desiredDigest: assessment.digest, desired: 'present', status: 'pending', timeZone: 'Europe/Helsinki',
@@ -52,6 +56,7 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('COROS Training batch Fire
         contentDigest: deliveryContentDigest(current, setting.timeZone), acceptedContentDigest: null,
         attempt: null, lease: null, retries: 0, retryAtMs: 0, blockedConnectionGeneration: null,
         lastAttemptAtMs: null, lastAcceptedAtMs: null, updatedAtMs: now };
+
       batch.set(user.collection('scheduledWorkouts').doc(current.id), current);
       batch.set(user.collection('trainingDeliverySettings').doc(`workout_${current.id}_coros`), setting);
       batch.set(user.collection(DELIVERY_LEDGER).doc(id), ledger);
@@ -59,7 +64,9 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('COROS Training batch Fire
         destinationKey: 'destination', operationKind: 'upsert', dueAtMs: 0, dispatchToken: randomUUID() });
       ids.push(id);
     }
+
     await batch.commit();
+
     return ids;
   };
 
@@ -69,13 +76,17 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('COROS Training batch Fire
     users.push(uid);
     client = vi.fn(async (request: { data?: string; workoutIds?: string }, beforeSend: () => Promise<void>) => {
       await beforeSend();
+
       if (request.data) {
         const payload = JSON.parse(request.data);
+
         return { status: 200, body: { result: '0000', message: 'OK', data: {
           StartDate: payload.StartDate.replaceAll('-', ''), EndDate: payload.EndDate.replaceAll('-', ''),
         } } };
       }
+
       const workoutIds = JSON.parse(request.workoutIds!);
+
       return { status: 200, body: { result: '0000', message: 'OK', data: { successIdList: workoutIds, failIdList: [] } } };
     });
     transport = new CorosTrainingTransport(client, () => now, reserveCorosIntegerIdentities);
@@ -92,6 +103,7 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('COROS Training batch Fire
       const claims = await db.collection(COROS_INTEGER_CLAIMS).where('uid', '==', id).get();
       await Promise.all(claims.docs.map(claim => claim.ref.delete()));
     }
+
     await db.terminate();
   }, 120_000);
 
@@ -127,22 +139,29 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('COROS Training batch Fire
   it.each([false, true])('sends supported subtype folds with or without legacy approval metadata (%s)', async approved => {
     const sports = [ActivityTypes.IndoorRunning, ActivityTypes.VirtualRunning, ActivityTypes.VirtualCycling,
       ActivityTypes.Velomobile, ActivityTypes['Enduro MTB'], ActivityTypes.DownhillCycling];
+
     const ids = await seed(sports.length, sports);
     const user = db.collection('users').doc(uid);
+
     if (!approved) {
       const batch = db.batch();
+
       for (const [index, id] of ids.entries()) {
         batch.update(user.collection('trainingDeliverySettings').doc(`workout_w${index}_coros`), { approvedDigest: null });
         batch.update(user.collection(DELIVERY_LEDGER).doc(id), { approvalDigest: null });
       }
+
       await batch.commit();
     }
+
     await Promise.all(ids.map(id => processTrainingDelivery(runtime, uid, id)));
     const ledgers = await Promise.all(ids.map(id => user.collection(DELIVERY_LEDGER).doc(id).get()));
     expect(ledgers.every(row => row.data()?.status === 'delivered' && row.data()?.approvalDigest === null)).toBe(true);
+
     // Concurrent dispatch may split the batch; every stable workout is still sent once.
     const sent = client.mock.calls.flatMap(([request]) => JSON.parse(request.data).Workouts)
       .sort((a, b) => a.WorkoutDay.localeCompare(b.WorkoutDay));
+
     expect(sent.map(entry => entry.WorkoutType)).toEqual(['run', 'run', 'bike', 'bike', 'bike', 'bike']);
     expect(new Set(sent.map(entry => entry.Id)).size).toBe(sports.length);
     const authored = await Promise.all(sports.map((_, index) => user.collection('scheduledWorkouts').doc(`w${index}`).get()));
@@ -173,10 +192,12 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('COROS Training batch Fire
       timeZone: 'America/New_York', revision: 2, updatedAtMs: now + 1,
     });
     const ledger = (await user.collection(DELIVERY_LEDGER).doc(ids[1]).get()).data() as DeliveryLedgerV1;
+
     const attempt = { id: 'deferred-prepared-operation', batchId: 'abandoned-batch', kind: 'upsert' as const,
       deliveryId: ids[1], generation: ledger.desiredGeneration, connectionGeneration: 'connection',
       destinationKey: 'destination', timeZone: 'America/New_York', digest: ledger.desiredDigest,
       contentDigest: ledger.contentDigest, workout: workout(1), artifact: null, progress: null };
+
     await user.collection(DELIVERY_LEDGER).doc(ids[1]).update({
       timeZone: 'America/New_York', attempt, lease: { id: 'expired-lease', expiresAtMs: now - 1 },
     });
@@ -219,19 +240,25 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('COROS Training batch Fire
 
   it('allocates the next stable candidate when a partner integer is already claimed', async () => {
     const [id] = await seed(1);
+
     const bindingDigest = createHash('sha256')
       .update(JSON.stringify(['coros-workout', 'destination', 'w0'])).digest('hex');
+
     let collided = 0;
+
     for (let probe = 0; probe < 32; probe++) {
       const candidate = corosIntegerCandidate('workout', bindingDigest, probe);
+
       if (!(await db.collection(COROS_INTEGER_CLAIMS).doc(String(candidate)).get()).exists) {
         collided = candidate; break;
       }
     }
+
     expect(collided).toBeGreaterThan(0);
     const blocker = db.collection(COROS_INTEGER_CLAIMS).doc(String(collided));
     await blocker.set({ schemaVersion: 1, provider: 'coros', kind: 'workout', uid: 'another-user',
       bindingDigest: 'b'.repeat(64), integerId: collided });
+
     try {
       await processTrainingDelivery(runtime, uid, id);
       const deliveredId = JSON.parse(client.mock.calls[0][0].data).Workouts[0].Id;
@@ -243,23 +270,30 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('COROS Training batch Fire
 
   it('recovers its own retained partner claim when the user mapping is missing', async () => {
     const [id] = await seed(1);
+
     const bindingDigest = createHash('sha256')
       .update(JSON.stringify(['coros-workout', 'destination', 'w0'])).digest('hex');
+
     let retained = 0;
+
     for (let probe = 0; probe < 32; probe++) {
       const candidate = corosIntegerCandidate('workout', bindingDigest, probe);
+
       if (!(await db.collection(COROS_INTEGER_CLAIMS).doc(String(candidate)).get()).exists) {
         retained = candidate; break;
       }
     }
+
     expect(retained).toBeGreaterThan(0);
     await db.collection(COROS_INTEGER_CLAIMS).doc(String(retained)).set({
       schemaVersion: 1, provider: 'coros', kind: 'workout', uid, bindingDigest, integerId: retained,
     });
     await processTrainingDelivery(runtime, uid, id);
     expect(JSON.parse(client.mock.calls[0][0].data).Workouts[0].Id).toBe(retained);
+
     const mappings = await db.collection('users').doc(uid).collection('trainingDeliveryState').doc('current')
       .collection('corosIntegerIdentities').where('bindingDigest', '==', bindingDigest).get();
+
     expect(mappings.size).toBe(1);
     expect(mappings.docs[0].data()).toMatchObject({ integerId: retained, workoutId: 'w0' });
   });
@@ -269,16 +303,20 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('COROS Training batch Fire
     const user = db.collection('users').doc(uid);
     const ledger = (await user.collection(DELIVERY_LEDGER).doc(id).get()).data() as DeliveryLedgerV1;
     const abandonedBatchId = randomUUID();
+
     const attempt = { id: 'prepared-operation', batchId: abandonedBatchId, kind: 'upsert' as const,
       deliveryId: id, generation: ledger.desiredGeneration, connectionGeneration: 'connection',
       destinationKey: 'destination', timeZone: ledger.timeZone, digest: ledger.desiredDigest,
       contentDigest: ledger.contentDigest, workout: workout(0), artifact: null, progress: null };
+
     await user.collection(DELIVERY_LEDGER).doc(id).update({ attempt,
       lease: { id: 'expired-lease', expiresAtMs: now - 1 } });
     await user.collection(DELIVERY_LEDGER).doc(id).collection('attempts').doc(attempt.id)
       .set({ schemaVersion: 1, operation: attempt, state: 'prepared', startedAtMs: now - 1000 });
+
     const abandonedBatch = user.collection('trainingDeliveryState').doc('current')
       .collection('batches').doc(abandonedBatchId);
+
     await abandonedBatch.set({ schemaVersion: 1, state: 'prepared', createdAtMs: now - 1000 });
     await processTrainingDelivery(runtime, uid, id);
     expect(client).toHaveBeenCalledTimes(1);
@@ -304,7 +342,9 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('COROS Training batch Fire
     let connectionReads = 0;
     runtime.connection = async () => {
       connectionReads++;
+
       if (connectionReads === 2) throw new Error('transient Firestore read');
+
       return { state: 'connected', destinationKey: 'destination', generation: 'connection', epoch: 0 };
     };
 
@@ -320,6 +360,7 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('COROS Training batch Fire
   it('rejects malformed accepted batch artifacts before changing remote state projections', async () => {
     const [id] = await seed(1);
     const base = transport;
+
     const malformed: TrainingDeliveryTransport = {
       mappingVersion: base.mappingVersion,
       horizonDays: base.horizonDays,
@@ -329,9 +370,11 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('COROS Training batch Fire
       recover: base.recover.bind(base),
       batch: { maxSize: 30, execute: async (operations, beforeSend) => {
         await beforeSend();
+
         return operations.map(operation => ({ operationId: operation.id, state: 'accepted' as const, artifact: null }));
       }, reserveIdentities: reserveCorosIntegerIdentities },
     };
+
     runtime.transport = provider => provider === 'coros' ? malformed : null;
     await processTrainingDelivery(runtime, uid, id);
     expect((await db.collection('users').doc(uid).collection(DELIVERY_LEDGER).doc(id).get()).data())
@@ -351,6 +394,7 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('COROS Training batch Fire
         acknowledgementLost = true;
         throw new Error('Synthetic loss of the settlement acknowledgement');
       });
+
       return { status: 200, body: { result: '0000', data: { StartDate, EndDate } } };
     });
 
@@ -379,6 +423,7 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('COROS Training batch Fire
   it('reports a rejected upsert as an acceptance failure rather than a removal failure', async () => {
     const [id] = await seed(1);
     const base = transport;
+
     const rejected: TrainingDeliveryTransport = {
       mappingVersion: base.mappingVersion,
       horizonDays: base.horizonDays,
@@ -388,15 +433,19 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('COROS Training batch Fire
       recover: base.recover.bind(base),
       batch: { maxSize: 30, execute: async (operations, beforeSend) => {
         await beforeSend();
+
         return operations.map(operation => ({ operationId: operation.id, state: 'rejected' as const, artifact: null }));
       }, reserveIdentities: reserveCorosIntegerIdentities },
     };
+
     runtime.transport = provider => provider === 'coros' ? rejected : null;
     await processTrainingDelivery(runtime, uid, id);
     expect((await db.collection('users').doc(uid).collection(DELIVERY_LEDGER).doc(id).get()).data())
       .toMatchObject({ status: 'failed', issues: ['COROS could not accept this workout.'] });
+
     const batches = await db.collection('users').doc(uid).collection('trainingDeliveryState').doc('current')
       .collection('batches').get();
+
     expect(batches.docs).toHaveLength(1);
     expect(batches.docs[0].data()).toMatchObject({ state: 'rejected', rejectedDeliveryIds: [id] });
     expect(logger.warn).toHaveBeenCalledWith('[TrainingDelivery]', {
@@ -413,12 +462,15 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('COROS Training batch Fire
     client.mockImplementationOnce(async (request: { data?: string }, beforeSend: () => Promise<void>) => {
       await beforeSend();
       const payload = JSON.parse(request.data!);
+
       return { status: 200, body: { result: '0000', data: {
         startDate: payload.StartDate, endDate: payload.EndDate, deletedIds: [payload.Workouts[0].Id],
       } } };
     });
     await processTrainingDelivery(runtime, uid, ids[0]);
+
     for (let page = 0; page < 5 && await reconcileTrainingDeliveryPage(runtime, uid); page++) { /* drain */ }
+
     await processTrainingDelivery(runtime, uid, ids[0]);
     expect(client).toHaveBeenCalledOnce();
     const [uncertain, accepted] = await Promise.all(ids.map(id => user.collection('trainingDeliveryStatuses').doc(id).get()));
@@ -441,6 +493,7 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('COROS Training batch Fire
     const refs = ids.map(id => user.collection(DELIVERY_LEDGER).doc(id));
     const remoteIds = (await db.getAll(...refs)).map(doc => Number(doc.get('actual.ids.workout')));
     const batch = db.batch();
+
     for (const [index, id] of ids.entries()) {
       batch.update(user.collection('trainingDeliverySettings').doc(`workout_w${index}_coros`), {
         enabled: false, revision: 2, updatedAtMs: now + 1,
@@ -448,10 +501,12 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('COROS Training batch Fire
       batch.set(db.collection(DELIVERY_QUEUE).doc(id), { uid, kind: 'delivery', deliveryId: id, provider: 'coros',
         destinationKey: 'destination', operationKind: 'remove', dueAtMs: 0, dispatchToken: randomUUID() });
     }
+
     await batch.commit();
     client.mockImplementationOnce(async (request, beforeSend) => {
       await beforeSend();
       expect(JSON.parse(request.workoutIds).sort()).toEqual([...remoteIds].sort());
+
       return { status: 200, body: { result: '0000', data: { successIdList: [remoteIds[0]], failIdList: [remoteIds[1]] } } };
     });
 
@@ -473,6 +528,7 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('COROS Training batch Fire
   ] as const)('projects COROS result %s as %s', async (result, status, issue, blocksConnection) => {
     client.mockImplementationOnce(async (_request, beforeSend) => {
       await beforeSend();
+
       return { status: 200, body: { result, message: 'redacted' } };
     });
     const [id] = await seed(1);
@@ -485,6 +541,7 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('COROS Training batch Fire
   it('retires a batch safely when Stop sync wins before transport', async () => {
     const [id] = await seed(1);
     const base = transport;
+
     const racing: TrainingDeliveryTransport = {
       mappingVersion: base.mappingVersion,
       horizonDays: base.horizonDays,
@@ -500,6 +557,7 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('COROS Training batch Fire
         throw new Error('unreachable');
       }, reserveIdentities: reserveCorosIntegerIdentities },
     };
+
     runtime.transport = provider => provider === 'coros' ? racing : null;
     await processTrainingDelivery(runtime, uid, id);
     expect((await db.collection('users').doc(uid).collection(DELIVERY_LEDGER).doc(id).get()).data())
@@ -522,6 +580,7 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('COROS Training batch Fire
         .update({ title: 'New full prescription outside the provider payload' });
       await beforeSend();
       posted = true;
+
       return { status: 200, body: { result: '0000', data: { StartDate: '20260918', EndDate: '20260918' } } };
     });
     await processTrainingDelivery(runtime, uid, id);
@@ -542,6 +601,7 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('COROS Training batch Fire
     await db.collection(DELIVERY_QUEUE).doc(id).set({ uid, kind: 'delivery', deliveryId: id, provider: 'coros',
       destinationKey: 'destination', operationKind: 'remove', dueAtMs: 0, dispatchToken: randomUUID() });
     const base = transport;
+
     const racing: TrainingDeliveryTransport = {
       mappingVersion: base.mappingVersion,
       horizonDays: base.horizonDays,
@@ -555,9 +615,11 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('COROS Training batch Fire
           ? { lease: null, status: 'needs_attention', completionLinkId: 'linked-completion',
             actual: { ...operations[0].artifact, completed: true }, issues: ['Unconfirmed withdrawal.'] }
           : { 'lease.id': 'replacement-lease' });
+
         return operations.map(operation => ({ operationId: operation.id, state: 'accepted' as const, artifact: null }));
       }, reserveIdentities: reserveCorosIntegerIdentities },
     };
+
     runtime.transport = provider => provider === 'coros' ? racing : null;
     await processTrainingDelivery(runtime, uid, id);
     const ref = user.collection(DELIVERY_LEDGER).doc(id);
@@ -574,6 +636,7 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('COROS Training batch Fire
     const [id] = await seed(1);
     const user = db.collection('users').doc(uid);
     const base = transport;
+
     const racing: TrainingDeliveryTransport = {
       mappingVersion: base.mappingVersion,
       horizonDays: base.horizonDays,
@@ -592,11 +655,13 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('COROS Training batch Fire
           status: 'retrying',
           issues: ['Newer operation owns this delivery.'],
         });
+
         return operations.map(operation => ({ operationId: operation.id, state: 'accepted' as const,
           artifact: { ids: { workout: String(operation.providerIdentity!.workoutId), athlete: '55' },
             localDate: operation.workout!.localDate, completed: false } }));
       }, reserveIdentities: reserveCorosIntegerIdentities },
     };
+
     runtime.transport = provider => provider === 'coros' ? racing : null;
     await processTrainingDelivery(runtime, uid, id);
     expect((await user.collection(DELIVERY_LEDGER).doc(id).get()).data()).toMatchObject({
@@ -608,8 +673,10 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('COROS Training batch Fire
       lease: { id: 'newer-lease' },
     });
     expect((await db.collection(DELIVERY_QUEUE).doc(id).get()).exists).toBe(true);
+
     const late = await user.collection(DELIVERY_LEDGER).doc(id).collection('attempts')
       .where('state', '==', 'started').limit(1).get();
+
     expect(late.empty).toBe(false);
     expect((await late.docs[0].ref.collection('lateAcceptances').get()).size).toBe(1);
     const journal = await user.collection('trainingDeliveryState').doc('current').collection('batches').get();

@@ -46,6 +46,7 @@ describe('ServiceConnectionStatusComponent', () => {
                         getDefaultFontSetClass: () => ['material-icons'],
                         getNamedSvgIcon: () => {
                             const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+
                             return of(svg);
                         },
                     },
@@ -99,6 +100,7 @@ describe('ServiceConnectionStatusComponent', () => {
         component.automaticImports = true; component.connected = true; component.providerIcon = 'suunto';
         fixture.detectChanges();
         expect(fixture.nativeElement.textContent).toContain('New activities import automatically.');
+
         for (const state of [
             { automaticImports: false, connected: true, loading: false, statusTone: 'default', statusLabelOverride: null },
             { automaticImports: true, connected: false, loading: false, statusTone: 'default', statusLabelOverride: null },
@@ -108,6 +110,7 @@ describe('ServiceConnectionStatusComponent', () => {
             Object.assign(component, state); fixture.detectChanges();
             expect(fixture.nativeElement.querySelector('.service-connection-status__automatic-imports')).toBeNull();
         }
+
         component.automaticImports = true; component.connected = true; component.loading = false;
         component.statusTone = 'default'; component.statusLabelOverride = null; component.providerIcon = 'wahoo';
         fixture.detectChanges();
@@ -186,9 +189,13 @@ describe('ServiceConnectionStatusComponent', () => {
 
     it.each(['connected', 'loading', 'showDetails', 'statusLabelOverride', 'attention'])('keeps %s connection controls instead of replacing them with an offer', state => {
         if (state === 'connected') component.connected = true;
+
         if (state === 'loading') component.loading = true;
+
         if (state === 'showDetails') component.showDetails = true;
+
         if (state === 'statusLabelOverride') component.statusLabelOverride = 'Reconnect required';
+
         if (state === 'attention') component.statusTone = 'attention';
         renderOffer();
         expect(fixture.nativeElement.querySelector('.membership-offer')).toBeNull();
@@ -232,6 +239,7 @@ describe('ServiceConnectionStatusComponent', () => {
             resolve(process.cwd(), 'src/app/components/services/service-connection-status/service-connection-status.component.scss'),
             'utf8'
         );
+
         const connectedStateRule = styles.match(
             /\.service-connection-status--connected \.service-connection-status__state\s*\{[^}]*\}/
         )?.[0] ?? '';
@@ -251,6 +259,7 @@ describe('ServiceConnectionStatusComponent', () => {
             resolve(process.cwd(), 'src/app/components/services/service-connection-status/service-connection-status.component.scss'),
             'utf8'
         );
+
         const wrappers = [
             '.service-connection-status__content',
             '.service-connection-status__details',

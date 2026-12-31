@@ -119,6 +119,7 @@ export class EventCadencePowerComponent implements AfterViewInit, OnChanges, OnD
     if (this.breakpointSubscription) {
       this.breakpointSubscription.unsubscribe();
     }
+
     this.chartHost.dispose();
   }
 
@@ -127,6 +128,7 @@ export class EventCadencePowerComponent implements AfterViewInit, OnChanges, OnD
       this.chartDiv?.nativeElement,
       resolveEChartsThemeName(this.darkTheme)
     );
+
     if (!chart) {
       return;
     }
@@ -166,6 +168,7 @@ export class EventCadencePowerComponent implements AfterViewInit, OnChanges, OnD
     const cadenceValues = cadencePoints.map((point) => point.cadence);
     const powerValues = cadencePoints.map((point) => point.power);
     const cadenceAxisConfig = this.buildCadenceAxisConfig(cadenceValues, isMobile);
+
     const [powerMin, powerMax] = calculateEventEChartsAxisRange(powerValues, {
       minFloor: 0,
       fallbackMin: 100,
@@ -174,6 +177,7 @@ export class EventCadencePowerComponent implements AfterViewInit, OnChanges, OnD
 
     const series = cadencePowerSeries.map((seriesEntry, cadenceIndex) => {
       const baseColor = this.eventColorService.getActivityColor(this.activities, seriesEntry.activity) || AppColors.Blue;
+
       return {
         type: 'scatter',
         id: `cadence:${seriesEntry.activityId}`,
@@ -324,6 +328,7 @@ export class EventCadencePowerComponent implements AfterViewInit, OnChanges, OnD
     }
 
     const lines: string[] = [];
+
     if (hasMultipleActivities) {
       lines.push(`<b>${entry.seriesName}</b>`);
     }
@@ -348,6 +353,7 @@ export class EventCadencePowerComponent implements AfterViewInit, OnChanges, OnD
 
   private resolveCadencePointSymbolSize(density: number, isMobile = this.isMobile): number {
     const resolvedDensity = Number.isFinite(density) ? density : 0.2;
+
     return isMobile
       ? 3 + resolvedDensity * 2.5
       : 4 + resolvedDensity * 3.5;
@@ -356,9 +362,11 @@ export class EventCadencePowerComponent implements AfterViewInit, OnChanges, OnD
   private getCadencePointColor(baseColor: string, density: number, darkTheme: boolean): string {
     const clampedDensity = Math.max(0, Math.min(1, density));
     const base = this.hexToRgb(baseColor) ?? { r: 22, g: 180, b: 234 };
+
     const lowMixTarget = darkTheme
       ? { r: 26, g: 29, b: 35 }
       : { r: 255, g: 255, b: 255 };
+
     const warmAccent = { r: 245, g: 146, b: 35 };
 
     const softened = this.mixRgb(base, lowMixTarget, 0.58 * (1 - clampedDensity));
@@ -371,8 +379,10 @@ export class EventCadencePowerComponent implements AfterViewInit, OnChanges, OnD
   private hexToRgb(color: string): { r: number; g: number; b: number } | null {
     const normalized = `${color}`.trim();
     const sixDigit = normalized.match(/^#([a-fA-F0-9]{6})$/);
+
     if (sixDigit) {
       const value = sixDigit[1];
+
       return {
         r: parseInt(value.slice(0, 2), 16),
         g: parseInt(value.slice(2, 4), 16),
@@ -381,8 +391,10 @@ export class EventCadencePowerComponent implements AfterViewInit, OnChanges, OnD
     }
 
     const threeDigit = normalized.match(/^#([a-fA-F0-9]{3})$/);
+
     if (threeDigit) {
       const value = threeDigit[1];
+
       return {
         r: parseInt(`${value[0]}${value[0]}`, 16),
         g: parseInt(`${value[1]}${value[1]}`, 16),
@@ -400,6 +412,7 @@ export class EventCadencePowerComponent implements AfterViewInit, OnChanges, OnD
   ): { r: number; g: number; b: number } {
     const clampedRatio = Math.max(0, Math.min(1, ratio));
     const inverse = 1 - clampedRatio;
+
     return {
       r: (source.r * inverse) + (target.r * clampedRatio),
       g: (source.g * inverse) + (target.g * clampedRatio),
@@ -409,6 +422,7 @@ export class EventCadencePowerComponent implements AfterViewInit, OnChanges, OnD
 
   private buildCadenceAxisConfig(values: number[], isMobile = this.isMobile): { min: number; max: number; interval: number } {
     const validValues = values.filter((value) => Number.isFinite(value));
+
     if (!validValues.length) {
       return { min: 60, max: 110, interval: 10 };
     }
@@ -437,6 +451,7 @@ export class EventCadencePowerComponent implements AfterViewInit, OnChanges, OnD
   private selectCadenceInterval(range: number, fallbackInterval: number, targetTicks: number): number {
     const candidates = [5, 10, 15, 20];
     const divisibleCandidates = candidates.filter((candidate) => candidate > 0 && range % candidate === 0);
+
     if (!divisibleCandidates.length) {
       return fallbackInterval;
     }
@@ -447,6 +462,7 @@ export class EventCadencePowerComponent implements AfterViewInit, OnChanges, OnD
     for (let index = 1; index < divisibleCandidates.length; index += 1) {
       const candidate = divisibleCandidates[index];
       const distance = Math.abs((range / candidate) - targetTicks);
+
       if (distance < bestDistance) {
         best = candidate;
         bestDistance = distance;
@@ -463,11 +479,13 @@ export class EventCadencePowerComponent implements AfterViewInit, OnChanges, OnD
 
     const dataCadence = new DataCadence(cadence);
     const value = `${dataCadence.getDisplayValue()}`.trim();
+
     if (!includeUnit) {
       return value;
     }
 
     const unit = `${dataCadence.getDisplayUnit()}`.trim();
+
     return unit.length > 0
       ? `${value} ${unit}`
       : value;
@@ -480,11 +498,13 @@ export class EventCadencePowerComponent implements AfterViewInit, OnChanges, OnD
 
     const dataPower = new DataPower(power);
     const value = `${dataPower.getDisplayValue()}`.trim();
+
     if (!includeUnit) {
       return value;
     }
 
     const unit = `${dataPower.getDisplayUnit()}`.trim();
+
     return unit.length > 0
       ? `${value} ${unit}`
       : value;

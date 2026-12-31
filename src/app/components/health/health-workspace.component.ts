@@ -177,6 +177,7 @@ const HEALTH_SYNC_REFRESH_FIELDS = [
 const HEALTH_SYNC_CURRENT_MAX_AGE_MS = 36 * 60 * 60 * 1000;
 const HEALTH_SYNC_DELAYED_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
 const DAY_MS = 24 * 60 * 60 * 1000;
+
 // The earliest date in the 14-day trend needs its own complete 60-day baseline.
 const PRIORITY_HRV_HISTORY_DAYS = 60 + 14 - 1;
 const SELECTED_HRV_CONTEXT_DAYS = 60;
@@ -222,34 +223,49 @@ export class HealthWorkspaceComponent {
   readonly dashboardUser = computed(() => this.userService.user() as AppUserInterface | null);
   private readonly dashboardRevision = signal(0);
   readonly openingDashboardMetric = signal(false);
-  readonly dashboardSeed = computed(() => { this.dashboardRevision(); return {tiles:this.dashboardUser()?.settings?.dashboardSettings?.tiles || []}; });
+  readonly dashboardSeed = computed(() => { this.dashboardRevision();
+
+    return {tiles:this.dashboardUser()?.settings?.dashboardSettings?.tiles || []}; });
   readonly metricOnDashboard = computed(() => this.dashboardSeed().tiles.some(tile=>dashboardHealthMetric(tile)===this.routeState().metric));
   async addToDashboard(): Promise<void> {
     if (this.openingDashboardMetric() || this.dashboardLibrary.busy()) return;
-    const user=this.dashboardUser(); if(!user?.settings?.dashboardSettings) return;
+    const user=this.dashboardUser();
+
+    if(!user?.settings?.dashboardSettings) return;
     const metric=this.routeState().metric;
     const existing = user.settings.dashboardSettings.tiles.find(tile=>dashboardHealthMetric(tile)===metric);
+
     if(existing) {
       this.openingDashboardMetric.set(true);
+
       try {
         const lane = resolveDashboardTileLaneKey(existing);
+
         if (normalizeDashboardHiddenSections(user.settings.dashboardSettings.hiddenSections).includes(lane)) {
           await this.dashboardLibrary.setSectionVisibility(user, lane, true);
+
           if (this.dashboardUser()?.uid !== user.uid || this.routeState().metric !== metric) return;
+
           if (normalizeDashboardHiddenSections(user.settings.dashboardSettings.hiddenSections).includes(lane)) {
             if (this.dashboardLibrary.error()) this.snackBar.open(this.dashboardLibrary.error(), 'Dismiss', { duration: 6000 });
+
             return;
           }
         } else {
           this.haptics.selection();
         }
+
         await this.dashboardRouter.navigate(['/dashboard'],{queryParams:{healthMetric:metric}});
       } finally { this.openingDashboardMetric.set(false); }
+
       return;
     }
+
     const entry=getDashboardChartCatalog().find(item=>item.definition.id===dashboardHealthPresetId(metric));
+
     if(!entry) return;
     const selected = await this.dashboardLibrary.select(user,entry);
+
     if (!selected || this.dashboardUser()?.uid !== user.uid) return;
     this.dashboardLibrary.updateHealthSettings({...dashboardHealthSettings(entry.tile)!,range:this.routeState().range},true);
     this.dashboardLibrary.pinnedFromHealth.set(true);
@@ -329,9 +345,11 @@ export class HealthWorkspaceComponent {
   readonly selectedWindow = computed(() => resolveHealthWorkspaceWindow(this.routeState(), this.todayDate));
   private readonly selectedSleepReadKey = computed(() => {
     const window=this.selectedWindow();
+
     const start=this.routeState().metric === HEALTH_METRIC_IDS.HeartRateVariability
       ? resolveHealthWorkspaceWindow({metric:'heart_rate_variability',range:'today',endDate:this.selectedHrvContextWindow().startDate},this.todayDate).startTimeMs
       : window.startTimeMs;
+
     return JSON.stringify([this.signedInUserID(),start,window.endTimeMs,this.refreshRevision()]);
   });
   readonly priorityWindow = resolveHealthWorkspaceWindow({
@@ -378,6 +396,7 @@ export class HealthWorkspaceComponent {
   readonly overviewEndDate = computed(() => {
     this.refreshRevision();
     this.metricDetailOpen();
+
     return this.todayDate;
   });
   readonly manualMutationBusy = signal(false);
@@ -408,19 +427,23 @@ export class HealthWorkspaceComponent {
   ));
   readonly priorityHrvChartStatuses = computed(() => {
     const result = this.priorityHrvLoad()?.result;
+
     if (!result) {
       return {};
     }
+
     const fullSeriesById = new Map(buildHealthMetricWorkspaceView(
       result,
       this.prioritySleepSessions(),
       [],
       this.unitSettings(),
     ).series.map(series => [series.id, series]));
+
     return Object.fromEntries(this.priorityHrvTrendSeries().flatMap(series => {
       const fullSeries = fullSeriesById.get(series.id) || series;
       const pointKeys = new Set(fullSeries.points.map(point => `${point.timestampMs}:${point.calendarDate}`));
       const missingPoints = series.points.filter(point => !pointKeys.has(`${point.timestampMs}:${point.calendarDate}`));
+
       const status = buildHealthHrvPersonalRangeStatus(
         { ...fullSeries, points: [...fullSeries.points, ...missingPoints] },
         this.priorityHrvWindow.endTimeMs,
@@ -428,6 +451,7 @@ export class HealthWorkspaceComponent {
         series.points.map(point => point.timestampMs),
         this.priorityHrvWindow.startTimeMs,
       );
+
       return status ? [[series.id, status]] : [];
     }));
   });
@@ -443,13 +467,17 @@ export class HealthWorkspaceComponent {
     if (this.hasLoadedSleepHrv()) {
       return 'ready';
     }
+
     const statuses = [this.selectedSleepStatus(), this.prioritySleepStatus()];
+
     if (statuses.every(status => status === 'ready')) {
       return 'ready';
     }
+
     if (statuses.some(status => status === 'loading')) {
       return 'loading';
     }
+
     return statuses.some(status => status === 'denied') ? 'denied' : 'error';
   });
   readonly availabilityChecksSettled = computed(() =>
@@ -460,17 +488,22 @@ export class HealthWorkspaceComponent {
     if (!this.healthMetricFilteringActive()) {
       return this.completeMetricCatalogGroups;
     }
+
     const availableMetricIds = new Set(this.availableHealthMetricIds() || []);
+
     // Successful current readings may arrive after an older inventory snapshot.
     // Keep Vitals and its full-history action reachable from that same evidence.
     if (this.priorityHeartRateSeries().length > 0) availableMetricIds.add(HEALTH_METRIC_IDS.HeartRate);
     const sleepMetrics = this.observedSleepSummaryMetrics();
+
     if (sleepMetrics.uid === this.signedInUserID()) {
       sleepMetrics.metrics.forEach(metric => availableMetricIds.add(metric));
     }
+
     if (this.sleepHrvAvailabilityStatus() !== 'ready' || this.hasLoadedSleepHrv()) {
       availableMetricIds.add(HEALTH_METRIC_IDS.HeartRateVariability);
     }
+
     return buildHealthMetricCatalogGroups([...availableMetricIds]);
   });
   readonly showSleepMetric = computed(() =>
@@ -484,16 +517,19 @@ export class HealthWorkspaceComponent {
     const healthStatus = this.healthMetricAvailabilityStatus();
     const sleepStatus = this.sleepMetricAvailabilityStatus();
     const sleepHrvStatus = this.sleepHrvAvailabilityStatus();
+
     if (healthStatus !== 'error' && healthStatus !== 'denied'
       && sleepStatus !== 'error' && sleepStatus !== 'denied'
       && sleepHrvStatus !== 'error' && sleepHrvStatus !== 'denied') {
       return null;
     }
+
     return 'Some metric availability could not be verified. Unverified entries remain visible so valid data is not hidden.';
   });
 
   readonly selectedMetricDefinition = computed(() => {
     const metric = this.routeState().metric;
+
     return metric === 'sleep' ? null : getHealthMetricDefinition(metric);
   });
   readonly detailTitle = computed(() => this.routeState().metric === 'sleep'
@@ -507,23 +543,28 @@ export class HealthWorkspaceComponent {
   readonly effectiveProviderFilters = computed(() => this.selectedProviders());
   readonly windowedSleepSessions = computed(() => {
     const window = this.selectedWindow();
+
     return this.selectedSleepSessions().filter(session => {
       const sleepDate = resolveSleepTrendDate(session);
+
       return sleepDate !== null && sleepDate >= window.startDate && sleepDate <= window.endDate;
     });
   });
   readonly filteredSleepSessions = computed(() => {
     const selected = this.effectiveProviderFilters();
+
     return selected.length
       ? this.windowedSleepSessions().filter(session => selected.includes(session.source.provider as HealthProvider))
       : this.windowedSleepSessions();
   });
   readonly filteredHealthResult = computed(() => {
     const result = this.selectedHealthLoad()?.result;
+
     return result ? filterHealthRangeResultByProviders(result, this.effectiveProviderFilters()) : null;
   });
   private readonly metricProjectionResult = computed(() => {
     const window = this.selectedWindow();
+
     return this.filteredHealthResult() || projectLoadedHealthRange([], [], {
       startDate: window.startDate, endDate: window.endDate,
       metricIds: window.metric === 'sleep' ? [] : [window.metric], includeSamples: window.includeSamples,
@@ -537,9 +578,11 @@ export class HealthWorkspaceComponent {
     const metric = this.routeState().metric;
     const healthResult = this.metricProjectionResult();
     const activityResult = this.selectedActivityHealthResult();
+
     if (!isActivityHealthMetricId(metric) || !healthResult || !activityResult) {
       return [];
     }
+
     return selectActivityHealthObservations(
       metric,
       healthResult,
@@ -552,6 +595,7 @@ export class HealthWorkspaceComponent {
     const providers = this.effectiveProviderFilters();
     const sessions = isHrv ? this.selectedSleepSessions() : this.windowedSleepSessions();
     const history = isHrv ? this.selectedHrvContextHealthLoad()?.result : null;
+
     return {
       sessions: providers.length ? sessions.filter(session => providers.includes(session.source.provider as HealthProvider)) : sessions,
       observations: [...this.metricProjectionResult().observations,
@@ -561,6 +605,7 @@ export class HealthWorkspaceComponent {
   readonly metricView = computed<HealthMetricWorkspaceView>(() => {
     const result = this.metricProjectionResult();
     const accountEvidence = this.metricSleepAccountEvidence();
+
     return !this.selectedIsSleep()
       ? buildHealthMetricWorkspaceView(
         result,
@@ -574,7 +619,9 @@ export class HealthWorkspaceComponent {
   });
   readonly selectedHrvStabilityWindow = computed(() => {
     const window = this.selectedWindow();
+
     if (window.metric !== HEALTH_METRIC_IDS.HeartRateVariability || this.metricSourcesLoading()) return null;
+
     return {
       ...window,
       readComplete: this.selectedHealthLoad()?.result.pageInfo.sourceRecordAggregateComplete === true
@@ -583,6 +630,7 @@ export class HealthWorkspaceComponent {
   });
   readonly selectedHrvContextWindow = computed(() => {
     const visibleStartDayMs = Date.parse(`${this.selectedWindow().startDate}T00:00:00.000Z`);
+
     return {
       startDate: new Date(visibleStartDayMs - (SELECTED_HRV_CONTEXT_DAYS * DAY_MS)).toISOString().slice(0, 10),
       endDate: new Date(visibleStartDayMs - DAY_MS).toISOString().slice(0, 10),
@@ -592,17 +640,23 @@ export class HealthWorkspaceComponent {
     if (this.routeState().metric !== HEALTH_METRIC_IDS.HeartRateVariability) {
       return {};
     }
+
     const visibleSeries = this.metricView().series;
     const visibleResult = this.filteredHealthResult();
+
     if (!visibleResult || visibleSeries.length === 0) {
       return {};
     }
+
     const selectedProviders = this.effectiveProviderFilters();
     const historyResult = this.selectedHrvContextHealthLoad()?.result;
+
     const filteredHistoryResult = historyResult
       ? filterHealthRangeResultByProviders(historyResult, selectedProviders)
       : null;
+
     const accountEvidence = this.metricSleepAccountEvidence();
+
     const fullSeries = [
       ...buildHealthMetricWorkspaceView(
         visibleResult,
@@ -624,13 +678,16 @@ export class HealthWorkspaceComponent {
         accountEvidence.observations,
       ).series,
     ];
+
     const fullSeriesById = new Map<string, HealthWorkspaceSeries>();
+
     for (const series of fullSeries) {
       const current = fullSeriesById.get(series.id);
       fullSeriesById.set(series.id, current
         ? { ...current, points: mergeHealthSeriesPoints(current.points, series.points) }
         : series);
     }
+
     return Object.fromEntries(visibleSeries.flatMap(series => {
       const status = buildHealthHrvPersonalRangeStatus(
         fullSeriesById.get(series.id) || series,
@@ -639,6 +696,7 @@ export class HealthWorkspaceComponent {
         series.points.map(point => point.timestampMs),
         this.selectedWindow().startTimeMs,
       );
+
       return status ? [[series.id, status]] : [];
     }));
   });
@@ -648,9 +706,11 @@ export class HealthWorkspaceComponent {
   readonly workoutWeightFallback = computed(() => {
     const result = this.filteredHealthResult();
     const activityResult = this.selectedActivityHealthResult();
+
     if (this.routeState().metric !== HEALTH_METRIC_IDS.BodyWeight || !result || !activityResult) {
       return null;
     }
+
     return selectWorkoutWeightContextFallback(
       result,
       activityResult.observations,
@@ -674,13 +734,16 @@ export class HealthWorkspaceComponent {
     const selectedMetric = this.routeState().metric;
     const windowedSleepSessions = this.windowedSleepSessions();
     const selectedIsSleep = this.selectedIsSleep();
+
     const sleepProviders = selectedIsSleep ? [] : [...new Set(windowedSleepSessions.map(session =>
       session.source.provider as HealthProvider))].filter(provider => {
         const providerSessions = windowedSleepSessions.filter(session => session.source.provider === provider);
+
         return selectedMetric === HEALTH_METRIC_IDS.HeartRateVariability
           ? sleepSessionsHaveCanonicalHrv(providerSessions)
           : providerSessions.some(session => sleepSummaryMetricIds(session).includes(selectedMetric as HealthMetricId));
       });
+
     const providers = selectedIsSleep
       ? windowedSleepSessions.map(session => session.source.provider as HealthProvider)
       : [
@@ -690,6 +753,7 @@ export class HealthWorkspaceComponent {
         ...(this.selectedActivityHealthResult()?.observations.map(item => item.provider) || []),
         ...sleepProviders,
       ];
+
     return [...new Set(providers)].sort((left, right) => providerLabel(left).localeCompare(providerLabel(right)));
   });
   readonly workspaceSourceOptions = computed<HealthWorkspaceSourceOption[]>(() => {
@@ -698,6 +762,7 @@ export class HealthWorkspaceComponent {
     const known = inventory.uid === this.signedInUserID() ? inventory.providers : [];
     const statuses = new Map(this.syncStateViews().map(state => [state.provider, state]));
     const inView = new Set(this.availableProviders());
+
     return [...new Set([...known, ...selected])].map(provider => ({
       ...providerView(provider),
       selected: selected.length === 0 || selected.includes(provider),
@@ -711,10 +776,12 @@ export class HealthWorkspaceComponent {
   readonly sourceAttention = computed(() => {
     if (this.syncStatesStatus() === 'error' || this.syncStatesStatus() === 'denied'
       || this.syncStateViews().some(state => state.tone === 'error' || state.tone === 'stale')) return 'error';
+
     return this.syncStateViews().some(state => state.tone === 'delayed') ? 'delayed' : null;
   });
   readonly sourcesAriaLabel = computed(() => {
     const selection = this.selectedProviders().length ? this.selectedProviders().map(providerLabel).join(', ') : 'All sources';
+
     return `Health sources: ${selection}${this.sourceAttention() ? '. Check source status' : ''}`;
   });
   readonly rangeButtonLabel = computed(() => this.selectedRange() === 'today' ? '1d' : this.selectedRange());
@@ -723,25 +790,35 @@ export class HealthWorkspaceComponent {
     if (this.selectedIsSleep()) {
       return this.selectedSleepStatus();
     }
+
     const metric = this.routeState().metric;
+
     const statuses = [this.selectedHealthStatus(),
       ...(healthMetricUsesSleep(metric) ? [this.selectedSleepStatus()] : []),
       ...(isActivityHealthMetricId(metric) ? [this.selectedActivityHealthStatus()] : []),
     ];
+
     // One source failing or still loading must not hide another source's real readings.
     if (this.metricView().series.length) return 'ready';
+
     if (statuses.includes('loading')) return 'loading';
+
     if (statuses.includes('denied')) return 'denied';
+
     return statuses.includes('error') ? 'error' : 'ready';
   });
   readonly metricSourceNotice = computed(() => {
     if (this.selectedIsSleep() || !this.metricView().series.length) return null;
+
     const sources = [
       { label: 'Health readings', status: this.selectedHealthStatus() },
       ...(healthMetricUsesSleep(this.selectedMetric()) ? [{ label: 'Sleep readings', status: this.selectedSleepStatus() }] : []),
     ];
+
     const failed = sources.filter(source => source.status === 'error' || source.status === 'denied');
+
     if (failed.length) return `${failed.map(source => source.label).join(' and ')} could not be loaded. The available readings are shown. Try this view again or check Connectivity.`;
+
     return null;
   });
   readonly metricSourcesLoading = computed(() => !this.selectedIsSleep() && this.metricView().series.length > 0
@@ -752,8 +829,11 @@ export class HealthWorkspaceComponent {
         && this.selectedActivityHealthStatus() === 'loading')));
   readonly healthViewStatusText = computed(() => {
     const messages: string[] = [];
+
     if (this.isSavingPreferences()) messages.push('Saving Health view…');
+
     if (this.metricSourcesLoading()) messages.push('Loading additional readings. The available readings are shown.');
+
     return messages.join(' ');
   });
   readonly isLoading = computed(() => this.selectedStatus() === 'loading');
@@ -767,85 +847,110 @@ export class HealthWorkspaceComponent {
     && !this.selectedWindow().includeSamples
     && this.selectedHealthLoad()?.sampleBackedProviders.some(provider => {
       const selectedProviders = this.effectiveProviderFilters();
+
       return selectedProviders.length === 0 || selectedProviders.includes(provider);
     }) === true
     && this.metricView().series.length === 0);
   readonly sampleRangeLimited = computed(() => {
     if (this.sampleOnlyLongRange()) return true;
+
     if (this.selectedIsSleep() || this.selectedMetric() === HEALTH_METRIC_IDS.HeartRate) return false;
     const filters = this.effectiveProviderFilters();
+
     const hasSampleBackedSource = (this.selectedHealthLoad()?.sampleBackedProviders || [])
       .some(provider => !filters.length || filters.includes(provider));
+
     return hasSampleBackedSource && !this.metricView().series.some(series => !series.sampleBased);
   });
   readonly omittedSampleSourceNotice = computed(() => {
     if (this.selectedIsSleep() || this.selectedWindow().includeSamples
       || this.selectedStatus() !== 'ready' || !this.hasData()) return null;
+
     const shownProviders = new Set(this.metricView().series
       .filter(series => !series.semanticVariant.startsWith('sleep_') && !series.semanticVariant.startsWith('nap_'))
       .map(series => series.provider));
+
     const filters = this.effectiveProviderFilters();
+
     const omitted = (this.selectedHealthLoad()?.sampleBackedProviders || [])
       .filter(provider => (!filters.length || filters.includes(provider)) && !shownProviders.has(provider));
+
     return omitted.length
       ? `${omitted.map(providerLabel).join(', ')}: detailed readings exist, but no daily summary is available in this view. Select 90 days or less to see those readings.`
       : null;
   });
   readonly heartRateReadingNotice = computed(() => {
     const supportNote = restingHeartRateSupportNote(this.routeState().metric);
+
     if (supportNote) return supportNote;
+
     if (this.routeState().metric !== HEALTH_METRIC_IDS.HeartRate
       || this.selectedStatus() !== 'ready' || !this.hasData()) return null;
     const available = this.metricView().series;
+
     const selectedKey = resolveHealthSourceKey(available.map(item => ({ ...item, key: item.id })),
       this.preferredMetricSources()[HEALTH_METRIC_IDS.HeartRate]);
+
     const selected = available.find(item => item.id === selectedKey);
     const readingKey = selected && heartRateReading(selected)?.key;
     const series = readingKey ? available.filter(item => heartRateReading(item)?.key === readingKey) : [];
     const messages: string[] = [];
+
     if (series.some(item => item.semanticVariant === 'rolling_7_day_average')) {
       messages.push('The source reports a moving 7-day average. Changing the chart’s date range does not recalculate it.');
     }
+
     if (series.some(item => item.semanticVariant.startsWith('qs_daily_'))) {
       messages.push('Calculated by QS uses only the readings recorded on each day; gaps remain gaps.');
+
       if (series.some(item => ['qs_daily_interval_low', 'qs_daily_interval_high'].includes(item.semanticVariant))) {
         messages.push('Lowest and highest recorded averages describe short recording periods. Your actual lowest or highest HR may differ.');
       }
     } else if (series.some(item => ['activity_interval_average', 'daily_15_second'].includes(item.semanticVariant))) {
       messages.push('Readings recorded during the day. This is not a live heart-rate feed.');
     }
+
     return messages.join(' ') || null;
   });
   readonly incompleteNotice = computed(() => {
     const loaded = this.selectedHealthLoad();
     const activityResult = this.selectedActivityHealthResult();
+
     const workoutIncomplete = activityEvidenceCanAffectView(this.routeState().metric, this.filteredHealthResult())
       && activityResult?.complete === false && !!activityResult.incompleteReason;
+
     if (!loaded?.limitReached && !workoutIncomplete) return null;
+
     return 'Not all readings could be loaded for this date range. Choose a shorter or earlier date range to see more.';
   });
   readonly activitySourceNotice = computed(() => {
     const metric = this.routeState().metric;
     const status = this.selectedActivityHealthStatus();
+
     if (!isActivityHealthMetricId(metric)
       || !activityEvidenceCanAffectView(metric, this.filteredHealthResult())
       || (status !== 'error' && status !== 'denied')
       || this.selectedStatus() !== 'ready') {
       return null;
     }
+
     return 'Readings from workouts could not be loaded. Your other Health measurements are shown, but some readings may be missing.';
   });
   readonly workoutMetricNotice = computed(() => {
     const metric = this.routeState().metric;
+
     if (!this.filteredActivityHealthObservations().length) {
       return null;
     }
+
     if (metric === HEALTH_METRIC_IDS.BodyWeight) {
       return 'This weight comes from a workout profile. It is not a weigh-in, and is only shown when that source has no weight measurement in this date range.';
     }
+
     if (metric === HEALTH_METRIC_IDS.Vo2Max) {
       return 'VO₂ max from workouts is shown separately by source and sport, alongside synced and manually entered VO₂ max.';
     }
+
     return null;
   });
   readonly sleepHrvNotice = computed(() => {
@@ -853,10 +958,12 @@ export class HealthWorkspaceComponent {
       || !this.metricView().series.some(series => isSleepHrvSemanticVariant(series.semanticVariant))) {
       return null;
     }
+
     return 'HRV recorded during sleep is shown separately from other HRV measurements.';
   });
   readonly revisionNotice = computed(() => {
     const count = this.selectedHealthLoad()?.result.pageInfo.sampleRevisionMismatchCount || 0;
+
     return count > 0
       ? 'Some readings changed during loading and were left out of this view. Refresh to load the latest readings.'
       : null;
@@ -866,9 +973,11 @@ export class HealthWorkspaceComponent {
     const missingDays = coverage.reduce((total, item) => total + item.missingDays, 0);
     const partialDays = coverage.reduce((total, item) => total + item.partialDays, 0);
     const unknownDays = coverage.reduce((total, item) => total + item.unknownDays, 0);
+
     if (missingDays === 0 && partialDays === 0 && unknownDays === 0) {
       return null;
     }
+
     return missingDays || partialDays
       ? 'Some days have missing or partial readings. Coverage is shown separately for each chart; missing readings are not zero.'
       : 'Some sources do not report how complete each day’s recording is. Dates with readings are listed with each chart.';
@@ -876,6 +985,7 @@ export class HealthWorkspaceComponent {
   readonly metricRows = computed<HealthObservationTableRow[]>(() => this.metricView().rows);
   readonly tableTruncationText = computed(() => {
     const view = this.metricView();
+
     return view.totalRowCount > view.rows.length
       ? `Showing the newest ${getNumberFormatter().format(view.rows.length)} of ${getNumberFormatter().format(view.totalRowCount)} recorded readings.`
       : null;
@@ -884,6 +994,7 @@ export class HealthWorkspaceComponent {
     const healthAvailabilityIsKnown = this.healthMetricFilteringActive();
     const sleepAvailabilityIsKnown = this.sleepMetricFilteringActive();
     const available = new Set(this.availableMetricSelections());
+
     return [
       priorityCard(
         'sleep',
@@ -925,6 +1036,7 @@ export class HealthWorkspaceComponent {
   });
   readonly visiblePriorityCards = computed<HealthPriorityCardView[]>(() => this.priorityCards().map(card => {
     const selected = this.selectedProviders();
+
     return selected.length ? {
       ...card,
       rows: card.rows.filter(row => selected.includes(row.provider)),
@@ -938,6 +1050,7 @@ export class HealthWorkspaceComponent {
     this.priorityCards().filter(card => card.id === 'sleep' || card.id === 'heart_rate_variability').map(card => {
       const providers = this.selectedProviders();
       const hrv = card.id === 'heart_rate_variability';
+
       return { ...card,
         rows: providers.length ? card.rows.filter(row => providers.includes(row.provider)) : card.rows,
         chartSeries: providers.length ? card.chartSeries.filter(series => providers.includes(series.provider)) : card.chartSeries,
@@ -960,12 +1073,15 @@ export class HealthWorkspaceComponent {
   constructor() {
     this.dashboardLibrary.changed$.pipe(takeUntilDestroyed()).subscribe(() => {
       this.dashboardRevision.update(value => value + 1);
+
       if (this.openingDashboardMetric() || !this.dashboardLibrary.undoAvailable()) return;
       this.snackBar.open('Chart added to dashboard', 'Undo', { duration: 7000 }).onAction()
         .pipe(takeUntilDestroyed(this.destroyRef)).subscribe(async () => {
           const user = this.dashboardUser();
+
           if (!user) return;
           await this.dashboardLibrary.undo(user);
+
           if (this.dashboardLibrary.error()) {
             this.snackBar.open(this.dashboardLibrary.error(), 'Dismiss', { duration: 6000 });
           }
@@ -1002,24 +1118,32 @@ export class HealthWorkspaceComponent {
       const uid = `${user?.uid || ''}`.trim() || null;
       const urlState = this.metricQueryParam();
       const metricParam = urlState.metric;
+
       const urlMetric = metricParam !== null && normalizeHealthWorkspaceMetric(metricParam) === metricParam
         ? metricParam as HealthWorkspaceMetricSelection : null;
+
       const urlMetricChanged = urlState !== this.workspaceUrlState;
       this.workspaceUrlState = urlState;
+
       const savedRange = normalizeHealthWorkspaceRange(
         user?.settings?.appSettings?.healthWorkspace?.range,
       );
+
       const savedMetric = normalizeHealthWorkspaceMetric(
         user?.settings?.appSettings?.healthWorkspace?.metric,
       );
+
       const savedHighlightSources = normalizeHealthHighlightSources(
         user?.settings?.appSettings?.healthWorkspace?.highlightSources,
       );
+
       const savedMetricSources = normalizeHealthMetricSources(user?.settings?.appSettings?.healthWorkspace?.metricSources);
+
       if (uid === this.workspacePreferenceUserID) {
         if (urlMetricChanged) {
           untracked(() => this.prepareMetricNavigation(urlMetric));
           this.metricDetailOpen.set(urlMetric !== null);
+
           if (urlMetric !== null) {
             // URL hydration and Back/Forward restore the view without another
             // history entry, preference write or selection pulse.
@@ -1027,28 +1151,37 @@ export class HealthWorkspaceComponent {
             this.selectedMetric.set(urlMetric);
           }
         }
+
         if (!this.metricPreferenceTouched) {
           this.selectedMetric.set(savedMetric);
         }
+
         if (!this.rangePreferenceTouched) {
           this.selectedRange.set(savedRange);
         }
+
         const current = untracked(this.preferredHighlightSources);
+
         for (const id of this.highlightPreferencesTouched) savedHighlightSources[id] = current[id];
         this.preferredHighlightSources.set(savedHighlightSources);
         const currentMetricSources = untracked(this.preferredMetricSources);
+
         for (const metric of this.metricSourcesTouched) savedMetricSources[metric] = currentMetricSources[metric];
         this.preferredMetricSources.set(savedMetricSources);
+
         return;
       }
+
       const accountChanged = this.workspacePreferenceUserID !== null;
       this.workspacePreferenceUserID = uid;
       this.metricNavigationGeneration += 1;
       this.metricNavigationView = null;
       this.overviewPosition = null;
+
       if (!accountChanged && urlMetric !== null) {
         untracked(() => this.prepareMetricNavigation(urlMetric));
       }
+
       this.metricDetailOpen.set(!accountChanged && urlMetric !== null);
       this.sourceInventory.set({ uid, providers: [] });
       this.selectedProviders.set([]);
@@ -1065,6 +1198,7 @@ export class HealthWorkspaceComponent {
       this.selectedMetric.set(this.metricPreferenceTouched ? urlMetric! : savedMetric);
       this.selectedEndDate.set(this.todayDate);
       this.selectedRange.set(savedRange);
+
       if (accountChanged) this.navigateMetricHistory(null, true);
     });
 
@@ -1078,6 +1212,7 @@ export class HealthWorkspaceComponent {
       let subscription: Subscription | null = null;
       this.hasAnySleepSession.set(null);
       this.sleepMetricAvailabilityStatus.set(uid ? 'loading' : 'ready');
+
       if (uid) {
         subscription = this.sleepService.watchHasAnySleepSession(uid).subscribe({
           next: hasSession => {
@@ -1090,6 +1225,7 @@ export class HealthWorkspaceComponent {
           },
         });
       }
+
       onCleanup(() => subscription?.unsubscribe());
     });
 
@@ -1099,13 +1235,16 @@ export class HealthWorkspaceComponent {
       const generation = ++this.metricAvailabilityGeneration;
       this.availableHealthMetricIds.set(uid ? null : []);
       this.healthMetricAvailabilityStatus.set(uid ? 'loading' : 'ready');
+
       if (!uid) {
         return;
       }
+
       void this.healthService.loadAvailableMetricIds(uid).then(metricIds => {
         if (generation !== this.metricAvailabilityGeneration) {
           return;
         }
+
         this.availableHealthMetricIds.set([...new Set([
           ...metricIds,
           ...ACTIVITY_HEALTH_METRIC_IDS,
@@ -1115,6 +1254,7 @@ export class HealthWorkspaceComponent {
         if (generation !== this.metricAvailabilityGeneration) {
           return;
         }
+
         this.availableHealthMetricIds.set(null);
         this.healthMetricAvailabilityStatus.set(loadErrorStatus(error));
       });
@@ -1124,10 +1264,12 @@ export class HealthWorkspaceComponent {
       const uid = this.signedInUserID();
       const sessions = [...this.selectedSleepSessions(), ...this.prioritySleepSessions()];
       const previous = untracked(this.observedSleepSummaryMetrics);
+
       const metrics = [...new Set([
         ...(uid === previous.uid ? previous.metrics : []),
         ...sessions.filter(session => session.userID === uid).flatMap(sleepSummaryMetricIds),
       ])];
+
       if (uid !== previous.uid || metrics.length !== previous.metrics.length) {
         this.observedSleepSummaryMetrics.set({ uid, metrics });
       }
@@ -1137,19 +1279,25 @@ export class HealthWorkspaceComponent {
       if (!this.availabilityChecksSettled()) {
         return;
       }
+
       const selections = this.availableMetricSelections();
+
       if (selections.includes(this.selectedMetric())) {
         return;
       }
+
       const priorityFallbacks: readonly HealthWorkspaceMetricSelection[] = [
         'sleep',
         HEALTH_METRIC_IDS.HeartRate,
         HEALTH_METRIC_IDS.HeartRateVariability,
         HEALTH_METRIC_IDS.RestingHeartRate,
       ];
+
       const fallback = priorityFallbacks.find(metric => selections.includes(metric)) || selections[0];
+
       if (fallback) {
         this.selectedMetric.set(fallback);
+
         // Availability corrections replace the current entry rather than
         // inserting a metric the user did not choose into browser history.
         if (untracked(this.metricDetailOpen)) this.navigateMetricHistory(fallback, true);
@@ -1163,6 +1311,7 @@ export class HealthWorkspaceComponent {
         let subscription: Subscription | null = null;
         this.selectedSleepSessions.set([]);
         this.selectedSleepStatus.set('loading');
+
         if (uid) subscription = from(this.healthQueries.loadSleepRange(uid,startTimeMs,endTimeMs,100,controller.signal)).subscribe({
           next:sessions => {
             this.rememberProviders(uid,sessions.map(session=>session.source.provider as HealthProvider));
@@ -1182,9 +1331,11 @@ export class HealthWorkspaceComponent {
       this.refreshRevision();
       const generation = ++this.selectedHrvContextLoadGeneration;
       this.selectedHrvContextHealthLoad.set(null);
+
       if (!uid || metric !== HEALTH_METRIC_IDS.HeartRateVariability) {
         return;
       }
+
       void this.healthQueries.loadMetricRange(uid, {
         ...contextWindow,
         metricId: HEALTH_METRIC_IDS.HeartRateVariability,
@@ -1209,18 +1360,23 @@ export class HealthWorkspaceComponent {
       const generation = ++this.selectedLoadGeneration;
       this.selectedHealthLoad.set(null);
       this.selectedActivityHealthResult.set(null);
+
       if (!uid || metric === 'sleep') {
         this.selectedHealthStatus.set(metric === 'sleep' ? 'ready' : 'loading');
         this.selectedActivityHealthStatus.set('ready');
+
         return;
       }
+
       this.selectedHealthStatus.set('loading');
+
       const healthLoad = this.healthQueries.loadMetricRange(uid, {
         startDate: window.startDate,
         endDate: window.endDate,
         metricId: metric,
         includeSamples: window.includeSamples,
       }, 100, controller.signal);
+
       const activityLoad = isActivityHealthMetricId(metric)
         ? this.healthQueries.loadActivityRange(uid, {
           metricId: metric,
@@ -1228,11 +1384,13 @@ export class HealthWorkspaceComponent {
           endTimeMs: window.endTimeMs,
         }, 100, controller.signal)
         : Promise.resolve(null);
+
       this.selectedActivityHealthStatus.set(isActivityHealthMetricId(metric) ? 'loading' : 'ready');
       void Promise.allSettled([healthLoad, activityLoad]).then(([healthOutcome, activityOutcome]) => {
         if (controller.signal.aborted || generation !== this.selectedLoadGeneration) {
           return;
         }
+
         if (healthOutcome.status === 'fulfilled') {
           this.rememberHealthProviders(uid, healthOutcome.value);
           this.selectedHealthLoad.set(healthOutcome.value);
@@ -1240,6 +1398,7 @@ export class HealthWorkspaceComponent {
         } else {
           this.selectedHealthStatus.set(loadErrorStatus(healthOutcome.reason));
         }
+
         if (!isActivityHealthMetricId(metric)) {
           this.selectedActivityHealthStatus.set('ready');
         } else if (activityOutcome.status === 'fulfilled' && activityOutcome.value) {
@@ -1259,6 +1418,7 @@ export class HealthWorkspaceComponent {
       let subscription: Subscription | null = null;
       this.prioritySleepSessions.set([]);
       this.prioritySleepStatus.set('loading');
+
       if (uid) {
         const endMs = (Date.parse(`${this.todayDate}T00:00:00.000Z`) + (24 * 60 * 60 * 1000)) - 1;
         const startMs = endMs - (PRIORITY_HRV_HISTORY_DAYS * DAY_MS) + 1;
@@ -1278,6 +1438,7 @@ export class HealthWorkspaceComponent {
           error: error => this.prioritySleepStatus.set(loadErrorStatus(error)),
         });
       }
+
       onCleanup(() => subscription?.unsubscribe());
     });
 
@@ -1289,21 +1450,27 @@ export class HealthWorkspaceComponent {
       const currentHeartRateLoad = untracked(this.priorityHeartRateLoad);
       const currentHrvLoad = untracked(this.priorityHrvLoad);
       this.priorityHealthUserID = uid;
+
       if (userChanged) {
         this.priorityHeartRateLoad.set(null);
         this.priorityHrvLoad.set(null);
         this.priorityHrvRefreshFailed.set(false);
       }
+
       if (!currentHeartRateLoad || userChanged) {
         this.priorityHeartRateStatus.set('loading');
       }
+
       if (!currentHrvLoad || userChanged) {
         this.priorityHrvStatus.set('loading');
       }
+
       if (!uid) {
         this.priorityHrvRefreshing.set(false);
+
         return;
       }
+
       // Provider calendar dates can differ from the viewer's local day. Read
       // the adjacent dates too, then clip actual sample timestamps to today.
       const todayMs = Date.parse(this.todayDate);
@@ -1326,18 +1493,22 @@ export class HealthWorkspaceComponent {
       this.syncStatesStatus.set(uid ? 'loading' : 'ready');
       this.latestSyncStates = new Map<HealthProvider, HealthSyncState>();
       this.hasSeenSyncStateSnapshot = false;
+
       if (uid) {
         subscription = this.healthService.watchSyncStates(uid).subscribe({
           next: states => {
             this.rememberProviders(uid, states.map(state => state.provider));
             this.syncStates.set(states);
             this.syncStatesStatus.set('ready');
+
             const providerAdvanced = states.some(state =>
               syncStateAdvanced(state, this.latestSyncStates.get(state.provider)));
+
             if (this.hasSeenSyncStateSnapshot && providerAdvanced) {
               this.healthQueries.invalidate(this.signedInUserID() || '');
               this.refreshRevision.update(value => value + 1);
             }
+
             this.latestSyncStates = new Map(states.map(state => [state.provider, { ...state }]));
             this.hasSeenSyncStateSnapshot = true;
           },
@@ -1347,6 +1518,7 @@ export class HealthWorkspaceComponent {
           },
         });
       }
+
       onCleanup(() => subscription?.unsubscribe());
     });
   }
@@ -1379,6 +1551,7 @@ export class HealthWorkspaceComponent {
     if (!this.isBrowser || metric === this.metricNavigationView) return;
     const uid = this.signedInUserID();
     const generation = ++this.metricNavigationGeneration;
+
     // Back followed by another opening can happen before overview is rendered.
     // Do not mistake the still-visible detail scroll for a new overview position.
     if (metric !== null && this.metricNavigationView === null && !this.overview()?.nativeElement.hidden) {
@@ -1389,10 +1562,12 @@ export class HealthWorkspaceComponent {
         focus: active && this.overview()?.nativeElement.contains(active) ? active : null,
       };
     }
+
     this.metricNavigationView = metric;
     afterNextRender(() => {
       if (this.destroyRef.destroyed || generation !== this.metricNavigationGeneration
         || uid !== this.signedInUserID() || this.metricDetailOpen() !== (metric !== null)) return;
+
       if (metric !== null) {
         if (this.selectedMetric() !== metric) return;
         this.metricDetail()?.nativeElement.focus({ preventScroll: true });
@@ -1402,8 +1577,10 @@ export class HealthWorkspaceComponent {
       } else {
         const position = this.overviewPosition;
         const overview = this.overview()?.nativeElement;
+
         const focus = position?.focus?.isConnected && overview?.contains(position.focus)
           ? position.focus : overview?.querySelector<HTMLElement>('#health-overview-title');
+
         focus?.focus({ preventScroll: true });
         const scroller = this.pageScroller();
         scroller.scrollTop = position?.scroller === scroller ? position.top : 0;
@@ -1420,11 +1597,14 @@ export class HealthWorkspaceComponent {
   selectMetric(metric: HealthWorkspaceMetricSelection): void {
     const normalizedMetric = normalizeHealthWorkspaceMetric(metric);
     const changed = normalizedMetric !== this.selectedMetric();
+
     if (changed || this.preferencesSaveFailed()) {
       this.haptics.selection();
     }
+
     if (changed && this.metricDetailOpen()) this.prepareMetricNavigation(normalizedMetric);
     this.selectAndSaveMetric(metric);
+
     if (changed) this.navigateMetricHistory(normalizedMetric);
   }
 
@@ -1447,6 +1627,7 @@ export class HealthWorkspaceComponent {
 
   selectRange(range: HealthWorkspaceRange): void {
     const normalizedRange = normalizeHealthWorkspaceRange(range);
+
     if (this.isRangeDisabled(normalizedRange)) return;
     this.applyRange(normalizedRange, true);
   }
@@ -1459,6 +1640,7 @@ export class HealthWorkspaceComponent {
     if (normalizedRange === this.selectedRange() && !this.preferencesSaveFailed()) {
       return;
     }
+
     if (withHaptic) this.haptics.selection();
     this.rangePreferenceTouched = true;
     this.selectedRange.set(normalizedRange);
@@ -1469,6 +1651,7 @@ export class HealthWorkspaceComponent {
     if (direction === 'newer' && !this.selectedWindow().canNavigateNewer) {
       return;
     }
+
     this.haptics.selection();
     this.selectedEndDate.set(
       navigateHealthWorkspaceWindow(this.routeState(), direction, this.todayDate).endDate,
@@ -1479,6 +1662,7 @@ export class HealthWorkspaceComponent {
     if (!this.selectedWindow().canNavigateNewer) {
       return;
     }
+
     this.haptics.selection();
     this.selectedEndDate.set(this.todayDate);
   }
@@ -1493,6 +1677,7 @@ export class HealthWorkspaceComponent {
   selectHighlightSource({ cardId, sourceKey }: HealthHighlightSourceSelection): void {
     const card = this.visiblePriorityCards().find(item => item.id === cardId);
     const sources = card?.chartSeries.length ? card.chartSeries : card?.rows;
+
     if (!this.signedInUserID() || !card || card.loading || card.error
       || !sources?.some(source => source.sourceSelectionKey === sourceKey)
       || this.preferredHighlightSources()[cardId] === sourceKey) return;
@@ -1526,29 +1711,37 @@ export class HealthWorkspaceComponent {
 
   toggleProvider(provider: HealthProvider): void {
     const available = this.workspaceSourceOptions().map(option => option.provider);
+
     if (!available.includes(provider)) return;
     this.haptics.selection();
     const current = this.effectiveProviderFilters();
+
     if (!current.length) {
       this.selectedProviders.set([provider]);
+
       return;
     }
+
     const next = current.includes(provider)
       ? current.filter(item => item !== provider)
       : [...current, provider];
+
     this.selectedProviders.set(next.length === 0 || next.length === available.length ? [] : next);
   }
 
   openMetricPicker(): void {
     const uid = this.signedInUserID();
+
     if (!uid || this.metricPickerRef || this.sourcesRef || !this.hasAvailableMetricSelections()) return;
     const requested = this.routeState();
     this.haptics.selection();
+
     const ref = this.bottomSheet.open<HealthMetricsBottomSheetComponent, HealthMetricsData, HealthWorkspaceMetricSelection>(
       HealthMetricsBottomSheetComponent,
       { data: { groups: this.metricCatalogGroups, showSleep: this.showSleepMetric, selected: requested.metric },
         ariaLabel: 'Choose Health metric', autoFocus: 'first-tabbable', restoreFocus: true },
     );
+
     this.metricPickerRef = ref;
     this.metricPickerOpen.set(true);
     ref.afterDismissed().pipe(take(1), takeUntilDestroyed(this.destroyRef)).subscribe(metric => {
@@ -1556,6 +1749,7 @@ export class HealthWorkspaceComponent {
       this.metricPickerRef = null;
       this.metricPickerOpen.set(false);
       const current = this.routeState();
+
       if (!metric || uid !== this.signedInUserID() || current.metric !== requested.metric
         || current.range !== requested.range || current.endDate !== requested.endDate
         || !this.availableMetricSelections().includes(metric)) return;
@@ -1565,17 +1759,22 @@ export class HealthWorkspaceComponent {
 
   openSources(): void {
     const uid = this.signedInUserID();
+
     if (!uid || this.sourcesRef || this.metricPickerRef) return;
     const requested = this.routeState();
+
     const data: HealthSourcesData = {
       providers: this.workspaceSourceOptions(),
       syncStatus: this.syncStatesStatus(),
     };
+
     this.haptics.selection();
+
     const ref = this.bottomSheet.open<HealthSourcesBottomSheetComponent, HealthSourcesData, HealthSourcesResult>(
       HealthSourcesBottomSheetComponent,
       { data, ariaLabel: 'Health sources', autoFocus: 'first-tabbable', restoreFocus: true },
     );
+
     this.sourcesRef = ref;
     this.sourcesOpen.set(true);
     ref.afterDismissed().pipe(take(1), takeUntilDestroyed(this.destroyRef)).subscribe(result => {
@@ -1583,14 +1782,17 @@ export class HealthWorkspaceComponent {
       this.sourcesRef = null;
       this.sourcesOpen.set(false);
       const current = this.routeState();
+
       if (!result || uid !== this.signedInUserID() || current.metric !== requested.metric
         || current.range !== requested.range || current.endDate !== requested.endDate || result.providers === null) return;
       const available = new Set(data.providers.map(option => option.provider));
+
       // Validate against the opened draft, not a metric's changing page of data.
       if (result.providers.some(provider => !available.has(provider))) return;
       const nextProviders = [...new Set(result.providers)];
       const previous = this.selectedProviders();
       const sourcesChanged = nextProviders.length !== previous.length || nextProviders.some(provider => !previous.includes(provider));
+
       if (!sourcesChanged) return;
       this.haptics.selection();
       this.selectedProviders.set(nextProviders);
@@ -1616,8 +1818,10 @@ export class HealthWorkspaceComponent {
   openManualMeasurement(): void {
     const metricId = this.selectedManualMetric() ?? HEALTH_METRIC_IDS.BodyWeight;
     const requestedForUserID = this.signedInUserID();
+
     if (!requestedForUserID || this.manualMutationBusy() || this.manualDialogRef) return;
     this.haptics.selection();
+
     const dialogRef = this.dialog.open(ManualHealthMeasurementDialogComponent, {
       width: 'min(520px, calc(100vw - 24px))',
       maxWidth: '100vw',
@@ -1625,6 +1829,7 @@ export class HealthWorkspaceComponent {
       restoreFocus: true,
       data: { metricId, unitSettings: this.unitSettings() },
     });
+
     this.handleManualDialogResult<ManualHealthMeasurementDialogResult>(dialogRef, result => {
       const { metricId: chosenMetric, ...value } = result;
       void this.createManualMeasurement(chosenMetric, value, undefined, requestedForUserID);
@@ -1633,16 +1838,20 @@ export class HealthWorkspaceComponent {
 
   async editManualMeasurement(measurement: ManualHealthObservationEdit): Promise<void> {
     const requestedForUserID = this.signedInUserID();
+
     if (!requestedForUserID || this.manualMutationBusy() || this.manualDialogRef) return;
     this.haptics.selection();
     const generation = this.manualAccountGeneration;
     let existing: ManualHealthMeasurementDialogValue = measurement;
+
     if (measurement.metricId === HEALTH_METRIC_IDS.BloodPressureSystolic) {
       this.manualMutationBusy.set(true);
+
       try {
         existing = await this.healthService.loadManualBloodPressure(
           requestedForUserID, measurement.sourceRecordId, measurement.expectedRevisionOrder,
         );
+
         if (!this.isCurrentManualAccount(requestedForUserID, generation)) return;
       } catch {
         if (this.isCurrentManualAccount(requestedForUserID, generation)) {
@@ -1651,11 +1860,13 @@ export class HealthWorkspaceComponent {
           this.healthQueries.invalidate(this.signedInUserID() || '');
           this.refreshRevision.update(current => current + 1);
         }
+
         return;
       } finally {
         if (this.isCurrentManualAccount(requestedForUserID, generation)) this.manualMutationBusy.set(false);
       }
     }
+
     const dialogRef = this.dialog.open(ManualHealthMeasurementDialogComponent, {
       width: 'min(520px, calc(100vw - 24px))',
       maxWidth: '100vw',
@@ -1667,8 +1878,10 @@ export class HealthWorkspaceComponent {
         existing,
       },
     });
+
     this.handleManualDialogResult<ManualHealthMeasurementDialogResult>(dialogRef, result => {
       const { metricId, ...value } = result;
+
       if (metricId !== measurement.metricId) return;
       void this.updateManualMeasurement(measurement, value, requestedForUserID);
     });
@@ -1676,8 +1889,10 @@ export class HealthWorkspaceComponent {
 
   deleteManualMeasurement(measurement: ManualHealthObservationEdit): void {
     const requestedForUserID = this.signedInUserID();
+
     if (!requestedForUserID || this.manualMutationBusy() || this.manualDialogRef) return;
     this.haptics.selection();
+
     const dialogRef = this.dialog.open(ConfirmationDialogComponent, {
       width: 'min(440px, calc(100vw - 24px))',
       data: {
@@ -1689,6 +1904,7 @@ export class HealthWorkspaceComponent {
         confirmColor: 'warn',
       },
     });
+
     this.handleManualDialogResult(dialogRef, () => {
       void this.removeManualMeasurement(measurement, requestedForUserID);
     });
@@ -1699,6 +1915,7 @@ export class HealthWorkspaceComponent {
     this.manualDialogRef = dialogRef;
     dialogRef.afterClosed().pipe(take(1), takeUntilDestroyed(this.destroyRef)).subscribe(result => {
       if (this.manualDialogRef === dialogRef) this.manualDialogRef = null;
+
       if (result && generation === this.manualAccountGeneration) onResult(result);
     });
   }
@@ -1717,6 +1934,7 @@ export class HealthWorkspaceComponent {
     endDate = this.todayDate,
   ): Promise<void> {
     if (metricId === HEALTH_METRIC_IDS.HeartRateVariability) this.priorityHrvRefreshing.set(true);
+
     try {
       const result = await this.healthQueries.loadMetricRange(uid, {
         startDate,
@@ -1724,10 +1942,13 @@ export class HealthWorkspaceComponent {
         metricId,
         includeSamples,
       });
+
       if (generation !== this.priorityLoadGeneration) {
         return;
       }
+
       this.rememberHealthProviders(uid, result);
+
       if (metricId === HEALTH_METRIC_IDS.HeartRate) {
         this.priorityHeartRateLoad.set(result);
         this.priorityHeartRateStatus.set('ready');
@@ -1741,6 +1962,7 @@ export class HealthWorkspaceComponent {
       if (generation !== this.priorityLoadGeneration) {
         return;
       }
+
       if (metricId === HEALTH_METRIC_IDS.HeartRate) {
         if (!this.priorityHeartRateLoad()) {
           this.priorityHeartRateStatus.set(loadErrorStatus(error));
@@ -1748,6 +1970,7 @@ export class HealthWorkspaceComponent {
       } else {
         this.priorityHrvRefreshFailed.set(true);
         this.priorityHrvRefreshing.set(false);
+
         if (!this.priorityHrvLoad()) {
           this.priorityHrvStatus.set(loadErrorStatus(error));
         }
@@ -1764,12 +1987,16 @@ export class HealthWorkspaceComponent {
     if (!this.isCurrentManualAccount(requestedForUserID) || this.manualMutationBusy()) return;
     const generation = this.manualAccountGeneration;
     const resolvedMutationId = clientMutationId ?? this.browserCompatibilityService.createRandomUUID();
+
     if (!resolvedMutationId) {
       this.haptics.error();
       this.snackBar.open('This browser cannot create a secure measurement ID.', 'Dismiss', { duration: 5000 });
+
       return;
     }
+
     this.manualMutationBusy.set(true);
+
     try {
       await this.healthService.saveManualMeasurement({
         mode: 'create',
@@ -1777,6 +2004,7 @@ export class HealthWorkspaceComponent {
         metricId,
         ...value,
       }, requestedForUserID);
+
       if (!this.isCurrentManualAccount(requestedForUserID, generation)) return;
       this.revealManualMeasurement(metricId, value);
       this.haptics.success();
@@ -1784,11 +2012,13 @@ export class HealthWorkspaceComponent {
     } catch {
       if (!this.isCurrentManualAccount(requestedForUserID, generation)) return;
       this.haptics.error();
+
       const retryNotice = this.snackBar.open(
         'Measurement could not be added.',
         'Retry',
         { duration: 7000 },
       );
+
       retryNotice.onAction().pipe(take(1), takeUntilDestroyed(this.destroyRef)).subscribe(() => {
         if (this.isCurrentManualAccount(requestedForUserID, generation) && !this.manualMutationBusy()) {
           this.haptics.selection();
@@ -1808,6 +2038,7 @@ export class HealthWorkspaceComponent {
     if (!this.isCurrentManualAccount(requestedForUserID) || this.manualMutationBusy()) return;
     const generation = this.manualAccountGeneration;
     this.manualMutationBusy.set(true);
+
     try {
       await this.healthService.saveManualMeasurement({
         mode: 'update',
@@ -1816,6 +2047,7 @@ export class HealthWorkspaceComponent {
         metricId: measurement.metricId,
         ...value,
       }, requestedForUserID);
+
       if (!this.isCurrentManualAccount(requestedForUserID, generation)) return;
       this.revealManualMeasurement(measurement.metricId, value);
       this.haptics.success();
@@ -1838,11 +2070,13 @@ export class HealthWorkspaceComponent {
     if (!this.isCurrentManualAccount(requestedForUserID) || this.manualMutationBusy()) return;
     const generation = this.manualAccountGeneration;
     this.manualMutationBusy.set(true);
+
     try {
       await this.healthService.deleteManualMeasurement({
         sourceRecordId: measurement.sourceRecordId,
         expectedRevisionOrder: measurement.expectedRevisionOrder,
       }, requestedForUserID);
+
       if (!this.isCurrentManualAccount(requestedForUserID, generation)) return;
       this.healthQueries.invalidate(this.signedInUserID() || '');
       this.refreshRevision.update(current => current + 1);
@@ -1863,14 +2097,17 @@ export class HealthWorkspaceComponent {
   private revealManualMeasurement(metricId: ManualHealthMetricId, value: ManualHealthMeasurementDialogValue): void {
     this.prepareMetricNavigation(metricId);
     this.metricDetailOpen.set(true);
+
     const metricIdsAdded: HealthMetricId[] = metricId === HEALTH_METRIC_IDS.BloodPressureSystolic
       ? [metricId, HEALTH_METRIC_IDS.BloodPressureDiastolic, ...(value.pulseValue !== undefined ? [HEALTH_METRIC_IDS.PulseRate] : [])]
       : [metricId];
+
     this.availableHealthMetricIds.update(metricIds => metricIds
       ? [...new Set([...metricIds, ...metricIdsAdded])]
       : metricIds);
     const date = new Date(value.observedAtMs + value.timezoneOffsetSeconds * 1_000).toISOString().slice(0, 10);
     const window = this.selectedWindow();
+
     // The saved instant is server-validated, but its original offset can put
     // its indexed calendar date ahead of the viewer's current local date.
     if (date < window.startDate || date > window.endDate) this.selectedEndDate.set(date);
@@ -1883,10 +2120,13 @@ export class HealthWorkspaceComponent {
 
   private async refreshAvailableHealthMetrics(): Promise<void> {
     const uid = this.signedInUserID();
+
     if (!uid) return;
     const generation = ++this.metricAvailabilityGeneration;
+
     try {
       const metricIds = await this.healthService.loadAvailableMetricIds(uid);
+
       if (generation === this.metricAvailabilityGeneration) {
         // Keep the existing workout-only entry points after deletion as well as
         // initial discovery; manual entry no longer provides a catalog exception.
@@ -1900,9 +2140,11 @@ export class HealthWorkspaceComponent {
 
   private selectAndSaveMetric(metric: HealthWorkspaceMetricSelection): void {
     const normalizedMetric = normalizeHealthWorkspaceMetric(metric);
+
     if (normalizedMetric === this.selectedMetric() && !this.preferencesSaveFailed()) {
       return;
     }
+
     this.metricPreferenceTouched = true;
     this.selectedMetric.set(normalizedMetric);
     this.queueWorkspacePreferenceWrite();
@@ -1911,9 +2153,11 @@ export class HealthWorkspaceComponent {
   private queueWorkspacePreferenceWrite(): void {
     const uid = `${this.userService.user()?.uid || ''}`.trim();
     this.preferencesSaveFailed.set(false);
+
     if (!uid) {
       return;
     }
+
     this.queuedPreferenceWrite = {
       uid,
       metric: this.selectedMetric(),
@@ -1936,13 +2180,17 @@ export class HealthWorkspaceComponent {
     if (this.preferenceWriteInFlight) {
       return;
     }
+
     this.preferenceWriteInFlight = true;
+
     while (this.queuedPreferenceWrite) {
       const write = this.queuedPreferenceWrite;
       this.queuedPreferenceWrite = null;
+
       if (write.generation !== this.preferenceWriteGeneration || write.uid !== this.workspacePreferenceUserID) {
         continue;
       }
+
       try {
         await this.userSettingsService.updateHealthWorkspacePreferences(write.uid, {
           metric: write.metric,
@@ -1961,6 +2209,7 @@ export class HealthWorkspaceComponent {
         }
       }
     }
+
     this.preferenceWriteInFlight = false;
     this.isSavingPreferences.set(false);
   }
@@ -1983,9 +2232,11 @@ function mergeHealthSeriesPoints(
   right: readonly HealthWorkspaceSeries['points'][number][],
 ): HealthWorkspaceSeries['points'] {
   const points = new Map<string, HealthWorkspaceSeries['points'][number]>();
+
   for (const point of [...left, ...right]) {
     points.set(`${point.timestampMs}:${point.calendarDate}`, point);
   }
+
   return [...points.values()].sort((a, b) => a.timestampMs - b.timestampMs);
 }
 
@@ -2028,6 +2279,7 @@ function healthRangeToSleepRange(range: HealthWorkspaceRange): AppDashboardSleep
 
 function providerView(provider: HealthProvider): HealthProviderView {
   const serviceName = healthProviderServiceName(provider);
+
   return {
     provider,
     label: providerLabel(provider),
@@ -2080,6 +2332,7 @@ function syncStateView(
   nowMs = Date.now(),
 ): HealthSyncStateView {
   const provider = providerView(state.provider);
+
   const candidateLastUpdateAtMs = Math.max(
     0,
     Number(state.lastSyncedAtMs) || 0,
@@ -2087,9 +2340,11 @@ function syncStateView(
     Number(state.lastPollAtMs) || 0,
     Number(state.lastWebhookAtMs) || 0,
   );
+
   const lastUpdateAtMs = Number.isFinite(candidateLastUpdateAtMs) && candidateLastUpdateAtMs > 0
     ? candidateLastUpdateAtMs
     : null;
+
   const lastUpdateText = lastUpdateAtMs === null
     ? 'No update yet'
     : getDateTimeFormatter(undefined, {
@@ -2098,28 +2353,34 @@ function syncStateView(
       hour: 'numeric',
       minute: '2-digit',
     }).format(new Date(lastUpdateAtMs));
+
   const baseView = {
     ...provider,
     lastUpdateText,
     lastUpdateDateTime: lastUpdateAtMs === null ? null : new Date(lastUpdateAtMs).toISOString(),
   };
+
   const withStatus = (statusLabel: string, tone: HealthSyncTone): HealthSyncStateView => ({
     ...baseView,
     statusLabel,
     statusTooltip: healthSyncStatusTooltip(statusLabel, tone),
     tone,
   });
+
   switch (state.status) {
     case HEALTH_SYNC_STATUSES.Ready: {
       const recency = healthSyncRecency(lastUpdateAtMs, nowMs);
+
       return withStatus(recency.statusLabel, recency.tone);
     }
+
     case HEALTH_SYNC_STATUSES.PermissionMissing:
       return withStatus('Permission needed', 'error');
     case HEALTH_SYNC_STATUSES.ReconnectRequired:
       return withStatus('Reconnect required', 'error');
     case HEALTH_SYNC_STATUSES.Failed:
       if (state.retryPending === true) return withStatus('Retrying', 'delayed');
+
       return withStatus('Sync failed', 'error');
     case HEALTH_SYNC_STATUSES.Unsupported:
       return withStatus('Not supported', 'neutral');
@@ -2135,13 +2396,17 @@ function healthSyncRecency(
   if (lastUpdateAtMs === null) {
     return { statusLabel: 'Waiting', tone: 'neutral' };
   }
+
   const ageMs = Math.max(0, nowMs - lastUpdateAtMs);
+
   if (ageMs <= HEALTH_SYNC_CURRENT_MAX_AGE_MS) {
     return { statusLabel: 'Current', tone: 'current' };
   }
+
   if (ageMs <= HEALTH_SYNC_DELAYED_MAX_AGE_MS) {
     return { statusLabel: 'Delayed', tone: 'delayed' };
   }
+
   return { statusLabel: 'Stale', tone: 'stale' };
 }
 
@@ -2149,6 +2414,7 @@ function healthSyncStatusTooltip(statusLabel: string, tone: HealthSyncTone): str
   if (statusLabel === 'Retrying') {
     return 'Retrying: a temporary sync error occurred. We will retry automatically; no action is needed. The date shows the latest source update.';
   }
+
   switch (tone) {
     case 'current':
       return 'Current: the latest source update arrived within the last 36 hours.';
@@ -2174,6 +2440,7 @@ function healthSyncStatusTooltip(statusLabel: string, tone: HealthSyncTone): str
 
 function loadErrorStatus(error: unknown): HealthLoadStatus {
   const code = `${(error as { code?: unknown } | null)?.code || ''}`.toLowerCase();
+
   return code.includes('permission-denied') || code.includes('permission_denied') ? 'denied' : 'error';
 }
 

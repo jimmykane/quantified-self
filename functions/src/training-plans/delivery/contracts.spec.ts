@@ -19,6 +19,7 @@ describe('Training delivery contracts', () => {
       providerField: 'guide_repeat', providerValidation: 'invalid_step_type', providerResponseShape: 'json',
       wahooContractCheck: 'workout_completion_unknown',
       body: 'private-payload', url: 'private-url' };
+
     const error = new TrainingDeliveryTransportError('uncertain', 0, details as TrainingDeliveryTransportError['diagnostics']);
     expect(error.diagnostics).toEqual({ httpStatus: 200, failurePhase: 'decode', providerRejection: 'invalid_parameter',
       providerField: 'guide_repeat', providerValidation: 'invalid_step_type', providerResponseShape: 'json',
@@ -34,6 +35,7 @@ describe('Training delivery contracts', () => {
   it('limits replacement to the Garmin workout, existing zone and a strict review digest', () => {
     const { timeZone, ...base } = command;
     expect(parseTrainingDeliveryCommandV1({ ...base, action: 'replace', approvalDigest: 'b'.repeat(64) }).action).toBe('replace');
+
     for (const patch of [{ provider: 'wahoo' }, { scope: 'plan' }, { timeZone }, { remoteId: '123' }, { approvalDigest: 'bad' }]) {
       expect(() => parseTrainingDeliveryCommandV1({ ...base, action: 'replace', ...patch })).toThrow();
     }
@@ -42,6 +44,7 @@ describe('Training delivery contracts', () => {
     const { timeZone, ...base } = command;
     const fresh = { ...base, provider: 'suunto', action: 'fresh-guide', approvalDigest: 'b'.repeat(64) };
     expect(parseTrainingDeliveryCommandV1(fresh).action).toBe('fresh-guide');
+
     for (const patch of [{ provider: 'garmin' }, { scope: 'plan' }, { timeZone }, { guideId: 'old' }, { suuntoGuideGeneration: 1 }]) {
       expect(() => parseTrainingDeliveryCommandV1({ ...fresh, ...patch })).toThrow();
     }
@@ -52,6 +55,7 @@ describe('Training delivery contracts', () => {
         failurePhase: 'contract', wahooContractCheck,
         account: 'synthetic-private-account', response: 'synthetic-private-response',
       } as TrainingDeliveryTransportError['diagnostics']);
+
       expect(error.diagnostics).toEqual({ failurePhase: 'contract', wahooContractCheck });
       expect(JSON.stringify(error)).not.toContain('synthetic-private');
     });
@@ -77,6 +81,7 @@ describe('Training delivery contracts', () => {
     const status = { schemaVersion: 1, id: 'id', workoutId: 'w', planId: null, provider: 'garmin', status: 'pending',
       differsFromQS: false, hasRemoteCopy: false, timeZone: 'UTC', approvalDigest: null, issues: [], updatedAtMs: 1,
       lastAttemptAtMs: null, lastAcceptedAtMs: null, retryCount: 0, nextRetryAtMs: null };
+
     expect(parseTrainingDeliveryStatusV1(status)).toEqual(status);
     expect(() => parseTrainingDeliveryStatusV1({ ...status, actual: { token: 'secret' } })).toThrow();
     expect(() => parseTrainingDeliveryStatusV1({ ...status, wahooContractCheck: 'workout_completion_unknown' })).toThrow();

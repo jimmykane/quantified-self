@@ -20,6 +20,7 @@ export class ActivityCalendarVolumeListComponent {
     if (!row.route) {
       return;
     }
+
     this.rowSelected.emit(row);
   }
 }

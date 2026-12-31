@@ -16,13 +16,17 @@ export function resolveProMembershipOffer(
     .filter(price => price.active && price.type === 'recurring' && price.recurring
       && typeof price.unit_amount === 'number' && price.unit_amount > 0 && membershipPriceId(price.id))
     .sort((left, right) => Number(right.recurring.interval === 'month') - Number(left.recurring.interval === 'month'));
+
   const trialDays = (value: unknown): number | null => {
     const normalized = typeof value === 'string' ? value.trim() : '';
     const days = Number(normalized);
+
     return /^[1-9]\d*$/.test(normalized) && Number.isSafeInteger(days) ? days : null;
   };
+
   const eligible = hasPaidHistory === false && (!currentRole || currentRole === 'free');
   const selected = (eligible ? prices.find(price => trialDays(price.metadata?.trial_days) !== null) : null) ?? prices[0];
+
   return {
     priceId: selected?.id ?? null,
     trialDays: eligible && selected ? trialDays(selected.metadata?.trial_days) : null,
@@ -35,6 +39,7 @@ export function membershipPriceId(value: unknown): string | null {
 
 export function membershipReturnUrl(priceId: unknown): string {
   const selectedPriceId = membershipPriceId(priceId);
+
   return selectedPriceId ? `/subscriptions?priceId=${selectedPriceId}` : '/subscriptions';
 }
 
@@ -42,13 +47,16 @@ export function membershipPriceIdFromReturnUrl(value: unknown): string | null {
   if (typeof value !== 'string' || !value.startsWith('/subscriptions?') || value.includes('#')) {
     return null;
   }
+
   const params = new URLSearchParams(value.slice('/subscriptions?'.length));
+
   return params.getAll('priceId').length === 1 ? membershipPriceId(params.get('priceId')) : null;
 }
 
 /** A URL selects only a currently offered option; it never authorizes checkout. */
 export function prioritizeMembershipSelection(products: StripeProduct[], requestedPriceId: string | null) {
   const selectedPriceId = membershipPriceId(requestedPriceId);
+
   const selectedProduct = selectedPriceId ? products.find(product => (
     product.active
     && (product.metadata?.role ?? product.role) === 'pro'
@@ -66,6 +74,7 @@ export function prioritizeMembershipSelection(products: StripeProduct[], request
       Number(right.id === selectedPriceId) - Number(left.id === selectedPriceId)
     )),
   };
+
   return {
     products: [selected, ...products.filter(product => product !== selectedProduct)],
     selectedPriceId,

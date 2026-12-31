@@ -167,6 +167,7 @@ export class DashboardTodayEditorComponent {
   move(index: number, offset: number): void {
     const metrics = [...this.draft().metrics],
       target = index + offset;
+
     if (
       this.saving() ||
       target < 0 ||
@@ -177,8 +178,10 @@ export class DashboardTodayEditorComponent {
     moveItemInArray(metrics, index, target);
     this.haptics.selection();
     this.setMetrics(metrics);
+
     const id = metrics[target],
       label = this.catalog.find((metric) => metric.id === id)!.label;
+
     void this.announcer.announce(
       `${label} moved to position ${target + 1} of ${metrics.length}.`
     );
@@ -189,6 +192,7 @@ export class DashboardTodayEditorComponent {
   }
   reset(): void {
     const defaults = defaultDashboardTodaySettings();
+
     if (this.saving() || equal(this.draft(), defaults)) return;
     this.haptics.selection();
     this.draft.set(defaults);
@@ -205,18 +209,24 @@ export class DashboardTodayEditorComponent {
   }
   async save(): Promise<void> {
     if (this.saving() || this.users.user()?.uid !== this.user.uid) return;
+
     if (!this.hasChanges()) {
       this.ref.close(false);
+
       return;
     }
+
     const today: AppDashboardTodaySettings = normalizeDashboardTodaySettings(
       this.draft()
     );
+
     this.haptics.selection();
     this.saving.set(true);
     this.error.set('');
+
     try {
       await this.persistence.save(this.user.uid, this.baseline, { today });
+
       if (this.destroy.destroyed || this.users.user()?.uid !== this.user.uid)
         return;
       this.user.settings.dashboardSettings = {

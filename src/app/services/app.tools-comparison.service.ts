@@ -57,16 +57,20 @@ const MAX_COMPARISON_FILES = 10;
 const MAX_COMPARISON_FILE_BYTES = 30 * 1024 * 1024;
 const MAX_COMPARISON_FILE_BYTES_LABEL = '30MB';
 const MAX_COMPARISON_TOTAL_BYTES = 30 * 1024 * 1024;
+
 // Keep this aligned with MAX_ACTIVITY_DECOMPRESSED_BYTES in the comparison function.
 const MAX_COMPARISON_DECOMPRESSED_HASH_BYTES = 512 * 1024 * 1024;
 const MAX_COMPARISON_TITLE_LENGTH = 120;
+
 const BENCHMARK_COMPARISON_WHERE = [
   { fieldPath: 'mergeType', opStr: '==', value: 'benchmark' },
 ] as const;
+
 const DEFAULT_BENCHMARK_COMPARISON_SORT: SavedBenchmarkComparisonSort = {
   active: 'date',
   direction: 'desc',
 };
+
 const BENCHMARK_COMPARISON_SORT_FIELD_BY_COLUMN: Record<SavedBenchmarkComparisonSortColumn, string> = {
   date: 'startDate',
 };
@@ -75,32 +79,40 @@ function mapFallbackComparisonErrorMessage(statusCode: number): string {
   if (statusCode >= 500) {
     return 'Comparison service is temporarily unavailable. Please try again shortly.';
   }
+
   if (statusCode === 429) {
     return 'Upload limit reached for your current plan.';
   }
+
   if (statusCode === 409) {
     return 'Selected files include duplicate source data.';
   }
+
   if (statusCode === 401) {
     return 'Comparison is not authorized. Please sign in again.';
   }
+
   if (statusCode === 400) {
     return 'Could not process selected files. Check file formats and try again.';
   }
+
   return `Comparison failed (${statusCode}).`;
 }
 
 function resolveExtensionFromFilename(filename: string): string {
   const normalized = filename.trim().toLowerCase();
   const parts = normalized.split('.').filter(Boolean);
+
   if (parts.length < 2) {
     return '';
   }
 
   const last = parts[parts.length - 1];
+
   if (last === 'gz' && parts.length >= 3) {
     return `${parts[parts.length - 2]}.gz`;
   }
+
   return last;
 }
 
@@ -110,10 +122,13 @@ function readFileAsArrayBuffer(file: File): Promise<ArrayBuffer> {
     reader.onload = () => {
       if (reader.result instanceof ArrayBuffer) {
         resolve(reader.result);
+
         return;
       }
+
       reject(new Error(`Could not read ${file.name || 'selected file'}.`));
     };
+
     reader.onerror = () => reject(new Error(`Could not read ${file.name || 'selected file'}.`));
     reader.readAsArrayBuffer(file);
   });
@@ -131,6 +146,7 @@ function parseComparisonUploadResponse(payload: unknown): ToolComparisonUploadRe
   const eventId = isRecord(payload) && typeof payload.eventId === 'string'
     ? payload.eventId.trim()
     : '';
+
   if (!isRecord(payload) || !eventId || payload.mergeType !== 'benchmark') {
     throw new Error('Comparison service returned an invalid response.');
   }
@@ -162,11 +178,13 @@ export class AppToolsComparisonService {
     if (files.length < MIN_COMPARISON_FILES) {
       return `Select at least ${MIN_COMPARISON_FILES} files to compare.`;
     }
+
     if (files.length > MAX_COMPARISON_FILES) {
       return `You can compare up to ${MAX_COMPARISON_FILES} files at once.`;
     }
 
     const totalBytes = files.reduce((sum, file) => sum + file.size, 0);
+
     if (totalBytes > MAX_COMPARISON_TOTAL_BYTES) {
       return 'Selected files are too large together. Keep the combined upload under 30MB.';
     }
@@ -174,12 +192,15 @@ export class AppToolsComparisonService {
     for (const file of files) {
       const extension = resolveExtensionFromFilename(file.name);
       const baseExtension = getToolComparisonBaseExtension(extension);
+
       if (!isSupportedActivityFileBaseExtension(baseExtension)) {
         return 'Only FIT, GPX, TCX, JSON, and SML files are supported for comparisons.';
       }
+
       if (file.size <= 0) {
         return `${file.name || 'Selected file'} is empty.`;
       }
+
       if (file.size > MAX_COMPARISON_FILE_BYTES) {
         return `${file.name || 'Selected file'} is larger than ${MAX_COMPARISON_FILE_BYTES_LABEL}.`;
       }
@@ -190,11 +211,13 @@ export class AppToolsComparisonService {
 
   async createComparison(files: File[], title?: string): Promise<ToolComparisonUploadResponse> {
     const validationError = this.validateFiles(files);
+
     if (validationError) {
       throw new Error(validationError);
     }
 
     const currentUser = this.auth.currentUser;
+
     if (!currentUser) {
       throw new Error('User must be authenticated to compare files.');
     }
@@ -202,6 +225,7 @@ export class AppToolsComparisonService {
     const idToken = await currentUser.getIdToken(true);
     const appCheckToken = await this.appCheckReadiness.getToken();
     const projectID = this.app.options.projectId;
+
     if (!projectID) {
       throw new Error('Firebase project ID is not configured.');
     }
@@ -214,6 +238,7 @@ export class AppToolsComparisonService {
 
     const body = this.concatenateFileBytes(preparedFiles);
     const requestBody = body.buffer.slice(body.byteOffset, body.byteOffset + body.byteLength) as ArrayBuffer;
+
     const manifest = preparedFiles.map(preparedFile => ({
       originalFilename: preparedFile.file.name,
       extension: preparedFile.extension,
@@ -222,18 +247,22 @@ export class AppToolsComparisonService {
 
     const config = FUNCTIONS_MANIFEST.createToolComparisonEvent;
     const functionURL = this.resolveFunctionUrl(config.region, config.name, projectID);
+
     const headers = new Headers({
       'Authorization': `Bearer ${idToken}`,
       'X-Firebase-AppCheck': appCheckToken,
       'X-Tool-Comparison-Files-Encoded': encodeURIComponent(JSON.stringify(manifest)),
       'Content-Type': 'application/octet-stream',
     });
+
     const comparisonEventIDHint = await this.generateComparisonEventIDHint(currentUser.uid, preparedFiles);
+
     if (comparisonEventIDHint) {
       headers.set(TOOL_COMPARISON_EVENT_ID_HEADER, comparisonEventIDHint);
     }
 
     const trimmedTitle = title?.trim().slice(0, MAX_COMPARISON_TITLE_LENGTH);
+
     if (trimmedTitle) {
       headers.set('X-Tool-Comparison-Title-Encoded', encodeURIComponent(trimmedTitle));
     }
@@ -245,6 +274,7 @@ export class AppToolsComparisonService {
     });
 
     let payload: unknown = null;
+
     try {
       payload = await response.json();
     } catch {
@@ -320,13 +350,17 @@ export class AppToolsComparisonService {
 
     const contentHashes: string[] = [];
     let totalPayloadForHashBytes = 0;
+
     for (const file of files) {
       const remainingPayloadForHashBytes = MAX_COMPARISON_DECOMPRESSED_HASH_BYTES - totalPayloadForHashBytes;
       const payloadForHash = await this.resolvePayloadForComparisonHash(file, remainingPayloadForHashBytes);
+
       if (!payloadForHash) {
         return null;
       }
+
       totalPayloadForHashBytes += payloadForHash.byteLength;
+
       if (totalPayloadForHashBytes > MAX_COMPARISON_DECOMPRESSED_HASH_BYTES) {
         return null;
       }
@@ -335,9 +369,11 @@ export class AppToolsComparisonService {
         getToolComparisonBaseExtension(file.extension),
         payloadForHash,
       ));
+
       if (!contentHash) {
         return null;
       }
+
       contentHashes.push(contentHash);
     }
 
@@ -349,9 +385,11 @@ export class AppToolsComparisonService {
     maxPayloadForHashBytes: number,
   ): Promise<Uint8Array | null> {
     const bytes = new Uint8Array(file.bytes);
+
     if (maxPayloadForHashBytes <= 0) {
       return null;
     }
+
     if (file.extension.toLowerCase().endsWith('.gz') || hasGzipMagic(bytes)) {
       return decompressGzipForHash(bytes, maxPayloadForHashBytes);
     }

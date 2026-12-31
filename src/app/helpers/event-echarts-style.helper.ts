@@ -207,6 +207,7 @@ const FALLBACK_COLORS: string[] = [
   AppColors.Yellow,
   AppColors.DeepBlue,
 ];
+
 const CONTRAST_VARIANT_PALETTE: string[] = [
   AppColors.Blue,
   AppColors.Orange,
@@ -217,48 +218,62 @@ const CONTRAST_VARIANT_PALETTE: string[] = [
   AppColors.Yellow,
   AppColors.Pink,
 ];
+
 const MIN_COMPARE_COLOR_DISTANCE = 200;
 
 export function resolveEventColorGroupKey(streamType: string): string {
   if (DEPTH_GROUP.has(streamType)) {
     return DataDepth.type;
   }
+
   if (ALTITUDE_GROUP.has(streamType)) {
     return DataAltitude.type;
   }
+
   if (POSITIONAL_ERROR_GROUP.has(streamType)) {
     return 'Positional Error';
   }
+
   if (PRESSURE_GROUP.has(streamType)) {
     return 'Pressure';
   }
+
   if (PACE_GROUP.has(streamType)) {
     return 'Pace';
   }
+
   if (SWIM_PACE_GROUP.has(streamType)) {
     return 'Swim Pace';
   }
+
   if (SPEED_GROUP.has(streamType)) {
     return 'Speed';
   }
+
   if (VERTICAL_SPEED_GROUP.has(streamType)) {
     return 'Vertical Speed';
   }
+
   if (POWER_GROUP.has(streamType)) {
     return 'Power';
   }
+
   if (BALANCE_GROUP.has(streamType)) {
     return 'Power Balance';
   }
+
   if (DISTANCE_GROUP.has(streamType)) {
     return 'Distance';
   }
+
   if (CADENCE_GROUP.has(streamType)) {
     return DataCadence.type;
   }
+
   if (STROKE_RATE_GROUP.has(streamType)) {
     return DataStrokeRate.type;
   }
+
   return streamType;
 }
 
@@ -318,11 +333,13 @@ export function resolveEventSeriesColor(groupKey: string, seriesIndex: number, s
     }
 
     const explicitCompareVariant = colorMap[`${groupKey}_1`];
+
     return resolveCompareSeriesColor(baseSeriesColor, explicitCompareVariant);
   }
 
   if (normalizedCount > 1) {
     const explicitVariant = colorMap[`${groupKey}_${normalizedIndex}`];
+
     if (explicitVariant) {
       return explicitVariant;
     }
@@ -331,26 +348,32 @@ export function resolveEventSeriesColor(groupKey: string, seriesIndex: number, s
   if (normalizedCount <= 1) {
     return baseColor;
   }
+
   if (normalizedIndex === 0) {
     return baseSeriesColor;
   }
+
   return resolveFallbackVariantColor(groupKey, normalizedIndex, baseSeriesColor);
 }
 
 function resolveFallbackColor(groupKey: string): string {
   const hash = hashString(`${groupKey || 'unknown'}`);
   const colorIndex = Math.abs(hash) % FALLBACK_COLORS.length;
+
   return FALLBACK_COLORS[colorIndex];
 }
 
 function resolveFallbackVariantColor(groupKey: string, seriesIndex: number, baseColor: string): string {
   const initialIndex = Math.abs(hashString(`${groupKey || 'unknown'}:${seriesIndex}`)) % FALLBACK_COLORS.length;
+
   for (let offset = 0; offset < FALLBACK_COLORS.length; offset += 1) {
     const candidate = FALLBACK_COLORS[(initialIndex + offset) % FALLBACK_COLORS.length];
+
     if (!isSameColor(candidate, baseColor)) {
       return candidate;
     }
   }
+
   return baseColor;
 }
 
@@ -366,15 +389,18 @@ function resolveCompareSeriesColor(baseColor: string, explicitVariant: string | 
   let bestCandidate = explicitVariant && !isSameColor(explicitVariant, baseColor)
     ? explicitVariant
     : null;
+
   let bestDistance = bestCandidate ? computeColorDistance(baseColor, bestCandidate) : -1;
 
   for (let index = 0; index < CONTRAST_VARIANT_PALETTE.length; index += 1) {
     const candidate = CONTRAST_VARIANT_PALETTE[index];
+
     if (isSameColor(candidate, baseColor)) {
       continue;
     }
 
     const candidateDistance = computeColorDistance(baseColor, candidate);
+
     if (candidateDistance > bestDistance) {
       bestCandidate = candidate;
       bestDistance = candidateDistance;
@@ -387,6 +413,7 @@ function resolveCompareSeriesColor(baseColor: string, explicitVariant: string | 
 function computeColorDistance(left: string, right: string): number {
   const leftRgb = parseColor(left);
   const rightRgb = parseColor(right);
+
   if (!leftRgb || !rightRgb) {
     return isSameColor(left, right) ? 0 : Number.POSITIVE_INFINITY;
   }
@@ -394,14 +421,17 @@ function computeColorDistance(left: string, right: string): number {
   const redDelta = leftRgb.r - rightRgb.r;
   const greenDelta = leftRgb.g - rightRgb.g;
   const blueDelta = leftRgb.b - rightRgb.b;
+
   return Math.sqrt((redDelta ** 2) + (greenDelta ** 2) + (blueDelta ** 2));
 }
 
 function parseColor(value: string): { r: number; g: number; b: number } | null {
   const normalized = `${value || ''}`.trim().toLowerCase();
   const hexMatch = normalized.match(/^#([0-9a-f]{6})$/i);
+
   if (hexMatch) {
     const hex = hexMatch[1];
+
     return {
       r: Number.parseInt(hex.slice(0, 2), 16),
       g: Number.parseInt(hex.slice(2, 4), 16),
@@ -410,6 +440,7 @@ function parseColor(value: string): { r: number; g: number; b: number } | null {
   }
 
   const rgbMatch = normalized.match(/^rgb\(\s*(\d{1,3})\s*,\s*(\d{1,3})\s*,\s*(\d{1,3})\s*\)$/i);
+
   if (rgbMatch) {
     return {
       r: Number.parseInt(rgbMatch[1], 10),
@@ -423,9 +454,11 @@ function parseColor(value: string): { r: number; g: number; b: number } | null {
 
 function hashString(value: string): number {
   let hash = 0;
+
   for (let index = 0; index < value.length; index += 1) {
     hash = ((hash << 5) - hash) + value.charCodeAt(index);
     hash |= 0;
   }
+
   return hash;
 }

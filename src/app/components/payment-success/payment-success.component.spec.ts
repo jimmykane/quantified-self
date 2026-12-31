@@ -269,11 +269,13 @@ describe('PaymentSuccessComponent', () => {
         let resolveToken!: (value: { claims: { stripeRole: string } }) => void;
         authUser.getIdTokenResult.mockReturnValue(new Promise(resolve => { resolveToken = resolve; }));
         render();
+
         if (scenario === 'account changed') {
             auth.currentUser = { ...authUser, uid: 'other-uid' };
         } else {
             fixture.destroy();
         }
+
         resolveToken({ claims: { stripeRole: 'pro' } });
         await fixture.whenStable();
         expect(fixture.componentInstance.assignedRole).toBeNull();
@@ -311,6 +313,7 @@ describe('PaymentSuccessComponent', () => {
             authUser.getIdTokenResult.mockResolvedValue({ claims: { stripeRole: role } });
             paymentService.getUserSubscriptions.mockReturnValue(of([{ id: 'sub_ready', role, status: 'active' }]));
         }
+
         TestBed.inject(ShellNavigationEffectsService);
         const harness = await RouterTestingHarness.create('/payment/success');
         await harness.fixture.whenStable();

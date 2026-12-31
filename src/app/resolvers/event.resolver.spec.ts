@@ -72,7 +72,9 @@ describe('eventResolver', () => {
         // Use Object.defineProperty to mock paramMap.get since it's read-only/managed by Angular
         vi.spyOn(route.paramMap, 'get').mockImplementation((key) => {
             if (key === 'eventID') return '123';
+
             if (key === 'userID') return '456';
+
             return null;
         });
 
@@ -96,7 +98,9 @@ describe('eventResolver', () => {
         const route = new ActivatedRouteSnapshot();
         vi.spyOn(route.paramMap, 'get').mockImplementation((key) => {
             if (key === 'eventID') return '123';
+
             if (key === 'userID') return '456';
+
             return null;
         });
 
@@ -118,7 +122,9 @@ describe('eventResolver', () => {
         const route = new ActivatedRouteSnapshot();
         vi.spyOn(route.paramMap, 'get').mockImplementation((key) => {
             if (key === 'eventID') return '123';
+
             if (key === 'userID') return '456';
+
             return null;
         });
 
@@ -159,7 +165,9 @@ describe('eventResolver', () => {
         const route = new ActivatedRouteSnapshot();
         vi.spyOn(route.paramMap, 'get').mockImplementation((key) => {
             if (key === 'eventID') return '123';
+
             if (key === 'userID') return '456';
+
             return null;
         });
 
@@ -191,7 +199,9 @@ describe('eventResolver', () => {
         const route = new ActivatedRouteSnapshot();
         vi.spyOn(route.paramMap, 'get').mockImplementation((key) => {
             if (key === 'eventID') return '123';
+
             if (key === 'userID') return '456';
+
             return null;
         });
         const state = {} as RouterStateSnapshot;
@@ -239,7 +249,9 @@ describe('eventResolver', () => {
         };
         vi.spyOn(route.paramMap, 'get').mockImplementation((key) => {
             if (key === 'eventID') return '123';
+
             if (key === 'userID') return '456';
+
             return null;
         });
         const state = {} as RouterStateSnapshot;
@@ -269,7 +281,9 @@ describe('eventResolver', () => {
         const route = new ActivatedRouteSnapshot();
         vi.spyOn(route.paramMap, 'get').mockImplementation((key) => {
             if (key === 'eventID') return '123';
+
             if (key === 'userID') return '456';
+
             return null;
         });
         const state = {} as RouterStateSnapshot;
@@ -296,7 +310,9 @@ describe('eventResolver', () => {
         const route = new ActivatedRouteSnapshot();
         vi.spyOn(route.paramMap, 'get').mockImplementation((key) => {
             if (key === 'eventID') return '123';
+
             if (key === 'userID') return '456';
+
             return null;
         });
         const state = {} as RouterStateSnapshot;

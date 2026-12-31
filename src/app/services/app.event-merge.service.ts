@@ -48,11 +48,13 @@ export class AppEventMergeService {
           { eventIds: string[]; mergeType: MergeType },
           MergeEventResponse
         >('mergeEvents', { eventIds, mergeType });
+
         return response.data;
       } catch (error) {
         if (!this.isAmbiguousMergeOutcome(error)) {
           throw this.mapFunctionError(error);
         }
+
         if (attempt === this.reconciliationRetryDelaysMs.length) {
           throw new EventMergeError(
             'OUTCOME_UNKNOWN',
@@ -60,6 +62,7 @@ export class AppEventMergeService {
             error,
           );
         }
+
         await this.waitBeforeRetry(this.reconciliationRetryDelaysMs[attempt]);
       }
     }
@@ -97,6 +100,7 @@ export class AppEventMergeService {
   private isAmbiguousMergeOutcome(error: unknown): boolean {
     const rawCode = `${(error as { code?: unknown } | null)?.code || ''}`.toLowerCase();
     const normalizedCode = rawCode.replace(/^functions\//u, '');
+
     if ([
       'aborted',
       'cancelled',
@@ -109,6 +113,7 @@ export class AppEventMergeService {
     }
 
     const message = `${(error as { message?: unknown } | null)?.message || ''}`;
+
     return /\b50[234]\b|bad gateway|service unavailable|gateway timeout|timed? out|failed to fetch|network(?: request)? failed|network ?error|load failed|connection (?:reset|closed)/iu
       .test(message);
   }
@@ -126,15 +131,19 @@ export class AppEventMergeService {
     if (code.includes('invalid-argument')) {
       return new EventMergeError('INVALID_ARGUMENT', message || 'Invalid merge request.', error);
     }
+
     if (code.includes('resource-exhausted')) {
       return new EventMergeError('LIMIT_REACHED', message || 'Upload limit reached.', error);
     }
+
     if (code.includes('not-found')) {
       return new EventMergeError('EVENT_NOT_FOUND', message || 'Selected activities were not found.', error);
     }
+
     if (code.includes('failed-precondition')) {
       return new EventMergeError('MISSING_SOURCE_FILE', message || 'Missing source files.', error);
     }
+
     if (code.includes('already-exists')) {
       return new EventMergeError(
         'DUPLICATE_SOURCE_FILE',

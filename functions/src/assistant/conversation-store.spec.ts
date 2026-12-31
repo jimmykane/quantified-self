@@ -32,10 +32,12 @@ interface FakeSnapshot {
 function createFirestoreHarness(watch?: 'silent' | 'throws') {
   const documents = new Map<string, Record<string, unknown>>();
   const listeners = new Map<string, Set<(snapshot: FakeSnapshot) => void>>();
+
   const snapshotFor = (path: string): FakeSnapshot => ({
     exists: documents.has(path),
     data: () => documents.get(path),
   });
+
   const documentRef = (path: string): FakeDocumentReference => ({
     path,
     collection: (name: string) => ({
@@ -44,14 +46,17 @@ function createFirestoreHarness(watch?: 'silent' | 'throws') {
     get: async () => snapshotFor(path),
     onSnapshot: listener => {
       if (watch === 'silent') return () => {};
+
       if (watch === 'throws') throw new Error('Watch unavailable');
       const current = listeners.get(path) ?? new Set();
       current.add(listener);
       listeners.set(path, current);
       listener(snapshotFor(path));
+
       return () => { current.delete(listener); };
     },
   });
+
   const transaction = {
     get: async (ref: FakeDocumentReference) => snapshotFor(ref.path),
     set: (ref: FakeDocumentReference, data: Record<string, unknown>) => {
@@ -63,6 +68,7 @@ function createFirestoreHarness(watch?: 'silent' | 'throws') {
       listeners.get(ref.path)?.forEach(listener => listener(snapshotFor(ref.path)));
     },
   };
+
   const db = {
     collection: (name: string) => ({
       doc: (id: string) => documentRef(`${name}/${id}`),
@@ -71,6 +77,7 @@ function createFirestoreHarness(watch?: 'silent' | 'throws') {
       handler(transaction)
     ),
   };
+
   return { db, documents };
 }
 
@@ -127,9 +134,11 @@ function largeValidEvidence(): AssistantEvidence[] {
 
 function requireStartedTurn(turn: AssistantTurnStart): BegunAssistantTurn {
   expect(turn.kind).toBe('started');
+
   if (turn.kind !== 'started') {
     throw new Error('Expected a newly started Assistant turn.');
   }
+
   return turn;
 }
 
@@ -138,12 +147,14 @@ describe('Assistant conversation store', () => {
     const harness = createFirestoreHarness(watch);
     let time = Date.parse('2026-08-03T12:00:00Z');
     let sequence = 0;
+
     const store = createAssistantConversationStore({
       db: () => harness.db as never,
       getDeletionGuard: async () => ({ userExists: true, deletionInProgress: false, shouldSkip: false }),
       now: () => new Date(time),
       createId: () => `id-${++sequence}`,
     });
+
     return { ...harness, store, advanceTime: (ms: number) => { time += ms; } };
   }
 
@@ -174,14 +185,18 @@ describe('Assistant conversation store', () => {
     const firstRequestId = 'completed-request-001';
     const firstQuestion = message(firstRequestId, 'user', 'Earlier question');
     const firstReply = message('reply-1', 'assistant', 'Earlier answer');
+
     const firstTurn = requireStartedTurn(await store.beginTurn('owner', undefined, firstRequestId,
       createAssistantRequestFingerprint(firstRequestId, firstQuestion.text, 'precise_activity'), 'precise_activity'));
+
     await store.completeTurn('owner', firstTurn, firstQuestion, firstReply);
 
     const requestId = 'cancel-second-request-001';
     const conversationId = firstTurn.conversationId;
+
     const turn = requireStartedTurn(await store.beginTurn('owner', conversationId, requestId,
       createAssistantRequestFingerprint(requestId, 'Question', 'precise_activity'), 'precise_activity'));
+
     const controller = new AbortController();
     const observer = store.observeTurn('owner', turn, controller);
     await observer.assertActive();
@@ -205,8 +220,10 @@ describe('Assistant conversation store', () => {
   it('reports the saved reply when completion wins and leaves a replacement conversation alone', async () => {
     const { store, documents } = cancellationHarness();
     const requestId = 'completed-before-stop-001';
+
     const turn = requireStartedTurn(await store.beginTurn('owner', undefined, requestId,
       createAssistantRequestFingerprint(requestId, 'Question')));
+
     await store.completeTurn('owner', turn, message(requestId, 'user', 'Question'),
       message('answer', 'assistant', 'Answer'));
     await expect(store.cancelTurn('owner', { requestId, conversationId: turn.conversationId }))
@@ -235,11 +252,14 @@ describe('Assistant conversation store', () => {
 
   it('keeps threshold access opt-in, binds retries and refuses a stale chat after reset', async () => {
     const harness = createFirestoreHarness(); let sequence = 0;
+
     const store = createAssistantConversationStore({ db: () => harness.db as never,
       now: () => new Date('2026-11-04T12:00:00Z'), createId: () => `threshold-chat-${++sequence}`,
       getDeletionGuard: async () => ({ userExists: true, deletionInProgress: false, shouldSkip: false }) });
+
     const original = await store.resetConversation('owner');
     expect((await store.getActiveConversationState('owner')).trainingThresholdsEnabled).toBeUndefined();
+
     const enabled = await store.resetConversation('owner', 'coordinate_free', false, original.conversationId,
       false, false, false, false, false, false, true);
 
@@ -255,9 +275,11 @@ describe('Assistant conversation store', () => {
   it('keeps manual-entry permission default-off for legacy chats and fences stale choices', async () => {
     const harness = createFirestoreHarness();
     let sequence = 0;
+
     const store = createAssistantConversationStore({ db: () => harness.db as never,
       now: () => new Date('2026-10-01T12:00:00Z'), createId: () => `measurement-${++sequence}`,
       getDeletionGuard: async () => ({ userExists: true, deletionInProgress: false, shouldSkip: false }) });
+
     const legacy = await store.resetConversation('owner');
     expect((await store.getActiveConversationState('owner')).measurementChangesEnabled).not.toBe(true);
     const enabled = await store.resetConversation('owner', 'coordinate_free', false, legacy.conversationId, false, false, false, false, false, true);
@@ -271,10 +293,12 @@ describe('Assistant conversation store', () => {
   it('cannot restore notes consent from a stale tab or delayed reset retry', async () => {
     const harness = createFirestoreHarness();
     let sequence = 0;
+
     const store = createAssistantConversationStore({ db: () => harness.db as never,
       now: () => new Date('2026-08-03T12:00:00Z'), createId: () => `notes-${++sequence}`,
       getDeletionGuard: async () => ({ userExists: true, deletionInProgress: false, shouldSkip: false }),
     });
+
     const enabled = await store.resetConversation('owner', 'coordinate_free', true, null);
     const disabled = await store.resetConversation('owner', 'coordinate_free', false, enabled.conversationId);
     await expect(store.resetConversation('owner', 'precise_activity', true, enabled.conversationId))
@@ -293,10 +317,12 @@ describe('Assistant conversation store', () => {
     const harness = createFirestoreHarness();
     let now = new Date('2026-08-03T12:00:00Z');
     let sequence = 0;
+
     const store = createAssistantConversationStore({ db: () => harness.db as never,
       now: () => now, createId: () => `notes-${++sequence}`,
       getDeletionGuard: async () => ({ userExists: true, deletionInProgress: false, shouldSkip: false }),
     });
+
     const previous = await store.resetConversation('owner');
     now = new Date('2026-08-11T12:00:00Z');
     await expect(store.resetConversation('owner', 'coordinate_free', true, previous.conversationId))
@@ -308,10 +334,12 @@ describe('Assistant conversation store', () => {
   it('keeps notes access server-owned, independent, retry-bound and fenced by the chat generation', async () => {
     const harness = createFirestoreHarness();
     let sequence = 0;
+
     const store = createAssistantConversationStore({ db: () => harness.db as never,
       now: () => new Date('2026-08-03T12:00:00Z'), createId: () => `notes-${++sequence}`,
       getDeletionGuard: async () => ({ userExists: true, deletionInProgress: false, shouldSkip: false }),
     });
+
     const request = 'notes-request-00001';
     const fingerprint = createAssistantRequestFingerprint(request, 'Context?', 'precise_activity', true);
     expect(fingerprint).not.toBe(createAssistantRequestFingerprint(request, 'Context?', 'precise_activity'));
@@ -345,10 +373,12 @@ describe('Assistant conversation store', () => {
   });
   it('keeps Training consent independent, generation-bound and replay-bound, and resets it for new chats', async () => {
     const harness = createFirestoreHarness(); let sequence = 0;
+
     const store = createAssistantConversationStore({ db: () => harness.db as never,
       now: () => new Date('2026-08-03T12:00:00Z'), createId: () => `training-${++sequence}`,
       getDeletionGuard: async () => ({ userExists: true, deletionInProgress: false, shouldSkip: false }),
     });
+
     const request = 'training-request-0001';
     const fingerprint = createAssistantRequestFingerprint(request, 'Plans?', 'coordinate_free', false, true);
     expect(fingerprint).not.toBe(createAssistantRequestFingerprint(request, 'Plans?', 'coordinate_free', true));
@@ -369,15 +399,19 @@ describe('Assistant conversation store', () => {
 
   it('persists one bounded Training proposal across reloads and clears it on dismissal', async () => {
     const harness = createFirestoreHarness(); let sequence = 0;
+
     const store = createAssistantConversationStore({ db: () => harness.db as never,
       now: () => new Date('2026-08-03T12:00:00Z'), createId: () => `proposal-${++sequence}`,
       getDeletionGuard: async () => ({ userExists: true, deletionInProgress: false, shouldSkip: false }),
     });
+
     const chat = await store.resetConversation('owner', 'coordinate_free', false, null, true, true, true);
     const request = 'training-proposal-0001';
     const fingerprint = createAssistantRequestFingerprint(request, 'Create a run', 'coordinate_free', false, true, true, true);
+
     const begun = requireStartedTurn(await store.beginTurn('owner', chat.conversationId, request, fingerprint,
       'coordinate_free', false, true, true, true));
+
     const proposal = { proposalRef: 'opaque-proposal', permissionMode: 'combined' as const,
       expiresAtMs: Date.parse('2026-08-03T12:15:00Z'), scheduleRevision: 1,
       summary: 'Create and send one workout.', requiresConfirmation: true as const,
@@ -389,6 +423,7 @@ describe('Assistant conversation store', () => {
       providerPreviews: [{ index: 1, provider: 'garmin' as const, targetType: 'workout' as const,
         action: 'send' as const, availability: 'ready' as const, timeZone: 'Europe/Helsinki',
         eligibleCount: 1, warningCount: 0, summary: 'Garmin is ready.' }] };
+
     await store.completeTurn('owner', begun, message(request, 'user', 'Create a run'),
       message('reply', 'assistant', 'Review the proposal.'), proposal);
     await expect(store.getActiveConversationState('owner')).resolves.toMatchObject({ pendingTrainingProposal: proposal });
@@ -403,30 +438,39 @@ describe('Assistant conversation store', () => {
   it.each(['applied', 'partially_applied', 'dismissed'] as const)('retains a bounded, safe %s Training outcome for follow-ups', async status => {
     const harness = createFirestoreHarness(); let sequence = 0;
     let deletion = false;
+
     const store = createAssistantConversationStore({ db: () => harness.db as never,
       now: () => new Date('2026-08-03T12:00:00Z'), createId: () => `confirmation-${++sequence}`,
       getDeletionGuard: async () => ({ userExists: true, deletionInProgress: deletion, shouldSkip: deletion }) });
+
     const chat = await store.resetConversation('owner', 'coordinate_free', false, null, true, true, true);
+
     const begun = requireStartedTurn(await store.beginTurn('owner', chat.conversationId, undefined, undefined,
       'coordinate_free', false, true, true, true));
+
     const proposal = { proposalRef: 'private-reference', permissionMode: 'combined' as const,
       expiresAtMs: Date.parse('2026-08-03T12:15:00Z'), scheduleRevision: 1,
       summary: 'Create and send one workout.', requiresConfirmation: true as const,
       changes: [{ index: 0, kind: 'create-workout', summary: 'Create one workout.' }], providerPreviews: [] };
+
     await store.completeTurn('owner', begun, message('question', 'user', 'Create a workout for tomorrow'),
       { ...message('reply', 'assistant', 'Review the proposal.'), evidence: largeValidEvidence() }, proposal);
+
     const result: ApplyAssistantTrainingProposalResponse = { status, scheduleRevision: 2,
       changes: status === 'dismissed' ? [] : [{ index: 0, kind: 'create-workout', status: 'applied', message: 'SECRET authored payload' }],
       providers: status === 'dismissed' ? [] : Array.from({ length: 100 }, (_, index) => ({ index,
         provider: 'garmin', status: index === 0 && status === 'partially_applied' ? 'blocked' : 'queued', message: 'SECRET destination IDs' })) };
+
     deletion = true;
     await expect(store.clearTrainingProposal('owner', chat.conversationId, proposal.proposalRef, result))
       .rejects.toBeInstanceOf(AssistantConversationStoreError);
     deletion = false;
     await expect(store.clearTrainingProposal('another-owner', chat.conversationId, proposal.proposalRef, result))
       .rejects.toMatchObject({ code: 'conversation_changed' });
+
     const following = requireStartedTurn(await store.beginTurn('owner', chat.conversationId, undefined, undefined,
       'coordinate_free', false, true, true, true));
+
     await store.clearTrainingProposal('owner', chat.conversationId, proposal.proposalRef, result);
     const state = await store.getActiveConversationState('owner');
     const evidence = state.conversation?.messages[1].evidence ?? [];
@@ -441,8 +485,10 @@ describe('Assistant conversation store', () => {
     expect(following.history[1].evidence).not.toEqual(evidence);
     await store.completeTurn('owner', following, message('follow-up', 'user', 'What happened?'), message('answer', 'assistant', 'Confirmed result.'));
     expect((await store.getActiveConversationState('owner')).conversation?.messages[1].evidence).toEqual(evidence);
+
     const afterConfirmation = requireStartedTurn(await store.beginTurn('owner', chat.conversationId, undefined, undefined,
       'coordinate_free', false, true, true, true));
+
     expect(afterConfirmation.history[1].evidence).toEqual(evidence);
     await store.resetConversation('owner');
     await expect(store.clearTrainingProposal('owner', chat.conversationId, proposal.proposalRef, result))
@@ -451,37 +497,48 @@ describe('Assistant conversation store', () => {
 
   it('binds content permissions and one expiring proposal to the active generation', async () => {
     const harness = createFirestoreHarness(); let sequence = 0;
+
     const store = createAssistantConversationStore({ db: () => harness.db as never,
       now: () => new Date('2026-08-03T12:00:00Z'), createId: () => `content-${++sequence}`,
       getDeletionGuard: async () => ({ userExists: true, deletionInProgress: false, shouldSkip: false }),
     });
+
     const chat = await store.resetConversation('owner', 'coordinate_free', true, null,
       false, false, false, true, true);
+
     const request = 'content-proposal-0001';
+
     const fingerprint = createAssistantRequestFingerprint(request, 'Create a note', 'coordinate_free', true,
       false, false, false, true, true);
+
     const begun = requireStartedTurn(await store.beginTurn('owner', chat.conversationId, request, fingerprint,
       'coordinate_free', true, false, false, false, true, true));
+
     const proposal = { proposalRef: '5b5aa348-50a3-4e62-a1fd-46a7e6dd639f',
       kind: 'create_timeline_note' as const, expiresAtMs: Date.parse('2026-08-03T12:10:00Z'),
       summary: 'Create Timeline note “Travel”.', requiresConfirmation: true as const,
       arguments: { mutationId: '11111111-1111-4111-8111-111111111111', category: 'travel' as const,
         title: 'Travel', details: null, startDate: '2026-08-03', endDate: '2026-08-04',
         timeZone: 'UTC', showOnCharts: true, color: 'default' as const } };
+
     const completed = await store.completeTurn('owner', begun, message(request, 'user', 'Create a note'),
       message('reply', 'assistant', 'Review the note.'), undefined, proposal);
+
     expect(completed.pendingContentProposal).toEqual(proposal);
     const followUpRequest = 'content-proposal-follow-up-0001';
+
     const followUp = requireStartedTurn(await store.beginTurn(
       'owner', chat.conversationId, followUpRequest,
       createAssistantRequestFingerprint(followUpRequest, 'What else?', 'coordinate_free', true,
         false, false, false, true, true),
       'coordinate_free', true, false, false, false, true, true,
     ));
+
     const completedFollowUp = await store.completeTurn(
       'owner', followUp, message(followUpRequest, 'user', 'What else?'),
       message('follow-up-reply', 'assistant', 'The proposal is still waiting for review.'),
     );
+
     expect(completedFollowUp.pendingContentProposal).toEqual(proposal);
     await expect(store.getActiveConversationState('owner')).resolves.toMatchObject({
       timelineNotesEnabled: true,
@@ -496,6 +553,7 @@ describe('Assistant conversation store', () => {
   it('serializes turns and persists only a bounded completed history', async () => {
     const harness = createFirestoreHarness();
     let sequence = 0;
+
     const store = createAssistantConversationStore({
       db: () => harness.db as never,
       now: () => new Date('2026-08-03T12:00:00.000Z'),
@@ -508,11 +566,13 @@ describe('Assistant conversation store', () => {
     });
 
     let expectedConversationId: string | undefined;
+
     for (let index = 0; index < 7; index += 1) {
       const begun = requireStartedTurn(await store.beginTurn(
         'user-1',
         expectedConversationId,
       ));
+
       expectedConversationId = begun.conversationId;
       await expect(store.beginTurn('user-1', expectedConversationId))
         .rejects.toMatchObject({ code: 'turn_in_progress' });
@@ -533,6 +593,7 @@ describe('Assistant conversation store', () => {
   it('evicts oldest completed pairs before a bounded visual transcript exceeds its byte budget', async () => {
     const harness = createFirestoreHarness();
     let sequence = 0;
+
     const store = createAssistantConversationStore({
       db: () => harness.db as never,
       now: () => new Date('2026-08-03T12:00:00.000Z'),
@@ -545,13 +606,16 @@ describe('Assistant conversation store', () => {
     });
 
     let conversationId: string | undefined;
+
     for (let index = 0; index < 6; index += 1) {
       const requestId = `large-request-${index.toString().padStart(4, '0')}`;
+
       const begun = requireStartedTurn(await store.beginTurn(
         'user-1',
         conversationId,
         requestId,
       ));
+
       conversationId = begun.conversationId;
       await store.completeTurn(
         'user-1',
@@ -582,6 +646,7 @@ describe('Assistant conversation store', () => {
     const harness = createFirestoreHarness();
     let now = new Date('2026-08-03T12:00:00.000Z');
     let sequence = 0;
+
     const store = createAssistantConversationStore({
       db: () => harness.db as never,
       now: () => now,
@@ -592,6 +657,7 @@ describe('Assistant conversation store', () => {
         shouldSkip: false,
       }),
     });
+
     const reset = await store.resetConversation('user-1');
     const requestId = 'assistant-request-pending-0001';
 
@@ -618,6 +684,7 @@ describe('Assistant conversation store', () => {
   it('binds precise activity-location consent to a fresh conversation generation', async () => {
     const harness = createFirestoreHarness();
     let sequence = 0;
+
     const store = createAssistantConversationStore({
       db: () => harness.db as never,
       now: () => new Date('2026-08-03T12:00:00.000Z'),
@@ -628,6 +695,7 @@ describe('Assistant conversation store', () => {
         shouldSkip: false,
       }),
     });
+
     const conversation = await store.resetConversation(
       'user-1',
       'precise_activity',
@@ -660,6 +728,7 @@ describe('Assistant conversation store', () => {
       ),
       'precise_activity',
     ));
+
     expect(begun.locationAccess).toBe('precise_activity');
     expect(createAssistantRequestFingerprint(
       'assistant-location-request-0001',
@@ -674,6 +743,7 @@ describe('Assistant conversation store', () => {
   it('recognizes only an identical request as the already-running turn', async () => {
     const harness = createFirestoreHarness();
     let sequence = 0;
+
     const store = createAssistantConversationStore({
       db: () => harness.db as never,
       now: () => new Date('2026-08-03T12:00:00.000Z'),
@@ -684,11 +754,14 @@ describe('Assistant conversation store', () => {
         shouldSkip: false,
       }),
     });
+
     const requestId = 'assistant-request-pending-duplicate';
+
     const requestFingerprint = createAssistantRequestFingerprint(
       requestId,
       'How am I today?',
     );
+
     const begun = requireStartedTurn(await store.beginTurn(
       'user-1',
       undefined,
@@ -750,6 +823,7 @@ describe('Assistant conversation store', () => {
   it('replays a completed client request without creating another turn lock', async () => {
     const harness = createFirestoreHarness();
     let sequence = 0;
+
     const store = createAssistantConversationStore({
       db: () => harness.db as never,
       now: () => new Date('2026-08-03T12:00:00.000Z'),
@@ -760,21 +834,26 @@ describe('Assistant conversation store', () => {
         shouldSkip: false,
       }),
     });
+
     const requestId = 'assistant-request-replay-0001';
+
     const begun = requireStartedTurn(await store.beginTurn(
       'user-1',
       undefined,
       requestId,
     ));
+
     const completed = await store.completeTurn(
       'user-1',
       begun,
       message(requestId, 'user', 'Question once'),
       message('assistant-once', 'assistant', 'Answer once'),
     );
+
     const storedConversation = harness.documents.get(
       'users/user-1/assistantConversations/active',
     );
+
     if (storedConversation) {
       delete storedConversation.replayReceipts;
       delete storedConversation.locationAccess;
@@ -805,6 +884,7 @@ describe('Assistant conversation store', () => {
   it('clears replay receipts when a new conversation generation replaces the old one', async () => {
     const harness = createFirestoreHarness();
     let sequence = 0;
+
     const store = createAssistantConversationStore({
       db: () => harness.db as never,
       now: () => new Date('2026-08-03T12:00:00.000Z'),
@@ -815,12 +895,15 @@ describe('Assistant conversation store', () => {
         shouldSkip: false,
       }),
     });
+
     const requestId = 'assistant-request-before-reset-0001';
+
     const begun = requireStartedTurn(await store.beginTurn(
       'user-1',
       undefined,
       requestId,
     ));
+
     await store.completeTurn(
       'user-1',
       begun,
@@ -845,6 +928,7 @@ describe('Assistant conversation store', () => {
   it('replays a completed request after its messages leave the transcript', async () => {
     const harness = createFirestoreHarness();
     let sequence = 0;
+
     const store = createAssistantConversationStore({
       db: () => harness.db as never,
       now: () => new Date('2026-08-03T12:00:00.000Z'),
@@ -855,17 +939,21 @@ describe('Assistant conversation store', () => {
         shouldSkip: false,
       }),
     });
+
     const originalRequestId = 'assistant-request-original-0001';
     let conversationId: string | undefined;
+
     for (let index = 0; index < 7; index += 1) {
       const requestId = index === 0
         ? originalRequestId
         : `assistant-request-later-${index.toString().padStart(4, '0')}`;
+
       const begun = requireStartedTurn(await store.beginTurn(
         'user-1',
         conversationId,
         requestId,
       ));
+
       conversationId = begun.conversationId;
       await store.completeTurn(
         'user-1',
@@ -888,6 +976,7 @@ describe('Assistant conversation store', () => {
       originalRequestId,
       createAssistantRequestFingerprint(originalRequestId, 'Question 0'),
     );
+
     expect(replayed).toEqual({
       kind: 'replayed',
       conversation: activeConversation,
@@ -909,6 +998,7 @@ describe('Assistant conversation store', () => {
   it('bounds replay receipts without retaining evicted prompt text', async () => {
     const harness = createFirestoreHarness();
     let sequence = 0;
+
     const store = createAssistantConversationStore({
       db: () => harness.db as never,
       now: () => new Date('2026-08-03T12:00:00.000Z'),
@@ -919,14 +1009,18 @@ describe('Assistant conversation store', () => {
         shouldSkip: false,
       }),
     });
+
     let conversationId: string | undefined;
+
     for (let index = 0; index <= ASSISTANT_MAX_REPLAY_RECEIPTS; index += 1) {
       const requestId = `assistant-request-${index.toString().padStart(6, '0')}`;
+
       const begun = requireStartedTurn(await store.beginTurn(
         'user-1',
         conversationId,
         requestId,
       ));
+
       conversationId = begun.conversationId;
       await store.completeTurn(
         'user-1',
@@ -939,6 +1033,7 @@ describe('Assistant conversation store', () => {
     const stored = harness.documents.get(
       'users/user-1/assistantConversations/active',
     );
+
     const receipts = stored?.replayReceipts as Array<Record<string, unknown>>;
     expect(receipts).toHaveLength(ASSISTANT_MAX_REPLAY_RECEIPTS);
     expect(receipts[0]?.requestId).toBe('assistant-request-000001');
@@ -952,6 +1047,7 @@ describe('Assistant conversation store', () => {
     const harness = createFirestoreHarness();
     let now = new Date('2026-08-01T12:00:00.000Z');
     let sequence = 0;
+
     const store = createAssistantConversationStore({
       db: () => harness.db as never,
       now: () => now,
@@ -962,12 +1058,15 @@ describe('Assistant conversation store', () => {
         shouldSkip: false,
       }),
     });
+
     const oldRequestId = 'assistant-request-expiring-0001';
+
     const firstTurn = requireStartedTurn(await store.beginTurn(
       'user-1',
       undefined,
       oldRequestId,
     ));
+
     await store.completeTurn(
       'user-1',
       firstTurn,
@@ -982,11 +1081,13 @@ describe('Assistant conversation store', () => {
     );
 
     now = new Date('2026-08-07T12:00:00.000Z');
+
     const keepAliveTurn = requireStartedTurn(await store.beginTurn(
       'user-1',
       firstTurn.conversationId,
       'assistant-request-keepalive-0001',
     ));
+
     await store.completeTurn(
       'user-1',
       keepAliveTurn,
@@ -1019,6 +1120,7 @@ describe('Assistant conversation store', () => {
   it('rejects a request identifier that collides with a saved assistant message', async () => {
     const harness = createFirestoreHarness();
     let sequence = 0;
+
     const store = createAssistantConversationStore({
       db: () => harness.db as never,
       now: () => new Date('2026-08-03T12:00:00.000Z'),
@@ -1029,7 +1131,9 @@ describe('Assistant conversation store', () => {
         shouldSkip: false,
       }),
     });
+
     const begun = requireStartedTurn(await store.beginTurn('user-1'));
+
     const completed = await store.completeTurn(
       'user-1',
       begun,
@@ -1050,6 +1154,7 @@ describe('Assistant conversation store', () => {
   it('does not let an old in-flight response resurrect a reset conversation', async () => {
     const harness = createFirestoreHarness();
     let sequence = 0;
+
     const store = createAssistantConversationStore({
       db: () => harness.db as never,
       now: () => new Date('2026-08-03T12:00:00.000Z'),
@@ -1060,6 +1165,7 @@ describe('Assistant conversation store', () => {
         shouldSkip: false,
       }),
     });
+
     const begun = requireStartedTurn(await store.beginTurn('user-1'));
     const reset = await store.resetConversation('user-1');
 
@@ -1078,6 +1184,7 @@ describe('Assistant conversation store', () => {
     const harness = createFirestoreHarness();
     let now = new Date('2026-08-01T12:00:00.000Z');
     let sequence = 0;
+
     const store = createAssistantConversationStore({
       db: () => harness.db as never,
       now: () => now,
@@ -1088,14 +1195,17 @@ describe('Assistant conversation store', () => {
         shouldSkip: false,
       }),
     });
+
     const reset = await store.resetConversation('user-1');
     const originalExpiry = reset.expiresAt;
 
     now = new Date('2026-08-02T12:00:00.000Z');
+
     const releasedTurn = requireStartedTurn(await store.beginTurn(
       'user-1',
       reset.conversationId,
     ));
+
     await store.releaseTurn('user-1', releasedTurn);
     expect((await store.getActiveConversation('user-1'))?.expiresAt)
       .toBe(originalExpiry);
@@ -1104,12 +1214,14 @@ describe('Assistant conversation store', () => {
       'user-1',
       reset.conversationId,
     ));
+
     const completed = await store.completeTurn(
       'user-1',
       completedTurn,
       message('completed-user', 'user', 'Completed question'),
       message('completed-assistant', 'assistant', 'Completed answer'),
     );
+
     expect(completed.conversation.expiresAt).toBe('2026-08-09T12:00:00.000Z');
   });
 
@@ -1117,6 +1229,7 @@ describe('Assistant conversation store', () => {
     const harness = createFirestoreHarness();
     let now = new Date('2026-08-01T12:00:00.000Z');
     let sequence = 0;
+
     const store = createAssistantConversationStore({
       db: () => harness.db as never,
       now: () => now,
@@ -1127,13 +1240,16 @@ describe('Assistant conversation store', () => {
         shouldSkip: false,
       }),
     });
+
     const reset = await store.resetConversation('user-1');
 
     now = new Date('2026-08-08T11:59:00.000Z');
+
     const begun = requireStartedTurn(await store.beginTurn(
       'user-1',
       reset.conversationId,
     ));
+
     expect((await store.getActiveConversation('user-1'))?.expiresAt)
       .toBe('2026-08-08T12:03:00.000Z');
 
@@ -1146,6 +1262,7 @@ describe('Assistant conversation store', () => {
     const harness = createFirestoreHarness();
     let now = new Date('2026-08-03T12:00:01.000Z');
     let sequence = 0;
+
     const store = createAssistantConversationStore({
       db: () => harness.db as never,
       now: () => now,
@@ -1156,6 +1273,7 @@ describe('Assistant conversation store', () => {
         shouldSkip: false,
       }),
     });
+
     const begun = requireStartedTurn(await store.beginTurn('user-1'));
 
     now = new Date('2026-08-03T12:00:00.000Z');
@@ -1167,6 +1285,7 @@ describe('Assistant conversation store', () => {
   it('does not let malformed or impossible persisted lease data lock the conversation', async () => {
     const harness = createFirestoreHarness();
     let sequence = 0;
+
     const store = createAssistantConversationStore({
       db: () => harness.db as never,
       now: () => new Date('2026-08-03T12:00:00.000Z'),
@@ -1177,6 +1296,7 @@ describe('Assistant conversation store', () => {
         shouldSkip: false,
       }),
     });
+
     const reset = await store.resetConversation('user-1');
     const path = 'users/user-1/assistantConversations/active';
     const stored = harness.documents.get(path);
@@ -1196,6 +1316,7 @@ describe('Assistant conversation store', () => {
 
   it('fails closed when account deletion has started', async () => {
     const harness = createFirestoreHarness();
+
     const store = createAssistantConversationStore({
       db: () => harness.db as never,
       getDeletionGuard: async () => ({
@@ -1215,6 +1336,7 @@ describe('Assistant conversation store', () => {
     const harness = createFirestoreHarness();
     let deletionStarted = false;
     let sequence = 0;
+
     const store = createAssistantConversationStore({
       db: () => harness.db as never,
       now: () => new Date('2026-08-03T12:00:00.000Z'),
@@ -1225,10 +1347,13 @@ describe('Assistant conversation store', () => {
         shouldSkip: deletionStarted,
       }),
     });
+
     const begun = requireStartedTurn(await store.beginTurn('user-1'));
+
     const storedBeforeRelease = harness.documents.get(
       'users/user-1/assistantConversations/active',
     );
+
     deletionStarted = true;
 
     await expect(store.releaseTurn('user-1', begun))
@@ -1243,6 +1368,7 @@ describe('Assistant conversation store', () => {
     const harness = createFirestoreHarness();
     let deletionStarted = false;
     let sequence = 0;
+
     const store = createAssistantConversationStore({
       db: () => harness.db as never,
       now: () => new Date('2026-08-03T12:00:00.000Z'),
@@ -1253,6 +1379,7 @@ describe('Assistant conversation store', () => {
         shouldSkip: deletionStarted,
       }),
     });
+
     await store.resetConversation('user-1');
     deletionStarted = true;
 

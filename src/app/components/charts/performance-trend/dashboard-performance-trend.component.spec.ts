@@ -18,6 +18,7 @@ describe('Dashboard performance chart chrome', () => {
       { provide: LoggerService, useValue: { error: vi.fn() } },
     ] });
   });
+
   const context = (): DashboardPerformanceTrendContext => ({ options: [{ value: 'Cycling', label: 'Cycling' }, { value: 'Mountain Biking', label: 'Mountain Biking' }],
     selectedKey: 'Cycling', powerTrend: TRAINING_PREVIEW_POWER[0], trajectory: null,
     valueText: '241 watt', detailText: 'Modeled capacity', evidenceText: '3 usable power workouts',

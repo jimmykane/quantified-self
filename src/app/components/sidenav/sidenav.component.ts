@@ -86,6 +86,7 @@ export class SideNavComponent {
 
   get hasAssistantAccess(): boolean {
     const currentUser = this.user;
+
     if (!currentUser) {
       return false;
     }
@@ -95,6 +96,7 @@ export class SideNavComponent {
     }
 
     const stripeRole = `${(currentUser as any).stripeRole || 'free'}`;
+
     try {
       return getAssistantRequestLimitForRole(withoutRetiredBasicRole(stripeRole)) > 0;
     } catch {
@@ -108,9 +110,12 @@ export class SideNavComponent {
 
   get profileAvatarBackground(): string | null {
     const photoURL = this.user?.photoURL;
+
     if (photoURL) return `url("${photoURL}")`;
+
     if (this.androidBeta) return null;
     const name = encodeURIComponent(this.user?.displayName || 'User');
+
     return `url("https://ui-avatars.com/api/?name=${name}")`;
   }
 
@@ -138,6 +143,7 @@ export class SideNavComponent {
   async logout() {
     this.analyticsService.logEvent('logout', {});
     this.hapticsService.selection();
+
     try {
       await this.authService.signOut();
     } catch {

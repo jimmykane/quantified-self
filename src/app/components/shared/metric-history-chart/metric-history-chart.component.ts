@@ -32,6 +32,7 @@ export class MetricHistoryChartComponent {
   readonly accessibleSummary = computed(() => {
     const history = this.history();
     const points = normalizeMetricHistoryPoints(history.points);
+
     return `${this.label()} · ${history.caption}. ${points.map(point => `${this.dateLabel(point.time, history)}: ${point.value === null ? 'Unavailable' : history.points.find(source => source.time === point.time)?.valueText || 'Unavailable'}`).join('; ')}`;
   });
 
@@ -46,18 +47,22 @@ export class MetricHistoryChartComponent {
     const history = this.history();
     const dark = this.darkTheme();
     const label = this.label();
+
     if (container) void this.render(container, history, dark, label);
   }
 
   private async render(container: HTMLElement, history: MetricHistory, dark: boolean, label: string): Promise<void> {
     const version = ++this.renderVersion;
     const chart = await this.host.init(container, resolveEChartsThemeName(dark));
+
     if (!chart || this.destroyRef.destroyed || version !== this.renderVersion) return;
     const style = buildDashboardEChartsStyleTokens(dark, container.clientWidth);
     const mobile = isEChartsMobileTooltipViewport();
+
     const option = buildMetricHistoryChartOption(history.points, {
       color: style.trendLineColor, mutedColor: style.gridColor, baselineColor: style.axisColor, mode: history.mode,
     });
+
     option.tooltip = {
       trigger: 'axis', triggerOn: resolveEChartsTooltipTriggerOn(true, mobile), renderMode: 'html',
       ...resolveEChartsMiniChartTooltipSurfaceConfig(container), ...buildDashboardEChartsTooltipChrome(style),

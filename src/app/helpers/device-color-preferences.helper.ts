@@ -17,6 +17,7 @@ export function normalizeDeviceColorValue(color: unknown): string | null {
     }
 
     const trimmedColor = color.trim();
+
     if (!DEVICE_COLOR_HEX_PATTERN.test(trimmedColor)) {
         return null;
     }
@@ -46,6 +47,7 @@ export function normalizeDeviceColorByName(
 
         const key = normalizeDeviceColorKey(rawKey);
         const color = normalizeDeviceColorValue(rawColor);
+
         if (!key || !color || normalizedColors[key]) {
             continue;
         }

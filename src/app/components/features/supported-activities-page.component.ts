@@ -41,12 +41,14 @@ export class SupportedActivitiesPageComponent {
   readonly searchQuery = signal('');
   readonly filteredFamilies = computed<readonly SupportedActivityFamily[]>(() => {
     const normalizedQuery = normalizeSearchValue(this.searchQuery());
+
     if (!normalizedQuery) {
       return SUPPORTED_ACTIVITY_FAMILIES;
     }
 
     return SUPPORTED_ACTIVITY_FAMILIES.reduce<SupportedActivityFamily[]>((families, family) => {
       const familyMatches = normalizeSearchValue(family.label).includes(normalizedQuery);
+
       const matchingActivityTypes = family.activityTypes.filter(activityType => (
         normalizeSearchValue(activityType).includes(normalizedQuery)
       ));
@@ -59,6 +61,7 @@ export class SupportedActivitiesPageComponent {
         ...family,
         activityTypes: familyMatches ? family.activityTypes : matchingActivityTypes,
       });
+
       return families;
     }, []);
   });

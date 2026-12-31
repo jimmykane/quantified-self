@@ -7,9 +7,11 @@ type EventActivity = NonNullable<ReturnType<AppEventInterface['getActivities']>>
 /** Bounded stream-source inputs omitted by Sports Lib JSON; shared with live emission deduplication. */
 export function eventSourceVersion(event: AppEventInterface): string {
   const files = event.originalFiles?.length ? event.originalFiles : event.originalFile ? [event.originalFile] : [];
+
   const identities = (event.getActivities() || []).map(activity => [activity.getID(), readActivitySourceIdentity(
     (activity as EventActivity & { sourceIdentity?: unknown }).sourceIdentity, activity.getID(),
   )] as const).sort(([left], [right]) => `${left}` < `${right}` ? -1 : `${left}` > `${right}` ? 1 : 0);
+
   return JSON.stringify([event.benchmarkSourceRevision ?? 0,
     files.map(file => [file.path, file.bucket ?? null, file.generation ?? null]), identities]);
 }
@@ -24,7 +26,9 @@ function filterSelectedIDsByAvailableActivities(activities: EventActivity[], sel
   if (!selectedActivityIDs?.length) {
     return [];
   }
+
   const availableIDs = new Set((activities || []).map((activity) => activity.getID()));
+
   return selectedActivityIDs.filter((activityID) => availableIDs.has(activityID));
 }
 
@@ -82,9 +86,11 @@ export function reconcileEventDetailsLiveUpdate(
 
   incomingActivities.forEach((incomingActivity) => {
     const currentActivity = currentActivitiesByID.get(incomingActivity.getID());
+
     if (!currentActivity) {
       return;
     }
+
     preserveActivitySourceHydrationData(currentActivity, incomingActivity);
   });
 

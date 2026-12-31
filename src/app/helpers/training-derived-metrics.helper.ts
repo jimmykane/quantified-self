@@ -28,11 +28,13 @@ const DURABILITY_SCOPES: readonly DerivedTrainingDurabilityScope[] = [
   'pool-swimming',
   'open-water-swimming',
 ];
+
 const EXPLANATION_SPORTS: readonly DerivedTrainingExplanationSportBucket[] = [
   ...TRAINING_DISCIPLINES,
   'other',
   'unclassified',
 ];
+
 export function resolveTrainingReadinessMetricPayload(
   value: unknown,
 ): DerivedTrainingReadinessMetricPayload | null {
@@ -43,6 +45,7 @@ export function resolveTrainingExplanationMetricPayload(
   value: unknown,
 ): DerivedTrainingExplanationMetricPayload | null {
   const source = asRecord(value);
+
   if (
     !source
     || source.dayBoundary !== 'UTC'
@@ -54,12 +57,15 @@ export function resolveTrainingExplanationMetricPayload(
   ) {
     return null;
   }
+
   const asOfDayMs = finiteNumber(source.asOfDayMs);
   const current = normalizeExplanationWindow(source.current);
   const baselineMedian = normalizeExplanationWindowMetrics(source.baselineMedian);
+
   const baselineBlocks = Array.isArray(source.baselineBlocks)
     ? source.baselineBlocks.map(normalizeExplanationWindow)
     : [];
+
   const topContributors = Array.isArray(source.topContributors)
     ? source.topContributors.map((candidate) => {
       const contributor = asRecord(candidate);
@@ -69,6 +75,7 @@ export function resolveTrainingExplanationMetricPayload(
       const loadSharePercent = percentage(contributor?.loadSharePercent);
       const label = nullableString(contributor?.label);
       const childComposition = normalizeSportLoads(contributor?.childComposition, false);
+
       if (
         !contributor
         || !eventId
@@ -80,9 +87,11 @@ export function resolveTrainingExplanationMetricPayload(
       ) {
         return null;
       }
+
       return { eventId, label, startDayMs, trainingStressScore, loadSharePercent, childComposition };
     })
     : [];
+
   if (
     asOfDayMs === null
     || !current
@@ -93,6 +102,7 @@ export function resolveTrainingExplanationMetricPayload(
   ) {
     return null;
   }
+
   return {
     dayBoundary: 'UTC', asOfDayMs, currentWindowDays: 28, baselineBlockCount: 3,
     excludesMergedEvents: true, excludesMissingDates: true, excludesFutureEvents: true,
@@ -107,6 +117,7 @@ export function resolveTrainingDurabilityMetricPayload(
   value: unknown,
 ): DerivedTrainingDurabilityMetricPayload | null {
   const source = asRecord(value);
+
   if (
     !source
     || source.dayBoundary !== 'UTC'
@@ -120,9 +131,11 @@ export function resolveTrainingDurabilityMetricPayload(
   ) {
     return null;
   }
+
   const asOfDayMs = finiteNumber(source.asOfDayMs);
   const scopes = source.scopes.map(normalizeDurabilityScopeComparison);
   const scopeNames = new Set(scopes.flatMap(scope => scope ? [scope.scope] : []));
+
   if (
     asOfDayMs === null
     || scopes.some(scope => scope === null)
@@ -132,6 +145,7 @@ export function resolveTrainingDurabilityMetricPayload(
   ) {
     return null;
   }
+
   return {
     dayBoundary: 'UTC', asOfDayMs, currentWindowDays: 28, baselineBlockCount: 3, weeklyPointCount: 12,
     excludesMergedEvents: true, excludesFutureEvents: true, evidenceSource: 'persisted-activity-stat',
@@ -151,11 +165,14 @@ function normalizeTrainingDurabilityWindowMetrics(
 ): DerivedTrainingDurabilityWindowMetrics | null {
   const source = asRecord(value);
   const coverage = normalizeDurabilityCoverage(source?.coverage, allowMedianCoverage);
+
   const summaries = Array.isArray(source?.summaries)
     ? source.summaries.map(resolveTrainingDurabilityContextSummary)
     : [];
+
   const contextKeys = new Set(summaries.flatMap(summary => summary ? [summary.context.contextKey] : []));
   const summarizedSampleCount = summaries.reduce((sum, summary) => sum + (summary?.sampleCount || 0), 0);
+
   if (
     !source
     || !coverage
@@ -165,6 +182,7 @@ function normalizeTrainingDurabilityWindowMetrics(
   ) {
     return null;
   }
+
   return { coverage, summaries: summaries as DerivedTrainingDurabilityContextSummary[] };
 }
 
@@ -173,9 +191,11 @@ function normalizeExplanationWindow(value: unknown): DerivedTrainingExplanationW
   const metrics = normalizeExplanationWindowMetrics(source);
   const windowStartDayMs = finiteNumber(source?.windowStartDayMs);
   const windowEndDayMs = finiteNumber(source?.windowEndDayMs);
+
   if (!source || source.periodDays !== 28 || !metrics || windowStartDayMs === null || windowEndDayMs === null || windowStartDayMs > windowEndDayMs) {
     return null;
   }
+
   return { periodDays: 28, windowStartDayMs, windowEndDayMs, ...metrics };
 }
 
@@ -192,6 +212,7 @@ function normalizeExplanationWindowMetrics(value: unknown): DerivedTrainingExpla
   const sportLoads = normalizeSportLoads(source?.sportLoads, true);
   const rhythms = Array.isArray(source?.rhythms) ? source.rhythms.map(normalizeRhythm) : [];
   const rhythmDisciplines = new Set(rhythms.flatMap(rhythm => rhythm ? [rhythm.discipline] : []));
+
   if (
     !source || parentEventCount === null || parentLoadEventCount === null || parentTrainingStressScore === undefined
     || !parentLoadCoverage || childActivityCount === null || childLoadActivityCount === null
@@ -203,6 +224,7 @@ function normalizeExplanationWindowMetrics(value: unknown): DerivedTrainingExpla
   ) {
     return null;
   }
+
   return {
     parentEventCount, parentLoadEventCount, parentTrainingStressScore, parentLoadCoverage,
     childActivityCount, childLoadActivityCount, childTrainingStressScore, childLoadCoverage,
@@ -218,6 +240,7 @@ function normalizeLoadCoverage(value: unknown): DerivedTrainingExplanationLoadCo
   const classifiedCount = nonNegativeInteger(source?.classifiedCount);
   const unclassifiedCount = nonNegativeInteger(source?.unclassifiedCount);
   const ratio = boundedRatio(source?.ratio);
+
   if (
     !source || totalCount === null || loadedCount === null || classifiedCount === null
     || unclassifiedCount === null || ratio === null || loadedCount > totalCount
@@ -225,6 +248,7 @@ function normalizeLoadCoverage(value: unknown): DerivedTrainingExplanationLoadCo
   ) {
     return null;
   }
+
   return { totalCount, loadedCount, classifiedCount, unclassifiedCount, ratio };
 }
 
@@ -235,6 +259,7 @@ function normalizeSportLoads(
   if (!Array.isArray(value)) {
     return null;
   }
+
   const loads = value.map((candidate) => {
     const source = asRecord(candidate);
     const sport = source?.sport;
@@ -243,6 +268,7 @@ function normalizeSportLoads(
     const loadActivityCount = nonNegativeInteger(source?.loadActivityCount);
     const trainingStressScore = nullableNonNegativeNumber(source?.trainingStressScore);
     const loadSharePercent = nullablePercentage(source?.loadSharePercent);
+
     if (
       !source || !EXPLANATION_SPORTS.includes(sport as DerivedTrainingExplanationSportBucket) || !label
       || activityCount === null || loadActivityCount === null || loadActivityCount > activityCount
@@ -250,9 +276,12 @@ function normalizeSportLoads(
     ) {
       return null;
     }
+
     return { sport: sport as DerivedTrainingExplanationSportBucket, label, activityCount, loadActivityCount, trainingStressScore, loadSharePercent };
   });
+
   const sports = new Set(loads.flatMap(load => load ? [load.sport] : []));
+
   if (
     loads.some(load => load === null)
     || sports.size !== loads.length
@@ -263,6 +292,7 @@ function normalizeSportLoads(
   ) {
     return null;
   }
+
   return loads as DerivedTrainingExplanationSportLoad[];
 }
 
@@ -273,12 +303,14 @@ function normalizeRhythm(value: unknown): DerivedTrainingExplanationRhythm | nul
   const activeWeekCount = nonNegativeInteger(source?.activeWeekCount);
   const longestInactivityGapDays = nonNegativeInteger(source?.longestInactivityGapDays);
   const longestSessionDurationSeconds = nullableNonNegativeNumber(source?.longestSessionDurationSeconds);
+
   if (
     !source || !isTrainingVisibleDiscipline(source.discipline) || sessionCount === null || activeDayCount === null
     || activeWeekCount === null || longestInactivityGapDays === null || longestSessionDurationSeconds === undefined
   ) {
     return null;
   }
+
   return { discipline: source.discipline, sessionCount, activeDayCount, activeWeekCount, longestInactivityGapDays, longestSessionDurationSeconds };
 }
 
@@ -287,15 +319,19 @@ function normalizeDurabilityScopeComparison(value: unknown): DerivedTrainingDura
   const scope = source?.scope;
   const current = normalizeDurabilityWindow(source?.current, 28);
   const usual = normalizeTrainingDurabilityWindowMetrics(source?.usual, true);
+
   const baselineBlocks = Array.isArray(source?.baselineBlocks)
     ? source.baselineBlocks.map(item => normalizeDurabilityWindow(item, 28))
     : [];
+
   const weeks = Array.isArray(source?.weeks)
     ? source.weeks.map(item => normalizeDurabilityWindow(item, 7))
     : [];
+
   const recentSupportingEvents = Array.isArray(source?.recentSupportingEvents)
     ? source.recentSupportingEvents.map(normalizeSupportingEvent)
     : [];
+
   if (
     !source || !DURABILITY_SCOPES.includes(scope as DerivedTrainingDurabilityScope) || !current || !usual
     || baselineBlocks.length !== 3 || baselineBlocks.some(item => item === null)
@@ -304,6 +340,7 @@ function normalizeDurabilityScopeComparison(value: unknown): DerivedTrainingDura
   ) {
     return null;
   }
+
   return {
     scope: scope as DerivedTrainingDurabilityScope,
     current,
@@ -319,9 +356,11 @@ function normalizeDurabilityWindow(value: unknown, periodDays: 28 | 7): DerivedT
   const metrics = resolveTrainingDurabilityWindowMetrics(source);
   const windowStartDayMs = finiteNumber(source?.windowStartDayMs);
   const windowEndDayMs = finiteNumber(source?.windowEndDayMs);
+
   if (!source || source.periodDays !== periodDays || !metrics || windowStartDayMs === null || windowEndDayMs === null || windowStartDayMs > windowEndDayMs) {
     return null;
   }
+
   return { periodDays, windowStartDayMs, windowEndDayMs, ...metrics };
 }
 
@@ -336,16 +375,21 @@ function normalizeDurabilityCoverage(
   const missingEvidenceActivityCount = nonNegativeInteger(source?.missingEvidenceActivityCount);
   const excludedActivityCount = nonNegativeInteger(source?.excludedActivityCount);
   const eligibilityRatio = nullableBoundedRatio(source?.eligibilityRatio);
+
   const exclusions = Array.isArray(source?.exclusions) ? source.exclusions.map((candidate) => {
     const exclusion = asRecord(candidate);
     const reason = nonEmptyString(exclusion?.reason);
     const activityCount = nonNegativeInteger(exclusion?.activityCount);
+
     return exclusion && reason && activityCount !== null ? { reason, activityCount } : null;
   }) : [];
+
   const exclusionActivityCount = exclusions.reduce((sum, item) => sum + (item?.activityCount || 0), 0);
+
   const expectedEligibilityRatio = candidateActivityCount !== null && candidateActivityCount > 0 && eligibleActivityCount !== null
     ? eligibleActivityCount / candidateActivityCount
     : null;
+
   if (
     !source || candidateActivityCount === null || evidenceActivityCount === null || eligibleActivityCount === null
     || missingEvidenceActivityCount === null || excludedActivityCount === null || eligibilityRatio === undefined
@@ -370,6 +414,7 @@ function normalizeDurabilityCoverage(
   ) {
     return null;
   }
+
   return {
     candidateActivityCount, evidenceActivityCount, eligibleActivityCount, missingEvidenceActivityCount,
     excludedActivityCount, eligibilityRatio,
@@ -388,6 +433,7 @@ export function resolveTrainingDurabilityContextSummary(value: unknown): Derived
   const medianHeartRateDriftBpm = nullableFiniteNumber(source?.medianHeartRateDriftBpm);
   const medianPaceRetentionPercent = nullableFiniteNumber(source?.medianPaceRetentionPercent);
   const medianSwolfChange = nullableFiniteNumber(source?.medianSwolfChange);
+
   if (
     !source || !context || sampleCount === null || medianDurationSeconds === undefined || medianCoverageRatio === undefined
     || medianDecouplingPercent === undefined || medianOutputRetentionPercent === undefined
@@ -395,6 +441,7 @@ export function resolveTrainingDurabilityContextSummary(value: unknown): Derived
   ) {
     return null;
   }
+
   return {
     context, sampleCount, medianDurationSeconds, medianCoverageRatio, medianDecouplingPercent,
     medianOutputRetentionPercent, medianHeartRateDriftBpm, medianPaceRetentionPercent, medianSwolfChange,
@@ -409,12 +456,14 @@ export function resolveTrainingDurabilityContext(value: unknown): DerivedTrainin
   const outputUnit = nonEmptyString(source?.outputUnit);
   const poolLengthMeters = nullableNonNegativeNumber(source?.poolLengthMeters);
   const stroke = nullableString(source?.stroke);
+
   if (
     !source || !contextKey || !DURABILITY_SCOPES.includes(scope as DerivedTrainingDurabilityScope)
     || !outputSource || !outputUnit || poolLengthMeters === undefined || stroke === undefined
   ) {
     return null;
   }
+
   return { contextKey, scope: scope as DerivedTrainingDurabilityScope, outputSource, outputUnit, poolLengthMeters, stroke };
 }
 
@@ -428,9 +477,11 @@ function normalizeSupportingEvent(value: unknown): DerivedTrainingDurabilityScop
   const contextKey = nonEmptyString(source?.contextKey);
   const metrics = ['decouplingPercent', 'outputRetentionPercent', 'heartRateDriftBpm', 'paceRetentionPercent', 'swolfChange'] as const;
   const values = metrics.map(key => nullableFiniteNumber(source?.[key]));
+
   if (!source || !activityId || !eventId || label === undefined || startDayMs === null || startMs === null || !contextKey || values.some(item => item === undefined)) {
     return null;
   }
+
   return {
     activityId, eventId, label, startDayMs, startMs, contextKey,
     decouplingPercent: values[0] as number | null,
@@ -444,14 +495,20 @@ function normalizeSupportingEvent(value: unknown): DerivedTrainingDurabilityScop
 function asRecord(value: unknown): UnknownRecord | null {
   return value && typeof value === 'object' && !Array.isArray(value) ? value as UnknownRecord : null;
 }
+
 function finiteNumber(value: unknown): number | null { return typeof value === 'number' && Number.isFinite(value) ? value : null; }
 function nonNegativeNumber(value: unknown): number | null { const n = finiteNumber(value); return n !== null && n >= 0 ? n : null; }
 function nonNegativeInteger(value: unknown): number | null { const n = nonNegativeNumber(value); return n !== null && Number.isInteger(n) ? n : null; }
 function boundedRatio(value: unknown): number | null { const n = finiteNumber(value); return n !== null && n >= 0 && n <= 1 ? n : null; }
 function percentage(value: unknown): number | null { const n = finiteNumber(value); return n !== null && n >= 0 && n <= 100 ? n : null; }
 function nonEmptyString(value: unknown): string | null { return typeof value === 'string' && value.trim() ? value.trim() : null; }
+
 function nullableString(value: unknown): string | null | undefined { return value === null ? null : nonEmptyString(value) ?? undefined; }
+
 function nullableFiniteNumber(value: unknown): number | null | undefined { return value === null ? null : finiteNumber(value) ?? undefined; }
+
 function nullableNonNegativeNumber(value: unknown): number | null | undefined { return value === null ? null : nonNegativeNumber(value) ?? undefined; }
+
 function nullableBoundedRatio(value: unknown): number | null | undefined { return value === null ? null : boundedRatio(value) ?? undefined; }
+
 function nullablePercentage(value: unknown): number | null | undefined { return value === null ? null : percentage(value) ?? undefined; }

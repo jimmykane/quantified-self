@@ -6,6 +6,7 @@ import { watchDashboardRead, type DashboardRead } from './dashboard-refresh-read
 function deferred<T>() {
   let resolve!: (value: T) => void;
   const promise = new Promise<T>(done => { resolve = done; });
+
   return { promise, resolve };
 }
 
@@ -16,8 +17,10 @@ describe('Dashboard refresh', () => {
     const live = new Subject<string>();
     const server = deferred<DashboardRead<string>>();
     const values: string[] = [];
+
     const subscription = watchDashboardRead(refresh, 'owner', 'Activities', live,
       () => server.promise, () => undefined).subscribe(value => values.push(value));
+
     const run = refresh.start();
     live.next('initial cache');
     server.resolve({ status: 'fresh', value: 'server' });
@@ -31,10 +34,13 @@ describe('Dashboard refresh', () => {
     refresh.setOwner('owner');
     const response = deferred<string>();
     const read = vi.fn(() => response.promise);
+
     const work = vi.fn(async (attempt: DashboardRefreshAttempt) => {
       await attempt.once('same owner and query', read);
+
       return 'fresh' as const;
     });
+
     refresh.register('owner', 'Activities', work);
     refresh.register('owner', 'Tiles', work);
 
@@ -64,11 +70,16 @@ describe('Dashboard refresh', () => {
 
   it('reports offline and times out a hung read without allowing it to finish the refresh later', async () => {
     vi.useFakeTimers();
+
     try {
       const refresh = new DashboardRefresh(50);
       refresh.setOwner('owner');
       const response = deferred<'fresh'>();
-      const work = vi.fn((attempt: DashboardRefreshAttempt) => { expect(attempt.signal.aborted).toBe(false); return response.promise; });
+
+      const work = vi.fn((attempt: DashboardRefreshAttempt) => { expect(attempt.signal.aborted).toBe(false);
+
+        return response.promise; });
+
       refresh.register('owner', 'Tiles', work);
       await refresh.start(false);
       expect(refresh.state()).toEqual({ status: 'offline', areas: ['Tiles'] });

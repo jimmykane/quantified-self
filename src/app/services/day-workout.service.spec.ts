@@ -10,12 +10,15 @@ import { DayWorkoutDialogComponent } from '../components/plans/day-workout-dialo
 import { AppUserService } from './app.user.service';
 import { AppFunctionsService } from './app.functions.service';
 import { DayWorkoutService, type DayWorkoutEditorDraft } from './day-workout.service';
+
 const sdk = vi.hoisted(() => ({ authState: vi.fn() }));
+
 vi.mock('app/firebase/auth', async original => ({ ...await original<typeof import('app/firebase/auth')>(), authState: sdk.authState }));
 
 describe('DayWorkoutService owner-bound handoff', () => {
   it.each(['day', 'account', 'view'] as const)('rechecks the %s after lazy loading and releases the dialog lock', async change => {
     vi.useFakeTimers({ toFake: ['Date'] }); vi.setSystemTime(new Date('2026-10-30T09:59:59Z'));
+
     try {
       const changes = new BehaviorSubject<{ uid: string } | null>({ uid: 'owner' }); sdk.authState.mockReturnValue(changes);
       const auth = { currentUser: { uid: 'owner' } }, user = signal({ uid: 'owner' });
@@ -33,6 +36,7 @@ describe('DayWorkoutService owner-bound handoff', () => {
       expect(open).not.toHaveBeenCalled();
       viewCurrent = true;
       const pending = service.open('owner', controls.localDate, controls.sport, { initialControls: controls, canExecute });
+
       if (change === 'day') vi.setSystemTime(new Date('2026-10-30T10:00:01Z'));
       else if (change === 'account') { auth.currentUser = { uid: 'other' }; user.set({ uid: 'other' }); changes.next(auth.currentUser); }
       else viewCurrent = false;
@@ -49,16 +53,20 @@ describe('DayWorkoutService owner-bound handoff', () => {
   });
   it('hands off an unsaved draft once, clears it on sign-out and rechecks the owner after App Check', async () => {
     vi.useFakeTimers({ toFake: ['Date'] }); vi.setSystemTime(new Date('2026-10-28T12:00Z'));
+
     try {
       const changes = new BehaviorSubject<{ uid: string } | null>({ uid: 'owner' }); sdk.authState.mockReturnValue(changes);
       const auth: { currentUser: { uid: string } | null } = { currentUser: { uid: 'owner' } };
       const user = signal<{ uid: string } | null>({ uid: 'owner' });
       const controls = defaultDayWorkoutControls('2026-10-28', 'Europe/Helsinki');
+
       const draft = { title: 'Easy run', structure: { version: 1 as const, sport: ActivityTypes.Running,
         nodes: [{ kind: 'step' as const, id: 'work', purpose: 'work' as const, ending: { kind: 'time' as const, seconds: 1800 }, targets: [] }] } };
+
       const result: DayWorkoutEditorDraft = { ownerUid: 'owner', controls, draft, saveRequest: { mutationId: 'save-request',
         expectedRevisions: [{ scope: 'state', id: 'current', revision: 1 }], operation: { kind: 'create-workout', workoutId: 'stable-workout',
           planId: null, localDate: controls.localDate, title: draft.title, structure: draft.structure, confirmPlanRangeExtension: false } } };
+
       const navigate = vi.fn().mockResolvedValue(true), call = vi.fn().mockResolvedValue({ data: {} });
       const open = vi.fn().mockReturnValue({ afterClosed: () => of(result) });
       TestBed.configureTestingModule({ providers: [DayWorkoutService,
@@ -79,7 +87,9 @@ describe('DayWorkoutService owner-bound handoff', () => {
       expect(service.takeEditorDraft('owner', null, controls.localDate)).toBeNull();
       let viewCurrent = true;
       const retiredDraft = vi.fn();
-      open.mockReturnValueOnce({ afterClosed: () => { viewCurrent = false; return of(result); } });
+      open.mockReturnValueOnce({ afterClosed: () => { viewCurrent = false;
+
+        return of(result); } });
       await service.open('owner', controls.localDate, controls.sport, { canExecute: () => viewCurrent, onEditorDraft: retiredDraft });
       expect(retiredDraft).not.toHaveBeenCalled();
       expect(navigate).not.toHaveBeenCalled();

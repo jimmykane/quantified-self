@@ -29,10 +29,12 @@ describe('JumpMarkerPopupComponent', () => {
 
     it('should return converted speed display using unit settings', () => {
         const component = new JumpMarkerPopupComponent({ unitSettings: vi.fn().mockReturnValue({ speedUnits: ['km/h'] }) } as any);
+
         const convertedSpeed = {
             getDisplayValue: vi.fn().mockReturnValue('15.4'),
             getDisplayUnit: vi.fn().mockReturnValue('km/h')
         };
+
         const conversionSpy = vi.spyOn(DynamicDataLoader, 'getUnitBasedDataFromDataInstance')
             .mockReturnValue([convertedSpeed] as any);
 
@@ -52,10 +54,12 @@ describe('JumpMarkerPopupComponent', () => {
 
     it('should return converted distance display using unit settings', () => {
         const component = new JumpMarkerPopupComponent({ unitSettings: vi.fn().mockReturnValue({ distanceUnits: ['ft'] }) } as any);
+
         const convertedDistance = {
             getDisplayValue: vi.fn().mockReturnValue('34.4'),
             getDisplayUnit: vi.fn().mockReturnValue('ft')
         };
+
         const conversionSpy = vi.spyOn(DynamicDataLoader, 'getUnitBasedDataFromDataInstance')
             .mockReturnValue([convertedDistance] as any);
 
@@ -74,6 +78,7 @@ describe('JumpMarkerPopupComponent', () => {
 
     it('should fallback to raw speed when conversion fails', () => {
         const component = new JumpMarkerPopupComponent({ unitSettings: vi.fn().mockReturnValue({}) } as any);
+
         const conversionSpy = vi.spyOn(DynamicDataLoader, 'getUnitBasedDataFromDataInstance')
             .mockImplementation(() => { throw new Error('conversion failed'); });
 

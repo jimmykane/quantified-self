@@ -11,6 +11,7 @@ export function filterWorkoutLibrary(
   items: WorkoutLibraryItemV1[], search: string, sport: ActivityTypes | null, status: LibraryStatusFilter,
 ): WorkoutLibraryItemV1[] {
   const query = search.trim().toLocaleLowerCase();
+
   return items.filter(item => (status === 'all' || item.status === status)
     && (!sport || item.structure.sport === sport)
     && (!query || item.title.toLocaleLowerCase().includes(query)));
@@ -22,6 +23,7 @@ export function presentWorkoutLibraryItem(
 ) {
   const stepText = (step: Parameters<typeof formatWorkoutStepV1>[0]) =>
     [formatWorkoutStepV1(step, settings, locale, item.structure.sport), step.note].filter(Boolean).join(' · ');
+
   const details = item.strength
     ? item.strength.exercises.flatMap(exercise => exercise.sets.map((set, index) => [
       `${exercise.name} · Set ${index + 1}`,
@@ -36,12 +38,15 @@ export function presentWorkoutLibraryItem(
       ...item.structure.nodes.map(node => node.kind === 'step' ? stepText(node)
         : `${node.count}× (${node.steps.map(stepText).join('; ')})`),
     ];
+
   let editable = !!item.strength;
+
   if (!item.strength) {
     try {
       workoutStructureToManualEditor(item.title, '2000-01-01', item.structure, normalizeUserUnitSettings(settings));
       editable = true;
     } catch { /* A valid canonical recipe can exceed the manual editor's supported vocabulary. */ }
   }
+
   return { item, details, summary: details.slice(0, 2), editable };
 }

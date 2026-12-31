@@ -48,7 +48,9 @@ export class MapStyleService implements MapStyleServiceInterface {
     if (typeof mapStyle !== 'string') {
       return this.getDefaultStyle();
     }
+
     const normalizedStyle = mapStyle.trim().toLowerCase() as MapStyleName;
+
     return this.supportedStyleSet.has(normalizedStyle) ? normalizedStyle : this.getDefaultStyle();
   }
 
@@ -57,6 +59,7 @@ export class MapStyleService implements MapStyleServiceInterface {
    */
   public resolve(mapStyle: MapStyleName | undefined, theme: AppThemes): MapStyleState {
     const style = this.normalizeStyle(mapStyle);
+
     switch (style) {
       case 'satellite':
         // User requested no dark style for satellite
@@ -85,12 +88,15 @@ export class MapStyleService implements MapStyleServiceInterface {
       if (!map || typeof map.setConfigProperty !== 'function') {
         this.logger.warn('[MapStyleService] setConfigProperty unavailable; cannot apply preset');
       }
+
       return;
     }
+
     if (!this.isStandard(styleUrl) || !preset) return;
 
     try {
       const current = map.getConfigProperty('basemap', 'lightPreset');
+
       if (current === preset) {
         // Already set, avoid redundant call which triggers 'styledata' and causes infinite loops
         return;
@@ -109,10 +115,12 @@ export class MapStyleService implements MapStyleServiceInterface {
    */
   public enforcePresetOnStyleEvents(map: any, getState: () => { styleUrl?: string, preset?: 'day' | 'night' }) {
     if (!map || !map.on) return;
+
     const handler = () => {
       const { styleUrl, preset } = getState();
       this.applyStandardPreset(map, styleUrl, preset);
     };
+
     map.on('style.load', handler);
     map.on('styledata', handler);
   }
@@ -122,13 +130,17 @@ export class MapStyleService implements MapStyleServiceInterface {
    */
   public adjustColorForTheme(color: string, theme: AppThemes): string {
     if (theme !== AppThemes.Dark) return color;
+
     if (!color) return color;
     let hex = color.trim().toLowerCase();
+
     if (hex.startsWith('#')) hex = hex.slice(1);
+
     if (hex.length === 3) hex = `${hex[0]}${hex[0]}${hex[1]}${hex[1]}${hex[2]}${hex[2]}`;
 
     // Simple check for "black" or "white" names if they slip through
     if (hex === 'black') hex = '000000';
+
     if (hex === 'white') hex = 'ffffff';
 
     if (hex.length !== 6 || !/^[0-9a-f]{6}$/.test(hex)) {
@@ -149,16 +161,19 @@ export class MapStyleService implements MapStyleServiceInterface {
     if (max !== min) {
       const d = max - min;
       s = l > 0.5 ? d / (2 - max - min) : d / (max + min);
+
       switch (max) {
         case r: h = (g - b) / d + (g < b ? 6 : 0); break;
         case g: h = (b - r) / d + 2; break;
         case b: h = (r - g) / d + 4; break;
       }
+
       h /= 6;
     }
 
     const targetL = 0.65; // Balanced for Mapbox Standard Night visibility
     const targetS = 0.8; // High saturation to contrast with dark map
+
     if (l < targetL) {
       l = targetL;
       // Neutral device colors must stay neutral, including the Okabe–Ito black.
@@ -167,14 +182,20 @@ export class MapStyleService implements MapStyleServiceInterface {
 
     const hue2rgb = (p: number, q: number, t: number) => {
       if (t < 0) t += 1;
+
       if (t > 1) t -= 1;
+
       if (t < 1 / 6) return p + (q - p) * 6 * t;
+
       if (t < 1 / 2) return q;
+
       if (t < 2 / 3) return p + (q - p) * (2 / 3 - t) * 6;
+
       return p;
     };
 
     let nr: number, ng: number, nb: number;
+
     if (s === 0) {
       nr = ng = nb = l;
     } else {
@@ -186,6 +207,7 @@ export class MapStyleService implements MapStyleServiceInterface {
     }
 
     const toHex = (v: number) => Math.round(v * 255).toString(16).padStart(2, '0');
+
     return `#${toHex(nr)}${toHex(ng)}${toHex(nb)}`;
   }
 }

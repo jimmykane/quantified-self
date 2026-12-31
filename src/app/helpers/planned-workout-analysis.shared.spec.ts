@@ -6,7 +6,9 @@ import { wahooDurationSeconds } from '@shared/wahoo-workout-sports';
 
 const step = (id: string, ending: WorkoutStepV1['ending'], targets: WorkoutStepV1['targets'] = [],
   purpose: WorkoutStepV1['purpose'] = 'work'): WorkoutStepV1 => ({ kind: 'step', id, purpose, ending, targets });
+
 const recipe = (nodes: WorkoutStructureV1['nodes']): WorkoutStructureV1 => ({ version: 1, sport: ActivityTypes.Running, nodes });
+
 const speed = (minimumMetersPerSecond = 1000 / 300, maximumMetersPerSecond = 1000 / 240,
   presentation: 'pace' | 'speed' = 'pace'): WorkoutStepV1['targets'] => [{ kind: 'speed', mode: 'absolute',
   minimumMetersPerSecond, maximumMetersPerSecond, presentation }];
@@ -18,6 +20,7 @@ describe('shared workout prescription analysis', () => {
         step('work', { kind: 'distance', meters: 1000 }, speed()),
         step('recover', { kind: 'manual' }, [], 'recovery'),
       ] }]);
+
     const before = JSON.stringify(input);
     const result = analyzeWorkoutStructureV1(input);
     expect(result.counts).toEqual({ structuralNodes: 4, definedSteps: 3, executedSteps: 9 });
@@ -41,6 +44,7 @@ describe('shared workout prescription analysis', () => {
   it('preserves fractional timed values and agrees with Wahoo only for complete exact timed recipes', () => {
     const input = recipe([step('one', { kind: 'time', seconds: 60.125 }),
       { kind: 'repeat', id: 'repeat', count: 3, steps: [step('two', { kind: 'time', seconds: 0.375 })] }]);
+
     const result = analyzeWorkoutStructureV1(input);
     expect(result.summary.duration).toMatchObject({ completeExactSeconds: 61.25, exactSubtotalSeconds: 61.25,
       estimatedSubtotalRange: null, completeRange: { minimumSeconds: 61.25, maximumSeconds: 61.25 }, coverage: 'complete' });
@@ -54,6 +58,7 @@ describe('shared workout prescription analysis', () => {
         step('time', { kind: 'time', seconds: 30, allowEarlyLap: true }, [], 'recovery'),
         step('distance', { kind: 'distance', meters: 200, allowEarlyLap: true }, speed(2, 4)),
       ] }]);
+
     const before = JSON.stringify(input);
     const result = analyzeWorkoutStructureV1(input);
     expect(result.summary).toMatchObject({ executedSteps: 8, earlyLapSteps: 6,
@@ -87,6 +92,7 @@ describe('shared workout prescription analysis', () => {
         presentation: 'speed', reference: { kind: 'threshold-speed', metersPerSecond: 5 } },
       { kind: 'heart-rate', mode: 'absolute', minimumBpm: 120, maximumBpm: 150 },
     ])]));
+
     expect(result.steps[0].duration).toEqual({ kind: 'estimated', minimumSeconds: 240, maximumSeconds: 300,
       basis: 'saved-threshold-speed' });
   });
@@ -111,12 +117,15 @@ describe('shared workout prescription analysis', () => {
       step('manual', { kind: 'manual' }), step('reps', { kind: 'repetitions', repetitions: 10 }),
       step('energy', { kind: 'kilojoules', kilojoules: 100 }, [{ kind: 'power', mode: 'absolute', minimumWatts: 200, maximumWatts: 200 }]),
     ] }]));
+
     expect(result.counts).toEqual({ structuralNodes: 4, definedSteps: 3, executedSteps: 300 });
     expect(result.steps.map(s => s.duration)).toEqual([{ kind: 'unknown', reason: 'manual-ending' },
       { kind: 'unknown', reason: 'repetitions-ending' }, { kind: 'unknown', reason: 'kilojoules-ending' }]);
     expect(result.summary.duration).toMatchObject({ unknownSteps: 300, completeRange: null, coverage: 'none' });
+
     const maximum = analyzeWorkoutStructureV1(recipe([{ kind: 'repeat', id: 'max', count: 100,
       steps: Array.from({ length: 99 }, (_, i) => step(`s${i}`, { kind: 'time', seconds: 1 })) }]));
+
     expect(maximum.counts).toEqual({ structuralNodes: 100, definedSteps: 99, executedSteps: 9900 });
     expect(maximum.steps).toHaveLength(99);
   });
@@ -127,6 +136,7 @@ describe('shared workout prescription analysis', () => {
       recipe([step('relative', { kind: 'distance', meters: 1 }, [{ kind: 'speed', mode: 'relative',
         minimumPercent: 80, maximumPercent: 100, presentation: 'pace' } as WorkoutStepV1['targets'][number]])]),
     ];
+
     invalid.forEach(input => expect(() => analyzeWorkoutStructureV1(input)).toThrow(WorkoutStructureValidationError));
   });
   it('fails explicitly on overflow and underflow rather than producing non-finite or zero estimates', () => {

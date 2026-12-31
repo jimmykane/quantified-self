@@ -6,10 +6,12 @@ import {
 
 function createPayload(): DerivedBodyWeightTrendMetricPayload {
   const asOfDayMs = Date.UTC(2026, 6, 16);
+
   const points = Array.from({ length: 28 }, (_, index) => ({
     dayMs: asOfDayMs - ((27 - index) * 24 * 60 * 60 * 1000),
     weightKg: index === 24 || index === 26 || index === 27 ? 70.2 + ((27 - index) * 0.2) : null,
   }));
+
   return {
     dayBoundary: 'UTC',
     asOfDayMs,
@@ -88,10 +90,12 @@ describe('training body-weight helper', () => {
 
   it('preserves unavailable comparisons while rejecting unpaired deltas', () => {
     const payload = createPayload();
+
     const unavailable = {
       ...payload, change7dKg: null, change7dPercent: null,
       series: payload.series.map(series => ({ ...series, change7dKg: null, change7dPercent: null })),
     };
+
     expect(resolveTrainingBodyWeightMetricPayload(unavailable)).toEqual(unavailable);
     expect(resolveTrainingBodyWeightMetricPayload({ ...unavailable, change7dPercent: 1 })).toBeNull();
     expect(resolveTrainingBodyWeightMetricPayload({

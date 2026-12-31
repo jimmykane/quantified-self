@@ -530,6 +530,7 @@ describe('AppWhatsNewService', () => {
             published: true,
             type: 'minor'
         } as ChangelogPost;
+
         const newerPost = {
             id: '2',
             title: 'Release 1.2',
@@ -565,6 +566,7 @@ describe('AppWhatsNewService', () => {
             published: true,
             type: 'minor'
         } as ChangelogPost;
+
         const afterCreationPost = {
             id: '2',
             title: 'Release 1.1',
@@ -600,6 +602,7 @@ describe('AppWhatsNewService', () => {
             published: true,
             type: 'minor'
         } as ChangelogPost;
+
         const afterCreationPost = {
             id: '2',
             title: 'Release 1.1',
@@ -631,6 +634,7 @@ describe('AppWhatsNewService', () => {
             published: true,
             type: 'minor'
         } as ChangelogPost;
+
         const firstUnreadPost = {
             id: '2',
             title: 'Release 1.1',
@@ -639,6 +643,7 @@ describe('AppWhatsNewService', () => {
             published: true,
             type: 'minor'
         } as ChangelogPost;
+
         const secondUnreadPost = {
             id: '3',
             title: 'Release 1.2',
@@ -707,6 +712,7 @@ describe('AppWhatsNewService', () => {
             published: true,
             type: 'minor'
         };
+
         const unreadPost: ChangelogPost = {
             id: '2',
             title: 'Release 1.1',
@@ -720,6 +726,7 @@ describe('AppWhatsNewService', () => {
         };
 
         collectionDataMock.mockReturnValue(of([seenPost, unreadPost]));
+
         const user: AppUserInterface = {
             uid: '123',
             privacy: Privacy.Private,

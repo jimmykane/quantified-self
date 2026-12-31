@@ -19,6 +19,7 @@ export class TooltipTapDirective implements OnDestroy {
     if (!this.shouldHandleTap()) {
       return;
     }
+
     if (!this.tooltip || this.isTooltipMessageMissing()) {
       return;
     }
@@ -38,6 +39,7 @@ export class TooltipTapDirective implements OnDestroy {
   private shouldHandleTap(): boolean {
     try {
       const coarsePointerMediaQuery = this.windowService.windowRef.matchMedia?.('(pointer: coarse)');
+
       return coarsePointerMediaQuery?.matches === true;
     } catch {
       return false;
@@ -50,9 +52,11 @@ export class TooltipTapDirective implements OnDestroy {
 
   private resolveHideDelayMs(): number {
     const parsedDelayMs = Number(this.appTooltipTapHideDelayMs);
+
     if (!Number.isFinite(parsedDelayMs) || parsedDelayMs < 0) {
       return this.defaultHideDelayMs;
     }
+
     return parsedDelayMs;
   }
 
@@ -60,6 +64,7 @@ export class TooltipTapDirective implements OnDestroy {
     if (this.hideTimeoutId === null) {
       return;
     }
+
     clearTimeout(this.hideTimeoutId);
     this.hideTimeoutId = null;
   }

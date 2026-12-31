@@ -12,6 +12,7 @@ import { AppAuthService } from '../../authentication/app.auth.service';
 describe('ActivityAscentEditorComponent', () => {
   const row: ActivityAscentRow = { id: 'hike', label: 'Activity 1 · Hiking', value: 75,
     correction: { value: 75, sourceValue: 250 }, fingerprint: 'a'.repeat(64) };
+
   let load: ReturnType<typeof vi.fn>, save: ReturnType<typeof vi.fn>;
   let haptics: { selection: ReturnType<typeof vi.fn>; success: ReturnType<typeof vi.fn>; error: ReturnType<typeof vi.fn> };
   let ref: { close: ReturnType<typeof vi.fn>; disableClose: boolean };
@@ -21,6 +22,7 @@ describe('ActivityAscentEditorComponent', () => {
     haptics = { selection: vi.fn(), success: vi.fn(), error: vi.fn() };
     ref = { close: vi.fn(), disableClose: false };
   });
+
   async function render(distanceUnits = DistanceUnits.Kilometers, elevationUnits = ElevationUnits.Meters) {
     const user = { uid: 'owner', settings: { unitSettings: normalizeUserUnitSettings({ distanceUnits, elevationUnits }) } } as User;
     user$ = new BehaviorSubject(user);
@@ -31,8 +33,10 @@ describe('ActivityAscentEditorComponent', () => {
     ] }).compileComponents();
     const fixture = TestBed.createComponent(ActivityAscentEditorComponent);
     fixture.detectChanges(); await fixture.whenStable(); fixture.detectChanges();
+
     return fixture;
   }
+
   it.each([DistanceUnits.Kilometers, DistanceUnits.Miles])('renders edited/imported ascent using Sports Lib units with %s preferences', async units => {
     const fixture = await render(units);
     expect(fixture.nativeElement.textContent).toContain('Edited');
@@ -43,7 +47,9 @@ describe('ActivityAscentEditorComponent', () => {
   });
   it.each(['ascent', 'descent'] as const)('edits %s in feet but submits canonical metres and keeps unchanged data unsaved', async metric => {
     const fixture = await render(DistanceUnits.Kilometers, ElevationUnits.Feet), component = fixture.componentInstance;
+
     if (metric === 'descent') { component.selectMetric(metric); fixture.detectChanges(); await fixture.whenStable(); fixture.detectChanges(); }
+
     expect(component.unit()).toBe('ft');
     expect(component.value()).toBeCloseTo(246.062992126, 8);
     expect(component.canSave()).toBe(false);

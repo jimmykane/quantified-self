@@ -52,11 +52,13 @@ export class AppDeviceColorPreferenceService {
 
     getPreferredDeviceColor(activity: ActivityInterface | null | undefined): string | null {
         const deviceKey = normalizeDeviceColorKey(activity?.creator?.name);
+
         return this.getPreferredDeviceColorByKey(deviceKey);
     }
 
     getPreferredDeviceColorByKey(deviceKey: string | null | undefined): string | null {
         const normalizedKey = normalizeDeviceColorKey(deviceKey);
+
         if (!normalizedKey) {
             return null;
         }
@@ -74,11 +76,13 @@ export class AppDeviceColorPreferenceService {
 
     async applyDeviceColorChanges(changes: DeviceColorPreferenceChangeMap): Promise<void> {
         const normalizedChanges = this.normalizeChangeMap(changes);
+
         if (Object.keys(normalizedChanges).length === 0) {
             return;
         }
 
         const user = await firstValueFrom(this.user$.pipe(take(1)));
+
         if (!user?.uid) {
             throw new Error('Sign in to save device colors.');
         }
@@ -88,12 +92,15 @@ export class AppDeviceColorPreferenceService {
         try {
             await runTransaction(this.firestore, async (transaction) => {
                 const settingsSnapshot = await transaction.get(settingsRef);
+
                 const rawSettings = settingsSnapshot.exists()
                     ? settingsSnapshot.data()
                     : {};
+
                 const currentColorByName = normalizeDeviceDisplaySettings(
                     (rawSettings as { deviceDisplaySettings?: unknown }).deviceDisplaySettings,
                 ).deviceColorByName || {};
+
                 const nextColorByName = {
                     ...currentColorByName,
                 };
@@ -110,6 +117,7 @@ export class AppDeviceColorPreferenceService {
                     nextColorByName,
                     DEVICE_COLOR_BY_NAME_LIMIT + 1,
                 );
+
                 if (Object.keys(cappedNextColorByName).length > DEVICE_COLOR_BY_NAME_LIMIT) {
                     throw new Error(`You can save colors for up to ${DEVICE_COLOR_BY_NAME_LIMIT} devices.`);
                 }
@@ -139,6 +147,7 @@ export class AppDeviceColorPreferenceService {
 
         for (const [rawDeviceKey, rawColor] of Object.entries(changes)) {
             const deviceKey = normalizeDeviceColorKey(rawDeviceKey);
+
             if (!deviceKey) {
                 continue;
             }
@@ -149,6 +158,7 @@ export class AppDeviceColorPreferenceService {
             }
 
             const color = normalizeDeviceColorValue(rawColor);
+
             if (!color) {
                 throw new Error('Device colors must use #RRGGBB format.');
             }

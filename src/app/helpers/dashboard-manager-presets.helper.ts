@@ -638,6 +638,7 @@ export function buildDashboardManagerPresetTile(
   input: BuildDashboardManagerPresetTileInput,
 ): TileSettingsInterface {
   const definition = getDashboardManagerPresetDefinition(input.presetId);
+
   if (!definition) {
     throw new Error(`Unknown dashboard manager preset id: ${input.presetId}`);
   }
@@ -666,9 +667,11 @@ export function buildDashboardManagerPresetTile(
         ? { showRouteEndpointMarkers: definition.showRouteEndpointMarkers !== false }
         : {}),
     };
+
     if (definition.mapSource === 'events') {
       mapTile.eventFilters = AppUserUtilities.getDefaultDashboardTileEventFilters();
     }
+
     return mapTile;
   }
 
@@ -676,6 +679,7 @@ export function buildDashboardManagerPresetTile(
     if (definition.curatedChartType === DASHBOARD_ACTIVITY_CALENDAR_CHART_TYPE) {
       return buildDashboardActivityCalendarTile(input.order, input.size);
     }
+
     if (definition.curatedChartType === DASHBOARD_FORM_CHART_TYPE) {
       const formTile: AppDashboardChartTileSettingsInterface = {
         name: definition.tileName,
@@ -689,6 +693,7 @@ export function buildDashboardManagerPresetTile(
         dataTimeInterval: TimeIntervals.Daily,
         displaySettings: getDefaultDashboardChartTileDisplaySettingsForChartType(DASHBOARD_FORM_CHART_TYPE),
       };
+
       return formTile;
     }
 
@@ -704,6 +709,7 @@ export function buildDashboardManagerPresetTile(
         dataCategoryType: ChartDataCategoryTypes.DateType,
         dataTimeInterval: TimeIntervals.Daily,
       };
+
       return { ...sleepTile, healthSection: 'health', healthMetric: {
         metric: definition.curatedChartType === DASHBOARD_HRV_TREND_CHART_TYPE ? HEALTH_METRIC_IDS.HeartRateVariability : 'sleep', range: '14d',
       } } as AppDashboardChartTileSettingsInterface;
@@ -718,6 +724,7 @@ export function buildDashboardManagerPresetTile(
     }
 
     const displaySettings = getDefaultDashboardChartTileDisplaySettingsForChartType(definition.curatedChartType);
+
     const curatedTile: AppDashboardChartTileSettingsInterface = {
       name: definition.tileName,
       type: TileTypes.Chart,
@@ -734,6 +741,7 @@ export function buildDashboardManagerPresetTile(
         : TimeIntervals.Weekly,
       ...(displaySettings ? { displaySettings } : {}),
     };
+
     return curatedTile;
   }
 
@@ -749,6 +757,7 @@ export function buildDashboardManagerPresetTile(
       dataCategoryType: ChartDataCategoryTypes.DateType,
       dataTimeInterval: TimeIntervals.Weekly,
     };
+
     return kpiTile;
   }
 
@@ -764,5 +773,6 @@ export function buildDashboardManagerPresetTile(
     dataTimeInterval: definition.dataTimeInterval,
     eventFilters: AppUserUtilities.getDefaultDashboardTileEventFilters(),
   };
+
   return customTile;
 }

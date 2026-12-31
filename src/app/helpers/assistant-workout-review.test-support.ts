@@ -8,6 +8,7 @@ export function workoutReviewFixture(): AssistantWorkoutReview {
         { kind: 'heart-rate' as const, mode: 'absolute' as const, minimumBpm: 130, maximumBpm: 150 },
       ] }, { kind: 'step' as const, id: 'recovery', purpose: 'recovery' as const, ending: { kind: 'time' as const, seconds: 60.125 }, targets: [], note: 'Keep <script> as text' },
     ] }] } };
+
   return { index: 0, before, after: structuredClone(before), compatibility: ['garmin', 'coros', 'wahoo', 'suunto'].map(provider => ({
     provider: provider as 'garmin', before: 'exact', after: provider === 'wahoo' ? 'unsupported' : 'degraded', issues: ['Local mapping limitation'],
   })) };

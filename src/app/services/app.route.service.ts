@@ -116,21 +116,25 @@ export class AppRouteService {
     ): Observable<FirestoreRouteJSON[]> {
         const routesCollection = collection(this.firestore, 'users', user.uid, 'routes');
         const resolvedSort = this.resolveRouteListSort(sort);
+
         const routesQuery = query(
             routesCollection,
             orderBy(ROUTE_LIST_SERVER_SORT_FIELD_BY_COLUMN[resolvedSort.active], resolvedSort.direction),
             limit(limitCount),
         );
+
         return defer(() => collectionData(routesQuery, { idField: 'id', ...options }) as Observable<FirestoreRouteJSON[]>);
     }
 
     getAllRoutes(user: RouteOwner, options?: { preferFirstServerSnapshotMs: number }): Observable<FirestoreRouteJSON[]> {
         const routesCollection = collection(this.firestore, 'users', user.uid, 'routes');
+
         return defer(() => collectionData(routesCollection, { idField: 'id', ...options }) as Observable<FirestoreRouteJSON[]>);
     }
 
     watchHasAnyRoutePreview(userID: string | null | undefined): Observable<boolean> {
         const uid = `${userID || ''}`.trim();
+
         if (!uid) {
             return of(false);
         }
@@ -144,11 +148,13 @@ export class AppRouteService {
 
     watchRecentRoutePreviews(user: RouteOwner, limitCount = 50, options?: { waitForServer: boolean }): Observable<FirestoreRouteJSON[]> {
         const uid = `${user?.uid || ''}`.trim();
+
         if (!uid) {
             return of([]);
         }
 
         const requestedLimit = Math.max(1, Math.floor(limitCount));
+
         const candidateLimit = Math.min(
             ROUTE_PREVIEW_MAX_CANDIDATE_LIMIT,
             Math.max(requestedLimit, requestedLimit * ROUTE_PREVIEW_CANDIDATE_LIMIT_MULTIPLIER),
@@ -157,27 +163,35 @@ export class AppRouteService {
         return this.getRoutes({ uid }, candidateLimit, ROUTE_LIST_DEFAULT_SORT, options).pipe(
             switchMap((routes) => {
                 const recentPreviewRoutes = this.filterPreviewRoutes(routes).slice(0, requestedLimit);
+
                 if (recentPreviewRoutes.length >= requestedLimit || (routes || []).length < candidateLimit) {
                     return of(recentPreviewRoutes);
                 }
 
                 return this.watchRoutePreviewDocuments(uid, requestedLimit, options).pipe(
                     map(previewRoutes => this.mergePreviewRoutes(recentPreviewRoutes, previewRoutes).slice(0, requestedLimit)),
-                    catchError(error => { if (options?.waitForServer) throw error; return of(recentPreviewRoutes); }),
+                    catchError(error => { if (options?.waitForServer) throw error;
+
+                        return of(recentPreviewRoutes); }),
                 );
             }),
-            catchError(error => { if (options?.waitForServer) throw error; return of([]); }),
+            catchError(error => { if (options?.waitForServer) throw error;
+
+                return of([]); }),
             distinctUntilChanged((previous, current) => this.routePreviewFingerprintsEqual(previous, current)),
         );
     }
 
     getRoute(user: RouteOwner, routeID: string, options?: { confirmMissing: boolean; waitForServer?: boolean }): Observable<FirestoreRouteJSON | null> {
         const routeDocument = doc(this.firestore, 'users', user.uid, 'routes', routeID);
+
         return defer(() => {
             let fromCache = false;
+
             const snapshots$ = docData(routeDocument, options?.confirmMissing
                 ? { idField: 'id', waitForServer: options.waitForServer, onSnapshotMetadata: snapshot => { fromCache = snapshot.fromCache; } }
                 : { idField: 'id' }) as Observable<FirestoreRouteJSON | undefined>;
+
             return snapshots$.pipe(
                 filter(route => !!route || !fromCache),
                 map(route => route ?? null),
@@ -188,6 +202,7 @@ export class AppRouteService {
     async getRouteCount(user: RouteOwner): Promise<number> {
         const routesCollection = collection(this.firestore, 'users', user.uid, 'routes');
         const countSnapshot = await getCountFromServer(routesCollection);
+
         return countSnapshot.data().count;
     }
 
@@ -197,6 +212,7 @@ export class AppRouteService {
         updates: Partial<FirestoreRouteJSON>,
     ): Promise<void> {
         const sanitizedUpdates = this.stripServerOwnedRouteMetadata(updates as Record<string, unknown>);
+
         if (Object.keys(sanitizedUpdates).length === 0) {
             return;
         }
@@ -250,6 +266,7 @@ export class AppRouteService {
     private watchRoutePreviewDocuments(userID: string, limitCount: number, options?: { waitForServer: boolean }): Observable<FirestoreRouteJSON[]> {
         return defer(() => {
             const routesCollection = collection(this.firestore, 'users', userID, 'routes');
+
             const routesQuery = query(
                 routesCollection,
                 where('previewReady', '==', true),
@@ -270,16 +287,21 @@ export class AppRouteService {
         fallbackRoutes: readonly FirestoreRouteJSON[],
     ): FirestoreRouteJSON[] {
         const seenIDs = new Set<string>();
+
         return [...primaryRoutes, ...this.sortRoutesByImportedAtDesc(this.filterPreviewRoutes(fallbackRoutes))]
             .filter((route, index) => {
                 const id = `${route?.id || ''}`.trim();
+
                 if (!id) {
                     return index < primaryRoutes.length;
                 }
+
                 if (seenIDs.has(id)) {
                     return false;
                 }
+
                 seenIDs.add(id);
+
                 return true;
             });
     }
@@ -298,6 +320,7 @@ export class AppRouteService {
     private buildRoutePreviewFingerprint(routes: readonly FirestoreRouteJSON[] | null | undefined): string {
         return this.stableRoutePreviewFingerprintValue((routes || []).map(route => {
             const preview = route.preview;
+
             return {
                 id: route.id || '',
                 name: route.name || '',
@@ -336,29 +359,37 @@ export class AppRouteService {
         if (value === null || typeof value === 'undefined') {
             return null;
         }
+
         if (value instanceof Date) {
             return value.getTime();
         }
+
         if (typeof (value as { toMillis?: unknown })?.toMillis === 'function') {
             return (value as { toMillis: () => number }).toMillis();
         }
+
         if (Array.isArray(value)) {
             return value.map(item => this.normalizeRoutePreviewFingerprintValue(item));
         }
+
         if (typeof value === 'object') {
             return Object.fromEntries(Object.entries(value as Record<string, unknown>)
                 .sort(([leftKey], [rightKey]) => leftKey.localeCompare(rightKey))
                 .map(([key, entryValue]) => [key, this.normalizeRoutePreviewFingerprintValue(entryValue)]));
         }
+
         if (typeof value === 'number') {
             return Number.isFinite(value) ? value : `${value}`;
         }
+
         if (typeof value === 'bigint') {
             return `${value}`;
         }
+
         if (['boolean', 'string'].includes(typeof value)) {
             return value;
         }
+
         return `${value}`;
     }
 
@@ -366,11 +397,15 @@ export class AppRouteService {
         if (value instanceof Date) {
             return value.getTime();
         }
+
         if (typeof (value as { toMillis?: unknown })?.toMillis === 'function') {
             const millis = (value as { toMillis: () => number }).toMillis();
+
             return Number.isFinite(millis) ? millis : 0;
         }
+
         const timestamp = typeof value === 'number' ? value : Number(value);
+
         return Number.isFinite(timestamp) ? timestamp : 0;
     }
 
@@ -392,6 +427,7 @@ export class AppRouteService {
         SERVER_OWNED_ROUTE_UPDATE_FIELDS.forEach((field) => {
             delete sanitizedPayload[field];
         });
+
         return sanitizedPayload;
     }
 

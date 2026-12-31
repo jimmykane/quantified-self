@@ -19,6 +19,7 @@ describe('DeviceColorPreferencesDialogComponent', () => {
   let dialogRefMock: { close: ReturnType<typeof vi.fn> };
   let snackBarMock: { open: ReturnType<typeof vi.fn> };
   const haptics = { selection: vi.fn(), success: vi.fn(), error: vi.fn() };
+
   let deviceColorPreferenceServiceMock: {
     deviceColorByName: ReturnType<typeof vi.fn>;
     applyDeviceColorChanges: ReturnType<typeof vi.fn>;
@@ -98,8 +99,10 @@ describe('DeviceColorPreferencesDialogComponent', () => {
     const element = fixture.nativeElement as HTMLElement;
     const dialogContent = element.querySelector('mat-dialog-content');
     const deviceList = dialogContent?.querySelector('mat-selection-list.device-color-list');
+
     const styles = readFileSync(resolve(process.cwd(),
       'src/app/components/tools/device-color-preferences-dialog.component.scss'), 'utf8');
+
     const listStyles = styles.match(/\.device-color-list\s*\{([^}]+)/)?.[1];
 
     expect(deviceList).toBeTruthy();
@@ -144,8 +147,10 @@ describe('DeviceColorPreferencesDialogComponent', () => {
     deviceColorPreferenceServiceMock.deviceColorByName.mockReturnValue({ 'other device': '#445566' });
     createComponent({ devices: ['One', 'Two', 'Three', 'Four'].map(key => ({ key, label: key })) });
     expect(haptics.selection).not.toHaveBeenCalled();
+
     const presetButton = [...(fixture.nativeElement as HTMLElement).querySelectorAll('button')]
       .find(button => button.textContent?.includes('Use Okabe–Ito preset'))!;
+
     presetButton.click();
     expect(component.stagedColorByName()).toEqual({
       'other device': '#445566', one: '#D55E00', two: '#0072B2', three: '#000000', four: '#CC79A7',
@@ -207,6 +212,7 @@ describe('DeviceColorPreferencesDialogComponent', () => {
     const savedColors = Object.fromEntries(
       Array.from({ length: 100 }, (_value, index) => [`device ${index}`, '#112233']),
     );
+
     deviceColorPreferenceServiceMock.deviceColorByName.mockReturnValue(savedColors);
     createComponent({
       devices: [
@@ -240,6 +246,7 @@ describe('DeviceColorPreferencesDialogComponent', () => {
 
     const resetButton = Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('button'))
       .find(button => button.textContent?.includes('Reset to Automatic')) as HTMLButtonElement;
+
     resetButton.click();
     fixture.detectChanges();
 

@@ -19,6 +19,7 @@ export class ProOnlyDirective implements OnInit {
             try {
                 const isPro = this.userService.isProSignal();
                 this.viewContainer.clear();
+
                 if (isPro) {
                     this.viewContainer.createEmbeddedView(this.templateRef);
                 }

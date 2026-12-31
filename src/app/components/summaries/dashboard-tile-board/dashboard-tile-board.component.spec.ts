@@ -53,6 +53,7 @@ describe('DashboardTileBoardComponent', () => {
     vi.stubGlobal('MutationObserver', class { observe = vi.fn(); disconnect = disconnectMutations; });
     const remove = vi.spyOn(window, 'removeEventListener');
     const add = vi.spyOn(window, 'addEventListener');
+
     try {
       await createBoardFixture();
       fixture.detectChanges();
@@ -74,6 +75,7 @@ describe('DashboardTileBoardComponent', () => {
     const add = vi.spyOn(window, 'addEventListener');
     const remove = vi.spyOn(window, 'removeEventListener');
     const request = vi.spyOn(CoalescedFrameTask.prototype, 'request').mockImplementation(() => {});
+
     try {
       await createBoardFixture();
       fixture.detectChanges();
@@ -95,6 +97,7 @@ describe('DashboardTileBoardComponent', () => {
 
   it('ignores tooltips but observes summaries and plots disappearing or returning without a resize', async () => {
     const request = vi.spyOn(CoalescedFrameTask.prototype, 'request').mockImplementation(() => {});
+
     try {
       await createBoardFixture();
       fixture.detectChanges();
@@ -104,6 +107,7 @@ describe('DashboardTileBoardComponent', () => {
       await Promise.resolve();
       request.mockClear();
       const tooltip = host.querySelector('[data-dashboard-chart-plot] div')!;
+
       for (let i = 0; i < 60; i++) tooltip.textContent = `Reading ${i}`;
       await Promise.resolve();
       expect(request).not.toHaveBeenCalled();
@@ -130,10 +134,12 @@ describe('DashboardTileBoardComponent', () => {
       resolve(process.cwd(), 'src/app/components/summaries/dashboard-tile-board/dashboard-tile-board.component.css'),
       'utf8',
     );
+
     const ownerStyles = readFileSync(
       resolve(process.cwd(), 'src/app/components/summaries/summaries.component.css'),
       'utf8',
     );
+
     const calendarStyles = readFileSync(
       resolve(process.cwd(), 'src/app/components/calendar/activity-calendar-tile/activity-calendar-tile.component.scss'),
       'utf8',

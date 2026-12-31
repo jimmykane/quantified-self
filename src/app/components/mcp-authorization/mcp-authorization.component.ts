@@ -57,12 +57,14 @@ export class McpAuthorizationComponent implements OnInit {
   readonly selectedScopes = signal<McpScope[]>([]);
   readonly hasAccountProfile = computed(() => {
     const profile = this.userService.profileReadState();
+
     return profile.status === 'ready'
       && profile.uid === this.auth.currentUser?.uid
       && profile.profileExists;
   });
   readonly needsAccountSetup = computed(() => {
     const profile = this.userService.profileReadState();
+
     return profile.status === 'ready'
       && profile.uid === this.auth.currentUser?.uid
       && !profile.profileExists;
@@ -72,6 +74,7 @@ export class McpAuthorizationComponent implements OnInit {
   );
   readonly scopeOptions = computed(() => {
     const selected = new Set(this.selectedScopes());
+
     return (this.request()?.scopes || []).map(scope => ({
       scope,
       selected: selected.has(scope),
@@ -83,9 +86,11 @@ export class McpAuthorizationComponent implements OnInit {
 
   async ngOnInit(): Promise<void> {
     const requestId = `${this.route.snapshot.queryParamMap.get('request_id') || ''}`.trim();
+
     if (!requestId) {
       this.error.set('This authorization request is missing or invalid.');
       this.loading.set(false);
+
       return;
     }
 
@@ -94,6 +99,7 @@ export class McpAuthorizationComponent implements OnInit {
         { requestId: string },
         McpAuthorizationRequest
       >('getMcpAuthorizationRequest', { requestId });
+
       this.request.set(result.data);
       this.selectedScopes.set([...result.data.scopes]);
     } catch (error) {
@@ -109,23 +115,29 @@ export class McpAuthorizationComponent implements OnInit {
     this.selectedScopes.update((scopes) => {
       if (event.checked) {
         const parent = MCP_SCOPE_PARENTS[scope];
+
         return parent && !scopes.includes(parent)
           ? scopes
           : [...new Set([...scopes, scope])];
       }
+
       const removed = new Set<McpScope>([scope]);
       // Dependencies can form a chain (Training write → Training read).
 
       for (let changed = true; changed;) {
         changed = false;
+
         for (const current of scopes) {
           const parent = MCP_SCOPE_PARENTS[current];
+
           if (parent && removed.has(parent) && !removed.has(current)) { removed.add(current); changed = true; }
         }
       }
+
       return scopes.filter(current => !removed.has(current));
     });
     const current = this.selectedScopes();
+
     if (current.length !== previous.length || current.some(value => !previous.includes(value))) {
       this.haptics.selection();
     }
@@ -141,9 +153,11 @@ export class McpAuthorizationComponent implements OnInit {
 
   async completeAccountSetup(): Promise<void> {
     const request = this.request();
+
     if (!request || !this.needsAccountSetup() || this.deciding()) {
       return;
     }
+
     this.haptics.selection();
     await this.router.navigate(['/onboarding'], {
       queryParams: { returnUrl: '/mcp/authorize', request_id: request.requestId },
@@ -152,29 +166,36 @@ export class McpAuthorizationComponent implements OnInit {
 
   private async decide(approved: boolean): Promise<void> {
     const request = this.request();
+
     if (!request || this.deciding()) {
       return;
     }
+
     if (approved && !this.hasAccountProfile()) {
       return;
     }
+
     if (approved && this.selectedScopes().length === 0) {
       this.error.set('Select at least one permission or deny the request.');
+
       return;
     }
 
     this.deciding.set(approved ? 'approve' : 'deny');
     this.error.set(null);
+
     try {
       const decision = {
         requestId: request.requestId,
         approved,
         ...(approved ? { grantedScopes: this.selectedScopes() } : {}),
       };
+
       const result = await this.functions.call<
         { requestId: string; approved: boolean; grantedScopes?: McpScope[] },
         { redirectUri: string }
       >('decideMcpAuthorization', decision);
+
       this.windowService.windowRef.location.assign(result.data.redirectUri);
     } catch (error) {
       this.logger.error('[McpAuthorizationComponent] Failed to decide authorization request', error);

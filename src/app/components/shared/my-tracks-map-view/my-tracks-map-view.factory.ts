@@ -77,6 +77,7 @@ export class MyTracksMapViewFactory {
       this.addControls(map, mapboxgl, config.controlMode ?? 'none');
 
       let destroyed = false;
+
       return {
         map,
         mapboxgl,
@@ -92,6 +93,7 @@ export class MyTracksMapViewFactory {
       if (resizeBindingAttempted) {
         this.mapboxAutoResizeService.unbind(map);
       }
+
       map.remove();
       throw error;
     }
@@ -111,6 +113,7 @@ export class MyTracksMapViewFactory {
         showCompass: true,
         showZoom: true,
       }), 'bottom-right');
+
       return;
     }
 

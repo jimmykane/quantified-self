@@ -32,6 +32,7 @@ function dispatchTouch(
     changedTouches: { configurable: true, value: createTouchList(changedTouches) },
   });
   element.dispatchEvent(event);
+
   return event;
 }
 
@@ -43,10 +44,12 @@ describe('EChartsHorizontalTouchGestureController', () => {
     const parentTouchMove = vi.fn();
     parent.addEventListener('touchmove', parentTouchMove);
     const onHorizontalMove = vi.fn();
+
     const controller = new EChartsHorizontalTouchGestureController({
       onHorizontalMove,
       onHorizontalEnd: vi.fn(),
     });
+
     controller.bind(element);
 
     dispatchTouch(element, 'touchstart', [createTouch(1, { clientX: 40, clientY: 40 })]);
@@ -64,11 +67,13 @@ describe('EChartsHorizontalTouchGestureController', () => {
     const onHorizontalStart = vi.fn();
     const onHorizontalMove = vi.fn();
     const onHorizontalEnd = vi.fn();
+
     const controller = new EChartsHorizontalTouchGestureController({
       onHorizontalStart,
       onHorizontalMove,
       onHorizontalEnd,
     });
+
     controller.bind(element);
 
     dispatchTouch(element, 'touchstart', [createTouch(7, { clientX: 20, clientY: 50 })]);
@@ -91,10 +96,12 @@ describe('EChartsHorizontalTouchGestureController', () => {
   it('biases ambiguous diagonal movement toward page scrolling', () => {
     const element = document.createElement('div');
     const onHorizontalMove = vi.fn();
+
     const controller = new EChartsHorizontalTouchGestureController({
       onHorizontalMove,
       onHorizontalEnd: vi.fn(),
     });
+
     controller.bind(element);
 
     dispatchTouch(element, 'touchstart', [createTouch(2, { clientX: 10, clientY: 10 })]);
@@ -107,15 +114,18 @@ describe('EChartsHorizontalTouchGestureController', () => {
   it('cancels chart interaction when a second touch turns the gesture into a pinch', () => {
     const element = document.createElement('div');
     const onHorizontalCancel = vi.fn();
+
     const controller = new EChartsHorizontalTouchGestureController({
       onHorizontalMove: vi.fn(),
       onHorizontalEnd: vi.fn(),
       onHorizontalCancel,
     });
+
     controller.bind(element);
 
     dispatchTouch(element, 'touchstart', [createTouch(1, { clientX: 20, clientY: 20 })]);
     dispatchTouch(element, 'touchmove', [createTouch(1, { clientX: 60, clientY: 22 })]);
+
     const secondTouchEvent = dispatchTouch(element, 'touchstart', [
       createTouch(1, { clientX: 60, clientY: 22 }),
       createTouch(2, { clientX: 100, clientY: 22 }),
@@ -132,6 +142,7 @@ describe('EChartsHorizontalTouchGestureController', () => {
     const onPinchStart = vi.fn();
     const onPinchMove = vi.fn();
     const onPinchEnd = vi.fn();
+
     const controller = new EChartsHorizontalTouchGestureController({
       onHorizontalMove,
       onHorizontalEnd: vi.fn(),
@@ -139,6 +150,7 @@ describe('EChartsHorizontalTouchGestureController', () => {
       onPinchMove,
       onPinchEnd,
     });
+
     controller.bind(element);
 
     dispatchTouch(element, 'touchstart', [createTouch(1, { clientX: 30, clientY: 20 })]);
@@ -146,10 +158,12 @@ describe('EChartsHorizontalTouchGestureController', () => {
       createTouch(1, { clientX: 30, clientY: 20 }),
       createTouch(2, { clientX: 90, clientY: 20 }),
     ]);
+
     const moveEvent = dispatchTouch(element, 'touchmove', [
       createTouch(2, { clientX: 105, clientY: 20 }),
       createTouch(1, { clientX: 15, clientY: 20 }),
     ]);
+
     dispatchTouch(element, 'touchend', [createTouch(1, { clientX: 15, clientY: 20 })],
       [createTouch(2, { clientX: 105, clientY: 20 })]);
     dispatchTouch(element, 'touchmove', [createTouch(1, { clientX: 5, clientY: 20 })]);
@@ -170,12 +184,14 @@ describe('EChartsHorizontalTouchGestureController', () => {
     const element = document.createElement('div');
     const onPinchMove = vi.fn();
     const onPinchEnd = vi.fn();
+
     const controller = new EChartsHorizontalTouchGestureController({
       onHorizontalMove: vi.fn(),
       onHorizontalEnd: vi.fn(),
       onPinchMove,
       onPinchEnd,
     });
+
     controller.bind(element);
 
     dispatchTouch(element, 'touchstart', [
@@ -201,10 +217,12 @@ describe('EChartsHorizontalTouchGestureController', () => {
     const clickSpy = vi.fn();
     element.addEventListener('mousedown', mouseDownSpy);
     element.addEventListener('click', clickSpy);
+
     const controller = new EChartsHorizontalTouchGestureController({
       onHorizontalMove: vi.fn(),
       onHorizontalEnd: vi.fn(),
     });
+
     controller.bind(element);
 
     dispatchTouch(element, 'touchstart', [createTouch(1, { clientX: 20, clientY: 20 })]);
@@ -236,10 +254,12 @@ describe('EChartsHorizontalTouchGestureController', () => {
     element.addEventListener('mousedown', mouseDownSpy);
     element.addEventListener('click', clickSpy);
     element.addEventListener('contextmenu', contextMenuSpy);
+
     const controller = new EChartsHorizontalTouchGestureController({
       onHorizontalMove: vi.fn(),
       onHorizontalEnd: vi.fn(),
     });
+
     controller.bind(element);
 
     dispatchTouch(element, 'touchstart', [createTouch(1, { clientX: 20, clientY: 20 })]);
@@ -263,11 +283,13 @@ describe('EChartsHorizontalTouchGestureController', () => {
   it('cancels an active horizontal gesture when disposed', () => {
     const element = document.createElement('div');
     const onHorizontalCancel = vi.fn();
+
     const controller = new EChartsHorizontalTouchGestureController({
       onHorizontalMove: vi.fn(),
       onHorizontalEnd: vi.fn(),
       onHorizontalCancel,
     });
+
     controller.bind(element);
 
     dispatchTouch(element, 'touchstart', [createTouch(1, { clientX: 20, clientY: 20 })]);
@@ -283,10 +305,12 @@ describe('EChartsHorizontalTouchGestureController', () => {
     const element = document.createElement('div');
     const clickSpy = vi.fn();
     element.addEventListener('click', clickSpy);
+
     const controller = new EChartsHorizontalTouchGestureController({
       onHorizontalMove: vi.fn(),
       onHorizontalEnd: vi.fn(),
     });
+
     controller.bind(element);
     const nowSpy = vi.spyOn(Date, 'now').mockReturnValue(0);
 

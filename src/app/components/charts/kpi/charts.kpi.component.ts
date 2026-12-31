@@ -91,6 +91,7 @@ import { EChartsLoaderService } from '../../../services/echarts-loader.service';
 import { LoggerService } from '../../../services/logger.service';
 
 type ChartOption = Parameters<EChartsType['setOption']>[0];
+
 type KpiNoDataState = 'missing' | 'pending';
 
 interface KpiPresentation {
@@ -212,8 +213,10 @@ export class ChartsKpiComponent implements AfterViewInit, OnChanges, OnDestroy {
   ngOnChanges(changes: SimpleChanges): void {
     if (!this.chartDiv?.nativeElement) {
       this.updatePresentationAndOverlay();
+
       return;
     }
+
     const requiresChartRefresh = (
       changes.darkTheme
       || changes.isLoading
@@ -251,6 +254,7 @@ export class ChartsKpiComponent implements AfterViewInit, OnChanges, OnDestroy {
 
     if (requiresChartRefresh) {
       void this.refreshChart();
+
       return;
     }
 
@@ -273,9 +277,11 @@ export class ChartsKpiComponent implements AfterViewInit, OnChanges, OnDestroy {
   openKpiDetailsDialog(event: MouseEvent): void {
     event.stopPropagation();
     this.hapticsService.selection();
+
     if (!this.kpiDetailsDialogTemplate) {
       return;
     }
+
     if (this.kpiDetailsDialogRef) {
       return;
     }
@@ -287,6 +293,7 @@ export class ChartsKpiComponent implements AfterViewInit, OnChanges, OnDestroy {
       restoreFocus: true,
       width: 'calc(100vw - 32px)',
     });
+
     this.kpiDetailsDialogRef = dialogRef;
     dialogRef.afterClosed().subscribe(() => {
       if (this.kpiDetailsDialogRef === dialogRef) {
@@ -297,14 +304,18 @@ export class ChartsKpiComponent implements AfterViewInit, OnChanges, OnDestroy {
 
   private async refreshChart(): Promise<void> {
     const presentation = this.updatePresentationAndOverlay();
+
     if (!this.hasTrendData) {
       this.chartHost.dispose();
+
       return;
     }
+
     const chart = await this.chartHost.init(
       this.chartDiv?.nativeElement,
       resolveEChartsThemeName(this.darkTheme),
     );
+
     if (!chart) {
       return;
     }
@@ -336,6 +347,7 @@ export class ChartsKpiComponent implements AfterViewInit, OnChanges, OnDestroy {
       && Number.isFinite(Number(point.value))
     ));
     const activeStatus = this.resolveActiveStatus();
+
     const details = buildDashboardKpiExplanation({
       chartType: this.chartType,
       primaryValueText: this.primaryValueText,
@@ -357,6 +369,7 @@ export class ChartsKpiComponent implements AfterViewInit, OnChanges, OnDestroy {
       aerobicCapacity: this.aerobicCapacity,
       aerobicDurability: this.aerobicDurability,
     }, (value, options) => this.formatPrimaryValue(value, options));
+
     this.kpiDetailsDescription = details.description;
     this.kpiDetailsRows = details.rows;
     this.kpiDetailsMissingHint = details.missingHint;
@@ -380,12 +393,14 @@ export class ChartsKpiComponent implements AfterViewInit, OnChanges, OnDestroy {
       this.secondaryLabel = '';
       this.secondaryValueText = '';
       this.noDataErrorHint = this.kpiDetailsMissingHint || this.noDataErrorHint;
+
       if (isPending) {
         this.noDataErrorMessage = 'Updating KPI data';
         this.noDataErrorHint = 'Training metrics are being recalculated in the background.';
         this.noDataErrorIcon = 'autorenew';
       }
     }
+
     this.changeDetectorRef.markForCheck();
 
     return presentation;
@@ -394,6 +409,7 @@ export class ChartsKpiComponent implements AfterViewInit, OnChanges, OnDestroy {
   private resolvePresentation(): KpiPresentation {
     if (this.chartType === DASHBOARD_AEROBIC_CAPACITY_KPI_CHART_TYPE) {
       const context = this.aerobicCapacity || null;
+
       return {
         title: 'Aerobic Capacity',
         primaryValue: context?.value ?? null,
@@ -412,6 +428,7 @@ export class ChartsKpiComponent implements AfterViewInit, OnChanges, OnDestroy {
     if (this.chartType === DASHBOARD_AEROBIC_DURABILITY_KPI_CHART_TYPE) {
       const context = this.aerobicDurability || null;
       const isPaceRetention = context?.metric === 'pace-retention';
+
       return {
         title: 'Aerobic Durability',
         primaryValue: context?.value ?? null,
@@ -430,6 +447,7 @@ export class ChartsKpiComponent implements AfterViewInit, OnChanges, OnDestroy {
 
     if (this.chartType === DASHBOARD_FORM_NOW_KPI_CHART_TYPE) {
       const context = this.formNow || null;
+
       return {
         title: 'Form Now',
         primaryValue: context?.value ?? null,
@@ -442,6 +460,7 @@ export class ChartsKpiComponent implements AfterViewInit, OnChanges, OnDestroy {
 
     if (this.chartType === DASHBOARD_FITNESS_CTL_KPI_CHART_TYPE) {
       const context = this.fitnessCtl || null;
+
       return {
         title: 'Fitness (CTL)',
         primaryValue: context?.value ?? null,
@@ -453,6 +472,7 @@ export class ChartsKpiComponent implements AfterViewInit, OnChanges, OnDestroy {
 
     if (this.chartType === DASHBOARD_FATIGUE_ATL_KPI_CHART_TYPE) {
       const context = this.fatigueAtl || null;
+
       return {
         title: 'Fatigue (ATL)',
         primaryValue: context?.value ?? null,
@@ -476,6 +496,7 @@ export class ChartsKpiComponent implements AfterViewInit, OnChanges, OnDestroy {
 
     if (this.chartType === DASHBOARD_FORM_PLUS_7D_KPI_CHART_TYPE) {
       const context = this.formPlus7d || null;
+
       return {
         title: 'Form +7d',
         primaryValue: context?.value ?? null,
@@ -492,6 +513,7 @@ export class ChartsKpiComponent implements AfterViewInit, OnChanges, OnDestroy {
 
     if (this.chartType === DASHBOARD_EASY_PERCENT_KPI_CHART_TYPE) {
       const context = this.easyPercent || null;
+
       return {
         title: 'Easy %',
         primaryValue: context?.value ?? null,
@@ -504,6 +526,7 @@ export class ChartsKpiComponent implements AfterViewInit, OnChanges, OnDestroy {
 
     if (this.chartType === DASHBOARD_HARD_PERCENT_KPI_CHART_TYPE) {
       const context = this.hardPercent || null;
+
       return {
         title: 'Hard %',
         primaryValue: context?.value ?? null,
@@ -516,9 +539,11 @@ export class ChartsKpiComponent implements AfterViewInit, OnChanges, OnDestroy {
 
     if (this.chartType === DASHBOARD_EFFICIENCY_DELTA_4W_KPI_CHART_TYPE) {
       const context = this.efficiencyDelta4w || null;
+
       const percentDeltaText = context?.deltaPct === null || context?.deltaPct === undefined
         ? '--'
         : `${context.deltaPct >= 0 ? '+' : ''}${this.formatPrimaryValue(context.deltaPct)}%`;
+
       return {
         title: 'Efficiency Δ (4w)',
         primaryValue: context?.deltaAbs ?? null,
@@ -532,9 +557,11 @@ export class ChartsKpiComponent implements AfterViewInit, OnChanges, OnDestroy {
 
     if (this.chartType === DASHBOARD_RAMP_RATE_KPI_CHART_TYPE) {
       const context = this.rampRate || null;
+
       const ctlTodayText = context?.ctlToday !== null && context?.ctlToday !== undefined
         ? this.formatPrimaryValue(context.ctlToday)
         : '';
+
       return {
         title: 'Ramp Rate',
         primaryValue: context?.rampRate ?? null,
@@ -547,9 +574,11 @@ export class ChartsKpiComponent implements AfterViewInit, OnChanges, OnDestroy {
 
     if (this.chartType === DASHBOARD_MONOTONY_STRAIN_KPI_CHART_TYPE) {
       const context = this.monotonyStrain || null;
+
       const monotonyText = context?.monotony !== null && context?.monotony !== undefined
         ? this.formatPrimaryValue(context.monotony)
         : '';
+
       return {
         title: 'Monotony / Strain',
         primaryValue: context?.strain ?? null,
@@ -561,9 +590,11 @@ export class ChartsKpiComponent implements AfterViewInit, OnChanges, OnDestroy {
     }
 
     const context = this.acwr || null;
+
     const acuteChronicText = context
       ? `${this.formatPrimaryValue(context.acuteLoad7)} / ${this.formatPrimaryValue(context.chronicLoad28)}`
       : '';
+
     return {
       title: 'ACWR',
       primaryValue: context?.ratio ?? null,
@@ -580,6 +611,7 @@ export class ChartsKpiComponent implements AfterViewInit, OnChanges, OnDestroy {
     const fitness = this.toFiniteNumber(this.fitnessCtl?.value);
     const fatigue = this.toFiniteNumber(this.fatigueAtl?.value);
     const status = resolveTrainingStateClassification({ form, rampRate, fitness, fatigue });
+
     const detailParts = [
       form !== null ? `TSB ${this.formatPrimaryValue(form, { signed: true })}` : '',
       rampRate !== null ? `Ramp ${this.formatPrimaryValue(rampRate, { signed: true })}` : '',
@@ -599,6 +631,7 @@ export class ChartsKpiComponent implements AfterViewInit, OnChanges, OnDestroy {
   private resolveFitnessTrendPresentation(): KpiPresentation {
     const context = this.fitnessCtl || null;
     const trendDelta = resolveDashboardKpiTrendDelta(context?.trend8Weeks || [], 4);
+
     const currentFitnessText = context?.value !== null && context?.value !== undefined
       ? this.formatPrimaryValue(context.value)
       : '';
@@ -617,6 +650,7 @@ export class ChartsKpiComponent implements AfterViewInit, OnChanges, OnDestroy {
   private resolveFatigueTrendPresentation(): KpiPresentation {
     const context = this.fatigueAtl || null;
     const trendDelta = resolveDashboardKpiTrendDelta(context?.trend8Weeks || [], 1);
+
     const currentFatigueText = context?.value !== null && context?.value !== undefined
       ? this.formatPrimaryValue(context.value)
       : '';
@@ -634,6 +668,7 @@ export class ChartsKpiComponent implements AfterViewInit, OnChanges, OnDestroy {
 
   private resolveRecoveryDebtPresentation(): KpiPresentation {
     const debt = this.resolveRecoveryDebt();
+
     const formNowText = this.formNow?.value !== null && this.formNow?.value !== undefined
       ? this.formatPrimaryValue(this.formNow.value, { signed: true })
       : '';
@@ -654,6 +689,7 @@ export class ChartsKpiComponent implements AfterViewInit, OnChanges, OnDestroy {
     const moderatePercent = this.toFiniteNumber(this.intensityDistribution?.latestModeratePercent);
     const hardPercent = this.toFiniteNumber(this.intensityDistribution?.latestHardPercent ?? this.hardPercent?.value);
     const label = this.resolveTrainingBalanceLabel(easyPercent, moderatePercent, hardPercent);
+
     const secondaryParts = [
       easyPercent !== null ? `Easy ${this.formatPrimaryValue(easyPercent)}%` : '',
       moderatePercent !== null ? `Moderate ${this.formatPrimaryValue(moderatePercent)}%` : '',
@@ -683,9 +719,11 @@ export class ChartsKpiComponent implements AfterViewInit, OnChanges, OnDestroy {
     if (hardPercent !== null && hardPercent >= 25) {
       return 'Hard-heavy';
     }
+
     if (easyPercent !== null && easyPercent >= 75 && (hardPercent === null || hardPercent <= 12)) {
       return 'Easy-heavy';
     }
+
     if (
       moderatePercent !== null
       && moderatePercent >= 45
@@ -693,6 +731,7 @@ export class ChartsKpiComponent implements AfterViewInit, OnChanges, OnDestroy {
     ) {
       return 'Moderate';
     }
+
     if (
       easyPercent !== null
       && easyPercent >= 55
@@ -701,24 +740,30 @@ export class ChartsKpiComponent implements AfterViewInit, OnChanges, OnDestroy {
     ) {
       return 'Balanced';
     }
+
     return 'Mixed';
   }
 
   private resolveRecoveryDebt(): { days: number | null; label?: string } {
     const formNow = this.toFiniteNumber(this.formNow?.value);
+
     if (formNow === null) {
       return { days: null };
     }
+
     if (formNow >= 0) {
       return { days: 0, label: '0 d' };
     }
 
     const latestDayMs = this.toFiniteNumber(this.formNow?.latestDayMs);
+
     const forecastPoints = [...(this.freshnessForecast?.points || [])]
       .filter(point => Number.isFinite(point.dayMs))
       .sort((left, right) => left.dayMs - right.dayMs);
+
     const neutralForecastPoint = forecastPoints.find((point) => {
       const forecastForm = this.toFiniteNumber(point.formSameDay);
+
       return forecastForm !== null
         && forecastForm >= 0
         && (latestDayMs === null || point.dayMs >= latestDayMs);
@@ -726,12 +771,15 @@ export class ChartsKpiComponent implements AfterViewInit, OnChanges, OnDestroy {
 
     if (neutralForecastPoint && latestDayMs !== null) {
       const days = Math.max(0, Math.ceil((neutralForecastPoint.dayMs - latestDayMs) / 86_400_000));
+
       return { days, label: `${days} d` };
     }
 
     const projected = this.toFiniteNumber(this.formPlus7d?.value);
+
     if (projected !== null && projected > formNow) {
       const estimatedDays = Math.ceil(Math.abs(formNow) / (projected - formNow) * 7);
+
       if (estimatedDays <= 7) {
         return { days: estimatedDays, label: `${estimatedDays} d` };
       }
@@ -744,6 +792,7 @@ export class ChartsKpiComponent implements AfterViewInit, OnChanges, OnDestroy {
     statuses: ReadonlyArray<DashboardDerivedMetricStatus | null | undefined>,
   ): DashboardDerivedMetricStatus | null {
     const normalizedStatuses = statuses.filter((status): status is DashboardDerivedMetricStatus => !!status);
+
     return normalizedStatuses.find(status => isDerivedMetricPendingStatus(status))
       || normalizedStatuses.find(status => status === 'ready')
       || normalizedStatuses[0]
@@ -754,7 +803,9 @@ export class ChartsKpiComponent implements AfterViewInit, OnChanges, OnDestroy {
     if (value === null || value === undefined || value === '') {
       return null;
     }
+
     const numericValue = Number(value);
+
     return Number.isFinite(numericValue) ? numericValue : null;
   }
 
@@ -762,9 +813,11 @@ export class ChartsKpiComponent implements AfterViewInit, OnChanges, OnDestroy {
     if (this.chartType === DASHBOARD_AEROBIC_CAPACITY_KPI_CHART_TYPE) {
       return this.aerobicCapacityStatus || null;
     }
+
     if (this.chartType === DASHBOARD_AEROBIC_DURABILITY_KPI_CHART_TYPE) {
       return this.aerobicDurabilityStatus || null;
     }
+
     if (this.chartType === DASHBOARD_LOAD_STATUS_KPI_CHART_TYPE) {
       return this.resolveCombinedStatus([
         this.formNowStatus,
@@ -773,21 +826,27 @@ export class ChartsKpiComponent implements AfterViewInit, OnChanges, OnDestroy {
         this.fatigueAtlStatus,
       ]);
     }
+
     if (this.chartType === DASHBOARD_FORM_NOW_KPI_CHART_TYPE) {
       return this.formNowStatus || null;
     }
+
     if (this.chartType === DASHBOARD_FITNESS_CTL_KPI_CHART_TYPE) {
       return this.fitnessCtlStatus || null;
     }
+
     if (this.chartType === DASHBOARD_FATIGUE_ATL_KPI_CHART_TYPE) {
       return this.fatigueAtlStatus || null;
     }
+
     if (this.chartType === DASHBOARD_FITNESS_TREND_KPI_CHART_TYPE) {
       return this.fitnessCtlStatus || null;
     }
+
     if (this.chartType === DASHBOARD_FATIGUE_TREND_KPI_CHART_TYPE) {
       return this.fatigueAtlStatus || null;
     }
+
     if (this.chartType === DASHBOARD_RECOVERY_DEBT_KPI_CHART_TYPE) {
       return this.resolveCombinedStatus([
         this.freshnessForecastStatus,
@@ -795,9 +854,11 @@ export class ChartsKpiComponent implements AfterViewInit, OnChanges, OnDestroy {
         this.formPlus7dStatus,
       ]);
     }
+
     if (this.chartType === DASHBOARD_FORM_PLUS_7D_KPI_CHART_TYPE) {
       return this.formPlus7dStatus || null;
     }
+
     if (this.chartType === DASHBOARD_TRAINING_BALANCE_KPI_CHART_TYPE) {
       return this.resolveCombinedStatus([
         this.intensityDistributionStatus,
@@ -805,21 +866,27 @@ export class ChartsKpiComponent implements AfterViewInit, OnChanges, OnDestroy {
         this.hardPercentStatus,
       ]);
     }
+
     if (this.chartType === DASHBOARD_EASY_PERCENT_KPI_CHART_TYPE) {
       return this.easyPercentStatus || null;
     }
+
     if (this.chartType === DASHBOARD_HARD_PERCENT_KPI_CHART_TYPE) {
       return this.hardPercentStatus || null;
     }
+
     if (this.chartType === DASHBOARD_EFFICIENCY_DELTA_4W_KPI_CHART_TYPE) {
       return this.efficiencyDelta4wStatus || null;
     }
+
     if (this.chartType === DASHBOARD_RAMP_RATE_KPI_CHART_TYPE) {
       return this.rampRateStatus || null;
     }
+
     if (this.chartType === DASHBOARD_MONOTONY_STRAIN_KPI_CHART_TYPE) {
       return this.monotonyStrainStatus || null;
     }
+
     return this.acwrStatus || null;
   }
 
@@ -827,45 +894,59 @@ export class ChartsKpiComponent implements AfterViewInit, OnChanges, OnDestroy {
     if (this.compactRow) {
       return this.title;
     }
+
     if (this.reserveTitleActionSpace !== true) {
       return this.title;
     }
+
     if (this.chartType === DASHBOARD_RAMP_RATE_KPI_CHART_TYPE) {
       return 'Ramp';
     }
+
     if (this.chartType === DASHBOARD_MONOTONY_STRAIN_KPI_CHART_TYPE) {
       return 'M/S';
     }
+
     if (this.chartType === DASHBOARD_EFFICIENCY_DELTA_4W_KPI_CHART_TYPE) {
       return 'Eff Δ';
     }
+
     if (this.chartType === DASHBOARD_LOAD_STATUS_KPI_CHART_TYPE) {
       return 'Status';
     }
+
     if (this.chartType === DASHBOARD_FITNESS_CTL_KPI_CHART_TYPE) {
       return 'Fitness';
     }
+
     if (this.chartType === DASHBOARD_FATIGUE_ATL_KPI_CHART_TYPE) {
       return 'Fatigue';
     }
+
     if (this.chartType === DASHBOARD_FITNESS_TREND_KPI_CHART_TYPE) {
       return 'Fit Δ';
     }
+
     if (this.chartType === DASHBOARD_FATIGUE_TREND_KPI_CHART_TYPE) {
       return 'Fatigue Δ';
     }
+
     if (this.chartType === DASHBOARD_RECOVERY_DEBT_KPI_CHART_TYPE) {
       return 'Rec Debt';
     }
+
     if (this.chartType === DASHBOARD_TRAINING_BALANCE_KPI_CHART_TYPE) {
       return 'Balance';
     }
+
     if (this.chartType === DASHBOARD_AEROBIC_CAPACITY_KPI_CHART_TYPE) {
       return 'Capacity';
     }
+
     if (this.chartType === DASHBOARD_AEROBIC_DURABILITY_KPI_CHART_TYPE) {
       return 'Durability';
     }
+
     return this.title;
   }
 
@@ -878,6 +959,7 @@ export class ChartsKpiComponent implements AfterViewInit, OnChanges, OnDestroy {
     const style = buildDashboardEChartsStyleTokens(this.darkTheme, chartWidth);
     const sparklineStyle = resolveDashboardKpiSparklineStyle(this, style.trendLineColor);
     const isMobileTooltipViewport = isEChartsMobileTooltipViewport();
+
     if (usesDashboardKpiHistoryColumns(this.chartType)) {
       const option = buildMetricHistoryChartOption(presentation.trend, {
         color: sparklineStyle.lineColor,
@@ -885,42 +967,52 @@ export class ChartsKpiComponent implements AfterViewInit, OnChanges, OnDestroy {
         baselineColor: this.withAlpha(style.axisColor, .25),
         barMaxWidth: 8,
       });
+
       if (presentation.trend.some(point => Number.isFinite(point.value))) {
         option.tooltip = {
           ...this.buildTooltipOption(style, isMobileTooltipViewport, sparklineStyle),
           ...resolveEChartsMiniChartTooltipSurfaceConfig(this.chartDiv.nativeElement),
         };
       }
+
       return option;
     }
+
     const rawTrendData = presentation.trend
       .filter(point => Number.isFinite(point.time))
       .map(point => {
         const numericValue = point.value === null || point.value === undefined
           ? null
           : Number(point.value);
+
         return [point.time, Number.isFinite(numericValue) ? numericValue : null] as const;
       });
+
     const trendData = this.trimNullEdgeTrendPoints(rawTrendData);
+
     const trendNumericValues = trendData
       .map(([, value]) => value)
       .filter((value): value is number => Number.isFinite(value));
+
     const hasSingleTrendPoint = trendNumericValues.length === 1 && trendData.length === 1;
     const singleTrendPointTime = hasSingleTrendPoint ? trendData[0][0] : null;
     const minTrendValue = trendNumericValues.length ? Math.min(...trendNumericValues) : 0;
     const maxTrendValue = trendNumericValues.length ? Math.max(...trendNumericValues) : 0;
     const yAxisRangePadding = this.resolveYAxisPadding(minTrendValue, maxTrendValue);
     const hasNegativeTrend = minTrendValue < 0;
+
     const yAxisBounds = this.resolveYAxisBounds(
       minTrendValue,
       maxTrendValue,
       yAxisRangePadding,
       hasNegativeTrend,
     );
+
     const negativeBandColor = this.withAlpha(
       resolveDashboardKpiThemeColor('--mat-sys-error', '#c62828'),
       this.darkTheme ? 0.12 : 0.08,
     );
+
     const zeroGuideLineColor = this.withAlpha(style.axisColor, this.darkTheme ? 0.24 : 0.18);
 
     if (!trendData.length) {
@@ -1093,15 +1185,18 @@ export class ChartsKpiComponent implements AfterViewInit, OnChanges, OnDestroy {
   private withAlpha(color: string, alpha: number): string {
     const normalizedAlpha = Math.max(0, Math.min(1, alpha));
     const rgb = this.parseRgbColor(color);
+
     if (!rgb) {
       return color;
     }
+
     return `rgba(${rgb.r},${rgb.g},${rgb.b},${normalizedAlpha})`;
   }
 
   private resolveYAxisPadding(minValue: number, maxValue: number): number {
     const span = Math.max(0, maxValue - minValue);
     const magnitude = Math.max(Math.abs(minValue), Math.abs(maxValue), 1);
+
     return Math.max(0.35, span * 0.2, magnitude * 0.08);
   }
 
@@ -1131,8 +1226,10 @@ export class ChartsKpiComponent implements AfterViewInit, OnChanges, OnDestroy {
   ): { r: number; g: number; b: number } | null {
     const normalized = `${color || ''}`.trim().toLowerCase();
     const hexMatch = normalized.match(/^#([0-9a-f]{6})$/i);
+
     if (hexMatch) {
       const hex = hexMatch[1];
+
       return {
         r: Number.parseInt(hex.slice(0, 2), 16),
         g: Number.parseInt(hex.slice(2, 4), 16),
@@ -1141,6 +1238,7 @@ export class ChartsKpiComponent implements AfterViewInit, OnChanges, OnDestroy {
     }
 
     const rgbMatch = normalized.match(/^rgba?\(\s*(\d{1,3})\s*,\s*(\d{1,3})\s*,\s*(\d{1,3})/i);
+
     if (rgbMatch) {
       return {
         r: Number.parseInt(rgbMatch[1], 10),
@@ -1165,6 +1263,7 @@ export class ChartsKpiComponent implements AfterViewInit, OnChanges, OnDestroy {
     while (firstIndex <= lastIndex && trendData[firstIndex][1] === null) {
       firstIndex += 1;
     }
+
     while (lastIndex >= firstIndex && trendData[lastIndex][1] === null) {
       lastIndex -= 1;
     }
@@ -1172,6 +1271,7 @@ export class ChartsKpiComponent implements AfterViewInit, OnChanges, OnDestroy {
     if (firstIndex > lastIndex) {
       return [];
     }
+
     return trendData.slice(firstIndex, lastIndex + 1);
   }
 
@@ -1182,15 +1282,19 @@ export class ChartsKpiComponent implements AfterViewInit, OnChanges, OnDestroy {
     if (value === null || value === undefined || value === '' || !Number.isFinite(Number(value))) {
       return '--';
     }
+
     const numericValue = Number(value);
     const suffix = `${options?.suffix || ''}`;
     const prefix = options?.signed === true && numericValue > 0 ? '+' : '';
+
     if (Math.abs(numericValue) >= 100) {
       return `${prefix}${Math.round(numericValue)}${suffix}`;
     }
+
     if (Math.abs(numericValue) >= 10) {
       return `${prefix}${Math.round(numericValue * 10) / 10}${suffix}`;
     }
+
     return `${prefix}${Math.round(numericValue * 100) / 100}${suffix}`;
   }
 

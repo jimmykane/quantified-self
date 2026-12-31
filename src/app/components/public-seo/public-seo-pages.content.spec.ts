@@ -14,11 +14,13 @@ describe('public-seo-pages.content', () => {
     'teaches destination-side saved activity sending in %s', key => {
       const page = PUBLIC_SEO_PAGES[key];
       const copy = JSON.stringify(page);
+
       for (const phrase of ['Connections', 'Wahoo', 'Send past activities', 'Saved activities',
         'Activity sources', 'Preview saved activities', 'Preview sends nothing', 'Send',
         'Pro', 'write access', 'original FIT', 'skipped', 'queueing, not delivery', 'Recent sends']) {
         expect(copy).toContain(phrase);
       }
+
       expect(copy).not.toContain('Sync past activities');
       expect(copy).not.toContain('Send activity files');
       expect(copy).not.toContain('then run Preview.');
@@ -42,8 +44,10 @@ describe('public-seo-pages.content', () => {
     expect(faq).toContain('explicit saved reference snapshot');
     expect(faq).toContain('provider-specific delivery limits still apply');
     expect(faq).not.toContain('one absolute');
+
     const delivery = page.sections.flatMap(section => section.items)
       .find(item => item.title === 'Opt in to provider delivery')!.copy;
+
     expect(delivery).toContain('connected Pro members');
     expect(delivery).toContain('Garmin Generic after mapping review, not a native swim profile');
     expect(delivery).toContain('Wahoo supports timed, untargeted pool and open-water');
@@ -55,9 +59,12 @@ describe('public-seo-pages.content', () => {
 
   it('distinguishes separately approved manual Health changes from immutable imported readings', () => {
     const page = PUBLIC_SEO_PAGES.mcpServer;
+
     const focusedWrites = page.sections.flatMap(section => section.items)
       .find(item => item.copy.includes('Separate permissions can replace shared event tags'))!.copy;
+
     const faq = page.faqItems.find(item => item.question === 'Can an MCP client rearrange my dashboard or change my data?')!.answer;
+
     for (const copy of [focusedWrites, faq]) {
       expect(copy).toContain('independent Manage manual Health measurements permission');
       expect(copy).toContain('permanently delet');
@@ -67,14 +74,18 @@ describe('public-seo-pages.content', () => {
       expect(copy).toContain('dashboard settings');
       expect(copy).not.toContain('routes, Health, measurements');
     }
+
     expect(faq).toContain('released tools, a refreshed tool catalog, and reauthorization');
   });
 
   it('links both Training Help actions to the Training Analysis help topic', () => {
     const page = PUBLIC_SEO_PAGES.trainingAnalysis;
+
     const actions = [...page.actions, ...page.closingActions]
       .filter(action => action.label === 'Training Help');
+
     expect(actions).toHaveLength(2);
+
     for (const action of actions) {
       expect(action).toMatchObject({ routerLink: '/help', fragment: 'training-analysis' });
     }
@@ -140,6 +151,7 @@ describe('public-seo-pages.content', () => {
       const entities = PUBLIC_SEO_ROUTE_DATA[key].jsonLd['mainEntity'] as Record<string, unknown>[];
       const howTo = entities.find(entity => entity['@type'] === 'HowTo');
       expect((howTo?.['step'] as Record<string, unknown>[]).map(step => step['text'])).toEqual(page.howToSteps);
+
       if (key !== 'importStravaToGarmin') {
         expect(page.howToSteps?.[0]).toContain('Download your account');
         expect(page.howToSteps?.[1]).toContain('unzip');
@@ -212,9 +224,11 @@ describe('public-seo-pages.content', () => {
   it('makes manual measurement logging explicit in the shared Health preview copy', () => {
     const row = HEALTH_FEATURE_CONTENT.rows.find(row => row.preview === 'health-weight')!;
     expect(row.title).toBe('Log Your Measurements');
+
     for (const measurement of ['blood pressure', 'weight', 'body composition', 'blood oxygen', 'VO₂ max']) {
       expect(row.copy).toContain(measurement);
     }
+
     expect(row.copy).toContain('manual entries clearly labelled');
     expect(PUBLIC_SEO_PAGES.health.sections.find(section => section.preview === 'health-weight')?.copy).toBe(row.copy);
   });
@@ -567,9 +581,11 @@ describe('public-seo-pages.content', () => {
     expect(PUBLIC_SEO_PAGES.routeFiles.description).toContain('COROS');
     expect(PUBLIC_SEO_PAGES.routeFiles.description).toContain('import Suunto routes');
     expect(PUBLIC_SEO_PAGES.routeFiles.sections.some(section => section.title === 'Move routes between Quantified Self and connected services')).toBe(true);
+
     const wahooCorosRouteItem = PUBLIC_SEO_PAGES.routeFiles.sections
       .flatMap(section => section.items || [])
       .find(item => item.title === 'Send saved routes to Wahoo or COROS');
+
     expect(wahooCorosRouteItem?.copy).toContain('Routes table or bulk actions');
     expect(wahooCorosRouteItem?.copy).toContain('COROS in the table, bulk actions, and route detail menu');
     expect(PUBLIC_SEO_PAGES.routeFiles.faqItems.some(item => item.question === 'Can I send saved routes to Suunto?')).toBe(true);
@@ -644,6 +660,7 @@ describe('public-seo-pages.content', () => {
       ...PUBLIC_SEO_PAGES.featuresHub.actions,
       ...PUBLIC_SEO_PAGES.featuresHub.closingActions,
     ].map(action => action.routerLink);
+
     const guideHubLinks = [
       ...PUBLIC_SEO_PAGES.guidesHub.actions,
       ...PUBLIC_SEO_PAGES.guidesHub.closingActions,
@@ -693,6 +710,7 @@ describe('public-seo-pages.content', () => {
       PUBLIC_SEO_PAGES.fitGpxTcxFileAnalyzer,
       PUBLIC_SEO_PAGES.routeFiles,
     ];
+
     const protectedWorkspaceRoutes = new Set(['/calendar', '/training', '/ai-insights', '/dashboard']);
 
     for (const page of featurePages) {

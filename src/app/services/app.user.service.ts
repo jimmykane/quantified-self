@@ -81,9 +81,11 @@ const SERVICE_DISCONNECT_MAX_RETRY_DELAY_MS = 15_000;
 function getTokenRefreshDisconnectRetryDetails(error: unknown): ServiceDisconnectRetryDetails | null {
   const callableError = error as { code?: unknown; details?: unknown } | null;
   const code = typeof callableError?.code === 'string' ? callableError.code : '';
+
   if (code !== 'unavailable' && code !== 'functions/unavailable') return null;
 
   const details = callableError?.details as Partial<ServiceDisconnectRetryDetails> | null;
+
   if (
     details?.reason !== SERVICE_DISCONNECT_RETRY_REASON
     || details.blocker !== SERVICE_DISCONNECT_RETRY_BLOCKERS.TokenRefresh
@@ -91,6 +93,7 @@ function getTokenRefreshDisconnectRetryDetails(error: unknown): ServiceDisconnec
 
   const retryAt = Number(details.retryAt);
   const retryDeadlineAt = Number(details.retryDeadlineAt);
+
   if (!Number.isFinite(retryAt) || !Number.isFinite(retryDeadlineAt)) return null;
 
   return {
@@ -109,6 +112,7 @@ export const ACTIVITY_SERVICE_CONNECTION_NAMES = [
 ] as const;
 
 export type ActivityServiceConnectionName = typeof ACTIVITY_SERVICE_CONNECTION_NAMES[number];
+
 export type ActivityServiceConnectionState = Record<ActivityServiceConnectionName, boolean>;
 
 export interface ActivitySyncBackfillFailedEvent {
@@ -257,6 +261,7 @@ export class AppUserService implements OnDestroy {
   public readonly profileReadState$ = toObservable(this.profileReadStateSignal);
   public readonly isProfileReadBlocking = computed(() => {
     const status = this.profileReadStateSignal().status;
+
     return status === 'initializing' || status === 'loading' || status === 'recovering' || status === 'error';
   });
   public readonly hasActionableProfileReadFailure = computed(() =>
@@ -267,15 +272,18 @@ export class AppUserService implements OnDestroy {
     distinctUntilChanged((previous, current) => previous?.uid === current?.uid),
     switchMap((firebaseUser): Observable<AuthenticatedUserProfile | null> => {
       this.startupDiagnostics.reset();
+
       // This stream starts before the constructor's logging subscription. Establish the generation
       // before profile credential requests, including an already restored synchronous Auth snapshot.
       try {
         this.appCheckDiagnostics.setAuthState(firebaseUser ? 'signed-in' : 'signed-out');
       } catch { /* Keep the existing Auth/profile stream independent of telemetry. */ }
+
       if (!firebaseUser) {
         this.usersWithIncompleteProfileReads.clear();
         this.lastPublishedProfileRead = null;
         this.profileReadStateSignal.set({ status: 'signed-out' });
+
         return of(null);
       }
 
@@ -284,7 +292,9 @@ export class AppUserService implements OnDestroy {
         switchMap(forceRefresh => {
           this.beginProfileRead(firebaseUser.uid);
           let diagnosticAttempt: AppCheckOperationAttempt | undefined;
+
           try { diagnosticAttempt = this.appCheckDiagnostics.beginOperation(); } catch { /* Diagnostics must not gate profile reads. */ }
+
           return this.getUserProfileWithAuthRetry(firebaseUser, forceRefresh).pipe(
             tap(() => {
               this.markIncompleteProfileRead(firebaseUser.uid);
@@ -304,6 +314,7 @@ export class AppUserService implements OnDestroy {
                 status: 'error', uid: firebaseUser.uid, code,
                 ...(appCheckFailure ? { appCheckFailure } : {}),
               });
+
               if (appCheckFailure) {
                 this.trackAppCheckProfileOutcome('blocked', diagnosticAttempt, error);
                 // The App Check observer/readiness boundary owns the safe, deduplicated report.
@@ -314,6 +325,7 @@ export class AppUserService implements OnDestroy {
                   code,
                 }, error);
               }
+
               return of(null);
             })
           );
@@ -332,6 +344,7 @@ export class AppUserService implements OnDestroy {
 
       const profileGenerationAlreadyPublished = this.lastPublishedProfileRead?.uid === tokenUser.uid
         && this.lastPublishedProfileRead.generation === profile.readGeneration;
+
       if (profileGenerationAlreadyPublished && this.hasIncompleteProfileReads(tokenUser.uid)) {
         return NEVER;
       }
@@ -344,6 +357,7 @@ export class AppUserService implements OnDestroy {
           if (this.hasIncompleteProfileReads(tokenUser.uid)) {
             this.profilePublicationGeneration += 1;
           }
+
           this.clearIncompleteProfileRead(tokenUser.uid);
           this.profileReadStateSignal.set({
             status: 'ready',
@@ -356,6 +370,7 @@ export class AppUserService implements OnDestroy {
             uid: tokenUser.uid,
             generation: profile.readGeneration,
           };
+
           return {
             user: mergedUser,
             readGeneration: profile.readGeneration,
@@ -366,6 +381,7 @@ export class AppUserService implements OnDestroy {
           if (profile.readGeneration !== this.profileReadGeneration) {
             return NEVER;
           }
+
           const code = this.getErrorCode(error);
           this.markIncompleteProfileRead(tokenUser.uid);
           this.profileReadStateSignal.set({ status: 'error', uid: tokenUser.uid, code });
@@ -373,6 +389,7 @@ export class AppUserService implements OnDestroy {
             uid: tokenUser.uid,
             code,
           }, error);
+
           return of({ user: null, readGeneration: null, publicationGeneration: null });
         })
       );
@@ -387,6 +404,7 @@ export class AppUserService implements OnDestroy {
   public readonly user$ = this.mergedAuthenticatedUser$.pipe(
     switchMap(({ user: mergedUser }) => {
       const expiry = mergedUser?.complimentaryProUntil;
+
       if (!expiry) return of(mergedUser);
 
       // The signed-in profile merge has already loaded these utilities.
@@ -412,6 +430,7 @@ export class AppUserService implements OnDestroy {
     const authCreationDate = firebaseUser.metadata?.creationTime
       ? new Date(firebaseUser.metadata.creationTime)
       : null;
+
     const authLastSignInDate = firebaseUser.metadata?.lastSignInTime
       ? new Date(firebaseUser.metadata.lastSignInTime)
       : authCreationDate;
@@ -447,21 +466,27 @@ export class AppUserService implements OnDestroy {
     identity.displayName ??= firebaseUser.displayName;
     identity.photoURL ??= firebaseUser.photoURL;
     identity.emailVerified ??= firebaseUser.emailVerified;
+
     if (authCreationDate) {
       identity.creationDate = authCreationDate;
     }
+
     if (authLastSignInDate) {
       identity.lastSignInDate = authLastSignInDate;
     }
+
     if (stripeRole) {
       identity.stripeRole = stripeRole;
     }
+
     if (gracePeriodUntil) {
       identity.gracePeriodUntil = gracePeriodUntil;
     }
+
     if (isAdmin) {
       identity.admin = true;
     }
+
     if (typeof impersonatedBy === 'string' && impersonatedBy.length > 0) {
       identity.impersonatedBy = impersonatedBy;
     } else {
@@ -470,20 +495,25 @@ export class AppUserService implements OnDestroy {
 
     // Check for force-refresh (if DB was updated more recently than token issuance)
     const claimsUpdatedAt = identity.claimsUpdatedAt;
+
     if (claimsUpdatedAt) {
       const updatedAtDate = claimsUpdatedAt.toDate();
       const issuedAtSeconds = Number(claims['iat']);
       const issuedAtMilliseconds = Number.isFinite(issuedAtSeconds) ? issuedAtSeconds * 1000 : null;
+
       if (issuedAtMilliseconds !== null && updatedAtDate.getTime() > issuedAtMilliseconds + 2000) {
         this.logger.log(`[AppUserService] Refreshing token for ${firebaseUser.uid}...`);
+
         try {
           await firebaseUser.getIdToken(true);
           const freshToken = await firebaseUser.getIdTokenResult();
           const freshStripeRole = freshToken.claims['stripeRole'] as StripeRole;
           const freshGracePeriodUntil = freshToken.claims['gracePeriodUntil'] as number;
+
           if (freshStripeRole) {
             identity.stripeRole = freshStripeRole;
           }
+
           if (freshGracePeriodUntil) {
             identity.gracePeriodUntil = freshGracePeriodUntil;
           }
@@ -494,6 +524,7 @@ export class AppUserService implements OnDestroy {
     }
 
     if (identity.stripeRole) identity.stripeRole = withoutRetiredBasicRole(identity.stripeRole);
+
     return identity;
   }
 
@@ -504,6 +535,7 @@ export class AppUserService implements OnDestroy {
   ): Observable<AppUserInterface | null> {
     return defer(() => {
       if (readGeneration !== this.profileReadGeneration) return NEVER;
+
       // A promise that never settles does not reach retry/catchError. Bound
       // each attempt, including any token refresh performed while merging.
       return this.observeStartupStage('token-claims', () => from(this.mergeClaims(firebaseUser, dbUser)),
@@ -517,15 +549,18 @@ export class AppUserService implements OnDestroy {
           if (readGeneration !== this.profileReadGeneration) {
             return NEVER;
           }
+
           if (!this.isFirestoreTransientReadError(error) || this.auth.currentUser?.uid !== firebaseUser.uid) {
             return throwError(() => error);
           }
 
           const code = this.getErrorCode(error);
+
           const retryDelayMs = Math.min(
             AppUserService.transientReadRetryDelayMs * Math.pow(2, retryCount - 1),
             AppUserService.transientReadRetryMaxDelayMs
           );
+
           this.markIncompleteProfileRead(firebaseUser.uid);
           this.profileReadStateSignal.set({
             status: 'recovering',
@@ -539,6 +574,7 @@ export class AppUserService implements OnDestroy {
             retryCount,
             retryDelayMs,
           });
+
           return timer(retryDelayMs);
         }
       })
@@ -547,8 +583,10 @@ export class AppUserService implements OnDestroy {
 
   private getUserProfileWithAuthRetry(firebaseUser: FirebaseUserType, forceRefresh = false): Observable<AppUserInterface | null> {
     let refreshCredentials = forceRefresh;
+
     const loadUserProfile = () => defer(() => {
       this.profileVerification.invalidatePendingRead(firebaseUser.uid);
+
       return forkJoin([
         this.observeStartupStage('auth-token', () => from(firebaseUser.getIdToken(refreshCredentials))),
         // App Check owns its 15-second deadline. A surrounding ten-second profile
@@ -561,9 +599,12 @@ export class AppUserService implements OnDestroy {
         switchMap(({ profile, verified }) => {
           if (verified || !this.profileVerification.needsVerification(profile)) {
             this.profileVerification.invalidatePendingRead(firebaseUser.uid);
+
             return of(profile);
           }
+
           this.beginProfileRead(firebaseUser.uid);
+
           return this.observeStartupStage('profile-verification', () => from(this.profileVerification.verifyIfIncomplete(firebaseUser.uid, profile)));
         }),
       );
@@ -580,6 +621,7 @@ export class AppUserService implements OnDestroy {
 
           const code = this.getErrorCode(error);
           const appCheckFailure = appCheckFailureDetails(error);
+
           const retryDelayMs = Math.max(
             Math.min(
               AppUserService.transientReadRetryDelayMs * Math.pow(2, retryCount - 1),
@@ -608,6 +650,7 @@ export class AppUserService implements OnDestroy {
 
           refreshCredentials = this.isFirestoreAuthenticationReadError(error)
             || code?.startsWith('appCheck/') === true;
+
           return timer(retryDelayMs);
         }
       })
@@ -625,7 +668,9 @@ export class AppUserService implements OnDestroy {
     return defer(() => {
       const attempt = this.startupDiagnostics.begin(stage);
       let result$ = defer(operation);
+
       if (deadlineMs > 0) result$ = result$.pipe(timeout({ first: deadlineMs, with: () => throwError(deadlineError) }));
+
       return result$.pipe(
         tap({ next: () => this.startupDiagnostics.complete(attempt), error: error => this.startupDiagnostics.failed(attempt, error) }),
         finalize(() => this.startupDiagnostics.cancel(attempt)),
@@ -637,6 +682,7 @@ export class AppUserService implements OnDestroy {
     return defer(() => {
       const attempt = this.startupDiagnostics.begin('profile-listener');
       let fallbackStarted = false;
+
       const watch$ = this.getUserByID(firebaseUser.uid, {
         requireCompleteProfile: true, waitForServer: true,
         onDocumentReady: kind => this.startupDiagnostics.documentReady(attempt, kind),
@@ -654,15 +700,18 @@ export class AppUserService implements OnDestroy {
         finalize(() => this.startupDiagnostics.cancel(attempt)),
         shareReplay({ bufferSize: 1, refCount: true }),
       );
+
       const fallback$ = timer(AppUserService.profileReadServerTimeoutMs).pipe(
         takeUntil(watch$),
         switchMap(() => {
           const error = this.createProfileReadTimeoutError();
           this.startupDiagnostics.failed(attempt, error);
+
           // If all documents arrived, the settings merge is stalled. Re-reading
           // Firestore cannot repair a stalled dynamic import.
           if (this.startupDiagnostics.snapshot().pendingProfileDocuments.length === 0) return throwError(() => error);
           fallbackStarted = true;
+
           return this.observeStartupStage('profile-verification', () => from(this.profileVerification.verifyIfIncomplete(firebaseUser.uid, null))).pipe(
             catchError(failure => this.getErrorCode(failure) === 'deadline-exceeded'
               ? throwError(() => Object.assign(new Error('Both account profile readers timed out. Please retry.'), { code: 'account/profile-read-timeout' }))
@@ -674,6 +723,7 @@ export class AppUserService implements OnDestroy {
         // of the fallback; later server updates continue through the same stream.
         takeUntil(watch$),
       );
+
       return merge(
         watch$.pipe(map(profile => ({ profile, verified: false }))),
         fallback$.pipe(map(profile => ({ profile, verified: true }))),
@@ -683,11 +733,13 @@ export class AppUserService implements OnDestroy {
 
   private isFirestorePermissionDenied(error: unknown): boolean {
     const code = (error as { code?: string } | null)?.code;
+
     return code === 'permission-denied' || code === 'firestore/permission-denied';
   }
 
   private isFirestoreAuthenticationReadError(error: unknown): boolean {
     const code = this.getErrorCode(error);
+
     return this.isFirestorePermissionDenied(error)
       || code === 'unauthenticated'
       || code === 'firestore/unauthenticated';
@@ -695,7 +747,9 @@ export class AppUserService implements OnDestroy {
 
   private isRecoverableProfileReadError(error: unknown): boolean {
     const appCheckFailure = appCheckFailureDetails(error);
+
     if (appCheckFailure) return appCheckFailure.retryable;
+
     return this.isFirestoreAuthenticationReadError(error)
       || this.isFirestoreTransientReadError(error);
   }
@@ -709,6 +763,7 @@ export class AppUserService implements OnDestroy {
   private trackAppCheckProfileOutcome(outcome: 'blocked' | 'succeeded', attempt: AppCheckOperationAttempt | undefined, error?: unknown): void {
     try {
       if (!attempt) return;
+
       if (outcome === 'blocked') this.appCheckDiagnostics.reportOperationBlocked(error, 'profile-load', attempt);
       else this.appCheckDiagnostics.reportOperationSucceeded('profile-load', attempt);
     } catch { /* Diagnostics cannot change profile recovery or the original error. */ }
@@ -718,12 +773,15 @@ export class AppUserService implements OnDestroy {
     if (this.profileRecoveryPromise) {
       return this.profileRecoveryPromise;
     }
+
     const firebaseUser = this.auth.currentUser;
+
     if (!firebaseUser) {
       return Promise.resolve(false);
     }
 
     this.beginProfileRead(firebaseUser.uid);
+
     const recovery = firstValueFrom(combineLatest([
       authState(this.auth),
       this.profileReadState$,
@@ -732,6 +790,7 @@ export class AppUserService implements OnDestroy {
         if (!currentUser || currentUser.uid !== firebaseUser.uid) {
           return true;
         }
+
         // toObservable can still replay the previous signal value this turn.
         return state === this.profileReadStateSignal()
           && 'uid' in state && state.uid === firebaseUser.uid
@@ -744,8 +803,10 @@ export class AppUserService implements OnDestroy {
         this.profileRecoveryPromise = null;
       }
     });
+
     this.profileRecoveryPromise = recovery;
     this.profileReload$.next(true);
+
     return recovery;
   }
 
@@ -757,11 +818,13 @@ export class AppUserService implements OnDestroy {
 
   private getErrorCode(error: unknown): string | null {
     const code = (error as { code?: unknown } | null)?.code;
+
     return typeof code === 'string' ? code : null;
   }
 
   private isFirestoreTransientReadError(error: unknown): boolean {
     const code = (error as { code?: string } | null)?.code;
+
     return code === 'unavailable'
       || code === 'firestore/unavailable'
       || code === 'deadline-exceeded'
@@ -780,6 +843,7 @@ export class AppUserService implements OnDestroy {
     if (!userID) {
       return;
     }
+
     this.usersWithIncompleteProfileReads.add(userID);
   }
 
@@ -787,6 +851,7 @@ export class AppUserService implements OnDestroy {
     if (!userID) {
       return;
     }
+
     this.usersWithIncompleteProfileReads.delete(userID);
   }
 
@@ -794,6 +859,7 @@ export class AppUserService implements OnDestroy {
     if (!userID) {
       return false;
     }
+
     return this.usersWithIncompleteProfileReads.has(userID);
   }
 
@@ -815,11 +881,13 @@ export class AppUserService implements OnDestroy {
 
   private async logPermissionDeniedReadDiagnostics(userID: string, path: string, sourceError: unknown): Promise<void> {
     const currentUser = this.auth.currentUser;
+
     if (!currentUser) {
       this.logger.error('[AppUserService] Permission-denied diagnostics: no current auth user', {
         userID,
         path,
       }, sourceError);
+
       return;
     }
 
@@ -867,11 +935,13 @@ export class AppUserService implements OnDestroy {
       return await write();
     } catch (error) {
       const currentUser = this.auth.currentUser;
+
       if (!this.isFirestorePermissionDenied(error) || currentUser?.uid !== userID) {
         throw error;
       }
 
       await currentUser.getIdToken(true);
+
       return write();
     }
   }
@@ -881,6 +951,7 @@ export class AppUserService implements OnDestroy {
     legalUpdates: Partial<Record<typeof AppUserService.legalFields[number], boolean>>
   ): Promise<void> {
     const legalDoc = doc(this.firestore, getUserLegalAgreementsPath(userID));
+
     return this.retryCurrentUserFirestoreWriteAfterPermissionDenied(
       userID,
       () => setDoc(legalDoc, legalUpdates, { merge: true })
@@ -899,9 +970,12 @@ export class AppUserService implements OnDestroy {
 
   public readonly gracePeriodUntil = computed(() => {
     const user = this.user();
+
     if (!user) return null;
     const gracePeriodUntil = user.gracePeriodUntil;
+
     if (!gracePeriodUntil) return null;
+
     // Handle Firestore Timestamp
     if (
       typeof gracePeriodUntil === 'object'
@@ -910,6 +984,7 @@ export class AppUserService implements OnDestroy {
     ) {
       return gracePeriodUntil.toDate();
     }
+
     // Handle seconds/nanoseconds object
     if (
       typeof gracePeriodUntil === 'object'
@@ -918,24 +993,29 @@ export class AppUserService implements OnDestroy {
     ) {
       return new Date(gracePeriodUntil.seconds * 1000);
     }
+
     // Handle Date or number
     if (gracePeriodUntil instanceof Date) {
       return gracePeriodUntil;
     }
+
     if (typeof gracePeriodUntil === 'number') {
       return new Date(gracePeriodUntil);
     }
+
     return null;
   });
 
   public async getSubscriptionRole(): Promise<StripeRole | null> {
     const user = await this.getCurrentUserForAccessCheck();
+
     return user?.stripeRole || null;
   }
 
   public async isPro(): Promise<boolean> {
     const user = await this.getCurrentUserForAccessCheck();
     const isAdmin = user?.admin === true;
+
     return AppUserAccess.hasProAccess(user, isAdmin);
   }
 
@@ -946,6 +1026,7 @@ export class AppUserService implements OnDestroy {
   public async hasPaidAccess(): Promise<boolean> {
     const user = await this.getCurrentUserForAccessCheck();
     const isAdmin = user?.admin === true;
+
     return AppUserAccess.hasPaidAccessUser(user, isAdmin);
   }
 
@@ -963,6 +1044,7 @@ export class AppUserService implements OnDestroy {
 
           const profileStateMatchesUser = 'uid' in currentProfileReadState
             && currentProfileReadState.uid === currentFirebaseUser.uid;
+
           if (profileStateMatchesUser && isActionableProfileReadState(currentProfileReadState)) {
             return true;
           }
@@ -981,6 +1063,7 @@ export class AppUserService implements OnDestroy {
       && 'uid' in profileReadState
       && profileReadState.uid === firebaseUser.uid
       && isActionableProfileReadState(profileReadState);
+
     if (!firebaseUser || hasActionableProfileFailure || appUser?.uid !== firebaseUser.uid) {
       return null;
     }
@@ -1003,6 +1086,7 @@ export class AppUserService implements OnDestroy {
         void user.getIdTokenResult()
           .then((token) => {
             const role = token.claims['stripeRole'] as string;
+
             if (role) {
               this.logger.setTag("subscription_role", role);
             }
@@ -1024,6 +1108,7 @@ export class AppUserService implements OnDestroy {
     const systemDoc = doc(this.firestore, `users/${userID}/system/status`) as any;
     const settingsDoc = doc(this.firestore, `users/${userID}/config/settings`) as any;
     const snapshotOptions = options.waitForServer ? { waitForServer: true } : undefined;
+
     const documentReady = (kind: ProfileDocumentKind) => <T>(source: Observable<T>): Observable<T> => source.pipe(tap(() => {
       try { options.onDocumentReady?.(kind); } catch { /* Diagnostics never gate a document read. */ }
     }));
@@ -1041,6 +1126,7 @@ export class AppUserService implements OnDestroy {
           }
 
           this.logUserSubDocumentReadError('legal', userID, legalAgreementsPath, err);
+
           return of({});
         })
       ),
@@ -1052,6 +1138,7 @@ export class AppUserService implements OnDestroy {
           }
 
           this.logUserSubDocumentReadError('system', userID, `users/${userID}/system/status`, err);
+
           return of({});
         })
       ),
@@ -1063,6 +1150,7 @@ export class AppUserService implements OnDestroy {
           }
 
           this.logUserSubDocumentReadError('settings', userID, `users/${userID}/config/settings`, err);
+
           return of({});
         })
       )
@@ -1075,17 +1163,22 @@ export class AppUserService implements OnDestroy {
     if (this.hasIncompleteProfileReads(user?.uid)) {
       throw new Error('Cannot create or update user while the authoritative profile read is incomplete.');
     }
+
     if (!user.acceptedPrivacyPolicy || !user.acceptedDataPolicy) {
       throw new Error('User has not accepted privacy or data policy');
     }
+
     if (options.completeOnboarding && user.acceptedTos !== true) {
       throw new Error('User has not accepted terms of service');
     }
+
     // We must split writes for creation: 
     // 1. Write legal first (critical)
     await this.acceptPolicies(user);
+
     // 2. Write rest of user
     if (options.completeOnboarding) return this.updateUser(user, options);
+
     return this.updateUser(user);
   }
 
@@ -1093,6 +1186,7 @@ export class AppUserService implements OnDestroy {
     if (this.hasIncompleteProfileReads(policies?.uid)) {
       throw new Error('Cannot update legal consent while the authoritative profile read is incomplete.');
     }
+
     const dataToWrite: Partial<Record<typeof AppUserService.legalFields[number], boolean>> = {};
     let hasChanges = false;
 
@@ -1105,6 +1199,7 @@ export class AppUserService implements OnDestroy {
 
     AppUserService.optionalLegalConsentFields.forEach(field => {
       const value = policies[field];
+
       if (typeof value === 'boolean') {
         dataToWrite[field] = value;
         hasChanges = true;
@@ -1165,10 +1260,13 @@ export class AppUserService implements OnDestroy {
       const connectedOpenIds = tokens
         .map(token => {
           const account = token as { providerUserId?: unknown; openId?: unknown } | null;
+
           return `${account?.providerUserId || account?.openId || ''}`.trim();
         })
         .filter(Boolean);
+
       const pinnedOpenId = `${serviceMeta?.providerUserId || ''}`.trim();
+
       return pinnedOpenId
         ? connectedOpenIds.includes(pinnedOpenId)
         : connectedOpenIds.length > 0;
@@ -1179,6 +1277,7 @@ export class AppUserService implements OnDestroy {
 
   public watchActivityServiceConnectionState(user: User | null | undefined): Observable<ActivityServiceConnectionState> {
     const uid = `${user?.uid || ''}`.trim();
+
     if (!uid || !user) {
       return of(this.createEmptyActivityServiceConnectionState());
     }
@@ -1198,6 +1297,7 @@ export class AppUserService implements OnDestroy {
             userID: uid,
             serviceName,
           }, error);
+
           return of(false);
         })
       )
@@ -1217,6 +1317,7 @@ export class AppUserService implements OnDestroy {
     routeSettings: Partial<Record<ActivitySyncRouteId, boolean>>,
   ): Promise<void> {
     const uid = `${user?.uid || ''}`.trim();
+
     if (!uid) {
       throw new Error('Cannot update activity sync route settings without a user.');
     }
@@ -1228,6 +1329,7 @@ export class AppUserService implements OnDestroy {
     const activitySyncRoutes = Object.entries(routeSettings)
       .reduce<Partial<Record<ActivitySyncRouteId, { enabled: boolean }>>>((updates, [routeID, enabled]) => {
         updates[routeID as ActivitySyncRouteId] = { enabled: enabled === true };
+
         return updates;
       }, {});
 
@@ -1251,6 +1353,7 @@ export class AppUserService implements OnDestroy {
     routeSettings: Partial<Record<RouteDeliverySyncRouteId, boolean>>,
   ): Promise<void> {
     const uid = `${user?.uid || ''}`.trim();
+
     if (!uid) {
       throw new Error('Cannot update route delivery sync route settings without a user.');
     }
@@ -1262,6 +1365,7 @@ export class AppUserService implements OnDestroy {
     const routeDeliverySyncRoutes = Object.entries(routeSettings)
       .reduce<Partial<Record<RouteDeliverySyncRouteId, { enabled: boolean }>>>((updates, [routeID, enabled]) => {
         updates[routeID as RouteDeliverySyncRouteId] = { enabled: enabled === true };
+
         return updates;
       }, {});
 
@@ -1287,6 +1391,7 @@ export class AppUserService implements OnDestroy {
   ): Observable<AppUserServiceMetaInterface | undefined> {
     const metaDoc = doc(this.firestore, 'users', user.uid, 'meta', serviceName);
     const metadata = options?.waitForServer ? docData(metaDoc, { waitForServer: true }) : docData(metaDoc);
+
     return metadata.pipe(map((d) => {
       return d as AppUserServiceMetaInterface | undefined;
     }));
@@ -1294,6 +1399,7 @@ export class AppUserService implements OnDestroy {
 
   public watchSuuntoRouteCatchUpPromptContext(user: User | null | undefined): Observable<SuuntoRouteCatchUpPromptContext> {
     const uid = `${user?.uid || ''}`.trim();
+
     if (!uid || !user) {
       return of({
         connectionView: buildSuuntoServiceConnectionViewModel({
@@ -1313,6 +1419,7 @@ export class AppUserService implements OnDestroy {
           this.logger.warn('[AppUserService] Failed to read Suunto tokens for route catch-up prompt context', {
             userID: uid,
           }, error);
+
           return of([]);
         }),
       ),
@@ -1321,6 +1428,7 @@ export class AppUserService implements OnDestroy {
           this.logger.warn('[AppUserService] Failed to read Suunto service meta for route catch-up prompt context', {
             userID: uid,
           }, error);
+
           return of(undefined);
         }),
       ),
@@ -1328,6 +1436,7 @@ export class AppUserService implements OnDestroy {
       map(([tokens, serviceMeta]) => {
         const normalizedServiceMeta = serviceMeta || null;
         const connectedProviderUserIds = getSuuntoConnectedProviderUserIds(tokens);
+
         const connectionView = buildSuuntoServiceConnectionViewModel({
           hasToken: connectedProviderUserIds.length > 0,
           serviceMeta: normalizedServiceMeta,
@@ -1359,6 +1468,7 @@ export class AppUserService implements OnDestroy {
 
   public watchGarminRouteSendContext(user: User | null | undefined): Observable<GarminRouteSendContext> {
     const uid = `${user?.uid || ''}`.trim();
+
     if (!uid || !user) {
       return of({
         connected: false,
@@ -1377,6 +1487,7 @@ export class AppUserService implements OnDestroy {
           this.logger.warn('[AppUserService] Failed to read Garmin tokens for route send context', {
             userID: uid,
           }, error);
+
           return of([]);
         }),
       ),
@@ -1385,18 +1496,23 @@ export class AppUserService implements OnDestroy {
           this.logger.warn('[AppUserService] Failed to read Garmin service meta for route send context', {
             userID: uid,
           }, error);
+
           return of(undefined);
         }),
       ),
     ]).pipe(
       map(([tokens, serviceMeta]) => {
         const normalizedServiceMeta = serviceMeta || null;
+
         const serviceTokens = !isDisconnectPendingServiceConnection(normalizedServiceMeta) && Array.isArray(tokens)
           ? tokens
           : [];
+
         const preferredToken = selectPreferredGarminTokenLike(serviceTokens, GARMIN_ROUTE_SEND_REQUIRED_PERMISSIONS);
+
         const providerStates = getConnectedGarminProviderUserIds(serviceTokens).map(providerUserId => {
           const providerTokens = serviceTokens.filter(token => getGarminProviderUserIdFromTokenLike(token) === providerUserId);
+
           const preferredProviderToken = selectPreferredGarminTokenLike(
             providerTokens,
             GARMIN_ROUTE_SEND_REQUIRED_PERMISSIONS,
@@ -1414,8 +1530,10 @@ export class AppUserService implements OnDestroy {
         const missingPermissions = preferredToken
           ? getMissingGarminPermissionsForTokenLike(preferredToken, GARMIN_ROUTE_SEND_REQUIRED_PERMISSIONS)
           : [];
+
         const connected = hasConnectedGarminToken(serviceTokens);
         const reconnectRequired = isReconnectRequiredServiceConnection(normalizedServiceMeta);
+
         const permissionPromptSource = buildGarminRoutePermissionPromptSource({
           connected,
           reconnectRequired,
@@ -1472,7 +1590,9 @@ export class AppUserService implements OnDestroy {
       if (!supportsHistoryNotification(serviceName) || !isHistoryNotificationTarget(notification)) throw new Error('Unsupported import notification.');
       payload.notification = notification;
     }
+
     const result = await this.functionsService.call(functionName, payload, { canExecute });
+
     return result.data;
   }
 
@@ -1483,6 +1603,7 @@ export class AppUserService implements OnDestroy {
   ): Promise<COROSBindingStateResult> {
     const normalizedUserID = `${userID || ''}`.trim();
     const normalizedProviderUserId = `${providerUserId || ''}`.trim();
+
     if (!normalizedUserID || !normalizedProviderUserId || this.auth.currentUser?.uid !== normalizedUserID) {
       return Promise.reject(new Error('Cannot check COROS binding state for an inactive account.'));
     }
@@ -1494,7 +1615,9 @@ export class AppUserService implements OnDestroy {
       normalizedProviderUserId,
       connectionStateGeneration || null,
     ]);
+
     const existingRequest = this.corosBindingStateRequests.get(requestKey);
+
     if (existingRequest) return existingRequest;
 
     const request = this.functionsService
@@ -1505,13 +1628,16 @@ export class AppUserService implements OnDestroy {
           this.corosBindingStateRequests.delete(requestKey);
         }
       });
+
     this.corosBindingStateRequests.set(requestKey, request);
+
     return request;
   }
 
   async backfillSuuntoSleepForCurrentUser(expectedUserID?: string): Promise<SleepBackfillQueueResponse> {
     const canExecute = this.captureHistoryImportAccount(expectedUserID);
     const result = await this.functionsService.call<undefined, SleepBackfillQueueResponse>('backfillSuuntoAppSleep', undefined, { canExecute });
+
     return result.data;
   }
 
@@ -1519,12 +1645,14 @@ export class AppUserService implements OnDestroy {
     const result = await this.functionsService.call<undefined, SuuntoHealthSyncAvailabilityResponse>(
       'getSuuntoHealthSyncAvailability',
     );
+
     return result.data.available === true;
   }
 
   async backfillCorosSleepForCurrentUser(expectedUserID?: string): Promise<SleepBackfillQueueResponse> {
     const canExecute = this.captureHistoryImportAccount(expectedUserID);
     const result = await this.functionsService.call<undefined, SleepBackfillQueueResponse>('backfillCorosAPISleep', undefined, { canExecute });
+
     return result.data;
   }
 
@@ -1532,17 +1660,20 @@ export class AppUserService implements OnDestroy {
     const result = await this.functionsService.call<undefined, GarminHealthSyncAvailabilityResponse>(
       'getGarminHealthSyncAvailability',
     );
+
     return result.data.available === true;
   }
 
   async addSuuntoRoutesToQueueForCurrentUser(): Promise<RouteSyncCatchUpSummary> {
     const result = await this.functionsService.call<undefined, RouteSyncCatchUpSummary>('addSuuntoAppRoutesToQueue');
+
     return result.data;
   }
 
   async backfillGarminHealthForCurrentUser(expectedUserID?: string): Promise<SleepBackfillQueueResponse> {
     const canExecute = this.captureHistoryImportAccount(expectedUserID);
     const result = await this.functionsService.call<undefined, SleepBackfillQueueResponse>('backfillGarminAPIHealth', undefined, { canExecute });
+
     return result.data;
   }
 
@@ -1565,6 +1696,7 @@ export class AppUserService implements OnDestroy {
       startDate: normalizedStartDate.toISOString(),
       endDate: normalizedEndDate.toISOString(),
     });
+
     return result.data as ActivitySyncBackfillSummary;
   }
 
@@ -1572,6 +1704,7 @@ export class AppUserService implements OnDestroy {
     const result = await this.functionsService.call<HistoricalSendRequest, HistoricalSendResponse>(
       'backfillActivitySyncRoute', request,
     );
+
     return result.data;
   }
 
@@ -1583,6 +1716,7 @@ export class AppUserService implements OnDestroy {
       sourceServiceName,
       destinationServiceName,
     });
+
     return result.data as RouteDeliverySyncBackfillSummary;
   }
 
@@ -1590,10 +1724,13 @@ export class AppUserService implements OnDestroy {
     if (value === null || value === undefined) {
       throw new Error(`Invalid ${fieldName}`);
     }
+
     const date = value instanceof Date ? value : new Date(value);
+
     if (!Number.isFinite(date.getTime())) {
       throw new Error(`Invalid ${fieldName}`);
     }
+
     return date;
   }
 
@@ -1602,6 +1739,7 @@ export class AppUserService implements OnDestroy {
     const year = date.getFullYear();
     const month = `${date.getMonth() + 1}`.padStart(2, '0');
     const day = `${date.getDate()}`.padStart(2, '0');
+
     return `${year}-${month}-${day}`;
   }
 
@@ -1630,6 +1768,7 @@ export class AppUserService implements OnDestroy {
     }
 
     const result = await this.callServiceDisconnectWithRefreshRetry(functionName, canExecute);
+
     return result.data;
   }
 
@@ -1639,10 +1778,12 @@ export class AppUserService implements OnDestroy {
 
     while (true) {
       if (!canExecute()) throw new Error('Operation cancelled because its account or view changed.');
+
       try {
         return await this.functionsService.call(functionName, undefined, { canExecute });
       } catch (error) {
         const details = getTokenRefreshDisconnectRetryDetails(error);
+
         if (!details) throw error;
 
         const nowMs = Date.now();
@@ -1650,11 +1791,14 @@ export class AppUserService implements OnDestroy {
           details.retryDeadlineAt + SERVICE_DISCONNECT_RETRY_GRACE_MS,
           nowMs + SERVICE_DISCONNECT_MAX_CLIENT_RETRY_WINDOW_MS,
         );
+
         const exponentialDelayMs = Math.min(
           SERVICE_DISCONNECT_INITIAL_RETRY_DELAY_MS * (2 ** retryAttempt),
           SERVICE_DISCONNECT_MAX_RETRY_DELAY_MS,
         );
+
         const delayMs = Math.max(0, details.retryAt - nowMs, exponentialDelayMs);
+
         if (nowMs + delayMs > retryDeadlineAt) throw error;
 
         await new Promise<void>(resolve => setTimeout(resolve, delayMs));
@@ -1666,6 +1810,7 @@ export class AppUserService implements OnDestroy {
   private captureServiceConnectionAccount(isCurrentView?: () => boolean): () => boolean {
     const firebaseUser = this.auth.currentUser;
     const uid = firebaseUser?.uid;
+
     return () => !!uid && this.auth.currentUser === firebaseUser && this.auth.currentUser.uid === uid
       && (!isCurrentView || isCurrentView());
   }
@@ -1677,12 +1822,15 @@ export class AppUserService implements OnDestroy {
 
   async retryConnectionHistoryImport(runId: string, isCurrentView?: () => boolean): Promise<void> {
     const canExecute = this.captureServiceConnectionAccount(isCurrentView);
+
     const result = await this.functionsService.call<{ runId: string }, { accepted: boolean }>('retryConnectionHistoryImport', { runId }, { canExecute })
       .catch(error => {
         if (!canExecute()) throw new Error('Operation cancelled because its account or view changed.');
         throw error;
       });
+
     if (!canExecute()) throw new Error('Operation cancelled because its account or view changed.');
+
     if (!result.data.accepted) throw new Error('History retry was not accepted.');
   }
 
@@ -1735,6 +1883,7 @@ export class AppUserService implements OnDestroy {
       ...(isAndroidBeta ? { androidReturn: true } : {}),
       ...(serviceName === ServiceNames.SuuntoApp ? { importRouteHistory: importRecentHistory } : {}),
     }, { canExecute });
+
     return result.data;
   }
 
@@ -1751,41 +1900,50 @@ export class AppUserService implements OnDestroy {
     if (!callback) throw new Error('This provider does not support Android sign-in.');
 
     const canExecute = this.captureServiceConnectionAccount();
+
     const result = await this.functionsService.call<{ handoffId: string }, ServiceOAuthCompletionResult>(
       callback, { handoffId }, { canExecute },
     );
+
     if (!canExecute()) throw new Error('The active account changed during connection.');
+
     return result.data;
   }
 
   public async requestAndSetCurrentUserGarminAPIAccessToken(state: string, code: string): Promise<ServiceOAuthCompletionResult> {
     const currentDomain = this.windowService.currentDomain;
     const redirectUri = encodeURI(`${currentDomain}/services?serviceName=${ServiceNames.GarminAPI}&connect=1`);
+
     const result = await this.functionsService.call<{ state: string; code: string; redirectUri: string }, ServiceOAuthCompletionResult>('requestAndSetGarminAPIAccessToken', {
       state,
       code,
       redirectUri,
     });
+
     return result.data;
   }
 
   public async requestAndSetCurrentUserSuuntoAppAccessToken(state: string, code: string): Promise<ServiceOAuthCompletionResult> {
     const currentDomain = this.windowService.currentDomain;
     const redirectUri = encodeURI(`${currentDomain}/services?serviceName=${ServiceNames.SuuntoApp}&connect=1`);
+
     const result = await this.functionsService.call<{ state: string; code: string; redirectUri: string }, ServiceOAuthCompletionResult>(
       'requestAndSetSuuntoAPIAccessToken',
       { state, code, redirectUri }
     );
+
     return result.data;
   }
 
   public async requestAndSetCurrentUserCOROSAPIAccessToken(state: string, code: string): Promise<ServiceOAuthCompletionResult> {
     const currentDomain = this.windowService.currentDomain;
     const redirectUri = encodeURI(`${currentDomain}/services?serviceName=${ServiceNames.COROSAPI}&connect=1`);
+
     const result = await this.functionsService.call<{ state: string; code: string; redirectUri: string }, ServiceOAuthCompletionResult>(
       'requestAndSetCOROSAPIAccessToken',
       { state, code, redirectUri }
     );
+
     return result.data;
   }
 
@@ -1805,10 +1963,12 @@ export class AppUserService implements OnDestroy {
   public async requestAndSetCurrentUserWahooAPIAccessToken(state: string, code: string): Promise<ServiceOAuthCompletionResult> {
     const currentDomain = this.windowService.currentDomain;
     const redirectUri = encodeURI(`${currentDomain}/services?serviceName=${ServiceNames.WahooAPI}&connect=1`);
+
     const result = await this.functionsService.call<{ state: string; code: string; redirectUri: string }, ServiceOAuthCompletionResult>(
       'requestAndSetWahooAPIAccessToken',
       { state, code, redirectUri },
     );
+
     return result.data;
   }
 
@@ -1824,27 +1984,34 @@ export class AppUserService implements OnDestroy {
     // must not replay a stale planning profile or server-owned metric setting.
     const { trainingSettings: _trainingSettings, workoutPower: _workoutPower, ...clientWritableSettings } = settings as Record<string, unknown>;
     const appSettings = clientWritableSettings['appSettings'];
+
     if (appSettings && typeof appSettings === 'object' && !Array.isArray(appSettings)) {
       // Only the invitation/device services own this choice. A profile captured before a
       // dismissal on another tab must never replay its old snooze or clear the preference.
       const generalAppSettings = { ...appSettings } as Record<string, unknown>;
       delete generalAppSettings['notificationInvitation'];
+
       if (Object.keys(generalAppSettings).length) clientWritableSettings['appSettings'] = generalAppSettings;
       else delete clientWritableSettings['appSettings']; // Firestore merges an empty map by replacing it.
     }
+
     return clientWritableSettings;
   }
 
   private writeClientSettings(uid: string, settings: Record<string, unknown>): Promise<void> {
     const reference = doc(this.firestore, `users/${uid}/config/settings`);
     const appSettings = settings['appSettings'] as AppUserInterface['settings']['appSettings'];
+
     if (!appSettings?.dashboardChartLibrarySeen) return setDoc(reference, settings, { merge: true });
+
     // An older tab can save an entire profile after another device has browsed a release.
     // Only the acknowledgement requires a transaction; other settings keep their existing merge behavior.
     return runTransaction(this.firestore, async transaction => {
       const snapshot = await transaction.get(reference);
+
       const seen = mergeDashboardChartLibrarySeen(snapshot.data()?.['appSettings']?.dashboardChartLibrarySeen,
         appSettings.dashboardChartLibrarySeen);
+
       transaction.set(reference, { ...settings, appSettings: { ...appSettings, dashboardChartLibrarySeen: seen } }, { merge: true });
     });
   }
@@ -1852,23 +2019,28 @@ export class AppUserService implements OnDestroy {
   public async updateUserProperties(user: AppUserInterface, propertiesToUpdate: any) {
     const promises = [];
     const hasIncompleteProfileReads = this.hasIncompleteProfileReads(user?.uid);
+
     if (propertiesToUpdate.settings && hasIncompleteProfileReads) {
       this.logger.warn('[AppUserService] Refusing settings write because profile reads are incomplete.', {
         uid: user?.uid ?? null,
       });
       throw new Error('Cannot update user settings until user profile finishes loading.');
     }
+
     const hasWritableLegalUpdates = AppUserService.optionalLegalConsentFields.some((field) =>
       typeof propertiesToUpdate?.[field] === 'boolean'
     );
+
     if (hasWritableLegalUpdates && hasIncompleteProfileReads) {
       this.logger.warn('[AppUserService] Refusing legal write because profile reads are incomplete.', {
         uid: user?.uid ?? null,
       });
       throw new Error('Cannot update legal consent until user profile finishes loading.');
     }
+
     if (propertiesToUpdate.settings) {
       const clientWritableSettings = this.getClientWritableSettings(propertiesToUpdate.settings);
+
       if (Object.keys(clientWritableSettings).length > 0) {
         promises.push(this.writeClientSettings(user.uid, clientWritableSettings)
           .catch(err => {
@@ -1877,6 +2049,7 @@ export class AppUserService implements OnDestroy {
           })
         );
       }
+
       delete propertiesToUpdate.settings;
     }
 
@@ -1890,6 +2063,7 @@ export class AppUserService implements OnDestroy {
         // Only allow specific legal fields to be updated via this method
         if (allowedLegalUpdates.includes(field)) {
           const value = propertiesToUpdate[field];
+
           if (typeof value === 'boolean') {
             legalUpdates[field as typeof AppUserService.optionalLegalConsentFields[number]] = value;
           } else {
@@ -1898,6 +2072,7 @@ export class AppUserService implements OnDestroy {
         } else {
           this.logger.warn(`[AppUserService] Stripping restricted legal field '${field}' from update payload.`);
         }
+
         delete propertiesToUpdate[field];
       }
     });
@@ -1937,9 +2112,11 @@ export class AppUserService implements OnDestroy {
         .catch(async err => {
           const code = (err as { code?: string })?.code;
           const isMissingDoc = code === 'not-found' || code === 'firestore/not-found';
+
           if (isMissingDoc) {
             this.logger.warn('[AppUserService] Main user doc missing; falling back to upsert merge.');
             await setDoc(userDocRef, propertiesToUpdate, { merge: true });
+
             return;
           }
 
@@ -1959,6 +2136,7 @@ export class AppUserService implements OnDestroy {
 
   public async updateUser(user: AppUserInterface, options: { completeOnboarding?: boolean } = {}) {
     const data = typeof user.toJSON === 'function' ? user.toJSON() : { ...user };
+
     // Sports Lib serialization omits this app-owned field. Include it in the
     // profile upsert only after the onboarding flow has persisted legal consent.
     if (options.completeOnboarding) data['onboardingCompleted'] = true;
@@ -1993,6 +2171,7 @@ export class AppUserService implements OnDestroy {
       } catch (error) {
         const code = (error as { code?: string })?.code;
         const isPermissionDenied = code === 'permission-denied' || code === 'firestore/permission-denied';
+
         if (!isPermissionDenied || !('creationDate' in data)) {
           throw error;
         }
@@ -2009,6 +2188,7 @@ export class AppUserService implements OnDestroy {
     // 2. Write Settings to Subcollection
     if (user.settings) {
       const clientWritableSettings = this.getClientWritableSettings(user.settings);
+
       if (Object.keys(clientWritableSettings).length > 0) {
         promises.push(this.writeClientSettings(user.uid, clientWritableSettings));
       }
@@ -2059,6 +2239,7 @@ export class AppUserService implements OnDestroy {
 
   public async isAdmin(): Promise<boolean> {
     const user = await this.getCurrentUserForAccessCheck();
+
     return user?.admin === true;
   }
 

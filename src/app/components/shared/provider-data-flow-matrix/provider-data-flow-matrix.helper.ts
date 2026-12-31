@@ -127,7 +127,9 @@ export function buildProviderDataFlowSummary(
       routes: [],
     })),
   }));
+
   const matrixCellByRoute = new Map<string, ProviderDataFlowMatrixCell>();
+
   for (const row of matrixRows) {
     for (const cell of row.cells) {
       matrixCellByRoute.set(cell.id, cell);
@@ -142,6 +144,7 @@ export function buildProviderDataFlowSummary(
     enabled: boolean,
   ): void => {
     const cell = matrixCellByRoute.get(`${sourceServiceName}-to-${destinationServiceName}`);
+
     if (!cell) {
       return;
     }
@@ -198,6 +201,7 @@ export function buildProviderDataFlowSummary(
     if (!isActivitySyncRouteUIDAllowlisted(route.id, options.uid)) {
       continue;
     }
+
     addRoute(
       route.id,
       'activity',
@@ -211,6 +215,7 @@ export function buildProviderDataFlowSummary(
     if (!isRouteDeliverySyncRouteUIDAllowlisted(route.id, options.uid)) {
       continue;
     }
+
     addRoute(
       route.id,
       'route',

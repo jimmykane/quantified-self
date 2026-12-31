@@ -6,19 +6,26 @@ import { parseWorkoutPowerSettingsV1, parseWorkoutPowerProfileV1, sharedWorkoutF
 import { dayWorkoutPowerReferenceUsed, withWorkoutPowerContext } from './day-workout-target-context';
 import { validateDayWorkoutSuggestion } from './day-workout-validation';
 import type { DayWorkoutContext } from './day-workout-context';
+
 const profile = { sport: ActivityTypes.Running, provider: 'suunto' as const, source: 'Watch running power',
   reference: { kind: 'critical-power' as const, watts: 250 }, referenceDate: '2026-11-01', zoneUpperBoundsWatts: [150, 200, 250, 300] };
+
 const controls = defaultDayWorkoutControls('2026-11-04', 'Europe/Athens');
 const now = new Date('2026-11-04T10:00Z');
+
 const legacy = { kind: 'power', mode: 'relative', minimumPercent: 80, maximumPercent: 90,
   reference: { kind: 'functional-threshold-power', watts: 320 } } as const;
+
 const base = (): DayWorkoutContext => ({ evidence: { references: [legacy] }, references: [legacy],
   usedContext: [], missingContext: [], previousStrength: [] });
+
 function database(value: unknown = { version: 1, revision: 2, profiles: [profile] }) {
   const get = vi.fn().mockResolvedValue({ get: (key: string) => key === 'workoutPower' ? value : undefined });
   const doc = vi.fn(() => ({ get }));
+
   return { db: { doc } as unknown as FirebaseFirestore.Firestore, get, doc };
 }
+
 describe('source-aware generation power references', () => {
   it('omits FTP reads and warnings for event guidance', async () => {
     const { db, doc } = database();
@@ -35,9 +42,11 @@ describe('source-aware generation power references', () => {
     expect(context.powerReference).toEqual(profile);
     expect(context.evidence.powerReference).toEqual(profile);
     expect(context.references).toEqual([{ kind: 'power', mode: 'relative', minimumPercent: 100, maximumPercent: 100, reference: profile.reference }]);
+
     const suggestion = { kind: 'workout', title: 'Easy run', rationale: 'Use confirmed power.', structure: { version: 1,
       sport: controls.sport, nodes: [{ kind: 'step', id: 'work', purpose: 'work', ending: { kind: 'time', seconds: 600 },
         targets: [{ ...context.references[0], minimumPercent: 60, maximumPercent: 80 }] }] } };
+
     const validated = validateDayWorkoutSuggestion(suggestion, controls, [], context.references);
     expect(validated.draft?.structure.nodes[0]).toEqual(suggestion.structure.nodes[0]);
     expect(() => validateDayWorkoutSuggestion({ ...suggestion, structure: { ...suggestion.structure,
@@ -49,6 +58,7 @@ describe('source-aware generation power references', () => {
     { version: 1, revision: 1, profiles: [{ ...profile, reference: { ...profile.reference, watts: 0 } }] }])(
     'withholds unverified power rather than borrowing from nearby workouts: %j', async value => {
       const { db } = database(value); // undefined explicitly represents a missing branch below
+
       if (value === undefined) vi.mocked(db.doc).mockReturnValue({ get: async () => ({ get: () => undefined }) } as never);
       const context = await withWorkoutPowerContext('owner', controls, now, base(), db);
       expect(context.references).toEqual([]); expect(context.powerReference).toBeUndefined();
@@ -56,9 +66,11 @@ describe('source-aware generation power references', () => {
     });
   it('attributes power targets inside repeat blocks only to their matching sport and reference', () => {
     const target = { kind: 'power', mode: 'relative', minimumPercent: 60, maximumPercent: 80, reference: profile.reference } as const;
+
     const suggestion = validateDayWorkoutSuggestion({ kind: 'workout', title: 'Power intervals', rationale: 'Use the confirmed source.',
       structure: { version: 1, sport: controls.sport, nodes: [{ kind: 'repeat', id: 'block', count: 2,
         steps: [{ kind: 'step', id: 'work', purpose: 'work', ending: { kind: 'time', seconds: 600 }, targets: [target] }] }] } }, controls, [], [target]);
+
     expect(dayWorkoutPowerReferenceUsed(suggestion, profile)).toEqual(profile);
     expect(dayWorkoutPowerReferenceUsed(suggestion, { ...profile, sport: ActivityTypes.Cycling })).toBeUndefined();
     expect(dayWorkoutPowerReferenceUsed(suggestion, { ...profile, reference: { ...profile.reference, watts: 300 } })).toBeUndefined();
@@ -85,8 +97,10 @@ describe('source-aware generation power references', () => {
     const result = await withWorkoutPowerContext('owner', selected, now, base(), db);
     expect(doc).not.toHaveBeenCalled();
     expect(result.references).toEqual([]); expect(result.evidence.references).toEqual([]);
+
     const suggestion = { kind: 'workout', title: 'Easy session', rationale: 'Use effort.', structure: { version: 1, sport,
       nodes: [{ kind: 'step', id: 'work', purpose: 'work', ending: { kind: 'time', seconds: 600 }, targets: [legacy] }] } };
+
     expect(() => validateDayWorkoutSuggestion(suggestion, selected, [], result.references)).toThrow();
   });
   it('does not read power settings for strength, no-target or heart-rate requests', async () => {
@@ -100,10 +114,12 @@ describe('source-aware generation power references', () => {
     }
   });
 });
+
 describe('private power settings codec', () => {
   it.each([...Array.from({ length: 32 }, (_, code) => code), 0x7f])(
     'rejects source names with ASCII control code %i, including before trimming', code => {
       const control = String.fromCharCode(code);
+
       for (const source of [`Watch${control}power`, `${control}Watch power`, `Watch power${control}`]) {
         expect(() => parseWorkoutPowerProfileV1({ ...profile, source })).toThrow();
       }
@@ -115,8 +131,10 @@ describe('private power settings codec', () => {
   });
   it('defaults only an absent branch and canonically sorts exact-sport profiles', () => {
     expect(parseWorkoutPowerSettingsV1(undefined)).toEqual({ version: 1, revision: 0, profiles: [] });
+
     const settings = parseWorkoutPowerSettingsV1({ version: 1, revision: 1, profiles: [profile,
       { ...profile, sport: ActivityTypes.Cycling, provider: 'garmin' }] });
+
     expect(settings.profiles.map(p => p.sport)).toEqual([ActivityTypes.Cycling, ActivityTypes.Running]);
   });
   it.each([null, { version: 2, revision: 1, profiles: [] }, { version: 1, revision: -1, profiles: [] },
@@ -132,6 +150,7 @@ describe('private power settings codec', () => {
 describe('shared dated FTP for generation', () => {
   const policy = { method: 'AUTOMATIC', included: true, functionalThresholdPower: 280, revision: 3,
     effectiveAt: now.getTime() - 1000 };
+
   function sharedDatabase(saved: unknown = { version: 1, revision: 0, profiles: [] }, current: unknown = policy) {
     const historyGet = vi.fn().mockResolvedValue({ docs: [{ data: () => policy }] });
     const limit = vi.fn(() => ({ get: historyGet }));
@@ -140,10 +159,13 @@ describe('shared dated FTP for generation', () => {
     const collection = vi.fn(() => ({ where }));
     const policyGet = vi.fn().mockResolvedValue({ data: () => current });
     const settingsGet = vi.fn().mockResolvedValue({ get: () => saved });
+
     const doc = vi.fn((path: string) => path.endsWith('/config/settings') ? { get: settingsGet }
       : { get: policyGet, collection });
+
     return { db: { doc } as unknown as FirebaseFirestore.Firestore, doc, policyGet, settingsGet, historyGet, collection, where, orderBy, limit };
   }
+
   it.each([ActivityTypes.Running, ActivityTypes.Cycling, ActivityTypes.TrailRunning, ActivityTypes.MountainBiking])(
     'uses the matching family FTP for %s without optional Training context or inferred source identity', async sport => {
       const { db, doc } = sharedDatabase();
@@ -160,8 +182,10 @@ describe('shared dated FTP for generation', () => {
     const database = sharedDatabase();
     const before = await withWorkoutPowerContext('owner', controls, now, base(), database.db);
     const target = { ...before.references[0], minimumPercent: 60, maximumPercent: 80 };
+
     const suggestion = validateDayWorkoutSuggestion({ kind: 'workout', title: 'Power', rationale: 'Shared FTP', structure: {
       version: 1, sport: controls.sport, nodes: [{ kind: 'step', id: 'work', purpose: 'work', ending: { kind: 'time', seconds: 600 }, targets: [target] }] } }, controls, [], before.references);
+
     expect(dayWorkoutPowerReferenceUsed(suggestion, before.powerReference)).toEqual(before.powerReference);
     database.policyGet.mockResolvedValueOnce({ data: () => ({ ...policy, functionalThresholdPower: 300, revision: 4 }) });
     const next = await withWorkoutPowerContext('owner', controls, now, base(), database.db);
@@ -213,6 +237,7 @@ describe('shared dated FTP for generation', () => {
   it('validates private shared snapshots without accepting source metadata or a different reference kind', () => {
     const snapshot = sharedWorkoutFtpReference(controls.sport, policy, now.getTime())!;
     expect(parseWorkoutPowerReferenceV1(snapshot)).toEqual(snapshot);
+
     for (const extra of [{ source: 'private' }, { family: 'cycling' }, { kind: 'other' }, { effectiveAtMs: NaN },
       { reference: { kind: 'critical-power', watts: 280 } }]) expect(() => parseWorkoutPowerReferenceV1({ ...snapshot, ...extra })).toThrow();
   });
@@ -221,25 +246,34 @@ describe('shared dated FTP for generation', () => {
 
 describe('recent imported FTP fallback', () => {
   const seen = now.getTime() - 2 * 86400000;
+
   const ftp = { kind: 'ftp-setting', value: 205, sourceKey: 'garmin enduro 3', provenance: 'imported-activity-stat',
     firstSeenAtMs: seen, lastSeenAtMs: seen, observationCount: 2 };
+
   const capacity = (patch: Record<string, unknown> = {}, snapshotPatch: Record<string, unknown> = {}) => ({
     status: 'ready', schemaVersion: DERIVED_METRIC_SCHEMA_VERSION, metricKind: 'training_capacity',
     payload: { dayBoundary: 'UTC', asOfDayMs: Date.parse('2026-11-03'), disciplines: [{ discipline: 'cycling', ftpSetting: { ...ftp, ...patch } }] },
     ...snapshotPatch,
   });
+
   const cycling = { ...controls, sport: ActivityTypes.Cycling, target: 'power' as const };
+
   function importedDatabase(policy?: unknown, settings?: unknown, snapshot: unknown = capacity()) {
     const capacityGet = vi.fn(async () => ({ data: () => snapshot }));
     const policyGet = vi.fn(async () => ({ data: () => policy }));
+
     const doc = vi.fn((path: string) => {
       if (path === 'users/owner/config/settings') return { get: async () => ({ get: () => settings }) };
+
       if (path === 'users/owner/trainingLoadPolicies/cycling') return { get: policyGet };
+
       if (path === 'users/owner/derivedMetrics/training_capacity') return { get: capacityGet };
       throw Error('Unexpected read');
     });
+
     return { db: { doc } as unknown as FirebaseFirestore.Firestore, doc, capacityGet, policyGet };
   }
+
   it('reuses yesterday’s ready summary and validates the exact imported reference in the prescription', async () => {
     const db = importedDatabase();
     const context = await withWorkoutPowerContext('owner', cycling, now, base(), db.db);
@@ -249,9 +283,11 @@ describe('recent imported FTP fallback', () => {
     expect(context.powerReference).toEqual({ kind: 'imported-ftp', sport: ActivityTypes.Cycling, family: 'cycling',
       source: ftp.sourceKey, lastSeenAtMs: seen, reference: { kind: 'functional-threshold-power', watts: 205 } });
     expect(context.evidence.powerReference).toEqual(context.powerReference);
+
     const draft = { kind: 'workout', title: 'Ride', rationale: 'Use recent imported FTP.', structure: { version: 1,
       sport: cycling.sport, nodes: [{ kind: 'step', id: 'ride', purpose: 'work', ending: { kind: 'time', seconds: 600 },
         targets: [{ ...context.references[0], minimumPercent: 60, maximumPercent: 80 }] }] } };
+
     const validated = validateDayWorkoutSuggestion(draft, cycling, [], context.references);
     expect(dayWorkoutPowerReferenceUsed(validated, context.powerReference)).toEqual(context.powerReference);
     expect(JSON.stringify(validated.draft)).not.toMatch(/garmin|lastSeenAtMs|imported-ftp/);
@@ -272,6 +308,7 @@ describe('recent imported FTP fallback', () => {
     for (const override of [false, true]) {
       const db = importedDatabase({ method: 'AUTOMATIC', included: true, functionalThresholdPower: 280,
         revision: 2, effectiveAt: seen }, override ? { version: 1, revision: 1, profiles: [{ ...profile, sport: cycling.sport }] } : undefined);
+
       expect((await withWorkoutPowerContext('owner', { ...cycling, activityContext: false }, now, base(), db.db)).powerReference?.reference.watts).toBe(override ? 250 : 280);
       expect(db.capacityGet).not.toHaveBeenCalled();
     }
@@ -312,6 +349,7 @@ describe('recent imported FTP fallback', () => {
     const reference = importedWorkoutFtpReference(cycling.sport, capacity(), now.getTime())!;
     expect(parseWorkoutPowerReferenceV1(JSON.parse(JSON.stringify(reference)))).toEqual(reference);
     expect(importedWorkoutFtpReference(cycling.sport, capacity({ sourceKey: null }), now.getTime())).toMatchObject({ source: null });
+
     for (const patch of [{ family: 'running' }, { reference: { kind: 'critical-power', watts: 205 } },
       { lastSeenAtMs: '2026-11-02' }, { zoneUpperBoundsWatts: [100] }, { provider: 'garmin' }]) {
       expect(() => parseWorkoutPowerReferenceV1({ ...reference, ...patch })).toThrow();

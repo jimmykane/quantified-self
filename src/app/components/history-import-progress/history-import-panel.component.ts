@@ -9,6 +9,7 @@ import { AppHapticsService } from '../../services/app.haptics.service';
 import { HistoryImportCardsComponent } from './history-import-cards.component';
 
 export interface HistoryImportPanelData { owner: HistoryImportOwner; }
+
 @Component({selector: 'app-history-import-panel', standalone: true,
   imports: [MatButtonModule, MatIconModule, MatSlideToggleModule, HistoryImportCardsComponent],
   templateUrl: './history-import-panel.component.html', styleUrl: './history-import-panel.component.scss',
@@ -32,6 +33,7 @@ export class HistoryImportPanelComponent {
   }
   setShowOnDashboard(show: boolean): void {
     if (!this.ownerMatches()) return;
+
     if (this.progress.setDashboardHidden(!show, this.data!.owner)) this.haptics.selection();
   }
 }

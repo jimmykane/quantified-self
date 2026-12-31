@@ -11,6 +11,7 @@ describe('dashboard Health read adapter', () => {
     isOwner: vi.fn(), invalidated$: new Subject<string>(),
     loadMetricRange: vi.fn(), loadActivityRange: vi.fn(), loadSleepRange: vi.fn(),
   };
+
   beforeEach(() => {
     vi.clearAllMocks(); queries.isOwner.mockReturnValue(true);
     queries.loadMetricRange.mockResolvedValue(null);
@@ -90,6 +91,7 @@ describe('dashboard Health read adapter', () => {
     const subscription = TestBed.inject(DashboardHealthService).watch('owner', { metric: 'heart_rate_variability', range: '14d' }, undefined, 10, loading).subscribe(value => values.push(value));
     expect(loading).toHaveBeenCalledTimes(1);
     const flush = async () => { for (let index = 0; index < 12; index++) await Promise.resolve(); };
+
     await flush();
     queries.loadMetricRange.mockRejectedValue(Error('offline'));
     queries.loadSleepRange.mockRejectedValue(Error('offline'));

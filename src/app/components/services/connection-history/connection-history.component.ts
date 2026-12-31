@@ -27,13 +27,17 @@ import { HistoryImportSummaryComponent } from '../../history-import-progress/his
 const providers: Partial<Record<ServiceNames, SleepProvider>> = {
   [ServiceNames.GarminAPI]: 'GarminAPI', [ServiceNames.SuuntoApp]: 'SuuntoApp', [ServiceNames.COROSAPI]: 'COROSAPI',
 };
+
 interface StoredHistoryStart { resource: 'sleep' | 'health'; label: string; firstDate: string | null; unavailable: boolean; }
 
 const labels: Record<HistoryResource, string> = { activities: 'activities', sleep: 'Sleep', health: 'Health', routes: 'saved routes' };
+
 interface HistoryRetryView { runId: string; service: ServiceNames; }
+
 function resourceLabel(resources: readonly HistoryResource[]): string {
   return resources.map(resource => labels[resource]).join(', ').replace(/, ([^,]*)$/, ', and $1');
 }
+
 @Component({ selector: 'app-connection-history-option', standalone: true, imports: [MatCheckboxModule, MatButtonModule, MatIconModule, MatMenuModule],
   templateUrl: './connection-history-option.component.html', styleUrl: './connection-history.component.scss' })
 export class ConnectionHistoryOptionComponent {
@@ -60,6 +64,7 @@ export class ConnectionHistoryOptionComponent {
     this.haptics.selection(); this.rangeChange.emit(range);
   }
 }
+
 @Component({ selector: 'app-connection-history-status', standalone: true,
   imports: [DatePipe, NgTemplateOutlet, MatExpansionModule, MatButtonModule, MatProgressBarModule, HistoryImportSummaryComponent],
   templateUrl: './connection-history-status.component.html', styleUrl: './connection-history.component.scss' })
@@ -82,6 +87,7 @@ export class ConnectionHistoryStatusComponent {
   readonly retrying = computed(() => this.matchesCurrentRun(this.pendingRetry()));
   readonly error = computed(() => {
     const failure = this.retryFailure();
+
     return this.matchesCurrentRun(failure) ? failure!.message : '';
   });
   readonly haptics = inject(AppHapticsService);
@@ -139,10 +145,13 @@ export class ConnectionHistoryStatusComponent {
     this.historyController?.abort(); this.historyController = new AbortController();
     const signal = this.historyController.signal;
     this.storedHistory.set([]); this.sleepCutoff.set(null); this.cutoffUnavailable.set(false); this.checkingHistory.set(false);
+
     if (!uid || !provider) return;
     const requested = (['sleep', 'health'] as const).filter(resource => resources.includes(resource));
+
     if (!requested.length) return;
     this.checkingHistory.set(true);
+
     const [starts, cutoff] = await Promise.all([
       Promise.allSettled(requested.map(resource => resource === 'sleep'
         ? this.historyStarts.firstSleepDate(uid, provider, signal) : this.historyStarts.firstHealthDate(uid, provider, signal))),
@@ -150,6 +159,7 @@ export class ConnectionHistoryStatusComponent {
         ? this.historyStarts.lastReportedGarminSleepCutoff(uid, signal).then(value => ({ value, failed: false }), () => ({ value: null, failed: true }))
         : Promise.resolve({ value: null, failed: false }),
     ]);
+
     if (this.destroyRef.destroyed || version !== this.historyVersion || signal.aborted) return;
     this.storedHistory.set(requested.map((resource, index) => ({ resource, label: labels[resource],
       firstDate: starts[index].status === 'fulfilled' ? starts[index].value : null, unavailable: starts[index].status === 'rejected' })));
@@ -164,15 +174,19 @@ export class ConnectionHistoryStatusComponent {
 
     if (this.destroyRef.destroyed || !status?.canRetry || this.disabled() || this.retryDisabled() || this.retrying()) return;
     const view = { runId: status.runId, service: this.service() };
+
     const isCurrentView = () => !this.destroyRef.destroyed
       && !this.disabled() && !this.retryDisabled() && this.pendingRetry() === view && this.matchesCurrentRun(view);
 
     this.haptics.selection(); this.pendingRetry.set(view); this.retryFailure.set(null);
+
     try {
       await this.users.retryConnectionHistoryImport(status.runId, isCurrentView);
+
       if (isCurrentView()) this.haptics.success();
     } catch (error) {
       const cancelled = error as { code?: unknown; message?: unknown } | null;
+
       if (!isCurrentView() || (cancelled?.code === undefined
         && cancelled?.message === 'Operation cancelled because its account or view changed.')) return;
       this.retryFailure.set({ ...view, message: 'Could not retry this import. Please try again, or reconnect if your authorization has changed.' });

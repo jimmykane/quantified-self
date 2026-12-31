@@ -36,6 +36,7 @@ function formatLocalDateKey(value: Date): string {
   const year = value.getFullYear();
   const month = `${value.getMonth() + 1}`.padStart(2, '0');
   const day = `${value.getDate()}`.padStart(2, '0');
+
   return `${year}-${month}-${day}`;
 }
 
@@ -72,6 +73,7 @@ export class EventsExportFormComponent extends FormsAbstract {
     super(dialogRef, data, snackBar);
     this.user = data.user;
     this.events = data.events;
+
     if (!this.user || !this.events) {
       throw new Error('Component needs events, user, start date and end date')
     }
@@ -113,6 +115,7 @@ export class EventsExportFormComponent extends FormsAbstract {
 
   async onSubmit(someEvent) {
     super.onSubmit(someEvent);
+
     if (this.isLoading || this.exportFromGroup.invalid) return;
     this.haptics.selection();
     // create csv header
@@ -145,24 +148,31 @@ export class EventsExportFormComponent extends FormsAbstract {
     if (this.user.settings.exportToCSVSettings.startDate) {
       headers.push(`Date`);
     }
+
     if (this.user.settings.exportToCSVSettings.name) {
       headers.push(`Name`);
     }
+
     if (this.user.settings.exportToCSVSettings.description) {
       headers.push(`Description`);
     }
+
     if (this.user.settings.exportToCSVSettings.description) {
       headers.push(`Activity Types`);
     }
+
     if (this.user.settings.exportToCSVSettings.distance) {
       headers.push(`Distance`);
     }
+
     if (this.user.settings.exportToCSVSettings.duration) {
       headers.push(`Duration`);
     }
+
     if (this.user.settings.exportToCSVSettings.ascent) {
       headers.push(`Ascent`);
     }
+
     if (this.user.settings.exportToCSVSettings.descent) {
       headers.push(`Descent`);
     }
@@ -202,9 +212,11 @@ export class EventsExportFormComponent extends FormsAbstract {
     if (this.user.settings.exportToCSVSettings.averagePower) {
       headers.push(`Average Power`);
     }
+
     if (this.user.settings.exportToCSVSettings.maximumPower) {
       headers.push(`Maximum Power`);
     }
+
     if (this.user.settings.exportToCSVSettings.vO2Max) {
       headers.push(`VO2Max`);
     }
@@ -219,37 +231,49 @@ export class EventsExportFormComponent extends FormsAbstract {
       const isSwimming = activityTypes && [<string>ActivityTypes.swimming, <string>ActivityTypes['open water swimming']].indexOf(activityTypes.getValue()[0]) !== -1;
 
       const row = [];
+
       if (this.user.settings.exportToCSVSettings.startDate) {
         row.push(`"${formatLocalDateKey(event.startDate)}"`);
       }
+
       if (this.user.settings.exportToCSVSettings.name) {
         row.push(`"${event.name}"`);
       }
+
       if (this.user.settings.exportToCSVSettings.description) {
         row.push(`"${event.description || ''}"`);
       }
+
       if (this.user.settings.exportToCSVSettings.activityTypes) {
         const stat = event.getStat(DataActivityTypes.type);
+
         if (!stat) {
           row.push(`""`);
         }
+
         row.push(`"${event.getActivityTypesAsString()}"`);
       }
+
       if (this.user.settings.exportToCSVSettings.distance) {
         const distance = event.getDistance();
+
         const display = resolveUnitAwareDisplayStat(distance, this.user.settings.unitSettings, {
           stripRepeatedUnit: true,
         })?.text ?? `${distance.getDisplayValue()} ${distance.getDisplayUnit()}`.trim();
+
         row.push(`"${display}"`);
       }
+
       if (this.user.settings.exportToCSVSettings.duration) {
         const duration = resolveUnitAwareDisplayStat(event.getDuration(), this.user.settings.unitSettings);
         row.push(`"${duration?.text ?? ''}"`);
       }
+
       if (this.user.settings.exportToCSVSettings.ascent) {
         const stat = event.getStat(DataAscent.type);
         row.push(`"${stat ? resolveUnitAwareDisplayStat(stat, this.user.settings.unitSettings)?.text ?? '' : ''}"`);
       }
+
       if (this.user.settings.exportToCSVSettings.descent) {
         const stat = event.getStat(DataDescent.type);
         row.push(`"${stat ? resolveUnitAwareDisplayStat(stat, this.user.settings.unitSettings)?.text ?? '' : ''}"`);
@@ -272,12 +296,14 @@ export class EventsExportFormComponent extends FormsAbstract {
 
       if (this.user.settings.exportToCSVSettings.averageSpeed) {
         const stat = event.getStat(DataSpeedAvg.type);
+
         if (!stat) {
           row.push('""');
         } else {
           row.push(`"${DynamicDataLoader.getUnitBasedDataFromDataInstance(stat, this.user.settings.unitSettings)
             .reduce((array, data) => {
               array.push(`${data.getDisplayValue()} ${data.getDisplayUnit()}`);
+
               return array
             }, []).join('\n')}"`);
         }
@@ -286,15 +312,18 @@ export class EventsExportFormComponent extends FormsAbstract {
       if (this.user.settings.exportToCSVSettings.averagePace) {
         const speedAvg = event.getStat(DataSpeedAvg.type);
         const speedValue = speedAvg ? speedAvg.getValue() : null;
+
         const stat = event.getStat(DataPaceAvg.type) || (typeof speedValue === 'number' && Number.isFinite(speedValue) && speedValue > 0
           ? new DataPaceAvg(convertSpeedToPace(speedValue))
           : null);
+
         if (!stat || !isRunning) {
           row.push('""');
         } else {
           row.push(`"${DynamicDataLoader.getUnitBasedDataFromDataInstance(stat, this.user.settings.unitSettings)
             .reduce((array, data) => {
               array.push(`${data.getDisplayValue()} ${data.getDisplayUnit()}`);
+
               return array
             }, []).join('\n')}"`);
         }
@@ -303,15 +332,18 @@ export class EventsExportFormComponent extends FormsAbstract {
       if (this.user.settings.exportToCSVSettings.averageSwimPace) {
         const speedAvg = event.getStat(DataSpeedAvg.type);
         const speedValue = speedAvg ? speedAvg.getValue() : null;
+
         const stat = event.getStat(DataSwimPaceAvg.type) || (typeof speedValue === 'number' && Number.isFinite(speedValue) && speedValue > 0
           ? new DataSwimPaceAvg(convertSpeedToSwimPace(speedValue))
           : null);
+
         if (!stat || !isSwimming) {
           row.push('""');
         } else {
           row.push(`"${DynamicDataLoader.getUnitBasedDataFromDataInstance(stat, this.user.settings.unitSettings)
             .reduce((array, data) => {
               array.push(`${data.getDisplayValue()} ${data.getDisplayUnit()}`);
+
               return array
             }, []).join('\n')}"`);
         }
@@ -320,15 +352,18 @@ export class EventsExportFormComponent extends FormsAbstract {
       if (this.user.settings.exportToCSVSettings.averageGradeAdjustedPace) {
         const speedAvg = event.getStat(DataSpeedAvg.type);
         const speedValue = speedAvg ? speedAvg.getValue() : null;
+
         const stat = event.getStat(DataGradeAdjustedPaceAvg.type) || (typeof speedValue === 'number' && Number.isFinite(speedValue) && speedValue > 0
           ? new DataGradeAdjustedPaceAvg(convertSpeedToPace(speedValue))
           : null);
+
         if (!stat) {
           row.push('""');
         } else {
           row.push(`"${DynamicDataLoader.getUnitBasedDataFromDataInstance(stat, this.user.settings.unitSettings)
             .reduce((array, data) => {
               array.push(`${data.getDisplayValue()} ${data.getDisplayUnit()}`);
+
               return array
             }, []).join('\n')}"`);
         }
@@ -346,10 +381,12 @@ export class EventsExportFormComponent extends FormsAbstract {
         const stat = event.getStat(DataPowerAvg.type);
         row.push(stat ? `"${stat.getDisplayValue()} ${stat.getDisplayUnit()}"` : '""');
       }
+
       if (this.user.settings.exportToCSVSettings.maximumPower) {
         const stat = event.getStat(DataPowerMax.type);
         row.push(stat ? `"${stat.getDisplayValue()} ${stat.getDisplayUnit()}"` : '""');
       }
+
       if (this.user.settings.exportToCSVSettings.vO2Max) {
         const stat = event.getStat(DataVO2Max.type);
         row.push(stat ? `"${stat.getDisplayValue()} ${stat.getDisplayUnit()}"` : '""');

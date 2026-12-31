@@ -53,6 +53,7 @@ export const DASHBOARD_TILE_SECTION_ORDER: DashboardTileSectionId[] =
 export function normalizeDashboardHiddenSections(value: unknown): DashboardTileLaneKey[] {
   if (!Array.isArray(value)) return [];
   const lanes: DashboardTileLaneKey[] = ['kpi', ...DASHBOARD_TILE_SECTION_ORDER.map(id => `section:${id}` as const)];
+
   return lanes.filter(lane => value.includes(lane));
 }
 
@@ -95,13 +96,17 @@ export function resolveDashboardTileSection(tile: TileSettingsInterface | null |
 
   const chartTile = tile as TileChartSettingsInterface;
   const healthMetric = dashboardHealthMetric(tile);
+
   if (healthMetric) {
     if (healthMetric === 'vo2_max') return 'performancePower';
+
     return ['sleep', 'heart_rate_variability'].includes(healthMetric)
       ? tile['healthSection'] === 'health' ? 'health' : 'trainingState'
       : 'health';
   }
+
   const specialChartSection = SPECIAL_CHART_SECTION_BY_TYPE[`${chartTile.chartType}`];
+
   if (specialChartSection) {
     return specialChartSection;
   }

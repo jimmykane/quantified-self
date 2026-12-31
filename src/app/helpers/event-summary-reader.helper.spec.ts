@@ -12,6 +12,7 @@ const read = () => new AppEventSummary({ id: 'summary', name: 'Run', startDate: 
 describe('QS event summary reader', () => {
   it('keeps metadata reads free of metric construction and omits full-event APIs', () => {
     const construct = vi.spyOn(DynamicDataLoader, 'getDataInstanceFromDataType');
+
     try {
       const event = read();
       expect(event.getID()).toBe('summary');
@@ -92,8 +93,10 @@ describe('QS event summary reader', () => {
 
   it('captures unsanitized source fields separately without exposing them as metrics or sharing mutable snapshots', () => {
     const source = { type: 'recording', stats: { Distance: 1000, 'Vendor Metric': { samples: [1, 2] } } };
+
     const event = new AppEventSummary({ name: 'Source', startDate: 1000, endDate: 2000,
       stats: { Distance: 1000 } } as any, source);
+
     source.stats['Vendor Metric'].samples[0] = 9;
     const snapshot = event.getSourceSnapshot();
     expect(snapshot).toEqual({ startDate: 1000, endDate: 2000, type: 'recording',

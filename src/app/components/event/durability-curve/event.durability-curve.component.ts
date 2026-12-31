@@ -120,6 +120,7 @@ export class EventDurabilityCurveComponent implements AfterViewInit, OnChanges, 
         if (wasMobile !== this.isMobile) {
           this.summaryDetailsExpanded = !this.isMobile;
           this.changeDetector.markForCheck();
+
           if (this.chartDiv?.nativeElement) {
             void this.refreshChart();
           }
@@ -145,6 +146,7 @@ export class EventDurabilityCurveComponent implements AfterViewInit, OnChanges, 
     if (this.breakpointSubscription) {
       this.breakpointSubscription.unsubscribe();
     }
+
     this.chartHost.dispose();
   }
 
@@ -159,6 +161,7 @@ export class EventDurabilityCurveComponent implements AfterViewInit, OnChanges, 
       this.chartDiv?.nativeElement,
       resolveEChartsThemeName(this.darkTheme)
     );
+
     if (!chart) {
       return;
     }
@@ -177,10 +180,12 @@ export class EventDurabilityCurveComponent implements AfterViewInit, OnChanges, 
       isMerge: this.isMerge,
       maxPointsPerSeries: isMobile ? 220 : 640,
     });
+
     const markers = this.performanceCurveDataService.buildBestEffortMarkers(data.markerSourceSeries, {
       windowDurations: BEST_EFFORT_WINDOWS,
       maxMarkersPerWindow: isMobile ? 3 : 6,
     });
+
     return { renderSeries: data.renderSeries, activitySummaries: data.activitySummaries, markers };
   }
 
@@ -209,9 +214,11 @@ export class EventDurabilityCurveComponent implements AfterViewInit, OnChanges, 
     const activityLabels = new Set<string>(durabilitySeries.map((seriesEntry) => seriesEntry.label));
     const markerLabels = new Set<string>(bestEffortMarkers.map((marker) => marker.windowLabel));
     const singleActivity = activityLabels.size <= 1;
+
     const legendData = singleActivity
       ? [...markerLabels.values()]
       : [...new Set([...activityLabels.values(), ...markerLabels.values()]).values()];
+
     const showLegend = legendData.length > 0;
 
     const durabilityPoints = durabilitySeries.flatMap((seriesEntry) => seriesEntry.points);
@@ -219,17 +226,21 @@ export class EventDurabilityCurveComponent implements AfterViewInit, OnChanges, 
     const efficiencyValues = durabilityPoints.map((point) => point.efficiency);
     const maxDuration = durations.length > 0 ? Math.max(...durations) : 1;
     const durationAxis = this.buildDurationAxisConfig(maxDuration, isMobile);
+
     const [efficiencyMin, efficiencyMax] = calculateEventEChartsAxisRange(efficiencyValues, {
       fallbackMin: 1,
       fallbackMax: 2.5,
     });
+
     const efficiencyAxis = this.buildEfficiencyAxisConfig(efficiencyMin, efficiencyMax, isMobile);
     const efficiencyUnitLabel = this.resolveEfficiencyUnitLabel(durabilitySeries);
 
     const usedSeriesColors = new Set<string>();
+
     const series: Array<Record<string, unknown>> = durabilitySeries.map((seriesEntry, seriesIndex) => {
       const baseColor = this.eventColorService.getActivityColor(this.activities, seriesEntry.activity) || AppColors.Blue;
       const seriesColor = this.resolveUniqueColor(baseColor, usedSeriesColors, seriesIndex, DURABILITY_FALLBACK_COLORS);
+
       return {
         type: 'line',
         id: `durability:${seriesEntry.activityId}`,
@@ -263,17 +274,20 @@ export class EventDurabilityCurveComponent implements AfterViewInit, OnChanges, 
       const collection = map.get(marker.windowLabel) ?? [];
       collection.push(marker);
       map.set(marker.windowLabel, collection);
+
       return map;
     }, new Map<string, PerformanceCurveBestEffortMarker[]>());
 
     [...markersByWindow.entries()].forEach(([windowLabel, markerEntries], index) => {
       const preferredMarkerColor = EFFORT_MARKER_COLORS[index % EFFORT_MARKER_COLORS.length];
+
       const markerColor = this.resolveUniqueColor(
         preferredMarkerColor,
         usedSeriesColors,
         index,
         [...EFFORT_MARKER_COLORS, ...DURABILITY_FALLBACK_COLORS]
       );
+
       series.push({
         type: 'scatter',
         id: `effort:${windowLabel}`,
@@ -437,11 +451,13 @@ export class EventDurabilityCurveComponent implements AfterViewInit, OnChanges, 
       }
 
       const lines = [`<b>${this.formatDurationLabel(duration)}</b>`];
+
       if (hasMultipleActivities) {
         lines.push(`${entry.seriesName}`);
       }
 
       lines.push(`Efficiency: <b>${efficiency.toFixed(outputUnit === 'W' ? 2 : 4)} ${outputUnit}/bpm</b>`);
+
       if (output !== null && heartRate !== null) {
         lines.push(`Rolling: <b>${this.formatOutputLabel(output, outputUnit)}</b> / <b>${this.formatHeartRateLabel(heartRate, true)}</b>`);
       }
@@ -466,11 +482,13 @@ export class EventDurabilityCurveComponent implements AfterViewInit, OnChanges, 
         : '';
 
       const lines = [`<b>${windowLabel} Best Effort</b>`];
+
       if (activityLabel.length > 0) {
         lines.push(activityLabel);
       }
 
       lines.push(`Output: <b>${this.formatOutputLabel(output, outputUnit)}</b>`);
+
       if (intervalLabel.length > 0) {
         lines.push(`Window: <b>${intervalLabel}</b>`);
       }
@@ -496,22 +514,27 @@ export class EventDurabilityCurveComponent implements AfterViewInit, OnChanges, 
     palette: string[]
   ): string {
     const normalizedPreferred = `${preferredColor}`.trim().toLowerCase();
+
     if (normalizedPreferred.length > 0 && !usedColors.has(normalizedPreferred)) {
       usedColors.add(normalizedPreferred);
+
       return preferredColor;
     }
 
     for (let i = 0; i < palette.length; i += 1) {
       const candidate = palette[(seriesIndex + i) % palette.length];
       const normalizedCandidate = candidate.toLowerCase();
+
       if (!usedColors.has(normalizedCandidate)) {
         usedColors.add(normalizedCandidate);
+
         return candidate;
       }
     }
 
     const fallback = palette[seriesIndex % palette.length];
     usedColors.add(fallback.toLowerCase());
+
     return fallback;
   }
 
@@ -528,6 +551,7 @@ export class EventDurabilityCurveComponent implements AfterViewInit, OnChanges, 
       const roundedMax = Math.ceil(maxDuration / candidate) * candidate;
       const ticks = Math.floor(roundedMax / candidate) + 1;
       const score = Math.abs(ticks - targetTicks);
+
       if (score < bestScore) {
         bestInterval = candidate;
         bestScore = score;
@@ -535,6 +559,7 @@ export class EventDurabilityCurveComponent implements AfterViewInit, OnChanges, 
     });
 
     const roundedMax = Math.ceil(maxDuration / bestInterval) * bestInterval;
+
     return {
       max: Math.max(bestInterval, roundedMax),
       interval: bestInterval,
@@ -555,6 +580,7 @@ export class EventDurabilityCurveComponent implements AfterViewInit, OnChanges, 
       const snappedMax = Math.ceil(maxValue / candidate) * candidate;
       const tickCount = Math.floor((snappedMax - snappedMin) / candidate) + 1;
       const score = Math.abs(tickCount - targetTicks);
+
       if (score < bestScore) {
         bestScore = score;
         bestInterval = candidate;
@@ -563,6 +589,7 @@ export class EventDurabilityCurveComponent implements AfterViewInit, OnChanges, 
 
     const snappedMin = Math.floor(minValue / bestInterval) * bestInterval;
     const snappedMax = Math.ceil(maxValue / bestInterval) * bestInterval;
+
     return {
       min: snappedMin,
       max: Math.max(snappedMin + bestInterval, snappedMax),
@@ -593,11 +620,13 @@ export class EventDurabilityCurveComponent implements AfterViewInit, OnChanges, 
 
     const dataPower = new DataPower(power);
     const value = `${dataPower.getDisplayValue()}`.trim();
+
     if (!includeUnit) {
       return value;
     }
 
     const unit = `${dataPower.getDisplayUnit()}`.trim();
+
     return unit.length > 0
       ? `${value} ${unit}`
       : value;
@@ -607,6 +636,7 @@ export class EventDurabilityCurveComponent implements AfterViewInit, OnChanges, 
     if (unit === 'W') {
       return this.formatPowerLabel(output, true);
     }
+
     return `${output.toFixed(2)} m/s`;
   }
 
@@ -617,11 +647,13 @@ export class EventDurabilityCurveComponent implements AfterViewInit, OnChanges, 
 
     const dataHeartRate = new DataHeartRate(heartRate);
     const value = `${dataHeartRate.getDisplayValue()}`.trim();
+
     if (!includeUnit) {
       return value;
     }
 
     const unit = `${dataHeartRate.getDisplayUnit()}`.trim();
+
     return unit.length > 0
       ? `${value} ${unit}`
       : value;
@@ -629,20 +661,25 @@ export class EventDurabilityCurveComponent implements AfterViewInit, OnChanges, 
 
   private resolveEfficiencyUnitLabel(series: PerformanceCurveDurabilitySeries[]): string {
     const units = new Set(series.map(item => item.outputUnit));
+
     if (units.size !== 1) {
       return 'Output/HR';
     }
+
     return `${series[0]?.outputUnit || 'Output'}/bpm`;
   }
 
   private resolveChartDescription(series: PerformanceCurveDurabilitySeries[]): string {
     const units = new Set(series.map(item => item.outputUnit));
+
     if (units.size === 1 && units.has('W')) {
       return 'How consistently you held power for your heart rate. Lower later values can indicate fatigue.';
     }
+
     if (units.size === 1 && units.has('m/s')) {
       return 'How consistently you held speed for your heart rate. Lower later values can indicate fatigue.';
     }
+
     return 'How consistently your output matched your heart rate. Lower later values can indicate fatigue.';
   }
 
@@ -655,21 +692,27 @@ export class EventDurabilityCurveComponent implements AfterViewInit, OnChanges, 
       const durationText = this.formatDurationLabel(summary.durationSeconds) || 'Unknown duration';
       const qualifyingDurationText = this.formatDurationLabel(summary.qualifyingDurationSeconds) || 'No';
       const outputLabel = summary.outputSource === 'power' ? 'power' : 'speed';
+
       const matchedDataText = summary.qualifyingDurationSeconds > 0
         ? `${qualifyingDurationText} of matched ${outputLabel} and heart-rate data (${coveragePercent}% coverage)`
         : `No matched ${outputLabel} and heart-rate data`;
+
       const contextText = summary.context
         ? `${summary.context.poolLengthMeters} m · ${summary.context.stroke} · ${summary.eligibility.validSampleCount} comparable lengths`
         : `${durationText} total · ${matchedDataText} · warm-up and cool-down excluded`;
+
       let evidenceText: string | null = null;
+
       if (summary.evidence?.kind === 'aerobic-efficiency') {
         evidenceText = `${this.describeEfficiencyChange(summary.evidence.decouplingPercent)}. Second-half ${outputLabel} was ${summary.evidence.outputRetentionPercent.toFixed(1)}% of the first half; ${this.describeHeartRateChange(summary.evidence.heartRateDriftBpm)}.`;
       } else if (summary.evidence?.kind === 'pool-consistency') {
         const swolfText = summary.evidence.swolfChange === null
           ? ''
           : ` · ${this.formatSigned(summary.evidence.swolfChange)} SWOLF`;
+
         evidenceText = `${summary.evidence.paceRetentionPercent.toFixed(1)}% pace retained · ${summary.evidence.firstPaceSecondsPer100m.toFixed(1)}s → ${summary.evidence.finalPaceSecondsPer100m.toFixed(1)}s / 100 m${swolfText}`;
       }
+
       return {
         activityId: item.activityId,
         label: item.label,
@@ -685,28 +728,35 @@ export class EventDurabilityCurveComponent implements AfterViewInit, OnChanges, 
 
   private formatSigned(value: number): string {
     const formatted = Math.abs(value).toFixed(1).replace(/\.0$/, '');
+
     return value > 0 ? `+${formatted}` : value < 0 ? `−${formatted}` : formatted;
   }
 
   private describeEfficiencyChange(decouplingPercent: number): string {
     const magnitude = Math.abs(decouplingPercent).toFixed(1).replace(/\.0$/, '');
+
     if (decouplingPercent > 0) {
       return `Power relative to heart rate was ${magnitude}% lower in the second half`;
     }
+
     if (decouplingPercent < 0) {
       return `Power relative to heart rate was ${magnitude}% higher in the second half`;
     }
+
     return 'Power relative to heart rate was unchanged between halves';
   }
 
   private describeHeartRateChange(heartRateDriftBpm: number): string {
     const magnitude = Math.abs(heartRateDriftBpm).toFixed(1).replace(/\.0$/, '');
+
     if (heartRateDriftBpm > 0) {
       return `average heart rate was ${magnitude} bpm higher`;
     }
+
     if (heartRateDriftBpm < 0) {
       return `average heart rate was ${magnitude} bpm lower`;
     }
+
     return 'average heart rate was unchanged';
   }
 

@@ -18,6 +18,7 @@ const targets: WorkoutTargetV1[] = [
   { kind: 'cadence', mode: 'relative', minimumPercent: 0, maximumPercent: 130.123456789, reference: { kind: 'preferred-cadence', rpm: 91.123456789 } },
   ...(['pace', 'speed'] as const).map(presentation => ({ kind: 'speed' as const, mode: 'relative' as const, presentation, minimumPercent: 0, maximumPercent: 130.123456789, reference: { kind: 'threshold-speed' as const, metersPerSecond: 3.1234567890123 } })),
 ];
+
 const preferences = [normalizeUserUnitSettings({}), normalizeUserUnitSettings({ speedUnits: [SpeedUnits.MilesPerHour], paceUnits: [PaceUnits.MinutesPerMile], swimPaceUnits: [SwimPaceUnits.MinutesPer100Yard] })];
 
 const resolvedTargetFixtures: { name: string; relative: WorkoutTargetV1; resolved: WorkoutTargetV1 }[] = [
@@ -42,6 +43,7 @@ describe('manual workout target resolution', () => {
       expect(manualEditorTargetToWorkout(draft, ActivityTypes.Running, units)).toEqual(relative);
       expect(manualEditorTargetPreview(draft, ActivityTypes.Running, units))
         .toBe(`Resolved · ${formatWorkoutTargetV1(resolved, units, undefined, ActivityTypes.Running)}`);
+
       if (relative.kind === 'speed' && resolved.kind === 'speed') {
         const switched = changeManualEditorTargetPresentation(draft, 'speed', ActivityTypes.Running, units);
         expect(manualEditorTargetToWorkout(switched, ActivityTypes.Running, units)).toEqual({ ...relative, presentation: 'speed' });
@@ -53,8 +55,10 @@ describe('manual workout target resolution', () => {
 
   it('converts absolute 4–5 min/km pace without inverting canonical bounds', () => {
     const draft = { ...createManualWorkoutEditorTarget('speed'), presentation: 'pace' as const, minimum: 4, maximum: 5 };
+
     const expected: WorkoutTargetV1 = { kind: 'speed', mode: 'absolute', presentation: 'pace',
       minimumMetersPerSecond: 3.3333333333333335, maximumMetersPerSecond: 4.166666666666667 };
+
     expect(manualEditorTargetToWorkout(draft, ActivityTypes.Running)).toEqual(expected);
     const switched = changeManualEditorTargetPresentation(draft, 'speed', ActivityTypes.Running);
     expect(manualEditorTargetToWorkout(switched, ActivityTypes.Running)).toEqual({ ...expected, presentation: 'speed' });
@@ -66,6 +70,7 @@ describe('ordered manual workout targets', () => {
     for (const sport of [ActivityTypes.Running, ActivityTypes.Swimming, ActivityTypes.Rowing]) for (const units of preferences) {
       const structure = parseWorkoutStructureV1({ version: 1, sport, ...(sport === ActivityTypes.Swimming ? { poolLength: { meters: 22.123456789, presentation: 'yards' } } : {}),
         nodes: [{ kind: 'repeat', id: 'block', count: 2, steps: [{ kind: 'step', id: 'precise', purpose: 'work', ending: { kind: 'time', seconds: 61.123456789 }, targets: [target], note: 'Keep IDs and order' }] }] });
+
       const editor = workoutStructureToManualEditor('Precise', '2026-10-05', structure, units);
       expect(manualWorkoutEditorToStructure(editor, units)).toEqual(structure);
       expect(JSON.stringify(manualWorkoutEditorToStructure(editor, units))).not.toMatch(/source|rangeMode|referenceValue/);
@@ -102,9 +107,11 @@ describe('ordered manual workout targets', () => {
 
   it.each(['pace', 'speed'] as const)('converts each completed %s field while another bound is unfinished', presentation => {
     const next = presentation === 'pace' ? 'speed' : 'pace';
+
     for (const units of preferences) {
       const canonical: WorkoutTargetV1 = { kind: 'speed', mode: 'absolute', presentation,
         minimumMetersPerSecond: 3.1234567890123, maximumMetersPerSecond: 4.9876543210987 };
+
       const draft = workoutTargetToManualEditor(canonical, ActivityTypes.Running, units);
       const switched = changeManualEditorTargetPresentation({ ...draft, maximum: null }, next, ActivityTypes.Running, units);
       expect(switched.minimum).toBeNull();
@@ -117,6 +124,7 @@ describe('ordered manual workout targets', () => {
 
       const relative: WorkoutTargetV1 = { kind: 'speed', mode: 'relative', presentation, minimumPercent: 80, maximumPercent: 120,
         reference: { kind: 'threshold-speed', metersPerSecond: 3.1234567890123 } };
+
       const relativeDraft = workoutTargetToManualEditor(relative, ActivityTypes.Running, units);
       const changed = changeManualEditorTargetPresentation({ ...relativeDraft, maximum: Number.NaN }, next, ActivityTypes.Running, units);
       expect(changed.minimum).toBe(80);
@@ -138,9 +146,11 @@ describe('ordered manual workout targets', () => {
     for (const units of preferences) for (const saved of [false, true]) {
       const original: WorkoutTargetV1 = { kind: 'speed', mode: 'relative', presentation, minimumPercent: 80, maximumPercent: 120,
         reference: { kind: 'threshold-speed', metersPerSecond: 3.1234567890123 } };
+
       const relative = { ...(saved ? workoutTargetToManualEditor(original, ActivityTypes.Running, units)
         : { ...createManualWorkoutEditorTarget('speed'), mode: 'relative' as const, presentation, minimum: 80 }),
       maximum: null, referenceValue: presentation === 'pace' ? 4.123456789 : 12.123456789 };
+
       const expected = manualEditorTargetToWorkout({ ...relative, maximum: 120 }, ActivityTypes.Running, units);
       const next = presentation === 'pace' ? 'speed' : 'pace';
       const switched = changeManualEditorTargetPresentation(relative, next, ActivityTypes.Running, units);
@@ -155,6 +165,7 @@ describe('ordered manual workout targets', () => {
 
       const absolute = { ...createManualWorkoutEditorTarget('speed'), presentation,
         minimum: presentation === 'pace' ? 4.123456789 : 12.123456789 };
+
       const single = manualEditorTargetToWorkout({ ...absolute, rangeMode: 'single' }, ActivityTypes.Running, units);
       const changed = changeManualEditorTargetPresentation(absolute, next, ActivityTypes.Running, units);
       const changedSport = changeManualEditorTargetSport(changed, ActivityTypes.Running, ActivityTypes.Swimming, units);
@@ -178,6 +189,7 @@ describe('ordered manual workout targets', () => {
   it('does not overflow finite speed inputs when rounding their display precision', () => {
     const canonical: WorkoutTargetV1 = { kind: 'speed', mode: 'absolute', presentation: 'speed',
       minimumMetersPerSecond: 1e302, maximumMetersPerSecond: 1e302 };
+
     const draft = workoutTargetToManualEditor(canonical, ActivityTypes.Running);
     expect(Number.isFinite(draft.minimum)).toBe(true);
     expect(manualEditorTargetToWorkout(draft, ActivityTypes.Running)).toEqual(canonical);
@@ -195,9 +207,11 @@ describe('ordered manual workout targets', () => {
   it('does not turn a zero speed in an unfinished range into an infinite pace input', () => {
     const canonical: WorkoutTargetV1 = { kind: 'speed', mode: 'absolute', presentation: 'speed',
       minimumMetersPerSecond: 0, maximumMetersPerSecond: 5 };
+
     for (const saved of [false, true]) {
       const draft = saved ? workoutTargetToManualEditor(canonical, ActivityTypes.Cycling)
         : { ...createManualWorkoutEditorTarget('speed'), presentation: 'speed' as const, minimum: 0 };
+
       const pace = changeManualEditorTargetPresentation({ ...draft, maximum: null }, 'pace', ActivityTypes.Cycling);
       expect(pace.minimum).toBeNull(); expect(pace.maximum).toBeNull();
       expect(pace.speedSource?.minimum).toBeUndefined(); expect(pace.speedSource?.maximum).toBeUndefined();
@@ -218,12 +232,15 @@ describe('ordered manual workout targets', () => {
   it.each(['pace', 'speed'] as const)('keeps an equal displayed %s range valid when one bound is set to the untouched bound', presentation => {
     const canonical: WorkoutTargetV1 = { kind: 'speed', mode: 'absolute', presentation,
       minimumMetersPerSecond: 3.1234567890123, maximumMetersPerSecond: 4.9876543210987 };
+
     for (const units of preferences) for (const field of ['minimum', 'maximum'] as const) {
       const draft = workoutTargetToManualEditor(canonical, ActivityTypes.Running, units);
       const other = field === 'minimum' ? 'maximum' : 'minimum';
       const target = manualEditorTargetToWorkout({ ...draft, [field]: draft[other] }, ActivityTypes.Running, units);
+
       const value = (presentation === 'pace') === (other === 'minimum')
         ? canonical.maximumMetersPerSecond : canonical.minimumMetersPerSecond;
+
       expect(target).toEqual({ ...canonical, minimumMetersPerSecond: value, maximumMetersPerSecond: value });
       expect(() => parseWorkoutStructureV1({ version: 1, sport: ActivityTypes.Running,
         nodes: [{ kind: 'step', id: 'equal', purpose: 'work', ending: { kind: 'manual' }, targets: [target] }] })).not.toThrow();
@@ -234,6 +251,7 @@ describe('ordered manual workout targets', () => {
     const structure = parseWorkoutStructureV1({ version: 1, sport: ActivityTypes.Cycling, nodes: [{ kind: 'step', id: 'mixed', purpose: 'work', ending: { kind: 'distance', meters: 1234.123456789 }, targets: [targets[8], targets[0]] }] });
     const draft = workoutStructureToManualEditor('Mixed', '2026-10-05', structure);
     expect(manualWorkoutEditorToStructure(draft)).toEqual(structure);
+
     if (draft.nodes[0].kind !== 'step') throw new Error('Expected step');
     draft.nodes[0].targets.push(draft.nodes[0].targets[0]);
     expect(() => manualWorkoutEditorToStructure(draft)).toThrow();
@@ -246,8 +264,10 @@ describe('ordered manual workout targets', () => {
   it('converts partial pace drafts across sports without reinterpreting completed inputs', () => {
     const partial = { ...createManualWorkoutEditorTarget('speed'), minimum: 4, maximum: null };
     expect(changeManualEditorTargetSport(partial, ActivityTypes.Running, ActivityTypes.Swimming)).toMatchObject({ minimum: 0.4, maximum: null });
+
     const canonical: WorkoutTargetV1 = { kind: 'speed', mode: 'relative', presentation: 'pace', minimumPercent: 80, maximumPercent: 90,
       reference: { kind: 'threshold-speed', metersPerSecond: 3.1234567890123 } };
+
     const draft = workoutTargetToManualEditor(canonical, ActivityTypes.Running);
     const swim = changeManualEditorTargetSport({ ...draft, maximum: null }, ActivityTypes.Running, ActivityTypes.Swimming);
     expect(manualEditorTargetToWorkout({ ...swim, maximum: 100 }, ActivityTypes.Swimming)).toEqual({ ...canonical, maximumPercent: 100 });
@@ -285,6 +305,7 @@ describe('Garmin averaging in editor snapshots', () => {
       { kind: 'power', mode: 'relative', minimumPercent: 60, maximumPercent: 80, reference: { kind: 'critical-power', watts: 250.123456789 } },
       { kind: 'power', mode: 'garmin-zone', zone: 2 },
     ] as const;
+
     for (const target of targets) {
       const averaged = { ...target, garminPowerAveragingSeconds: seconds };
       const editor = workoutTargetToManualEditor(averaged, ActivityTypes.Running);

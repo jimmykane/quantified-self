@@ -11,6 +11,7 @@ const PROVIDERS = [
   { value: ServiceNames.GarminAPI, label: 'Garmin' }, { value: ServiceNames.SuuntoApp, label: 'Suunto' },
   { value: ServiceNames.COROSAPI, label: 'COROS' }, { value: ServiceNames.WahooAPI, label: 'Wahoo' },
 ];
+
 @Component({ selector: 'app-sync-compatibility', standalone: true, imports: [CompactSelectComponent, MatButtonModule],
   templateUrl: './sync-compatibility.component.html', styleUrl: './sync-compatibility.component.scss' })
 export class SyncCompatibilityComponent {
@@ -36,6 +37,7 @@ export class SyncCompatibilityComponent {
   chooseSource(value: ServiceNames): void {
     if (value === this.source() || !PROVIDERS.some(p => p.value === value)) return;
     this.source.set(value);
+
     if (this.destination() === value) this.destination.set(this.destinations()[0].value);
     this.haptics.selection();
   }

@@ -255,7 +255,9 @@ interface TrainingBuildCardViewModel {
 const TRAINING_DAY_MS = 24 * 60 * 60 * 1000;
 
 type TrainingRecoveryState = 'updating' | 'unavailable' | 'empty' | 'limited' | 'ready';
+
 type TrainingComparisonDeltaTone = 'positive' | 'negative' | 'neutral';
+
 const TRAINING_SWIM_PACE_DELTA_DIRECTION = resolveMetricSemantics('Swim pace').direction;
 const TRAINING_RECOVERY_MEANINGFUL_SLEEP_DELTA_SECONDS = 15 * 60;
 
@@ -471,10 +473,12 @@ export class TrainingWorkspaceComponent implements OnInit, OnDestroy {
           this.changeDetector.markForCheck();
         });
       }, RECOVERY_NOW_REFRESH_INTERVAL_MS);
+
       this.subscriptions.add(() => globalThis.clearInterval(recoveryRefreshTimer));
     });
     this.subscriptions.add(this.authService.user$.subscribe((user) => {
       const uid = `${user?.uid || ''}`.trim();
+
       if (uid === this.currentUserUID) {
         this.trainingSettings = user?.settings?.trainingSettings || {};
         this.trainingWorkspacePreferences = user?.settings?.appSettings?.trainingWorkspace || {};
@@ -484,6 +488,7 @@ export class TrainingWorkspaceComponent implements OnInit, OnDestroy {
         this.refreshSportSpecificViewModels();
         this.refreshDerivedViewModels();
         this.changeDetector.markForCheck();
+
         return;
       }
 
@@ -496,9 +501,11 @@ export class TrainingWorkspaceComponent implements OnInit, OnDestroy {
       this.reconcilePreferredTrainingDestination();
       this.unitSettings = user?.settings?.unitSettings || null;
       this.refreshSportSpecificViewModels();
+
       if (!user || !uid) {
         this.isLoading = false;
         this.changeDetector.markForCheck();
+
         return;
       }
 
@@ -553,18 +560,23 @@ export class TrainingWorkspaceComponent implements OnInit, OnDestroy {
   public formatTrainingBuildFootnote(discipline: DerivedTrainingDiscipline): string {
     const sport = getTrainingSportDefinition(discipline);
     const profiles = sport?.contexts.map(context => context.profile) || [];
+
     if (profiles.some(profile => profile === 'gravity' || profile === 'mixed-gravity')) {
       return 'For Enduro and Downhill workouts, only recorded volume and gravity metrics are shown; their durability, TSS, and zone intensity are intentionally omitted.';
     }
+
     if (profiles.some(profile => profile === 'pool' || profile === 'open-water')) {
       return 'Pool and open-water pace stay separate. Missing pace, TSS, or intensity remains unavailable rather than zero.';
     }
+
     if (profiles.every(profile => profile === 'strength')) {
       return 'Strength uses recorded session volume only; distance, TSS, and zone intensity are intentionally omitted.';
     }
+
     if (!hasTrainingSportCapability(discipline, 'durability')) {
       return `${sport?.label || 'This sport'} uses its recorded context metrics; durability is not available for this sport in this release.`;
     }
+
     return 'Merged events are excluded. Durability appears only for eligible, context-matched workouts; missing evidence remains unavailable.';
   }
 
@@ -576,15 +588,18 @@ export class TrainingWorkspaceComponent implements OnInit, OnDestroy {
     if (!this.derivedMetricsRouteStatus) {
       return;
     }
+
     this.derivedMetricsStatusExpanded.update(expanded => !expanded);
     this.hapticsService?.selection();
   }
 
   public retryDerivedMetricsRebuild(): void {
     const uid = this.currentUserUID;
+
     if (!uid) {
       return;
     }
+
     this.derivedMetricsService.ensureForDashboard({ uid }, this.derivedState, {
       force: true,
       metricKinds: TRAINING_WORKSPACE_DERIVED_METRIC_KINDS,
@@ -593,6 +608,7 @@ export class TrainingWorkspaceComponent implements OnInit, OnDestroy {
 
   public openTrainingStateDetailsDialog(event: MouseEvent): void {
     event.stopPropagation();
+
     if (!this.trainingStateDetailsDialogTemplate || this.trainingStateDetailsDialogRef) {
       return;
     }
@@ -604,6 +620,7 @@ export class TrainingWorkspaceComponent implements OnInit, OnDestroy {
       restoreFocus: true,
       width: 'calc(100vw - 32px)',
     });
+
     this.trainingStateDetailsDialogRef = dialogRef;
     dialogRef.afterClosed().subscribe(() => {
       if (this.trainingStateDetailsDialogRef === dialogRef) {
@@ -616,7 +633,9 @@ export class TrainingWorkspaceComponent implements OnInit, OnDestroy {
     if (value === null || value === undefined || !Number.isFinite(value)) {
       return '--';
     }
+
     const prefix = signed && value > 0 ? '+' : '';
+
     return `${prefix}${getNumberFormatter(undefined, {
       maximumFractionDigits: fractionDigits,
       minimumFractionDigits: 0,
@@ -627,6 +646,7 @@ export class TrainingWorkspaceComponent implements OnInit, OnDestroy {
     if (!Number.isFinite(numerator) || !Number.isFinite(denominator) || denominator <= 0) {
       return '--';
     }
+
     return `${this.formatNumber((numerator / denominator) * 100, 0)}%`;
   }
 
@@ -654,21 +674,27 @@ export class TrainingWorkspaceComponent implements OnInit, OnDestroy {
   ): TrainingContextMetricsViewModel[] {
     const currentByContext = new Map(current.map(context => [context.context, context]));
     const referenceByContext = new Map(reference.map(context => [context.context, context]));
+
     const contextDefinitions: readonly TrainingSportContextDefinition[] = [
       ...(getTrainingSportDefinition(discipline)?.contexts || []),
     ];
+
     const observedContextCount = contextDefinitions.filter(
       context => currentByContext.has(context.id) || referenceByContext.has(context.id),
     ).length;
+
     return contextDefinitions.flatMap((contextDefinition) => {
       const currentContext = currentByContext.get(contextDefinition.id);
       const referenceContext = referenceByContext.get(contextDefinition.id);
+
       if (!currentContext && !referenceContext) {
         return [];
       }
+
       const currentMetrics = new Map(currentContext?.metrics.map(metric => [metric.metric, metric]) || []);
       const referenceMetrics = new Map(referenceContext?.metrics.map(metric => [metric.metric, metric]) || []);
       const profileMetrics: readonly TrainingProfileMetricId[] = contextDefinition.profileMetrics;
+
       const metrics = profileMetrics
         .filter(metric => metric !== 'moving-time')
         .filter(metric => metric !== 'elapsed-time'
@@ -680,6 +706,7 @@ export class TrainingWorkspaceComponent implements OnInit, OnDestroy {
           const definition = getTrainingProfileMetricDefinition(metric);
           const currentMetric = currentMetrics.get(metric);
           const referenceMetric = referenceMetrics.get(metric);
+
           return definition && (currentMetric || referenceMetric) ? [{
             metric,
             label: definition.label,
@@ -687,6 +714,7 @@ export class TrainingWorkspaceComponent implements OnInit, OnDestroy {
             referenceText: this.formatTrainingProfileMetric(metric, referenceMetric?.value, discipline),
           }] : [];
         });
+
       return metrics.length ? [{
         context: contextDefinition.id,
         label: contextDefinition.label,
@@ -701,9 +729,11 @@ export class TrainingWorkspaceComponent implements OnInit, OnDestroy {
     discipline: DerivedTrainingDiscipline,
   ): string {
     const definition = getTrainingProfileMetricDefinition(metric);
+
     if (!definition || value === null || value === undefined || !Number.isFinite(value)) {
       return '--';
     }
+
     switch (definition.unit) {
       case 'distance':
         return this.formatTrainingBuildDistance(value, discipline);
@@ -713,16 +743,20 @@ export class TrainingWorkspaceComponent implements OnInit, OnDestroy {
           this.unitSettings,
           { stripRepeatedUnit: true },
         )?.text;
+
         return formattedElevation || `${this.formatNumber(value, 0)} m`;
       }
+
       case 'stroke-distance': {
         const formattedDistance = resolveUnitAwareDisplayStat(
           new DataAvgStrokeDistance(value),
           this.unitSettings,
           { stripRepeatedUnit: true },
         )?.text;
+
         return formattedDistance || `${this.formatNumber(value, 1)} m`;
       }
+
       case 'duration':
         return resolveUnitAwareDisplayFromValue(definition.statTypes[0], value, this.unitSettings, {
           compactDuration: true, stripRepeatedUnit: true,
@@ -735,18 +769,24 @@ export class TrainingWorkspaceComponent implements OnInit, OnDestroy {
           this.unitSettings,
           { stripRepeatedUnit: true },
         )?.text;
+
         return formattedDistance || `${this.formatNumber(value, 1)} m`;
       }
+
       case 'stroke-rate': {
         const strokeRate = new DataStrokeRate(value);
+
         return `${strokeRate.getDisplayValue()} ${strokeRate.getDisplayUnit()}`.trim();
       }
+
       case 'pace-500m': {
         const roundedSeconds = Math.max(0, Math.round(value));
         const minutes = Math.floor(roundedSeconds / 60);
         const seconds = roundedSeconds % 60;
+
         return `${minutes}:${seconds.toString().padStart(2, '0')} /500 m`;
       }
+
       case 'score':
         return this.formatNumber(value, 1);
     }
@@ -761,15 +801,21 @@ export class TrainingWorkspaceComponent implements OnInit, OnDestroy {
     if (!Number.isFinite(current) || !Number.isFinite(reference)) {
       return '--';
     }
+
     const delta = (current as number) - (reference as number);
+
     if (Math.abs(delta) < 0.005) {
       return 'Same';
     }
+
     const definition = getTrainingProfileMetricDefinition(metric);
+
     if (definition?.unit === 'pace-500m') {
       return `${this.formatTrainingProfileMetric(metric, Math.abs(delta), discipline)} ${delta < 0 ? 'faster' : 'slower'}`;
     }
+
     const formatted = this.formatTrainingProfileMetric(metric, Math.abs(delta), discipline);
+
     return `${delta > 0 ? '+' : '−'}${formatted}`;
   }
 
@@ -867,21 +913,25 @@ export class TrainingWorkspaceComponent implements OnInit, OnDestroy {
 
   private applyDerivedState(state: DashboardDerivedMetricsState): void {
     this.derivedState = state;
+
     const cycling90dPowerCurve = buildDashboardPowerCurveContextFromSnapshot(state.powerCurve, {
       scope: 'cycling',
       range: '90d',
       latestSeriesLabel: 'Latest cycling activity',
     });
+
     this.cyclingPowerCurve = buildDashboardPowerCurveContextFromSnapshot(state.powerCurve, {
       scope: 'cycling',
       range: '1y',
       latestSeriesLabel: 'Latest cycling activity',
     });
+
     const running90dPowerCurve = buildDashboardPowerCurveContextFromSnapshot(state.powerCurve, {
       scope: 'running',
       range: '90d',
       latestSeriesLabel: 'Latest running activity',
     });
+
     this.runningPowerCurve = buildDashboardPowerCurveContextFromSnapshot(state.powerCurve, {
       scope: 'running',
       range: '1y',
@@ -905,17 +955,20 @@ export class TrainingWorkspaceComponent implements OnInit, OnDestroy {
     const groups = groupTrainingPowerSystemsActivityTypeViewModels(
       this.allTrainingPowerSystemsActivityTypes,
     );
+
     this.hasOtherPowerActivities = groups.other.length > 0;
     this.trainingPowerSystemsActivityTypes = this.isOtherPowerDestination
       ? groups.other
       : this.selectedTrainingSport
         ? groups.bySport[this.selectedTrainingSport.id]
         : [];
+
     const selectedActivityType = this.trainingPowerSystemsActivityTypes.some(
       item => item.activityType === this.selectedTrainingPowerSystemsActivityType,
     )
       ? this.selectedTrainingPowerSystemsActivityType
       : this.trainingPowerSystemsActivityTypes[0]?.activityType ?? null;
+
     this.selectTrainingPowerSystemsActivityType(selectedActivityType);
     this.isPowerSystemsSectionVisible = !this.isOverviewDestination && (
       this.trainingPowerSystemsActivityTypes.length > 0 || this.isOtherPowerDestination
@@ -932,6 +985,7 @@ export class TrainingWorkspaceComponent implements OnInit, OnDestroy {
 
   private refreshSportSpecificViewModels(): void {
     this.refreshTrainingSportVisibility();
+
     if (
       this.trainingBuildBenchmarkDialogRef
       && this.trainingBuildBenchmarkDialogDiscipline
@@ -945,6 +999,7 @@ export class TrainingWorkspaceComponent implements OnInit, OnDestroy {
       this.trainingBuildBenchmarkDialogDiscipline = null;
       dialogRef.close();
     }
+
     const trainingSummary = this.derivedState.trainingSummary;
     const currentTssByDiscipline = new Map<DerivedTrainingDiscipline, number | null>();
     const baselineTssByDiscipline = new Map<DerivedTrainingDiscipline, number | null>();
@@ -980,11 +1035,14 @@ export class TrainingWorkspaceComponent implements OnInit, OnDestroy {
         const currentContexts = summary.current28d.contexts || [];
         const baselineContexts = summary.baseline28d.contexts || [];
         const observedContexts = [...currentContexts, ...baselineContexts];
+
         const isVolumeOnly = this.areObservedTrainingContextsVolumeOnly(
           observedContexts,
           'intensityPolicy',
         );
+
         const label = formatTrainingVisibleDisciplinesLabel([summary.discipline]);
+
         return {
           summary,
           label,
@@ -1030,16 +1088,20 @@ export class TrainingWorkspaceComponent implements OnInit, OnDestroy {
 
   private refreshDerivedMetricsRouteStatus(): void {
     const statuses = [];
+
     if (this.isOverviewDestination) {
       const nowMs = Date.now();
+
       const currentTrainingState = buildCurrentTrainingStateContext({
         formPoints: this.derivedState.formPoints,
         fallbackFormNow: this.derivedState.formNow,
         fallbackRampRate: this.derivedState.rampRate,
         nowMs,
       });
+
       const hasForecastFreshness = this.derivedState.freshnessForecast?.points
         ?.some(point => point.isForecast) === true;
+
       statuses.push(
         this.derivedState.formStatus,
         this.derivedState.acwrStatus,
@@ -1051,41 +1113,52 @@ export class TrainingWorkspaceComponent implements OnInit, OnDestroy {
         this.derivedState.trainingReadinessStatus,
         this.derivedState.trainingBuildComparisonStatus,
       );
+
       if (!currentTrainingState.formNowFromSeries) {
         statuses.push(this.derivedState.formNowStatus);
       }
+
       if (!currentTrainingState.rampRateFromSeries) {
         statuses.push(this.derivedState.rampRateStatus);
       }
+
       if (!hasForecastFreshness) {
         statuses.push(this.derivedState.formPlus7dStatus);
       }
+
       if (this.trainingRecoveryEstimate) {
         statuses.push(this.derivedState.recoveryNowStatus);
       }
     } else if (this.isSportDestination) {
       statuses.push(this.derivedState.trainingSummaryStatus);
+
       if (this.hasVisibleTrainingCapability('best-build')) {
         statuses.push(this.derivedState.trainingBuildComparisonStatus);
       }
+
       if (this.hasVisibleTrainingCapability('capacity')) {
         statuses.push(this.derivedState.trainingCapacityStatus);
       }
+
       if (this.isCyclingPowerProfileVisible || this.isRunningPowerProfileVisible) {
         statuses.push(this.derivedState.powerCurveStatus);
       }
+
       if (this.hasVisibleTrainingCapability('swim-performance')) {
         statuses.push(this.derivedState.trainingSwimPerformanceStatus);
       }
+
       if (this.hasVisibleTrainingCapability('durability')) {
         statuses.push(this.derivedState.trainingDurabilityStatus);
       }
     }
+
     if (this.isPowerSystemsSectionVisible) {
       statuses.push(this.derivedState.trainingPowerSystemsStatus);
     }
 
     const refreshPhase = resolveDerivedMetricsRefreshPhase(statuses);
+
     if (refreshPhase === 'failed') {
       this.derivedMetricsRouteStatus = {
         type: 'warning',
@@ -1093,8 +1166,10 @@ export class TrainingWorkspaceComponent implements OnInit, OnDestroy {
         description: 'Some Training values may be out of date.',
         showRetry: true,
       };
+
       return;
     }
+
     if (refreshPhase === 'refreshing' || refreshPhase === 'building') {
       this.derivedMetricsRouteStatus = {
         type: 'pending',
@@ -1104,8 +1179,10 @@ export class TrainingWorkspaceComponent implements OnInit, OnDestroy {
           : 'Some Training insights are still being prepared.',
         showRetry: false,
       };
+
       return;
     }
+
     this.derivedMetricsRouteStatus = null;
     this.derivedMetricsStatusExpanded.set(false);
   }
@@ -1114,6 +1191,7 @@ export class TrainingWorkspaceComponent implements OnInit, OnDestroy {
     const preference = this.pendingTrainingVisibleDisciplines !== undefined
       ? this.pendingTrainingVisibleDisciplines
       : this.trainingWorkspacePreferences.sportShortcuts;
+
     const shortcutResolution = resolveTrainingSportShortcuts(
       preference,
       this.trainingSettings.visibleDisciplines,
@@ -1121,6 +1199,7 @@ export class TrainingWorkspaceComponent implements OnInit, OnDestroy {
       this.derivedState.trainingSummary !== null,
       this.trainingSettings.buildBenchmarks,
     );
+
     this.sportShortcuts = shortcutResolution.disciplines;
     this.isAutomaticSportVisibility = shortcutResolution.isAutomatic;
     this.selectedTrainingSport = isTrainingDiscipline(this.selectedTrainingDestination)
@@ -1152,9 +1231,11 @@ export class TrainingWorkspaceComponent implements OnInit, OnDestroy {
     this.sportShortcutsCompactLabel = shortcutResolution.isAutomatic
       ? (this.sportShortcuts.length ? `Automatic · ${compactShortcuts}` : 'Automatic shortcuts')
       : compactShortcuts;
+
     const shortcutLabels = this.sportShortcuts.length
       ? formatTrainingVisibleDisciplinesLabel(this.sportShortcuts)
       : 'no current shortcuts';
+
     this.sportShortcutsAccessibleLabel = `Choose sport shortcuts. ${shortcutResolution.isAutomatic ? 'Automatic' : 'Fixed'} selection: ${shortcutLabels}.`;
     this.visibleSportShortcuts = resolveStableTrainingShortcutDestinations(
       this.visibleSportShortcuts,
@@ -1171,15 +1252,18 @@ export class TrainingWorkspaceComponent implements OnInit, OnDestroy {
 
   private refreshTrainingDestinationOptions(): void {
     const summaries = this.derivedState.trainingSummary?.disciplines || [];
+
     const recordedSportIds = new Set(summaries
       .filter(summary => summary.current28d.activityCount > 0 || summary.baseline28d.activityCount > 0)
       .map(summary => summary.discipline));
+
     const availableSports = TRAINING_SPORT_DEFINITIONS.filter(sport => (
       sport.selectionAvailability === 'always'
       || recordedSportIds.has(sport.id)
       || this.selectedTrainingDestination === sport.id
       || this.sportShortcuts.includes(sport.id)
     ));
+
     this.trainingDestinationOptions = [
       {
         id: 'overview',
@@ -1217,17 +1301,24 @@ export class TrainingWorkspaceComponent implements OnInit, OnDestroy {
     const persisted = normalizeTrainingDestinationId(
       this.trainingWorkspacePreferences.preferredDestination,
     );
+
     const override = this.preferredDestinationOverride;
+
     if (override === null) {
       this.selectedTrainingDestination = persisted;
+
       return;
     }
+
     const hasAcknowledgedPersistedValue = this.acknowledgedDestinationWrites.has(persisted);
+
     if (override === persisted && hasAcknowledgedPersistedValue) {
       this.clearPreferredTrainingDestinationOverride();
       this.selectedTrainingDestination = persisted;
+
       return;
     }
+
     if (
       this.destinationWriteInFlight
       || this.queuedDestinationWrite !== null
@@ -1237,8 +1328,10 @@ export class TrainingWorkspaceComponent implements OnInit, OnDestroy {
       || persisted === this.preferredDestinationOverrideBaseline
     ) {
       this.selectedTrainingDestination = override;
+
       return;
     }
+
     this.clearPreferredTrainingDestinationOverride();
     this.selectedTrainingDestination = persisted;
   }
@@ -1255,9 +1348,11 @@ export class TrainingWorkspaceComponent implements OnInit, OnDestroy {
     source: TrainingDestinationSelectionSource,
   ): void {
     const destination = normalizeTrainingDestinationId(value);
+
     if (destination === this.selectedTrainingDestination) {
       return;
     }
+
     this.hapticsService?.selection();
     this.preferredDestinationOverrideBaseline = normalizeTrainingDestinationId(
       this.trainingWorkspacePreferences.preferredDestination,
@@ -1266,11 +1361,13 @@ export class TrainingWorkspaceComponent implements OnInit, OnDestroy {
     this.preferredDestinationSaveFailed = false;
     this.selectedTrainingDestination = destination;
     this.preferredDestinationOverride = destination;
+
     if (isTrainingDiscipline(destination) && !this.sportShortcuts.includes(destination)) {
       // An explicit off-shortcut choice should still be brought to the leading
       // edge. Snapshot hydration uses stable reconciliation instead.
       this.visibleSportShortcuts = [];
     }
+
     this.refreshSportSpecificViewModels();
     this.changeDetector.markForCheck();
     this.queuePreferredTrainingDestinationWrite(destination, source);
@@ -1289,6 +1386,7 @@ export class TrainingWorkspaceComponent implements OnInit, OnDestroy {
     ) {
       return;
     }
+
     const data: TrainingMobileDestinationSheetData = {
       options: this.trainingDestinationOptions.map(option => ({
         id: option.id,
@@ -1300,27 +1398,34 @@ export class TrainingWorkspaceComponent implements OnInit, OnDestroy {
       selectedDestination: this.selectedTrainingDestination,
       isAutomatic: this.isAutomaticSportVisibility,
     };
+
     const sheetRef = this.bottomSheet.open(TrainingMobileDestinationSheetComponent, {
       ariaLabel: 'Choose training view',
       data,
     });
+
     this.trainingMobileDestinationSheetRef = sheetRef;
     this.subscriptions.add(sheetRef.afterDismissed().subscribe((result) => {
       const applyResult = (): void => {
         if (this.trainingMobileDestinationSheetRef === sheetRef) {
           this.trainingMobileDestinationSheetRef = null;
         }
+
         if (result?.kind === 'destination') {
           this.selectTrainingDestination(result.destination, 'mobile_selector');
+
           if (this.mobileDestinationScroller) {
             this.mobileDestinationScroller.nativeElement.scrollLeft = 0;
           }
+
           return;
         }
+
         if (result?.kind === 'manage_shortcuts') {
           this.openTrainingSportVisibilityDialog();
         }
       };
+
       if (this.ngZone) {
         this.ngZone.run(applyResult);
       } else {
@@ -1334,9 +1439,11 @@ export class TrainingWorkspaceComponent implements OnInit, OnDestroy {
     source: TrainingDestinationSelectionSource,
   ): void {
     const uid = this.currentUserUID;
+
     if (!uid || !this.userSettingsService) {
       return;
     }
+
     this.queuedDestinationWrite = {
       uid,
       destination,
@@ -1350,25 +1457,31 @@ export class TrainingWorkspaceComponent implements OnInit, OnDestroy {
 
   private async flushPreferredTrainingDestinationWrites(): Promise<void> {
     const userSettingsService = this.userSettingsService;
+
     if (this.destinationWriteInFlight || !userSettingsService) {
       return;
     }
+
     this.destinationWriteInFlight = true;
     this.isSavingDestination = true;
     this.changeDetector.markForCheck();
+
     while (this.queuedDestinationWrite) {
       const write = this.queuedDestinationWrite;
       this.queuedDestinationWrite = null;
+
       if (
         write.generation !== this.preferenceWriteGeneration
         || write.uid !== this.currentUserUID
       ) {
         continue;
       }
+
       try {
         await userSettingsService.updateTrainingWorkspacePreferences(write.uid, {
           preferredDestination: write.destination,
         });
+
         if (
           write.generation === this.preferenceWriteGeneration
           && write.uid === this.currentUserUID
@@ -1400,22 +1513,28 @@ export class TrainingWorkspaceComponent implements OnInit, OnDestroy {
         }
       }
     }
+
     this.destinationWriteInFlight = false;
     this.isSavingDestination = false;
     const destinationBeforeReconciliation = this.selectedTrainingDestination;
     this.reconcilePreferredTrainingDestination();
+
     if (this.selectedTrainingDestination !== destinationBeforeReconciliation) {
       this.refreshSportSpecificViewModels();
     }
+
     this.changeDetector.markForCheck();
   }
 
   private reconcilePendingTrainingSportVisibility(): void {
     if (this.pendingTrainingVisibleDisciplines === undefined) {
       this.pendingTrainingVisibleDisciplinesBaselineKey = undefined;
+
       return;
     }
+
     const persistedKey = this.resolvePersistedTrainingSportVisibilityKey();
+
     if (
       this.isPersistedTrainingSportVisibility(this.pendingTrainingVisibleDisciplines)
       || (
@@ -1447,6 +1566,7 @@ export class TrainingWorkspaceComponent implements OnInit, OnDestroy {
     if (preference === undefined) {
       return 'missing';
     }
+
     return preference === null
       ? 'automatic'
       : `fixed:${trainingSportVisibilitySelectionKey(preference)}`;
@@ -1454,6 +1574,7 @@ export class TrainingWorkspaceComponent implements OnInit, OnDestroy {
 
   public openTrainingSportVisibilityDialog(): void {
     const userUID = this.currentUserUID;
+
     if (
       !userUID
       || this.trainingSportVisibilityDialogRef
@@ -1462,6 +1583,7 @@ export class TrainingWorkspaceComponent implements OnInit, OnDestroy {
     ) {
       return;
     }
+
     const dialogRef = this.dialog.open(TrainingSportVisibilityDialogComponent, {
       width: 'min(100vw - 32px, 480px)',
       maxWidth: '480px',
@@ -1477,18 +1599,22 @@ export class TrainingWorkspaceComponent implements OnInit, OnDestroy {
         ],
       },
     });
+
     this.trainingSportVisibilityDialogRef = dialogRef;
     this.subscriptions.add(dialogRef.afterClosed().subscribe((result: TrainingSportVisibilityDialogResult | undefined) => {
       if (this.trainingSportVisibilityDialogRef === dialogRef) {
         this.trainingSportVisibilityDialogRef = null;
       }
+
       if (!result?.saved) {
         return;
       }
+
       this.analyticsService?.logEvent('training_sport_shortcuts_saved', {
         selection_mode: result.visibleDisciplines === null ? 'automatic' : 'fixed',
         shortcut_count: result.visibleDisciplines?.length ?? 0,
       });
+
       if (this.isPersistedTrainingSportVisibility(result.visibleDisciplines)) {
         this.pendingTrainingVisibleDisciplines = undefined;
         this.pendingTrainingVisibleDisciplinesBaselineKey = undefined;
@@ -1496,6 +1622,7 @@ export class TrainingWorkspaceComponent implements OnInit, OnDestroy {
         this.pendingTrainingVisibleDisciplinesBaselineKey = this.resolvePersistedTrainingSportVisibilityKey();
         this.pendingTrainingVisibleDisciplines = result.visibleDisciplines;
       }
+
       this.visibleSportShortcuts = [];
       this.refreshSportSpecificViewModels();
       this.changeDetector.markForCheck();
@@ -1510,8 +1637,10 @@ export class TrainingWorkspaceComponent implements OnInit, OnDestroy {
     ) {
       return;
     }
+
     const card = this.trainingBuildCards.find(item => item.discipline === discipline);
     const selection = this.resolveEffectiveTrainingBuildSelection(discipline);
+
     const dialogRef = this.dialog.open(TrainingBuildBenchmarkDialogComponent, {
       width: '720px',
       maxWidth: 'calc(100vw - 32px)',
@@ -1526,6 +1655,7 @@ export class TrainingWorkspaceComponent implements OnInit, OnDestroy {
         unitSettings: this.unitSettings,
       },
     });
+
     this.trainingBuildBenchmarkDialogRef = dialogRef;
     this.trainingBuildBenchmarkDialogDiscipline = discipline;
     this.subscriptions.add(dialogRef.afterClosed().subscribe((result: { saved?: boolean; selection?: TrainingBuildBenchmarkSelection | null } | undefined) => {
@@ -1533,9 +1663,11 @@ export class TrainingWorkspaceComponent implements OnInit, OnDestroy {
         this.trainingBuildBenchmarkDialogRef = null;
         this.trainingBuildBenchmarkDialogDiscipline = null;
       }
+
       if (!result?.saved) {
         return;
       }
+
       const selection = result.selection ?? null;
       this.analyticsService?.logEvent(
         'training_benchmark_saved',
@@ -1567,6 +1699,7 @@ export class TrainingWorkspaceComponent implements OnInit, OnDestroy {
     if (source) {
       return 'ready';
     }
+
     return this.derivedState.trainingBuildComparisonStatus === 'failed'
       ? 'unavailable'
       : 'loading';
@@ -1579,11 +1712,14 @@ export class TrainingWorkspaceComponent implements OnInit, OnDestroy {
     if (value === null || value === undefined || !Number.isFinite(value)) {
       return '--';
     }
+
     const distance = discipline === 'swimming' ? new DataSwimDistance(value) : new DataDistance(value);
     const formattedDistance = resolveUnitAwareDisplayStat(distance, this.unitSettings, { stripRepeatedUnit: true })?.text;
+
     if (formattedDistance) {
       return formattedDistance;
     }
+
     return discipline === 'swimming'
       ? `${this.formatNumber(value, 0)} m`
       : `${this.formatNumber(value / 1000, 1)} km`;
@@ -1601,12 +1737,15 @@ export class TrainingWorkspaceComponent implements OnInit, OnDestroy {
     if (current === null || current === undefined || benchmark === null || benchmark === undefined) {
       return '--';
     }
+
     const delta = current - benchmark;
+
     return `${delta > 0 ? '+' : delta < 0 ? '−' : ''}${this.formatTrainingBuildDistance(Math.abs(delta), discipline)}`;
   }
 
   private formatTrainingBuildSwimPace(value: number | null | undefined): string {
     const usesYards = this.unitSettings?.swimPaceUnits?.[0] === SwimPaceUnits.MinutesPer100Yard;
+
     return formatTrainingSwimPace(value, usesYards);
   }
 
@@ -1617,10 +1756,13 @@ export class TrainingWorkspaceComponent implements OnInit, OnDestroy {
     if (!Number.isFinite(current) || !Number.isFinite(benchmark)) {
       return '--';
     }
+
     const delta = (current as number) - (benchmark as number);
+
     if (Math.abs(delta) < 0.5) {
       return 'Same pace';
     }
+
     return `${this.formatTrainingBuildSwimPace(Math.abs(delta))} ${delta < 0 ? 'faster' : 'slower'}`;
   }
 
@@ -1633,14 +1775,19 @@ export class TrainingWorkspaceComponent implements OnInit, OnDestroy {
     if (!Number.isFinite(current) || !Number.isFinite(reference)) {
       return 'neutral';
     }
+
     const rawDelta = (current as number) - (reference as number);
+
     const semanticDelta = direction === 'absolute-inverse'
       ? Math.abs(current as number) - Math.abs(reference as number)
       : rawDelta;
+
     if (Math.abs(semanticDelta) < minimumAbsoluteDelta || semanticDelta === 0) {
       return 'neutral';
     }
+
     const isPositive = direction === 'direct' ? semanticDelta > 0 : semanticDelta < 0;
+
     return isPositive ? 'positive' : 'negative';
   }
 
@@ -1663,6 +1810,7 @@ export class TrainingWorkspaceComponent implements OnInit, OnDestroy {
     ) {
       return '--';
     }
+
     return `${this.formatTrainingBuildNumber(activeWeekCount)} / ${this.formatTrainingBuildNumber(periodWeeks)}`;
   }
 
@@ -1670,6 +1818,7 @@ export class TrainingWorkspaceComponent implements OnInit, OnDestroy {
     if (current === null || current === undefined || benchmark === null || benchmark === undefined) {
       return '--';
     }
+
     return this.formatNumber(current - benchmark, fractionDigits, true);
   }
 
@@ -1677,10 +1826,13 @@ export class TrainingWorkspaceComponent implements OnInit, OnDestroy {
     if (current === null || current === undefined || benchmark === null || benchmark === undefined) {
       return '--';
     }
+
     const delta = current - benchmark;
+
     if (delta === 0) {
       return 'Same';
     }
+
     return `${delta > 0 ? '+' : delta < 0 ? '−' : ''}${formatSleepDuration(Math.abs(delta))}`;
   }
 
@@ -1690,28 +1842,37 @@ export class TrainingWorkspaceComponent implements OnInit, OnDestroy {
     if (!window || window.easySeconds === null || window.moderateSeconds === null || window.hardSeconds === null) {
       return '--';
     }
+
     const total = window.easySeconds + window.moderateSeconds + window.hardSeconds;
+
     if (total <= 0) {
       return '--';
     }
+
     return `E ${this.formatPercent(window.easySeconds, total)} · M ${this.formatPercent(window.moderateSeconds, total)} · H ${this.formatPercent(window.hardSeconds, total)}`;
   }
 
   private formatTrainingBuildReference(source: DashboardTrainingBuildComparisonDiscipline | null): string {
     const selection = source?.selection;
+
     if (!selection) {
       return '';
     }
+
     if (selection.mode === 'event') {
       const eventLabel = resolveTrainingEventDisplayLabel(selection.label);
+
       if (eventLabel) {
         return eventLabel;
       }
+
       const anchorDayMs = selection.windowEndDayMs + TRAINING_DAY_MS;
+
       return Number.isFinite(anchorDayMs)
         ? `Event on ${this.formatTrainingUtcDate(anchorDayMs)}`
         : 'Historical event';
     }
+
     return 'Manual historical period';
   }
 
@@ -1719,6 +1880,7 @@ export class TrainingWorkspaceComponent implements OnInit, OnDestroy {
     if (!Number.isFinite(startDayMs) || !Number.isFinite(endDayMs)) {
       return '';
     }
+
     return `${this.formatTrainingUtcDate(startDayMs as number)} – ${this.formatTrainingUtcDate(endDayMs as number)}`;
   }
 
@@ -1729,6 +1891,7 @@ export class TrainingWorkspaceComponent implements OnInit, OnDestroy {
       year: 'numeric',
       timeZone: 'UTC',
     });
+
     return formatter.format(new Date(dayMs));
   }
 
@@ -1740,6 +1903,7 @@ export class TrainingWorkspaceComponent implements OnInit, OnDestroy {
       day: 'numeric',
       timeZone: 'UTC',
     };
+
     try {
       return getDateTimeFormatter(this.locale || undefined, options).format(new Date(dayMs));
     } catch {
@@ -1754,19 +1918,23 @@ export class TrainingWorkspaceComponent implements OnInit, OnDestroy {
       ? `Data through ${this.formatTrainingDataAsOfDate(trainingSummaryAsOfDayMs as number)}`
       : null;
     const formPoints = this.derivedState.formPoints;
+
     const currentTrainingState = buildCurrentTrainingStateContext({
       formPoints,
       fallbackFormNow: this.derivedState.formNow,
       fallbackRampRate: this.derivedState.rampRate,
       nowMs,
     });
+
     const currentFormNow = currentTrainingState.formNow;
     const currentRampRate = currentTrainingState.rampRate;
     const stateSignals = currentTrainingState.signals;
+
     const analysis = buildTrainingAnalysis({
       disciplines: this.derivedState.trainingSummary?.disciplines || [],
       stateSignals,
     });
+
     const forecastPoints = this.derivedState.freshnessForecast?.points || [];
     const latestCurrentPoint = [...forecastPoints].reverse().find(point => !point.isForecast);
     const finalForecastPoint = [...forecastPoints].reverse().find(point => point.isForecast);
@@ -1777,10 +1945,12 @@ export class TrainingWorkspaceComponent implements OnInit, OnDestroy {
       analysis.activities.current,
       analysis.activities.baseline,
     );
+
     const stateSignalStatuses = [
       currentTrainingState.formNowFromSeries ? this.derivedState.formStatus : this.derivedState.formNowStatus,
       currentTrainingState.rampRateFromSeries ? this.derivedState.formStatus : this.derivedState.rampRateStatus,
     ];
+
     const isTrainingStateUpdating = stateSignalStatuses.some(isDerivedMetricPendingStatus);
     this.trainingStatus = this.buildTrainingStatus(
       analysis,
@@ -1850,32 +2020,42 @@ export class TrainingWorkspaceComponent implements OnInit, OnDestroy {
 
   private refreshTrainingReadiness(): void {
     const nowMs = Date.now();
+
     const formNowFromSeries = this.derivedState.formStatus === 'ready'
       ? resolveDashboardFormNowContextFromPoints(this.derivedState.formPoints, nowMs)
       : null;
+
     const rampRateFromSeries = this.derivedState.formStatus === 'ready'
       ? resolveDashboardRampRateContextFromPoints(this.derivedState.formPoints, nowMs)
       : null;
+
     const formNow = formNowFromSeries
       || (this.derivedState.formNowStatus === 'ready' ? this.derivedState.formNow : null);
+
     const rampRate = rampRateFromSeries
       || (this.derivedState.rampRateStatus === 'ready' ? this.derivedState.rampRate : null);
+
     const loadStatuses = [
       formNowFromSeries ? this.derivedState.formStatus : this.derivedState.formNowStatus,
       rampRateFromSeries ? this.derivedState.formStatus : this.derivedState.rampRateStatus,
     ];
+
     const isInitialLoading = this.readinessSleepLoading || !this.hasReceivedDerivedState;
+
     const isUpdating = isInitialLoading
       || loadStatuses
         .some(status => isDerivedMetricPendingStatus(status));
+
     // An unresolved listener is not missing evidence: wait before showing a partial score.
     const sleepTrend = buildDashboardSleepTrendContext(this.readinessSleepSessions);
+
     const context = isInitialLoading ? null : buildDashboardReadinessSignalsContext({
       formNow,
       rampRate,
       sleepTrend,
       nowMs,
     });
+
     this.trainingReadiness = buildTrainingReadinessViewModel(context, {
       unitSettings: this.unitSettings,
       isPreparing: !context && isUpdating,
@@ -1893,13 +2073,16 @@ export class TrainingWorkspaceComponent implements OnInit, OnDestroy {
   private updateTrainingReadinessSleepRefreshTimer(): void {
     this.clearTrainingReadinessSleepRefreshTimer();
     const nowMs = Date.now();
+
     const refreshAtMs = resolveDashboardReadinessSleepRefreshAtMs(
       buildDashboardSleepTrendContext(this.readinessSleepSessions),
       nowMs,
     );
+
     if (refreshAtMs === null || refreshAtMs <= nowMs) {
       return;
     }
+
     this.readinessSleepRefreshTimeoutHandle = globalThis.setTimeout(() => {
       this.readinessSleepRefreshTimeoutHandle = null;
       this.refreshTrainingReadiness();
@@ -1912,6 +2095,7 @@ export class TrainingWorkspaceComponent implements OnInit, OnDestroy {
     if (this.readinessSleepRefreshTimeoutHandle === null) {
       return;
     }
+
     globalThis.clearTimeout(this.readinessSleepRefreshTimeoutHandle);
     this.readinessSleepRefreshTimeoutHandle = null;
   }
@@ -1921,12 +2105,15 @@ export class TrainingWorkspaceComponent implements OnInit, OnDestroy {
     const nowMs = Date.now();
     const now = new Date(nowMs);
     const nextUtcDayMs = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + 1);
+
     const handleRollover = (): void => {
       this.readinessDayRolloverTimeoutHandle = null;
+
       const refresh = (): void => {
         this.trainingImpactRecapNowMs = Date.now();
         this.refreshTrainingReadiness();
         const uid = this.currentUserUID;
+
         if (uid) {
           this.derivedMetricsService.ensureForDashboard({ uid }, this.derivedState, {
             force: true,
@@ -1939,19 +2126,23 @@ export class TrainingWorkspaceComponent implements OnInit, OnDestroy {
             ],
           });
         }
+
         this.scheduleTrainingReadinessDayRollover();
         this.changeDetector.markForCheck();
       };
+
       if (this.ngZone) {
         this.ngZone.run(refresh);
       } else {
         refresh();
       }
     };
+
     const schedule = (): ReturnType<typeof setTimeout> => globalThis.setTimeout(
       handleRollover,
       Math.max(1, nextUtcDayMs - nowMs + 1),
     );
+
     this.readinessDayRolloverTimeoutHandle = this.ngZone
       ? this.ngZone.runOutsideAngular(schedule)
       : schedule();
@@ -1961,6 +2152,7 @@ export class TrainingWorkspaceComponent implements OnInit, OnDestroy {
     if (this.readinessDayRolloverTimeoutHandle === null) {
       return;
     }
+
     globalThis.clearTimeout(this.readinessDayRolloverTimeoutHandle);
     this.readinessDayRolloverTimeoutHandle = null;
   }
@@ -1973,9 +2165,11 @@ export class TrainingWorkspaceComponent implements OnInit, OnDestroy {
   private syncTrainingBuildBenchmarkDialogSuggestions(): void {
     const dialogRef = this.trainingBuildBenchmarkDialogRef;
     const discipline = this.trainingBuildBenchmarkDialogDiscipline;
+
     if (!dialogRef || !discipline) {
       return;
     }
+
     const card = this.trainingBuildCards.find(item => item.discipline === discipline);
     dialogRef.componentInstance.updateEventSuggestions({
       asOfDayMs: this.derivedState.trainingBuildComparison?.asOfDayMs ?? this.resolveCurrentUtcDayMs(),
@@ -1987,6 +2181,7 @@ export class TrainingWorkspaceComponent implements OnInit, OnDestroy {
 
   private buildTrainingBuildCards(): TrainingBuildCardViewModel[] {
     const contexts = this.derivedState.trainingBuildComparison?.disciplines || [];
+
     return TRAINING_VISIBLE_DISCIPLINES.filter(discipline => (
       this.selectedTrainingSport?.id === discipline
       && hasTrainingSportCapability(discipline, 'best-build')
@@ -1994,10 +2189,12 @@ export class TrainingWorkspaceComponent implements OnInit, OnDestroy {
       const source = contexts.find(item => item.discipline === discipline) || null;
       const expectedSelection = this.resolveEffectiveTrainingBuildSelection(discipline);
       const state = this.resolveTrainingBuildCardState(discipline, source, expectedSelection);
+
       const isVolumeOnly = this.areObservedTrainingContextsVolumeOnly([
         ...(source?.current?.contexts || []),
         ...(source?.benchmark?.contexts || []),
       ], 'loadPolicy');
+
       return {
         discipline,
         label: formatTrainingVisibleDisciplinesLabel([discipline]),
@@ -2037,6 +2234,7 @@ export class TrainingWorkspaceComponent implements OnInit, OnDestroy {
   ): TrainingRecoveryViewModel {
     const snapshotStatus = this.derivedState.trainingBuildComparisonStatus;
     const isUpdating = snapshotStatus !== 'ready' && snapshotStatus !== 'failed';
+
     if (snapshotStatus === 'failed') {
       return {
         state: 'unavailable',
@@ -2049,6 +2247,7 @@ export class TrainingWorkspaceComponent implements OnInit, OnDestroy {
         metricRows: [],
       };
     }
+
     if (!comparison) {
       return {
         state: 'updating',
@@ -2061,12 +2260,16 @@ export class TrainingWorkspaceComponent implements OnInit, OnDestroy {
         metricRows: [],
       };
     }
+
     const hasRecordedSleep = comparison.current.recordedNightCount > 0
       || comparison.reference.recordedNightCount > 0;
+
     const state: TrainingRecoveryState = !hasRecordedSleep
       ? 'empty'
       : (comparison.isComparable ? 'ready' : 'limited');
+
     const detailText = this.resolveTrainingRecoveryDetail(comparison, currentLabel, referenceLabel, analysis);
+
     return {
       state,
       isUpdating,
@@ -2086,29 +2289,36 @@ export class TrainingWorkspaceComponent implements OnInit, OnDestroy {
     if (!comparison.isComparable) {
       return fallbackText;
     }
+
     const summary: string[] = [];
     const sleepCurrent = comparison.current.averageSleepSeconds;
     const sleepReference = comparison.reference.averageSleepSeconds;
+
     if (sleepCurrent !== null && sleepReference !== null) {
       const sleepDelta = sleepCurrent - sleepReference;
       summary.push(Math.abs(sleepDelta) < TRAINING_RECOVERY_MEANINGFUL_SLEEP_DELTA_SECONDS
         ? 'Sleep is similar per night'
         : `Sleep ${this.formatTrainingRecoveryDuration(Math.abs(sleepDelta))} ${sleepDelta > 0 ? 'longer' : 'shorter'} per night`);
     }
+
     const hrvCurrent = comparison.current.medianOvernightHrvMs;
     const hrvReference = comparison.reference.medianOvernightHrvMs;
+
     if (hrvCurrent !== null && hrvReference !== null) {
       const hrvDelta = hrvCurrent - hrvReference;
       summary.push(Math.abs(hrvDelta) < 0.05
         ? 'Overnight HRV is similar'
         : `Overnight HRV ${this.formatTrainingRecoveryHrvDelta(hrvCurrent, hrvReference)}`);
     }
+
     const bedtimeCurrent = comparison.current.bedtimeVariationMinutes;
     const bedtimeReference = comparison.reference.bedtimeVariationMinutes;
+
     if (summary.length < 2 && bedtimeCurrent !== null && bedtimeReference !== null) {
       const bedtimeDelta = this.formatTrainingRecoveryVariationDelta(bedtimeCurrent, bedtimeReference);
       summary.push(bedtimeDelta === 'Same' ? 'Bedtime consistency is similar' : `Bedtime ${bedtimeDelta}`);
     }
+
     return summary.join(' · ') || fallbackText;
   }
 
@@ -2116,6 +2326,7 @@ export class TrainingWorkspaceComponent implements OnInit, OnDestroy {
     comparison: DashboardTrainingRecoveryComparison,
   ): TrainingRecoveryMetricRowViewModel[] {
     const { current, reference, isComparable } = comparison;
+
     return [{
       label: 'Sleep / night',
       currentText: this.formatTrainingRecoveryDuration(current.averageSleepSeconds),
@@ -2171,6 +2382,7 @@ export class TrainingWorkspaceComponent implements OnInit, OnDestroy {
     reference: DashboardTrainingRecoveryWindow,
   ): TrainingComparisonDeltaTone {
     const deltaPoints = this.resolveTrainingRecoveryCoverageDeltaPoints(current, reference);
+
     return deltaPoints === null
       ? 'neutral'
       : this.resolveTrainingComparisonDeltaTone(deltaPoints, 0);
@@ -2183,17 +2395,22 @@ export class TrainingWorkspaceComponent implements OnInit, OnDestroy {
     analysis?: TrainingAnalysis,
   ): string {
     const { current, reference } = comparison;
+
     if (current.recordedNightCount === 0 && reference.recordedNightCount === 0) {
       return 'No recorded overnight sleep in these windows. Sync sleep from a supported provider to add recovery context.';
     }
+
     if (!comparison.sameProvider && current.provider && reference.provider) {
       return `${currentLabel} and ${referenceLabel.toLowerCase()} use different sleep providers, so values are shown without deltas.`;
     }
+
     if (!comparison.isComparable) {
       const currentMinimum = getDerivedTrainingRecoveryMinimumComparableNights(current.expectedNightCount);
       const referenceMinimum = getDerivedTrainingRecoveryMinimumComparableNights(reference.expectedNightCount);
+
       return `More recorded nights are needed for a fair comparison (${current.recordedNightCount} / ${currentMinimum} ${currentLabel.toLowerCase()}, ${reference.recordedNightCount} / ${referenceMinimum} ${referenceLabel.toLowerCase()}).`;
     }
+
     if (!analysis) {
       const hasUnavailableMetric = [
         current.averageSleepSeconds,
@@ -2207,23 +2424,29 @@ export class TrainingWorkspaceComponent implements OnInit, OnDestroy {
         current.medianOvernightHrvMs,
         reference.medianOvernightHrvMs,
       ].some(value => value === null);
+
       return hasUnavailableMetric
         ? 'Recorded sleep coverage supports comparison where matching metrics are available.'
         : 'Recorded recovery is comparable across both build windows.';
     }
+
     const loadDelta = analysis.duration.deltaPercent;
+
     const sleepDeltaSeconds = current.averageSleepSeconds !== null && reference.averageSleepSeconds !== null
       ? current.averageSleepSeconds - reference.averageSleepSeconds
       : null;
+
     const loadText = loadDelta === null
       ? 'Your usual training-time baseline is still building.'
       : (Math.abs(loadDelta) < 10
         ? 'Training time is close to your usual level.'
         : `Training time is ${this.formatNumber(Math.abs(loadDelta), 0)}% ${loadDelta > 0 ? 'above' : 'below'} usual.`);
+
     const sleepText = sleepDeltaSeconds === null
       || Math.abs(sleepDeltaSeconds) < TRAINING_RECOVERY_MEANINGFUL_SLEEP_DELTA_SECONDS
       ? 'Recorded sleep per night is similar.'
       : `Recorded sleep averages ${this.formatTrainingRecoveryDuration(Math.abs(sleepDeltaSeconds))} ${sleepDeltaSeconds > 0 ? 'longer' : 'shorter'} per night.`;
+
     return `${loadText} ${sleepText}`;
   }
 
@@ -2234,14 +2457,17 @@ export class TrainingWorkspaceComponent implements OnInit, OnDestroy {
   ): string {
     const currentProvider = this.formatTrainingSleepProvider(comparison.current.provider);
     const referenceProvider = this.formatTrainingSleepProvider(comparison.reference.provider);
+
     const providerText = comparison.sameProvider && currentProvider
       ? currentProvider
       : (currentProvider || referenceProvider
         ? `${currentLabel}: ${currentProvider || 'no data'} · ${referenceLabel}: ${referenceProvider || 'no data'}`
         : 'No sleep source');
+
     const contextNote = referenceLabel === 'Usual'
       ? 'Main overnight sleep only; naps are excluded. Sleep context does not change your Training state.'
       : 'Main overnight sleep only; naps are excluded. This is context, not an explanation of training changes.';
+
     const hasMissingSleepTimingEvidence = [comparison.current, comparison.reference].some(window => (
       window.recordedNightCount >= DERIVED_TRAINING_RECOVERY_MIN_REGULARITY_NIGHTS
       && (
@@ -2250,16 +2476,20 @@ export class TrainingWorkspaceComponent implements OnInit, OnDestroy {
         || window.typicalLocalEndMinutes === null
       )
     ));
+
     const sleepTimingNote = hasMissingSleepTimingEvidence
       ? ' Bedtime variation and the typical sleep window need at least five nights with local start and end times.'
       : '';
+
     const hasMissingHrvEvidence = [comparison.current, comparison.reference].some(window => (
       window.recordedNightCount >= DERIVED_TRAINING_RECOVERY_MIN_HRV_NIGHTS
       && window.medianOvernightHrvMs === null
     ));
+
     const hrvNote = hasMissingHrvEvidence
       ? ' Overnight HRV needs at least five nights that include HRV data.'
       : '';
+
     return `${providerText} · ${contextNote}${sleepTimingNote}${hrvNote}`;
   }
 
@@ -2267,12 +2497,15 @@ export class TrainingWorkspaceComponent implements OnInit, OnDestroy {
     if (provider === 'GarminAPI') {
       return 'Garmin';
     }
+
     if (provider === 'SuuntoApp') {
       return 'Suunto';
     }
+
     if (provider === 'COROSAPI') {
       return 'COROS';
     }
+
     return null;
   }
 
@@ -2282,9 +2515,11 @@ export class TrainingWorkspaceComponent implements OnInit, OnDestroy {
 
   private formatTrainingRecoverySleepWindow(window: DashboardTrainingRecoveryWindow): string {
     const { typicalLocalStartMinutes, typicalLocalEndMinutes } = window;
+
     if (typicalLocalStartMinutes === null || typicalLocalEndMinutes === null) {
       return '--';
     }
+
     return `${this.formatTrainingRecoveryClockTime(typicalLocalStartMinutes)}\n${this.formatTrainingRecoveryClockTime(typicalLocalEndMinutes)}`;
   }
 
@@ -2292,18 +2527,22 @@ export class TrainingWorkspaceComponent implements OnInit, OnDestroy {
     if (current === null || reference === null) {
       return '--';
     }
+
     const rawDelta = current - reference;
     const normalizedDelta = ((rawDelta + (12 * 60)) % (24 * 60) + (24 * 60)) % (24 * 60) - (12 * 60);
     const deltaMinutes = normalizedDelta === -(12 * 60) ? 12 * 60 : normalizedDelta;
+
     if (Math.abs(deltaMinutes) < 5) {
       return 'Same start';
     }
+
     return `${Math.abs(deltaMinutes)}m ${deltaMinutes > 0 ? 'later' : 'earlier'}`;
   }
 
   private formatTrainingRecoveryClockTime(minutes: number): string {
     const hours = Math.floor(minutes / 60);
     const remainingMinutes = minutes % 60;
+
     return `${hours.toString().padStart(2, '0')}:${remainingMinutes.toString().padStart(2, '0')}`;
   }
 
@@ -2311,10 +2550,13 @@ export class TrainingWorkspaceComponent implements OnInit, OnDestroy {
     if (current === null || reference === null) {
       return '--';
     }
+
     const delta = current - reference;
+
     if (Math.abs(delta) < 60) {
       return 'Same';
     }
+
     return `${delta > 0 ? '+' : '−'}${this.formatTrainingRecoveryDuration(Math.abs(delta))}`;
   }
 
@@ -2323,13 +2565,17 @@ export class TrainingWorkspaceComponent implements OnInit, OnDestroy {
     reference: DashboardTrainingRecoveryWindow,
   ): string {
     const deltaPoints = this.resolveTrainingRecoveryCoverageDeltaPoints(current, reference);
+
     if (deltaPoints === null) {
       return '--';
     }
+
     if (deltaPoints === 0) {
       return 'Same coverage';
     }
+
     const pointLabel = Math.abs(deltaPoints) === 1 ? 'pt' : 'pts';
+
     return `${deltaPoints > 0 ? '+' : '−'}${Math.abs(deltaPoints)} ${pointLabel}`;
   }
 
@@ -2340,8 +2586,10 @@ export class TrainingWorkspaceComponent implements OnInit, OnDestroy {
     if (current.expectedNightCount <= 0 || reference.expectedNightCount <= 0) {
       return null;
     }
+
     const currentCoverage = current.recordedNightCount / current.expectedNightCount;
     const referenceCoverage = reference.recordedNightCount / reference.expectedNightCount;
+
     return Math.round((currentCoverage - referenceCoverage) * 100);
   }
 
@@ -2353,10 +2601,13 @@ export class TrainingWorkspaceComponent implements OnInit, OnDestroy {
     if (current === null || reference === null) {
       return '--';
     }
+
     const delta = Math.round(current - reference);
+
     if (delta === 0) {
       return 'Same';
     }
+
     return `${Math.abs(delta)}m ${delta < 0 ? 'steadier' : 'more variable'}`;
   }
 
@@ -2368,10 +2619,13 @@ export class TrainingWorkspaceComponent implements OnInit, OnDestroy {
     if (current === null || reference === null) {
       return '--';
     }
+
     const delta = current - reference;
+
     if (Math.abs(delta) < 0.05) {
       return 'Same';
     }
+
     return `${this.formatNumber(delta, 1, true)} ms`;
   }
 
@@ -2379,9 +2633,11 @@ export class TrainingWorkspaceComponent implements OnInit, OnDestroy {
     if (source?.current?.activityCount === 0) {
       return 'No eligible workouts in the current window.';
     }
+
     if (source?.benchmark?.activityCount === 0) {
       return 'No eligible workouts in the saved benchmark window.';
     }
+
     return null;
   }
 
@@ -2391,9 +2647,11 @@ export class TrainingWorkspaceComponent implements OnInit, OnDestroy {
   ): TrainingBuildMetricRowViewModel[] {
     const current = source?.current;
     const benchmark = source?.benchmark;
+
     if (!current || !benchmark) {
       return [];
     }
+
     const rows: TrainingBuildMetricRowViewModel[] = [
       {
         label: 'Distance',
@@ -2442,10 +2700,13 @@ export class TrainingWorkspaceComponent implements OnInit, OnDestroy {
         isIntensity: false,
       },
     ];
+
     if (!getTrainingSportDefinition(discipline)?.contexts.some(context => context.distancePolicy === 'recorded')) {
       rows.shift();
     }
+
     rows.push(...this.buildTrainingBuildContextMetricRows(current, benchmark, discipline));
+
     if (discipline === 'swimming') {
       rows.push({
         label: 'Pool pace',
@@ -2479,6 +2740,7 @@ export class TrainingWorkspaceComponent implements OnInit, OnDestroy {
         isIntensity: false,
       });
     }
+
     if (current.trainingStressScore !== null || benchmark.trainingStressScore !== null) {
       rows.push({
         label: 'TSS',
@@ -2489,7 +2751,9 @@ export class TrainingWorkspaceComponent implements OnInit, OnDestroy {
         isIntensity: false,
       });
     }
+
     rows.push(...this.buildTrainingBuildDurabilityRows(source));
+
     if (current.intensitySourceEventCount || benchmark.intensitySourceEventCount) {
       rows.push({
         label: 'Intensity mix',
@@ -2499,6 +2763,7 @@ export class TrainingWorkspaceComponent implements OnInit, OnDestroy {
         isIntensity: true,
       });
     }
+
     return rows;
   }
 
@@ -2511,12 +2776,15 @@ export class TrainingWorkspaceComponent implements OnInit, OnDestroy {
     const benchmarkContexts = benchmark.contexts || [];
     const currentByContext = new Map(currentContexts.map(context => [context.context, context]));
     const benchmarkByContext = new Map(benchmarkContexts.map(context => [context.context, context]));
+
     return this.buildTrainingContextMetricViews(currentContexts, benchmarkContexts, discipline)
       .flatMap(context => context.metrics.map((metric) => {
         const currentValue = currentByContext.get(context.context)?.metrics
           .find(candidate => candidate.metric === metric.metric)?.value;
+
         const benchmarkValue = benchmarkByContext.get(context.context)?.metrics
           .find(candidate => candidate.metric === metric.metric)?.value;
+
         return {
           label: `${context.label} · ${metric.label}`,
           currentText: metric.currentText,
@@ -2539,10 +2807,13 @@ export class TrainingWorkspaceComponent implements OnInit, OnDestroy {
     return (source.durabilityComparisons || []).flatMap((comparison) => {
       const current = comparison.current;
       const benchmark = comparison.benchmark;
+
       if (!current && !benchmark) {
         return [];
       }
+
       const contextLabel = this.formatTrainingBuildDurabilityContext(comparison.context);
+
       const rows: TrainingBuildMetricRowViewModel[] = [{
         label: `${contextLabel} evidence`,
         currentText: current ? `${current.sampleCount} ${current.sampleCount === 1 ? 'workout' : 'workouts'}` : '—',
@@ -2551,9 +2822,11 @@ export class TrainingWorkspaceComponent implements OnInit, OnDestroy {
         deltaTone: 'neutral',
         isIntensity: false,
       }];
+
       if (!comparison.isComparable || !current || !benchmark) {
         return rows;
       }
+
       const metrics = [{
         label: `${contextLabel} decoupling`,
         current: current.medianDecouplingPercent,
@@ -2585,13 +2858,16 @@ export class TrainingWorkspaceComponent implements OnInit, OnDestroy {
         suffix: '',
         direction: 'inverse' as const,
       }];
+
       return [...rows, ...metrics.flatMap((metric) => {
         if (metric.current === null && metric.benchmark === null) {
           return [];
         }
+
         const delta = metric.current !== null && metric.benchmark !== null
           ? metric.current - metric.benchmark
           : null;
+
         return [{
           label: metric.label,
           currentText: this.formatTrainingBuildDurabilityMetric(metric.current, metric.suffix),
@@ -2617,12 +2893,15 @@ export class TrainingWorkspaceComponent implements OnInit, OnDestroy {
     if (context.scope === 'pool-swimming') {
       return `${context.poolLengthMeters === null ? 'Pool' : `${this.formatNumber(context.poolLengthMeters, 0)} m`} ${context.stroke || 'swim'}`;
     }
+
     if (context.scope === 'open-water-swimming') {
       return 'Open-water';
     }
+
     if (context.outputSource === 'grade-adjusted-speed') {
       return 'Grade-adjusted';
     }
+
     return context.outputSource === 'power' ? 'Power' : 'Speed';
   }
 
@@ -2634,12 +2913,15 @@ export class TrainingWorkspaceComponent implements OnInit, OnDestroy {
     if (this.pendingTrainingBuildSelections.has(discipline)) {
       return this.pendingTrainingBuildSelections.get(discipline) || null;
     }
+
     const selection = this.trainingSettings.buildBenchmarks?.[discipline] || null;
+
     return getTrainingBuildBenchmarkSelectionKey(selection) ? selection : null;
   }
 
   private resolveCurrentUtcDayMs(): number {
     const now = new Date();
+
     return Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate());
   }
 
@@ -2650,21 +2932,27 @@ export class TrainingWorkspaceComponent implements OnInit, OnDestroy {
   ): TrainingBuildCardState {
     const pending = this.pendingTrainingBuildSelections.has(discipline);
     const expectedKey = getTrainingBuildBenchmarkSelectionKey(expectedSelection);
+
     const snapshotMatchesExpected = expectedKey
       ? source?.selection?.selectionKey === expectedKey && source.status === 'ready'
       : source?.status === 'not-configured' && this.derivedState.trainingBuildComparisonStatus === 'ready';
+
     if (pending && snapshotMatchesExpected) {
       this.pendingTrainingBuildSelections.delete(discipline);
     }
+
     if (pending && !snapshotMatchesExpected) {
       return 'updating';
     }
+
     if (!expectedSelection) {
       return 'not-configured';
     }
+
     if (this.derivedState.trainingBuildComparisonStatus === 'failed') {
       return 'unavailable';
     }
+
     if (
       this.derivedState.trainingBuildComparisonStatus === 'missing'
       || this.derivedState.trainingBuildComparisonStatus === 'queued'
@@ -2675,9 +2963,11 @@ export class TrainingWorkspaceComponent implements OnInit, OnDestroy {
     ) {
       return 'updating';
     }
+
     if (source.status === 'invalid-selection') {
       return 'invalid';
     }
+
     return snapshotMatchesExpected ? 'ready' : 'updating';
   }
 
@@ -2697,6 +2987,7 @@ export class TrainingWorkspaceComponent implements OnInit, OnDestroy {
       volumeDeltaPercent: analysis.duration.deltaPercent,
       sessionsDeltaPercent: analysis.activities.deltaPercent,
     };
+
     if (comparisonState === 'preparing') {
       return {
         ...currentState,
@@ -2706,6 +2997,7 @@ export class TrainingWorkspaceComponent implements OnInit, OnDestroy {
         sessionsCaption: 'Preparing your training comparison…',
       };
     }
+
     if (comparisonState === 'unavailable') {
       return {
         ...currentState,
@@ -2715,6 +3007,7 @@ export class TrainingWorkspaceComponent implements OnInit, OnDestroy {
         sessionsCaption: 'Training comparison unavailable',
       };
     }
+
     if (comparisonState === 'updating') {
       return {
         ...currentState,
@@ -2724,6 +3017,7 @@ export class TrainingWorkspaceComponent implements OnInit, OnDestroy {
         sessionsCaption: 'Updating your training comparison…',
       };
     }
+
     if (comparisonState === 'empty') {
       return {
         ...currentState,
@@ -2733,6 +3027,7 @@ export class TrainingWorkspaceComponent implements OnInit, OnDestroy {
         sessionsCaption: 'No eligible Training workouts in the last 28 days',
       };
     }
+
     return {
       ...currentState,
       volumeText: analysis.duration.current > 0 ? formatSleepDuration(analysis.duration.current) : '0h',
@@ -2816,18 +3111,22 @@ export class TrainingWorkspaceComponent implements OnInit, OnDestroy {
       caption: '8-week history',
       points: points.map(point => ({ ...point, valueText: this.formatNumber(point.value, digits, signed) })),
     } : undefined;
+
     const monotonyHistory = resolveDashboardMonotonyHistoryFromFormPoints(
       this.derivedState.formPoints,
       this.derivedState.monotonyStrain?.latestDayMs ?? Date.now(),
     );
+
     const latestCurrentPoint = [...forecast].reverse().find(point => !point.isForecast);
     const futurePoints = forecast.filter(point => point.isForecast);
+
     const forecastHistory: MetricHistory | undefined = futurePoints.length ? {
       caption: 'Next 7 days', mode: 'forecast',
       points: [...(latestCurrentPoint ? [latestCurrentPoint] : []), ...futurePoints].map(point => ({
         time: point.dayMs, value: point.formSameDay, valueText: this.formatNumber(point.formSameDay, 1, true),
       })),
     } : undefined;
+
     return [
       { id: 'ctl', label: 'CTL', valueText: this.loadMetrics.ctlText, detailText: '42-day load', history: history(current?.fitness?.trend8Weeks) },
       { id: 'atl', label: 'ATL', valueText: this.loadMetrics.atlText, detailText: '7-day load', history: history(current?.fatigue?.trend8Weeks) },
@@ -2844,10 +3143,13 @@ export class TrainingWorkspaceComponent implements OnInit, OnDestroy {
     if (comparison.deltaPercent === null) {
       return comparison.current > 0 ? 'Baseline builds with more history' : 'No baseline comparison yet';
     }
+
     if (Math.abs(comparison.deltaPercent) < 10) {
       return 'In line with your usual 28 days';
     }
+
     const direction = comparison.deltaPercent > 0 ? 'above' : 'below';
+
     return `${this.formatNumber(Math.abs(comparison.deltaPercent), 0)}% ${direction} your usual 28 days`;
   }
 
@@ -2855,10 +3157,13 @@ export class TrainingWorkspaceComponent implements OnInit, OnDestroy {
     if (comparison.baseline <= 0) {
       return comparison.current > 0 ? 'Baseline builds with more history' : 'No baseline comparison yet';
     }
+
     if (Math.abs(comparison.delta) < 2) {
       return 'In line with your usual 28 days';
     }
+
     const direction = comparison.delta > 0 ? 'more' : 'fewer';
+
     return `${this.formatNumber(Math.abs(comparison.delta), 0)} ${direction} than usual`;
   }
 
@@ -2874,5 +3179,6 @@ function resolveTrainingZonePercentage(seconds: number, totalSeconds: number): n
   if (!Number.isFinite(seconds) || !Number.isFinite(totalSeconds) || seconds < 0 || totalSeconds <= 0) {
     return null;
   }
+
   return Math.min(100, Math.max(0, (seconds / totalSeconds) * 100));
 }

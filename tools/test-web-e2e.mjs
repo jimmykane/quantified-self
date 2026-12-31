@@ -16,11 +16,13 @@ import { buildDemoGpx, createDemoAccount, demoAddress, demoConfig, demoIdToken, 
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 const services = ['auth', 'firestore', 'storage', 'functions'];
+
 const emulatorHosts = {
   FIREBASE_AUTH_EMULATOR_HOST: demoAddress('auth'),
   FIRESTORE_EMULATOR_HOST: demoAddress('firestore'),
   FIREBASE_STORAGE_EMULATOR_HOST: demoAddress('storage'),
 };
+
 const demoEndpoints = { GCLOUD_PROJECT: demoProject, ...emulatorHosts, FIREBASE_EMULATOR_HUB: demoAddress('hub') };
 const activityName = 'Web E2E park run';
 const tag = 'E2E smoke';
@@ -29,6 +31,7 @@ export function assertDemoSession(environment, emulators) {
   for (const [name, expected] of Object.entries(demoEndpoints)) {
     assert.equal(environment[name], expected, name + ' must match the web demo.');
   }
+
   for (const service of services) {
     const emulator = emulators[service];
     assert.equal(emulator?.host + ':' + emulator?.port, demoAddress(service), service + ' must use its web demo loopback address.');
@@ -57,6 +60,7 @@ async function assertFreePorts() {
     const address = demoAddress(service);
     const [host, port] = address.split(':');
     const server = createServer().listen(Number(port), host);
+
     try {
       await once(server, 'listening');
     } catch (error) {
@@ -72,6 +76,7 @@ async function stageFirebase(directory) {
   const source = join(directory, 'functions');
   const { engines, dependencies } = JSON.parse(await readFile(join(root, 'functions/package.json'), 'utf8'));
   await mkdir(source);
+
   const config = {
     ...demoConfig,
     functions: {
@@ -82,6 +87,7 @@ async function stageFirebase(directory) {
     firestore: { rules: join(root, demoConfig.firestore.rules), indexes: join(root, demoConfig.firestore.indexes) },
     storage: { rules: join(root, demoConfig.storage.rules) },
   };
+
   const entrypoint = [
     'const expected = ' + JSON.stringify({ GCLOUD_PROJECT: demoProject, FUNCTIONS_EMULATOR: 'true', ...emulatorHosts }),
     'for (const [key, value] of Object.entries(expected)) {',
@@ -96,6 +102,7 @@ async function stageFirebase(directory) {
     ] : []),
     'exports.uploadActivity = require("./lib/functions/src/events/upload-activity").uploadActivity',
   ].join('\n');
+
   const manifest = {
     name: 'qs-web-demo', private: true, main: 'index.cjs', engines,
     dependencies: {
@@ -103,6 +110,7 @@ async function stageFirebase(directory) {
       'firebase-functions': dependencies['firebase-functions'],
     },
   };
+
   await Promise.all([
     symlink(join(root, 'functions/node_modules'), join(source, 'node_modules'), 'dir'),
     writeFile(join(source, 'package.json'), JSON.stringify(manifest)),
@@ -110,6 +118,7 @@ async function stageFirebase(directory) {
     writeFile(join(source, 'index.cjs'), entrypoint),
     writeFile(join(directory, 'firebase.json'), JSON.stringify(config)),
   ]);
+
   return join(directory, 'firebase.json');
 }
 
@@ -117,8 +126,10 @@ async function run(command, args, env, signal) {
   signal.throwIfAborted();
   const detached = process.platform !== 'win32';
   const child = spawn(command, args, { cwd: root, env, detached, stdio: 'inherit' });
+
   const stop = () => {
     if (!child.pid) return;
+
     try {
       if (detached) process.kill(-child.pid, signal.reason);
       else child.kill(signal.reason);
@@ -126,10 +137,13 @@ async function run(command, args, env, signal) {
       if (error.code !== 'ESRCH') throw error;
     }
   };
+
   signal.addEventListener('abort', stop, { once: true });
+
   try {
     const [code, exitSignal] = await once(child, 'close');
     signal.throwIfAborted();
+
     if (code !== 0) throw new Error(command + ' failed (' + (exitSignal ?? code) + ').');
   } finally {
     signal.removeEventListener('abort', stop);
@@ -143,6 +157,7 @@ function logTime(label, started) {
 export function removeExpectedLoginLog(errors) {
   const expectedRejection = errors.findIndex(({ source, message }) =>
     source === 'console' && message.startsWith('FirebaseError: Firebase: Error (auth/wrong-password).'));
+
   if (expectedRejection !== -1) errors.splice(expectedRejection, 1);
 }
 
@@ -296,16 +311,20 @@ async function runBrowser(directory, account, fixture, signal, onboarding, start
 
   return withBuiltAngularApp(build, origins, async ({ evaluate, send, url, version, errors }) => {
     console.log('Browser ' + version);
+
     const awaitUi = (expression, description, timeout = 15000) =>
       waitFor(() => evaluate(expression), description, timeout, signal);
+
     const visibleText = (selector, value) =>
       `Array.from(document.querySelectorAll(${JSON.stringify(selector)})).some(el => el.getClientRects().length && el.innerText.includes(${JSON.stringify(value)}))`;
+
     const click = (selector, description) => awaitUi(`(() => {
       const el = document.querySelector(${JSON.stringify(selector)});
       if (!el || el.disabled || !el.getClientRects().length) return false;
       el.click();
       return true;
     })()`, description);
+
     async function signIn(password) {
       await awaitUi(`(() => {
         const form = document.querySelector('form:has(input[type=password])');
@@ -389,13 +408,16 @@ async function runBrowser(directory, account, fixture, signal, onboarding, start
       await awaitUi(visibleText('app-activities-page', 'No activities'), 'the empty Activities list');
 
       const { root: document } = await send('DOM.getDocument');
+
       const { nodeId } = await send('DOM.querySelector', {
         nodeId: document.nodeId, selector: 'app-activities-page app-upload-activities input[type=file]',
       });
+
       assert.ok(nodeId, 'Activities must expose its upload file picker.');
       await send('DOM.setFileInputFiles', { nodeId, files: [fixture] });
       await awaitUi(visibleText('mat-snack-bar-container', 'Successfully uploaded'), 'the GPX upload confirmation', 35000);
       await click('button[aria-label="Refresh activities"]', 'the Activities refresh control');
+
       const detailPath = await awaitUi(`(() => {
         const row = Array.from(document.querySelectorAll('tr[data-history-row]'))
           .find(el => el.getClientRects().length && el.innerText.includes(${JSON.stringify(activityName)}));
@@ -404,6 +426,7 @@ async function runBrowser(directory, account, fixture, signal, onboarding, start
         row.click();
         return path;
       })()`, 'the uploaded activity row');
+
       const pathPrefix = '/user/' + account.userId + '/event/';
       assert.ok(detailPath.startsWith(pathPrefix), 'The opened activity must belong to the demo account.');
       await awaitUi(`location.pathname === ${JSON.stringify(detailPath)}`, 'the activity detail route');
@@ -427,9 +450,11 @@ async function runBrowser(directory, account, fixture, signal, onboarding, start
       await awaitUi(savedTag, 'the saved activity tag');
 
       const token = await demoIdToken(account);
+
       const event = await fetchDemoJson('firestore', demoUserDocument(account.userId) + '/events/' + detailPath.slice(pathPrefix.length), {
         headers: { Authorization: 'Bearer ' + token },
       });
+
       assert.deepEqual(event.fields?.tags?.arrayValue?.values, [{ stringValue: tag }], 'The activity tag must be stored in Firestore.');
 
       const detailsSheet = 'app-event-details-summary-bottom-sheet';
@@ -529,6 +554,7 @@ async function main() {
   process.on('SIGTERM', stop);
   const { signal } = controller;
   let directory;
+
   try {
     if (process.argv[2] === '--inside') return await insideEmulators(signal);
     await assertFreePorts();
@@ -573,6 +599,7 @@ async function main() {
   } finally {
     process.off('SIGINT', stop);
     process.off('SIGTERM', stop);
+
     if (directory) await rm(directory, { recursive: true, force: true });
   }
 }

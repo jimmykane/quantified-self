@@ -37,6 +37,7 @@ export class ChartsHrvComponent {
   readonly selectedIndex = computed(() => {
     if (this.selectedSource()) return this.charts().findIndex(chart => chart.key === this.selectedSource());
     const preferred = this.preferredSource();
+
     return preferred ? this.charts().findIndex(chart => chart.key === preferred
       || chart.model.series.sourceSelectionKey === preferred) : 0;
   });
@@ -49,6 +50,7 @@ export class ChartsHrvComponent {
 
   selectSource(index: number): void {
     const chart = this.charts()[index];
+
     if (!chart || index === this.selectedIndex() || this.context()?.loading || this.isLoading()) return;
     this.selectedSource.set(chart.key);
     this.haptics.selection();

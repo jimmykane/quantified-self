@@ -60,6 +60,7 @@ export class PaymentSuccessComponent implements OnInit {
     if (!user) {
       this.logger.error('PaymentSuccess: No current user found!');
       this.isRefreshing = false;
+
       return;
     }
 
@@ -72,8 +73,10 @@ export class PaymentSuccessComponent implements OnInit {
 
     while (!hasPremiumClaim && attempt < maxAttempts && this.isCurrentUser(user.uid) && Date.now() < deadline) {
       attempt++;
+
       try {
         this.logger.log(`PaymentSuccess: Polling attempt ${attempt}/${maxAttempts}...`);
+
         // Force refresh
         const tokenResult = await firstValueFrom(defer(() => user.getIdTokenResult(true)).pipe(
           timeout({ first: Math.max(0, deadline - Date.now()) }),
@@ -81,13 +84,16 @@ export class PaymentSuccessComponent implements OnInit {
             if (this.isCurrentUser(user.uid)) {
               this.logger.error('PaymentSuccess: Error refreshing token:', error);
             }
+
             return of(null);
           }),
           takeUntilDestroyed(this.destroyRef),
         ), { defaultValue: null });
+
         if (!this.isCurrentUser(user.uid)) {
           break;
         }
+
         const role = tokenResult?.claims['stripeRole'];
 
         if (this.isPaidSubscriptionPlan(role)) {
@@ -102,6 +108,7 @@ export class PaymentSuccessComponent implements OnInit {
         if (!this.isCurrentUser(user.uid)) {
           break;
         }
+
         this.logger.error('PaymentSuccess: Error refreshing token:', error);
       }
 

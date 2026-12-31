@@ -23,6 +23,7 @@ describe('owner-unit workout analysis display', () => {
       { kind: 'repeat', id: 'repeat', count: 4, steps: [{ kind: 'step', id: 'recover', purpose: 'recovery',
         ending: { kind: 'manual' }, targets: [] }] },
     ] };
+
     const time = resolveUnitAwareDisplayFromValue(DataDuration.type, 600)!.text;
     expect(formatWorkoutPrescriptionSummaryV1(input)).toBe(`${time} timed subtotal + 4 steps with unknown duration`);
     expect(formatWorkoutPrescriptionSummaryV1({ ...input, nodes: [input.nodes[1]] })).toBe('Duration unknown');
@@ -46,8 +47,10 @@ describe('owner-unit workout analysis display', () => {
     const swimming = { ...recipe, sport: ActivityTypes.Swimming };
     const swimDistance = resolveUnitAwareDisplayStat(new DataSwimDistance(1609.344), units)!.text;
     expect(formatWorkoutPrescriptionSummaryV1(swimming, units, swimming.sport)).toContain(`${swimDistance} prescribed`);
+
     const rowDistance = resolveUnitAwareDisplayFromValue(DataDistance.type, 1609.344,
       { ...units, distanceUnits: DistanceUnits.Kilometers })!.text;
+
     for (const sport of [ActivityTypes.Rowing, ActivityTypes.IndoorRowing, ActivityTypes.VirtualRowing]) {
       expect(formatWorkoutPrescriptionSummaryV1({ ...recipe, sport }, units, sport)).toContain(`${rowDistance} prescribed`);
     }

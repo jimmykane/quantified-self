@@ -56,6 +56,7 @@ vi.mock('app/firebase/firestore', () => {
 
 function healthSourceRecord(): HealthSourceRecord {
     const startTimeMs = Date.parse('2026-01-01T00:00:00.000Z');
+
     return {
         schemaVersion: HEALTH_SCHEMA_VERSION,
         id: 'record-1',
@@ -96,6 +97,7 @@ function healthSourceRecord(): HealthSourceRecord {
 function healthSampleChunk(id: string, pointCount: number): HealthSampleChunk {
     const startTimeMs = Date.parse('2026-01-01T00:00:00.000Z');
     const offsetMs = Array.from({ length: pointCount }, (_, index) => index * 1_000);
+
     return {
         schemaVersion: HEALTH_SCHEMA_VERSION,
         id,
@@ -138,20 +140,26 @@ function mockPagedReads(
             collectionRef?: { path?: string[] };
             constraints?: Array<{ type?: string; value?: unknown; values?: unknown[]; field?: string; operator?: string }>;
         };
+
         const collectionID = queryTarget.collectionRef?.path?.at(-1);
         const startDate = queryTarget.constraints?.find(c => c.type === 'where' && c.field === 'calendarDate' && c.operator === '>=')?.value;
         const endDate = queryTarget.constraints?.find(c => c.type === 'where' && c.field === 'calendarDate' && c.operator === '<=')?.value;
+
         const values = (collectionID === 'healthSampleChunks' ? chunks : sourceRecords)
             .filter(value => (!startDate || value.calendarDate >= String(startDate)) && (!endDate || value.calendarDate <= String(endDate)));
+
         const limitValue = Number(queryTarget.constraints?.find(constraint => constraint.type === 'limit')?.value || values.length);
         const cursor = queryTarget.constraints?.find(constraint => constraint.type === 'startAfter')?.values;
         const cursorDate = `${cursor?.[0] || ''}`;
         const cursorID = `${cursor?.[1] || ''}`;
+
         const startIndex = cursor?.length
             ? values.findIndex(value => value.calendarDate > cursorDate
                 || (value.calendarDate === cursorDate && value.id > cursorID))
             : 0;
+
         const page = startIndex < 0 ? [] : values.slice(startIndex, startIndex + limitValue);
+
         return {
             docs: page.map(value => ({
                 id: value.id,
@@ -186,6 +194,7 @@ describe('AppHealthService', () => {
     function weighIn(date: string, account = 'scale', value = 70): HealthSourceRecord {
         const record = healthSourceRecord();
         const timestamp = Date.parse(date + 'T08:00:00Z');
+
         return { ...record, id: date + account, calendarDate: date, kind: HEALTH_SOURCE_RECORD_KINDS.PointMeasurement,
             startTimeMs: timestamp, endTimeMs: timestamp,
             source: { ...record.source, accountKey: account, sourceRecordType: 'weigh-in', sourceRecordKey: date },
@@ -193,9 +202,11 @@ describe('AppHealthService', () => {
                 semanticVariant: 'recorded', canonical: { value, unit: HEALTH_UNITS.Kilogram } }],
             metricIds: [HEALTH_METRIC_IDS.BodyWeight] } as HealthSourceRecord;
     }
+
     function measurementPage(records: HealthSourceRecord[]) {
         return { size: records.length, docs: records.map(record => ({ id: record.id, data: () => record })) } as never;
     }
+
     it('loads actual weigh-ins without a recent date cutoff, using the existing newest-first index', async () => {
         vi.mocked(getDocsFromServer).mockResolvedValue(measurementPage([weighIn('2024-01-01')]));
         const result = await service.loadLatestMeasurement('user-1', null, () => true);
@@ -222,7 +233,9 @@ describe('AppHealthService', () => {
     });
     it('stops a latest measurement read after cancellation without accepting its result', async () => {
         let current = true;
-        vi.mocked(getDocsFromServer).mockImplementationOnce(async () => { current = false; return measurementPage([weighIn('2026-01-01')]); });
+        vi.mocked(getDocsFromServer).mockImplementationOnce(async () => { current = false;
+
+            return measurementPage([weighIn('2026-01-01')]); });
         await expect(service.loadLatestMeasurement('user-1', null, () => current)).rejects.toThrow('cancelled');
         expect(getDocsFromServer).toHaveBeenCalledTimes(1);
     });
@@ -242,6 +255,7 @@ describe('AppHealthService', () => {
         functions.call
             .mockResolvedValueOnce({ data: { sourceRecordId: 'a'.repeat(64), revisionOrder: 1 } })
             .mockResolvedValueOnce({ data: { deleted: true } });
+
         const createRequest = {
             mode: 'create' as const,
             clientMutationId: '123e4567-e89b-42d3-a456-426614174000',
@@ -269,6 +283,7 @@ describe('AppHealthService', () => {
     it('uses the shared provider-first plan for the default direct Firestore read', async () => {
         vi.mocked(collectionData).mockImplementation((target: unknown) => {
             const path = (target as { collectionRef?: { path?: string[] } }).collectionRef?.path || [];
+
             return of(path.at(-1) === 'healthSourceRecords' ? [healthSourceRecord()] : []) as never;
         });
 
@@ -349,9 +364,13 @@ describe('AppHealthService', () => {
                 finishSamples = () => resolve({ docs: [{ id: chunk.id, data: () => chunk }] } as never);
             }));
         const resolved = vi.fn();
+
         const read = firstValueFrom(service.watchRange('user-1', {
             startDate: '2026-01-01', endDate: '2026-01-01', metricIds: [HEALTH_METRIC_IDS.HeartRate], includeSamples: true,
-        }, { serverRead: true })).then(value => { resolved(); return value; });
+        }, { serverRead: true })).then(value => { resolved();
+
+            return value; });
+
         await Promise.resolve();
         expect(resolved).not.toHaveBeenCalled();
         expect(getDocsFromServer).toHaveBeenCalledTimes(2);
@@ -400,6 +419,7 @@ describe('AppHealthService', () => {
             const record = { ...healthSourceRecord(), metrics: [], metricIds: [HEALTH_METRIC_IDS.HeartRate], sampleChunkIds: ['chunk-0'] };
             vi.mocked(getDocsFromServer).mockResolvedValueOnce({ docs: [{ id: record.id, data: () => record }] } as never);
         }
+
         vi.mocked(getDocsFromServer).mockRejectedValueOnce(new Error('offline'));
         await expect(service.loadMetricRange('user-1', {
             startDate: '2026-01-01', endDate: '2026-01-01', metricId: HEALTH_METRIC_IDS.HeartRate, includeSamples: true,
@@ -420,6 +440,7 @@ describe('AppHealthService', () => {
         }];
         vi.mocked(collectionData).mockImplementation((target: unknown) => {
             const path = (target as { collectionRef?: { path?: string[] } }).collectionRef?.path || [];
+
             return of(path.at(-1) === 'healthSourceRecords' ? [sourceRecord] : []) as never;
         });
 
@@ -464,11 +485,14 @@ describe('AppHealthService', () => {
             const constraints = (target as {
                 constraints?: Array<{ type?: string; value?: unknown }>;
             }).constraints || [];
+
             const metricId = constraints.find(constraint => constraint.type === 'where')?.value;
+
             const count = metricId === HEALTH_METRIC_IDS.HeartRate
                 || metricId === HEALTH_METRIC_IDS.Steps
                 ? 1
                 : 0;
+
             return { data: () => ({ count }) } as never;
         });
 
@@ -497,6 +521,7 @@ describe('AppHealthService', () => {
             const record = healthSourceRecord();
             const provider = index === 33 ? HEALTH_PROVIDERS.COROSAPI : HEALTH_PROVIDERS.GarminAPI;
             const value = index === 33 ? 120 : 100;
+
             return {
                 ...record,
                 id: `record-${index.toString().padStart(2, '0')}`,
@@ -514,6 +539,7 @@ describe('AppHealthService', () => {
                 }],
             } as HealthSourceRecord;
         });
+
         mockPagedReads(records);
 
         const loaded = await service.loadMetricRange('user-1', {
@@ -536,6 +562,7 @@ describe('AppHealthService', () => {
 
     it('stops at the source-record cap and exposes an explicit incomplete result', async () => {
         const record = healthSourceRecord();
+
         const records = Array.from({ length: 2_049 }, (_, index) => ({
             ...record,
             id: `record-${index.toString().padStart(4, '0')}`,
@@ -547,6 +574,7 @@ describe('AppHealthService', () => {
             metrics: [],
             metricIds: [HEALTH_METRIC_IDS.Steps],
         } as HealthSourceRecord));
+
         mockPagedReads(records);
 
         const loaded = await service.loadMetricRange('user-1', {
@@ -571,12 +599,16 @@ describe('AppHealthService', () => {
         record.metrics = [];
         record.metricIds = [HEALTH_METRIC_IDS.HeartRate];
         record.sampleChunkIds = ['chunk-0'];
+
         const chunk = { ...healthSampleChunk('chunk-0', 3), aggregation: 'average',
             semanticVariant: 'activity_interval_average', canonicalValues: [60, 90, 120] };
+
         mockPagedReads([record], [chunk]);
+
         const loaded = await service.loadMetricRange('user-1', {
             startDate: '2026-01-01', endDate: '2026-12-31', metricId: HEALTH_METRIC_IDS.HeartRate, includeSamples: false,
         });
+
         expect(loaded.result.observations.map(o => o.entry.kind === 'value' && o.entry.canonical?.value)).toEqual([90, 60, 120]);
         expect(loaded.result.observations.every(o => o.entry.origin === 'quantified_self_derived')).toBe(true);
         expect(loaded.result.sampleChunks).toEqual([]);
@@ -592,12 +624,16 @@ describe('AppHealthService', () => {
         record.metrics = [];
         record.metricIds = [HEALTH_METRIC_IDS.HeartRate];
         record.sampleChunkIds = ['chunk-0'];
+
         const chunk = { ...healthSampleChunk('chunk-0', 3), aggregation: 'average',
             semanticVariant: 'activity_interval_average', revision: { order: 0, token: 'old', digest: 'old' } };
+
         mockPagedReads([record], [chunk]);
+
         const loaded = await service.loadMetricRange('user-1', {
             startDate: '2026-01-01', endDate: '2026-12-31', metricId: HEALTH_METRIC_IDS.HeartRate, includeSamples: false,
         });
+
         expect(loaded.result.observations).toEqual([]);
         expect(loaded.result.pageInfo.sampleRevisionMismatchCount).toBe(1);
         expect(loaded.result.pageInfo.sampleAggregateComplete).toBe(false);
@@ -607,24 +643,31 @@ describe('AppHealthService', () => {
         const chunks = Array.from({ length: days }, (_, i) => {
             const start = Date.UTC(2026, 0, 1 + i);
             const id = `day-${String(i).padStart(3, '0')}`;
+
             return { ...healthSampleChunk(id, 1), parentSourceRecordId: id, chunkIndex: 0,
                 aggregation: 'average', semanticVariant: 'activity_interval_average',
                 calendarDate: new Date(start).toISOString().slice(0, 10), startTimeMs: start, endTimeMs: start };
         });
+
         const records = chunks.map(chunk => ({ ...healthSourceRecord(), id: chunk.id, metrics: [],
             metricIds: [HEALTH_METRIC_IDS.HeartRate], sampleChunkIds: [chunk.id],
             calendarDate: chunk.calendarDate, startTimeMs: chunk.startTimeMs, endTimeMs: chunk.startTimeMs + 86_399_999 }));
+
         mockPagedReads(records, chunks);
+
         const loaded = await service.loadMetricRange('user-1', {
             startDate: '2026-01-01', endDate: '2026-12-31', metricId: HEALTH_METRIC_IDS.HeartRate, includeSamples: false,
         });
+
         expect(loaded.sampleChunkCount).toBe(Math.min(days, 256));
         expect(loaded.limitReached).toBe(days > 256 ? 'sample_chunks' : null);
         expect(new Set(loaded.result.observations.map(o => o.calendarDate)).size).toBe(days > 256 ? 255 : days);
         expect(loaded.result.observations).toHaveLength((days > 256 ? 255 : days) * 3);
+
         const calls = vi.mocked(getDocsFromServer).mock.calls.map(([target]) => target as unknown as {
             collectionRef: { path: string[] }; constraints: Array<{ type: string; field?: string; operator?: string; value: unknown }>;
         }).filter(target => target.collectionRef.path.at(-1) === 'healthSampleChunks');
+
         for (const call of calls) {
             const start = call.constraints.find(c => c.field === 'calendarDate' && c.operator === '>=')!.value;
             const end = call.constraints.find(c => c.field === 'calendarDate' && c.operator === '<=')!.value;
@@ -638,12 +681,16 @@ describe('AppHealthService', () => {
             ...healthSampleChunk(`chunk-${index.toString().padStart(3, '0')}`, 1440),
             aggregation: 'average', semanticVariant: 'activity_interval_average',
         }));
+
         const record = { ...healthSourceRecord(), metrics: [], metricIds: [HEALTH_METRIC_IDS.HeartRate],
             sampleChunkIds: chunks.map(chunk => chunk.id) };
+
         mockPagedReads([record], chunks);
+
         const loaded = await service.loadMetricRange('user-1', {
             startDate: '2026-01-01', endDate: '2026-12-31', metricId: HEALTH_METRIC_IDS.HeartRate, includeSamples: false,
         });
+
         expect(loaded.limitReached).toBe('sample_points');
         expect(loaded.result.pageInfo.sampleAggregateComplete).toBe(false);
         expect(loaded.result.observations).toEqual([]);
@@ -652,9 +699,11 @@ describe('AppHealthService', () => {
     it('does not change short-range summary-only requests used outside the explorer', async () => {
         const record = { ...healthSourceRecord(), metrics: [], metricIds: [HEALTH_METRIC_IDS.HeartRate] };
         mockPagedReads([record], [healthSampleChunk('chunk-0', 3)]);
+
         const loaded = await service.loadMetricRange('user-1', {
             startDate: '2026-01-01', endDate: '2026-01-14', metricId: HEALTH_METRIC_IDS.HeartRate, includeSamples: false,
         });
+
         expect(loaded.sampleChunkCount).toBe(0);
         expect(getDocsFromServer).toHaveBeenCalledTimes(1);
     });
@@ -664,6 +713,7 @@ describe('AppHealthService', () => {
         record.metrics = [];
         record.metricIds = [HEALTH_METRIC_IDS.StressState];
         record.sampleChunkIds = ['chunk-0'];
+
         const chunk = {
             ...healthSampleChunk('chunk-0', 3),
             metricId: HEALTH_METRIC_IDS.StressState,
@@ -673,6 +723,7 @@ describe('AppHealthService', () => {
             nativeValues: ['relaxing', 'active', 'stressful'],
             canonicalValues: ['relaxing', 'active', 'stressful'],
         } as HealthSampleChunk;
+
         mockPagedReads([record], [chunk]);
 
         const loaded = await service.loadMetricRange('user-1', {
@@ -684,11 +735,14 @@ describe('AppHealthService', () => {
             startDate: '2026-01-01', endDate: '2026-03-31', includeSamples: true,
         });
         expect(loaded.result.sampleChunks).toHaveLength(1);
+
         const chunkCalls = vi.mocked(getDocsFromServer).mock.calls.map(([target]) => target as unknown as {
             collectionRef: { path: string[] };
             constraints: Array<{ field?: string; operator?: string; value: unknown }>;
         }).filter(target => target.collectionRef.path.at(-1) === 'healthSampleChunks');
+
         expect(chunkCalls).toHaveLength(3);
+
         for (const call of chunkCalls) {
             const start = call.constraints.find(c => c.field === 'calendarDate' && c.operator === '>=')!.value;
             const end = call.constraints.find(c => c.field === 'calendarDate' && c.operator === '<=')!.value;
@@ -703,8 +757,10 @@ describe('AppHealthService', () => {
             metricIds: [HEALTH_METRIC_IDS.HeartRate],
             sampleChunkIds: ['sample-series'],
         } as HealthSourceRecord;
+
         const chunks = Array.from({ length: 70 }, (_, index) =>
             healthSampleChunk(`chunk-${index.toString().padStart(3, '0')}`, 1_440));
+
         mockPagedReads([record], chunks);
 
         const loaded = await service.loadMetricRange('user-1', {
@@ -732,8 +788,10 @@ describe('AppHealthService', () => {
             metricIds: [HEALTH_METRIC_IDS.HeartRate],
             sampleChunkIds: ['sample-series'],
         } as HealthSourceRecord;
+
         const chunks = Array.from({ length: 257 }, (_, index) =>
             healthSampleChunk(`chunk-${index.toString().padStart(3, '0')}`, 1));
+
         mockPagedReads([record], chunks);
 
         const loaded = await service.loadMetricRange('user-1', {
@@ -757,6 +815,7 @@ describe('AppHealthService', () => {
     it('stops before the cumulative serialized-data budget is exceeded', async () => {
         const record = healthSourceRecord();
         const payload = 'x'.repeat(1_000_000);
+
         const records = Array.from({ length: 18 }, (_, index) => ({
             ...record,
             id: `record-${index.toString().padStart(2, '0')}`,
@@ -767,6 +826,7 @@ describe('AppHealthService', () => {
                 revision: { order: index, token: `token-${index}`, digest: `digest-${index}` },
             },
         } as HealthSourceRecord));
+
         mockPagedReads(records);
 
         const loaded = await service.loadMetricRange('user-1', {
@@ -789,6 +849,7 @@ describe('AppHealthService', () => {
             metricIds: [HEALTH_METRIC_IDS.HeartRate],
             sampleChunkIds: ['sample-series'],
         } as HealthSourceRecord;
+
         const current = healthSampleChunk('chunk-1', 4);
         const stale = healthSampleChunk('chunk-2', 4);
         stale.revision = { order: 0, token: 'stale', digest: 'stale' };

@@ -71,12 +71,15 @@ describe('dense Health chart projections', () => {
       metricId: HEALTH_METRIC_IDS.HeartRate, semanticVariant: dailyVariant, origin: HEALTH_VALUE_ORIGINS.QuantifiedSelfDerived,
       recordingMethod: HEALTH_RECORDING_METHODS.QuantifiedSelfCalculated,
     })] }));
+
     const chunks = records.map(record => ({ ...sampleChunk({ id: record.id, provider, accountKey: record.source.accountKey,
       metricId: HEALTH_METRIC_IDS.HeartRate, semanticVariant: variant }), aggregation }));
+
     const query = { startDate: '2026-08-01', endDate: '2026-08-14', metricIds: [HEALTH_METRIC_IDS.HeartRate], includeSamples: true };
     const result = projectLoadedHealthRange(records, chunks, query, { sourceRecordsComplete: true, samplesComplete: true });
     const all = buildHealthMetricWorkspaceView(result).series;
     expect(all).toHaveLength(4);
+
     for (const daytime of all.filter(series => series.semanticVariant === variant)) {
       const daily = all.find(series => series.id === daytime.alternateResolutionKey)!;
       expect(daily.semanticVariant).toBe(dailyVariant);
@@ -84,9 +87,12 @@ describe('dense Health chart projections', () => {
       expect(daily.sourceSelectionKey).toBe(daytime.sourceSelectionKey);
       expect(all.filter(series => series.id === daytime.alternateResolutionKey)).toHaveLength(1);
     }
+
     const native = { ...chunks[0], normalizationStatus: HEALTH_NORMALIZATION_STATUSES.NativeOnly, canonicalValues: null, canonicalUnit: null };
+
     const invalid = projectLoadedHealthRange([], [native, { ...chunks[1], semanticVariant: 'activity_interval_minimum' }], query,
       { sourceRecordsComplete: true, samplesComplete: true });
+
     expect(buildHealthMetricWorkspaceView(invalid).series.every(series => !series.alternateResolutionKey)).toBe(true);
   });
   it('preserves every sample and separate account series while bounding table rows', () => {
@@ -94,8 +100,10 @@ describe('dense Health chart projections', () => {
       startDate: '2026-08-01', endDate: '2026-08-30',
       metricIds: [HEALTH_METRIC_IDS.HeartRate], includeSamples: true,
     }, { sourceRecordsComplete: true, samplesComplete: true });
+
     result.sampleChunks = Array.from({ length: 300 }, (_, index) => {
       const startTimeMs = Date.parse('2026-08-01T00:00:00Z') + index * 3600000;
+
       return {
         ...sampleChunk({ id: `chunk-${index}`, metricId: HEALTH_METRIC_IDS.HeartRate,
           accountKey: index % 2 ? 'one' : 'two', values: Array.from({ length: 60 }, (_, sample) => 50 + sample) }),
@@ -142,6 +150,7 @@ function sourceRecord(input: {
   const calendarDate = input.calendarDate || '2026-08-01';
   const startTimeMs = Date.parse(`${calendarDate}T00:00:00.000Z`);
   const metrics = input.metrics || [valueEntry()];
+
   return {
     schemaVersion: HEALTH_SCHEMA_VERSION,
     id: input.id,
@@ -183,9 +192,11 @@ function sampleChunk(input: {
   const values = input.values || [50, 51, 52];
   const valueType = input.valueType || HEALTH_VALUE_TYPES.Number;
   const normalizationStatus = input.normalizationStatus || HEALTH_NORMALIZATION_STATUSES.Canonical;
+
   const metricId = input.metricId || (valueType === HEALTH_VALUE_TYPES.Category
     ? HEALTH_METRIC_IDS.StressState
     : HEALTH_METRIC_IDS.RestingHeartRate);
+
   return {
     schemaVersion: HEALTH_SCHEMA_VERSION,
     id: input.id,
@@ -226,6 +237,7 @@ function sampleChunk(input: {
 
 function sleepSession(overrides: Partial<SleepSession> = {}): SleepSession {
   const startTimeMs = Date.parse('2026-08-01T22:00:00.000Z');
+
   return {
     id: 'sleep-one',
     userID: 'user-1',
@@ -261,6 +273,7 @@ function sleepHrvReferenceRecord(session: SleepSession, accountKey: string): Hea
 
 function hrvSeries(values: ReadonlyArray<{ daysAgo: number; value: number }>): HealthWorkspaceSeries {
   const endDayMs = Date.parse('2026-08-01T00:00:00.000Z');
+
   return {
     id: 'suunto-sleep-hrv',
     metricId: HEALTH_METRIC_IDS.HeartRateVariability,
@@ -280,6 +293,7 @@ function hrvSeries(values: ReadonlyArray<{ daysAgo: number; value: number }>): H
     chartKind: 'line',
     points: values.map(({ daysAgo, value }) => {
       const timestampMs = endDayMs - (daysAgo * DAY_MS);
+
       return {
         timestampMs,
         calendarDate: new Date(timestampMs).toISOString().slice(0, 10),
@@ -315,12 +329,15 @@ describe('Health workspace helpers', () => {
     const record = sourceRecord({ id: 'parent', provider: HEALTH_PROVIDERS.SuuntoApp, accountKey: 'suunto', metrics: [] });
     record.metricIds = [HEALTH_METRIC_IDS.HeartRate];
     record.sampleChunkIds = ['samples'];
+
     const chunk = { ...sampleChunk({ id: 'samples', provider: HEALTH_PROVIDERS.SuuntoApp, accountKey: 'suunto',
       metricId: HEALTH_METRIC_IDS.HeartRate, semanticVariant: 'activity_interval_average', values: [61, 72, 80] }),
       parentSourceRecordId: record.id, aggregation: 'average', revision: record.source.revision };
+
     const projected = projectLoadedHealthRange(withDailyHeartRateSummaries([record], [chunk]), [], {
       startDate: '2026-08-01', endDate: '2026-08-01', metricIds: [HEALTH_METRIC_IDS.HeartRate], includeSamples: false,
     }, { sourceRecordsComplete: true, samplesComplete: true });
+
     for (const settings of [null, normalizeUserUnitSettings({ distanceUnits: DistanceUnits.Miles })]) {
       const view = buildHealthMetricWorkspaceView(projected, [], [], settings);
       const display = formatCanonicalHealthMetricSportsLibValue(HEALTH_METRIC_IDS.HeartRate, 71, settings)!;
@@ -393,11 +410,13 @@ describe('Health workspace helpers', () => {
 
   it('labels one-day history by its inspected date and pages it one day at a time', () => {
     const state = { metric: HEALTH_METRIC_IDS.HeartRate, range: 'today' as const, endDate: '2026-08-30' };
+
     const relativeDateFormatter = new Intl.DateTimeFormat(undefined, {
       month: 'short',
       day: 'numeric',
       timeZone: 'UTC',
     });
+
     const explicitTodayLabel = relativeDateFormatter.format(new Date('2026-08-30T00:00:00.000Z'));
 
     expect(resolveHealthWorkspaceWindow(state, '2026-08-30')).toMatchObject({
@@ -418,6 +437,7 @@ describe('Health workspace helpers', () => {
       label: `Yesterday · ${explicitYesterdayLabel}`,
     });
     const olderAgain = navigateHealthWorkspaceWindow(older, 'older', '2026-08-30');
+
     const explicitOlderLabel = new Intl.DateTimeFormat(undefined, {
       weekday: 'long',
       month: 'short',
@@ -425,6 +445,7 @@ describe('Health workspace helpers', () => {
       year: 'numeric',
       timeZone: 'UTC',
     }).format(new Date('2026-08-28T00:00:00.000Z'));
+
     expect(resolveHealthWorkspaceWindow(olderAgain, '2026-08-30').label).toBe(explicitOlderLabel);
     expect(navigateHealthWorkspaceWindow(older, 'newer', '2026-08-30').endDate).toBe('2026-08-30');
   });
@@ -440,11 +461,13 @@ describe('Health workspace helpers', () => {
     const hidden = [HEALTH_METRIC_IDS.Distance, HEALTH_METRIC_IDS.ActiveDuration, HEALTH_METRIC_IDS.Altitude];
     expect(buildHealthMetricCatalogGroups(hidden)).toEqual([]);
     const visible = buildHealthMetricCatalogGroups().flatMap(group => group.metrics.map(metric => metric.id));
+
     for (const metric of hidden) {
       expect(visible).not.toContain(metric);
       expect(normalizeHealthWorkspaceMetric(metric)).toBe(HEALTH_METRIC_IDS.RestingHeartRate);
       expect(HEALTH_METRIC_CATALOG[metric]).toBeDefined();
     }
+
     expect(visible).toEqual(expect.arrayContaining([
       HEALTH_METRIC_IDS.Steps, HEALTH_METRIC_IDS.FloorsClimbed,
       HEALTH_METRIC_IDS.ModerateIntensityDuration, HEALTH_METRIC_IDS.VigorousIntensityDuration,
@@ -488,9 +511,11 @@ describe('Health workspace helpers', () => {
     ]);
     const sparse = buildHealthOverviewCategories(buildHealthMetricCatalogGroups(['body_fat', 'steps']), false);
     expect(selectHealthOverviewMetrics(sparse).map(metric => metric.id)).toEqual(['steps']);
+
     const secondaryOnly = buildHealthOverviewCategories(buildHealthMetricCatalogGroups([
       'heart_rate', 'body_fat', 'fitness_age', 'active_energy', 'floors_climbed',
     ]), false);
+
     expect(selectHealthOverviewMetrics(secondaryOnly)).toEqual([]);
     expect(secondaryOnly.flatMap(category => category.metrics)).toHaveLength(5);
     expect(selectHealthOverviewMetrics([])).toEqual([]);
@@ -498,9 +523,11 @@ describe('Health workspace helpers', () => {
 
   it('keeps intensity durations in categories without using them to fill the landing overview', () => {
     const intensityMetrics = [HEALTH_METRIC_IDS.ModerateIntensityDuration, HEALTH_METRIC_IDS.VigorousIntensityDuration];
+
     const categories = buildHealthOverviewCategories(buildHealthMetricCatalogGroups([
       ...intensityMetrics, HEALTH_METRIC_IDS.Steps, HEALTH_METRIC_IDS.FloorsClimbed,
     ]), false);
+
     expect(selectHealthOverviewMetrics(categories).map(metric => metric.id)).toEqual(['steps']);
     expect(categories.find(category => category.id === 'movement')!.metrics.map(metric => metric.id))
       .toEqual(expect.arrayContaining(intensityMetrics));
@@ -536,6 +563,7 @@ describe('Health workspace helpers', () => {
         })],
       }),
     ];
+
     const result = projectLoadedHealthRange(records, [], {
       startDate: '2026-08-01',
       endDate: '2026-08-04',
@@ -562,12 +590,14 @@ describe('Health workspace helpers', () => {
       accountKey: 'secret-stable-account',
       calendarDate: '2026-08-01',
     });
+
     const septemberRecord = sourceRecord({
       id: 'september-record',
       provider: HEALTH_PROVIDERS.SuuntoApp,
       accountKey: 'secret-stable-account',
       calendarDate: '2026-09-01',
     });
+
     const august = buildHealthMetricWorkspaceView(projectLoadedHealthRange(
       [augustRecord],
       [],
@@ -578,6 +608,7 @@ describe('Health workspace helpers', () => {
       },
       { sourceRecordsComplete: true, samplesComplete: true },
     ));
+
     const september = buildHealthMetricWorkspaceView(projectLoadedHealthRange(
       [septemberRecord],
       [],
@@ -659,8 +690,10 @@ describe('Health workspace helpers', () => {
 
     const view = buildHealthMetricWorkspaceView(result);
     expect(view.series.map(series => series.chartKind).sort()).toEqual(['line', 'line', 'step']);
+
     const canonicalNumericSeries = view.series.find(series =>
       series.metricId === HEALTH_METRIC_IDS.RestingHeartRate && !series.nativeOnly);
+
     expect(canonicalNumericSeries?.points[0].timezoneOffsetSeconds).toBe(10_800);
     expect(view.series.filter(series => series.nativeOnly)).toHaveLength(1);
     expect(view.rows.every(row => row.valueText.includes('readings'))).toBe(true);
@@ -710,6 +743,7 @@ describe('Health workspace helpers', () => {
 
   it('shows only recorded all-day HR samples inside the local day, retaining separate accounts', () => {
     const window = resolveHealthWorkspaceWindow({ metric: HEALTH_METRIC_IDS.HeartRate, range: 'today', endDate: '2026-08-01' });
+
     const eligible = (id: string, provider = HEALTH_PROVIDERS.GarminAPI as HealthProvider) => ({
       ...sampleChunk({ id, provider, accountKey: id, metricId: HEALTH_METRIC_IDS.HeartRate,
         semanticVariant: provider === HEALTH_PROVIDERS.GarminAPI ? 'daily_15_second' : 'activity_interval_average',
@@ -719,10 +753,13 @@ describe('Health workspace helpers', () => {
       endTimeMs: window.endTimeMs + 1,
       offsetMs: [0, 1, window.endTimeMs - window.startTimeMs + 1, window.endTimeMs - window.startTimeMs + 2],
     });
+
     const garmin = eligible('garmin');
+
     const result = projectLoadedHealthRange([], [], {
       startDate: '2026-07-31', endDate: '2026-08-02', metricIds: [HEALTH_METRIC_IDS.HeartRate], includeSamples: true,
     }, { sourceRecordsComplete: true, samplesComplete: true });
+
     result.sampleChunks = [garmin, eligible('garmin-two'), eligible('suunto', HEALTH_PROVIDERS.SuuntoApp),
       { ...garmin, id: 'native', normalizationStatus: HEALTH_NORMALIZATION_STATUSES.NativeOnly },
       { ...garmin, id: 'calculated', origin: HEALTH_VALUE_ORIGINS.ProviderSummary },
@@ -748,6 +785,7 @@ describe('Health workspace helpers', () => {
       accountKey: 'garmin', metrics: [valueEntry({ metricId: HEALTH_METRIC_IDS.HeartRate, semanticVariant: 'rolling_7_day_average' })],
     })], [], { startDate: '2026-08-01', endDate: '2026-08-01', includeSamples: true,
       metricIds: [HEALTH_METRIC_IDS.HeartRate] }, { sourceRecordsComplete: true, samplesComplete: true });
+
     expect(result.observations).toHaveLength(1);
     expect(selectTodayHeartRateHighlightSeries(result, resolveHealthWorkspaceWindow({
       metric: HEALTH_METRIC_IDS.HeartRate, range: 'today', endDate: '2026-08-01',
@@ -761,6 +799,7 @@ describe('Health workspace helpers', () => {
       native: { metric: 'averageHrv', value, unit: 'ms' },
       canonical: { value, unit: HEALTH_UNITS.Millisecond },
     });
+
     const result = projectLoadedHealthRange([
       sourceRecord({
         id: 'outside-window',
@@ -786,6 +825,7 @@ describe('Health workspace helpers', () => {
       metricIds: [HEALTH_METRIC_IDS.HeartRateVariability],
       includeSamples: false,
     }, { sourceRecordsComplete: true, samplesComplete: true });
+
     const window = {
       startTimeMs: Date.parse('2026-07-19T00:00:00.000Z'),
       endTimeMs: Date.parse('2026-08-01T23:59:59.999Z'),
@@ -809,6 +849,7 @@ describe('Health workspace helpers', () => {
       native: { metric: semanticVariant, value, unit: 'ms' },
       canonical: { value, unit: HEALTH_UNITS.Millisecond },
     });
+
     const result = projectLoadedHealthRange([
       ...['2026-07-30', '2026-07-31', '2026-08-01'].map((calendarDate, index) => sourceRecord({
         id: `hrv-${index}`,
@@ -845,9 +886,11 @@ describe('Health workspace helpers', () => {
 
   it('grades the source-specific 7-day HRV average against a 60-day personal range', () => {
     const endTimeMs = Date.parse('2026-08-01T23:59:59.999Z');
+
     const building = buildHealthHrvPersonalRangeStatus(hrvSeries(
       Array.from({ length: 13 }, (_, daysAgo) => ({ daysAgo, value: 50 })),
     ), endTimeMs);
+
     expect(building).toMatchObject({
       tone: 'neutral',
       label: 'Building personal range',
@@ -860,6 +903,7 @@ describe('Health workspace helpers', () => {
     const withinRange = buildHealthHrvPersonalRangeStatus(hrvSeries(
       Array.from({ length: 20 }, (_, daysAgo) => ({ daysAgo, value: daysAgo % 2 === 0 ? 49 : 51 })),
     ), endTimeMs);
+
     expect(withinRange.tone).toBe('positive');
     expect(withinRange.label).toBe('Within personal range');
     expect(withinRange.detailText).toMatch(/^7-day average .* ms · 60-day range .* ms–.* ms$/);
@@ -868,6 +912,7 @@ describe('Health workspace helpers', () => {
       ...Array.from({ length: 15 }, (_, index) => ({ daysAgo: index + 5, value: 50 })),
       ...Array.from({ length: 5 }, (_, daysAgo) => ({ daysAgo, value: 100 })),
     ]), endTimeMs);
+
     expect(caution.tone).toBe('neutral');
     expect(caution.label).toBe('Above personal range');
 
@@ -877,12 +922,15 @@ describe('Health workspace helpers', () => {
       { daysAgo: 2, value: 100 },
       { daysAgo: 4, value: 100 },
     ]), endTimeMs);
+
     expect(negative.tone).toBe('neutral');
     expect(negative.label).toBe('Above personal range');
+
     const below = buildHealthHrvPersonalRangeStatus(hrvSeries([
       ...Array.from({ length: 17 }, (_, index) => ({ daysAgo: index + 7, value: 50 })),
       ...[0, 2, 4].map(daysAgo => ({ daysAgo, value: 10 })),
     ]), endTimeMs);
+
     expect(below.tone).toBe('negative');
     expect(below.label).toBe('Far outside personal range');
 
@@ -890,6 +938,7 @@ describe('Health workspace helpers', () => {
 
   it('grades each HRV chart date against the personal range at that date', () => {
     const endTimeMs = Date.parse('2026-08-01T23:59:59.999Z');
+
     const sourceSeries = hrvSeries([
       ...Array.from({ length: 57 }, (_, index) => ({
         daysAgo: index + 3,
@@ -899,8 +948,10 @@ describe('Health workspace helpers', () => {
       { daysAgo: 1, value: 100 },
       { daysAgo: 0, value: 100 },
     ]);
+
     const normalTimestamp = sourceSeries.points.find(point => point.calendarDate === '2026-07-26')?.timestampMs;
     const latestTimestamp = sourceSeries.points.find(point => point.calendarDate === '2026-08-01')?.timestampMs;
+
     const status = buildHealthHrvPersonalRangeStatus(
       sourceSeries,
       endTimeMs,
@@ -918,17 +969,21 @@ describe('Health workspace helpers', () => {
 
   it.each(HEALTH_HRV_PERSONAL_RANGE_SEMANTIC_VARIANTS)('retains historical ranges without future leakage for %s', semanticVariant => {
     const endTimeMs = Date.parse('2026-08-01T23:59:59.999Z');
+
     const sourceSeries = { ...hrvSeries(Array.from({ length: 90 }, (_, daysAgo) => ({
       daysAgo, value: daysAgo >= 30 ? 40 + daysAgo % 3 : 70 + daysAgo % 3,
     }))), semanticVariant };
+
     const status = buildHealthHrvPersonalRangeStatus(sourceSeries, endTimeMs)!;
     expect(status.pointStatuses.slice(0, 13).every(point => point.normalRange === null)).toBe(true);
     const first = status.pointStatuses[13];
     const last = status.pointStatuses.at(-1)!;
     expect(first.normalRange!.max).toBeLessThan(last.normalRange!.max);
+
     const prefix = buildHealthHrvPersonalRangeStatus({
       ...sourceSeries, points: sourceSeries.points.filter(point => point.timestampMs <= first.timestampMs),
     }, first.timestampMs)!;
+
     expect(prefix.pointStatuses.at(-1)).toEqual(first);
     const stale = buildHealthHrvPersonalRangeStatus(sourceSeries, endTimeMs + 30 * 86400000)!;
     expect(stale.normalRange).toBeNull();
@@ -956,6 +1011,7 @@ describe('Health workspace helpers', () => {
 
   it('counts one nightly HRV baseline value per calendar day', () => {
     const endTimeMs = Date.parse('2026-08-01T23:59:59.999Z');
+
     const sameDaySamples = hrvSeries(Array.from({ length: 14 }, (_, index) => ({
       daysAgo: 0,
       value: 40 + index,
@@ -1028,12 +1084,15 @@ describe('Health workspace helpers', () => {
         canonical: { value: 71, unit: HEALTH_UNITS.Kilogram },
       })],
     });
+
     const result = projectLoadedHealthRange([directWeight], [], {
       startDate: '2026-08-01',
       endDate: '2026-08-03',
       metricIds: [HEALTH_METRIC_IDS.BodyWeight],
     }, { sourceRecordsComplete: true, samplesComplete: true });
+
     const workout = activityObservation();
+
     const garminWorkout = activityObservation({
       id: 'garmin-workout-weight',
       provider: HEALTH_PROVIDERS.GarminAPI,
@@ -1050,15 +1109,18 @@ describe('Health workspace helpers', () => {
       [],
       selectActivityHealthObservations(HEALTH_METRIC_IDS.BodyWeight, result, [garminWorkout, workout]),
     );
+
     expect(allSourcesView.series.map(series => series.provider)).toEqual([HEALTH_PROVIDERS.GarminAPI]);
     expect(selectWorkoutWeightContextFallback(result, [garminWorkout, workout])).toBeNull();
 
     const corosOnly = filterHealthRangeResultByProviders(result, [HEALTH_PROVIDERS.COROSAPI]);
+
     const fallback = selectWorkoutWeightContextFallback(
       corosOnly,
       [workout],
       [HEALTH_PROVIDERS.COROSAPI],
     );
+
     expect(fallback).toMatchObject({
       sourceLabel: 'COROS',
       valueText: '72.0 kg',
@@ -1085,7 +1147,9 @@ describe('Health workspace helpers', () => {
         canonical: { value: 70, unit: HEALTH_UNITS.Kilogram },
       })],
     });
+
     manualWeight.source.sourceRecordType = 'manual_measurement';
+
     const result = projectLoadedHealthRange([manualWeight], [], {
       startDate: '2026-08-01',
       endDate: '2026-08-03',
@@ -1118,10 +1182,12 @@ describe('Health workspace helpers', () => {
         canonical: { value: 70, unit: HEALTH_UNITS.Kilogram },
       })],
     });
+
     manualWeight.kind = HEALTH_SOURCE_RECORD_KINDS.PointMeasurement;
     manualWeight.source.sourceRecordType = 'manual_measurement';
     manualWeight.timezoneOffsetSeconds = 10_800;
     manualWeight.source.revision.order = 4;
+
     const result = projectLoadedHealthRange([manualWeight], [], {
       startDate: '2026-08-01',
       endDate: '2026-08-03',
@@ -1140,11 +1206,13 @@ describe('Health workspace helpers', () => {
     });
 
     manualWeight.source.sourceRecordType = 'daily';
+
     const nonManualResult = projectLoadedHealthRange([manualWeight], [], {
       startDate: '2026-08-01',
       endDate: '2026-08-03',
       metricIds: [HEALTH_METRIC_IDS.BodyWeight],
     }, { sourceRecordsComplete: true, samplesComplete: true });
+
     expect(buildHealthMetricWorkspaceView(nonManualResult).rows[0]?.manualMeasurement).toBeNull();
   });
 
@@ -1160,6 +1228,7 @@ describe('Health workspace helpers', () => {
         canonical: { value: 52, unit: HEALTH_UNITS.MillilitersPerKilogramPerMinute },
       })],
     });
+
     const manualVo2 = sourceRecord({
       id: 'manual-vo2',
       provider: HEALTH_PROVIDERS.QuantifiedSelf,
@@ -1173,12 +1242,15 @@ describe('Health workspace helpers', () => {
         canonical: { value: 50, unit: HEALTH_UNITS.MillilitersPerKilogramPerMinute },
       })],
     });
+
     manualVo2.source.sourceRecordType = 'manual_measurement';
+
     const result = projectLoadedHealthRange([providerVo2, manualVo2], [], {
       startDate: '2026-08-01',
       endDate: '2026-08-03',
       metricIds: [HEALTH_METRIC_IDS.Vo2Max],
     }, { sourceRecordsComplete: true, samplesComplete: true });
+
     const workouts = [
       activityObservation({
         id: 'run-vo2',
@@ -1240,10 +1312,13 @@ describe('Health workspace helpers', () => {
       accountKey: 'manual-account', metrics: [valueEntry({ metricId, aggregation: 'measurement', semanticVariant: 'point',
         origin: 'recorded', recordingMethod: 'manual', native: { metric: metricId, value },
         canonical: { value, unit: HEALTH_METRIC_CATALOG[metricId].canonicalUnit } })] });
+
     record.kind = HEALTH_SOURCE_RECORD_KINDS.PointMeasurement;
     record.source.sourceRecordType = 'manual_measurement';
+
     const result = projectLoadedHealthRange([record], [], { startDate: '2026-08-01', endDate: '2026-08-03', metricIds: [metricId] },
       { sourceRecordsComplete: true, samplesComplete: true });
+
     for (const unitSettings of [null, normalizeUserUnitSettings({ distanceUnits: DistanceUnits.Miles })]) {
       const view = buildHealthMetricWorkspaceView(result, [], [], unitSettings);
       const display = formatCanonicalHealthMetricSportsLibValue(metricId, value, unitSettings)!;
@@ -1305,11 +1380,14 @@ describe('Health workspace helpers', () => {
       startDate: '2026-08-01', endDate: '2026-08-03',
       metricIds: [HEALTH_METRIC_IDS.SleepDuration, HEALTH_METRIC_IDS.SleepScore],
     }, { sourceRecordsComplete: true, samplesComplete: true });
+
     const session = sleepSession({ source: { provider, providerUserId: 'account', sourceSessionKey: 'night' } });
+
     for (const units of [normalizeUserUnitSettings(), normalizeUserUnitSettings({ distanceUnits: DistanceUnits.Miles })]) {
       const view = buildHealthMetricWorkspaceView(result, [session], [], units);
       expect(view.series.map(series => [series.metricId, series.points[0].value]))
         .toEqual([[HEALTH_METRIC_IDS.SleepDuration, 28800], [HEALTH_METRIC_IDS.SleepScore, 88]]);
+
       for (const [metric, value] of [[HEALTH_METRIC_IDS.SleepDuration, 28800], [HEALTH_METRIC_IDS.SleepScore, 88]] as const) {
         const display = formatCanonicalHealthMetricSportsLibValue(metric, value, units)!;
         expect(view.rows.map(row => row.valueText)).toContain([display.value, display.unit].filter(Boolean).join(' '));
@@ -1322,6 +1400,7 @@ describe('Health workspace helpers', () => {
       startDate: '2026-08-02', endDate: '2026-08-02',
       metricIds: [HEALTH_METRIC_IDS.SleepDuration, HEALTH_METRIC_IDS.SleepScore],
     }, { sourceRecordsComplete: true, samplesComplete: true });
+
     const session = sleepSession();
     const second = sleepSession({ id: 'second', source: { ...session.source, providerUserId: 'second' }, score: null });
     const nap = sleepSession({ id: 'nap', isNap: true, durationSeconds: 1200, score: null });
@@ -1338,15 +1417,18 @@ describe('Health workspace helpers', () => {
 
   it('deduplicates typed Sleep duration references and fills missing nights in the same source', () => {
     const session = sleepSession();
+
     const record = sourceRecord({ id: 'duration-reference', provider: session.source.provider, accountKey: 'opaque-account', calendarDate: session.sleepDate,
       metrics: [{ kind: 'sleep_reference', metricId: HEALTH_METRIC_IDS.SleepDuration, valueType: HEALTH_VALUE_TYPES.Number,
         aggregation: 'total', semanticVariant: 'session_duration', origin: HEALTH_VALUE_ORIGINS.ProviderSummary,
         recordingMethod: HEALTH_RECORDING_METHODS.ProviderCalculated, quality: { status: HEALTH_QUALITY_STATUSES.Valid },
         reference: { domain: 'sleep', documentId: session.id!, field: 'durationSeconds' } }],
     });
+
     const result = projectLoadedHealthRange([record], [], {
       startDate: '2026-08-01', endDate: '2026-08-03', metricIds: [HEALTH_METRIC_IDS.SleepDuration],
     }, { sourceRecordsComplete: true, samplesComplete: true });
+
     const next = sleepSession({ id: 'next', sleepDate: '2026-08-03', startTimeMs: session.startTimeMs + DAY_MS, endTimeMs: session.endTimeMs + DAY_MS });
     const view = buildHealthMetricWorkspaceView(result, [session, next]);
     expect(view.series).toHaveLength(1);
@@ -1358,6 +1440,7 @@ describe('Health workspace helpers', () => {
 
   it('uses one canonical Suunto night across Health rows, charts, and typed references', () => {
     const source = { provider: SLEEP_PROVIDERS.SuuntoApp, providerUserId: 'suunto-account' };
+
     const first = sleepSession({
       id: 'suunto-part-1', source: { ...source, sourceSessionKey: 'sleep-id-1' }, sleepDate: '2026-09-28',
       startTimeMs: Date.parse('2026-09-27T18:57:00Z'), endTimeMs: Date.parse('2026-09-27T23:54:00Z'),
@@ -1367,6 +1450,7 @@ describe('Health workspace helpers', () => {
       vitals: { averageHeartRateBpm: 65, minimumHeartRateBpm: 61, averageHrvMs: 29, hrvSampleCount: 46 },
       providerFields: { suunto: { SleepOnsetLatencyDuration: 360 } },
     });
+
     const second = sleepSession({
       id: 'suunto-part-2', source: { ...source, sourceSessionKey: 'sleep-id-2' }, sleepDate: '2026-09-28',
       startTimeMs: Date.parse('2026-09-28T00:01:00Z'), endTimeMs: Date.parse('2026-09-28T04:00:00Z'),
@@ -1376,6 +1460,7 @@ describe('Health workspace helpers', () => {
       vitals: { averageHeartRateBpm: 61, minimumHeartRateBpm: 57, averageHrvMs: 40, hrvSampleCount: 35 },
       providerFields: { suunto: { SleepOnsetLatencyDuration: 480 } },
     });
+
     const record = sourceRecord({
       provider: SLEEP_PROVIDERS.SuuntoApp,
       accountKey: 'opaque-suunto-account',
@@ -1395,6 +1480,7 @@ describe('Health workspace helpers', () => {
         },
       ],
     });
+
     const result = projectLoadedHealthRange([record], [], {
       startDate: '2026-09-28', endDate: '2026-09-28',
       metricIds: [HEALTH_METRIC_IDS.SleepDuration, HEALTH_METRIC_IDS.SleepScore,
@@ -1427,6 +1513,7 @@ describe('Health workspace helpers', () => {
       endDate: '2026-08-03',
       metricIds: [HEALTH_METRIC_IDS.HeartRateVariability],
     }, { sourceRecordsComplete: true, samplesComplete: true });
+
     const session = sleepSession({
       vitals: { averageHrvMs: 62, overnightHrvMs: 59 },
     });
@@ -1445,10 +1532,13 @@ describe('Health workspace helpers', () => {
     const session = sleepSession({ source: { provider, sourceSessionKey: 'night', providerUserId: 'account' },
       vitals: { averageHeartRateBpm: 60, minimumHeartRateBpm: 45, restingHeartRateBpm: 49,
         maxSpo2Percent: 98, averageRespirationBrpm: 14 } });
+
     const metrics = [HEALTH_METRIC_IDS.HeartRate, HEALTH_METRIC_IDS.RestingHeartRate,
       HEALTH_METRIC_IDS.BloodOxygenSaturation, HEALTH_METRIC_IDS.RespirationRate];
+
     const result = projectLoadedHealthRange([], [], { startDate: '2026-08-01', endDate: '2026-08-03', metricIds: metrics },
       { sourceRecordsComplete: true, samplesComplete: true });
+
     const expected = [
       [HEALTH_METRIC_IDS.HeartRate, 'sleep_session_average_heart_rate', 'average', 60],
       [HEALTH_METRIC_IDS.HeartRate, 'sleep_session_minimum_heart_rate', 'minimum', 45],
@@ -1456,10 +1546,12 @@ describe('Health workspace helpers', () => {
       [HEALTH_METRIC_IDS.BloodOxygenSaturation, 'sleep_session_maximum_spo2', 'maximum', 98],
       [HEALTH_METRIC_IDS.RespirationRate, 'sleep_session_average_respiration', 'average', 14],
     ] as const;
+
     for (const units of [normalizeUserUnitSettings(), normalizeUserUnitSettings({ distanceUnits: DistanceUnits.Miles })]) {
       const view = buildHealthMetricWorkspaceView(result, [session], [], units);
       expect(view.series).toHaveLength(5);
       expect(sleepSummaryMetricIds(session)).toEqual(expect.arrayContaining(metrics));
+
       for (const [metricId, semanticVariant, aggregation, value] of expected) {
         const series = view.series.find(item => item.semanticVariant === semanticVariant)!;
         expect(series).toMatchObject({ metricId, provider, aggregation, nativeOnly: false });
@@ -1473,11 +1565,14 @@ describe('Health workspace helpers', () => {
 
   it('labels QS-calculated sleep HR as derived and keeps it separate from native sleep HR', () => {
     const native = sleepSession({ vitals: { averageHeartRateBpm: 60, minimumHeartRateBpm: 45 } });
+
     const calculated = { ...native, id: 'calculated', sleepDate: '2026-08-03',
       startTimeMs: native.startTimeMs + 86400000, endTimeMs: native.endTimeMs + 86400000,
       qsCalculatedHeartRate: { average: true, minimum: true } };
+
     const result = projectLoadedHealthRange([], [], { startDate: '2026-08-01', endDate: '2026-08-03', metricIds: [HEALTH_METRIC_IDS.HeartRate] },
       { sourceRecordsComplete: true, samplesComplete: true });
+
     for (const settings of [normalizeUserUnitSettings(), normalizeUserUnitSettings({ distanceUnits: DistanceUnits.Miles })]) {
       const view = buildHealthMetricWorkspaceView(result, [native, calculated], [], settings);
       expect(view.series).toHaveLength(4);
@@ -1493,14 +1588,19 @@ describe('Health workspace helpers', () => {
   it('keeps Sleep vital accounts, naps and standalone readings separate and excludes invalid or out-of-range evidence', () => {
     const session = sleepSession({ vitals: { averageHeartRateBpm: 60, minimumHeartRateBpm: 45, restingHeartRateBpm: null,
       maxSpo2Percent: 101, averageRespirationBrpm: 0 } });
+
     const query = { startDate: '2026-08-01', endDate: '2026-08-03', metricIds: [HEALTH_METRIC_IDS.HeartRate, HEALTH_METRIC_IDS.RestingHeartRate,
       HEALTH_METRIC_IDS.BloodOxygenSaturation, HEALTH_METRIC_IDS.RespirationRate] };
+
     const result = projectLoadedHealthRange([sourceRecord({ metrics: [valueEntry({ metricId: HEALTH_METRIC_IDS.HeartRate,
       semanticVariant: 'daily_average', canonical: { value: 71, unit: HEALTH_UNITS.BeatsPerMinute } })] })], [], query,
       { sourceRecordsComplete: true, samplesComplete: true });
+
     const other = { ...session, id: 'other', source: { ...session.source, providerUserId: 'second' } };
+
     const view = buildHealthMetricWorkspaceView(result, [session, other, { ...session, id: 'nap', isNap: true },
       { ...session, id: 'outside', sleepDate: '2026-07-31' }, { ...session, id: 'invalid', endTimeMs: session.startTimeMs }]);
+
     expect(view.series).toHaveLength(7);
     expect(view.series.every(series => series.metricId === HEALTH_METRIC_IDS.HeartRate)).toBe(true);
     expect(view.series.filter(series => series.semanticVariant.startsWith('nap_'))).toHaveLength(2);
@@ -1511,13 +1611,16 @@ describe('Health workspace helpers', () => {
 
   it('deduplicates Sleep vital references by field and preserves their established provider semantics', () => {
     const session = sleepSession({ vitals: { averageHeartRateBpm: 60, minimumHeartRateBpm: 45 } });
+
     const record = sourceRecord({ provider: session.source.provider, accountKey: 'opaque-account', calendarDate: session.sleepDate,
       metrics: [{ kind: 'sleep_reference', metricId: HEALTH_METRIC_IDS.HeartRate, valueType: HEALTH_VALUE_TYPES.Number,
         aggregation: 'average', semanticVariant: 'sleep_average', origin: HEALTH_VALUE_ORIGINS.ProviderSummary,
         recordingMethod: HEALTH_RECORDING_METHODS.ProviderCalculated, quality: { status: HEALTH_QUALITY_STATUSES.Valid },
         reference: { domain: 'sleep', documentId: session.id!, field: 'vitals.averageHeartRateBpm' } }] });
+
     const result = projectLoadedHealthRange([record], [], { startDate: '2026-08-01', endDate: '2026-08-03', metricIds: [HEALTH_METRIC_IDS.HeartRate] },
       { sourceRecordsComplete: true, samplesComplete: true });
+
     const view = buildHealthMetricWorkspaceView(result, [session]);
     expect(view.series.map(series => series.semanticVariant)).toEqual(expect.arrayContaining(['sleep_average', 'sleep_session_minimum_heart_rate']));
     expect(view.series.flatMap(series => series.points).map(point => point.value).sort()).toEqual([45, 60]);
@@ -1530,6 +1633,7 @@ describe('Health workspace helpers', () => {
 
   it('does not advertise or project nap-only HRV', () => {
     const nap = sleepSession({ isNap: true });
+
     const result = projectLoadedHealthRange([], [], {
       startDate: '2026-08-01',
       endDate: '2026-08-03',
@@ -1542,16 +1646,19 @@ describe('Health workspace helpers', () => {
 
   it('does not advertise unidentified or incomplete canonical Suunto HRV', () => {
     const source = { provider: SLEEP_PROVIDERS.SuuntoApp, providerUserId: 'account' };
+
     const first = sleepSession({
       id: 'first', source: { ...source, sourceSessionKey: 'first' },
       startTimeMs: Date.parse('2026-08-01T22:00:00Z'), endTimeMs: Date.parse('2026-08-02T01:00:00Z'),
       durationSeconds: 10_800, vitals: { averageHrvMs: 40, hrvSampleCount: 20 },
     });
+
     const second = sleepSession({
       id: 'second', source: { ...source, sourceSessionKey: 'second' },
       startTimeMs: Date.parse('2026-08-02T01:10:00Z'), endTimeMs: Date.parse('2026-08-02T06:00:00Z'),
       durationSeconds: 17_400, vitals: {},
     });
+
     const unidentified = sleepSession({
       source: { provider: SLEEP_PROVIDERS.SuuntoApp, sourceSessionKey: 'legacy', providerUserId: '' },
     });
@@ -1569,6 +1676,7 @@ describe('Health workspace helpers', () => {
 
   it('keeps standalone and Sleep HRV separate without duplicating typed Sleep references', () => {
     const session = sleepSession();
+
     const standalone = sourceRecord({
       id: 'standalone-hrv',
       provider: HEALTH_PROVIDERS.COROSAPI,
@@ -1581,11 +1689,13 @@ describe('Health workspace helpers', () => {
         canonical: { value: 55, unit: HEALTH_UNITS.Millisecond },
       })],
     });
+
     const query = {
       startDate: '2026-08-01',
       endDate: '2026-08-03',
       metricIds: [HEALTH_METRIC_IDS.HeartRateVariability],
     };
+
     const standaloneResult = projectLoadedHealthRange([standalone], [], query, {
       sourceRecordsComplete: true,
       samplesComplete: true,
@@ -1619,6 +1729,7 @@ describe('Health workspace helpers', () => {
         },
       }],
     });
+
     const referenceResult = projectLoadedHealthRange([reference], [], query, {
       sourceRecordsComplete: true,
       samplesComplete: true,
@@ -1634,6 +1745,7 @@ describe('Health workspace helpers', () => {
       ...sleepSession(),
       healthAccountKey: 'shared-garmin-account',
     };
+
     const standalone = sourceRecord({
       id: 'standalone-garmin-hrv',
       provider: HEALTH_PROVIDERS.GarminAPI,
@@ -1646,6 +1758,7 @@ describe('Health workspace helpers', () => {
         canonical: { value: 55, unit: HEALTH_UNITS.Millisecond },
       })],
     });
+
     const result = projectLoadedHealthRange([standalone], [], {
       startDate: '2026-08-01',
       endDate: '2026-08-03',
@@ -1667,12 +1780,16 @@ describe('Health workspace helpers', () => {
   it.each([null, normalizeUserUnitSettings({ distanceUnits: DistanceUnits.Miles })])(
     'reuses a typed Sleep reference account for sibling metrics and unreferenced nights without Web Crypto (%s)', units => {
       const session = sleepSession({ vitals: { averageHrvMs: 62, overnightHrvMs: 44, averageHeartRateBpm: 50 } });
+
       const next = { ...session, id: 'sleep-next', sleepDate: '2026-08-03',
         startTimeMs: session.startTimeMs + DAY_MS, endTimeMs: session.endTimeMs + DAY_MS };
+
       const reference = sleepHrvReferenceRecord(session, 'opaque-health-account');
+
       const result = projectLoadedHealthRange([reference], [], { startDate: session.sleepDate, endDate: next.sleepDate,
         metricIds: [HEALTH_METRIC_IDS.HeartRateVariability, HEALTH_METRIC_IDS.HeartRate] },
       { sourceRecordsComplete: true, samplesComplete: true });
+
       const view = buildHealthMetricWorkspaceView(result, [session, next], [], units);
       expect(view.series).toHaveLength(3);
       expect(view.series.map(series => series.sourceLabel)).toEqual(['Garmin', 'Garmin', 'Garmin']);
@@ -1686,12 +1803,15 @@ describe('Health workspace helpers', () => {
 
   it('withholds a typed account alias when references disagree for the same provider account', () => {
     const session = sleepSession({ vitals: { averageHrvMs: 62, overnightHrvMs: 44 } });
+
     const next = { ...session, id: 'sleep-next', sleepDate: '2026-08-03',
       startTimeMs: session.startTimeMs + DAY_MS, endTimeMs: session.endTimeMs + DAY_MS };
+
     const result = projectLoadedHealthRange([
       sleepHrvReferenceRecord(session, 'health-account-a'), sleepHrvReferenceRecord(next, 'health-account-b'),
     ], [], { startDate: session.sleepDate, endDate: next.sleepDate, metricIds: [HEALTH_METRIC_IDS.HeartRateVariability] },
     { sourceRecordsComplete: true, samplesComplete: true });
+
     const view = buildHealthMetricWorkspaceView(result, [session, next]);
     const overnight = view.series.find(series => series.semanticVariant === 'sleep_overnight_hrv')!;
     expect(overnight.points).toHaveLength(2);
@@ -1702,11 +1822,14 @@ describe('Health workspace helpers', () => {
 
   it('withholds conflicting account aliases across separate visible and baseline projections', () => {
     const session = sleepSession({ vitals: { averageHrvMs: 62, overnightHrvMs: 44 } });
+
     const previous = { ...session, id: 'sleep-previous', sleepDate: '2026-08-01',
       startTimeMs: session.startTimeMs - DAY_MS, endTimeMs: session.endTimeMs - DAY_MS };
+
     const query = (item: SleepSession, account: string) => projectLoadedHealthRange([sleepHrvReferenceRecord(item, account)], [],
       { startDate: item.sleepDate, endDate: item.sleepDate, metricIds: [HEALTH_METRIC_IDS.HeartRateVariability] },
       { sourceRecordsComplete: true, samplesComplete: true });
+
     const visible = query(session, 'health-account-a');
     const history = query(previous, 'health-account-b');
     const evidence = [...visible.observations, ...history.observations];
@@ -1720,11 +1843,14 @@ describe('Health workspace helpers', () => {
   it('restricts an unidentified Sleep account alias to the referenced document', () => {
     const session = sleepSession({ vitals: { averageHrvMs: 62, overnightHrvMs: 44 },
       source: { ...sleepSession().source, providerUserId: '' } });
+
     const next = { ...session, id: 'sleep-next', sleepDate: '2026-08-03',
       startTimeMs: session.startTimeMs + DAY_MS, endTimeMs: session.endTimeMs + DAY_MS };
+
     const result = projectLoadedHealthRange([sleepHrvReferenceRecord(session, 'health-account-a')], [],
       { startDate: session.sleepDate, endDate: next.sleepDate, metricIds: [HEALTH_METRIC_IDS.HeartRateVariability] },
       { sourceRecordsComplete: true, samplesComplete: true });
+
     const view = buildHealthMetricWorkspaceView(result, [session, next]);
     expect(view.series).toHaveLength(4);
     expect(view.series.every(series => series.points.length === 1)).toBe(true);
@@ -1735,6 +1861,7 @@ describe('Health workspace helpers', () => {
     'keeps typed Sleep reference fallbacks drawable when the reference ends %s the chart window', boundary => {
       const session = sleepSession({ vitals: { averageHrvMs: 62, averageHeartRateBpm: 50 } });
       const window = { startTimeMs: session.endTimeMs - 3_600_000, endTimeMs: session.endTimeMs + 3_600_000 };
+
       const references = [
         { metricId: HEALTH_METRIC_IDS.HeartRateVariability, field: 'vitals.averageHrvMs' as const,
           aggregation: 'average', semanticVariant: 'sleep_session_average_hrv' },
@@ -1743,19 +1870,24 @@ describe('Health workspace helpers', () => {
         { metricId: HEALTH_METRIC_IDS.SleepDuration, field: 'durationSeconds' as const,
           aggregation: 'total', semanticVariant: 'session_duration' },
       ];
+
       const record = { ...sleepHrvReferenceRecord(session, 'health-account'),
         metrics: references.map(({ metricId, field, aggregation, semanticVariant }) => ({ ...sleepHrvReferenceRecord(session, 'health-account').metrics[0],
           kind: 'sleep_reference' as const, metricId, aggregation, semanticVariant,
           reference: { domain: 'sleep' as const, documentId: session.id!, field } })),
         metricIds: references.map(item => item.metricId),
         endTimeMs: boundary === 'before' ? window.startTimeMs - 1 : window.endTimeMs + 1 };
+
       const result = projectLoadedHealthRange([record], [], { startDate: session.sleepDate, endDate: session.sleepDate,
         metricIds: references.map(item => item.metricId) }, { sourceRecordsComplete: true, samplesComplete: true });
+
       for (const units of [null, normalizeUserUnitSettings({ distanceUnits: DistanceUnits.Miles })]) {
         const view = buildHealthMetricWorkspaceView(result, [session], [], units, window);
+
         const visible = view.series.flatMap(series => series.points.filter(point =>
           point.timestampMs >= window.startTimeMs && point.timestampMs <= window.endTimeMs)
           .map(point => formatHealthValue(series.metricId, point.value, series.unit, false, units)));
+
         const durationDisplay = formatCanonicalHealthMetricSportsLibValue(HEALTH_METRIC_IDS.SleepDuration, session.durationSeconds, units)!;
         expect(visible.sort()).toEqual(['50 bpm', '62 ms', [durationDisplay.value, durationDisplay.unit].filter(Boolean).join(' ')].sort());
         expect(new Set(view.series.map(series => series.sourceSelectionKey)).size).toBe(1);
@@ -1767,13 +1899,16 @@ describe('Health workspace helpers', () => {
     'projects a Health overnight reading once when it also enriches Sleep (%s)', async units => {
       const session = sleepSession({ vitals: {} });
       const accountKey = await nightlyHealthAccountKey('user-1', 'GarminAPI', session.source.providerUserId);
+
       const record = sourceRecord({ id: 'nightly-hrv', provider: HEALTH_PROVIDERS.GarminAPI, accountKey,
         calendarDate: session.sleepDate, metrics: [valueEntry({
           metricId: HEALTH_METRIC_IDS.HeartRateVariability, semanticVariant: 'overnight_rmssd',
           native: { metric: 'lastNightAvg', value: 33, unit: 'ms' }, canonical: { value: 33, unit: HEALTH_UNITS.Millisecond },
         })] });
+
       const enriched = (await enrichSleepWithNightlyHrv('user-1', [session], [record]))
         .map(item => ({ ...item, healthAccountKey: accountKey }));
+
       expect(enriched[0].vitals?.overnightHrvMs).toBe(33);
       const query = { startDate: session.sleepDate, endDate: session.sleepDate, metricIds: [HEALTH_METRIC_IDS.HeartRateVariability] };
       const result = projectLoadedHealthRange([record], [], query, { sourceRecordsComplete: true, samplesComplete: true });
@@ -1795,6 +1930,7 @@ describe('Health workspace helpers', () => {
       // A matching value from another account is not the originating reading.
       const otherAccount = projectLoadedHealthRange([{ ...record, source: { ...record.source, accountKey: 'another-account' } }],
         [], query, { sourceRecordsComplete: true, samplesComplete: true });
+
       expect(buildHealthMetricWorkspaceView(otherAccount, enriched).series).toHaveLength(2);
 
       // A correction must not hide an older Sleep copy while the independent reads update.
@@ -1802,30 +1938,39 @@ describe('Health workspace helpers', () => {
         metricId: HEALTH_METRIC_IDS.HeartRateVariability, semanticVariant: 'overnight_rmssd',
         native: { metric: 'lastNightAvg', value: 34, unit: 'ms' }, canonical: { value: 34, unit: HEALTH_UNITS.Millisecond },
       })] }], [], query, { sourceRecordsComplete: true, samplesComplete: true });
+
       expect(buildHealthMetricWorkspaceView(corrected, enriched).series).toHaveLength(2);
     },
   );
 
   it.each(['before', 'after'])('retains enriched Sleep HRV when its Health summary ends %s the visible window', async boundary => {
     const window = resolveHealthWorkspaceWindow({ metric: 'heart_rate_variability', range: 'today', endDate: '2026-08-02' });
+
     const session = sleepSession({ startTimeMs: window.startTimeMs - 3_600_000,
       endTimeMs: window.startTimeMs + 7 * 3_600_000, vitals: {} });
+
     const accountKey = await nightlyHealthAccountKey('user-1', 'GarminAPI', session.source.providerUserId);
+
     const record = { ...sourceRecord({ id: 'boundary-hrv', provider: HEALTH_PROVIDERS.GarminAPI, accountKey,
       calendarDate: session.sleepDate, metrics: [valueEntry({
         metricId: HEALTH_METRIC_IDS.HeartRateVariability, semanticVariant: 'overnight_rmssd',
         native: { metric: 'lastNightAvg', value: 33, unit: 'ms' }, canonical: { value: 33, unit: HEALTH_UNITS.Millisecond },
       })] }), startTimeMs: session.startTimeMs,
       endTimeMs: boundary === 'before' ? window.startTimeMs - 1 : window.endTimeMs + 1 };
+
     const enriched = (await enrichSleepWithNightlyHrv('user-1', [session], [record]))
       .map(item => ({ ...item, healthAccountKey: accountKey }));
+
     expect(enriched[0].vitals?.overnightHrvMs).toBe(33);
+
     const result = projectLoadedHealthRange([record], [], {
       startDate: window.startDate, endDate: window.endDate, metricIds: [HEALTH_METRIC_IDS.HeartRateVariability],
     }, { sourceRecordsComplete: true, samplesComplete: true });
+
     const series = selectHealthPriorityTrendSeries(result, enriched, null, {
       startTimeMs: window.startTimeMs, endTimeMs: window.endTimeMs, minimumPointCount: 1,
     });
+
     expect(series).toHaveLength(1);
     expect(series[0].semanticVariant).toBe('sleep_overnight_hrv');
     expect(series[0].points[0]).toMatchObject({ timestampMs: session.endTimeMs, value: 33 });
@@ -1851,6 +1996,7 @@ describe('Health workspace helpers', () => {
         endTimeMs: Date.parse('2026-08-03T06:00:00.000Z'),
       }),
     ], null, Date.parse('2026-08-03T12:00:00.000Z'));
+
     expect(rows.map(row => row.sourceLabel)).toEqual(['Garmin account 2', 'Garmin account 1']);
     expect(new Set(rows.map(row => row.sourceSelectionKey)).size).toBe(2);
     const single = buildSleepPriorityRows([sleepSession()]);
@@ -1870,6 +2016,7 @@ describe('Health workspace helpers', () => {
       providerLabel: 'Garmin',
     });
     expect(JSON.stringify(rows)).not.toContain('provider-user');
+
     for (const row of rows) {
       expect(row.sleepPoint).not.toHaveProperty('sourceKey');
       expect(row.sleepPoint).not.toHaveProperty('hrvSourceKey');
@@ -1884,6 +2031,7 @@ describe('Health workspace helpers', () => {
       }}),
       nightlyHrvSourceKey: 'private-health-hrv-source',
     };
+
     const original = structuredClone(session);
     const [row] = buildSleepPriorityRows([session]);
     expect(row.sleepPoint?.averageHrvMs).toBe(62);

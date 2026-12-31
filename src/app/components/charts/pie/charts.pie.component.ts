@@ -76,13 +76,16 @@ import {
 } from '../../../helpers/derived-metric-status.helper';
 
 type ChartOption = Parameters<EChartsType['setOption']>[0];
+
 type ChartSetOptionSettings = Parameters<EChartsType['setOption']>[1];
+
 type RecoverySummaryOverride = {
   label: string;
   value: string;
   meta: string;
   layoutMode: 'default' | 'fully-recovered';
 };
+
 @Component({
   selector: 'app-pie-chart',
   templateUrl: './charts.pie.component.html',
@@ -150,6 +153,7 @@ export class ChartsPieComponent implements AfterViewInit, OnChanges, OnDestroy {
 
   ngOnChanges(changes: SimpleChanges): void {
     this.updateNoDataErrorState();
+
     if (!this.chartDiv?.nativeElement) {
       return;
     }
@@ -177,10 +181,12 @@ export class ChartsPieComponent implements AfterViewInit, OnChanges, OnDestroy {
 
   private async refreshChart(): Promise<void> {
     this.updateNoDataErrorState();
+
     const chart = await this.chartHost.init(
       this.chartDiv?.nativeElement,
       resolveEChartsThemeName(this.darkTheme)
     );
+
     if (!chart) {
       return;
     }
@@ -202,6 +208,7 @@ export class ChartsPieComponent implements AfterViewInit, OnChanges, OnDestroy {
       this.chartDataType,
       this.logger
     );
+
     const option = this.buildChartOption(pieData, aggregate);
     this.chartHost.hideTooltip();
     this.chartHost.setOption(
@@ -224,10 +231,12 @@ export class ChartsPieComponent implements AfterViewInit, OnChanges, OnDestroy {
     const textColor = chartStyle.textColor;
     const isCompactLayout = chartStyle.isCompactLayout;
     const isMobileTooltipViewport = isEChartsMobileTooltipViewport();
+
     const recoverySeriesData = this.buildRecoverySeriesData(
       chartStyle.subtleBorderColor,
       chartStyle.errorColor,
     );
+
     const seriesData = recoverySeriesData || pieData.slices.map((slice, index) => ({
       name: getDashboardPieSliceDisplayLabel(
         slice,
@@ -243,9 +252,11 @@ export class ChartsPieComponent implements AfterViewInit, OnChanges, OnDestroy {
         borderWidth: 1.2
       }
     }));
+
     const showLegend = seriesData.length > 1;
     const frame = dashboardChartFrameGrid(this.chartDiv.nativeElement, { legendBottom: showLegend ? 32 : 0 });
     const framed = 'top' in frame;
+
     const pieCenterY = framed
       ? Math.max(0, (this.chartDiv.nativeElement.clientHeight - (showLegend ? 32 : 0)) / 2)
       : isCompactLayout ? (showLegend ? '44%' : '50%') : '50%';
@@ -261,15 +272,19 @@ export class ChartsPieComponent implements AfterViewInit, OnChanges, OnDestroy {
     }
 
     const recoverySummary = this.getRecoverySummaryOverride();
+
     const centerLabel = recoverySummary?.label ?? (aggregateData
       ? normalizeUnitDerivedTypeLabel(aggregateData.getType(), aggregateData.getDisplayType())
       : (this.chartDataValueType || 'Value'));
+
     const centerValue = recoverySummary?.value ?? formatDashboardDataDisplay(aggregateData, this.getNormalizedUnitSettings());
+
     const centerSubLabel = recoverySummary?.meta ?? getDashboardSummaryMetaLabel(
       this.chartDataCategoryType,
       this.chartDataValueType,
       this.chartDataTimeInterval
     );
+
     const isFullyRecoveredLayout = recoverySummary?.layoutMode === 'fully-recovered';
     const compactRecovery = isCompactLayout && !!recoverySummary;
     // Fit the summary inside the donut using its shorter dimension, including shallow previews.
@@ -291,17 +306,21 @@ export class ChartsPieComponent implements AfterViewInit, OnChanges, OnDestroy {
         ...buildDashboardEChartsTooltipChrome(chartStyle),
         formatter: (params: { data?: any }) => {
           const entry = params?.data;
+
           if (!entry) {
             return '';
           }
+
           const valueText = formatDashboardNumericValue(
             this.chartDataType,
             entry.value,
             this.logger,
             this.getNormalizedUnitSettings(),
           );
+
           const percent = Number(entry.percent || 0).toFixed(1);
           const valueTypeLabel = this.chartDataValueType || 'Value';
+
           const recovery = buildDashboardRecoveryPresentation(this.recoveryNow, {
             locale: this.locale,
             unitSettings: this.userUnitSettings,
@@ -456,6 +475,7 @@ export class ChartsPieComponent implements AfterViewInit, OnChanges, OnDestroy {
       locale: this.locale,
       unitSettings: this.userUnitSettings,
     });
+
     if (!recovery) {
       if (this.recoveryNowStatus === 'ready') {
         return {
@@ -465,6 +485,7 @@ export class ChartsPieComponent implements AfterViewInit, OnChanges, OnDestroy {
           layoutMode: 'fully-recovered',
         };
       }
+
       return null;
     }
 
@@ -480,13 +501,16 @@ export class ChartsPieComponent implements AfterViewInit, OnChanges, OnDestroy {
     if (!this.enableRecoveryNowMode || this.chartDataType !== DataRecoveryTime.type) {
       return false;
     }
+
     const remainingSeconds = resolveRemainingRecoverySeconds(this.recoveryNow, Date.now());
+
     return remainingSeconds !== null && remainingSeconds > 0;
   }
 
   private updateRecoveryRefreshTimer(): void {
     if (!this.shouldEnableRecoveryRefreshTimer()) {
       this.clearRecoveryRefreshTimer();
+
       return;
     }
 
@@ -503,6 +527,7 @@ export class ChartsPieComponent implements AfterViewInit, OnChanges, OnDestroy {
     if (this.recoveryRefreshIntervalHandle === null) {
       return;
     }
+
     clearInterval(this.recoveryRefreshIntervalHandle);
     this.recoveryRefreshIntervalHandle = null;
   }
@@ -514,6 +539,7 @@ export class ChartsPieComponent implements AfterViewInit, OnChanges, OnDestroy {
       }
 
       const activityType = ActivityTypesHelper.resolveActivityType(slice.label);
+
       if (activityType !== undefined) {
         return this.eventColorService.getColorForActivityTypeByActivityTypeGroup(activityType);
       }
@@ -540,9 +566,11 @@ export class ChartsPieComponent implements AfterViewInit, OnChanges, OnDestroy {
     const nowMs = Date.now();
     const activeTotalSeconds = resolveActiveRecoveryTotalSeconds(this.recoveryNow, nowMs);
     const remainingSeconds = resolveRemainingRecoverySeconds(this.recoveryNow, nowMs);
+
     const hasRenderableRecovery = activeTotalSeconds !== null
       && activeTotalSeconds > 0
       && remainingSeconds !== null;
+
     if (!hasRenderableRecovery) {
       if (this.recoveryNowStatus === 'ready') {
         return [
@@ -559,6 +587,7 @@ export class ChartsPieComponent implements AfterViewInit, OnChanges, OnDestroy {
           }
         ];
       }
+
       return null;
     }
 
@@ -596,40 +625,51 @@ export class ChartsPieComponent implements AfterViewInit, OnChanges, OnDestroy {
     this.applyNoDataOverlayState('default');
 
     const hasArrayData = Array.isArray(this.data);
+
     if (!hasArrayData) {
       this.showNoDataError = false;
+
       return;
     }
 
     if (this.data.length > 0) {
       this.showNoDataError = false;
+
       return;
     }
 
     if (!this.enableRecoveryNowMode || this.chartDataType !== DataRecoveryTime.type) {
       this.showNoDataError = true;
+
       return;
     }
 
     const nowMs = Date.now();
     const activeTotalSeconds = resolveActiveRecoveryTotalSeconds(this.recoveryNow, nowMs);
     const remainingSeconds = resolveRemainingRecoverySeconds(this.recoveryNow, nowMs);
+
     const hasRenderableRecovery = activeTotalSeconds !== null
       && activeTotalSeconds > 0
       && remainingSeconds !== null;
+
     if (hasRenderableRecovery) {
       this.showNoDataError = false;
+
       return;
     }
 
     const status = this.recoveryNowStatus;
+
     if (status === 'ready') {
       this.showNoDataError = false;
+
       return;
     }
+
     if (isDerivedMetricPendingStatus(status)) {
       this.applyNoDataOverlayState('updating');
       this.showNoDataError = true;
+
       return;
     }
 
@@ -643,6 +683,7 @@ export class ChartsPieComponent implements AfterViewInit, OnChanges, OnDestroy {
       this.noDataErrorMessage = 'Recovery is updating';
       this.noDataErrorHint = 'We are recalculating your current recovery window.';
       this.noDataErrorIcon = 'autorenew';
+
       return;
     }
 
@@ -654,5 +695,6 @@ export class ChartsPieComponent implements AfterViewInit, OnChanges, OnDestroy {
 
 function hasRenderableSeries(option: ChartOption): boolean {
   const series = (option as { series?: unknown }).series;
+
   return Array.isArray(series) && series.length > 0;
 }

@@ -54,9 +54,12 @@ export class EventActionsComponent implements OnChanges, OnInit, OnDestroy {
   async openDeliveryStatus(): Promise<void> {
     const owner = this.user?.uid;
     const id = this.event?.getID();
+
     if (!this.canSendOwnedActivities || !id || this.event.isMerge) return;
+
     try {
       const { ActivityDeliveryStatusDialog } = await import('./activity-delivery-status.dialog');
+
       if (!this.destroyRef.destroyed && this.user?.uid === owner && this.event?.getID() === id && this.canSendOwnedActivities) {
         this.dialog.open(ActivityDeliveryStatusDialog, { data: { owner, id }, width: '460px', maxWidth: '95vw' });
         this.hapticsService.selection();
@@ -72,21 +75,29 @@ export class EventActionsComponent implements OnChanges, OnInit, OnDestroy {
   async editAscent(): Promise<void> {
     if (!this.canEditAscent || this.isReprocessing || this.ascentEditorOpen || this.destroyRef.destroyed) return;
     const event = this.event, eventId = event.getID(), owner = this.user;
+
     const isCurrent = () => !this.destroyRef.destroyed && this.event === event && event.getID() === eventId
       && this.user?.uid === owner.uid && this.canEditAscent && !this.isReprocessing;
+
     this.ascentEditorOpen = true;
     let opened = false;
+
     try {
       const { ActivityAscentEditorComponent } = await import('../activity-ascent-editor/activity-ascent-editor.component');
+
       if (!isCurrent()) return;
       this.hapticsService.selection();
+
       const ref = this.dialog.open(ActivityAscentEditorComponent, {
         data: { eventId, user: owner }, width: '480px', maxWidth: 'calc(100vw - 32px)',
       });
+
       opened = true;
       this.ascentDialogSubscription = ref.afterClosed().pipe(take(1)).subscribe((saved: ActivityElevationUpdate | undefined) => {
         this.ascentEditorOpen = false;
+
         if (!saved || !isCurrent()) return;
+
         if (isCompleteEvent(event)) applySavedActivityElevation(event, saved);
         else event.applySavedStat?.(activityElevationMetric(saved.metric).type, saved.eventValue);
         this.ascentChanged.emit(event);
@@ -94,6 +105,7 @@ export class EventActionsComponent implements OnChanges, OnInit, OnDestroy {
       });
     } catch (error) {
       this.logger.error('Could not open the elevation editor', error);
+
       if (isCurrent()) {
         this.hapticsService.error();
         this.snackBar.open('Could not open elevation editing. Try again.', undefined, { duration: 3500 });
@@ -104,6 +116,7 @@ export class EventActionsComponent implements OnChanges, OnInit, OnDestroy {
     if (!this.canSendOwnedActivities) return;
     const ids = [this.event.getID()];
     const opened = await this.router.navigate(['/send-activities'], { queryParams: { source: 'saved' }, state: { activitySendSelection: ids, activitySendOwner: this.user.uid } });
+
     if (opened) this.hapticsService.selection();
   }
 
@@ -158,7 +171,9 @@ export class EventActionsComponent implements OnChanges, OnInit, OnDestroy {
     if (this.disabled || this.isSharing) {
       return;
     }
+
     this.hapticsService.selection();
+
     if (!this.showDownloadOriginal) {
       return;
     }
@@ -171,11 +186,13 @@ export class EventActionsComponent implements OnChanges, OnInit, OnDestroy {
 
   isHydrated() {
     const activities = this.event.getActivities?.() ?? [];
+
     return activities.some(activity => activity.getAllStreams().length > 0);
   }
 
   hasDistance() {
     const activities = this.event.getActivities?.() ?? [];
+
     return activities.some(activity => activity.hasStreamData(DataDistance.type));
   }
 
@@ -185,6 +202,7 @@ export class EventActionsComponent implements OnChanges, OnInit, OnDestroy {
 
   public canReimportFromOriginalFile(): boolean {
     const eventAny = this.event as any;
+
     return !!((eventAny.originalFiles && eventAny.originalFiles.length > 0) ||
       (eventAny.originalFile && eventAny.originalFile.path));
   }
@@ -193,6 +211,7 @@ export class EventActionsComponent implements OnChanges, OnInit, OnDestroy {
     if (this.canReimportFromOriginalFile()) {
       return '';
     }
+
     return 'No original source files available for this activity';
   }
 
@@ -206,12 +225,14 @@ export class EventActionsComponent implements OnChanges, OnInit, OnDestroy {
     }
 
     const eventID = this.event.getID();
+
     const confirmed = await this.confirmReprocessAction({
       title: 'Share activity publicly?',
       message: 'Anyone with the link will be able to view this activity and its source files while sharing is enabled.',
       confirmLabel: 'Share',
       confirmColor: 'primary',
     });
+
     if (!confirmed) {
       return;
     }
@@ -223,11 +244,13 @@ export class EventActionsComponent implements OnChanges, OnInit, OnDestroy {
     if (this.isSharing) {
       return;
     }
+
     const eventID = this.event.getID();
     const copied = this.eventSharingService.copyShareUrl('event', this.user.uid, eventID);
     this.snackBar.open(copied ? 'Public link copied' : 'Could not copy public link', undefined, {
       duration: 2500,
     });
+
     if (copied) {
       this.hapticsService.success();
     } else {
@@ -241,12 +264,14 @@ export class EventActionsComponent implements OnChanges, OnInit, OnDestroy {
     }
 
     const eventID = this.event.getID();
+
     const confirmed = await this.confirmReprocessAction({
       title: 'Stop sharing this activity?',
       message: 'The public activity and comparison links will stop working. The activity remains available to you.',
       confirmLabel: 'Stop sharing',
       confirmColor: 'warn',
     });
+
     if (!confirmed) {
       return;
     }
@@ -258,17 +283,21 @@ export class EventActionsComponent implements OnChanges, OnInit, OnDestroy {
     if (this.isSharing) {
       return;
     }
+
     this.isSharing = true;
     this.changeDetectorRef.markForCheck();
+
     try {
       const response = await this.eventSharingService.setEventSharing(this.user, eventID, enabled);
       (this.event as { privacy?: Privacy }).privacy = response.privacy === 'public' ? Privacy.Public : Privacy.Private;
+
       if (enabled) {
         const copied = this.eventSharingService.copyShareUrl(copyKind, this.user.uid, eventID);
         this.snackBar.open(copied ? 'Public link copied' : 'Sharing enabled', undefined, { duration: 2500 });
       } else {
         this.snackBar.open('Sharing stopped', undefined, { duration: 2500 });
       }
+
       this.hapticsService.success();
     } catch (error) {
       this.logger.error('[EventActionsComponent] Failed to update sharing', error);
@@ -284,17 +313,21 @@ export class EventActionsComponent implements OnChanges, OnInit, OnDestroy {
     if (this.isReprocessing) {
       return;
     }
+
     const source = this.event, owner = this.user;
     const viewerID = this.sendAuth?.currentUser?.uid;
     const isCurrent = () => this.isCurrentEvent(source, owner) && this.sendAuth?.currentUser?.uid === viewerID;
+
     try {
       this.isReprocessing = true;
+
       const confirmed = await this.confirmReprocessAction({
         title: 'Regenerate activity statistics?',
         message: 'This will re-calculate statistics like distance, ascent, descent etc...',
         confirmLabel: 'Regenerate',
         confirmColor: 'primary',
       });
+
       if (!confirmed || !isCurrent()) {
         return;
       }
@@ -312,6 +345,7 @@ export class EventActionsComponent implements OnChanges, OnInit, OnDestroy {
         });
 
         this.processingService.completeJob(jobId, 'Activity statistics recalculated');
+
         if (!isCurrent()) return;
         this.snackBar.open('Activity statistics have been recalculated', undefined, {
           duration: 2000,
@@ -320,10 +354,13 @@ export class EventActionsComponent implements OnChanges, OnInit, OnDestroy {
       } catch (error) {
         if (error instanceof ReprocessError && error.code === 'CANCELLED') {
           this.processingService.removeJob(jobId);
+
           return;
         }
+
         if (error instanceof ReprocessError && error.code === 'PERSIST_FAILED') this.processingService.completeJob(jobId, 'Activity reprocessed; refresh needed');
         else this.processingService.failJob(jobId, 'Re-calculation failed');
+
         if (!isCurrent()) return;
         this.logger.error('[EventActionsComponent] Failed to re-calculate activity statistics', error);
         this.snackBar.open(this.getReprocessErrorMessage(error, 'Could not recalculate statistics.'), undefined, {
@@ -333,6 +370,7 @@ export class EventActionsComponent implements OnChanges, OnInit, OnDestroy {
       }
     } finally {
       this.isReprocessing = false;
+
       if (!this.destroyRef.destroyed) this.changeDetectorRef.markForCheck();
     }
   }
@@ -341,12 +379,15 @@ export class EventActionsComponent implements OnChanges, OnInit, OnDestroy {
     if (this.isReprocessing || !this.canReimportFromOriginalFile()) {
       return;
     }
+
     const source = this.event, owner = this.user;
     const viewerID = this.sendAuth?.currentUser?.uid;
     const isCurrent = () => this.isCurrentEvent(source, owner) && this.sendAuth?.currentUser?.uid === viewerID;
+
     try {
       this.isReprocessing = true;
       const sourceFilesCount = this.getSourceFilesCount();
+
       const confirmed = await this.confirmReprocessAction({
         title: 'Reimport activity from file?',
         message: sourceFilesCount > 1
@@ -355,6 +396,7 @@ export class EventActionsComponent implements OnChanges, OnInit, OnDestroy {
         confirmLabel: 'Reimport',
         confirmColor: 'primary',
       });
+
       if (!confirmed || !isCurrent()) {
         return;
       }
@@ -372,6 +414,7 @@ export class EventActionsComponent implements OnChanges, OnInit, OnDestroy {
         });
 
         this.processingService.completeJob(jobId, 'Activity reimport completed');
+
         if (!isCurrent()) return;
         this.snackBar.open('Activity reimported from source file', undefined, {
           duration: 2000,
@@ -380,10 +423,13 @@ export class EventActionsComponent implements OnChanges, OnInit, OnDestroy {
       } catch (error) {
         if (error instanceof ReprocessError && error.code === 'CANCELLED') {
           this.processingService.removeJob(jobId);
+
           return;
         }
+
         if (error instanceof ReprocessError && error.code === 'PERSIST_FAILED') this.processingService.completeJob(jobId, 'Activity reprocessed; refresh needed');
         else this.processingService.failJob(jobId, 'Reimport failed');
+
         if (!isCurrent()) return;
         this.logger.error('[EventActionsComponent] Failed to reimport activity from source file', error);
         this.snackBar.open(this.getReprocessErrorMessage(error, 'Could not reimport activity from file.'), undefined, {
@@ -393,6 +439,7 @@ export class EventActionsComponent implements OnChanges, OnInit, OnDestroy {
       }
     } finally {
       this.isReprocessing = false;
+
       if (!this.destroyRef.destroyed) this.changeDetectorRef.markForCheck();
     }
   }
@@ -430,27 +477,34 @@ export class EventActionsComponent implements OnChanges, OnInit, OnDestroy {
   private getReprocessErrorMessage(error: unknown, fallback: string): string {
     if (error instanceof ReprocessError) {
       if (error.code === 'NON_ACTIVITY_SOURCE') return error.message;
+
       if (error.code === 'NO_ORIGINAL_FILES') {
         return 'No original source files found for this activity.';
       }
+
       if (error.code === 'MULTI_FILE_INCOMPLETE') {
         return 'Reimport failed because one or more source files could not be parsed.';
       }
+
       if (error.code === 'PARSE_FAILED') {
         return 'Could not parse the original source file.';
       }
+
       if (error.code === 'PERSIST_FAILED') {
         return error.message;
       }
     }
+
     return fallback;
   }
 
   private getSourceFilesCount(): number {
     const eventAny = this.event as any;
+
     if (eventAny.originalFiles && eventAny.originalFiles.length > 0) {
       return eventAny.originalFiles.length;
     }
+
     return eventAny.originalFile?.path ? 1 : 0;
   }
 
@@ -461,7 +515,9 @@ export class EventActionsComponent implements OnChanges, OnInit, OnDestroy {
         ...dialogData,
       } as ConfirmationDialogData,
     });
+
     const confirmed = await dialogRef.afterClosed().pipe(take(1)).toPromise();
+
     return confirmed === true;
   }
 
@@ -484,10 +540,14 @@ export class EventActionsComponent implements OnChanges, OnInit, OnDestroy {
 
   private async completeEvent(source: EventRead, owner: User, isCurrent: () => boolean) {
     if (!isCurrent()) return null;
+
     if (isCompleteEvent(source)) return source;
     const event = await firstValueFrom(this.eventService.getEventAndActivitiesOnce(owner, source.getID()));
+
     if (!isCurrent()) return null;
+
     if (!event) throw new Error('Activity no longer exists');
+
     return event;
   }
 
@@ -496,10 +556,13 @@ export class EventActionsComponent implements OnChanges, OnInit, OnDestroy {
     const viewerID = this.sendAuth?.currentUser?.uid;
     const isCurrent = () => this.isCurrentEvent(source, owner) && this.sendAuth?.currentUser?.uid === viewerID;
     this.hapticsService.selection();
+
     try {
       const event = await this.completeEvent(source, owner, isCurrent);
+
       if (!event || !isCurrent()) return;
       const blob = await this.eventService.getEventAsGPXBloB(owner, event);
+
       if (!isCurrent()) return;
       this.fileService.downloadFile(
         blob,
@@ -526,12 +589,14 @@ export class EventActionsComponent implements OnChanges, OnInit, OnDestroy {
   async downloadOriginals() {
     this.hapticsService.selection();
     this.snackBar.open('Preparing download...', undefined, { duration: 2000 });
+
     try {
       const originalFiles = this.eventService.getOriginalEventDownloadSources(this.event as any);
 
       if (originalFiles.length === 0) {
         this.snackBar.open('No original files found.', undefined, { duration: 3000 });
         this.hapticsService.error();
+
         return;
       }
 
@@ -543,6 +608,7 @@ export class EventActionsComponent implements OnChanges, OnInit, OnDestroy {
 
       if (result.mode === 'none') {
         this.hapticsService.error();
+
         return;
       }
 
@@ -569,17 +635,21 @@ export class EventActionsComponent implements OnChanges, OnInit, OnDestroy {
         confirmColor: 'warn',
       } as ConfirmationDialogData,
     });
+
     this.deleteConfirmationSubscription = dialogRef.afterClosed().subscribe(async (result) => {
       if (!result) {
         return;
       }
+
       try {
         await this.eventService.deleteAllEventData(this.user, this.event.getID());
         this.dayDetailsNavigation.markEventDeleted(this.event.getID());
         this.eventDeleted.emit(this.event.getID());
+
         if (this.navigateAfterDelete) {
           await this.leaveDeletedEventRoute();
         }
+
         this.snackBar.open('Activity deleted', undefined, {
           duration: 2000,
         });
@@ -597,13 +667,16 @@ export class EventActionsComponent implements OnChanges, OnInit, OnDestroy {
   private async leaveDeletedEventRoute(): Promise<void> {
     if (this.router.lastSuccessfulNavigation?.previousNavigation) {
       this.location.back();
+
       return;
     }
+
     await this.router.navigate(['/dashboard']);
   }
 
   ngOnDestroy(): void {
     this.ascentDialogSubscription?.unsubscribe();
+
     if (this.deleteConfirmationSubscription) {
       this.deleteConfirmationSubscription.unsubscribe()
     }
@@ -612,6 +685,7 @@ export class EventActionsComponent implements OnChanges, OnInit, OnDestroy {
   private getFileName(event: EventRead): string {
     const eventDate = this.fileService.toDate(event.startDate);
     const dateStr = eventDate ? eventDate.toISOString() : 'unknown';
+
     return `${dateStr}#${event.getActivityTypesAsString()}`
   }
 

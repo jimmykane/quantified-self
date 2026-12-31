@@ -18,6 +18,7 @@ describe('onboarding navigation', () => {
         { returnUrl: '/tools/compare/saved', path: '/tools/compare/saved' },
     ])('round trips the existing $path destination', ({ returnUrl, request_id, ...expected }) => {
         const params = new URLSearchParams({ returnUrl, start: 'explore' });
+
         if (request_id) params.set('request_id', request_id);
         const resume = safeOnboardingResumeUrl(onboardingResumeUrl(params))!;
         const restored = new URLSearchParams(resume.slice(resume.indexOf('?') + 1));

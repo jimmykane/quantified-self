@@ -15,6 +15,7 @@ export interface DashboardValueAxisOptions {
 
 export function buildDashboardValueAxisConfig(values: number[], options: DashboardValueAxisOptions = {}): DashboardValueAxisConfig {
   const finiteValues = values.filter((value) => Number.isFinite(value));
+
   if (!finiteValues.length) {
     return { min: 0, max: 1, interval: 1 };
   }
@@ -27,6 +28,7 @@ export function buildDashboardValueAxisConfig(values: number[], options: Dashboa
     const delta = Math.max(Math.abs(valueMax) * 0.1, fitData ? 0.01 : 1);
     const singleMin = valueMin >= 0 ? Math.max(0, valueMin - delta) : valueMin - delta;
     const singleMax = valueMax + delta;
+
     return buildNiceAxisRange(singleMin, singleMax);
   }
 
@@ -66,6 +68,7 @@ function getNiceInterval(rawInterval: number): number {
 
   for (let index = 0; index < DASHBOARD_NICE_INTERVAL_FACTORS.length; index += 1) {
     const factor = DASHBOARD_NICE_INTERVAL_FACTORS[index];
+
     if (normalized <= factor) {
       return factor * magnitude;
     }

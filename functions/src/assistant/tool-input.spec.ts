@@ -152,11 +152,13 @@ describe('Assistant tool input boundary', () => {
 
   it('keeps a context alias ambiguous when the installed catalog contains both Enduro MTB types', () => {
     const resolve = ActivityTypesHelper.resolveActivityType.bind(ActivityTypesHelper);
+
     const resolver = vi.spyOn(ActivityTypesHelper, 'resolveActivityType').mockImplementation(value => (
       value === 'E-Enduro MTB'
         ? 'E-Enduro MTB' as ReturnType<typeof resolve>
         : resolve(value)
     ));
+
     try {
       expect(normalizeAssistantToolInput('query_activities', { activityTypes: ['Enduro'] }, 'UTC'))
         .toEqual({ activityTypes: ['Enduro'] });
@@ -175,6 +177,7 @@ describe('Assistant tool input boundary', () => {
       nodes: [{ kind: 'step', id: 'easy', purpose: 'recovery',
         ending: { kind: 'time', seconds: 1800 }, targets: [] }],
     };
+
     expect(normalizeAssistantToolInput('preview_create_planned_workout', {
       expectedScheduleRevision: 3,
       localDate: '2026-09-29',
@@ -224,6 +227,7 @@ describe('Assistant tool input boundary', () => {
         { kind: 'step', id: 'step', purpose: 'work', ending: { kind: 'distance', meters: 1609.344,
           ...(allowEarlyLap === undefined ? {} : { allowEarlyLap }) }, targets: [] },
       ] }] };
+
       const input = { expectedScheduleRevision: 1, change: { kind: 'create', structure } };
       expect(normalizeAssistantToolInput(name, input, 'Europe/Helsinki')).toEqual({ ...input,
         change: { ...input.change, structure: { ...structure, sport: 'Running' } } });
@@ -236,6 +240,7 @@ describe('Assistant tool input boundary', () => {
         { kind: 'step', id: 'work', purpose: 'work', ending: { kind: 'time', seconds: 180 }, note: 'Keep — exact',
           targets: [{ kind: 'heart-rate', mode: 'absolute', minimumBpm: 142, maximumBpm: 150 }] },
       ] } }] };
+
     const copy = structuredClone(input);
     expect(normalizeAssistantToolInput('preview_planned_workout_v3_changes', input, 'Europe/Helsinki')).toEqual({ ...input,
       changes: [{ ...input.changes[0], structure: { ...input.changes[0].structure, sport: 'Running' } }] });

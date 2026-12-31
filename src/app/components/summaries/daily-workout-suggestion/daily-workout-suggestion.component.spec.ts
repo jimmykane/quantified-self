@@ -33,8 +33,10 @@ import type { ScheduledWorkoutV1 } from '@shared/training-plans';
 function importProvider(active = signal(false)) {
   return { provide: HistoryImportProgressService, useValue: { owner: () => ({ uid: 'owner' }), dataImportActive: active } };
 }
+
 function deliveryProvider() {
   const empty: TrainingDeliveryView = { settings: [], statuses: [], verifications: [] };
+
   return { provide: TrainingDeliveryService, useValue: {
     watchPresence: vi.fn(() => of(false)), watchSummaryScope: vi.fn(() => of(empty)),
     anyReady: () => true, isVisible: (provider: string) => provider !== 'coros', isReady: () => true, isSetupAvailable: () => true,
@@ -43,13 +45,18 @@ function deliveryProvider() {
 
 
 function exportQa(element: HTMLElement, name: string) {
-  const dir = process.env.DAILY_WORKOUT_SUGGESTION_QA_DIR; if (!dir) return;
+  const dir = process.env.DAILY_WORKOUT_SUGGESTION_QA_DIR;
+
+  if (!dir) return;
   const sass = createRequire(createRequire(resolve('package.json')).resolve('@angular/build/package.json'))('sass');
+
   const css = ['summaries/daily-workout-suggestion/daily-workout-suggestion', 'shared/compact-row/compact-row', 'plans/training-delivery-button'].map(path => {
     const tag = path.split('/').at(-1);
+
     return sass.compileString(`app-${tag} {` + readFileSync(`src/app/components/${path}.component.scss`, 'utf8')
       .replace(/:host\(([^)]+)\)/g, '&$1').replace(/:host/g, '&') + '}').css;
   }).join('');
+
   for (const dark of [false, true]) writeFileSync(join(dir, `${name}${dark ? '-dark' : ''}.html`),
     '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'
     + '<link rel="stylesheet" href="styles.css">' + [...document.head.querySelectorAll('style')].map(style => style.outerHTML).join('')
@@ -60,26 +67,32 @@ function exportQa(element: HTMLElement, name: string) {
 }
 
 let restoreVisibility = () => {};
+
 function savedWorkout(patch: Partial<ScheduledWorkoutV1> = {}): ScheduledWorkoutV1 {
   return { schemaVersion: 1, id: 'saved-workout', planId: null, localDate: '2026-10-30', lifecycle: 'planned',
     title: 'Saved easy run', revision: 1, createdAtMs: 1, updatedAtMs: 1,
     structure: { version: 1, sport: defaultDayWorkoutControls('2026-10-30', 'Europe/Helsinki').sport,
       nodes: [{ kind: 'step', id: 'easy', purpose: 'work', ending: { kind: 'time', seconds: 1800 }, targets: [] }] }, ...patch };
 }
+
 function savedSchedule(workouts: ScheduledWorkoutV1[] = []): CurrentTrainingScheduleV1 {
   return { state: { schemaVersion: 1, activePlanId: null, revision: 1, currentWorkoutCount: workouts.length, updatedAtMs: 1 },
     plans: [], workouts, workoutsComplete: true };
 }
+
 function setup(enabled = true, cachedStatus: DailyWorkoutSuggestionStatus | null = null) {
   vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout'] }); vi.setSystemTime(new Date('2026-10-30T07:00Z'));
   const visibility = vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('visible');
   restoreVisibility = () => visibility.mockRestore();
   const preferences = signal({ enabled, followRoutine: true, controls: defaultDayWorkoutControls('2026-10-30', 'Europe/Helsinki') });
   const owner = signal('owner'), pro = signal(true), saving = signal(false), importActive = signal(false);
+
   const result = { requestId: 'daily-suggestion:2026-10-30', observedAt: '2026-10-30T07:00Z', kind: 'rest', rationale: 'An easy day.', draft: null,
     usedContext: [], missingContext: [], previousLoads: [] };
+
   const request = vi.fn(async (_uid, action) => action === 'status' ? { localDate: '2026-10-30', state: 'waiting' }
     : { localDate: '2026-10-30', state: action === 'dismiss' ? 'dismissed' : 'ready', controls: preferences().controls, result });
+
   const cacheRevision = signal(0), cached = vi.fn(() => cachedStatus ? { status: cachedStatus, sleepKey: 'night-a' } : null);
   const observeSleep = vi.fn(), observeTraining = vi.fn(), remember = vi.fn();
   const event = vi.fn(), save = vi.fn(async (_uid, value) => { preferences.set(value); });
@@ -101,14 +114,18 @@ function setup(enabled = true, cachedStatus: DailyWorkoutSuggestionStatus | null
   const fixture = TestBed.createComponent(DailyWorkoutSuggestionComponent);
   fixture.componentRef.setInput('ownerUid', 'owner'); fixture.componentRef.setInput('localDate', '2026-10-30');
   fixture.componentRef.setInput('dataReady', true); fixture.detectChanges();
+
   const setVisible = (visible: boolean) => {
     visibility.mockReturnValue(visible ? 'visible' : 'hidden');
     document.dispatchEvent(new Event('visibilitychange')); fixture.detectChanges();
   };
+
   return { fixture, preferences, owner, pro, saving, importActive, request, event, save, open, haptics, setVisible, remember, workouts, watchCalendarSchedule, user,
     delivery: delivery.useValue, deliveryOpen, cached, cacheRevision, openEventGuidance };
 }
+
 afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals(); restoreVisibility(); });
+
 describe('compact daily workout in Today', () => {
   it('shows the Training wait and resumes from a ready snapshot once, without refocus regeneration', async () => {
     const { fixture, request, setVisible } = setup(true);
@@ -131,8 +148,10 @@ describe('compact daily workout in Today', () => {
     const { fixture, request } = setup(true, { localDate: '2026-10-30', state: 'waiting-training' });
     fixture.nativeElement.querySelector('[aria-label="Daily workout options"]').click();
     fixture.detectChanges(); await vi.advanceTimersByTimeAsync(0);
+
     const fallback = [...document.querySelectorAll<HTMLButtonElement>('[role="menuitem"]')]
       .find(button => button.textContent?.includes('Use available data'))!;
+
     expect(fallback).toBeTruthy(); fallback.click();
     await vi.advanceTimersByTimeAsync(0); fixture.detectChanges();
     expect(request).toHaveBeenCalledWith('owner', 'use-available-data', expect.any(Function), '2026-10-30');
@@ -174,6 +193,7 @@ describe('compact daily workout in Today', () => {
     const ready: DailyWorkoutSuggestionStatus = { localDate: '2026-10-30', state: 'ready',
       controls: defaultDayWorkoutControls('2026-10-30', 'Europe/Helsinki'), result: { requestId: 'daily-suggestion:2026-10-30',
         kind: 'rest', observedAt: new Date().toISOString(), rationale: 'Rest.', draft: null, usedContext: [], missingContext: [], previousLoads: [] } };
+
     const { fixture, request, open } = setup(true, ready); request.mockResolvedValue(ready);
     await fixture.componentInstance.review(true);
     expect(open.mock.calls[0][3]).toMatchObject({ initialControls: ready.controls, regenerateSuggestion: expect.any(Function) });
@@ -187,6 +207,7 @@ describe('compact daily workout in Today', () => {
     const ready: DailyWorkoutSuggestionStatus = { localDate: '2026-10-30', state: 'ready',
       controls: defaultDayWorkoutControls('2026-10-30', 'Europe/Helsinki'), result: { requestId: 'daily-suggestion:2026-10-30',
         kind: 'rest', observedAt: '2026-10-30T07:00Z', rationale: 'Rest.', draft: null, usedContext: [], missingContext: [], previousLoads: [] } };
+
     const { fixture, request, open, preferences, cached, cacheRevision } = setup(true, ready);
     request.mockResolvedValue(ready);
     await fixture.componentInstance.review(true);
@@ -196,12 +217,14 @@ describe('compact daily workout in Today', () => {
     cached.mockReturnValue({ status: { ...ready, result: { ...ready.result!, requestId: 'regenerated-result' } }, sleepKey: 'night-a' });
     cacheRevision.update(value => value + 1); fixture.detectChanges();
     expect(canExecute()).toBe(true);
+
     if (change === 'view') fixture.destroy();
     else {
       preferences.update(value => ({ ...value, enabled: change !== 'disabled', controls: { ...value.controls,
         ...(change === 'day' ? { localDate: '2026-10-31' } : {}), ...(change === 'zone' ? { timeZone: 'UTC' } : {}) } }));
       fixture.detectChanges();
     }
+
     expect(canExecute()).toBe(false);
     expect(request).toHaveBeenCalledOnce();
   });
@@ -242,13 +265,16 @@ describe('compact daily workout in Today', () => {
     const registry = TestBed.inject(MatIconRegistry), sanitizer = TestBed.inject(DomSanitizer);
     registry.addSvgIconLiteral('suunto', sanitizer.bypassSecurityTrustHtml(readFileSync('src/assets/logos/suunto.svg', 'utf8')));
     const workout = savedWorkout();
+
     const setting = { schemaVersion: 1 as const, scope: 'workout' as const, scopeId: workout.id, provider: 'suunto' as const,
       revision: 1, enabled: true, suppressed: false, timeZone: 'Europe/Helsinki', destinationKey: 'safe', connectionEpoch: 0,
       scopeGeneration: 0, associationPlanId: null, approvedDigest: null, updatedAtMs: 1 };
+
     const pending = { schemaVersion: 1 as const, id: createHash('sha256').update(JSON.stringify(['owner', 'suunto', 'safe', workout.id])).digest('hex'),
       workoutId: workout.id, planId: null, provider: 'suunto' as const, status: 'pending' as const, hasRemoteCopy: false,
       differsFromQS: false, timeZone: 'Europe/Helsinki', approvalDigest: null, issues: [], lastAcceptedAtMs: null,
       lastAttemptAtMs: null, retryCount: 0, nextRetryAtMs: null, updatedAtMs: 1 };
+
     const view = new BehaviorSubject<TrainingDeliveryView>({ settings: [setting], statuses: [pending] });
     delivery.watchSummaryScope.mockReturnValue(view);
     workouts.next([workout]); fixture.detectChanges();
@@ -278,15 +304,20 @@ describe('compact daily workout in Today', () => {
     const visibility = vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('visible');
     restoreVisibility = () => visibility.mockRestore();
     const controls = defaultDayWorkoutControls('2026-10-30', 'Europe/Helsinki');
+
     const user = signal({ uid: 'owner', settings: { unitSettings: {}, appSettings: { dailyWorkoutSuggestion: {
       enabled: true, followRoutine: true, controls } } } });
+
     const ready: DailyWorkoutSuggestionStatus = { localDate: '2026-10-30', state: 'ready', controls, result: {
       requestId: 'daily-suggestion:2026-10-30', observedAt: new Date().toISOString(), kind: 'rest', rationale: 'Easy day.',
       draft: null, usedContext: [], missingContext: [], previousLoads: [] } };
+
     let finish!: (value: { data: DailyWorkoutSuggestionStatus }) => void;
+
     const call = vi.fn(async (_name: string, request: { action: string }) => request.action === 'prepare'
       ? new Promise<{ data: DailyWorkoutSuggestionStatus }>(resolve => { finish = resolve; })
       : { data: { localDate: dayWorkoutLocalDate(new Date(), controls.timeZone), state: 'waiting-sleep' } as DailyWorkoutSuggestionStatus });
+
     const values = new Map<string, string>();
     TestBed.configureTestingModule({ imports: [DailyWorkoutSuggestionComponent], providers: [importProvider(), DailyWorkoutSuggestionService,
       provideRouter([]), deliveryProvider(),
@@ -303,12 +334,16 @@ describe('compact daily workout in Today', () => {
       { provide: DayWorkoutService, useValue: { open: vi.fn() } },
       { provide: AppHapticsService, useValue: { selection: vi.fn(), success: vi.fn(), error: vi.fn() } },
     ] });
+
     const mount = () => {
       const fixture = TestBed.createComponent(DailyWorkoutSuggestionComponent);
       fixture.componentRef.setInput('ownerUid', 'owner'); fixture.componentRef.setInput('localDate', '2026-10-30');
       fixture.componentRef.setInput('sleepKey', 'night-a'); fixture.componentRef.setInput('dataReady', true);
-      fixture.detectChanges(); return fixture;
+      fixture.detectChanges();
+
+      return fixture;
     };
+
     const first = mount(); await vi.advanceTimersByTimeAsync(1600); first.detectChanges();
     expect(call.mock.calls.map(args => args[1].action)).toEqual(['prepare']);
     first.componentInstance.visible.set(false); first.detectChanges(); first.destroy();
@@ -328,9 +363,11 @@ describe('compact daily workout in Today', () => {
     expect(third.componentInstance.status()).toBeNull();
     await vi.advanceTimersByTimeAsync(1600); third.detectChanges();
     expect(call.mock.calls.map(args => args[1].action)).toEqual(['prepare', 'prepare']);
+
     const nextReady: DailyWorkoutSuggestionStatus = { ...ready, localDate: '2026-10-31',
       controls: { ...controls, localDate: '2026-10-31' },
       result: { ...ready.result!, requestId: 'daily-suggestion:2026-10-31', observedAt: new Date().toISOString() } };
+
     finish({ data: nextReady }); await vi.advanceTimersByTimeAsync(0); third.detectChanges();
     expect(third.componentInstance.status()).toEqual(nextReady);
     third.componentInstance.visible.set(false); third.detectChanges();
@@ -349,9 +386,11 @@ describe('compact daily workout in Today', () => {
   it.each([true, false])('shows the rep-based session estimate or unknown total, never its timed subtotal (estimate: %s)', async estimated => {
     const { fixture, request } = setup();
     await vi.advanceTimersByTimeAsync(1600); fixture.detectChanges();
+
     const strength = { version: 1 as const, exercises: [{ id: 'squat', name: 'Squat', sets: [
       { id: 'first', ending: { kind: 'repetitions' as const, repetitions: 8 }, restAfterSeconds: 90 },
     ] }] };
+
     fixture.componentInstance.status.update(value => ({ ...value!, result: { ...value!.result!, kind: 'workout', draft: {
       title: 'Full-body strength', strength, structure: projectStrengthWorkoutToV1({ ...strength, workoutId: 'draft', revision: 1 }, ActivityTypes.StrengthTraining),
       ...(estimated ? { estimatedMinutes: { minimum: 20, maximum: 30 } } : {}),
@@ -386,8 +425,10 @@ describe('compact daily workout in Today', () => {
   });
   it('shows only today’s planned workouts, counts additional ones, and respects display units', () => {
     const { fixture, workouts, user, watchCalendarSchedule } = setup(true, { localDate: '2026-10-30', state: 'planned' });
+
     const distance = savedWorkout({ title: 'Distance run', structure: { ...savedWorkout().structure,
       nodes: [{ kind: 'step', id: 'distance', purpose: 'work', ending: { kind: 'distance', meters: 5000 }, targets: [] }] } });
+
     workouts.next([savedWorkout({ localDate: '2026-10-29', title: 'Yesterday' }), savedWorkout({ lifecycle: 'skipped', title: 'Skipped' }),
       savedWorkout({ planId: 'inactive-plan', title: 'Inactive plan' }),
       distance, savedWorkout({ id: 'second', title: 'Second workout' }), savedWorkout({ localDate: '2026-10-31', title: 'Tomorrow' })]);
@@ -406,11 +447,13 @@ describe('compact daily workout in Today', () => {
     workouts.next([savedWorkout()]); fixture.detectChanges();
     expect(fixture.nativeElement.textContent).toContain('Saved easy run');
     const other = new BehaviorSubject<ScheduledWorkoutV1[]>([]);
+
     if (change === 'day') preferences.update(value => ({ ...value, controls: { ...value.controls, localDate: '2026-10-31' } }));
     else {
       watchCalendarSchedule.mockReturnValue(other.pipe(map(items => savedSchedule(items))));
       owner.set('other'); fixture.componentRef.setInput('ownerUid', 'other');
     }
+
     expect(fixture.componentInstance.plannedWorkouts()).toEqual([]);
     fixture.detectChanges();
     expect(workouts.observed).toBe(false);
@@ -423,8 +466,11 @@ describe('compact daily workout in Today', () => {
     const { fixture, workouts, pro, preferences } = setup(true, { localDate: '2026-10-30', state: 'planned' });
     workouts.next([savedWorkout()]); fixture.detectChanges();
     expect(workouts.observed).toBe(true);
+
     if (change === 'disabled') preferences.update(value => ({ ...value, enabled: false }));
+
     if (change === 'not-pro') pro.set(false);
+
     if (change === 'destroyed') fixture.destroy(); else fixture.detectChanges();
     expect(workouts.observed).toBe(false);
   });
@@ -454,20 +500,27 @@ describe('compact daily workout in Today', () => {
     const visibility = vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('visible');
     restoreVisibility = () => visibility.mockRestore();
     const controls = defaultDayWorkoutControls('2026-10-30', 'Europe/Helsinki');
+
     const user = signal({ uid: 'owner', settings: { unitSettings: {}, appSettings: { dailyWorkoutSuggestion: {
       enabled: true, followRoutine: true, controls } } } });
+
     const ready: DailyWorkoutSuggestionStatus = { localDate: controls.localDate, state: 'ready', controls, result: {
       requestId: 'daily-suggestion:2026-10-30', observedAt: new Date().toISOString(), kind: 'workout', rationale: 'Keep it easy.',
       draft: { title: 'Easy run', structure: { version: 1, sport: controls.sport, nodes: [
         { kind: 'step', id: 'easy', purpose: 'work', ending: { kind: 'time', seconds: 1800 }, targets: [] },
       ] } }, usedContext: [], missingContext: [], previousLoads: [] } };
+
     let covered = true, generated = alreadyGenerated, revision = 1;
     const generate = vi.fn(), revisions = new Subject<{ uid: string; revision: number }>();
+
     const call = vi.fn(async (_name: string, request: { action: string }) => {
       if (covered) return { data: { localDate: controls.localDate, state: 'planned' } as DailyWorkoutSuggestionStatus };
+
       if (request.action === 'prepare' && !generated) { generated = true; generate(); }
+
       return { data: generated ? ready : { localDate: controls.localDate, state: 'waiting' } as DailyWorkoutSuggestionStatus };
     });
+
     const values = new Map<string, string>(), haptics = { selection: vi.fn(), success: vi.fn(), error: vi.fn() };
     TestBed.configureTestingModule({ imports: [DailyWorkoutSuggestionComponent], providers: [importProvider(), DailyWorkoutSuggestionService,
       provideRouter([]), deliveryProvider(),
@@ -483,12 +536,16 @@ describe('compact daily workout in Today', () => {
       { provide: TrainingPlansService, useValue: { calendarRestDayChanges$: new Subject(), watchCalendarRestDay: () => of(null), lastCalendarRestDayRevision: () => 0, stateRevisionChanges$: revisions, lastVerifiedStateRevision: () => revision, watchCalendarSchedule: () => of(savedSchedule()) } },
       { provide: DayWorkoutService, useValue: { open: vi.fn() } }, { provide: AppHapticsService, useValue: haptics },
     ] });
+
     const mount = () => {
       const fixture = TestBed.createComponent(DailyWorkoutSuggestionComponent);
       fixture.componentRef.setInput('ownerUid', 'owner'); fixture.componentRef.setInput('localDate', controls.localDate);
       fixture.componentRef.setInput('sleepKey', 'night-a'); fixture.componentRef.setInput('dataReady', true);
-      fixture.detectChanges(); return fixture;
+      fixture.detectChanges();
+
+      return fixture;
     };
+
     let fixture = mount(); await vi.advanceTimersByTimeAsync(1600); fixture.detectChanges();
     expect(fixture.nativeElement.textContent).toContain('Your workout is planned for today.');
     expect(call.mock.calls.map(args => args[1].action)).toEqual(['prepare']); expect(generate).not.toHaveBeenCalled();
@@ -548,6 +605,7 @@ describe('compact daily workout in Today', () => {
     const ready: DailyWorkoutSuggestionStatus = { localDate: '2026-10-30', state: 'ready', controls: defaultDayWorkoutControls('2026-10-30', 'Europe/Helsinki'),
       result: { version: 1, kind: 'event-advice', requestId: 'daily-suggestion:2026-10-30', observedAt: '2026-10-30T07:00Z',
         rationale: 'Follow your event routine.', events: [{ name: 'Race day', localDate: '2026-10-30' }], draft: null, previousLoads: [], usedContext: [], missingContext: [] } };
+
     const { fixture, request, open, openEventGuidance } = setup(true, ready);
     await vi.advanceTimersByTimeAsync(0); fixture.detectChanges(); request.mockResolvedValue(ready);
     expect(fixture.nativeElement.textContent).toContain('View guidance');
@@ -616,11 +674,14 @@ describe('compact daily workout in Today', () => {
     let finish!: (value: DailyWorkoutSuggestionStatus) => void;
     request.mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }));
     const pending = fixture.componentInstance.review();
+
     if (change === 'account') { owner.set('other'); fixture.detectChanges(); }
+
     if (change === 'day') {
       preferences.update(value => ({ ...value, controls: { ...value.controls, localDate: '2026-10-31' } }));
       fixture.componentRef.setInput('localDate', '2026-10-31'); fixture.detectChanges();
     }
+
     if (change === 'destroy') fixture.destroy();
     finish(ready); await pending; expect(open).not.toHaveBeenCalled();
   });
@@ -673,6 +734,7 @@ describe('compact daily workout in Today', () => {
     const { fixture, open, preferences, owner, event, request, remember } = setup();
     await vi.advanceTimersByTimeAsync(1600); fixture.detectChanges();
     const ready = fixture.componentInstance.status()!;
+
     if (kind === 'workout') fixture.componentInstance.status.set({ ...ready, result: { ...ready.result!, kind: 'workout', draft: {
       title: 'Easy run', structure: { version: 1, sport: ready.controls!.sport, nodes: [{ kind: 'step', id: 'easy', purpose: 'work',
         ending: { kind: 'time', seconds: 1800 }, targets: [] }] },
@@ -688,10 +750,12 @@ describe('compact daily workout in Today', () => {
     await vi.advanceTimersByTimeAsync(1600);
     expect(request).toHaveBeenCalledTimes(requestsBeforeAcceptance);
     const nextDate = change === 'day' ? '2026-10-31' : '2026-10-30';
+
     if (change === 'day') {
       preferences.update(value => ({ ...value, controls: { ...value.controls, localDate: nextDate } }));
       fixture.componentRef.setInput('localDate', nextDate);
     } else { owner.set('other'); fixture.componentRef.setInput('ownerUid', 'other'); }
+
     fixture.detectChanges();
     fixture.componentInstance.status.set({ localDate: nextDate, state: 'completed' });
     onAdded(kind);
@@ -717,8 +781,10 @@ describe('compact daily workout in Today', () => {
     const { fixture, open, request, save, user, watchCalendarSchedule } = setup();
     await vi.advanceTimersByTimeAsync(1600); fixture.detectChanges();
     const component = fixture.componentInstance, status = component.status()!;
+
     const ready: DailyWorkoutSuggestionStatus = { ...status, result: { ...status.result!, kind: 'workout',
       draft: { title: 'Easy run', structure: savedWorkout().structure } } };
+
     component.status.set(ready);
     const before = request.mock.calls.length, delivery = { enabled: true, providers: ['garmin' as const] };
     user.update(value => ({ ...value, settings: { ...value.settings, appSettings: { dailyWorkoutDelivery: delivery } } }));
@@ -737,13 +803,16 @@ describe('compact daily workout in Today', () => {
     let finish!: () => void;
     save.mockImplementationOnce(async (_uid, value) => {
       saving.set(true); await new Promise<void>(resolve => { finish = resolve; });
-      saving.set(false); if (fail) throw Error('Write rejected'); preferences.set(value);
+      saving.set(false);
+
+      if (fail) throw Error('Write rejected'); preferences.set(value);
     });
     const pending = fixture.componentInstance.disable(); fixture.detectChanges();
     expect(fixture.componentInstance.busy()).toBe(true);
     await vi.advanceTimersByTimeAsync(1600); expect(request).not.toHaveBeenCalled();
     finish(); await pending; fixture.detectChanges();
     expect(fixture.componentInstance.busy()).toBe(false);
+
     if (fail) {
       expect(fixture.nativeElement.querySelector('[role="alert"]')?.textContent).toContain('could not be saved');
       expect(haptics.error).toHaveBeenCalledOnce(); expect(event).not.toHaveBeenCalledWith('owner', 'disabled');
@@ -817,6 +886,7 @@ describe('compact daily workout in Today', () => {
       await vi.advanceTimersByTimeAsync(1600); fixture.detectChanges();
       const status = fixture.componentInstance.status(), summary = fixture.componentInstance.summary();
       const attempts = request.mock.calls.length;
+
       for (let visit = 0; visit < 3; visit++) {
         setVisible(false);
         expect(fixture.componentInstance.status()).toBe(status);
@@ -825,6 +895,7 @@ describe('compact daily workout in Today', () => {
         expect(fixture.componentInstance.summary()).toBe(summary);
         expect(fixture.componentInstance.busy()).toBe(false);
       }
+
       fixture.componentRef.setInput('dataReady', false); fixture.detectChanges();
       fixture.componentRef.setInput('dataReady', true); fixture.detectChanges();
       await vi.advanceTimersByTimeAsync(1600);
@@ -889,8 +960,10 @@ describe('compact daily workout in Today', () => {
     const { fixture, request, cached, cacheRevision, open, setVisible, haptics } = setup();
     await vi.advanceTimersByTimeAsync(1600); fixture.detectChanges();
     const previous = fixture.componentInstance.status()!;
+
     const ready = kind === 'rest' ? previous : { ...previous, result: { ...previous.result!, kind,
       draft: { title: 'Saved easy run', structure: savedWorkout().structure } } };
+
     fixture.componentInstance.status.set(ready);
     request.mockClear(); request.mockRejectedValueOnce(Error('Offline'));
     cached.mockReturnValue(null); cacheRevision.update(value => value + 1); fixture.detectChanges();
@@ -922,6 +995,7 @@ describe('compact daily workout in Today', () => {
     await vi.advanceTimersByTimeAsync(1600); fixture.detectChanges();
     expect(fixture.componentInstance.status()?.state).toBe('ready');
     request.mockClear();
+
     if (change === 'account') owner.set('other');
     else preferences.update(value => ({ ...value, controls: { ...value.controls,
       ...(change === 'day' ? { localDate: '2026-10-31' } : { minutes: 45 }) } }));

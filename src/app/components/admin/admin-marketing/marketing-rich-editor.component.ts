@@ -88,10 +88,12 @@ export class MarketingRichEditorComponent implements AfterViewInit, OnDestroy {
   format(kind: 'bold' | 'italic' | 'heading' | 'bulletList' | 'orderedList'): void {
     if (!this.editor || this.disabled) return;
     const chain = this.editor.chain().focus();
+
     const applied = kind === 'bold' ? chain.toggleBold().run()
       : kind === 'italic' ? chain.toggleItalic().run()
         : kind === 'heading' ? chain.toggleHeading({ level: 2 }).run()
           : kind === 'bulletList' ? chain.toggleBulletList().run() : chain.toggleOrderedList().run();
+
     if (applied) this.haptics.selection();
     this.updateActive();
   }
@@ -105,11 +107,17 @@ export class MarketingRichEditorComponent implements AfterViewInit, OnDestroy {
   applyLink(): void {
     if (!this.editor || this.disabled) return;
     const href = safeEditorLink(this.linkUrl.trim());
-    if (!href) { this.linkError = 'Enter an HTTPS or mailto URL.'; this.haptics.error(); return; }
+
+    if (!href) { this.linkError = 'Enter an HTTPS or mailto URL.'; this.haptics.error();
+
+      return; }
+
     const selection = this.editor.state.selection;
+
     const applied = selection.empty && !this.editor.isActive('link')
       ? this.editor.chain().focus().insertContent({ type: 'text', text: href, marks: [{ type: 'link', attrs: { href } }] }).run()
       : this.editor.chain().focus().extendMarkRange('link').setLink({ href }).run();
+
     if (!applied) return;
     this.linkOpen = false;
     this.linkError = '';
@@ -117,6 +125,7 @@ export class MarketingRichEditorComponent implements AfterViewInit, OnDestroy {
   }
   removeLink(): void {
     if (!this.editor || this.disabled || !this.editor.isActive('link')) return;
+
     if (this.editor.chain().focus().extendMarkRange('link').unsetLink().run()) this.haptics.selection();
     this.linkOpen = false;
   }
@@ -124,8 +133,10 @@ export class MarketingRichEditorComponent implements AfterViewInit, OnDestroy {
     if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
       event.preventDefault();
       this.openLink();
+
       return true;
     }
+
     return false;
   }
 }

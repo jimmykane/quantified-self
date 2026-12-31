@@ -1,5 +1,6 @@
 import { describe, it, expect, vi } from 'vitest';
 import { AuthSessionCleanupService } from './auth-session-cleanup.service';
+
 describe('bounded session cleanup', () => {
   it('runs registered cleanup and tolerates failure', async () => {
     const service = new AuthSessionCleanupService(); const good = vi.fn(async () => undefined);
@@ -8,6 +9,7 @@ describe('bounded session cleanup', () => {
   });
   it('unregisters callbacks and bounds offline cleanup', async () => {
     vi.useFakeTimers();
+
     try {
       const service = new AuthSessionCleanupService(); const removed = vi.fn(async () => undefined);
       service.register(removed)(); service.register(() => new Promise(() => undefined));

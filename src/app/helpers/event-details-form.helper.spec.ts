@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { DataFeeling, DataRPE, DistanceUnits } from '@sports-alliance/sports-lib';
 import { resolveUnitAwareDisplayFromValue } from '@shared/unit-aware-display';
 import { eventDetailsChanges, eventDetailsWritePatch, feedbackOptions } from './event-details-form.helper';
+
 describe('Combined event details draft', () => {
   it('patches only changed event fields and accepts an already committed retry', () => {
     const before = { name: '', description: '', rpe: 0, feeling: null };
@@ -17,6 +18,7 @@ describe('Combined event details draft', () => {
   });
   it.each([undefined, { distanceUnits: [DistanceUnits.Miles] }])('uses canonical metric options and preserves zero/fractional RPE with %j', settings => {
     const options = feedbackOptions('rpe', 2.5, settings as never);
+
     for (const value of [0, 2.5, 10]) expect(options.find(option => option.value === value)?.label)
       .toBe(resolveUnitAwareDisplayFromValue(DataRPE.type, value, settings as never)?.text);
     expect(feedbackOptions('feeling', 1, settings as never)[0].label)

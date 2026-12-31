@@ -6,18 +6,23 @@ import { buildTrainingDurabilityScopeViewModels } from './training-durability-vi
 
 const supportingStartMs = Date.parse('2026-08-25T09:00:39.000Z');
 const context = { contextKey: 'running:speed', scope: 'running' as const, outputSource: 'speed', outputUnit: 'm/s', poolLengthMeters: null, stroke: null };
+
 const currentSummary = {
   context, sampleCount: 3, medianDurationSeconds: 3600, medianCoverageRatio: 0.8,
   medianDecouplingPercent: 4, medianOutputRetentionPercent: 96, medianHeartRateDriftBpm: 5,
   medianPaceRetentionPercent: null, medianSwolfChange: null,
 };
+
 const usualSummary = { ...currentSummary, medianDecouplingPercent: 5, medianOutputRetentionPercent: 95, medianHeartRateDriftBpm: 6 };
+
 const coverage = {
   candidateActivityCount: 5, evidenceActivityCount: 4, eligibleActivityCount: 3,
   missingEvidenceActivityCount: 1, excludedActivityCount: 1, eligibilityRatio: 0.6,
   exclusions: [{ reason: 'too-variable', activityCount: 1 }],
 };
+
 const makeWindow = (periodDays: 28 | 7, summaries = [currentSummary]) => ({ periodDays, windowStartDayMs: 1, windowEndDayMs: 2, coverage, summaries });
+
 const payload: DerivedTrainingDurabilityMetricPayload = {
   dayBoundary: 'UTC', asOfDayMs: 2, currentWindowDays: 28, baselineBlockCount: 3, weeklyPointCount: 12,
   excludesMergedEvents: true, excludesFutureEvents: true, evidenceSource: 'persisted-activity-stat',
@@ -75,6 +80,7 @@ describe('buildTrainingDurabilityScopeViewModels', () => {
         usual: { coverage, summaries: [{ ...usualSummary, medianDecouplingPercent: 1, medianHeartRateDriftBpm: 1 }] },
       }],
     };
+
     const metrics = buildTrainingDurabilityScopeViewModels(driftPayload, ['running'])[0].contexts[0].metrics;
     expect(metrics).toEqual(expect.arrayContaining([
       expect.objectContaining({ label: 'Aerobic decoupling', deltaText: '−6%', deltaTone: 'negative' }),
@@ -84,6 +90,7 @@ describe('buildTrainingDurabilityScopeViewModels', () => {
 
   it('plots pool pace retention and preserves weeks without eligible samples', () => {
     const poolContext = { ...context, contextKey: 'pool:25:freestyle', scope: 'pool-swimming' as const, outputSource: 'pool-length-speed', outputUnit: 'm/s', poolLengthMeters: 25, stroke: 'freestyle' };
+
     const poolSummary = {
       ...currentSummary,
       context: poolContext,
@@ -93,8 +100,10 @@ describe('buildTrainingDurabilityScopeViewModels', () => {
       medianPaceRetentionPercent: 98,
       medianSwolfChange: 1,
     };
+
     const emptyCoverage = { ...coverage, candidateActivityCount: 0, evidenceActivityCount: 0, eligibleActivityCount: 0, missingEvidenceActivityCount: 0, excludedActivityCount: 0, eligibilityRatio: null, exclusions: [] };
     const emptyWeek = { ...makeWindow(7, []), coverage: emptyCoverage };
+
     const poolPayload: DerivedTrainingDurabilityMetricPayload = {
       ...payload,
       scopes: [{
@@ -106,6 +115,7 @@ describe('buildTrainingDurabilityScopeViewModels', () => {
         recentSupportingEvents: [],
       }],
     };
+
     const trajectory = buildTrainingDurabilityScopeViewModels(poolPayload, ['swimming'])[0].contexts[0].trajectory;
     expect(trajectory).toEqual(expect.objectContaining({
       contextLabel: '25 m · freestyle',
@@ -127,7 +137,9 @@ describe('buildTrainingDurabilityScopeViewModels', () => {
       outputSource: 'power',
       outputUnit: 'W',
     };
+
     const poweredSummary = { ...currentSummary, context: cyclingContext, sampleCount: 1 };
+
     const cyclingCoverage = {
       ...coverage,
       candidateActivityCount: 6,
@@ -141,7 +153,9 @@ describe('buildTrainingDurabilityScopeViewModels', () => {
         { reason: 'too-intense', activityCount: 1 },
       ],
     };
+
     const cyclingWeek = { ...makeWindow(7, [poweredSummary]), coverage: cyclingCoverage };
+
     const cyclingPayload: DerivedTrainingDurabilityMetricPayload = {
       ...payload,
       scopes: [{
@@ -174,7 +188,9 @@ describe('buildTrainingDurabilityScopeViewModels', () => {
       outputSource: 'power',
       outputUnit: 'W',
     };
+
     const poweredSummary = { ...currentSummary, context: cyclingContext, sampleCount: 4 };
+
     const cyclingCoverage = {
       candidateActivityCount: 6,
       evidenceActivityCount: 6,
@@ -184,7 +200,9 @@ describe('buildTrainingDurabilityScopeViewModels', () => {
       eligibilityRatio: 4 / 6,
       exclusions: [{ reason: 'unsupported-context', activityCount: 2 }],
     };
+
     const cyclingWeek = { ...makeWindow(7, [poweredSummary]), coverage: cyclingCoverage };
+
     const cyclingPayload: DerivedTrainingDurabilityMetricPayload = {
       ...payload,
       scopes: [{
@@ -222,6 +240,7 @@ describe('buildTrainingDurabilityScopeViewModels', () => {
         { reason: 'insufficient-duration', activityCount: 1 },
       ],
     };
+
     const excludedWindow = {
       periodDays: 7 as const,
       windowStartDayMs: 1,
@@ -229,6 +248,7 @@ describe('buildTrainingDurabilityScopeViewModels', () => {
       coverage: excludedCoverage,
       summaries: [],
     };
+
     const cyclingPayload: DerivedTrainingDurabilityMetricPayload = {
       ...payload,
       scopes: [{
@@ -274,6 +294,7 @@ describe('buildTrainingDurabilityScopeViewModels', () => {
       eligibilityRatio: 0,
       exclusions: [],
     };
+
     const missingWindow = {
       periodDays: 7 as const,
       windowStartDayMs: 1,
@@ -281,6 +302,7 @@ describe('buildTrainingDurabilityScopeViewModels', () => {
       coverage: missingCoverage,
       summaries: [],
     };
+
     const missingPayload: DerivedTrainingDurabilityMetricPayload = {
       ...payload,
       scopes: [{
@@ -323,6 +345,7 @@ describe('buildTrainingDurabilityScopeViewModels', () => {
         { reason: 'insufficient-duration', activityCount: 1 },
       ],
     };
+
     const mixedWindow = {
       periodDays: 7 as const,
       windowStartDayMs: 1,
@@ -330,6 +353,7 @@ describe('buildTrainingDurabilityScopeViewModels', () => {
       coverage: mixedCoverage,
       summaries: [],
     };
+
     const mixedPayload: DerivedTrainingDurabilityMetricPayload = {
       ...payload,
       scopes: [{
@@ -366,6 +390,7 @@ describe('buildTrainingDurabilityScopeViewModels', () => {
       eligibilityRatio: null,
       exclusions: [],
     };
+
     const emptyWindow = (periodDays: 28 | 7) => ({
       periodDays,
       windowStartDayMs: 1,
@@ -373,6 +398,7 @@ describe('buildTrainingDurabilityScopeViewModels', () => {
       coverage: emptyCoverage,
       summaries: [],
     });
+
     const emptyScope = (scope: 'cycling' | 'pool-swimming') => ({
       scope,
       current: emptyWindow(28),
@@ -381,15 +407,18 @@ describe('buildTrainingDurabilityScopeViewModels', () => {
       weeks: Array.from({ length: 12 }, () => emptyWindow(7)),
       recentSupportingEvents: [],
     });
+
     const openWaterContext = {
       ...context,
       contextKey: 'open-water:speed',
       scope: 'open-water-swimming' as const,
     };
+
     const openWaterSummary = {
       ...currentSummary,
       context: openWaterContext,
     };
+
     const swimmingPayload: DerivedTrainingDurabilityMetricPayload = {
       ...payload,
       scopes: [

@@ -23,19 +23,26 @@ import { ServiceSourceIconComponent } from '../event-summary/service-source-icon
 describe('Training delivery summaries on the workspace', () => {
   const user = signal<{ uid: string } | null>({ uid: 'owner' });
   const user$ = new BehaviorSubject(user());
+
   const setting: TrainingDeliverySettingsV1 = { schemaVersion: 1, scope: 'plan', scopeId: 'p', provider: 'garmin', revision: 1,
     enabled: true, suppressed: false, timeZone: 'Europe/Helsinki', destinationKey: 'safe', connectionEpoch: 0, scopeGeneration: 0,
     associationPlanId: null, approvedDigest: null, updatedAtMs: 1 };
+
   const workout: ScheduledWorkoutV1 = { schemaVersion: 1, id: 'w', planId: 'p', localDate: '2027-01-01', lifecycle: 'planned',
     title: 'Run', structure: { version: 1, sport: ActivityTypes.Running, nodes: [] }, revision: 1, createdAtMs: 1, updatedAtMs: 1 };
+
   const plan: TrainingPlanV1 = { schemaVersion: 1, id: 'p', name: 'Winter', lifecycle: 'active', revision: 1, lastCheckpointRevision: 1,
     startLocalDate: '2026-12-01', endLocalDate: '2027-02-01', workoutCount: 1, createdAtMs: 1, updatedAtMs: 1 };
+
   const status: TrainingDeliveryStatusV1 = { schemaVersion: 1, id: createHash('sha256').update(JSON.stringify(['owner', 'garmin', 'safe', 'w'])).digest('hex'),
     workoutId: 'w', planId: 'p', provider: 'garmin', status: 'delivered', hasRemoteCopy: true, differsFromQS: false,
     timeZone: 'Europe/Helsinki', approvalDigest: null, issues: [], lastAcceptedAtMs: 2, lastAttemptAtMs: 2, retryCount: 0, nextRetryAtMs: null, updatedAtMs: 3 };
+
   let view$: BehaviorSubject<TrainingDeliveryView>;
+
   let service: { watchSummaryScope: ReturnType<typeof vi.fn>; watchPresence: ReturnType<typeof vi.fn>; anyReady: ReturnType<typeof vi.fn>;
     isReady: ReturnType<typeof vi.fn>; isVisible: ReturnType<typeof vi.fn>; isSetupAvailable: ReturnType<typeof vi.fn> };
+
   let open: ReturnType<typeof vi.fn>;
   let selection: ReturnType<typeof vi.fn>;
   let query: BehaviorSubject<ReturnType<typeof convertToParamMap>>;
@@ -73,6 +80,7 @@ describe('Training delivery summaries on the workspace', () => {
     expect(close).toHaveBeenCalled(); expect(open).toHaveBeenCalledOnce();
     fixture.destroy();
   });
+
   async function render(scope: 'plan' | 'workout' = 'plan') {
     const fixture = TestBed.createComponent(TrainingDeliveryButtonComponent);
     fixture.componentRef.setInput('scope', scope); fixture.componentRef.setInput('entityId', scope === 'plan' ? 'p' : 'w');
@@ -80,8 +88,10 @@ describe('Training delivery summaries on the workspace', () => {
     fixture.componentRef.setInput('summaryWorkouts', [workout]); fixture.componentRef.setInput('summaryPlan', plan);
     fixture.detectChanges();
     await vi.waitFor(() => { fixture.detectChanges(); expect(fixture.componentInstance.summaries().length).toBe(1); });
+
     return fixture;
   }
+
   it('offers a prominent Send action after saving without changing the delivery review', async () => {
     service.anyReady.mockReturnValue(true); service.isReady.mockImplementation(provider => provider === 'suunto');
     service.watchPresence.mockReturnValue(of(false)); view$.next({ settings: [], statuses: [] });
@@ -149,6 +159,7 @@ describe('Training delivery summaries on the workspace', () => {
   });
   it.each(['plan', 'workout'] as const)('shows %s destination confirmation and opens details without granting consent', async scope => {
     const fixture = await render(scope);
+
     if (scope === 'plan') {
       expect(fixture.nativeElement.querySelector('.delivery-plan-provider').getAttribute('aria-label'))
         .toContain('Garmin Connect: Upcoming workout synced');
@@ -156,11 +167,13 @@ describe('Training delivery summaries on the workspace', () => {
     } else {
       expect(fixture.nativeElement.textContent).toContain('Garmin Connect · Synced');
     }
+
     expect(service.watchPresence).not.toHaveBeenCalled(); expect(open).not.toHaveBeenCalled(); expect(selection).not.toHaveBeenCalled();
     const button: HTMLButtonElement = fixture.nativeElement.querySelector(scope === 'plan' ? '.delivery-plan-view' : '.delivery-summary');
     expect(button.getAttribute('aria-label')).toContain(scope === 'plan' ? 'View plan sync details' : 'Open workout sync details');
     button.click(); expect(selection).toHaveBeenCalledTimes(1);
     expect(open.mock.calls[0][1].data).toMatchObject({ scope, id: scope === 'plan' ? 'p' : 'w', title: scope === 'plan' ? plan.name : workout.title });
+
     if (scope === 'plan') expect(typeof open.mock.calls[0][1].data.planSummaries).toBe('function');
     else expect(open.mock.calls[0][1].data.planSummaries).toBeUndefined();
   });
@@ -179,9 +192,11 @@ describe('Training delivery summaries on the workspace', () => {
   });
   it('separates a confirmed Garmin cloud copy from an inconclusive later check', async () => {
     const fixture = await render('workout');
+
     const verification = { schemaVersion: 1 as const, id: status.id, workoutId: workout.id, planId: workout.planId,
       provider: 'garmin' as const, state: 'present' as const, canCheck: true, missing: false,
       lastCheckedAtMs: 4, nextCheckAtMs: null, updatedAtMs: 4 };
+
     view$.next({ settings: [setting], statuses: [status], verifications: [verification] });
     await vi.waitFor(() => { fixture.detectChanges();
       expect(fixture.nativeElement.textContent).toContain('Garmin Connect · Cloud copy confirmed');
@@ -211,9 +226,11 @@ describe('Training delivery summaries on the workspace', () => {
   });
   it('does not let old or another destination’s check overrule a new accepted Garmin send', async () => {
     const fixture = await render('workout');
+
     const verification = { schemaVersion: 1 as const, id: status.id, workoutId: workout.id, planId: workout.planId,
       provider: 'garmin' as const, state: 'unknown' as const, canCheck: true, missing: false,
       lastCheckedAtMs: 4, nextCheckAtMs: null, updatedAtMs: 4 };
+
     view$.next({ settings: [setting], statuses: [{ ...status, lastAcceptedAtMs: 5 }], verifications: [verification] });
     await vi.waitFor(() => { fixture.detectChanges(); expect(fixture.nativeElement.textContent).toContain('Garmin Connect · Synced'); });
     view$.next({ settings: [{ ...setting, destinationKey: 'other' }], statuses: [status],
@@ -261,9 +278,11 @@ describe('Training delivery summaries on the workspace', () => {
     });
     expect(fixture.nativeElement.querySelectorAll('.delivery-plan-provider-count')).toHaveLength(0);
     expect(fixture.nativeElement.querySelector('.delivery-plan-summary').textContent).not.toContain('—');
+
     for (const item of fixture.nativeElement.querySelectorAll('.delivery-plan-provider') as NodeListOf<HTMLElement>) {
       expect(item.getAttribute('aria-label')).toContain('No upcoming workouts. 1 earlier workout');
     }
+
     expect(fixture.nativeElement.querySelector('.delivery-plan-view')).not.toBeNull();
   });
   it('uses a short service-specific label when only one service has nothing due', async () => {
@@ -302,6 +321,7 @@ describe('Training delivery summaries on the workspace', () => {
   it('reports read errors without displaying invented zero/success totals', async () => {
     service.watchSummaryScope.mockReturnValue(throwError(() => new Error('private')));
     const fixture = TestBed.createComponent(TrainingDeliveryButtonComponent);
+
     for (const [key, value] of Object.entries({ scope: 'plan', entityId: 'p', title: 'Winter', summaryWorkouts: [workout], summaryPlan: plan })) fixture.componentRef.setInput(key, value);
     fixture.detectChanges(); await fixture.whenStable(); fixture.detectChanges();
     expect(fixture.nativeElement.textContent).toContain('Sync status unavailable');
@@ -319,6 +339,7 @@ describe('Training delivery summaries on the workspace', () => {
   it('fails closed if destination matching is unavailable', async () => {
     vi.stubGlobal('crypto', {});
     const fixture = TestBed.createComponent(TrainingDeliveryButtonComponent);
+
     for (const [key, value] of Object.entries({ scope: 'plan', entityId: 'p', title: 'Winter', summaryWorkouts: [workout], summaryPlan: plan })) fixture.componentRef.setInput(key, value);
     fixture.detectChanges();
     await vi.waitFor(() => { fixture.detectChanges(); expect(fixture.nativeElement.textContent).toContain('Sync status unavailable'); });
@@ -343,21 +364,26 @@ describe('Training delivery summaries on the workspace', () => {
     expect(buttons[0].textContent).toContain('View');
     expect(fixture.nativeElement.querySelectorAll('.delivery-plan-provider')).toHaveLength(3);
     const providerRows: HTMLElement[] = Array.from(fixture.nativeElement.querySelectorAll('.delivery-plan-provider'));
+
     for (const provider of ['Garmin Connect', 'Wahoo', 'Suunto App']) {
       const state = provider === 'Suunto App' ? 'sent' : 'synced';
       expect(providerRows.some(row => row.getAttribute('aria-label')?.includes(`${provider}: 1 of 2 upcoming workouts ${state}`))).toBe(true);
     }
+
     expect(buttons[0].getAttribute('aria-label')).toBe('View plan sync details');
     const visibleCounts: HTMLElement[] = Array.from(fixture.nativeElement.querySelectorAll('.delivery-plan-provider-count'));
     expect(visibleCounts.map(node => node.textContent?.trim())).toEqual(['1/2', '1/2', '1/2']);
     buttons[0].click();
     expect(open).toHaveBeenCalledTimes(1);
     expect(fixture.nativeElement.querySelector('mat-expansion-panel')).toBeNull();
+
     if (process.env.TRAINING_DELIVERY_QA_DIR) {
       const require = createRequire(import.meta.url);
       const sass = createRequire(require.resolve('@angular/build/package.json'))('sass');
+
       const css = sass.compileString('app-training-delivery-button {' + readFileSync('src/app/components/plans/training-delivery-button.component.scss', 'utf8')
         .replace(/:host/g, '&') + '}').css;
+
       for (const theme of ['light', 'dark']) writeFileSync(join(process.env.TRAINING_DELIVERY_QA_DIR, `sync-summary-${theme}.html`),
         '<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Sync summary QA</title>'
         + '<link rel="stylesheet" href="styles.css">' + Array.from(document.head.querySelectorAll('style')).map(style => style.outerHTML).join('')

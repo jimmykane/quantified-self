@@ -127,6 +127,7 @@ describe('UserSettingsComponent', () => {
         mockRouter = {
             navigate: vi.fn().mockImplementation(async (_commands, extras) => {
                 queryParamMapSubject.next(convertToParamMap(extras?.queryParams || {}));
+
                 return true;
             }),
             createUrlTree: vi.fn(() => ({})),
@@ -156,10 +157,12 @@ describe('UserSettingsComponent', () => {
         snackBarMock = { open: vi.fn() };
 
         const themePreference = signal<AppThemePreference>(AppThemes.Normal);
+
         const themeService = {
             themePreference,
             setPreferredTheme: vi.fn(async (preference: AppThemePreference) => { themePreference.set(preference); }),
         };
+
         await TestBed.configureTestingModule({
             declarations: [UserSettingsComponent],
             imports: [DeferredLoadErrorComponent, CompactSelectComponent, ReactiveFormsModule, MaterialModule, SharedModule, NoopAnimationsModule],
@@ -235,6 +238,7 @@ describe('UserSettingsComponent', () => {
         let finish!: () => void;
         setTheme.mockImplementationOnce(preference => {
             (service.themePreference as ReturnType<typeof signal<AppThemePreference>>).set(preference);
+
             return new Promise<void>(resolve => { finish = resolve; });
         });
 
@@ -315,6 +319,7 @@ describe('UserSettingsComponent', () => {
 
         const controls = Array.from(fixture.nativeElement.querySelectorAll('[formControlName]'))
             .map((element: Element) => element.getAttribute('formControlName'));
+
         expect(new Set(controls).size).toBe(controls.length);
     });
 
@@ -384,6 +389,7 @@ describe('UserSettingsComponent', () => {
     it('reports failure and retry success in the footer without opening a snackbar', async () => {
         await renderSettings();
         vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+
         try {
             const update = vi.mocked(TestBed.inject(AppUserService).updateUserProperties);
             update.mockRejectedValueOnce(new Error('offline')).mockResolvedValueOnce([]);
@@ -424,8 +430,10 @@ describe('UserSettingsComponent', () => {
         component.activeSection = 'charts';
         fixture.detectChanges();
         const control = component.userSettingsFormGroup.get('useDistinctComparisonLinePatterns');
+
         const toggle = fixture.debugElement.queryAll(By.directive(MatSlideToggle))
             .find(element => element.attributes['formControlName'] === 'useDistinctComparisonLinePatterns');
+
         expect(control.value).toBe(false);
         expect(toggle).toBeTruthy();
         expect(toggle.nativeElement.closest('.settings-slider-block')?.querySelector('[formControlName="chartStrokeWidth"]')).toBeTruthy();
@@ -566,10 +574,12 @@ describe('UserSettingsComponent', () => {
         fixture.detectChanges();
         expect(fixture.nativeElement.querySelector('[formControlName="eventLineGapSeconds"]')).toBeTruthy();
         expect(fixture.nativeElement.textContent).toContain('Maximum gap (seconds)');
+
         for (const value of [null, 0, -1, 1.5, 86401]) {
             form.get('eventLineGapSeconds').setValue(value);
             expect(form.valid).toBe(false);
         }
+
         form.get('eventLineContinuityMode').setValue('detect');
         component.onLineContinuityChange();
         expect(form.valid).toBe(true);
@@ -585,8 +595,10 @@ describe('UserSettingsComponent', () => {
         mode.setValue('custom'); mode.markAsDirty();
         limit.setValue(20); limit.markAsDirty();
         let reject!: (reason: Error) => void;
+
         const update = vi.mocked(TestBed.inject(AppUserService).updateUserProperties)
             .mockImplementationOnce(() => new Promise((_, fail) => { reject = fail; }));
+
         const pending = component.onSubmit(new Event('submit'));
         expect(mode.enabled && limit.enabled).toBe(true);
         limit.setValue(30);
@@ -745,6 +757,7 @@ describe('UserSettingsComponent', () => {
         expect(triggers.every(button => button.classList.contains('mat-mdc-button') && button.type === 'button')).toBe(true);
         expect(triggers.every(button => button.getAttribute('aria-expanded') === 'false')).toBe(true);
         expect(fixture.nativeElement.querySelector('app-workspace-section-navigation')).toBeNull();
+
         for (const button of triggers) {
             const panel = fixture.nativeElement.querySelector('#' + button.getAttribute('aria-controls'));
             expect(panel.hidden).toBe(true);
@@ -1069,9 +1082,11 @@ describe('UserSettingsComponent', () => {
         name.markAsDirty();
         component.activeSection = 'data-management';
         let finishSave!: () => void;
+
         const update = vi.mocked(TestBed.inject(AppUserService).updateUserProperties).mockImplementationOnce(() => new Promise<[]>(
             (resolve, reject) => { finishSave = () => fail ? reject(new Error('offline')) : resolve([]); }
         ));
+
         component.userSettingsFormGroup.markAsDirty();
         const save = component.onSubmit(new Event('submit'), 'preferences');
         fixture.detectChanges();
@@ -1402,9 +1417,11 @@ describe('UserSettingsComponent', () => {
         marketing.setValue(false);
         marketing.markAsDirty();
         let finishSave!: () => void;
+
         const update = vi.mocked(TestBed.inject(AppUserService).updateUserProperties).mockImplementationOnce(() => new Promise<[]>(
             (resolve, reject) => { finishSave = () => fail ? reject(new Error('offline')) : resolve([]); }
         ));
+
         component.userSettingsFormGroup.markAsDirty();
         const save = component.onSubmit(new Event('submit'));
         fixture.detectChanges();
@@ -2038,9 +2055,11 @@ describe('UserSettingsComponent', () => {
         await createSettings();
         const userService = TestBed.inject(AppUserService);
         const updateUserPropertiesSpy = vi.spyOn(userService, 'updateUserProperties').mockResolvedValue(true as any);
+
         const dashboardActionPrompts = {
             unitSetup: { state: 'dismissed', dismissedAt: 123 },
         };
+
         component.user = {
             ...(component.user as any),
             settings: {
@@ -2191,8 +2210,10 @@ describe('UserSettingsComponent', () => {
         } };
         component.ngOnChanges();
         component.activeSection = 'dashboard'; fixture.detectChanges();
+
         const selectors = fixture.debugElement.queryAll(By.directive(ActivityTypesMultiSelectComponent))
             .map(element => element.componentInstance as ActivityTypesMultiSelectComponent);
+
         expect(selectors).toHaveLength(2);
         const [ascent, descent] = selectors;
         expect(ascent.lockedActivityTypes).toEqual(ACTIVITIES_EXCLUDED_FROM_ASCENT);

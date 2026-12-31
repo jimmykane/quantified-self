@@ -12,6 +12,7 @@ export class RenderedThemeService {
     const destroyRef = inject(DestroyRef);
     const browser = isPlatformBrowser(inject(PLATFORM_ID));
     const Observer = this.document.defaultView?.MutationObserver;
+
     if (!browser || !Observer || !this.document.body) return;
     inject(NgZone).runOutsideAngular(() => {
       const observer = new Observer(() => this.dark.set(this.document.body.classList.contains('dark-theme')));

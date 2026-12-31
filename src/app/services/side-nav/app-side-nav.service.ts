@@ -25,6 +25,7 @@ export class AppSideNavService {
   closeIfOpen(): boolean {
     if (!this.sidenav?.opened) return false;
     void this.sidenav.close();
+
     return true;
   }
 

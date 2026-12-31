@@ -6,10 +6,12 @@ import { buildWorkoutProfileChartOption } from './workout-profile-chart.helper';
 
 function recipe(sport = ActivityTypes.Running, fastest = 270, slowest = 330): WorkoutStructureV1 {
   const distance = isSwimmingWorkoutSportV1(sport) ? 100 : isRowingWorkoutSportV1(sport) ? 500 : 1000;
+
   return { version: 1, sport, nodes: [{ kind: 'step', id: 'target', purpose: 'recovery',
     ending: { kind: 'time', seconds: 60 }, targets: [{ kind: 'speed', mode: 'absolute', presentation: 'pace',
       minimumMetersPerSecond: distance / slowest, maximumMetersPerSecond: distance / fastest }] }] };
 }
+
 type ProfileOption = {
   yAxis: Array<{ inverse: boolean; min: number; max: number; interval?: number;
     axisTick: { customValues?: number[] }; axisLabel: { customValues?: number[]; formatter: (value: number) => string } }>;
@@ -17,6 +19,7 @@ type ProfileOption = {
     type: string; shape: { y: number; height: number };
   } }>;
 };
+
 const imperial = normalizeUserUnitSettings({ distanceUnits: DistanceUnits.Miles, paceUnits: [PaceUnits.MinutesPerMile],
   speedUnits: [SpeedUnits.MilesPerHour], swimPaceUnits: [SwimPaceUnits.MinutesPer100Yard] });
 
@@ -44,6 +47,7 @@ describe('workout profile chart axes and bands', () => {
     expect(axis.axisLabel.formatter(axis.min)).toBe(label);
     expect(option.series[0].data[0].value[1]).toBeCloseTo(fastest * factor);
     expect(option.series[0].data[0].value[2]).toBeCloseTo(slowest * factor);
+
     if (isRowingWorkoutSportV1(sport)) expect(model.occurrences[0].targets[0].text).toBe('02m 00s–02m 15s / 500.0 m');
     expect(JSON.stringify(structure)).toBe(before);
   });
@@ -64,10 +68,12 @@ describe('workout profile chart axes and bands', () => {
   it('places each band edge exactly at its data coordinate and centers constant targets', () => {
     const option = buildWorkoutProfileChartOption(buildWorkoutProfile(recipe()), 'pace', null, [], false, 320) as ProfileOption;
     const series = option.series[0];
+
     const render = (low: number, high: number) => series.renderItem({ dataIndex: 0 }, {
       value: (dimension: number) => [0, 270, 330][dimension],
       coord: ([, value]: number[]) => [50, value === 270 ? low : high], size: () => [40, 0],
     });
+
     expect(render(100, 160).shape).toMatchObject({ y: 100, height: 60 });
     expect(render(100, 101).shape).toMatchObject({ y: 100, height: 1 });
     expect(render(100, 100).shape).toMatchObject({ y: 98, height: 4 });
@@ -83,6 +89,7 @@ describe('workout profile chart axes and bands', () => {
   ])('uses round numeric speed ticks in $unit without changing the saved recipe', ({ unit, factor, max, interval, label }) => {
     const structure = recipe(ActivityTypes.Cycling);
     const target = structure.nodes[0];
+
     if (target.kind === 'step') target.targets = [{ kind: 'speed', mode: 'absolute', presentation: 'speed',
       minimumMetersPerSecond: 5, maximumMetersPerSecond: 10 }];
     const before = JSON.stringify(structure);

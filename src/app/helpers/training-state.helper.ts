@@ -35,30 +35,37 @@ function formatStateInput(value: number | null, maximumFractionDigits: number, s
   if (value === null || !Number.isFinite(value)) {
     return 'unavailable';
   }
+
   const prefix = signed && value > 0 ? '+' : '';
+
   return `${prefix}${getNumberFormatter(undefined, { maximumFractionDigits }).format(value)}`;
 }
 
 export function buildTrainingStateInfo(input: TrainingStateSignalInput): TrainingStateInfo {
   const { form, rampRate, fitness, fatigue } = input;
   const state = resolveTrainingStateClassification(input);
+
   const formText = form === null || !Number.isFinite(form)
     ? 'Form unavailable'
     : `Form ${formatStateInput(form, 1, true)}${fitness !== null && Number.isFinite(fitness) && fatigue !== null && Number.isFinite(fatigue)
       ? ` (CTL ${formatStateInput(fitness, 1)} − ATL ${formatStateInput(fatigue, 1)})`
       : ''}`;
+
   const decision = state.label === 'Balanced'
     ? 'Balanced applies because these values do not meet the Starting, overload, fatigued, building, fresh, or detraining thresholds. Building specifically needs a 7-day CTL ramp of at least +1 and Form below +6 (or unavailable).'
     : state.label
       ? `${state.label} is selected by the first matching state rule.`
       : 'The state is awaiting data until at least one load signal is available.';
+
   const note = 'Sleep, session count, and 28-day training time do not change this label.';
+
   const rows = [
     { label: 'Form (TSB)', value: formatStateInput(form, 1, true) },
     { label: 'CTL', value: formatStateInput(fitness, 1) },
     { label: 'ATL', value: formatStateInput(fatigue, 1) },
     { label: '7-day CTL ramp', value: formatStateInput(rampRate, 2, true) },
   ];
+
   const details = [
     formText,
     `7-day CTL ramp ${formatStateInput(rampRate, 2, true)}`,

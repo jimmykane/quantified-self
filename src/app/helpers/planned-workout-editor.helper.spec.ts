@@ -19,15 +19,18 @@ describe('manual planned-workout editor conversion', () => {
   it.each(STRENGTH_WORKOUT_SPORT_ALIASES_V1)('preserves a legacy generic %s recipe without inventing exercises', sport => {
     const recipe: WorkoutStructureV1 = { version: 1, sport, nodes: [{ kind: 'step', id: 'hold', purpose: 'work',
       ending: { kind: 'time', seconds: 31 }, targets: [] }] };
+
     const editor = workoutStructureToManualEditor('Legacy guide', '2026-10-20', recipe);
     expect(manualWorkoutEditorToStructure(editor)).toEqual(recipe);
   });
   it.each(MANUAL_WORKOUT_EDITOR_SPORTS_V1)('retains the exact %s name and canonical values through JSON, edit and copy', sport => {
     const units = normalizeUserUnitSettings({ distanceUnits: DistanceUnits.Miles, paceUnits: [PaceUnits.MinutesPerMile] });
+
     const structure: WorkoutStructureV1 = { version: 1, sport, nodes: [{ kind: 'repeat', id: 'pair', count: 2,
       steps: [{ kind: 'step', id: 'distance', purpose: 'work', ending: { kind: 'distance', meters: 1234.56789 },
         targets: [{ kind: 'speed', mode: 'absolute', presentation: 'pace', minimumMetersPerSecond: 2.34567, maximumMetersPerSecond: 3.45678 }] },
       { kind: 'step', id: 'rest', purpose: 'rest', ending: { kind: 'time', seconds: 75.12345 }, targets: [] }] }] };
+
     const saved = JSON.parse(JSON.stringify(structure));
     const reopened = workoutStructureToManualEditor('Exact sport', '2026-10-11', saved, units);
     expect(reopened.sport).toBe(sport);
@@ -38,6 +41,7 @@ describe('manual planned-workout editor conversion', () => {
     expect(MANUAL_WORKOUT_EDITOR_SPORTS_V1).toHaveLength(45);
     expect(new Set(MANUAL_WORKOUT_EDITOR_SPORTS_V1).size).toBe(45);
     expect(MANUAL_WORKOUT_EDITOR_SPORTS_V1).not.toContain(ActivityTypes.StrengthTraining);
+
     for (const sport of [ActivityTypes.Football, ActivityTypes.VirtualRowing]) {
       expect(() => workoutStructureToManualEditor('Unsupported', '2026-10-11', { version: 1, sport, nodes: [
         { kind: 'step', id: 'work', purpose: 'work', ending: { kind: 'time', seconds: 60 }, targets: [] },
@@ -48,11 +52,13 @@ describe('manual planned-workout editor conversion', () => {
     ActivityTypes.Cycling, ActivityTypes.IndoorCycling, ActivityTypes.MountainBiking])('round-trips editable cadence for %s', sport => {
     const value: ManualWorkoutEditorValue = { title: 'Cadence intervals', localDate: '2026-10-05', sport,
       nodes: [{ ...createManualWorkoutEditorStep('cadence'), targets: [{ ...createManualWorkoutEditorTarget('cadence'), minimum: 80, maximum: 95 }] }] };
+
     const structure = manualWorkoutEditorToStructure(value);
     expect(structure.nodes[0]).toMatchObject({ targets: [{ kind: 'cadence', mode: 'absolute', minimumRpm: 80, maximumRpm: 95 }] });
     const reopened = workoutStructureToManualEditor(value.title, value.localDate, structure);
     expect(reopened.nodes[0]).toMatchObject({ targets: [{ ...createManualWorkoutEditorTarget('cadence'), minimum: 80, maximum: 95 }] });
     expect(manualWorkoutEditorToStructure(reopened)).toEqual(structure);
+
     for (const nextSport of [ActivityTypes.Swimming, ActivityTypes.Rowing, ActivityTypes.Hiking]) {
       expect(manualWorkoutEditorToStructure(changeManualWorkoutEditorSport(reopened, nextSport)).nodes).toEqual(structure.nodes);
     }
@@ -61,6 +67,7 @@ describe('manual planned-workout editor conversion', () => {
   it.each([[null, 90], [NaN, 90], [-1, 90], [95, 80]])('rejects invalid cadence bounds %s–%s', (minimum, maximum) => {
     const value: ManualWorkoutEditorValue = { title: 'Invalid cadence', localDate: '2026-10-05', sport: ActivityTypes.Cycling,
       nodes: [{ ...createManualWorkoutEditorStep('invalid'), targets: [{ ...createManualWorkoutEditorTarget('cadence'), minimum, maximum }] }] };
+
     expect(() => manualWorkoutEditorToStructure(value)).toThrow();
   });
 
@@ -73,10 +80,13 @@ describe('manual planned-workout editor conversion', () => {
   ])('stores cycling speed entered in $label as canonical m/s', ({ unit, label, minimum, maximum, factor }) => {
     const units = normalizeUserUnitSettings({ distanceUnits: DistanceUnits.Miles,
       paceUnits: [PaceUnits.MinutesPerMile], speedUnits: [unit] });
+
     const value: ManualWorkoutEditorValue = { title: 'Cycling intervals', localDate: '2026-10-05', sport: ActivityTypes.Cycling,
       nodes: [{ ...createManualWorkoutEditorStep('ride'), targets: [{ ...createManualWorkoutEditorTarget('speed'), presentation: 'speed', minimum, maximum }] }] };
+
     const structure = manualWorkoutEditorToStructure(value, units);
     const node = structure.nodes[0];
+
     if (node.kind !== 'step' || node.targets[0].kind !== 'speed' || node.targets[0].mode !== 'absolute') throw new Error('Expected speed target');
     const target = node.targets[0];
     expect(workoutEditorTargetUnit(value.nodes[0].kind === 'step' ? value.nodes[0].targets[0] : value.nodes[0].steps[0].targets[0], value.sport, units)).toBe(label);
@@ -89,10 +99,12 @@ describe('manual planned-workout editor conversion', () => {
 
   it('preserves exact saved speed through reopen and sport changes', () => {
     const units = normalizeUserUnitSettings({ speedUnits: [SpeedUnits.MilesPerHour] });
+
     const structure: WorkoutStructureV1 = { version: 1, sport: ActivityTypes.Cycling,
       nodes: [{ kind: 'step', id: 'precise', purpose: 'work', ending: { kind: 'time', seconds: 60 },
         targets: [{ kind: 'speed', mode: 'absolute', presentation: 'speed', minimumMetersPerSecond: 5.123456789,
           maximumMetersPerSecond: 10.987654321 }] }] };
+
     const editor = workoutStructureToManualEditor('Exact speed', '2026-10-05', structure, units);
     expect(manualWorkoutEditorToStructure(editor, units)).toEqual(structure);
     const indoor = changeManualWorkoutEditorSport(editor, ActivityTypes.IndoorCycling, units);
@@ -105,8 +117,10 @@ describe('manual planned-workout editor conversion', () => {
     expect(speed).toMatchObject({ presentation: 'speed', minimum: 12, maximum: 15 });
     const pace = changeManualEditorTargetPresentation(speed, 'pace', ActivityTypes.Cycling);
     expect(pace).toMatchObject({ presentation: 'pace', minimum: 4, maximum: 5 });
+
     const value: ManualWorkoutEditorValue = { title: 'Presentation', localDate: '2026-10-05', sport: ActivityTypes.Cycling,
       nodes: [{ ...createManualWorkoutEditorStep('pace'), targets: [pace] }] };
+
     expect(manualWorkoutEditorToStructure(value).nodes[0]).toMatchObject({ targets: [{
       presentation: 'pace', minimumMetersPerSecond: 1000 / 300, maximumMetersPerSecond: 1000 / 240,
     }] });
@@ -114,8 +128,10 @@ describe('manual planned-workout editor conversion', () => {
 
   it('keeps zero-speed bounds finite and clears an unconvertible pace draft', () => {
     const target = { ...createManualWorkoutEditorTarget('speed'), presentation: 'speed' as const, minimum: 0, maximum: 18 };
+
     const value: ManualWorkoutEditorValue = { title: 'Speed', localDate: '2026-10-05', sport: ActivityTypes.Cycling,
       nodes: [{ ...createManualWorkoutEditorStep('stopped'), targets: [target] }] };
+
     expect(manualWorkoutEditorToStructure(value).nodes[0]).toMatchObject({ targets: [{ presentation: 'speed', minimumMetersPerSecond: 0,
       maximumMetersPerSecond: 5 }] });
     expect(changeManualEditorTargetPresentation(target, 'pace', ActivityTypes.Cycling))
@@ -125,6 +141,7 @@ describe('manual planned-workout editor conversion', () => {
   it.each([[null, 18], [NaN, 18], [-1, 18], [36, 18]])('rejects invalid speed bounds %s–%s', (minimum, maximum) => {
     const value: ManualWorkoutEditorValue = { title: 'Invalid speed', localDate: '2026-10-05', sport: ActivityTypes.Cycling,
       nodes: [{ ...createManualWorkoutEditorStep('invalid'), targets: [{ ...createManualWorkoutEditorTarget('speed'), presentation: 'speed', minimum, maximum }] }] };
+
     expect(() => manualWorkoutEditorToStructure(value)).toThrow();
   });
 
@@ -133,9 +150,11 @@ describe('manual planned-workout editor conversion', () => {
       nodes: [{ kind: 'repeat', id: 'repeat', count: 3, steps: [
         { kind: 'step', id: 'timed', purpose: 'work', ending: { kind: 'time', seconds }, targets: [] },
       ] }] };
+
     const editor = workoutStructureToManualEditor('Intervals', '2026-10-04', structure);
     expect(manualWorkoutEditorToStructure(editor)).toEqual(structure);
     const repeat = editor.nodes[0];
+
     if (repeat.kind !== 'repeat') throw new Error('Expected repeat');
     const manual = changeManualWorkoutEditorStepEnding(repeat.steps[0], 'manual', editor.sport);
     const time = changeManualWorkoutEditorStepEnding(manual, 'time', editor.sport);
@@ -146,11 +165,13 @@ describe('manual planned-workout editor conversion', () => {
   });
   it('preserves exact saved metres through lap toggles without persisting the hidden distance', () => {
     const units = normalizeUserUnitSettings({ distanceUnits: DistanceUnits.Miles });
+
     const structure: WorkoutStructureV1 = {
       version: 1, sport: ActivityTypes.Running,
       nodes: [{ kind: 'step', id: 'distance', purpose: 'warmup',
         ending: { kind: 'distance', meters: 1000 }, targets: [] }],
     };
+
     const editor = workoutStructureToManualEditor('Draft', '2026-10-03', structure, units);
     const step = editor.nodes[0] as ManualWorkoutEditorStep;
     const lap = changeManualWorkoutEditorStepEnding(step, 'manual', editor.sport, units);
@@ -165,17 +186,21 @@ describe('manual planned-workout editor conversion', () => {
   it.each([ActivityTypes.Swimming, ActivityTypes.Rowing])(
     'converts an unsaved distance draft while lap-ended when switching to %s', sport => {
       const units = normalizeUserUnitSettings({ distanceUnits: DistanceUnits.Miles });
+
       const distance: ManualWorkoutEditorStep = {
         ...createManualWorkoutEditorStep('mile'), endingKind: 'distance', endingValue: 1,
       };
+
       const editor: ManualWorkoutEditorValue = {
         title: 'Draft', localDate: '2026-10-03', sport: ActivityTypes.Running,
         nodes: [{ kind: 'repeat', id: 'repeats', count: 2,
           steps: [changeManualWorkoutEditorStepEnding(distance, 'manual', ActivityTypes.Running, units)] }],
       };
+
       const converted = changeManualWorkoutEditorSport(editor, sport, units);
       const repeat = converted.nodes[0];
       expect(repeat.kind).toBe('repeat');
+
       if (repeat.kind !== 'repeat') throw new Error('Expected a repeat');
       expect(repeat.steps[0].endingValue).toBe(1609.344);
       expect(manualWorkoutEditorToStructure({ ...converted, nodes: [{ ...repeat,
@@ -186,10 +211,12 @@ describe('manual planned-workout editor conversion', () => {
 
   it('clears the distance cache when switching a lap draft to time', () => {
     const units = normalizeUserUnitSettings({ distanceUnits: DistanceUnits.Miles });
+
     const distance: ManualWorkoutEditorStep = {
       ...createManualWorkoutEditorStep('distance'), endingKind: 'distance', endingValue: 0.621371,
       sourceDistance: { editorValue: 0.621371, meters: 1000 },
     };
+
     const lap = changeManualWorkoutEditorStepEnding(distance, 'manual', ActivityTypes.Running, units);
     const time = changeManualWorkoutEditorStepEnding(lap, 'time', ActivityTypes.Running, units);
     expect(time.sourceDistance).toBeUndefined();
@@ -204,6 +231,7 @@ describe('manual planned-workout editor conversion', () => {
       const step: ManualWorkoutEditorStep = {
         ...createManualWorkoutEditorStep('lap'), endingKind: 'distance', endingValue,
       };
+
       const lap = changeManualWorkoutEditorStepEnding(step, 'manual', ActivityTypes.Running);
       expect(lap.sourceDistance).toBeUndefined();
       expect(manualWorkoutEditorToStructure({
@@ -220,6 +248,7 @@ describe('manual planned-workout editor conversion', () => {
           targets: [{ kind: 'heart-rate', mode: 'absolute', minimumBpm: 120, maximumBpm: 140 }],
           note: 'Press lap when ready' }],
       };
+
       const units = normalizeUserUnitSettings({ distanceUnits: DistanceUnits.Miles });
       const editor = workoutStructureToManualEditor('Lap steps', '2026-10-03', structure, units);
       expect(editor.nodes[0]).toMatchObject({ endingKind: 'manual' });
@@ -235,9 +264,11 @@ describe('manual planned-workout editor conversion', () => {
         title: 'Wait for lap', localDate: '2026-10-03', sport: ActivityTypes.Cycling,
         nodes: [{ ...createManualWorkoutEditorStep('lap'), endingKind: 'manual', endingValue }],
       };
+
       expect(manualWorkoutEditorToStructure(editor).nodes[0]).toEqual({
         kind: 'step', id: 'lap', purpose: 'work', ending: { kind: 'manual' }, targets: [],
       });
+
       for (const endingKind of ['time', 'distance'] as const) {
         const numeric = { ...editor, nodes: [{ ...createManualWorkoutEditorStep('lap'), endingKind, endingValue }] };
         expect(() => manualWorkoutEditorToStructure(numeric)).toThrow('positive duration or distance');
@@ -257,6 +288,7 @@ describe('manual planned-workout editor conversion', () => {
         { kind: 'step', id: 'cooldown', purpose: 'cooldown', ending: { kind: 'time', seconds: 300 }, targets: [] },
       ],
     };
+
     const editor = workoutStructureToManualEditor('Mixed workout', '2026-10-03', structure);
     expect(manualWorkoutEditorToStructure(editor)).toEqual(structure);
     expect(manualWorkoutEditorToStructure(changeManualWorkoutEditorSport(editor, ActivityTypes.Hiking)))
@@ -269,6 +301,7 @@ describe('manual planned-workout editor conversion', () => {
         version: 1, sport: ActivityTypes.Cycling,
         nodes: [{ kind: 'step', id: 'work', purpose: 'work', ending, targets: [] }],
       };
+
       expect(() => workoutStructureToManualEditor('Unsupported', '2026-10-03', structure))
         .toThrow('ending that the first manual editor cannot change');
     },
@@ -284,6 +317,7 @@ describe('manual planned-workout editor conversion', () => {
         { ...createManualWorkoutEditorStep('distance'), endingKind: 'distance', endingValue: 5 },
       ],
     };
+
     const structure = manualWorkoutEditorToStructure(value);
 
     expect(structure.nodes[0]).toMatchObject({ ending: { kind: 'time', seconds: 750 } });
@@ -294,12 +328,14 @@ describe('manual planned-workout editor conversion', () => {
     const units = normalizeUserUnitSettings({ distanceUnits: DistanceUnits.Miles });
     const mileStep = createManualWorkoutEditorStep('mile');
     delete mileStep.untouchedDuration;
+
     const value: ManualWorkoutEditorValue = {
       title: 'Mile repeats', localDate: '2026-09-03', sport,
       nodes: [{ kind: 'repeat', id: 'repeats', count: 2, steps: [{
         ...mileStep, endingKind: 'distance', endingValue: 1,
       }] }],
     };
+
     const structure = manualWorkoutEditorToStructure(value, units);
     expect(structure.nodes[0]).toMatchObject({
       steps: [{ ending: { kind: 'distance', meters: 1609.344 } }],
@@ -315,11 +351,13 @@ describe('manual planned-workout editor conversion', () => {
 
   it('shows a readable fractional mile while preserving the exact saved distance on an unchanged edit', () => {
     const units = normalizeUserUnitSettings({ distanceUnits: DistanceUnits.Miles });
+
     const structure: WorkoutStructureV1 = {
       version: 1, sport: ActivityTypes.Running,
       nodes: [{ kind: 'step', id: 'kilometer', purpose: 'work',
         ending: { kind: 'distance', meters: 1000 }, targets: [] }],
     };
+
     const editor = workoutStructureToManualEditor('Existing', '2026-09-03', structure, units);
     expect(editor.nodes[0]).toMatchObject({ endingValue: 0.621371 });
     expect(manualWorkoutEditorToStructure(editor, units)).toEqual(structure);
@@ -333,11 +371,13 @@ describe('manual planned-workout editor conversion', () => {
 
   it('keeps a positive sub-millimetre canonical distance editable instead of rounding its input to zero', () => {
     const units = normalizeUserUnitSettings({ distanceUnits: DistanceUnits.Miles });
+
     const structure: WorkoutStructureV1 = {
       version: 1, sport: ActivityTypes.Running,
       nodes: [{ kind: 'step', id: 'tiny', purpose: 'work',
         ending: { kind: 'distance', meters: 0.000001 }, targets: [] }],
     };
+
     const editor = workoutStructureToManualEditor('Tiny distance', '2026-09-03', structure, units);
     expect((editor.nodes[0] as ManualWorkoutEditorStep).endingValue).toBeGreaterThan(0);
     expect(manualWorkoutEditorToStructure(editor, units)).toEqual(structure);
@@ -345,10 +385,12 @@ describe('manual planned-workout editor conversion', () => {
 
   it('lets an unfinished numeric draft change sports without saving an invalid step', () => {
     const units = normalizeUserUnitSettings({ distanceUnits: DistanceUnits.Miles });
+
     const value: ManualWorkoutEditorValue = {
       title: 'Draft', localDate: '2026-09-03', sport: ActivityTypes.Running,
       nodes: [{ ...createManualWorkoutEditorStep('draft'), endingValue: 0 }],
     };
+
     expect(changeManualWorkoutEditorSport(value, ActivityTypes.Cycling, units).nodes[0])
       .toMatchObject({ endingValue: 0 });
     expect(() => manualWorkoutEditorToStructure(value, units)).toThrow('positive duration or distance');
@@ -359,6 +401,7 @@ describe('manual planned-workout editor conversion', () => {
       distanceUnits: DistanceUnits.Miles,
       paceUnits: [PaceUnits.MinutesPerMile],
     });
+
     const value: ManualWorkoutEditorValue = {
       title: 'Mile tempo', localDate: '2026-09-03', sport: ActivityTypes.Running,
       nodes: [{
@@ -366,6 +409,7 @@ describe('manual planned-workout editor conversion', () => {
         targets: [{ ...createManualWorkoutEditorTarget('speed'), presentation: 'pace', minimum: 4, maximum: 5 }]
       }],
     };
+
     const structure = manualWorkoutEditorToStructure(value, units);
     expect(structure.nodes[0]).toMatchObject({
       ending: { kind: 'distance', meters: 1609.344 },
@@ -390,6 +434,7 @@ describe('manual planned-workout editor conversion', () => {
       paceUnits: [PaceUnits.MinutesPerMile],
       swimPaceUnits: [SwimPaceUnits.MinutesPer100Yard],
     });
+
     const structure: WorkoutStructureV1 = {
       version: 1, sport: ActivityTypes.Running,
       nodes: [{ kind: 'step', id: 'pace', purpose: 'work',
@@ -398,6 +443,7 @@ describe('manual planned-workout editor conversion', () => {
           minimumMetersPerSecond: 3.123456, maximumMetersPerSecond: 4.654321 }],
       }],
     };
+
     const editor = workoutStructureToManualEditor('Existing pace', '2026-09-03', structure, units);
     expect(manualWorkoutEditorToStructure(editor, units)).toEqual(structure);
     const swimEditor = changeManualWorkoutEditorSport(editor, ActivityTypes.Swimming, units);
@@ -429,6 +475,7 @@ describe('manual planned-workout editor conversion', () => {
 
   it.each([ActivityTypes.Swimming, ActivityTypes.OpenWaterSwimming])('keeps %s distances in metres and pace in the selected swim unit', sport => {
     const units = normalizeUserUnitSettings({ swimPaceUnits: [SwimPaceUnits.MinutesPer100Yard] });
+
     const value: ManualWorkoutEditorValue = {
       title: 'Swim intervals', localDate: '2026-09-24', sport,
       nodes: [{
@@ -436,6 +483,7 @@ describe('manual planned-workout editor conversion', () => {
         targets: [{ ...createManualWorkoutEditorTarget('speed'), presentation: 'pace', minimum: 1.5, maximum: 2 }]
       }],
     };
+
     const structure = manualWorkoutEditorToStructure(value, units);
     expect(structure.nodes[0]).toMatchObject({
       ending: { kind: 'distance', meters: 100 },
@@ -456,6 +504,7 @@ describe('manual planned-workout editor conversion', () => {
         targets: [{ ...createManualWorkoutEditorTarget('speed'), presentation: 'pace', minimum: 1.75, maximum: 2 }]
       }],
     };
+
     const structure = manualWorkoutEditorToStructure(value);
     expect(structure).toMatchObject({ sport, nodes: [{
       ending: { kind: 'distance', meters: 500 },
@@ -474,6 +523,7 @@ describe('manual planned-workout editor conversion', () => {
         ...createManualWorkoutEditorStep('length'), endingKind: 'distance', endingValue: 25,
       }] }],
     };
+
     const meters = manualWorkoutEditorToStructure(value);
     expect(meters.poolLength).toEqual({ meters: 25, presentation: 'meters' });
     expect(meters.nodes[0]).toMatchObject({ count: 4, steps: [{ ending: { kind: 'distance', meters: 25 } }] });
@@ -502,6 +552,7 @@ describe('manual planned-workout editor conversion', () => {
         targets: [{ ...createManualWorkoutEditorTarget('speed'), presentation: 'pace', minimum: 4, maximum: 5 }]
       }],
     };
+
     const swimming = changeManualWorkoutEditorSport(running, sport);
     expect(swimming.nodes[0]).toMatchObject({ endingValue: 1000, targets: [{ minimum: 0.4, maximum: 0.5  }]});
     expect(manualWorkoutEditorToStructure(swimming).nodes).toEqual(manualWorkoutEditorToStructure(running).nodes);
@@ -517,6 +568,7 @@ describe('manual planned-workout editor conversion', () => {
         targets: [{ ...createManualWorkoutEditorTarget('speed'), presentation: 'pace', minimum: 4, maximum: 5 }]
       }],
     };
+
     const structure = manualWorkoutEditorToStructure(value);
 
     expect(structure.nodes[0]).toMatchObject({
@@ -540,6 +592,7 @@ describe('manual planned-workout editor conversion', () => {
         kind: 'repeat', id: 'repeat', count: 0, steps: [createManualWorkoutEditorStep('work')],
       }],
     };
+
     expect(() => manualWorkoutEditorToStructure(value)).toThrow('Repeat counts');
 
     value.nodes = [{
@@ -618,9 +671,11 @@ describe('early-Lap editor preservation', () => {
     const structure: WorkoutStructureV1 = { version: 1, sport: ActivityTypes.Running, nodes: [{ kind: 'repeat', id: 'repeat', count: 3,
       steps: [{ kind: 'step', id: 'work', purpose: 'work', ending: { kind: 'distance', meters: 1609.344,
         ...(allowEarlyLap === undefined ? {} : { allowEarlyLap }) }, targets: [] }] }] };
+
     const editor = workoutStructureToManualEditor('Intervals', '2026-10-06', structure);
     expect(manualWorkoutEditorToStructure(editor)).toEqual(structure);
     const repeat = editor.nodes[0];
+
     if (repeat.kind !== 'repeat') throw new Error('Expected repeat');
     const manual = changeManualWorkoutEditorStepEnding(repeat.steps[0], 'manual', editor.sport);
     repeat.steps[0] = manual;

@@ -70,10 +70,12 @@ export class AppShellComponent implements OnInit, OnDestroy {
     if (!container) {
       this.currentSidenavContainer = null;
       this.shellNavigationEffectsService.setShellScroller(null);
+
       if (this.shellScrollSubscription) {
         this.shellScrollSubscription.unsubscribe();
         this.shellScrollSubscription = null;
       }
+
       return;
     }
 
@@ -87,6 +89,7 @@ export class AppShellComponent implements OnInit, OnDestroy {
 
   @ViewChild('sidenav') set sidenav(sidenav: MatSidenav | undefined) {
     this.sideNavService.setSidenav(sidenav);
+
     if (!sidenav) this.sidenavOpen.set(false);
   }
   private readonly bannerHeightSignal = signal(0);
@@ -116,6 +119,7 @@ export class AppShellComponent implements OnInit, OnDestroy {
     if (!this.onboardingCompletedSignal()) {
       return false;
     }
+
     // Requirement: Hide sidenav/toolbar if user has NO product (undefined role) AND is on pricing page
     // A resolved subscription role means the user has completed plan selection.
     // Constraint removed: Free tier users (no role) should still see nav on pricing page
@@ -284,25 +288,30 @@ export class AppShellComponent implements OnInit, OnDestroy {
       } else {
         this.authState = false;
       }
+
       this.showInitialLoader = false;
     }
 
     if (!this.isBrowser) {
       this.authState = false;
       this.showInitialLoader = false;
+
       return;
     }
 
     const startupScreen = this.androidStartupScreen;
+
     if (startupScreen) {
       const handoff = afterEveryRender({ write: () => {
         if (!this.showInitialLoader) {
           startupScreen.remove();
           handoff.destroy();
+
           return;
         }
 
         const recovery = this.startupRecovery?.nativeElement;
+
         if (recovery && recovery.parentElement !== startupScreen) {
           // Move the rendered recovery below the existing wordmark before the next paint.
           showAndroidStartupRecovery(startupScreen);
@@ -318,6 +327,7 @@ export class AppShellComponent implements OnInit, OnDestroy {
     });
 
     const window = this.documentRef.defaultView;
+
     if (isAndroidWebView(window)) {
       if ((typeof QS_DISABLE_ANDROID_WORKSPACE === 'undefined' || !QS_DISABLE_ANDROID_WORKSPACE)) {
         this.authService.authState$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
@@ -328,9 +338,11 @@ export class AppShellComponent implements OnInit, OnDestroy {
           if (!this.shellNavigationEffectsService.workspaceStartupPending()) this.finishStartupIfReady();
         });
       }
+
       const location = inject(Location);
       const overlays = inject(OverlayContainer);
       let lastOverlayOpen: boolean | undefined;
+
       const update = (refreshHistory = false) => {
         const overlayOpen = this.sidenavOpen() || hasAndroidBackOverlay(this.documentRef);
 
@@ -338,6 +350,7 @@ export class AppShellComponent implements OnInit, OnDestroy {
         lastOverlayOpen = overlayOpen;
         updateAndroidWebBack(window, overlayOpen);
       };
+
       effect(() => update());
       const offUrlChange = location.onUrlChange(() => update(true));
       const observer = new MutationObserver(() => update());
@@ -355,6 +368,7 @@ export class AppShellComponent implements OnInit, OnDestroy {
 
     if (!this.isBrowser) {
       this.onboardingCompleted = true;
+
       return;
     }
 
@@ -400,33 +414,42 @@ export class AppShellComponent implements OnInit, OnDestroy {
           if (user && !this.authState) this.rememberReturningUser(true);
 
           const adminLookupVersion = ++this.adminLookupVersion;
+
           if (user?.uid !== this.currentUser?.uid) {
             if (user?.uid) void this.startActivitySendTracking(user.uid);
             this.isAdminUser.set(false);
             this.whatsNewService.setAdminMode(false);
           }
+
           this.localeService.reconcileAccountPreference(user);
           this.authState = !!user;
+
           if (this.renderPublicShellWhileAuthPendingSignal()) {
             this.renderPublicShellWhileAuthPendingSignal.set(false);
           }
+
           this.currentUser = user;
           this.shellNavigationEffectsService.setHistoryAccount(user?.uid ?? null);
           this.updateOnboardingState();
+
           if (!this.initialAuthResolved) {
             this.initialAuthResolved = true;
+
             if (this.showInitialLoader) {
               this.documentRef.defaultView?.performance.mark?.('qs-startup:account-ready');
               this.finishStartupIfReady();
             }
           }
+
           if (!user) return;
           let isAdmin = false;
+
           try {
             isAdmin = await this.userService.isAdmin();
           } catch {
             // Failed role checks keep Admin hidden.
           }
+
           if (this.destroyRef.destroyed || adminLookupVersion !== this.adminLookupVersion) return;
           this.isAdminUser.set(isAdmin);
           this.whatsNewService.setAdminMode(isAdmin);
@@ -443,11 +466,14 @@ export class AppShellComponent implements OnInit, OnDestroy {
         this.initialNavigationResolved = true;
         this.finishStartupIfReady();
         this.updateOnboardingState();
+
         if (this.shouldForceVisibleHeader()) {
           this.resetHeaderVisibilityTracking(0);
           this.setHeaderHidden(false);
+
           return;
         }
+
         this.syncHeaderVisibilityFromCurrentScrollPosition();
       });
 
@@ -530,11 +556,13 @@ export class AppShellComponent implements OnInit, OnDestroy {
 
   private syncCurrentRouteState(): void {
     const currentUrl = this.router.url;
+
     if (this.currentUrlSignal() === currentUrl) {
       return;
     }
 
     this.currentUrlSignal.set(currentUrl);
+
     if (this.renderPublicShellWhileAuthPendingSignal() && !isAuthSensitivePublicStartupPath(currentUrl)) {
       this.renderPublicShellWhileAuthPendingSignal.set(false);
     }
@@ -581,9 +609,11 @@ export class AppShellComponent implements OnInit, OnDestroy {
   onBannerHeightChanged(height: number) {
     const nextHasBanner = height > 0;
     const heightDelta = Math.abs(this.bannerHeight - height);
+
     if (this.hasBanner === nextHasBanner && heightDelta <= APP_SHELL_BANNER_HEIGHT_WOBBLE_TOLERANCE_PX) {
       return;
     }
+
     this.bannerHeight = height;
     this.hasBanner = nextHasBanner;
   }
@@ -607,12 +637,14 @@ export class AppShellComponent implements OnInit, OnDestroy {
   private bindGlobalScrollTracking(): void {
     const doc = this.documentRef;
     const windowRef = doc?.defaultView;
+
     if (!windowRef || this.globalScrollListener) {
       return;
     }
 
     this.globalScrollListener = () => {
       const shellScroller = this.currentSidenavContainer?.scrollable.getElementRef().nativeElement as HTMLElement | undefined;
+
       if (!shellScroller) {
         this.updateHeaderVisibilityFromScroll(windowRef.scrollY || 0);
       }
@@ -624,6 +656,7 @@ export class AppShellComponent implements OnInit, OnDestroy {
   private unbindGlobalScrollTracking(): void {
     const doc = this.documentRef;
     const windowRef = doc?.defaultView;
+
     if (!windowRef || !this.globalScrollListener) {
       return;
     }
@@ -638,12 +671,14 @@ export class AppShellComponent implements OnInit, OnDestroy {
     if (!this.showNavigation()) {
       this.resetHeaderVisibilityTracking(nextScrollTop);
       this.setHeaderHidden(false);
+
       return;
     }
 
     if (nextScrollTop <= this.hideHeaderScrollThresholdPx) {
       this.resetHeaderVisibilityTracking(nextScrollTop);
       this.setHeaderHidden(false);
+
       return;
     }
 
@@ -657,6 +692,7 @@ export class AppShellComponent implements OnInit, OnDestroy {
     if (!this.headerHidden) {
       if (delta < 0) {
         this.headerVisibilityAnchorScrollTop = nextScrollTop;
+
         return;
       }
 
@@ -666,11 +702,13 @@ export class AppShellComponent implements OnInit, OnDestroy {
 
       this.headerVisibilityAnchorScrollTop = nextScrollTop;
       this.setHeaderHidden(true);
+
       return;
     }
 
     if (delta > 0) {
       this.headerVisibilityAnchorScrollTop = nextScrollTop;
+
       return;
     }
 
@@ -684,14 +722,18 @@ export class AppShellComponent implements OnInit, OnDestroy {
 
   private syncHeaderVisibilityFromCurrentScrollPosition(): void {
     const shellScroller = this.currentSidenavContainer?.scrollable.getElementRef().nativeElement as HTMLElement | undefined;
+
     if (shellScroller) {
       this.updateHeaderVisibilityFromScroll(shellScroller.scrollTop);
+
       return;
     }
 
     const windowRef = this.documentRef?.defaultView;
+
     if (windowRef) {
       this.updateHeaderVisibilityFromScroll(windowRef.scrollY || 0);
+
       return;
     }
 
@@ -752,15 +794,20 @@ export class AppShellComponent implements OnInit, OnDestroy {
 
   private showStartupRecovery(reason: 'timeout' | 'user-stream-error' | 'user-stream-completed' | 'navigation-error'): void {
     if (this.destroyRef.destroyed || !this.showInitialLoader || this.startupStalled()) return;
+
     if (this.initialAuthResolved && (reason === 'user-stream-error' || reason === 'user-stream-completed')) return;
+
     if ((reason === 'timeout' || reason === 'navigation-error') && this.shellNavigationEffectsService.fallbackFromWorkspaceRestore()) {
       this.clearStartupTimeouts();
       this.startupTimeout = setTimeout(() => this.showStartupRecovery('timeout'), APP_STARTUP_TIMEOUT_MS);
+
       return;
     }
+
     const navigationPending = reason === 'navigation-error' || this.initialAuthResolved;
     this.clearStartupTimeouts();
     this.startupStalled.set(true);
+
     try {
       const diagnostic = this.userService.getStartupDiagnostics();
       this.logger.captureMessage('App startup stalled', {
@@ -782,6 +829,7 @@ export class AppShellComponent implements OnInit, OnDestroy {
       this.startupReloading.set(false);
     }, 5_000);
     const location = this.windowService.windowRef.location;
+
     // The router can restore the previous URL after an initial navigation error.
     if (this.startupUrl && this.startupUrl !== location.href) {
       location.replace(this.startupUrl);
@@ -792,6 +840,7 @@ export class AppShellComponent implements OnInit, OnDestroy {
 
   private clearStartupTimeouts(): void {
     if (this.startupTimeout !== null) clearTimeout(this.startupTimeout);
+
     if (this.startupReloadTimeout !== null) clearTimeout(this.startupReloadTimeout);
     this.startupTimeout = null;
     this.startupReloadTimeout = null;
@@ -832,9 +881,11 @@ export class AppShellComponent implements OnInit, OnDestroy {
   public async openWhatsNew(): Promise<void> {
     try {
       this.whatsNewService.ensureChangelogsLoaded();
+
       const { WhatsNewDialogComponent } = await import(
         './components/whats-new/whats-new-dialog.component'
       );
+
       this.dialog.open(WhatsNewDialogComponent, {
         width: '860px',
         maxWidth: '96vw',
@@ -852,10 +903,12 @@ export class AppShellComponent implements OnInit, OnDestroy {
   ngOnDestroy(): void {
     this.clearStartupTimeouts();
     this.clearThemeOverlayTimeouts();
+
     if (this.shellScrollSubscription) {
       this.shellScrollSubscription.unsubscribe();
       this.shellScrollSubscription = null;
     }
+
     this.shellNavigationEffectsService.setShellScroller(null);
     this.unbindGlobalScrollTracking();
   }

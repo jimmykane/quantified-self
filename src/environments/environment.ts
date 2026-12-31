@@ -3,7 +3,9 @@
 // `ng build --env=prod` then `environment.prod.ts` will be used instead.
 // The list of which env maps to which file can be found in `.angular-cli.json`.
 import { mapboxAccessToken } from './mapbox-token';
+
 declare function require(moduleName: string): any;
+
 const appVersion = require('../../package.json').version;
 
 

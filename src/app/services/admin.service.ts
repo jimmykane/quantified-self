@@ -27,6 +27,7 @@ export interface CountStats {
 }
 
 export type EventCountStats = CountStats;
+
 export type RouteCountStats = CountStats;
 
 export interface ConnectionCountStats {
@@ -263,7 +264,9 @@ export interface UserGrowthTrendResponse {
 }
 
 export type QueueStats = AdminQueueStatsSnapshot;
+
 export type ReparseFailurePreview = EventReparseFailurePreview;
+
 export type { RouteReparseFailurePreview };
 
 export interface FinancialStats {
@@ -371,6 +374,7 @@ export class AdminService {
             targetUid,
             ...(confirmGlobal ? { confirmGlobal: true } : {}),
         };
+
         return from(this.functionsService.call<
             SetSportsLibReparseSettingsRequest,
             SetSportsLibReparseSettingsResponse
@@ -384,6 +388,7 @@ export class AdminService {
             ...(options.refreshEventCount === true ? { refreshEventCount: true } : {}),
             ...(options.refreshRouteCount === true ? { refreshRouteCount: true } : {}),
         };
+
         const hasPayload = Object.keys(payload).length > 0;
 
         const request = hasPayload
@@ -441,15 +446,19 @@ export class AdminService {
                 ? stats.total
                 : null,
         };
+
         if (stats?.cacheStatus) {
             mapped.cacheStatus = stats.cacheStatus;
         }
+
         if (stats && Object.prototype.hasOwnProperty.call(stats, 'computedAt')) {
             mapped.computedAt = stats.computedAt ?? null;
         }
+
         if (stats && Object.prototype.hasOwnProperty.call(stats, 'expireAt')) {
             mapped.expireAt = stats.expireAt ?? null;
         }
+
         return mapped;
     }
 
@@ -461,6 +470,7 @@ export class AdminService {
 
     private mapConnectionCountStats(stats: Partial<ConnectionCountStats>): ConnectionCountStats {
         const providers: Record<string, number> = {};
+
         if (stats.providers && typeof stats.providers === 'object') {
             Object.entries(stats.providers).forEach(([provider, count]) => {
                 if (typeof count === 'number' && Number.isFinite(count)) {
@@ -481,15 +491,19 @@ export class AdminService {
                 : null,
             providers,
         };
+
         if (stats.cacheStatus) {
             mapped.cacheStatus = stats.cacheStatus;
         }
+
         if (Object.prototype.hasOwnProperty.call(stats, 'computedAt')) {
             mapped.computedAt = stats.computedAt ?? null;
         }
+
         if (Object.prototype.hasOwnProperty.call(stats, 'expireAt')) {
             mapped.expireAt = stats.expireAt ?? null;
         }
+
         return mapped;
     }
 
@@ -499,18 +513,22 @@ export class AdminService {
         }
 
         const rawStats = stats as Record<string, unknown>;
+
         const mapCount = (value: unknown): number | null => (
             typeof value === 'number' && Number.isSafeInteger(value) && value >= 0
                 ? value
                 : null
         );
+
         const computedAt = typeof rawStats['computedAt'] === 'string'
             && !Number.isNaN(Date.parse(rawStats['computedAt']))
             ? rawStats['computedAt']
             : null;
+
         const last24Hours = mapCount(rawStats['last24Hours']);
         const last7Days = mapCount(rawStats['last7Days']);
         const last30Days = mapCount(rawStats['last30Days']);
+
         const hasInvalidWindowOrdering = (
             (last24Hours !== null && last7Days !== null && last24Hours > last7Days)
             || (last7Days !== null && last30Days !== null && last7Days > last30Days)
@@ -539,25 +557,32 @@ export class AdminService {
         if (!value || typeof value !== 'object' || Array.isArray(value)) {
             return null;
         }
+
         if (Object.values(totals).some(count => count === null)) {
             return null;
         }
 
         const rawBreakdown = value as Record<string, unknown>;
+
         const mapTier = (plan: 'free' | 'basic' | 'pro'): AuthActivityWindowStats | null => {
             const rawTier = rawBreakdown[plan];
+
             if (!rawTier || typeof rawTier !== 'object' || Array.isArray(rawTier)) {
                 return null;
             }
+
             const tier = rawTier as Record<string, unknown>;
+
             const mapCount = (count: unknown): number | null => (
                 typeof count === 'number' && Number.isSafeInteger(count) && count >= 0 ? count : null
             );
+
             const mappedTier = {
                 last24Hours: mapCount(tier['last24Hours']),
                 last7Days: mapCount(tier['last7Days']),
                 last30Days: mapCount(tier['last30Days']),
             };
+
             if (
                 Object.values(mappedTier).some(count => count === null)
                 || (mappedTier.last24Hours ?? 0) > (mappedTier.last7Days ?? 0)
@@ -565,19 +590,24 @@ export class AdminService {
             ) {
                 return null;
             }
+
             return mappedTier;
         };
 
         const free = mapTier('free');
         const basic = mapTier('basic');
         const pro = mapTier('pro');
+
         if (!free || !basic || !pro) {
             return null;
         }
+
         const breakdown = { free, basic, pro };
+
         const reconciles = (window: AuthActivityWindowKey) => (
             free[window]! + basic[window]! + pro[window]! === totals[window]
         );
+
         return reconciles('last24Hours') && reconciles('last7Days') && reconciles('last30Days')
             ? breakdown
             : null;
@@ -589,16 +619,20 @@ export class AdminService {
         }
 
         const rawStats = stats as Record<string, unknown>;
+
         const mapTier = (value: unknown): SubscriptionCadenceTierStats => {
             if (!value || typeof value !== 'object' || Array.isArray(value)) {
                 return { monthly: null, yearly: null, unknown: null };
             }
+
             const rawTier = value as Record<string, unknown>;
+
             const mapCount = (count: unknown): number | null => (
                 typeof count === 'number' && Number.isSafeInteger(count) && count >= 0
                     ? count
                     : null
             );
+
             return {
                 monthly: mapCount(rawTier['monthly']),
                 yearly: mapCount(rawTier['yearly']),
@@ -618,15 +652,19 @@ export class AdminService {
     ): AdminDashboardHistoryResponse {
         const response = requireRecord(value, 'response');
         const days = requireHistoryDays(response['days']);
+
         if (days !== expectedDays) {
             throw new Error('Admin dashboard history range does not match the request.');
         }
 
         const startDate = requireUtcDateKey(response['startDate'], 'startDate');
         const endDate = requireUtcDateKey(response['endDate'], 'endDate');
+
         const actualRangeMs = Date.parse(`${endDate}T00:00:00.000Z`)
             - Date.parse(`${startDate}T00:00:00.000Z`);
+
         const expectedRangeMs = (days - 1) * 24 * 60 * 60 * 1000;
+
         if (actualRangeMs !== expectedRangeMs) {
             throw new Error('Admin dashboard history date range does not match the requested days.');
         }
@@ -636,15 +674,20 @@ export class AdminService {
         }
 
         const seenDates = new Set<string>();
+
         const snapshots = response['snapshots'].map((snapshot, index) => {
             const point = this.mapAdminDashboardHistoryPoint(snapshot, index);
+
             if (point.date < startDate || point.date > endDate) {
                 throw new Error(`Admin dashboard history snapshot ${index} is outside the requested range.`);
             }
+
             if (seenDates.has(point.date)) {
                 throw new Error(`Admin dashboard history contains duplicate date ${point.date}.`);
             }
+
             seenDates.add(point.date);
+
             return point;
         }).sort((left, right) => left.date.localeCompare(right.date));
 
@@ -655,19 +698,23 @@ export class AdminService {
         const point = requireRecord(value, `snapshots[${index}]`);
         const users = requireRecord(point['users'], `snapshots[${index}].users`);
         const authActivity = requireRecord(point['authActivity'], `snapshots[${index}].authActivity`);
+
         const subscriptionCadence = requireRecord(
             point['subscriptionCadence'],
             `snapshots[${index}].subscriptionCadence`
         );
+
         const pro = requireCadenceTier(subscriptionCadence['pro'], `snapshots[${index}].subscriptionCadence.pro`);
         const basic = requireCadenceTier(subscriptionCadence['basic'], `snapshots[${index}].subscriptionCadence.basic`);
         const rawActivityByPlan = authActivity['byPlan'];
+
         const activityByPlan = rawActivityByPlan === undefined || rawActivityByPlan === null
             ? null
             : requireHistoryActivityPlanBreakdown(
                 rawActivityByPlan,
                 `snapshots[${index}].authActivity.byPlan`,
             );
+
         const mapped: AdminDashboardHistoryPoint = {
             date: requireUtcDateKey(point['date'], `snapshots[${index}].date`),
             computedAt: requireIsoTimestamp(point['computedAt'], `snapshots[${index}].computedAt`),
@@ -701,6 +748,7 @@ export class AdminService {
                 byPlan: activityByPlan,
                 eligibleByPlan: authActivity['eligibleByPlan'] == null ? null : (() => {
                     const eligible = requireRecord(authActivity['eligibleByPlan'], 'authActivity.eligibleByPlan');
+
                     return {
                         free: requireCount(eligible['free'], 'authActivity.eligibleByPlan.free'),
                         basic: requireCount(eligible['basic'], 'authActivity.eligibleByPlan.basic'),
@@ -717,6 +765,7 @@ export class AdminService {
         ) {
             throw new Error(`Admin dashboard history snapshot ${index} has inconsistent user totals.`);
         }
+
         if (
             mapped.authActivity.last24Hours > mapped.authActivity.last7Days
             || mapped.authActivity.last7Days > mapped.authActivity.last30Days
@@ -724,23 +773,28 @@ export class AdminService {
         ) {
             throw new Error(`Admin dashboard history snapshot ${index} has inconsistent activity totals.`);
         }
+
         const eligible = mapped.authActivity.eligibleByPlan;
         const byPlan = mapped.authActivity.byPlan;
+
         if (eligible && (!byPlan
             || eligible.free + eligible.basic + eligible.pro !== mapped.authActivity.eligibleAccounts
             || eligible.basic > mapped.users.basic || eligible.pro > mapped.users.pro
             || (['free', 'basic', 'pro'] as const).some(plan => byPlan[plan].last30Days > eligible[plan]))) {
             throw new Error(`Admin dashboard history snapshot ${index} has inconsistent eligible plan totals.`);
         }
+
         if (byPlan) {
             const plans = ['free', 'basic', 'pro'] as const;
             const windows: readonly AuthActivityWindowKey[] = ['last24Hours', 'last7Days', 'last30Days'];
+
             if (windows.some(window => (
                 plans.reduce((total, plan) => total + byPlan[plan][window], 0)
                 !== mapped.authActivity[window]
             ))) {
                 throw new Error(`Admin dashboard history snapshot ${index} has inconsistent activity plan totals.`);
             }
+
             if (
                 byPlan.basic.last30Days > mapped.users.basic
                 || byPlan.pro.last30Days > mapped.users.pro
@@ -748,6 +802,7 @@ export class AdminService {
                 throw new Error(`Admin dashboard history snapshot ${index} has activity exceeding its paid plan totals.`);
             }
         }
+
         if (
             cadenceTierTotal(pro) !== mapped.users.pro
             || cadenceTierTotal(basic) !== mapped.users.basic
@@ -760,6 +815,7 @@ export class AdminService {
 
     getSubscriptionHistoryTrend(months = 12): Observable<SubscriptionHistoryTrendResponse> {
         const parsedMonths = Number(months);
+
         const boundedMonths = Number.isFinite(parsedMonths)
             ? Math.min(24, Math.max(1, Math.floor(parsedMonths)))
             : 12;
@@ -773,6 +829,7 @@ export class AdminService {
 
     getUserGrowthTrend(months = 12): Observable<UserGrowthTrendResponse> {
         const parsedMonths = Number(months);
+
         const boundedMonths = Number.isFinite(parsedMonths)
             ? Math.min(24, Math.max(1, Math.floor(parsedMonths)))
             : 12;
@@ -816,6 +873,7 @@ function requireRecord(value: unknown, field: string): Record<string, unknown> {
     if (!value || typeof value !== 'object' || Array.isArray(value)) {
         throw new Error(`Admin dashboard history ${field} must be an object.`);
     }
+
     return value as Record<string, unknown>;
 }
 
@@ -823,6 +881,7 @@ function requireCount(value: unknown, field: string): number {
     if (typeof value !== 'number' || !Number.isSafeInteger(value) || value < 0) {
         throw new Error(`Admin dashboard history ${field} must be a non-negative integer.`);
     }
+
     return value;
 }
 
@@ -830,6 +889,7 @@ function requireHistoryDays(value: unknown): AdminDashboardHistoryDays {
     if (value !== 30 && value !== 90 && value !== 365) {
         throw new Error('Admin dashboard history days must be 30, 90, or 365.');
     }
+
     return value;
 }
 
@@ -837,15 +897,19 @@ function requireUtcDateKey(value: unknown, field: string): string {
     if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) {
         throw new Error(`Admin dashboard history ${field} must be a UTC date.`);
     }
+
     const timestamp = Date.parse(`${value}T00:00:00.000Z`);
+
     if (!Number.isFinite(timestamp) || new Date(timestamp).toISOString().slice(0, 10) !== value) {
         throw new Error(`Admin dashboard history ${field} must be a valid UTC date.`);
     }
+
     return value;
 }
 
 function requireIsoTimestamp(value: unknown, field: string): string {
     const parsed = typeof value === 'string' ? Date.parse(value) : Number.NaN;
+
     if (
         typeof value !== 'string'
         || !Number.isFinite(parsed)
@@ -853,11 +917,13 @@ function requireIsoTimestamp(value: unknown, field: string): string {
     ) {
         throw new Error(`Admin dashboard history ${field} must be an ISO timestamp.`);
     }
+
     return value;
 }
 
 function requireCadenceTier(value: unknown, field: string): AdminDashboardHistoryCadenceTierStats {
     const tier = requireRecord(value, field);
+
     return {
         monthly: requireCount(tier['monthly'], `${field}.monthly`),
         yearly: requireCount(tier['yearly'], `${field}.yearly`),
@@ -870,18 +936,23 @@ function requireHistoryActivityPlanBreakdown(
     field: string,
 ): AdminDashboardHistoryAuthActivityPlanBreakdown {
     const breakdown = requireRecord(value, field);
+
     const requireTier = (plan: 'free' | 'basic' | 'pro'): AdminDashboardHistoryAuthActivityWindowStats => {
         const tier = requireRecord(breakdown[plan], `${field}.${plan}`);
+
         const mapped = {
             last24Hours: requireCount(tier['last24Hours'], `${field}.${plan}.last24Hours`),
             last7Days: requireCount(tier['last7Days'], `${field}.${plan}.last7Days`),
             last30Days: requireCount(tier['last30Days'], `${field}.${plan}.last30Days`),
         };
+
         if (mapped.last24Hours > mapped.last7Days || mapped.last7Days > mapped.last30Days) {
             throw new Error(`Admin dashboard history ${field}.${plan} has inconsistent activity totals.`);
         }
+
         return mapped;
     };
+
     return {
         free: requireTier('free'),
         basic: requireTier('basic'),

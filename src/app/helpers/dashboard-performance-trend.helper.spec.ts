@@ -19,6 +19,7 @@ const power = (activityType: string): TrainingPowerSystemsActivityTypeViewModel 
   trends: structuredClone(TRAINING_PREVIEW_POWER), cards: [], diagnostics: [], status: 'ready', statusText: 'Ready',
   reasonText: 'Recorded power evidence', evidenceText: 'Three usable workouts', interpretation: null,
 });
+
 const durability = (): TrainingDurabilityScopeViewModel => ({ scope: 'cycling', label: 'Cycling', conclusionText: '',
   evidenceQualityText: 'Limited evidence', nextStepText: null, evidenceText: '', coverageText: '', exclusionText: null,
   trendText: '', supportingEventsText: null, contexts: [{ contextKey: TRAINING_PREVIEW_DURABILITY.contextKey,
@@ -40,8 +41,10 @@ describe('dashboard performance integration', () => {
       scopes[0].contexts.push(empty);
       vi.spyOn(powerModels, 'buildTrainingPowerSystemsActivityTypeViewModels').mockReturnValue(entries);
       vi.spyOn(durabilityModels, 'buildTrainingDurabilityScopeViewModels').mockReturnValue(scopes);
+
       const presetId = type === 'CriticalPowerHistory' ? 'curated-critical-power' : type === 'WPrimeHistory' ? 'curated-w-prime'
         : type === 'MaximumPowerHistory' ? 'curated-maximum-power' : 'curated-durability';
+
       const tile = buildDashboardManagerPresetTile({ presetId, order: 0, size: { columns: 1, rows: 1 } });
       const selectedKey = type === 'DurabilityTrend' ? empty.contextKey : 'Mountain Biking';
       tile['displaySettings'] = { performanceContext: selectedKey };
@@ -119,6 +122,7 @@ describe('dashboard performance integration', () => {
 
   it('normalizes bounded context settings only for their chart kinds', () => {
     expect(normalizeDashboardPerformanceContext(' Cycling ')).toBe('Cycling');
+
     for (const invalid of ['', '\nCycling', 'x'.repeat(513), null, 42]) expect(normalizeDashboardPerformanceContext(invalid)).toBeUndefined();
     expect(normalizeDashboardChartTileDisplaySettingsForChartType('DurabilityTrend', { performanceContext: 'pool|25|freestyle', derivedChartRange: 'all' }))
       .toEqual({ performanceContext: 'pool|25|freestyle' });
@@ -129,6 +133,7 @@ describe('dashboard performance integration', () => {
     const ids = ['curated-critical-power', 'curated-w-prime', 'curated-maximum-power', 'curated-durability'];
     const tiles = ids.map(presetId => buildDashboardManagerPresetTile({ presetId: presetId as never, order: 0, size: { columns: 1, rows: 1 } }));
     expect(tiles.map(dashboardPreviewMetricKinds)).toEqual([['training_power_systems'], ['training_power_systems'], ['training_power_systems'], ['training_durability']]);
+
     for (const tile of tiles) {
       const preview = buildDashboardThumbnailPreview(tile, { tiles: [] });
       expect(preview.source).toBe('example');

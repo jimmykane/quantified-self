@@ -76,6 +76,7 @@ describe('EventCardChartActionsComponent', () => {
     fixture.debugElement.query(By.css('button[aria-label="Chart options"]')).injector.get(MatMenuTrigger).openMenu();
     fixture.detectChanges();
     await fixture.whenStable();
+
     return TestBed.inject(OverlayContainer).getContainerElement();
   }
 
@@ -84,6 +85,7 @@ describe('EventCardChartActionsComponent', () => {
     overlay.querySelector<HTMLButtonElement>(`button[aria-label^="${name}:"]`)!.click();
     fixture.detectChanges();
     await fixture.whenStable();
+
     return overlay;
   }
 
@@ -162,15 +164,18 @@ describe('EventCardChartActionsComponent', () => {
     const overlay = await openSettingsSubmenu('Line continuity');
     const input = overlay.querySelector('input[type="number"]') as HTMLInputElement;
     hapticsServiceMock.selection.mockClear();
+
     const type = (value: string) => {
       input.value = value; input.dispatchEvent(new Event('input', { bubbles: true })); fixture.detectChanges();
     };
+
     for (const value of ['', '0', '-1', '1.5', '86401']) {
       type(value); input.dispatchEvent(new Event('change', { bubbles: true }));
       expect(overlay.querySelector('[role="alert"]')).toBeTruthy();
       expect(input.getAttribute('aria-describedby')).toContain(component.gapLimitErrorID);
       expect(emit).not.toHaveBeenCalled();
     }
+
     type('20');
     expect(overlay.querySelector('[role="alert"]')).toBeNull();
     expect(emit).not.toHaveBeenCalled();
@@ -398,8 +403,10 @@ describe('EventCardChartActionsComponent', () => {
     const emit = vi.spyOn(component.xAxisTypeChange, 'emit');
     const overlay = await openSettingsSubmenu('X axis');
     const axisList = overlay.querySelector('[role="menu"][aria-label="X axis"]')!;
+
     const option = (label: string) => Array.from(axisList.querySelectorAll('button'))
       .find(button => button.querySelector('span')?.textContent?.trim() === label)!;
+
     hapticsServiceMock.selection.mockClear();
 
     expect(option('Duration').disabled).toBe(false);
@@ -616,9 +623,11 @@ describe('EventCardChartActionsComponent', () => {
     fixture.componentRef.setInput('recommendedSeriesMenuLabel', 'Recommended for Trail Running');
     fixture.componentRef.setInput('resetToSportDefaultsLabel', 'Reset to Trail Running defaults');
     fixture.componentRef.setInput('showResetToSportDefaults', true);
+
     const items = ['Pace', 'Power', 'Altitude', 'Heart Rate'].map(label => ({
       dataType: label, label, color: 'currentColor', visible: true,
     }));
+
     fixture.componentRef.setInput('recommendedSeriesMenuItems', items);
     fixture.componentRef.setInput('seriesMenuItems', items);
     const toggle = vi.spyOn(component.seriesVisibilityToggle, 'emit');

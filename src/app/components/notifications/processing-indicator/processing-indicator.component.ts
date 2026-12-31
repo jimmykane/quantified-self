@@ -24,18 +24,23 @@ export class ProcessingIndicatorComponent {
         if (!this.hasActiveJobs()) {
             return 'determinate';
         }
+
         return this.overallProgress() === 0 ? 'indeterminate' : 'determinate';
     });
 
     readonly statusSummary = computed(() => {
         const total = this.totalJobsCount();
+
         if (total === 0) {
             return 'No active tasks';
         }
+
         const finished = this.finishedJobsCount();
+
         if (this.hasActiveJobs()) {
             return `Done ${finished}/${total}`;
         }
+
         return `All ${total} done`;
     });
 
@@ -63,7 +68,9 @@ export class ProcessingIndicatorComponent {
         if (jobs.length === 0) {
             return 0;
         }
+
         const finished = jobs.filter((job) => this.isFinishedJob(job.status)).length;
+
         return Math.round((finished / jobs.length) * 100);
     }
 

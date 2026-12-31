@@ -112,8 +112,10 @@ describe('admin user KPI helper', () => {
     ])('displays a truthful MCP user share for %s of %s users', (mcpUsers, total, expected) => {
         const stats = buildStats({ total });
         stats.connections = { ...stats.connections!, mcpUsers };
+
         const card = buildAdminUserKpiCards('full', stats, null, null)
             .find(item => item.id === 'mcp-connected-users');
+
         expect(card).toMatchObject({ value: mcpUsers, subtitle: `Active authorization · ${expected} of users` });
     });
 
@@ -175,6 +177,7 @@ describe('admin user KPI helper', () => {
                 cacheStatus: 'unavailable',
             },
         });
+
         const cards = buildAdminUserKpiCards('full', stats, null, null);
 
         expect(cards.find(card => card.id === 'marketing-consent')?.subtitle).toBe('Consent only · 100% of users');
@@ -210,6 +213,7 @@ describe('admin user KPI helper', () => {
             null,
             { ...subscriptionTrend, totals: { ...subscriptionTrend.totals, net: -1.5 } },
         );
+
         expect(fractionalNetCards.find(card => card.id === 'subscription-net-12m')).toMatchObject({
             value: null,
             severity: undefined,

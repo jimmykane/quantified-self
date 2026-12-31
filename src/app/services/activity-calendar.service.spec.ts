@@ -36,11 +36,13 @@ describe('ActivityCalendarService', () => {
     watchEventDocumentsBy.mockReturnValue(documents);
     const service = TestBed.inject(ActivityCalendarService);
     const seen: string[][][] = [];
+
     const subscription = service[reader]({ uid: 'owner' } as User, { startMs: 1, endExclusiveMs: 100 })
       .subscribe(result => {
         const events = Array.isArray(result) ? result : result.events;
         seen.push(events.map(event => (event as AppEventInterface).tags));
       });
+
     const event = eventAt('tagged', new Date(2));
     documents.next([
       { ...event, tags: [' Race ', 'race', 12, 'Autumn   build'], benchmarkReviewTags: ['Old'] },
@@ -101,6 +103,7 @@ describe('ActivityCalendarService', () => {
   });
   it('bounds the first weekly acknowledgement without expiring a healthy idle listener', async () => {
     vi.useFakeTimers();
+
     try {
       const pending = new Subject<ReturnType<typeof eventAt>[]>();
       watchEventDocumentsBy.mockReturnValue(pending);
@@ -146,9 +149,12 @@ describe('ActivityCalendarService', () => {
   it('provides the complete persisted fingerprint and an empty leg list to Training load readers', async () => {
     const source = { ...eventAt('walk', new Date(2026, 7, 2)), endDate: new Date(2026, 7, 2, 1),
       stats: { Duration: 3600, 'Training Stress Score': 9, Energy: 210, 'Heart Rate Average': 82 } };
+
     watchEventDocumentsBy.mockReturnValue(of([source]));
+
     const [event] = await firstValueFrom(TestBed.inject(ActivityCalendarService).watchEvents(
       { uid: 'user-1' } as User, { startMs: 1, endExclusiveMs: Date.now() }));
+
     expect(event.getActivities()).toEqual([]);
     expect(serializeTrainingLoadSource(event.toJSON?.() ?? event)).toBe(serializeTrainingLoadSource(source));
   });
@@ -195,14 +201,18 @@ describe('ActivityCalendarService', () => {
       .mockReturnValueOnce(secondLiveQuery);
     const service = TestBed.inject(ActivityCalendarService);
     const user = { uid: 'user-1' } as User;
+
     const window = {
       startMs: new Date(2026, 0, 1).getTime(),
       endExclusiveMs: new Date(2027, 0, 1).getTime(),
     };
+
     const firstEvents: string[] = [];
+
     const firstSubscription = service.watchEvents(user, window).subscribe(events => {
       firstEvents.push(...events.map(event => event.getID()));
     });
+
     firstLiveQuery.next([eventAt('cached-event', new Date(2026, 7, 2))]);
     firstSubscription.unsubscribe();
 

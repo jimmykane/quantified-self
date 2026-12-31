@@ -47,8 +47,10 @@ export function buildBenchmarkReviewerSummary(
   const normalizedTags = normalizeBenchmarkReviewTags(tags);
   const pairLabel = formatBenchmarkPair(result);
   const grade = resolveBenchmarkOverallGrade(result);
+
   const overallLabel = result.requiresRegeneration ? 'Regeneration required'
     : grade === 'unavailable' ? 'No comparable grade' : `${formatGradeLabel(grade)} agreement`;
+
   const gnss = result.metrics?.gnss;
   const streamMetrics = result.metrics?.streamMetrics || {};
   const heartRate = resolveBenchmarkStreamMetrics(streamMetrics, DataHeartRate.type, ['HeartRate', 'Heart Rate', 'Average Heart Rate']);
@@ -121,8 +123,10 @@ export function buildBenchmarkReviewerSummary(
 
 export function isBenchmarkAltitudeStream(stream: string): boolean {
   if (normalizeMetricKey(stream) === 'averagealtitude') return true;
+
   try {
     const dataClass = DynamicDataLoader.getDataClassFromDataType(stream);
+
     return dataClass === DataAltitude || dataClass.prototype instanceof DataAltitude;
   } catch {
     return false;
@@ -133,12 +137,14 @@ export function isBenchmarkAltitudeStream(stream: string): boolean {
 export function formatBenchmarkAltitudeError(value: unknown, settings?: UserUnitSettingsInterface, signed = false): string {
   if (typeof value !== 'number' || !Number.isFinite(value)) return '-';
   const data = new DataAltitude(value, normalizeUserUnitSettings(settings).elevationUnits);
+
   return formatNumber(data.getDisplayNumericValue(), data.getDisplayUnit(), 1, signed);
 }
 
 function formatBenchmarkPair(result: BenchmarkResult): string {
   const reference = normalizeLabel(result.referenceName) || normalizeLabel(result.referenceId) || 'Reference';
   const test = normalizeLabel(result.testName) || normalizeLabel(result.testId) || 'Test';
+
   return `${reference} -> ${test}`;
 }
 
@@ -148,11 +154,13 @@ export function resolveBenchmarkStreamMetrics(
   aliases: string[],
 ): BenchmarkStreamMetrics | undefined {
   const direct = streamMetrics[primaryType] || aliases.map(alias => streamMetrics[alias]).find(Boolean);
+
   if (direct) {
     return direct;
   }
 
   const normalizedTargets = new Set([primaryType, ...aliases].map(normalizeMetricKey));
+
   return Object.entries(streamMetrics).find(([key]) => normalizedTargets.has(normalizeMetricKey(key)))?.[1];
 }
 
@@ -164,9 +172,11 @@ export function resolveBenchmarkStreamMeanDeviation(metrics: BenchmarkStreamMetr
   if (!metrics) {
     return undefined;
   }
+
   if (typeof metrics.meanDeviation === 'number' && Number.isFinite(metrics.meanDeviation)) {
     return metrics.meanDeviation;
   }
+
   if (
     typeof metrics.sourceA_mean === 'number'
     && Number.isFinite(metrics.sourceA_mean)
@@ -175,6 +185,7 @@ export function resolveBenchmarkStreamMeanDeviation(metrics: BenchmarkStreamMetr
   ) {
     return metrics.sourceB_mean - metrics.sourceA_mean;
   }
+
   return undefined;
 }
 
@@ -189,6 +200,7 @@ function formatNumber(value: unknown, unit: string, decimals: number, signed = f
 
   const roundedValue = Number(value.toFixed(decimals));
   const prefix = signed && roundedValue > 0 ? '+' : '';
+
   return `${prefix}${roundedValue} ${unit}`;
 }
 
@@ -203,32 +215,46 @@ function formatCorrelation(value: unknown): string {
 export function resolveBenchmarkOverallGrade(result: BenchmarkResult, statGrade?: BenchmarkGrade | null): BenchmarkGrade {
   if (result.requiresRegeneration) return 'unavailable';
   const scoreMap = { excellent: 3, good: 2, fair: 1, poor: 0 };
+
   const grades = [
     resolveBenchmarkGnssGrade(result.metrics?.gnss?.cep50),
     ...Object.values(result.metrics?.streamMetrics || {}).map(metrics => resolveBenchmarkCorrelationGrade(metrics.pearsonCorrelation)),
     statGrade,
   ].filter((grade): grade is Exclude<BenchmarkGrade, 'unavailable'> => !!grade && grade !== 'unavailable');
+
   if (!grades.length) return 'unavailable';
   const average = grades.reduce((total, grade) => total + scoreMap[grade], 0) / grades.length;
+
   if (average >= 2.5) return 'excellent';
+
   if (average >= 1.5) return 'good';
+
   if (average >= 0.5) return 'fair';
+
   return 'poor';
 }
 
 export function resolveBenchmarkGnssGrade(cep50: unknown): BenchmarkGrade {
   if (typeof cep50 !== 'number' || !Number.isFinite(cep50)) return 'unavailable';
+
   if (cep50 <= 2) return 'excellent';
+
   if (cep50 <= 5) return 'good';
+
   if (cep50 <= 10) return 'fair';
+
   return 'poor';
 }
 
 export function resolveBenchmarkCorrelationGrade(correlation: unknown): BenchmarkGrade {
   if (typeof correlation !== 'number' || !Number.isFinite(correlation)) return 'unavailable';
+
   if (correlation >= 0.98) return 'excellent';
+
   if (correlation >= 0.95) return 'good';
+
   if (correlation >= 0.90) return 'fair';
+
   return 'poor';
 }
 

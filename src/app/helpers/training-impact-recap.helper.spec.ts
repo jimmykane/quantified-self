@@ -11,6 +11,7 @@ describe('training-impact-recap.helper', () => {
       { dayMs: Date.UTC(2026, 8, 24), load: 42, activityCount: 2 },
       { dayMs: Date.UTC(2026, 8, 29), load: 21, activityCount: 1 },
     ]);
+
     const recap = buildTrainingImpactRecap(points, 7, nowMs);
 
     expect(recap).not.toBeNull();
@@ -30,6 +31,7 @@ describe('training-impact-recap.helper', () => {
       { dayMs: Date.UTC(2026, 8, 27), load: 0, activityCount: 1 },
       { dayMs: Date.UTC(2026, 8, 29), load: 42, activityCount: 1 },
     ]);
+
     const recap = buildTrainingImpactRecap(points, 7, nowMs);
 
     expect(recap?.startingCtl).toBe(0);
@@ -42,6 +44,7 @@ describe('training-impact-recap.helper', () => {
     const points = buildDashboardFormPointsFromDailyLoads([
       { dayMs: Date.UTC(2026, 7, 1), load: 420, activityCount: 1 },
     ]);
+
     const recap = buildTrainingImpactRecap(points, 7, nowMs);
 
     expect(recap?.totalTrainingStressScore).toBe(0);
@@ -60,6 +63,7 @@ describe('training-impact-recap.helper', () => {
       { dayMs: Date.UTC(2026, 8, 16), load: 126, activityCount: 3 },
       { dayMs: Date.UTC(2026, 8, 23), load: 168, activityCount: 4 },
     ]);
+
     const recap = buildTrainingImpactRecap(points, 28, nowMs);
 
     expect(recap?.startDayMs).toBe(Date.UTC(2026, 8, 2));
@@ -78,6 +82,7 @@ describe('training-impact-recap.helper', () => {
     const todayOnly = buildDashboardFormPointsFromDailyLoads([
       { dayMs: Date.UTC(2026, 8, 30), load: 42, activityCount: 1 },
     ]);
+
     const recap = buildTrainingImpactRecap(todayOnly, 7, nowMs);
 
     expect(recap).toMatchObject({
@@ -95,6 +100,7 @@ describe('training-impact-recap.helper', () => {
     const points = buildDashboardFormPointsFromDailyLoads([
       { dayMs: Date.UTC(2026, 7, 1), load: 1e-9, activityCount: 1 },
     ]);
+
     const recap = buildTrainingImpactRecap(points, 7, nowMs);
 
     expect(recap?.outcome).toBe('held');

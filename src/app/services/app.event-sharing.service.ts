@@ -6,6 +6,7 @@ import { AppFunctionsService } from './app.functions.service';
 import { AppWindowService } from './app.window.service';
 
 export type EventShareKind = 'event' | 'comparison';
+
 export type EventPrivacy = 'public' | 'private';
 
 export interface SetEventSharingRequest {
@@ -42,6 +43,7 @@ export class AppEventSharingService {
   async setEventSharing(user: User, eventID: string, enabled: boolean): Promise<SetEventSharingResponse> {
     const userID = `${user?.uid || ''}`.trim();
     const normalizedEventID = `${eventID || ''}`.trim();
+
     if (!userID || !normalizedEventID) {
       throw new Error('User and event are required to update sharing.');
     }

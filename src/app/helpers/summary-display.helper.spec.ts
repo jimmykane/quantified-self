@@ -24,12 +24,14 @@ describe('recorded swim distance display', () => {
       const settings = normalizeUserUnitSettings({ swimPaceUnits });
       expect(resolveUnitAwareDisplayStat(createSwimDistanceDisplayStat(91.44, settings), settings)?.unit).toBe('m');
     }
+
     const settings = normalizeUserUnitSettings({ swimPaceUnits: [SwimPaceUnits.MinutesPer100Yard, SwimPaceUnits.MinutesPer100Meter] });
     expect(resolveUnitAwareDisplayStat(createSwimDistanceDisplayStat(91.44, settings), settings)?.text).toBe('100 yd');
   });
 
   it('keeps general distance units for running and mixed-sport summaries', () => {
     const settings = normalizeUserUnitSettings({ distanceUnits: DistanceUnits.Miles, swimPaceUnits: [SwimPaceUnits.MinutesPer100Yard] });
+
     for (const sports of [[ActivityTypes.Running], [ActivityTypes.Swimming, ActivityTypes.Running]]) {
       expect(resolvePrimaryUnitAwareDisplayStat(new DataDistance(1609.344), settings, DataDistance.type, sports))
         .toMatchObject({ value: '1.00', unit: 'mi' });

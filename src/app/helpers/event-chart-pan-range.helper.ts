@@ -9,6 +9,7 @@ export function resolveEventChartPanRange(
 ): EventChartRange | null {
   const domainSpan = domain.end - domain.start;
   const rangeSpan = initialRange.end - initialRange.start;
+
   if (
     ![domain.start, domain.end, initialRange.start, initialRange.end, axisPixelSpan, deltaX]
       .every(Number.isFinite)
@@ -19,5 +20,6 @@ export function resolveEventChartPanRange(
 
   const requestedStart = initialRange.start - (deltaX / axisPixelSpan) * rangeSpan;
   const start = Math.max(domain.start, Math.min(domain.end - rangeSpan, requestedStart));
+
   return { start, end: start + rangeSpan };
 }

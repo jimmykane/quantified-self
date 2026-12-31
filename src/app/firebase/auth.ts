@@ -34,6 +34,7 @@ export {
   signInWithRedirect,
   signOut
 } from 'firebase/auth';
+
 export type {
   AuthCredential,
   AuthProvider,
@@ -57,6 +58,7 @@ export function provideAuth(factory: () => FirebaseAuth): EnvironmentProviders {
       useFactory: (_firebaseApp: unknown) => {
         const auth = factory();
         rememberAuthZone(auth, inject(NgZone, { optional: true }));
+
         return auth;
       },
       deps: [FirebaseApp]
@@ -79,6 +81,7 @@ function resolveNgZoneForAuth(auth: FirebaseAuth): NgZone | null {
 function runInAngularZone(zone: NgZone | null, callback: () => void): void {
   if (!zone) {
     callback();
+
     return;
   }
 
@@ -95,6 +98,7 @@ export function authState(auth: FirebaseAuth): Observable<FirebaseUser | null> {
       (value) => runInAngularZone(zone, () => subscriber.next(value)),
       (error) => runInAngularZone(zone, () => subscriber.error(error))
     );
+
     return unsubscribe;
   });
 }
@@ -108,6 +112,7 @@ export function user(auth: FirebaseAuth): Observable<FirebaseUser | null> {
       (value) => runInAngularZone(zone, () => subscriber.next(value)),
       (error) => runInAngularZone(zone, () => subscriber.error(error))
     );
+
     return unsubscribe;
   });
 }

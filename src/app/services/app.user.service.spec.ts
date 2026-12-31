@@ -25,6 +25,7 @@ import { FirebaseError } from 'firebase/app';
 vi.mock('../helpers/user-settings.loader', () => ({ loadUserSettingsUtilities: vi.fn() }));
 
 const verificationSDK = vi.hoisted(() => ({ getFirestore: vi.fn(), doc: vi.fn(), getDoc: vi.fn() }));
+
 vi.mock('firebase/firestore/lite', () => verificationSDK);
 
 vi.mock('app/firebase/auth', async (importOriginal) => {
@@ -59,6 +60,7 @@ describe('AppUserService', () => {
     let mockFunctionsService: any;
     let mockAppCheck: any;
     let mockVerification: any;
+
     let diagnostics: { authRevision: number; beginOperation: ReturnType<typeof vi.fn>; setAuthState: ReturnType<typeof vi.fn>;
         reportOperationBlocked: ReturnType<typeof vi.fn>; reportOperationSucceeded: ReturnType<typeof vi.fn> };
 
@@ -141,6 +143,7 @@ describe('AppUserService', () => {
 
         it('allows verification to finish after ten seconds before starting the profile-read deadline', async () => {
             vi.useFakeTimers();
+
             try {
                 let verify!: (token: string) => void;
                 mockAppCheck.getToken.mockReturnValue(new Promise(resolve => { verify = resolve; }));
@@ -163,6 +166,7 @@ describe('AppUserService', () => {
 
         it('reports a stalled Auth token independently of successful browser verification', async () => {
             vi.useFakeTimers();
+
             try {
                 mockAuth.currentUser.getIdToken.mockReturnValue(new Promise(() => {}));
                 const report = vi.spyOn(TestBed.inject(LoggerService), 'captureMessage').mockImplementation(() => {});
@@ -179,6 +183,7 @@ describe('AppUserService', () => {
 
         it('recovers a stalled listener with one independent read and retains live profile updates', async () => {
             vi.useFakeTimers();
+
             try {
                 const settings = new Subject<Record<string, unknown>>();
                 vi.mocked(docData).mockReturnValueOnce(of(complete)).mockReturnValueOnce(of({}))
@@ -209,6 +214,7 @@ describe('AppUserService', () => {
 
         it('discards an older independent result when the listener recovers first', async () => {
             vi.useFakeTimers();
+
             try {
                 const settings = new Subject<Record<string, unknown>>();
                 vi.mocked(docData).mockReturnValueOnce(of(complete)).mockReturnValueOnce(of({}))
@@ -230,6 +236,7 @@ describe('AppUserService', () => {
 
         it('re-verifies a newer missing snapshot instead of reusing an older pending fallback', async () => {
             vi.useFakeTimers();
+
             try {
                 TestBed.overrideProvider(UserProfileVerificationService, { useClass: UserProfileVerificationService });
                 verificationSDK.getFirestore.mockReturnValue({});
@@ -246,6 +253,7 @@ describe('AppUserService', () => {
                 await vi.advanceTimersByTimeAsync(0);
                 expect(verificationSDK.getDoc).toHaveBeenCalledTimes(8);
                 expect(service.user()?.onboardingCompleted).toBe(true);
+
                 for (const resolve of oldReads) resolve({ data: () => undefined });
                 await vi.advanceTimersByTimeAsync(0);
                 expect(service.profileReadState()).toEqual({ status: 'ready', uid: 'u1', profileExists: true });
@@ -256,6 +264,7 @@ describe('AppUserService', () => {
 
         it.each(['switch', 'sign out', 'destroy'])('ignores a pending fallback after account %s', async change => {
             vi.useFakeTimers();
+
             try {
                 const authChanges = new BehaviorSubject<any>(mockAuth.currentUser);
                 const tokenChanges = new BehaviorSubject<any>(mockAuth.currentUser);
@@ -266,12 +275,14 @@ describe('AppUserService', () => {
                 mockVerification.verifyIfIncomplete.mockReturnValue(new Promise(resolve => { restore = resolve; }));
                 service = TestBed.inject(AppUserService);
                 await vi.advanceTimersByTimeAsync(10_000);
+
                 if (change === 'destroy') service.ngOnDestroy();
                 else {
                     mockAuth.currentUser = change === 'switch' ? { ...mockAuth.currentUser, uid: 'u2' } : null;
                     authChanges.next(mockAuth.currentUser);
                     tokenChanges.next(mockAuth.currentUser);
                 }
+
                 await vi.advanceTimersByTimeAsync(0);
                 restore({ ...complete, email: 'stale@example.test' });
                 await vi.advanceTimersByTimeAsync(0);
@@ -283,6 +294,7 @@ describe('AppUserService', () => {
 
         it('cancels the fallback deadline on destruction before adding any independent reads', async () => {
             vi.useFakeTimers();
+
             try {
                 vi.mocked(docData).mockReturnValue(new Subject());
                 const report = vi.spyOn(TestBed.inject(LoggerService), 'captureMessage').mockImplementation(() => {});
@@ -297,6 +309,7 @@ describe('AppUserService', () => {
 
         it('stops automatic retries when both readers stall and keeps the session available for Retry', async () => {
             vi.useFakeTimers();
+
             try {
                 vi.mocked(docData).mockReturnValue(new Subject());
                 mockVerification.verifyIfIncomplete.mockReturnValue(new Promise(() => {}));
@@ -314,6 +327,7 @@ describe('AppUserService', () => {
 
         it('does not use the fallback to bypass an explicit listener permission error', async () => {
             vi.useFakeTimers();
+
             try {
                 vi.mocked(docData).mockReturnValue(throwError(() => ({ code: 'permission-denied' })));
                 service = TestBed.inject(AppUserService);
@@ -327,6 +341,7 @@ describe('AppUserService', () => {
 
         it('accepts a server-confirmed missing profile once without repeating independent reads', async () => {
             vi.useFakeTimers();
+
             try {
                 TestBed.overrideProvider(UserProfileVerificationService, { useClass: UserProfileVerificationService });
                 verificationSDK.getFirestore.mockReturnValue({});
@@ -345,6 +360,7 @@ describe('AppUserService', () => {
 
         it('identifies a stalled settings merge without reading the same documents again', async () => {
             vi.useFakeTimers();
+
             try {
                 vi.mocked(docData).mockReturnValue(of(complete));
                 vi.mocked(loadUserSettingsUtilities).mockReturnValue(new Promise(() => {}));
@@ -373,6 +389,7 @@ describe('AppUserService', () => {
     it.each([['basic', 'free'], ['pro', 'pro']])(
         'preserves complimentary Pro until expiry and then resolves a %s claim to %s', async (claim, expiredRole) => {
             vi.useFakeTimers();
+
             try {
                 const expiry = Date.now() + 1_000;
                 mockAuth.currentUser.getIdTokenResult.mockResolvedValue({ claims: { stripeRole: claim } });
@@ -409,6 +426,7 @@ describe('AppUserService', () => {
         mockAuth.currentUser = change === 'switch' ? { ...mockAuth.currentUser, uid: 'u2' } : null;
         authChanges.next(mockAuth.currentUser);
         tokenChanges.next(mockAuth.currentUser);
+
         if (change === 'switch') await vi.waitFor(() => expect(service.user()?.uid).toBe('u2'));
         complete(AppUserUtilities);
         await new Promise(resolve => setTimeout(resolve, 0));
@@ -470,6 +488,7 @@ describe('AppUserService', () => {
     it.each([false, true])('preserves the profile outcome when starting diagnostics fails (blocked: %s)', async blocked => {
         diagnostics.beginOperation.mockImplementation(() => { throw new Error('telemetry failed'); });
         const failure = { code: 'appCheck/recaptcha-error' };
+
         if (blocked) mockAppCheck.getToken.mockRejectedValue(failure);
         service = TestBed.inject(AppUserService);
         await firstValueFrom(service.user$);
@@ -517,6 +536,7 @@ describe('AppUserService', () => {
             acceptedDataPolicy: true, acceptedTos: true, onboardingCompleted: true }));
         service = TestBed.inject(AppUserService);
         const subscription = service.user$.subscribe();
+
         try {
             await vi.waitFor(() => expect(service.profileReadState().status).toBe('error'));
             diagnostics.reportOperationSucceeded.mockImplementation(() => { throw new Error('telemetry failed'); });
@@ -595,10 +615,12 @@ describe('AppUserService', () => {
         const permissionDeniedError = Object.assign(new Error('Missing or insufficient permissions.'), {
             code: 'permission-denied'
         });
+
         let docDataCallCount = 0;
 
         (docData as any).mockImplementation(() => {
             docDataCallCount += 1;
+
             if (docDataCallCount === 1 || docDataCallCount === 5) {
                 return throwError(() => permissionDeniedError);
             }
@@ -606,6 +628,7 @@ describe('AppUserService', () => {
             if (docDataCallCount === 9) {
                 return of({ uid: 'u1', email: 'authoritative@example.com' });
             }
+
             if (docDataCallCount === 10) {
                 return of({
                     acceptedPrivacyPolicy: true,
@@ -618,13 +641,16 @@ describe('AppUserService', () => {
         });
 
         vi.useFakeTimers();
+
         try {
             service = TestBed.inject(AppUserService);
             const emittedUsers: AppUserInterface[] = [];
+
             const recoveredUserPromise = firstValueFrom(service.user$.pipe(
                 filter((profileUser): profileUser is AppUserInterface => !!profileUser),
                 take(1)
             ));
+
             const subscription = service.user$.pipe(
                 filter((profileUser): profileUser is AppUserInterface => !!profileUser)
             ).subscribe((profileUser) => emittedUsers.push(profileUser));
@@ -656,15 +682,19 @@ describe('AppUserService', () => {
         const permissionDeniedError = Object.assign(new Error('Missing or insufficient permissions.'), {
             code: 'permission-denied'
         });
+
         const authStateSubject = new Subject<any>();
         (authState as any).mockReturnValue(authStateSubject);
 
         vi.useFakeTimers();
+
         try {
             service = TestBed.inject(AppUserService);
+
             const profileReadSpy = vi.spyOn(service, 'getUserByID').mockReturnValue(
                 throwError(() => permissionDeniedError)
             );
+
             const emittedUsers: Array<AppUserInterface | null> = [];
             const subscription = service.user$.subscribe((profileUser) => emittedUsers.push(profileUser));
             const rolePromise = service.getSubscriptionRole();
@@ -698,11 +728,13 @@ describe('AppUserService', () => {
         const unavailableError = Object.assign(new Error('Service unavailable'), {
             code: 'unavailable'
         });
+
         let profileSubscriptionCount = 0;
         const authStateSubject = new Subject<any>();
         (authState as any).mockReturnValue(authStateSubject);
 
         vi.useFakeTimers();
+
         try {
             service = TestBed.inject(AppUserService);
             vi.spyOn(service, 'getUserByID').mockImplementation(() => new Observable<AppUserInterface | null>((subscriber) => {
@@ -715,16 +747,19 @@ describe('AppUserService', () => {
                 }
 
                 const timeoutID = setTimeout(() => subscriber.error(unavailableError), 1);
+
                 return () => clearTimeout(timeoutID);
             }));
 
             const recoveryAttempts: number[] = [];
             const emittedEmails: string[] = [];
+
             const stateSubscription = service.profileReadState$.subscribe((state) => {
                 if (state.status === 'recovering') {
                     recoveryAttempts.push(state.attempt);
                 }
             });
+
             const userSubscription = service.user$.pipe(
                 filter((profileUser): profileUser is AppUserInterface => !!profileUser)
             ).subscribe((profileUser) => emittedEmails.push(profileUser.email || ''));
@@ -748,9 +783,11 @@ describe('AppUserService', () => {
 
     it('should keep the profile recovery gate closed until a transient claim read recovers', async () => {
         const authStateSubject = new Subject<any>();
+
         const claimReadError = Object.assign(new Error('Network unavailable'), {
             code: 'auth/network-request-failed'
         });
+
         (authState as any).mockReturnValue(authStateSubject);
         mockAuth.currentUser.getIdTokenResult
             .mockResolvedValueOnce({ claims: {} })
@@ -758,10 +795,12 @@ describe('AppUserService', () => {
             .mockResolvedValue({ claims: {} });
 
         vi.useFakeTimers();
+
         try {
             service = TestBed.inject(AppUserService);
             const emittedUsers: AppUserInterface[] = [];
             const emittedErrors: unknown[] = [];
+
             const subscription = service.user$.pipe(
                 filter((profileUser): profileUser is AppUserInterface => !!profileUser)
             ).subscribe({
@@ -804,6 +843,7 @@ describe('AppUserService', () => {
             .mockReturnValueOnce(new Promise(resolve => { resolveOldClaims = resolve; }))
             .mockResolvedValue({ claims: { stripeRole: 'basic' } });
         let subscription: ReturnType<typeof service.user$.subscribe> | undefined;
+
         try {
             service = TestBed.inject(AppUserService);
             const users: Array<AppUserInterface | null> = [];
@@ -837,6 +877,7 @@ describe('AppUserService', () => {
             .mockResolvedValueOnce({ claims: {} })
             .mockImplementation(() => new Promise(() => {}));
         let subscription: ReturnType<typeof service.user$.subscribe> | undefined;
+
         try {
             service = TestBed.inject(AppUserService);
             const errors = vi.spyOn(TestBed.inject(LoggerService), 'error').mockImplementation(() => {});
@@ -874,6 +915,7 @@ describe('AppUserService', () => {
         service = TestBed.inject(AppUserService);
         const emittedUsers: Array<AppUserInterface | null> = [];
         const emittedErrors: unknown[] = [];
+
         const subscription = service.user$.subscribe({
             next: (profileUser) => emittedUsers.push(profileUser),
             error: (error) => emittedErrors.push(error),
@@ -899,6 +941,7 @@ describe('AppUserService', () => {
         const permissionDeniedError = Object.assign(new Error('Missing or insufficient permissions.'), {
             code: 'permission-denied'
         });
+
         const authStateSubject = new Subject<any>();
         const tokenUserSubject = new Subject<any>();
         let recoveredProfileSubscriber: any;
@@ -909,14 +952,17 @@ describe('AppUserService', () => {
             if (forceRefresh) {
                 tokenUserSubject.next(mockAuth.currentUser);
             }
+
             return 'test-token';
         });
 
         vi.useFakeTimers();
+
         try {
             service = TestBed.inject(AppUserService);
             vi.spyOn(service, 'getUserByID').mockImplementation(() => new Observable<AppUserInterface | null>((subscriber) => {
                 profileSubscriptionCount += 1;
+
                 if (profileSubscriptionCount === 1) {
                     subscriber.next({
                         uid: 'u1',
@@ -924,13 +970,16 @@ describe('AppUserService', () => {
                         acceptedPrivacyPolicy: true,
                     });
                     const timeoutID = setTimeout(() => subscriber.error(permissionDeniedError), 1);
+
                     return () => clearTimeout(timeoutID);
                 }
 
                 recoveredProfileSubscriber = subscriber;
+
                 return undefined;
             }));
             const emittedEmails: string[] = [];
+
             const subscription = service.user$.pipe(
                 filter((profileUser): profileUser is AppUserInterface => !!profileUser)
             ).subscribe((profileUser) => emittedEmails.push(profileUser.email || ''));
@@ -1013,16 +1062,20 @@ describe('AppUserService', () => {
         const unavailableError = Object.assign(new Error('Service unavailable'), {
             code: 'unavailable'
         });
+
         let docDataCallCount = 0;
 
         (docData as any).mockImplementation(() => {
             docDataCallCount += 1;
+
             if (docDataCallCount === 1 || docDataCallCount === 5) {
                 return of({ uid: 'u1', email: 'transient-recovered@example.com' });
             }
+
             if (docDataCallCount === 2) {
                 return throwError(() => unavailableError);
             }
+
             if (docDataCallCount === 6) {
                 return of({
                     acceptedPrivacyPolicy: true,
@@ -1030,12 +1083,15 @@ describe('AppUserService', () => {
                     acceptedTos: true,
                 });
             }
+
             return of({});
         });
 
         vi.useFakeTimers();
+
         try {
             service = TestBed.inject(AppUserService);
+
             const mergedUserPromise = firstValueFrom(service.user$.pipe(
                 filter((profileUser): profileUser is AppUserInterface => !!profileUser),
                 take(1)
@@ -1059,6 +1115,7 @@ describe('AppUserService', () => {
         const permissionDeniedError = Object.assign(new Error('Missing or insufficient permissions.'), {
             code: 'permission-denied'
         });
+
         const logger = TestBed.inject(LoggerService);
         const loggerErrorSpy = vi.spyOn(logger, 'error');
         let docDataCallCount = 0;
@@ -1069,9 +1126,11 @@ describe('AppUserService', () => {
             if (docDataCallCount === 1 || docDataCallCount === 5) {
                 return of({ uid: 'u1', acceptedPrivacyPolicy: false });
             }
+
             if (docDataCallCount === 2) {
                 return throwError(() => permissionDeniedError);
             }
+
             if (docDataCallCount === 6) {
                 return of({
                     acceptedPrivacyPolicy: true,
@@ -1103,10 +1162,12 @@ describe('AppUserService', () => {
         const unavailableError = Object.assign(new Error('Service unavailable'), {
             code: 'unavailable'
         });
+
         let docDataCallCount = 0;
 
         (docData as any).mockImplementation(() => {
             docDataCallCount += 1;
+
             if ((docDataCallCount - 1) % 4 === 0) {
                 return throwError(() => unavailableError);
             }
@@ -1115,9 +1176,11 @@ describe('AppUserService', () => {
         });
 
         vi.useFakeTimers();
+
         try {
             service = TestBed.inject(AppUserService);
             const emittedUsers: AppUserInterface[] = [];
+
             const subscription = service.user$.pipe(
                 filter((profileUser): profileUser is AppUserInterface => !!profileUser)
             ).subscribe((profileUser) => emittedUsers.push(profileUser));
@@ -1146,6 +1209,7 @@ describe('AppUserService', () => {
             .mockReturnValueOnce(of(undefined));
 
         service = TestBed.inject(AppUserService);
+
         const mergedUser = await firstValueFrom(service.user$.pipe(
             filter((profileUser): profileUser is AppUserInterface => !!profileUser),
             take(1)
@@ -1189,6 +1253,7 @@ describe('AppUserService', () => {
 
     it('should never treat failed independent verification as a new account', async () => {
         vi.useFakeTimers();
+
         try {
             (docData as any).mockReturnValue(of(undefined));
             mockVerification.verifyIfIncomplete.mockRejectedValue(Object.assign(new Error('offline'), { code: 'unavailable' }));
@@ -1221,6 +1286,7 @@ describe('AppUserService', () => {
         it.each(['undefined', 'Failed to fetch', 'Load failed', 'NetworkError when attempting to fetch resource.'])(
             'recovers a Lite fetch rejection (%s) after the existing backoff without publishing missing account data', async message => {
             vi.useFakeTimers();
+
             try {
                 verificationSDK.getDoc.mockRejectedValueOnce(new FirebaseError('unknown', `Request failed with error: ${message}`));
                 service = TestBed.inject(AppUserService);
@@ -1247,6 +1313,7 @@ describe('AppUserService', () => {
         it.each(['undefined', 'Failed to fetch', 'Load failed', 'NetworkError when attempting to fetch resource.'])(
             'exhausts the existing four-retry budget for %s and leaves manual recovery available', async message => {
             vi.useFakeTimers();
+
             try {
                 verificationSDK.getDoc.mockRejectedValue(new FirebaseError('unknown', `Request failed with error: ${message}`));
                 service = TestBed.inject(AppUserService);
@@ -1268,6 +1335,7 @@ describe('AppUserService', () => {
 
         it('does not retry an unrelated unknown Lite failure', async () => {
             vi.useFakeTimers();
+
             try {
                 verificationSDK.getDoc.mockRejectedValue(new FirebaseError('unknown', 'Unexpected server response'));
                 service = TestBed.inject(AppUserService);
@@ -1294,6 +1362,7 @@ describe('AppUserService', () => {
 
     it('should retry App Check failures without starting Firestore reads or signing out', async () => {
         vi.useFakeTimers();
+
         try {
             mockAppCheck.getToken.mockRejectedValue(Object.assign(new Error('App Check rejected'), { code: 'appCheck/fetch-status-error' }));
             service = TestBed.inject(AppUserService);
@@ -1312,10 +1381,12 @@ describe('AppUserService', () => {
     it.each(['initial-throttle', 'throttled', 'recaptcha-error'])(
         'stops profile retries immediately for appCheck/%s and preserves the signed-in account', async code => {
             vi.useFakeTimers();
+
             try {
                 const failure = Object.assign(new Error('verification failed'), {
                     code: `appCheck/${code}`, customData: { httpStatus: 403, time: '23h:59m:59s' },
                 });
+
                 mockAppCheck.getToken.mockRejectedValue(failure);
                 const logger = TestBed.inject(LoggerService);
                 const logError = vi.spyOn(logger, 'error');
@@ -1341,6 +1412,7 @@ describe('AppUserService', () => {
 
     it.each([429, 503])('waits through a temporary SDK cooldown before retrying HTTP %s', async httpStatus => {
         vi.useFakeTimers();
+
         try {
             const failure = { code: 'appCheck/initial-throttle', customData: { httpStatus, time: '00m:02s' } };
             mockAppCheck.getToken.mockRejectedValueOnce(failure);
@@ -1359,6 +1431,7 @@ describe('AppUserService', () => {
 
     it('bounds repeated temporary SDK cooldowns with the existing retry budget', async () => {
         vi.useFakeTimers();
+
         try {
             const failure = { code: 'appCheck/throttled', customData: { httpStatus: 503, time: '00m:02s' } };
             mockAppCheck.getToken.mockRejectedValue(failure);
@@ -1433,6 +1506,7 @@ describe('AppUserService', () => {
 
     it.each(['before', 'after'])('should stop claim retries when the failure arrives %s a newer verification starts', async (failureTiming) => {
         vi.useFakeTimers();
+
         try {
             const profiles = new Subject<AppUserInterface | null>();
             let rejectClaims!: (error: Error) => void;
@@ -1447,14 +1521,18 @@ describe('AppUserService', () => {
             const complete = { uid: 'u1', acceptedPrivacyPolicy: true, acceptedDataPolicy: true, acceptedTos: true, onboardingCompleted: true } as AppUserInterface;
             profiles.next(complete);
             const error = Object.assign(new Error('old token failure'), { code: 'auth/network-request-failed' });
+
             if (failureTiming === 'before') {
                 rejectClaims(error);
                 await vi.advanceTimersByTimeAsync(0);
             }
+
             profiles.next(null);
+
             if (failureTiming === 'after') {
                 rejectClaims(error);
             }
+
             await vi.advanceTimersByTimeAsync(750);
 
             expect(service.profileReadState()).toEqual({ status: 'loading', uid: 'u1' });
@@ -1469,9 +1547,11 @@ describe('AppUserService', () => {
 
     it.each(['complete snapshot', 'manual retry'])('should discard old missing verification across a %s', async (recoveryTrigger) => {
         const profiles = new Subject<AppUserInterface | null>();
+
         const complete = {
             uid: 'u1', acceptedPrivacyPolicy: true, acceptedDataPolicy: true, acceptedTos: true, onboardingCompleted: true,
         } as AppUserInterface;
+
         let resolveOld!: (snapshot: { data: () => undefined }) => void;
         verificationSDK.getDoc.mockReturnValue(new Promise(resolve => { resolveOld = resolve; }));
         verificationSDK.doc.mockImplementation((_firestore, path) => path);
@@ -1485,6 +1565,7 @@ describe('AppUserService', () => {
         await vi.waitFor(() => expect(verificationSDK.getDoc).toHaveBeenCalledTimes(4));
 
         let recovery: Promise<boolean> | undefined;
+
         if (recoveryTrigger === 'complete snapshot') {
             profiles.next(complete);
             await vi.waitFor(() => expect(service.profileReadState().status).toBe('ready'));
@@ -1498,9 +1579,11 @@ describe('AppUserService', () => {
         resolveOld({ data: () => undefined });
         await vi.waitFor(() => expect(service.profileReadState().status).toBe('ready'));
         TestBed.flushEffects();
+
         if (recovery) {
             expect(await recovery).toBe(true);
         }
+
         expect(emitted.length).toBeGreaterThan(0);
         expect(emitted.every(profile => profile.onboardingCompleted === true)).toBe(true);
         expect(verificationSDK.getDoc).toHaveBeenCalledTimes(8);
@@ -1548,6 +1631,7 @@ describe('AppUserService', () => {
             .mockReturnValueOnce(of({}));
 
         service = TestBed.inject(AppUserService);
+
         const mergedUser = await firstValueFrom(service.user$.pipe(
             filter((profileUser): profileUser is AppUserInterface => !!profileUser),
             take(1)
@@ -1591,6 +1675,7 @@ describe('AppUserService', () => {
         const permissionDeniedError = Object.assign(new Error('Missing or insufficient permissions.'), {
             code: 'permission-denied'
         });
+
         const logger = TestBed.inject(LoggerService);
         const loggerErrorSpy = vi.spyOn(logger, 'error');
         const issuedAtTime = '2026-03-29T19:28:12.000Z';
@@ -1908,6 +1993,7 @@ describe('AppUserService', () => {
                 acceptedPrivacyPolicy: false,
                 acceptedDataPolicy: true,
             } as AppUserInterface;
+
             const updateUserSpy = vi.spyOn(service, 'updateUser');
 
             await expect(service.createOrUpdateUser(user)).rejects.toThrow('User has not accepted privacy or data policy');
@@ -1922,6 +2008,7 @@ describe('AppUserService', () => {
                 acceptedPrivacyPolicy: true,
                 acceptedDataPolicy: true,
             } as AppUserInterface;
+
             (service as any).markIncompleteProfileRead('u1');
 
             await expect(service.createOrUpdateUser(user)).rejects.toThrow(
@@ -1937,6 +2024,7 @@ describe('AppUserService', () => {
                 acceptedPrivacyPolicy: true,
                 acceptedDataPolicy: true,
             } as AppUserInterface;
+
             (service as any).markIncompleteProfileRead('u1');
 
             await expect(service.acceptPolicies(policies)).rejects.toThrow(
@@ -1952,6 +2040,7 @@ describe('AppUserService', () => {
                 acceptedPrivacyPolicy: true,
                 acceptedDataPolicy: true,
             } as AppUserInterface;
+
             const acceptPoliciesSpy = vi.spyOn(service, 'acceptPolicies');
             const updateUserSpy = vi.spyOn(service, 'updateUser').mockResolvedValue(undefined as any);
 
@@ -1968,6 +2057,7 @@ describe('AppUserService', () => {
             const user = Object.assign(new User('u1'), {
                 acceptedPrivacyPolicy: true, acceptedDataPolicy: true, acceptedTos: true,
             }) as AppUserInterface;
+
             expect(user.toJSON()).not.toHaveProperty('onboardingCompleted');
             await service.createOrUpdateUser(user, { completeOnboarding: true });
             const writes = vi.mocked(setDoc).mock.calls.map(call => call[1]);
@@ -2044,9 +2134,11 @@ describe('AppUserService', () => {
                 acceptedPrivacyPolicy: true,
                 acceptedDataPolicy: true,
             } as AppUserInterface;
+
             const writeError = Object.assign(new Error('permission-denied'), {
                 code: 'permission-denied'
             });
+
             const updateUserSpy = vi.spyOn(service, 'updateUser');
 
             try {
@@ -2508,6 +2600,7 @@ describe('AppUserService', () => {
                     },
                 },
             } as any;
+
             (service as any).usersWithIncompleteProfileReads.add('u12');
 
             await expect(service.updateActivitySyncRouteSettings(user, {
@@ -2566,6 +2659,7 @@ describe('AppUserService', () => {
                     },
                 },
             } as any;
+
             (service as any).usersWithIncompleteProfileReads.add('u14');
 
             await expect(service.updateRouteDeliverySyncRouteSettings(user, {
@@ -2650,6 +2744,7 @@ describe('AppUserService', () => {
 
         it('should reject optional legal writes when profile reads are incomplete', async () => {
             const user = { uid: 'u1' } as AppUserInterface;
+
             const updates = {
                 displayName: 'New Name',
                 acceptedTrackingPolicy: false,
@@ -2696,6 +2791,7 @@ describe('AppUserService', () => {
 
         it('strips server-owned Training and independently revised power settings while retaining workspace preferences', async () => {
             const user = { uid: 'u1' } as AppUserInterface;
+
             const updates = {
                 displayName: 'New Name',
                 settings: {
@@ -2733,6 +2829,7 @@ describe('AppUserService', () => {
         it.each(['profile', 'properties'])('does not replay a stale notification invitation in a %s save', async mode => {
             const invitation = { version: 1, choice: 'snoozed', until: 100 };
             const owner = { uid: 'u1', settings: { appSettings: { theme: 'dark', notificationInvitation: invitation } } } as AppUserInterface;
+
             if (mode === 'profile') await service.updateUser(owner);
             else await service.updateUserProperties(owner, { settings: owner.settings });
             expect(setDoc).toHaveBeenCalledWith(expect.anything(), { appSettings: { theme: 'dark' } }, { merge: true });
@@ -2750,8 +2847,10 @@ describe('AppUserService', () => {
             vi.mocked(runTransaction).mockImplementation(async (_db, callback) => callback({
                 get: async () => ({ data: () => ({ appSettings: { dashboardChartLibrarySeen: { kpi: 4, 'section:trainingState': 3 } } }) }), set,
             } as never));
+
             const owner = { uid: 'u1', settings: { appSettings: { theme: 'dark', dashboardChartLibrarySeen: { kpi: 2 },
                 notificationInvitation: { version: 1, choice: 'snoozed', until: 100 } } } } as AppUserInterface;
+
             if (mode === 'profile') await service.updateUser(owner);
             else await service.updateUserProperties(owner, { settings: owner.settings });
             expect(set).toHaveBeenCalledWith(expect.anything(), { appSettings: {
@@ -2762,6 +2861,7 @@ describe('AppUserService', () => {
 
         it('should split writes for legal fields', async () => {
             const user = { uid: 'test-uid' } as AppUserInterface;
+
             const propertiesToUpdate = {
                 displayName: 'New Name',
                 acceptedMarketingPolicy: true
@@ -2792,6 +2892,7 @@ describe('AppUserService', () => {
 
         it('should refresh the auth token and retry optional legal writes after permission-denied', async () => {
             const user = { uid: 'u1' } as AppUserInterface;
+
             const permissionDeniedError = Object.assign(new Error('Missing or insufficient permissions.'), {
                 code: 'permission-denied'
             });
@@ -2817,6 +2918,7 @@ describe('AppUserService', () => {
 
         it('should ignore non-boolean optional legal field updates', async () => {
             const user = { uid: 'test-uid' } as AppUserInterface;
+
             const propertiesToUpdate = {
                 displayName: 'New Name',
                 acceptedTrackingPolicy: undefined,
@@ -2834,6 +2936,7 @@ describe('AppUserService', () => {
 
         it('should strip restricted legal fields from update', async () => {
             const user = { uid: 'test-uid' } as AppUserInterface;
+
             const propertiesToUpdate = {
                 displayName: 'New Name',
                 acceptedMarketingPolicy: true,       // Allowed
@@ -2859,6 +2962,7 @@ describe('AppUserService', () => {
 
         it('should fallback to setDoc merge when main user doc is missing', async () => {
             const user = { uid: 'test-uid' } as AppUserInterface;
+
             const propertiesToUpdate = {
                 onboardingCompleted: true
             };
@@ -2880,6 +2984,7 @@ describe('AppUserService', () => {
 
         it('should throw when main user doc update fails for non-not-found errors', async () => {
             const user = { uid: 'test-uid' } as AppUserInterface;
+
             const propertiesToUpdate = {
                 displayName: 'New Name'
             };
@@ -2891,6 +2996,7 @@ describe('AppUserService', () => {
 
         it('should strip impersonatedBy from partial updates before writing the main user doc', async () => {
             const user = { uid: 'test-uid' } as AppUserInterface;
+
             const propertiesToUpdate = {
                 displayName: 'New Name',
                 impersonatedBy: 'admin-uid'
@@ -2906,6 +3012,7 @@ describe('AppUserService', () => {
 
         it('should strip auth-managed date fields from partial updates', async () => {
             const user = { uid: 'test-uid' } as AppUserInterface;
+
             const propertiesToUpdate = {
                 displayName: 'New Name',
                 creationDate: new Date('2026-01-01T00:00:00.000Z'),
@@ -2922,6 +3029,7 @@ describe('AppUserService', () => {
 
         it('should strip deprecated account privacy from partial updates', async () => {
             const user = { uid: 'test-uid' } as AppUserInterface;
+
             const propertiesToUpdate = {
                 displayName: 'New Name',
                 privacy: 'public'
@@ -3058,6 +3166,7 @@ describe('AppUserService', () => {
                 let finish!: (value: { data: { accepted: boolean } }) => void;
                 mockFunctionsService.call.mockReturnValueOnce(new Promise(resolve => finish = resolve));
                 const pending = service.retryConnectionHistoryImport('run-id', () => currentView);
+
                 if (change === 'account') mockAuth.currentUser = { ...mockAuth.currentUser };
                 else currentView = false;
                 finish({ data: { accepted: true } });
@@ -3068,6 +3177,7 @@ describe('AppUserService', () => {
                 let fail!: (error: Error) => void;
                 mockFunctionsService.call.mockReturnValueOnce(new Promise((_, reject) => fail = reject));
                 const pending = service.retryConnectionHistoryImport('run-id', () => currentView);
+
                 if (change === 'account') mockAuth.currentUser = { ...mockAuth.currentUser };
                 else currentView = false;
                 fail(new Error('Delayed provider failure'));
@@ -3184,6 +3294,7 @@ describe('AppUserService', () => {
                     endDate: '2026-04-30T12:00:00.000Z',
                     nextAllowedAtMs: 1_778_244_000_000,
                 };
+
                 mockFunctionsService.call.mockResolvedValueOnce({ data: response });
 
                 await expect(service.backfillSuuntoSleepForCurrentUser()).resolves.toEqual(response);
@@ -3216,6 +3327,7 @@ describe('AppUserService', () => {
                     endDate: '2026-04-30T12:00:00.000Z',
                     nextAllowedAtMs: 1_778_244_000_000,
                 };
+
                 mockFunctionsService.call.mockResolvedValueOnce({ data: response });
 
                 await expect(service.backfillCorosSleepForCurrentUser()).resolves.toEqual(response);
@@ -3232,6 +3344,7 @@ describe('AppUserService', () => {
                     failureCount: 1,
                     totalCount: 16,
                 };
+
                 mockFunctionsService.call.mockResolvedValueOnce({ data: response });
 
                 await expect(service.addSuuntoRoutesToQueueForCurrentUser()).resolves.toEqual(response);
@@ -3264,6 +3377,7 @@ describe('AppUserService', () => {
                     endDate: '2026-04-30T12:00:00.000Z',
                     nextAllowedAtMs: 1_780_231_200_000,
                 };
+
                 mockFunctionsService.call.mockResolvedValueOnce({ data: response });
 
                 await expect(service.backfillGarminHealthForCurrentUser()).resolves.toEqual(response);
@@ -3421,6 +3535,7 @@ describe('AppUserService', () => {
 
             it('retries a disconnect blocked by token refresh', async () => {
                 vi.useFakeTimers();
+
                 try {
                     const nowMs = Date.now();
                     mockFunctionsService.call
@@ -3455,6 +3570,7 @@ describe('AppUserService', () => {
                         retryDeadlineAt: Date.now() + 10 * 60_000,
                     },
                 };
+
                 mockFunctionsService.call.mockRejectedValueOnce(error);
 
                 await expect(service.deauthorizeService(ServiceNames.WahooAPI)).rejects.toBe(error);
@@ -3463,6 +3579,7 @@ describe('AppUserService', () => {
 
             it.each(['switch', 'sign out', 'close view'])('cancels a delayed disconnect retry on %s', async change => {
                 vi.useFakeTimers();
+
                 try {
                     let currentView = true;
                     mockFunctionsService.call.mockRejectedValueOnce({
@@ -3474,6 +3591,7 @@ describe('AppUserService', () => {
                     const result = service.deauthorizeService(ServiceNames.GarminAPI, () => currentView);
                     const cancelled = expect(result).rejects.toThrow('Operation cancelled');
                     await vi.advanceTimersByTimeAsync(0);
+
                     if (change === 'switch') mockAuth.currentUser = { ...mockAuth.currentUser, uid: 'other-user' };
                     else if (change === 'sign out') mockAuth.currentUser = null;
                     else currentView = false;

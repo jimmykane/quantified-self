@@ -36,9 +36,11 @@ export class EventJSONSanitizer {
         if (sanitizedJson.streams) {
             sanitizedJson.streams = EventJSONSanitizer.sanitizeStreams(sanitizedJson.streams, unknownTypes, issues, 'streams');
         }
+
         if (sanitizedJson.events) {
             sanitizedJson.events = EventJSONSanitizer.sanitizeEvents(sanitizedJson.events, unknownTypes, issues, 'events');
         }
+
         if (sanitizedJson.laps) {
             sanitizedJson.laps = EventJSONSanitizer.sanitizeLapStats(
                 sanitizedJson.laps,
@@ -115,6 +117,7 @@ export class EventJSONSanitizer {
             }
 
             const sanitizedLap = { ...lap };
+
             if (sanitizedLap.stats) {
                 sanitizedLap.stats = EventJSONSanitizer.sanitizeStats(
                     sanitizedLap.stats,
@@ -123,6 +126,7 @@ export class EventJSONSanitizer {
                     `${pathPrefix}[${lapIndex}].stats`
                 );
             }
+
             return sanitizedLap;
         });
     }
@@ -139,6 +143,7 @@ export class EventJSONSanitizer {
             // Based on previous error "Class type ... is not in the store", it likely throws or returns undefined. 
             // We will safeguard this check.
             let dataClass;
+
             try {
                 dataClass = DynamicDataLoader.getDataClassFromDataType(type);
             } catch {
@@ -157,6 +162,7 @@ export class EventJSONSanitizer {
                 delete sanitizedStats[type];
             }
         });
+
         return sanitizedStats;
     }
 
@@ -166,9 +172,11 @@ export class EventJSONSanitizer {
         if (Array.isArray(streams)) {
             // It's an array of StreamJSONInterface
             const seenTypes = new Set<string>();
+
             return streams.filter((stream, streamIndex) => {
                 const type = stream.type;
                 let dataClass;
+
                 try {
                     dataClass = DynamicDataLoader.getDataClassFromDataType(type);
                 } catch {
@@ -184,10 +192,12 @@ export class EventJSONSanitizer {
                         type,
                         reason: 'Removed unknown stream data type from array payload'
                     });
+
                     return false; // Remove this stream
                 }
 
                 const canonicalType = dataClass.type || type;
+
                 if (seenTypes.has(canonicalType)) {
                     issues.push({
                         kind: 'malformed_event_payload',
@@ -196,10 +206,12 @@ export class EventJSONSanitizer {
                         type,
                         reason: 'Removed duplicate stream data type from array payload'
                     });
+
                     return false;
                 }
 
                 seenTypes.add(canonicalType);
+
                 return true;
             });
         } else if (typeof streams === 'object' && streams !== null) {
@@ -207,6 +219,7 @@ export class EventJSONSanitizer {
             const sanitizedStreams = { ...streams };
             Object.keys(sanitizedStreams).forEach(type => {
                 let dataClass;
+
                 try {
                     dataClass = DynamicDataLoader.getDataClassFromDataType(type);
                 } catch {
@@ -225,6 +238,7 @@ export class EventJSONSanitizer {
                     delete sanitizedStreams[type];
                 }
             });
+
             return sanitizedStreams;
         }
 
@@ -239,17 +253,21 @@ export class EventJSONSanitizer {
                 path: pathPrefix,
                 reason: 'Expected events to be an array'
             });
+
             return [];
         }
 
         return events.reduce((sanitizedEvents: any[], rawEvent: any, eventIndex: number) => {
             const eventPath = `${pathPrefix}[${eventIndex}]`;
             const normalizedEvent = EventJSONSanitizer.normalizeActivityEvent(rawEvent);
+
             if (!normalizedEvent) {
                 const unknownType = EventJSONSanitizer.getUnknownEventType(rawEvent);
+
                 if (unknownType) {
                     unknownTypes.add(unknownType);
                 }
+
                 issues.push({
                     kind: 'invalid_event_shape',
                     location: 'events',
@@ -257,12 +275,14 @@ export class EventJSONSanitizer {
                     type: unknownType || undefined,
                     reason: 'Removed event with unsupported shape'
                 });
+
                 return sanitizedEvents;
             }
 
             const eventType = Object.keys(normalizedEvent)[0];
             const eventPayload = normalizedEvent[eventType];
             let dataClass;
+
             try {
                 dataClass = DynamicDataLoader.getDataClassFromDataType(eventType);
             } catch {
@@ -278,6 +298,7 @@ export class EventJSONSanitizer {
                     type: eventType,
                     reason: 'Removed event with unknown data type'
                 });
+
                 return sanitizedEvents;
             }
 
@@ -293,10 +314,12 @@ export class EventJSONSanitizer {
                     type: eventType,
                     reason: 'Removed event with malformed payload'
                 });
+
                 return sanitizedEvents;
             }
 
             sanitizedEvents.push(normalizedEvent);
+
             return sanitizedEvents;
         }, []);
     }
@@ -319,6 +342,7 @@ export class EventJSONSanitizer {
         }
 
         const keys = Object.keys(rawEvent);
+
         if (!keys.length) {
             return null;
         }
@@ -347,11 +371,15 @@ export class EventJSONSanitizer {
         if (!rawEvent || typeof rawEvent !== 'object' || Array.isArray(rawEvent)) {
             return null;
         }
+
         const keys = Object.keys(rawEvent);
+
         if (!keys.length) {
             return null;
         }
+
         const nonMetadataKey = keys.find(key => !EventJSONSanitizer.EVENT_METADATA_KEYS.has(key));
+
         return nonMetadataKey ?? keys[0];
     }
 }

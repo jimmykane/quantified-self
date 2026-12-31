@@ -76,14 +76,17 @@ describe('MapboxStyleSynchronizer', () => {
         const styleDataArgs = mockMap.on.mock.calls
             .filter((args: any[]) => args[0] === 'styledata')
             .at(-1);
+
         expect(styleDataArgs).toBeTruthy();
         styleDataArgs[1]();
         expect(mockMapStyleService.applyStandardPreset).not.toHaveBeenCalled();
 
         mockMap.isStyleLoaded.mockReturnValue(true);
+
         const styleLoadArgs = mockMap.on.mock.calls
             .filter((args: any[]) => args[0] === 'style.load')
             .at(-1);
+
         expect(styleLoadArgs).toBeTruthy();
         styleLoadArgs[1]();
 

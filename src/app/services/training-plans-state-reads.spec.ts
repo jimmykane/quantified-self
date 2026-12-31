@@ -16,6 +16,7 @@ vi.mock('app/firebase/firestore', () => ({
   where: vi.fn((...args) => ({ where: args })),
   collectionData: vi.fn(), docData: vi.fn(), getDoc: vi.fn(),
 }));
+
 vi.mock('firebase/firestore/lite', () => ({
   getFirestore: vi.fn(() => ({ transport: 'uncached' })),
   doc: vi.fn((_db, ...path: string[]) => ({ path: path.join('/') })),
@@ -47,6 +48,7 @@ describe('current Training schedule-state reads', () => {
       operation: { kind: 'create-workout' as const, workoutId: 'w', planId: null, localDate: '2026-11-02', title: 'Easy run',
         confirmPlanRangeExtension: false, structure: { version: 1 as const, sport: ActivityTypes.Running,
           nodes: [{ kind: 'step' as const, id: 'work', purpose: 'work' as const, ending: { kind: 'time' as const, seconds: 600 }, targets: [] }] } } };
+
     const delivery = { providers: ['garmin' as const], timeZone: 'UTC' }, current = () => true;
     expect(await service.mutateWithDelivery(request, delivery, current)).toEqual({ deliveryOutcomes: [] });
     expect(TestBed.inject(AppFunctionsService).call).toHaveBeenCalledExactlyOnceWith('mutateTrainingSchedule',
@@ -105,6 +107,7 @@ describe('current Training schedule-state reads', () => {
 
   it.each(['malformed', 'failed'] as const)('rejects a %s state verification instead of returning an empty schedule', async failure => {
     vi.mocked(docData).mockImplementation(ref => ref.path.endsWith('/availability/restore') ? availability : of(undefined));
+
     if (failure === 'malformed') serverState = { revision: 253 };
     else vi.mocked(getDoc).mockRejectedValue(new Error('Unavailable'));
     vi.mocked(getCachedDoc).mockResolvedValue({ exists: () => false } as never);
@@ -142,6 +145,7 @@ describe('current Training schedule-state reads', () => {
 
   it('bounds stalled verification and keeps timed-out results out of the schedule', async () => {
     vi.useFakeTimers();
+
     try {
       let finish!: (value: Awaited<ReturnType<typeof getDoc>>) => void;
       const read = new Promise<Awaited<ReturnType<typeof getDoc>>>(resolve => { finish = resolve; });
@@ -162,6 +166,7 @@ describe('current Training schedule-state reads', () => {
 
   it('bounds a watch that never acknowledges the state instead of loading forever', async () => {
     vi.useFakeTimers();
+
     try {
       vi.mocked(getCachedDoc).mockResolvedValue({ exists: () => false } as never);
       const pending = firstValueFrom(service.watchSchedule('owner'));
@@ -175,22 +180,28 @@ describe('current Training schedule-state reads', () => {
 
   it.each(['availability', 'plans', 'workouts'] as const)('bounds a stalled initial %s read', async source => {
     vi.useFakeTimers();
+
     try {
       vi.mocked(getCachedDoc).mockResolvedValue({ exists: () => false } as never);
+
       if (source !== 'availability') {
         vi.mocked(docData).mockImplementation(ref => ref.path.endsWith('/availability/restore') ? availability : of(undefined));
         const stalled$ = new Subject<Record<string, unknown>[]>();
         vi.mocked(collectionData).mockImplementation(ref => {
           const path = typeof ref === 'string' ? ref : (ref as unknown as { path: string }).path;
+
           return path.endsWith(source === 'plans' ? '/trainingPlans' : '/scheduledWorkouts') ? stalled$ : of([]);
         });
       }
+
       const pending = firstValueFrom(service.watchSchedule('owner'));
       const rejected = expect(pending).rejects.toMatchObject({ name: 'TimeoutError' });
+
       if (source !== 'availability') availability.next(undefined);
       await vi.advanceTimersByTimeAsync(source === 'availability'
         ? TRAINING_SCHEDULE_STATE_READ_TIMEOUT_MS : 3 * TRAINING_SCHEDULE_STATE_READ_TIMEOUT_MS + 2000);
       await rejected;
+
       if (source === 'availability') {
         expect(collectionData).not.toHaveBeenCalled();
         expect(getDoc).not.toHaveBeenCalled();
@@ -200,6 +211,7 @@ describe('current Training schedule-state reads', () => {
 
   it('does not time out an acknowledged restore that takes longer than the read deadline', async () => {
     vi.useFakeTimers();
+
     try {
       const observed: CurrentTrainingScheduleV1[] = [];
       const failed = vi.fn();
@@ -220,6 +232,7 @@ describe('current Training schedule-state reads', () => {
 
   it('recovers a stalled list on retry and keeps its later idle subscription alive', async () => {
     vi.useFakeTimers();
+
     try {
       const workouts$ = new Subject<Record<string, unknown>[]>();
       vi.mocked(docData).mockImplementation(ref => ref.path.endsWith('/availability/restore') ? availability : of(undefined));
@@ -243,6 +256,7 @@ describe('current Training schedule-state reads', () => {
 
   it('bounds the final restore-fence lookup after a failed verification', async () => {
     vi.useFakeTimers();
+
     try {
       vi.mocked(docData).mockImplementation(ref => ref.path.endsWith('/availability/restore') ? availability : of(undefined));
       vi.mocked(getDoc).mockRejectedValue(new Error('Unavailable'));
@@ -258,6 +272,7 @@ describe('current Training schedule-state reads', () => {
 
   it('keeps a healthy acknowledged watch alive when the schedule is idle', async () => {
     vi.useFakeTimers();
+
     try {
       const observed: CurrentTrainingScheduleV1[] = [];
       const failed = vi.fn();

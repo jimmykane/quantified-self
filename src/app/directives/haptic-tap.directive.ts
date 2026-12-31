@@ -23,12 +23,15 @@ export class HapticTapDirective {
     switch (this.resolveMode()) {
       case 'success':
         this.hapticsService.success();
+
         return;
       case 'warning':
         this.hapticsService.warning();
+
         return;
       case 'error':
         this.hapticsService.error();
+
         return;
       default:
         this.hapticsService.selection();
@@ -37,6 +40,7 @@ export class HapticTapDirective {
 
   private resolveMode(): HapticTapMode {
     const normalizedMode = `${this.mode || ''}`.trim().toLowerCase();
+
     if (
       normalizedMode === 'success'
       || normalizedMode === 'warning'
@@ -44,14 +48,17 @@ export class HapticTapDirective {
     ) {
       return normalizedMode;
     }
+
     return 'selection';
   }
 
   private isHostDisabled(): boolean {
     const host = this.elementRef.nativeElement as HTMLElement & { disabled?: boolean };
+
     if (host?.disabled === true) {
       return true;
     }
+
     return host?.getAttribute?.('aria-disabled') === 'true';
   }
 }

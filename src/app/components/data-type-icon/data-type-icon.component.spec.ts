@@ -119,6 +119,7 @@ describe('DataTypeIconComponent', () => {
     ['DataSwimPace', 'pool'],
     ['DataGNSSDistance', 'satellite_alt'],
   ];
+
   const familyVariants = familyIcons.flatMap(([prefix, icon]) => Object.entries(SportsLib).flatMap(([name, candidate]) =>
     name.startsWith(prefix) && !name.startsWith(`${prefix}Zone`) && typeof candidate === 'function'
       && 'type' in candidate && typeof candidate.type === 'string' ? [[candidate.type, icon]] : []));
@@ -143,6 +144,7 @@ describe('DataTypeIconComponent', () => {
     [SportsLib.DataGNSSDistance.type, 'satellite_alt'],
     [SportsLib.DataVerticalSpeedMin.type, 'unfold_more_double'],
   ];
+
   const unitPreferences = [
     ['default', getDefaultUserUnitSettings()],
     ['all supported units', {
@@ -216,6 +218,7 @@ describe('DataTypeIconComponent', () => {
   it('covers every primary and extra R–R statistic with an icon', () => {
     expect(rrIconCases.map(([type]) => type)).toEqual(RR_METRICS.map(metric => metric.type));
   });
+
   const verticalSpeedTypes = Object.entries(SportsLib).flatMap(([name, candidate]) =>
     name.startsWith('DataVerticalSpeed') && typeof candidate === 'function'
       && 'type' in candidate && typeof candidate.type === 'string' ? [candidate.type] : []);
@@ -254,6 +257,7 @@ describe('DataTypeIconComponent', () => {
     const fixture = TestBed.createComponent(DataTypeIconComponent);
     fixture.componentRef.setInput('focusable', true);
     fixture.componentRef.setInput('tooltip', 'Total strokes across the active lengths; excludes rest.');
+
     for (const type of ['Total strokes', 'Unknown provider field']) {
       fixture.componentRef.setInput('dataType', type);
       fixture.detectChanges();
@@ -263,6 +267,7 @@ describe('DataTypeIconComponent', () => {
       expect(target.nativeElement.getAttribute('aria-hidden')).toBe('false');
       expect(target.nativeElement.getAttribute('aria-label')).toBe(target.injector.get(MatTooltip).message);
     }
+
     fixture.componentRef.setInput('tooltip', undefined);
     fixture.componentRef.setInput('focusable', false);
     fixture.detectChanges();
@@ -275,6 +280,7 @@ describe('DataTypeIconComponent', () => {
   it('explains both artifact metrics in their icon tooltip and restores ordinary metric labels', async () => {
     await TestBed.configureTestingModule({ imports: [DataTypeIconComponent] }).compileComponents();
     const fixture = TestBed.createComponent(DataTypeIconComponent);
+
     for (const type of [RRMetrics.DataRRArtifactPercentage.type, RRMetrics.DataRRArtifactCount.type]) {
       fixture.componentRef.setInput('dataType', type); fixture.detectChanges();
       const message = fixture.debugElement.query(By.directive(MatTooltip)).injector.get(MatTooltip).message;
@@ -283,6 +289,7 @@ describe('DataTypeIconComponent', () => {
       expect(message).toContain('aren’t directly comparable with other apps');
       expect(message).toContain('aren’t confirmed strap errors');
     }
+
     for (const type of [RRMetrics.DataRRRMSSD.type, 'constructor', 'toString']) {
       fixture.componentRef.setInput('dataType', type); fixture.detectChanges();
       expect(fixture.debugElement.query(By.directive(MatTooltip)).injector.get(MatTooltip).message).toBe(type);

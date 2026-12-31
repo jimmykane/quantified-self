@@ -59,18 +59,22 @@ async function claimBatch(runtime: DeliveryRuntime, uid: string, seedId: string,
   const pro = await runtime.hasPro(uid);
   const seed = await db.collection(DELIVERY_QUEUE).doc(seedId).get();
   const seedData = seed.data();
+
   if (!seed.exists || seedData?.uid !== uid || seedData.deliveryId !== seedId || seedData.provider !== provider
     || typeof seedData.destinationKey !== 'string' || !['upsert', 'remove'].includes(seedData.operationKind)
     || !transport.batch) return null;
   const batchTransport = transport.batch;
+
   if (!Number.isInteger(batchTransport.maxSize) || batchTransport.maxSize < 1 || batchTransport.maxSize > 30) return null;
   const destinationKey = seedData.destinationKey as string;
   const operationKind = seedData.operationKind as 'upsert' | 'remove';
   const batchId = randomUUID();
   const leaseId = randomUUID();
   const user = db.collection('users').doc(uid);
+
   return db.runTransaction(async tx => {
     if ((await getUserDeletionGuardStateInTransaction(db, tx, uid)).shouldSkip) return null;
+
     const [currentSeed, siblings, locks] = await Promise.all([
       tx.get(db.collection(DELIVERY_QUEUE).doc(seedId)),
       tx.get(db.collection(DELIVERY_QUEUE)
@@ -79,6 +83,7 @@ async function claimBatch(runtime: DeliveryRuntime, uid: string, seedId: string,
         .where('dueAtMs', '<=', now).orderBy('dueAtMs').limit(batchTransport.maxSize)),
       tx.get(user.collection('trainingPlanState').doc('current').collection('planDeletionLocks').limit(1)),
     ]);
+
     if (!currentSeed.exists || !locks.empty) return null;
     const jobDocs = [currentSeed, ...siblings.docs.filter(doc => doc.id !== seedId)].slice(0, batchTransport.maxSize);
     const prepared: Array<{ ledger: DeliveryLedgerV1; operation: Omit<DeliveryOperation, 'providerIdentity' | 'batchId'> }> = [];
@@ -88,25 +93,33 @@ async function claimBatch(runtime: DeliveryRuntime, uid: string, seedId: string,
 
     for (const job of jobDocs) {
       const jobData = job.data();
+
       if (!jobData) continue;
+
       if (jobData.deliveryId !== job.id || jobData.uid !== uid || jobData.provider !== provider || jobData.destinationKey !== destinationKey
         || jobData.operationKind !== operationKind) continue;
       const ledgerRef = user.collection(DELIVERY_LEDGER).doc(jobData.deliveryId);
       const ledgerDoc = await tx.get(ledgerRef);
+
       if (!ledgerDoc.exists) { deferredWrites.push(() => tx.delete(job.ref)); continue; }
+
       const ledger = ledgerDoc.data() as DeliveryLedgerV1;
+
       if (ledger.provider !== provider || ledger.destinationKey !== destinationKey
         || ledger.retryAtMs > now || (ledger.lease && ledger.lease.expiresAtMs > now)
         || ledger.providerAccessBlocked || ['failed', 'needs_attention'].includes(ledger.status)) continue;
+
       if (ledger.attempt) {
         if (ledger.attempt.batchId && ledger.attempt.progress === null) {
           // `progress: null` is the durable proof that no provider request began.
           // Recover a crash after claim/journal creation without asking the user
           // to review an operation that never left QS.
           const abandonedAttemptId = ledger.attempt.id;
+
           if (typeof ledger.attempt.batchId === 'string' && BATCH_ID_PATTERN.test(ledger.attempt.batchId)) {
             abandonedBatchIds.add(ledger.attempt.batchId);
           }
+
           ledger.attempt = null; ledger.lease = null;
           deferredWrites.push(() => tx.set(ledgerRef.collection('attempts').doc(abandonedAttemptId), {
             state: 'superseded', reason: 'request_not_started', completedAtMs: runtime.now(),
@@ -120,10 +133,12 @@ async function claimBatch(runtime: DeliveryRuntime, uid: string, seedId: string,
           continue;
         }
       }
+
       const workoutDoc = await tx.get(user.collection('scheduledWorkouts').doc(ledger.workoutId));
       const workout = workoutDoc.exists ? parseScheduledWorkoutV1(workoutDoc.data()) : null;
       const context = await readDeliveryContext(runtime, tx, uid, workout, provider, pro, ledger.workoutId, ledger);
       const intent = resolveDeliveryIntent(context, ledger);
+
       if (context.connection.state !== 'connected' || context.connection.destinationKey !== destinationKey
         || ledger.connectionEpoch !== context.connection.epoch || !isSameBatchTransport(context.transport, transport)
         || ledger.blockedConnectionGeneration === context.connection.generation) {
@@ -133,18 +148,23 @@ async function claimBatch(runtime: DeliveryRuntime, uid: string, seedId: string,
         });
         continue;
       }
+
       const contentDigest = deliveryContentDigest(workout, intent.timeZone, context.strength);
+
       const changed = ledger.desiredDigest !== intent.digest || ledger.desired !== intent.desired
         || ledger.contentDigest !== contentDigest;
+
       ledger.desiredGeneration += changed ? 1 : 0;
       ledger.desiredDigest = intent.digest; ledger.desired = intent.desired; ledger.status = intent.status;
       ledger.issues = intent.issues; ledger.approvalDigest = intent.approvalDigest; ledger.timeZone = intent.timeZone;
       ledger.contentDigest = contentDigest;
       const kind = queuedDeliveryOperation(ledger);
+
       if (!kind) {
         deferredWrites.push(() => { writeDelivery(runtime, tx, uid, ledger); tx.delete(job.ref); });
         continue;
       }
+
       if (kind !== operationKind) {
         deferredWrites.push(() => {
           writeDelivery(runtime, tx, uid, ledger);
@@ -153,6 +173,7 @@ async function claimBatch(runtime: DeliveryRuntime, uid: string, seedId: string,
         });
         continue;
       }
+
       // A provider request has one scheduling calendar. Workouts with another
       // saved zone remain queued for a later batch instead of invalidating all
       // otherwise eligible members of this one.
@@ -163,6 +184,7 @@ async function claimBatch(runtime: DeliveryRuntime, uid: string, seedId: string,
         deferredWrites.push(() => writeDelivery(runtime, tx, uid, ledger));
         continue;
       }
+
       batchTimeZone = intent.timeZone;
       prepared.push({ ledger, operation: { id: randomUUID(), kind, deliveryId: ledger.id,
         generation: ledger.desiredGeneration, connectionGeneration: context.connection.generation,
@@ -170,24 +192,31 @@ async function claimBatch(runtime: DeliveryRuntime, uid: string, seedId: string,
         workout: kind === 'upsert' ? workout : null,
         ...(kind === 'upsert' && context.strength ? { strength: context.strength } : {}),
         artifact: ledger.actual, progress: null } });
+
       if (kind === 'remove' && context.pastCleanup) prepared[prepared.length - 1].operation.allowPastRemoval = true;
     }
 
     const abandonedBatches = await Promise.all([...abandonedBatchIds]
       .map(id => tx.get(batchRef(runtime, uid, id))));
+
     const identities = prepared.length
       ? await batchTransport.reserveIdentities(db, tx, uid, destinationKey, prepared.map(item => item.ledger.workoutId)) : null;
+
     for (const write of deferredWrites) write();
+
     for (const batch of abandonedBatches) {
       if (batch.exists) tx.set(batch.ref, { state: 'superseded', reason: 'request_not_started',
         completedAtMs: runtime.now(), updatedAtMs: runtime.now() }, { merge: true });
     }
+
     if (!identities || prepared.length === 0) return null;
 
     const operations: DeliveryOperation[] = [];
+
     for (const item of prepared) {
       const operation: DeliveryOperation = { ...item.operation, batchId,
         providerIdentity: identities.get(item.ledger.workoutId) };
+
       if (!operation.providerIdentity) throw new TrainingDeliveryTransportError('uncertain');
       item.ledger.attempt = operation;
       item.ledger.lease = { id: leaseId, expiresAtMs: runtime.now() + DELIVERY_LEASE_MS };
@@ -201,9 +230,11 @@ async function claimBatch(runtime: DeliveryRuntime, uid: string, seedId: string,
       }, { merge: true });
       operations.push(operation);
     }
+
     tx.create(batchRef(runtime, uid, batchId), { schemaVersion: 1, provider, destinationKey,
       operationKind, state: 'prepared', operationIds: operations.map(operation => operation.id),
       deliveryIds: operations.map(operation => operation.deliveryId), createdAtMs: runtime.now(), updatedAtMs: runtime.now() });
+
     return { batchId, leaseId, provider, destinationKey, operationKind, transport, operations };
   });
 }
@@ -212,20 +243,28 @@ async function batchAdmission(runtime: DeliveryRuntime, uid: string, claim: Batc
   const pro = await runtime.hasPro(uid);
   const { db } = runtime;
   const user = db.collection('users').doc(uid);
+
   return db.runTransaction(async tx => {
     if ((await getUserDeletionGuardStateInTransaction(db, tx, uid)).shouldSkip) return false;
     const locks = await tx.get(user.collection('trainingPlanState').doc('current').collection('planDeletionLocks').limit(1));
+
     if (!locks.empty) return false;
+
     for (const operation of claim.operations) {
       const ledgerDoc = await tx.get(user.collection(DELIVERY_LEDGER).doc(operation.deliveryId));
+
       if (!ledgerDoc.exists) return false;
       const ledger = ledgerDoc.data() as DeliveryLedgerV1;
+
       if (ledger.attempt?.id !== operation.id || ledger.lease?.id !== claim.leaseId
         || ledger.lease.expiresAtMs <= runtime.now()) return false;
       const workoutDoc = await tx.get(user.collection('scheduledWorkouts').doc(ledger.workoutId));
+
       const context = await readDeliveryContext(runtime, tx, uid,
         workoutDoc.exists ? parseScheduledWorkoutV1(workoutDoc.data()) : null, claim.provider, pro, ledger.workoutId, ledger);
+
       const intent = resolveDeliveryIntent(context, ledger);
+
       if (!isSameBatchTransport(context.transport, claim.transport) || context.connection.state !== 'connected'
         || context.connection.destinationKey !== operation.destinationKey
         || context.connection.generation !== operation.connectionGeneration
@@ -235,6 +274,7 @@ async function batchAdmission(runtime: DeliveryRuntime, uid: string, claim: Batc
           && deliveryContentDigest(context.workout, intent.timeZone, context.strength) === operation.contentDigest)
           || (operation.kind === 'remove' && intent.desired === 'absent'))) return false;
     }
+
     return true;
   });
 }
@@ -245,13 +285,16 @@ async function markBatchStarted(runtime: DeliveryRuntime, uid: string, claim: Ba
   const user = db.collection('users').doc(uid);
   await db.runTransaction(async tx => {
     if ((await getUserDeletionGuardStateInTransaction(db, tx, uid)).shouldSkip) throw new TrainingDeliveryBatchAdmissionChangedError();
+
     const documents = await Promise.all(claim.operations.map(operation =>
       tx.get(user.collection(DELIVERY_LEDGER).doc(operation.deliveryId))));
+
     for (let index = 0; index < claim.operations.length; index++) {
       const operation = claim.operations[index];
       const doc = documents[index];
       const ref = doc.ref;
       const ledger = doc.data() as DeliveryLedgerV1 | undefined;
+
       if (!doc.exists || ledger?.attempt?.id !== operation.id || ledger.lease?.id !== claim.leaseId
         || ledger.lease.expiresAtMs <= runtime.now()) throw new TrainingDeliveryBatchAdmissionChangedError();
       const progress: DeliveryTransportProgress = { version: 1, step: `batch-${claim.operationKind}`, state: 'started' };
@@ -259,8 +302,10 @@ async function markBatchStarted(runtime: DeliveryRuntime, uid: string, claim: Ba
       writeDelivery(runtime, tx, uid, ledger);
       tx.set(ref.collection('attempts').doc(operation.id), { state: 'started', progress, requestStartedAtMs: runtime.now() }, { merge: true });
     }
+
     tx.set(batchRef(runtime, uid, claim.batchId), { state: 'started', requestStartedAtMs: runtime.now(), updatedAtMs: runtime.now() }, { merge: true });
   });
+
   // A Stop/edit/account change committed after the start journal but before the
   // HTTP call must still win. The client treats this callback failure as rejected.
   if (!await batchAdmission(runtime, uid, claim)) throw new TrainingDeliveryBatchAdmissionChangedError();
@@ -281,8 +326,10 @@ function isValidArtifact(value: DeliveryBatchOutcome['artifact']): boolean {
 function validateOutcomes(claim: BatchClaim, outcomes: readonly DeliveryBatchOutcome[]): Map<string, DeliveryBatchOutcome> {
   if (outcomes.length !== claim.operations.length) throw new TrainingDeliveryTransportError('uncertain');
   const byOperation = new Map<string, DeliveryBatchOutcome>();
+
   for (const outcome of outcomes) {
     const operation = claim.operations.find(candidate => candidate.id === outcome.operationId);
+
     if (!operation || byOperation.has(outcome.operationId)
       || !['accepted', 'rejected', 'unresolved'].includes(outcome.state)
       || (outcome.reason !== undefined && (outcome.reason !== 'reported_deletion'
@@ -292,8 +339,10 @@ function validateOutcomes(claim: BatchClaim, outcomes: readonly DeliveryBatchOut
       || (outcome.state === 'accepted' && operation.kind === 'remove' && outcome.artifact !== null)) {
       throw new TrainingDeliveryTransportError('uncertain');
     }
+
     byOperation.set(outcome.operationId, outcome);
   }
+
   return byOperation;
 }
 
@@ -303,28 +352,35 @@ async function acceptBatch(runtime: DeliveryRuntime, uid: string, claim: BatchCl
   const providerLabel = PLANNED_WORKOUT_PROVIDER_CAPABILITIES_V1[claim.provider].label;
   const { db } = runtime;
   const user = db.collection('users').doc(uid);
+
   return db.runTransaction(async tx => {
     if ((await getUserDeletionGuardStateInTransaction(db, tx, uid)).shouldSkip) return null;
     const accepted: string[] = []; const rejected: string[] = []; const unresolved: string[] = [];
     const skipped: string[] = [];
     const affectedWorkoutIds: string[] = [];
+
     const documents = await Promise.all(claim.operations.map(operation =>
       tx.get(user.collection(DELIVERY_LEDGER).doc(operation.deliveryId))));
+
     for (let index = 0; index < claim.operations.length; index++) {
       const operation = claim.operations[index];
       const outcome = byOperation.get(operation.id)!;
       const doc = documents[index];
       const ref = doc.ref;
+
       if (!doc.exists) {
         skipped.push(operation.deliveryId);
         continue;
       }
+
       const ledger = doc.data() as DeliveryLedgerV1;
+
       if (ledger.attempt?.id !== operation.id || ledger.lease?.id !== claim.leaseId) {
         const stillSameAttempt = ledger.attempt?.id === operation.id;
         tx.set(ref.collection('attempts').doc(operation.id).collection('lateAcceptances').doc(claim.batchId), {
           batchId: claim.batchId, outcome, acceptedAtMs: runtime.now(),
         });
+
         // A newer attempt owns the ledger and queue. Preserve its state exactly;
         // the immutable late evidence is sufficient for operator inspection.
         // If only the lease changed, this is still the current attempt and its
@@ -340,9 +396,12 @@ async function acceptBatch(runtime: DeliveryRuntime, uid: string, claim: BatchCl
         } else {
           skipped.push(operation.deliveryId);
         }
+
         continue;
       }
+
       ledger.lease = null; ledger.updatedAtMs = runtime.now();
+
       if (outcome.state === 'accepted') {
         ledger.actual = outcome.artifact;
         ledger.pastCleanup = null;
@@ -350,8 +409,10 @@ async function acceptBatch(runtime: DeliveryRuntime, uid: string, claim: BatchCl
         ledger.acceptedContentDigest = operation.kind === 'upsert' ? operation.contentDigest : null;
         ledger.lastAcceptedAtMs = runtime.now(); ledger.attempt = null; ledger.retries = 0;
         ledger.retryAtMs = 0; ledger.providerNotBeforeMs = 0;
+
         const acceptedCurrent = ledger.desiredDigest === operation.digest
           && (operation.kind === 'remove' || ledger.contentDigest === operation.contentDigest);
+
         ledger.status = acceptedCurrent ? operation.kind === 'upsert' ? 'delivered' : 'removed' : 'pending';
         accepted.push(operation.deliveryId);
       } else if (outcome.state === 'rejected') {
@@ -367,19 +428,24 @@ async function acceptBatch(runtime: DeliveryRuntime, uid: string, claim: BatchCl
           : `${providerLabel} returned an incomplete or conflicting batch result. Review before retrying.`];
         unresolved.push(operation.deliveryId);
       }
+
       writeDelivery(runtime, tx, uid, ledger);
       tx.set(ref.collection('attempts').doc(operation.id), { state: outcome.state, outcome,
         completedAtMs: runtime.now() }, { merge: true });
       tx.delete(db.collection(DELIVERY_QUEUE).doc(operation.deliveryId));
       affectedWorkoutIds.push(ledger.workoutId);
     }
+
     const batchState = unresolved.length ? 'needs_attention'
       : rejected.length ? (accepted.length ? 'partially_rejected' : 'rejected')
         : accepted.length ? 'accepted' : 'superseded';
+
     tx.set(batchRef(runtime, uid, claim.batchId), { state: batchState,
       acceptedDeliveryIds: accepted, rejectedDeliveryIds: rejected, unresolvedDeliveryIds: unresolved, skippedDeliveryIds: skipped,
       completedAtMs: runtime.now(), updatedAtMs: runtime.now() }, { merge: true });
+
     if (affectedWorkoutIds.length) stageTrainingDeliveryReconciliation(tx, db, uid, affectedWorkoutIds);
+
     return {
       acceptedCount: accepted.length,
       rejectedCount: rejected.length,
@@ -396,20 +462,26 @@ async function rejectBatch(runtime: DeliveryRuntime, uid: string, claim: BatchCl
   const providerLabel = PLANNED_WORKOUT_PROVIDER_CAPABILITIES_V1[claim.provider].label;
   const { db } = runtime;
   const user = db.collection('users').doc(uid);
+
   const affectedCount = await db.runTransaction(async tx => {
     if ((await getUserDeletionGuardStateInTransaction(db, tx, uid)).shouldSkip) return 0;
     let count = 0;
+
     const documents = await Promise.all(claim.operations.map(operation =>
       tx.get(user.collection(DELIVERY_LEDGER).doc(operation.deliveryId))));
+
     for (let index = 0; index < claim.operations.length; index++) {
       const operation = claim.operations[index];
       const doc = documents[index];
       const ref = doc.ref;
+
       if (!doc.exists) continue;
       const ledger = doc.data() as DeliveryLedgerV1;
+
       if (ledger.attempt?.id !== operation.id || ledger.lease?.id !== claim.leaseId) continue;
       count++;
       ledger.lease = null; ledger.updatedAtMs = runtime.now();
+
       if (admissionChanged) {
         ledger.attempt = null;
         ledger.status = 'pending';
@@ -421,7 +493,9 @@ async function rejectBatch(runtime: DeliveryRuntime, uid: string, claim: BatchCl
         tx.delete(db.collection(DELIVERY_QUEUE).doc(operation.deliveryId));
       } else {
         ledger.attempt = null;
+
         if (failure.kind !== 'deferred') ledger.retries += 1;
+
         if (failure.kind === 'auth') {
           ledger.status = 'reconnect_required'; ledger.blockedConnectionGeneration = operation.connectionGeneration;
           ledger.issues = [`Reconnect ${providerLabel} before sending workouts.`];
@@ -441,23 +515,31 @@ async function rejectBatch(runtime: DeliveryRuntime, uid: string, claim: BatchCl
             ...queueMetadata(ledger, operation.kind), uid, dueAtMs: ledger.retryAtMs, dispatchToken: randomUUID(),
           });
         }
+
         if (ledger.status !== 'retrying') tx.delete(db.collection(DELIVERY_QUEUE).doc(operation.deliveryId));
       }
+
       writeDelivery(runtime, tx, uid, ledger);
       tx.set(ref.collection('attempts').doc(operation.id), { state: admissionChanged ? 'superseded' : rejected ? 'rejected' : 'uncertain',
         failureKind: failure.kind, completedAtMs: runtime.now() }, { merge: true });
     }
+
     // A settlement may have committed even if the worker did not receive its
     // acknowledgement. Without an owned attempt, leave the batch evidence intact.
     if (!count) return 0;
     tx.set(batchRef(runtime, uid, claim.batchId), { state: admissionChanged ? 'superseded' : rejected ? 'rejected' : 'needs_attention',
       failureKind: failure.kind, completedAtMs: runtime.now(), updatedAtMs: runtime.now() }, { merge: true });
+
     if (admissionChanged) stageTrainingDeliveryReconciliation(tx, db, uid, documents.filter(doc => doc.exists).map(doc => (doc.data() as DeliveryLedgerV1).workoutId));
+
     return count;
   });
+
   if (!affectedCount) return;
+
   const fields = { provider: claim.provider, operation: claim.operationKind,
     batchSize: claim.operations.length, affectedCount };
+
   if (admissionChanged) {
     logger.info('[TrainingDelivery]', { event: 'stale_suppressed', ...fields });
   } else {
@@ -472,21 +554,28 @@ export async function processTrainingDeliveryBatch(runtime: DeliveryRuntime, uid
   provider: PlannedWorkoutProviderId, transport: TrainingDeliveryTransport): Promise<void> {
   if (!transport.batch) return;
   const claim = await claimBatch(runtime, uid, id, provider, transport);
+
   if (!claim) return;
   let committed: BatchSettlement | null;
+
   try {
     const outcomes = await transport.batch.execute(claim.operations,
       () => markBatchStarted(runtime, uid, claim), async mutating => {
         if (mutating && !await batchAdmission(runtime, uid, claim)) throw new TrainingDeliveryBatchAdmissionChangedError();
       });
+
     committed = await acceptBatch(runtime, uid, claim, outcomes);
   } catch (error) {
     await rejectBatch(runtime, uid, claim, error);
+
     return;
   }
+
   if (!committed) return;
+
   const fields = { provider: claim.provider, operation: claim.operationKind,
     batchSize: claim.operations.length, ...committed };
+
   if (committed.unresolvedCount || committed.rejectedCount) {
     logger.warn('[TrainingDelivery]', { event: 'batch_failure', ...fields,
       category: committed.unresolvedCount ? 'uncertain' : 'terminal' });

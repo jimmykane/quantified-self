@@ -41,6 +41,7 @@ function sleepPoint(overrides: Partial<DashboardSleepTrendPoint> = {}): Dashboar
 
 describe('HealthSleepStageSummaryComponent', () => {
   let fixture: ComponentFixture<HealthSleepStageSummaryComponent>;
+
   let mockLoader: {
     init: ReturnType<typeof vi.fn>;
     setOption: ReturnType<typeof vi.fn>;
@@ -49,20 +50,24 @@ describe('HealthSleepStageSummaryComponent', () => {
     subscribeToViewportResize: ReturnType<typeof vi.fn>;
     attachMobileSeriesTapFeedback: ReturnType<typeof vi.fn>;
   };
+
   let originalResizeObserver: typeof ResizeObserver | undefined;
 
   beforeEach(async () => {
     originalResizeObserver = globalThis.ResizeObserver;
+
     class ResizeObserverMock {
       observe = vi.fn();
       disconnect = vi.fn();
     }
+
     globalThis.ResizeObserver = ResizeObserverMock as unknown as typeof ResizeObserver;
 
     const chart = {
       isDisposed: vi.fn().mockReturnValue(false),
       dispatchAction: vi.fn(),
     };
+
     mockLoader = {
       init: vi.fn().mockResolvedValue(chart),
       setOption: vi.fn(),
@@ -84,6 +89,7 @@ describe('HealthSleepStageSummaryComponent', () => {
 
   afterEach(() => {
     vi.restoreAllMocks();
+
     if (originalResizeObserver) {
       globalThis.ResizeObserver = originalResizeObserver;
     } else {

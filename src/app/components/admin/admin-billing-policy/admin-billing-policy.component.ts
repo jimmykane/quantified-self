@@ -14,6 +14,7 @@ import { PageHeaderComponent } from '../../shared/page-header/page-header.compon
 import { CompactSelectComponent, type CompactSelectOption } from '../../shared/compact-select/compact-select.component';
 
 type TrialChoice = 'default' | '0' | '7' | '14' | '30';
+
 const choice = (days: BillingTrialDays): TrialChoice => days === null ? 'default' : String(days) as TrialChoice;
 const days = (value: TrialChoice): BillingTrialDays => value === 'default' ? null : Number(value) as BillingTrialDays;
 const description = (value: TrialChoice): string => value === 'default' ? 'use each price’s existing offer' : value === '0' ? 'no free trial; payment starts at checkout' : `${value}-day free trial for eligible new members`;
@@ -55,16 +56,20 @@ export class AdminBillingPolicyComponent implements OnInit, OnDestroy {
   ngOnDestroy(): void { this.destroyed = true; this.generation++; this.unwatch?.(); this.confirmation?.close(); }
   async load(userAction = false): Promise<void> {
     if (this.loading() || this.saving()) return;
+
     if (userAction) this.haptics.selection();
     const generation = ++this.generation;
     this.loading.set(true); this.error.set(''); this.notice.set('');
+
     try {
       const view = await this.service.read();
+
       if (this.destroyed || generation !== this.generation) return;
       this.data.set(view); this.pro.set(choice(view.policy.proTrialDays));
     } catch {
       if (this.destroyed || generation !== this.generation) return;
       this.error.set('Unable to load trial settings. Refresh to try again.');
+
       if (userAction) this.haptics.error();
     } finally { if (!this.destroyed && generation === this.generation) this.loading.set(false); }
   }
@@ -78,14 +83,18 @@ export class AdminBillingPolicyComponent implements OnInit, OnDestroy {
     const current = () => !this.destroyed && generation === this.generation;
     const policy = { ...this.data()!.policy, proTrialDays: days(this.pro()) };
     this.saving.set(true); this.notice.set(''); this.haptics.selection();
+
     const confirmation = this.dialog.open<ConfirmationDialogComponent, ConfirmationDialogData, boolean>(ConfirmationDialogComponent, {
       data: { title: 'Update introductory trials?', message: `${this.summary()} Applies to new checkouts on monthly and yearly plans. Existing subscriptions and already accepted checkout terms keep their current terms.`,
         confirmText: 'Apply trial settings', cancelText: 'Cancel' },
     });
+
     this.confirmation = confirmation;
+
     try {
       if (await firstValueFrom(confirmation.afterClosed()) !== true || !current()) return;
       await this.service.save({ revision: policy.revision, proTrialDays: policy.proTrialDays }, owner);
+
       if (!current()) return;
       this.data.set({ policy: { ...policy, revision: policy.revision + 1 }, updatedBy: owner, updatedAt: null });
       this.notice.set('Trial settings saved. New checkouts now use these offers.'); this.haptics.success();
@@ -94,6 +103,7 @@ export class AdminBillingPolicyComponent implements OnInit, OnDestroy {
       this.error.set('The change was not confirmed saved. Refresh before trying again; another administrator may have updated the offers.'); this.haptics.error();
     } finally {
       if (this.confirmation === confirmation) this.confirmation = null;
+
       if (current()) this.saving.set(false);
     }
   }

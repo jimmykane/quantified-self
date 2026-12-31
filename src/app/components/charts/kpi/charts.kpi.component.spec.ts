@@ -54,6 +54,7 @@ class MockLoadingOverlayComponent {
 describe('ChartsKpiComponent', () => {
   let fixture: ComponentFixture<ChartsKpiComponent>;
   let component: ChartsKpiComponent;
+
   let mockLoader: {
     init: ReturnType<typeof vi.fn>;
     setOption: ReturnType<typeof vi.fn>;
@@ -62,16 +63,19 @@ describe('ChartsKpiComponent', () => {
     subscribeToViewportResize: ReturnType<typeof vi.fn>;
     attachMobileSeriesTapFeedback: ReturnType<typeof vi.fn>;
   };
+
   let hapticsMock: { selection: ReturnType<typeof vi.fn> };
   let breakpointState$: BehaviorSubject<BreakpointState>;
   let originalResizeObserver: typeof ResizeObserver | undefined;
 
   beforeEach(async () => {
     originalResizeObserver = globalThis.ResizeObserver;
+
     class ResizeObserverMock {
       observe = vi.fn();
       disconnect = vi.fn();
     }
+
     globalThis.ResizeObserver = ResizeObserverMock as unknown as typeof ResizeObserver;
 
     const mockChart = {
@@ -131,6 +135,7 @@ describe('ChartsKpiComponent', () => {
 
   const getLoadingOverlay = (): MockLoadingOverlayComponent => {
     const debugElement = fixture.debugElement.query(By.directive(MockLoadingOverlayComponent));
+
     return debugElement.componentInstance as MockLoadingOverlayComponent;
   };
 
@@ -239,11 +244,13 @@ describe('ChartsKpiComponent', () => {
 
     await (component as any).refreshChart();
     const latestSetOptionArgs = mockLoader.setOption.mock.calls.at(-1) || [];
+
     const option = latestSetOptionArgs.find((arg) => (
       !!arg
       && typeof arg === 'object'
       && 'tooltip' in (arg as Record<string, unknown>)
     )) as Record<string, any> | undefined;
+
     expect(option?.tooltip?.show).toBe(true);
     expect(option?.tooltip?.triggerOn).toBe('mousemove|click');
     expect(option?.series?.[0]?.silent).toBe(false);
@@ -667,6 +674,7 @@ describe('ChartsKpiComponent', () => {
 
     expect(mockLoader.setOption.mock.calls.length).toBeGreaterThan(noDataCallCount);
     const latestSetOptionArgs = mockLoader.setOption.mock.calls.at(-1) || [];
+
     const tooltipEnabledOption = latestSetOptionArgs.find((arg) => (
       !!arg
       && typeof arg === 'object'
@@ -681,6 +689,7 @@ describe('ChartsKpiComponent', () => {
 
   it('uses tap-only tooltip triggering on mobile viewport', async () => {
     const originalMatchMedia = window.matchMedia;
+
     const matchMediaSpy = vi.fn().mockImplementation(() => ({
       matches: true,
       media: '',
@@ -691,6 +700,7 @@ describe('ChartsKpiComponent', () => {
       removeEventListener: vi.fn(),
       dispatchEvent: vi.fn(),
     }));
+
     window.matchMedia = matchMediaSpy as unknown as typeof window.matchMedia;
 
     try {
@@ -699,6 +709,7 @@ describe('ChartsKpiComponent', () => {
       await (component as any).refreshChart();
 
       const latestSetOptionArgs = mockLoader.setOption.mock.calls.at(-1) || [];
+
       const option = latestSetOptionArgs.find((arg) => (
         !!arg
         && typeof arg === 'object'
@@ -729,6 +740,7 @@ describe('ChartsKpiComponent', () => {
       tooltip?: { triggerOn?: string; confine?: boolean };
       series?: Array<{ type?: string }>;
     };
+
     try {
       fixture.detectChanges();
       await vi.waitFor(() => expect(option()?.tooltip?.triggerOn).toBe('mousemove|click'));
@@ -777,6 +789,7 @@ describe('ChartsKpiComponent', () => {
 
     expect(mockLoader.setOption.mock.calls.length).toBeGreaterThan(0);
     const latestSetOptionArgs = mockLoader.setOption.mock.calls.at(-1) || [];
+
     const option = latestSetOptionArgs.find((arg) => (
       !!arg
       && typeof arg === 'object'
@@ -813,11 +826,13 @@ describe('ChartsKpiComponent', () => {
     await (component as any).refreshChart();
 
     const latestSetOptionArgs = mockLoader.setOption.mock.calls.at(-1) || [];
+
     const option = latestSetOptionArgs.find((arg) => (
       !!arg
       && typeof arg === 'object'
       && 'tooltip' in (arg as Record<string, unknown>)
     )) as Record<string, any> | undefined;
+
     const formatter = option?.tooltip?.formatter as ((params: Array<{ data?: [number, number | null] }>) => string);
 
     const tooltipHtml = formatter([{ data: [Date.UTC(2026, 3, 6), 1.11] }]);
@@ -889,10 +904,12 @@ describe('ChartsKpiComponent', () => {
     await fixture.whenStable();
 
     const dialog = TestBed.inject(MatDialog);
+
     const dialogRefStub = {
       afterClosed: () => of(undefined),
       close: vi.fn(),
     } as Partial<MatDialogRef<unknown>> as MatDialogRef<unknown>;
+
     const openSpy = vi.spyOn(dialog, 'open').mockReturnValue({
       ...dialogRefStub,
     });
@@ -929,6 +946,7 @@ describe('ChartsKpiComponent', () => {
     await (component as any).refreshChart();
 
     const latestSetOptionArgs = mockLoader.setOption.mock.calls.at(-1) || [];
+
     const option = latestSetOptionArgs.find((arg) => (
       !!arg
       && typeof arg === 'object'
@@ -961,6 +979,7 @@ describe('ChartsKpiComponent', () => {
     await (component as any).refreshChart();
 
     const latestSetOptionArgs = mockLoader.setOption.mock.calls.at(-1) || [];
+
     const option = latestSetOptionArgs.find((arg) => (
       !!arg
       && typeof arg === 'object'
@@ -992,6 +1011,7 @@ describe('ChartsKpiComponent', () => {
     await (component as any).refreshChart();
 
     const latestSetOptionArgs = mockLoader.setOption.mock.calls.at(-1) || [];
+
     const option = latestSetOptionArgs.find((arg) => (
       !!arg
       && typeof arg === 'object'

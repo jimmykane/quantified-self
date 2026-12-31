@@ -31,7 +31,11 @@ describe('Today editor evidence lifecycle', () => {
     ] });
   });
   afterEach(() => { TestBed.resetTestingModule(); vi.useRealTimers(); });
-  const open = () => { const service = TestBed.inject(DashboardTodayAvailabilityService); service.connect(user); TestBed.flushEffects(); return service; };
+
+  const open = () => { const service = TestBed.inject(DashboardTodayAvailabilityService); service.connect(user); TestBed.flushEffects();
+
+    return service; };
+
   it('checks all candidate metrics with one shared scope, read-only snapshot access and no preference writes', () => {
     const service = open();
     expect(derived.watch).toHaveBeenCalledExactlyOnceWith({ uid: 'owner' }, { metricKinds: ['form', 'form_now', 'ramp_rate', 'recovery_now'], reportReadErrors: true });
@@ -44,10 +48,12 @@ describe('Today editor evidence lifecycle', () => {
   });
   it('uses updated same-owner source pins and units without restarting Sleep or snapshot readers', () => {
     open();
+
     const updated = { ...user, settings: { ...user.settings,
       unitSettings: { ...user.settings.unitSettings, weightUnits: WeightUnits.Pounds },
       appSettings: { ...user.settings.appSettings, healthWorkspace: { metricSources: { body_weight: 'new-weight-source' } } },
     } } as AppUserInterface;
+
     users.user.set(updated); TestBed.flushEffects();
     expect(optional.connect.mock.calls.at(-1)?.[0]).toBe(updated);
     expect(derived.watch).toHaveBeenCalledTimes(1); expect(sleep.watchForDashboard).toHaveBeenCalledTimes(1);

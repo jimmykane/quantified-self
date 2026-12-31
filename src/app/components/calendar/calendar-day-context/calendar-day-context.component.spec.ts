@@ -30,6 +30,7 @@ import type { TrainingRestDayV1 } from '@shared/training-rest-days';
 
 function data(dateKey: string): CalendarDayDetailsData {
   const model = buildActivityCalendarViewModel([], { view: 'month', anchorDate: new Date(`${dateKey}T12:00:00`), locale: 'en-US' });
+
   return { day: model.months[0].days.find(day => day.dateKey === dateKey)!, userId: 'owner', locale: 'en-US' };
 }
 
@@ -45,16 +46,21 @@ const emptyEvidence = { sessions: [], hrvSeries: [], derived: null, sleepError: 
 describe('CalendarDayContextComponent', () => {
   async function restDaySetup(testGoals?: unknown[], goalSource?: BehaviorSubject<TrainingGoalsState>, dateKey = '2026-10-25') {
     const viewer = signal<{ uid: string } | null>({ uid: 'owner' });
+
     const schedule = signal<CurrentTrainingScheduleV1>({
       state: { schemaVersion: 1, revision: 7, activePlanId: null, currentWorkoutCount: 0, updatedAtMs: 1 },
       plans: [], workouts: [], restDays: [],
     });
+
     const haptics = { selection: vi.fn(), success: vi.fn(), error: vi.fn() };
+
     const write = vi.fn(async (_uid: string, localDate: string, isRestDay: boolean, revision: number, _current: () => boolean) => {
       const record: TrainingRestDayV1 = { schemaVersion: 1, localDate, isRestDay, revision: revision + 1 };
       schedule.update(value => ({ ...value, restDays: [...value.restDays!.filter(item => item.localDate !== localDate), record] }));
+
       return record;
     });
+
     const open = vi.fn();
     const healthWatch = vi.fn((_uid: string, _date: string, _now: number, _signal: AbortSignal) => of(emptyEvidence));
     await TestBed.configureTestingModule({ imports: [CalendarDayContextComponent], providers: [provideRouter([]), testGoals || goalSource ? { provide: TrainingGoalsService, useValue: { ...goalsProvider.useValue,
@@ -73,23 +79,29 @@ describe('CalendarDayContextComponent', () => {
     const notice = vi.spyOn(fixture.debugElement.injector.get(MatSnackBar), 'open').mockImplementation(open);
     fixture.componentRef.setInput('data', { ...data(dateKey), scheduleSource: schedule });
     fixture.componentRef.setInput('calmMonth', true); fixture.detectChanges(); await fixture.whenStable();
+
     return { fixture, component: fixture.componentInstance, viewer, schedule, haptics, write, healthWatch, open: notice };
   }
 
   it.each(['sheet', 'full', 'dashboard', 'calendar'])('omits future health reads and placeholders in the %s while preserving planning', async surface => {
     const now = vi.spyOn(Date, 'now').mockReturnValue(new Date(2026, 10, 7, 23, 30).getTime());
+
     try {
       const dateKey = '2026-11-08';
+
       const { fixture, component, schedule, healthWatch } = await restDaySetup([
         { id: 'event', name: 'Race day', kind: 'event', lifecycle: 'active', priority: 'high', targetLocalDate: dateKey },
       ], undefined, dateKey);
+
       fixture.componentRef.setInput('calmMonth', surface === 'calendar');
       fixture.componentRef.setInput('dashboardTile', surface === 'dashboard');
       fixture.componentRef.setInput('compact', surface === 'sheet');
       fixture.componentRef.setInput('standaloneDayPage', surface === 'full');
       const plannedStatus = signal<'loading' | 'ready'>('loading');
+
       const note: TimelineNote = { id: 'a'.repeat(64), category: 'travel', title: 'Travel plans', startDate: dateKey,
         endDate: dateKey, timeZone: 'UTC', revision: 1, createdAtMs: 1, updatedAtMs: 1 };
+
       fixture.componentRef.setInput('data', { ...data(dateKey), scheduleSource: schedule, timelineNotes: signal([note]),
         plannedWorkoutsStatusSource: plannedStatus, plannedWorkouts: [{ workout: {
           schemaVersion: 1, id: 'workout', planId: null, localDate: dateKey, lifecycle: 'planned', title: 'Easy ride',
@@ -107,15 +119,18 @@ describe('CalendarDayContextComponent', () => {
       expect(fixture.nativeElement.textContent).toContain('Race day');
       expect(fixture.nativeElement.querySelector('[aria-label="Planned rest day"]')).not.toBeNull();
       expect(component.plannedRows()[0].workout.title).toBe('Easy ride'); expect(component.noteRows()[0].note.title).toBe('Travel plans');
+
       if (surface !== 'sheet') {
         expect(fixture.nativeElement.textContent).toContain('Easy ride'); expect(fixture.nativeElement.textContent).toContain('Travel plans');
       }
+
       expect(healthWatch).not.toHaveBeenCalled();
     } finally { now.mockRestore(); }
   });
 
   it.each(['2026-11-06', '2026-11-07'])('retains recovery and sleep for a past or current local day: %s', async dateKey => {
     const now = vi.spyOn(Date, 'now').mockReturnValue(new Date(2026, 10, 7, 0, 15).getTime());
+
     try {
       const { fixture, healthWatch } = await restDaySetup(undefined, undefined, dateKey);
       expect(healthWatch).toHaveBeenCalledOnce();
@@ -131,6 +146,7 @@ describe('CalendarDayContextComponent', () => {
 
   it('cancels a pending health read when navigating into the future and resumes when that day becomes today', async () => {
     const now = vi.spyOn(Date, 'now').mockReturnValue(new Date(2026, 10, 7, 23, 30).getTime());
+
     try {
       const { fixture, component, healthWatch } = await restDaySetup();
       const pending = new Subject<typeof emptyEvidence>(); healthWatch.mockReturnValue(pending.asObservable());
@@ -178,6 +194,7 @@ describe('CalendarDayContextComponent', () => {
     const add = [...fixture.nativeElement.querySelectorAll('button')].find((button: HTMLButtonElement) => button.textContent?.includes('Add workout')) as HTMLButtonElement;
     expect(haptics.success).not.toHaveBeenCalled(); add.click(); fixture.detectChanges(); await fixture.whenStable();
     const mark = [...document.querySelectorAll('button')].find(button => button.textContent?.includes('Mark as rest day'))!;
+
     // Optional test-data-only export of the real Material menu for light/dark, phone/desktop layout QA.
     if (process.env.TRAINING_DELIVERY_QA_DIR) {
       const overlay = document.querySelector('.cdk-overlay-container')!.cloneNode(true) as HTMLElement;
@@ -185,13 +202,16 @@ describe('CalendarDayContextComponent', () => {
       overlay.querySelectorAll('mat-icon').forEach(element => element.classList.replace('material-icons', 'material-symbols-rounded'));
       overlay.querySelectorAll<HTMLElement>('.cdk-overlay-pane, .cdk-overlay-connected-position-bounding-box')
         .forEach(element => { element.style.cssText = 'position:relative;inset:auto;transform:none;'; });
+
       const html = '<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1">'
         + '<link rel="stylesheet" href="styles.css">' + [...document.head.querySelectorAll('style')].map(style => style.outerHTML).join('')
         + '<style>body{padding:16px}.cdk-overlay-container{position:relative;height:auto;width:100%}</style>'
         + '</head><body class="app-hydrated">' + overlay.outerHTML + '</body></html>';
+
       for (const dark of [false, true]) writeFileSync(join(process.env.TRAINING_DELIVERY_QA_DIR, `calendar-rest-day${dark ? '-dark' : ''}.html`),
         dark ? html.replace('class="app-hydrated"', 'class="app-hydrated dark-theme"') : html);
     }
+
     expect(mark).toBeDefined(); mark.click(); await fixture.whenStable(); fixture.detectChanges();
     expect(write).toHaveBeenCalledExactlyOnceWith('owner', '2026-10-25', true, 0, expect.any(Function));
     expect(component.plannedRestDay()?.planId).toBeNull();
@@ -205,9 +225,11 @@ describe('CalendarDayContextComponent', () => {
   it('keeps unavailable reads and other accounts from writing, while allowing dates outside any plan', async () => {
     const { fixture, component, schedule, write, viewer } = await restDaySetup();
     const original = schedule();
+
     for (const value of [{ ...original, restDays: undefined }, { ...original, restoreUnavailable: true as const }]) {
       schedule.set(value); fixture.detectChanges(); await component.markRestDay(); expect(write).not.toHaveBeenCalled();
     }
+
     schedule.set(original); viewer.set({ uid: 'other' }); fixture.detectChanges();
     await component.markRestDay(); expect(write).not.toHaveBeenCalled();
     viewer.set({ uid: 'owner' }); fixture.detectChanges(); await component.markRestDay(); expect(write).toHaveBeenCalledOnce();
@@ -226,8 +248,10 @@ describe('CalendarDayContextComponent', () => {
 
   it('retains existing workouts and reports failed writes without an optimistic marker', async () => {
     const { fixture, component, schedule, write, haptics } = await restDaySetup();
+
     const workout = { schemaVersion: 1 as const, id: 'standalone', planId: null, localDate: '2026-10-25', lifecycle: 'planned' as const,
       title: 'Workout', structure: { version: 1 as const, sport: ActivityTypes.Running, nodes: [] }, revision: 1, createdAtMs: 1, updatedAtMs: 1 };
+
     schedule.update(value => ({ ...value, workouts: [workout] })); fixture.detectChanges();
     write.mockRejectedValueOnce(new Error('offline')); await component.markRestDay(); fixture.detectChanges();
     expect(component.plannedRestDay()).toBeNull(); expect(haptics.error).toHaveBeenCalledOnce();
@@ -242,6 +266,7 @@ describe('CalendarDayContextComponent', () => {
     const pending = component.markRestDay(); fixture.detectChanges();
     expect(component.restDaySaving()).toBe(true); await component.markRestDay(); expect(write).toHaveBeenCalledOnce();
     const guard = write.mock.calls[0][4];
+
     if (change === 'account') {
       viewer.set({ uid: 'other' }); fixture.detectChanges(); viewer.set({ uid: 'owner' }); fixture.detectChanges();
     } else if (change === 'day') {
@@ -251,6 +276,7 @@ describe('CalendarDayContextComponent', () => {
     } else fixture.destroy();
     expect(guard()).toBe(false);
     finish({ schemaVersion: 1, localDate: '2026-10-25', isRestDay: true, revision: 1 }); await pending;
+
     if (change !== 'destroy') expect(component.restDaySaving()).toBe(false);
     expect(haptics.success).not.toHaveBeenCalled(); expect(haptics.error).not.toHaveBeenCalled(); expect(open).not.toHaveBeenCalled();
   });
@@ -307,23 +333,31 @@ describe('CalendarDayContextComponent', () => {
       state: { activePlanId: hasPhase ? 'plan' : null }, plans: hasPhase ? [{ id: 'plan', name: 'Autumn', lifecycle: 'active',
         phases: { version: 1, items: [{ id: 'base', name: 'Base', startLocalDate: '2026-10-24', endLocalDate: '2026-10-25', description: 'Phase-only day' }] } }] : [],
     }) as never });
+
     if (surface === 'dashboard') fixture.componentRef.setInput('dashboardTile', true);
+
     if (surface === 'day') fixture.componentRef.setInput('standaloneDayPage', true);
+
     if (surface === 'calendar') fixture.componentRef.setInput('calmMonth', true);
     fixture.detectChanges(); await fixture.whenStable(); fixture.detectChanges();
     expect(haptics.selection).not.toHaveBeenCalled();
     expect(fixture.nativeElement.textContent.includes('Phase-only day')).toBe(hasPhase);
+
     if (surface === 'dashboard' || surface === 'calendar') {
       expect(fixture.componentInstance.dashboardDayIsEmpty()).toBe(!hasPhase);
     }
+
     const addButton = () => [...fixture.nativeElement.querySelectorAll('button')]
       .find((button: HTMLButtonElement) => button.textContent?.includes('Add workout')) as HTMLButtonElement | undefined;
+
     const openMenu = async () => {
       expect(addButton()).toBeDefined();
       addButton()!.click(); fixture.detectChanges(); await fixture.whenStable();
     };
+
     const generateButton = () => [...document.querySelectorAll('button')]
       .find(button => button.textContent?.includes('Generate with AI'));
+
     await openMenu();
     expect(dayWorkouts.canGenerate).toHaveBeenCalledWith('2026-10-25');
     expect(generateButton()).toBeDefined();
@@ -360,6 +394,7 @@ describe('CalendarDayContextComponent', () => {
   it('centers timeline time, mixed icons, and titles in a shared 44px row', () => {
     const styles = readFileSync(resolve(process.cwd(),
       'src/app/components/calendar/calendar-day-context/calendar-day-context.component.scss'), 'utf8');
+
     const rule = (selector: string) => styles.match(new RegExp(`(?:^|\\n)\\.${selector}\\s*\\{([^}]+)\\}`))?.[1] ?? '';
 
     expect(rule('calendar-day-timeline-time')).toContain('min-height: 44px; align-items: center;');
@@ -386,6 +421,7 @@ describe('CalendarDayContextComponent', () => {
       { provide: AppHapticsService, useValue: haptics },
     ] }).compileComponents();
     const fixture = TestBed.createComponent(CalendarDayContextComponent);
+
     const events = [
       { id: 'ride', hour: 17, type: 'Cycling', seconds: 1200 },
       { id: '', hour: 9, type: 'Running', seconds: null },
@@ -398,6 +434,7 @@ describe('CalendarDayContextComponent', () => {
       getActivityTypesAsString: () => type,
       getStat: (stat: string) => stat === 'Duration' && seconds !== null ? { getValue: () => seconds } : null,
     }) as unknown as EventInterface);
+
     const model = buildActivityCalendarViewModel(events, { view: 'month', anchorDate: new Date(2026, 8, 13), locale: 'en-US' });
     fixture.componentRef.setInput('data', {
       ...data('2026-09-13'), day: model.months[0].days.find(day => day.dateKey === '2026-09-13')!,
@@ -405,6 +442,7 @@ describe('CalendarDayContextComponent', () => {
     fixture.componentRef.setInput('privateHealthEnabled', false);
     vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
     const prepareReturn = vi.spyOn(TestBed.inject(CalendarDayDetailsNavigationService), 'prepareReturn');
+
     for (const presentation of [
       { dashboardTile: true, calmMonth: true, standaloneDayPage: false },
       { dashboardTile: false, calmMonth: true, standaloneDayPage: false },
@@ -412,6 +450,7 @@ describe('CalendarDayContextComponent', () => {
       { dashboardTile: false, calmMonth: false, standaloneDayPage: true },
     ]) {
       haptics.selection.mockClear();
+
       for (const [inputName, value] of Object.entries(presentation)) fixture.componentRef.setInput(inputName, value);
       fixture.detectChanges();
       const rows = [...fixture.nativeElement.querySelectorAll('.calendar-day-context-preview-entry')] as HTMLElement[];
@@ -436,17 +475,20 @@ describe('CalendarDayContextComponent', () => {
       (ride.querySelector('.calendar-activity-tag-label') as HTMLElement).click();
       expect(haptics.selection).toHaveBeenCalledOnce();
       expect(prepareReturn).toHaveBeenCalledOnce();
+
       if (presentation.standaloneDayPage) {
         expect(rows.map(row => row.querySelector('.calendar-day-context-preview-title')?.textContent)).toEqual(['Running', 'Cycling']);
         expect([...fixture.nativeElement.querySelectorAll('.calendar-day-timeline-time')].map((time: HTMLElement) => time.textContent))
           .toEqual(['9:00 AM', '5:00 PM']);
       }
     }
+
     expect(healthWatch).not.toHaveBeenCalled();
     fixture.componentRef.setInput('standaloneDayPage', false);
     const emptyDay = data('2026-09-13');
     const activities = signal({ status: 'ready' as 'ready' | 'loading' | 'error', day: emptyDay.day });
     fixture.componentRef.setInput('data', { ...emptyDay, activities });
+
     for (const calmMonth of [false, true]) {
       fixture.componentRef.setInput('calmMonth', calmMonth);
       activities.set({ status: 'ready', day: emptyDay.day }); fixture.detectChanges();
@@ -465,11 +507,14 @@ describe('CalendarDayContextComponent', () => {
     const viewer = signal<{ uid: string } | null>({ uid: 'owner' });
     const pending: Array<Subject<typeof emptyEvidence>> = [];
     const haptics = { selection: vi.fn() };
+
     const watch = vi.fn((_uid, _date, _now, _signal) => {
       const subject = new Subject<typeof emptyEvidence>();
       pending.push(subject);
+
       return subject.asObservable();
     });
+
     await TestBed.configureTestingModule({ imports: [CalendarDayContextComponent], providers: [
       provideRouter([]),
       ...restDayProviders(),
@@ -555,11 +600,13 @@ describe('CalendarDayContextComponent', () => {
     expect(scrollToAnchor).toHaveBeenCalledWith('day-sleep-stages');
     expect(haptics.selection).toHaveBeenCalledOnce();
     expect(fixture.componentInstance.healthState().sleepPoint?.sleepDate).toBe('2026-09-11');
+
     for (const unitSettings of [null, normalizeUserUnitSettings({ distanceUnits: DistanceUnits.Miles })]) {
       fixture.componentRef.setInput('data', { ...data('2026-09-11'), unitSettings });
       fixture.detectChanges();
       expect(fixture.nativeElement.querySelector('.sleep-stage-legend')?.textContent).toContain('Deep02h 00m');
     }
+
     pending[1].next({ ...emptyEvidence, sleepError: true }); fixture.detectChanges();
     expect(fixture.nativeElement.textContent).toContain('Sleep could not be loaded');
     expect(fixture.nativeElement.querySelector('app-health-sleep-stage-summary')).toBeNull();
@@ -599,6 +646,7 @@ describe('CalendarDayContextComponent', () => {
       startDate: '2026-09-13', endDate: '2026-09-13', timeZone: 'UTC',
       revision: 1, createdAtMs: 1, updatedAtMs: 1,
     }));
+
     fixture.componentRef.setInput('standaloneDayPage', false);
     fixture.componentRef.setInput('calmMonth', true);
     fixture.componentRef.setInput('data', { ...data('2026-09-13'), timelineNotes: signal(notes) });
@@ -642,16 +690,20 @@ describe('CalendarDayContextComponent', () => {
         ? { getValue: () => 42 }
         : type === 'Duration' ? { getValue: () => 3600 } : null,
     } as unknown as EventInterface;
+
     const model = buildActivityCalendarViewModel([trainingEvent], {
       view: 'month', anchorDate: new Date('2026-09-13T12:00:00'), locale: 'en-US',
     });
+
     const trainingDay = model.months[0].days.find(day => day.dateKey === '2026-09-13')!;
+
     const formPoints = buildTrainingLoadPoints([{
       dayMs: Date.UTC(2026, 8, 13), load: 42,
     }]).map(point => ({
       time: point.dayMs, trainingStressScore: point.load, ctl: point.ctl, atl: point.atl,
       formSameDay: point.formSameDay, formPriorDay: point.formPriorDay,
     }));
+
     fixture.componentRef.setInput('privateHealthEnabled', true);
     fixture.componentRef.setInput('calmMonth', true);
     fixture.componentRef.setInput('data', {
@@ -704,6 +756,7 @@ describe('CalendarDayContextComponent', () => {
     expect(activityLink?.getAttribute('href')).toContain('/event/training-event');
     expect(workoutLink?.getAttribute('href')).toBe('/training/plans/workout/workout-1');
     vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
+
     for (const dashboardTile of [true, false]) {
       fixture.componentRef.setInput('dashboardTile', dashboardTile);
       fixture.componentRef.setInput('calmMonth', true);
@@ -734,6 +787,7 @@ describe('CalendarDayContextComponent', () => {
       expect(haptics.selection).toHaveBeenCalledTimes(3);
       finish!(null); await fixture.whenStable(); fixture.detectChanges();
     }
+
     fixture.componentRef.setInput('calmMonth', false);
     fixture.componentRef.setInput('dashboardTile', false);
     fixture.detectChanges();

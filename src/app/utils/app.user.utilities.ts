@@ -131,13 +131,18 @@ export class AppUserUtilities extends AppUserAccess {
             toJSON: user.toJSON,
             stripeRole: roleWithComplimentaryPro(user.stripeRole, user),
         });
+
         const atExpiry = (): Observable<AppUserInterface> => defer(() => {
             const remaining = expiry - Date.now();
+
             if (remaining <= 0) return of(effectiveUser());
+
             // The browser's timer cannot represent a delay longer than 24.8 days.
             return timer(Math.min(remaining, 2_147_483_647)).pipe(switchMap(atExpiry));
         });
+
         if (expiry <= Date.now()) return atExpiry();
+
         return atExpiry().pipe(startWith(effectiveUser()));
     }
 
@@ -166,6 +171,7 @@ export class AppUserUtilities extends AppUserAccess {
     static getDefaultUserChartSettingsDataTypeSettings(): DataTypeSettings {
         return getAppBasicChartDataTypes().reduce((dataTypeSettings: DataTypeSettings, dataTypeToUse: string) => {
             dataTypeSettings[dataTypeToUse] = { enabled: true };
+
             return dataTypeSettings
         }, {})
     }
@@ -237,6 +243,7 @@ export class AppUserUtilities extends AppUserAccess {
         const tileWithoutEventFilters = { ...(tile as AppDashboardChartTileSettingsInterface) };
         delete tileWithoutEventFilters.eventFilters;
         delete tileWithoutEventFilters.displaySettings;
+
         return {
             ...tileWithoutEventFilters,
             ...AppUserUtilities.getDefaultUserDashboardRecoveryTile(tile.order),
@@ -247,11 +254,13 @@ export class AppUserUtilities extends AppUserAccess {
 
     private static normalizeGeneratedDashboardMapTileSize(tile: AppDashboardMapTileSettingsInterface): void {
         const size = tile.size;
+
         if (!size || Number(size.rows) === 1) {
             return;
         }
 
         const hasGeneratedTwoByTwoSize = Number(size.columns) === 2 && Number(size.rows) === 2;
+
         if (!hasGeneratedTwoByTwoSize) {
             return;
         }
@@ -261,6 +270,7 @@ export class AppUserUtilities extends AppUserAccess {
             && (tile.mapStyle || AppUserUtilities.getDefaultDashboardMapStyle()) === AppUserUtilities.getDefaultDashboardMapStyle()
             && tile.clusterMarkers !== true
             && tile.showHeatMap !== true;
+
         const isLegacyDefaultEventMap = tile.mapSource === 'events'
             && `${tile.name || ''}`.trim() === 'Clustered HeatMap'
             && (tile.mapStyle || AppUserUtilities.getDefaultDashboardMapStyle()) === AppUserUtilities.getDefaultDashboardMapStyle()
@@ -278,10 +288,13 @@ export class AppUserUtilities extends AppUserAccess {
 
     private static normalizeDashboardChartTileDisplaySettings(tile: AppDashboardChartTileSettingsInterface): void {
         const normalizedDisplaySettings = normalizeDashboardChartTileDisplaySettingsForChartType(tile.chartType, tile.displaySettings, true);
+
         if (normalizedDisplaySettings) {
             tile.displaySettings = normalizedDisplaySettings;
+
             return;
         }
+
         delete tile.displaySettings;
     }
 
@@ -365,6 +378,7 @@ export class AppUserUtilities extends AppUserAccess {
         unitSettings.weightUnits = WeightUnits.Kilograms;
         unitSettings.elevationUnits = ElevationUnits.Meters;
         unitSettings.startOfTheWeek = AppUserUtilities.getDefaultStartOfTheWeek();
+
         return unitSettings;
     }
 
@@ -411,6 +425,7 @@ export class AppUserUtilities extends AppUserAccess {
         }
 
         const trimmedColumn = column.trim();
+
         if (!trimmedColumn) {
             return null;
         }
@@ -439,9 +454,11 @@ export class AppUserUtilities extends AppUserAccess {
 
         for (const column of columns) {
             const normalizedColumn = AppUserUtilities.normalizeTableColumnName(column);
+
             if (!normalizedColumn || seenColumns.has(normalizedColumn)) {
                 continue;
             }
+
             seenColumns.add(normalizedColumn);
             normalizedColumns.push(normalizedColumn);
         }
@@ -498,28 +515,36 @@ export class AppUserUtilities extends AppUserAccess {
         settings.chartSettings = settings.chartSettings || <UserChartSettingsInterface>{};
         const appChartSettings = settings.chartSettings as unknown as AppChartSettingsInterface;
         const existingDataTypeSettings = settings.chartSettings.dataTypeSettings || AppUserUtilities.getDefaultUserChartSettingsDataTypeSettings();
+
         const shouldCarryCadenceVisibilityToStrokeRate = !Object.prototype.hasOwnProperty.call(
             existingDataTypeSettings,
             DataStrokeRate.type,
         ) && existingDataTypeSettings[DataCadence.type]?.enabled === true;
+
         const normalizedDataTypeSettings: DataTypeSettings = {};
         let hasEnabledDataType = false;
+
         for (const dataType of allDataTypes) {
             const enabled = existingDataTypeSettings[dataType]?.enabled === true
                 || (dataType === DataStrokeRate.type && shouldCarryCadenceVisibilityToStrokeRate);
+
             normalizedDataTypeSettings[dataType] = { enabled };
+
             if (enabled) {
                 hasEnabledDataType = true;
             }
         }
+
         if (!hasEnabledDataType) {
             const fallbackDataTypes = AppUserUtilities.getDefaultChartDataTypesToShowOnLoad();
+
             for (const dataType of fallbackDataTypes) {
                 if (normalizedDataTypeSettings[dataType]) {
                     normalizedDataTypeSettings[dataType].enabled = true;
                 }
             }
         }
+
         settings.chartSettings.dataTypeSettings = normalizedDataTypeSettings;
         settings.chartSettings.useAnimations = settings.chartSettings.useAnimations === true;
         settings.chartSettings.xAxisType = XAxisTypes[settings.chartSettings.xAxisType] || AppUserUtilities.getDefaultXAxisType();
@@ -572,9 +597,11 @@ export class AppUserUtilities extends AppUserAccess {
 
         // Dashboard
         settings.dashboardSettings = settings.dashboardSettings || <AppDashboardSettingsInterface>{};
+
         const legacyDashboardDateRange = isNumber(settings.dashboardSettings.dateRange)
             ? settings.dashboardSettings.dateRange
             : null;
+
         settings.dashboardSettings.dateRange = legacyDashboardDateRange ?? AppUserUtilities.getDefaultDateRange();
         settings.dashboardSettings.startDate = settings.dashboardSettings.startDate || null;
         settings.dashboardSettings.endDate = settings.dashboardSettings.endDate || null;
@@ -603,27 +630,36 @@ export class AppUserUtilities extends AppUserAccess {
         let hasNormalizedRecoveryDashboardTile = false;
         const normalizedHealthMetrics = new Set<string>();
         const normalizedMapDashboardSources = new Set<AppDashboardMapTileSource>();
+
         const legacyTileEventFilterRange = resolveLegacyDashboardTileEventFilterRange(
             settings.dashboardSettings.dateRange,
             settings.dashboardSettings.startDate,
             settings.dashboardSettings.endDate,
         );
+
         const legacyTileEventFilterActivityTypes = settings.dashboardSettings.activityTypes || [];
+
         const orderedDashboardTiles = [...settings.dashboardSettings.tiles]
             .sort((left: TileSettingsInterface, right: TileSettingsInterface) => Number(left?.order || 0) - Number(right?.order || 0));
+
         settings.dashboardSettings.tiles = orderedDashboardTiles
             .map((tile: TileSettingsInterface) => {
             if (tile.type === TileTypes.Chart) {
                 const chartTile = tile as AppDashboardChartTileSettingsInterface;
                 const healthMetric = dashboardHealthMetric(chartTile);
+
                 if (isPrivateDashboardHealthTile(chartTile) && !healthMetric) return null;
+
                 if (!healthMetric) { delete chartTile.healthMetric; delete chartTile.healthSection; }
+
                 if (healthMetric) {
                     if (normalizedHealthMetrics.has(healthMetric)) return null;
                     normalizedHealthMetrics.add(healthMetric);
                     chartTile.healthMetric = dashboardHealthSettings(chartTile, settings.dashboardSettings);
+
                     if (chartTile.healthSection !== 'health' && chartTile.healthSection !== 'trainingState') delete chartTile.healthSection;
                 }
+
                 if (chartTile.chartType === ChartTypes.Spiral) {
                     chartTile.chartType = ChartTypes.LinesVertical;
                 }
@@ -632,27 +668,35 @@ export class AppUserUtilities extends AppUserAccess {
                     if (hasNormalizedRecoveryDashboardTile) {
                         return null;
                     }
+
                     hasNormalizedRecoveryDashboardTile = true;
                     const normalizedRecoveryTile = AppUserUtilities.normalizeRecoveryDashboardChartTile(chartTile);
                     AppUserUtilities.normalizeDashboardChartTileDisplaySettings(normalizedRecoveryTile as AppDashboardChartTileSettingsInterface);
+
                     return normalizedRecoveryTile;
                 }
+
                 if (isDashboardPowerCurveChartType(chartTile.chartType)) {
                     const isLegacyDefaultPowerCurveTile = isLegacyDefaultDashboardPowerCurveTile(chartTile);
+
                     const normalizedPowerCurveFilters = normalizeDashboardTileEventFilters(
                         chartTile.eventFilters,
                         '1y',
                         [],
                     );
+
                     normalizedPowerCurveFilters.activityTypes = expandHistoricalDashboardPowerCurveDefaultTypes(
                         normalizedPowerCurveFilters.activityTypes,
                     );
+
                     const resolvedPowerCurveScope = resolveDashboardPowerCurveTileScope({
                         ...chartTile,
                         eventFilters: normalizedPowerCurveFilters,
                     } as AppDashboardChartTileSettingsInterface);
+
                     if (resolvedPowerCurveScope && normalizedPowerCurveFilters.activityTypes.length === 0) {
                         chartTile.eventFilters = getDashboardPowerCurveEventFiltersForScope(resolvedPowerCurveScope);
+
                         if (isLegacyDefaultPowerCurveTile) {
                             chartTile.name = getDashboardPowerCurveScopeDefinition(resolvedPowerCurveScope).label;
                         }
@@ -669,7 +713,9 @@ export class AppUserUtilities extends AppUserAccess {
                 } else {
                     delete chartTile.eventFilters;
                 }
+
                 AppUserUtilities.normalizeDashboardChartTileDisplaySettings(chartTile);
+
                 return chartTile;
             }
 
@@ -679,12 +725,15 @@ export class AppUserUtilities extends AppUserAccess {
 
             const mapTile = tile as AppDashboardMapTileSettingsInterface;
             mapTile.mapSource = mapTile.mapSource === 'routes' ? 'routes' : 'events';
+
             if (normalizedMapDashboardSources.has(mapTile.mapSource)) {
                 return null;
             }
+
             normalizedMapDashboardSources.add(mapTile.mapSource);
             mapTile.mapStyle = mapTile.mapStyle || AppUserUtilities.getDefaultDashboardMapStyle();
             AppUserUtilities.normalizeGeneratedDashboardMapTileSize(mapTile);
+
             if (mapTile.mapSource === 'routes') {
                 delete mapTile.eventFilters;
                 mapTile.showRouteEndpointMarkers = mapTile.showRouteEndpointMarkers !== false;
@@ -696,13 +745,17 @@ export class AppUserUtilities extends AppUserAccess {
                     legacyTileEventFilterActivityTypes,
                 );
             }
+
             mapTile.mapType = mapTile.mapType || AppUserUtilities.getDefaultMapType();
+
             return mapTile;
         })
             .filter((tile): tile is TileSettingsInterface => tile !== null);
+
         if (hasNormalizedRecoveryDashboardTile) {
             settings.dashboardSettings.dismissedCuratedRecoveryNowTile = false;
         }
+
         // Patch missing defaults
         settings.dashboardSettings.tableSettings = settings.dashboardSettings.tableSettings || defaultTableSettings;
         settings.dashboardSettings.tableSettings.active = AppUserUtilities.normalizeTableColumnName(settings.dashboardSettings.tableSettings.active)
@@ -744,9 +797,11 @@ export class AppUserUtilities extends AppUserAccess {
         const myTracksSettings = settings.myTracksSettings as AppMyTracksSettings;
         myTracksSettings.startDate = Number.isFinite(myTracksSettings.startDate) ? myTracksSettings.startDate : null;
         myTracksSettings.endDate = Number.isFinite(myTracksSettings.endDate) ? myTracksSettings.endDate : null;
+
         if (myTracksSettings.dateRange === DateRanges.custom && (myTracksSettings.startDate === null || myTracksSettings.endDate === null)) {
             myTracksSettings.dateRange = AppUserUtilities.getDefaultMyTracksDateRange();
         }
+
         (settings.myTracksSettings as any).showJumpHeatmap = (settings.myTracksSettings as any).showJumpHeatmap !== false;
         myTracksSettings.tripSortDirection = myTracksSettings.tripSortDirection === 'asc' ? 'asc' : 'desc';
 
@@ -777,20 +832,24 @@ export class AppUserUtilities extends AppUserAccess {
         settings.serviceSyncSettings = settings.serviceSyncSettings || {};
         const existingRouteSettings = settings.serviceSyncSettings.activitySyncRoutes || {};
         const normalizedRouteSettings: Partial<Record<ActivitySyncRouteId, { enabled?: boolean }>> = {};
+
         for (const routeID of Object.keys(ACTIVITY_SYNC_ROUTES) as ActivitySyncRouteId[]) {
             normalizedRouteSettings[routeID] = {
                 enabled: existingRouteSettings[routeID]?.enabled === true,
             };
         }
+
         settings.serviceSyncSettings.activitySyncRoutes = normalizedRouteSettings;
 
         const existingRouteDeliverySettings = settings.serviceSyncSettings.routeDeliverySyncRoutes || {};
         const normalizedRouteDeliverySettings: Partial<Record<RouteDeliverySyncRouteId, { enabled?: boolean }>> = {};
+
         for (const routeID of Object.keys(ROUTE_DELIVERY_SYNC_ROUTES) as RouteDeliverySyncRouteId[]) {
             normalizedRouteDeliverySettings[routeID] = {
                 enabled: existingRouteDeliverySettings[routeID]?.enabled === true,
             };
         }
+
         settings.serviceSyncSettings.routeDeliverySyncRoutes = normalizedRouteDeliverySettings;
 
         // @warning !!!!!! Enums with 0 as start value default to the override
@@ -805,9 +864,11 @@ export class AppUserUtilities extends AppUserAccess {
         return Object.entries(value as Record<string, unknown>)
             .reduce<AppDashboardAutoTiles>((normalized, [id, state]) => {
                 const normalizedState = AppUserUtilities.normalizeDashboardAutoTileState(state);
+
                 if (normalizedState) {
                     normalized[id] = normalizedState;
                 }
+
                 return normalized;
             }, {});
     }
@@ -818,6 +879,7 @@ export class AppUserUtilities extends AppUserAccess {
         }
 
         const state = value as Partial<AppDashboardAutoTileState>;
+
         if (state.state !== 'added' && state.state !== 'dismissed') {
             return null;
         }
@@ -831,12 +893,15 @@ export class AppUserUtilities extends AppUserAccess {
         if (addedAt !== null) {
             normalized.addedAt = addedAt;
         }
+
         if (dismissedAt !== null) {
             normalized.dismissedAt = dismissedAt;
         }
+
         if (lastQualifiedAt !== null) {
             normalized.lastQualifiedAt = lastQualifiedAt;
         }
+
         if (source) {
             normalized.source = source;
         }

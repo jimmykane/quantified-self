@@ -38,12 +38,14 @@ describe('TrainingImpactComponent', () => {
     fixture.componentRef.setInput('impact', impact);
     fixture.componentRef.setInput('variant', variant);
     fixture.detectChanges();
+
     return fixture;
   }
 
   function session(): TrainingSessionImpactView {
     const point = buildTrainingLoadPoints([{ dayMs: Date.UTC(2026, 0, 1), load: 84 }])[0];
     const day = resolveTrainingLoadDayImpact([point], point.dayMs)!;
+
     return {
       availability: 'ready', message: '', headline: 'Helped push the day above maintenance',
       eventId: 'event', dayMs: point.dayMs,
@@ -253,6 +255,7 @@ describe('TrainingImpactComponent', () => {
         availability, message: `${availability} explanation`, headline: null,
         eventId: 'event', dayMs: null, impact: null,
       }, 'strip');
+
       const element = fixture.nativeElement as HTMLElement;
       expect(element.textContent).toContain(`${availability} explanation`);
       expect(element.querySelector('.training-impact-state')?.getAttribute('role')).toBe(availability === 'error' ? 'alert' : 'status');
@@ -260,6 +263,7 @@ describe('TrainingImpactComponent', () => {
       expect(element.querySelector('.training-impact-metrics')).toBeNull();
       expect(element.querySelector('button')).toBeNull();
     }
+
     expect(haptics.selection).not.toHaveBeenCalled();
   });
 
@@ -279,6 +283,7 @@ describe('TrainingImpactComponent', () => {
       availability: 'updating', message: 'Updating Training impact…', headline: null,
       eventId: 'event', dayMs: null, impact: null,
     }).nativeElement;
+
     expect(updating.textContent).toContain('Updating Training impact…');
     expect(updating.textContent).not.toContain('Fitness load (CTL)');
 
@@ -286,22 +291,27 @@ describe('TrainingImpactComponent', () => {
       availability: 'error', message: 'Training impact could not be loaded.', headline: null,
       eventId: 'event', dayMs: null, impact: null,
     }).nativeElement;
+
     expect(error.querySelector('[role="alert"]')).toBeTruthy();
   });
 
   it('renders separate UTC outcome lines for a multi-day total', () => {
     const first = session();
+
     const secondPoint = buildTrainingLoadPoints([
       { dayMs: Date.UTC(2026, 0, 1), load: 84 },
       { dayMs: Date.UTC(2026, 0, 2), load: 42 },
     ]);
+
     const secondDay = resolveTrainingLoadDayImpact(secondPoint, Date.UTC(2026, 0, 2))!;
+
     const view: TrainingDayImpactView = {
       availability: 'ready', message: '', headline: 'Activities span 2 UTC Training days',
       sessions: [first], trainingStressScore: 126, ctlContribution: 3,
       atlContribution: 18, formContribution: -15,
       outcomes: [first.impact!.day, secondDay], unavailableSessionCount: 0,
     };
+
     const element = render(view, 'summary').nativeElement;
     expect(element.textContent).toContain('Activities span 2 UTC Training days');
     expect(element.querySelector('.training-impact--summary')).toBeTruthy();
@@ -311,6 +321,7 @@ describe('TrainingImpactComponent', () => {
   it('keeps detailed impact on its parent surface instead of adding nested cards', () => {
     const styles = readFileSync(resolve(process.cwd(),
       'src/app/components/training-impact/training-impact.component.scss'), 'utf8');
+
     const detailRule = styles.match(/\.training-impact\s*\{([^}]+)\}/)?.[1];
     const summaryRule = styles.match(/\.training-impact--summary\s*\{([^}]+)\}/)?.[1];
 
@@ -326,23 +337,28 @@ describe('TrainingImpactComponent', () => {
   it('allows compact values to use an overlay-safe foreground without changing other previews', () => {
     const styles = readFileSync(resolve(process.cwd(),
       'src/app/components/training-impact/training-impact.component.scss'), 'utf8');
+
     const compactRule = styles.match(/\.training-impact-compact strong\s*\{([^}]+)\}/)?.[1];
     expect(compactRule).toContain('color: var(--training-impact-compact-value-color, var(--mat-sys-primary));');
   });
 
   it('renders separate UTC outcome lines for a compact multi-day total', () => {
     const first = session();
+
     const secondPoints = buildTrainingLoadPoints([
       { dayMs: Date.UTC(2026, 0, 1), load: 84 },
       { dayMs: Date.UTC(2026, 0, 2), load: 42 },
     ]);
+
     const secondDay = resolveTrainingLoadDayImpact(secondPoints, Date.UTC(2026, 0, 2))!;
+
     const view: TrainingDayImpactView = {
       availability: 'ready', message: '', headline: 'Activities span 2 UTC Training days',
       sessions: [first], trainingStressScore: 126, ctlContribution: 3,
       atlContribution: 18, formContribution: -15,
       outcomes: [first.impact!.day, secondDay], unavailableSessionCount: 0,
     };
+
     const element = render(view, 'compact').nativeElement;
     const outcomeLines = element.querySelectorAll('.training-impact-compact-outcomes > span');
     expect(outcomeLines).toHaveLength(2);
@@ -355,17 +371,21 @@ describe('TrainingImpactComponent', () => {
 /** Optional snapshots of the actual rendered component for local phone/desktop theme QA. */
 function exportTrainingImpactQa(fixture: ComponentFixture<TrainingImpactComponent>, name: string): void {
   const directory = process.env.TRAINING_IMPACT_QA_DIR;
+
   if (!directory) return;
   const styles = Array.from(document.head.querySelectorAll('style')).map(style => style.outerHTML).join('');
   const sass = createRequire(createRequire(resolve('package.json')).resolve('@angular/build/package.json'))('sass');
+
   const componentStyles = sass.compileString('app-training-impact {' + readFileSync(resolve(process.cwd(),
     'src/app/components/training-impact/training-impact.component.scss'), 'utf8')
     .replace(/:host\(([^)]+)\)/g, '&$1').replace(/:host/g, '&') + '}').css;
+
   const html = '<!doctype html><html lang="en"><head><meta charset="utf-8">'
     + '<meta name="viewport" content="width=device-width,initial-scale=1"><title>Training impact preview</title>'
     + '<link rel="stylesheet" href="styles.css">' + styles + '<style>' + componentStyles + '</style></head><body class="app-hydrated">'
     + '<main class="qs-workspace-page"><app-training-impact class="training-impact-host--strip">'
     + fixture.nativeElement.innerHTML + '</app-training-impact></main></body></html>';
+
   writeFileSync(join(directory, `${name}.html`), html);
   writeFileSync(join(directory, `${name}-dark.html`), html.replace('class="app-hydrated"', 'class="app-hydrated dark-theme"'));
 }

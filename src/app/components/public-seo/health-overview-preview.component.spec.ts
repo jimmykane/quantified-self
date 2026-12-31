@@ -94,6 +94,7 @@ describe('public Health overview', () => {
     fixture.componentInstance.viewHistory('body_weight'); fixture.detectChanges();
     const original = fixture.componentInstance.history()!.selected!;
     const canonical = original.model.series.points.at(-1)!.value as number;
+
     for (const settings of [null, units]) {
       fixture.componentRef.setInput('unitSettings', settings); fixture.detectChanges();
       const chart = fixture.componentInstance.history()!.selected!;
@@ -101,6 +102,7 @@ describe('public Health overview', () => {
       expect(chart.model.displayUnit).toBe(expected.unit);
       expect(chart.latestValueText).toContain(expected.value);
     }
+
     expect(fixture.componentInstance.history()!.selected!.model.displayUnit).not.toBe(original.model.displayUnit);
     expect(watch).not.toHaveBeenCalled(); expect(invalidate).not.toHaveBeenCalled();
   });

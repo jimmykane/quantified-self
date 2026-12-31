@@ -6,8 +6,10 @@ import { AppUserService } from './app.user.service';
 import { AppHapticsService } from './app.haptics.service';
 import { LoggerService } from './logger.service';
 import type { AppUserInterface } from '../models/app-user.interface';
+
 const account = (uid = 'owner') => ({ uid, onboardingCompleted: true, acceptedTos: true, acceptedDataPolicy: true,
   acceptedPrivacyPolicy: true, settings: { appSettings: { unitSetupCompleted: false } } } as AppUserInterface);
+
 describe('PreferencesSetupService', () => {
   let owners: BehaviorSubject<AppUserInterface | null>;
   let write: ReturnType<typeof vi.fn>;

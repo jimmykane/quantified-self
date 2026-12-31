@@ -138,6 +138,7 @@ describe('AppLocaleService', () => {
       key: vi.fn(),
       length: 0,
     } as Storage;
+
     TestBed.resetTestingModule();
     TestBed.configureTestingModule({
       providers: [
@@ -160,6 +161,7 @@ describe('AppLocaleService', () => {
       getItem: vi.fn(() => null),
       setItem: vi.fn(() => { throw new Error('blocked'); }),
     };
+
     TestBed.resetTestingModule();
     TestBed.configureTestingModule({
       providers: [

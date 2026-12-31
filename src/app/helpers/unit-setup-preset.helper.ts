@@ -32,12 +32,14 @@ const MILE_DISTANCE_REGIONS = new Set(['US', 'GB', 'LR', 'MM']);
 export function getRawBrowserLocale(): string | null {
   const navigatorLocale = globalThis.navigator?.languages?.find(locale => !!locale)
     || globalThis.navigator?.language;
+
   if (navigatorLocale) {
     return navigatorLocale;
   }
 
   try {
     const intlLocale = Intl.DateTimeFormat().resolvedOptions().locale;
+
     if (intlLocale) {
       return intlLocale;
     }
@@ -50,6 +52,7 @@ export function getRawBrowserLocale(): string | null {
 
 export function resolveSuggestedUnitSetupPreset(locale: string | null = getRawBrowserLocale()): UnitSetupPreset {
   const region = resolveExplicitLocaleRegion(locale);
+
   return region && MILE_DISTANCE_REGIONS.has(region) ? 'miles' : 'kilometers';
 }
 
@@ -64,6 +67,7 @@ export function buildUnitSettingsForUnitSetupPreset(
   const speedUnits = preset === 'miles'
     ? [SpeedUnits.MilesPerHour]
     : [SpeedUnits.KilometersPerHour];
+
   const paceUnits = preset === 'miles'
     ? [PaceUnits.MinutesPerMile]
     : [PaceUnits.MinutesPerKilometer];
@@ -94,11 +98,14 @@ export function resolveUnitSetupPreset(
 ): UnitSetupPreset | null {
   if (!settings) return null;
   const arrayFields = ['speedUnits', 'paceUnits', 'swimPaceUnits', 'verticalSpeedUnits'] as const;
+
   return UNIT_SETUP_PRESET_OPTIONS.find(({ value }) => {
     const preset = buildUnitSettingsForUnitSetupPreset(value, null);
+
     return settings.distanceUnits === preset.distanceUnits
       && (settings.elevationUnits ?? ElevationUnits.Meters) === preset.elevationUnits && arrayFields.every(field => {
       const units = settings[field];
+
       return Array.isArray(units) && units.length === preset[field].length
         && units.every((unit, index) => unit === preset[field][index]);
     });
@@ -127,9 +134,11 @@ function resolveExplicitLocaleRegion(locale: string | null | undefined): string 
 
   try {
     const intlLocale = new Intl.Locale(locale.replace(/_/g, '-'));
+
     return typeof intlLocale.region === 'string' ? intlLocale.region.toUpperCase() : null;
   } catch {
     const match = locale.match(/[-_]([A-Za-z]{2}|\d{3})(?:[-_]|$)/);
+
     return match?.[1]?.toUpperCase() || null;
   }
 }

@@ -29,25 +29,32 @@ export class HistoryImportIndicatorComponent {
   readonly view = this.progress.view;
   readonly ariaLabel = computed(() => {
     const count = this.view().items.length;
+
     return `${this.view().label}. View history import status for ${count} ${count === 1 ? 'provider' : 'providers'}`;
   });
   readonly icon = computed(() => this.view().items.some(item => item.kind === 'attention' || item.kind === 'unavailable') ? 'info' : this.view().items.some(item => item.kind === 'retrying' || item.kind === 'requested') ? 'schedule' : 'check_circle');
   constructor() { this.destroyRef.onDestroy(() => this.dismissPanel?.()); }
   open(): void {
     const owner = this.progress.owner();
+
     if (!owner || !this.view().items.length || this.panelOpen() || this.destroyRef.destroyed) return;
     this.haptics.selection(); this.panelOpen.set(true);
     const data = {owner};
     const closed = () => { this.panelOpen.set(false); this.dismissPanel = null; };
+
     if (this.breakpoint.isMatched('(max-width: 720px)')) {
       const ref = this.sheet.open(HistoryImportPanelComponent, {data, ariaLabel: 'History imports', panelClass: 'qs-bottom-sheet-container'});
       this.dismissPanel = () => ref.dismiss();
       ref.afterDismissed().pipe(takeUntilDestroyed(this.destroyRef)).subscribe(closed);
+
       return;
     }
+
     const top = Math.max(16, Math.ceil(this.element.nativeElement.getBoundingClientRect().bottom + 12));
+
     const ref = this.dialog.open(HistoryImportPanelComponent, {data, ariaLabel: 'History imports', width: '620px',
       maxWidth: 'calc(100vw - 32px)', maxHeight: `calc(100dvh - ${top + 16}px)`, position: {right: '16px', top: `${top}px`}});
+
     this.dismissPanel = () => ref.close();
     ref.afterClosed().pipe(takeUntilDestroyed(this.destroyRef)).subscribe(closed);
   }

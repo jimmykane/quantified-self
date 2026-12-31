@@ -6,6 +6,7 @@ export interface TerrainOptions {
   onReady(): void;
   onUnavailable(): void;
 }
+
 export interface TerrainController {
   setTheme(dark: boolean): void;
   setReducedMotion(reducedMotion: boolean): void;

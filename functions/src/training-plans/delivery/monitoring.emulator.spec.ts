@@ -8,6 +8,7 @@ vi.mock('firebase-functions/logger', () => ({ info: vi.fn(), warn: vi.fn() }));
 
 describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('Training telemetry with isolated Firestore', () => {
   const host = process.env.FIRESTORE_EMULATOR_HOST;
+
   if (host && !/^(127\.0\.0\.1|localhost):\d+$/.test(host)) throw new Error('Loopback emulator required.');
   let db: Firestore;
   beforeEach(() => {

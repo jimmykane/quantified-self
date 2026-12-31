@@ -21,10 +21,12 @@ import { AssistantVisualChartComponent } from './assistant-visual-chart.componen
 describe('AssistantVisualChartComponent', () => {
   let fixture: ComponentFixture<AssistantVisualChartComponent>;
   const unitSettings = signal(normalizeUserUnitSettings({}));
+
   const chart = {
     dispatchAction: vi.fn(),
     isDisposed: vi.fn(() => false),
   };
+
   const loader = {
     init: vi.fn().mockResolvedValue(chart),
     setOption: vi.fn(),
@@ -79,10 +81,12 @@ describe('AssistantVisualChartComponent', () => {
       'light',
       undefined,
     );
+
     const option = loader.setOption.mock.calls[0][1] as {
       series: Array<{ data: Array<[number, number | null]>; connectNulls: boolean }>;
       xAxis: { axisLabel: { formatter: (value: number) => string } };
     };
+
     expect(option.series[0].connectNulls).toBe(false);
     expect(option.series[0].data).toEqual([
       [Date.parse('2026-08-01T00:00:00.000Z'), 52],
@@ -124,6 +128,7 @@ describe('AssistantVisualChartComponent', () => {
         points: [{ x: '2026-08-03T00:00:00.000Z', y: 70_000 }],
       }],
     };
+
     const buildOption = () => (
       fixture.componentInstance as unknown as {
         buildOption: (darkTheme: boolean) => Parameters<EChartsType['setOption']>[0];
@@ -169,6 +174,7 @@ describe('AssistantVisualChartComponent', () => {
 
   it('keeps endurance percentage and sustainable distance on separate axes with canonical unit formatting', () => {
     try { DynamicDataLoader.getDataClassFromDataType('Estimated Sustainable Distance'); } catch { return; }
+
     fixture.componentInstance.visual = {
       kind: 'chart', title: 'Endurance estimates', chartType: 'line',
       xAxis: { type: 'linear', label: 'Elapsed time', unit: 's', timeZone: null },
@@ -177,6 +183,7 @@ describe('AssistantVisualChartComponent', () => {
         {label: 'Estimated Sustainable Distance', unit: 'm', dataType: 'Estimated Sustainable Distance', points: [{x: 0, y: 10000}, {x: 1, y: 0}]},
       ],
     };
+
     for (const distanceUnits of [DistanceUnits.Kilometers, DistanceUnits.Miles]) {
       unitSettings.set(normalizeUserUnitSettings({distanceUnits}));
       const option = (fixture.componentInstance as any).buildOption(false);
@@ -199,6 +206,7 @@ describe('AssistantVisualChartComponent', () => {
         {label: 'Vertical speed', unit: 'm/s', dataType: DataVerticalSpeed.type, points: [{x: 0, y: -1}, {x: 1, y: 0}]},
       ],
     };
+
     const buildOption = () => (
       fixture.componentInstance as unknown as {
         buildOption: (darkTheme: boolean) => Parameters<EChartsType['setOption']>[0];

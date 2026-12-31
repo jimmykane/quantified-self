@@ -15,6 +15,7 @@ function toStartupPath(routePath: string): string {
 function htmlDocument(markup: string): Document {
   const testDocument = document.implementation.createHTMLDocument('test');
   testDocument.body.innerHTML = markup;
+
   return testDocument;
 }
 
@@ -90,6 +91,7 @@ describe('public-startup-route', () => {
   it('skips hydration for Google Translate proxy documents even when prerendered', () => {
     const appRoot = document.createElement('app-root');
     appRoot.setAttribute('ng-server-context', 'ssg');
+
     const testDocument = {
       location: { hostname: 'quantified--self-io.translate.goog' },
       querySelector: (selector: string) => selector === 'app-root[ng-server-context]' ? appRoot : null,

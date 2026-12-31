@@ -10,13 +10,19 @@ import { DAY_WORKOUT_SYSTEM, generateDayWorkout, generateDayWorkoutSuggestion, r
 import { runDailyWorkoutSuggestion } from './daily-workout-suggestion';
 import { DayWorkoutSuggestionValidationError } from './day-workout-validation';
 import type { AssistantQuotaReservation } from './quota';
+
 vi.mock('../utils', () => ({ ALLOWED_CORS_ORIGINS: [], enforceAppCheck: (context: { app?: unknown }) => {
   if (!context.app) throw new Error('App Check required');
 } }));
+
 vi.mock('./model', () => ({ assistantGenkit: { generate: vi.fn() } }));
+
 vi.mock('./mcp-session', () => ({ createAssistantMcpSession: vi.fn() }));
+
 vi.mock('./daily-workout-suggestion', () => ({ runDailyWorkoutSuggestion: vi.fn() }));
+
 vi.mock('./quota', () => ({ reserveAssistantQuotaForRequest: vi.fn(), finalizeAssistantQuotaReservation: vi.fn(), releaseAssistantQuotaReservation: vi.fn() }));
+
 function dependencies(): DayWorkoutDependencies {
   return { now: () => new Date('2026-10-28T12:00:00Z'), legal: vi.fn().mockResolvedValue(undefined),
     store: { begin: vi.fn().mockResolvedValue({ token: 'lease' }), assertActive: vi.fn().mockResolvedValue(undefined), finish: vi.fn().mockResolvedValue(undefined) },
@@ -26,26 +32,36 @@ function dependencies(): DayWorkoutDependencies {
     generate: vi.fn().mockResolvedValue({ kind: 'rest', rationale: 'Take a recovery day.' }),
   };
 }
+
 function mockSdkOutputs(...outputs: (string | Error)[]) {
   const ai = genkit({});
   let attempt = 0;
+
   const provider = vi.fn(async (): Promise<GenerateResponseData> => {
     const output = outputs[attempt++];
+
     if (output instanceof Error) throw output;
+
     return { usage: { inputTokens: 123, outputTokens: 17, thoughtsTokens: 9 }, finishReason: 'stop' as const, message: { role: 'model' as const, content: [{ text: output }] } };
   });
+
   const model = ai.defineModel({ name: 'test/day-workout-output-correction' }, provider);
   const generate = vi.mocked(assistantGenkit.generate).mockReset();
   generate.mockImplementation(options => ai.generate({ ...options as object, model }) as never);
+
   return { provider, generate };
 }
+
 const request = { requestId: 'day-workout:71f1e982-b718-4c5b-a3c7-c45eebdefc84', controls: { ...defaultDayWorkoutControls('2026-10-28', 'UTC'), durationMode: 'manual' as const, minutes: 30 } };
 const auth = { auth: { uid: 'owner' }, app: {} };
+
 describe('generateDayWorkout callable', () => {
   it.each(['UNAVAILABLE', 'RESOURCE_EXHAUSTED', 'DEADLINE_EXCEEDED'] as const)('recovers a transient %s inside one quota reservation and two model attempts', async status => {
     const { provider, generate } = mockSdkOutputs(new GenkitError({ status, message: 'PRIVATE_REPLY' }),
       JSON.stringify({ kind: 'rest', rationale: 'Take it easy.' }));
+
     const deps = dependencies(); deps.generate = generateDayWorkoutSuggestion;
+
     try {
       expect((await runGenerateDayWorkout(request, auth, deps)).kind).toBe('rest');
       expect(provider).toHaveBeenCalledTimes(2);
@@ -61,6 +77,7 @@ describe('generateDayWorkout callable', () => {
     const outputs = order === 'transport-first' ? [outage, invalid] : order === 'schema-first' ? [invalid, outage] : [outage, outage];
     const { provider, generate } = mockSdkOutputs(...outputs, JSON.stringify({ kind: 'rest', rationale: 'Unreachable' }));
     const deps = dependencies(); deps.generate = generateDayWorkoutSuggestion;
+
     try {
       await expect(runGenerateDayWorkout(request, auth, deps)).rejects.toThrow();
       expect(provider).toHaveBeenCalledTimes(2); expect(deps.reserve).toHaveBeenCalledOnce();
@@ -69,12 +86,15 @@ describe('generateDayWorkout callable', () => {
   it.each([false, true])('rechecks the active request before spending the transport retry (revoked during backoff: %s)', async duringBackoff => {
     const { provider, generate } = mockSdkOutputs(new GenkitError({ status: 'UNAVAILABLE', message: 'PRIVATE_REPLY' }),
       JSON.stringify({ kind: 'rest', rationale: 'Unreachable' }));
+
     const deps = dependencies(); deps.generate = generateDayWorkoutSuggestion;
     provider.mockImplementationOnce(async () => {
       vi.mocked(deps.store.assertActive).mockRejectedValue(new HttpsError('aborted', 'Request changed'));
+
       if (duringBackoff) vi.mocked(deps.store.assertActive).mockResolvedValueOnce(undefined);
       throw new GenkitError({ status: 'UNAVAILABLE', message: 'PRIVATE_REPLY' });
     });
+
     try {
       await expect(runGenerateDayWorkout(request, auth, deps)).rejects.toThrow();
       expect(provider).toHaveBeenCalledOnce();
@@ -83,13 +103,17 @@ describe('generateDayWorkout callable', () => {
   it('corrects an effort-only workout when Heart rate is selected and a reference is available', async () => {
     const reference = { kind: 'heart-rate', mode: 'relative', minimumPercent: 60, maximumPercent: 80,
       reference: { kind: 'threshold-heart-rate', bpm: 170 } } as const;
+
     const step = { kind: 'step', id: 'work', purpose: 'work', ending: { kind: 'time', seconds: 600 } };
+
     const reply = (targets: unknown[]) => JSON.stringify({ kind: 'workout', title: 'Easy run', rationale: 'Keep it easy.',
       structure: { version: 1, sport: request.controls.sport, nodes: [{ ...step, targets }] } });
+
     const { provider, generate } = mockSdkOutputs(reply([]), reply([reference]));
     const deps = dependencies(); deps.generate = generateDayWorkoutSuggestion;
     const evidence = await deps.context('owner', request, new Date());
     vi.mocked(deps.context).mockResolvedValue({ ...evidence, references: [reference] });
+
     try {
       const result = await runGenerateDayWorkout({ ...request, controls: { ...request.controls, target: 'heart-rate' } }, auth, deps);
       expect(result.draft?.structure.nodes).toEqual([{ ...step, targets: [reference] }]);
@@ -100,12 +124,14 @@ describe('generateDayWorkout callable', () => {
   });
   it.each(['override', 'shared', 'imported'] as const)('returns the original %s snapshot and replays it without rereading changed settings', async origin => {
     const deps = dependencies();
+
     const powerReference = origin === 'imported' ? { kind: 'imported-ftp' as const, sport: request.controls.sport, family: 'running' as const,
       source: 'Imported device', lastSeenAtMs: Date.parse('2026-10-25T12:00Z'), reference: { kind: 'functional-threshold-power' as const, watts: 205 } }
       : origin === 'shared' ? { kind: 'training-ftp' as const, sport: request.controls.sport, family: 'running' as const,
       revision: 3, effectiveAtMs: Date.parse('2026-10-25T12:00Z'), reference: { kind: 'functional-threshold-power' as const, watts: 280 } }
       : { sport: request.controls.sport, provider: 'suunto' as const, source: 'Watch power',
         reference: { kind: 'critical-power' as const, watts: 250 }, referenceDate: '2026-10-25', zoneUpperBoundsWatts: [150, 200] };
+
     vi.mocked(deps.context).mockResolvedValue({ evidence: {}, usedContext: [], missingContext: [], previousStrength: [],
       powerReference, references: [{ kind: 'power', mode: 'relative', minimumPercent: 100, maximumPercent: 100, reference: powerReference.reference }] });
     vi.mocked(deps.generate).mockResolvedValue({ kind: 'workout', title: 'Power run', rationale: 'Use the confirmed reference.',
@@ -122,8 +148,10 @@ describe('generateDayWorkout callable', () => {
 
   it.each(['effort-only', 'heart-rate'] as const)('does not attribute an unused power source to an %s generated workout', async preference => {
     const deps = dependencies();
+
     const powerReference = { sport: request.controls.sport, provider: 'suunto' as const, source: 'Watch power',
       reference: { kind: 'critical-power' as const, watts: 250 }, referenceDate: '2026-10-25', zoneUpperBoundsWatts: [] };
+
     const heartRate = { kind: 'heart-rate', mode: 'relative', minimumPercent: 60, maximumPercent: 80, reference: { kind: 'max-heart-rate', bpm: 180 } } as const;
     vi.mocked(deps.context).mockResolvedValue({ evidence: {}, usedContext: [], missingContext: [], previousStrength: [], powerReference, references: [heartRate] });
     vi.mocked(deps.generate).mockResolvedValue({ kind: 'workout', title: 'Easy effort', rationale: 'Keep it easy.', structure: { version: 1,
@@ -135,9 +163,11 @@ describe('generateDayWorkout callable', () => {
   it('accepts only bounded replacement identity and revision with Training context', () => {
     expect(parseGenerateDayWorkoutRequest({ ...request, replaceWorkout: { id: 'workout', revision: 2 } }, new Date('2026-10-28T12:00Z')))
       .toMatchObject({ replaceWorkout: { id: 'workout', revision: 2 } });
+
     for (const replaceWorkout of [{ id: '../other', revision: 2 }, { id: 'workout', revision: 0 }, { id: 'workout', revision: 2, uid: 'other' }]) {
       expect(() => parseGenerateDayWorkoutRequest({ ...request, replaceWorkout }, new Date('2026-10-28T12:00Z'))).toThrow();
     }
+
     expect(() => parseGenerateDayWorkoutRequest({ ...request, controls: { ...request.controls, trainingContext: false },
       replaceWorkout: { id: 'workout', revision: 2 } }, new Date('2026-10-28T12:00Z'))).toThrow();
     expect(DAY_WORKOUT_SYSTEM).toContain('unless evidence.replacement');
@@ -190,9 +220,11 @@ describe('generateDayWorkout callable', () => {
     const evidence = await dependencies().context('owner', request, new Date());
     await expect(generateDayWorkoutSuggestion({ ...request, controls: { ...request.controls, sport } }, evidence))
       .resolves.toEqual({ kind: 'rest', rationale: 'Rest.' });
+
     const input = vi.mocked(assistantGenkit.generate).mock.calls.at(-1)![0] as {
       output: { jsonSchema: { anyOf: { properties: Record<string, unknown>; additionalProperties: boolean }[] } };
     };
+
     const alternatives = input.output.jsonSchema.anyOf;
     expect(Object.keys(alternatives[0].properties)).toEqual(['kind', 'rationale']);
     expect(Object.keys(alternatives[1].properties)).toEqual(sport === ActivityTypes.Running
@@ -203,6 +235,7 @@ describe('generateDayWorkout callable', () => {
     expect(JSON.stringify(input.output.jsonSchema)).toContain('"enum":[1]');
     expect(JSON.stringify(input.output.jsonSchema)).not.toMatch(/"maxItems":[1-9]/);
     expect(JSON.stringify(input.output.jsonSchema)).not.toContain('"pattern":');
+
     if (sport === ActivityTypes.Running) {
       expect(JSON.stringify(input.output.jsonSchema)).not.toContain('"repetitions"');
       expect(JSON.stringify(input.output.jsonSchema)).not.toContain('"kilojoules"');
@@ -216,9 +249,11 @@ describe('generateDayWorkout callable', () => {
   ])('rejects unsupported endurance ending $kind in the real Genkit schema, including repeats', async ending => {
     const evidence = await dependencies().context('owner', request, new Date());
     const step = { kind: 'step', id: 'work', purpose: 'work', ending, targets: [] };
+
     for (const node of [step, { kind: 'repeat', id: 'repeat', count: 2, steps: [step] }]) {
       const { provider, generate } = mockSdkOutputs(JSON.stringify({ kind: 'workout', title: 'Easy run', rationale: 'Keep it easy.',
         structure: { version: 1, sport: request.controls.sport, nodes: [node] } }));
+
       try {
         await expect(generateDayWorkoutSuggestion(request, evidence)).rejects.toBeInstanceOf(DayWorkoutSuggestionValidationError);
         expect(provider).toHaveBeenCalledOnce();
@@ -231,12 +266,15 @@ describe('generateDayWorkout callable', () => {
     { kind: 'manual' },
   ])('preserves supported endurance ending $kind, pool length and repeats through real Genkit and validation', async ending => {
     const step = { kind: 'step', id: 'work', purpose: 'work', ending, targets: [] };
+
     const reply = { kind: 'workout', title: 'Easy swim', rationale: 'Keep it easy.', structure: {
       version: 1, sport: ActivityTypes.Swimming, poolLength: { meters: 25, presentation: 'meters' },
       nodes: [step, { kind: 'repeat', id: 'repeat', count: 2, steps: [{ ...step, id: 'repeated-work' }] }],
     } };
+
     const { provider, generate } = mockSdkOutputs(JSON.stringify(reply));
     const deps = dependencies(); deps.generate = generateDayWorkoutSuggestion;
+
     try {
       const response = await runGenerateDayWorkout({ ...request, controls: { ...request.controls, sport: ActivityTypes.Swimming } }, auth, deps);
       expect(response.draft?.structure).toEqual(reply.structure);
@@ -252,14 +290,18 @@ describe('generateDayWorkout callable', () => {
   ] as const)('rejects $seconds seconds in $durationMode mode (repeat: $repeated) before saving a prescription', async ({ durationMode, seconds, repeated }) => {
     const step = { kind: 'step', id: 'work', purpose: 'work', ending: { kind: 'time', seconds: 300 }, targets: [] };
     const invalidStep = { ...step, ending: { ...step.ending, seconds } };
+
     const reply = (work: typeof step) => JSON.stringify({ kind: 'workout', title: 'Easy run', rationale: 'Keep it easy.', structure: {
       version: 1, sport: request.controls.sport, nodes: [repeated ? { kind: 'repeat', id: 'repeat', count: 2, steps: [work] } : work],
     } });
+
     const controls = durationMode === 'auto'
       ? defaultDayWorkoutControls(request.controls.localDate, request.controls.timeZone, request.controls.sport)
       : request.controls;
+
     const { provider, generate } = mockSdkOutputs(reply(invalidStep), reply(step));
     const deps = dependencies(); deps.generate = generateDayWorkoutSuggestion;
+
     try {
       const response = await runGenerateDayWorkout({ ...request, controls }, auth, deps);
       expect(response.draft?.structure).toEqual(JSON.parse(reply(step)).structure);
@@ -275,12 +317,15 @@ describe('generateDayWorkout callable', () => {
   it('corrects an endurance ending rejected by the decoder without a second quota charge', async () => {
     vi.mocked(logger.info).mockClear();
     vi.mocked(logger.warn).mockClear();
+
     const reply = { kind: 'workout', title: 'Easy run', rationale: 'Keep it easy.', structure: { version: 1,
       sport: request.controls.sport, nodes: [{ kind: 'step', id: 'work', purpose: 'work', ending: { kind: 'time', seconds: 600 }, targets: [] }] } };
+
     const invalid = structuredClone(reply);
     Object.assign(invalid.structure.nodes[0], { ending: { kind: 'repetitions', repetitions: 10 } });
     const { provider, generate } = mockSdkOutputs(JSON.stringify(invalid), JSON.stringify(reply));
     const deps = dependencies(); deps.generate = generateDayWorkoutSuggestion;
+
     try {
       const response = await runGenerateDayWorkout(request, auth, deps);
       expect(response.draft?.structure).toEqual(reply.structure);
@@ -302,27 +347,37 @@ describe('generateDayWorkout callable', () => {
 
   it.each(['auto', 'heart-rate', 'power', 'speed', 'none'] as const)('constrains target formats, exact references and repeated steps for %s', async target => {
     const evidence = await dependencies().context('owner', request, new Date());
+
     const heartRate = { kind: 'heart-rate', mode: 'relative', minimumPercent: 60, maximumPercent: 80,
       reference: { kind: 'max-heart-rate', bpm: 180 } } as const;
+
     const power = { kind: 'power', mode: 'relative', minimumPercent: 60, maximumPercent: 80,
       reference: { kind: 'functional-threshold-power', watts: 250 } } as const;
+
     const speed = { kind: 'speed', mode: 'relative', presentation: 'pace', minimumPercent: 60, maximumPercent: 80,
       reference: { kind: 'threshold-speed', metersPerSecond: 3.5 } } as const;
+
     const cadence = { kind: 'cadence', mode: 'relative', minimumPercent: 60, maximumPercent: 80,
       reference: { kind: 'preferred-cadence', rpm: 90 } } as const;
+
     evidence.references = [heartRate, power, speed, cadence];
+
     const step = { kind: 'step', id: 'work', purpose: 'work', ending: { kind: 'time', seconds: 300 },
       targets: target === 'none' ? [] : target === 'power' ? [power] : target === 'speed' ? [speed]
         : target === 'auto' ? [heartRate, cadence] : [heartRate] };
+
     const reply = { kind: 'workout', title: 'Easy run', rationale: 'Keep it easy.', structure: { version: 1,
       sport: request.controls.sport, nodes: [step, { kind: 'repeat', id: 'repeat', count: 2, steps: [{ ...step, id: 'repeated' }] }] } };
+
     const { generate } = mockSdkOutputs(JSON.stringify(reply));
+
     try {
       await expect(generateDayWorkoutSuggestion({ ...request, controls: { ...request.controls, target } }, evidence))
         .resolves.toEqual(reply);
       const schema = JSON.stringify((generate.mock.calls[0][0] as { output: { jsonSchema: object } }).output.jsonSchema);
       expect(schema).not.toContain('"const":');
       expect(schema).not.toContain('"absolute"');
+
       if (target === 'none') expect(schema).toContain('"maxItems":0');
       else {
         expect(schema.includes('"enum":[180]')).toBe(target === 'auto' || target === 'heart-rate');
@@ -335,19 +390,27 @@ describe('generateDayWorkout callable', () => {
 
   it.each(['unavailable', 'disabled', 'absolute', 'changed-reference', 'wrong-kind'] as const)('rejects %s targets in the real decoder for standalone and repeated steps', async scenario => {
     const evidence = await dependencies().context('owner', request, new Date());
+
     const reference = { kind: 'heart-rate', mode: 'relative', minimumPercent: 60, maximumPercent: 80,
       reference: { kind: 'max-heart-rate', bpm: 180 } } as const;
+
     const power = { kind: 'power', mode: 'relative', minimumPercent: 60, maximumPercent: 80,
       reference: { kind: 'functional-threshold-power', watts: 250 } } as const;
+
     evidence.references = scenario === 'unavailable' ? [] : [reference, power];
+
     const target = scenario === 'absolute' ? { kind: 'heart-rate', mode: 'absolute', minimumBpm: 100, maximumBpm: 120 }
       : scenario === 'changed-reference' ? { ...reference, reference: { kind: 'max-heart-rate', bpm: 190 } }
         : scenario === 'wrong-kind' ? power : reference;
+
     const step = { kind: 'step', id: 'work', purpose: 'work', ending: { kind: 'time', seconds: 300 }, targets: [target] };
+
     for (const node of [step, { kind: 'repeat', id: 'repeat', count: 2, steps: [step] }]) {
       const reply = { kind: 'workout', title: 'Easy run', rationale: 'Keep it easy.', structure: {
         version: 1, sport: request.controls.sport, nodes: [node] } };
+
       const { generate } = mockSdkOutputs(JSON.stringify(reply));
+
       try {
         await expect(generateDayWorkoutSuggestion({ ...request, controls: { ...request.controls, target: scenario === 'disabled' ? 'none' : 'heart-rate' } }, evidence))
           .rejects.toBeInstanceOf(DayWorkoutSuggestionValidationError);
@@ -380,6 +443,7 @@ describe('generateDayWorkout callable', () => {
   it('keeps a saved generation successful if completion logging fails', async () => {
     const deps = dependencies();
     const info = vi.spyOn(logger, 'info').mockImplementation(() => { throw new Error('Telemetry failed'); });
+
     try {
       await expect(runGenerateDayWorkout(request, auth, deps)).resolves.toMatchObject({ kind: 'rest' });
       expect(deps.store.finish).toHaveBeenCalledOnce();
@@ -414,6 +478,7 @@ describe('generateDayWorkout callable', () => {
       'overnightHeartRate', 'readiness score/confidence', 'activities already completed today']) {
       expect(DAY_WORKOUT_SYSTEM).toContain(signal);
     }
+
     expect(DAY_WORKOUT_SYSTEM).toContain('even when optional Training-plan or Timeline context is off');
     expect(DAY_WORKOUT_SYSTEM).toContain('never assume higher is always better');
     expect(DAY_WORKOUT_SYSTEM).toContain('Above-range HRV is informational');
@@ -429,14 +494,17 @@ describe('generateDayWorkout callable', () => {
   });
   it('advertises only supported native-zone generation fields without widening the ordinary decoder', async () => {
     const evidence = await dependencies().context('owner', request, new Date());
+
     for (const target of ['garmin-power-zone', 'auto'] as const) {
       vi.mocked(assistantGenkit.generate).mockReset().mockResolvedValueOnce({ output: { kind: 'rest', rationale: 'Rest.' } } as never);
       await generateDayWorkoutSuggestion({ ...request, controls: { ...request.controls, target } }, evidence);
       const options = vi.mocked(assistantGenkit.generate).mock.calls.at(-1)![0] as { output: { jsonSchema: object } };
       const schema = JSON.stringify(options.output.jsonSchema);
       expect(schema).not.toContain('"const":');
+
       if (target === 'garmin-power-zone') {
         expect(schema).toContain('garmin-zone');
+
         for (const forbidden of ['minimumWatts', 'minimumPercent', 'reference', 'allowEarlyLap', 'kilojoules', 'repetitions', 'poolLength']) {
           expect(schema).not.toContain(`"${forbidden}"`);
         }
@@ -451,10 +519,12 @@ describe('generateDayWorkout callable', () => {
       structure: { version: 1, sport: ActivityTypes.Running, nodes: [{ kind: 'repeat', id: 'set', count: 2,
         steps: [{ kind: 'step', id: 'work', purpose: 'work', ending: { kind: 'time', seconds: 300 },
           targets: [{ kind: 'power', mode: 'garmin-zone', zone: 2 }] }] }] } };
+
     const invalid = structuredClone(reply); invalid.structure.nodes[0].steps[0].targets[0].zone = 8;
     const { provider, generate } = mockSdkOutputs(JSON.stringify(invalid), JSON.stringify(reply));
     const deps = dependencies(); deps.generate = generateDayWorkoutSuggestion;
     const generationRequest = { ...request, controls: { ...request.controls, target: 'garmin-power-zone' as const, ...(seconds === undefined ? {} : { garminPowerAveragingSeconds: seconds }) } };
+
     try {
       const response = await runGenerateDayWorkout(generationRequest, auth, deps);
       const correction = JSON.parse((generate.mock.calls[1][0] as { prompt: string }).prompt).correction;
@@ -462,6 +532,7 @@ describe('generateDayWorkout callable', () => {
       expect(correction).toContain('one primary Garmin power zone from 1 to 7');
       expect(correction).toContain('no athlete reference');
       const expected = structuredClone(reply.structure);
+
       if (seconds !== undefined) Object.assign(expected.nodes[0].steps[0].targets[0], { garminPowerAveragingSeconds: seconds });
       expect(response.draft?.structure).toEqual(expected);
       expect(response).not.toHaveProperty('powerReference');
@@ -505,16 +576,20 @@ describe('generateDayWorkout callable', () => {
   });
   it.each(['schema', 'JSON syntax'])('corrects a strength reply rejected by real Genkit %s validation', async kind => {
     const deps = dependencies();
+
     const reply = { kind: 'workout', title: 'Bodyweight session', rationale: 'A gentle session.', estimatedMinutes: { minimum: 10, maximum: 20 },
       strength: { version: 1, exercises: [{ id: 'squat', name: 'Bodyweight squat',
         sets: [{ id: 'set1', ending: { kind: 'repetitions', repetitions: 10 } }] }] } };
+
     const malformed = kind === 'schema' ? JSON.stringify({ ...reply,
       strength: { version: 1, exercises: [{ id: 'squat', name: 'Bodyweight squat',
         sets: [{ id: 'set1', ending: { kind: 'repetitions', reps: 10 } }] }] },
     }) : '{"kind":"workout","rationale":PRIVATE_MODEL_REPLY}';
+
     const { provider, generate } = mockSdkOutputs(malformed, JSON.stringify(reply));
     deps.generate = generateDayWorkoutSuggestion;
     const generationRequest = { ...request, controls: defaultDayWorkoutControls('2026-10-28', 'UTC', ActivityTypes.StrengthTraining) };
+
     try {
       const response = await runGenerateDayWorkout(generationRequest, auth, deps);
       expect(response.draft?.strength).toEqual(reply.strength);
@@ -532,11 +607,14 @@ describe('generateDayWorkout callable', () => {
   it.each([true, false])('provides safe field guidance for canonical failures, recovering=%s within the existing retry budget', async recover => {
     const reply = { kind: 'workout', title: 'Easy run', rationale: 'Keep it easy.', structure: { version: 1,
       sport: request.controls.sport, nodes: [{ kind: 'step', id: 'work', purpose: 'work', ending: { kind: 'time', seconds: 600 }, targets: [] }] } };
+
     const invalid = { ...reply, title: 'PRIVATE_TITLE', rationale: 'PRIVATE_RATIONALE',
       structure: { ...reply.structure, poolLength: { meters: 25, presentation: 'meters' } } };
+
     const { provider, generate } = mockSdkOutputs(JSON.stringify(invalid), JSON.stringify(recover ? reply : invalid));
     const deps = dependencies(); deps.generate = generateDayWorkoutSuggestion;
     const warning = vi.spyOn(logger, 'warn').mockImplementation(() => undefined);
+
     try {
       if (recover) expect((await runGenerateDayWorkout(request, auth, deps)).draft?.structure).toEqual(reply.structure);
       else await expect(runGenerateDayWorkout(request, auth, deps)).rejects.toMatchObject({ code: 'failed-precondition' });
@@ -554,12 +632,15 @@ describe('generateDayWorkout callable', () => {
   });
   it.each(['schema', 'JSON syntax'])('stops after two %s failures without exposing raw output or charging twice', async kind => {
     const deps = dependencies();
+
     const malformed = kind === 'schema' ? JSON.stringify({ kind: 'rest', rationale: 'PRIVATE_MODEL_REPLY', PRIVATE_VALIDATION_DETAIL: true })
       : '{"kind":"rest","rationale":PRIVATE_MODEL_REPLY}';
+
     const { provider, generate } = mockSdkOutputs(malformed, malformed);
     deps.generate = generateDayWorkoutSuggestion;
     const warning = vi.spyOn(logger, 'warn').mockImplementation(() => undefined);
     const failure = vi.spyOn(logger, 'error').mockImplementation(() => undefined);
+
     try {
       await expect(runGenerateDayWorkout(request, auth, deps)).rejects.toMatchObject({ code: 'failed-precondition' });
       expect(provider).toHaveBeenCalledTimes(2);
@@ -578,6 +659,7 @@ describe('generateDayWorkout callable', () => {
     const deps = dependencies();
     const { provider, generate } = mockSdkOutputs(error, JSON.stringify({ kind: 'rest', rationale: 'Rest.' }));
     deps.generate = generateDayWorkoutSuggestion;
+
     try {
       await expect(runGenerateDayWorkout(request, auth, deps)).rejects.toMatchObject({ code: 'unavailable' });
       expect(provider).toHaveBeenCalledTimes(1);
@@ -587,9 +669,12 @@ describe('generateDayWorkout callable', () => {
   });
   it('shares one correction budget across JSON parsing and canonical prescription failures', async () => {
     const deps = dependencies();
+
     const { provider, generate } = mockSdkOutputs('{"kind":"rest","rationale":INVALID}',
       JSON.stringify({ kind: 'rest', rationale: '' }));
+
     deps.generate = generateDayWorkoutSuggestion;
+
     try {
       await expect(runGenerateDayWorkout(request, auth, deps)).rejects.toMatchObject({ code: 'failed-precondition' });
       expect(provider).toHaveBeenCalledTimes(2);
@@ -603,6 +688,7 @@ describe('generateDayWorkout callable', () => {
     provider.mockResolvedValueOnce({ finishReason: 'blocked', finishMessage: 'PRIVATE_BLOCK_REASON' });
     deps.generate = generateDayWorkoutSuggestion;
     const failure = vi.spyOn(logger, 'error').mockImplementation(() => undefined);
+
     try {
       await expect(runGenerateDayWorkout(request, auth, deps)).rejects.toMatchObject({ code: 'unavailable' });
       expect(provider).toHaveBeenCalledTimes(1);
@@ -677,6 +763,7 @@ it('sends Auto without a numeric budget or timing anchor and constrains its endu
   const autoRequest = { ...request, controls: defaultDayWorkoutControls('2026-10-28', 'UTC') };
   const evidence = await dependencies().context('owner', autoRequest, new Date());
   const mock = vi.mocked(assistantGenkit.generate).mockReset().mockResolvedValue({ output: { kind: 'rest', rationale: 'Rest.' } } as never);
+
   try {
     await generateDayWorkoutSuggestion(autoRequest, evidence);
     const options = mock.mock.calls[0][0] as { prompt: string; output: { jsonSchema: object } };

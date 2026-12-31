@@ -7,6 +7,7 @@ import { AppUserUtilities } from '../utils/app.user.utilities';
 import { mergeWith } from 'lodash-es';
 import type { AppDashboardSettingsInterface } from '../models/app-user.interface';
 import { markDashboardAutoTileAdded } from '../helpers/dashboard-auto-tile.helper';
+
 vi.mock('../firebase/firestore', () => ({ Firestore: 'Firestore', doc: vi.fn(), runTransaction: vi.fn() }));
 
 describe('dashboard configuration writes', () => {
@@ -35,10 +36,12 @@ describe('dashboard configuration writes', () => {
   it('saves and removes the recorded-activities opt-in over legacy defaults, retaining conflict protection', async () => {
     const stored: Partial<AppDashboardSettingsInterface> = { tiles: [] };
     const baseline = (await mergeUserProfileDocuments('owner', { settings: { dashboardSettings: structuredClone(stored) } }))!.settings.dashboardSettings;
+
     const set = vi.fn((_reference, data, options) => {
       expect(options).toEqual({ mergeFields: ['dashboardSettings.today'] });
       stored.today = structuredClone(data.dashboardSettings.today);
     });
+
     vi.mocked(runTransaction).mockImplementation(async (_db, callback) => callback({
       get: async () => ({ exists: () => true, data: () => ({ dashboardSettings: structuredClone(stored) }) }), set,
     } as never));
@@ -68,13 +71,16 @@ describe('dashboard configuration writes', () => {
   });
   it('allows saving a chart immediately after adding it over a dismissed suggestion', async () => {
     const suggestion = 'preset:custom-distance-columns';
+
     const stored: Partial<AppDashboardSettingsInterface> = {
       tiles: [], autoTiles: { [suggestion]: { state: 'dismissed', dismissedAt: 100, source: 'chart-library' } },
     };
+
     const baseline = structuredClone(stored);
     const added = structuredClone(baseline);
     added.tiles = [AppUserUtilities.getDefaultUserDashboardChartTile()];
     markDashboardAutoTileAdded(added as AppDashboardSettingsInterface, suggestion, 'chart-library', 200);
+
     const set = vi.fn((_reference, data: { dashboardSettings: Partial<AppDashboardSettingsInterface> }, options: { merge?: boolean; mergeFields?: string[] }) => {
       // Firestore's merge:true retains omitted nested map fields. Explicit masks
       // replace the named fields, including an auto-tile state's old timestamps.
@@ -84,6 +90,7 @@ describe('dashboard configuration writes', () => {
           : mergeWith({ value: stored[key] }, { value }, (_previous, next) => Array.isArray(next) ? next : undefined).value;
       }
     });
+
     vi.mocked(runTransaction).mockImplementation(async (_db, callback) => callback({
       get: async () => ({ exists: () => true, data: () => ({ dashboardSettings: structuredClone(stored) }) }), set,
     } as never));

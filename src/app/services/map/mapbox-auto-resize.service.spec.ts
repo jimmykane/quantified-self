@@ -12,8 +12,10 @@ describe('MapboxAutoResizeService', () => {
     originalCancelAnimationFrame = globalThis.cancelAnimationFrame;
     (globalThis as any).requestAnimationFrame = (callback: FrameRequestCallback) => {
       callback(0);
+
       return 1;
     };
+
     (globalThis as any).cancelAnimationFrame = vi.fn();
 
     map = {

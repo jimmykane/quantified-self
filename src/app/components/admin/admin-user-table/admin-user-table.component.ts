@@ -95,6 +95,7 @@ export class AdminUserTableComponent implements OnInit, OnDestroy {
         if (this.loading() || this.error()) {
             return null;
         }
+
         return this.searchTerm() ? `No users found matching "${this.searchTerm()}"` : 'No users found';
     });
     readonly displayedColumns = [
@@ -125,6 +126,7 @@ export class AdminUserTableComponent implements OnInit, OnDestroy {
         const requestSequence = ++this.userFetchRequestSequence;
         this.loading.set(true);
         this.error.set(null);
+
         const params: ListUsersParams = {
             page: this.currentPage(),
             pageSize: this.pageSize(),
@@ -139,6 +141,7 @@ export class AdminUserTableComponent implements OnInit, OnDestroy {
                 if (requestSequence !== this.userFetchRequestSequence) {
                     return;
                 }
+
                 this.usersState.set(response.users);
                 this.totalCount.set(response.totalCount);
                 this.loading.set(false);
@@ -147,6 +150,7 @@ export class AdminUserTableComponent implements OnInit, OnDestroy {
                 if (requestSequence !== this.userFetchRequestSequence) {
                     return;
                 }
+
                 this.error.set(`Failed to load users. ${error?.message || ''}`.trim());
                 this.loading.set(false);
                 this.logger.error('Admin user table load failed:', error);
@@ -171,9 +175,11 @@ export class AdminUserTableComponent implements OnInit, OnDestroy {
 
     onSearchInput(event: Event): void {
         const target = event.target;
+
         if (!(target instanceof HTMLInputElement)) {
             return;
         }
+
         this.searchInputValue.set(target.value);
         this.searchSubject.next(target.value);
     }
@@ -214,6 +220,7 @@ export class AdminUserTableComponent implements OnInit, OnDestroy {
             if (!confirmed) {
                 return;
             }
+
             this.loading.set(true);
             void this.impersonationService.startImpersonation({
                 uid: user.uid,
@@ -257,12 +264,15 @@ export class AdminUserTableComponent implements OnInit, OnDestroy {
             if (!result) {
                 return;
             }
+
             this.fetchUsers();
+
             const message = result.response.notificationStatus === 'failed'
                 ? 'Subscription time was granted, but the optional email needs retrying.'
                 : result.response.notificationStatus === 'queued'
                     ? 'Subscription time was granted; email delivery is still pending.'
                     : 'Subscription time was granted successfully.';
+
             this.snackBar.open(message, undefined, { duration: 5000 });
         });
     }

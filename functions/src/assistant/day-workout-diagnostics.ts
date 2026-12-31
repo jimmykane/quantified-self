@@ -4,6 +4,7 @@ import { GenkitError } from 'genkit';
 import { ValidationError as GenkitValidationError } from 'genkit/schema';
 
 type IssueCode = WorkoutStructureValidationIssue['code'];
+
 export interface DayWorkoutValidationDiagnostic { code: IssueCode; field: string; reason: string }
 
 /** Only errors from the model boundary may spend the existing second attempt on transport recovery. */
@@ -12,8 +13,10 @@ export class DayWorkoutModelError extends Error {
     super('The workout model is temporarily unavailable.'); this.name = 'DayWorkoutModelError';
   }
 }
+
 export function transientDayWorkoutModelError(error: unknown): DayWorkoutModelError | null {
   if (!(error instanceof GenkitError)) return null;
+
   switch (error.status) {
     case 'UNAVAILABLE': return new DayWorkoutModelError('unavailable');
     case 'RESOURCE_EXHAUSTED': return new DayWorkoutModelError('rate-limited');
@@ -21,6 +24,7 @@ export function transientDayWorkoutModelError(error: unknown): DayWorkoutModelEr
     default: return null;
   }
 }
+
 export function isDayWorkoutSchemaError(error: unknown): error is GenkitValidationError {
   // Genkit's ESM/CJS exports can hold distinct ValidationError constructors with the same base.
   return error instanceof GenkitValidationError || error instanceof GenkitError
@@ -37,6 +41,7 @@ const fallbackReasons: Record<IssueCode, string> = {
   limit_exceeded: 'Keep this field within the prescription limits.',
   inverted_range: 'The maximum must be greater than or equal to the minimum.',
 };
+
 // Only exact server-authored rules may cross into logs or the correction prompt.
 // Never forward arbitrary error messages: duplicate-ID errors contain authored IDs.
 const safeReasons = new Set([
@@ -61,6 +66,7 @@ const safeReasons = new Set([
   'Not valid for a timed hold.', 'Expected repetitions or time.',
   'The V1 projection cannot exceed 100 nodes.',
 ]);
+
 const safeFields = new Set([
   'structure', 'strength', 'title', 'rationale', 'estimatedMinutes', 'minimum', 'maximum',
   'version', 'sport', 'poolLength', 'meters', 'presentation', 'nodes', 'steps', 'id', 'kind', 'purpose',
@@ -73,15 +79,18 @@ const safeFields = new Set([
 
 function safeField(path: string, root?: 'structure' | 'strength'): string {
   const fields: string[] = [];
+
   // Parser paths can include arbitrary unknown property names. Keep only a known
   // prefix and normalize array positions; never include IDs, unknown keys or values.
   if (path.length <= 512 && path.startsWith('$.')) {
     for (const part of path.slice(2).split('.').slice(0, 10)) {
       const match = /^([A-Za-z]+)(?:\[\d{1,6}\])?$/.exec(part);
+
       if (!match || !safeFields.has(match[1])) break;
       fields.push(match[1] + (part.includes('[') ? '[]' : ''));
     }
   }
+
   return `$${root ? '.' + root : ''}${fields.length ? '.' + fields.join('.') : ''}`;
 }
 
@@ -89,25 +98,33 @@ function safeField(path: string, root?: 'structure' | 'strength'): string {
 export function dayWorkoutSchemaDiagnostics(error: unknown): DayWorkoutValidationDiagnostic[] {
   if (!isDayWorkoutSchemaError(error)) return [];
   const detail = error.detail as { errors?: unknown } | undefined;
+
   if (!Array.isArray(detail?.errors)) return [];
   const result: DayWorkoutValidationDiagnostic[] = [];
   const seen = new Set<string>();
+
   for (const item of detail.errors.slice(0, 40)) {
     if (!item || typeof item !== 'object' || typeof item.path !== 'string' || typeof item.message !== 'string') continue;
+
     const code: IssueCode = item.message === 'must NOT have additional properties' ? 'unknown_field'
       : /^must be (?:object|array|string|number|integer|boolean|null)$/.test(item.message) ? 'invalid_type' : 'invalid_value';
+
     const field = safeField(item.path.length <= 512 ? '$.' + item.path.replace(/\.(\d{1,6})(?=\.|$)/g, '[$1]') : '$');
     const diagnostic = { code, field, reason: fallbackReasons[code] };
     const key = JSON.stringify(diagnostic);
+
     if (seen.has(key)) continue;
     seen.add(key); result.push(diagnostic);
+
     if (result.length === 5) break;
   }
+
   return result;
 }
 
 export function dayWorkoutValidationDiagnostics(error: unknown): DayWorkoutValidationDiagnostic[] {
   let issues: WorkoutStructureValidationIssue[], root: 'structure' | 'strength';
+
   if (error instanceof WorkoutStructureValidationError) { issues = error.issues; root = 'structure'; }
   else if (error instanceof StrengthWorkoutValidationError) {
     const message = error.message.slice(error.path.length + 2);
@@ -117,14 +134,20 @@ export function dayWorkoutValidationDiagnostics(error: unknown): DayWorkoutValid
   } else return [];
   const result: DayWorkoutValidationDiagnostic[] = [];
   const seen = new Set<string>();
+
   for (const issue of issues.slice(0, 20)) {
     if (!Object.prototype.hasOwnProperty.call(fallbackReasons, issue.code)) continue;
+
     const diagnostic = { code: issue.code, field: safeField(issue.path, root),
       reason: safeReasons.has(issue.message) ? issue.message : fallbackReasons[issue.code] };
+
     const key = JSON.stringify(diagnostic);
+
     if (seen.has(key)) continue;
     seen.add(key); result.push(diagnostic);
+
     if (result.length === 5) break;
   }
+
   return result;
 }

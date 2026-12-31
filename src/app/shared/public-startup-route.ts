@@ -83,6 +83,7 @@ export function shouldProvideClientHydrationForRuntime(
 
 export function documentRoutePath(documentRef: Document | null | undefined): string {
   const location = documentRef?.location;
+
   return normalizeRoutePath(location ? `${location.pathname}${location.search}${location.hash}` : '/');
 }
 
@@ -92,6 +93,7 @@ export function isPublicStartupPath(path: string): boolean {
 
 export function isPublicContentPath(path: string): boolean {
   const normalizedPath = normalizeRoutePath(path);
+
   return PUBLIC_CONTENT_PATHS.has(normalizedPath)
     || PUBLIC_STARTUP_PREFIXES.some(prefix => normalizedPath.startsWith(prefix));
 }
@@ -125,6 +127,7 @@ function normalizeRoutePath(rawUrl: string, documentRef?: Document | null): stri
 
   try {
     const parsedUrl = new URL(rawUrl || '/', baseUrl);
+
     return normalizePathname(parsedUrl.pathname);
   } catch {
     return normalizePathname((rawUrl || '/').split(/[?#]/, 1)[0] || '/');
@@ -133,15 +136,18 @@ function normalizeRoutePath(rawUrl: string, documentRef?: Document | null): stri
 
 function resolveBaseUrl(documentRef?: Document | null): string {
   const origin = documentRef?.location?.origin;
+
   return origin && origin !== 'null' ? origin : 'http://localhost';
 }
 
 function isGoogleTranslateProxyDocument(documentRef: Document | null | undefined): boolean {
   const hostname = documentRef?.location?.hostname?.toLowerCase();
+
   return hostname === 'translate.goog' || !!hostname?.endsWith('.translate.goog');
 }
 
 function normalizePathname(pathname: string): string {
   const normalized = pathname.startsWith('/') ? pathname : `/${pathname}`;
+
   return normalized === '/' ? normalized : normalized.replace(/\/+$/, '');
 }

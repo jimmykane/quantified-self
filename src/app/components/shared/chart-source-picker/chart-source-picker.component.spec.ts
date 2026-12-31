@@ -8,17 +8,23 @@ import type { ChartSourceChoice } from '../../../helpers/chart-source.helper';
 
 describe('compact chart source picker', () => {
   const haptics = { selection: vi.fn() };
+
   const choices = ['Suunto', 'Garmin'].map((provider, index) => ({ key: `${index}`, label: `${provider} · Sleep session · Provider calculated`,
     shortLabel: `${provider} · Main sleep`, sourceLabel: provider, detail: 'Sleep session · Provider calculated' }));
+
   beforeEach(() => {
     vi.clearAllMocks();
     TestBed.configureTestingModule({ imports: [ChartSourcePickerComponent, NoopAnimationsModule], providers: [{ provide: AppHapticsService, useValue: haptics }] });
   });
+
   function create(options: ChartSourceChoice[] = choices, key: string | null = '0') {
     const fixture = TestBed.createComponent(ChartSourcePickerComponent);
     fixture.componentRef.setInput('choices', options); fixture.componentRef.setInput('selectedKey', key);
-    fixture.componentRef.setInput('chartTitle', options.some(option => option.readingKey) ? 'Heart rate' : 'Sleep duration'); fixture.detectChanges(); return fixture;
+    fixture.componentRef.setInput('chartTitle', options.some(option => option.readingKey) ? 'Heart rate' : 'Sleep duration'); fixture.detectChanges();
+
+    return fixture;
   }
+
   it('chooses a measurement first and offers only matching providers in its source menu', async () => {
     const daytime = choices.map(choice => ({ ...choice, readingKey: 'daytime', readingLabel: 'Throughout the day', readingMethod: 'Recorded intervals' }));
     const fixture = create([...daytime, { ...choices[0], key: 'sleep', readingKey: 'sleep-average', readingLabel: 'Average sleep HR' }]);
@@ -68,6 +74,7 @@ describe('compact chart source picker', () => {
       { ...choices[0], key: 'minimum', readingKey: 'sleep-minimum', readingLabel: 'Minimum sleep HR', secondaryMeasurement: true },
       { ...choices[0], key: 'rolling', readingKey: 'rolling-average', readingLabel: '7-day average HR', secondaryMeasurement: true },
     ];
+
     const fixture = create(options, 'minimum'), changed = vi.fn();
     fixture.componentInstance.selected.subscribe(changed);
     const trigger = (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>('[aria-label^="Heart rate measurement:"]')!;

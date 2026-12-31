@@ -23,12 +23,14 @@ function createPointerLikeEvent(
   Object.defineProperty(event, 'pointerId', { value: overrides.pointerId ?? 1 });
   Object.defineProperty(event, 'isPrimary', { value: overrides.isPrimary ?? true });
   Object.defineProperty(event, 'target', { value: target });
+
   return event;
 }
 
 function createClickEvent(target: Element): MouseEvent {
   const event = new MouseEvent('click', { button: 0, bubbles: true });
   Object.defineProperty(event, 'target', { value: target });
+
   return event;
 }
 
@@ -44,6 +46,7 @@ describe('table-row-activation.helper', () => {
       isPrimary: true,
       pointerId: 1,
     });
+
     beginTableRowPointerTracking(state, pointerDown);
 
     expect(state.suppressClick).toBe(false);
@@ -64,6 +67,7 @@ describe('table-row-activation.helper', () => {
       isPrimary: true,
       pointerId: 4,
     });
+
     beginTableRowPointerTracking(state, pointerDown);
 
     const pointerMove = createPointerLikeEvent('pointermove', cell, {
@@ -73,6 +77,7 @@ describe('table-row-activation.helper', () => {
       isPrimary: true,
       pointerId: 4,
     });
+
     updateTableRowPointerTracking(state, pointerMove);
 
     const clickEvent = createClickEvent(cell);
@@ -91,6 +96,7 @@ describe('table-row-activation.helper', () => {
       isPrimary: true,
       pointerId: 5,
     });
+
     beginTableRowPointerTracking(state, pointerDown);
 
     expect(state.activePointerId).toBeNull();

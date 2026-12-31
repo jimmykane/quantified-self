@@ -61,6 +61,7 @@ const {
 });
 
 const liteFirestore = vi.hoisted(() => ({ getFirestore: vi.fn(), connectFirestoreEmulator: vi.fn(), doc: vi.fn(), getDoc: vi.fn() }));
+
 vi.mock('firebase/firestore/lite', () => liteFirestore);
 
 // Mock the module
@@ -85,18 +86,23 @@ vi.mock('app/firebase/firestore', async () => {
 
 // Mock values
 const mockFirebaseApp = {};
+
 const mockWindowService = {
     currentDomain: 'http://localhost:4200'
 };
+
 const mockFirestore = { app: mockFirebaseApp }; // The service injects the class token
+
 const mockAuth = {
     currentUser: {
         uid: 'test_user_uid',
         getIdToken: vi.fn()
     }
 };
+
 const mockFunctions = {};
 const mockDialog = { open: () => ({ afterClosed: () => of(true) }) };
+
 const mockFunctionsService = {
   call: vi.fn().mockResolvedValue({ data: {} })
 };
@@ -160,6 +166,7 @@ describe('AppPaymentService', () => {
             }
 
             generatedCheckoutDocSequence += 1;
+
             return { id: `test_session_id_${generatedCheckoutDocSequence}` };
         });
         mockDocData.mockReturnValue(of({ url: 'http://stripe.com/checkout' }));
@@ -266,12 +273,15 @@ describe('AppPaymentService', () => {
         const permissionDeniedError = Object.assign(new Error('Missing or insufficient permissions.'), {
             code: 'permission-denied'
         });
+
         let subscriptions = 0;
         mockCollectionData.mockReturnValue(defer(() => {
             subscriptions += 1;
+
             if (subscriptions <= 2) {
                 return throwError(() => permissionDeniedError);
             }
+
             return of([{ id: 'sub_1', status: 'active', role: 'pro' }]);
         }));
         mockAuth.currentUser.getIdToken
@@ -281,6 +291,7 @@ describe('AppPaymentService', () => {
             .mockResolvedValue('test-token');
 
         vi.useFakeTimers();
+
         try {
             const resultPromise = firstValueFrom(service.getUserSubscriptions());
             await vi.runAllTimersAsync();
@@ -298,6 +309,7 @@ describe('AppPaymentService', () => {
         const unavailableError = Object.assign(new Error('Service unavailable'), {
             code: 'unavailable'
         });
+
         let listenerSubscriptionCount = 0;
         mockCollectionData.mockReturnValue(new Observable((subscriber) => {
             listenerSubscriptionCount += 1;
@@ -305,13 +317,16 @@ describe('AppPaymentService', () => {
             subscriber.next([{ id: `sub_${version}`, status: 'active', role: 'pro' }]);
 
             const timeoutID = setTimeout(() => subscriber.error(unavailableError), 1);
+
             return () => clearTimeout(timeoutID);
         }));
 
         vi.useFakeTimers();
+
         try {
             const emittedIDs: string[] = [];
             let terminalError: unknown = null;
+
             const subscription = service.getUserSubscriptions().subscribe({
                 next: (subscriptions) => {
                     if (subscriptions[0]?.id) {
@@ -338,6 +353,7 @@ describe('AppPaymentService', () => {
         const unavailableError = Object.assign(new Error('Service unavailable'), {
             code: 'unavailable'
         });
+
         const originalUser = mockAuth.currentUser;
         let listenerSubscriptionCount = 0;
         mockCollectionData.mockReturnValue(defer(() => {
@@ -346,6 +362,7 @@ describe('AppPaymentService', () => {
                 uid: 'different_user_uid',
                 getIdToken: vi.fn().mockResolvedValue('different-token')
             };
+
             return throwError(() => unavailableError);
         }));
 
@@ -359,13 +376,16 @@ describe('AppPaymentService', () => {
         const unavailableError = Object.assign(new Error('Service unavailable'), {
             code: 'unavailable'
         });
+
         let listenerSubscriptionCount = 0;
         mockCollectionData.mockReturnValue(defer(() => {
             listenerSubscriptionCount += 1;
+
             return throwError(() => unavailableError);
         }));
 
         vi.useFakeTimers();
+
         try {
             const resultPromise = firstValueFrom(service.getUserSubscriptions());
             const resultExpectation = expect(resultPromise).rejects.toBe(unavailableError);
@@ -391,6 +411,7 @@ describe('AppPaymentService', () => {
             interval: 'month', interval_count: 1, trial_period_days: null,
             metadata: { trial_days: '30' }
         };
+
         const subscriptionDoc = (status: string, id = `sub_${status}`) => ({ id, data: () => ({ status }) });
 
         it.each(['canceled', 'past_due', 'unpaid', 'incomplete', 'incomplete_expired', 'paused', 'future_status'])(
@@ -472,6 +493,7 @@ describe('AppPaymentService', () => {
                 collection: { path: 'customers/test_user_uid/subscriptions' },
                 constraints: [{ field: 'status', op: 'in', value: ['active', 'trialing'] }, 1]
             });
+
             if (active) {
                 expect(manageSpy).toHaveBeenCalledWith('test_user_uid');
                 expect(mockSetDoc).not.toHaveBeenCalled();
@@ -755,6 +777,7 @@ describe('AppPaymentService', () => {
                 if (functionName === 'linkExistingStripeCustomer') {
                     return { data: { linked: true, role: 'pro' } };
                 }
+
                 return { data: {} };
             });
 
@@ -815,9 +838,11 @@ describe('AppPaymentService', () => {
         it('should not open a subscription portal if the account changes while the dialog is open', async () => {
             const dialog = TestBed.inject(MatDialog);
             const dialogClosed$ = new Subject<boolean>();
+
             const openSpy = vi.spyOn(dialog, 'open').mockReturnValue({
                 afterClosed: () => dialogClosed$.asObservable()
             } as any);
+
             const manageSpy = vi.spyOn(service, 'manageSubscriptions').mockResolvedValue();
             mockGetDocsFromServer.mockResolvedValueOnce({
                 docs: [{ id: 'sub_active', data: () => ({ status: 'active' }) }]
@@ -945,6 +970,7 @@ describe('AppPaymentService', () => {
 
         it('accepts a checkout URL that arrives after the old 15-second deadline', async () => {
             vi.useFakeTimers();
+
             try {
                 const checkoutSession$ = new Subject<{ url: string }>();
                 mockDocData.mockReturnValueOnce(checkoutSession$.asObservable());
@@ -962,6 +988,7 @@ describe('AppPaymentService', () => {
 
         it('recovers a checkout URL from the server when the listener misses the update', async () => {
             vi.useFakeTimers();
+
             try {
                 mockDocData.mockReturnValueOnce(of(undefined));
                 liteFirestore.getDoc.mockResolvedValueOnce({ data: () => ({ url: 'http://stripe.com/checkout' }) });
@@ -983,6 +1010,7 @@ describe('AppPaymentService', () => {
 
         it('keeps polling when the extension has not written a URL yet', async () => {
             vi.useFakeTimers();
+
             try {
                 mockDocData.mockReturnValueOnce(of(undefined));
                 liteFirestore.getDoc
@@ -1001,6 +1029,7 @@ describe('AppPaymentService', () => {
 
         it('fails promptly when the independent server read has an unexpected error', async () => {
             vi.useFakeTimers();
+
             try {
                 mockDocData.mockReturnValueOnce(of(undefined));
                 liteFirestore.getDoc.mockRejectedValueOnce(new Error('Invalid Firestore app'));
@@ -1018,6 +1047,7 @@ describe('AppPaymentService', () => {
 
         it('retries a temporary server read failure and uses a later checkout URL', async () => {
             vi.useFakeTimers();
+
             try {
                 mockDocData.mockReturnValueOnce(of(undefined));
                 liteFirestore.getDoc
@@ -1036,6 +1066,7 @@ describe('AppPaymentService', () => {
 
         it('does not use a server-recovered checkout URL after the account changes', async () => {
             vi.useFakeTimers();
+
             try {
                 mockDocData.mockReturnValueOnce(NEVER);
                 liteFirestore.getDoc.mockResolvedValueOnce({ data: () => ({ url: 'http://stripe.com/old-user-checkout' }) });
@@ -1073,6 +1104,7 @@ describe('AppPaymentService', () => {
 
         it('reports a checkout timeout after the full wait window', async () => {
             vi.useFakeTimers();
+
             try {
                 mockDocData.mockReturnValueOnce(NEVER);
                 const checkoutPromise = service.appendCheckoutSession('price_123');
@@ -1181,6 +1213,7 @@ describe('AppPaymentService', () => {
                     const statusFilter = request.constraints.find(constraint => typeof constraint === 'object'
                         && constraint !== null && 'field' in constraint && constraint.field === 'status') as
                         { value: string[] } | undefined;
+
                     return { docs: !statusFilter || statusFilter.value.includes(status) ? [historyDoc] : [] };
                 });
 
@@ -1238,6 +1271,7 @@ describe('AppPaymentService', () => {
                 product('year', 'pro', 'year'),
                 product('month', 'pro', 'month'),
             ];
+
             const result = transformProductsForPricing(products);
 
             expect(result).toHaveLength(1);
@@ -1259,6 +1293,7 @@ describe('AppPaymentService', () => {
                 product('unknown', 'membership', 'month', { firebaseRole: 'pro' }),
                 product('legacy_pro', 'pro', 'year'),
             ]);
+
             expect(result).toHaveLength(1);
             expect(result[0].prices.map(price => price.id)).toEqual(['price_legacy_pro']);
         });

@@ -8,20 +8,29 @@ describe('chart viewport queue', () => {
   beforeEach(() => {
     frames = [];
     observer = { observe: vi.fn(), unobserve: vi.fn(), disconnect: vi.fn() };
+
     const createObserver = vi.fn(function (handler: IntersectionObserverCallback) {
       callback = handler;
+
       return observer;
     });
+
     Object.assign(createObserver.prototype, observer);
     vi.stubGlobal('IntersectionObserver', createObserver);
-    vi.stubGlobal('requestAnimationFrame', vi.fn(handler => { frames.push(handler); return frames.length; }));
+    vi.stubGlobal('requestAnimationFrame', vi.fn(handler => { frames.push(handler);
+
+      return frames.length; }));
     vi.stubGlobal('cancelAnimationFrame', vi.fn());
   });
   const elements: HTMLElement[] = [];
+
   function attachedChart(): HTMLElement {
     const element = document.createElement('div');
-    document.body.append(element); elements.push(element); return element;
+    document.body.append(element); elements.push(element);
+
+    return element;
   }
+
   afterEach(() => { vi.unstubAllGlobals(); elements.splice(0).forEach(element => element.remove()); });
   const entry = (target: HTMLElement, isIntersecting = true) => ({ target, isIntersecting } as IntersectionObserverEntry);
   const notify = (...entries: IntersectionObserverEntry[]) => callback(entries, observer as unknown as IntersectionObserver);
@@ -90,12 +99,14 @@ describe('chart viewport queue', () => {
 
   it.each(['missing', 'throwing'])('settles observe-failure fallback even with %s cleanup methods', async cleanup => {
     observer.observe.mockImplementation(() => { throw new Error('observe failed'); });
+
     if (cleanup === 'missing') {
       Object.defineProperties(observer, { unobserve: { value: undefined }, disconnect: { value: undefined } });
     } else {
       observer.unobserve.mockImplementation(() => { throw new Error('unobserve failed'); });
       observer.disconnect.mockImplementation(() => { throw new Error('disconnect failed'); });
     }
+
     const queue = new ChartViewportQueue();
     const first = queue.wait(attachedChart());
     await expect(first.ready).resolves.toBe(true);
@@ -214,6 +225,7 @@ describe('chart viewport queue', () => {
     notify(entry(element));
     await vi.waitFor(() => expect(prepare).toHaveBeenCalledOnce());
     wait.cancel();
+
     if (outcome === 'resolve') resolveLoad!(); else rejectLoad!(new Error('offline'));
     await expect(wait.ready).resolves.toBe(false);
     await new Promise(resolve => setTimeout(resolve, 0));

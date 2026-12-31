@@ -17,11 +17,14 @@ const DAY_MS = 86_400_000;
 export function dashboardHrvWindows(range: AppDashboardSleepTrendRange = '14d', endMs = Date.now()) {
   const visible = resolveHealthWorkspaceWindow({ metric: HEALTH_METRIC_IDS.HeartRateVariability, range, endDate: localCalendarDate(endMs) });
   const startDayMs = Date.parse(visible.startDate);
+
   const history = {
     startDate: new Date(startDayMs - 60 * DAY_MS).toISOString().slice(0, 10),
     endDate: new Date(startDayMs - DAY_MS).toISOString().slice(0, 10),
   };
+
   const historyStartMs = resolveHealthWorkspaceWindow({ metric: HEALTH_METRIC_IDS.HeartRateVariability, range: 'today', endDate: history.startDate }).startTimeMs;
+
   return { visible, history, historyStartMs };
 }
 
@@ -34,21 +37,28 @@ export function buildDashboardHrvContext(
   unitSettings: UserUnitSettingsInterface | null = null,
 ) {
   const accountObservations = [...visibleResult.observations, ...historyResult.observations];
+
   const visibleSeries = buildHealthMetricWorkspaceView(visibleResult, sessions, [], unitSettings, window, accountObservations).series
     .map(series => ({ ...series, points: series.points.filter(point =>
       point.timestampMs >= window.startTimeMs && point.timestampMs <= window.endTimeMs) }))
     .filter(series => series.points.length > 0);
+
   const historySeries = buildHealthMetricWorkspaceView(historyResult, sessions, [], unitSettings, {}, accountObservations).series;
   const historyById = new Map(historySeries.map(series => [series.id, series]));
   const stabilityWindow = { ...window, readComplete: visibleResult.pageInfo.sourceRecordAggregateComplete };
+
   const charts = buildHealthChartModels(visibleSeries, window.startTimeMs, window.endTimeMs, unitSettings).map(model => {
     const history = historyById.get(model.series.id);
     const points = new Map<string, HealthWorkspaceSeries['points'][number]>();
+
     for (const point of [...(history?.points || []), ...model.series.points]) points.set(`${point.timestampMs}:${point.calendarDate}`, point);
     const fullSeries = { ...model.series, points: [...points.values()].sort((a, b) => a.timestampMs - b.timestampMs) };
+
     const status = buildHealthHrvPersonalRangeStatus(fullSeries, window.endTimeMs, unitSettings,
       model.series.points.map(point => point.timestampMs), window.startTimeMs);
+
     const latest = model.series.points.at(-1);
+
     return {
       model, status, key: model.series.id,
       hrvStabilityText: buildHealthHrvStabilityText(model.series, stabilityWindow),
@@ -57,6 +67,7 @@ export function buildDashboardHrvContext(
       statusDescription: healthHrvChartStatusDescription(status),
     };
   });
+
   return { charts, window, loading: false, error: false };
 }
 

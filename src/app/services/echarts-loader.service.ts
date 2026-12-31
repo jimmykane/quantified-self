@@ -8,26 +8,34 @@ import type {
 } from '../helpers/echarts-tooltip-interaction.helper';
 
 type EChartsCoreModule = typeof import('echarts/core');
+
 type EChartsOption = Parameters<EChartsType['setOption']>[0];
 
 const CLICK_AXIS_POINTER_HAPTIC_SUPPRESSION_MS = 180;
 const DEFAULT_SURFACE_DRAG_THRESHOLD_PX = 8;
 const DEFAULT_SURFACE_DRAG_BUCKET_PX = 24;
 const FALLBACK_INIT_SIZE_PX = 1;
+
 type EChartsSetOptionSettings = Parameters<EChartsType['setOption']>[1];
+
 type EChartsResizeOptions = NonNullable<Parameters<EChartsType['resize']>[0]>;
+
 type EChartsInitOptions = Parameters<EChartsCoreModule['init']>[2];
+
 type EChartsInitSizeOptions = {
   width?: number | string | null;
   height?: number | string | null;
 };
+
 type ZRenderLike = {
   on(eventName: string, handler: (params: unknown) => void): void;
   off(eventName: string, handler: (params: unknown) => void): void;
 };
+
 type EChartsWithZRender = EChartsType & {
   getZr?: () => ZRenderLike | null | undefined;
 };
+
 const SUPPRESSED_HAPTIC_EVENT_SOURCES = new Set([
   'event-chart-brush-zoom',
 ]);
@@ -52,6 +60,7 @@ export class EChartsLoaderService {
 
     if (typeof requestAnimationFrame === 'undefined') {
       this.notifyViewportResizeSubscribers();
+
       return;
     }
 
@@ -90,9 +99,11 @@ export class EChartsLoaderService {
           import('echarts/core'),
           import('../helpers/echarts-registrations.helper'),
         ]);
+
         registerEChartsModules(core);
 
         this.cachedCore = core;
+
         return core;
       })().catch((error) => {
         // Allow retry if the first lazy-load attempt fails.
@@ -110,6 +121,7 @@ export class EChartsLoaderService {
     }
 
     const echarts = await this.load();
+
     if (options?.renderer === 'svg') {
       this.svgRenderer ??= import('../helpers/echarts-svg-renderer.helper')
         .then(({ registerEChartsSvgRenderer }) => registerEChartsSvgRenderer(echarts))
@@ -119,8 +131,10 @@ export class EChartsLoaderService {
         });
       await this.svgRenderer;
     }
+
     const resolvedTheme = this.resolveThemeName(theme);
     const initOptions = this.buildSafeInitOptions(container, options);
+
     return this.zone.runOutsideAngular(() => echarts.init(container, resolvedTheme, initOptions));
   }
 
@@ -140,6 +154,7 @@ export class EChartsLoaderService {
     if (!chart || chart.isDisposed()) {
       return;
     }
+
     this.zone.runOutsideAngular(() => {
       chart.dispose();
     });
@@ -153,9 +168,11 @@ export class EChartsLoaderService {
     };
 
     const containerSize = this.getContainerSize(container);
+
     if (!this.hasExplicitInitDimension(initOptions.width) && containerSize.width <= 0) {
       initOptions.width = FALLBACK_INIT_SIZE_PX;
     }
+
     if (!this.hasExplicitInitDimension(initOptions.height) && containerSize.height <= 0) {
       initOptions.height = FALLBACK_INIT_SIZE_PX;
     }
@@ -180,6 +197,7 @@ export class EChartsLoaderService {
     const rect = container.getBoundingClientRect();
     const rectWidth = Number.isFinite(rect.width) ? rect.width : 0;
     const rectHeight = Number.isFinite(rect.height) ? rect.height : 0;
+
     return {
       width: width > 0 ? width : rectWidth,
       height: height > 0 ? height : rectHeight,
@@ -212,14 +230,17 @@ export class EChartsLoaderService {
     const clickFeedback = this.resolveClickFeedbackMode(options.clickFeedback);
     const surfaceClickFeedback = options.surfaceClickFeedback === true;
     const surfaceDragFeedback = options.surfaceDragFeedback === true;
+
     const surfaceDragThresholdPx = this.resolvePositiveNumber(
       options.surfaceDragThresholdPx,
       DEFAULT_SURFACE_DRAG_THRESHOLD_PX
     );
+
     const surfaceDragBucketPx = this.resolvePositiveNumber(
       options.surfaceDragBucketPx,
       DEFAULT_SURFACE_DRAG_BUCKET_PX
     );
+
     let axisPointerHapticsArmed = axisPointerFeedback === 'always';
     let clickHapticsArmed = clickFeedback === 'always';
     let suppressAxisPointerHapticUntilMs = 0;
@@ -229,12 +250,14 @@ export class EChartsLoaderService {
     let surfacePointerStart: { x: number; y: number } | null = null;
     let surfacePointerMoved = false;
     let lastSurfaceDragHapticKey: string | null = null;
+
     const armAxisPointerHaptics = (suppressClickEcho = false) => {
       if (axisPointerFeedback !== 'afterFirstInteraction') {
         return;
       }
 
       axisPointerHapticsArmed = true;
+
       if (suppressClickEcho) {
         suppressAxisPointerHapticUntilMs = Math.max(
           suppressAxisPointerHapticUntilMs,
@@ -242,6 +265,7 @@ export class EChartsLoaderService {
         );
       }
     };
+
     const armClickHaptics = () => {
       if (clickFeedback !== 'afterFirstInteraction') {
         return;
@@ -249,15 +273,18 @@ export class EChartsLoaderService {
 
       clickHapticsArmed = true;
     };
+
     const suppressAxisPointerEcho = () => {
       if (axisPointerFeedback !== 'afterFirstInteraction') {
         return;
       }
+
       suppressAxisPointerHapticUntilMs = Math.max(
         suppressAxisPointerHapticUntilMs,
         Date.now() + CLICK_AXIS_POINTER_HAPTIC_SUPPRESSION_MS
       );
     };
+
     const suppressAllClickEcho = () => {
       const suppressUntilMs = Date.now() + CLICK_AXIS_POINTER_HAPTIC_SUPPRESSION_MS;
       suppressChartClickHapticUntilMs = Math.max(
@@ -269,30 +296,36 @@ export class EChartsLoaderService {
         suppressUntilMs
       );
     };
+
     const suppressSurfaceClickEcho = () => {
       suppressSurfaceClickHapticUntilMs = Math.max(
         suppressSurfaceClickHapticUntilMs,
         Date.now() + CLICK_AXIS_POINTER_HAPTIC_SUPPRESSION_MS
       );
     };
+
     const suppressChartClickEcho = () => {
       suppressChartClickHapticUntilMs = Math.max(
         suppressChartClickHapticUntilMs,
         Date.now() + CLICK_AXIS_POINTER_HAPTIC_SUPPRESSION_MS
       );
     };
+
     const triggerChartClickFeedback = () => {
       if (clickFeedback === 'off' || !clickHapticsArmed || Date.now() <= suppressChartClickHapticUntilMs) {
         return;
       }
+
       suppressSurfaceClickEcho();
       suppressAxisPointerEcho();
       this.hapticsService.selection();
     };
+
     const triggerSurfaceClickFeedback = () => {
       if (clickFeedback === 'off' || !clickHapticsArmed || Date.now() <= suppressSurfaceClickHapticUntilMs) {
         return;
       }
+
       suppressChartClickEcho();
       suppressAxisPointerEcho();
       this.hapticsService.selection();
@@ -302,62 +335,78 @@ export class EChartsLoaderService {
       if (!this.isHapticEligibleClickEvent(params)) {
         return;
       }
+
       triggerChartClickFeedback();
       armAxisPointerHaptics(true);
       armClickHaptics();
     };
+
     const onDataZoom = (params: unknown) => {
       if (!this.isHapticEligibleDataZoomEvent(params)) {
         return;
       }
+
       this.hapticsService.selection();
       armAxisPointerHaptics();
       armClickHaptics();
     };
+
     const onLegendScroll = (params: unknown) => {
       if (this.isSuppressedHapticSource(params) || !params || typeof params !== 'object') return;
       const index = (params as { scrollDataIndex?: unknown }).scrollDataIndex;
+
       if (typeof index !== 'number' || !Number.isInteger(index) || index < 0) return;
       this.hapticsService.selection();
     };
+
     const onBrushEnd = (params: unknown) => {
       if (!this.isHapticEligibleBrushEndEvent(params)) {
         return;
       }
+
       this.hapticsService.selection();
       armAxisPointerHaptics();
       armClickHaptics();
     };
+
     let lastAxisPointerHapticKey: string | null = null;
+
     const onAxisPointerUpdate = (params: unknown) => {
       if (axisPointerFeedback === 'off' || !axisPointerHapticsArmed) {
         return;
       }
 
       const hapticKey = this.resolveAxisPointerHapticKey(params);
+
       if (!hapticKey || hapticKey === lastAxisPointerHapticKey) {
         return;
       }
+
       lastAxisPointerHapticKey = hapticKey;
+
       if (suppressAxisPointerHapticUntilMs > 0 && Date.now() <= suppressAxisPointerHapticUntilMs) {
         return;
       }
+
       suppressAxisPointerHapticUntilMs = 0;
 
       this.hapticsService.selection();
     };
+
     const onSurfacePointerDown = (params: unknown) => {
       surfacePointerActive = true;
       surfacePointerStart = this.resolveSurfacePointerPosition(params);
       surfacePointerMoved = false;
       lastSurfaceDragHapticKey = null;
     };
+
     const onSurfacePointerMove = (params: unknown) => {
       if (!surfaceDragFeedback || !surfacePointerActive || !surfacePointerStart) {
         return;
       }
 
       const currentPointer = this.resolveSurfacePointerPosition(params);
+
       if (!currentPointer) {
         return;
       }
@@ -366,12 +415,14 @@ export class EChartsLoaderService {
         currentPointer.x - surfacePointerStart.x,
         currentPointer.y - surfacePointerStart.y
       );
+
       if (distance < surfaceDragThresholdPx) {
         return;
       }
 
       surfacePointerMoved = true;
       const hapticKey = this.resolveSurfaceDragHapticKey(currentPointer, surfaceDragBucketPx);
+
       if (hapticKey === lastSurfaceDragHapticKey) {
         return;
       }
@@ -382,17 +433,21 @@ export class EChartsLoaderService {
       armAxisPointerHaptics();
       armClickHaptics();
     };
+
     const onSurfacePointerUp = () => {
       surfacePointerActive = false;
       surfacePointerStart = null;
       lastSurfaceDragHapticKey = null;
+
       if (surfacePointerMoved) {
         suppressAllClickEcho();
       }
     };
+
     const onSurfaceClick = () => {
       if (!surfaceClickFeedback || surfacePointerMoved) {
         surfacePointerMoved = false;
+
         return;
       }
 
@@ -408,6 +463,7 @@ export class EChartsLoaderService {
     this.zone.runOutsideAngular(() => {
       chart.on('click', onChartClick as never);
       chart.on('datazoom', onDataZoom as never);
+
       if (options.legendScrollFeedback) chart.on('legendscroll', onLegendScroll as never);
       chart.on('brushEnd', onBrushEnd as never);
       chart.on('updateAxisPointer', onAxisPointerUpdate as never);
@@ -422,6 +478,7 @@ export class EChartsLoaderService {
       this.zone.runOutsideAngular(() => {
         chart.off('click', onChartClick as never);
         chart.off('datazoom', onDataZoom as never);
+
         if (options.legendScrollFeedback) chart.off('legendscroll', onLegendScroll as never);
         chart.off('brushEnd', onBrushEnd as never);
         chart.off('updateAxisPointer', onAxisPointerUpdate as never);
@@ -436,9 +493,11 @@ export class EChartsLoaderService {
 
   private resolveThemeName(theme?: string): string | undefined {
     const normalizedTheme = `${theme || ''}`.trim().toLowerCase();
+
     if (!normalizedTheme || normalizedTheme === 'light' || normalizedTheme.endsWith('light')) {
       return undefined;
     }
+
     if (normalizedTheme === 'dark' || normalizedTheme.endsWith('dark')) {
       return 'dark';
     }
@@ -448,6 +507,7 @@ export class EChartsLoaderService {
 
   private notifyViewportResizeSubscribers(): void {
     const listeners = [...this.viewportResizeSubscribers];
+
     for (const listener of listeners) {
       listener();
     }
@@ -486,6 +546,7 @@ export class EChartsLoaderService {
     }
 
     const clickParams = params as { componentType?: unknown };
+
     return clickParams.componentType === 'series'
       || clickParams.componentType === 'xAxis'
       || clickParams.componentType === 'yAxis';
@@ -505,6 +566,7 @@ export class EChartsLoaderService {
     }
 
     const brushParams = params as { areas?: unknown };
+
     if (!Array.isArray(brushParams.areas)) {
       return true;
     }
@@ -518,6 +580,7 @@ export class EChartsLoaderService {
     }
 
     const axisPointerParams = params as { axesInfo?: unknown };
+
     if (!Array.isArray(axisPointerParams.axesInfo)) {
       return null;
     }
@@ -532,16 +595,19 @@ export class EChartsLoaderService {
         axisIndex?: unknown;
         value?: unknown;
       };
+
       if (info.axisDim !== 'x') {
         continue;
       }
 
       const value = this.normalizeAxisPointerValue(info.value);
+
       if (value === null) {
         continue;
       }
 
       const axisIndex = Number.isFinite(Number(info.axisIndex)) ? Number(info.axisIndex) : 0;
+
       return `x:${axisIndex}:${value}`;
     }
 
@@ -552,9 +618,11 @@ export class EChartsLoaderService {
     if (typeof value === 'number' && Number.isFinite(value)) {
       return `${value}`;
     }
+
     if (typeof value === 'string' && value.trim()) {
       return value.trim();
     }
+
     return null;
   }
 
@@ -573,8 +641,10 @@ export class EChartsLoaderService {
         zrY?: unknown;
       };
     };
+
     const x = this.resolveFiniteNumber(eventParams.offsetX, eventParams.event?.offsetX, eventParams.event?.zrX);
     const y = this.resolveFiniteNumber(eventParams.offsetY, eventParams.event?.offsetY, eventParams.event?.zrY);
+
     if (x === null || y === null) {
       return null;
     }
@@ -589,6 +659,7 @@ export class EChartsLoaderService {
   private resolveFiniteNumber(...values: unknown[]): number | null {
     for (const value of values) {
       const numberValue = Number(value);
+
       if (Number.isFinite(numberValue)) {
         return numberValue;
       }
@@ -599,6 +670,7 @@ export class EChartsLoaderService {
 
   private resolvePositiveNumber(value: unknown, fallback: number): number {
     const numberValue = Number(value);
+
     return Number.isFinite(numberValue) && numberValue > 0 ? numberValue : fallback;
   }
 
@@ -620,11 +692,13 @@ export class EChartsLoaderService {
     }
 
     const eventParams = params as { $from?: unknown };
+
     if (typeof eventParams.$from !== 'string') {
       return false;
     }
 
     const source = eventParams.$from.trim();
+
     if (!source) {
       return false;
     }

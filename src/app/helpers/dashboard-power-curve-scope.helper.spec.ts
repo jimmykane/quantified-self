@@ -30,6 +30,7 @@ describe('dashboard-power-curve-scope.helper', () => {
     const runningTile = makePowerCurveTile({
       eventFilters: { range: '1y', activityTypes: [ActivityTypes.Running] },
     });
+
     const cyclingTile = makePowerCurveTile({
       eventFilters: { range: '1y', activityTypes: [ActivityTypes.Cycling, ActivityTypes.MountainBiking] },
     });
@@ -75,6 +76,7 @@ describe('dashboard-power-curve-scope.helper', () => {
       name: 'Cycling Power Curve',
       eventFilters: { range: '1y', activityTypes: [ActivityTypes.Cycling, ActivityTypes.Running] },
     });
+
     const mixedGenericTile = makePowerCurveTile({
       name: 'Power Curve',
       eventFilters: { range: '1y', activityTypes: [ActivityTypes.Cycling, ActivityTypes.Running] },
@@ -92,8 +94,10 @@ describe('dashboard-power-curve-scope.helper', () => {
       ActivityTypes['Enduro MTB'], ActivityTypes.Handcycle, ActivityTypes.IndoorCycling,
       ActivityTypes.MountainBiking, ActivityTypes.Velomobile, ActivityTypes.VirtualCycling,
     ];
+
     const running = [ActivityTypes.IndoorRunning, ActivityTypes.Running, ActivityTypes.TrailRunning,
       ActivityTypes.Treadmill, ActivityTypes.VirtualRunning];
+
     expect(expandHistoricalDashboardPowerCurveDefaultTypes([...cycling].reverse()))
       .toEqual(getDashboardPowerCurveActivityTypes('cycling'));
     expect(expandHistoricalDashboardPowerCurveDefaultTypes(running))

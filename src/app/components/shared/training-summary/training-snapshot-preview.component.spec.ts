@@ -12,6 +12,7 @@ describe('TrainingSnapshotPreviewComponent', () => {
     }).compileComponents();
     const fixture = TestBed.createComponent(TrainingSnapshotPreviewComponent);
     fixture.detectChanges();
+
     return fixture;
   }
 
@@ -46,14 +47,17 @@ describe('TrainingSnapshotPreviewComponent', () => {
     const ramp = metrics.find(metric => metric.id === 'ramp')!.history!;
     const ctlByTime = new Map(fitness.points.map(point => [point.time, point.value]));
     const atlByTime = new Map(fatigue.points.map(point => [point.time, point.value]));
+
     for (const point of form.points) {
       expect(point.value).toBeCloseTo(ctlByTime.get(point.time)! - atlByTime.get(point.time)!);
     }
+
     for (const point of ramp.points) {
       const priorCtl = ctlByTime.get(point.time - 7 * 86400000);
       expect(priorCtl).toBeDefined();
       expect(point.value).toBeCloseTo(ctlByTime.get(point.time)! - priorCtl!);
     }
+
     for (const id of ['fitness', 'fatigue', 'form-now', 'ramp', 'monotony']) {
       const metric = metrics.find(metric => metric.id === id)!;
       expect(metric.valueText).toBe(metric.history!.points.at(-1)!.valueText);

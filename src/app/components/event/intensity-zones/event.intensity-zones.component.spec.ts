@@ -59,6 +59,7 @@ describe('EventIntensityZonesComponent', () => {
   const heartRateData = { zones: ['Zone 1', 'Zone 2'], series: [heartRate] };
   const multiMetricData = { ...heartRateData, series: [heartRate, power] };
   const mockedConvert = vi.mocked(convertIntensityZonesStatsToEchartsData);
+
   const mockChart = {
     isDisposed: vi.fn().mockReturnValue(false),
     dispatchAction: vi.fn(),
@@ -92,6 +93,7 @@ describe('EventIntensityZonesComponent', () => {
 
     requestAnimationFrameMock = vi.fn((callback: FrameRequestCallback) => {
       callback(0);
+
       return 1;
     });
     globalThis.requestAnimationFrame = requestAnimationFrameMock as unknown as typeof requestAnimationFrame;
@@ -324,11 +326,13 @@ describe('EventIntensityZonesComponent', () => {
     } else {
       delete (globalThis as { ResizeObserver?: typeof ResizeObserver }).ResizeObserver;
     }
+
     if (originalRequestAnimationFrame) {
       globalThis.requestAnimationFrame = originalRequestAnimationFrame;
     } else {
       delete (globalThis as { requestAnimationFrame?: typeof requestAnimationFrame }).requestAnimationFrame;
     }
+
     if (originalCancelAnimationFrame) {
       globalThis.cancelAnimationFrame = originalCancelAnimationFrame;
     } else {
@@ -659,6 +663,7 @@ describe('EventIntensityZonesComponent', () => {
 
     const option = getLastOption();
     const labelFormatter = option.series[0].label.formatter as (params: { dataIndex: number }) => string;
+
     const tooltipFormatter = option.tooltip.formatter as (params: {
       dataIndex: number;
       seriesIndex: number;

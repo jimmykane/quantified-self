@@ -126,6 +126,7 @@ describe('ServicesCorosComponent', () => {
     it.each(['denied', 'incomplete'])('settles a %s callback in the main view without claiming a connection', async kind => {
         const values: Record<string, string> = {serviceName: component.serviceName, state: 'synthetic-state',
             ...(kind === 'denied' ? {error: 'access_denied'} : {})};
+
         vi.spyOn(TestBed.inject(ActivatedRoute).snapshot.queryParamMap, 'get').mockImplementation(key => values[key] ?? null);
         const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
         const notice = vi.spyOn(TestBed.inject(MatSnackBar), 'open').mockReturnValue(undefined);
@@ -145,6 +146,7 @@ describe('ServicesCorosComponent', () => {
     it.each(['callback', 'connect link'])('keeps a tools-only history dialog from consuming an OAuth %s', async kind => {
         const values: Record<string, string> = {serviceName: component.serviceName, tool: 'history',
             ...(kind === 'callback' ? {code: 'synthetic-code', state: 'synthetic-state'} : {connect: '1'})};
+
         vi.spyOn(TestBed.inject(ActivatedRoute).snapshot.queryParamMap, 'get').mockImplementation(key => values[key] ?? null);
         vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
         Object.assign(TestBed.inject(AppUserService), {getServiceToken: vi.fn(() => of([])),
@@ -393,6 +395,7 @@ describe('ServicesCorosComponent', () => {
         vi.spyOn(route.snapshot, 'queryParamMap', 'get').mockImplementation(() => queryParams);
         vi.spyOn(TestBed.inject(Router), 'navigate').mockImplementation(async () => {
             queryParams = convertToParamMap({ serviceName: ServiceNames.COROSAPI });
+
             return true;
         });
         component.user = { uid: 'user-1', settings: {} } as AppUserInterface;
@@ -704,6 +707,7 @@ describe('ServicesCorosComponent', () => {
         component.user = { uid: 'user-1', settings: {} } as AppUserInterface;
         component.serviceTokens = [{ providerUserId: 'coros-user' }];
         (component as unknown as { onServiceDataChanged(): void }).onServiceDataChanged();
+
         if (changedAccount === 'user') {
             component.user = { uid: 'user-2', settings: {} } as AppUserInterface;
         } else {
@@ -745,6 +749,7 @@ describe('ServicesCorosComponent', () => {
     it('checks the current token once after the stale-result cooldown expires', async () => {
         vi.useFakeTimers();
         vi.setSystemTime(new Date('2026-08-16T10:00:00Z'));
+
         try {
             const retryAt = Date.now() + 15_000;
             mockUserService.checkCurrentUserCOROSBindingState
@@ -779,6 +784,7 @@ describe('ServicesCorosComponent', () => {
     it('does not chain automatic retries when the delayed stale retry is also stale', async () => {
         vi.useFakeTimers();
         vi.setSystemTime(new Date('2026-08-16T10:00:00Z'));
+
         try {
             mockUserService.checkCurrentUserCOROSBindingState
                 .mockResolvedValueOnce({ status: 'stale', bound: null, retryAt: Date.now() + 15_000 })
@@ -955,6 +961,7 @@ describe('ServicesCorosComponent', () => {
     it('keeps Retry disabled until the server-provided binding cooldown expires', async () => {
         vi.useFakeTimers();
         vi.setSystemTime(new Date('2026-08-16T10:00:00Z'));
+
         try {
             const retryAt = Date.now() + 15_000;
             mockUserService.checkCurrentUserCOROSBindingState
@@ -991,6 +998,7 @@ describe('ServicesCorosComponent', () => {
     it('keeps the active account cooldown when an earlier account check resolves late', async () => {
         vi.useFakeTimers();
         vi.setSystemTime(new Date('2026-08-16T10:00:00Z'));
+
         try {
             let resolveFirstCheck!: (value: { status: 'bound'; bound: true }) => void;
             let rejectSecondCheck!: (reason: unknown) => void;
@@ -1040,10 +1048,12 @@ describe('ServicesCorosComponent', () => {
         }));
         component.user = { uid: 'user-1', settings: {} } as AppUserInterface;
         component.serviceTokens = [{ accessToken: 'token', openId: 'coros-user' }] as Auth2ServiceTokenInterface[];
+
         const testComponent = component as unknown as {
             onServiceDataChanged(): void;
             changeDetectorRef: { markForCheck(): void };
         };
+
         const markForCheck = vi.spyOn(testComponent.changeDetectorRef, 'markForCheck');
 
         testComponent.onServiceDataChanged();

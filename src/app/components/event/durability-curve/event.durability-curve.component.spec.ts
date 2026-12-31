@@ -385,6 +385,7 @@ describe('EventDurabilityCurveComponent', () => {
 
     const option = getLastOption();
     const lineColor = option.series.find((entry: { type?: string }) => entry.type === 'line')?.lineStyle?.color;
+
     const markerColors = option.series
       .filter((entry: { type?: string }) => entry.type === 'scatter')
       .map((entry: { itemStyle?: { color?: string } }) => entry.itemStyle?.color);

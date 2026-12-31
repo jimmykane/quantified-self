@@ -54,6 +54,7 @@ function buildSource(): DashboardTrainingBuildComparisonDiscipline {
     openWaterAveragePaceSecondsPer100m: null,
     openWaterPaceActivityCount: 0,
   });
+
   return {
     discipline: 'cycling',
     selection: null,

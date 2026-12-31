@@ -111,6 +111,7 @@ function buildPanel(
         unit,
         points: values.map((value, index) => {
           const x = Math.round((index / finalIndex) * device.durationSeconds);
+
           return { x, y: value, time: x };
         }),
       };

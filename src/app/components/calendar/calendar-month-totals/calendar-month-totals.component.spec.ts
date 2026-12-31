@@ -24,12 +24,15 @@ describe('CalendarMonthTotalsComponent', () => {
       { label: 'Ascent', icon: 'terrain', value: '2,500 m' },
     ]);
     fixture.detectChanges(); await fixture.whenStable(); fixture.detectChanges();
+
     return fixture;
   }
+
   async function refresh(fixture: ComponentFixture<CalendarMonthTotalsComponent>, summary: CalendarPeriodSummary) {
     fixture.componentRef.setInput('summary', summary);
     fixture.detectChanges(); await fixture.whenStable(); fixture.detectChanges();
   }
+
   function values(fixture: ComponentFixture<CalendarMonthTotalsComponent>, row: 'activity' | 'workout' = 'workout'): string[] {
     return [...fixture.nativeElement.querySelectorAll(`.calendar-${row}-totals .calendar-period-summary-value`)]
       .map((element: HTMLElement) => element.textContent?.trim());
@@ -91,8 +94,10 @@ describe('CalendarMonthTotalsComponent', () => {
 
   it.each(['loading', 'error', 'conflict'] as const)('keeps unknown completion counts unknown during %s', async state => {
     const value = input();
+
     if (state === 'conflict') value.completions.data[0].planId = 'another-plan';
     else { value.completions.status = state; value.completions.complete = false; }
+
     const fixture = await render(buildCalendarPeriodSummary(value));
     expect(values(fixture)).toEqual(['3', '—', '—']);
     expect(fixture.nativeElement.querySelector('.calendar-totals-caption').textContent)
@@ -186,9 +191,11 @@ function input() {
       { kind: 'step', id: 'steady', purpose: 'work', ending: { kind: 'time', seconds: 1800 }, targets: [] },
     ] },
   }));
+
   const link: TrainingWorkoutCompletionV1 = { schemaVersion: 1, workoutId: 'done', planId: 'plan', provider: 'garmin',
     matchMethod: 'provider_marker', eventId: 'activity', activityId: null, sourceSessionIndex: null,
     activityStartAtMs: 1, scheduledLocalDate: '2026-09-18', workoutRevisionAtLink: 1, timing: 'on_date', linkedAtMs: 1, updatedAtMs: 1 };
+
   return { period: 'month' as const, window: { startMs: new Date(2026, 8, 1).getTime(), endExclusiveMs: new Date(2026, 9, 1).getTime() },
     startLocalDate: '2026-09-01', endLocalDate: '2026-09-30',
     events: { status: 'ready' as const, data: [], complete: true },

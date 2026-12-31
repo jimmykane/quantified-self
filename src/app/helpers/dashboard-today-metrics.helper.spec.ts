@@ -7,6 +7,7 @@ import { buildTodayActivityMetrics } from './dashboard-today-metrics.helper';
 const event = (id: string, stats: Record<string, number> = {}) => new AppEventSummary({ id, name: '', description: null,
   startDate: 0, endDate: 3_600_000, srcFileType: FileType.FIT, privacy: Privacy.Private, isMerge: false,
   stats: { 'Activity Types': [ActivityTypes.Running], ...stats } });
+
 describe('Today activity metrics', () => {
   it('deduplicates recordings and preserves zero, missing and partial coverage', () => {
     const run = event('run', { Duration: 3600, Distance: 10_000, Ascent: 0 });

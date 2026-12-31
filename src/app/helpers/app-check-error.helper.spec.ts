@@ -10,6 +10,7 @@ describe('appCheckFailureDetails', () => {
   it('requires explicit App Check evidence before attributing a blocked operation', () => {
     expect(isAppCheckVerificationFailure({ code: 'appCheck/recaptcha-error' })).toBe(true);
     expect(isAppCheckVerificationFailure({ code: 'functions/failed-precondition', message: 'App Check verification failed.' })).toBe(true);
+
     for (const error of [null, {}, { code: 'failed-precondition', message: 'The query requires an index.' },
       { code: 'permission-denied' }, { code: 'functions/internal', message: 'App Check verification failed.' }]) {
       expect(isAppCheckVerificationFailure(error)).toBe(false);
@@ -30,6 +31,7 @@ describe('appCheckFailureDetails', () => {
     expect(initialAppCheckRejectionFromLog(warning)).toEqual({
       code: 'appCheck/initial-throttle', httpStatus: 403, retryAfterSeconds: 86400, cooldown: true, retryable: false,
     });
+
     for (const invalid of [null, {}, 'private-token', warning + ' private-token',
       warning.replace('01d', '02d'), warning.replace('403', '999'), warning.replace('initial-throttle', 'throttled')]) {
       expect(initialAppCheckRejectionFromLog(invalid)).toBeNull();
@@ -45,6 +47,7 @@ describe('appCheckFailureDetails', () => {
   it.each(['initial-throttle', 'throttled'])('allows a bounded wait for temporary %s failures', code => {
     for (const httpStatus of [408, 429, 500, 503]) {
       expect(appCheckFailureDetails({ code: `appCheck/${code}`, customData: { httpStatus, time: '00m:02s' } })?.retryable).toBe(true);
+
       for (const time of [undefined, 'private-value', '00m:11s', '01d:00m:00s']) {
         expect(appCheckFailureDetails({ code: `appCheck/${code}`, customData: { httpStatus, time } })?.retryable).toBe(false);
       }
@@ -71,6 +74,7 @@ describe('appCheckFailureDetails', () => {
 
   it('retains network retries but requires user action for reCAPTCHA and configuration failures', () => {
     expect(appCheckFailureDetails({ code: 'appCheck/fetch-network-error' })?.retryable).toBe(true);
+
     for (const code of ['recaptcha-error', 'already-initialized', 'use-before-activation', 'private-code']) {
       expect(appCheckFailureDetails({ code: `appCheck/${code}` })?.retryable).toBe(false);
     }
@@ -81,6 +85,7 @@ describe('appCheckFailureDetails', () => {
       code: 'appCheck/private-code', message: 'private-message', stack: 'private-stack',
       customData: { httpStatus: '403', time: 'private-time', token: 'private-token', uid: 'private-owner' },
     });
+
     expect(result).toEqual({ code: 'appCheck/unknown', httpStatus: 403, retryAfterSeconds: null, cooldown: false, retryable: false });
     expect(JSON.stringify(result)).not.toContain('private');
     expect(appCheckFailureDetails({ code: 'appCheck/throttled', customData: { httpStatus: '403 private-token' } })?.httpStatus).toBeNull();

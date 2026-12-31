@@ -6,6 +6,7 @@ export function normalizeRouteName(rawName: unknown): string {
 
 export function validateRouteName(rawName: unknown): string {
   const routeName = normalizeRouteName(rawName);
+
   if (!routeName) {
     throw new Error('Route name is required.');
   }

@@ -47,6 +47,7 @@ describe('BenchmarkEventAdapter', () => {
         })
       }
     };
+
     const rawFirstResult = rawData.benchmarkResults['ref-1_test-1'];
     const rawFirstIssue = rawFirstResult.qualityIssues?.[0];
 
@@ -90,12 +91,14 @@ describe('BenchmarkEventAdapter', () => {
 
   it('round-trips unavailable GPS, regeneration flags and source revision without mutating stored data', () => {
     const event = {} as AppEventInterface;
+
     const raw = {
       benchmarkSourceRevision: 3,
       benchmarkSourceWritePending: true,
       benchmarkResults: { pair: makeResult({ metrics: { gnss: null, streamMetrics: {} },
         requiresRegeneration: true, activityLinksResolved: false }) },
     };
+
     const roundtrip = JSON.parse(JSON.stringify(raw));
     adapter.applyBenchmarkFieldsFromFirestore(event, roundtrip);
     expect(event.benchmarkSourceRevision).toBe(3);

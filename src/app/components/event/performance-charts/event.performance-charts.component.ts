@@ -11,6 +11,7 @@ import { AppUserSettingsQueryService } from '../../../services/app.user-settings
 import { AppBreakpoints } from '../../../constants/breakpoints';
 
 type PerformanceTabId = 'intensity' | 'powerCurve' | 'durability' | 'cadencePower';
+
 let nextContentId = 0;
 
 @Component({
@@ -38,6 +39,7 @@ export class EventPerformanceChartsComponent {
   readonly expanded = computed(() => {
     const viewerID = this.viewer()?.uid ?? null;
     const override = this.visibilityOverride();
+
     return override?.viewerID === viewerID ? override.shown
       : !viewerID || this.settings.chartSettings()?.showPerformanceCharts !== false;
   });
@@ -47,9 +49,12 @@ export class EventPerformanceChartsComponent {
     effect(() => {
       const viewerID = this.viewer()?.uid ?? null;
       const override = this.visibilityOverride();
+
       if (override && override.viewerID !== viewerID) this.visibilityOverride.set(null);
       const pending = this.pendingSave();
+
       if (pending && pending.viewerID !== viewerID) this.pendingSave.set(null);
+
       if (viewerID && !this.saving() && override?.viewerID === viewerID
         && override.shown === (this.settings.chartSettings()?.showPerformanceCharts !== false)) {
         this.visibilityOverride.set(null);
@@ -65,13 +70,16 @@ export class EventPerformanceChartsComponent {
     this.visibilityOverride.set({ viewerID, shown });
     this.restoreDisclosureFocus(previousFocus);
     this.haptics.selection();
+
     // Anonymous viewers can collapse their view without writing the shared owner's settings.
     if (!viewerID) return;
     const request = { viewerID, shown };
     this.pendingSave.set(request);
     const stillCurrent = () => !this.destroyRef.destroyed && this.pendingSave() === request && this.viewer()?.uid === viewerID;
+
     try {
       await this.settings.updateChartSettings({ showPerformanceCharts: shown }, { force: true, expectedUserID: viewerID });
+
       if (stillCurrent()) this.haptics.success();
     } catch {
       if (stillCurrent()) {
@@ -91,6 +99,7 @@ export class EventPerformanceChartsComponent {
     afterNextRender(() => {
       if (this.destroyRef.destroyed) return;
       const active = this.document.activeElement;
+
       if (active !== previous && active !== this.document.body) return;
       this.document.getElementById(this.disclosureId)?.focus({ preventScroll: true });
     }, { injector: this.focusInjector });
@@ -104,6 +113,7 @@ export class EventPerformanceChartsComponent {
     if (this.destroyRef.destroyed || this.saving() || !this.expanded() || !this.availableTabs.includes(tab)) return;
     const changed = tab !== this.activeTab;
     this.selectedTab = tab;
+
     if (changed) this.haptics.selection();
   }
 
@@ -140,18 +150,23 @@ export class EventPerformanceChartsComponent {
 
   get availableTabs(): PerformanceTabId[] {
     const tabs: PerformanceTabId[] = [];
+
     if (this.hasIntensity) {
       tabs.push('intensity');
     }
+
     if (this.hasPowerCurve) {
       tabs.push('powerCurve');
     }
+
     if (this.hasDurability) {
       tabs.push('durability');
     }
+
     if (this.hasCadencePower) {
       tabs.push('cadencePower');
     }
+
     return tabs;
   }
 
@@ -159,12 +174,15 @@ export class EventPerformanceChartsComponent {
     if (tab === 'intensity') {
       return 'Intensity';
     }
+
     if (tab === 'powerCurve') {
       return 'Power Curve';
     }
+
     if (tab === 'durability') {
       return 'Durability';
     }
+
     return 'Cadence vs Power';
   }
 
@@ -172,12 +190,15 @@ export class EventPerformanceChartsComponent {
     if (tab === 'intensity') {
       return 'stacked_bar_chart';
     }
+
     if (tab === 'powerCurve') {
       return 'line_curve';
     }
+
     if (tab === 'durability') {
       return 'line_axis';
     }
+
     return 'key_visualizer';
   }
 }

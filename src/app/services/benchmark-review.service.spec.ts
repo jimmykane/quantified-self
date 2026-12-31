@@ -8,11 +8,13 @@ import { normalizeBenchmarkReviewTags } from '../helpers/benchmark-review.helper
 
 describe('BenchmarkReviewService', () => {
   let service: BenchmarkReviewService;
+
   let eventTagServiceMock: {
     normalizeTags: ReturnType<typeof vi.fn>;
     getTags: ReturnType<typeof vi.fn>;
     saveTags: ReturnType<typeof vi.fn>;
   };
+
   let clipboardMock: { copy: ReturnType<typeof vi.fn> };
 
   const result: BenchmarkResult = {
@@ -165,6 +167,7 @@ describe('BenchmarkReviewService', () => {
 
   it('saves normalized event tags through AppEventService', async () => {
     const user = { uid: 'user-1' };
+
     const event = {
       tags: [],
       getID: () => 'event-1',

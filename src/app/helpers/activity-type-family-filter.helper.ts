@@ -29,6 +29,7 @@ export function getActivityTypeFamilyFilterOptions(
 ): ActivityTypeFamilyFilterOption[] {
   const selectedTypes = new Set(normalizeActivityTypeSelection(selected));
   const availableTypes = Array.isArray(available) ? new Set(normalizeActivityTypeSelection(available)) : null;
+
   return FAMILIES.map(family => {
     const activityTypes = getCanonicalActivityTypesForFilterFamily(family.id)
       .filter(type => !availableTypes || availableTypes.has(type));
@@ -49,6 +50,7 @@ export function toggleActivityTypeFamilySelection(
   checked: boolean,
 ): ActivityTypes[] {
   const current = normalizeActivityTypeSelection(selected);
+
   return checked
     ? [...new Set([...current, ...option.activityTypes])]
     : current.filter(type => !option.activityTypes.includes(type));

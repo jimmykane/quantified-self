@@ -7,11 +7,14 @@ import { WAHOO_TRAINING_PERMISSION_ISSUE } from '../../../../../shared/wahoo-tra
 describe('Wahoo Training canonical account selection', () => {
   const read = async (meta: Record<string, unknown>, root: Record<string, unknown>, rows: { id: string; data: Record<string, unknown> }[]) => {
     const ref = { collection: () => ref, doc: () => ref, limit: () => ref };
+
     const values = [{ data: () => ({ connectionState: 'connected', connectionStateGeneration: 'connection', ...meta }) },
       { exists: true, data: () => root }, { empty: rows.length === 0, size: rows.length, docs: rows.map(row => ({ id: row.id, data: () => row.data })) }, { data: () => ({}) }];
+
     return readTrainingDeliveryAuthority({ collection: () => ref } as unknown as Firestore,
       { get: async () => values.shift() } as unknown as Transaction, 'fixture', 'wahoo');
   };
+
   const token = (id = '123', data: Record<string, unknown> = {}) => ({ id, data: { wahooUserID: id, scope: WAHOO_API_SCOPES, ...data } });
   it.each([
     ['legacy', undefined, undefined, true], ['matching', 'a', 'a', true],

@@ -9,6 +9,7 @@ describe('AssistantQuotaService', () => {
   const functionsServiceMock = {
     call: vi.fn(),
   };
+
   const loggerMock = {
     warn: vi.fn(),
   };
@@ -44,6 +45,7 @@ describe('AssistantQuotaService', () => {
       isEligible: true,
       blockedReason: null,
     };
+
     functionsServiceMock.call.mockResolvedValue({ data: quotaStatus });
 
     const result = await service.loadQuotaStatus();

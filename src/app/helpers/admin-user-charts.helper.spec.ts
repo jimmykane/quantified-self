@@ -48,6 +48,7 @@ describe('admin user chart helpers', () => {
             900,
             palette,
         );
+
         const xAxis = option['xAxis'] as Record<string, unknown>;
         const series = option['series'] as Array<Record<string, unknown>>;
 
@@ -74,6 +75,7 @@ describe('admin user chart helpers', () => {
             900,
             palette,
         );
+
         const series = option['series'] as Array<Record<string, unknown>>;
 
         expect(series.find(item => item['name'] === 'Basic Totals')?.['data']).toEqual([6, 5]);

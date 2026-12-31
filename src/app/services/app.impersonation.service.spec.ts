@@ -13,16 +13,20 @@ import { LoggerService } from './logger.service';
 
 describe('AppImpersonationService', () => {
     const userSignal = signal<any>(null);
+
     const adminServiceMock = {
         impersonateUser: vi.fn()
     };
+
     const authServiceMock = {
         currentUser: null as any,
         loginWithCustomToken: vi.fn()
     };
+
     const functionsServiceMock = {
         call: vi.fn()
     };
+
     const windowServiceMock = {
         windowRef: {
             location: {
@@ -30,9 +34,11 @@ describe('AppImpersonationService', () => {
             }
         }
     };
+
     const snackBarMock = {
         open: vi.fn()
     };
+
     const loggerMock = {
         error: vi.fn()
     };
@@ -47,6 +53,7 @@ describe('AppImpersonationService', () => {
         authServiceMock.loginWithCustomToken.mockImplementation(async () => {
             const restoredAdminUser = createAuthUser('admin-uid', { admin: true });
             authServiceMock.currentUser = restoredAdminUser;
+
             return {
                 user: restoredAdminUser
             };
@@ -178,6 +185,7 @@ describe('AppImpersonationService', () => {
         const restoredAdminUser = createAuthUser('admin-uid', [{}, {}, { admin: true }]);
         authServiceMock.loginWithCustomToken.mockImplementation(async () => {
             authServiceMock.currentUser = restoredAdminUser;
+
             return {
                 user: restoredAdminUser
             };
@@ -202,6 +210,7 @@ describe('AppImpersonationService', () => {
 
         authServiceMock.loginWithCustomToken.mockImplementation(async () => {
             authServiceMock.currentUser = firstRestoredAdminUser;
+
             return {
                 user: firstRestoredAdminUser
             };
@@ -229,6 +238,7 @@ describe('AppImpersonationService', () => {
         const restoredAdminUser = createAuthUser('admin-uid', [{}, {}, {}, {}]);
         authServiceMock.loginWithCustomToken.mockImplementation(async () => {
             authServiceMock.currentUser = restoredAdminUser;
+
             return {
                 user: restoredAdminUser
             };
@@ -355,6 +365,7 @@ function createAuthUser(
         getIdTokenResult: vi.fn().mockImplementation(async () => {
             const claimIndex = Math.min(claimsReadCount, claimsSequence.length - 1);
             claimsReadCount += 1;
+
             return {
                 claims: claimsSequence[claimIndex]
             };

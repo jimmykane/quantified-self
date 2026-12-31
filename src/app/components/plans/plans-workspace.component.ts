@@ -336,6 +336,7 @@ export class PlansWorkspaceComponent {
   readonly libraryRows = computed(() => {
     const ids = new Set(filterWorkoutLibrary(this.libraryItems(), this.librarySearch(),
       this.librarySport(), this.libraryStatus()).map(item => item.id));
+
     return this.libraryPresentations().filter(row => ids.has(row.item.id));
   });
   readonly libraryEditorItem = signal<WorkoutLibraryItemV1 | null>(null);
@@ -355,6 +356,7 @@ export class PlansWorkspaceComponent {
   private readonly placementWeekdaysCustomized = signal(false);
   readonly placementDestination = computed(() => {
     const attempt = this.placementAttempt();
+
     return attempt ? attempt.plan : this.planOptions().find(plan => plan.id === this.placementPlanId()) ?? null;
   });
   readonly placementDestinationLabel = computed(() => this.placementDestination()?.name
@@ -362,9 +364,11 @@ export class PlansWorkspaceComponent {
   readonly placementRangeExtension = computed(() => {
     const plan = this.placementDestination();
     const dates = this.placementDates();
+
     if (!plan || !dates.length) return null;
     const start = dates[0] < plan.startLocalDate ? dates[0] : plan.startLocalDate;
     const end = dates[dates.length - 1] > plan.endLocalDate ? dates[dates.length - 1] : plan.endLocalDate;
+
     return start !== plan.startLocalDate || end !== plan.endLocalDate ? `${start}–${end}` : null;
   });
   readonly placementError = computed(() => {
@@ -372,49 +376,69 @@ export class PlansWorkspaceComponent {
     if (this.placementRetry()) return null;
     const start = this.placementStartDate();
     const end = this.placementEndDate();
+
     try {
       normalizeTrainingLocalDate(start); normalizeTrainingLocalDate(end);
+
       if (end < start) return 'The end date must be on or after the start date.';
+
       if (end > addDaysToTrainingLocalDate(start, 365)) return 'Choose at most 366 days at once.';
     } catch { return 'Choose valid calendar dates.'; }
+
     if (this.placementWeekdays().length === 0) return 'Choose at least one weekday.';
+
     if (this.placementDates().length > WORKOUT_LIBRARY_MAX_PLACEMENTS) return 'Add at most 100 dates at once.';
+
     if (!this.placementRetry()) {
       if (this.schedule().state.currentWorkoutCount + this.placementDates().length > TRAINING_PLAN_MAX_CURRENT_WORKOUTS) {
         return 'Your calendar can hold at most 400 current workouts. Add fewer dates or remove unused workouts first.';
       }
+
       const plan = this.placementDestination();
+
       if (this.placementPlanId() && (!plan || plan.lifecycle === 'archived')) return 'Choose an available destination plan or Standalone.';
+
       if (plan && this.placementDates().length) {
         const dates = this.placementDates();
         const extendedStart = dates[0] < plan.startLocalDate ? dates[0] : plan.startLocalDate;
         const extendedEnd = dates[dates.length - 1] > plan.endLocalDate ? dates[dates.length - 1] : plan.endLocalDate;
+
         if (extendedEnd > addDaysToTrainingLocalDate(extendedStart, 365)) return 'A plan can span at most 366 days. Choose closer dates or Standalone.';
       }
     }
+
     return null;
   });
   readonly placementDates = computed(() => {
     const request = this.placementRetry();
+
     if (request) return request.dates;
     const start = this.placementStartDate();
     const end = this.placementEndDate();
     const weekdays = this.placementWeekdays();
+
     try {
       normalizeTrainingLocalDate(start); normalizeTrainingLocalDate(end);
+
       if (start > end) return [] as string[];
       const dates: string[] = [];
+
       for (let offset = 0; offset <= 366; offset += 1) {
         const date = addDaysToTrainingLocalDate(start, offset);
+
         if (date > end) return dates;
+
         if (weekdays.includes(new Date(`${date}T12:00:00Z`).getUTCDay())) dates.push(date);
+
         if (dates.length > WORKOUT_LIBRARY_MAX_PLACEMENTS) return dates;
       }
+
       return [] as string[];
     } catch { return [] as string[]; }
   });
   readonly placementOverlaps = computed(() => {
     const dates = new Set(this.placementDates());
+
     return this.schedule().workouts.filter(workout => workout.lifecycle !== 'deleted'
       && workout.planId === this.placementPlanId() && dates.has(workout.localDate)).length;
   });
@@ -422,8 +446,10 @@ export class PlansWorkspaceComponent {
     const start = this.currentUser()?.settings?.unitSettings?.startOfTheWeek;
     const first = typeof start === 'number' && start >= 0 && start <= 6 ? start : 1;
     const labels = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+
     return Array.from({ length: 7 }, (_, index) => {
       const day = (first + index) % 7;
+
       return { day, label: labels[day] };
     });
   });
@@ -477,6 +503,7 @@ export class PlansWorkspaceComponent {
   readonly editor = signal<WorkoutEditorSession | null>(null);
   readonly editorTimeContexts = computed(() => {
     const session = this.editor();
+
     return session ? manualWorkoutEditorTimeContexts(session.value, session.unitSettings, this.locale) : {};
   });
   readonly editorProfileSelection = signal<WorkoutProfileSelection | null>(null);
@@ -484,18 +511,22 @@ export class PlansWorkspaceComponent {
     ? `${this.currentUser()?.uid}/${this.editorGeneration}` : '');
   readonly editorPrescriptionStructure = computed(() => {
     const session = this.editor();
+
     if (!session || session.strengthLoading) return null;
+
     try { return this.editorStructure(session); } catch { return null; }
   });
   readonly editorProfile = computed(() => this.editorIsStrength() ? null : this.editorPrescriptionStructure());
   readonly editorPrescriptionSummary = computed(() => {
     const session = this.editor();
     const structure = this.editorPrescriptionStructure();
+
     return session && structure
       ? formatWorkoutPrescriptionSummaryV1(structure, session.unitSettings, session.value.sport) : null;
   });
   readonly editorProfileStepId = computed(() => {
     const id = this.editorProfileSelection()?.stepId;
+
     return this.editorProfile()?.nodes.some(node => node.kind === 'step' ? node.id === id : node.steps.some(step => step.id === id)) ? id : null;
   });
   readonly workoutDatePickerValue = computed(() => workoutDatePickerInput(this.editor()?.value.localDate ?? ''));
@@ -507,6 +538,7 @@ export class PlansWorkspaceComponent {
   readonly browsing = computed(() => !this.editor() && !this.showPlanForm());
   readonly savedEditorWorkout = computed(() => {
     const id = this.editor()?.original?.id;
+
     return id ? this.schedule().workouts.find(workout => workout.id === id && workout.lifecycle !== 'deleted') ?? null : null;
   });
   readonly savedEditorPlan = computed(() => this.schedule().plans.find(plan => plan.id === this.savedEditorWorkout()?.planId) ?? null);
@@ -521,10 +553,14 @@ export class PlansWorkspaceComponent {
   readonly planOptions = computed(() => {
     const plans = this.schedule().plans;
     const acknowledged = this.acknowledgedPlan();
+
     if (!acknowledged || acknowledged.uid !== this.currentUser()?.uid) return plans;
     const current = plans.find(plan => plan.id === acknowledged.plan.id);
+
     if (!current && acknowledged.existingPlanOnly) return plans;
+
     if (current && current.revision >= acknowledged.plan.revision) return plans;
+
     return current ? plans.map(plan => plan.id === acknowledged.plan.id ? acknowledged.plan : plan)
       : [...plans, acknowledged.plan];
   });
@@ -540,6 +576,7 @@ export class PlansWorkspaceComponent {
   readonly selectedPlanActionBusy = computed(() => {
     const planId = this.selectedPlanId();
     const action = this.busyAction();
+
     return Boolean(planId && action && [
       `rename-${planId}`,
       `color-${planId}`,
@@ -550,6 +587,7 @@ export class PlansWorkspaceComponent {
   });
   readonly workoutRows = computed<WorkoutRow[]>(() => {
     const selectedPlanId = this.view() === 'plans' ? this.selectedPlanId() : null;
+
     return this.schedule().workouts
       .filter(workout => this.view() === 'standalone'
         ? workout.planId === null
@@ -574,8 +612,10 @@ export class PlansWorkspaceComponent {
   readonly currentWorkoutRows = computed(() => this.workoutRows().filter(row => row.workout.lifecycle !== 'deleted'));
   readonly planScheduleDate = computed(() => {
     const plan = this.selectedPlan();
+
     if (!plan) return null;
     const selection = this.scheduleDateSelection();
+
     return resolvePlanScheduleDate(plan,
       selection?.uid === this.currentUser()?.uid && selection?.planId === plan.id ? selection.localDate : null,
       this.today());
@@ -589,6 +629,7 @@ export class PlansWorkspaceComponent {
   readonly canGenerateWorkout = computed(() => {
     // Explicit dates also need to recheck eligibility when the existing day clock advances.
     this.today();
+
     return !this.libraryView() && this.hasTrainingPlanningUIAccess()
       && this.scheduleState().status === 'ready' && (this.editor()?.mode === 'create' || this.browsing())
       && !this.workoutDateInputInvalid() && this.dayWorkouts.canGenerate(this.generationDate())
@@ -614,27 +655,36 @@ export class PlansWorkspaceComponent {
   })));
   readonly deletedWorkoutScope = computed(() => {
     const uid = this.currentUser()?.uid;
+
     if (!uid) return null;
     const planId = this.view() === 'plans' ? this.selectedPlanId() : null;
+
     if (this.view() === 'plans' && !planId) return null;
+
     return { uid, planId,
       key: `${uid}:${planId === null ? 'standalone' : `plan:${planId}`}:${this.schedule().state.revision}` };
   });
   readonly pageStatus = computed(() => {
     if (this.libraryView() && this.libraryState().status === 'error') return 'warning' as const;
+
     if (this.libraryView() && this.libraryState().status === 'loading') return 'pending' as const;
+
     if (this.scheduleState().status === 'loading') return 'pending' as const;
+
     if (this.scheduleState().status === 'error') return 'warning' as const;
+
     return null;
   });
 
   private readonly editorFocusEffect = afterRenderEffect(() => {
     const input = this.workoutTitleInput()?.nativeElement ?? this.planNameInput()?.nativeElement;
+
     if (input) {
       input.focus();
       this.hadFocusedEditor = true;
     } else if (this.hadFocusedEditor) {
       const returnTarget = this.addWorkoutButton()?.nativeElement ?? this.scopeNavigation()?.nativeElement;
+
       if (returnTarget) {
         returnTarget.focus();
         this.hadFocusedEditor = false;
@@ -644,13 +694,18 @@ export class PlansWorkspaceComponent {
   private readonly duplicateFocusEffect = afterRenderEffect(() => {
     const pending = this.pendingDuplicateFocus();
     this.displayedWorkoutRows();
+
     if (!pending) return;
+
     if (pending.uid !== this.currentUser()?.uid) {
       this.pendingDuplicateFocus.set(null);
+
       return;
     }
+
     const row = Array.from(this.host.nativeElement.querySelectorAll<HTMLElement>('[data-workout-id]'))
       .find(candidate => candidate.dataset['workoutId'] === pending.workoutId);
+
     if (!row) return;
     row.focus();
     row.scrollIntoView?.({ block: 'nearest' });
@@ -659,13 +714,17 @@ export class PlansWorkspaceComponent {
   private readonly editorNodeFocusEffect = afterRenderEffect(() => {
     const pending = this.pendingEditorNodeFocus();
     this.editor();
+
     if (!pending) return;
+
     if (pending.generation === this.editorGeneration && pending.uid === this.currentUser()?.uid && !this.busyAction()) {
       const button = Array.from(this.host.nativeElement.querySelectorAll<HTMLButtonElement>('[data-editor-node-action]'))
         .find(candidate => candidate.dataset['editorNodeAction'] === pending.nodeId);
+
       button?.focus();
       button?.scrollIntoView?.({ block: 'nearest' });
     }
+
     this.pendingEditorNodeFocus.set(null);
   });
 
@@ -675,7 +734,9 @@ export class PlansWorkspaceComponent {
   private readonly creditTarget = computed(() => {
     const uid = this.currentUser()?.uid;
     const plan = this.selectedPlan();
+
     if (!uid || !plan?.id.startsWith('enroll-') || !this.browsing() || this.libraryView() || this.view() !== 'plans') return null;
+
     return { uid, id: plan.id, createdAtMs: plan.createdAtMs };
   }, { equal: (a, b) => a?.uid === b?.uid && a?.id === b?.id && a?.createdAtMs === b?.createdAtMs });
   private readonly creditEffect = effect(onCleanup => {
@@ -683,6 +744,7 @@ export class PlansWorkspaceComponent {
     this.creditRetry();
     this.planCredit.set(null);
     this.creditUnavailable.set(false);
+
     if (!target) return;
     let active = true;
     const current = () => active && !this.destroyRef.destroyed && this.creditTarget() === target;
@@ -696,12 +758,14 @@ export class PlansWorkspaceComponent {
   private readonly selectionEffect = effect(() => {
     const plans = this.planOptions();
     const selected = this.selectedPlanId();
+
     if (selected && plans.some(plan => plan.id === selected)) return;
     this.selectedPlanId.set(this.schedule().state.activePlanId ?? plans[0]?.id ?? null);
   });
 
   private readonly deletedWorkoutScopeEffect = effect(() => {
     const key = this.deletedWorkoutScope()?.key ?? null;
+
     if (this.deletedWorkoutPanel()?.scopeKey === key) return;
     this.deletedWorkoutRequestSequence += 1;
     this.deletedWorkoutsExpanded.set(false);
@@ -712,8 +776,10 @@ export class PlansWorkspaceComponent {
 
   private readonly acknowledgedPlanEffect = effect(() => {
     const acknowledged = this.acknowledgedPlan();
+
     if (!acknowledged) return;
     const current = this.schedule().plans.find(plan => plan.id === acknowledged.plan.id);
+
     if (acknowledged.uid !== this.currentUser()?.uid
       || (acknowledged.existingPlanOnly && !current)
       || (current && this.schedule().state.revision >= acknowledged.state.revision
@@ -725,6 +791,7 @@ export class PlansWorkspaceComponent {
   private readonly requestedEditorEffect = effect(() => {
     const requested = this.routeState();
     const uid = this.currentUser()?.uid;
+
     if (this.routeOwner !== uid) {
       this.phaseDialog?.close();
       this.phaseDialog = null;
@@ -738,6 +805,7 @@ export class PlansWorkspaceComponent {
       this.libraryEditorItem.set(null);
       this.placementItem.set(null);
       this.placementAttempt.set(null);
+
       if (this.busyAction()?.startsWith('place-')) this.busyAction.set(null);
       this.librarySearch.set('');
       this.librarySport.set(null);
@@ -748,9 +816,11 @@ export class PlansWorkspaceComponent {
       this.closeHistory();
       this.clearPlanActions();
     }
+
     if (!this.hasTrainingPlanningUIAccess() || this.scheduleState().status !== 'ready') return;
     // Only a navigation/account change can replace a draft, never a live schedule or unit-settings update.
     const key = trainingPlansRouteKey(uid, requested);
+
     if (key === this.appliedRouteKey) {
       // Keep a browse URL canonical when the selected plan is removed by this account in another session.
       if (
@@ -762,8 +832,10 @@ export class PlansWorkspaceComponent {
         this.snackBar.open('That training plan is no longer available.', 'Dismiss', { duration: 5000 });
         untracked(() => this.replaceUnavailableRoute());
       }
+
       return;
     }
+
     untracked(() => this.applyRoute(requested));
   });
 
@@ -774,21 +846,28 @@ export class PlansWorkspaceComponent {
     this.libraryEditorItem.set(null);
     this.placementItem.set(null);
     this.placementAttempt.set(null);
+
     if (this.busyAction()?.startsWith('place-')) this.busyAction.set(null);
     this.showPlanForm.set(false);
     this.closeHistory();
     this.clearPlanActions();
+
     if (!this.currentUser()?.uid) return;
+
     if (requested.mode === 'library-browse') return;
+
     if (requested.mode === 'library-create') {
       this.startNewWorkoutEditor(null, todayLocalDate());
+
       return;
     }
+
     if (requested.mode === 'library-edit' && requested.libraryItemId) {
       const generation = this.editorGeneration;
       const uid = this.currentUser()!.uid;
       void this.libraryService.get(uid, requested.libraryItemId).then(item => {
         if (this.destroyRef.destroyed || generation !== this.editorGeneration || uid !== this.currentUser()?.uid) return;
+
         if (!item) throw new Error('This saved workout is no longer available.');
         this.libraryEditorItem.set(item);
         this.editor.set({ mode: 'edit', original: null, originalWorkoutRevision: null,
@@ -804,40 +883,56 @@ export class PlansWorkspaceComponent {
         this.showError(error);
         this.returnToLibraryBrowse();
       });
+
       return;
     }
+
     if (requested.mode === 'edit' && requested.workoutId) {
       const workout = this.schedule().workouts.find(candidate => (
         candidate.id === requested.workoutId && candidate.lifecycle !== 'deleted'
       ));
+
       if (workout) {
         this.selectWorkoutScope(workout.planId, workout.localDate);
         this.startWorkoutEditor(workout);
+
         return;
       }
+
       this.snackBar.open('That planned workout is no longer available.', 'Dismiss', { duration: 5000 });
       this.replaceUnavailableRoute();
+
       return;
     }
+
     if (requested.mode === 'browse' && !requested.planId && !requested.standalone
       && this.currentUser()?.settings?.appSettings?.trainingWorkspace?.plansView === 'standalone') {
       this.selectWorkoutScope(null, requested.localDate ?? todayLocalDate());
       this.scheduleDateSelection.set(null);
       const restored = { ...requested, standalone: true };
       this.navigateWorkspace(trainingPlansBrowseRoute(null, true), restored, { replaceUrl: true, queryParamsHandling: 'preserve' });
+
       return;
     }
+
     const plan = this.planOptions().find(candidate => candidate.id === requested.planId);
+
     if (requested.planId && !plan) {
       this.snackBar.open('That training plan is no longer available.', 'Dismiss', { duration: 5000 });
       this.replaceUnavailableRoute();
+
       return;
     }
+
     const planId = requested.standalone ? null : plan?.id ?? this.schedule().state.activePlanId
       ?? (requested.mode === 'create' ? null : this.planOptions()[0]?.id ?? null);
+
     this.selectWorkoutScope(planId, requested.localDate ?? todayLocalDate());
+
     if (!requested.localDate) this.scheduleDateSelection.set(null);
+
     if (!planId && !requested.standalone && requested.mode === 'browse') this.view.set('plans');
+
     if (requested.mode === 'create') {
       this.startNewWorkoutEditor(planId, requested.localDate ?? todayLocalDate());
     }
@@ -845,6 +940,7 @@ export class PlansWorkspaceComponent {
 
   private browseRouteState(): TrainingPlansRouteState {
     const standalone = this.view() === 'standalone';
+
     return {
       mode: 'browse',
       workoutId: null,
@@ -861,12 +957,14 @@ export class PlansWorkspaceComponent {
   ): void {
     const sequence = ++this.navigationSequence;
     this.appliedRouteKey = trainingPlansRouteKey(this.currentUser()?.uid, requested);
+
     const navigation: NavigationExtras = {
       queryParams: requested.localDate ? { date: requested.localDate } : undefined,
       ...(options.queryParamsHandling ? { queryParamsHandling: options.queryParamsHandling } : {}),
       replaceUrl: options.replaceUrl,
       ...(options.editorReturn ? { state: { trainingPlansEditorReturn: { uid: this.currentUser()?.uid, url: this.router.url } } } : {}),
     };
+
     void this.router.navigate(commands, navigation).then(navigated => {
       if (!navigated && sequence === this.navigationSequence && !this.destroyRef.destroyed) {
         this.appliedRouteKey = null;
@@ -894,6 +992,7 @@ export class PlansWorkspaceComponent {
 
   async selectView(view: PlansView): Promise<void> {
     const uid = this.currentUser()?.uid;
+
     if (!uid || (view !== 'plans' && view !== 'standalone')
       || view === this.view() || !this.browsing() || this.busyAction()) return;
     this.haptics.selection();
@@ -904,6 +1003,7 @@ export class PlansWorkspaceComponent {
     this.navigateWorkspace(trainingPlansBrowseRoute(route.planId, route.standalone), route);
     const sequence = ++this.viewPreferenceSequence;
     const ownerGeneration = this.viewPreferenceOwnerGeneration;
+
     try {
       // The shared writer orders saves even when this route is closed and reopened.
       await this.userSettings.updateTrainingWorkspacePreferences(uid, { plansView: view });
@@ -928,6 +1028,7 @@ export class PlansWorkspaceComponent {
   selectScheduleDate(localDate: string): void {
     const uid = this.currentUser()?.uid;
     const plan = this.selectedPlan();
+
     if (!uid || !plan || this.busyAction() || !this.browsing()) return;
     this.scheduleDateSelection.set({ uid, planId: plan.id, localDate });
     // Date/keyboard navigation refines the current screen rather than filling browser history.
@@ -953,18 +1054,22 @@ export class PlansWorkspaceComponent {
 
   updatePlanDraft<K extends keyof PlanDraft>(field: K, value: PlanDraft[K]): void {
     if (this.busyAction() || this.planDraft()[field] === value) return;
+
     if (field === 'activate' || field === 'color') this.haptics.selection();
     this.planDraft.update(draft => ({ ...draft, [field]: value }));
   }
 
   async createPlan(): Promise<void> {
     const uid = this.currentUser()?.uid;
+
     if (!uid) return;
     const draft = this.planDraft();
     const planId = this.plansService.createEntityId('plan');
+
     const expected = this.expectedRevisions({
       planIds: draft.activate && this.activePlan() ? [this.activePlan()!.id] : [],
     });
+
     const response = await this.runMutation({
       mutationId: this.plansService.createMutationId('create-plan'),
       expectedRevisions: expected,
@@ -978,10 +1083,12 @@ export class PlansWorkspaceComponent {
         activate: draft.activate,
       },
     }, 'create-plan');
+
     if (!response) return;
     // The callable and the independent Firestore listeners can arrive in either
     // order. Keep the acknowledged plan selectable until its live record arrives.
     const createdPlan = response.plans.find(plan => plan.id === planId);
+
     if (createdPlan) this.acknowledgedPlan.set({ uid, plan: createdPlan, state: response.state });
     this.showPlanForm.set(false);
     this.selectedPlanId.set(planId);
@@ -999,25 +1106,34 @@ export class PlansWorkspaceComponent {
 
   async editPlanPhases(plan: TrainingPlanV1): Promise<void> {
     const uid = this.currentUser()?.uid;
+
     if (!uid || this.busyAction() || !this.browsing()) return;
+
     const expectedRevisions = this.expectedRevisions({ planIds: [plan.id],
       planRevisionOverrides: new Map([[plan.id, plan.revision]]) });
+
     const mutationIds = new Map<string, string>();
+
     const reference: MatDialogRef<PlanPhasesDialogComponent> = this.dialog.open(PlanPhasesDialogComponent, { width: '640px', maxWidth: 'calc(100vw - 24px)',
       data: { plan, currentWorkoutDates: this.schedule().workouts.filter(workout => workout.planId === plan.id
         && workout.lifecycle !== 'deleted').map(workout => workout.localDate),
         onSave: async (operation: SetTrainingPlanPhasesMutationV1): Promise<boolean> => {
           const isCurrent = () => !this.destroyRef.destroyed && this.currentUser()?.uid === uid && this.phaseDialog === reference;
+
           if (!isCurrent() || !this.browsing() || this.busyAction()) return false;
           const key = JSON.stringify(operation);
           const mutationId = mutationIds.get(key) ?? this.plansService.createMutationId('set-plan-phases');
           mutationIds.set(key, mutationId);
+
           const response = await this.runMutation({ mutationId,
             expectedRevisions, operation }, `phases-${plan.id}`, isCurrent);
+
           if (!response || !isCurrent()) return false;
           this.snackBar.open('Plan phases updated.', 'Dismiss', { duration: 3000 });
+
           return true;
         } } });
+
     this.phaseDialog = reference;
     reference.afterClosed().pipe(takeUntilDestroyed(this.destroyRef)).subscribe(() => {
       if (this.phaseDialog === reference) this.phaseDialog = null;
@@ -1027,6 +1143,7 @@ export class PlansWorkspaceComponent {
   async setPlanColor(plan: TrainingPlanV1, color: TrainingPlanColor): Promise<void> {
     if (this.busyAction() || !this.browsing() || !this.currentUser()?.uid || (plan.color ?? 'default') === color) return;
     this.haptics.selection();
+
     const response = await this.runMutation({
       mutationId: this.plansService.createMutationId('set-plan-color'),
       expectedRevisions: this.expectedRevisions({
@@ -1034,31 +1151,40 @@ export class PlansWorkspaceComponent {
       }),
       operation: { kind: 'set-plan-color', planId: plan.id, color },
     }, `color-${plan.id}`);
+
     if (response) this.snackBar.open('Plan color updated.', 'Dismiss', { duration: 3000 });
   }
 
   async toggleSelectedRestDay(): Promise<void> {
     const plan = this.selectedPlan(), date = this.planScheduleDate();
     const uid = this.currentUser()?.uid;
+
     if (!plan || !date || !uid || this.busyAction() || !this.browsing()
       || (!this.selectedDayIsRest() && this.selectedDayHasPlannedWorkout())) return;
     const generation = this.editorGeneration, routeKey = trainingPlansRouteKey(uid, this.routeState());
+
     const isCurrent = () => !this.destroyRef.destroyed && uid === this.currentUser()?.uid
       && generation === this.editorGeneration && routeKey === trainingPlansRouteKey(uid, this.routeState());
+
     const restDays = this.selectedDayIsRest() ? (plan.restDays ?? []).filter(value => value !== date)
       : [...(plan.restDays ?? []), date].sort();
+
     const response = await this.runMutation({ mutationId: this.plansService.createMutationId('set-plan-rest-days'),
       expectedRevisions: this.expectedRevisions({ planIds: [plan.id], planRevisionOverrides: new Map([[plan.id, plan.revision]]) }),
       operation: { kind: 'set-plan-rest-days', planId: plan.id, restDays } }, `rest-${plan.id}`, isCurrent, isCurrent);
+
     if (!response || !isCurrent()) return;
     const updatedPlan = response.plans.find(item => item.id === plan.id);
+
     if (updatedPlan) this.acknowledgedPlan.set({ uid, plan: updatedPlan, state: response.state, existingPlanOnly: true });
     this.snackBar.open(restDays.includes(date) ? 'Rest day added.' : 'Rest day removed.', 'Dismiss', { duration: 3000 });
   }
 
   async renamePlan(plan: TrainingPlanV1): Promise<void> {
     const name = this.renameValue().trim();
+
     if (!name) return;
+
     const response = await this.runMutation({
       mutationId: this.plansService.createMutationId('rename-plan'),
       expectedRevisions: this.expectedRevisions({
@@ -1067,6 +1193,7 @@ export class PlansWorkspaceComponent {
       }),
       operation: { kind: 'rename-plan', planId: plan.id, name },
     }, `rename-${plan.id}`);
+
     if (!response) return;
     this.renamingPlanId.set(null);
     this.snackBar.open('Plan renamed.', 'Dismiss', { duration: 3000 });
@@ -1074,14 +1201,17 @@ export class PlansWorkspaceComponent {
 
   async setPlanLifecycle(plan: TrainingPlanV1, lifecycle: TrainingPlanLifecycle): Promise<void> {
     const uid = this.currentUser()?.uid;
+
     if (!uid || !this.browsing() || this.scheduleState().status !== 'ready' || this.busyAction()
       || plan.lifecycle === lifecycle) return;
     const generation = this.editorGeneration;
     const isCurrent = () => uid === this.currentUser()?.uid && generation === this.editorGeneration;
     const planIds = [plan.id];
+
     if (lifecycle === 'active' && this.activePlan() && this.activePlan()!.id !== plan.id) {
       planIds.push(this.activePlan()!.id);
     }
+
     const response = await this.runMutation({
       mutationId: this.plansService.createMutationId(`plan-${lifecycle}`),
       expectedRevisions: this.expectedRevisions({
@@ -1090,10 +1220,13 @@ export class PlansWorkspaceComponent {
       }),
       operation: { kind: 'set-plan-lifecycle', planId: plan.id, lifecycle },
     }, `lifecycle-${plan.id}`, isCurrent);
+
     if (!response || !isCurrent()) return;
+
     if (lifecycle === 'archived' && this.deletingPlanId() === plan.id) {
       this.deletingPlanId.set(null);
     }
+
     this.snackBar.open(`Plan ${lifecycle}.`, 'Dismiss', { duration: 3000 });
   }
 
@@ -1105,10 +1238,13 @@ export class PlansWorkspaceComponent {
 
   async shiftPlan(plan: TrainingPlanV1): Promise<void> {
     const days = Number(this.shiftDays());
+
     if (!Number.isSafeInteger(days) || days === 0 || Math.abs(days) > 366) {
       this.snackBar.open('Enter a non-zero whole-day shift up to 366 days.', 'Dismiss', { duration: 5000 });
+
       return;
     }
+
     const response = await this.runMutation({
       mutationId: this.plansService.createMutationId('shift-plan'),
       expectedRevisions: this.expectedRevisions({
@@ -1117,6 +1253,7 @@ export class PlansWorkspaceComponent {
       }),
       operation: { kind: 'shift-plan', planId: plan.id, days },
     }, `shift-${plan.id}`);
+
     if (!response) return;
     this.shiftingPlanId.set(null);
     this.snackBar.open(`Plan shifted ${Math.abs(days)} day${Math.abs(days) === 1 ? '' : 's'}.`, 'Dismiss', { duration: 3500 });
@@ -1132,10 +1269,12 @@ export class PlansWorkspaceComponent {
   async deletePlan(plan: TrainingPlanV1): Promise<void> {
     const disposition = this.deleteDisposition();
     const removePastProviderCopies = this.removePastProviderCopies();
+
     const expectedRevisions = this.expectedRevisions({
       planIds: [plan.id],
       planRevisionOverrides: new Map([[plan.id, plan.revision]]),
     });
+
     const confirmed = await this.confirm(
       'Delete training plan?',
       disposition === 'convert-to-standalone'
@@ -1144,8 +1283,10 @@ export class PlansWorkspaceComponent {
       'Delete plan',
       'warn',
     );
+
     if (!confirmed) return;
     this.busyAction.set(`delete-plan-${plan.id}`);
+
     try {
       const response = await this.plansService.deletePlan({
         mutationId: this.plansService.createMutationId('delete-plan'),
@@ -1155,6 +1296,7 @@ export class PlansWorkspaceComponent {
         confirmPlanDeletion: true,
         ...(removePastProviderCopies ? { removePastProviderCopies: true } : {}),
       });
+
       this.haptics.success();
       this.deletingPlanId.set(null);
       this.navigateAfterPlanDeletion(response);
@@ -1172,24 +1314,31 @@ export class PlansWorkspaceComponent {
     if (!this.browsing() || this.busyAction()) return;
     this.closeHistory();
     this.clearPlanActions();
+
     const defaultDestination = destinationPlanId === undefined
       ? (this.view() === 'plans' ? this.selectedPlanId() : null)
       : destinationPlanId;
+
     this.startNewWorkoutEditor(defaultDestination ?? null, localDate);
+
     const requested: TrainingPlansRouteState = {
       mode: 'create', workoutId: null, planId: defaultDestination ?? null,
       standalone: defaultDestination === null, localDate,
     };
+
     this.navigateWorkspace(trainingPlansCreateRoute(requested.planId, requested.standalone), requested, { editorReturn: true });
   }
 
   async savePlanTemplate(plan: TrainingPlanV1): Promise<void> {
     const uid = this.currentUser()?.uid;
+
     if (!uid || this.busyAction()) return;
     const current = () => !this.destroyRef.destroyed && this.currentUser()?.uid === uid && this.selectedPlanId() === plan.id;
     this.busyAction.set('save-template');
+
     try {
       await this.plansService.saveTemplate(plan.id, plan.revision, current);
+
       if (current()) this.snackBar.open('Saved to My templates.', 'Dismiss', { duration: 3500 });
     } catch (error) { if (current()) this.showError(error); }
     finally { if (current()) this.busyAction.set(null); }
@@ -1197,12 +1346,16 @@ export class PlansWorkspaceComponent {
 
   async generatePlan(plan?: TrainingPlanV1): Promise<void> {
     const uid = this.currentUser()?.uid;
+
     if (!uid || !this.browsing() || this.libraryView() || this.view() !== 'plans'
       || this.scheduleState().status !== 'ready' || this.busyAction() || this.generationOpen()) return;
     const routeKey = trainingPlansRouteKey(uid, this.routeState());
+
     const current = () => !this.destroyRef.destroyed && uid === this.currentUser()?.uid && this.browsing()
       && !this.libraryView() && this.view() === 'plans' && routeKey === trainingPlansRouteKey(uid, this.routeState());
+
     this.generationOpen.set(true);
+
     try {
       if (plan) {
         await this.planGeneration.open(uid, current, { timelineNotesEnabled: false,
@@ -1216,17 +1369,24 @@ export class PlansWorkspaceComponent {
 
   async generateWorkout(): Promise<void> {
     const uid = this.currentUser()?.uid, session = this.editor();
+
     if (!uid || !this.canGenerateWorkout() || this.busyAction() || this.generationOpen()) return;
     const date = session?.value.localDate ?? this.addWorkoutDate() ?? todayLocalDate();
+
     if (!this.dayWorkouts.canGenerate(date)) return;
     const planId = session ? session.destinationPlanId : this.view() === 'plans' ? this.selectedPlanId() : null;
+
     const controls = { ...defaultDayWorkoutControls(date, Intl.DateTimeFormat().resolvedOptions().timeZone,
       session?.value.sport ?? ActivityTypes.Running), destinationPlanId: planId };
+
     const generation = this.editorGeneration, routeKey = trainingPlansRouteKey(uid, this.routeState());
+
     const current = () => !this.destroyRef.destroyed && uid === this.currentUser()?.uid && this.dayWorkouts.isOwner(uid)
       && generation === this.editorGeneration && session === this.editor()
       && routeKey === trainingPlansRouteKey(uid, this.routeState());
+
     this.generationOpen.set(true);
+
     try {
       await this.dayWorkouts.open(uid, date, controls.sport, { initialControls: controls, canExecute: current,
         onEditorDraft: draft => {
@@ -1234,6 +1394,7 @@ export class PlansWorkspaceComponent {
           const destination = draft.controls.destinationPlanId, localDate = draft.controls.localDate;
           this.selectWorkoutScope(destination, localDate);
           this.startNewWorkoutEditor(destination, localDate, draft);
+
           // The form is already open. Same-URL navigation would reinitialize and discard this draft.
           if (session) return;
           this.navigateWorkspace(trainingPlansCreateRoute(destination, destination === null), {
@@ -1271,6 +1432,7 @@ export class PlansWorkspaceComponent {
   editWorkout(workout: ScheduledWorkoutV1): void {
     if (!this.browsing() || this.busyAction()) return;
     this.selectWorkoutScope(workout.planId, workout.localDate);
+
     if (this.startWorkoutEditor(workout)) {
       this.navigateWorkspace(trainingPlansWorkoutRoute(workout.id), {
         mode: 'edit', workoutId: workout.id, planId: null, standalone: false, localDate: null,
@@ -1302,21 +1464,28 @@ export class PlansWorkspaceComponent {
         strengthLoading: strength,
         strengthLoadFailed: false,
       });
+
       if (strength) {
         const generation = this.editorGeneration;
         const uid = this.currentUser()?.uid;
+
         if (!uid) throw new Error('Sign in to edit this strength workout.');
+
         const pending = workout.structure.sport === ActivityTypes.StrengthTraining
           ? this.plansService.getStrengthDetails(uid, workout.id) : this.plansService.getStrengthDetails(uid, workout.id, true);
+
         void pending.then(details => {
           if (this.destroyRef.destroyed || generation !== this.editorGeneration || uid !== this.currentUser()?.uid) return;
+
           if (!details) {
             if (workout.structure.sport === ActivityTypes.StrengthTraining) throw new Error('The strength prescription is missing.');
             this.editor.update(session => session && session.original?.id === workout.id ? { ...session,
               value: workoutStructureToManualEditor(session.value.title, session.value.localDate, workout.structure, unitSettings),
               strength: null, strengthLoading: false } : session);
+
             return;
           }
+
           if (!strengthProjectionMatchesDetails(workout.structure, details)) throw new Error('Strength prescription and summary do not match.');
           this.editor.update(session => session && session.original?.id === workout.id ? {
             ...session, strength: { version: details.version, exercises: details.exercises }, strengthLoading: false,
@@ -1328,9 +1497,11 @@ export class PlansWorkspaceComponent {
           this.showError(error);
         });
       }
+
       return true;
     } catch (error) {
       this.showError(error);
+
       return false;
     }
   }
@@ -1341,15 +1512,19 @@ export class PlansWorkspaceComponent {
     this.editor.set(null);
     const state = this.location.getState() as { trainingPlansEditorReturn?: { uid?: string; url?: string } } | null;
     const previous = state?.trainingPlansEditorReturn;
+
     if (this.libraryView()) {
       this.libraryEditorItem.set(null);
+
       if (previous?.uid === this.currentUser()?.uid && previous.url === this.libraryBrowseUrl()) {
         this.location.back();
       } else {
         this.returnToLibraryBrowse();
       }
+
       return;
     }
+
     // Only go Back for an entry we pushed from this owner's Plans screen; direct links get a safe local fallback.
     if (previous?.uid === this.currentUser()?.uid && isTrainingPlansBrowseUrl(previous?.url)) {
       this.location.back();
@@ -1364,6 +1539,7 @@ export class PlansWorkspaceComponent {
     const activePlanId = this.schedule().state.activePlanId;
     const fallbackPlanId = plans.some(plan => plan.id === activePlanId) ? activePlanId : plans[0]?.id ?? null;
     this.selectWorkoutScope(fallbackPlanId, todayLocalDate());
+
     if (!fallbackPlanId) this.view.set('plans');
     const route = this.browseRouteState();
     this.navigateWorkspace(trainingPlansBrowseRoute(route.planId, route.standalone), route, { replaceUrl: true });
@@ -1371,16 +1547,21 @@ export class PlansWorkspaceComponent {
 
   private navigateAfterPlanDeletion(response: DeleteTrainingPlanResponseV1): void {
     const remainingPlans = this.planOptions().filter(plan => plan.id !== response.removedPlanId);
+
     const fallbackPlanId = remainingPlans.some(plan => plan.id === response.state.activePlanId)
       ? response.state.activePlanId
       : remainingPlans[0]?.id ?? null;
+
     const standalone = fallbackPlanId === null && response.convertedWorkoutIds.length > 0;
     this.view.set(standalone ? 'standalone' : 'plans');
     this.selectedPlanId.set(fallbackPlanId);
+
     if (fallbackPlanId) {
       const uid = this.currentUser()?.uid;
+
       if (uid) this.scheduleDateSelection.set({ uid, planId: fallbackPlanId, localDate: todayLocalDate() });
     }
+
     const route = this.browseRouteState();
     this.navigateWorkspace(trainingPlansBrowseRoute(route.planId, route.standalone), route, { replaceUrl: true });
   }
@@ -1393,25 +1574,32 @@ export class PlansWorkspaceComponent {
 
   updateEditorField<K extends keyof ManualWorkoutEditorValue>(field: K, value: ManualWorkoutEditorValue[K]): void {
     if (this.busyAction() || this.editor()?.value[field] === value) return;
+
     if (field === 'sport' && this.editor()?.mode === 'edit'
       && (this.editorIsStrength() || isStrengthWorkoutSportV1(value))) return;
+
     if (field === 'sport' || field === 'poolLengthUnit') this.haptics.selection();
     this.editor.update(session => {
       if (!session) return null;
+
       if (field !== 'sport') return { ...session, value: { ...session.value, [field]: value } };
       const sport = value as ManualWorkoutSport;
+
       if (isStrengthWorkoutSportV1(sport) && session.strength && isStrengthWorkoutSportV1(session.value.sport)) {
         return { ...session, value: { ...session.value, sport } };
       }
+
       if (isStrengthWorkoutSportV1(sport)) return {
         ...session,
         value: { ...session.value, sport, nodes: [], poolLengthValue: null },
         strength: { version: 1, exercises: [{ id: this.nextNodeId('exercise'), name: '',
           sets: [{ id: this.nextNodeId('set'), ending: { kind: 'repetitions', repetitions: 8 } }] }] } as StrengthWorkoutDraftV1,
       };
+
       const manual = session.strength || session.value.sport === ActivityTypes.StrengthTraining
         ? { ...session.value, sport, nodes: [createManualWorkoutEditorStep(this.nextNodeId('step'))] }
         : changeManualWorkoutEditorSport(session.value, sport, session.unitSettings);
+
       return { ...session, value: manual, strength: null };
     });
   }
@@ -1456,21 +1644,26 @@ export class PlansWorkspaceComponent {
   updateStrengthSet(exerciseIndex: number, setIndex: number,
     field: 'kind' | 'value' | 'externalLoadKg' | 'restAfterSeconds', value: unknown): void {
     if (this.busyAction()) return;
+
     if (field === 'kind') this.haptics.selection();
     this.editor.update(session => session?.strength ? { ...session, strength: {
       ...session.strength, exercises: session.strength.exercises.map((exercise, candidate) => candidate === exerciseIndex
         ? { ...exercise, sets: exercise.sets.map((set, index): StrengthSetV1 => {
           if (index !== setIndex) return set;
+
           if (field === 'kind') return { ...set, ending: value === 'time'
             ? { kind: 'time', seconds: 30 } : { kind: 'repetitions', repetitions: 8 } };
+
           if (field === 'value') return { ...set, ending: set.ending.kind === 'time'
             ? { kind: 'time', seconds: Number(value) }
             : { kind: 'repetitions', repetitions: Number(value) } };
           const next = { ...set };
+
           if (value === '' || value === null) delete next[field];
           else next[field] = field === 'externalLoadKg'
             ? DataWeight.fromDisplayValue(Number(value), session.unitSettings.weightUnits ?? WeightUnits.Kilograms).getValue()
             : Number(value);
+
           return next;
         }) } : exercise),
     } } : session);
@@ -1479,6 +1672,7 @@ export class PlansWorkspaceComponent {
   strengthLoadInputValue(kilograms: number | undefined): number | null {
     if (kilograms === undefined) return null;
     const units = this.editor()?.unitSettings.weightUnits ?? WeightUnits.Kilograms;
+
     return units === WeightUnits.Pounds
       ? Number(new DataWeight(kilograms, WeightUnits.Pounds).getDisplayValue())
       : kilograms;
@@ -1493,6 +1687,7 @@ export class PlansWorkspaceComponent {
   updateWorkoutDateInput(value: Dayjs | null): void {
     const localDate = workoutLocalDate(value);
     this.workoutDateInputInvalid.set(!localDate);
+
     // Preserve partial text until the user finishes typing or leaves the field.
     if (localDate) this.updateEditorField('localDate', localDate);
   }
@@ -1544,9 +1739,11 @@ export class PlansWorkspaceComponent {
     if (this.busyAction() || this.editorIsStrength() || this.editorNodeCount() >= WORKOUT_STRUCTURE_MAX_NODES) return;
     this.editor.update(session => {
       if (!session) return null;
+
       const nodes = session.value.nodes.map((node, index) => index === nodeIndex && node.kind === 'repeat'
         ? { ...node, steps: [...node.steps, createManualWorkoutEditorStep(this.nextNodeId('step'))] }
         : node);
+
       return { ...session, value: { ...session.value, nodes } };
     });
   }
@@ -1554,15 +1751,18 @@ export class PlansWorkspaceComponent {
   removeRepeatStep(nodeIndex: number, stepIndex: number): void {
     this.editor.update(session => {
       if (!session) return null;
+
       const nodes = session.value.nodes.map((node, index) => index === nodeIndex && node.kind === 'repeat'
         ? { ...node, steps: node.steps.filter((_, candidate) => candidate !== stepIndex) }
         : node);
+
       return { ...session, value: { ...session.value, nodes } };
     });
   }
 
   private advanceEditorGeneration(): void {
     this.editorGeneration += 1;
+
     // The old rest save no longer owns this view; its completion must not clear a new action.
     if (this.busyAction()?.startsWith('rest-')) this.busyAction.set(null);
     this.generatedSaveRequest = null;
@@ -1582,6 +1782,7 @@ export class PlansWorkspaceComponent {
 
   moveEditorNode(nodeId: string, direction: -1 | 1, repeatId: string | null = null): void {
     const session = this.editor();
+
     if (!session) return;
     const index = manualWorkoutEditorSiblings(session.value, repeatId).findIndex(node => node.id === nodeId);
     this.applyEditorNodeAction(nodeId, repeatId, value => moveManualWorkoutEditorNode(value, nodeId, index + direction, repeatId), 'moved');
@@ -1616,10 +1817,12 @@ export class PlansWorkspaceComponent {
     const drag = this.editorDrag;
     this.editorDrag = null;
     const session = this.editor();
+
     if (!drag || !session || drag.generation !== this.editorGeneration || drag.uid !== this.currentUser()?.uid
       || drag.repeatId !== repeatId || event.previousContainer !== event.container || !event.isPointerOverContainer
       || event.container.data !== repeatId || event.item.data !== drag.nodeId) return;
     const ids = manualWorkoutEditorSiblings(session.value, repeatId).map(node => node.id);
+
     if (ids.length !== drag.siblingIds.length || ids.some((id, index) => id !== drag.siblingIds[index])) return;
     this.applyEditorNodeAction(drag.nodeId, repeatId,
       value => moveManualWorkoutEditorNode(value, drag.nodeId, event.currentIndex, repeatId), 'moved');
@@ -1629,8 +1832,10 @@ export class PlansWorkspaceComponent {
     action: (value: ManualWorkoutEditorValue) => ManualWorkoutEditorValue, verb: 'moved' | 'copied'): void {
     const session = this.editor();
     const uid = this.currentUser()?.uid;
+
     if (!session || !uid || this.busyAction() || this.editorIsStrength()) return;
     const value = action(session.value);
+
     if (value === session.value) return;
     const siblings = manualWorkoutEditorSiblings(value, repeatId);
     const sourceIndex = siblings.findIndex(node => node.id === nodeId);
@@ -1641,6 +1846,7 @@ export class PlansWorkspaceComponent {
     this.editorHasAnnouncement = true;
     // CDK clears and delays the live region so consecutive identical results are announced again.
     void this.liveAnnouncer.announce(`${node.kind === 'repeat' ? 'Repeat block' : 'Step'} ${verb} to position ${index + 1} of ${siblings.length}${repeatId ? ' within the repeat block' : ''}.`, 'polite');
+
     if (this.editorMenuFocus) this.editorMenuFocus = { generation: this.editorGeneration, uid, nodeId: node.id };
     this.pendingEditorNodeFocus.set({ generation: this.editorGeneration, uid, nodeId: node.id });
   }
@@ -1648,9 +1854,11 @@ export class PlansWorkspaceComponent {
   updateNode(nodeIndex: number, field: string, value: unknown): void {
     this.editor.update(session => {
       if (!session) return null;
+
       const nodes = session.value.nodes.map((node, index) => index === nodeIndex
         ? { ...node, [field]: value } as ManualWorkoutEditorNode
         : node);
+
       return { ...session, value: { ...session.value, nodes } };
     });
   }
@@ -1658,39 +1866,51 @@ export class PlansWorkspaceComponent {
   updateStep(nodeIndex: number, stepIndex: number | null, field: string, value: unknown, durationSeconds?: number): void {
     if (this.busyAction()) return;
     const contexts = field === 'purpose' ? this.editorTimeContexts() : {};
+
     const sourceDuration = typeof value === 'number' && Number.isFinite(durationSeconds) && durationSeconds > 0
       && durationSeconds / 60 === value ? { editorValue: value, seconds: durationSeconds } : undefined;
+
     this.editor.update(session => {
       if (!session) return null;
+
       const nodes = session.value.nodes.map((node, index) => {
         if (index !== nodeIndex) return node;
         const isSelection = ['purpose', 'endingKind', 'allowEarlyLap'].includes(field);
+
         if (stepIndex === null && node.kind === 'step') {
           if (isSelection && node[field as keyof ManualWorkoutEditorStep] !== value) this.haptics.selection();
+
           if (field === 'endingKind') {
             return changeManualWorkoutEditorStepEnding(node, value as ManualWorkoutEnding, session.value.sport, session.unitSettings);
           }
+
           if (field === 'purpose') {
             return changeManualWorkoutEditorStepPurpose(node, value as WorkoutStepPurposeV1, contexts[node.id]?.previousRestSeconds ?? null);
           }
+
           return { ...node, [field]: value,
             ...(field === 'endingValue' ? { untouchedDuration: undefined } : {}),
             ...(field === 'endingValue' && value !== node[field]
               ? { sourceDistance: undefined, sourceDuration: node.endingKind === 'time' ? sourceDuration : undefined } : {}),
           } as ManualWorkoutEditorStep;
         }
+
         if (stepIndex !== null && node.kind === 'repeat') {
           return {
             ...node,
             steps: node.steps.map((step, candidate) => {
               if (candidate !== stepIndex) return step;
+
               if (isSelection && step[field as keyof ManualWorkoutEditorStep] !== value) this.haptics.selection();
+
               if (field === 'endingKind') {
                 return changeManualWorkoutEditorStepEnding(step, value as ManualWorkoutEnding, session.value.sport, session.unitSettings);
               }
+
               if (field === 'purpose') {
                 return changeManualWorkoutEditorStepPurpose(step, value as WorkoutStepPurposeV1, contexts[step.id]?.previousRestSeconds ?? null);
               }
+
               return { ...step, [field]: value,
                 ...(field === 'endingValue' ? { untouchedDuration: undefined } : {}),
                 ...(field === 'endingValue' && value !== step[field]
@@ -1699,15 +1919,19 @@ export class PlansWorkspaceComponent {
             }),
           };
         }
+
         return node;
       });
+
       return { ...session, value: { ...session.value, nodes } };
     });
   }
 
   private editorStructure(session: WorkoutEditorSession) {
     if (session.strengthLoading) throw new Error('The exercise prescription is still loading.');
+
     if (session.strengthLoadFailed) throw new Error('The exercise prescription could not be loaded. Close and reopen this workout to retry.');
+
     return session.strength || session.value.sport === ActivityTypes.StrengthTraining
       ? projectStrengthWorkoutToV1({ ...parseStrengthWorkoutDraftV1(session.strength),
         workoutId: session.original?.id ?? 'draft', revision: 1 }, session.value.sport)
@@ -1717,23 +1941,33 @@ export class PlansWorkspaceComponent {
   async saveEditorCopyToLibrary(): Promise<void> {
     const session = this.editor();
     const uid = this.currentUser()?.uid;
+
     if (!session || session.mode !== 'edit' || this.libraryView() || !uid || this.busyAction()) return;
     const generation = this.editorGeneration;
     const title = session.value.title.trim();
+
     if (!title) {
       this.snackBar.open('Enter a workout title.', 'Dismiss', { duration: 4000 });
+
       return;
     }
+
     let structure;
+
     try { structure = this.editorStructure(session); }
-    catch (error) { this.showError(error); return; }
+    catch (error) { this.showError(error);
+
+      return; }
+
     this.busyAction.set('save-library-from-editor');
+
     try {
       await this.libraryService.mutate({
         mutationId: this.plansService.createMutationId('library-from-editor'),
         operation: { kind: 'create', itemId: this.plansService.createEntityId('library'), title, structure,
           ...(session.strength ? { strength: session.strength } : {}) },
       });
+
       if (this.destroyRef.destroyed || generation !== this.editorGeneration || uid !== this.currentUser()?.uid) return;
       this.haptics.success();
       this.snackBar.open('Copy saved to Workout library. Your calendar workout is unchanged.', 'Dismiss', { duration: 5000 });
@@ -1743,28 +1977,40 @@ export class PlansWorkspaceComponent {
 
   async saveWorkout(): Promise<void> {
     const session = this.editor();
+
     if (!session) return;
+
     if (!this.libraryView() && this.workoutDateInputInvalid()) {
       this.showError(new Error('Choose a valid workout date.'));
+
       return;
     }
+
     const generation = this.editorGeneration;
     const uid = this.currentUser()?.uid;
     const title = session.value.title.trim();
+
     if (!title) {
       this.snackBar.open('Enter a workout title.', 'Dismiss', { duration: 4000 });
+
       return;
     }
+
     let structure;
+
     try {
       structure = this.editorStructure(session);
+
       if (!this.libraryView()) normalizeTrainingLocalDate(session.value.localDate);
     } catch (error) {
       this.showError(error);
+
       return;
     }
+
     if (this.libraryView()) {
       this.busyAction.set('save-library');
+
       try {
         const item = this.libraryEditorItem();
         await this.libraryService.mutate({
@@ -1774,6 +2020,7 @@ export class PlansWorkspaceComponent {
             : { kind: 'create', itemId: this.plansService.createEntityId('library'), title, structure,
               ...(session.strength ? { strength: session.strength } : {}) },
         });
+
         if (this.destroyRef.destroyed || generation !== this.editorGeneration || uid !== this.currentUser()?.uid) return;
         this.haptics.success();
         this.editor.set(null);
@@ -1782,10 +2029,13 @@ export class PlansWorkspaceComponent {
         this.returnToLibraryBrowse();
       } catch (error) { if (uid === this.currentUser()?.uid) this.showError(error); }
       finally { this.busyAction.set(null); }
+
       return;
     }
+
     if (session.mode === 'create') {
       const retained = this.generatedSaveRequest;
+
       const operation = {
         kind: 'create-workout' as const,
         workoutId: retained?.operation.kind === 'create-workout' ? retained.operation.workoutId : this.plansService.createEntityId('workout'),
@@ -1795,17 +2045,22 @@ export class PlansWorkspaceComponent {
           && retained.operation.planId === session.destinationPlanId && retained.operation.localDate === session.value.localDate
           ? retained.operation.confirmPlanRangeExtension : false,
       };
+
       const unchanged = retained && JSON.stringify(retained.operation) === JSON.stringify(operation);
+
       const request: MutateTrainingScheduleRequestV1 = unchanged ? retained : {
         mutationId: this.plansService.createMutationId('create-workout'),
         expectedRevisions: retained?.operation.kind === 'create-workout' && retained.operation.planId === operation.planId
           ? retained.expectedRevisions : this.expectedRevisions({ planIds: session.destinationPlanId ? [session.destinationPlanId] : [] }),
         operation,
       };
+
       if (retained) this.generatedSaveRequest = request;
+
       const response = await this.runMutation(request, 'save-workout', () => !this.destroyRef.destroyed
         && generation === this.editorGeneration && uid === this.currentUser()?.uid
         && (!retained || (!!uid && this.dayWorkouts.isOwner(uid))));
+
       if (!response || this.destroyRef.destroyed || generation !== this.editorGeneration || uid !== this.currentUser()?.uid) return;
       this.selectWorkoutScope(session.destinationPlanId, session.value.localDate);
       this.editor.set(null);
@@ -1813,10 +2068,12 @@ export class PlansWorkspaceComponent {
       const route = this.browseRouteState();
       this.navigateWorkspace(trainingPlansBrowseRoute(route.planId, route.standalone), route, { replaceUrl: true });
       this.addedFeedback.show('Workout added.', { id: operation.workoutId, title });
+
       return;
     }
 
     const original = session.original!;
+
     const response = await this.runMutation({
       mutationId: this.plansService.createMutationId('update-workout'),
       expectedRevisions: this.expectedRevisions({
@@ -1835,6 +2092,7 @@ export class PlansWorkspaceComponent {
         confirmPlanRangeExtension: false,
       },
     }, 'save-workout');
+
     if (!response || this.destroyRef.destroyed || generation !== this.editorGeneration || uid !== this.currentUser()?.uid) return;
     this.selectWorkoutScope(session.destinationPlanId, session.value.localDate);
     this.editor.set(null);
@@ -1851,12 +2109,15 @@ export class PlansWorkspaceComponent {
 
   async saveExistingWorkoutToLibrary(workout: ScheduledWorkoutV1): Promise<void> {
     const uid = this.currentUser()?.uid;
+
     if (!uid || this.busyAction()) return;
     this.busyAction.set(`library-${workout.id}`);
+
     try {
       await this.libraryService.mutate({ mutationId: this.plansService.createMutationId('library-from-workout'),
         operation: { kind: 'save-workout', itemId: this.plansService.createEntityId('library'),
           sourceWorkoutId: workout.id, expectedSourceRevision: workout.revision } });
+
       if (uid !== this.currentUser()?.uid) return;
       this.haptics.success();
       this.snackBar.open('Saved to your workout library.', 'Dismiss', { duration: 4000 });
@@ -1866,11 +2127,14 @@ export class PlansWorkspaceComponent {
 
   async setLibraryStatus(item: WorkoutLibraryItemV1, status: 'active' | 'archived'): Promise<void> {
     const uid = this.currentUser()?.uid;
+
     if (!uid || this.busyAction()) return;
     this.busyAction.set(`library-${item.id}`);
+
     try {
       await this.libraryService.mutate({ mutationId: this.plansService.createMutationId('library-status'),
         operation: { kind: 'set-status', itemId: item.id, expectedRevision: item.revision, status } });
+
       if (uid !== this.currentUser()?.uid) return;
       this.haptics.success();
     } catch (error) { if (uid === this.currentUser()?.uid) this.showError(error); }
@@ -1879,12 +2143,15 @@ export class PlansWorkspaceComponent {
 
   async copyLibraryItem(item: WorkoutLibraryItemV1): Promise<void> {
     const uid = this.currentUser()?.uid;
+
     if (!uid || this.busyAction()) return;
     this.busyAction.set(`library-${item.id}`);
+
     try {
       await this.libraryService.mutate({ mutationId: this.plansService.createMutationId('library-copy'),
         operation: { kind: 'copy', itemId: this.plansService.createEntityId('library'),
           sourceItemId: item.id, expectedSourceRevision: item.revision } });
+
       if (uid !== this.currentUser()?.uid) return;
       this.haptics.success();
       this.snackBar.open('Saved workout copied.', 'Dismiss', { duration: 4000 });
@@ -1894,17 +2161,23 @@ export class PlansWorkspaceComponent {
 
   async deleteLibraryItem(item: WorkoutLibraryItemV1): Promise<void> {
     const uid = this.currentUser()?.uid;
+
     if (!uid || this.busyAction()) return;
+
     const confirmed = await this.confirm('Delete saved workout?',
       `Remove “${item.title}” from your library? Workouts already on your calendar will stay as they are.`,
       'Delete saved workout', 'warn');
+
     if (!confirmed || uid !== this.currentUser()?.uid || this.busyAction()) return;
     this.busyAction.set(`library-${item.id}`);
+
     try {
       await this.libraryService.mutate({ mutationId: this.plansService.createMutationId('library-delete'),
         operation: { kind: 'delete', itemId: item.id, expectedRevision: item.revision, confirmDeletion: true } });
+
       if (uid !== this.currentUser()?.uid) return;
       this.haptics.success();
+
       if (this.placementItem()?.id === item.id) this.placementItem.set(null);
       this.snackBar.open('Saved workout deleted. Calendar workouts are unchanged.', 'Dismiss', { duration: 4000 });
     } catch (error) { if (uid === this.currentUser()?.uid) this.showError(error); }
@@ -1944,6 +2217,7 @@ export class PlansWorkspaceComponent {
 
   setLibrarySport(value: ActivityTypes | 'all' | null): void {
     const sport = value === 'all' ? null : value;
+
     if (this.librarySport() === sport) return;
     this.librarySport.set(sport);
     this.haptics.selection();
@@ -1962,6 +2236,7 @@ export class PlansWorkspaceComponent {
   cancelLibraryPlacement(): void {
     if (this.placementLocked()) return;
     const id = this.placementItem()?.id;
+
     if (!id) return;
     this.placementItem.set(null);
     this.restoreLibraryPlacementFocus(id);
@@ -1972,15 +2247,18 @@ export class PlansWorkspaceComponent {
     const generation = this.editorGeneration;
     afterNextRender(() => {
       if (uid !== this.currentUser()?.uid || generation !== this.editorGeneration || this.placementItem()) return;
+
       // A live archive/delete or listener error can hide the original action.
       const target = this.host.nativeElement.querySelector<HTMLElement>(`[data-library-add="${id}"]`)
         ?? this.host.nativeElement.querySelector<HTMLElement>('#library-heading');
+
       target?.focus();
     }, { injector: this.injector });
   }
 
   setPlacementPlan(value: string): void {
     const id = value === 'standalone' ? null : value;
+
     if (this.placementLocked() || this.placementPlanId() === id) return;
     this.placementPlanId.set(id);
     this.haptics.selection();
@@ -1998,8 +2276,11 @@ export class PlansWorkspaceComponent {
     if (this.placementLocked()) return;
     const old = this.placementStartDate();
     this.placementStartDate.set(value);
+
     if (this.placementEndDate() === old) this.placementEndDate.set(value);
+
     if (this.placementWeekdaysCustomized()) return;
+
     try {
       normalizeTrainingLocalDate(value);
       this.placementWeekdays.set([new Date(`${value}T12:00:00Z`).getUTCDay()]);
@@ -2015,42 +2296,57 @@ export class PlansWorkspaceComponent {
     const item = this.placementItem();
     const uid = this.currentUser()?.uid;
     const dates = this.placementDates();
+
     if (!uid || !item || this.busyAction() || this.placementError() || dates.length < 1
       || dates.length > WORKOUT_LIBRARY_MAX_PLACEMENTS) return;
     const generation = this.editorGeneration;
     const routeKey = trainingPlansRouteKey(uid, this.routeState());
+
     const current = () => !this.destroyRef.destroyed && uid === this.currentUser()?.uid
       && generation === this.editorGeneration && routeKey === trainingPlansRouteKey(uid, this.routeState());
+
     const plan = this.placementDestination();
+
     if (!this.placementRetry() && this.placementPlanId() && (!plan || plan.lifecycle === 'archived')) return;
+
     let request: PlaceWorkoutLibraryRequestV1 = this.placementRetry() ?? { mutationId: this.plansService.createMutationId('library-place'), itemId: item.id,
       expectedTemplateRevision: item.revision, expectedStateRevision: this.schedule().state.revision,
       planId: plan?.id ?? null, expectedPlanRevision: plan?.revision ?? null,
       dates, confirmPlanRangeExtension: false };
+
     this.busyAction.set(`place-${item.id}`);
     this.placementAttempt.set({ request, plan });
+
     try {
       let response;
+
       try { response = await this.libraryService.place(request); }
       catch (error) {
         const message = errorMessage(error);
+
         if (!current()) return;
+
         if (!plan || !/requires extending/i.test(message)) throw error;
         const extendedStart = dates[0] < plan.startLocalDate ? dates[0] : plan.startLocalDate;
         const finalDate = dates[dates.length - 1];
         const extendedEnd = finalDate > plan.endLocalDate ? finalDate : plan.endLocalDate;
+
         const placementMessage = `Adding ${dates.length} ${dates.length === 1 ? 'workout' : 'workouts'} `
           + `will extend ${plan.name} to ${extendedStart}–${extendedEnd}.`;
+
         if (!await this.confirm('Extend plan dates?', placementMessage, 'Extend and add workouts')) {
           // This rejection is definitive: nothing was added.
           if (current()) this.placementAttempt.set(null);
+
           return;
         }
+
         if (!current()) return;
         request = { ...request, confirmPlanRangeExtension: true };
         this.placementAttempt.set({ request, plan });
         response = await this.libraryService.place(request);
       }
+
       if (!current()) return;
       this.haptics.success();
       this.placementAttempt.set(null);
@@ -2061,6 +2357,7 @@ export class PlansWorkspaceComponent {
     } catch (error) {
       if (!current()) return;
       const code = (error as { code?: string })?.code?.replace(/^functions\//, '');
+
       if (code && ['invalid-argument', 'failed-precondition', 'aborted', 'out-of-range', 'resource-exhausted',
         'permission-denied', 'unauthenticated', 'not-found', 'already-exists'].includes(code)) this.placementAttempt.set(null);
       this.showError(error);
@@ -2069,21 +2366,28 @@ export class PlansWorkspaceComponent {
 
   async duplicateWorkout(workout: ScheduledWorkoutV1): Promise<void> {
     const uid = this.currentUser()?.uid;
+
     if (!uid || this.busyAction()) return;
     this.busyAction.set(`copy-${workout.id}`);
+
     try {
       const result = await this.duplicateService.duplicate(uid, workout, () => {
         if (this.currentUser()?.uid !== uid || this.scheduleState().status !== 'ready') return null;
         const schedule = this.schedule();
         const acknowledged = this.acknowledgedPlan();
+
         const state = acknowledged?.uid === uid && acknowledged.state.revision > schedule.state.revision
           ? acknowledged.state : schedule.state;
+
         return { ...schedule, state, plans: this.planOptions() };
       });
+
       if (!result || this.destroyRef.destroyed || this.currentUser()?.uid !== uid) return;
+
       if (result.acknowledgedPlan && result.acknowledgedState) {
         this.acknowledgedPlan.set({ uid, plan: result.acknowledgedPlan, state: result.acknowledgedState });
       }
+
       this.selectWorkoutScope(result.planId, result.localDate);
       this.pendingDuplicateFocus.set({ uid, workoutId: result.workoutId });
       const route = this.browseRouteState();
@@ -2097,6 +2401,7 @@ export class PlansWorkspaceComponent {
     this.view.set(planId === null ? 'standalone' : 'plans');
     this.selectedPlanId.set(planId);
     const uid = this.currentUser()?.uid;
+
     if (planId && uid) this.scheduleDateSelection.set({ uid, planId, localDate });
   }
 
@@ -2110,38 +2415,48 @@ export class PlansWorkspaceComponent {
       }),
       operation: { kind: 'set-workout-lifecycle', workoutId: workout.id, lifecycle: skipped ? 'skipped' : 'planned' },
     }, `skip-${workout.id}`);
+
     if (response) this.snackBar.open(skipped ? 'Workout marked skipped.' : 'Workout restored to planned.', 'Dismiss', { duration: 3000 });
   }
 
   async deleteWorkout(workout: ScheduledWorkoutV1): Promise<void> {
     const uid = this.currentUser()?.uid;
+
     if (!uid || this.busyAction()) return;
     const generation = this.editorGeneration;
     const editingWorkout = this.editor()?.original?.id === workout.id;
+
     const current = () => !this.destroyRef.destroyed && uid === this.currentUser()?.uid
       && generation === this.editorGeneration;
+
     const expectedRevisions = this.expectedRevisions({
       workoutIds: [workout.id],
       workoutRevisionOverrides: new Map([[workout.id, workout.revision]]),
       planIds: workout.planId ? [workout.planId] : [],
     });
+
     const confirmation = await this.confirmWithPastProviderCleanup(
       'Delete workout?',
       'The workout will remain in history and can be restored.',
       'Delete workout',
       'warn',
     );
+
     if (!confirmation || !current() || this.busyAction()) return;
     const action = `delete-${workout.id}`;
+
     const response = await this.runMutation({
       mutationId: this.plansService.createMutationId('delete-workout'),
       expectedRevisions,
       operation: { kind: 'delete-workout', workoutId: workout.id,
         ...(confirmation.removePastProviderCopies ? { removePastProviderCopies: true } : {}) },
     }, action, current, current);
+
     // A changed account/view suppresses feedback but must still release this pending action.
     if (this.busyAction() === action) this.busyAction.set(null);
+
     if (!response || !current()) return;
+
     if (editingWorkout) this.cancelEditor();
     this.snackBar.open(confirmation.removePastProviderCopies
       ? 'Workout deleted. Past provider cleanup is pending where supported; check Workout sync history.'
@@ -2154,6 +2469,7 @@ export class PlansWorkspaceComponent {
       workoutRevisionOverrides: new Map([[workout.id, workout.revision]]),
       planIds: workout.planId ? [workout.planId] : [],
     });
+
     const confirmation = await this.confirmWithPastProviderCleanup(
       'Permanently delete workout?',
       workout.planId
@@ -2162,16 +2478,20 @@ export class PlansWorkspaceComponent {
       'Delete permanently',
       'warn',
     );
+
     if (!confirmation) return;
+
     const response = await this.runMutation({
       mutationId: this.plansService.createMutationId('permanent-workout-delete'),
       expectedRevisions,
       operation: { kind: 'permanently-delete-workout', workoutId: workout.id, confirmPermanentDeletion: true,
         ...(confirmation.removePastProviderCopies ? { removePastProviderCopies: true } : {}) },
     }, `permanent-${workout.id}`);
+
     if (response) this.snackBar.open(confirmation.removePastProviderCopies
       ? 'Workout deleted permanently. Past provider cleanup is pending where supported; check Workout sync history.'
       : 'Workout permanently retired and can no longer be restored.', 'Dismiss', { duration: 6000 });
+
     if (response) this.deletedWorkoutPanel.update(panel => panel ? {
       ...panel, workouts: panel.workouts.filter(item => item.id !== workout.id),
     } : null);
@@ -2180,18 +2500,22 @@ export class PlansWorkspaceComponent {
   async toggleDeletedWorkouts(): Promise<void> {
     const expanded = !this.deletedWorkoutsExpanded();
     this.deletedWorkoutsExpanded.set(expanded);
+
     if (expanded && this.deletedWorkoutPanel()?.status === 'idle') await this.loadDeletedWorkouts();
   }
 
   async loadDeletedWorkouts(): Promise<void> {
     const scope = this.deletedWorkoutScope();
     const panel = this.deletedWorkoutPanel();
+
     if (!scope || !panel || panel.scopeKey !== scope.key || panel.status === 'loading'
       || (panel.status === 'ready' && panel.nextCursor === null)) return;
     const requestSequence = ++this.deletedWorkoutRequestSequence;
     this.deletedWorkoutPanel.set({ ...panel, status: 'loading', error: null });
+
     try {
       const page = await this.plansService.getDeletedWorkoutsPage(scope.uid, scope.planId, panel.nextCursor);
+
       if (requestSequence !== this.deletedWorkoutRequestSequence
         || this.deletedWorkoutScope()?.key !== scope.key) return;
       const byId = new Map([...panel.workouts, ...page.workouts].map(item => [item.id, item]));
@@ -2221,8 +2545,10 @@ export class PlansWorkspaceComponent {
       panel?.focus({ preventScroll: true });
       panel?.scrollIntoView?.({ block: 'start' });
     }, { injector: this.injector });
+
     try {
       const response = await this.plansService.getHistory({ scope, limit: 50 });
+
       if (!this.isCurrentHistoryPanel(scope, requestSequence)) return;
       this.historyPanel.set({
         scope,
@@ -2246,15 +2572,18 @@ export class PlansWorkspaceComponent {
 
   async loadOlderHistory(): Promise<void> {
     const panel = this.historyPanel();
+
     if (!panel || panel.status !== 'ready' || panel.nextBeforeRevision === null) return;
     const requestSequence = this.historyRequestSequence;
     this.busyAction.set('history-older');
+
     try {
       const response = await this.plansService.getHistory({
         scope: panel.scope,
         beforeRevision: panel.nextBeforeRevision,
         limit: 50,
       });
+
       if (!this.isCurrentHistoryPanel(panel.scope, requestSequence)) return;
       const current = this.historyPanel()!;
       const entries = new Map(current.entries.map(entry => [entry.revision, entry]));
@@ -2278,8 +2607,10 @@ export class PlansWorkspaceComponent {
 
   async restoreHistoryEntry(entry: TrainingScheduleHistoryEntryV1): Promise<void> {
     const panel = this.historyPanel();
+
     if (!panel) return;
     const requestSequence = this.historyRequestSequence;
+
     const expected = panel.scope.kind === 'workout'
       ? this.expectedRevisions({ workoutIds: [panel.scope.id] })
       : this.expectedRevisions({
@@ -2288,24 +2619,31 @@ export class PlansWorkspaceComponent {
           ...(this.activePlan() && this.activePlan()!.id !== panel.scope.id ? [this.activePlan()!.id] : []),
         ],
       });
+
     this.busyAction.set(`restore-${entry.revision}`);
+
     try {
       const preview = await this.plansService.previewRestore({ scope: panel.scope, targetRevision: entry.revision });
+
       if (!this.isCurrentHistoryPanel(panel.scope, requestSequence)) return;
       const changedCount = preview.changedPlanIds.length + preview.changedWorkoutIds.length;
       const warnings = preview.warnings.length ? ` ${preview.warnings.join(' ')}` : '';
+
       const confirmed = await this.confirm(
         `Restore revision ${entry.revision}?`,
         `This creates a new revision and changes ${changedCount} item${changedCount === 1 ? '' : 's'}.${warnings}`,
         'Restore revision',
       );
+
       if (!confirmed || !this.isCurrentHistoryPanel(panel.scope, requestSequence)) return;
+
       const response = await this.plansService.restore({
         mutationId: this.plansService.createMutationId('restore-schedule'),
         expectedRevisions: expected,
         scope: panel.scope,
         targetRevision: entry.revision,
       });
+
       this.haptics.success();
       this.closeHistory();
       const skipped = response.skippedWorkoutIds.length;
@@ -2329,14 +2667,17 @@ export class PlansWorkspaceComponent {
   }): ExpectedTrainingScheduleRevision[] {
     const schedule = this.schedule();
     const acknowledged = this.acknowledgedPlan();
+
     const state = acknowledged?.uid === this.currentUser()?.uid && acknowledged.state.revision > schedule.state.revision
       ? acknowledged.state : schedule.state;
+
     return expectedRevisionsFromSchedule({ ...schedule, state, plans: this.planOptions() }, options);
   }
 
   private isCurrentHistoryPanel(scope: TrainingScheduleRevisionScope, requestSequence: number): boolean {
     if (requestSequence !== this.historyRequestSequence) return false;
     const current = this.historyPanel();
+
     return Boolean(current && current.scope.kind === scope.kind && current.scope.id === scope.id);
   }
 
@@ -2348,40 +2689,54 @@ export class PlansWorkspaceComponent {
   ): Promise<MutateTrainingScheduleResponseV1 | null> {
     const executionGuard = canExecute ?? (this.generatedSaveRequest?.mutationId === request.mutationId ? feedbackAllowed : undefined);
     this.busyAction.set(action);
+
     try {
       const response = await this.plansService.mutate(request,
         ...(executionGuard ? [executionGuard] : []));
+
       if (feedbackAllowed()) this.haptics.success();
+
       return response;
     } catch (error) {
       if (!feedbackAllowed()) return null;
       const message = errorMessage(error);
+
       if (this.generatedSaveRequest?.mutationId === request.mutationId
         && ['aborted', 'functions/aborted'].includes(String((error as { code?: string }).code))) {
         this.generatedSaveRequest = { ...request, mutationId: this.plansService.createMutationId('create-workout'),
           expectedRevisions: this.expectedRevisions({ planIds: request.operation.kind === 'create-workout' && request.operation.planId ? [request.operation.planId] : [] }) };
       }
+
       if (/requires extending/i.test(message) && 'confirmPlanRangeExtension' in request.operation) {
         const confirmed = await this.confirm('Extend plan dates?', message, 'Extend and continue');
+
         if (confirmed && feedbackAllowed()) {
           try {
             const extendedRequest = {
               ...request,
               operation: { ...request.operation, confirmPlanRangeExtension: true },
             } as MutateTrainingScheduleRequestV1;
+
             if (this.generatedSaveRequest?.mutationId === request.mutationId) this.generatedSaveRequest = extendedRequest;
+
             const response = await this.plansService.mutate(extendedRequest,
               ...(executionGuard ? [executionGuard] : []));
+
             if (feedbackAllowed()) this.haptics.success();
+
             return response;
           } catch (retryError) {
             if (feedbackAllowed()) this.showError(retryError);
+
             return null;
           }
         }
+
         return null;
       }
+
       this.showError(error);
+
       return null;
     } finally {
       if (!canExecute || canExecute()) this.busyAction.set(null);
@@ -2397,6 +2752,7 @@ export class PlansWorkspaceComponent {
     const reference = this.dialog.open(ConfirmationDialogComponent, {
       data: { title, message, confirmText, confirmColor },
     });
+
     return new Promise(resolve => reference.afterClosed().subscribe(value => resolve(value === true)));
   }
 
@@ -2410,6 +2766,7 @@ export class PlansWorkspaceComponent {
       ConfirmationDialogComponent,
       { data: { title, message, confirmText, confirmColor, pastProviderCleanupOption: true } },
     );
+
     return new Promise(resolve => reference.afterClosed().subscribe(value => resolve(value?.confirmed === true ? value : null)));
   }
 
@@ -2420,6 +2777,7 @@ export class PlansWorkspaceComponent {
 
   private nextNodeId(prefix: 'step' | 'repeat' | 'exercise' | 'set'): string {
     this.nodeSequence += 1;
+
     return `${prefix}-${Date.now().toString(36)}-${this.nodeSequence}`;
   }
 }
@@ -2436,8 +2794,10 @@ function expectedRevisionsFromSchedule(
   const expected: ExpectedTrainingScheduleRevision[] = [
     { scope: 'state', id: 'current', revision: schedule.state.revision },
   ];
+
   [...new Set(options.planIds ?? [])].forEach((planId) => {
     const plan = schedule.plans.find(candidate => candidate.id === planId);
+
     if (plan) expected.push({
       scope: 'plan',
       id: plan.id,
@@ -2446,21 +2806,26 @@ function expectedRevisionsFromSchedule(
   });
   [...new Set(options.workoutIds ?? [])].forEach((workoutId) => {
     const workout = schedule.workouts.find(candidate => candidate.id === workoutId);
+
     if (workout) expected.push({
       scope: 'workout',
       id: workout.id,
       revision: options.workoutRevisionOverrides?.get(workout.id) ?? workout.revision,
     });
   });
+
   if (expected.length > 4) throw new Error('This change requires too many concurrent revision checks.');
+
   return expected;
 }
 
 function errorMessage(error: unknown): string {
   const message = (error as { message?: unknown } | null)?.message;
+
   if (typeof message === 'string' && message.trim()) {
     return message.replace(/^FirebaseError:\s*/i, '').replace(/^functions\/[^:]+:\s*/i, '');
   }
+
   return 'The training schedule could not be updated. Try again.';
 }
 
@@ -2468,6 +2833,7 @@ function todayLocalDate(now = new Date()): string {
   const year = now.getFullYear();
   const month = `${now.getMonth() + 1}`.padStart(2, '0');
   const day = `${now.getDate()}`.padStart(2, '0');
+
   return `${year}-${month}-${day}`;
 }
 
@@ -2482,6 +2848,7 @@ function workoutDatePickerInput(localDate: string): Dayjs | null {
 function workoutLocalDate(value: Dayjs | null): string {
   if (!dayjs.isDayjs(value) || !value.isValid()) return '';
   const candidate = `${value.year()}-${`${value.month() + 1}`.padStart(2, '0')}-${`${value.date()}`.padStart(2, '0')}`;
+
   try {
     return normalizeTrainingLocalDate(candidate);
   } catch {
@@ -2492,6 +2859,7 @@ function workoutLocalDate(value: Dayjs | null): string {
 function defaultPlanDraft(now = new Date()): PlanDraft {
   const startLocalDate = todayLocalDate(now);
   const end = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 27);
+
   return {
     name: '',
     color: 'default',

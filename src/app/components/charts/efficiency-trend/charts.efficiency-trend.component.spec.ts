@@ -12,6 +12,7 @@ import { buildHomeSignalChartsPreviewData, HOME_SIGNAL_CHARTS_PREVIEW_ANCHOR_MS 
 describe('ChartsEfficiencyTrendComponent', () => {
   let fixture: ComponentFixture<ChartsEfficiencyTrendComponent>;
   let component: ChartsEfficiencyTrendComponent;
+
   let mockLoader: {
     init: ReturnType<typeof vi.fn>;
     setOption: ReturnType<typeof vi.fn>;
@@ -20,14 +21,17 @@ describe('ChartsEfficiencyTrendComponent', () => {
     subscribeToViewportResize: ReturnType<typeof vi.fn>;
     attachMobileSeriesTapFeedback: ReturnType<typeof vi.fn>;
   };
+
   let originalResizeObserver: typeof ResizeObserver | undefined;
 
   beforeEach(async () => {
     originalResizeObserver = globalThis.ResizeObserver;
+
     class ResizeObserverMock {
       observe = vi.fn();
       disconnect = vi.fn();
     }
+
     globalThis.ResizeObserver = ResizeObserverMock as unknown as typeof ResizeObserver;
 
     const mockChart = {
@@ -123,11 +127,13 @@ describe('ChartsEfficiencyTrendComponent', () => {
     await fixture.whenStable();
     await vi.waitFor(() => expect(mockLoader.setOption).toHaveBeenCalled());
     const context = vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null);
+
     try {
       for (const [width, darkTheme] of [[320, false], [1200, true]] as const) {
         component.darkTheme = darkTheme;
         const option = component['buildOption'](component['getVisiblePoints']());
         const rendered = init(null, undefined, { renderer: 'svg', ssr: true, width, height: 240 });
+
         try {
           rendered.setOption(option);
           const svg = new DOMParser().parseFromString(rendered.renderToSVGString(), 'image/svg+xml');
@@ -137,6 +143,7 @@ describe('ChartsEfficiencyTrendComponent', () => {
         } finally { rendered.dispose(); }
       }
     } finally { context.mockRestore(); }
+
     expect(component.showNoDataError).toBe(false);
     expect(component.trend).toEqual(before);
   });
@@ -155,6 +162,7 @@ describe('ChartsEfficiencyTrendComponent', () => {
     fixture.detectChanges();
     await fixture.whenStable();
     await vi.waitFor(() => expect(mockLoader.setOption).toHaveBeenCalled());
+
     for (const [range, count] of [['8w', 1], ['all', 2], ['8w', 1]] as const) {
       mockLoader.setOption.mockClear();
       component.range = range;
@@ -166,6 +174,7 @@ describe('ChartsEfficiencyTrendComponent', () => {
         ? [[end, 1.92]] : [[end - 20 * 7 * 86400000, 1.8], [end, 1.92]]);
       expect(option.series[0].itemStyle.color).toBe(option.series[0].lineStyle.color);
     }
+
     expect(component.trend).toEqual(before);
   });
 
@@ -195,6 +204,7 @@ describe('ChartsEfficiencyTrendComponent', () => {
         totalDurationSeconds: 9200,
       },
     ];
+
     component.trend = {
       latestWeekStartMs: Date.UTC(2026, 0, 5),
       latestValue: 1.95,
@@ -217,6 +227,7 @@ describe('ChartsEfficiencyTrendComponent', () => {
 
   it('enables draggable x-axis tooltip handle on mobile viewport', async () => {
     const originalMatchMedia = window.matchMedia;
+
     const matchMediaSpy = vi.fn().mockImplementation(() => ({
       matches: true,
       media: '',
@@ -227,6 +238,7 @@ describe('ChartsEfficiencyTrendComponent', () => {
       removeEventListener: vi.fn(),
       dispatchEvent: vi.fn(),
     }));
+
     window.matchMedia = matchMediaSpy as unknown as typeof window.matchMedia;
 
     try {

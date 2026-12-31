@@ -133,6 +133,7 @@ describe('Migration Script (Split Model)', () => {
             displayName: 'Clean User',
             email: 'clean@example.com'
         };
+
         mockUserDoc.data.mockReturnValue(inputData);
 
         await migrateUser(mockUserDoc, mockDb);

@@ -29,6 +29,7 @@ export class HealthMetricsBottomSheetComponent {
   select(metric: HealthWorkspaceMetricSelection): void {
     const available = metric === 'sleep' ? this.data.showSleep()
       : this.data.groups().some(group => group.metrics.some(option => option.id === metric));
+
     if (!available) return;
     // The workspace owns selection feedback and persistence after its lifecycle check.
     this.sheet.dismiss(metric);

@@ -20,11 +20,13 @@ export class HomeRevealDirective {
     afterNextRender(() => {
       if (!this.isBrowser || this.document.defaultView?.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches
         || !BrowserCompatibilityService.checkIntersectionObserverSupport()) return;
+
       const observer = new IntersectionObserver(entries => {
         if (this.destroyRef.destroyed || this.revealed() || !entries.some(entry => entry.isIntersecting)) return;
         this.revealed.set(true);
         observer.disconnect();
       }, { threshold: 0 });
+
       this.destroyRef.onDestroy(() => observer.disconnect());
       observer.observe(this.element.nativeElement);
     });

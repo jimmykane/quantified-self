@@ -11,6 +11,7 @@ const haptics = { selection: vi.fn(), success: vi.fn(), error: vi.fn(), warning:
 describe('MergeOptionsDialogComponent', () => {
   let component: MergeOptionsDialogComponent;
   let fixture: ComponentFixture<MergeOptionsDialogComponent>;
+
   const dialogRef = {
     close: vi.fn(),
   };

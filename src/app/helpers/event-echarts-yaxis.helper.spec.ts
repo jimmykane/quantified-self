@@ -69,6 +69,7 @@ describe('event-echarts-yaxis.helper', () => {
 
   it('shares y-axis families for explicit power variants', () => {
     const powerPanel = buildPanel(DataPower.type, [100, 200], 'W');
+
     const compatiblePowerPanels = [
       buildPanel(DataAirPower.type, [95, 190], 'W'),
       buildPanel(DataPowerLeft.type, [50, 110], 'W'),
@@ -181,6 +182,7 @@ describe('event-echarts-yaxis.helper', () => {
       point.time = point.x * 1000;
       point.x = x(point.x);
     });
+
     if (format === 'packed') {
       const series = panel.series[0];
       series.lineValues = Float64Array.from(series.points.flatMap(point => [point.x, point.y]));
@@ -188,13 +190,16 @@ describe('event-echarts-yaxis.helper', () => {
       series.pointCount = series.points.length;
       delete series.points;
     }
+
     const before = structuredClone(panel);
+
     for (const range of [{ start: x(0), end: x(1.5) }, { start: x(0.5), end: x(1.5) }]) {
       const config = buildEventPanelYAxisConfig({ panel, visibleRange: range });
       expect(config.min).toBeLessThanOrEqual(100);
       expect(config.max).toBeGreaterThanOrEqual(120);
       expect(config.min).toBeGreaterThan(80); // Other side of the real gap stays excluded.
     }
+
     const right = buildEventPanelYAxisConfig({ panel, visibleRange: { start: x(6.5), end: x(8) } });
     expect(right.min).toBeLessThanOrEqual(80);
     expect(right.max).toBeGreaterThanOrEqual(100);
@@ -249,6 +254,7 @@ describe('event-echarts-yaxis.helper', () => {
 
   it('handles very large series without spreading values into Math.min/Math.max', () => {
     const values = Array.from({ length: 200000 }, (_, index) => index % 500);
+
     const config = buildEventPanelYAxisConfig({
       panel: buildPanel('speed', values),
       visibleRange: null,

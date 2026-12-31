@@ -17,22 +17,27 @@ describe('published training plans', () => {
     const result = scheduleTemplate(template, options);
     expect(result.end).toBe(options.date);
     expect(result.sessions.at(-1)?.localDate).toBe(result.end);
+
     for (const workout of result.sessions) {
       expect(result.restDays).not.toContain(workout.localDate);
       expect(parseWorkoutStructureV1(workout.structure)).toEqual(workout.structure);
     }
+
     expect(new Set(template.sessions.map(session => Math.floor(session.day / 7))).size).toBe(template.days / 7);
     expect(result.phases.items.at(-1)?.endLocalDate).toBe(result.end);
   });
   it('preserves all published run days, fixed durations, repeats and manual endings', () => {
     const plan = TRAINING_PLAN_CATALOG.find(t => t.id === 'tredict-running-base')!;
     expect(plan.sessions.map(s => s.day)).toEqual([0, 2, 4, 6, 8, 10, 12, 14, 16, 18, 20, 22, 24, 27]);
+
     // Open cooldowns on days 11 and 23 have a ten-minute estimate in the source.
     const fixedSeconds = plan.sessions.map(s => s.structure.nodes.reduce((sum, n) => {
       const steps = n.kind === 'repeat' ? n.steps : [n];
+
       return sum + steps.reduce((duration, step) => duration + (step.ending.kind === 'time' ? step.ending.seconds : 0), 0)
         * (n.kind === 'repeat' ? n.count : 1);
     }, 0));
+
     expect(fixedSeconds).toEqual([1200, 1800, 1800, 3000, 1800, 1520, 3000, 3320, 3000, 3920, 1800, 1620, 3300, 5400]);
     const notes = plan.sessions.map(s => s.structure.nodes.flatMap(n => n.kind === 'repeat' ? n.steps : [n]).map(step => step.note).join(' '));
     expect(notes.map(n => Array.from(n.matchAll(/(\d+)% of your maximum heart rate/g), m => Number(m[1]))))

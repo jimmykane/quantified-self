@@ -89,9 +89,11 @@ describe('training-plan persisted contracts', () => {
     expect(isTrainingPlanRestDay(parsed, '2026-09-01')).toBe(true);
     expect(isTrainingPlanRestDay(parsed, '2026-09-02')).toBe(false);
     expect(parseTrainingPlanV1(PLAN)).not.toHaveProperty('restDays');
+
     for (const restDays of [null, ['2026-02-30'], ['2026-09-01', '2026-09-01'], ['2026-08-31'], ['2026-10-01']]) {
       expect(() => parseTrainingPlanV1({ ...PLAN, restDays })).toThrow();
     }
+
     expect(() => parseTrainingPlanRestDays(Array(367).fill('2026-09-01'))).toThrow();
     expect(parseMutateTrainingScheduleRequestV1({ mutationId: 'rest-days', expectedRevisions: [],
       operation: { kind: 'set-plan-rest-days', planId: PLAN.id, restDays: [] } }).operation)
@@ -99,9 +101,11 @@ describe('training-plan persisted contracts', () => {
   });
   it('normalizes bounded phase metadata and preserves legacy plans', () => {
     const phase = { id: 'base', name: ' Base ', startLocalDate: '2026-09-01', endLocalDate: '2026-09-10', color: 'green' };
+
     const phases = parseTrainingPlanPhasesV1({ version: 1, items: [
       { ...phase, id: 'taper', name: 'Taper', startLocalDate: '2026-09-20', endLocalDate: '2026-09-20' }, phase,
     ] });
+
     expect(phases.items.map(item => item.id)).toEqual(['base', 'taper']);
     expect(phases.items[0].name).toBe('Base');
     expect(parseTrainingPlanV1({ ...PLAN, phases }).phases).toEqual(phases);
@@ -111,10 +115,12 @@ describe('training-plan persisted contracts', () => {
 
   it('rejects control characters while preserving tabs and line breaks only in descriptions', () => {
     const phase = { id: 'base', name: 'Base', startLocalDate: '2026-09-01', endLocalDate: '2026-09-10' };
+
     for (const code of [...Array.from({ length: 32 }, (_, index) => index), 127]) {
       const character = String.fromCharCode(code);
       expect(() => parseTrainingPlanPhasesV1({ version: 1, items: [{ ...phase, name: `Base${character}stage` }] })).toThrow();
       const value = { version: 1, items: [{ ...phase, description: `First${character}second` }] };
+
       if ([9, 10, 13].includes(code)) expect(parseTrainingPlanPhasesV1(value).items[0].description).toBe(`First${character}second`);
       else expect(() => parseTrainingPlanPhasesV1(value)).toThrow();
     }
@@ -122,18 +128,22 @@ describe('training-plan persisted contracts', () => {
 
   it('rejects invalid, overlapping, duplicate, oversized and unknown phase data', () => {
     const phase = { id: 'base', name: 'Base', startLocalDate: '2026-09-01', endLocalDate: '2026-09-10' };
+
     for (const item of [{ ...phase, color: '#fff' }, { ...phase, startLocalDate: '2026-02-30' },
       { ...phase, name: '\u0000' }, { ...phase, description: 'a'.repeat(1001) }, { ...phase, extra: true }]) {
       expect(() => parseTrainingPlanPhasesV1({ version: 1, items: [item] })).toThrow();
     }
+
     expect(() => parseTrainingPlanPhasesV1({ version: 2, items: [] })).toThrow();
     expect(() => parseTrainingPlanPhasesV1({ version: 1, items: [phase, phase] })).toThrow();
     expect(() => parseTrainingPlanPhasesV1({ version: 1, items: [phase,
       { ...phase, id: 'build', startLocalDate: '2026-09-10', endLocalDate: '2026-09-20' }] })).toThrow();
     expect(() => parseTrainingPlanPhasesV1({ version: 1, items: Array.from({ length: 33 }, (_, i) => ({ ...phase, id: `p-${i}` })) })).toThrow();
+
     const unicode = Array.from({ length: 20 }, (_, i) => ({ ...phase, id: `p-${i}`,
       startLocalDate: `2026-09-${String(i + 1).padStart(2, '0')}`,
       endLocalDate: `2026-09-${String(i + 1).padStart(2, '0')}`, description: '界'.repeat(1000) }));
+
     expect(() => parseTrainingPlanPhasesV1({ version: 1, items: unicode })).toThrow('32 KiB');
     expect(parseTrainingPlanPhasesV1({ version: 1, items: [] })).toEqual({ version: 1, items: [] });
   });
@@ -143,8 +153,10 @@ describe('training-plan persisted contracts', () => {
     expect(parseTrainingPlanV1(JSON.parse(JSON.stringify(colored)))).toEqual(colored);
     const operation = { kind: 'set-plan-color', planId: PLAN.id, color };
     expect(parseMutateTrainingScheduleRequestV1({ mutationId: 'color', expectedRevisions: [], operation }).operation).toEqual(operation);
+
     const create = { kind: 'create-plan', planId: PLAN.id, name: PLAN.name, color,
       startLocalDate: PLAN.startLocalDate, endLocalDate: PLAN.endLocalDate, activate: false };
+
     expect(parseMutateTrainingScheduleRequestV1({ mutationId: 'create', expectedRevisions: [], operation: create }).operation).toEqual(create);
   });
 
@@ -220,6 +232,7 @@ describe('training-plan persisted contracts', () => {
       createdAtMs: 5,
       updatedAtMs: 5,
     };
+
     expect(() => parseScheduledWorkoutV1({ ...base, lifecycle: 'deleted' })).toThrow(TrainingPlanContractError);
     expect(() => parseScheduledWorkoutV1({ ...base, lifecycle: 'planned', deletedAtMs: 7 })).toThrow(TrainingPlanContractError);
     expect(parseScheduledWorkoutV1({ ...base, lifecycle: 'deleted', deletedAtMs: 7 }).deletedAtMs).toBe(7);
@@ -309,6 +322,7 @@ describe('training schedule mutation contracts', () => {
   it.each(['delete-workout', 'permanently-delete-workout'] as const)('strictly parses optional past-provider cleanup on %s', kind => {
     const operation = { kind, workoutId: 'workout-1', removePastProviderCopies: true,
       ...(kind === 'permanently-delete-workout' ? { confirmPermanentDeletion: true } : {}) };
+
     expect(parseMutateTrainingScheduleRequestV1({ mutationId: 'cleanup', expectedRevisions: [], operation }).operation)
       .toMatchObject(operation);
     expect(() => parseMutateTrainingScheduleRequestV1({ mutationId: 'invalid', expectedRevisions: [],
@@ -325,6 +339,7 @@ describe('training schedule mutation contracts', () => {
       ],
       confirmPlanDeletion: true,
     };
+
     expect(parseDeleteTrainingPlanRequestV1({
       ...base, workoutDisposition: 'convert-to-standalone',
     }).workoutDisposition).toBe('convert-to-standalone');

@@ -67,6 +67,7 @@ function sourceRecord(input: {
 }): HealthSourceRecord {
     const calendarDate = input.calendarDate || '2026-01-01';
     const startTimeMs = input.startTimeMs ?? Date.parse(`${calendarDate}T00:00:00.000Z`);
+
     return {
         schemaVersion: HEALTH_SCHEMA_VERSION,
         id: input.id,
@@ -105,6 +106,7 @@ function sampleChunk(input: {
     const startTimeMs = Date.parse(`${calendarDate}T00:00:00.000Z`);
     const offsetMs = Array.from({ length: input.pointCount }, (_, index) => index * 60_000);
     const metricId = input.metricId || HEALTH_METRIC_IDS.HeartRate;
+
     return {
         schemaVersion: HEALTH_SCHEMA_VERSION,
         id: input.id,
@@ -229,6 +231,7 @@ describe('unified health shared contract', () => {
                 field: HEALTH_SLEEP_REFERENCE_FIELDS.AverageHeartRate,
             },
         };
+
         const records = [
             sourceRecord({
                 id: 'garmin-record',
@@ -437,6 +440,7 @@ describe('unified health shared contract', () => {
     it('orders conflict groups by their complete semantic identity', () => {
         const total = valueEntry({ aggregation: 'total', canonical: { value: 100, unit: HEALTH_UNITS.Count } });
         const average = valueEntry({ aggregation: 'average', canonical: { value: 10, unit: HEALTH_UNITS.Count } });
+
         const records = [
             sourceRecord({
                 id: 'garmin-conflicts',
@@ -463,6 +467,7 @@ describe('unified health shared contract', () => {
 
     it('does not report same-day values whose observation intervals do not overlap', () => {
         const dayStartMs = Date.parse('2026-01-01T00:00:00.000Z');
+
         const records = [
             sourceRecord({
                 id: 'garmin-morning',
@@ -519,7 +524,9 @@ describe('unified health shared contract', () => {
             startTimeMs: Date.parse('2026-03-07T05:00:00.000Z'),
             endTimeMs: Date.parse('2026-03-08T04:59:59.999Z'),
         });
+
         beforeTransition.timezoneOffsetSeconds = -5 * 60 * 60;
+
         const transitionDay = sourceRecord({
             id: 'dst-day',
             provider: HEALTH_PROVIDERS.GarminAPI,
@@ -527,6 +534,7 @@ describe('unified health shared contract', () => {
             startTimeMs: Date.parse('2026-03-08T05:00:00.000Z'),
             endTimeMs: Date.parse('2026-03-09T03:59:59.999Z'),
         });
+
         transitionDay.timezoneOffsetSeconds = -4 * 60 * 60;
 
         const result = projectHealthRange([transitionDay, beforeTransition], [], {
@@ -557,6 +565,7 @@ describe('unified health shared contract', () => {
                 canonical: { value: 65, unit: HEALTH_UNITS.BeatsPerMinute },
             })],
         });
+
         const chunks = [
             sampleChunk({ id: 'chunk-1', pointCount: 1_000 }),
             sampleChunk({ id: 'chunk-2', pointCount: 700 }),
@@ -590,6 +599,7 @@ describe('unified health shared contract', () => {
             id: 'garmin-record',
             provider: HEALTH_PROVIDERS.GarminAPI,
         });
+
         const staleChunk = sampleChunk({ id: 'chunk-1', pointCount: 10 });
         staleChunk.revision = { order: 0, token: 'stale', digest: 'stale-digest' };
 
@@ -619,6 +629,7 @@ describe('unified health shared contract', () => {
             providers: [HEALTH_PROVIDERS.GarminAPI],
             sourceRecordLimit: 1,
         });
+
         expect(firstPage.observations.map(item => item.sourceRecordId)).toEqual(['a']);
         expect(firstPage.pageInfo.sourceRecordCursor).toEqual({ calendarDate: '2026-01-01', id: 'a' });
         expect(firstPage.pageInfo.sourceRecordAggregateComplete).toBe(false);
@@ -630,6 +641,7 @@ describe('unified health shared contract', () => {
             sourceRecordLimit: 1,
             sourceRecordCursor: firstPage.pageInfo.sourceRecordCursor,
         });
+
         expect(secondPage.observations.map(item => item.sourceRecordId)).toEqual(['c']);
         expect(secondPage.pageInfo.sourceRecordAggregateComplete).toBe(false);
     });
@@ -647,12 +659,15 @@ describe('unified health shared contract', () => {
                 metrics: [valueEntry({ canonical: { value: 120, unit: HEALTH_UNITS.Count } })],
             }),
         ];
+
         const query = {
             startDate: '2026-01-01',
             endDate: '2026-01-01',
             sourceRecordLimit: 1,
         };
+
         const firstPage = projectHealthRange(records, [], query);
+
         const secondPage = projectHealthRange(records, [], {
             ...query,
             sourceRecordCursor: firstPage.pageInfo.sourceRecordCursor,
@@ -711,6 +726,7 @@ describe('unified health shared contract', () => {
             provider: HEALTH_PROVIDERS.GarminAPI,
             metrics: [valueEntry({ metricId: HEALTH_METRIC_IDS.HeartRate })],
         });
+
         const currentChunk = sampleChunk({ id: 'chunk-1', pointCount: 8 });
         const staleChunk = sampleChunk({ id: 'chunk-2', pointCount: 8 });
         staleChunk.revision = { order: 0, token: 'stale', digest: 'stale' };
@@ -767,6 +783,7 @@ describe('unified health shared contract', () => {
             sampleChunk({ id: 'chunk-b', pointCount: 1, metricId: HEALTH_METRIC_IDS.Steps }),
             sampleChunk({ id: 'chunk-c', pointCount: 1, metricId: HEALTH_METRIC_IDS.HeartRate }),
         ];
+
         const query = {
             startDate: '2026-01-01',
             endDate: '2026-01-01',
@@ -787,6 +804,7 @@ describe('unified health shared contract', () => {
             ...query,
             chunkCursor: firstPage.pageInfo.chunkCursor,
         });
+
         expect(secondPage.sampleChunks.map(chunk => chunk.id)).toEqual(['chunk-c']);
         expect(secondPage.pageInfo.samplesTruncated).toBe(false);
     });

@@ -24,44 +24,55 @@ export function splitServiceWorkerJavaScript(manifest, outputs, shellHtml) {
 
   function include(file) {
     if (required.has(file)) return;
+
     if (!bundled.has(file) || !outputs[file]) throw new Error(`Missing offline shell output: ${file}`);
     required.add(file);
+
     for (const dependency of outputs[file].imports) {
       if (!dependency.external && dependency.kind === 'import-statement') include(dependency.path);
     }
   }
 
   const document = new JSDOM(shellHtml, { url: 'https://shell.invalid/' }).window.document;
+
   for (const tag of document.querySelectorAll('script[src], link[rel~="modulepreload"][href]')) {
     const url = new URL(tag.src || tag.href);
+
     if (url.origin !== document.location.origin) continue;
+
     if (!allUrls.includes(url.pathname)) {
       throw new Error(`Local shell script must be in the service worker app group: ${url.pathname}`);
     }
+
     if (bundled.has(url.pathname.slice(1))) include(url.pathname.slice(1));
   }
 
   for (const file of bundled) {
     const output = outputs[file];
+
     if (!output) throw new Error(`Missing browser build metadata for ${file}`);
     const entry = output.entryPoint ?? '';
     entries.add(entry);
+
     if (bootstrapEntries.includes(entry)
       || entry.startsWith('node_modules/@angular/common/locales/') || entry.startsWith('node_modules/dayjs/locale/')) {
       include(file);
     }
   }
+
   for (const entry of bootstrapEntries) {
     if (!entries.has(entry)) throw new Error(`Missing offline bootstrap entry: ${entry}`);
   }
 
   const lazy = scripts.filter(url => !required.has(url.slice(1)));
+
   if (!lazy.length) throw new Error('Expected on-demand browser JavaScript in the release build.');
   const lazyUrls = new Set(lazy);
   const shell = { ...app, urls: allUrls.filter(url => !lazyUrls.has(url)) };
   const features = { ...app, name: 'feature-js', installMode: 'lazy', updateMode: 'lazy', urls: lazy, patterns: [] };
   const assetGroups = manifest.assetGroups.filter(group => group !== previous);
   assetGroups.splice(assetGroups.indexOf(app), 1, shell, features);
+
   return { ...manifest, assetGroups };
 }
 

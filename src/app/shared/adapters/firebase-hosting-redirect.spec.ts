@@ -43,6 +43,7 @@ describe('firebase-hosting-redirect', () => {
 
   it.each(['/__/auth/action', '/__/auth/handler', '/__/auth/iframe'])('leaves the auth path %s untouched', pathname => {
     const locationRef = buildLocationRef({ pathname });
+
     const redirectUrl = getFirebaseHostingAliasRedirectUrl({
       localhost: false,
       appUrl: 'https://beta.quantified-self.io',
@@ -76,6 +77,7 @@ describe('firebase-hosting-redirect', () => {
       hostname: 'beta.quantified-self.io',
       origin: 'https://beta.quantified-self.io'
     });
+
     expect(redirectFromFirebaseHostingAlias(false, 'https://beta.quantified-self.io', canonicalLocationRef)).toBe(false);
     expect(canonicalLocationRef.replace).not.toHaveBeenCalled();
   });

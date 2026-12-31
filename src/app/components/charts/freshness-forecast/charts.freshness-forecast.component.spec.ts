@@ -8,6 +8,7 @@ import { LoggerService } from '../../../services/logger.service';
 describe('ChartsFreshnessForecastComponent', () => {
   let fixture: ComponentFixture<ChartsFreshnessForecastComponent>;
   let component: ChartsFreshnessForecastComponent;
+
   let mockLoader: {
     init: ReturnType<typeof vi.fn>;
     setOption: ReturnType<typeof vi.fn>;
@@ -16,14 +17,17 @@ describe('ChartsFreshnessForecastComponent', () => {
     subscribeToViewportResize: ReturnType<typeof vi.fn>;
     attachMobileSeriesTapFeedback: ReturnType<typeof vi.fn>;
   };
+
   let originalResizeObserver: typeof ResizeObserver | undefined;
 
   beforeEach(async () => {
     originalResizeObserver = globalThis.ResizeObserver;
+
     class ResizeObserverMock {
       observe = vi.fn();
       disconnect = vi.fn();
     }
+
     globalThis.ResizeObserver = ResizeObserverMock as unknown as typeof ResizeObserver;
 
     const mockChart = {
@@ -233,11 +237,13 @@ describe('ChartsFreshnessForecastComponent', () => {
 
     const setOptionCall = mockLoader.setOption.mock.calls.at(-1) || [];
     const optionCandidate = setOptionCall[1] || setOptionCall[0];
+
     const option = optionCandidate as {
       tooltip?: {
         formatter?: (params: Array<{ data?: [number, number | null] }>) => string;
       };
     };
+
     const formatter = option.tooltip?.formatter;
     expect(typeof formatter).toBe('function');
 
@@ -257,6 +263,7 @@ describe('ChartsFreshnessForecastComponent', () => {
 
   it('enables draggable x-axis tooltip handle on mobile viewport', async () => {
     const originalMatchMedia = window.matchMedia;
+
     const matchMediaSpy = vi.fn().mockImplementation(() => ({
       matches: true,
       media: '',
@@ -267,6 +274,7 @@ describe('ChartsFreshnessForecastComponent', () => {
       removeEventListener: vi.fn(),
       dispatchEvent: vi.fn(),
     }));
+
     window.matchMedia = matchMediaSpy as unknown as typeof window.matchMedia;
 
     try {

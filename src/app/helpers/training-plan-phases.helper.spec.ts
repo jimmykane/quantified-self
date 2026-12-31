@@ -6,6 +6,7 @@ describe('Training phase presentation', () => {
   const plan: TrainingPlanV1 = { schemaVersion: 1, id: 'p', name: 'Plan', lifecycle: 'active', startLocalDate: '2026-10-01',
     endLocalDate: '2026-11-01', revision: 1, lastCheckpointRevision: 1, workoutCount: 0, createdAtMs: 1, updatedAtMs: 1,
     phases: { version: 1, items: [{ id: 'base', name: 'Base', startLocalDate: '2026-10-24', endLocalDate: '2026-10-26', color: 'green' }] } };
+
   it('shows inclusive phase dates across DST and leaves gaps empty without creating workouts', () => {
     const dates = buildCalendarPlanPhases([plan], plan.id);
     expect(Object.keys(dates)).toEqual(['2026-10-24', '2026-10-25', '2026-10-26']);
@@ -25,6 +26,7 @@ describe('Training phase presentation', () => {
   it.each(['9999-12-30', '9999-12-31'])('stops at the last supported date for a phase starting %s', startLocalDate => {
     const final = { ...plan, startLocalDate, endLocalDate: '9999-12-31', phases: { version: 1 as const,
       items: [{ id: 'last', name: 'Last', startLocalDate, endLocalDate: '9999-12-31' }] } };
+
     const dates = buildCalendarPlanPhases([final], final.id);
     expect(Object.keys(dates)).toEqual(startLocalDate === '9999-12-31' ? ['9999-12-31'] : ['9999-12-30', '9999-12-31']);
     expect(dates['9999-12-31'].boundary).toBe(startLocalDate === '9999-12-31' ? 'Starts and ends' : 'Ends');

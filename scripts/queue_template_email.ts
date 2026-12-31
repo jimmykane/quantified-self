@@ -8,6 +8,7 @@ const DEFAULT_FROM = 'Quantified Self <hello@quantified-self.io>';
 function getArgValue(args: string[], key: string): string | undefined {
     const prefix = `--${key}=`;
     const item = args.find((arg) => arg.startsWith(prefix));
+
     return item ? item.slice(prefix.length) : undefined;
 }
 
@@ -21,9 +22,11 @@ function parseDataJson(raw: string | undefined): Record<string, unknown> {
 
     try {
         const parsed = JSON.parse(raw);
+
         if (!parsed || Array.isArray(parsed) || typeof parsed !== 'object') {
             throw new Error('Data must be a JSON object');
         }
+
         return parsed as Record<string, unknown>;
     } catch (error) {
         throw new Error(`Invalid --data JSON: ${(error as Error).message}`);
@@ -60,6 +63,7 @@ async function run(): Promise<void> {
     if (!force) {
         console.log('[DRY RUN] Email was not queued. Add --force to queue it.');
         console.log(JSON.stringify(payload, null, 2));
+
         return;
     }
 

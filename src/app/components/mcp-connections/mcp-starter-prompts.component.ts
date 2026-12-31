@@ -56,6 +56,7 @@ export class McpStarterPromptsComponent {
   protected readonly questions = MCP_STARTER_QUESTIONS;
   protected readonly questionGroups = computed(() => {
     const id = this.question();
+
     return id ? [[id]] : CONNECTION_QUESTION_GROUPS;
   });
   protected readonly expanded = signal(false);
@@ -73,8 +74,10 @@ export class McpStarterPromptsComponent {
     if (!this.clipboard.copy(this.questions[id].text)) {
       this.haptics.error();
       this.snackBar.open('Select the question text and copy it manually.', undefined, { duration: 5000 });
+
       return;
     }
+
     this.haptics.success();
     this.snackBar.open('Question copied.', undefined, { duration: 3000 });
     this.analytics.logMcpGuideAction('mcp_question_copied', id);

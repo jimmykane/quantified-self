@@ -77,6 +77,7 @@ describe('event lap table columns helper', () => {
       : type === DataHeartRateAvg.type ? new DataHeartRateAvg(average)
         : type === DataActiveLap.type ? new DataActiveLap(!rest) : undefined,
   } as LapInterface);
+
   const hrActivity = (laps: LapInterface[], maximum?: number, samples: (number | null)[] = []): ActivityInterface => ({
     type: 'Swimming', getLaps: () => laps, getSwimLengths: () => [],
     getStat: (type: string) => type === DataHeartRateMax.type && maximum !== undefined ? new DataHeartRateMax(maximum) : undefined,
@@ -96,16 +97,19 @@ describe('event lap table columns helper', () => {
 
   it('retains a higher native peak and falls back to valid lap peaks without samples', () => {
     const laps = [hrLap(137), hrLap(165, 130, true)];
+
     for (const [native, expected] of [[175, '175 bpm'], [155, '165 bpm'], [undefined, '165 bpm']] as const) {
       expect(getAverageEventLapMetrics(laps, [DataHeartRateMax.type], undefined, 'Swimming', hrActivity(laps, native)))
         .toEqual([{ type: DataHeartRateMax.type, display: expected }]);
     }
+
     expect(getAverageEventLapMetrics(laps, [DataHeartRateMax.type], undefined, 'Swimming'))
       .toEqual([{ type: DataHeartRateMax.type, display: '165 bpm' }]);
   });
 
   it('supports a native-only or sample-only peak without manufacturing an empty lap table', () => {
     const laps = [hrLap(undefined)];
+
     for (const activity of [hrActivity(laps, 160), hrActivity(laps, undefined, [160])]) {
       expect(getAverageEventLapMetrics(laps, [DataHeartRateMax.type], undefined, 'Swimming', activity))
         .toEqual([{ type: DataHeartRateMax.type, display: '160 bpm' }]);
@@ -117,11 +121,13 @@ describe('event lap table columns helper', () => {
     const laps = [hrLap(undefined), hrLap(undefined)];
     const otherTabLap = hrLap(165, 130, true);
     const types = [DataHeartRateMax.type, DataPowerMax.type];
+
     for (const activity of [hrActivity(laps, 160), hrActivity(laps, undefined, [170]), hrActivity([...laps, otherTabLap])]) {
       expect(getAvailableEventLapMetricTypes(activity, laps, types, units))
         .toEqual(new Set([DataHeartRateMax.type]));
       expect(getAvailableEventLapMetricTypes(activity, [], types, units)).toEqual(new Set());
     }
+
     expect(getAvailableEventLapMetricTypes(hrActivity(laps, 0, [null, 0, -1, Number.NaN]), laps, types, units))
       .toEqual(new Set());
   });
@@ -129,9 +135,11 @@ describe('event lap table columns helper', () => {
   it.each([undefined, unitSettings])('does not advertise a hidden single-lap session summary with units %j', units => {
     const lap = hrLap(undefined);
     const otherTabLap = hrLap(165, 130, true);
+
     for (const activity of [hrActivity([lap], 160), hrActivity([lap], undefined, [170]), hrActivity([lap, otherTabLap])]) {
       expect(getAvailableEventLapMetricTypes(activity, [lap], [DataHeartRateMax.type], units)).toEqual(new Set());
     }
+
     const recordedPeak = hrLap(150);
     expect(getAvailableEventLapMetricTypes(hrActivity([recordedPeak], 170), [recordedPeak], [DataHeartRateMax.type], units))
       .toEqual(new Set([DataHeartRateMax.type]));
@@ -188,12 +196,15 @@ describe('event lap table columns helper', () => {
       DataStrokeRateAvg.type, DataStrokeRateMax.type, DataHeartRateMin.type,
       DataEnergy.type, DataSpeedAvg.type, DataTemperatureAvg.type, DataAvgRespirationRate.type,
     ]));
+
     for (const type of [DataPowerAvg.type, DataJumpHangTimeMax.type, DataPaceAvg.type, DataAscent.type, DataCadenceAvg.type, DataDepthAvg.type]) {
       expect(normal).not.toContain(type);
       expect(additional).toContain(type);
     }
+
     expect(new Set([...normal, ...additional]).size).toBe(full.length);
     expect([...normal, ...additional].sort()).toEqual([...full].sort());
+
     for (const family of ['running', 'cycling', 'other'] as const) {
       expect(getEventLapAdditionalMetricOptionGroups(family)).toEqual([]);
       expect(getEventLapMetricOptionGroups(family).flatMap(group => group.metrics.map(metric => metric.type)))
@@ -220,15 +231,19 @@ describe('event lap table columns helper', () => {
       getStat: (type: string) => type === DataPowerAvg.type ? new DataPowerAvg(0)
         : type === DataPowerMax.type ? new DataPowerMax(Number.NaN) : undefined,
     } as unknown as LapInterface;
+
     const activity = {
       type: 'Swimming', getLaps: () => [lap],
       getStat: () => new DataJumpHangTimeMax(2),
     } as unknown as ActivityInterface;
+
     const types = [DataDuration.type, DataDistance.type, DataPowerAvg.type, DataPowerMax.type, DataJumpHangTimeMax.type, 'unknown metric', DataEHPE.type];
+
     for (const units of [undefined, unitSettings]) {
       expect(getAvailableEventLapMetricTypes(activity, [lap], types, units))
         .toEqual(new Set([DataDuration.type, DataDistance.type, DataPowerAvg.type]));
     }
+
     expect(getAvailableEventLapMetricTypes(activity, [], types, unitSettings)).toEqual(new Set());
   });
 
@@ -236,16 +251,20 @@ describe('event lap table columns helper', () => {
     const active = {
       lapId: 1, getDuration: () => new DataDuration(30), getDistance: () => new DataDistance(25), getStat: () => undefined,
     } as unknown as LapInterface;
+
     const rest = {
       lapId: 2, getDuration: () => new DataDuration(30), getDistance: () => new DataDistance(0), getStat: () => undefined,
     } as unknown as LapInterface;
+
     const activity = {
       type: 'Swimming', getLaps: () => [active, rest], getSwimLengths: () => [
         { index: 1, lapIndex: 1, type: 'active', stroke: 'freestyle', startDate: 0, endDate: 30_000, timerTime: 30, distance: 25, strokes: 12 },
         { index: 2, lapIndex: 2, type: 'idle', startDate: 30_000, endDate: 60_000, timerTime: 30, distance: 0 },
       ],
     } as unknown as ActivityInterface;
+
     const types = [EVENT_LAP_STROKE_COLUMN, EVENT_LAP_STROKES_COLUMN, EVENT_LAP_SWOLF_COLUMN, DataStrokeRateAvg.type, DataSwimPaceAvg.type];
+
     for (const units of [undefined, unitSettings]) {
       expect(getAvailableEventLapMetricTypes(activity, [active], types, units)).toEqual(new Set(types));
       expect(getAvailableEventLapMetricTypes(activity, [rest], types, units)).toEqual(new Set());
@@ -268,6 +287,7 @@ describe('event lap table columns helper', () => {
     const picker = getEventLapColumnPickerOptions([
       { id: 'swim', label: 'Swimming', metrics: [{ type: 'Normalized SWOLF', label: 'SWOLF (25 yd)' }] },
     ], [DataDuration.type, 'Normalized SWOLF']);
+
     expect(picker.selectedMetrics).toEqual([
       { type: DataDuration.type, label: DataDuration.type },
       { type: 'Normalized SWOLF', label: 'SWOLF (25 yd)' },
@@ -562,6 +582,7 @@ describe('event lap table columns helper', () => {
         return new DataPaceMax(value);
       },
     } as unknown as LapInterface));
+
     const metricTypes = [
       DataPaceAvg.type,
       DataSwimPaceAvg.type,

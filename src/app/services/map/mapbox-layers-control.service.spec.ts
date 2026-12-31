@@ -87,6 +87,7 @@ describe('MapboxLayersControlService', () => {
     const mapStyleChange = vi.fn();
     const is3DChange = vi.fn();
     const showJumpHeatmapChange = vi.fn();
+
     const handle = service.create({
       outputs: {
         mapStyleChange,

@@ -22,6 +22,7 @@ vi.mock('firebase/auth', async (importOriginal) => {
 });
 
 type NextListener = (value: FirebaseUserType | null) => void;
+
 type ErrorListener = (error: unknown) => void;
 
 describe('Firebase auth observables', () => {
@@ -40,15 +41,18 @@ describe('Firebase auth observables', () => {
     firebaseAuthMocks.onAuthStateChanged.mockImplementation(
       (_auth: FirebaseAuthType, next: NextListener) => {
         nextListener = next;
+
         return vi.fn();
       }
     );
 
     const emittedValues: Array<FirebaseUserType | null> = [];
     const zoneStates: boolean[] = [];
+
     const observable = TestBed.runInInjectionContext(() =>
       authState({} as FirebaseAuthType)
     );
+
     const subscription = observable.subscribe((value) => {
       emittedValues.push(value);
       zoneStates.push(NgZone.isInAngularZone());
@@ -70,15 +74,18 @@ describe('Firebase auth observables', () => {
     firebaseAuthMocks.onAuthStateChanged.mockImplementation(
       (_auth: FirebaseAuthType, _next: NextListener, error?: ErrorListener) => {
         errorListener = error;
+
         return vi.fn();
       }
     );
 
     const emittedErrors: unknown[] = [];
     const zoneStates: boolean[] = [];
+
     const observable = TestBed.runInInjectionContext(() =>
       authState({} as FirebaseAuthType)
     );
+
     const subscription = observable.subscribe({
       error: (error) => {
         emittedErrors.push(error);
@@ -102,15 +109,18 @@ describe('Firebase auth observables', () => {
     firebaseAuthMocks.onIdTokenChanged.mockImplementation(
       (_auth: FirebaseAuthType, next: NextListener) => {
         nextListener = next;
+
         return vi.fn();
       }
     );
 
     const emittedValues: Array<FirebaseUserType | null> = [];
     const zoneStates: boolean[] = [];
+
     const observable = TestBed.runInInjectionContext(() =>
       user({} as FirebaseAuthType)
     );
+
     const subscription = observable.subscribe((value) => {
       emittedValues.push(value);
       zoneStates.push(NgZone.isInAngularZone());
@@ -133,6 +143,7 @@ describe('Firebase auth observables', () => {
     firebaseAuthMocks.onAuthStateChanged.mockImplementation(
       (_auth: FirebaseAuthType, next: NextListener) => {
         nextListener = next;
+
         return vi.fn();
       }
     );
@@ -147,6 +158,7 @@ describe('Firebase auth observables', () => {
 
     const emittedValues: Array<FirebaseUserType | null> = [];
     const zoneStates: boolean[] = [];
+
     const subscription = authState(authInstance).subscribe((value) => {
       emittedValues.push(value);
       zoneStates.push(NgZone.isInAngularZone());
@@ -168,11 +180,13 @@ describe('Firebase auth observables', () => {
     firebaseAuthMocks.onAuthStateChanged.mockImplementation(
       (_auth: FirebaseAuthType, next: NextListener) => {
         nextListener = next;
+
         return vi.fn();
       }
     );
 
     const emittedValues: Array<FirebaseUserType | null> = [];
+
     const subscription = authState({} as FirebaseAuthType).subscribe((value) => {
       emittedValues.push(value);
     });

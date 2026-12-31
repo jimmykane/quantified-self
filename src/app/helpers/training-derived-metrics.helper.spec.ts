@@ -8,6 +8,7 @@ import { TRAINING_DISCIPLINES, TRAINING_SPORT_DEFINITIONS } from '@shared/traini
 
 const loadCoverage = { totalCount: 2, loadedCount: 1, classifiedCount: 2, unclassifiedCount: 0, ratio: 0.5 };
 const sportLoad = { sport: 'running', label: 'Running', activityCount: 2, loadActivityCount: 1, trainingStressScore: 100, loadSharePercent: 100 };
+
 const explanationSportLoads = [
   ...TRAINING_SPORT_DEFINITIONS.map(sport => sport.id === 'running'
     ? sportLoad
@@ -18,6 +19,7 @@ const explanationSportLoads = [
   { sport: 'other', label: 'Other', activityCount: 0, loadActivityCount: 0, trainingStressScore: null, loadSharePercent: null },
   { sport: 'unclassified', label: 'Unclassified', activityCount: 0, loadActivityCount: 0, trainingStressScore: null, loadSharePercent: null },
 ];
+
 const explanationRhythms = TRAINING_DISCIPLINES.map(discipline => ({
   discipline,
   sessionCount: discipline === 'running' ? 2 : 0,
@@ -26,28 +28,34 @@ const explanationRhythms = TRAINING_DISCIPLINES.map(discipline => ({
   longestInactivityGapDays: discipline === 'running' ? 7 : 28,
   longestSessionDurationSeconds: discipline === 'running' ? 3_600 : null,
 }));
+
 const explanationMetrics = {
   parentEventCount: 2, parentLoadEventCount: 1, parentTrainingStressScore: 100, parentLoadCoverage: loadCoverage,
   childActivityCount: 2, childLoadActivityCount: 1, childTrainingStressScore: 100, childLoadCoverage: loadCoverage,
   sportLoads: explanationSportLoads,
   rhythms: explanationRhythms,
 };
+
 const explanationWindow = { periodDays: 28, windowStartDayMs: 1, windowEndDayMs: 2, ...explanationMetrics };
 
 const context = { contextKey: 'running:power', scope: 'running', outputSource: 'power', outputUnit: 'W', poolLengthMeters: null, stroke: null };
+
 const summary = {
   context, sampleCount: 3, medianDurationSeconds: 3600, medianCoverageRatio: 0.8,
   medianDecouplingPercent: 4, medianOutputRetentionPercent: 96, medianHeartRateDriftBpm: 5,
   medianPaceRetentionPercent: null, medianSwolfChange: null,
 };
+
 const coverage = {
   candidateActivityCount: 5, evidenceActivityCount: 4, eligibleActivityCount: 3,
   missingEvidenceActivityCount: 1, excludedActivityCount: 1, eligibilityRatio: 0.6,
   exclusions: [{ reason: 'too-variable', activityCount: 1 }],
 };
+
 const durabilityMetrics = { coverage, summaries: [summary] };
 const window28 = { periodDays: 28, windowStartDayMs: 1, windowEndDayMs: 2, ...durabilityMetrics };
 const window7 = { periodDays: 7, windowStartDayMs: 1, windowEndDayMs: 2, ...durabilityMetrics };
+
 const supportingEvent = {
   activityId: 'activity-1', eventId: 'event-1', label: null, startDayMs: 1, startMs: 2, contextKey: context.contextKey,
   decouplingPercent: 4, outputRetentionPercent: 96, heartRateDriftBpm: 5, paceRetentionPercent: null, swolfChange: null,
@@ -62,6 +70,7 @@ function durabilityPayload() {
     weeks: Array.from({ length: 12 }, () => window7),
     recentSupportingEvents: [supportingEvent],
   });
+
   return {
     dayBoundary: 'UTC', asOfDayMs: 2, currentWindowDays: 28, baselineBlockCount: 3, weeklyPointCount: 12,
     excludesMergedEvents: true, excludesFutureEvents: true, evidenceSource: 'persisted-activity-stat',
@@ -72,6 +81,7 @@ function durabilityPayload() {
 describe('training derived metric normalizers', () => {
   it('normalizes a contiguous 14-day readiness history and rejects malformed gaps', () => {
     const asOfDayMs = Date.UTC(2026, 6, 16);
+
     const points = Array.from({ length: 14 }, (_, index) => ({
       dayMs: asOfDayMs - ((13 - index) * 24 * 60 * 60 * 1000),
       score: index === 0 ? null : 64,
@@ -95,6 +105,7 @@ describe('training derived metric normalizers', () => {
       minimumHeartRateRatio: index === 0 ? null : 0.98,
       overnightHeartRateRatio: index === 0 ? null : 0.98,
     }));
+
     const payload = {
       formulaVersion: 5,
       evidenceVersion: 4,
@@ -191,6 +202,7 @@ describe('training derived metric normalizers', () => {
         loadSharePercent: 80, childComposition: [sportLoad],
       }],
     };
+
     expect(resolveTrainingExplanationMetricPayload(payload)).toEqual(payload);
   });
 
@@ -217,6 +229,7 @@ describe('training derived metric normalizers', () => {
 
   it('retains a valid Cycling scope when candidates have evidence but no eligible summary', () => {
     const payload = durabilityPayload();
+
     const excludedCoverage = {
       candidateActivityCount: 2,
       evidenceActivityCount: 2,
@@ -226,6 +239,7 @@ describe('training derived metric normalizers', () => {
       eligibilityRatio: 0,
       exclusions: [{ reason: 'missing-output', activityCount: 2 }],
     };
+
     const excludedWindow28 = {
       periodDays: 28,
       windowStartDayMs: 1,
@@ -233,6 +247,7 @@ describe('training derived metric normalizers', () => {
       coverage: excludedCoverage,
       summaries: [],
     };
+
     const excludedWindow7 = { ...excludedWindow28, periodDays: 7 };
     payload.scopes[1] = {
       scope: 'cycling',
@@ -278,10 +293,12 @@ describe('training derived metric normalizers', () => {
 
   it('rejects supporting workouts without an exact start timestamp', () => {
     const payload = durabilityPayload();
+
     const legacySupportingEvent = Object.fromEntries(
       Object.entries(payload.scopes[0].recentSupportingEvents[0])
         .filter(([key]) => key !== 'startMs'),
     );
+
     const legacyPayload = {
       ...payload,
       scopes: payload.scopes.map((scope, index) => index === 0

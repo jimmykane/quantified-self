@@ -147,6 +147,7 @@ const mockLocalStorageService = {
     removeItem: vi.fn(),
     clearAllStorage: vi.fn()
 };
+
 const mockSessionStorage = { removeItem: vi.fn() };
 const diagnostics = { beginOperation: vi.fn(), reportOperationBlocked: vi.fn(), reportOperationSucceeded: vi.fn() };
 
@@ -270,11 +271,14 @@ describe('AppAuthService', () => {
     ))('keeps dismissed $serviceName $status results hidden after actual logout, service recreation and login', async ({serviceName, status}) => {
         const projection = {runId: 'finished-run', rangePreset: '30_days', active: false, updatedAtMs: Date.now(),
             steps: [{id: 'activities', resources: ['activities'], status, count: 7}]};
+
         const metadata = new BehaviorSubject({connectionState: 'connected', connectionHistoryImport: projection});
         mockUserService.getUserMetaForService.mockImplementation((_user, provider) => provider === serviceName ? metadata : of(undefined));
+
         const login = (uid: string) => {
             mockAuth.currentUser = {uid}; authStateSubject.next(mockAuth.currentUser); mockUserService.user$.next({uid});
         };
+
         login('account-a');
         const progress = TestBed.inject(HistoryImportProgressService);
         expect(progress.dismissResult(progress.view().items[0], progress.owner())).toBe(true);
@@ -530,6 +534,7 @@ describe('AppAuthService', () => {
         it('keeps demo billing email links on the current local HTTP origin and port', async () => {
             const previous = environment.firebase.projectId;
             environment.firebase.projectId = 'demo-stripe-billing';
+
             try {
                 const { sendSignInLinkToEmail } = await import('app/firebase/auth');
                 await service.sendEmailLink('synthetic@example.com', '/payment/success');
@@ -643,6 +648,7 @@ describe('AppAuthService', () => {
                 androidAuth.getPackageName.mockResolvedValue(packageName);
                 setMockEnvironmentLocalhost(false);
                 environment.firebase.authDomain = 'beta.quantified-self.io';
+
                 try {
                     await expect(service.sendEmailLink('synthetic@example.invalid')).resolves.toBe(true);
                     expect(sendSignInLinkToEmail).toHaveBeenCalledExactlyOnceWith(
@@ -714,10 +720,12 @@ describe('AppAuthService', () => {
             const { signInWithEmailLink: signInWithEmailLinkFn } = await import('app/firebase/auth');
             const email = 'test@example.com';
             const link = 'https://quantified-self.io/login?mode=signIn&code=test';
+
             const authError = {
                 code: 'auth/account-exists-with-different-credential',
                 message: 'Account exists with different credential',
             };
+
             vi.spyOn((service as any).logger, 'error').mockImplementation(() => { });
             (signInWithEmailLinkFn as Mock).mockRejectedValueOnce(authError);
 
@@ -728,10 +736,12 @@ describe('AppAuthService', () => {
 
         it('signInWithEmailLink should not report an email that does not match the magic link', async () => {
             const { signInWithEmailLink: signInWithEmailLinkFn } = await import('app/firebase/auth');
+
             const authError = {
                 code: 'auth/invalid-email',
                 message: 'The email provided does not match the sign-in email address.',
             };
+
             const loggerErrorSpy = vi.spyOn((service as any).logger, 'error').mockImplementation(() => { });
             (signInWithEmailLinkFn as Mock).mockRejectedValueOnce(authError);
 

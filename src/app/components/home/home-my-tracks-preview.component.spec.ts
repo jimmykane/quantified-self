@@ -19,6 +19,7 @@ describe('HomeMyTracksPreviewComponent', () => {
   const appTheme = signal(AppThemes.Normal);
   const map = {};
   const handle = { map, mapboxgl: {}, manager: {}, destroy: vi.fn() };
+
   const manager = {
     setIsDarkTheme: vi.fn(),
     refreshTrackColors: vi.fn(),
@@ -28,12 +29,15 @@ describe('HomeMyTracksPreviewComponent', () => {
     setHomeArea: vi.fn(),
     setTripArea: vi.fn(),
   };
+
   const factory = {
     createManager: vi.fn(() => manager),
     initialize: vi.fn().mockResolvedValue(handle),
   };
+
   const synchronizer = { update: vi.fn() };
   const haptics = { selection: vi.fn() };
+
   const mapStyle = {
     resolve: vi.fn(() => ({
       styleUrl: 'mapbox://styles/mapbox/standard',
@@ -110,6 +114,7 @@ describe('HomeMyTracksPreviewComponent', () => {
     const coastButton = Array.from(
       fixture.nativeElement.querySelectorAll('.detected-trip-button') as NodeListOf<HTMLButtonElement>,
     ).find((button) => button.textContent?.includes('Epirus Coast')) as HTMLButtonElement;
+
     coastButton.click();
     fixture.detectChanges();
 
@@ -132,6 +137,7 @@ describe('HomeMyTracksPreviewComponent', () => {
     const selectedTripButton = Array.from(
       fixture.nativeElement.querySelectorAll('.detected-trip-button') as NodeListOf<HTMLButtonElement>,
     ).find((button) => button.textContent?.includes('Ioannina')) as HTMLButtonElement;
+
     selectedTripButton.click();
 
     expect(haptics.selection).toHaveBeenCalledTimes(1);
@@ -151,6 +157,7 @@ describe('HomeMyTracksPreviewComponent', () => {
     const homeButton = Array.from(
       fixture.nativeElement.querySelectorAll('.detected-trip-button') as NodeListOf<HTMLButtonElement>,
     ).find((button) => button.textContent?.includes('Home area')) as HTMLButtonElement;
+
     homeButton.click();
     fixture.detectChanges();
 

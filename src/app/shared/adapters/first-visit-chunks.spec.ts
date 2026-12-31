@@ -7,6 +7,7 @@ it('hands off only same-origin hashed scripts started before first control, incl
   const origin = 'https://example.test';
   const worker = Object.assign(new EventTarget(), { controller: null as object | null });
   let deliver!: (entries: { name: string; startTime: number }[]) => void;
+
   class Observer {
     static supportedEntryTypes = ['resource'];
     constructor(callback: (list: { getEntries: () => unknown[] }) => void) {
@@ -14,6 +15,7 @@ it('hands off only same-origin hashed scripts started before first control, incl
     }
     observe() {}
   }
+
   const fetch = vi.fn().mockRejectedValueOnce(new Error('network unavailable')).mockResolvedValue({});
   vi.stubGlobal('fetch', fetch);
   vi.stubGlobal('PerformanceObserver', Observer);

@@ -3,6 +3,7 @@ import type { DeliveryArtifact, DeliveryRequestGuard } from './contracts';
 
 export const VERIFICATION_DAY_MS = 86_400_000;
 export const VERIFICATION_COALESCE_MS = 15 * 60_000;
+
 export interface InspectionPolicy {
   version: string;
   mode: 'retained-ids' | 'inventory' | 'unavailable';
@@ -13,6 +14,7 @@ export interface InspectionPolicy {
   /** Artifact keys whose provider-specific repair lifecycle is proved. */
   repairReadyKeys: string[];
 }
+
 export interface InspectionRequest {
   destinationKey: string;
   connectionGeneration: string;
@@ -20,6 +22,7 @@ export interface InspectionRequest {
   timeZone: string;
   cursor: string | null;
 }
+
 export interface InspectionObservation {
   /** Only an adapter's documented provider-confirmed completion evidence may set this. */
   completed?: boolean;
@@ -28,10 +31,12 @@ export interface InspectionObservation {
   /** A listing must explicitly establish complete, stable, unfiltered coverage to prove absence. */
   coverage?: { complete: boolean; stable: boolean; filtered: boolean; nextCursor: string | null };
 }
+
 export interface RemoteInspection {
   policy: InspectionPolicy;
   inspect(request: InspectionRequest, guard: DeliveryRequestGuard): Promise<InspectionObservation>;
 }
+
 export interface DeliveryRepair {
   /** Granted only by the owner-reviewed app command. Never inferred from Check/Retry/404. */
   manualReplacement?: true;
@@ -43,6 +48,7 @@ export interface DeliveryRepair {
    * retained IDs. It is not permission to repeat a replacement root POST. */
   continuation?: boolean;
 }
+
 export interface VerificationEvidence {
   /** Negative observations without authority for automatic repair (private, not missing=true). */
   observedMissingKeys?: string[];
@@ -88,6 +94,7 @@ export function canRepairMissingArtifacts(policy: InspectionPolicy, missingKeys:
 /** Explicit consent does not broaden automatic absence/repair policy. */
 export function canExecuteDeliveryRepair(policy: InspectionPolicy, repair: DeliveryRepair): boolean {
   if (repair.manualReplacement !== true) return canRepairMissingArtifacts(policy, repair.missing);
+
   return isInspectionPolicyValid(policy) && policy.mode === 'retained-ids'
     && policy.version === 'garmin-retained-v2-schedule-repair' && repair.policyVersion === policy.version
     && Array.isArray(repair.missing) && repair.missing.includes('workout') && repair.missing.includes('schedule')

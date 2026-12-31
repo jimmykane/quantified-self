@@ -52,7 +52,9 @@ class MergedFilterTestHost {
 
   onSearch(search: Search): void {
     this.requests.push(search);
+
     if (this.rejectDateSearch) this.selection = { ...this.selection! };
+
     if (this.acceptSearch) {
       this.includeMerged = search.includeMergedEvents !== false;
     }
@@ -93,6 +95,7 @@ describe('Merged toolbar filter rendering', () => {
 
   it('navigates full calendar weeks through the shared date control with one haptic per accepted change', async () => {
     vi.useFakeTimers({ toFake: ['Date'] }); vi.setSystemTime(new Date(2026, 10, 4, 12));
+
     try {
       const fixture = TestBed.createComponent(MergedFilterTestHost);
       fixture.detectChanges(); await fixture.whenStable();
@@ -128,6 +131,7 @@ describe('Merged toolbar filter rendering', () => {
 
   it('keeps week navigation available for Last week with the legacy second-precision end bound', async () => {
     vi.useFakeTimers({ toFake: ['Date'] }); vi.setSystemTime(new Date(2026, 10, 4, 12));
+
     try {
       const fixture = TestBed.createComponent(MergedFilterTestHost);
       fixture.componentInstance.range = DateRanges.lastWeek;
@@ -179,6 +183,7 @@ describe('Merged toolbar filter rendering', () => {
   it('opens the date menu without a search or repeated feedback, then opens the native calendar from Custom dates', async () => {
     const fixture = TestBed.createComponent(MergedFilterTestHost);
     const settle = async () => { fixture.detectChanges(); await fixture.whenStable(); fixture.detectChanges(); };
+
     await settle();
     const search = fixture.debugElement.query(By.directive(EventSearchComponent)).componentInstance as EventSearchComponent;
     const trigger = fixture.nativeElement.querySelector('.table-date-filter-button') as HTMLButtonElement;
@@ -200,6 +205,7 @@ describe('Merged toolbar filter rendering', () => {
     const fixture = TestBed.createComponent(MergedFilterTestHost);
     fixture.componentInstance.range = DateRanges.thisMonth;
     const render = async () => { fixture.detectChanges(); await fixture.whenStable(); fixture.detectChanges(); };
+
     await render();
     const search = fixture.debugElement.query(By.directive(EventSearchComponent)).componentInstance as EventSearchComponent;
     const picker = fixture.debugElement.query(By.directive(MatDateRangePicker)).componentInstance as MatDateRangePicker<Dayjs>;
@@ -211,11 +217,13 @@ describe('Merged toolbar filter rendering', () => {
     expect(search.endDateControl.value?.getTime()).toBe(presetEnd.getTime() - 1);
     expect(fixture.nativeElement.querySelector('mat-form-field')).toBeNull();
     const adapter = fixture.debugElement.query(By.directive(MatDateRangeInput)).injector.get(DateAdapter) as DateAdapter<Dayjs>;
+
     for (const date of ['2026-09-03', '2026-09-04']) {
       const label = adapter.format(dayjs(date), 'LL');
       [...overlay.querySelectorAll<HTMLElement>('[aria-label]')].find(element => element.getAttribute('aria-label') === label)!.click(); await render();
       expect(fixture.componentInstance.requests).toEqual([]);
     }
+
     overlay.querySelector<HTMLButtonElement>('button[matDateRangePickerApply]')!.click(); await render();
     expect(fixture.componentInstance.requests).toEqual([expect.objectContaining({
       dateRange: DateRanges.custom, startDate: new Date(2026, 8, 3), endDate: new Date(2026, 8, 4, 23, 59, 59, 999),
@@ -230,6 +238,7 @@ describe('Merged toolbar filter rendering', () => {
   it.each(['Cancel', 'OK'])('restores date-button focus after closing the real All dates warning with %s', async action => {
     const fixture = TestBed.createComponent(MergedFilterTestHost);
     const settle = async () => { fixture.detectChanges(); await fixture.whenStable(); fixture.detectChanges(); };
+
     await settle();
     const trigger = fixture.nativeElement.querySelector('.table-date-filter-button') as HTMLButtonElement;
     trigger.focus(); trigger.click(); await settle();
@@ -265,6 +274,7 @@ describe('Merged toolbar filter rendering', () => {
     const host = fixture.componentInstance; host.toolbar = false;
     host.sports = [ActivityTypes.Running]; host.availableSports = [ActivityTypes.Cycling];
     const settle = async () => { fixture.detectChanges(); await fixture.whenStable(); fixture.detectChanges(); };
+
     await settle();
     const trigger = fixture.nativeElement.querySelector('input[aria-label="Sports"]') as HTMLInputElement;
     expect(trigger).toBeTruthy(); trigger.click(); await settle();
@@ -283,6 +293,7 @@ describe('Merged toolbar filter rendering', () => {
     const host = fixture.componentInstance;
     host.toolbar = false; host.sports = savedSports; host.availableSports = [ActivityTypes.Cycling];
     const settle = async () => { fixture.detectChanges(); await fixture.whenStable(); fixture.detectChanges(); };
+
     await settle();
     const trigger = fixture.nativeElement.querySelector('input[aria-label="Sports"]') as HTMLInputElement;
     expect(trigger.value).toBe('All sports');
@@ -341,9 +352,11 @@ describe('EventSearchComponent', () => {
       markForCheck: vi.fn(),
       detectChanges: vi.fn(),
     } as unknown as ChangeDetectorRef;
+
     const hapticsService = {
       selection: vi.fn(),
     };
+
     const component = new EventSearchComponent(changeDetectorRef, dialog as any, hapticsService as any);
     component.selectedDateRange = DateRanges.thisWeek;
     component.selectedStartDate = new Date('2025-01-01T00:00:00.000Z');
@@ -352,6 +365,7 @@ describe('EventSearchComponent', () => {
     component.selectedActivityTypes = [];
     configure?.(component);
     component.ngOnInit();
+
     return { component, hapticsService };
   };
 
@@ -365,6 +379,7 @@ describe('EventSearchComponent', () => {
       search.selectedStartDate = new Date(2026, 10, 2);
       search.selectedEndDate = end;
     });
+
     expect(component.toolbarNavigationEnabled).toBe(true);
     expect(component.toolbarRangeEnd?.getDate()).toBe(end.getDate());
     expect(hapticsService.selection).not.toHaveBeenCalled();
@@ -372,6 +387,7 @@ describe('EventSearchComponent', () => {
 
   it.each(['week', 'month', 'quarter', 'calendar-week', 'calendar-month', 'year', 'custom'] as const)('preserves the selected %s navigation kind through a saved-filter round trip', async preset => {
     const { component, hapticsService } = createComponent(undefined, c => { c.toolbarRangeLayout = true; });
+
     if (preset === 'custom') {
       await component.onToolbarDateRangeChange('custom');
       component.searchFormGroup.patchValue({ startDate: dayjs('2026-10-30'), endDate: dayjs('2026-11-02') });
@@ -382,10 +398,12 @@ describe('EventSearchComponent', () => {
     await component.shiftToolbarRange(-1);
     const saved = emit.mock.lastCall[0];
     expect(saved.rangeNavigation?.preset).toBe(preset);
+
     const restored = createComponent(undefined, c => {
       c.toolbarRangeLayout = true; c.selectedDateRange = saved.dateRange; c.rangeNavigation = saved.rangeNavigation;
       c.selectedStartDate = saved.startDate; c.selectedEndDate = saved.endDate;
     }).component;
+
     expect(restored.toolbarRangeStart).toEqual(component.toolbarRangeStart);
     expect(restored.toolbarRangeEnd).toEqual(component.toolbarRangeEnd);
     expect(restored.toolbarRangePreset).toBe(preset);
@@ -401,12 +419,14 @@ describe('EventSearchComponent', () => {
 
   it.each(['week', 'custom'] as const)('caps a saved off-cycle %s range at today and keeps blocked navigation silent', async preset => {
     vi.useFakeTimers({ toFake: ['Date'] }); vi.setSystemTime(new Date(2026, 10, 10, 12));
+
     try {
       const { component, hapticsService } = createComponent(undefined, c => {
         c.toolbarRangeLayout = true; c.selectedDateRange = DateRanges.custom;
         c.rangeNavigation = { preset, anchor: preset === 'custom' ? null : '2026-11-09',
           ...(preset === 'custom' ? { customDates: { startDate: '2026-11-03', endDate: '2026-11-09' } } : {}) };
       });
+
       const emit = vi.spyOn(component.searchChange, 'emit');
       expect(component.toolbarNextPeriodEnabled).toBe(true);
       await component.shiftToolbarRange(1);
@@ -425,6 +445,7 @@ describe('EventSearchComponent', () => {
     [DateRanges.lastYear, 'year', '2025-01-01'],
   ] as const)('saves legacy previous-period selection %s with compatible fixed navigation metadata', async (legacy, preset, anchor) => {
     vi.useFakeTimers({ toFake: ['Date'] }); vi.setSystemTime(new Date(2026, 10, 10, 12));
+
     try {
       const { component } = createComponent(undefined, c => { c.toolbarRangeLayout = true; c.selectedDateRange = legacy; });
       const emit = vi.spyOn(component.searchChange, 'emit');
@@ -436,11 +457,13 @@ describe('EventSearchComponent', () => {
 
   it('clears an explicit anchor when returning a matching current calendar year to live navigation', async () => {
     vi.useFakeTimers({ toFake: ['Date'] }); vi.setSystemTime(new Date(2026, 10, 10));
+
     try {
       const { component, hapticsService } = createComponent(undefined, c => {
         c.toolbarRangeLayout = true; c.selectedDateRange = DateRanges.custom;
         c.rangeNavigation = { preset: 'year', anchor: '2026-01-01' };
       });
+
       expect(component.toolbarIsCurrentPeriod).toBe(false);
       await component.showToolbarCurrentPeriod();
       expect(component.rangeNavigation).toEqual({ preset: 'year', anchor: null });
@@ -462,11 +485,13 @@ describe('EventSearchComponent', () => {
 
   it('updates current-period availability at midnight without replacing a custom editor draft', () => {
     vi.useFakeTimers({ toFake: ['Date'] }); vi.setSystemTime(new Date(2026, 10, 10, 12));
+
     try {
       const { component, hapticsService } = createComponent(undefined, c => {
         c.toolbarRangeLayout = true; c.selectedDateRange = DateRanges.custom;
         c.selectedStartDate = new Date(2026, 10, 8); c.selectedEndDate = new Date(2026, 10, 10, 23, 59, 59, 999);
       });
+
       expect(component.toolbarIsCurrentPeriod).toBe(true);
       component.searchFormGroup.patchValue({ startDate: dayjs('2026-09-01'), endDate: null });
       const emit = vi.spyOn(component.searchChange, 'emit');
@@ -482,6 +507,7 @@ describe('EventSearchComponent', () => {
   it('should update selected range and trigger search when a date toggle is selected', async () => {
     const { component, hapticsService } = createComponent();
     const searchSpy = vi.spyOn(component, 'search').mockResolvedValue(undefined);
+
     const event = {
       source: { value: DateRanges.lastWeek },
     } as any;
@@ -595,6 +621,7 @@ describe('EventSearchComponent', () => {
     await component.onToolbarSportsChange(['Running']);
     await component.onMergedEventsChange(false);
     expect(emit).toHaveBeenCalledTimes(2);
+
     for (const [request] of emit.mock.calls) {
       expect(request.dateRange).toBe(DateRanges.thisWeek);
       expect(request.startDate?.getTime()).toBe(committed.startDate?.getTime());
@@ -662,9 +689,11 @@ describe('EventSearchComponent', () => {
   it('should keep the helper end date for preset ranges', async () => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date('2026-03-29T12:00:00.000Z'));
+
     try {
       const { component } = createComponent();
       const emitSpy = vi.spyOn(component.searchChange, 'emit');
+
       const event = {
         source: { value: DateRanges.lastSevenDays },
       } as any;
@@ -684,6 +713,7 @@ describe('EventSearchComponent', () => {
     const { component, hapticsService } = createComponent();
     component.includeMergedEvents = false;
     const searchSpy = vi.spyOn(component, 'search').mockResolvedValue(undefined);
+
     const event = {
       value: ['merged'],
     } as any;
@@ -701,6 +731,7 @@ describe('EventSearchComponent', () => {
       searchComponent.compact = true;
       searchComponent.toolbarRangeLayout = true;
     });
+
     const emitSpy = vi.spyOn(component.searchChange, 'emit');
     const initialRange = component.selectedDateRange;
 
@@ -747,6 +778,7 @@ describe('EventSearchComponent', () => {
     const { component, hapticsService } = createComponent();
     component.mergedEventsToggleDisabled = true;
     const searchSpy = vi.spyOn(component, 'search').mockResolvedValue(undefined);
+
     const event = {
       value: [],
     } as any;
@@ -763,6 +795,7 @@ describe('EventSearchComponent', () => {
         afterClosed: () => of(true),
       }),
     };
+
     const { component, hapticsService } = createComponent(dialog);
     const searchSpy = vi.spyOn(component, 'search').mockResolvedValue(undefined);
 
@@ -788,6 +821,7 @@ describe('EventSearchComponent', () => {
         afterClosed: () => of(false),
       }),
     };
+
     const { component, hapticsService } = createComponent(dialog);
     const searchSpy = vi.spyOn(component, 'search').mockResolvedValue(undefined);
     const previousRange = component.selectedDateRange;
@@ -812,6 +846,7 @@ describe('EventSearchComponent', () => {
         afterClosed: () => of(false),
       }),
     };
+
     const { component, hapticsService } = createComponent(dialog);
     component.selectedDateRange = DateRanges.custom;
     component.selectedStartDate = new Date('2025-02-01T00:00:00.000Z');

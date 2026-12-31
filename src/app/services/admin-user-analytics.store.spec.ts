@@ -18,12 +18,14 @@ const history = { days: 365, snapshots: [] } as unknown as AdminDashboardHistory
 
 describe('AdminUserAnalyticsStore', () => {
     let store: AdminUserAnalyticsStore;
+
     let adminService: {
         getTotalUserCount: ReturnType<typeof vi.fn>;
         getUserGrowthTrend: ReturnType<typeof vi.fn>;
         getSubscriptionHistoryTrend: ReturnType<typeof vi.fn>;
         getAdminDashboardHistory: ReturnType<typeof vi.fn>;
     };
+
     let logger: { error: ReturnType<typeof vi.fn> };
 
     beforeEach(() => {

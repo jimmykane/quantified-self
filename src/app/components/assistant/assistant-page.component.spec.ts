@@ -102,6 +102,7 @@ const contentProposal: AssistantContentProposalPreview = {
 describe('AssistantPageComponent', () => {
   let fixture: ComponentFixture<AssistantPageComponent>;
   let component: AssistantPageComponent;
+
   const assistantService = {
     getConversationState: vi.fn(),
     sendMessage: vi.fn(),
@@ -112,22 +113,27 @@ describe('AssistantPageComponent', () => {
     getErrorMessage: vi.fn(() => 'Friendly error'),
     getConversationUpdateErrorMessage: vi.fn(() => 'Friendly conversation error'),
   };
+
   const quotaService = {
     loadQuotaStatus: vi.fn(),
   };
+
   const hapticsService = {
     selection: vi.fn(),
     success: vi.fn(),
     warning: vi.fn(),
     error: vi.fn(),
   };
+
   const auth = {
     currentUser: { uid: 'assistant-user' },
   };
+
   const chart = {
     isDisposed: vi.fn(() => false),
     dispatchAction: vi.fn(),
   };
+
   const eChartsLoader = {
     init: vi.fn().mockResolvedValue(chart),
     setOption: vi.fn(),
@@ -317,13 +323,17 @@ describe('AssistantPageComponent', () => {
     const textarea = fixture.nativeElement.querySelector('textarea') as HTMLTextAreaElement;
     expect(textarea.placeholder).toBe('How can I help today?');
     expect(textarea.getAttribute('aria-label')).toBe('Ask about your data or create a training plan');
+
     const autosize = fixture.debugElement.query(By.directive(CdkTextareaAutosize))
       .injector.get(CdkTextareaAutosize);
+
     expect(autosize.minRows).toBe(1);
     expect(autosize.maxRows).toBe(5);
+
     const headerActions = Array.from(
       fixture.nativeElement.querySelectorAll('.assistant-header-actions :is(a, button)'),
     ) as HTMLElement[];
+
     expect(headerActions).toHaveLength(2);
     expect(headerActions.map(action => action.textContent?.trim())).toEqual([
       'help_outline',
@@ -335,10 +345,12 @@ describe('AssistantPageComponent', () => {
     const button = fixture.nativeElement.querySelector('.assistant-empty-state button') as HTMLButtonElement;
     expect(button.textContent).toContain('Create a plan');
     expect(hapticsService.selection).not.toHaveBeenCalled();
+
     if (process.env.QS_ASSISTANT_WELCOME_QA_HTML) {
       writeFileSync(process.env.QS_ASSISTANT_WELCOME_QA_HTML, '<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1">'
         + document.head.innerHTML + '</head><body>' + fixture.nativeElement.outerHTML + '</body></html>');
     }
+
     button.click(); fixture.detectChanges();
     expect(component.promptControl.value).toBe(ASSISTANT_CREATE_PLAN_PROMPT);
     expect(component.promptControl.dirty).toBe(true);
@@ -445,6 +457,7 @@ describe('AssistantPageComponent', () => {
   it('shows full phase before/after metadata and range changes without applying during hydration', async () => {
     const phases = { version: 1 as const, items: [{ id: 'base', name: 'Base', startLocalDate: '2026-10-01', endLocalDate: '2026-10-10',
       description: 'Existing description', color: 'blue' as const }] };
+
     component.conversation.set(chatResponse.conversation);
     component.pendingTrainingProposal.set({ ...trainingProposal, permissionMode: 'schedule', providerPreviews: [],
       changes: [{ index: 0, kind: 'set-plan-phases', summary: 'Replace phases' }], phaseReview: { planName: 'Autumn',
@@ -494,9 +507,11 @@ describe('AssistantPageComponent', () => {
 
   it('dismisses replacement without Apply and never claims success for a missing provider outcome', async () => {
     component.conversation.set(chatResponse.conversation);
+
     const proposal = { ...trainingProposal, permissionMode: 'delivery' as const,
       changes: [{ index: 0, kind: 'garmin-workout-replacement', summary: 'Review a replacement.' }],
       providerPreviews: [{ ...trainingProposal.providerPreviews[0], index: 0, action: 'replace' as const }] };
+
     component.pendingTrainingProposal.set(proposal);
     await component.dismissPendingTrainingProposal();
     expect(assistantService.applyTrainingProposal).toHaveBeenLastCalledWith(expect.objectContaining({ confirm: false }));
@@ -564,8 +579,10 @@ describe('AssistantPageComponent', () => {
 
   it('dismisses a deletion without applying it and does not confirm an empty deletion result', async () => {
     component.conversation.set(chatResponse.conversation);
+
     const proposal = { ...trainingProposal,
       changes: [{ index: 0, kind: 'delete-workout', summary: 'Delete the run.' }], providerPreviews: [] };
+
     component.pendingTrainingProposal.set(proposal);
     await component.dismissPendingTrainingProposal();
     expect(assistantService.applyTrainingProposal).toHaveBeenLastCalledWith(expect.objectContaining({ confirm: false }));
@@ -632,10 +649,12 @@ describe('AssistantPageComponent', () => {
 
   it('reviews threshold values with their units before app Apply', async () => {
     const empty = { functionalThresholdPower: null, lactateThresholdHR: null, swimThresholdSpeed: null };
+
     const proposal: AssistantContentProposalPreview = { proposalRef: 'threshold-review', kind: 'apply_training_threshold_change',
       expiresAtMs: Date.now() + 60000, requiresConfirmation: true, summary: 'Review Swimming thresholds',
       arguments: { proposalRef: 'PRIVATE-SEALED-REFERENCE' }, thresholdReview: { family: 'swimming', familyLabel: 'Swimming',
         before: empty, after: { ...empty, swimThresholdSpeed: { value: 91.44 / 113, unit: 'm/s', displayValue: '01:53', displayUnit: '/100yd' } } } };
+
     component.conversation.set(chatResponse.conversation); component.pendingContentProposal.set(proposal);
     fixture.detectChanges();
     const text = fixture.nativeElement.querySelector('.content-proposal').textContent;
@@ -649,6 +668,7 @@ describe('AssistantPageComponent', () => {
   it('reviews the explicit HR formula and calibration before app Apply without exposing private inputs', () => {
     const empty = { functionalThresholdPower: null, lactateThresholdHR: null, swimThresholdSpeed: null,
       restingHeartRate: null, maxHeartRate: null, hrAlgorithm: null };
+
     component.pendingContentProposal.set({ proposalRef: 'hr-review', kind: 'apply_training_threshold_change',
       expiresAtMs: Date.now() + 60000, requiresConfirmation: true, summary: 'Review Cycling HR calibration',
       arguments: { proposalRef: 'PRIVATE-REF' }, thresholdReview: { family: 'cycling', familyLabel: 'Cycling', before: empty,
@@ -693,6 +713,7 @@ describe('AssistantPageComponent', () => {
         color: 'orange',
       },
     };
+
     component.conversation.set(chatResponse.conversation);
     component.pendingContentProposal.set(noteProposal);
     fixture.detectChanges();
@@ -765,6 +786,7 @@ describe('AssistantPageComponent', () => {
         } : message
       )),
     };
+
     component.conversation.set(conversation);
     fixture.detectChanges();
     await fixture.whenStable();
@@ -788,12 +810,15 @@ describe('AssistantPageComponent', () => {
 
   it('keeps visual expansion to one overlay at a time', () => {
     const closed = new Subject<void>();
+
     const componentDialog = (component as unknown as {
       dialog: MatDialog;
     }).dialog;
+
     const openSpy = vi.spyOn(componentDialog, 'open').mockReturnValue({
       afterClosed: () => closed.asObservable(),
     } as never);
+
     const visual = {
       kind: 'map' as const,
       title: 'Activity location',
@@ -831,9 +856,11 @@ describe('AssistantPageComponent', () => {
     let sendButton = fixture.nativeElement.querySelector(
       '.composer-submit',
     ) as HTMLButtonElement;
+
     const content = sendButton.querySelector(
       '.composer-submit-content',
     ) as HTMLElement;
+
     const styles = readFileSync(resolve(
       process.cwd(),
       'src/app/components/assistant/assistant-page.component.scss',
@@ -950,10 +977,12 @@ describe('AssistantPageComponent', () => {
     fixture.detectChanges();
     expect(fixture.nativeElement.querySelector('button[aria-label="Stop response"]')).toBeTruthy();
     assistantService.cancelMessage.mockResolvedValueOnce({ status: 'completed' });
+
     const saved = { ...conversation, messages: [
       { ...conversation.messages[0], id: requestId },
       conversation.messages[1],
     ] };
+
     assistantService.getConversationState.mockResolvedValueOnce({
       conversation: saved, pendingRequestId: null, locationAccess: 'coordinate_free',
     });
@@ -966,16 +995,19 @@ describe('AssistantPageComponent', () => {
 
   it('recovers a saved reply after losing the Stop response', async () => {
     vi.useFakeTimers();
+
     try {
       assistantService.sendMessage.mockImplementationOnce(() => new Promise(() => {}));
       assistantService.cancelMessage.mockRejectedValueOnce(new Error('Offline'));
       component.promptControl.setValue('Compare my recent rides');
       void component.sendMessage();
       const requestId = assistantService.sendMessage.mock.calls[0][0].requestId;
+
       const conversation = { ...chatResponse.conversation, messages: [
         { ...chatResponse.conversation.messages[0], id: requestId },
         chatResponse.conversation.messages[1],
       ] };
+
       assistantService.getConversationState.mockResolvedValueOnce({ conversation, pendingRequestId: null });
       await component.stopResponse();
       await vi.advanceTimersByTimeAsync(2_000);
@@ -993,6 +1025,7 @@ describe('AssistantPageComponent', () => {
 
   it('restores the draft after an unconfirmed early Stop if the turn never registers', async () => {
     vi.useFakeTimers();
+
     try {
       assistantService.sendMessage.mockImplementationOnce(() => new Promise(() => {}));
       assistantService.cancelMessage.mockRejectedValueOnce(new Error('Offline'));
@@ -1017,6 +1050,7 @@ describe('AssistantPageComponent', () => {
 
   it('rechecks the last reserved allowance across a new chat after stopping a recovered turn', async () => {
     vi.useFakeTimers();
+
     try {
       assistantService.getConversationState.mockResolvedValueOnce({
         conversation: chatResponse.conversation,
@@ -1114,12 +1148,15 @@ describe('AssistantPageComponent', () => {
 
   it('follows an in-flight server turn after refresh until its answer is saved', async () => {
     vi.useFakeTimers();
+
     try {
       const pendingRequestId = 'assistant-request-refresh-0001';
+
       const pendingConversation = {
         ...chatResponse.conversation,
         messages: [],
       };
+
       const completedConversation = {
         ...pendingConversation,
         messages: [
@@ -1138,6 +1175,7 @@ describe('AssistantPageComponent', () => {
           },
         ],
       };
+
       sessionStorage.setItem(
         'quantified-self.assistant.pending-request-id',
         JSON.stringify({
@@ -1253,12 +1291,15 @@ describe('AssistantPageComponent', () => {
 
   it('polls the original turn without a conflict when a resumed request loses registration', async () => {
     vi.useFakeTimers();
+
     try {
       const pendingRequestId = 'assistant-request-original-won-registration';
+
       const pendingConversation = {
         ...chatResponse.conversation,
         messages: [],
       };
+
       const completedConversation = {
         ...chatResponse.conversation,
         messages: [
@@ -1271,6 +1312,7 @@ describe('AssistantPageComponent', () => {
           chatResponse.conversation.messages[1],
         ],
       };
+
       assistantService.sendMessage.mockReset().mockResolvedValueOnce({
         ...chatResponse,
         conversation: pendingConversation,
@@ -1322,10 +1364,12 @@ describe('AssistantPageComponent', () => {
 
   it('resumes a first request after it created an empty conversation generation', async () => {
     const pendingRequestId = 'assistant-request-created-empty-conversation';
+
     const createdConversation = {
       ...chatResponse.conversation,
       messages: [],
     };
+
     assistantService.getConversationState.mockReset().mockResolvedValueOnce({
       conversation: createdConversation,
       pendingRequestId: null,
@@ -1466,10 +1510,12 @@ describe('AssistantPageComponent', () => {
 
   it('discards initialization results when the signed-in account changes mid-load', async () => {
     const pendingRequestId = 'assistant-request-during-account-switch';
+
     let resolveConversationState: ((value: {
       conversation: typeof chatResponse.conversation;
       pendingRequestId: null;
     }) => void) | undefined;
+
     assistantService.getConversationState.mockReset().mockReturnValueOnce(new Promise(
       resolve => {
         resolveConversationState = resolve;
@@ -1514,6 +1560,7 @@ describe('AssistantPageComponent', () => {
     component.promptControl.setValue('How am I today?');
 
     const sendPromise = component.sendMessage();
+
     const storedRequest = JSON.parse(sessionStorage.getItem(
       'quantified-self.assistant.pending-request-id',
     ) || '{}') as Record<string, unknown>;
@@ -1584,12 +1631,15 @@ describe('AssistantPageComponent', () => {
 
   it('survives a refresh that reaches the server before the pending turn is registered', async () => {
     vi.useFakeTimers();
+
     try {
       const pendingRequestId = 'assistant-request-registration-race';
+
       const pendingConversation = {
         ...chatResponse.conversation,
         messages: [],
       };
+
       const completedConversation = {
         ...pendingConversation,
         messages: [
@@ -1608,6 +1658,7 @@ describe('AssistantPageComponent', () => {
           },
         ],
       };
+
       sessionStorage.setItem(
         'quantified-self.assistant.pending-request-id',
         pendingRequestId,
@@ -1645,12 +1696,15 @@ describe('AssistantPageComponent', () => {
 
   it('retries a failed initial state read for a remembered in-flight request', async () => {
     vi.useFakeTimers();
+
     try {
       const pendingRequestId = 'assistant-request-initial-read-retry';
+
       const pendingConversation = {
         ...chatResponse.conversation,
         messages: [],
       };
+
       const completedConversation = {
         ...pendingConversation,
         messages: [
@@ -1669,6 +1723,7 @@ describe('AssistantPageComponent', () => {
           },
         ],
       };
+
       sessionStorage.setItem(
         'quantified-self.assistant.pending-request-id',
         pendingRequestId,
@@ -1701,12 +1756,15 @@ describe('AssistantPageComponent', () => {
 
   it('backs off pending-turn polling while keeping it bounded', async () => {
     vi.useFakeTimers();
+
     try {
       const pendingRequestId = 'assistant-request-progressive-polling';
+
       const pendingConversation = {
         ...chatResponse.conversation,
         messages: [],
       };
+
       assistantService.getConversationState.mockReset().mockResolvedValue({
         conversation: pendingConversation,
         pendingRequestId,
@@ -1726,12 +1784,15 @@ describe('AssistantPageComponent', () => {
 
   it('restores the exact question when the server ends a turn without an answer', async () => {
     vi.useFakeTimers();
+
     try {
       const pendingRequestId = 'assistant-request-generation-failed';
+
       const pendingConversation = {
         ...chatResponse.conversation,
         messages: [],
       };
+
       sessionStorage.setItem(
         'quantified-self.assistant.pending-request-id',
         JSON.stringify({
@@ -1774,6 +1835,7 @@ describe('AssistantPageComponent', () => {
 
   it('stops pending-turn polling when the state read fails permanently', async () => {
     vi.useFakeTimers();
+
     try {
       const pendingRequestId = 'assistant-request-permanent-read-failure';
       assistantService.getConversationState.mockReset()
@@ -1851,12 +1913,15 @@ describe('AssistantPageComponent', () => {
     const routeExample = ASSISTANT_PROMPT_EXAMPLES.find(example => (
       example.id === 'saved-cycling-routes'
     ));
+
     if (!routeExample) {
       throw new Error('Expected the saved-route prompt example.');
     }
+
     const componentBottomSheet = (component as unknown as {
       bottomSheet: MatBottomSheet;
     }).bottomSheet;
+
     const openSpy = vi.spyOn(componentBottomSheet, 'open').mockReturnValue({
       afterDismissed: () => of({ kind: 'prompt', prompt: routeExample.prompt }),
     } as never);
@@ -1883,9 +1948,11 @@ describe('AssistantPageComponent', () => {
   it('keeps threshold access independent, defaults it off and removes it on New chat', async () => {
     await component.ngOnInit(); expect(component.trainingThresholdsEnabled()).toBe(false);
     const sheet = (component as unknown as { bottomSheet: MatBottomSheet }).bottomSheet;
+
     const open = vi.spyOn(sheet, 'open').mockReturnValue({
       afterDismissed: () => of({ kind: 'training_thresholds', enabled: true }),
     } as never);
+
     component.openExploreSheet(); await fixture.whenStable();
     expect(component.trainingThresholdsEnabled()).toBe(true);
     expect(component.trainingPlanChangesEnabled()).toBe(false);
@@ -1928,9 +1995,11 @@ describe('AssistantPageComponent', () => {
 
   it('starts a fresh chat when precise activity locations are enabled', async () => {
     component.promptControl.setValue('Where was my biggest MTB jump?');
+
     const componentBottomSheet = (component as unknown as {
       bottomSheet: MatBottomSheet;
     }).bottomSheet;
+
     const openSpy = vi.spyOn(componentBottomSheet, 'open').mockReturnValue({
       afterDismissed: () => of({
         kind: 'location_access',
@@ -1956,10 +2025,12 @@ describe('AssistantPageComponent', () => {
   it('cancels native form navigation before sending', async () => {
     component.promptControl.setValue('How am I today?');
     fixture.detectChanges();
+
     const submitEvent = new SubmitEvent('submit', {
       bubbles: true,
       cancelable: true,
     });
+
     const form = fixture.nativeElement.querySelector('form') as HTMLFormElement;
 
     const dispatchResult = form.dispatchEvent(submitEvent);
@@ -1975,6 +2046,7 @@ describe('AssistantPageComponent', () => {
       component as unknown as { scrollToConversationEnd: () => void },
       'scrollToConversationEnd',
     );
+
     assistantService.getConversationState.mockResolvedValueOnce({
       conversation: null,
       pendingRequestId: null,
@@ -1998,10 +2070,12 @@ describe('AssistantPageComponent', () => {
       component as unknown as { scrollToConversationEnd: () => void },
       'scrollToConversationEnd',
     );
+
     const scrollStartSpy = vi.spyOn(
       component as unknown as { scrollToPageStart: () => void },
       'scrollToPageStart',
     );
+
     assistantService.sendMessage.mockRejectedValueOnce(new Error('model unavailable'));
     component.promptControl.setValue('How am I today?');
 
@@ -2029,6 +2103,7 @@ describe('AssistantPageComponent', () => {
       process.cwd(),
       'src/app/components/assistant/assistant-page.component.scss',
     ), 'utf8');
+
     expect(styles).toMatch(
       /\.assistant-composer-dock\s*{[^}]*position:\s*relative;/s,
     );
@@ -2121,9 +2196,11 @@ describe('AssistantPageComponent', () => {
     component.locationAccess.set('precise_activity');
     component.promptControl.setValue('Compare sleep and my notes.');
     const sheet = (component as unknown as { bottomSheet: MatBottomSheet }).bottomSheet;
+
     const open = vi.spyOn(sheet, 'open').mockReturnValue({
       afterDismissed: () => of({ kind: 'timeline_notes', enabled: true }),
     } as never);
+
     component.openExploreSheet();
     await vi.waitFor(() => expect(component.timelineNotesEnabled()).toBe(true));
     expect(assistantService.resetConversation).toHaveBeenLastCalledWith(
@@ -2169,9 +2246,11 @@ describe('AssistantPageComponent', () => {
       locationAccess: 'coordinate_free', timelineNotesEnabled: false, pendingRequestId: null,
     });
     const sheet = (component as unknown as { bottomSheet: MatBottomSheet }).bottomSheet;
+
     const open = vi.spyOn(sheet, 'open').mockReturnValue({
       afterDismissed: () => of({ kind: 'location_access', locationAccess: 'precise_activity' }),
     } as never);
+
     component.openExploreSheet();
     await vi.waitFor(() => expect(component.resetting()).toBe(false));
     expect(assistantService.resetConversation).toHaveBeenCalledExactlyOnceWith(
@@ -2271,6 +2350,7 @@ describe('AssistantPageComponent', () => {
     const remembered = { storageVersion: 2, uid: 'assistant-user', requestId: 'notes-retry-00001',
       message: 'Read my private notes', timeZone: 'UTC', locationAccess: 'coordinate_free',
       timelineNotesEnabled: true, submittedAtMs: Date.now(), conversationId: chatResponse.conversation.conversationId };
+
     sessionStorage.setItem('quantified-self.assistant.pending-request-id', JSON.stringify(remembered));
     assistantService.getConversationState.mockRejectedValueOnce(new Error('offline'));
     await component.ngOnInit();
@@ -2972,10 +3052,12 @@ describe('AssistantPageComponent', () => {
         evidence: [],
       },
     ])).flat();
+
     const previousConversation = {
       ...chatResponse.conversation,
       messages: previousMessages,
     };
+
     let refreshedConversation = previousConversation;
     component.conversation.set(previousConversation);
     component.promptControl.setValue('One more question');
@@ -3092,12 +3174,14 @@ describe('AssistantPageComponent', () => {
       ...chatResponse.conversation,
       messages: [],
     };
+
     const exhaustedQuota = {
       ...chatResponse.quota,
       successfulRequestCount: chatResponse.quota.limit,
       remainingCount: 0,
       blockedReason: 'limit_reached' as const,
     };
+
     assistantService.sendMessage
       .mockRejectedValueOnce(new Error('network unavailable'))
       .mockResolvedValueOnce({
@@ -3144,6 +3228,7 @@ describe('AssistantPageComponent', () => {
       conversationId: 'conversation-2',
       messages: [],
     };
+
     assistantService.sendMessage.mockRejectedValueOnce(new AssistantError(
       'CONVERSATION_CHANGED',
       'Conversation changed.',
@@ -3169,6 +3254,7 @@ describe('AssistantPageComponent', () => {
       conversationId: 'conversation-2',
       messages: [],
     };
+
     assistantService.sendMessage.mockRejectedValueOnce(new Error('network unavailable'));
     assistantService.getConversationState.mockResolvedValueOnce({
       conversation: replacementConversation,

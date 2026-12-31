@@ -6,6 +6,7 @@ import { emitReparseMonitoring, monitorReparseAttempt, monitorReparseEnqueue } f
 const now = 100_000_000;
 const ts = (n: number) => ({ toMillis: () => n });
 const profile: ReparseProbeProfile = { collection: 'sportsLibReparseJobs', target: '10.0.0', terminal: m => m === 'terminal', hasSource: () => true };
+
 const job = (patch = {}) => ({ status: 'pending', updatedAt: ts(now - 4_000_000), enqueuedAt: ts(now - 4_000_000),
   attemptCount: 0, targetSportsLibVersion: profile.target, ...patch });
 
@@ -58,13 +59,16 @@ describe('reparse observability boundary', () => {
   });
   it.each([290_865, 293_441, 628_888])('does not starve hourly observation when discovery later takes %i ms', async durationMs => {
     vi.useFakeTimers();
+
     try {
       const order: string[] = [];
       const observe = vi.fn(async () => { order.push('observation'); });
+
       const operation = vi.fn(async () => {
         order.push('discovery');
         await new Promise(resolve => setTimeout(resolve, durationMs));
       });
+
       const run = beforeReparseScan(operation, observe, ['normal', 'heavy'], '2026-10-19T13:00:01Z');
       await vi.runAllTimersAsync();
       await run;
@@ -76,15 +80,20 @@ describe('reparse observability boundary', () => {
   });
   it('starts discovery after the existing probe deadline and rejects late healthy samples', async () => {
     vi.useFakeTimers();
+
     try {
       let resolve!: (snapshot: { docs: never[]; size: number }) => void;
+
       const chain = { where: vi.fn(), orderBy: vi.fn(), select: vi.fn(), limitToLast: vi.fn(),
         get: vi.fn(() => new Promise<{ docs: never[]; size: number }>(r => { resolve = r; })) };
+
       for (const key of ['where', 'orderBy', 'select', 'limitToLast'] as const) chain[key].mockReturnValue(chain);
       const db = { collection: vi.fn(() => chain), runTransaction: vi.fn() };
       const operation = vi.fn().mockResolvedValue(undefined);
+
       const run = beforeReparseScan(operation, () => observeReparseQueue(db as never, profile),
         ['normal', 'heavy'], '2026-10-19T13:00:01Z');
+
       expect(operation).not.toHaveBeenCalled();
       await vi.advanceTimersByTimeAsync(REPARSE_PROBE_TIMEOUT_MS - 1);
       expect(operation).not.toHaveBeenCalled();
@@ -101,9 +110,11 @@ describe('reparse observability boundary', () => {
   });
   it.each(Array.from({ length: 10 }, (_, minute) => minute))('observes once per scheduled hour at minute phase %i without changing discovery', async phase => {
     const operation = vi.fn().mockResolvedValue(undefined); const observe = vi.fn().mockResolvedValue(undefined);
+
     for (let minute = phase; minute < 60; minute += 10) {
       await beforeReparseScan(operation, observe, ['normal', 'heavy'], `2026-10-19T09:${String(minute).padStart(2, '0')}:01.761483Z`);
     }
+
     expect(operation).toHaveBeenCalledTimes(6);
     expect(observe).toHaveBeenCalledOnce();
     expect(logger.info).not.toHaveBeenCalled();
@@ -111,6 +122,7 @@ describe('reparse observability boundary', () => {
   it('uses scheduled time for late delivery and needs no process-local hourly state', async () => {
     const observe = vi.fn().mockResolvedValue(undefined);
     vi.useFakeTimers();
+
     try {
       vi.setSystemTime(new Date('2026-10-19T10:20:00Z'));
       await beforeReparseScan(async () => undefined, observe, ['route'], '2026-10-19T09:00:00Z');
@@ -133,6 +145,7 @@ describe('reparse observability boundary', () => {
   });
   it.each(['sportsLibReparseJobs', 'sportsLibRouteReparseJobs'] as const)('uses one query and no validation/progress reads for empty %s', async collection => {
     const chain = { where: vi.fn(), orderBy: vi.fn(), select: vi.fn(), limitToLast: vi.fn(), get: vi.fn().mockResolvedValue({ docs: [], size: 0 }) };
+
     for (const key of ['where', 'orderBy', 'select', 'limitToLast'] as const) chain[key].mockReturnValue(chain);
     const db = { collection: vi.fn(() => chain), runTransaction: vi.fn(), doc: vi.fn() };
     await observeReparseQueue(db as never, { ...profile, collection }, now);
@@ -141,15 +154,18 @@ describe('reparse observability boundary', () => {
     expect(db.runTransaction).not.toHaveBeenCalled(); expect(db.doc).not.toHaveBeenCalled();
     const logs = vi.mocked(logger.info).mock.calls;
     expect(logs).toHaveLength(collection === 'sportsLibReparseJobs' ? 2 : 1);
+
     for (const [, fields] of logs) expect(fields).toMatchObject({ event: 'queue_sample', pendingSample: 0, unknownSample: 0, truncated: false, stalled: false });
   });
   it('excludes rollout, terminal, manual-heavy and future work', () => {
     expect(reparseCandidate(job(), profile, now)).toBe('eligible');
+
     for (const patch of [{ targetSportsLibVersion: '9.0.0' }, { targetSportsLibVersion: '11.0.0' }, { terminalFailure: true },
       { failureReason: 'TOO_HEAVY_FOR_AUTO_REPARSE' }, { lastError: 'terminal' }, { status: 'superseded' },
       { enqueuedAt: ts(now + 1) }, { updatedAt: ts(now) }]) {
       expect(reparseCandidate(job(patch), profile, now)).toBe('excluded');
     }
+
     expect(reparseCandidate(job({ updatedAt: {} }), profile, now)).toBe('unknown');
     expect(reparseCandidate(job({ attemptCount: NaN }), profile, now)).toBe('unknown');
     expect(reparseCandidate(job({ targetSportsLibVersion: undefined }), profile, now)).toBe('unknown');
@@ -170,12 +186,14 @@ describe('reparse observability boundary', () => {
   });
   it('reports query errors as unknown, not zero, and prevents late timeout reads emitting healthy samples', async () => {
     const chain = { where: vi.fn(), orderBy: vi.fn(), select: vi.fn(), limitToLast: vi.fn(), get: vi.fn() };
+
     for (const key of ['where', 'orderBy', 'select', 'limitToLast'] as const) chain[key].mockReturnValue(chain);
     const db = { collection: vi.fn(() => chain) } as never;
     chain.get.mockRejectedValueOnce(new Error('PRIVATE_INDEX_FAILURE'));
     await observeReparseQueue(db, profile, now);
     expect(vi.mocked(logger.info).mock.calls.map(call => call[1]?.event)).toEqual(['queue_sample_unavailable', 'queue_sample_unavailable']);
     vi.clearAllMocks(); vi.useFakeTimers();
+
     try {
       let resolve!: (value: unknown) => void;
       chain.get.mockReturnValueOnce(new Promise(r => { resolve = r; }));

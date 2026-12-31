@@ -26,20 +26,27 @@ describe('Assistant evidence', () => {
   it('pairs threshold display units without retaining opaque references or policy state', () => {
     const thresholds = { functionalThresholdPower: null, lactateThresholdHR: null,
       swimThresholdSpeed: { value: 91.44 / 113, unit: 'm/s', displayValue: '01:53', displayUnit: '/100yd' } };
+
     const policy = { family: 'swimming', familyLabel: 'Swimming', revision: 3, effectiveAt: '2026-11-04T00:00:00Z',
       policyRef: 'PRIVATE-REF', thresholds };
+
     const read = buildAssistantEvidence({ name: 'get_training_thresholds', title: 'Training thresholds' },
       { asOf: '2026-11-04T00:00:00Z', policies: [policy] });
+
     expect(read.facts).toEqual([{ label: 'Swimming: CSS', value: '01:53 /100yd' }]);
     expect(JSON.stringify(read)).not.toMatch(/PRIVATE|revision|effectiveAt|m\/s/);
+
     const preview = buildAssistantEvidence({ name: 'preview_training_threshold_change', title: 'Prepare thresholds' },
       { proposalRef: 'PRIVATE-PROPOSAL', expiresAtMs: 123, requiresConfirmation: true, appliesTo: 'future-workouts',
         review: { family: 'swimming', familyLabel: 'Swimming', before: thresholds, after: thresholds } });
+
     expect(preview.summary).toContain('nothing has changed yet');
     expect(preview.facts).toEqual(read.facts);
     expect(JSON.stringify(preview)).not.toContain('PRIVATE');
+
     const invalid = buildAssistantEvidence({ name: 'get_training_thresholds', title: 'Training thresholds' },
       { asOf: '2026-11-04T00:00:00Z', policies: [{ ...policy, healthWeight: 'PRIVATE-HEALTH' }] });
+
     expect(invalid.facts).toEqual([]);
   });
   it('shows manual HR calibration and the actual requested formula without private policy data', () => {
@@ -48,6 +55,7 @@ describe('Assistant evidence', () => {
         effectiveAt: null, policyRef: 'PRIVATE', thresholds: { functionalThresholdPower: null, lactateThresholdHR: null,
           swimThresholdSpeed: null, restingHeartRate: { value: 55, unit: 'bpm', displayValue: '55', displayUnit: 'bpm' },
           maxHeartRate: { value: 190, unit: 'bpm', displayValue: '190', displayUnit: 'bpm' }, hrAlgorithm: 'BANISTER' } }] });
+
     expect(read.facts).toEqual([{ label: 'Cycling: Resting HR', value: '55 bpm' },
       { label: 'Cycling: Maximum HR', value: '190 bpm' }, { label: 'Cycling: HR formula', value: 'Banister' }]);
     expect(JSON.stringify(read)).not.toMatch(/PRIVATE|revision|source|Health/);
@@ -57,6 +65,7 @@ describe('Assistant evidence', () => {
       { asOf: '2026-11-11T00:00:00Z', policies: [{ family: 'running', familyLabel: 'Running', revision: 1,
         effectiveAt: null, policyRef: 'PRIVATE', thresholds: { functionalThresholdPower: null, lactateThresholdHR: null,
           swimThresholdSpeed: null, runningThresholdSpeed: { value: 1609.34 / 420, unit: 'm/s', displayValue: '07:00', displayUnit: 'min/mi' } } }] });
+
     expect(read.facts).toEqual([{ label: 'Running: Running threshold pace', value: '07:00 min/mi' }]);
     expect(JSON.stringify(read)).not.toMatch(/PRIVATE|revision|m\/s/);
   });
@@ -66,6 +75,7 @@ describe('Assistant evidence', () => {
       measurement: { measurementRef: 'private-ref', revision: 1, metricId: 'body_weight', canonicalValue: 80,
         canonicalUnit: 'kg', displayValue: '176.4', displayUnit: 'lb', observedAt: '2026-10-01T08:00:00Z',
         timezoneOffsetSeconds: 10800, diastolic: null, pulse: null, vo2Context: null, vo2Method: null } });
+
     expect(evidence.facts).toEqual([{ label: 'Body weight', value: '176.4 lb' }, { label: 'Observed', value: '2026-10-01T08:00:00Z' }]);
     expect(JSON.stringify(evidence)).not.toMatch(/private-ref|revision|80|kg/);
   });
@@ -75,6 +85,7 @@ describe('Assistant evidence', () => {
         effectiveEndDate: '2026-09-09', id: 'private-id', appUrl: 'https://quantified-self.io/user/private' }],
       nextCursor: 'private-cursor', scanComplete: false,
     });
+
     expect(evidence.facts).toEqual([{ label: 'Travel', value: 'travel: 2026-09-01 – ongoing (through 2026-09-09)' }]);
     expect(evidence.summary).toContain('More context may remain');
     expect(evidence.links).toEqual([]);
@@ -392,6 +403,7 @@ describe('Assistant evidence', () => {
         fitnessLoadCtlChange: 1,
       }],
     });
+
     expect(session.facts).toContainEqual({
       label: 'Session role',
       value: 'Helped push the day above maintenance',
@@ -410,6 +422,7 @@ describe('Assistant evidence', () => {
       contribution: null,
       outcomes: [],
     });
+
     expect(excluded.facts).toEqual([
       { label: 'Status', value: 'Excluded' },
       { label: 'Reason', value: 'Benchmark or merge' },
@@ -426,6 +439,7 @@ describe('Assistant evidence', () => {
       { workoutRef: 'private-workout-2', state: 'unlinked', provider: null, timing: null,
         scheduledDate: '2026-09-21', workoutChangedSinceCompletion: false, activityRef: null }],
     });
+
     expect(evidence.summary).toBe('1 of 2 planned workouts have an exact stored completion link.');
     expect(evidence.facts).toEqual([
       { label: '2026-09-20', value: 'Linked via garmin; on date' },
@@ -444,6 +458,7 @@ describe('Assistant evidence', () => {
         { provider: 'wahoo', level: 'unsupported', issues: [{ severity: 'unsupported',
           code: 'scheduling_duration_unavailable', field: '$.nodes', message: 'Time-based steps are required.' }] }],
     });
+
     expect(evidence.summary).toBe('1 exact, 0 degraded, 1 unsupported local provider mappings; not a live provider check.');
     expect(evidence.facts).toEqual([
       { label: 'garmin', value: 'exact' },
@@ -463,6 +478,7 @@ describe('Assistant evidence', () => {
         { provider: 'garmin', state: 'current', syncedWorkouts: 3, totalWorkouts: 3 },
       ],
     });
+
     expect(evidence.facts).toEqual([
       { label: 'suunto', value: 'current; 2 of 3 workouts sent; Suunto app/watch visibility unknown' },
       { label: 'garmin', value: 'current; 3 of 3 workouts confirmed; not watch receipt' },
@@ -522,6 +538,7 @@ describe('workout prescription analysis evidence', () => {
         { kind: 'step', id: 'private-step-id', purpose: 'warmup', ending: { kind: 'time', seconds: 600, allowEarlyLap: true }, targets: [] },
         { kind: 'step', id: 'private-rest-id', purpose: 'rest', ending: { kind: 'manual' }, targets: [] },
       ] }), displaySummary: '10m timed subtotal + 1 step with unknown duration (prescribed limits) · 1 step allows early Lap' };
+
     const evidence = buildAssistantEvidence({ name: 'get_workout_prescription_analysis', title: 'Prescription analysis' }, value);
     expect(evidence.summary).toBe(value.displaySummary);
     expect(evidence.facts).toContainEqual({ label: 'Duration coverage', value: 'partial' });
@@ -532,6 +549,7 @@ describe('workout prescription analysis evidence', () => {
   it('fails closed when analysis contains an undeclared field', () => {
     const evidence = buildAssistantEvidence({ name: 'get_workout_prescription_analysis', title: 'Analysis' },
       { displaySummary: 'private text', providerId: 'private' });
+
     expect(evidence.summary).toBe('Prescription analysis unavailable.');
     expect(evidence.facts).toEqual([]);
   });

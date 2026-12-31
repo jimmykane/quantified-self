@@ -4,6 +4,7 @@ import { buildCurrentTrainingStateContext } from './current-training-state.helpe
 describe('buildCurrentTrainingStateContext', () => {
   it('uses the current Form series for the shared fatigued state', () => {
     const nowMs = Date.UTC(2026, 6, 22, 12);
+
     const context = buildCurrentTrainingStateContext({
       nowMs,
       formPoints: [{

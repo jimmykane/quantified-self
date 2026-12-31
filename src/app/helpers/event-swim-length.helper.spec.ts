@@ -79,9 +79,11 @@ describe('event-swim-length.helper', () => {
       expect(length.poolLength?.getValue()).toBe(25);
       expect(source.distance).toBe(distance);
     }
+
     for (const distance of [null, undefined]) {
       expect(getSwimLengthDistance(normalizeSwimLength({ ...rawSwimLength, distance })!)).toBe(25);
     }
+
     expect(getSwimLengthDistance(normalizeSwimLength({ ...rawSwimLength, distance: 0 })!)).toBe(0);
     expect(getSwimLengthDistance(normalizeSwimLength({ ...rawSwimLength, distance: -1 })!)).toBeNull();
   });
@@ -116,6 +118,7 @@ describe('event-swim-length.helper', () => {
       { lapId: 103, type: LapTypes.Manual },
       { lapId: 105, type: LapTypes.Manual },
     ] as LapInterface[];
+
     const activity = {
       getLaps: () => laps,
       getSwimLengths: () => [
@@ -129,6 +132,7 @@ describe('event-swim-length.helper', () => {
         { ...rawSwimLength, lapIndex: 10, stroke: 'drill' },
       ],
     } as unknown as ActivityInterface;
+
     const labels = getSwimLapStrokeLabels(activity);
     expect(laps.map(lap => labels.get(lap))).toEqual(['Freestyle', 'Backstroke', 'Mixed', '']);
   });
@@ -136,17 +140,21 @@ describe('event-swim-length.helper', () => {
   it('corrects recorded FIT lengths at overlapping active/rest lap boundaries without changing source lengths', () => {
     // Native FIT lap timestamps can end a second after the next lap starts.
     const start = 1563714899000;
+
     const lap = (offset: number, active: boolean) => ({
       startDate: new Date(start + offset),
       getStat: (type: string) => type === DataActiveLap.type ? new DataActiveLap(active) : undefined,
     }) as unknown as LapInterface;
+
     const laps = [lap(0, true), lap(54000, false), lap(70000, true)];
+
     const sourceLengths = [
       { ...rawSwimLength, lapIndex: 1, startDate: start, endDate: start + 28000 },
       { ...rawSwimLength, lapIndex: 1, type: 'idle', startDate: start + 54000, endDate: start + 70233 },
       { ...rawSwimLength, lapIndex: 2, stroke: 'backstroke', startDate: start + 70000, endDate: start + 98875 },
       { ...rawSwimLength, lapIndex: 3, stroke: 'freestyle', startDate: start + 99000, endDate: start + 128000 },
     ];
+
     const activity = { getLaps: () => laps, getSwimLengths: () => sourceLengths } as unknown as ActivityInterface;
 
     expect(getActivitySwimLengths(activity).map(length => length.lapIndex)).toEqual([1, 2, 3, 3]);
@@ -159,11 +167,13 @@ describe('event-swim-length.helper', () => {
       startDate: new Date(rawSwimLength.startDate),
       getStat: (type: string) => type === DataActiveLap.type && active !== undefined ? new DataActiveLap(active) : undefined,
     }) as unknown as LapInterface;
+
     for (const laps of [[lap(undefined), lap(true)], [lap(true), lap(false)], [lap(false), lap(true), lap(true)]]) {
       const activity = {
         getLaps: () => laps,
         getSwimLengths: () => [{ ...rawSwimLength, lapIndex: 1 }],
       } as unknown as ActivityInterface;
+
       expect(getActivitySwimLengths(activity)[0].lapIndex).toBe(1);
     }
   });
@@ -173,10 +183,12 @@ describe('event-swim-length.helper', () => {
       startDate: new Date(rawSwimLength.startDate - 1000),
       getStat: (type: string) => type === DataActiveLap.type ? new DataActiveLap(false) : undefined,
     } as unknown as LapInterface;
+
     const activity = {
       getLaps: () => [restLap],
       getSwimLengths: () => [{ ...rawSwimLength, lapIndex: 1 }],
     } as unknown as ActivityInterface;
+
     expect(getActivitySwimLengths(activity)[0].lapIndex).toBe(1);
     expect(getSwimLapStrokeLabels(activity).get(restLap)).toBe('');
   });

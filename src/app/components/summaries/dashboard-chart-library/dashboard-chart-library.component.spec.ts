@@ -47,11 +47,13 @@ describe('responsive chart picker interactions', () => {
   const events = { getEventSummariesBy: vi.fn() };
   const derived = { watch: vi.fn(), ensureForDashboard: vi.fn() };
   const haptics = { selection: vi.fn(), success: vi.fn(), error: vi.fn() };
+
   const settle = async () => {
     // Material portals attach outside the fixture; flush their async click handlers before checking both views.
     await new Promise<void>(resolve => setTimeout(resolve, 0));
     fixture.detectChanges(); await fixture.whenStable();
   };
+
   const button = (label: string): HTMLButtonElement => Array.from(document.body.querySelectorAll('button') as NodeListOf<HTMLButtonElement>).find(element => element.textContent?.includes(label))!;
   beforeEach(async () => {
     vi.restoreAllMocks(); vi.clearAllMocks(); mobile = false; discard = false; save.mockResolvedValue(undefined);
@@ -113,6 +115,7 @@ describe('responsive chart picker interactions', () => {
     let finish!: (saved: boolean) => void;
     vi.mocked(editor.open).mockImplementation(() => {
       expect(document.querySelector('.chart-library')).toBeNull();
+
       return new Promise(resolve => { finish = resolve; });
     });
     const handoff = component.customizeToday();
@@ -226,12 +229,14 @@ describe('responsive chart picker interactions', () => {
     fixture.componentRef.setInput('lane', 'section:health'); await settle();
     await component.toggle(); await settle(); haptics.selection.mockClear();
     const window = resolveHealthWorkspaceWindow({ metric: 'heart_rate', range: '30d', endDate: '2026-10-14' });
+
     const context = buildDashboardHealthContext({ window, health: null, history: null, activities: null, errors: [],
       sessions: [{ id: 'night', userID: user.uid, sleepDate: '2026-10-14',
         source: { provider: 'SuuntoApp', providerUserId: 'test-account', sourceSessionKey: 'night' },
         startTimeMs: Date.parse('2026-10-13T22:00:00Z'), endTimeMs: Date.parse('2026-10-14T06:00:00Z'),
         durationSeconds: 28800, isNap: false, stages: [], vitals: { minimumHeartRateBpm: 57 }, createdAtMs: 0, updatedAtMs: 0 }],
     }, { metric: 'heart_rate', range: '30d' });
+
     component.healthContext('health:heart_rate', context); await settle();
     const row = document.querySelector<HTMLButtonElement>('button[data-preset-id="health:heart_rate"]')!;
     const description = document.getElementById(row.getAttribute('aria-describedby')!);
@@ -432,6 +437,7 @@ describe('responsive chart picker interactions', () => {
     const trigger = document.createElement('button'); trigger.className = 'tile-actions-trigger';
     tile.append(trigger); document.body.append(tile);
     const menuItem = document.createElement('button'); document.body.append(menuItem); menuItem.focus();
+
     try {
       expect(fixture.nativeElement.querySelector('button')).toBeNull();
       await component.state.edit(user, 0); await settle(); menuItem.remove();

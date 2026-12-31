@@ -9,6 +9,7 @@ import {
 
 function createMapMock() {
   const handlers: Record<string, Array<(...args: any[]) => void>> = {};
+
   const map = {
     isStyleLoaded: vi.fn().mockReturnValue(false),
     on: vi.fn((event: string, handler: (...args: any[]) => void) => {
@@ -33,6 +34,7 @@ describe('mapbox-style-ready.utils', () => {
       isStyleLoaded: vi.fn().mockReturnValue(true),
       loaded: vi.fn().mockReturnValue(false),
     };
+
     expect(isStyleReady(map)).toBe(true);
     expect(map.isStyleLoaded).toHaveBeenCalled();
     expect(map.loaded).not.toHaveBeenCalled();

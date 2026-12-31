@@ -97,14 +97,17 @@ export class EventDiveGasTanksComponent implements OnChanges {
   private applyActivityLabels(pendingViews: PendingDiveSourceActivityView[]): DiveSourceActivityView[] {
     const labelCounts = pendingViews.reduce<Map<string, number>>((counts, view) => {
       counts.set(view.baseLabel, (counts.get(view.baseLabel) || 0) + 1);
+
       return counts;
     }, new Map());
+
     const labelIndexes = new Map<string, number>();
 
     return pendingViews.map(({ baseLabel, ...view }) => {
       const count = labelCounts.get(baseLabel) || 0;
       const index = (labelIndexes.get(baseLabel) || 0) + 1;
       labelIndexes.set(baseLabel, index);
+
       return {
         ...view,
         label: count > 1 ? `${baseLabel} ${index}` : baseLabel,
@@ -149,6 +152,7 @@ export class EventDiveGasTanksComponent implements OnChanges {
       messageIndex.selected ? 'selected' : null,
       messageIndex.reserved ? 'reserved' : null,
     ].filter((flag): flag is string => !!flag);
+
     return flags.length > 0
       ? `${this.formatSourceNumber(messageIndex.value)} (${flags.join(', ')})`
       : this.formatSourceNumber(messageIndex.value);
@@ -166,6 +170,7 @@ export class EventDiveGasTanksComponent implements OnChanges {
 
   private formatSourceNumberWithUnit(value: number | undefined, unit: string): string {
     const formattedValue = this.formatSourceNumber(value);
+
     return formattedValue === MISSING_VALUE ? MISSING_VALUE : `${formattedValue} ${unit}`;
   }
 

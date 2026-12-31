@@ -76,6 +76,7 @@ export function resolveDashboardChartInfoTooltip(chartType: DashboardChartType |
   }
 
   const infoText = DASHBOARD_CHART_INFO_COPY[chartType];
+
   return typeof infoText === 'string' && infoText.trim().length > 0
     ? infoText
     : null;

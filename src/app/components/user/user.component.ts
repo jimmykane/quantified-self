@@ -26,6 +26,7 @@ export class UserComponent implements OnInit, OnDestroy {
 
   ngOnInit(): void {
     const resolvedData = this.route.snapshot.data['userData'];
+
     if (resolvedData && resolvedData.user) {
         this.user = resolvedData.user;
     }

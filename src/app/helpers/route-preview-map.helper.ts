@@ -79,12 +79,14 @@ export function buildRoutePreviewMapTracks(
       .filter(segment => isRenderableRoutePreviewSegment(segment))
       .map<TrackMapRenderData | null>((segment, routeSegmentIndex) => {
         const decodedPositions = decodeRoutePreviewSegment(segment, options.decodedSegmentCache);
+
         if (decodedPositions.length < 2) {
           return null;
         }
 
         const trackId = `${route.id || `route-${routeIndex}`}-${segment.id || routeSegmentIndex}`;
         const color = ROUTE_PREVIEW_TRACK_COLORS[stablePaletteIndex(trackId, ROUTE_PREVIEW_TRACK_COLORS.length)];
+
         return {
           id: trackId,
           label: segment.name || route.name || 'Route',
@@ -105,25 +107,30 @@ function decodeRoutePreviewSegment(
   cache: RoutePreviewMapBuildOptions['decodedSegmentCache'],
 ): RoutePreviewCoordinateInterface[] {
   const cachedSegment = cache?.get(segment);
+
   if (cachedSegment?.encodedPolyline === segment.encodedPolyline) {
     return cachedSegment.positions;
   }
 
   const decodedPositions = decodeRoutePolyline5(segment.encodedPolyline)
     .filter(point => Number.isFinite(point.latitudeDegrees) && Number.isFinite(point.longitudeDegrees));
+
   cache?.set(segment, {
     encodedPolyline: segment.encodedPolyline,
     positions: decodedPositions,
   });
+
   return decodedPositions;
 }
 
 function stablePaletteIndex(value: string, paletteLength: number): number {
   let hash = 2166136261;
+
   for (let index = 0; index < value.length; index += 1) {
     hash ^= value.charCodeAt(index);
     hash = Math.imul(hash, 16777619);
   }
+
   return (hash >>> 0) % Math.max(1, paletteLength);
 }
 
@@ -153,6 +160,7 @@ export function buildRoutePreviewThumbnail(
 
   const allPoints = decodedSegments.flatMap(segment => segment.points);
   const bounds = getRoutePreviewCoordinateBounds(allPoints);
+
   if (!bounds) {
     return null;
   }
@@ -160,9 +168,11 @@ export function buildRoutePreviewThumbnail(
   const projectPoint = (point: RoutePreviewCoordinateInterface): RoutePreviewThumbnailPoint => {
     const longitudeSpan = bounds.maxLongitudeDegrees - bounds.minLongitudeDegrees;
     const latitudeSpan = bounds.maxLatitudeDegrees - bounds.minLatitudeDegrees;
+
     const xRatio = longitudeSpan > 0
       ? (point.longitudeDegrees - bounds.minLongitudeDegrees) / longitudeSpan
       : 0.5;
+
     const yRatio = latitudeSpan > 0
       ? (bounds.maxLatitudeDegrees - point.latitudeDegrees) / latitudeSpan
       : 0.5;

@@ -28,9 +28,11 @@ export class AndroidAppCheckErrorComponent {
   retry(): void {
     if (this.retrying()) return;
     this.retrying.set(true);
+
     try { this.haptics.selection(); } catch { /* Optional feedback must never block recovery. */ }
 
     this.retryTimeout = setTimeout(() => this.retrying.set(false), 5_000);
+
     try {
       // Restart the startup gate even if the previous Firebase request is still pending.
       this.window.windowRef.location.reload();

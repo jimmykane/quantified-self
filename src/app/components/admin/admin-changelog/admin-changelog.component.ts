@@ -71,6 +71,7 @@ export class AdminChangelogComponent implements OnDestroy {
     get previewPost(): ChangelogPost {
         const values = this.form.getRawValue();
         const previewDate = this.coerceDate(values.date);
+
         return {
             id: 'preview',
             title: values.title || 'Release Title',
@@ -91,6 +92,7 @@ export class AdminChangelogComponent implements OnDestroy {
     // Helper for template to handle Timestamp | Date
     postDate(post: ChangelogPost): Date {
         const normalizedDate = this.coerceDate(post.date);
+
         return normalizedDate ?? new Date();
     }
 
@@ -103,6 +105,7 @@ export class AdminChangelogComponent implements OnDestroy {
 
         if (value instanceof Timestamp) {
             const date = value.toDate();
+
             return Number.isNaN(date.getTime()) ? null : date;
         }
 
@@ -115,17 +118,21 @@ export class AdminChangelogComponent implements OnDestroy {
 
             if (typeof dateLike.toDate === 'function') {
                 const date = dateLike.toDate();
+
                 if (!(date instanceof Date)) return null;
+
                 return Number.isNaN(date.getTime()) ? null : date;
             }
 
             if (typeof dateLike.seconds === 'number') {
                 const date = new Date(dateLike.seconds * 1000);
+
                 return Number.isNaN(date.getTime()) ? null : date;
             }
 
             if (typeof dateLike._seconds === 'number') {
                 const date = new Date(dateLike._seconds * 1000);
+
                 return Number.isNaN(date.getTime()) ? null : date;
             }
 
@@ -137,6 +144,7 @@ export class AdminChangelogComponent implements OnDestroy {
         }
 
         const date = new Date(value);
+
         return Number.isNaN(date.getTime()) ? null : date;
     }
 
@@ -182,12 +190,15 @@ export class AdminChangelogComponent implements OnDestroy {
         if (this.form.invalid) return;
 
         const normalizedDate = this.coerceDate(this.form.get('date')?.value);
+
         if (!normalizedDate) {
             this.form.get('date')?.setErrors({ invalid: true });
+
             return;
         }
 
         this.saving = true;
+
         try {
             const formData = this.form.value;
 

@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, Input, OnChanges } from '@angular/c
 import { CommonModule } from '@angular/common';
 
 export type MetricIndicatorVariant = 'score' | 'deviation' | 'range' | 'segments' | 'status';
+
 export type MetricIndicatorTone = 'positive' | 'caution' | 'negative' | 'neutral' | 'ready' | 'mixed' | 'recover';
 
 @Component({
@@ -56,6 +57,7 @@ export class MetricIndicatorComponent implements OnChanges {
     this.rangeStartPercent = ((boundedRangeMin - finiteMin) / (finiteMax - finiteMin)) * 100;
     this.rangeWidthPercent = ((boundedRangeMax - boundedRangeMin) / (finiteMax - finiteMin)) * 100;
     this.rangeMarkerPercent = this.normalizedPercent;
+
     const accessibleRangeText = this.rangeText || (hasRange
       ? `personal range ${finiteRangeMin.toFixed(0)} to ${finiteRangeMax.toFixed(0)}`
       : 'personal range unavailable');

@@ -5,6 +5,7 @@ export const DASHBOARD_CATEGORY_PALETTE = [
   AppColors.Blue, AppColors.Green, AppColors.Orange, AppColors.Purple, AppColors.LightBlue,
   AppColors.Yellow, AppColors.Pink, AppColors.Red, AppColors.DeepBlue, AppColors.LightGreen,
 ];
+
 export const DASHBOARD_SLEEP_STAGE_SERIES = [
   { key: 'deepSeconds', name: 'Deep', color: AppColors.DeepBlue },
   { key: 'lightSeconds', name: 'Light', color: AppColors.LightBlue },

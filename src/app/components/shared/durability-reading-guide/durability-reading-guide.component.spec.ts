@@ -53,6 +53,7 @@ describe('DurabilityReadingGuideComponent', () => {
 
     const trigger = fixture.nativeElement.querySelector('.title-info-button') as HTMLButtonElement;
     const icon = trigger.querySelector('mat-icon') as HTMLElement;
+
     const styles = readFileSync(
       resolve(
         process.cwd(),

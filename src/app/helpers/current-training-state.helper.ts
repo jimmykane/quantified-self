@@ -49,14 +49,18 @@ export function buildCurrentTrainingStateContext({
 }: CurrentTrainingStateInput): CurrentTrainingStateContext {
   const formNowFromSeries = resolveDashboardFormNowContextFromPoints(formPoints, nowMs);
   const rampRateFromSeries = resolveDashboardRampRateContextFromPoints(formPoints, nowMs);
+
   const formNow = formNowFromSeries
     || fallbackFormNow
     || null;
+
   const rampRate = rampRateFromSeries
     || fallbackRampRate
     || null;
+
   const fitness = resolveDashboardFitnessCtlContext(formPoints, nowMs);
   const fatigue = resolveDashboardFatigueAtlContext(formPoints, nowMs);
+
   const signals: TrainingStateSignalInput = {
     form: formNow?.value ?? null,
     rampRate: rampRate?.rampRate ?? null,

@@ -136,6 +136,7 @@ describe('PublicPricingComponent', () => {
         const planHeadings = Array.from(
             fixture.nativeElement.querySelectorAll('h2.plan-title') as NodeListOf<HTMLHeadingElement>,
         ).map((heading) => heading.textContent?.trim());
+
         const planBadge = fixture.nativeElement.querySelector('.plan-badge') as HTMLElement;
         expect(planHeadings).toEqual(['Pro', 'Starter']);
         expect(planBadge.textContent?.trim()).toBe('Recommended');
@@ -200,10 +201,13 @@ describe('PublicPricingComponent', () => {
         expect(buttons.map(button => button.attributes['aria-label'])).toEqual([
             'Pro: Get Started, Choose Monthly', 'Starter: Start Free',
         ]);
+
         for (const button of buttons) button.triggerEventHandler('click');
+
         for (const [index, returnUrl] of ['/subscriptions?priceId=price_pro_monthly', '/dashboard'].entries()) {
             expect(router.navigate).toHaveBeenNthCalledWith(index + 1, ['/login'], { queryParams: { returnUrl } });
         }
+
         // Route feedback belongs to the shell, not to the pricing action.
         expect(haptics.selection).not.toHaveBeenCalled();
 
@@ -271,6 +275,7 @@ describe('PublicPricingComponent', () => {
         const root = fixture.nativeElement as HTMLElement;
         const cards = root.querySelectorAll('mat-card');
         const catalog = buildPublicPricingCatalog(PAID_PRODUCTS);
+
         for (const card of cards) {
             const billing = card.querySelector('.plan-billing')!;
             const highlights = card.querySelector('.highlights')!;
@@ -278,6 +283,7 @@ describe('PublicPricingComponent', () => {
             expect(highlights.querySelectorAll('li').length).toBeLessThanOrEqual(4);
             expect(billing.querySelector('button .price')).toBeNull();
         }
+
         const details = root.querySelector<HTMLElement>('#all-plan-features')!;
         const toggle = root.querySelector<HTMLButtonElement>('.feature-disclosure')!;
         expect(details.hidden).toBe(true);
@@ -288,10 +294,12 @@ describe('PublicPricingComponent', () => {
         expect(details.hidden).toBe(false);
         expect(toggle.getAttribute('aria-controls')).toBe(details.id);
         expect(toggle.getAttribute('aria-expanded')).toBe('true');
+
         for (const [index, section] of Array.from(details.querySelectorAll('section')).entries()) {
             expect(Array.from(section.querySelectorAll('li')).map(item => item.textContent?.trim()))
                 .toEqual(catalog.plans[index].features.map(feature => feature.label));
         }
+
         expect(haptics.selection).toHaveBeenCalledTimes(1);
         toggle.click();
         fixture.detectChanges();
@@ -369,6 +377,7 @@ describe('PublicPricingComponent', () => {
 
     it('replaces an indefinitely pending catalog with the Starter fallback after the timeout', async () => {
         vi.useFakeTimers();
+
         try {
             paymentService.getProducts.mockReturnValue(new Subject<StripeProduct[]>());
             fixture.detectChanges();
@@ -432,10 +441,12 @@ describe('Public pricing navigation feedback', () => {
 
     it.each(navigationActions)('emits one shell-owned haptic when $name navigation succeeds', async action => {
         expect(haptics.selection).not.toHaveBeenCalled();
+
         if (action.name === 'price_pro_yearly') {
             (harness.routeDebugElement!.componentInstance as PublicPricingComponent).billing.set('year');
             harness.detectChanges();
         }
+
         harness.routeNativeElement!.querySelector<HTMLElement>(action.selector)!.click();
         await harness.fixture.whenStable();
 
@@ -483,6 +494,7 @@ describe('buildPublicPricingCatalog', () => {
                 active: false,
             },
         ]);
+
         const proPlan = catalog.plans.find((plan) => plan.id === 'membership_pro');
         const yearlyPrice = proPlan?.prices.find((price) => price.id === 'price_pro_yearly');
 
@@ -508,6 +520,7 @@ describe('buildPublicPricingCatalog', () => {
         const catalog = buildPublicPricingCatalog(PAID_PRODUCTS);
 
         expect(catalog.plans).toHaveLength(2);
+
         for (const plan of catalog.plans) {
             expect(plan.features.map((feature) => feature.label)).toContain('MCP data access');
         }
@@ -527,6 +540,7 @@ describe('buildPublicPricingCatalog', () => {
 
         expect(catalog.plans.find(plan => plan.role === 'pro')?.features.map(feature => feature.label))
             .toContain('Provider planned-workout delivery');
+
         for (const role of ['free'] as const) {
             expect(catalog.plans.find(plan => plan.role === role)?.features.map(feature => feature.label))
                 .not.toContain('Provider planned-workout delivery');
@@ -550,6 +564,7 @@ describe('buildPublicPricingCatalog', () => {
                 },
             ],
         }]);
+
         const proPlan = catalog.plans.find((plan) => plan.role === 'pro');
         const monthlyView = proPlan?.prices.find((price) => price.id === monthlyPrice?.id);
         const yearlyView = proPlan?.prices.find((price) => price.id === yearlyPrice?.id);
@@ -595,6 +610,7 @@ describe('buildPublicPricingCatalog', () => {
                 validPrice!,
             ],
         }]);
+
         const proPlan = catalog.plans.find((plan) => plan.role === 'pro');
 
         expect(proPlan?.prices.map((price) => price.id)).toEqual(['price_pro_monthly']);

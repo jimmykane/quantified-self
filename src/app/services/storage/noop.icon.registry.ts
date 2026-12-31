@@ -39,6 +39,7 @@ export class NoopIconRegistry {
         }
 
         svg.setAttribute('focusable', 'false');
+
         return svg;
     }
 }

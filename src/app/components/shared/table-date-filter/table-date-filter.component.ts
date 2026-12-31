@@ -52,15 +52,18 @@ export class TableDateFilterComponent<T extends string | number = string | numbe
   readonly rangeLabel = computed(() => {
     const start = this.adapter.deserialize(this.startDate());
     const end = this.adapter.deserialize(this.endDate());
+
     if (!start || !end || !this.adapter.isValid(start) || !this.adapter.isValid(end)) return '';
     const sameYear = this.adapter.getYear(start) === this.adapter.getYear(end);
     const sameMonth = sameYear && this.adapter.getMonth(start) === this.adapter.getMonth(end);
+
     return `${this.adapter.format(start, sameMonth ? 'D' : sameYear ? 'D MMM' : 'D MMM YYYY')}${sameMonth ? '–' : ' – '}${this.adapter.format(end, 'D MMM YYYY')}`;
   });
   readonly label = computed(() => (this.customSelected() || (this.navigation() && !this.currentPeriod())) && this.rangeLabel()
     ? this.rangeLabel() : this.options().find(option => option.value === this.value())?.label || 'Date range');
   readonly accessibleLabel = computed(() => {
     const label = this.label(), dates = this.rangeLabel();
+
     return `Date range: ${label}${dates && dates !== label ? `, ${dates}` : ''}`;
   });
   private readonly adapter = inject<DateAdapter<Dayjs>>(DateAdapter);
@@ -74,6 +77,7 @@ export class TableDateFilterComponent<T extends string | number = string | numbe
 
   shiftRange(direction: -1 | 1): void {
     if (this.disabled() || !this.navigation() || !this.navigationEnabled()) return;
+
     if (direction === 1 && (this.currentPeriod() || !this.nextPeriodEnabled())) return;
     this.rangeShift.emit(direction);
   }
@@ -100,14 +104,17 @@ export class TableDateFilterComponent<T extends string | number = string | numbe
 
   onMenuClosed(): void {
     this.menuOpen.set(false);
+
     if (this.pendingChoice === undefined) return;
     // Let the menu restore focus before a selection can open a dialog. Dialogs must
     // remember this persistent button, rather than a menu item that is being removed.
     afterNextRender(() => {
       const value = this.pendingChoice;
       this.pendingChoice = undefined;
+
       if (value === undefined || this.destroyRef.destroyed || this.disabled()) return;
       this.selectionChange.emit(value);
+
       if (value !== this.customValue()) return;
       this.applyClicked = false;
       this.picker().open();
@@ -122,6 +129,7 @@ export class TableDateFilterComponent<T extends string | number = string | numbe
     const end = this.adapter.deserialize(form.get(this.endControlName())?.value);
     const invalid = form.invalid || !start || !end || !this.adapter.isValid(start) || !this.adapter.isValid(end);
     this.invalidRange.set(!!invalid);
+
     if (!invalid && !this.disabled()) this.applied.emit();
   }
 
@@ -130,7 +138,9 @@ export class TableDateFilterComponent<T extends string | number = string | numbe
     // Material's Apply directive closes before the button's click handler runs.
     afterNextRender(() => {
       if (this.destroyRef.destroyed) return;
+
       if (!this.applyClicked) { this.invalidRange.set(false); this.cancelled.emit(); }
+
       this.focus();
     }, { injector: this.injector });
   }

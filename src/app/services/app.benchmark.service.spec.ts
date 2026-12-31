@@ -36,6 +36,7 @@ describe('AppBenchmarkService', () => {
                 startDate: new Date('2023-01-01T10:00:00Z'),
                 endDate: new Date('2023-01-01T11:00:00Z'),
             } as ActivityInterface;
+
             const actB = {
                 getID: () => 'actB',
                 startDate: new Date('2023-01-01T12:00:00Z'),
@@ -43,6 +44,7 @@ describe('AppBenchmarkService', () => {
             } as ActivityInterface;
 
             let error: unknown;
+
             try {
                 await service.generateBenchmark(actA, actB);
             } catch (caughtError) {
@@ -204,6 +206,7 @@ describe('AppBenchmarkService', () => {
         it('keeps heart-rate-only comparisons and marks GPS unavailable', async () => {
             const result = await service.generateBenchmark(activity({ HeartRate: [100, 110, 120, 130] }),
                 activity({ HeartRate: [101, 111, 121, 131] }, 'test'));
+
             expect(result.metrics.gnss).toBeNull();
             expect(result.metrics.streamMetrics.HeartRate.meanAbsoluteError).toBe(1);
         });
@@ -222,6 +225,7 @@ describe('AppBenchmarkService', () => {
         it('ignores nonfinite samples and stores undefined correlation as null', async () => {
             const result = await service.generateBenchmark(activity({ HeartRate: [100, 100, NaN, Infinity] }),
                 activity({ HeartRate: [101, 101, 102, 103] }, 'test'));
+
             expect(result.metrics.streamMetrics.HeartRate.meanAbsoluteError).toBe(1);
             expect(result.metrics.streamMetrics.HeartRate.pearsonCorrelation).toBeNull();
             expect(result.metrics.gnss).toBeNull();
@@ -282,6 +286,7 @@ describe('AppBenchmarkService', () => {
                 getStreamData: () => null,
                 getAllStreams: () => [{ type: 'Latitude' }, { type: 'Longitude' }]
             } as any;
+
             expect((service as any).getPositionAtTime(act, new Date())).toBeNull();
         });
 
@@ -291,6 +296,7 @@ describe('AppBenchmarkService', () => {
                 getStreamData: () => [0, 1, 2],
                 getAllStreams: () => [{ type: 'Latitude' }, { type: 'Longitude' }]
             } as any;
+
             expect((service as any).getPositionAtTime(act, new Date())).toBeNull();
         });
 
@@ -300,6 +306,7 @@ describe('AppBenchmarkService', () => {
                 getStreamData: (type: string) => type === 'Latitude' ? [null] : [0],
                 getAllStreams: () => [{ type: 'Latitude' }, { type: 'Longitude' }]
             } as any;
+
             expect((service as any).getPositionAtTime(act, new Date())).toBeNull();
         });
 
@@ -307,6 +314,7 @@ describe('AppBenchmarkService', () => {
             const act = {
                 getDateIndex: () => -1
             } as any;
+
             expect((service as any).getValueAtTime(act, 'HeartRate', new Date())).toBeNull();
         });
 
@@ -315,6 +323,7 @@ describe('AppBenchmarkService', () => {
                 getDateIndex: () => 0,
                 getStreamData: () => null
             } as any;
+
             expect((service as any).getValueAtTime(act, 'HeartRate', new Date())).toBeNull();
         });
 
@@ -323,6 +332,7 @@ describe('AppBenchmarkService', () => {
                 getDateIndex: () => 5,
                 getStreamData: () => [1, 2, 3]
             } as any;
+
             expect((service as any).getValueAtTime(act, 'HeartRate', new Date())).toBeNull();
         });
 
@@ -331,6 +341,7 @@ describe('AppBenchmarkService', () => {
                 getDateIndex: () => 1,
                 getStreamData: () => [100, 110, 120]
             } as any;
+
             expect((service as any).getValueAtTime(act, 'HeartRate', new Date())).toBe(110);
         });
     });
@@ -638,6 +649,7 @@ describe('AppBenchmarkService', () => {
             // So if Test is late (shifted right), Test[t] is Ref[t-5].
             // So Test[5] matches Ref[0].
             const testSpeed = new Array(300).fill(0);
+
             for (let i = 0; i < 300; i++) {
                 if (i >= 5) testSpeed[i] = refSpeed[i - 5];
             }
@@ -672,6 +684,7 @@ describe('AppBenchmarkService', () => {
             const endDate = new Date('2023-01-01T10:05:00Z');
             const refSpeed = Array.from({ length: 300 }, (_, i) => Math.sin(i / 10) + 5);
             const testSpeed = new Array(300).fill(0);
+
             for (let i = 0; i < 300; i++) {
                 if (i >= 5) testSpeed[i] = refSpeed[i - 5];
             }
@@ -737,6 +750,7 @@ describe('AppBenchmarkService', () => {
             // 65 seconds of stuck values (threshold is 60)
             const hrData = Array.from({ length: 120 }, (_, i) => {
                 if (i >= 20 && i < 85) return 150; // 65 seconds stuck
+
                 return 140 + (i % 5);
             });
 

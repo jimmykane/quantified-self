@@ -4,6 +4,7 @@ import { formatAssistantCalendarDate, formatAssistantCalendarRange, formatAssist
 function rendered(text: string): HTMLDivElement {
   const element = document.createElement('div');
   element.innerHTML = renderAssistantMarkdown(text, 'en-GB');
+
   return element;
 }
 

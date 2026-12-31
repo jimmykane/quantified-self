@@ -35,6 +35,7 @@ export interface TrainingMixDetailsViewModel {
   contexts: TrainingContextMetricsViewModel[];
   guidance: TrainingCardGuidanceViewModel;
 }
+
 @Component({
   selector: 'app-training-mix-details', standalone: true,
   imports: [TrainingMetricTextComponent],

@@ -23,6 +23,7 @@ describe('Training log weeks', () => {
   it('uses calendar weeks rather than fixed hours through both DST transitions', () => {
     const previous = process.env.TZ;
     process.env.TZ = 'Europe/Helsinki';
+
     try {
       for (const [anchor, hours] of [['2026-03-29', 167], ['2026-10-25', 169]] as const) {
         const week = resolveTrainingLogWeek(anchor, new Date(), 1);
@@ -47,6 +48,7 @@ describe('Training log sport totals', () => {
       event('missing', [ActivityTypes.Cycling]),
       event('ski', [ActivityTypes.AlpineSki], { Duration: 0, Distance: 0, Ascent: 999 }),
     ];
+
     const comparison = event('comparison', [ActivityTypes.Running], { Duration: 999, Distance: 999 });
     comparison.isMerge = true;
     const result = buildTrainingLogTotals([...records, comparison]);
@@ -61,10 +63,12 @@ describe('Training log sport totals', () => {
   it('uses the selected units for combined totals without constructing unrelated metrics', () => {
     const records = [event('run', [ActivityTypes.Running], { Duration: 3600, Distance: 10_000, Ascent: 100 }),
       event('ride', [ActivityTypes.Cycling], { Duration: 3600, Distance: 10_000, Ascent: 100 })];
+
     const reads = records.map(record => vi.spyOn(record, 'getStat'));
     const imperial = buildTrainingLogTotals(records, normalizeUserUnitSettings({ distanceUnits: DistanceUnits.Miles }));
     expect(imperial.overall?.distance.value).toBe('12.43 mi');
     expect(imperial.overall?.ascent.value).toBe('200 m');
+
     for (const read of reads) expect(read.mock.calls.map(([type]) => type)).toEqual(['Duration', 'Distance', 'Ascent']);
     expect(buildTrainingLogTotals(records, null, { removeAscentForEventTypes: [ActivityTypes.Running] }).overall?.ascent.value).toBe('100 m');
     expect(buildTrainingLogTotals(records, normalizeUserUnitSettings({ elevationUnits: ElevationUnits.Feet })).overall?.ascent.value).toBe('656 ft');
@@ -82,9 +86,11 @@ describe('Training log sport totals', () => {
     const runs = Array.from({ length: 26 }, (_, index) => event(`run-${index}`, [ActivityTypes.Running], stats));
     const merged = event('comparison', [ActivityTypes.Running], stats); merged.isMerge = true;
     const benchmark = event('benchmark', [ActivityTypes.Running], stats); benchmark.hasBenchmark = true;
+
     const totals = buildTrainingLogSportTotals([...runs, merged, benchmark,
       event('ride', [ActivityTypes.Cycling], stats), event('multi', [ActivityTypes.Running, ActivityTypes.Cycling], stats),
     ]);
+
     expect(totals.map(total => [total.sport, total.count])).toEqual([['Cycling', 1], ['Multisport', 1], ['Running', 26]]);
     expect(totals[2].distance.value).toBe('260.00 Km');
     expect(totals[2].ascent.value).toBe('2,600 m');

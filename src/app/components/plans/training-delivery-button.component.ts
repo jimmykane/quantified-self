@@ -15,13 +15,18 @@ import { buildTrainingDeliverySummaries, withGarminWorkoutCheck, type TrainingDe
 import { ServiceSourceIconComponent } from '../event-summary/service-source-icon/service-source-icon.component';
 
 interface DeliveryReadState { uid: string; hasRecords: boolean; view: TrainingDeliveryView | null; loaded: boolean; error: boolean; }
+
 const EMPTY_READ: DeliveryReadState = { uid: '', hasRecords: false, view: null, loaded: false, error: false };
 
 function compactPlanLabel(summary: TrainingDeliverySummary): string {
   const focus = summary.planFocus;
+
   if (!focus || focus.totalWorkouts === null || focus.syncedWorkouts === null) return '—';
+
   if (focus.totalWorkouts > 0) return `${focus.syncedWorkouts}/${focus.totalWorkouts}`;
+
   if (summary.projection.totalWorkouts === 0) return 'Empty';
+
   return summary.projection.outcomes.some(outcome => outcome.status === 'outside_horizon') ? 'Later' : 'None due';
 }
 
@@ -51,10 +56,15 @@ export class TrainingDeliveryButtonComponent {
   private notificationDialog: MatDialogRef<TrainingDeliveryDialogComponent> | undefined;
   private readonly notificationLinkEffect = effect(() => {
     const uid = this.users.user()?.uid;
+
     if (this.notificationOwner && this.notificationOwner !== uid) {
       this.notificationDialog?.close(); this.notificationDialog = undefined;
     }
-    if (!this.notificationRequested()) { this.notificationHandled = false; return; }
+
+    if (!this.notificationRequested()) { this.notificationHandled = false;
+
+      return; }
+
     if (this.notificationHandled || this.scope() !== 'history' || !uid || this.disabled()
       || !this.readState().loaded || this.readState().uid !== uid) return;
     this.notificationHandled = true; this.notificationOwner = uid;
@@ -72,22 +82,27 @@ export class TrainingDeliveryButtonComponent {
     toObservable(this.readContext).pipe(distinctUntilChanged((a, b) => JSON.stringify(a) === JSON.stringify(b))),
   ]).pipe(switchMap(([uid, context]) => {
     if (!uid) return of(EMPTY_READ);
+
     const source = context.summaries && context.scope !== 'history'
       ? this.delivery.watchSummaryScope(uid, context.scope, context.id, context.parentPlanId).pipe(
         map(view => ({ uid, hasRecords: [...view.settings, ...view.statuses].some(item => this.delivery.isVisible(item.provider)),
           view, loaded: true, error: false })))
       : this.delivery.watchPresence(uid, context.scope, context.id).pipe(
         map(hasRecords => ({ uid, hasRecords, view: null, loaded: true, error: false })));
+
     return source.pipe(startWith({ ...EMPTY_READ, uid }), catchError(() => of({ ...EMPTY_READ, uid, loaded: true, hasRecords: true, error: true })));
   })), { initialValue: EMPTY_READ });
   readonly hasRecords = computed(() => this.readState().uid === this.users.user()?.uid && this.readState().hasRecords);
   private readonly summaryDayKey = computed(() => {
     const nowMs = this.summaryNowMs();
     const view = this.readState().view;
+
     if (this.scope() !== 'plan' || nowMs === null || !view) return '';
+
     return PLANNED_WORKOUT_PROVIDER_IDS.map(provider => {
       const timeZone = view.settings.find(item => item.provider === provider)?.timeZone
         ?? view.statuses.find(item => item.provider === provider)?.timeZone ?? 'UTC';
+
       try { return `${provider}:${trainingDeliveryLocalDate(nowMs, timeZone)}`; }
       catch { return `${provider}:${trainingDeliveryLocalDate(nowMs, 'UTC')}`; }
     }).join('|');
@@ -98,8 +113,10 @@ export class TrainingDeliveryButtonComponent {
     ([read, workouts, plan, completions, context]) => {
     const empty = { uid: read.uid, rows: [] as TrainingDeliverySummary[], error: read.error };
     const view = read.view;
+
     if (!view || workouts === null || context.scope === 'history') return of(empty);
     const currentWorkout = context.scope === 'workout' ? workouts.find(workout => workout.id === context.id) : undefined;
+
     return from(buildTrainingDeliverySummaries({ uid: read.uid, scope: context.scope, id: context.id, workouts, plan,
       ...view, completions,
       complete: view.summaryComplete !== false && view.statuses.length < TRAINING_DELIVERY_SUMMARY_LIMIT,
@@ -114,7 +131,9 @@ export class TrainingDeliveryButtonComponent {
   })));
   readonly planIdleMessage = computed(() => {
     const summaries = this.compactPlanSummaries();
+
     if (!summaries.length || summaries.some(summary => summary.planFocus?.totalWorkouts !== 0)) return null;
+
     return summaries.every(summary => summary.projection.totalWorkouts === 0)
       ? 'No workouts in this plan' : 'No workouts due for sync';
   });
@@ -124,13 +143,16 @@ export class TrainingDeliveryButtonComponent {
     && ((this.scope() !== 'history' && this.delivery.anyReady()) || this.hasRecords()));
   readonly singleProvider = computed(() => {
     const providers = PLANNED_WORKOUT_PROVIDER_IDS.filter(provider => this.delivery.isSetupAvailable(provider, this.planDelivery()));
+
     return providers.length === 1 ? providers[0] : null;
   });
   readonly buttonLabel = computed(() => {
     if (this.scope() === 'history') return this.historyLabel();
+
     if (!this.readState().loaded || this.readState().error || this.hasRecords()) return this.scope() === 'plan' ? 'Plan sync' : 'Workout sync';
     const provider = this.singleProvider();
     const label = provider ? PLANNED_WORKOUT_PROVIDER_CAPABILITIES_V1[provider].label : null;
+
     return this.scope() === 'plan' ? label ? `Sync plan with ${label}` : 'Sync plan'
       : this.standalone() ? label ? `Send to ${label}` : 'Send workout' : 'Workout sync';
   });
@@ -141,9 +163,11 @@ export class TrainingDeliveryButtonComponent {
   open(): void {
     if (!this.visible() || this.disabled()) return;
     const provider = this.singleProvider();
+
     const data: TrainingDeliveryDialogData = { ...this.context(),
       ...(this.scope() === 'plan' ? { planSummaries: this.summaries } : {}),
       ...(this.readState().loaded && !this.hasRecords() && provider && (this.scope() === 'plan' || this.standalone()) ? { initialProvider: provider } : {}) };
+
     this.dialog.open(TrainingDeliveryDialogComponent, { data, width: '640px', maxWidth: '95vw' });
   }
 }

@@ -34,22 +34,28 @@ export class PublicTrainingCatalogComponent {
     if (!isPlatformBrowser(inject(PLATFORM_ID))) return;
     inject(Router).events.pipe(takeUntilDestroyed()).subscribe(event => {
       if (!(event instanceof Scroll)) return;
+
       // Angular saves the window position. The catalog lives inside a separately scrolling shell.
       if (event.position) {
         if (event.position.some(offset => offset !== 0) || !this.host.closest('mat-sidenav-content')) return;
         const href: unknown = this.host.ownerDocument.defaultView?.history.state?.qsPublicCatalogLink;
         const link = typeof href === 'string' && Array.from(this.host.querySelectorAll('a')).find(a => a.getAttribute('href') === href);
+
         if (link) {
           this.returnLinkRestored.emit();
           link.focus({ preventScroll: true });
           link.scrollIntoView({ block: 'center' });
+
           return;
         }
       }
+
       if (!this.full() || !event.anchor) return;
+
       const heading = event.anchor === PUBLIC_CATALOG_FRAGMENT
         ? this.host.closest('section')?.querySelector<HTMLElement>('h2')
         : Array.from(this.host.querySelectorAll<HTMLElement>('h3[id]')).find(element => element.id === event.anchor);
+
       heading?.focus({ preventScroll: true });
       heading?.scrollIntoView({ block: 'start' });
     });

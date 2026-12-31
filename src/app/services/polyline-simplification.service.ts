@@ -32,6 +32,7 @@ export class PolylineSimplificationService {
     }
 
     const result = simplifyCoordinatePairsVisvalingamWhyatt(coordinates, options);
+
     if (!result.simplified) {
       return {
         coordinates,

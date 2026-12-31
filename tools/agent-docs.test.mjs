@@ -17,6 +17,7 @@ const overviewDocs = ['README.md', 'docs/agent-workflows.md', 'docs/workflow-eva
 
 function inCheckout(checkout, target) {
   const path = relative(checkout, target);
+
   return !isAbsolute(path) && path !== '..' && !path.startsWith(`..${sep}`);
 }
 
@@ -24,11 +25,13 @@ function read(path, checkout = root) {
   const file = resolve(checkout, path);
   assert.ok(lstatSync(file).isFile() && inCheckout(checkout, realpathSync(file)),
     `${path}: expected a regular file in the checkout`);
+
   return readFileSync(file, 'utf8');
 }
 
 function indexedFiles(checkout) {
   const output = execFileSync('git', ['ls-files', '--cached', '-z'], { cwd: checkout, encoding: 'utf8' });
+
   return new Set(output.split('\0').filter(Boolean));
 }
 
@@ -36,35 +39,42 @@ function skill(path) {
   const match = /^---\r?\n([\s\S]+?)\r?\n---\r?\n([\s\S]+)$/.exec(read(path));
   assert.ok(match, `${path} needs YAML frontmatter and instructions`);
   let metadata;
+
   try {
     metadata = load(match[1]);
   } catch {
     assert.fail(`${path}: invalid YAML frontmatter`);
   }
+
   assert.ok(metadata && typeof metadata === 'object', `${path}: expected skills metadata`);
+
   return { metadata, body: match[2] };
 }
 
 function tokens(markdown) {
   const result = [];
   walkTokens(lexer(markdown), token => result.push(token));
+
   return result;
 }
 
 function markdownAnchors(markdown) {
   const slugger = new GithubSlugger();
   const anchors = new Set();
+
   for (const token of tokens(markdown)) {
     if (token.type === 'heading') {
       const { textContent } = JSDOM.fragment(Parser.parseInline(token.tokens));
       anchors.add(slugger.slug(textContent.trim()));
     }
+
     if (token.type === 'html' && /<a\b/i.test(token.text)) {
       for (const anchor of JSDOM.fragment(token.text).querySelectorAll('a[name]')) {
         anchors.add(anchor.getAttribute('name'));
       }
     }
   }
+
   return anchors;
 }
 
@@ -79,6 +89,7 @@ function checkLink(checkout, files, anchorsByFile, path, href) {
     `${path}: link target is not in the Git index: ${href}`);
   assert.ok(existsSync(target), `${path}: missing link target ${href}`);
   assert.ok(inCheckout(checkout, realpathSync(target)), `${path}: link target is outside the checkout: ${href}`);
+
   if (fragment && target.endsWith('.md')) {
     if (!anchorsByFile.has(repoPath)) anchorsByFile.set(repoPath, markdownAnchors(read(repoPath, checkout)));
     assert.ok(anchorsByFile.get(repoPath).has(fragment), `${path}: missing anchor ${href}`);
@@ -95,11 +106,14 @@ function guidanceFiles(files) {
 function skillFolders(files, directory) {
   const prefix = `${directory}/`;
   const names = new Set();
+
   for (const file of files) {
     if (!file.startsWith(prefix)) continue;
     const [name, child] = file.slice(prefix.length).split('/');
+
     if (child) names.add(name);
   }
+
   return [...names].sort();
 }
 
@@ -107,6 +121,7 @@ test('engineering skills are portable, discoverable and forward to the canonical
   const files = indexedFiles(root);
   const visible = skillFolders(files, discovery);
   assert.deepEqual(visible, skillFolders(files, canonical));
+
   for (const name of visible) {
     const path = `${canonical}/${name}/SKILL.md`;
     assert.ok(files.has(path), `${path}: add the canonical skill to Git`);
@@ -128,31 +143,41 @@ function checkGuidance(checkout) {
   const files = indexedFiles(checkout);
   const anchorsByFile = new Map();
   const packages = new Map();
+
   for (const path of guidanceFiles(files)) {
     assert.ok(files.has(path), `${path}: add the guidance file to Git`);
     let markdown = read(path, checkout);
+
     if (path === 'docs/training-workspace.md') {
       const trainingIndex = markdown.match(/^## Maintenance entry points\r?\n[\s\S]*?(?=^## )/m);
       assert.ok(trainingIndex, 'Expected a Training maintenance index');
       markdown = trainingIndex[0];
     }
+
     assert.ok(!/\/(?:Users|home)\/[^\s`]+\/AGENTS\.md/.test(markdown), `${path}: use checkout-relative AGENTS.md paths`);
     assert.ok(!/\/\/\s*turbo-all/.test(markdown), `${path}: remove legacy turbo-all automation`);
     const body = markdown.replace(/^---\r?\n[\s\S]*?\r?\n---\r?\n/, '');
+
     for (const token of tokens(body)) {
       if (token.type === 'link') checkLink(checkout, files, anchorsByFile, path, token.href);
+
       if (token.type !== 'code' && token.type !== 'codespan') continue;
+
       if (path.startsWith('.agent/')) {
         assert.ok(!/(?:^|\n)\s*(?:npx\s+)?firebase\s+(?:deploy|emulators:|functions:)/.test(token.text),
           `${path}: use the pinned Firebase command`);
       }
+
       const scripts = token.text.matchAll(/\bnpm(?: --prefix ([\w./-]+))? (?:run ([\w:-]+)|(test|start)\b)/g);
+
       for (const [, directory = '.', named, builtin] of scripts) {
         const manifest = posix.join(directory, 'package.json');
+
         if (!packages.has(manifest)) {
           assert.ok(files.has(manifest), `${path}: npm package manifest is not in the Git index: ${manifest}`);
           packages.set(manifest, JSON.parse(read(manifest, checkout)).scripts);
         }
+
         assert.ok(Object.hasOwn(packages.get(manifest), named ?? builtin), `${path}: unknown npm script ${named ?? builtin} in ${directory}`);
       }
     }
@@ -168,11 +193,13 @@ function fixtureCheckout(t) {
   t.after(() => rmSync(checkout, { recursive: true, force: true }));
   const env = Object.fromEntries(Object.entries(process.env).filter(([name]) => !name.startsWith('GIT_')));
   const git = (...args) => execFileSync('git', args, { cwd: checkout, env });
+
   const write = (path, text) => {
     const file = resolve(checkout, path);
     mkdirSync(dirname(file), { recursive: true });
     writeFileSync(file, text);
   };
+
   git('init', '--quiet');
   write('.gitignore', '/tmp/\n');
   write('AGENTS.md', '# Repository instructions\n');
@@ -181,6 +208,7 @@ function fixtureCheckout(t) {
   write('docs/workflow-evals.md', '# Workflow evaluations\n');
   write('docs/training-workspace.md', '# Training\n\n## Maintenance entry points\n\n## Details\n');
   git('add', '--', '.gitignore', 'AGENTS.md', ...overviewDocs);
+
   return { checkout, write, stage: (...paths) => git('add', '--', ...paths) };
 }
 
@@ -195,6 +223,7 @@ test('only Git-indexed guidance is read and policy errors omit the source text',
   assert.throws(() => checkGuidance(checkout), error => {
     assert.equal(error.message, 'AGENTS.md: use checkout-relative AGENTS.md paths');
     assert.equal(error.actual, false);
+
     return true;
   });
 });

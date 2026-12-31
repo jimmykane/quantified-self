@@ -151,46 +151,57 @@ export class RouteDetailComponent {
   readonly syncedDestinationLabels = computed(() => getRouteSyncedDestinationLabels(this.routeDocument()));
   readonly activityType = computed(() => {
     const segments = this.segments();
+
     return segments[0]?.activityType || this.routeDocument()?.activityTypes?.[0] || 'Route';
   });
   readonly segments = computed(() => {
     const routeDocument = this.routeDocument();
     const routeFile = this.routeFile();
+
     if (!routeDocument || !routeFile) {
       return [];
     }
+
     return buildRouteSegmentDetailViews(routeDocument, routeFile, this.unitSettings());
   });
   readonly hasMultipleSegments = computed(() => this.segments().length > 1);
   readonly singleSegment = computed<RouteSegmentDetailView | null>(() => {
     const segments = this.segments();
+
     return segments.length === 1 ? segments[0] : null;
   });
   readonly selectedSegments = computed(() => {
     const selectedIDs = new Set(this.selectedSegmentIDs());
+
     return this.segments().filter(segment => selectedIDs.has(segment.id));
   });
   readonly selectedSegmentIDSet = computed(() => new Set(this.selectedSegmentIDs()));
   readonly allSegmentsSelected = computed(() => this.selectedSegments().length === this.segments().length);
   readonly segmentSelectionLabel = computed(() => {
     const segmentCount = this.segments().length;
+
     if (segmentCount === 0) {
       return 'No segments';
     }
+
     return `${this.selectedSegments().length}/${segmentCount} visible`;
   });
   readonly summaryMetrics = computed(() => {
     const routeDocument = this.routeDocument();
+
     if (!routeDocument) {
       return [];
     }
+
     return buildRouteSummaryMetrics(routeDocument, this.unitSettings());
   });
   readonly waypoints = computed(() => {
     const routeFile = this.routeFile();
+
     if (!routeFile) {
       return [];
     }
+
     return buildRouteWaypointDetailViews(routeFile, this.unitSettings());
   });
   readonly selectedWaypoints = computed(() => filterRouteWaypointsForSegments(this.waypoints(), this.selectedSegments()));
@@ -198,16 +209,19 @@ export class RouteDetailComponent {
   readonly canManageRoute = computed(() => {
     const user = this.user();
     const routeDocument = this.routeDocument();
+
     return !!user?.uid && !!routeDocument?.userID && user.uid === routeDocument.userID;
   });
   readonly canSendRoutesToSuunto = computed(() => {
     const connectionView = this.suuntoConnectionView();
+
     return this.userService.hasProAccessSignal()
       && connectionView.connected
       && !connectionView.reconnectRequired;
   });
   readonly canSendRoutesToGarmin = computed(() => {
     const connectionView = this.garminRouteSendContext();
+
     return this.userService.hasProAccessSignal()
       && connectionView.connected
       && !connectionView.reconnectRequired
@@ -223,6 +237,7 @@ export class RouteDetailComponent {
   ));
   readonly canSendRouteToSuunto = computed(() => {
     const routeDocument = this.routeDocument();
+
     return !!routeDocument
       && this.canManageRoute()
       && this.routeService.getOriginalRouteFiles(routeDocument).length > 0
@@ -230,6 +245,7 @@ export class RouteDetailComponent {
   });
   readonly canSendRouteToGarmin = computed(() => {
     const routeDocument = this.routeDocument();
+
     return !!routeDocument
       && this.canManageRoute()
       && this.routeService.getOriginalRouteFiles(routeDocument).length > 0
@@ -237,6 +253,7 @@ export class RouteDetailComponent {
   });
   readonly canSendRouteWithOriginals = computed(() => {
     const routeDocument = this.routeDocument();
+
     return !!routeDocument
       && this.canManageRoute()
       && this.routeService.getOriginalRouteFiles(routeDocument).length > 0;
@@ -276,6 +293,7 @@ export class RouteDetailComponent {
   readonly hasSendableRouteDestination = computed(() => this.routeSendActions().length > 0);
   readonly canReprocessRoute = computed(() => {
     const routeDocument = this.routeDocument();
+
     return !!routeDocument
       && this.loadState() !== 'source'
       && this.canManageRoute()
@@ -288,10 +306,12 @@ export class RouteDetailComponent {
       distinctUntilChanged((first, second) => first?.uid === second?.uid),
       shareReplay({ bufferSize: 1, refCount: true }),
     );
+
     const location$ = this.activatedRoute.paramMap.pipe(
       map(params => ({ ownerID: params.get('userID'), routeID: params.get('routeID') })),
       distinctUntilChanged((first, second) => first.ownerID === second.ownerID && first.routeID === second.routeID),
     );
+
     combineLatest([location$, viewer$]).pipe(
       switchMap(([{ ownerID, routeID }, viewer]) => {
         this.routeViewRevision++;
@@ -301,8 +321,10 @@ export class RouteDetailComponent {
         this.sourceFile.set(null);
         this.selectedSegmentIDs.set([]);
         this.user.set(viewer);
+
         if (!viewer || viewer.uid !== ownerID || !routeID) {
           this.loadState.set('unavailable');
+
           return EMPTY;
         }
 
@@ -312,32 +334,39 @@ export class RouteDetailComponent {
             const retained = this.routeDocument();
             this.loadState.set(retained ? 'source' : 'document');
             const restoring = this.workspaceNavigation?.isRestoringWorkspaceDetail('routes', ownerID, routeID);
+
             const document$ = retained ? of(retained) : this.routeService.getRoute(viewer, routeID, {
               confirmMissing: true, ...(restoring ? { waitForServer: true } : {}),
             }).pipe(timeout({ first: 15000 }), take(1));
+
             return document$.pipe(
               catchError(error => {
                 if (!this.workspaceNavigation?.reportWorkspaceDetail('routes', ownerID, routeID, false)) {
                   this.logger.error('[RouteDetailComponent] Could not load route', error);
                 }
+
                 this.loadState.set(error?.code === 'permission-denied' ? 'unavailable' : 'document-error');
+
                 return EMPTY;
               }),
               switchMap(routeDocument => {
                 if (!routeDocument) {
                   this.workspaceNavigation?.reportWorkspaceDetail('routes', ownerID, routeID, false);
                   this.loadState.set('unavailable');
+
                   return EMPTY;
                 }
 
                 this.routeDocument.set(routeDocument);
                 this.workspaceNavigation?.reportWorkspaceDetail('routes', ownerID, routeID, true);
                 this.loadState.set('source');
+
                 return defer(() => this.hydration.hydrateRouteFile(routeDocument, {
                   streamTypes: [...ROUTE_DETAIL_STREAM_TYPES],
                 })).pipe(catchError(error => {
                   this.logger.error('[RouteDetailComponent] Could not load route source', error);
                   this.loadState.set('source-error');
+
                   return EMPTY;
                 }));
               }),
@@ -348,6 +377,7 @@ export class RouteDetailComponent {
       takeUntilDestroyed(),
     ).subscribe(({ routeFile, sourceFile }) => {
       const routeDocument = this.routeDocument();
+
       if (!routeDocument) return;
       this.routeFile.set(routeFile);
       this.sourceFile.set(sourceFile);
@@ -391,11 +421,13 @@ export class RouteDetailComponent {
 
   onSegmentVisibilityChange(segmentID: string, checked: boolean): void {
     const selectedIDs = this.selectedSegmentIDs();
+
     if (checked) {
       const selectedIDSet = new Set([...selectedIDs, segmentID]);
       this.selectedSegmentIDs.set(this.segments()
         .map(segment => segment.id)
         .filter(id => selectedIDSet.has(id)));
+
       return;
     }
 
@@ -414,6 +446,7 @@ export class RouteDetailComponent {
     const routeDocument = this.routeDocument();
     const routeID = routeDocument?.id;
     const user = this.user();
+
     if (
       !routeDocument
       || !routeID
@@ -430,6 +463,7 @@ export class RouteDetailComponent {
     }
 
     const currentName = normalizeRouteName(routeDocument.name || this.routeFile()?.name || '');
+
     const dialogRef = this.dialog.open(RouteNameDialogComponent, {
       width: '420px',
       maxWidth: 'calc(100vw - 32px)',
@@ -439,17 +473,20 @@ export class RouteDetailComponent {
     });
 
     const routeName = await firstValueFrom(dialogRef.afterClosed());
+
     if (typeof routeName !== 'string') {
       return;
     }
 
     const normalizedRouteName = normalizeRouteName(routeName);
+
     if (!normalizedRouteName || normalizedRouteName === currentName) {
       return;
     }
 
     this.renaming.set(true);
     this.updateCurrentRouteName(routeID, normalizedRouteName);
+
     try {
       await this.routeService.updateRouteName(user, routeID, normalizedRouteName);
       this.analyticsService.logSavedRouteAction('rename', {
@@ -472,6 +509,7 @@ export class RouteDetailComponent {
 
   async downloadRouteOriginals(): Promise<void> {
     const routeDocument = this.routeDocument();
+
     if (
       !routeDocument?.id
       || this.downloading()
@@ -486,17 +524,20 @@ export class RouteDetailComponent {
     }
 
     const originalFiles = this.routeService.getOriginalRouteFiles(routeDocument);
+
     if (originalFiles.length === 0) {
       this.analyticsService.logSavedRouteAction('download', {
         status: 'missing_file',
         fileCount: 0,
       });
       this.snackBar.open('No original route file found.', undefined, { duration: 3000 });
+
       return;
     }
 
     this.downloading.set(true);
     this.snackBar.open('Preparing route download...', undefined, { duration: 2000 });
+
     try {
       const result = await this.originalFileDownloadService.downloadOriginalFiles({
         sources: originalFiles.map(file => ({
@@ -507,6 +548,7 @@ export class RouteDetailComponent {
         zipSuffix: 'route_originals',
         fallbackFileName: 'original-route-file',
       });
+
       this.analyticsService.logSavedRouteAction('download', {
         status: 'success',
         fileCount: result.downloadedCount,
@@ -530,6 +572,7 @@ export class RouteDetailComponent {
   async exportRouteAsGPX(): Promise<void> {
     const routeDocument = this.routeDocument();
     const routeFile = this.routeFile();
+
     if (
       !routeDocument?.id
       || !routeFile
@@ -546,6 +589,7 @@ export class RouteDetailComponent {
 
     this.exportingGPX.set(true);
     this.snackBar.open('Generating route GPX...', undefined, { duration: 2000 });
+
     try {
       const blob = await this.routeGPXExportService.getRouteFileAsGPXBlob(routeFile);
       const baseName = this.sanitizeFilenameBase(routeDocument.name || routeDocument.id || 'route');
@@ -603,6 +647,7 @@ export class RouteDetailComponent {
     });
 
     const unregister = this.destroyRef.onDestroy(() => dialogRef.close());
+
     try {
       return await firstValueFrom(
         dialogRef.afterClosed().pipe(takeUntilDestroyed(this.destroyRef)),
@@ -629,6 +674,7 @@ export class RouteDetailComponent {
     const routeDocument = this.routeDocument();
     const routeID = routeDocument?.id;
     const destinationLabel = this.getRouteSendDestinationLabel(destinationServiceName);
+
     if (
       this.destroyRef.destroyed
       || !routeDocument
@@ -649,30 +695,40 @@ export class RouteDetailComponent {
       userID: routeDocument.userID,
       revision: this.routeViewRevision,
     };
+
     // Lock before opening a copy confirmation: a second keyboard/click activation
     // must not open another dialog or race the same provider request.
     this.sendingToService.set(true);
     this.haptics.selection();
+
     const forceSuuntoCopy = destinationServiceName === ServiceNames.SuuntoApp
       && hasRouteDeliveryForService(routeDocument, ServiceNames.SuuntoApp);
+
     this.setRouteSendStatus(context, forceSuuntoCopy ? 'Confirm sending an updated route copy to Suunto.' : '');
+
     try {
       if (forceSuuntoCopy && !(await this.confirmSuuntoCopySendIfNeeded(routeDocument))) {
         this.setRouteSendStatus(context, '');
+
         return;
       }
+
       // Connection, entitlement, ownership or the viewed route may change while
       // confirmation is open. The server independently enforces these guards.
       if (!this.isRouteViewContextCurrent(context)
         || !this.routeSendActions().some(action => action.serviceName === destinationServiceName)) {
         this.setRouteSendStatus(context, '');
+
         return;
       }
+
       this.setRouteSendStatus(context, `Sending route to ${destinationLabel}...`);
       this.snackBar.open(`Sending route to ${destinationLabel}...`, undefined, { duration: 2000 });
+
       const result = forceSuuntoCopy
         ? await this.routeSendService.sendRoutesToService([routeID], destinationServiceName, { forceCopy: true })
         : await this.routeSendService.sendRoutesToService([routeID], destinationServiceName);
+
       const status = result.successCount > 0 ? 'success' : 'failure';
       this.analyticsService.logSavedRouteAction('send_service_route', {
         status,
@@ -683,13 +739,17 @@ export class RouteDetailComponent {
         source: 'route_detail',
         destinationService: destinationServiceName,
       });
+
       if (!this.isRouteViewContextCurrent(context)) {
         return;
       }
+
       const message = result.successCount > 0
         ? this.getRouteSendSuccessMessage(routeDocument, destinationServiceName)
         : getRouteSendResponseMessage(result);
+
       this.setRouteSendStatus(context, message);
+
       if (result.successCount > 0) {
         // Reflect confirmed acceptance immediately in this view. The server owns
         // persisted receipts and provider IDs; this does not write route data.
@@ -717,9 +777,11 @@ export class RouteDetailComponent {
         routeID,
         destinationServiceName,
       }, error);
+
       if (!this.isRouteViewContextCurrent(context)) {
         return;
       }
+
       const message = getRouteSendErrorMessage(error, destinationServiceName);
       this.setRouteSendStatus(context, message);
       this.showRouteSendFailure(destinationServiceName, message, 4000);
@@ -732,6 +794,7 @@ export class RouteDetailComponent {
     const routeDocument = this.routeDocument();
     const routeID = routeDocument?.id;
     const user = this.user();
+
     if (
       !routeDocument
       || !routeID
@@ -749,6 +812,7 @@ export class RouteDetailComponent {
     }
 
     const originalFiles = this.routeService.getOriginalRouteFiles(routeDocument);
+
     if (originalFiles.length === 0) {
       this.analyticsService.logSavedRouteAction('reprocess', {
         status: 'missing_file',
@@ -756,11 +820,13 @@ export class RouteDetailComponent {
         fileType: this.getPrimaryRouteFileType(routeDocument),
       });
       this.snackBar.open('No original route file found.', undefined, { duration: 3000 });
+
       return;
     }
 
     const context: RouteViewContext = { routeID, userID: user.uid, revision: this.routeViewRevision };
     this.reprocessing.set(true);
+
     try {
       const dialogRef = this.dialog.open(ConfirmationDialogComponent, {
         data: {
@@ -770,6 +836,7 @@ export class RouteDetailComponent {
           confirmColor: 'primary',
         } as ConfirmationDialogData,
       });
+
       if (!(await firstValueFrom(dialogRef.afterClosed())) || !this.isRouteViewContextCurrent(context)) {
         return;
       }
@@ -782,6 +849,7 @@ export class RouteDetailComponent {
         const result = await this.routeReprocessService.reprocessRouteFromOriginalFile(user, routeDocument, {
           onProgress: (progress) => this.updateReprocessJob(jobId, progress),
         });
+
         this.processingService.completeJob(jobId, 'Route reprocess completed');
         this.analyticsService.logSavedRouteAction('reprocess', {
           status: 'success',
@@ -789,6 +857,7 @@ export class RouteDetailComponent {
           routeCount: result.routeCount,
           fileType: this.getPrimaryRouteFileType(result.routeDocument),
         });
+
         if (this.isRouteViewContextCurrent(context)) {
           this.routeDocument.set(result.routeDocument);
           this.routeFile.set(result.routeFile);
@@ -805,6 +874,7 @@ export class RouteDetailComponent {
           fileType: this.getPrimaryRouteFileType(routeDocument),
         });
         this.logger.error('[RouteDetailComponent] Failed to reprocess route', { routeID }, error);
+
         if (this.isRouteViewContextCurrent(context)) {
           this.snackBar.open(getRouteReprocessErrorMessage(error), undefined, { duration: 4000 });
         }
@@ -818,6 +888,7 @@ export class RouteDetailComponent {
     const routeDocument = this.routeDocument();
     const routeID = routeDocument?.id;
     const user = this.user();
+
     if (
       !routeDocument
       || !routeID
@@ -843,11 +914,13 @@ export class RouteDetailComponent {
     });
 
     const confirmed = await firstValueFrom(dialogRef.afterClosed());
+
     if (!confirmed) {
       return;
     }
 
     this.deleting.set(true);
+
     try {
       await this.routeService.deleteRoute(user, routeID);
       this.analyticsService.logSavedRouteAction('delete', {
@@ -870,6 +943,7 @@ export class RouteDetailComponent {
 
   retryRouteDetails(): void {
     const state = this.loadState();
+
     if (state === 'document-error' || (state === 'source-error' && !this.reprocessing())) {
       this.haptics.selection();
       this.retryLoad$.next();
@@ -892,10 +966,13 @@ export class RouteDetailComponent {
 
   private showRouteSendFailure(destinationServiceName: ServiceNames, message: string, duration: number): void {
     this.haptics.error();
+
     if (destinationServiceName === ServiceNames.WahooAPI && isWahooRouteAccessReconnectRequired(message)) {
       this.dialog.open(WahooRouteAccessReconnectDialogComponent);
+
       return;
     }
+
     this.snackBar.open(message, undefined, { duration });
   }
 
@@ -920,6 +997,7 @@ export class RouteDetailComponent {
     const routeFile = this.routeFile();
     const routeDocument = this.routeDocument();
     const sourceFile = this.sourceFile();
+
     return this.toDate(routeFile?.createdAt)
       || this.toDate(routeDocument?.createdAt)
       || this.toDate(routeDocument?.importedAt)
@@ -928,6 +1006,7 @@ export class RouteDetailComponent {
 
   private getSourceFilename(): string {
     const sourceFile = this.sourceFile();
+
     if (!sourceFile) {
       return 'Original route file';
     }
@@ -943,28 +1022,38 @@ export class RouteDetailComponent {
     if (!route) {
       return 'route';
     }
+
     const file = this.routeService.getOriginalRouteFiles(route)[0];
+
     return this.fileService.getExtensionFromPath(file?.path || '', file?.extension || route.srcFileType || 'route');
   }
 
   private toDate(rawDate: unknown): Date | null {
     if (!rawDate) return null;
+
     if (rawDate instanceof Date) return rawDate;
+
     if (typeof (rawDate as { toDate?: unknown }).toDate === 'function') {
       return (rawDate as { toDate: () => Date }).toDate();
     }
+
     if (
       typeof (rawDate as { seconds?: unknown }).seconds === 'number'
       && typeof (rawDate as { nanoseconds?: unknown }).nanoseconds === 'number'
     ) {
       const timestamp = rawDate as { seconds: number; nanoseconds: number };
+
       return new Date(timestamp.seconds * 1000 + timestamp.nanoseconds / 1000000);
     }
+
     if (typeof rawDate === 'number') return new Date(rawDate);
+
     if (typeof rawDate === 'string') {
       const date = new Date(rawDate);
+
       return Number.isNaN(date.getTime()) ? null : date;
     }
+
     return null;
   }
 
@@ -975,6 +1064,7 @@ export class RouteDetailComponent {
       .replace(/\s+/g, '_')
       .replace(/_+/g, '_')
       .replace(/^[-_.]+|[-_.]+$/g, '');
+
     return sanitized || 'route';
   }
 

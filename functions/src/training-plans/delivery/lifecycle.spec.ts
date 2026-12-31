@@ -7,12 +7,16 @@ const mocks = vi.hoisted(() => ({
 }));
 
 vi.mock('firebase-functions/v2/firestore', () => ({ onDocumentWritten: mocks.onDocumentWritten }));
+
 vi.mock('../../shared/user-deletion-guard', () => ({ getUserDeletionGuardStateInTransaction: vi.fn() }));
+
 vi.mock('./marker', () => ({ stageTrainingDeliveryReconciliation: vi.fn() }));
+
 vi.mock('./runtime', () => ({
   DELIVERY_SERVICES: { suunto: { name: 'suuntoApp' } },
   productionDeliveryRuntime: vi.fn(),
 }));
+
 vi.mock('./contracts', () => ({ DELIVERY_STATE: 'trainingDeliveryState' }));
 
 import { getUserDeletionGuardStateInTransaction } from '../../shared/user-deletion-guard';
@@ -23,20 +27,27 @@ import { defaultSuuntoSwimmingGuideSettings } from '../../../../shared/suunto-sw
 import { WeightUnits } from '@sports-alliance/sports-lib';
 
 type TestEvent = { id: string; params: { uid: string; service: string }; data?: unknown };
+
 type TestTrigger = { options: Record<string, unknown>; handler: (event: TestEvent) => Promise<void> };
+
 const connection = onTrainingDeliveryConnectionChanged as unknown as TestTrigger;
 const entitlement = onTrainingDeliveryEntitlementChanged as unknown as TestTrigger;
 const ownerUnits = onTrainingDeliveryOwnerUnitsChanged as unknown as TestTrigger;
 const guideSettings = onTrainingDeliveryGuideSettingsChanged as unknown as TestTrigger;
+
 const event: TestEvent = { id: 'private-cloud-event', params: { uid: 'private-user-uid', service: 'suuntoApp' },
   data: { private: 'private-connection-payload' } };
+
 const eventHash = createHash('sha256').update(event.id).digest('hex');
+
 const settingsEvent = (before: unknown, after: unknown): TestEvent => ({ ...event, data: {
   before: { exists: before !== undefined, data: () => before },
   after: { exists: after !== undefined, data: () => after },
 } });
+
 const changedSettings = { suuntoSwimmingGuide: { ...defaultSuuntoSwimmingGuideSettings(),
   restFields: ['interval', 'nextPlannedDistance', 'previousLapPace'] } };
+
 const stateRef = { path: 'private-document-path' };
 const stateCollection = { doc: vi.fn(() => stateRef) };
 const userRef = { collection: vi.fn(() => stateCollection) };
@@ -52,6 +63,7 @@ function logFields() {
 describe('Training delivery lifecycle triggers', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+
     for (const log of [logger.debug, logger.info, logger.warn]) vi.mocked(log).mockReset();
     vi.mocked(stageTrainingDeliveryReconciliation).mockReset();
     nowMs = 1000;
@@ -98,6 +110,7 @@ describe('Training delivery lifecycle triggers', () => {
       settingsEvent(changedSettings, { ...changedSettings, theme: 'dark' }), settingsEvent(undefined, {})]) {
       await guideSettings.handler(input);
     }
+
     expect(productionDeliveryRuntime).not.toHaveBeenCalled();
     expect(logFields()).toEqual([]);
   });
@@ -145,9 +158,11 @@ describe('Training delivery lifecycle triggers', () => {
         event: 'completed', trigger, eventHash, stage: 'commit', attempt: 1, outcome: 'reconciliation_staged',
       }));
       const serialized = JSON.stringify(logFields());
+
       for (const privateValue of [event.id, event.params.uid, stateRef.path, 'private-connection-payload']) {
         expect(serialized).not.toContain(privateValue);
       }
+
       expect(logger.warn).not.toHaveBeenCalled();
     });
 
@@ -159,11 +174,13 @@ describe('Training delivery lifecycle triggers', () => {
 
   it('ignores an 830-upload burst and history progress without reading Firestore', async () => {
     const authority = { connectionState: 'connected', connectionStateGeneration: 3, connectionAccounts: ['one'] };
+
     for (let count = 137; count < 967; count++) {
       await connection.handler(settingsEvent({ ...authority, uploadedActivitiesCount: count,
         connectionHistoryImport: { processed: count } }, { ...authority, uploadedActivitiesCount: count + 1,
         connectionHistoryImport: { processed: count + 1 } }));
     }
+
     expect(productionDeliveryRuntime).not.toHaveBeenCalled();
     expect(stageTrainingDeliveryReconciliation).not.toHaveBeenCalled();
   });
@@ -210,6 +227,7 @@ describe('Training delivery lifecycle triggers', () => {
       expect(logger.debug).toHaveBeenLastCalledWith('[TrainingDeliveryLifecycle]', expect.objectContaining({
         event: 'stage_started', stage: 'delivery_state', attempt: 1,
       }));
+
       return read;
     });
     db.runTransaction.mockImplementation(async callback => {
@@ -219,6 +237,7 @@ describe('Training delivery lifecycle triggers', () => {
         stage: 'commit', previousStage: 'delivery_state', previousStageMs: 40,
       }));
       await commit;
+
       return outcome;
     });
     const pending = connection.handler(event);
@@ -239,6 +258,7 @@ describe('Training delivery lifecycle triggers', () => {
     db.runTransaction.mockImplementation(async callback => {
       await callback(tx); // Simulate an aborted first attempt, then changed current state.
       tx.get.mockResolvedValue({ data: () => ({ revision: 0 }) });
+
       return callback(tx);
     });
     await connection.handler(event);
@@ -274,6 +294,7 @@ describe('Training delivery lifecycle triggers', () => {
 
   it('does not let logging failures change transaction behavior', async () => {
     const failLog = () => { throw new Error('logging unavailable'); };
+
     vi.mocked(logger.debug).mockImplementation(failLog);
     vi.mocked(logger.info).mockImplementation(failLog);
     vi.mocked(logger.warn).mockImplementation(failLog);

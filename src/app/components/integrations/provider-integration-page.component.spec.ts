@@ -42,6 +42,7 @@ describe('ProviderIntegrationPageComponent', () => {
     routeStub.snapshot.data.integrationProvider = provider;
     const fixture = TestBed.createComponent(ProviderIntegrationPageComponent);
     fixture.detectChanges();
+
     return fixture;
   }
 

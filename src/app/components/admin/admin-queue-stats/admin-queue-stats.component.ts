@@ -144,6 +144,7 @@ export class AdminQueueStatsComponent implements OnInit, OnChanges, OnDestroy, A
 
         if (!ref) {
             this.chartHost.dispose();
+
             return;
         }
 
@@ -189,9 +190,11 @@ export class AdminQueueStatsComponent implements OnInit, OnChanges, OnDestroy, A
         if (changes['stats']) {
             this.updateReparseFailureRows();
         }
+
         if (changes['loading'] || changes['statsLoadFailed']) {
             this.updateReparseSettingsFormState();
         }
+
         if (changes['stats'] || changes['loading']) {
             void this.tryInitializeChartAndRender();
         }
@@ -234,9 +237,11 @@ export class AdminQueueStatsComponent implements OnInit, OnChanges, OnDestroy, A
 
         const histogram = this.getActiveRetryHistogram();
         const buckets: Array<keyof QueueRetryHistogram> = ['0-3', '4-7', '8-9'];
+
         if (histogram?.['10-19'] !== undefined) {
             buckets.push('10-19');
         }
+
         const values = buckets.map(bucket => histogram?.[bucket] ?? 0);
         const maxValue = Math.max(...values);
         this.hasRetryData = maxValue > 0;
@@ -253,6 +258,7 @@ export class AdminQueueStatsComponent implements OnInit, OnChanges, OnDestroy, A
                 textStyle: { fontFamily: ECHARTS_GLOBAL_FONT_FAMILY },
                 formatter: (params: any) => {
                     const item = Array.isArray(params) ? params[0] : params;
+
                     return `${item?.axisValueLabel || item?.name}: ${item?.value ?? 0}`;
                 }
             },
@@ -290,8 +296,11 @@ export class AdminQueueStatsComponent implements OnInit, OnChanges, OnDestroy, A
                     itemStyle: {
                         color: (params: any) => {
                             const idx = params?.dataIndex ?? 0;
+
                             if (idx === 0) return '#4caf50';
+
                             if (idx === 1) return '#ffb300';
+
                             return '#f44336';
                         },
                         borderRadius: [6, 6, 0, 0],
@@ -339,6 +348,7 @@ export class AdminQueueStatsComponent implements OnInit, OnChanges, OnDestroy, A
         if (!this._retryChartRef?.nativeElement) {
             return;
         }
+
         await this.chartHost.init(this._retryChartRef.nativeElement, resolveEChartsThemeName(this.isDark));
         this.updateChartData();
     }
@@ -350,7 +360,9 @@ export class AdminQueueStatsComponent implements OnInit, OnChanges, OnDestroy, A
         const hours = Math.floor(minutes / 60);
 
         if (hours > 0) return `${hours}h ${minutes % 60}m`;
+
         if (minutes > 0) return `${minutes}m ${seconds % 60}s`;
+
         return `${seconds}s`;
     }
 
@@ -370,6 +382,7 @@ export class AdminQueueStatsComponent implements OnInit, OnChanges, OnDestroy, A
             const jobId = `${row.jobId || ''}`.trim();
             const retryingHeavy = !!jobId && this.retryingHeavyJobIds.has(jobId);
             const outcome = this.resolveReparseOutcome(row);
+
             return {
                 ...row,
                 outcome,
@@ -404,8 +417,10 @@ export class AdminQueueStatsComponent implements OnInit, OnChanges, OnDestroy, A
         if (row.outcome) {
             return row.outcome;
         }
+
         const targetVersion = `${row.targetSportsLibVersion || ''}`.trim();
         const currentTargetVersion = `${this.stats?.reparse?.targetSportsLibVersion || ''}`.trim();
+
         return targetVersion && currentTargetVersion && targetVersion !== currentTargetVersion
             ? 'historical_failure'
             : 'active_failure';
@@ -420,11 +435,13 @@ export class AdminQueueStatsComponent implements OnInit, OnChanges, OnDestroy, A
                 ? `Superseded by ${row.supersededBySportsLibVersion}`
                 : 'Superseded';
         }
+
         if (outcome === 'historical_failure') {
             return row.targetSportsLibVersion
                 ? `Historical (${row.targetSportsLibVersion})`
                 : 'Historical';
         }
+
         return 'Active failure';
     }
 
@@ -432,15 +449,19 @@ export class AdminQueueStatsComponent implements OnInit, OnChanges, OnDestroy, A
         if (row.failureReason === 'TOO_HEAVY_FOR_AUTO_REPARSE') {
             return 'Too heavy for auto reparse';
         }
+
         if (row.heavyReason === 'duration_gt_32h') {
             return 'Duration > 32h';
         }
+
         if (row.heavyReason === 'duration_gt_24h' || row.heavyReason === 'duration_gte_24h') {
             return 'Duration > 24h';
         }
+
         if (row.heavyReason === 'manual_admin') {
             return 'Manual admin';
         }
+
         return row.heavyReason || 'N/A';
     }
 
@@ -452,6 +473,7 @@ export class AdminQueueStatsComponent implements OnInit, OnChanges, OnDestroy, A
 
     retryHeavy(row: ReparseFailurePreview): void {
         const jobId = `${row.jobId || ''}`.trim();
+
         if (!jobId || this.retryingHeavyJobIds.has(jobId) || this.resolveReparseOutcome(row) !== 'active_failure') {
             return;
         }
@@ -480,12 +502,14 @@ export class AdminQueueStatsComponent implements OnInit, OnChanges, OnDestroy, A
 
     saveReparseSettings(): void {
         this.updateReparseSettingsFormState();
+
         if (!this.canSaveReparseSettings) {
             return;
         }
 
         const targetValidation = validateSportsLibReparseTargetUid(this.reparseTargetUidValue);
         const baseline = this.getReparseSettingsBaseline();
+
         if (!targetValidation.valid || !baseline) {
             return;
         }
@@ -494,12 +518,15 @@ export class AdminQueueStatsComponent implements OnInit, OnChanges, OnDestroy, A
             enabled: this.reparseScanEnabledValue,
             targetUid: targetValidation.targetUid,
         };
+
         this.isConfirmingReparseSettings = true;
         this.updateReparseSettingsFormState();
+
         const dialogRef = this.dialog.open(ConfirmationDialogComponent, {
             width: '440px',
             data: this.getReparseSettingsConfirmation(proposal, baseline),
         });
+
         dialogRef.afterClosed().pipe(
             take(1),
             takeUntil(this.destroy$),
@@ -511,14 +538,17 @@ export class AdminQueueStatsComponent implements OnInit, OnChanges, OnDestroy, A
             if (!confirmed) {
                 return;
             }
+
             if (!this.canApplyConfirmedReparseSettings(proposal, baseline)) {
                 this.snackBar.open(
                     'Scanner settings changed or became unavailable. Review them and save again.',
                     'Dismiss',
                     { duration: 6000 },
                 );
+
                 return;
             }
+
             this.persistReparseSettings(
                 proposal.enabled,
                 proposal.targetUid,
@@ -550,9 +580,11 @@ export class AdminQueueStatsComponent implements OnInit, OnChanges, OnDestroy, A
                     this.persistedReparseTargetUid = response.settings.targetUid || '';
                     this.persistedReparseConfigurationValid = response.settings.configurationValid;
                     this.updateReparseSettingsFormState();
+
                     const scope = response.settings.targetUid
                         ? `user ${response.settings.targetUid}`
                         : 'all users';
+
                     const state = response.settings.enabled ? 'enabled' : 'disabled';
                     this.snackBar.open(`Event reparse scanner ${state} for ${scope}.`, 'Dismiss', { duration: 5000 });
                     this.reparseSettingsChanged.emit();
@@ -569,25 +601,32 @@ export class AdminQueueStatsComponent implements OnInit, OnChanges, OnDestroy, A
         this.reparseSettingsUpdatedAtLabel = runtimeSettings?.updatedAt
             ? this.formatTimestamp(runtimeSettings.updatedAt)
             : '';
+
         if (this.isSavingReparseSettings || !runtimeSettings) {
             this.updateReparseSettingsFormState();
+
             return;
         }
+
         this.persistedReparseScanEnabled = runtimeSettings.enabled;
         this.persistedReparseTargetUid = runtimeSettings.targetUid || '';
         this.persistedReparseConfigurationValid = runtimeSettings.configurationValid;
+
         if (!this.isConfirmingReparseSettings) {
             this.reparseScanEnabledValue = runtimeSettings.enabled;
             this.reparseTargetUidValue = runtimeSettings.targetUid || '';
         }
+
         this.updateReparseSettingsFormState();
     }
 
     private updateReparseSettingsFormState(): void {
         const targetValidation = validateSportsLibReparseTargetUid(this.reparseTargetUidValue);
+
         const normalizedTargetUid = targetValidation.valid
             ? targetValidation.targetUid || ''
             : this.reparseTargetUidValue.trim();
+
         this.reparseTargetUidValidationMessage = 'reason' in targetValidation
             ? targetValidation.reason
             : '';
@@ -608,6 +647,7 @@ export class AdminQueueStatsComponent implements OnInit, OnChanges, OnDestroy, A
         if (!this._stats?.reparse?.runtimeSettings) {
             return null;
         }
+
         return {
             enabled: this.persistedReparseScanEnabled,
             targetUid: this.persistedReparseTargetUid || null,
@@ -629,6 +669,7 @@ export class AdminQueueStatsComponent implements OnInit, OnChanges, OnDestroy, A
                     confirmColor: 'warn',
                 };
             }
+
             if (proposal.enabled) {
                 return {
                     title: 'Enable Event Reparse Scanner?',
@@ -644,6 +685,7 @@ export class AdminQueueStatsComponent implements OnInit, OnChanges, OnDestroy, A
                     ? ` The saved target will also change to Firebase UID "${proposal.targetUid}" for the next time the scanner is enabled.`
                     : ' The saved target will also change to all users for the next time the scanner is enabled.'
                 : '';
+
             return {
                 title: 'Disable Event Reparse Scanner?',
                 message: `Later scheduled discovery passes will stop. A pass already running and reparse jobs already queued will continue.${targetChange}`,
@@ -677,6 +719,7 @@ export class AdminQueueStatsComponent implements OnInit, OnChanges, OnDestroy, A
             const scope = proposal.targetUid
                 ? `with Firebase UID "${proposal.targetUid}" as its saved target`
                 : 'with all users as its saved scope';
+
             return {
                 title: 'Repair Event Reparse Settings?',
                 message: `This will replace the malformed runtime setting with an explicit disabled configuration ${scope}. Automatic discovery will remain disabled.`,
@@ -702,6 +745,7 @@ export class AdminQueueStatsComponent implements OnInit, OnChanges, OnDestroy, A
         baseline: ReparseSettingsBaseline,
     ): boolean {
         const targetValidation = validateSportsLibReparseTargetUid(this.reparseTargetUidValue);
+
         return this.reparseSettingsAvailable
             && !this.loading
             && !this.statsLoadFailed
@@ -718,6 +762,7 @@ export class AdminQueueStatsComponent implements OnInit, OnChanges, OnDestroy, A
     private getReparseSettingsErrorMessage(error: unknown): string {
         const rawMessage = (error as { message?: unknown } | undefined)?.message;
         const message = typeof rawMessage === 'string' ? rawMessage.trim() : '';
+
         return message || 'Failed to save event reparse scanner settings.';
     }
 
@@ -733,12 +778,14 @@ export class AdminQueueStatsComponent implements OnInit, OnChanges, OnDestroy, A
 
     getSleepDisabledProvidersLabel(): string {
         const providers = this.stats?.sleepSync?.disabledProviders || [];
+
         return providers.length ? providers.join(', ') : 'None';
     }
 
     private getRetryHeavyErrorMessage(error: unknown): string {
         const rawMessage = (error as { message?: unknown } | undefined)?.message;
         const message = typeof rawMessage === 'string' ? rawMessage.trim() : '';
+
         return message || 'Failed to enqueue heavy reparse task.';
     }
 
@@ -782,40 +829,54 @@ export class AdminQueueStatsComponent implements OnInit, OnChanges, OnDestroy, A
         if (!value) {
             return 'N/A';
         }
+
         const formatter = getLocalDateTimeFormatter();
+
         if (typeof value === 'number' && Number.isFinite(value)) {
             const parsedFromEpoch = new Date(value);
+
             if (!Number.isNaN(parsedFromEpoch.getTime())) {
                 return formatter.format(parsedFromEpoch);
             }
         }
+
         if (typeof (value as { toDate?: unknown }).toDate === 'function') {
             const tsDate = (value as { toDate: () => Date }).toDate();
+
             return formatter.format(tsDate);
         }
+
         if (typeof (value as { toMillis?: unknown }).toMillis === 'function') {
             const tsMillis = (value as { toMillis: () => number }).toMillis();
+
             if (!Number.isNaN(tsMillis)) {
                 return formatter.format(new Date(tsMillis));
             }
         }
+
         if (value instanceof Date) {
             return formatter.format(value);
         }
+
         if (typeof value === 'object' && value !== null) {
             const obj = value as Record<string, unknown>;
             const rawSeconds = obj.seconds ?? obj._seconds;
+
             if (rawSeconds !== undefined && rawSeconds !== null) {
                 const tsSeconds = Number(rawSeconds);
+
                 if (!Number.isNaN(tsSeconds)) {
                     return formatter.format(new Date(tsSeconds * 1000));
                 }
             }
         }
+
         const date = new Date(`${value}`);
+
         if (Number.isNaN(date.getTime())) {
             return `${value}`;
         }
+
         return formatter.format(date);
     }
 }

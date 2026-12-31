@@ -103,9 +103,12 @@ describe('EventPerformanceChartsComponent', () => {
     for (const [index, name] of ['hasIntensity', 'hasPowerCurve', 'hasDurability', 'hasCadencePower'].entries()) {
       fixture.componentRef.setInput(name, flags[index]);
     }
+
     fixture.detectChanges(); await fixture.whenStable();
+
     const labels = () => Array.from(fixture.nativeElement.querySelectorAll('.performance-tab-text'))
       .map((label: Element) => label.textContent.trim());
+
     expect(labels()).toEqual(names.length > 1 ? names : []);
     expect(component.chartTitles).toEqual(names.map(name => name === 'Intensity' ? 'Intensity Zones' : name));
     expect(fixture.nativeElement.querySelector('mat-tab-nav-panel').getAttribute('role')).toBe(names.length > 1 ? 'tabpanel' : 'region');
@@ -235,6 +238,7 @@ describe('EventPerformanceChartsComponent', () => {
     component.hasIntensity = true; component.hasPowerCurve = true;
     fixture.detectChanges(); await fixture.whenStable();
     const panel = fixture.nativeElement.querySelector('mat-tab-nav-panel') as HTMLElement;
+
     const expectLinkedTab = () => {
       expect(panel.getAttribute('role')).toBe('tabpanel');
       const labelID = panel.getAttribute('aria-labelledby');
@@ -244,6 +248,7 @@ describe('EventPerformanceChartsComponent', () => {
       expect(tab.getAttribute('aria-selected')).toBe('true');
       expect(tab.getAttribute('aria-controls')).toBe(panel.id);
     };
+
     expectLinkedTab();
     expect(updateChartSettings).not.toHaveBeenCalled(); expect(haptics.selection).not.toHaveBeenCalled();
 
@@ -289,6 +294,7 @@ describe('EventPerformanceChartsComponent', () => {
     const icons = Array.from(nativeElement.querySelectorAll('.performance-tab-icon'))
       .map((icon) => icon.textContent?.trim())
       .filter((value): value is string => !!value);
+
     expect(icons).toEqual(['stacked_bar_chart', 'line_curve', 'line_axis', 'key_visualizer']);
   });
 

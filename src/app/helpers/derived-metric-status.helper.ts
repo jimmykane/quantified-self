@@ -23,11 +23,14 @@ export function resolveDerivedMetricsRefreshPhase(
   if (statuses.some(status => status === 'failed')) {
     return 'failed';
   }
+
   if (statuses.some(status => status === 'stale')) {
     return 'refreshing';
   }
+
   if (statuses.some(status => status === 'missing' || isDerivedMetricPendingStatus(status))) {
     return 'building';
   }
+
   return null;
 }

@@ -10,6 +10,7 @@ describe('training plans public preview data', () => {
   it('round-trips every synthetic plan and workout through the canonical contracts', () => {
     expect(parseTrainingPlanV1(JSON.parse(JSON.stringify(fixture.plan))))
       .toEqual(fixture.plan);
+
     for (const workout of fixture.workouts) {
       expect(parseScheduledWorkoutV1(JSON.parse(JSON.stringify(workout)))).toEqual(workout);
       expect(parseWorkoutStructureV1(JSON.parse(JSON.stringify(workout.structure)))).toEqual(workout.structure);

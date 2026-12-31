@@ -50,6 +50,7 @@ import { EChartsLoaderService } from '../../../services/echarts-loader.service';
 import { LoggerService } from '../../../services/logger.service';
 
 type ChartOption = Parameters<EChartsType['setOption']>[0];
+
 type IntensityXAxisLabelMode = 'day-month' | 'month-year' | 'year';
 
 @Component({
@@ -73,10 +74,13 @@ export class ChartsIntensityDistributionComponent implements AfterViewInit, OnCh
   @Input()
   set range(value: DashboardDerivedChartRange | null | undefined) {
     const nextRange = normalizeDashboardDerivedChartRange(value);
+
     if (nextRange === this.selectedRange) {
       return;
     }
+
     this.selectedRange = nextRange;
+
     if (this.chartDiv?.nativeElement) {
       void this.refreshChart();
     } else {
@@ -121,8 +125,10 @@ export class ChartsIntensityDistributionComponent implements AfterViewInit, OnCh
   ngOnChanges(changes: SimpleChanges): void {
     if (!this.chartDiv?.nativeElement) {
       this.updateHeaderAndErrorState();
+
       return;
     }
+
     if (changes.darkTheme || changes.unitSettings || changes.isLoading || changes.distribution || changes.status
       || changes.showMobileAxisPointerHandle || changes.weekContextTextOverride) {
       void this.refreshChart();
@@ -141,6 +147,7 @@ export class ChartsIntensityDistributionComponent implements AfterViewInit, OnCh
       this.chartDiv?.nativeElement,
       resolveEChartsThemeName(this.darkTheme),
     );
+
     if (!chart) {
       return;
     }
@@ -162,6 +169,7 @@ export class ChartsIntensityDistributionComponent implements AfterViewInit, OnCh
 
   private updateHeaderAndErrorState(weeks: DashboardIntensityDistributionWeek[] = this.getVisibleWeeks()): void {
     const latest = weeks[weeks.length - 1] || null;
+
     if (latest) {
       const total = latest.easySeconds + latest.moderateSeconds + latest.hardSeconds;
       this.easyText = this.formatZoneDuration(latest.easySeconds);
@@ -187,6 +195,7 @@ export class ChartsIntensityDistributionComponent implements AfterViewInit, OnCh
     this.noDataErrorMessage = 'No data yet';
     this.noDataErrorHint = 'This chart needs derived intensity distribution data.';
     this.noDataErrorIcon = 'query_stats';
+
     if (this.showNoDataError && isDerivedMetricPendingStatus(this.status)) {
       this.noDataErrorMessage = 'Intensity distribution is updating';
       this.noDataErrorHint = 'Derived intensity distribution is being recalculated.';
@@ -208,6 +217,7 @@ export class ChartsIntensityDistributionComponent implements AfterViewInit, OnCh
     const chartWidth = this.chartDiv?.nativeElement?.clientWidth || 0;
     const style = buildDashboardEChartsStyleTokens(this.darkTheme, chartWidth);
     const isMobileTooltipViewport = isEChartsMobileTooltipViewport();
+
     const mobileAxisPointerHandle = isMobileTooltipViewport && this.showMobileAxisPointerHandle
       ? {
         show: true,
@@ -221,6 +231,7 @@ export class ChartsIntensityDistributionComponent implements AfterViewInit, OnCh
     const categories = weeks.map((week) => week.weekStartMs);
     const xAxisLabelMode = this.resolveXAxisLabelMode(weeks);
     const xAxisLabelInterval = this.buildXAxisLabelInterval(weeks.length, style.isCompactLayout);
+
     return {
       animation: false,
       backgroundColor: 'transparent',
@@ -248,11 +259,14 @@ export class ChartsIntensityDistributionComponent implements AfterViewInit, OnCh
           if (!Array.isArray(params) || params.length === 0) {
             return '';
           }
+
           const axisHeading = this.formatTooltipWeekLabel(params[0]?.axisValue ?? null);
           const week = weeks.find(candidate => candidate.weekStartMs === Number(params[0]?.axisValue));
+
           const total = week
             ? week.easySeconds + week.moderateSeconds + week.hardSeconds
             : 0;
+
           const rows = params
             .map((entry) => {
               const seriesName = `${entry?.seriesName || ''}`.trim();
@@ -262,7 +276,9 @@ export class ChartsIntensityDistributionComponent implements AfterViewInit, OnCh
                 : { label: 'Value', value: valueText };
             })
             .filter((row) => row.value.trim().length > 0);
+
           const coverage = this.distribution?.coverageWeeks?.find(candidate => candidate.weekStartMs === week?.weekStartMs);
+
           if (coverage) {
             rows.push({
               label: 'Zone sources',
@@ -270,6 +286,7 @@ export class ChartsIntensityDistributionComponent implements AfterViewInit, OnCh
                 ? 'Power and heart rate'
                 : coverage.powerActivityCount > 0 ? 'Power' : 'Heart rate',
             });
+
             for (const [label, count, seconds] of [
               ['Power', coverage.powerActivityCount, coverage.powerZoneSeconds],
               ['Heart rate', coverage.heartRateActivityCount, coverage.heartRateZoneSeconds],
@@ -278,8 +295,10 @@ export class ChartsIntensityDistributionComponent implements AfterViewInit, OnCh
                 rows.push({ label, value: `${count} ${count === 1 ? 'activity' : 'activities'} · ${this.formatZoneDuration(seconds)}` });
               }
             }
+
             rows.push({ label: 'Without usable zones', value: `${coverage.excludedActivityCount} ${coverage.excludedActivityCount === 1 ? 'activity' : 'activities'}` });
           }
+
           return renderDashboardEChartsTooltipCard(style, {
             title: axisHeading,
             rows,
@@ -354,6 +373,7 @@ export class ChartsIntensityDistributionComponent implements AfterViewInit, OnCh
     if (value === null || value === undefined || !Number.isFinite(Number(value))) {
       return '--';
     }
+
     return `${Math.round(Number(value))}%`;
   }
 
@@ -369,14 +389,17 @@ export class ChartsIntensityDistributionComponent implements AfterViewInit, OnCh
 
   private formatZoneDurationWithPercent(value: unknown, totalSeconds: number): string {
     const duration = this.formatZoneDuration(value);
+
     if (!Number.isFinite(Number(value)) || totalSeconds <= 0) {
       return duration;
     }
+
     return `${duration} · ${this.formatPercent((Number(value) / totalSeconds) * 100)}`;
   }
 
   private resolveWeekContextText(weekStartMs: number): string {
     const override = `${this.weekContextTextOverride || ''}`.trim();
+
     if (override) {
       return override;
     }
@@ -384,20 +407,24 @@ export class ChartsIntensityDistributionComponent implements AfterViewInit, OnCh
     const currentWeekStartMs = this.resolveUtcWeekStartMs(Date.now());
     const contextPrefix = weekStartMs === currentWeekStartMs ? 'Current week' : 'Latest week';
     const weekEndMs = weekStartMs + (6 * 24 * 60 * 60 * 1000);
+
     const startLabel = getDateTimeFormatter(undefined, {
       month: 'short',
       day: 'numeric',
     }).format(new Date(weekStartMs));
+
     const endLabel = getDateTimeFormatter(undefined, {
       month: 'short',
       day: 'numeric',
     }).format(new Date(weekEndMs));
+
     return `${contextPrefix} (${startLabel} - ${endLabel})`;
   }
 
   private resolveUtcWeekStartMs(timeMs: number): number {
     const date = new Date(timeMs);
     const dayIndexMondayFirst = (date.getUTCDay() + 6) % 7;
+
     return Date.UTC(
       date.getUTCFullYear(),
       date.getUTCMonth(),
@@ -409,6 +436,7 @@ export class ChartsIntensityDistributionComponent implements AfterViewInit, OnCh
     if (weeks.length < 2) {
       return 'day-month';
     }
+
     const firstWeekMs = weeks[0]?.weekStartMs ?? 0;
     const lastWeekMs = weeks[weeks.length - 1]?.weekStartMs ?? firstWeekMs;
     const spanMs = Math.max(0, lastWeekMs - firstWeekMs);
@@ -418,9 +446,11 @@ export class ChartsIntensityDistributionComponent implements AfterViewInit, OnCh
     if (spanDays >= 730) {
       return 'year';
     }
+
     if (spansMultipleYears || spanDays >= 180) {
       return 'month-year';
     }
+
     return 'day-month';
   }
 
@@ -430,12 +460,14 @@ export class ChartsIntensityDistributionComponent implements AfterViewInit, OnCh
   ): 0 | ((index: number) => boolean) {
     const normalizedWeekCount = Math.max(0, Math.floor(weekCount));
     const maximumLabels = isCompactLayout ? 6 : 8;
+
     if (normalizedWeekCount <= maximumLabels) {
       return 0;
     }
 
     const lastIndex = normalizedWeekCount - 1;
     const step = Math.max(1, Math.ceil(lastIndex / Math.max(1, maximumLabels - 1)));
+
     return (index: number) => index === 0 || index === lastIndex || index % step === 0;
   }
 
@@ -443,7 +475,9 @@ export class ChartsIntensityDistributionComponent implements AfterViewInit, OnCh
     if (value === null || value === undefined || !Number.isFinite(Number(value))) {
       return '';
     }
+
     const date = new Date(Number(value));
+
     switch (mode) {
       case 'year':
         return getDateTimeFormatter(undefined, { year: 'numeric' }).format(date);

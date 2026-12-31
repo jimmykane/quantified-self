@@ -48,6 +48,7 @@ export const DASHBOARD_TILE_EVENT_RANGE_OPTIONS: ReadonlyArray<DashboardTileEven
 const VALID_TILE_EVENT_RANGES = new Set<AppDashboardTileEventFilterRange>(
   DASHBOARD_TILE_EVENT_RANGE_OPTIONS.map(option => option.range),
 );
+
 const VALID_EVENT_TABLE_DATE_RANGES = new Set<number>(
   Object.values(DateRanges).filter((value): value is number => typeof value === 'number'),
 );
@@ -57,6 +58,7 @@ export function normalizeDashboardTileEventFilterRange(
   fallback: AppDashboardTileEventFilterRange = DASHBOARD_TILE_EVENT_DEFAULT_RANGE,
 ): AppDashboardTileEventFilterRange {
   const stringValue = `${value || ''}`;
+
   return VALID_TILE_EVENT_RANGES.has(stringValue as AppDashboardTileEventFilterRange)
     ? stringValue as AppDashboardTileEventFilterRange
     : fallback;
@@ -68,6 +70,7 @@ export function normalizeDashboardTileEventFilters(
   fallbackActivityTypes: ActivityTypes[] = [],
 ): AppDashboardTileEventFiltersInterface {
   const filters = (value || {}) as Partial<AppDashboardTileEventFiltersInterface>;
+
   return {
     range: normalizeDashboardTileEventFilterRange(filters.range, fallbackRange),
     activityTypes: normalizeActivityTypes(filters.activityTypes, fallbackActivityTypes),
@@ -79,11 +82,14 @@ export function normalizeDashboardEventTableFilters(
   legacyFilters: Partial<AppDashboardEventTableFiltersInterface> = {},
 ): AppDashboardEventTableFiltersInterface {
   const filters = (value || {}) as Partial<AppDashboardEventTableFiltersInterface>;
+
   const dateRange = normalizeDashboardEventTableDateRange(
     filters.dateRange,
     normalizeDashboardEventTableDateRange(legacyFilters.dateRange, DASHBOARD_EVENT_TABLE_DEFAULT_DATE_RANGE),
   );
+
   const navigation = normalizeActivityRangeNavigation(filters.rangeNavigation);
+
   return {
     searchTerm: typeof filters.searchTerm === 'string'
       ? filters.searchTerm
@@ -102,7 +108,9 @@ export function normalizeDashboardEventTableFilters(
 /** Keep table navigation independent of chart/My Tracks date-range semantics. */
 export function resolveDashboardEventTableNavigation(filters: Partial<AppDashboardEventTableFiltersInterface>, now = new Date(), startOfWeek = 1): ActivityDateRangeNavigation {
   const saved = normalizeActivityRangeNavigation(filters.rangeNavigation);
+
   if (saved && dashboardDateRangeForNavigation(saved) === filters.dateRange) return saved;
+
   const mapping = new Map<DateRanges, ActivityDateRangePreset>([
     [DateRanges.thisWeek, 'calendar-week'], [DateRanges.lastWeek, 'calendar-week'],
     [DateRanges.thisMonth, 'calendar-month'], [DateRanges.lastMonth, 'calendar-month'],
@@ -110,17 +118,23 @@ export function resolveDashboardEventTableNavigation(filters: Partial<AppDashboa
     [DateRanges.lastSevenDays, 'week'], [DateRanges.lastThirtyDays, 'month'],
     [DateRanges.custom, 'custom'], [DateRanges.all, 'all'],
   ]);
+
   const preset = mapping.get(filters.dateRange) || 'calendar-week';
+
   if ([DateRanges.lastWeek, DateRanges.lastMonth, DateRanges.lastYear].includes(filters.dateRange)) {
     const previous = shiftActivityDateRange(preset, resolveActivityDateRange(preset, now, null, startOfWeek)!, -1)!;
+
     return { preset, anchor: activityDateRangeAnchor(preset, previous) };
   }
+
   return { preset, anchor: null };
 }
 
 export function dashboardDateRangeForNavigation(navigation: ActivityDateRangeNavigation): DateRanges {
   if (navigation.preset === 'all') return DateRanges.all;
+
   if (navigation.anchor || navigation.preset === 'custom' || navigation.preset === 'quarter') return DateRanges.custom;
+
   return { week: DateRanges.lastSevenDays, month: DateRanges.lastThirtyDays, 'calendar-week': DateRanges.thisWeek,
     'calendar-month': DateRanges.thisMonth, year: DateRanges.thisYear }[navigation.preset];
 }
@@ -129,8 +143,10 @@ export function resolveDashboardEventTableRange(filters: Partial<AppDashboardEve
   const navigation = resolveDashboardEventTableNavigation(filters, now, startOfWeek);
   const start = filters.startDate == null ? null : new Date(filters.startDate);
   const end = filters.endDate == null ? null : new Date(filters.endDate);
+
   const custom = start && end && Number.isFinite(+start) && Number.isFinite(+end)
     ? { startDate: formatActivityRangeDate(start), endDate: formatActivityRangeDate(end) } : null;
+
   return resolveActivityDateRange(navigation.preset, now, navigation.customDates || custom, startOfWeek, navigation.anchor);
 }
 
@@ -188,6 +204,7 @@ export function resolveDashboardTileEventWindow(
   nowMs = Date.now(),
 ): DashboardTileEventWindow {
   const range = normalizeDashboardTileEventFilterRange(filters?.range);
+
   if (range === 'all') {
     return { range, startMs: null, endMs: null };
   }
@@ -198,7 +215,9 @@ export function resolveDashboardTileEventWindow(
       thisMonth: DateRanges.thisMonth,
       lastMonth: DateRanges.lastMonth,
     }[range];
+
     const resolved = getDatesForDateRange(resolvedDateRange, startOfTheWeek);
+
     return {
       range,
       startMs: resolveDateMs(resolved.startDate),
@@ -208,9 +227,11 @@ export function resolveDashboardTileEventWindow(
 
   const days = dashboardTileEventRangeDays(range) ?? 90;
   const windowMs = days * 24 * 60 * 60 * 1000;
+
   const effectiveAnchorEndMs = Number.isFinite(anchorEndMs) && anchorEndMs !== null
     ? Math.min(anchorEndMs, nowMs)
     : nowMs;
+
   return {
     range,
     startMs: Math.max(0, effectiveAnchorEndMs - windowMs),
@@ -226,17 +247,20 @@ export function navigateDashboardTileEventWindow(
 ): number | null {
   const range = normalizeDashboardTileEventFilterRange(filters?.range);
   const days = dashboardTileEventRangeDays(range);
+
   if (days === null) {
     return null;
   }
 
   const windowMs = days * 24 * 60 * 60 * 1000;
   const currentWindow = resolveDashboardTileEventWindow(filters, DaysOfTheWeek.Monday, currentAnchorEndMs, nowMs);
+
   if (direction === 'older') {
     return Math.max(windowMs, (currentWindow.endMs ?? nowMs) - windowMs);
   }
 
   const nextEndMs = (currentWindow.endMs ?? nowMs) + windowMs;
+
   return nextEndMs >= nowMs ? null : nextEndMs;
 }
 
@@ -245,9 +269,11 @@ export function filterDashboardTileEventsByActivityTypes(
   activityTypes: ActivityTypes[] | null | undefined,
 ): EventRead[] {
   const normalizedActivityTypes = normalizeActivityTypes(activityTypes, []);
+
   if (!normalizedActivityTypes.length) {
     return events;
   }
+
   return events.filter(event => eventMatchesDashboardActivityTypes(event, normalizedActivityTypes));
 }
 
@@ -256,6 +282,7 @@ export function eventMatchesDashboardActivityTypes(
   activityTypes: ActivityTypes[] | null | undefined,
 ): boolean {
   const normalizedActivityTypes = normalizeActivityTypes(activityTypes, []);
+
   if (!normalizedActivityTypes.length) {
     return true;
   }
@@ -263,6 +290,7 @@ export function eventMatchesDashboardActivityTypes(
   const eventActivityTypes = typeof event?.getActivityTypesAsArray === 'function'
     ? event.getActivityTypesAsArray()
     : [];
+
   return eventActivityTypes.some(activityType => normalizedActivityTypes.includes(normalizeActivityType(activityType)));
 }
 
@@ -271,6 +299,7 @@ export function normalizeActivityTypes(
   fallback: ActivityTypes[] = [],
 ): ActivityTypes[] {
   const values = Array.isArray(activityTypes) ? activityTypes : fallback;
+
   return values
     .map(activityType => normalizeActivityType(activityType))
     .filter((activityType, index, normalized): activityType is ActivityTypes => (
@@ -285,6 +314,7 @@ export function cloneDashboardTileEventFilters(
   if (!filters) {
     return undefined;
   }
+
   return normalizeDashboardTileEventFilters(filters);
 }
 
@@ -294,32 +324,41 @@ function resolveDurationRangeFromCustomDates(
 ): AppDashboardTileEventFilterRange {
   const startMs = finiteNumberOrNull(startDate, null);
   const endMs = finiteNumberOrNull(endDate, null);
+
   if (startMs === null || endMs === null || endMs <= startMs) {
     return DASHBOARD_TILE_EVENT_DEFAULT_RANGE;
   }
 
   const durationDays = Math.ceil((endMs - startMs) / (24 * 60 * 60 * 1000));
+
   if (durationDays <= 7) {
     return '7d';
   }
+
   if (durationDays <= 14) {
     return '14d';
   }
+
   if (durationDays <= 30) {
     return '30d';
   }
+
   if (durationDays <= 90) {
     return '90d';
   }
+
   if (durationDays <= 365) {
     return '1y';
   }
+
   if (durationDays <= 365 * 2) {
     return '2y';
   }
+
   if (durationDays <= 365 * 3) {
     return '3y';
   }
+
   return '4y';
 }
 
@@ -330,13 +369,16 @@ function finiteNumberOrNull(value: unknown, fallback: number | null): number | n
 function normalizeActivityType(value: unknown): ActivityTypes | null {
   const keyMappedValue = ActivityTypes[value as keyof typeof ActivityTypes];
   const candidate = typeof keyMappedValue === 'string' ? keyMappedValue : value;
+
   return resolveCompatibleActivityType(candidate);
 }
 
 function resolveDateMs(value: unknown): number | null {
   if (value instanceof Date) {
     const time = value.getTime();
+
     return Number.isFinite(time) ? time : null;
   }
+
   return null;
 }

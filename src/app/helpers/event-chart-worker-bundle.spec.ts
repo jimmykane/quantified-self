@@ -34,6 +34,7 @@ beforeAll(async () => {
 
 function snapshot(swimming: boolean, imperial: boolean, xAxisType: XAxisTypes): EventChartPanelBuildSnapshotInput {
   const startTimeMs = Date.UTC(2026, 0, 1);
+
   return {
     selectedActivities: [{
       id: 'fixture', activityName: 'Fixture', activityType: swimming ? ActivityTypes.Swimming : ActivityTypes.Running,
@@ -73,6 +74,7 @@ function worker() {
       messages.push({ response: structuredClone(response, { transfer: transferables }), transferables });
     },
   }, { timeout: 5000 });
+
   return { send: (data: EventChartPanelWorkerRequest) => receive({ data }), messages };
 }
 
@@ -94,6 +96,7 @@ describe('compiled event chart worker', () => {
     instance.send({ requestID: 42, input });
     const { response, transferables } = instance.messages[0];
     expect(response.requestID).toBe(42);
+
     if ('error' in response) throw new Error(response.error);
     // Compare in one realm without JSON's loss of typed arrays, NaN or undefined fields.
     expect(response.panels).toStrictEqual(structuredClone(expected));
@@ -125,6 +128,7 @@ describe('compiled event chart worker', () => {
     const instance = worker();
     instance.send({ requestID: 74, input });
     const response = instance.messages[0].response;
+
     if ('error' in response) throw new Error(response.error);
     const pace = response.panels.find(panel => panel.dataType === PaceUnits.MinutesPerMile)!;
     const values = eventChartSeriesToPoints(pace.series[0]).map(point => point.y);
@@ -142,8 +146,10 @@ describe('compiled event chart worker', () => {
     const instance = worker();
     instance.send({ requestID: 17, input });
     const response = instance.messages[0].response;
+
     if ('error' in response) throw new Error(response.error);
     expect(response.panels).toStrictEqual(structuredClone(buildEventChartPanelsFromSnapshot(input)));
+
     for (const panel of response.panels) for (const series of panel.series) {
       expect(series.lineContinuity).toEqual(input.lineContinuity);
       expect(series.lineSegmentIds).toBeInstanceOf(Uint32Array);
@@ -156,10 +162,13 @@ describe('compiled event chart worker', () => {
       [DistanceUnits.Kilometers, DistanceUnits.Miles].map(units => ({ axis, mode, units })))))(
     'roundtrips real overlapping activities through worker transfer ($axis, $mode, $units)', ({ axis, mode, units }) => {
       const seconds = Array.from({ length: 40 }, (_, index) => index);
+
       const distance = seconds.map(second => second % 2 || (second >= 20 && second < 28)
         ? null : Math.max(0, second - 2) * 10);
+
       const activities = [0, 1].map(index => {
         const start = Date.UTC(2026, 0, 1) + index * 10_000;
+
         const activity = EventImporterJSON.getActivityFromJSON({
           name: '', startDate: start, endDate: start + 39_000, type: ActivityTypes.Running,
           creator: { name: `Synthetic ${index}`, devices: [] }, powerMeter: false, trainer: false,
@@ -171,11 +180,15 @@ describe('compiled event chart worker', () => {
             [DataPower.type]: seconds.map(() => 200),
           },
         });
+
         activity.setID(`source-${index}`);
         activity.addStream(activity.generateTimeStream());
+
         return activity;
       });
+
       const before = structuredClone(activities.map(activity => activity.toJSON()));
+
       const input: BuildEventChartPanelsInput = {
         selectedActivities: activities, allActivities: activities, xAxisType: axis,
         showAllData: false, dataTypesToUse: [DataHeartRate.type, DataDistance.type],
@@ -183,6 +196,7 @@ describe('compiled event chart worker', () => {
         userUnitSettings: { ...getDefaultUserUnitSettings(), distanceUnits: units },
         eventColorService: { getActivityColor: () => '#123456' } as BuildEventChartPanelsInput['eventColorService'],
       };
+
       const expected = buildEventChartPanels(input);
       const serialized = createEventChartPanelBuildSnapshot(input);
       const buffers = collectEventChartPanelBuildSnapshotTransferables(serialized);
@@ -191,6 +205,7 @@ describe('compiled event chart worker', () => {
       const instance = worker();
       instance.send(request);
       const response = instance.messages[0].response;
+
       if ('error' in response) throw new Error(response.error);
       expect(response.panels).toStrictEqual(structuredClone(expected));
       const hr = response.panels.find(panel => panel.dataType === DataHeartRate.type)!;
@@ -208,6 +223,7 @@ describe('compiled event chart worker', () => {
         expect(canConnectEventChartPoints(series, at(2), at(4))).toBe(true);
         expect(canConnectEventChartPoints(series, at(18), at(28)))
           .toBe(axis !== XAxisTypes.Distance || mode === 'continuous');
+
         if (index) expect(canConnectEventChartPoints(series, at(8), at(16))).toBe(mode === 'continuous');
       });
       expect(activities.map(activity => activity.toJSON())).toEqual(before);

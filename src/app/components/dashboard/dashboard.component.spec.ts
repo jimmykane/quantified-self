@@ -268,6 +268,7 @@ describe('DashboardComponent', () => {
 
     it('does not expose Dashboard refresh while impersonating another profile', () => {
         mockUser.impersonatedBy = 'synthetic-admin';
+
         try {
             fixture.detectChanges();
             expect(fixture.nativeElement.hasAttribute('data-dashboard-refresh-enabled')).toBe(false);
@@ -282,6 +283,7 @@ describe('DashboardComponent', () => {
 
         // Include post-render callbacks before Angular's development-mode stability check.
         app.attachView(fixture.componentRef.hostView);
+
         try {
             expect(() => app.tick()).not.toThrow();
             const search = fixture.nativeElement.querySelector('app-event-search') as HTMLElement & { dateContext: string };
@@ -1439,6 +1441,7 @@ describe('DashboardComponent', () => {
                 }
             }
         } as AppUserInterface;
+
         const userSubject = new BehaviorSubject(initialUser);
         mockAuthService.user$ = userSubject.asObservable();
 
@@ -1484,6 +1487,7 @@ describe('DashboardComponent', () => {
             startDate: new Date(1000),
             toJSON: () => ({ id: 'event1' })
         };
+
         // Create a circular reference
         event1.self = event1;
 
@@ -1548,6 +1552,7 @@ describe('DashboardComponent', () => {
         const previous = {
             getID: () => 'event-1', name: 'Run', startDate: new Date(1000), tags: ['Race'],
         } as any;
+
         const current = {
             getID: () => 'event-1', name: 'Run', startDate: new Date(1000), tags: ['Recovery'],
         } as any;
@@ -1558,6 +1563,7 @@ describe('DashboardComponent', () => {
     it('applies metric-only source updates and in-place summary revisions while reusing unchanged emissions', async () => {
         const json = { id: 'event-1', name: 'Run', startDate: 1000, endDate: 2000,
             stats: { Distance: 1000, 'Activity Types': ['Running'] } } as any;
+
         const original = new AppEventSummary(json);
         const resolved = [original];
         const live = new BehaviorSubject(resolved);
@@ -1599,6 +1605,7 @@ describe('DashboardComponent', () => {
         const previousStartDate = new Date('2025-01-01T00:00:00.000Z');
         const previousEndDate = new Date('2025-01-31T23:59:59.000Z');
         const previousActivityTypes = ['running'] as any;
+
         const userForSearch = {
             ...mockUser,
             settings: {
@@ -1657,6 +1664,7 @@ describe('DashboardComponent', () => {
                 }
             }
         } as any;
+
         const startDate = new Date('2025-02-01T00:00:00.000Z');
         const endDate = new Date('2025-02-10T23:59:59.000Z');
         component.user = userForSearch;
@@ -1761,6 +1769,7 @@ describe('DashboardComponent', () => {
         expect(component.eventTableFilters).toEqual(acceptedFilters);
         expect(mockEventService.getEventSummariesBy).toHaveBeenCalledTimes(queryCount);
         expect(mockUserService.updateUserProperties).toHaveBeenCalledTimes(writeCount);
+
         if (outcome === 'success') resolveSave(); else rejectSave(new Error('save failed'));
         await pending; fixture.detectChanges();
         expect(fixture.nativeElement.querySelector('app-event-search').isLoading).toBe(false);
@@ -1787,8 +1796,10 @@ describe('DashboardComponent', () => {
         let resolveNew!: () => void;
         mockUserService.updateUserProperties.mockReturnValueOnce(new Promise<void>((_resolve, reject) => { rejectOld = reject; }));
         const oldSave = component.search({ dateRange: DateRanges.lastSevenDays, activityTypes: [] });
+
         const nextUser = Object.assign(new User('next-user'), { settings: { ...mockUser.settings,
             dashboardSettings: { ...mockUser.settings.dashboardSettings, eventTableFilters: undefined } } });
+
         component.user = nextUser as AppUserInterface;
         expect(component.isSavingEventTableFilters).toBe(false);
         mockUserService.updateUserProperties.mockReturnValueOnce(new Promise<void>(resolve => { resolveNew = resolve; }));
@@ -1803,6 +1814,7 @@ describe('DashboardComponent', () => {
 
     it('refreshes live date windows at rollover without saving preferences or refreshing a fixed historical range', async () => {
         vi.useFakeTimers({ toFake: ['Date'] }); vi.setSystemTime(new Date(2026, 10, 10, 12));
+
         try {
             mockUser.settings.dashboardSettings.eventTableFilters = { searchTerm: null, dateRange: DateRanges.lastThirtyDays,
                 startDate: null, endDate: null, activityTypes: [], includeMergedEvents: true };

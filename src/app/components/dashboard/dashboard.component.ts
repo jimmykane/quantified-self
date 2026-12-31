@@ -79,6 +79,7 @@ import { bindDashboardPullToRefresh } from './dashboard-pull-to-refresh';
   styleUrls: ['./dashboard.component.scss'],
   providers: [{ provide: DashboardRefresh, useFactory: () => {
     const auth = inject(AppAuthService);
+
     return new DashboardRefresh(undefined, uid => auth.currentUser?.uid === uid);
   } }],
   host: { '[attr.data-dashboard-refresh-enabled]': 'canRefreshDashboard ? "" : null' },
@@ -157,6 +158,7 @@ export class DashboardComponent implements OnInit, OnDestroy {
   private readonly authUid = signal<string | null>(null);
   readonly refreshMessage = computed(() => {
     const { status, areas } = this.dashboardRefresh.state();
+
     switch (status) {
       case 'idle': return '';
       case 'pending': return 'Refreshing Dashboard…';
@@ -191,13 +193,16 @@ export class DashboardComponent implements OnInit, OnDestroy {
       this.destroyRef.onDestroy(() => globalThis.clearInterval(clock));
       const dashboard = this.host.nativeElement;
       const scroller = dashboard.closest<HTMLElement>('mat-sidenav-content');
+
       if (!scroller) return;
+
       const unbind = this.zone.runOutsideAngular(() => bindDashboardPullToRefresh(scroller, dashboard,
         () => this.canRefreshDashboard && this.dashboardRefresh.state().status !== 'pending'
           && !scroller.parentElement?.querySelector('.mat-drawer-backdrop.mat-drawer-shown')
           && !dashboard.ownerDocument.querySelector('.cdk-overlay-backdrop, .cdk-overlay-pane [role="dialog"]'),
         () => this.zone.run(() => this.refreshDashboard()),
       ));
+
       this.destroyRef.onDestroy(unbind);
     });
   }
@@ -210,11 +215,13 @@ export class DashboardComponent implements OnInit, OnDestroy {
     if (!this.canRefreshDashboard || this.authService.currentUser?.uid !== this.user.uid) return;
     const uid = this.user.uid;
     const run = this.dashboardRefresh.start(this.host.nativeElement.ownerDocument.defaultView?.navigator.onLine !== false);
+
     if (!run) return;
     this.hapticsService.selection();
     void run.then(() => {
       if (this.destroyRef.destroyed || !this.canRefreshDashboard || this.authService.currentUser?.uid !== uid) return;
       const status = this.dashboardRefresh.state().status;
+
       if (status === 'fresh') this.hapticsService.success();
       else if (this.showRefreshRetry()) this.hapticsService.error();
     });
@@ -224,8 +231,10 @@ export class DashboardComponent implements OnInit, OnDestroy {
   refreshEventTableDates(): void {
     if (this.destroyRef.destroyed) return;
     this.eventTableDateContext = `${new Date().setHours(0, 0, 0, 0)}:${Intl.DateTimeFormat().resolvedOptions().timeZone}`;
+
     if (!this.user || !this.isInitialized || this.isLoading) return;
     const range = resolveDashboardEventTableRange(this.eventTableFilters, new Date(), this.user.settings.unitSettings?.startOfTheWeek);
+
     if (!range || (+range.start === +this.searchStartDate && +range.end - 1 === +this.searchEndDate)) return;
     this.manualSearchRefreshToken += 1;
     this.manualSearchTrigger$.next({ user: this.user, refreshToken: this.manualSearchRefreshToken });
@@ -242,8 +251,10 @@ export class DashboardComponent implements OnInit, OnDestroy {
 
     // @todo make this an obsrvbl
     const userID = this.route.snapshot.paramMap.get('userID');
+
     if (userID && !this.targetUser) {
       const targetUserFetchStart = performance.now();
+
       try {
         this.targetUser = await this.userService.getUserByID(userID).pipe(take(1)).toPromise();
         this.syncDashboardActionPromptState();
@@ -256,9 +267,11 @@ export class DashboardComponent implements OnInit, OnDestroy {
           .catch((error) => {
             this.logger.error('[DashboardComponent] Failed to redirect after missing target user', error);
           });
+
         return;
       }
     }
+
     this.watchNoActivityDashboardState();
     this.watchFirstActivityUploadPromptState();
     this.watchActivityServiceConnectionPromptState();
@@ -286,10 +299,12 @@ export class DashboardComponent implements OnInit, OnDestroy {
       if (!user) {
         return of({ user: null, events: null, failed: false });
       }
+
       if (this.user?.uid !== user.uid) {
         this.events = [];
         this.hasMergedEvents = false;
       }
+
       this.user = user;
       this.syncRefreshOwner();
       this.isInitialized = true;
@@ -304,6 +319,7 @@ export class DashboardComponent implements OnInit, OnDestroy {
       const limit = 0; // @todo double check this how it relates
       const where: { fieldPath: string; opStr: WhereFilterOp; value: string | number }[] = [];
       const includeMergedEvents = eventTableFilters.includeMergedEvents !== false;
+
       if (this.searchTerm) {
         where.push({
           fieldPath: 'name',
@@ -316,6 +332,7 @@ export class DashboardComponent implements OnInit, OnDestroy {
         if (!this.searchStartDate || !this.searchEndDate) {
           return of({ events: [], user, failed: false });
         }
+
         // this.searchStartDate.setHours(0, 0, 0, 0); // @todo this should be moved to the search component
         where.push({
           fieldPath: 'startDate',
@@ -333,13 +350,16 @@ export class DashboardComponent implements OnInit, OnDestroy {
       // Use the live listener but ensure we don't emit redundant data if it matches what we already have
       const args = [this.targetUser || user, where, 'startDate', false, limit] as const;
       const live$ = defer(() => this.eventService.getEventSummariesBy(...args)).pipe(map(events => ({ events, failed: false })));
+
       return watchDashboardRead<{ events: EventRead[]; failed: boolean }>(
         this.isOwnerDashboard(user) ? this.dashboardRefresh : null, user.uid, 'Activities', live$,
         async attempt => {
           const result = await readDashboardEventSummaries(attempt, this.eventService, args[0], where);
+
           return result.status === 'fresh' ? { status: 'fresh', value: { events: result.value, failed: false } } : result;
         }, error => {
           this.logger.warn('[DashboardComponent] Could not load activities', error);
+
           return { events: [], failed: true };
         }).pipe(
           // Snapshot once: later edits also mutate the objects retained by the previous emission.
@@ -349,29 +369,36 @@ export class DashboardComponent implements OnInit, OnDestroy {
           map(({ events: eventsArray, failed }) => {
             const filterStart = performance.now();
             let filteredEvents = eventsArray;
+
             if (!includeMergedEvents) {
               filteredEvents = filteredEvents.filter(event => !event.isMerge);
             }
+
             const eventTableActivityTypes = eventTableFilters.activityTypes || [];
+
             if (!eventTableActivityTypes.length) {
               this.logPerf('events_filtering', filterStart, {
                 includeMergedEvents,
                 activityTypeFilters: 0,
                 resultCount: filteredEvents.length,
               });
+
               return { events: filteredEvents, user, failed };
             }
+
             const result = filteredEvents.filter(event => eventMatchesDashboardActivityTypes(event, eventTableActivityTypes));
             this.logPerf('events_filtering', filterStart, {
               includeMergedEvents,
               activityTypeFilters: eventTableActivityTypes.length,
               resultCount: result.length,
             });
+
             return { events: result, user, failed };
           }),
 
           catchError(error => {
             this.logger.warn('[DashboardComponent] Could not load activities', error);
+
             return of({ events: [], user, failed: true });
           }),
         );
@@ -381,15 +408,18 @@ export class DashboardComponent implements OnInit, OnDestroy {
 
       this.events = eventsAndUser.events || [];
       this.activityLoadError = eventsAndUser.failed;
+
       if (eventsAndUser.failed) this.hasMergedEvents = false;
       this.user = eventsAndUser.user;
       this.syncRefreshOwner();
       this.isLoading = false;
       this.isInitialized = true;
+
       if (this.user && this.isOwnerDashboard(this.user) && this.events.length > 0) {
         this.markUserHasActivity(this.user);
         this.hasAnyActivity = true;
       }
+
       this.syncDashboardActionPromptState();
       this.logger.info('[perf] dashboard_state_update', { events: this.events.length });
 
@@ -401,12 +431,15 @@ export class DashboardComponent implements OnInit, OnDestroy {
     if (!this.user?.settings?.dashboardSettings) {
       return;
     }
+
     if (this.isSavingEventTableFilters) {
       // Re-acknowledge the accepted filters if another event arrived before
       // Angular propagated the disabled state to the controlled toolbar.
       this.eventTableFiltersCache = null;
+
       return;
     }
+
     const userID = this.user.uid;
     const targetID = this.targetUser?.uid || userID;
     const saveVersion = ++this.tableFilterSaveVersion;
@@ -417,6 +450,7 @@ export class DashboardComponent implements OnInit, OnDestroy {
       searchStartDate: this.searchStartDate,
       searchEndDate: this.searchEndDate,
     };
+
     const previousDashboardSettings = {
       eventTableFilters: { ...this.getEventTableFilters(this.user) },
     };
@@ -454,12 +488,14 @@ export class DashboardComponent implements OnInit, OnDestroy {
       this.searchEndDate = previousSearchState.searchEndDate;
       this.user.settings.dashboardSettings.eventTableFilters = previousDashboardSettings.eventTableFilters;
       this.isLoading = false;
+
       // The optimistic request already changed the live listener. Restore its
       // query as well as the visible controls when a preference save fails.
       if (this.isInitialized) {
         this.manualSearchRefreshToken += 1;
         this.manualSearchTrigger$.next({ user: this.user, refreshToken: this.manualSearchRefreshToken });
       }
+
       this.snackBar.open('Could not update event table filters');
       this.logger.error('[DashboardComponent] Failed to persist dashboard search filters', error);
     } finally {
@@ -471,6 +507,7 @@ export class DashboardComponent implements OnInit, OnDestroy {
 
     if (event.promptId === DASHBOARD_ACTION_PROMPT_FIRST_ACTIVITY_UPLOAD_ID && event.action.id === 'upgradeToPro') {
       void this.openSubscriptions();
+
       return;
     }
 
@@ -479,6 +516,7 @@ export class DashboardComponent implements OnInit, OnDestroy {
       && event.action.id === 'enableActivityAutoSync'
     ) {
       void this.enableActivityAutoSyncPrompt();
+
       return;
     }
 
@@ -487,6 +525,7 @@ export class DashboardComponent implements OnInit, OnDestroy {
       && event.action.id === 'backfillGarminSleep'
     ) {
       void this.backfillGarminSleepPrompt();
+
       return;
     }
 
@@ -495,6 +534,7 @@ export class DashboardComponent implements OnInit, OnDestroy {
       && event.action.id === 'reconnectSuuntoService'
     ) {
       void this.reconnectSuuntoServicePrompt();
+
       return;
     }
   }
@@ -505,6 +545,7 @@ export class DashboardComponent implements OnInit, OnDestroy {
       && event.action.id === 'dismissFirstActivityUpload'
     ) {
       void this.dismissFirstActivityUploadPrompt();
+
       return;
     }
 
@@ -513,6 +554,7 @@ export class DashboardComponent implements OnInit, OnDestroy {
       && event.action.id === 'dismissConnectActivityService'
     ) {
       void this.dismissConnectActivityServicePrompt();
+
       return;
     }
 
@@ -521,6 +563,7 @@ export class DashboardComponent implements OnInit, OnDestroy {
       && event.action.id === 'dismissEnableActivityAutoSync'
     ) {
       void this.dismissActivityAutoSyncPrompt();
+
       return;
     }
 
@@ -529,6 +572,7 @@ export class DashboardComponent implements OnInit, OnDestroy {
       && event.action.id === 'dismissBackfillGarminSleep'
     ) {
       void this.dismissGarminSleepBackfillPrompt();
+
       return;
     }
 
@@ -579,9 +623,11 @@ export class DashboardComponent implements OnInit, OnDestroy {
 
     try {
       this.user.settings = this.user.settings || {} as any;
+
       const nextAppSettings = {
         ...(this.user.settings.appSettings || {}),
       } as AppAppSettingsInterface;
+
       const dismissedState = markDashboardActionPromptDismissed(
         nextAppSettings,
         DASHBOARD_ACTION_PROMPT_FIRST_ACTIVITY_UPLOAD_ID,
@@ -622,9 +668,11 @@ export class DashboardComponent implements OnInit, OnDestroy {
 
     try {
       this.user.settings = this.user.settings || {} as any;
+
       const nextAppSettings = {
         ...(this.user.settings.appSettings || {}),
       } as AppAppSettingsInterface;
+
       const dismissedState = markDashboardActionPromptDismissed(
         nextAppSettings,
         DASHBOARD_ACTION_PROMPT_CONNECT_ACTIVITY_SERVICE_ID,
@@ -660,8 +708,10 @@ export class DashboardComponent implements OnInit, OnDestroy {
     }
 
     const routeIds = this.getEligibleActivityAutoSyncRouteIds();
+
     if (!routeIds.length) {
       this.syncDashboardActionPromptState();
+
       return;
     }
 
@@ -672,6 +722,7 @@ export class DashboardComponent implements OnInit, OnDestroy {
     try {
       const routeUpdates = routeIds.reduce<Partial<Record<ActivitySyncRouteId, boolean>>>((updates, routeID) => {
         updates[routeID] = true;
+
         return updates;
       }, {});
 
@@ -698,9 +749,11 @@ export class DashboardComponent implements OnInit, OnDestroy {
 
     try {
       this.user.settings = this.user.settings || {} as any;
+
       const nextAppSettings = {
         ...(this.user.settings.appSettings || {}),
       } as AppAppSettingsInterface;
+
       const dismissedState = markDashboardActionPromptDismissed(
         nextAppSettings,
         DASHBOARD_ACTION_PROMPT_ENABLE_ACTIVITY_AUTO_SYNC_ID,
@@ -766,9 +819,11 @@ export class DashboardComponent implements OnInit, OnDestroy {
         updatedAtMs: lastBackfillQueuedAtMs,
       };
       this.garminSleepSyncStateLoaded = true;
+
       const historyLabel = typeof result.healthQueued === 'number' && result.healthQueued > 0
         ? 'Sleep & Health history'
         : 'sleep history';
+
       this.snackBar.open(`Garmin ${historyLabel} import started for ${result.queued} date ranges.`, undefined, { duration: 3000 });
     } catch (error) {
       this.garminSleepBackfillPromptError = 'Could not request Garmin history.';
@@ -790,9 +845,11 @@ export class DashboardComponent implements OnInit, OnDestroy {
 
     try {
       this.user.settings = this.user.settings || {} as any;
+
       const nextAppSettings = {
         ...(this.user.settings.appSettings || {}),
       } as AppAppSettingsInterface;
+
       const dismissedState = markDashboardActionPromptDismissed(
         nextAppSettings,
         DASHBOARD_ACTION_PROMPT_BACKFILL_GARMIN_SLEEP_ID,
@@ -857,9 +914,11 @@ export class DashboardComponent implements OnInit, OnDestroy {
 
     try {
       this.user.settings = this.user.settings || {} as any;
+
       const nextAppSettings = {
         ...(this.user.settings.appSettings || {}),
       } as AppAppSettingsInterface;
+
       const dismissedState = markDashboardActionPromptDismissed(
         nextAppSettings,
         DASHBOARD_ACTION_PROMPT_RECONNECT_SUUNTO_SERVICE_ID,
@@ -1017,6 +1076,7 @@ export class DashboardComponent implements OnInit, OnDestroy {
             this.logger.warn('[DashboardComponent] Failed to check dashboard activity existence', {
               userID: user.uid,
             }, error);
+
             return of(null);
           }),
         );
@@ -1025,11 +1085,14 @@ export class DashboardComponent implements OnInit, OnDestroy {
     ).subscribe((hasAnyActivity) => {
       if (this.hasAnyActivity === true && hasAnyActivity !== true) {
         this.syncDashboardActionPromptState();
+
         return;
       }
+
       if (hasAnyActivity === true) {
         this.markUserHasActivity(this.user);
       }
+
       this.hasAnyActivity = hasAnyActivity;
       this.syncDashboardActionPromptState();
 
@@ -1055,6 +1118,7 @@ export class DashboardComponent implements OnInit, OnDestroy {
             this.logger.warn('[DashboardComponent] Failed to read activity count for dashboard prompt', {
               userID: user.uid,
             }, error);
+
             return of(null);
           }),
         );
@@ -1108,6 +1172,7 @@ export class DashboardComponent implements OnInit, OnDestroy {
             this.logger.warn('[DashboardComponent] Failed to read Suunto connection view for reconnect prompt', {
               userID: user.uid,
             }, error);
+
             return of(buildSuuntoServiceConnectionViewModel({
               hasToken: false,
               serviceMeta: null,
@@ -1150,6 +1215,7 @@ export class DashboardComponent implements OnInit, OnDestroy {
               this.logger.warn('[DashboardComponent] Failed to read Garmin sleep sync state for dashboard prompt', {
                 userID: user.uid,
               }, error);
+
               return of(null as SleepSyncState | null);
             }),
           ),
@@ -1159,6 +1225,7 @@ export class DashboardComponent implements OnInit, OnDestroy {
               this.logger.warn('[DashboardComponent] Failed to read Garmin permissions for sleep backfill prompt', {
                 userID: user.uid,
               }, error);
+
               return of(false);
             }),
           ),
@@ -1168,6 +1235,7 @@ export class DashboardComponent implements OnInit, OnDestroy {
               this.logger.warn('[DashboardComponent] Failed to read Garmin connection history for dashboard prompt', {
                 userID: user.uid,
               }, error);
+
               return of({ loaded: false, history: null as ConnectionHistoryStatusProjection | null });
             }),
           ),
@@ -1297,11 +1365,13 @@ export class DashboardComponent implements OnInit, OnDestroy {
     }
 
     const lastBackfillQueuedAtMs = Number(this.garminSleepSyncState?.lastBackfillQueuedAtMs);
+
     if (Number.isFinite(lastBackfillQueuedAtMs) && lastBackfillQueuedAtMs > 0) {
       return false;
     }
 
     const nextBackfillAllowedAtMs = Number(this.garminSleepSyncState?.nextBackfillAllowedAtMs);
+
     return !Number.isFinite(nextBackfillAllowedAtMs) || nextBackfillAllowedAtMs <= Date.now();
   }
 
@@ -1312,10 +1382,13 @@ export class DashboardComponent implements OnInit, OnDestroy {
 
     return tokens.some((token) => {
       const permissions = (token as { permissions?: unknown })?.permissions;
+
       if (!Array.isArray(permissions)) {
         return false;
       }
+
       const permissionSet = new Set(permissions.map(permission => `${permission}`));
+
       return GARMIN_SLEEP_BACKFILL_REQUIRED_PERMISSIONS.every(permission => permissionSet.has(permission));
     });
   }
@@ -1420,10 +1493,13 @@ export class DashboardComponent implements OnInit, OnDestroy {
     if (!event) {
       return null;
     }
+
     const eventAny = event as any;
+
     if (typeof eventAny.getID === 'function') {
       return eventAny.getID();
     }
+
     return eventAny.id || null;
   }
 
@@ -1431,16 +1507,21 @@ export class DashboardComponent implements OnInit, OnDestroy {
     if (!event) {
       return null;
     }
+
     const startDate = (event as any).startDate;
+
     if (startDate instanceof Date) {
       return startDate.getTime();
     }
+
     if (startDate && typeof startDate.getTime === 'function') {
       return startDate.getTime();
     }
+
     if (typeof startDate === 'number') {
       return startDate;
     }
+
     return null;
   }
 
@@ -1450,6 +1531,7 @@ export class DashboardComponent implements OnInit, OnDestroy {
     }
 
     const eventTableFilters = this.getEventTableFilters(user);
+
     const activityTypes = Array.isArray(eventTableFilters?.activityTypes)
       ? [...eventTableFilters.activityTypes].sort((left, right) => `${left}`.localeCompare(`${right}`))
       : [];
@@ -1478,12 +1560,14 @@ export class DashboardComponent implements OnInit, OnDestroy {
 
   get eventTableEmptyMessage(): string {
     const filters = this.eventTableFilters;
+
     return filters.activityTypes?.length ? 'No activities match your filters'
       : filters.dateRange === DateRanges.all ? 'No activities to show' : 'No activities in this date range';
   }
 
   get eventTableEmptyHint(): string {
     const filters = this.eventTableFilters;
+
     return filters.activityTypes?.length ? 'Change your dates or clear a filter.'
       : filters.dateRange === DateRanges.all ? '' : 'Try a wider date range.';
   }
@@ -1496,6 +1580,7 @@ export class DashboardComponent implements OnInit, OnDestroy {
 
   private getEventTableFilters(user: AppUserInterface | null | undefined): AppDashboardEventTableFiltersInterface {
     const dashboardSettings = user?.settings?.dashboardSettings;
+
     const normalizedFilters = normalizeDashboardEventTableFilters(dashboardSettings?.eventTableFilters, {
       dateRange: dashboardSettings?.dateRange,
       startDate: dashboardSettings?.startDate,
@@ -1503,13 +1588,16 @@ export class DashboardComponent implements OnInit, OnDestroy {
       activityTypes: dashboardSettings?.activityTypes,
       includeMergedEvents: dashboardSettings?.includeMergedEvents,
     });
+
     const cacheSignature = this.getEventTableFiltersSignature(normalizedFilters);
+
     if (this.eventTableFiltersCache && this.eventTableFiltersCacheSignature === cacheSignature) {
       return this.eventTableFiltersCache;
     }
 
     this.eventTableFiltersCacheSignature = cacheSignature;
     this.eventTableFiltersCache = normalizedFilters;
+
     return normalizedFilters;
   }
 

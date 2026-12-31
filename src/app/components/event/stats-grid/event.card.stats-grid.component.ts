@@ -54,11 +54,15 @@ const SUMMARY_TAB_ICONS: Record<EventSummaryMetricGroupId, string> = {
   physiological: 'demography',
   other: 'category',
 };
+
 const SUMMARY_TAB_HEIGHT_WOBBLE_TOLERANCE_PX = 2;
 const STATS_GRID_PERF_LOGS_ENABLED = false;
 const SUMMARY_TAB_SWITCH_ANIMATION_DURATION_MS = 300;
+
 type TabBodyHeightSyncMode = 'allow_shrink' | 'only_grow';
+
 let nextRRRegionId = 0;
+
 interface RRRecording extends RRStatSummary { key: string; label: string; summaryId: string; activity: ActivityInterface; }
 
 @Component({
@@ -85,6 +89,7 @@ export class EventCardStatsGridComponent implements OnChanges, AfterViewInit, On
     const panels = this.comparisonPanels();
     const primary = RR_METRICS.filter(metric => metric.primary && panels.get(metric.type)?.length).map(metric => metric.type);
     const details = RR_METRICS.filter(metric => !metric.primary && panels.get(metric.type)?.length).map(metric => metric.type);
+
     return primary.length ? { primary, details } : { primary: details, details: [] };
   });
 
@@ -146,12 +151,15 @@ export class EventCardStatsGridComponent implements OnChanges, AfterViewInit, On
   ngAfterViewInit() {
     this.isDestroyed = false;
     this.mobileViewportMediaQueryList?.addEventListener('change', this.mobileViewportListener);
+
     if (typeof window !== 'undefined') {
       window.addEventListener('resize', this.windowResizeListener);
+
       if (document.readyState !== 'complete') {
         window.addEventListener('load', this.windowLoadListener, { once: true });
       }
     }
+
     this.setupTabBodyResizeObserver();
     this.scheduleInitialTabBodyHeightStabilization();
     this.scheduleInitialTabsPrewarm();
@@ -160,22 +168,26 @@ export class EventCardStatsGridComponent implements OnChanges, AfterViewInit, On
   ngOnDestroy() {
     this.isDestroyed = true;
     this.mobileViewportMediaQueryList?.removeEventListener('change', this.mobileViewportListener);
+
     if (typeof window !== 'undefined') {
       window.removeEventListener('resize', this.windowResizeListener);
       window.removeEventListener('load', this.windowLoadListener);
     }
+
     this.cancelScheduledTabBodyHeightSync();
     this.teardownTabBodyResizeObserver();
   }
 
   ngOnChanges(simpleChanges: SimpleChanges) {
     const ngChangesStart = this.getPerfStart();
+
     if (!this.compareRecordings || !this.selectedActivities.length) {
       this.sources.set([]);
       this.referenceKey.set('');
       this.expandedMetric.set(null);
       this.comparisonEvent = undefined;
     }
+
     if (!this.selectedActivities.length) {
       this.rrRecordings = [];
       this.activeRRRecording.set(null);
@@ -192,31 +204,40 @@ export class EventCardStatsGridComponent implements OnChanges, AfterViewInit, On
       this.invalidateTabBodyLayoutSignature();
       this.cancelScheduledTabBodyHeightSync();
       this.teardownTabBodyResizeObserver();
+
       if (STATS_GRID_PERF_LOGS_ENABLED) {
         this.logPerf('empty_selection', ngChangesStart);
       }
+
       return;
     }
 
     this.activityTypes = this.selectedActivities.map(activity => activity.type).filter(type => !!type);
     const summaryTypesStart = this.getPerfStart();
     this.displayedStatsToShow = this.statsToShow ?? getDefaultSummaryStatTypes(this.activityTypes, this.summariesSettings);
+
     if (STATS_GRID_PERF_LOGS_ENABLED && !this.statsToShow) {
       this.logPerf('build_default_summary_stat_types', summaryTypesStart, {
         activityTypes: this.activityTypes.length, displayedStats: this.displayedStatsToShow.length, eventId: this.event?.getID?.(),
       });
     }
+
     if (this.compareRecordings) {
       const all = this.event.getActivities();
+
       const sources = getBenchmarkSummarySources(all, this.selectedActivities, expandStatsTypesForCompositeDiff(this.displayedStatsToShow),
         activity => this.eventColorService.getActivityColor(all, activity));
+
       this.sources.set(sources);
       const scope = this.event.getID?.() || this.event;
       const eventChanged = scope !== this.comparisonEvent;
+
       if (eventChanged) this.expandedMetric.set(null);
+
       if (eventChanged || !sources.some(source => source.value === this.referenceKey())) {
         this.referenceKey.set(sources[0]?.value ?? '');
       }
+
       this.comparisonEvent = scope;
       this.rrRecordings = [];
       this.activeRRRecording.set(null);
@@ -224,8 +245,10 @@ export class EventCardStatsGridComponent implements OnChanges, AfterViewInit, On
     } else {
       this.buildActivityStats();
     }
+
     this.updateTabs();
     this.updateDiffMap();
+
     if (STATS_GRID_PERF_LOGS_ENABLED) {
       this.logPerf('ng_on_changes_total', ngChangesStart, { usedStatsOverride: !!this.statsToShow });
     }
@@ -260,8 +283,10 @@ export class EventCardStatsGridComponent implements OnChanges, AfterViewInit, On
     this.rrRecordings = this.selectedActivities.flatMap((activity, index) => {
       const requested = this.statsToShow;
       const summary = buildRRStatSummary(this.getStatsForActivity(activity).filter(stat => !requested || requested.includes(stat.getType())));
+
       if (!summary.stats.length) return [];
       const eventIndex = allActivities.indexOf(activity);
+
       return [{ ...summary,
         activity,
         key: `${this.event?.getID?.() ?? 'event'}:${activity.getID?.() || (eventIndex >= 0 ? eventIndex : index)}`,
@@ -272,6 +297,7 @@ export class EventCardStatsGridComponent implements OnChanges, AfterViewInit, On
     this.activeRRRecording.set(this.rrRecordings.find(recording => recording.key === this.activeRRRecording()?.key) ?? this.rrRecordings[0] ?? null);
 
     const statsBuildStart = this.getPerfStart();
+
     if (this.selectedActivities.length === 1) {
       this.stats = this.getStatsForActivity(this.selectedActivities[0]);
     } else if (this.selectedActivities.length === this.event.getActivities().length) {
@@ -279,6 +305,7 @@ export class EventCardStatsGridComponent implements OnChanges, AfterViewInit, On
     } else {
       this.stats = ActivityUtilities.getSummaryStatsForActivities(this.selectedActivities);
     }
+
     if (STATS_GRID_PERF_LOGS_ENABLED) {
       this.logPerf('build_stats', statsBuildStart, {
         selectedActivities: this.selectedActivities.length,
@@ -292,17 +319,22 @@ export class EventCardStatsGridComponent implements OnChanges, AfterViewInit, On
     if (!Number.isInteger(index) || index < 0 || index >= this.metricTabs.length) return;
     const changed = index !== this.selectedTabIndex;
     this.selectedTabIndex = index;
+
     if (this.isPrewarmingTabs) {
       return;
     }
+
     if (changed) {
       this.expandedMetric.set(null);
       this.haptics.selection();
     }
+
     const selectedTabId = this.metricTabs[index]?.id;
+
     if (selectedTabId) {
       this.eventSummaryTabsLocalStorageService.setLastSelectedStatsTabId(selectedTabId);
     }
+
     this.setupTabBodyResizeObserver();
     this.applyHeightFromSelectedTab(index);
     this.scheduleTabBodyHeightSyncAfterTabSwitch();
@@ -332,14 +364,19 @@ export class EventCardStatsGridComponent implements OnChanges, AfterViewInit, On
     this.updateRRDiffMap(unitSettings);
     const diffStart = this.getPerfStart();
     this.showDiff = !this.compareRecordings && !!this.event?.isMerge && this.selectedActivities.length === 2;
+
     if (!this.showDiff || !unitSettings) {
       this.diffByType = new Map();
+
       if (STATS_GRID_PERF_LOGS_ENABLED) {
         this.logPerf('update_diff_map', diffStart, { showDiff: false });
       }
+
       return;
     }
+
     this.diffByType = this.buildDiffMap(unitSettings);
+
     if (STATS_GRID_PERF_LOGS_ENABLED) {
       this.logPerf('update_diff_map', diffStart, { showDiff: true, diffCount: this.diffByType.size });
     }
@@ -347,6 +384,7 @@ export class EventCardStatsGridComponent implements OnChanges, AfterViewInit, On
 
   public onRRRecordingChange(key: string): void {
     const recording = this.rrRecordings.find(candidate => candidate.key === key);
+
     if (!recording || recording === this.activeRRRecording()) return;
     this.activeRRRecording.set(recording);
     this.haptics.selection();
@@ -358,13 +396,17 @@ export class EventCardStatsGridComponent implements OnChanges, AfterViewInit, On
     this.rrDiffByType = new Map();
     this.rrShowDiff = !this.compareRecordings && isBenchmarkEvent(this.event) && this.selectedActivities.length === 2;
     const source = this.activeRRRecording();
+
     if (!this.rrShowDiff || !source || !unitSettings) return;
     const other = this.rrRecordings.find(recording => recording.activity !== source.activity);
+
     if (!other) return;
     const otherTypes = new Set(other.stats.map(stat => stat.getType()));
     const comparableStats = source.stats.filter(stat => otherTypes.has(stat.getType()));
+
     const differences = buildDiffMapForStats(comparableStats, RR_METRICS.map(metric => metric.type),
       [source.activity, other.activity], unitSettings);
+
     differences.forEach((diff, type) => this.rrDiffByType.set(type, {
       ...diff, color: this.eventColorService.getDifferenceColor(diff.percent),
     }));
@@ -381,6 +423,7 @@ export class EventCardStatsGridComponent implements OnChanges, AfterViewInit, On
         color: this.eventColorService.getDifferenceColor(diff.percent)
       });
     });
+
     return coloredMap;
   }
 
@@ -388,9 +431,11 @@ export class EventCardStatsGridComponent implements OnChanges, AfterViewInit, On
     const availableStatTypes = new Set(this.compareRecordings
       ? this.comparisonPanels().keys()
       : this.stats.map(stat => stat.getType()));
+
     const includeEmptyGroupIds: EventSummaryMetricGroupId[] = hasEventDiveSourceRecords(this.selectedActivities)
       ? ['diving']
       : [];
+
     if (this.rrRecordings.length) includeEmptyGroupIds.push('rr');
     const rrTypes = new Set(this.rrRecordings.flatMap(recording => recording.stats.map(stat => stat.getType())));
 
@@ -401,11 +446,14 @@ export class EventCardStatsGridComponent implements OnChanges, AfterViewInit, On
       .map(tab => {
         const available = tab.id === 'rr' && !this.compareRecordings ? rrTypes : availableStatTypes;
         const metricTypes = tab.metricTypes.filter(type => available.has(type));
+
         if (!this.compareRecordings || tab.id === EVENT_SUMMARY_DEFAULT_GROUP_ID) return { ...tab, metricTypes };
         // Detail tabs previously showed recorded min/max siblings inside composite cards.
         const families = metricTypes.filter(type => !tab.singleValueTypes?.includes(type));
+
         const siblings = expandStatsTypesForCompositeDiff(families).flatMap(getBenchmarkComparisonMetricTypes)
           .filter(type => available.has(type));
+
         return { ...tab, metricTypes: [...new Set([...metricTypes, ...siblings])] };
       })
       .filter((tab) => tab.metricTypes.length > 0 || includeEmptyGroupIds.includes(tab.id));
@@ -426,6 +474,7 @@ export class EventCardStatsGridComponent implements OnChanges, AfterViewInit, On
       this.lastAppliedMinHeightPx = 0;
       this.lastMeasuredTabBodyLayoutSignature = null;
       this.pendingTabBodyHeightSyncMode = 'allow_shrink';
+
       return;
     }
 
@@ -450,6 +499,7 @@ export class EventCardStatsGridComponent implements OnChanges, AfterViewInit, On
 
     if (typeof requestAnimationFrame === 'undefined') {
       this.syncTabBodyHeight(this.pendingTabBodyHeightSyncMode);
+
       return;
     }
 
@@ -468,6 +518,7 @@ export class EventCardStatsGridComponent implements OnChanges, AfterViewInit, On
 
     if (typeof requestAnimationFrame === 'undefined') {
       this.scheduleTabBodyHeightSync('allow_shrink', true);
+
       return;
     }
 
@@ -477,18 +528,24 @@ export class EventCardStatsGridComponent implements OnChanges, AfterViewInit, On
 
     this.tabSwitchMeasureRafId = requestAnimationFrame(() => {
       this.tabSwitchMeasureRafId = null;
+
       if (this.isDestroyed) {
         return;
       }
+
       if (typeof requestAnimationFrame === 'undefined') {
         this.scheduleTabBodyHeightSync('allow_shrink', true);
+
         return;
       }
+
       this.tabSwitchMeasureRafId = requestAnimationFrame(() => {
         this.tabSwitchMeasureRafId = null;
+
         if (this.isDestroyed) {
           return;
         }
+
         this.scheduleTabBodyHeightSync('allow_shrink', true);
       });
     });
@@ -542,9 +599,11 @@ export class EventCardStatsGridComponent implements OnChanges, AfterViewInit, On
 
   private setTabAnimationEnabled(enabled: boolean) {
     const nextDuration = enabled ? `${SUMMARY_TAB_SWITCH_ANIMATION_DURATION_MS}ms` : '0ms';
+
     if (this.tabAnimationDuration === nextDuration) {
       return;
     }
+
     this.tabAnimationDuration = nextDuration;
     this.cdr.markForCheck();
   }
@@ -555,14 +614,17 @@ export class EventCardStatsGridComponent implements OnChanges, AfterViewInit, On
     }
 
     const initialTabIndex = this.selectedTabIndex;
+
     for (let tabIndex = 0; tabIndex < this.metricTabs.length; tabIndex += 1) {
       if (tabIndex === initialTabIndex) {
         continue;
       }
+
       this.selectedTabIndex = tabIndex;
       // Force tab body instantiation without waiting for animation frames.
       this.cdr.detectChanges();
     }
+
     this.selectedTabIndex = initialTabIndex;
   }
 
@@ -587,6 +649,7 @@ export class EventCardStatsGridComponent implements OnChanges, AfterViewInit, On
     }
 
     const fontsApi = (document as any).fonts;
+
     if (!fontsApi?.ready || typeof fontsApi.ready.then !== 'function') {
       return;
     }
@@ -605,20 +668,24 @@ export class EventCardStatsGridComponent implements OnChanges, AfterViewInit, On
       this.clearTabBodyMinHeight();
       this.lastAppliedMinHeightPx = 0;
       this.lastMeasuredTabBodyLayoutSignature = null;
+
       return;
     }
 
     const tabGroupElement = this.summaryTabGroupRef?.nativeElement;
+
     if (!tabGroupElement) {
       return;
     }
 
     const tabBodyWrapper = tabGroupElement.querySelector<HTMLElement>('.mat-mdc-tab-body-wrapper');
+
     if (!tabBodyWrapper) {
       return;
     }
 
     const tabBodyContents = tabGroupElement.querySelectorAll<HTMLElement>('.mat-mdc-tab-body-content');
+
     if (!tabBodyContents.length) {
       return;
     }
@@ -629,6 +696,7 @@ export class EventCardStatsGridComponent implements OnChanges, AfterViewInit, On
     const selectedHeight = this.getTabIntrinsicHeightByIndex(this.selectedTabIndex);
 
     const heightDelta = Math.abs(selectedHeight - this.lastAppliedMinHeightPx);
+
     if (heightDelta === 0) {
       return;
     }
@@ -654,17 +722,20 @@ export class EventCardStatsGridComponent implements OnChanges, AfterViewInit, On
     tabBodyContent.style.height = 'auto';
     const intrinsicHeight = Math.ceil(tabBodyContent.scrollHeight);
     tabBodyContent.style.height = previousInlineHeight;
+
     return intrinsicHeight;
   }
 
   private getTabIntrinsicHeightByIndex(tabIndex: number): number {
     const tabGroupElement = this.summaryTabGroupRef?.nativeElement;
+
     if (!tabGroupElement || tabIndex < 0) {
       return 0;
     }
 
     const tabBodyContents = tabGroupElement.querySelectorAll<HTMLElement>('.mat-mdc-tab-body-content');
     const tabBody = tabBodyContents[tabIndex];
+
     if (!tabBody) {
       return 0;
     }
@@ -676,12 +747,14 @@ export class EventCardStatsGridComponent implements OnChanges, AfterViewInit, On
     if (this.usesNaturalTabHeight()) return;
 
     const tabGroupElement = this.summaryTabGroupRef?.nativeElement;
+
     if (!tabGroupElement || selectedIndex < 0) {
       return;
     }
 
     const tabBodyContents = tabGroupElement.querySelectorAll<HTMLElement>('.mat-mdc-tab-body-content');
     const selectedTabBody = tabBodyContents[selectedIndex];
+
     if (!selectedTabBody) {
       return;
     }
@@ -693,6 +766,7 @@ export class EventCardStatsGridComponent implements OnChanges, AfterViewInit, On
     }
 
     const heightDelta = Math.abs(selectedTabHeight - this.lastAppliedMinHeightPx);
+
     if (this.lastAppliedMinHeightPx > 0 && heightDelta <= SUMMARY_TAB_HEIGHT_WOBBLE_TOLERANCE_PX) {
       return;
     }
@@ -713,6 +787,7 @@ export class EventCardStatsGridComponent implements OnChanges, AfterViewInit, On
     }
 
     const tabGroupElement = this.summaryTabGroupRef?.nativeElement;
+
     if (!tabGroupElement) {
       return;
     }
@@ -722,6 +797,7 @@ export class EventCardStatsGridComponent implements OnChanges, AfterViewInit, On
     });
     this.resizeObserver.observe(tabGroupElement);
     const activeTabBodyContent = tabGroupElement.querySelector<HTMLElement>('.mat-mdc-tab-body-active .mat-mdc-tab-body-content');
+
     if (activeTabBodyContent) {
       this.resizeObserver.observe(activeTabBodyContent);
     }
@@ -773,6 +849,7 @@ export class EventCardStatsGridComponent implements OnChanges, AfterViewInit, On
     if (this.usesNaturalTabHeight()) {
       this.teardownTabBodyResizeObserver();
       this.clearTabBodyMinHeight();
+
       return;
     }
 
@@ -800,6 +877,7 @@ export class EventCardStatsGridComponent implements OnChanges, AfterViewInit, On
   private resetSelectedTab() {
     if (!this.metricTabs.length) {
       this.selectedTabIndex = 0;
+
       return;
     }
 
@@ -808,6 +886,7 @@ export class EventCardStatsGridComponent implements OnChanges, AfterViewInit, On
 
     if (storedTabIndex >= 0) {
       this.selectedTabIndex = storedTabIndex;
+
       return;
     }
 
@@ -815,6 +894,7 @@ export class EventCardStatsGridComponent implements OnChanges, AfterViewInit, On
     this.selectedTabIndex = defaultTabIndex >= 0 ? defaultTabIndex : 0;
 
     const fallbackTabId = this.metricTabs[this.selectedTabIndex]?.id;
+
     if (fallbackTabId && fallbackTabId !== storedTabId) {
       this.eventSummaryTabsLocalStorageService.setLastSelectedStatsTabId(fallbackTabId);
     }
@@ -822,11 +902,13 @@ export class EventCardStatsGridComponent implements OnChanges, AfterViewInit, On
 
   private getStatsForActivity(activity: ActivityInterface): DataInterface[] {
     const statsMap = (activity as any)?.getStats?.();
+
     if (statsMap?.values) {
       return [...statsMap.values()];
     }
 
     const statsArray = (activity as any)?.getStatsAsArray?.();
+
     return Array.isArray(statsArray) ? statsArray : [];
   }
 
@@ -834,6 +916,7 @@ export class EventCardStatsGridComponent implements OnChanges, AfterViewInit, On
     if (!STATS_GRID_PERF_LOGS_ENABLED) {
       return;
     }
+
     this.logger.info(`[perf] event_card_stats_grid_${step}`, {
       durationMs: Number((performance.now() - start).toFixed(2)),
       ...(meta || {}),
@@ -854,16 +937,19 @@ export class EventCardStatsGridComponent implements OnChanges, AfterViewInit, On
 
   private shouldSkipRedundantAllowShrinkSync(): boolean {
     const tabGroupElement = this.summaryTabGroupRef?.nativeElement;
+
     if (!tabGroupElement) {
       return false;
     }
 
     const tabCount = tabGroupElement.querySelectorAll('.mat-mdc-tab-body-content').length;
+
     if (!tabCount) {
       return false;
     }
 
     const nextSignature = this.buildTabBodyLayoutSignature(tabGroupElement, tabCount);
+
     if (this.lastMeasuredTabBodyLayoutSignature !== nextSignature) {
       return false;
     }

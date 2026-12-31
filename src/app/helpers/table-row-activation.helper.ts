@@ -6,6 +6,7 @@ export interface TableRowActivationState {
 }
 
 const ROW_DRAG_THRESHOLD_PX = 6;
+
 const INTERACTIVE_TARGET_SELECTOR = [
   'button',
   'a',
@@ -48,6 +49,7 @@ export function updateTableRowPointerTracking(state: TableRowActivationState, ev
 
   const deltaX = Math.abs(event.clientX - state.startX);
   const deltaY = Math.abs(event.clientY - state.startY);
+
   if (deltaX > ROW_DRAG_THRESHOLD_PX || deltaY > ROW_DRAG_THRESHOLD_PX) {
     state.suppressClick = true;
   }
@@ -74,12 +76,14 @@ export function shouldActivateTableRowFromClick(state: TableRowActivationState, 
   if (isInteractiveRowActivationTarget(event)) {
     state.suppressClick = false;
     state.activePointerId = null;
+
     return false;
   }
 
   const shouldActivate = !state.suppressClick;
   state.suppressClick = false;
   state.activePointerId = null;
+
   return shouldActivate;
 }
 
@@ -89,5 +93,6 @@ export function shouldActivateTableRowFromKeyboard(event: KeyboardEvent): boolea
 
 function isInteractiveRowActivationTarget(event: Event): boolean {
   const target = event.target;
+
   return target instanceof Element && !!target.closest(INTERACTIVE_TARGET_SELECTOR);
 }

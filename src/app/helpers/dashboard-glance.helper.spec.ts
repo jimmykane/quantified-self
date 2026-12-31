@@ -11,7 +11,9 @@ const normal = (): DashboardGlanceReadiness => ({
       statusText: 'Within range', detailText: '7-day average · 60-day range · Last recorded 15 Oct' },
   ],
 });
+
 const training: DashboardGlanceTrainingState = { label: 'Balanced', caption: 'Stable load', scalePosition: 2, scaleTone: 'positive', contextText: 'Derived load through 15 Oct' };
+
 const project = (view = normal(), load = training, availability: Parameters<typeof buildDashboardGlanceSignals>[2] = 'available') =>
   buildDashboardGlanceSignals(view, load, availability);
 
@@ -55,6 +57,7 @@ describe('Dashboard existing-assessment projection', () => {
   it('surfaces load and overnight-HR assessments without calling either a personal range', () => {
     const result = buildDashboardGlanceSummary(project({ ...normal(), overnightHeartRateTone: 'negative', overnightHeartRateText: '+6%' },
       { ...training, label: 'Fatigued', caption: 'Absorb the load', scaleTone: 'negative' }));
+
     expect(result.headline).toBe('Training state is Fatigued; overnight heart rate is above baseline.');
     expect(result.attentionSignals.map(signal => signal.id)).toEqual(['training-load', 'overnight-hr']);
     expect(result.attentionSignals[0].detailText).toContain('Derived load through 15 Oct');
@@ -96,6 +99,7 @@ describe('Dashboard existing-assessment projection', () => {
   });
   it.each(['hrv', 'overnight-hr'])('keeps an unassessable %s visible even when the existing Readiness label is Ready', id => {
     const view = normal();
+
     if (id === 'hrv') view.changeSignals = view.changeSignals.map(signal => signal.id === 'hrv'
       ? { ...signal, state: 'insufficient', statusText: 'Building personal range' } : signal);
     else view.overnightHeartRateText = '--';

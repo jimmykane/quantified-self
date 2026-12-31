@@ -26,12 +26,19 @@ const startup = vi.hoisted(() => ({
 }));
 
 vi.mock('@angular/core', () => ({ enableProdMode: startup.enableProdMode }));
+
 vi.mock('@angular/platform-browser-dynamic', () => ({ platformBrowserDynamic: startup.platformBrowserDynamic }));
+
 vi.mock('@sports-alliance/sports-lib', () => ({ AppThemes: { Normal: 'Normal', Dark: 'Dark' } }));
+
 vi.mock('@sentry/angular', () => ({ init: startup.initSentry, browserTracingIntegration: startup.browserTracing }));
+
 vi.mock('./environments/environment', () => ({ environment: startup.environment }));
+
 vi.mock('./app/authentication/android-provider-browser-return', () => ({ handleAndroidProviderBrowserReturn: startup.providerReturn }));
+
 vi.mock('./app/shared/adapters/date-locale.config', () => ({ registerAppLocale: startup.registerLocale }));
+
 vi.mock('./app/shared/adapters/firebase-hosting-redirect', () => ({ redirectFromFirebaseHostingAlias: startup.redirect }));
 
 describe('homepage before Angular starts', () => {
@@ -180,11 +187,16 @@ describe('browser startup', () => {
     await import('./main'); await vi.dynamicImportSettled();
     const { enableLogs, beforeSendLog } = startup.initSentry.mock.calls[0][0];
     const envelopes: Envelope[] = [];
+
     const client = new BrowserClient({ dsn: 'https://public@example.invalid/1', integrations: [], stackParser: defaultStackParser,
       enableLogs, beforeSendLog, sendClientReports: false,
-      transport: () => ({ send: async envelope => { envelopes.push(envelope); return { statusCode: 200 }; }, flush: async () => true }) });
+      transport: () => ({ send: async envelope => { envelopes.push(envelope);
+
+        return { statusCode: 200 }; }, flush: async () => true }) });
+
     vi.stubGlobal('crypto', webcrypto);
     client.init();
+
     try {
       await withScope(async scope => {
         scope.setClient(client);

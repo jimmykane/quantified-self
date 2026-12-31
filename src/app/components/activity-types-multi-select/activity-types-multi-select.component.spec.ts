@@ -15,6 +15,7 @@ describe('ActivityTypesMultiSelectComponent', () => {
     const component = new ActivityTypesMultiSelectComponent({ selection } as unknown as AppHapticsService);
     const emitted: ActivityTypes[][] = [];
     component.selectedActivityTypesChange.subscribe(value => emitted.push(value));
+
     return { component, selection, emitted };
   };
 
@@ -74,6 +75,7 @@ describe('ActivityTypesMultiSelectComponent', () => {
     fixture.componentRef.setInput('availableActivityTypes', [ActivityTypes.Running, ActivityTypes.Treadmill]);
     const emit = vi.spyOn(fixture.componentInstance.selectedActivityTypesChange, 'emit');
     const settle = async () => { fixture.detectChanges(); await fixture.whenStable(); fixture.detectChanges(); };
+
     await settle(); expect(selection).not.toHaveBeenCalled();
     const trigger = fixture.nativeElement.querySelector('input') as HTMLInputElement; trigger.focus(); trigger.click(); await settle();
     const overlay = TestBed.inject(OverlayContainer).getContainerElement();

@@ -42,6 +42,7 @@ export class PlanScheduleCalendarComponent {
 
   private readonly keyboardFocus = afterRenderEffect(() => {
     const date = this.focusDate();
+
     if (!date) return;
     this.host.nativeElement.querySelector<HTMLButtonElement>(`[data-plan-date="${date}"]`)?.focus();
     this.focusDate.set(null);
@@ -74,6 +75,7 @@ export class PlanScheduleCalendarComponent {
     const parsed = parseActivityCalendarDate(date);
     const offsets: Record<string, number> = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -7, ArrowDown: 7 };
     let target: Date;
+
     if (event.key in offsets) {
       target = new Date(parsed.getFullYear(), parsed.getMonth(), parsed.getDate() + offsets[event.key]);
     } else if (event.key === 'PageUp' || event.key === 'PageDown') {
@@ -81,10 +83,13 @@ export class PlanScheduleCalendarComponent {
     } else {
       return;
     }
+
     event.preventDefault();
     const key = formatActivityCalendarDateParam(target);
+
     const bounded = key < this.plan().startLocalDate ? this.plan().startLocalDate
       : key > this.plan().endLocalDate ? this.plan().endLocalDate : key;
+
     this.selectDate(bounded);
     this.focusDate.set(bounded);
   }
