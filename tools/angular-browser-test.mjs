@@ -265,7 +265,7 @@ export async function waitForChromePort(browser, stopped, profile) {
   }
 }
 
-export function chromeLaunchArguments(profile, { softwareWebGL = false } = {}) {
+export function chromeLaunchArguments(profile, { softwareWebGL = false, desktopPointer = false } = {}) {
   return [
     '--headless=new',
     '--remote-debugging-port=0',
@@ -275,12 +275,14 @@ export function chromeLaunchArguments(profile, { softwareWebGL = false } = {}) {
     '--disable-background-networking',
     '--no-first-run',
     '--no-default-browser-check',
+    // Headless Linux can report no pointer. Blink uses 2 for hover and 4 for a fine pointer.
+    ...(desktopPointer ? ['--blink-settings=primaryHoverType=2,availableHoverTypes=2,primaryPointerType=4,availablePointerTypes=4'] : []),
     ...(softwareWebGL ? ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] : []),
     'about:blank',
   ];
 }
 
-async function withChrome(executable, directory, profile, verify, { appOrigins, signal, spaRoutes, softwareWebGL } = {}) {
+async function withChrome(executable, directory, profile, verify, { appOrigins, signal, spaRoutes, softwareWebGL, desktopPointer } = {}) {
   const server = serveBrowserBuild(directory, { appOrigins, spaRoutes });
   let browser;
   let page;
@@ -300,7 +302,7 @@ async function withChrome(executable, directory, profile, verify, { appOrigins, 
     const host = appOrigins ? 'localhost' : LOOPBACK;
     const url = `http://${host}:${server.address().port}/`;
 
-    browser = spawn(executable, chromeLaunchArguments(profile, { softwareWebGL }), { stdio: ['ignore', 'ignore', 'pipe'] });
+    browser = spawn(executable, chromeLaunchArguments(profile, { softwareWebGL, desktopPointer }), { stdio: ['ignore', 'ignore', 'pipe'] });
     stopped = once(browser, 'exit').catch(error => { throw new Error('Could not launch Chrome', { cause: error }); });
 
     const port = await waitForChromePort(browser, stopped, profile);
@@ -330,7 +332,7 @@ export async function withBuiltAngularApp(directory, appOrigins, verify, signal)
   await withChrome(executable, directory, profile, verify, { appOrigins, signal });
 }
 
-export async function withAngularBrowser(entry, selector, verify, { spaRoutes = false, softwareWebGL = false } = {}) {
+export async function withAngularBrowser(entry, selector, verify, { spaRoutes = false, softwareWebGL = false, desktopPointer = false } = {}) {
   const executable = await findChrome();
   // Angular resolves the entry, index and tsconfig from its workspace.
   await mkdir(join(root, 'tmp'), { recursive: true });
@@ -369,7 +371,7 @@ export async function withAngularBrowser(entry, selector, verify, { spaRoutes = 
       await verify(page);
 
       if (page.errors.length) throw new Error(page.errors.map(error => error.message).join('\n'));
-    }, { spaRoutes, softwareWebGL });
+    }, { spaRoutes, softwareWebGL, desktopPointer });
   } finally {
     await rm(work, { recursive: true, force: true });
   }

@@ -7,12 +7,21 @@ import { waitFor, withAngularBrowser } from '../../../../tools/angular-browser-t
 it('keeps the route context, navigation actions and grace-period banner usable without growing the toolbar', async () => {
   const root = 'app-shell-header-layout-browser';
   await withAngularBrowser(new URL('./app-shell-header-layout.browser.ts', import.meta.url), root, async ({ send, evaluate, url, version }) => {
-    for (const [width, dark] of [[320, true], [390, false], [960, true], [1280, false]] as const) {
+    // Disabling touch emulation restores the host's pointer, which can be absent on Linux CI.
+    // Exercise the configured desktop pointer before switching to touch.
+    for (const [width, dark] of [[960, true], [1280, false], [320, true], [390, false]] as const) {
       const mobile = width < 960;
       await send('Emulation.setDeviceMetricsOverride', { width, height: 800, mobile, deviceScaleFactor: 1 });
-      await send('Emulation.setTouchEmulationEnabled', { enabled: mobile, maxTouchPoints: 1 });
+
+      if (mobile) {
+        await send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 1 });
+      }
+
       await send('Page.navigate', { url });
       await waitFor(() => evaluate('!!document.querySelector(".route-title")'), 'route context');
+
+      const pointer = mobile ? '(hover: none) and (pointer: coarse)' : '(hover: hover) and (pointer: fine)';
+      assert.ok(await evaluate(`matchMedia('${pointer}').matches`), `Expected ${pointer} at ${width}px`);
       await evaluate(`document.body.classList.toggle('dark-theme', ${dark}); document.fonts.ready.then(() => true)`);
       await waitFor(() => evaluate('!!document.querySelector(".mobile-context-logo svg")'), 'brand mark loads');
 
@@ -286,5 +295,5 @@ it('keeps the route context, navigation actions and grace-period banner usable w
     await send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
     await waitFor(() => evaluate('location.pathname === "/" && document.querySelector(".route-title").textContent.trim() === "Home"'), 'Home shortcut navigates from Help to the home route');
     console.log(`${version} verified the signed-out 320px Home shortcut and one-tap navigation from Help`);
-  });
+  }, { desktopPointer: true });
 }, 120_000);
