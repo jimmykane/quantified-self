@@ -533,8 +533,8 @@ describe('EventSummaryComponent', () => {
 
         it('does not overwrite a newer same-event refresh after the tag save completes', async () => {
             component.isOwner = true;
-            const originalEvent = { ...mockEvent, getID: () => 'event-a', tags: ['Original'] } as any;
-            const refreshedEvent = { ...mockEvent, getID: () => 'event-a', tags: ['Concurrent'] } as any;
+            const originalEvent = { ...mockEvent, getID: () => 'event-a', tags: ['Original'] };
+            const refreshedEvent = { ...mockEvent, getID: () => 'event-a', tags: ['Concurrent'] };
             component.event = originalEvent;
             fixture.detectChanges();
 
@@ -561,7 +561,7 @@ describe('EventSummaryComponent', () => {
 
         it('keeps an open tag dialog pinned to the event that opened it', async () => {
             component.isOwner = true;
-            const originalEvent = { ...mockEvent, getID: () => 'event-a', tags: ['Original'] } as any;
+            const originalEvent = { ...mockEvent, getID: () => 'event-a', tags: ['Original'] };
 
             const replacementEvent = {
                 ...mockEvent,

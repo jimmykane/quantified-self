@@ -700,7 +700,7 @@ describe('EventCardSwimLengthsComponent', () => {
     ])];
     component.ngOnChanges();
     fixture.detectChanges();
-    const headers = [...fixture.nativeElement.querySelectorAll('mat-expansion-panel-header')] as HTMLElement[];
+    const headers = [...fixture.nativeElement.querySelectorAll('mat-expansion-panel-header')];
     expect(headers[0].textContent).toContain('Stroke: Freestyle');
     expect(headers[1].textContent).toContain('Stroke: Breaststroke');
     expect(headers[2].textContent).not.toContain('Stroke:');

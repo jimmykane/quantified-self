@@ -369,7 +369,7 @@ describe('ActivityCalendarGridComponent', () => {
     ]);
 
     const stage = fixture.nativeElement.querySelector('.activity-calendar-marker-stage');
-    const markers = [...stage.querySelectorAll('.activity-calendar-marker')] as HTMLElement[];
+    const markers = [...stage.querySelectorAll('.activity-calendar-marker')];
 
     expect(stage.classList).toContain('activity-calendar-marker-stage--concentric');
     expect(markers).toHaveLength(2);
@@ -417,7 +417,7 @@ describe('ActivityCalendarGridComponent', () => {
     fixture.componentRef.setInput('hideOutsideDays', true);
     fixture.componentRef.setInput('fillHeight', false);
     fixture.detectChanges();
-    const days = [...fixture.nativeElement.querySelectorAll('.activity-calendar-day')] as HTMLElement[];
+    const days = [...fixture.nativeElement.querySelectorAll('.activity-calendar-day')];
     expect(days).toHaveLength(count);
     // Leading blanks preserve weekday alignment; every real date remains selectable.
     const first = model.months[0].days.findIndex(day => day.inPrimaryPeriod);
@@ -449,7 +449,7 @@ describe('ActivityCalendarGridComponent', () => {
 
   it('renders twelve glass month panels in yearly mode', async () => {
     const fixture = await renderGrid('year', false, []);
-    const monthPanels = [...fixture.nativeElement.querySelectorAll('.activity-calendar-month')] as HTMLElement[];
+    const monthPanels = [...fixture.nativeElement.querySelectorAll('.activity-calendar-month')];
 
     expect(monthPanels).toHaveLength(12);
     expect(monthPanels.every(panel => panel.classList.contains('qs-glass-card-panel'))).toBe(true);
@@ -459,7 +459,7 @@ describe('ActivityCalendarGridComponent', () => {
 
   it('marks the configured week start and actual weekend columns', async () => {
     const fixture = await renderGrid('month', false, [], DaysOfTheWeek.Sunday);
-    const weekdays = [...fixture.nativeElement.querySelectorAll('.activity-calendar-weekdays span')] as HTMLElement[];
+    const weekdays = [...fixture.nativeElement.querySelectorAll('.activity-calendar-weekdays span')];
     const firstWeek = [...fixture.nativeElement.querySelectorAll('.activity-calendar-day')].slice(0, 7) as HTMLElement[];
 
     expect(weekdays.map(weekday => weekday.textContent?.trim())).toEqual([

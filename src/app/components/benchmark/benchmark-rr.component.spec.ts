@@ -575,7 +575,7 @@ describe('benchmark R–R panel', () => {
 
   it('shows an error when the chart loader cannot create a host and tears down pending analysis on destroy', async () => {
     const { fixture, panel, loader, worker, openCharts, host } = await render();
-    loader.init.mockResolvedValue(null as any);
+    loader.init.mockResolvedValue(null);
     await openCharts(); fixture.detectChanges();
     expect(panel.status()).toBe('error'); expect(host.textContent).toContain('R–R charts could not be displayed');
     const calls = worker.cancel.mock.calls.length;
@@ -648,7 +648,7 @@ describe('benchmark R–R panel', () => {
 
   it('releases a partially initialized chart immediately when its partner fails', async () => {
     const { loader, openCharts, panel, charts } = await render();
-    loader.init.mockResolvedValueOnce(null as any);
+    loader.init.mockResolvedValueOnce(null);
     await openCharts();
     expect(panel.status()).toBe('error'); expect(charts).toHaveLength(1);
     expect(charts[0].dispose).toHaveBeenCalledOnce();

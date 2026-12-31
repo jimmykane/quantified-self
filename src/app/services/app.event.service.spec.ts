@@ -2695,7 +2695,7 @@ describe('AppEventService', () => {
         it('should delegate attachStreamsToEventWithActivities to parsing and attach source-hydrated activity data by default', async () => {
             const hydrationService = (service as any).originalFileHydrationService;
             const oldAscentStat = { getValue: () => 280.8 };
-            const parsedStreams = [{ type: 'Speed' }, { type: 'Distance' }] as any[];
+            const parsedStreams = [{ type: 'Speed' }, { type: 'Distance' }];
 
             const parsedDiveSourceRecords = {
                 gases: [{ oxygenContent: 32, status: 'enabled' }],
@@ -2762,7 +2762,7 @@ describe('AppEventService', () => {
 
         it('should pass metadata cache TTL to hydration parsing when provided', async () => {
             const hydrationService = (service as any).originalFileHydrationService;
-            const parsedStreams = [{ type: 'Speed' }] as any[];
+            const parsedStreams = [{ type: 'Speed' }];
 
             const existingActivity = {
                 getID: () => 'a-1',
@@ -2823,7 +2823,7 @@ describe('AppEventService', () => {
             // The mock parser returns streams it has already filtered — in production the
             // real parser would only return Distance and Power when streamTypes is ['Distance','Power'].
             // Here we make the mock reflect that by returning only those two.
-            const filteredParsedStreams = [{ type: 'Distance' }, { type: 'Power' }] as any[];
+            const filteredParsedStreams = [{ type: 'Distance' }, { type: 'Power' }];
 
             const existingActivity = {
                 getID: () => 'a-1',

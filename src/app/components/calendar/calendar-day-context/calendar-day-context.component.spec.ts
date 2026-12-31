@@ -453,7 +453,7 @@ describe('CalendarDayContextComponent', () => {
 
       for (const [inputName, value] of Object.entries(presentation)) fixture.componentRef.setInput(inputName, value);
       fixture.detectChanges();
-      const rows = [...fixture.nativeElement.querySelectorAll('.calendar-day-context-preview-entry')] as HTMLElement[];
+      const rows = [...fixture.nativeElement.querySelectorAll('.calendar-day-context-preview-entry')];
       expect(rows).toHaveLength(2);
       expect(rows.map(row => row.querySelector('app-activity-type-icon')?.getAttribute('size'))).toEqual(['20px', '20px']);
       expect(rows.map(row => row.querySelector('.calendar-day-context-preview-title')?.textContent).sort()).toEqual(['Cycling', 'Running']);
@@ -767,7 +767,7 @@ describe('CalendarDayContextComponent', () => {
       expect(icons.map(icon => icon.querySelector('mat-icon')?.textContent?.trim())).toEqual(['directions_run', 'directions_bike']);
       expect(fixture.nativeElement.querySelector('.calendar-day-context-plan-mark')).toBeNull();
       expect(fixture.nativeElement.querySelector('.calendar-day-context-activity-dot')).toBeNull();
-      const links = [...fixture.nativeElement.querySelectorAll('a.calendar-day-context-preview-entry')] as HTMLAnchorElement[];
+      const links = [...fixture.nativeElement.querySelectorAll('a.calendar-day-context-preview-entry')];
       expect(links.map(link => link.getAttribute('href'))).toEqual(['/user/owner/event/training-event', '/training/plans/workout/workout-1']);
       haptics.selection.mockClear();
       links.forEach(link => link.click());

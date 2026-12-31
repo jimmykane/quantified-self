@@ -611,7 +611,7 @@ describe('DayWorkoutDialogComponent', () => {
     const fixture = await render(), component = fixture.componentInstance;
     const pending = component.add(); await vi.waitFor(() => expect(mutateWithDelivery).toHaveBeenCalledOnce()); fixture.detectChanges();
     expect(component.savedWorkoutId()).toBeNull(); expect(component.busy()).toBe('save');
-    const actions = [...fixture.nativeElement.querySelectorAll('mat-dialog-actions button')] as HTMLButtonElement[];
+    const actions = [...fixture.nativeElement.querySelectorAll('mat-dialog-actions button')];
     expect(actions.every(button => button.disabled)).toBe(true);
     await finish(); await pending; fixture.detectChanges();
     expect(component.savedWorkoutId()).toBeTruthy(); expect(component.busy()).toBeNull();
@@ -997,7 +997,7 @@ describe('DayWorkoutDialogComponent', () => {
     expect(fixture.nativeElement.textContent).toContain('12.5 kg');
     expect(fixture.nativeElement.textContent).toContain('Previously planned on 2026-10-25');
     expect(fixture.nativeElement.textContent).toContain('AI planning estimate');
-    const reviewParagraphs = [...fixture.nativeElement.querySelectorAll('[aria-label="Workout review"] > p')] as HTMLElement[];
+    const reviewParagraphs = [...fixture.nativeElement.querySelectorAll('[aria-label="Workout review"] > p')];
     expect(reviewParagraphs[1].textContent).toBe('AI planning estimate: 20m 00s–30m 00s');
     expect(reviewParagraphs[1].classList.contains('hint')).toBe(false);
     expect(reviewParagraphs[2].textContent).toContain('Timing breakdown: 01m 30s timed subtotal');
@@ -1068,7 +1068,7 @@ describe('DayWorkoutDialogComponent', () => {
   it('renders enabled context choices and sends independent opt-outs with a new generation', async () => {
     const fixture = await render(); const component = fixture.componentInstance;
     component.more.set(true); fixture.detectChanges();
-    const inputs = [...fixture.nativeElement.querySelectorAll('#day-workout-personalization mat-checkbox input')] as HTMLInputElement[];
+    const inputs = [...fixture.nativeElement.querySelectorAll('#day-workout-personalization mat-checkbox input')];
     expect(inputs).toHaveLength(12);
     expect(inputs.every(input => input.checked && !input.disabled)).toBe(true);
     expect(haptics.selection).not.toHaveBeenCalled();
@@ -1095,7 +1095,7 @@ describe('DayWorkoutDialogComponent', () => {
     const region = fixture.nativeElement.querySelector('#day-workout-personalization') as HTMLElement;
     expect(region.hidden).toBe(false);
     expect(component.contextSelection()).toBe('All selected');
-    const inputs = [...region.querySelectorAll('mat-checkbox input')] as HTMLInputElement[];
+    const inputs = [...region.querySelectorAll('mat-checkbox input')];
     expect(inputs.every(input => input.checked && !input.disabled)).toBe(true);
     haptics.selection.mockClear(); inputs[1].click(); fixture.detectChanges();
     expect(component.controls()).toMatchObject({ hrvContext: false, readinessContext: false, timelineContext: true });

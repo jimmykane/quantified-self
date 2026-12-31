@@ -532,7 +532,7 @@ describe('Training provider delivery controls', () => {
       verifications: [{ id: status.id, canCheck: true, state: 'present', lastCheckedAtMs: 2000, missing: false }] }));
     const fixture = TestBed.createComponent(TrainingDeliveryDialogComponent); fixture.detectChanges();
     fixture.componentInstance.showProvider('garmin'); fixture.detectChanges();
-    const button = [...fixture.nativeElement.querySelectorAll('button')] as HTMLButtonElement[];
+    const button = [...fixture.nativeElement.querySelectorAll('button')];
     expect(button.some(item => item.textContent?.trim() === 'Check Garmin')).toBe(true);
     expect(fixture.nativeElement.textContent).toContain('Last sent'); expect(fixture.nativeElement.textContent).toContain('Last checked');
     expect(fixture.nativeElement.textContent).toContain('does not confirm a device download');

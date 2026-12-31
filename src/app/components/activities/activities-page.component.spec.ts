@@ -855,7 +855,7 @@ describe('ActivitiesPageComponent', () => {
     c.component.selectPeriod('custom'); await render(c);
     expect(c.component.period()).toBe('month'); expect(c.events.getEventSummariesBy).toHaveBeenCalledOnce();
     expect(c.fixture.nativeElement.querySelector('mat-select[aria-label="Date range"]')).toBeNull();
-    const controls = [...c.fixture.nativeElement.querySelectorAll('.activity-explorer-filters > *')] as HTMLElement[];
+    const controls = [...c.fixture.nativeElement.querySelectorAll('.activity-explorer-filters > *')];
     expect(controls.map(control => control.tagName)).toEqual(['APP-TABLE-DATE-FILTER', 'APP-ACTIVITY-FILTER-PICKER', 'APP-ACTIVITY-FILTER-PICKER']);
     expect(c.fixture.nativeElement.querySelector('.activity-explorer-filters mat-form-field')).toBeNull();
     expect(c.fixture.nativeElement.querySelector('form')).toBeNull();

@@ -744,7 +744,7 @@ describe('EventCardComponent', () => {
         const activityA = createActivity('act-a');
         const activityB = createActivity('act-b');
         const initialEvent = createEvent('evt1', [activityA, activityB], 'Initial Multi Event');
-        component.event.set(initialEvent as any);
+        component.event.set(initialEvent);
         component.selectedActivitiesInstant.set([activityB]);
         component.selectedActivitiesDebounced.set([activityB]);
 
@@ -1392,7 +1392,7 @@ describe('EventCardComponent', () => {
                     endDate: new Date(600_000),
                     getDuration: () => new DataDuration(600),
                 }],
-            } as unknown as ActivityInterface;
+            };
 
             const sessionEndOnlyEvent = {
                 ...eventWithData,

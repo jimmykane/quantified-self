@@ -90,7 +90,7 @@ describe('Timeline notes editor', () => {
     fixture.componentInstance.edit(null);
     expect(fixture.componentInstance.form.controls.color.value).toBe('default');
     fixture.detectChanges();
-    const defaultIcons = [...fixture.nativeElement.querySelectorAll('mat-select-trigger mat-icon')] as HTMLElement[];
+    const defaultIcons = [...fixture.nativeElement.querySelectorAll('mat-select-trigger mat-icon')];
     expect(defaultIcons).toHaveLength(2);
     expect(defaultIcons.every(icon => icon.style.color === 'rgb(125, 125, 125)')).toBe(true);
   });

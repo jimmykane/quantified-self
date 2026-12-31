@@ -870,7 +870,7 @@ describe('buildBodyWeightTrendMetricPayload', () => {
             }),
         ];
 
-        const result = buildBodyWeightTrendMetricPayload(workoutDocs as any, nowMs, healthDocs as any);
+        const result = buildBodyWeightTrendMetricPayload(workoutDocs, nowMs, healthDocs);
 
         expect(result.sourceEventCount).toBe(2);
         expect(result.payload.series).toHaveLength(2);
@@ -903,7 +903,7 @@ describe('buildBodyWeightTrendMetricPayload', () => {
             }),
         }];
 
-        const result = buildBodyWeightTrendMetricPayload(workoutDocs as any, nowMs, [], true);
+        const result = buildBodyWeightTrendMetricPayload(workoutDocs, nowMs, [], true);
 
         expect(result.sourceEventCount).toBe(0);
         expect(result.payload.series).toEqual([]);
@@ -985,7 +985,7 @@ describe('buildBodyWeightTrendMetricPayload', () => {
             },
         ]);
 
-        const result = buildBodyWeightTrendMetricPayload(docs as any, nowMs);
+        const result = buildBodyWeightTrendMetricPayload(docs, nowMs);
 
         expect(result.payload).toMatchObject({
             median7dKg: 70,
@@ -1054,7 +1054,7 @@ describe('buildTrainingReadinessMetricPayload', () => {
             }),
         ];
 
-        const result = buildTrainingReadinessMetricPayload([], 0, docs as any, nowMs);
+        const result = buildTrainingReadinessMetricPayload([], 0, docs, nowMs);
         const today = result.payload.points[result.payload.points.length - 1];
         const staleDay = result.payload.points.find(point => point.dayMs === Date.UTC(2026, 6, 13));
 
@@ -1118,7 +1118,7 @@ describe('buildTrainingReadinessMetricPayload', () => {
             buildDoc('part-2', sleepDate, Date.UTC(2026, 8, 28, 0, 1), Date.UTC(2026, 8, 28, 4), 40),
         ];
 
-        const today = buildTrainingReadinessMetricPayload([], 0, [...baseline, ...fragments] as any, nowMs)
+        const today = buildTrainingReadinessMetricPayload([], 0, [...baseline, ...fragments], nowMs)
             .payload.points.at(-1);
 
         expect(today).toMatchObject({ sleepScore: 80, availableSignalCount: 2 });
@@ -1176,7 +1176,7 @@ describe('buildTrainingReadinessMetricPayload', () => {
             }) },
         ];
 
-        const today = buildTrainingReadinessMetricPayload([], 0, docs as any, nowMs).payload.points.at(-1);
+        const today = buildTrainingReadinessMetricPayload([], 0, docs, nowMs).payload.points.at(-1);
 
         expect(today).toMatchObject({ sleepScore: 82, latestSleepAtMs: firstEndTimeMs + (4 * 60 * 60 * 1000) });
         expect(today?.averageHeartRateRatio).toBeCloseTo(70 / 60);
@@ -1195,7 +1195,7 @@ describe('buildTrainingReadinessMetricPayload', () => {
                 vitals: { averageHrvMs: 40 } }) };
         });
 
-        const { payload } = buildTrainingReadinessMetricPayload([], 0, docs as any, nowMs);
+        const { payload } = buildTrainingReadinessMetricPayload([], 0, docs, nowMs);
         expect(payload.points[payload.points.length - 1]).toMatchObject({ score: null, availableSignalCount: 0,
             latestSleepAtMs: null, hrvPersonalRange: null, hrvRatio: null });
         expect(payload.legacyPoints![payload.legacyPoints!.length - 1]).toMatchObject({ score: null,
@@ -1245,8 +1245,8 @@ describe('buildTrainingReadinessMetricPayload', () => {
             }),
         };
 
-        const legacyDocs = [legacy] as unknown as Parameters<typeof buildTrainingReadinessMetricPayload>[2];
-        const newDocs = [newOnly] as unknown as Parameters<typeof buildTrainingReadinessMetricPayload>[2];
+        const legacyDocs: Parameters<typeof buildTrainingReadinessMetricPayload>[2] = [legacy];
+        const newDocs: Parameters<typeof buildTrainingReadinessMetricPayload>[2] = [newOnly];
         const legacyResult = buildTrainingReadinessMetricPayload([], 0, legacyDocs, nowMs);
         const newResult = buildTrainingReadinessMetricPayload([], 0, newDocs, nowMs);
 
@@ -1273,7 +1273,7 @@ describe('buildTrainingReadinessMetricPayload', () => {
             }),
         };
 
-        const malformedDocs = [malformed] as unknown as Parameters<typeof buildTrainingReadinessMetricPayload>[2];
+        const malformedDocs: Parameters<typeof buildTrainingReadinessMetricPayload>[2] = [malformed];
 
         expect(buildTrainingReadinessMetricPayload([], 0, malformedDocs, nowMs)).toEqual(
             buildTrainingReadinessMetricPayload([], 0, [], nowMs),
@@ -1299,7 +1299,7 @@ describe('buildTrainingReadinessMetricPayload', () => {
             }),
         }));
 
-        const result = buildTrainingReadinessMetricPayload([], 0, docs as any, nowMs);
+        const result = buildTrainingReadinessMetricPayload([], 0, docs, nowMs);
         const today = result.payload.points.at(-1);
 
         expect(today).toMatchObject({
@@ -1333,11 +1333,11 @@ describe('buildTrainingReadinessMetricPayload', () => {
         });
 
         const forward = buildTrainingReadinessMetricPayload(
-            [], 0, [sleepDoc('alpha', 70), sleepDoc('zulu', 90)] as any, nowMs,
+            [], 0, [sleepDoc('alpha', 70), sleepDoc('zulu', 90)], nowMs,
         );
 
         const reverse = buildTrainingReadinessMetricPayload(
-            [], 0, [sleepDoc('zulu', 90), sleepDoc('alpha', 70)] as any, nowMs,
+            [], 0, [sleepDoc('zulu', 90), sleepDoc('alpha', 70)], nowMs,
         );
 
         expect(forward.payload.points.at(-1)?.sleepScore).toBe(90);
@@ -1453,12 +1453,12 @@ describe('buildTrainingBuildComparisonMetricPayload', () => {
             timezoneOffsetSeconds: 0, vitals: { overnightHrvMs: 50 + i },
         }) }));
 
-        const original = buildTrainingBuildComparisonMetricPayload(activities, settings, nowMs, sleep(25_200) as any);
+        const original = buildTrainingBuildComparisonMetricPayload(activities, settings, nowMs, sleep(25_200));
         expect(original.payload.disciplines.find(d => d.discipline === 'running')?.status).toBe('ready');
 
         for (const docs of [sleep(28_800), sleep(28_800).slice(1), []]) {
-            const refreshed = refreshTrainingBuildComparisonRecovery(original.payload, docs as any);
-            expect(refreshed).toEqual(buildTrainingBuildComparisonMetricPayload(activities, settings, nowMs + 1000, docs as any).payload);
+            const refreshed = refreshTrainingBuildComparisonRecovery(original.payload, docs);
+            expect(refreshed).toEqual(buildTrainingBuildComparisonMetricPayload(activities, settings, nowMs + 1000, docs).payload);
             expect(refreshed.recovery).not.toEqual(original.payload.recovery);
             expect(refreshed.disciplines[0].current).toEqual(original.payload.disciplines[0].current);
         }
@@ -1585,7 +1585,7 @@ describe('buildTrainingBuildComparisonMetricPayload', () => {
             ];
         }).flat();
 
-        const result = buildTrainingBuildComparisonMetricPayload([], {}, nowMs, docs as any);
+        const result = buildTrainingBuildComparisonMetricPayload([], {}, nowMs, docs);
 
         expect(result.payload.recovery.current).toMatchObject({
             provider: 'SuuntoApp',
@@ -1631,7 +1631,7 @@ describe('buildTrainingBuildComparisonMetricPayload', () => {
             ];
         }).flat();
 
-        const result = buildTrainingBuildComparisonMetricPayload([], {}, nowMs, docs as any);
+        const result = buildTrainingBuildComparisonMetricPayload([], {}, nowMs, docs);
 
         expect(result.payload.recovery.current).toMatchObject({
             recordedNightCount: 5,
@@ -1771,7 +1771,7 @@ describe('buildTrainingBuildComparisonMetricPayload', () => {
             [],
             {},
             Date.UTC(2026, 5, 30, 12),
-            sleepDocs as any,
+            sleepDocs,
         );
 
         expect(result.payload.recovery.current.bedtimeVariationMinutes).toBe(120);
@@ -1805,7 +1805,7 @@ describe('buildTrainingBuildComparisonMetricPayload', () => {
             [],
             {},
             Date.UTC(2026, 5, 30, 12),
-            sleepDocs as any,
+            sleepDocs,
         );
 
         expect(result.payload.recovery.current).toMatchObject({
@@ -1875,7 +1875,7 @@ describe('buildTrainingBuildComparisonMetricPayload', () => {
             [],
             {},
             Date.UTC(2026, 5, 30, 12),
-            sleepDocs as any,
+            sleepDocs,
         );
 
         expect(result.payload.recovery.current).toMatchObject({
@@ -1912,7 +1912,7 @@ describe('buildTrainingBuildComparisonMetricPayload', () => {
             [],
             {},
             Date.UTC(2026, 5, 30, 12),
-            sleepDocs as any,
+            sleepDocs,
         );
 
         expect(result.payload.recovery.current).toMatchObject({
@@ -2580,7 +2580,7 @@ describe('buildTrainingCapacityMetricPayload', () => {
         const result = buildTrainingCapacityMetricPayload(
             buildTrainingActivitySources(docs),
             nowMs,
-            healthDocs as any,
+            healthDocs,
         );
 
         const running = result.payload.disciplines.find(item => item.discipline === 'running');

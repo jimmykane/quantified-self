@@ -92,7 +92,7 @@ describe('PublicPricingCatalogService', () => {
   });
   it('reads current terms after hydration, without reusing the build-time trial', async () => {
     const products = [{ ...TRANSFERRED_PRODUCTS[0], prices: [{ id: 'price_basic', metadata: { trial_days: '30' }, trial_period_days: 30 }] }] as StripeProduct[];
-    const current = [{ ...TRANSFERRED_PRODUCTS[0], prices: [{ id: 'price_basic', metadata: { trial_days: '0' }, trial_period_days: null, trialPolicyRevision: 1 }] }] as StripeProduct[];
+    const current = [{ ...TRANSFERRED_PRODUCTS[0], prices: [{ id: 'price_basic', metadata: { trial_days: '0' }, trial_period_days: null, trialPolicyRevision: 1 }] }];
     loadCatalog.mockResolvedValue(current);
     const service = configure(products);
     expect((await firstValueFrom(service.getProducts()))[0].prices[0].metadata.trial_days).toBe('0');

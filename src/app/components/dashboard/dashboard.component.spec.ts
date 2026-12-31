@@ -1327,7 +1327,7 @@ describe('DashboardComponent', () => {
     it('starts the Suunto reconnect flow from the dashboard prompt', async () => {
         mockUser.stripeRole = 'pro';
         component.user = mockUser;
-        const windowService = TestBed.inject(AppWindowService) as any;
+        const windowService = TestBed.inject(AppWindowService);
 
         await component.reconnectSuuntoServicePrompt();
 
@@ -1515,7 +1515,7 @@ describe('DashboardComponent', () => {
         }
 
         const date1 = new Date(2024, 1, 1);
-        const event1 = new MockEvent('e1', 'Original Name', date1) as any;
+        const event1 = new MockEvent('e1', 'Original Name', date1);
 
         const eventsSubject = new BehaviorSubject([event1]);
         mockEventService.getEventSummariesBy.mockReturnValue(eventsSubject.asObservable());
@@ -1527,7 +1527,7 @@ describe('DashboardComponent', () => {
 
         // 1. Update with same data (should not trigger change if we were strictly checking, 
         // but here we check if it updates the property if we were to just re-assign)
-        const event1Same = new MockEvent('e1', 'Original Name', date1) as any;
+        const event1Same = new MockEvent('e1', 'Original Name', date1);
         eventsSubject.next([event1Same]);
         fixture.detectChanges();
         // Since they are "equal" by our logic, component.events shouldn't change reference 
@@ -1535,14 +1535,14 @@ describe('DashboardComponent', () => {
         // subscribe block from running.
 
         // 2. Update name
-        const event1Renamed = new MockEvent('e1', 'New Name', date1) as any;
+        const event1Renamed = new MockEvent('e1', 'New Name', date1);
         eventsSubject.next([event1Renamed]);
         fixture.detectChanges();
         expect(component.events[0].name).toBe('New Name');
 
         // 3. Update date
         const date2 = new Date(2024, 1, 2);
-        const event1NewDate = new MockEvent('e1', 'New Name', date2) as any;
+        const event1NewDate = new MockEvent('e1', 'New Name', date2);
         eventsSubject.next([event1NewDate]);
         fixture.detectChanges();
         expect(component.events[0].startDate.getTime()).toBe(date2.getTime());
@@ -1604,7 +1604,7 @@ describe('DashboardComponent', () => {
     it('should restore previous state when persisting dashboard search fails', async () => {
         const previousStartDate = new Date('2025-01-01T00:00:00.000Z');
         const previousEndDate = new Date('2025-01-31T23:59:59.000Z');
-        const previousActivityTypes = ['running'] as any;
+        const previousActivityTypes = ['running'];
 
         const userForSearch = {
             ...mockUser,

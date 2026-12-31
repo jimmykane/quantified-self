@@ -37,7 +37,7 @@ vi.mock('app/firebase/firestore', async (importOriginal) => {
 
 describe('AppRouteService', () => {
     let service: AppRouteService;
-    const firestoreMock = {} as Firestore;
+    const firestoreMock = {};
     let originalFileHydrationServiceMock: Pick<AppOriginalFileHydrationService, 'downloadFile'>;
 
     beforeEach(() => {

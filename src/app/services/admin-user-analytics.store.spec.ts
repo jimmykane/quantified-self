@@ -14,7 +14,7 @@ import { LoggerService } from './logger.service';
 const stats = { total: 10 } as UserCountStats;
 const growth: UserGrowthTrendResponse = { months: 12, buckets: [], totals: { registeredUsers: 2, onboardedUsers: 1 } };
 const subscriptions = { months: 12, buckets: [], totals: { net: 1 } } as SubscriptionHistoryTrendResponse;
-const history = { days: 365, snapshots: [] } as unknown as AdminDashboardHistoryResponse;
+const history = { days: 365, snapshots: [] };
 
 describe('AdminUserAnalyticsStore', () => {
     let store: AdminUserAnalyticsStore;
@@ -119,8 +119,8 @@ describe('AdminUserAnalyticsStore', () => {
     });
 
     it('refreshes event and route counts with operation-specific state', async () => {
-        const eventStats = { total: 11 } as UserCountStats;
-        const routeStats = { total: 12 } as UserCountStats;
+        const eventStats = { total: 11 };
+        const routeStats = { total: 12 };
         adminService.getTotalUserCount
             .mockReturnValueOnce(of(eventStats))
             .mockReturnValueOnce(of(routeStats));

@@ -145,7 +145,7 @@ describe('PlanScheduleCalendarComponent', () => {
     for (const startOfWeek of [0, 6, 2, 1]) {
       fixture.componentRef.setInput('startOfWeek', startOfWeek);
       fixture.detectChanges();
-      const headings = [...fixture.nativeElement.querySelectorAll('.calendar-weekdays span')] as HTMLElement[];
+      const headings = [...fixture.nativeElement.querySelectorAll('.calendar-weekdays span')];
       expect(headings[0].classList).toContain('calendar-weekday--week-start');
       expect(fixture.nativeElement.querySelectorAll('.calendar-weekday--week-start')).toHaveLength(1);
       expect(headings.filter(heading => heading.classList.contains('calendar-weekday--weekend'))

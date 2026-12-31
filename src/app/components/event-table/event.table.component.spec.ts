@@ -2153,7 +2153,7 @@ describe('EventTableComponent', () => {
         const refreshedRows = [
             { Event: new MockEvent('event1') },
             { Event: new MockEvent('event2') },
-        ] as any[];
+        ];
 
         component.data.data = refreshedRows;
         mockEventMergeService.mergeEvents.mockImplementationOnce(async () => {

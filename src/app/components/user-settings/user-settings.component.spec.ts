@@ -1517,7 +1517,7 @@ describe('UserSettingsComponent', () => {
         await createSettings();
         const userService = TestBed.inject(AppUserService);
         const updateUserPropertiesSpy = vi.spyOn(userService, 'updateUserProperties').mockResolvedValue(true as any);
-        const analyticsService = TestBed.inject(AppAnalyticsService) as any;
+        const analyticsService = TestBed.inject(AppAnalyticsService);
         vi.spyOn(analyticsService, 'logEvent');
 
         component.user.acceptedTrackingPolicy = false;

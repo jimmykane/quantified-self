@@ -45,7 +45,7 @@ async function setupPicker(order = [DataDuration.type, DataDistance.type, DataPa
   const activity = {
     type: family === 'swimming' ? 'Swimming' : 'Running', getID: () => family,
     getLaps: () => laps,
-  } as ActivityInterface;
+  };
 
   fixture.componentRef.setInput('selectedActivities', multisport
     ? [activity, ...['Cycling', 'Swimming', 'Hiking'].map(type => ({ ...activity, type, getID: () => type } as ActivityInterface))]

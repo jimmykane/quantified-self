@@ -588,7 +588,7 @@ describe('PlansWorkspaceComponent', () => {
     const fixture = await renderPlans(); const component = fixture.componentInstance;
     component.addEditorRepeat(); fixture.detectChanges(); await fixture.whenStable();
     const [first, repeat] = component.editor()!.value.nodes;
-    const list = { data: null } as CdkDropList<string | null>;
+    const list = { data: null };
 
     const drop = (over = true, target = list) => component.dropEditorNode({ item: { data: repeat.id },
       previousContainer: list, container: target, currentIndex: 0, isPointerOverContainer: over } as CdkDragDrop<string | null>);
@@ -2855,7 +2855,7 @@ describe('PlansWorkspaceComponent', () => {
     expect(fixture.nativeElement.querySelector('mat-select')).toBeNull();
     expect(fixture.nativeElement.querySelector('.workout-list')).toBeNull();
     expect(fixture.nativeElement.querySelectorAll('.plans-empty-state')).toHaveLength(1);
-    const actions = [...fixture.nativeElement.querySelectorAll('.plans-empty-state button')] as HTMLButtonElement[];
+    const actions = [...fixture.nativeElement.querySelectorAll('.plans-empty-state button')];
     expect(actions.map(button => button.textContent?.trim())).toEqual(['auto_awesomeGenerate plan', 'Create your first plan']);
     actions[0].click(); await fixture.whenStable();
     expect(TestBed.inject(PlanGenerationService).open).toHaveBeenCalledWith(user.uid, expect.any(Function));
@@ -3222,7 +3222,7 @@ describe('PlansWorkspaceComponent', () => {
     ] };
     setRouteState({ mode: 'edit', workoutId: 'plan-workout' });
     const fixture = await renderPlans();
-    const options = [...fixture.nativeElement.querySelectorAll('.early-lap-option')] as HTMLElement[];
+    const options = [...fixture.nativeElement.querySelectorAll('.early-lap-option')];
     const checkboxes = options.map(option => option.querySelector('input[type="checkbox"]') as HTMLInputElement);
     const hints = options.map(option => option.querySelector('.editor-hint') as HTMLElement);
     expect(checkboxes).toHaveLength(2);

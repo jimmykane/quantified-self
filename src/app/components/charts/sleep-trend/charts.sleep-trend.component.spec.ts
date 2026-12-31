@@ -477,7 +477,7 @@ describe('ChartsSleepTrendComponent', () => {
       fixture.detectChanges();
       await fixture.whenStable();
 
-      const rows = [...fixture.nativeElement.querySelectorAll('.sleep-average')] as HTMLElement[];
+      const rows = [...fixture.nativeElement.querySelectorAll('.sleep-average')];
       expect(rows).toHaveLength(3);
 
       for (const [index, field] of [SLEEP_SPORTS_LIB_METRIC_FIELDS.AverageHrv, SLEEP_SPORTS_LIB_METRIC_FIELDS.AverageHeartRate, SLEEP_SPORTS_LIB_METRIC_FIELDS.MinimumHeartRate].entries()) {

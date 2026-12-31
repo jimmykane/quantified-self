@@ -1102,7 +1102,7 @@ describe('TrainingWorkspaceComponent', () => {
       score: { value: 88 },
       createdAtMs: nowMs,
       updatedAtMs: nowMs,
-    } as SleepSession;
+    };
 
     const derivedState: DashboardDerivedMetricsState = {
       ...createDashboardDerivedMetricsMissingState(),

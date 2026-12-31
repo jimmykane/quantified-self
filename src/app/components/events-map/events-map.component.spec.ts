@@ -75,7 +75,7 @@ describe('EventsMapComponent', () => {
   const createEvent = (eventId: string, latitudeDegrees = 40.64, longitudeDegrees = 22.94): EventInterface => {
     const startPosition = {
       getValue: () => ({ latitudeDegrees, longitudeDegrees }),
-    } as DataStartPosition;
+    };
 
     const event = {
       getID: () => eventId,
@@ -364,7 +364,7 @@ describe('EventsMapComponent', () => {
     const populatedEvent = {
       ...clickedEvent,
       getActivities: () => [populatedActivity],
-    } as EventInterface;
+    };
 
     mockEventService.getEventActivitiesAndSomeStreams.mockReturnValue(of(populatedEvent));
 
@@ -397,7 +397,7 @@ describe('EventsMapComponent', () => {
           getSquashedPositionData: () => [],
         },
       ],
-    } as EventInterface;
+    };
 
     mockEventService.getEventActivitiesAndSomeStreams.mockReturnValue(of(populatedEvent));
 
@@ -428,7 +428,7 @@ describe('EventsMapComponent', () => {
           ],
         },
       ],
-    } as EventInterface;
+    };
 
     mockEventService.getEventActivitiesAndSomeStreams.mockReturnValue(of(populatedEvent));
 

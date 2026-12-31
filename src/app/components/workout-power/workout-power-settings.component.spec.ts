@@ -24,7 +24,7 @@ function exportPowerSettingsQa(element: HTMLElement, name: string): void {
     const sass = createRequire(createRequire(resolve('package.json')).resolve('@angular/build/package.json'))('sass');
     const css = sass.compileString(`#${element.id} {` + readFileSync('src/app/components/workout-power/workout-power-settings.component.scss', 'utf8').replace(/:host/g, '&') + '}').css;
     const markup = element.cloneNode(true) as HTMLElement;
-    const inputs = [...element.querySelectorAll('input')] as HTMLInputElement[];
+    const inputs = [...element.querySelectorAll('input')];
     markup.querySelectorAll('input').forEach((input, i) => input.setAttribute('value', inputs[i].value));
 
     for (const dark of [false, true]) writeFileSync(join(process.env.WORKOUT_POWER_QA_DIR, `${name}${dark ? '-dark' : ''}.html`),

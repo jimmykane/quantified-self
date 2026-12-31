@@ -228,7 +228,7 @@ describe('dashboard-recovery-now.helper', () => {
 
   it('returns null for invalid or missing recovery contexts', () => {
     expect(resolveAggregatedRecoveryNowContext(null)).toBeNull();
-    expect(resolveAggregatedRecoveryNowContext([] as any)).toBeNull();
+    expect(resolveAggregatedRecoveryNowContext([])).toBeNull();
     expect(resolveAggregatedRecoveryNowContext([
       buildEvent({
         startDate: Date.UTC(2024, 0, 1, 9, 0, 0),

@@ -124,7 +124,7 @@ describe('EventCardChartPanelComponent', () => {
     expect(option.series.every((series: any) => series.lineStyle.width === 1)).toBe(true);
     expect(option.series.slice(4).every((series: any) => series.lineStyle.opacity === 1)).toBe(true);
     expect(option.series[4].lineStyle.width).toBe(option.series[0].lineStyle.width);
-    const samples = [...fixture.nativeElement.querySelectorAll('.event-chart-panel__series-legend-dot--line')] as HTMLElement[];
+    const samples = [...fixture.nativeElement.querySelectorAll('.event-chart-panel__series-legend-dot--line')];
     expect(samples.map(sample => sample.getAttribute('aria-label'))).toEqual([
       'solid line', 'dashed line', 'dotted line', 'dash-dot line', 'solid line', 'dashed line', 'dotted line', 'dash-dot line',
     ]);
@@ -160,7 +160,7 @@ describe('EventCardChartPanelComponent', () => {
     fixture.componentRef.setInput('overlayPanel', { ...component.overlayPanel!, series: component.overlayPanel!.series.map(series => ({ ...series, lineStyle: 'dashed' })) });
     await renderComponent();
     expect(getRenderedOption().series.map((series: any) => series.lineStyle.width)).toEqual(normalWidths);
-    const samples = [...fixture.nativeElement.querySelectorAll('.event-chart-panel__series-legend-dot--line')] as HTMLElement[];
+    const samples = [...fixture.nativeElement.querySelectorAll('.event-chart-panel__series-legend-dot--line')];
     expect(samples.map(sample => sample.style.getPropertyValue('--series-line-width'))).toEqual(normalWidths.map(width => `${width}px`));
   });
 

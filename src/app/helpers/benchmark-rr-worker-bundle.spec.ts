@@ -64,7 +64,7 @@ describe('compiled benchmark R–R worker', () => {
   });
 
   it('sanitizes failures and can process the next request', () => {
-    const instance = worker(); instance.send(null as unknown as BenchmarkRRAnalysisInput);
+    const instance = worker(); instance.send(null);
     expect(instance.messages[0]).toEqual({ error: 'The recorded interval timing could not be analyzed.' });
     instance.send({ samples: [{ time: 800, interval: 800 }], durationMs: 1000 });
     expect(instance.messages[1]).toHaveProperty('analysis');

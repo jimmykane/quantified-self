@@ -17,7 +17,7 @@ describe('getUserCount Cloud Function', () => {
         const request = {
             auth: { uid: 'admin-uid', token: { admin: true } },
             app: { appId: 'mock-app-id' }
-        } as unknown as CallableRequest<any>;
+        };
 
         mockListUsers.mockResolvedValue({ users: [], pageToken: undefined });
 
@@ -137,7 +137,7 @@ describe('getUserCount Cloud Function', () => {
         const request = {
             auth: { uid: 'admin-uid', token: { admin: true } },
             app: { appId: 'mock-app-id' }
-        } as unknown as CallableRequest<any>;
+        };
 
         mockListUsers.mockResolvedValue({ users: [], pageToken: undefined });
 
@@ -194,7 +194,7 @@ describe('getUserCount Cloud Function', () => {
         const request = {
             auth: { uid: 'admin-uid', token: { admin: true } },
             app: { appId: 'mock-app-id' }
-        } as unknown as CallableRequest<any>;
+        };
 
         mockListUsers.mockResolvedValue({ users: [], pageToken: undefined });
 
@@ -260,7 +260,7 @@ describe('getUserCount Cloud Function', () => {
             data: { refreshRouteCount: true },
             auth: { uid: 'admin-uid', token: { admin: true } },
             app: { appId: 'mock-app-id' }
-        } as unknown as CallableRequest<any>;
+        };
 
         mockListUsers.mockResolvedValue({ users: [], pageToken: undefined });
 
@@ -336,7 +336,7 @@ describe('getUserCount Cloud Function', () => {
         const request = {
             auth: { uid: 'admin-uid', token: { admin: true } },
             app: { appId: 'mock-app-id' }
-        } as unknown as CallableRequest<any>;
+        };
 
         mockListUsers.mockResolvedValue({ users: [], pageToken: undefined });
 
@@ -413,7 +413,7 @@ describe('getUserCount Cloud Function', () => {
         const request = {
             auth: { uid: 'admin-uid', token: { admin: true } },
             app: { appId: 'mock-app-id' }
-        } as unknown as CallableRequest<any>;
+        };
 
         mockListUsers.mockResolvedValue({ users: [], pageToken: undefined });
 
@@ -496,7 +496,7 @@ describe('getUserCount Cloud Function', () => {
             data: { refreshEventCount: true },
             auth: { uid: 'admin-uid', token: { admin: true } },
             app: { appId: 'mock-app-id' }
-        } as unknown as CallableRequest<any>;
+        };
 
         mockListUsers.mockResolvedValue({ users: [], pageToken: undefined });
 
@@ -576,7 +576,7 @@ describe('getUserCount Cloud Function', () => {
             data: { refreshRouteCount: true },
             auth: { uid: 'admin-uid', token: { admin: true } },
             app: { appId: 'mock-app-id' }
-        } as unknown as CallableRequest<any>;
+        };
 
         mockListUsers.mockResolvedValue({ users: [], pageToken: undefined });
 
@@ -670,7 +670,7 @@ describe('getUserCount Cloud Function', () => {
                 data: { refreshEventCount: true, refreshRouteCount: true },
                 auth: { uid: 'admin-uid', token: { admin: true } },
                 app: { appId: 'mock-app-id' }
-            } as unknown as CallableRequest<any>;
+            };
 
             mockListUsers.mockResolvedValue({ users: [], pageToken: undefined });
 

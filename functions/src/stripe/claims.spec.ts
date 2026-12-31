@@ -431,18 +431,18 @@ describe('linkExistingStripeCustomer', () => {
         expect(mockSet).not.toHaveBeenCalled();
     });
     it('should throw unauthenticated error if no auth context', async () => {
-        const req = { auth: null, app: { appId: 'test' } } as any;
+        const req = { auth: null, app: { appId: 'test' } };
         await expect((linkExistingStripeCustomer as any)(req)).rejects.toThrow('The function must be called while authenticated');
     });
 
     it('should throw failed-precondition error if no app context', async () => {
-        const req = { auth: { uid: 'user1' }, app: null } as any;
+        const req = { auth: { uid: 'user1' }, app: null };
         await expect((linkExistingStripeCustomer as any)(req)).rejects.toThrow('App Check verification failed.');
     });
 
     it('should return linked: false if user has no email', async () => {
         mockAuth.getUser.mockResolvedValue({ customClaims: {}, email: null });
-        const req = { auth: { uid: 'userNoEmail' }, app: { appId: 'test' } } as any;
+        const req = { auth: { uid: 'userNoEmail' }, app: { appId: 'test' } };
 
         const result = await (linkExistingStripeCustomer as any)(req);
         expect(result).toEqual({ linked: false });
@@ -450,7 +450,7 @@ describe('linkExistingStripeCustomer', () => {
 
     it('should return linked: false if no Stripe customer found', async () => {
         mockStripeCustomersSearch.mockResolvedValue({ data: [] });
-        const req = { auth: { uid: 'user1' }, app: { appId: 'test' } } as any;
+        const req = { auth: { uid: 'user1' }, app: { appId: 'test' } };
 
         const result = await (linkExistingStripeCustomer as any)(req);
         expect(result).toEqual({ linked: false });
@@ -469,7 +469,7 @@ describe('linkExistingStripeCustomer', () => {
             }]
         });
 
-        const req = { auth: { uid: 'user1' }, app: { appId: 'test' } } as any;
+        const req = { auth: { uid: 'user1' }, app: { appId: 'test' } };
         const result = await (linkExistingStripeCustomer as any)(req);
         expect(result).toEqual({ linked: true, role: 'free' });
         expect(mockSetCustomUserClaims).toHaveBeenCalledWith('user1', expect.objectContaining({ stripeRole: 'free' }));
@@ -477,7 +477,7 @@ describe('linkExistingStripeCustomer', () => {
 
     it('should handle internal errors gracefully by rethrowing generic HttpsError', async () => {
         mockAuth.getUser.mockRejectedValue(new Error('Auth Down'));
-        const req = { auth: { uid: 'user1' }, app: { appId: 'test' } } as any;
+        const req = { auth: { uid: 'user1' }, app: { appId: 'test' } };
 
         await expect((linkExistingStripeCustomer as any)(req)).rejects.toThrow('Auth Down');
     });
@@ -491,7 +491,7 @@ describe('linkExistingStripeCustomer', () => {
         const httpsError = new HttpsError('permission-denied', 'Test Error');
         mockAuth.getUser.mockRejectedValue(httpsError);
 
-        const req = { auth: { uid: 'user1' }, app: { appId: 'test' } } as any;
+        const req = { auth: { uid: 'user1' }, app: { appId: 'test' } };
         await expect((linkExistingStripeCustomer as any)(req)).rejects.toThrow('Test Error');
     });
 
@@ -499,19 +499,19 @@ describe('linkExistingStripeCustomer', () => {
         // Mock getUser to throw an empty object-like error (no message)
         mockAuth.getUser.mockRejectedValue({});
 
-        const req = { auth: { uid: 'user1' }, app: { appId: 'test' } } as any;
+        const req = { auth: { uid: 'user1' }, app: { appId: 'test' } };
         await expect((linkExistingStripeCustomer as any)(req)).rejects.toThrow('Failed to check for existing subscription');
     });
 });
 
 describe('restoreUserClaims', () => {
     it('should throw unauthenticated error if no auth context', async () => {
-        const req = { auth: null, app: { appId: 'test' } } as any;
+        const req = { auth: null, app: { appId: 'test' } };
         await expect((restoreUserClaims as any)(req)).rejects.toThrow('The function must be called while authenticated');
     });
 
     it('should throw failed-precondition error if no app context', async () => {
-        const req = { auth: { uid: 'user1' }, app: null } as any;
+        const req = { auth: { uid: 'user1' }, app: null };
         await expect((restoreUserClaims as any)(req)).rejects.toThrow('App Check verification failed.');
     });
 
@@ -522,7 +522,7 @@ describe('restoreUserClaims', () => {
             docs: [{ data: () => ({ status: 'active', role: 'pro' }) }]
         });
 
-        const req = { auth: { uid: 'user1' }, app: { appId: 'test' } } as any;
+        const req = { auth: { uid: 'user1' }, app: { appId: 'test' } };
         const result = await (restoreUserClaims as any)(req);
 
         expect(result).toEqual({ success: true, role: 'pro' });
@@ -533,7 +533,7 @@ describe('restoreUserClaims', () => {
         // Mock get/limit chain to throw using mockImplementationOnce
         mockCollection.mockImplementationOnce(() => { throw new Error('DB Fail'); });
 
-        const req = { auth: { uid: 'user1' }, app: { appId: 'test' } } as any;
+        const req = { auth: { uid: 'user1' }, app: { appId: 'test' } };
         await expect((restoreUserClaims as any)(req)).rejects.toThrow('DB Fail');
     });
 
@@ -543,7 +543,7 @@ describe('restoreUserClaims', () => {
         mockStripeCustomersSearch.mockResolvedValue({ data: [] });
         systemStatusData = {};
 
-        const req = { auth: { uid: 'user1' }, app: { appId: 'test' } } as any;
+        const req = { auth: { uid: 'user1' }, app: { appId: 'test' } };
         const result = await (restoreUserClaims as any)(req);
 
         expect(result).toEqual({ success: true, role: 'free' });
@@ -553,7 +553,7 @@ describe('restoreUserClaims', () => {
         // Mock to throw an object without message
         mockCollection.mockImplementationOnce(() => { throw {}; });
 
-        const req = { auth: { uid: 'user1' }, app: { appId: 'test' } } as any;
+        const req = { auth: { uid: 'user1' }, app: { appId: 'test' } };
         await expect((restoreUserClaims as any)(req)).rejects.toThrow('Failed to reconcile claims');
     });
 });

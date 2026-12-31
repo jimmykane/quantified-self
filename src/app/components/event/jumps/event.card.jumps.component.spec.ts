@@ -95,7 +95,7 @@ describe('EventCardJumpsComponent', () => {
     fixture.detectChanges();
 
     expect(component.activitiesWithJumps).toEqual([running, cycling]);
-    const tabs = [...fixture.nativeElement.querySelectorAll('[role="tab"]')] as HTMLElement[];
+    const tabs = [...fixture.nativeElement.querySelectorAll('[role="tab"]')];
     expect(tabs.map(tab => tab.textContent?.trim())).toEqual(['Running 1', 'Cycling 2']);
 
     component.selectedActivities = [cycling];

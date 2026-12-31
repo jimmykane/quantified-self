@@ -610,7 +610,7 @@ describe('TracksComponent', () => {
     });
 
     it('should wait for authenticated user before loading tracks', async () => {
-      const logger = TestBed.inject(LoggerService) as any;
+      const logger = TestBed.inject(LoggerService);
       await component['loadTracksMapForUserByDateRange'](undefined, DateRanges.thisWeek, []);
 
       expect(mockEventService.getEventsOnceBy).not.toHaveBeenCalled();
@@ -2162,7 +2162,7 @@ describe('TracksComponent', () => {
 
       component.openSelectedStartPointEvent();
 
-      const router = TestBed.inject(Router) as any;
+      const router = TestBed.inject(Router);
       expect(router.navigate).toHaveBeenCalledWith(['/user', 'user-1', 'event', 'event-42']);
       expect(component.selectedStartPoint()).toBeNull();
       expect(component.selectedStartPointScreen()).toBeNull();

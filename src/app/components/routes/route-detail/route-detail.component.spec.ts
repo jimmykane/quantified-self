@@ -116,7 +116,7 @@ describe('RouteDetailComponent', () => {
         { latitudeDegrees: 40.2, longitudeDegrees: 22.2 },
       ]),
       getStat: vi.fn((type: string) => type === DataDistance.type ? { getValue: () => 1200 } : undefined),
-    } as unknown as RouteInterface;
+    };
 
     const routeFile = {
       name: 'Parsed Route File',

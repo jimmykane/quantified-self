@@ -112,7 +112,7 @@ describe('CalendarDayDetailsComponent', () => {
       Object.assign(createEvent('Untagged run', undefined, 'Running', {}, 'untagged'), { tags: [], benchmarkReviewTags: ['Hidden legacy'] }),
     ]);
 
-    const rows = [...fixture.nativeElement.querySelectorAll('.calendar-day-event-item')] as HTMLElement[];
+    const rows = [...fixture.nativeElement.querySelectorAll('.calendar-day-event-item')];
     expect(rows.map(row => [...row.querySelectorAll('.calendar-activity-tag-label')].map(tag => tag.textContent)))
       .toEqual([['Race', 'Autumn build'], ['Easy'], []]);
     expect(rows[0].querySelector('.calendar-day-entry-title')?.nextElementSibling?.tagName)
@@ -312,7 +312,7 @@ describe('CalendarDayDetailsComponent', () => {
     addButton.click();
     fixture.detectChanges();
     await fixture.whenStable();
-    const actions = [...document.querySelectorAll('.mat-mdc-menu-panel a[mat-menu-item]')] as HTMLAnchorElement[];
+    const actions = [...document.querySelectorAll('.mat-mdc-menu-panel a[mat-menu-item]')];
     expect(actions.map(action => action.getAttribute('href'))).toEqual([
       '/training/plans/new?date=2026-08-03',
       '/training/plans/standalone/new?date=2026-08-03',
@@ -374,7 +374,7 @@ describe('CalendarDayDetailsComponent', () => {
       plannedWorkouts: [{ workout: createPlannedWorkout(), planName: 'Autumn build' }],
     });
 
-    const metaSlots = [...fixture.nativeElement.querySelectorAll('.calendar-day-item-meta')] as HTMLElement[];
+    const metaSlots = [...fixture.nativeElement.querySelectorAll('.calendar-day-item-meta')];
     expect(metaSlots).toHaveLength(2);
     expect(metaSlots.every(slot => slot.getAttribute('aria-hidden') === 'true')).toBe(true);
     expect(metaSlots.map(slot => slot.textContent?.trim()))

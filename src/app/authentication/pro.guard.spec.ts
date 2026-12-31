@@ -54,7 +54,7 @@ describe('paidGuard', () => {
             acceptedDiagnosticsPolicy: true
         } as any);
 
-        const result = await TestBed.runInInjectionContext(() => paidGuard({} as any, [] as any));
+        const result = await TestBed.runInInjectionContext(() => paidGuard({}, []));
         expect(result).toBe(true);
     });
 
@@ -70,7 +70,7 @@ describe('paidGuard', () => {
             acceptedDiagnosticsPolicy: true
         } as any);
 
-        const result = await TestBed.runInInjectionContext(() => paidGuard({} as any, [] as any));
+        const result = await TestBed.runInInjectionContext(() => paidGuard({}, []));
         expect(result.toString()).toBe('/subscriptions');
     });
 
@@ -86,7 +86,7 @@ describe('paidGuard', () => {
             acceptedDiagnosticsPolicy: true
         } as any);
 
-        const result = await TestBed.runInInjectionContext(() => paidGuard({} as any, [] as any));
+        const result = await TestBed.runInInjectionContext(() => paidGuard({}, []));
         // Expect a UrlTree (or our mock of it)
         expect(result).not.toBe(true);
         expect(result).not.toBe(false);
@@ -105,7 +105,7 @@ describe('paidGuard', () => {
             acceptedDiagnosticsPolicy: true
         } as any);
 
-        const result = await TestBed.runInInjectionContext(() => paidGuard({} as any, [] as any));
+        const result = await TestBed.runInInjectionContext(() => paidGuard({}, []));
         expect(result).toBe(false);
     });
 
@@ -122,7 +122,7 @@ describe('paidGuard', () => {
             acceptedDataPolicy: true,
         } as any);
 
-        const result = await TestBed.runInInjectionContext(() => proGuard({} as any, [] as any));
+        const result = await TestBed.runInInjectionContext(() => proGuard({}, []));
 
         expect(result.toString()).toBe(expected);
     });
@@ -138,7 +138,7 @@ describe('paidGuard', () => {
 
         let resolved = false;
 
-        const resultPromise = TestBed.runInInjectionContext(() => paidGuard({} as any, [] as any))
+        const resultPromise = TestBed.runInInjectionContext(() => paidGuard({}, []))
             .then((result) => {
                 resolved = true;
 
@@ -166,7 +166,7 @@ describe('paidGuard', () => {
         profileReadStateSubject.next({ status: 'loading', uid: 'current-user' });
 
         const resultPromise = TestBed.runInInjectionContext(() => paidGuard(
-            {} as any,
+            {},
             [{ path: 'dashboard' }] as any
         ));
 

@@ -800,7 +800,7 @@ describe('AppOriginalFileHydrationService', () => {
 
   it('should parse FIT files and apply enrichment', async () => {
     const activity = {};
-    const parsedEvent = { getActivities: () => [activity] } as any;
+    const parsedEvent = { getActivities: () => [activity] };
     vi.spyOn(service, 'downloadFile').mockResolvedValue(new ArrayBuffer(8));
     vi.spyOn(EventImporterFIT, 'getFromArrayBuffer').mockResolvedValue(parsedEvent as any);
     eventUtilitiesMock.enrich.mockImplementation(() => undefined);
@@ -851,7 +851,7 @@ describe('AppOriginalFileHydrationService', () => {
 
   it('should warn and continue on duplicate stream enrichment errors', async () => {
     const activity = {};
-    const parsedEvent = { getActivities: () => [activity] } as any;
+    const parsedEvent = { getActivities: () => [activity] };
     vi.spyOn(service, 'downloadFile').mockResolvedValue(new ArrayBuffer(8));
     vi.spyOn(EventImporterFIT, 'getFromArrayBuffer').mockResolvedValue(parsedEvent as any);
     eventUtilitiesMock.enrich.mockImplementation(() => {
@@ -866,7 +866,7 @@ describe('AppOriginalFileHydrationService', () => {
 
   it('should return parse failure when enrichment throws non-duplicate error', async () => {
     const activity = {};
-    const parsedEvent = { getActivities: () => [activity] } as any;
+    const parsedEvent = { getActivities: () => [activity] };
     vi.spyOn(service, 'downloadFile').mockResolvedValue(new ArrayBuffer(8));
     vi.spyOn(EventImporterFIT, 'getFromArrayBuffer').mockResolvedValue(parsedEvent as any);
     eventUtilitiesMock.enrich.mockImplementation(() => {

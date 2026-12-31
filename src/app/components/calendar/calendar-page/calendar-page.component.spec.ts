@@ -215,7 +215,7 @@ describe('CalendarPageComponent', () => {
     expect(fixture.nativeElement.textContent).not.toContain('No planned workouts for this day');
     expect([...fixture.nativeElement.querySelectorAll('.calendar-day-context-totals strong')].map((element: HTMLElement) => element.textContent))
       .toEqual(['--', '--', '--']);
-    const days = [...fixture.nativeElement.querySelectorAll('.activity-calendar-day-button')] as HTMLElement[];
+    const days = [...fixture.nativeElement.querySelectorAll('.activity-calendar-day-button')];
     expect(days.every(day => day.getAttribute('aria-label')?.includes('Activity coverage unknown'))).toBe(true);
     expect(days.every(day => day.getAttribute('aria-label')?.includes('Planned workout coverage unknown'))).toBe(true);
     expect(days.some(day => day.getAttribute('aria-label')?.includes('No activities'))).toBe(false);

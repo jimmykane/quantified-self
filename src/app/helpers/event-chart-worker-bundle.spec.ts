@@ -232,7 +232,7 @@ describe('compiled event chart worker', () => {
 
   it('preserves the error envelope and handles the next request', () => {
     const instance = worker();
-    instance.send({ requestID: 1, input: null as unknown as EventChartPanelBuildSnapshotInput });
+    instance.send({ requestID: 1, input: null });
     expect(instance.messages[0].response).toMatchObject({ requestID: 1, error: expect.any(String) });
     instance.send({ requestID: 2, input: snapshot(false, false, XAxisTypes.Duration) });
     expect(instance.messages[1].response).toMatchObject({ requestID: 2, panels: expect.any(Array) });

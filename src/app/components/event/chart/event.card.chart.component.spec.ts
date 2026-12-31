@@ -1803,7 +1803,7 @@ describe('EventCardChartComponent', () => {
       DataSpeedKilometersPerHour.type,
     ]);
 
-    mockUserSettingsQuery.unitSettings.set({speed: 'mph'} as any);
+    mockUserSettingsQuery.unitSettings.set({speed: 'mph'});
     fixture.detectChanges();
     await fixture.whenStable();
     await flushMicrotasks();
@@ -2078,7 +2078,7 @@ describe('EventCardChartComponent', () => {
     }, { force: true });
     expect(component.chartPanelViews[0].selectedOverlayDataType).toBeNull();
     build.mockReturnValue([chartPanel(canonical), chartPanel(DataHeartRate.type)] as any);
-    mockUserSettingsQuery.unitSettings.set({ distanceUnits: DataDistance.type } as any);
+    mockUserSettingsQuery.unitSettings.set({ distanceUnits: DataDistance.type });
     fixture.detectChanges(); await fixture.whenStable(); await flushMicrotasks();
     expect(component.chartPanelViews[0].panel.dataType).toBe(canonical);
     expect(component.chartPanelViews[0].selectedOverlayDataType).toBeNull();

@@ -942,7 +942,7 @@ describe('sports-lib-reparse.service', () => {
 
         hoisted.mockDoc.mockImplementation((path: string) => ({ path, id: path.split('/').at(-1),
             get: vi.fn().mockResolvedValue({ exists: true, data: () => live }), set }));
-        await persistReparsedEvent('u1', 'e1', parsed, { comparisonTitle: 'Outdated title' }, [{ id: 'old-ref', data: () => old }] as any, TARGET_SPORTS_LIB_VERSION);
+        await persistReparsedEvent('u1', 'e1', parsed, { comparisonTitle: 'Outdated title' }, [{ id: 'old-ref', data: () => old }], TARGET_SPORTS_LIB_VERSION);
         const adapter = hoisted.eventWriterCtorArgs[0].adapter;
         await adapter.setDoc(['users', 'u1', 'events', 'e1'], { name: 'Parsed event', activities: [], nested: { streams: [] } });
         const payload = set.mock.calls.at(-1)![0];

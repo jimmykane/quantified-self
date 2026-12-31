@@ -664,7 +664,7 @@ describe('mutateTrainingScheduleForUser persistence', () => {
         const reused = {
             ...first,
             operation: { ...first.operation, name: 'Different' },
-        } as MutateTrainingScheduleRequestV1;
+        };
 
         await expect(mutateTrainingScheduleForUser('user-1', reused, { db: db as never, nowMs: NOW_MS + 1 }))
             .rejects.toMatchObject({ code: 'failed-precondition' });

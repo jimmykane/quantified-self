@@ -918,7 +918,7 @@ describe('compact daily workout in Today', () => {
   it('coalesces Sleep changes while hidden into one check on return', async () => {
     const { fixture, request, setVisible } = setup();
     const ready = await request('owner', 'prepare'); request.mockClear();
-    request.mockResolvedValue({ localDate: '2026-10-30', state: 'waiting-sleep' } as any);
+    request.mockResolvedValue({ localDate: '2026-10-30', state: 'waiting-sleep' });
     await vi.advanceTimersByTimeAsync(1600); fixture.detectChanges();
     request.mockClear(); setVisible(false);
     fixture.componentRef.setInput('sleepRevision', 1); fixture.detectChanges();

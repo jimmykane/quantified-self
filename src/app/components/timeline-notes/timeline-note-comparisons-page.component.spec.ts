@@ -80,7 +80,7 @@ describe('Note comparisons landing page', () => {
     expect(haptics.success).not.toHaveBeenCalled(); expect(haptics.error).not.toHaveBeenCalled();
   });
   it('paginates using existing bounded cursors and resets after a note change without background feedback', async () => {
-    const cursor = { id: 'cursor' } as QueryDocumentSnapshot;
+    const cursor = { id: 'cursor' };
     notes.list.mockResolvedValueOnce({ notes: [note], cursor }); const fixture = await render();
     fixture.componentInstance.older(); await flush(fixture); expect(notes.list).toHaveBeenLastCalledWith('owner', cursor);
     expect(fixture.componentInstance.pageNumber()).toBe(1);

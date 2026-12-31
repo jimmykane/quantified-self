@@ -293,7 +293,7 @@ describe('event-echarts-data.helper', () => {
   });
 
   function mockEventChartStreamDependencies(displayType = 'Heart Rate', unit = 'bpm'): void {
-    vi.spyOn(ActivityUtilities, 'createUnitStreamsFromStreams').mockReturnValue([] as any);
+    vi.spyOn(ActivityUtilities, 'createUnitStreamsFromStreams').mockReturnValue([]);
     vi.spyOn(DynamicDataLoader, 'getUnitBasedDataTypesFromDataTypes').mockImplementation((types: any) => types as any);
     vi.spyOn(DynamicDataLoader, 'getUnitBasedDataTypesFromDataType').mockImplementation((type: any) => [type] as any);
     vi.spyOn(DynamicDataLoader, 'getNonUnitBasedDataTypes').mockReturnValue([DataDistance.type]);
@@ -972,7 +972,7 @@ describe('event-echarts-data.helper', () => {
   }
 
   it('builds full-resolution points for selected data types', () => {
-    vi.spyOn(ActivityUtilities, 'createUnitStreamsFromStreams').mockReturnValue([] as any);
+    vi.spyOn(ActivityUtilities, 'createUnitStreamsFromStreams').mockReturnValue([]);
     vi.spyOn(DynamicDataLoader, 'getUnitBasedDataTypesFromDataTypes').mockImplementation((types: any) => types as any);
     vi.spyOn(DynamicDataLoader, 'getUnitBasedDataTypesFromDataType').mockImplementation((type: any) => [type] as any);
     vi.spyOn(DynamicDataLoader, 'getNonUnitBasedDataTypes').mockReturnValue([DataDistance.type]);
@@ -1025,7 +1025,7 @@ describe('event-echarts-data.helper', () => {
   });
 
   function mockAltitudeGradePanelDependencies(): void {
-    vi.spyOn(ActivityUtilities, 'createUnitStreamsFromStreams').mockReturnValue([] as any);
+    vi.spyOn(ActivityUtilities, 'createUnitStreamsFromStreams').mockReturnValue([]);
     vi.spyOn(DynamicDataLoader, 'getUnitBasedDataTypesFromDataTypes').mockImplementation((types: any) => types as any);
     vi.spyOn(DynamicDataLoader, 'getUnitBasedDataTypesFromDataType').mockImplementation((type: any) => [type] as any);
     vi.spyOn(DynamicDataLoader, 'getNonUnitBasedDataTypes').mockReturnValue([DataAltitude.type]);
@@ -1259,7 +1259,7 @@ describe('event-echarts-data.helper', () => {
   });
 
   it('builds stamina panels when stamina streams are selected', () => {
-    vi.spyOn(ActivityUtilities, 'createUnitStreamsFromStreams').mockReturnValue([] as any);
+    vi.spyOn(ActivityUtilities, 'createUnitStreamsFromStreams').mockReturnValue([]);
     vi.spyOn(DynamicDataLoader, 'getUnitBasedDataTypesFromDataTypes').mockImplementation((types: any) => types as any);
     vi.spyOn(DynamicDataLoader, 'getUnitBasedDataTypesFromDataType').mockImplementation((type: any) => [type] as any);
     vi.spyOn(DynamicDataLoader, 'getNonUnitBasedDataTypes').mockReturnValue([DataDistance.type]);
@@ -1638,7 +1638,7 @@ describe('event-echarts-data.helper', () => {
   });
 
   it('orders event panels with the canonical priority override', () => {
-    vi.spyOn(ActivityUtilities, 'createUnitStreamsFromStreams').mockReturnValue([] as any);
+    vi.spyOn(ActivityUtilities, 'createUnitStreamsFromStreams').mockReturnValue([]);
     vi.spyOn(DynamicDataLoader, 'getUnitBasedDataTypesFromDataTypes').mockImplementation((types: any) => types as any);
     vi.spyOn(DynamicDataLoader, 'getUnitBasedDataTypesFromDataType').mockImplementation((type: any) => [type] as any);
     vi.spyOn(DynamicDataLoader, 'getNonUnitBasedDataTypes').mockReturnValue([DataDistance.type]);
@@ -1708,7 +1708,7 @@ describe('event-echarts-data.helper', () => {
   });
 
   it('keeps showAllData semantics and includes streams when enabled', () => {
-    vi.spyOn(ActivityUtilities, 'createUnitStreamsFromStreams').mockReturnValue([] as any);
+    vi.spyOn(ActivityUtilities, 'createUnitStreamsFromStreams').mockReturnValue([]);
     vi.spyOn(DynamicDataLoader, 'getUnitBasedDataTypesFromDataTypes').mockImplementation(() => [] as any);
     vi.spyOn(DynamicDataLoader, 'getUnitBasedDataTypesFromDataType').mockImplementation((type: any) => [type] as any);
     vi.spyOn(DynamicDataLoader, 'getNonUnitBasedDataTypes').mockReturnValue([DataDistance.type]);
@@ -1862,7 +1862,7 @@ describe('event-echarts-data.helper', () => {
   });
 
   it('skips distance-axis chart building when missing distance streams throw from provider', () => {
-    vi.spyOn(ActivityUtilities, 'createUnitStreamsFromStreams').mockReturnValue([] as any);
+    vi.spyOn(ActivityUtilities, 'createUnitStreamsFromStreams').mockReturnValue([]);
     vi.spyOn(DynamicDataLoader, 'getUnitBasedDataTypesFromDataTypes').mockImplementation((types: any) => types as any);
     vi.spyOn(DynamicDataLoader, 'getUnitBasedDataTypesFromDataType').mockImplementation((type: any) => [type] as any);
     vi.spyOn(DynamicDataLoader, 'getNonUnitBasedDataTypes').mockReturnValue([DataDistance.type]);
@@ -2008,7 +2008,7 @@ describe('event-echarts-data.helper', () => {
   });
 
   it('applies deterministic multi-activity color variants per datatype panel', () => {
-    vi.spyOn(ActivityUtilities, 'createUnitStreamsFromStreams').mockReturnValue([] as any);
+    vi.spyOn(ActivityUtilities, 'createUnitStreamsFromStreams').mockReturnValue([]);
     vi.spyOn(DynamicDataLoader, 'getUnitBasedDataTypesFromDataTypes').mockImplementation((types: any) => types as any);
     vi.spyOn(DynamicDataLoader, 'getUnitBasedDataTypesFromDataType').mockImplementation((type: any) => [type] as any);
     vi.spyOn(DynamicDataLoader, 'getNonUnitBasedDataTypes').mockReturnValue([DataDistance.type]);
@@ -2065,7 +2065,7 @@ describe('event-echarts-data.helper', () => {
   });
 
   it('never renders blacklisted duration/time streams', () => {
-    vi.spyOn(ActivityUtilities, 'createUnitStreamsFromStreams').mockReturnValue([] as any);
+    vi.spyOn(ActivityUtilities, 'createUnitStreamsFromStreams').mockReturnValue([]);
     vi.spyOn(DynamicDataLoader, 'getUnitBasedDataTypesFromDataTypes').mockImplementation((types: any) => types as any);
     vi.spyOn(DynamicDataLoader, 'getUnitBasedDataTypesFromDataType').mockImplementation((type: any) => [type] as any);
     vi.spyOn(DynamicDataLoader, 'getNonUnitBasedDataTypes').mockReturnValue([DataDistance.type]);
@@ -2115,7 +2115,7 @@ describe('event-echarts-data.helper', () => {
   });
 
   it('does not coerce null time values to zero during point mapping', () => {
-    vi.spyOn(ActivityUtilities, 'createUnitStreamsFromStreams').mockReturnValue([] as any);
+    vi.spyOn(ActivityUtilities, 'createUnitStreamsFromStreams').mockReturnValue([]);
     vi.spyOn(DynamicDataLoader, 'getUnitBasedDataTypesFromDataTypes').mockImplementation((types: any) => types as any);
     vi.spyOn(DynamicDataLoader, 'getUnitBasedDataTypesFromDataType').mockImplementation((type: any) => [type] as any);
     vi.spyOn(DynamicDataLoader, 'getNonUnitBasedDataTypes').mockReturnValue([DataDistance.type]);
@@ -2163,7 +2163,7 @@ describe('event-echarts-data.helper', () => {
   });
 
   it('introduces gaps for pace points when movement is effectively stopped', () => {
-    vi.spyOn(ActivityUtilities, 'createUnitStreamsFromStreams').mockReturnValue([] as any);
+    vi.spyOn(ActivityUtilities, 'createUnitStreamsFromStreams').mockReturnValue([]);
     vi.spyOn(DynamicDataLoader, 'getUnitBasedDataTypesFromDataTypes').mockImplementation((types: any) => types as any);
     vi.spyOn(DynamicDataLoader, 'getUnitBasedDataTypesFromDataType').mockImplementation((type: any) => [type] as any);
     vi.spyOn(DynamicDataLoader, 'getNonUnitBasedDataTypes').mockReturnValue([DataDistance.type]);
@@ -2274,7 +2274,7 @@ describe('event-echarts-data.helper', () => {
   });
 
   it('preserves duplicate raw streams in worker snapshots for quality dedupe', () => {
-    vi.spyOn(ActivityUtilities, 'createUnitStreamsFromStreams').mockReturnValue([] as any);
+    vi.spyOn(ActivityUtilities, 'createUnitStreamsFromStreams').mockReturnValue([]);
     vi.spyOn(DynamicDataLoader, 'getUnitBasedDataTypesFromDataTypes').mockImplementation((types: any) => types as any);
     vi.spyOn(DynamicDataLoader, 'getUnitBasedDataTypesFromDataType').mockImplementation((type: any) => [type] as any);
     vi.spyOn(DynamicDataLoader, 'getNonUnitBasedDataTypes').mockReturnValue([DataDistance.type]);
@@ -2637,7 +2637,7 @@ describe('event-echarts-data.helper', () => {
   });
 
   it('orders panels by canonical datatype order with event priority overrides', () => {
-    vi.spyOn(ActivityUtilities, 'createUnitStreamsFromStreams').mockReturnValue([] as any);
+    vi.spyOn(ActivityUtilities, 'createUnitStreamsFromStreams').mockReturnValue([]);
     vi.spyOn(DynamicDataLoader, 'getUnitBasedDataTypesFromDataTypes').mockImplementation((types: any) => types as any);
     vi.spyOn(DynamicDataLoader, 'getUnitBasedDataTypesFromDataType').mockImplementation((type: any) => [type] as any);
     vi.spyOn(DynamicDataLoader, 'getNonUnitBasedDataTypes').mockReturnValue([DataDistance.type]);
@@ -2784,7 +2784,7 @@ describe('event-echarts-data.helper', () => {
       selectedActivities: [activity],
       allActivities: [activity],
       xAxisType: XAxisTypes.Distance,
-      lapTypes: [] as any,
+      lapTypes: [],
       eventColorService: {
         getActivityColor: () => '#ff0000'
       } as any,
@@ -2814,7 +2814,7 @@ describe('event-echarts-data.helper', () => {
       selectedActivities: [activity],
       allActivities: [activity],
       xAxisType: XAxisTypes.Distance,
-      lapTypes: [] as any,
+      lapTypes: [],
       eventColorService: {
         getActivityColor: () => '#ff0000'
       } as any,
@@ -2927,7 +2927,7 @@ describe('event-echarts-data.helper', () => {
       selectedActivities: [activity],
       allActivities: [activity],
       xAxisType: XAxisTypes.Time,
-      lapTypes: [LapTypes.session_end] as any,
+      lapTypes: [LapTypes.session_end],
       eventColorService: {
         getActivityColor: () => '#ff0000'
       } as any,
@@ -2992,7 +2992,7 @@ describe('event-echarts-data.helper', () => {
       selectedActivities: [activity],
       allActivities: [activity],
       xAxisType: XAxisTypes.Distance,
-      lapTypes: [LapTypes.Manual] as any,
+      lapTypes: [LapTypes.Manual],
       eventColorService: {
         getActivityColor: () => '#ff0000'
       } as any,

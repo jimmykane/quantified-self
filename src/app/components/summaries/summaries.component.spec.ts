@@ -512,7 +512,7 @@ describe('SummariesComponent', () => {
 
     const owner = { uid: 'owner-user', settings: {
       dashboardSettings, appSettings: { dailyWorkoutSuggestion: { enabled: true } },
-    } } as SummariesComponent['user'];
+    } };
 
     fixture.componentRef.setInput('user', owner);
     fixture.componentRef.setInput('eventUser', owner);
@@ -549,7 +549,7 @@ describe('SummariesComponent', () => {
 
   it.each([false, true])('offers the saved Today visibility action during a Readiness visit (%s)', async showTodaySummary => {
     const dashboardSettings = { tiles: [], showTodaySummary };
-    const owner = { uid: 'owner-user', settings: { dashboardSettings } } as SummariesComponent['user'];
+    const owner = { uid: 'owner-user', settings: { dashboardSettings } };
     fixture.componentRef.setInput('user', owner);
     fixture.componentRef.setInput('eventUser', owner);
     fixture.componentRef.setInput('focusReadiness', true);
@@ -577,7 +577,7 @@ describe('SummariesComponent', () => {
   });
 
   it('does not reveal Readiness on another profile from a notification link', () => {
-    const owner = { uid: 'owner-user', settings: { dashboardSettings: { tiles: [], showTodaySummary: false } } } as SummariesComponent['user'];
+    const owner = { uid: 'owner-user', settings: { dashboardSettings: { tiles: [], showTodaySummary: false } } };
     fixture.componentRef.setInput('user', owner);
     fixture.componentRef.setInput('eventUser', { uid: 'different-user' });
     fixture.componentRef.setInput('focusReadiness', true);
@@ -600,7 +600,7 @@ describe('SummariesComponent', () => {
       return true;
     });
 
-    const owner = { uid: 'owner-user', settings: { dashboardSettings: { tiles: [] } } } as SummariesComponent['user'];
+    const owner = { uid: 'owner-user', settings: { dashboardSettings: { tiles: [] } } };
     fixture.componentRef.setInput('user', owner);
     fixture.componentRef.setInput('eventUser', owner);
     fixture.detectChanges();
@@ -618,7 +618,7 @@ describe('SummariesComponent', () => {
     const navigation = TestBed.inject(CalendarDayDetailsNavigationService);
     vi.spyOn(navigation, 'restorationFor').mockReturnValue(restoration);
     const consume = vi.spyOn(navigation, 'consumeRestoration');
-    const owner = { uid: 'owner-user', settings: { dashboardSettings: { tiles: [] } } } as SummariesComponent['user'];
+    const owner = { uid: 'owner-user', settings: { dashboardSettings: { tiles: [] } } };
     fixture.componentRef.setInput('user', owner);
     fixture.componentRef.setInput('eventUser', { uid: 'different-user' });
     fixture.detectChanges();
@@ -634,7 +634,7 @@ describe('SummariesComponent', () => {
     const navigation = TestBed.inject(CalendarDayDetailsNavigationService);
     vi.spyOn(navigation, 'restorationFor').mockImplementation(url => url === '/dashboard' ? restoration : null);
     vi.spyOn(navigation, 'consumeRestoration').mockReturnValue(true);
-    const owner = { uid: 'owner-user', settings: { dashboardSettings: { tiles: [] } } } as SummariesComponent['user'];
+    const owner = { uid: 'owner-user', settings: { dashboardSettings: { tiles: [] } } };
     fixture.componentRef.setInput('user', owner);
     fixture.componentRef.setInput('eventUser', owner);
     fixture.detectChanges();
@@ -875,7 +875,7 @@ describe('SummariesComponent', () => {
     const calendar = { type: TileTypes.Chart, order: 1, chartType: DASHBOARD_ACTIVITY_CALENDAR_CHART_TYPE,
       size: { columns: 1, rows: 1 } } as any;
 
-    const other = { type: TileTypes.Map, order: 0, size: { columns: 2, rows: 2 } } as any;
+    const other = { type: TileTypes.Map, order: 0, size: { columns: 2, rows: 2 } };
     component.user = { uid: 'owner-user', settings: { dashboardSettings: { tiles: [other, calendar] } } } as any;
     component.eventUser = { uid: 'owner-user' } as any;
     const save = vi.spyOn(TestBed.inject(DashboardConfigurationService), 'save').mockResolvedValue(undefined);
@@ -2027,7 +2027,7 @@ describe('SummariesComponent', () => {
   });
 
   it('restores visible Today details when the dashboard owner changes without feedback or persistence', async () => {
-    const user = { uid: 'owner-user', settings: { dashboardSettings: { tiles: [], showTodaySummary: true } } } as SummariesComponent['user'];
+    const user = { uid: 'owner-user', settings: { dashboardSettings: { tiles: [], showTodaySummary: true } } };
     fixture.componentRef.setInput('user', user); fixture.componentRef.setInput('eventUser', user);
     mockUserService.user.set(user); fixture.detectChanges();
     component.todayDetailsExpanded.set(false); fixture.detectChanges();
@@ -2412,7 +2412,7 @@ describe('SummariesComponent', () => {
       .toBe(scenario.ratio < 1 ? 'Below your usual level' : scenario.ratio > 1 ? 'Above your usual level' : 'Near your usual level');
     expect(native.querySelectorAll('.dashboard-direction-cue button')).toHaveLength(0);
     // Insufficient range evidence and missing drivers must remove earlier colours and arrows.
-    spy.mockReturnValue({ ...context, score: null, form: null, rampRate: null, hrvPersonalRange: null, overnightHeartRateRatio: null } as any);
+    spy.mockReturnValue({ ...context, score: null, form: null, rampRate: null, hrvPersonalRange: null, overnightHeartRateRatio: null });
     component.dashboardTodayReadiness = component['buildDashboardTodayReadiness']();
     component['changeDetector'].markForCheck(); fixture.detectChanges();
     expect(native.querySelector('.dashboard-readiness-primary')?.getAttribute('data-cue-tone')).toBe('neutral');
@@ -3011,7 +3011,7 @@ describe('SummariesComponent', () => {
       data: [],
       timeInterval: TimeIntervals.Daily,
       size: { columns: 1, rows: 1 },
-    }] as any[];
+    }];
 
     buildDashboardTileViewModelsSpy.mockReturnValue(builtTiles as any);
 
@@ -3108,7 +3108,7 @@ describe('SummariesComponent', () => {
       data: [],
       timeInterval: TimeIntervals.Daily,
       size: { columns: 1, rows: 1 },
-    }] as any[];
+    }];
 
     buildDashboardTileViewModelsSpy.mockReturnValue(builtTiles as any);
 
@@ -3297,7 +3297,7 @@ describe('SummariesComponent', () => {
       Object.assign(component, { dashboardRefresh: refresh });
       component.isOwnerDashboard = true;
       const layout = component.user.settings.dashboardSettings.tiles;
-      const event = { isMerge: false, name: 'New activity' } as EventInterface;
+      const event = { isMerge: false, name: 'New activity' };
       mockEventService.getEventSummariesOnceByWithMeta = vi.fn(() => of({ events: [event], source: 'server' }));
       component['syncTileEventSubscriptions']();
       await refresh.start();
@@ -4475,7 +4475,7 @@ describe('SummariesComponent', () => {
       data: [],
       timeInterval: TimeIntervals.Auto,
       size: { columns: 1, rows: 1 },
-    }] as any[];
+    }];
 
     const updatedTiles = [{
       type: TileTypes.Chart,
@@ -4484,7 +4484,7 @@ describe('SummariesComponent', () => {
       data: [],
       timeInterval: TimeIntervals.Daily,
       size: { columns: 1, rows: 1 },
-    }] as any[];
+    }];
 
     buildDashboardTileViewModelsSpy
       .mockReturnValueOnce(initialTiles as any)
@@ -4531,7 +4531,7 @@ describe('SummariesComponent', () => {
       data: [],
       timeInterval: TimeIntervals.Daily,
       size: { columns: 1, rows: 1 },
-    }] as any[];
+    }];
 
     buildDashboardTileViewModelsSpy.mockReturnValue(builtTiles as any);
 
@@ -4780,7 +4780,7 @@ describe('SummariesComponent', () => {
       data: [],
       timeInterval: TimeIntervals.Daily,
       size: { columns: 1, rows: 1 },
-    }] as any[];
+    }];
 
     const updatedTiles = [initialTiles[0]];
 

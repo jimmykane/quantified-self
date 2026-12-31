@@ -335,7 +335,7 @@ describe('ChartsPieComponent', () => {
     expect(option.series[0].radius).toEqual(['54%', '74%']);
     expect(label.style.fontSize).toBeLessThan(ECHARTS_DASHBOARD_CHART_TITLE_FONT_SIZE);
     expect(value.style.fontSize).toBeLessThan(22);
-    expect(value.style.text).toBe(formatDashboardNumericValue(DataDuration.type, 4 * 86400 - 100, undefined as any));
+    expect(value.style.text).toBe(formatDashboardNumericValue(DataDuration.type, 4 * 86400 - 100, undefined));
     expect(meta.style.text).toBe(expectedRecoveryFinishMeta(now + ((4 * 86400 - 100) * 1000), true));
     expect(meta.style.fontSize).toBe(10);
     expect(meta.style.width).toBeLessThan(260 * 0.54);
@@ -471,7 +471,7 @@ describe('ChartsPieComponent', () => {
     const expectedValue = formatDashboardNumericValue(
       DataPaceAvg.type,
       422.3478623928474,
-      undefined as any,
+      undefined,
       component.userUnitSettings,
     );
 
@@ -506,7 +506,7 @@ describe('ChartsPieComponent', () => {
     const expectedValue = formatDashboardNumericValue(
       DataDistance.type,
       10000,
-      undefined as any,
+      undefined,
       component.userUnitSettings,
     );
 
