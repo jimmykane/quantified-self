@@ -13,7 +13,6 @@ import {
   DataLatitudeDegrees,
   DataLongitudeDegrees,
   DataPaceAvg,
-  DataPositionInterface,
   DataStartPosition,
   EventInterface,
   User,

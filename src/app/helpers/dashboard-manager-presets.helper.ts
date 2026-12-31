@@ -53,7 +53,6 @@ import {
   DataRecoveryTime,
   MapThemes,
   TileMapSettingsInterface,
-  TileSettingsInterface,
   TileTypes,
   TimeIntervals,
 } from '@sports-alliance/sports-lib';
