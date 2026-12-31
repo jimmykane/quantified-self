@@ -83,7 +83,7 @@ export function resolveTrackMapInitialCamera(
 
   if (position) {
     return {
-      center: [position.longitudeDegrees as number, position.latitudeDegrees as number],
+      center: [position.longitudeDegrees, position.latitudeDegrees],
       zoom: options.trackZoom ?? 12,
     };
   }

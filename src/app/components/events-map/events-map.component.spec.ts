@@ -310,10 +310,10 @@ describe('EventsMapComponent', () => {
   });
 
   it('normalizes lowercase event activity type before resolving marker color', async () => {
-    const cyclingEvent = {
+    const cyclingEvent: EventInterface = {
       ...createEvent('event-lower'),
       getActivityTypesAsArray: () => ['cycling'],
-    } as EventInterface;
+    };
 
     component.events = [cyclingEvent];
 

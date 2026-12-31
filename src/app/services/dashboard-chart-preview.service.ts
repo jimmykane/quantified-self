@@ -29,7 +29,7 @@ export class DashboardChartPreviewService {
     return this.derived.watch(user, { metricKinds, reportReadErrors: true }).pipe(scan((previous, state) => {
       const statuses = Object.fromEntries(metricKinds.map(kind => {
         const context = DASHBOARD_PREVIEW_METRIC_CONTEXTS[kind];
-        const status = (context === 'formPoints' ? 'formStatus' : `${context}Status`) as keyof DashboardDerivedMetricsState;
+        const status: keyof DashboardDerivedMetricsState = (context === 'formPoints' ? 'formStatus' : `${context}Status`);
 
         return [kind, state[status]];
       }));

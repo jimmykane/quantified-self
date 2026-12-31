@@ -2054,9 +2054,9 @@ describe('AppUserService', () => {
         });
 
         it('saves onboarding completion with the profile even when Sports Lib serialization omits it', async () => {
-            const user = Object.assign(new User('u1'), {
+            const user: AppUserInterface = Object.assign(new User('u1'), {
                 acceptedPrivacyPolicy: true, acceptedDataPolicy: true, acceptedTos: true,
-            }) as AppUserInterface;
+            });
 
             expect(user.toJSON()).not.toHaveProperty('onboardingCompleted');
             await service.createOrUpdateUser(user, { completeOnboarding: true });

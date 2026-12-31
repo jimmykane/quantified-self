@@ -501,7 +501,7 @@ describe('EChartsHostController', () => {
     await controller.init(container); await controller.init(container);
     expect(loader.init).toHaveBeenCalledOnce();
     expect(resizeObserverRecords).toHaveLength(0);
-    const viewportChanged = loader.subscribeToViewportResize.mock.calls[0][0] as () => void;
+    const viewportChanged: () => void = loader.subscribeToViewportResize.mock.calls[0][0];
     viewportChanged(); frames.shift()!(0);
     viewportChanged(); frames.shift()!(16);
     expect(onContainerResize).toHaveBeenCalledExactlyOnceWith({ width: 800, height: 400 });

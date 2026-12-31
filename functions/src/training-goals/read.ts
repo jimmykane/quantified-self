@@ -97,7 +97,7 @@ export async function readTrainingGoalsProgress(uid: string, request: TrainingGo
       const stats = canonicalizePersistedSportsLibStats(row.get('stats') ?? {}, [row.get('type')]);
 
       const metric = (name: string): number | null => typeof stats[name] === 'number'
-        && Number.isFinite(stats[name]) && stats[name] >= 0 ? stats[name] as number : null;
+        && Number.isFinite(stats[name]) && stats[name] >= 0 ? stats[name] : null;
 
       activities.push({ activityId: row.id, recordingId: parent.id, recordingStartMs: start, sport: row.get('type'),
         duration: metric(DataDuration.type), distance: metric(DataDistance.type) });

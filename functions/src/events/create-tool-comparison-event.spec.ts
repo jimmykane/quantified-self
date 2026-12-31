@@ -355,10 +355,10 @@ function makeRequest(overrides?: {
 function makeResponse(): MockComparisonResponse {
   const json = vi.fn();
 
-  const response = {
+  const response: MockComparisonResponse = {
     json,
     status: vi.fn(),
-  } as MockComparisonResponse;
+  };
 
   response.status.mockImplementation(() => response);
 

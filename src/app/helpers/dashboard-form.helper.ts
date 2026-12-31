@@ -273,7 +273,7 @@ export function resolveDashboardFormValue(
 
   const value = mode === 'prior-day' ? point.formPriorDay : point.formSameDay;
 
-  return Number.isFinite(value as number) ? Number(value) : null;
+  return Number.isFinite(value) ? Number(value) : null;
 }
 
 export function resolveDashboardFormLatestPoint(

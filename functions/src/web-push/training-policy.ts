@@ -125,7 +125,7 @@ export async function currentTrainingEntry(db: Firestore, tx: Transaction, uid: 
 
   // Do not inherit a stale reservation from a queued entry, or rewrite an already-owned receipt for each workout.
   if (!incident || owner === 'training') delete entry.connectionIncident;
-  const previous = candidate as Partial<TrainingEntry>;
+  const previous: Partial<TrainingEntry> = candidate;
 
   if (previous.desiredGeneration !== undefined && ['issueId', 'desiredGeneration', 'settingsRevision', 'connectionGeneration', 'destinationKey', 'workoutUpdatedAt', 'consentUpdatedAt']
     .some(key => previous[key as keyof TrainingEntry] !== entry[key as keyof typeof entry])) return null;

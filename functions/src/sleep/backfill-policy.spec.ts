@@ -10,7 +10,7 @@ describe('provider Health and Sleep history policies', () => {
     [SLEEP_PROVIDERS.SuuntoApp, '2000-01-01T00:00:00.000Z'],
     [SLEEP_PROVIDERS.COROSAPI, '2026-06-09T12:34:56.789Z'],
   ])('uses an explicit policy for %s', (provider, expected) => {
-    expect(getHealthBackfillStartMs(provider as SleepProvider, now)).toBe(Date.parse(expected));
+    expect(getHealthBackfillStartMs(provider, now)).toBe(Date.parse(expected));
   });
 
   it.each([
@@ -20,7 +20,7 @@ describe('provider Health and Sleep history policies', () => {
     [SLEEP_PROVIDERS.COROSAPI, '2024-05-31T12:00:00.000Z', '2024-02-29T12:00:00.000Z'],
     [SLEEP_PROVIDERS.COROSAPI, '2026-01-31T12:00:00.000Z', '2025-10-31T12:00:00.000Z'],
   ])('handles calendar boundaries for %s at %s', (provider, requestTime, expected) => {
-    expect(getHealthBackfillStartMs(provider as SleepProvider, Date.parse(requestTime))).toBe(Date.parse(expected));
+    expect(getHealthBackfillStartMs(provider, Date.parse(requestTime))).toBe(Date.parse(expected));
   });
 
   it.each([NaN, Infinity, -Infinity, Number.MAX_SAFE_INTEGER])('rejects an invalid request time %s', nowMs => {

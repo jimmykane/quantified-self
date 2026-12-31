@@ -258,7 +258,7 @@ export class AppBenchmarkService {
         if (typeof lat !== 'number' || !Number.isFinite(lat) || Math.abs(lat) > 90
             || typeof lng !== 'number' || !Number.isFinite(lng) || Math.abs(lng) > 180) return null;
 
-        return { latitudeDegrees: lat, longitudeDegrees: lng } as DataPositionInterface;
+        return { latitudeDegrees: lat, longitudeDegrees: lng };
     }
 
     private getValueAtTime(activity: ActivityInterface, type: string, date: Date): number | null {

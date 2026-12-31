@@ -35,7 +35,7 @@ export class WorkoutTargetsEditorComponent {
     const order = workoutProfileMetricOrder(this.sport()).filter(value => value !== (this.speedFirst() ? 'pace' : 'speed'));
 
     return order.filter(value => value !== 'cadence' || this.supportsCadence())
-      .map(value => ({ value: (value === 'pace' ? 'speed' : value) as WorkoutTargetKindV1,
+      .map(value => ({ value: (value === 'pace' ? 'speed' : value),
         label: value === 'pace' || value === 'speed' ? `${labels[value]} / ${labels[value === 'pace' ? 'speed' : 'pace']}` : labels[value] }));
   });
   readonly supportsGarminZone = computed(() => isGarminPowerZoneSportV1(this.sport()));

@@ -15,7 +15,7 @@ function createRect(width: number, height: number, left: number = 0, top: number
     width,
     height,
     toJSON: () => ({}),
-  } as DOMRect;
+  };
 }
 
 describe('mapbox-popup-positioning.utils', () => {

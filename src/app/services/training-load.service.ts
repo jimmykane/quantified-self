@@ -60,8 +60,8 @@ export class TrainingLoadService {
   watchEffective(uid: string, events: readonly EventRead[]): Observable<Map<string, TrainingLoadView>> {
     if (!events.length) return of(new Map());
 
-    return combineLatest(events.map(event => this.watch(uid, event.getID() as string).pipe(switchMap(metadata => {
-      const loaded = (event.getActivities?.() ?? []).map(activity => ({ ...activity.toJSON(), id: activity.getID() as string,
+    return combineLatest(events.map(event => this.watch(uid, event.getID()).pipe(switchMap(metadata => {
+      const loaded = (event.getActivities?.() ?? []).map(activity => ({ ...activity.toJSON(), id: activity.getID(),
         type: activity.type, getStat: activity.getStat.bind(activity) }));
 
       const legs = Object.values(metadata?.legs ?? {}).filter(leg => leg.activityId);
@@ -106,7 +106,7 @@ export class TrainingLoadService {
         const resolved = stale ? { score: null, status: 'unavailable' as const, method: null,
           estimated: false, reasons: ['source-updating'] } : resolveEffectiveTrainingLoad(event, metadata, activities ?? []);
 
-        return [event.getID() as string, { ...resolved, updatedAtMs: timestamp?.toMillis?.() ?? 0 }] as const;
+        return [event.getID(), { ...resolved, updatedAtMs: timestamp?.toMillis?.() ?? 0 }] as const;
       }));
     })))).pipe(map(entries => new Map(entries)));
   }

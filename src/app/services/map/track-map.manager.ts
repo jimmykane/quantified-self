@@ -829,7 +829,7 @@ export class TrackMapManager {
     }
 
     this.cleanupMarkerClick(element);
-    const clickableElement = element as ClickableTrackMarkerElement;
+    const clickableElement: ClickableTrackMarkerElement = element;
 
     if (!track || !this.currentOptions.onTrackClick) {
       return;
@@ -856,7 +856,7 @@ export class TrackMapManager {
       return;
     }
 
-    const clickableElement = element as ClickableTrackMarkerElement;
+    const clickableElement: ClickableTrackMarkerElement = element;
     clickableElement[TRACK_MARKER_CLICK_CLEANUP]?.();
     delete clickableElement[TRACK_MARKER_CLICK_CLEANUP];
   }

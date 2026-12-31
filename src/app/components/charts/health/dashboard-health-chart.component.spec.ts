@@ -382,9 +382,9 @@ return fixture;
       startDate: window.startDate, endDate: window.endDate, metricIds: ['stress_state'], includeSamples: false,
     }, { sourceRecordsComplete: true, samplesComplete: true });
 
-    const evidence = { window, health: { result, limitReached: null, sourceRecordCount: 1, sampleChunkCount: 0,
+    const evidence: DashboardHealthEvidence = { window, health: { result, limitReached: null, sourceRecordCount: 1, sampleChunkCount: 0,
       samplePointCount: 0, serializedBytes: 0, hasMatchingSourceRecords: true, hasSampleBackedMetric: true,
-      providers: ['SuuntoApp'], sampleBackedProviders: ['SuuntoApp'] }, history: null, activities: null, sessions: [], errors: [] } as DashboardHealthEvidence;
+      providers: ['SuuntoApp'], sampleBackedProviders: ['SuuntoApp'] }, history: null, activities: null, sessions: [], errors: [] };
 
     streams[0].next(evidence);
     fixture.detectChanges();

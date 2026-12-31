@@ -6,7 +6,7 @@ import { eventSourceVersion } from '../utils/event-live-reconcile';
 import { inject, Injectable, OnDestroy } from '@angular/core';
 import { ActivityTypes, DataActivityTypes, EventInterface } from '@sports-alliance/sports-lib';
 import { EventImporterJSON } from '@sports-alliance/sports-lib';
-import { ACTIVITY_ELEVATION_METRICS, activityElevationMetric, applyActivityAscentCorrection, carryActivityAscentCorrection, type AscentCorrectedActivity } from '@shared/activity-ascent';
+import { ACTIVITY_ELEVATION_METRICS, activityElevationMetric, applyActivityAscentCorrection, carryActivityAscentCorrection } from '@shared/activity-ascent';
 import { combineLatest, defer, from, Observable, of, throwError, zip } from 'rxjs';
 import { Firestore, collection, query, orderBy, where, limit, startAfter, endBefore, collectionData, onSnapshot, doc, docData, getDoc, getDocFromServer, getDocs, getDocsFromServer, getDocsFromCache, updateDoc, deleteDoc, writeBatch, DocumentSnapshot, QueryDocumentSnapshot, Query, QuerySnapshot, DocumentData, getCountFromServer, FieldPath, runTransaction, observePreferredQuerySnapshots } from 'app/firebase/firestore';
 import { catchError, filter, map, switchMap, take, distinctUntilChanged, tap } from 'rxjs/operators';
@@ -315,9 +315,9 @@ export class AppEventService implements OnDestroy {
     if (!eventSnapshot) return null;
     const { sanitizedJson } = EventJSONSanitizer.sanitize(eventSnapshot);
 
-    const event = normalizePersistedEventMetricSemantics(
+    const event: AppEventInterface = normalizePersistedEventMetricSemantics(
       EventImporterJSON.getEventFromJSON(<EventJSONInterface>sanitizedJson).setID(eventID),
-    ) as AppEventInterface;
+    );
 
     // Hydrate with original file(s) info if present
     const rawData = eventSnapshot as any;
@@ -564,7 +564,7 @@ export class AppEventService implements OnDestroy {
 
         for (const metric of ACTIVITY_ELEVATION_METRICS) {
           const { field } = activityElevationMetric(metric);
-          applyActivityAscentCorrection(activity as AscentCorrectedActivity, sanitizedJson[field], false, metric);
+          applyActivityAscentCorrection(activity, sanitizedJson[field], false, metric);
         }
 
         activitiesArray.push(activity);
@@ -879,14 +879,14 @@ export class AppEventService implements OnDestroy {
   ): Observable<GetEventsPageResult> {
     const normalizedPageSize = Math.max(1, Math.floor(pageSize));
 
-    const q = this.getEventQueryForUser(
+    const q: Query<DocumentData> = this.getEventQueryForUser(
       user,
       whereClauses,
       orderByField,
       asc,
       normalizedPageSize + 1,
       options.startAfterCursor || undefined,
-    ) as Query<DocumentData>;
+    );
 
     const queryStart = performance.now();
 
@@ -1455,7 +1455,7 @@ export class AppEventService implements OnDestroy {
   private applyUserActivityOverrides(existingActivity: ActivityInterface, parsedActivity: ActivityInterface): void {
     if (!existingActivity || !parsedActivity) return;
     carryActivitySourceIdentity(existingActivity, parsedActivity);
-    carryActivityAscentCorrection(existingActivity as AscentCorrectedActivity, parsedActivity as AscentCorrectedActivity);
+    carryActivityAscentCorrection(existingActivity, parsedActivity);
 
     const existingCreatorName = getActivityCreatorNameCarryover(
       existingActivity.creator?.name,
@@ -1669,7 +1669,7 @@ export class AppEventService implements OnDestroy {
 
   private _getEventReads(user: User, whereClauses: { fieldPath: string | any, opStr: any, value: any }[] = [], orderByField: string = 'startDate', asc: boolean = false, limitCount: number = 10, startAfterDoc?: any, endBeforeDoc?: any, summary = false, preferFirstServerSnapshotMs?: number): Observable<EventRead[]> {
     this.logger.log('[AppEventService] _getEvents fetching. user:', user.uid, 'where:', JSON.stringify(whereClauses));
-    const q = this.getEventQueryForUser(user, whereClauses, orderByField, asc, limitCount, startAfterDoc, endBeforeDoc) as Query<DocumentData>;
+    const q: Query<DocumentData> = this.getEventQueryForUser(user, whereClauses, orderByField, asc, limitCount, startAfterDoc, endBeforeDoc);
     const queryStart = performance.now();
 
     const queryKey = (!startAfterDoc && !endBeforeDoc)
@@ -2457,10 +2457,10 @@ export class AppEventService implements OnDestroy {
             }
           }
 
-          const event = normalizePersistedEventMetricSemantics(
+          const event: AppEventInterface = normalizePersistedEventMetricSemantics(
             EventImporterJSON.getEventFromJSON(<EventJSONInterface>sanitizedJson)
               .setID(eventSnapshot.id),
-          ) as AppEventInterface;
+          );
 
           // Hydrate with original file(s) info if present
           const rawData = eventSnapshot as any;

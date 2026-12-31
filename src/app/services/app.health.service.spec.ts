@@ -714,7 +714,7 @@ describe('AppHealthService', () => {
         record.metricIds = [HEALTH_METRIC_IDS.StressState];
         record.sampleChunkIds = ['chunk-0'];
 
-        const chunk = {
+        const chunk: HealthSampleChunk = {
             ...healthSampleChunk('chunk-0', 3),
             metricId: HEALTH_METRIC_IDS.StressState,
             valueType: HEALTH_VALUE_TYPES.Category,
@@ -722,7 +722,7 @@ describe('AppHealthService', () => {
             nativeUnit: HEALTH_UNITS.Category,
             nativeValues: ['relaxing', 'active', 'stressful'],
             canonicalValues: ['relaxing', 'active', 'stressful'],
-        } as HealthSampleChunk;
+        };
 
         mockPagedReads([record], [chunk]);
 
@@ -751,12 +751,12 @@ describe('AppHealthService', () => {
     });
 
     it('keeps sample chunks whole at the aggregate point cap', async () => {
-        const record = {
+        const record: HealthSourceRecord = {
             ...healthSourceRecord(),
             metrics: [],
             metricIds: [HEALTH_METRIC_IDS.HeartRate],
             sampleChunkIds: ['sample-series'],
-        } as HealthSourceRecord;
+        };
 
         const chunks = Array.from({ length: 70 }, (_, index) =>
             healthSampleChunk(`chunk-${index.toString().padStart(3, '0')}`, 1_440));
@@ -782,12 +782,12 @@ describe('AppHealthService', () => {
     });
 
     it('stops at the sample-chunk cap before accepting a partial next chunk', async () => {
-        const record = {
+        const record: HealthSourceRecord = {
             ...healthSourceRecord(),
             metrics: [],
             metricIds: [HEALTH_METRIC_IDS.HeartRate],
             sampleChunkIds: ['sample-series'],
-        } as HealthSourceRecord;
+        };
 
         const chunks = Array.from({ length: 257 }, (_, index) =>
             healthSampleChunk(`chunk-${index.toString().padStart(3, '0')}`, 1));
@@ -843,12 +843,12 @@ describe('AppHealthService', () => {
     });
 
     it('drops stale sample revisions after all source and chunk pages are loaded', async () => {
-        const record = {
+        const record: HealthSourceRecord = {
             ...healthSourceRecord(),
             metrics: [],
             metricIds: [HEALTH_METRIC_IDS.HeartRate],
             sampleChunkIds: ['sample-series'],
-        } as HealthSourceRecord;
+        };
 
         const current = healthSampleChunk('chunk-1', 4);
         const stale = healthSampleChunk('chunk-2', 4);

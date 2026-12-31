@@ -276,7 +276,7 @@ describe('dashboard-form.helper', () => {
 
     expect(resolveDashboardFormValue(points[0], 'same-day')).toBeCloseTo(points[0].formSameDay, 8);
     expect(resolveDashboardFormValue(points[0], 'prior-day')).toBeNull();
-    expect(resolveDashboardFormValue(points[1], 'prior-day')).toBeCloseTo(points[1].formPriorDay as number, 8);
+    expect(resolveDashboardFormValue(points[1], 'prior-day')).toBeCloseTo(points[1].formPriorDay, 8);
     expect(resolveDashboardFormValue(null, 'same-day')).toBeNull();
   });
 

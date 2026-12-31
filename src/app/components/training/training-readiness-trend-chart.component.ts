@@ -147,7 +147,7 @@ export class TrainingReadinessTrendChartComponent implements AfterViewInit, OnCh
         formatter: (params: TrendTooltipParam | TrendTooltipParam[]) => {
           const entries = Array.isArray(params) ? params : [params];
           const dataIndex = entries.find(entry => Number.isInteger(entry?.dataIndex))?.dataIndex;
-          const point = Number.isInteger(dataIndex) ? pointsByIndex[dataIndex as number] : null;
+          const point = Number.isInteger(dataIndex) ? pointsByIndex[dataIndex] : null;
 
           if (!point) {
             return '';

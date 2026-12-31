@@ -58,7 +58,7 @@ export class TileChartActionsComponent extends TileActionsAbstractDirective impl
     if (this.isSaving || !dashboardTiles.some(tile => tile.order === this.order)) return;
     this.captureDashboardBaseline();
 
-    const dashboardSettings = this.user.settings.dashboardSettings as AppDashboardSettingsInterface;
+    const dashboardSettings: AppDashboardSettingsInterface = this.user.settings.dashboardSettings;
     const previousTiles = this.cloneTiles(dashboardTiles);
     const previousDismissedRecoveryTile = dashboardSettings.dismissedCuratedRecoveryNowTile;
     const previousAutoTiles = this.cloneAutoTiles(dashboardSettings.autoTiles || {});
@@ -107,7 +107,7 @@ export class TileChartActionsComponent extends TileActionsAbstractDirective impl
   }
 
   protected override buildDashboardSettingsPersistencePatch(): Partial<AppDashboardSettingsInterface> {
-    const dashboardSettings = this.user?.settings?.dashboardSettings as AppDashboardSettingsInterface | undefined;
+    const dashboardSettings: AppDashboardSettingsInterface | undefined = this.user?.settings?.dashboardSettings;
     const patch = super.buildDashboardSettingsPersistencePatch();
 
     if (!dashboardSettings || !this.persistAutoTileStateWithNextSave) {

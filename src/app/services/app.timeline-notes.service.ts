@@ -202,7 +202,7 @@ export class AppTimelineNotesService {
 
     if (notes.some(note => !note)) throw new Error('Timeline notes could not be read.');
 
-    return { notes: notes as TimelineNote[], cursor: snapshot.size > TIMELINE_NOTE_LIMITS.page ? snapshot.docs[TIMELINE_NOTE_LIMITS.page - 1] : null };
+    return { notes: notes, cursor: snapshot.size > TIMELINE_NOTE_LIMITS.page ? snapshot.docs[TIMELINE_NOTE_LIMITS.page - 1] : null };
   }
   async get(uid: string, id: string): Promise<TimelineNote | null> {
     this.assertOwner(uid);

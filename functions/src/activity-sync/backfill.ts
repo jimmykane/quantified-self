@@ -271,8 +271,8 @@ export const backfillActivitySyncRoute = onCall({
     }
 
     const payload = request.data as BackfillActivitySyncRouteRequest;
-    const sourceServiceName = payload?.sourceServiceName as ServiceNames;
-    const destinationServiceName = payload?.destinationServiceName as ServiceNames;
+    const sourceServiceName: ServiceNames = payload?.sourceServiceName;
+    const destinationServiceName: ServiceNames = payload?.destinationServiceName;
     const routeId = getActivitySyncRouteId(sourceServiceName, destinationServiceName);
 
     if (!routeId) {

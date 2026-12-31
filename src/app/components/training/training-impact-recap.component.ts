@@ -226,7 +226,7 @@ export class TrainingImpactRecapComponent implements AfterViewInit, OnChanges, O
         formatter: (params: RecapTooltipParam | RecapTooltipParam[]) => {
           const entries = Array.isArray(params) ? params : [params];
           const dataIndex = entries.find(entry => Number.isInteger(entry.dataIndex))?.dataIndex;
-          const bar = Number.isInteger(dataIndex) ? bars[dataIndex as number] : null;
+          const bar = Number.isInteger(dataIndex) ? bars[dataIndex] : null;
 
           if (!bar) {
             return '';

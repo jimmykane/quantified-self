@@ -237,7 +237,7 @@ export function buildDashboardRoutePreviewAutoTile(
     showHeatMap: false,
     clusterMarkers: false,
     showRouteEndpointMarkers: true,
-  } as AppDashboardMapTileSettingsInterface;
+  };
 }
 
 export function buildDashboardKpiAutoTile(
@@ -421,5 +421,5 @@ export function ensureDashboardAutoTiles(
 ): Record<string, AppDashboardAutoTileState | undefined> {
   dashboardSettings.autoTiles = dashboardSettings.autoTiles || {};
 
-  return dashboardSettings.autoTiles as Record<string, AppDashboardAutoTileState | undefined>;
+  return dashboardSettings.autoTiles;
 }

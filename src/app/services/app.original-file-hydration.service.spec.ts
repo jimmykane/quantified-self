@@ -114,7 +114,7 @@ describe('AppOriginalFileHydrationService', () => {
       })),
     } });
 
-    vi.spyOn(service, 'downloadFile').mockResolvedValue(new TextEncoder().encode(source).buffer as ArrayBuffer);
+    vi.spyOn(service, 'downloadFile').mockResolvedValue(new TextEncoder().encode(source).buffer);
     const enrichment = new AppEventUtilities(loggerMock);
     eventUtilitiesMock.enrich.mockImplementation((activity, streams) => enrichment.enrich(activity, streams));
 
@@ -830,7 +830,7 @@ describe('AppOriginalFileHydrationService', () => {
 
   it('should parse GPX/TCX/JSON/SML extensions', async () => {
     const parsedEvent = { getActivities: () => [] } as any;
-    vi.spyOn(service, 'downloadFile').mockResolvedValue(new TextEncoder().encode('<xml></xml>').buffer as ArrayBuffer);
+    vi.spyOn(service, 'downloadFile').mockResolvedValue(new TextEncoder().encode('<xml></xml>').buffer);
     vi.spyOn(EventImporterGPX, 'getFromString').mockResolvedValue(parsedEvent as any);
     vi.spyOn(EventImporterTCX, 'getFromXML').mockResolvedValue(parsedEvent as any);
     vi.spyOn(EventImporterSuuntoJSON, 'getFromJSONString').mockResolvedValue(parsedEvent as any);
@@ -838,7 +838,7 @@ describe('AppOriginalFileHydrationService', () => {
 
     const gpxResult = await (service as any).fetchAndParseOneFile({ path: 'users/u/events/e/original.gpx' }, true);
     const tcxResult = await (service as any).fetchAndParseOneFile({ path: 'users/u/events/e/original.tcx' }, true);
-    const jsonData = new TextEncoder().encode('{"foo":"bar"}').buffer as ArrayBuffer;
+    const jsonData: ArrayBuffer = new TextEncoder().encode('{"foo":"bar"}').buffer;
     vi.spyOn(service, 'downloadFile').mockResolvedValueOnce(jsonData);
     const jsonResult = await (service as any).fetchAndParseOneFile({ path: 'users/u/events/e/original.json' }, true);
     const smlResult = await (service as any).fetchAndParseOneFile({ path: 'users/u/events/e/original.sml' }, true);

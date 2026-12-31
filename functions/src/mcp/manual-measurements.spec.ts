@@ -23,7 +23,7 @@ describe('manual measurement MCP contracts', () => {
     const args = MCP_MANUAL_MEASUREMENT_INPUTS.create_manual_measurement.parse({ ...base, metricId, value, unit, ...metadata as object });
     const result = resolveManualMeasurementFields(args, now);
     expect(result.metricId).toBe(metricId);
-    expect(result.canonicalValue).toBeCloseTo(metricId === 'body_weight' ? 80 : value as number, 5);
+    expect(result.canonicalValue).toBeCloseTo(metricId === 'body_weight' ? 80 : value, 5);
     expect(result.observedAtMs).toBe(Date.parse(base.observedAt));
     expect(result.timezoneOffsetSeconds).toBe(10800);
   });

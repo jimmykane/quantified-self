@@ -44,7 +44,7 @@ type SnapshotShape = {
 function buildMetricSnapshots(
     overrides?: Partial<Record<DerivedMetricKind, Partial<SnapshotShape>>>,
 ): Record<DerivedMetricKind, SnapshotShape> {
-    const allKinds = Object.values(DERIVED_METRIC_KINDS) as DerivedMetricKind[];
+    const allKinds: DerivedMetricKind[] = Object.values(DERIVED_METRIC_KINDS);
 
     return allKinds.reduce((result, kind) => {
         const override = overrides?.[kind] || {};

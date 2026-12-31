@@ -20,8 +20,7 @@ import { MAX_ACTIVITY_UPLOAD_BYTES } from './activity-processing-config';
 import { prepareTrainingLoadMetadata } from '../training-load/training-load-metadata';
 import { EventWriteSkippedForDeletedEventError, type PreparedTrainingLoadWrite } from '../training-load/training-load-source-write';
 import type { TrainingLoadMetadata } from '../../../shared/training-load-policy';
-import { ACTIVITY_ELEVATION_METRICS, activityElevationMetric, applyActivityAscentCorrection, applyCorrectedEventAscent, isTerrainAscentActivity, readAscentCorrection,
-  type AscentCorrectedActivity } from '../../../shared/activity-ascent';
+import { ACTIVITY_ELEVATION_METRICS, activityElevationMetric, applyActivityAscentCorrection, applyCorrectedEventAscent, isTerrainAscentActivity, readAscentCorrection } from '../../../shared/activity-ascent';
 
 const sampleCounts = z.record(z.string(), z.int().nonnegative());
 const missingStorageObject = z.object({ code: z.literal(404) });
@@ -155,7 +154,7 @@ function prepareAscentCarryover(event: EventInterface,
 
   return () => {
     assignments.forEach(({ parsedIndex, metric, correction }) =>
-      applyActivityAscentCorrection(event.getActivities()[parsedIndex] as AscentCorrectedActivity, correction, true, metric));
+      applyActivityAscentCorrection(event.getActivities()[parsedIndex], correction, true, metric));
     applyCorrectedEventAscent(event);
   };
 }

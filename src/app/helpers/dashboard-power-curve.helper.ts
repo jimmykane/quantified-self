@@ -366,7 +366,7 @@ function resolveRangeSnapshot(
   }
 
   if (range === 'thisWeek') {
-    const normalizedDay = Number.isFinite(startOfWeek) ? Math.max(0, Math.min(6, Math.floor(startOfWeek as number))) : 1;
+    const normalizedDay = Number.isFinite(startOfWeek) ? Math.max(0, Math.min(6, Math.floor(startOfWeek))) : 1;
 
     return scope.thisWeekByStartDay[`${normalizedDay}`] || null;
   }

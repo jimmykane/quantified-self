@@ -47,7 +47,7 @@ describe('AppShareService', () => {
     };
 
     (window as any).requestIdleCallback = (cb: IdleRequestCallback) => {
-      cb({ didTimeout: false, timeRemaining: () => 0 } as IdleDeadline);
+      cb({ didTimeout: false, timeRemaining: () => 0 });
 
       return 0;
     };

@@ -146,18 +146,18 @@ describe('event lap table columns helper', () => {
   });
 
   it('excludes cross-leg context laps from the session peak across lap tabs', () => {
-    const lap = { ...hrLap(140), startDate: new Date(0), endDate: new Date(30_000) } as LapInterface;
-    const rest = { ...hrLap(165, 130, true), startDate: new Date(30_000), endDate: new Date(60_000) } as LapInterface;
-    const crossLeg = { ...hrLap(220), startDate: new Date(0), endDate: new Date(120_000) } as LapInterface;
-    const activity = { ...hrActivity([lap, rest, crossLeg]), startDate: new Date(0), endDate: new Date(60_000) } as ActivityInterface;
+    const lap: LapInterface = { ...hrLap(140), startDate: new Date(0), endDate: new Date(30_000) };
+    const rest: LapInterface = { ...hrLap(165, 130, true), startDate: new Date(30_000), endDate: new Date(60_000) };
+    const crossLeg: LapInterface = { ...hrLap(220), startDate: new Date(0), endDate: new Date(120_000) };
+    const activity: ActivityInterface = { ...hrActivity([lap, rest, crossLeg]), startDate: new Date(0), endDate: new Date(60_000) };
     const sibling = { type: 'Cycling', startDate: new Date(60_000), endDate: new Date(120_000) } as ActivityInterface;
     expect(getAverageEventLapMetrics([lap], [DataHeartRateMax.type], undefined, 'Swimming', activity, [activity, sibling]))
       .toEqual([{ type: DataHeartRateMax.type, display: '165 bpm' }]);
   });
 
   it('does not discover a summary-only peak in a context-only lap table', () => {
-    const lap = { ...hrLap(undefined), startDate: new Date(0), endDate: new Date(120_000) } as LapInterface;
-    const activity = { ...hrActivity([lap], 170), startDate: new Date(0), endDate: new Date(60_000) } as ActivityInterface;
+    const lap: LapInterface = { ...hrLap(undefined), startDate: new Date(0), endDate: new Date(120_000) };
+    const activity: ActivityInterface = { ...hrActivity([lap], 170), startDate: new Date(0), endDate: new Date(60_000) };
     const sibling = { type: 'Cycling', startDate: new Date(60_000), endDate: new Date(120_000) } as ActivityInterface;
     expect(getAvailableEventLapMetricTypes(activity, [lap], [DataHeartRateMax.type], undefined, [activity, sibling]))
       .toEqual(new Set());
@@ -451,7 +451,7 @@ describe('event lap table columns helper', () => {
 
   it('keeps a selected nominal swim distance consistent when zero-distance rest laps also contribute', () => {
     const { activity, lap } = createNominalYardPoolFixture();
-    const rest = { ...lap, getDistance: () => new DataDistance(0) } as LapInterface;
+    const rest: LapInterface = { ...lap, getDistance: () => new DataDistance(0) };
     activity.getLaps = () => [lap, rest];
     const summaries = getSelectedEventLapSummaryMetrics([lap, rest], [DataDistance.type], unitSettings, 'Swimming', activity);
     expect(summaries[0]).toEqual({ type: DataDistance.type, display: '50 yd', availableCount: 2, selectedCount: 2 });

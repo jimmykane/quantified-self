@@ -429,7 +429,7 @@ export class SummariesComponent extends LoadingAbstractDirective implements OnIn
   private readonly destroyRef = inject(DestroyRef);
   async customizeToday(): Promise<void> {
     if (this.isOwnerDashboard
-      && await this.todayEditor.open(this.user as AppUserInterface, this.destroyRef)
+      && await this.todayEditor.open(this.user, this.destroyRef)
       && !this.destroyRef.destroyed) {
       await this.unsubscribeAndCreateCharts();
     }
@@ -677,7 +677,7 @@ export class SummariesComponent extends LoadingAbstractDirective implements OnIn
     this.user.settings.dashboardSettings = migrated;
     void this.configuration.save(uid, baseline, migration).catch(error => {
       // An edit made while the migration was saving is newer than this draft.
-      const current = this.user.settings.dashboardSettings as AppDashboardSettingsInterface;
+      const current: AppDashboardSettingsInterface = this.user.settings.dashboardSettings;
 
       if (this.resolveOwnDashboardUID() !== uid
         || current.calendarDayContextLayoutVersion !== migration.calendarDayContextLayoutVersion
@@ -724,7 +724,7 @@ export class SummariesComponent extends LoadingAbstractDirective implements OnIn
       return `${item.chartType}${item.dataCategoryType}${item.dataValueType}${item.name}${item.order}${item.timeInterval}`;
     }
 
-    const mapItem = item as DashboardMapTileViewModel;
+    const mapItem: DashboardMapTileViewModel = item;
     const mapSource = mapItem.mapSource === 'routes' ? 'routes' : 'events';
 
     return `${mapItem.clusterMarkers}${mapItem.showRouteEndpointMarkers}${mapItem.mapTheme}${mapItem.mapStyle}${mapSource}${mapItem.name}${mapItem.order}${mapItem.showHeatMap}${mapItem.routePreviews?.length || 0}`;
@@ -862,7 +862,7 @@ export class SummariesComponent extends LoadingAbstractDirective implements OnIn
 
   public async openTileEditor(order: number): Promise<void> {
     if (!this.showActions || !this.resolveOwnDashboardUID()) return;
-    await this.library.edit(this.user as AppUserInterface, order);
+    await this.library.edit(this.user, order);
 
   }
 
@@ -1616,14 +1616,14 @@ export class SummariesComponent extends LoadingAbstractDirective implements OnIn
 
   public async undoDashboardChange(): Promise<void> {
     if (!this.resolveOwnDashboardUID()) return;
-    await this.library.undo(this.user as AppUserInterface);
+    await this.library.undo(this.user);
 
     if (this.library.error()) this.healthSnack.open(this.library.error(), 'Dismiss', { duration: 6000 });
   }
 
   public async moveHealthTile(order:number, destination:'health'|'trainingState'): Promise<void> {
     if (!this.resolveOwnDashboardUID()) return;
-    await this.library.moveHealthTile(this.user as AppUserInterface, order, destination);
+    await this.library.moveHealthTile(this.user, order, destination);
 
     if (this.library.error()) this.healthSnack.open(this.library.error(), 'Dismiss', {duration:6000});
     else if (this.library.undoAvailable()) {
@@ -1643,7 +1643,7 @@ export class SummariesComponent extends LoadingAbstractDirective implements OnIn
       return;
     }
 
-    const userWithSettings = this.user as AppUserInterface;
+    const userWithSettings: AppUserInterface = this.user;
     userWithSettings.settings = userWithSettings.settings || {};
     const dashboardSettings = (userWithSettings.settings.dashboardSettings || {}) as AppDashboardSettingsInterface;
     userWithSettings.settings.dashboardSettings = dashboardSettings;
@@ -1701,7 +1701,7 @@ export class SummariesComponent extends LoadingAbstractDirective implements OnIn
       return;
     }
 
-    const userWithSettings = this.user as AppUserInterface;
+    const userWithSettings: AppUserInterface = this.user;
     userWithSettings.settings = userWithSettings.settings || {};
     const dashboardSettings = (userWithSettings.settings.dashboardSettings || {}) as AppDashboardSettingsInterface;
     userWithSettings.settings.dashboardSettings = dashboardSettings;
@@ -1904,7 +1904,7 @@ export class SummariesComponent extends LoadingAbstractDirective implements OnIn
   }
 
   private syncTileEventSubscriptions(): void {
-    const eventUser = (this.eventUser || this.user) as User | null;
+    const eventUser: User | null = (this.eventUser || this.user);
     const uid = `${eventUser?.uid || ''}`.trim();
 
     if (!uid) {
@@ -2020,7 +2020,7 @@ export class SummariesComponent extends LoadingAbstractDirective implements OnIn
   }
 
   private syncRoutePreviewSubscription(): void {
-    const eventUser = (this.eventUser || this.user) as User | null;
+    const eventUser: User | null = (this.eventUser || this.user);
     const uid = `${eventUser?.uid || ''}`.trim();
     const hasRouteMapTile = this.getOrderedDashboardSettingsTiles().some(tile => this.isRoutePreviewMapSettingsTile(tile));
 
@@ -2776,7 +2776,7 @@ export class SummariesComponent extends LoadingAbstractDirective implements OnIn
   }
 
   private syncTodaySummaryVisibility(): void {
-    const appUser = this.user as AppUserInterface | null | undefined;
+    const appUser: AppUserInterface | null | undefined = this.user;
     const hiddenSections = this.isOwnerDashboard ? normalizeDashboardHiddenSections(appUser?.settings?.dashboardSettings?.hiddenSections) : [];
 
     if (!equal(hiddenSections, this.hiddenSectionLanes)) this.hiddenSectionLanes = hiddenSections;
@@ -2803,12 +2803,12 @@ export class SummariesComponent extends LoadingAbstractDirective implements OnIn
   }
 
   private cloneDashboardTile(tile: TileSettingsInterface): TileSettingsInterface {
-    const clonedTile = {
-      ...tile,
-      size: tile.size ? { ...tile.size } : tile.size,
-    } as TileSettingsInterface & {
+    const clonedTile: TileSettingsInterface & {
       eventFilters?: AppDashboardTileEventFiltersInterface;
       displaySettings?: AppDashboardChartTileDisplaySettingsInterface;
+    } = {
+      ...tile,
+      size: tile.size ? { ...tile.size } : tile.size,
     };
 
     const eventFilters = cloneDashboardTileEventFilters(
@@ -2836,7 +2836,7 @@ export class SummariesComponent extends LoadingAbstractDirective implements OnIn
       }
     }
 
-    return clonedTile as TileSettingsInterface;
+    return clonedTile;
   }
 
   private refreshableTiles(): TileSettingsInterface[] {
@@ -2899,7 +2899,7 @@ export class SummariesComponent extends LoadingAbstractDirective implements OnIn
   }
 
   private withSequentialOrder<T extends { order: number }>(tiles: T[]): T[] {
-    return tiles.map((tile, index) => ({ ...tile, order: index })) as T[];
+    return tiles.map((tile, index) => ({ ...tile, order: index }));
   }
 
   private isKpiLaneTile(tile: DashboardTileViewModel): tile is DashboardChartTileViewModel {
@@ -3523,7 +3523,7 @@ export class SummariesComponent extends LoadingAbstractDirective implements OnIn
   }
 
   private getDashboardInputDependencySnapshot(user: User | null | undefined, eventUser: User | null | undefined): Record<string, unknown> {
-    const appUser = user as AppUserInterface | null | undefined;
+    const appUser: AppUserInterface | null | undefined = user;
 
     const summariesSettings = appUser?.settings?.summariesSettings as {
       removeAscentForEventTypes?: unknown;

@@ -101,7 +101,7 @@ export class AppRouteHydrationService {
     routeDocument: FirestoreRouteJSON,
     streamTypes?: string[],
   ): Promise<RouteFileInterface> {
-    const parseOptions = createRouteParsingOptions({}, streamTypes) as RouteParsingOptions;
+    const parseOptions: RouteParsingOptions = createRouteParsingOptions({}, streamTypes);
     const routeName = routeDocument.name || routeDocument.id || 'Saved route';
 
     switch (extension) {
@@ -132,7 +132,7 @@ export class AppRouteHydrationService {
     const storedRoutesById = new Map(
       storedRoutes
         .filter(storedRoute => !!storedRoute?.id)
-        .map(storedRoute => [storedRoute.id as string, storedRoute]),
+        .map(storedRoute => [storedRoute.id, storedRoute]),
     );
 
     const assignedStoredIndexes = new Set<number>();

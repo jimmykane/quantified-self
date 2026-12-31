@@ -37,7 +37,7 @@ type Owner = ReturnType<typeof createOwner>;
 
 function setup() {
   const owner = createOwner();
-  const auth = { currentUser: owner as Owner | null, authStateReady: vi.fn().mockResolvedValue(undefined) };
+  const auth = { currentUser: owner, authStateReady: vi.fn().mockResolvedValue(undefined) };
   const owners = new BehaviorSubject(auth.currentUser);
   vi.mocked(user).mockReturnValue(owners as never);
   const records = new Map<string, object>();
