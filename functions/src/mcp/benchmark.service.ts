@@ -51,16 +51,20 @@ export function projectBenchmarkMetric(metric: BenchmarkMetric, reference: numbe
 
   return { metric: metric.type, canonicalUnit: unit(metric.type), measurement: total ? 'whole_recording_statistic' as const
     : metric.type === BENCHMARK_GPS_METRIC ? 'mean_peer_separation' as const : 'overlap_mean' as const,
-    readings: metric.values.map((reading, index) => ({ deviceAlias: alias(index), value: reading, validSamples: metric.counts[index] })),
-    pairCount: metric.pairs.length, referencePaired: reference === null || total ? null : metric.pairs.some(pair => pair.a === reference || pair.b === reference) };
+    readings: metric.values.map((reading, index) => ({ deviceAlias: alias(index), value: reading, validSampleCount: metric.counts[index] })),
+    validDevicePairCount: metric.pairs.length, referencePaired: reference === null || total ? null : metric.pairs.some(pair => pair.a === reference || pair.b === reference) };
 }
 
-function projectPair({ a, b, ...rest }: BenchmarkPair) { return { a: alias(a), b: alias(b), ...rest }; }
+export function projectBenchmarkPair({ a, b, count, ...rest }: BenchmarkPair) { return { a: alias(a), b: alias(b), pairedSampleCount: count, ...rest }; }
 
-function projectFinding(finding: BenchmarkFinding) {
-  const { type, devices, from, to, ...rest } = finding;
+export function projectBenchmarkFinding(finding: BenchmarkFinding) {
+  const { type, devices, from, to, count, ...rest } = finding;
 
-  return { ...rest, metric: type, canonicalUnit: unit(type), devices: devices.map(alias), fromSeconds: from, toSeconds: to };
+  return { ...rest, metric: type, canonicalUnit: unit(type), devices: devices.map(alias), fromSeconds: from, toSeconds: to, sampleCount: count };
+}
+
+export function projectBenchmarkClock(evidence: BenchmarkEvidence) {
+  return { durationSeconds: evidence.duration, stepSeconds: evidence.stepSeconds, expectedCommonClockSampleCount: evidence.expectedSamples };
 }
 
 function prioritizedFindings(evidence: BenchmarkEvidence) {
@@ -174,9 +178,9 @@ async function getComparison(access: BenchmarkAccess, input: z.infer<typeof BENC
 
   const result = { comparisonRef: input.comparisonRef, status, snapshotRef, startTime: start === null ? null : new Date(start).toISOString(),
     preparedAtMs: candidate?.preparedAtMs ?? null, reference: candidate?.reference == null ? null : alias(candidate.reference), devices,
-    clock: evidence ? { durationSeconds: evidence.duration, stepSeconds: evidence.stepSeconds, expectedSamples: evidence.expectedSamples } : null,
+    clock: evidence ? projectBenchmarkClock(evidence) : null,
     metrics: candidate ? candidate.evidence.metrics.map(metric => projectBenchmarkMetric(metric, candidate.reference)) : [],
-    findings: evidence ? prioritizedFindings(evidence).map(projectFinding) : [],
+    findings: evidence ? prioritizedFindings(evidence).map(projectBenchmarkFinding) : [],
     savedInterpretation: candidate && input.includeSavedInterpretation ? context.compatibleAnalysis?.interpretation ?? candidate.interpretation : null };
 
   await context.assertStable();
@@ -211,15 +215,15 @@ async function getMetric(access: BenchmarkAccess, input: z.infer<typeof BENCHMAR
   const overlaps = (from: number, to: number) => !requestedInterval || (from >= requestedInterval.fromSeconds && to <= requestedInterval.toSeconds);
 
   const strongestWindows = (selected.windows.find(item => item.type === metric.type)?.windows ?? []).filter(window => selectedDevices([window.a, window.b]) && overlaps(window.from, window.to))
-    .map(({ from, to, ...pair }) => ({ ...projectPair(pair), fromSeconds: from, toSeconds: to }));
+    .map(({ from, to, ...pair }) => ({ ...projectBenchmarkPair(pair), fromSeconds: from, toSeconds: to }));
 
   const findings = prioritizedFindings(selected.evidence).filter(finding => finding.type === metric.type && selectedDevices(finding.devices)
-    && (!requestedInterval || (finding.from !== null && finding.to !== null && overlaps(finding.from, finding.to)))).map(projectFinding);
+    && (!requestedInterval || (finding.from !== null && finding.to !== null && overlaps(finding.from, finding.to)))).map(projectBenchmarkFinding);
 
   await context.assertStable();
 
   return { comparisonRef: input.comparisonRef, snapshotRef: input.snapshotRef, status: ref.data.historical ? 'historical' : 'current',
-    metric: projectBenchmarkMetric(metric, selected.reference), pairs: metric.pairs.filter(pair => selectedDevices([pair.a, pair.b])).map(projectPair),
+    metric: projectBenchmarkMetric(metric, selected.reference), pairs: metric.pairs.filter(pair => selectedDevices([pair.a, pair.b])).map(projectBenchmarkPair),
     findings, strongestWindows, requestedInterval, exactCustomInterval: false as const, pairStatisticsScope: 'full_common_clock' as const,
     intervalEvidence: requestedInterval ? strongestWindows.length || findings.length ? 'matching_stored_windows' : 'unavailable' : strongestWindows.length ? 'stored_strongest_windows' : 'unavailable' };
 }

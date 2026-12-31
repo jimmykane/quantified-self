@@ -60,7 +60,8 @@ describe('device comparison evidence through MCP data reads', () => {
     const overview = BENCHMARK_OUTPUTS.get_benchmark_comparison.parse(result);
     expect(overview.status).toBe('current');
     expect(overview.devices).toHaveLength(size);
-    expect(overview.metrics.find(metric => metric.metric === DataHeartRate.type)?.pairCount).toBe(size * (size - 1) / 2);
+    expect(overview.clock?.expectedCommonClockSampleCount).toBe(121);
+    expect(overview.metrics.find(metric => metric.metric === DataHeartRate.type)?.validDevicePairCount).toBe(size * (size - 1) / 2);
     expect(overview.devices.every(device => device.activityRef === null)).toBe(true);
     expect(JSON.stringify(overview)).not.toMatch(/private-original|serialNumber|recording-0|sourceDigest|receipt/);
 
@@ -69,8 +70,8 @@ describe('device comparison evidence through MCP data reads', () => {
     }, deps));
 
     expect(detail.pairs).toHaveLength(size * (size - 1) / 2);
-    expect(detail.pairs[0]).toMatchObject({ a: 'D1', b: 'D2', mae: 1, bias: 1, count: 121 });
-    expect(detail.metric.readings.at(-1)?.validSamples).toBe(101);
+    expect(detail.pairs[0]).toMatchObject({ a: 'D1', b: 'D2', mae: 1, bias: 1, pairedSampleCount: 121 });
+    expect(detail.metric.readings.at(-1)?.validSampleCount).toBe(101);
     expect(detail.strongestWindows.length).toBeGreaterThan(0);
     expect(evidence.windows.find(metric => metric.type === DataHeartRate.type)?.windows).toHaveLength(detail.pairs.length);
 

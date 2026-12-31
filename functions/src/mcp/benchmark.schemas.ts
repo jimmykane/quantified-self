@@ -32,17 +32,17 @@ export const BENCHMARK_INPUTS = {
 const device = z.strictObject({ alias, displayLabel: z.string().max(80).nullable(), alignment: z.enum(BENCHMARK_ALIGNMENT_STATES), offsetSeconds: z.number().int(),
   activityRef: reference.nullable(), activityOffsetSeconds: z.number().nullable() });
 
-const reading = z.strictObject({ deviceAlias: alias, value, validSamples: count });
+const reading = z.strictObject({ deviceAlias: alias, value, validSampleCount: count.describe('Valid observations for this device and metric.') });
 
 const metricSummary = z.strictObject({ metric, canonicalUnit: unit, measurement: z.enum(['whole_recording_statistic', 'overlap_mean', 'mean_peer_separation']),
-  readings: z.array(reading).min(2).max(10), pairCount: count, referencePaired: z.boolean().nullable() });
+  readings: z.array(reading).min(2).max(10), validDevicePairCount: count.describe('Number of distinct unordered device pairs with eligible paired readings, across all devices for this metric.'), referencePaired: z.boolean().nullable() });
 
 const finding = z.strictObject({ id: z.string().regex(/^F[1-9][0-9]?$/), metric, canonicalUnit: unit, kind: z.enum(benchmarkFindingKinds),
   fact: z.enum(['summary', 'pair', 'coverage', 'window', 'dropout', 'stuck', 'cadence_lock']), devices: z.array(alias).min(1).max(10),
-  values: z.array(value).min(1).max(10), fromSeconds: z.number().nonnegative().nullable(), toSeconds: z.number().nonnegative().nullable(), count: count.nullable(),
+  values: z.array(value).min(1).max(10), fromSeconds: z.number().nonnegative().nullable(), toSeconds: z.number().nonnegative().nullable(), sampleCount: count.nullable().describe('Observation count for this finding; may describe shared coverage or an individual pair or interval.'),
   mae: value, correlation: value });
 
-const pair = z.strictObject({ a: alias, b: alias, count, mae: z.number().nonnegative(), meanA: value, meanB: value, bias: value, correlation: value });
+const pair = z.strictObject({ a: alias, b: alias, pairedSampleCount: count.describe('Number of aligned observations in this individual device pair.'), mae: z.number().nonnegative(), meanA: value, meanB: value, bias: value.describe('Signed mean difference B minus A in the canonical unit; null when inapplicable.'), correlation: value });
 const window = pair.extend(interval.shape);
 const findingId = z.string().regex(/^F[1-9][0-9]?$/);
 
@@ -55,7 +55,7 @@ const summary = z.strictObject({ comparisonRef: reference, startTime: instant, r
 export const BENCHMARK_OUTPUTS = {
   list_benchmark_comparisons: z.strictObject({ comparisons: z.array(summary).max(25), nextCursor: reference.nullable(), scanComplete: z.boolean(), includesLegacy: z.boolean() }),
   get_benchmark_comparison: z.strictObject({ comparisonRef: reference, status, snapshotRef: reference.nullable(),
-    startTime: instant.nullable(), preparedAtMs: count.nullable(), reference: alias.nullable(), clock: z.strictObject({ durationSeconds: z.number().positive(), stepSeconds: count, expectedSamples: count }).nullable(),
+    startTime: instant.nullable(), preparedAtMs: count.nullable(), reference: alias.nullable(), clock: z.strictObject({ durationSeconds: z.number().positive(), stepSeconds: count, expectedCommonClockSampleCount: count.describe('Expected observation slots on the common time grid, regardless of available readings.') }).nullable(),
     devices: z.array(device).max(10), metrics: z.array(metricSummary).max(16), findings: z.array(finding).max(40),
     savedInterpretation: savedInterpretation.nullable() }),
   get_benchmark_metric: z.strictObject({ comparisonRef: reference, snapshotRef: reference, status: z.enum(['current', 'historical']),

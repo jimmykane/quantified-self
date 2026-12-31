@@ -188,6 +188,26 @@ describe('MCP HTTP scope enforcement', () => {
     },
   );
 
+  it('explains unavailable hardware comparison access without suggesting ordinary activity reads', async () => {
+    const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
+
+    const server = createMcpServer({ uid: 'user-1', clientId: 'https://client.example/mcp.json',
+      connectionId: 'connection-1', scopes: [] }, 'https://quantified-self.io');
+
+    const client = new Client({ name: 'benchmark-permission-client', version: '1.0.0' });
+
+    try {
+      await server.connect(serverTransport);
+      await client.connect(clientTransport);
+      expect(client.getInstructions()).toContain('Device comparison tools require Device comparisons read permission');
+      expect(client.getInstructions()).toContain('Ordinary activity or activity-type queries cannot answer a device comparison request');
+      expect((await client.listTools()).tools.some(tool => tool.name.includes('benchmark'))).toBe(false);
+    } finally {
+      await client.close();
+      await server.close();
+    }
+  });
+
   it.each([MCP_OAUTH_SCOPES.MetricsRead, MCP_OAUTH_SCOPES.HealthRead, MCP_OAUTH_SCOPES.SleepRead])(
     'keeps above-range HRV informational with only %s access', async scope => {
       const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();

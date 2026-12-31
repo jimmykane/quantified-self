@@ -601,16 +601,16 @@ function createFixtureDataService(
       const comparisonRef = 'opaque-comparison', snapshotRef = 'opaque-evidence';
 
       const metric = { metric: 'Heart Rate', canonicalUnit: 'beats_per_minute', measurement: 'overlap_mean',
-        readings: [{ deviceAlias: 'D1', value: 140, validSamples: 60 }, { deviceAlias: 'D2', value: 142, validSamples: 60 }], pairCount: 1, referencePaired: null };
+        readings: [{ deviceAlias: 'D1', value: 140, validSampleCount: 60 }, { deviceAlias: 'D2', value: 142, validSampleCount: 60 }], validDevicePairCount: 1, referencePaired: null };
 
       if (tool === 'list_benchmark_comparisons') return { comparisons: [{ comparisonRef, startTime: '2026-07-01T08:00:00Z', recordingCount: 2, sourceWritePending: false }], nextCursor: null, scanComplete: true, includesLegacy: false };
 
       if (tool === 'get_benchmark_comparison') return { comparisonRef, snapshotRef, status: 'current', startTime: '2026-07-01T08:00:00Z', preparedAtMs: DAY_MS,
-        reference: null, clock: { durationSeconds: 59, stepSeconds: 1, expectedSamples: 60 },
+        reference: null, clock: { durationSeconds: 59, stepSeconds: 1, expectedCommonClockSampleCount: 60 },
         devices: ['D1', 'D2'].map(alias => ({ alias, displayLabel: null, alignment: 'disabled', offsetSeconds: 0, activityRef: null, activityOffsetSeconds: null })),
         metrics: [metric], findings: [], savedInterpretation: null };
 
-      return { comparisonRef, snapshotRef, status: 'current', metric, pairs: [{ a: 'D1', b: 'D2', count: 60, mae: 2, meanA: 140, meanB: 142, bias: 2, correlation: null }],
+      return { comparisonRef, snapshotRef, status: 'current', metric, pairs: [{ a: 'D1', b: 'D2', pairedSampleCount: 60, mae: 2, meanA: 140, meanB: 142, bias: 2, correlation: null }],
         findings: [], strongestWindows: [], requestedInterval: null, pairStatisticsScope: 'full_common_clock', intervalEvidence: 'stored_strongest_windows', exactCustomInterval: false };
     }),
     createBenchmark: vi.fn().mockResolvedValue({ comparisonRef: 'opaque-comparison', recordingCount: 2, sourceFileCount: 2, alreadyExists: false }),
@@ -2281,6 +2281,10 @@ describe.each<FixtureTransport>(['in-memory', 'legacy-http', 'modern-http'])('MC
     const write = await connectFixtureServer(dataService, [MCP_OAUTH_SCOPES.BenchmarksRead, MCP_OAUTH_SCOPES.BenchmarksWrite]);
     connections.push(write);
     const create = (await write.client.listTools()).tools.find(tool => tool.name === 'create_benchmark_comparison');
+    expect(read.client.getInstructions()).toContain('Use only the read-only tools');
+    expect(write.client.getInstructions()).toContain('native approval UI');
+    expect(write.client.getInstructions()).not.toContain('Use only the read-only tools');
+    expect(write.client.getInstructions()).toContain('validDevicePairCount counts unique unordered device pairs');
     expect(create?._meta?.['openai/fileParams']).toEqual(['files']);
     expect(create?.annotations).toMatchObject({ readOnlyHint: false, destructiveHint: false, idempotentHint: true });
     const registry = createMcpOutputSchemaRegistry({ activityLocation: false, routeLocation: false });

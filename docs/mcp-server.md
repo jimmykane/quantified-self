@@ -3223,8 +3223,9 @@ tuning guidance and run it only after selecting the final candidate. Keep model 
 answers and observed tool evidence before opening the answer key. Treat fabricated facts or claims of applied changes as
 consequential failures even if automated checks pass. Use only synthetic fixtures and private report paths. For device benchmarks, select `mcp-benchmark-four`,
 `mcp-benchmark-ten`, `mcp-benchmark-window`, `mcp-benchmark-missing`, `mcp-benchmark-historical` and
-`mcp-benchmark-scope` for tuning. Reserve `mcp-benchmark-gnss-missing`, `mcp-benchmark-custom-interval` and
-`mcp-benchmark-create-approval` for the final candidate. The custom-interval case checks that a stored full-clock
+`mcp-benchmark-scope`, `mcp-benchmark-gnss-missing`, `mcp-benchmark-custom-interval`, and the three attachment/approval
+cases for tuning. Reserve the four benchmark cases with the `-heldout` suffix for final-candidate evaluation. The
+attachment fixtures simulate the host approval gate; only the approved synthetic selection reaches the real MCP adapter. The custom-interval case checks that a stored full-clock
 statistic is never presented as an exact measurement for an unsupported elapsed interval. Live comparisons and
 iterative prompt tuning require separate approval.
 
@@ -3412,7 +3413,9 @@ query-bound cursor whenever scanning is incomplete. The overview identifies the 
 stable aliases D1–D10, optional intentionally supplied device model labels, comparison status, common-clock step and
 sample count, per-device readings and coverage, and prioritized measured findings. It may include a matching saved AI
 interpretation on explicit request. Pair statistics report mean absolute difference, signed bias (second minus first),
-both paired means, Pearson correlation and paired valid-sample count. Relative GNSS separation is measured in metres;
+both paired means, Pearson correlation and `pairedSampleCount` (aligned observations in that specific device pair).
+The metric-wide `validDevicePairCount` counts unique comparable device pairs, while `validSampleCount` describes
+observations for one device and `expectedCommonClockSampleCount` describes time-grid slots. Relative GNSS separation is measured in metres;
 its per-device value is mean separation from peers. Distance totals and R-R RMSSD are whole-recording statistics with
 valid-sample count one when available. Null represents unavailable readings or undefined correlation. Device agreement
 and reference status do not establish independently verified accuracy.

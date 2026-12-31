@@ -1,5 +1,5 @@
 import { prepareBenchmarkEvidence } from '../../../shared/benchmark-evidence-snapshot';
-import { projectBenchmarkMetric } from './benchmark.service';
+import { projectBenchmarkMetric, projectBenchmarkPair, projectBenchmarkFinding, projectBenchmarkClock } from './benchmark.service';
 import { describe, expect, it } from 'vitest';
 import { Client } from '@modelcontextprotocol/client';
 import { InMemoryTransport } from '@modelcontextprotocol/server';
@@ -40,7 +40,7 @@ function offlineConsumer(exchanges: Exchange[]) {
   const api = {
     MCP_TRAINING_METRIC_SCHEMA_VERSION,
     createMcpServer,
-    prepareBenchmarkEvidence, projectBenchmarkMetric,
+    prepareBenchmarkEvidence, projectBenchmarkMetric, projectBenchmarkPair, projectBenchmarkFinding, projectBenchmarkClock,
     mcpZod: z,
     projectGeminiToolInputSchema,
     getMcpTrainingMetricDescriptors,
