@@ -1,4 +1,5 @@
 @use '../../../styles/icon-primitives' as icons;
+@use '../../../styles/management-drawer' as management;
 
 @use '../../../styles/surface-primitives' as surfaces;
 
@@ -424,24 +425,13 @@
 }
 
 .connection-panel {
-    position: fixed;
-    top: var(--qs-visible-top-offset, var(--qs-layout-top-offset, 0px));
-    box-sizing: border-box;
-    width: min(100%, 38rem);
-    background: var(--mat-sidenav-container-background-color);
-    --mat-sidenav-container-shape: 0;
+    @include management.panel;
 }
 
 .management-body {
-    box-sizing: border-box;
-    height: calc(100% - 2 * var(--space-8));
-    overflow: auto;
-    overscroll-behavior: contain;
-    padding: var(--space-6) var(--space-6) calc(var(--space-6) + var(--qs-safe-bottom, 0px));
-    scroll-padding-bottom: calc(2 * var(--space-8));
+    @include management.body;
 }
 
-.management-header,
 .management-title,
 .management-account {
     display: flex;
@@ -451,10 +441,7 @@
 }
 
 .management-header {
-    box-sizing: border-box;
-    padding-inline: var(--space-2);
-    height: calc(var(--space-8) * 2);
-    border-bottom: 1px solid var(--mat-sys-outline-variant);
+    @include management.header;
 }
 
 .management-title {
@@ -506,8 +493,6 @@
 }
 
 @include bp.max-768 {
-    .connection-panel { width: 100%; }
-    .management-body { padding: var(--space-4) var(--space-4) calc(var(--space-4) + var(--qs-safe-bottom, 0px)); }
     .management-title h2 { font: var(--mat-sys-title-large); font-weight: 600; }
     .management-tools mat-icon { margin-inline: var(--space-2); }
 }

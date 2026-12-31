@@ -50,6 +50,7 @@ export class ActivityFilterPickerComponent {
   readonly loading = input(false);
   readonly disabled = input(false);
   readonly compact = input(false);
+  readonly compactField = input(true);
   readonly textButton = input(false);
   readonly triggerIcon = input('filter_list');
   readonly triggerLabel = input<string>();

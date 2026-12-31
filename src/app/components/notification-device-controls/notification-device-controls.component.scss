@@ -9,10 +9,10 @@
   border-radius: var(--radius-md);
 
   > mat-icon, > mat-spinner {
-    color: var(--settings-accent, var(--mat-sys-primary));
-    flex: 0 0 24px;
-    width: 24px;
-    height: 24px;
+    color: var(--mat-sys-primary);
+    flex: 0 0 var(--qs-icon-size-xl);
+    width: var(--qs-icon-size-xl);
+    height: var(--qs-icon-size-xl);
   }
 }
 
@@ -31,9 +31,9 @@
 
     mat-icon {
       flex-shrink: 0;
-      width: var(--space-4);
-      height: var(--space-4);
-      font-size: var(--space-4);
+      width: var(--qs-icon-size-sm);
+      height: var(--qs-icon-size-sm);
+      font-size: var(--qs-icon-size-sm);
     }
   }
 
@@ -42,8 +42,8 @@
   }
 }
 
-p { margin: var(--space-3) 0; overflow-wrap: anywhere; font: var(--mat-sys-body-small); }
+p { margin: var(--space-3) 0; overflow-wrap: anywhere; color: var(--mat-sys-on-surface-variant); font: var(--mat-sys-body-small); }
 .notification-actions { display: flex; flex-wrap: wrap; justify-content: space-between; gap: var(--space-1); }
 .notification-actions button { min-height: var(--qs-tap-min); padding-inline: var(--space-2); }
 .notification-button-content { display: flex; align-items: center; justify-content: center; gap: var(--space-2); }
-.notification-button-content mat-icon, .notification-button-content mat-spinner { width: var(--qs-icon-size-lg); height: var(--qs-icon-size-lg); font-size: var(--qs-icon-size-lg); flex: 0 0 20px; }
+.notification-button-content mat-icon, .notification-button-content mat-spinner { width: var(--qs-icon-size-lg); height: var(--qs-icon-size-lg); font-size: var(--qs-icon-size-lg); flex: 0 0 var(--qs-icon-size-lg); }

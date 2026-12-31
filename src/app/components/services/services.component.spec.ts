@@ -2221,7 +2221,8 @@ describe('ServicesComponent', () => {
         expect(template).toContain("hasProAccess ? card.actionLabel : 'Unlock with Pro'");
         expect(template).toContain("hasProAccess ? 'arrow_forward' : 'workspace_premium'");
         expect(actionRule).toContain('min-width: 104px');
-        expect(styles).toContain('border-bottom: 1px solid var(--mat-sys-outline-variant)');
+        expect(compile('src/app/components/services/services.component.scss').css)
+            .toContain('border-bottom: 1px solid var(--mat-sys-outline-variant)');
     });
 
     it('keeps the tools dialog focused on tool content', () => {

@@ -13,7 +13,7 @@
     [disabled]="disabled()" aria-haspopup="dialog" [attr.aria-label]="accessibleTriggerLabel()" [attr.aria-expanded]="pickerOpen()"
     [attr.aria-controls]="pickerOpen() ? dialogId : null" (click)="openPicker()"><mat-icon>filter_list</mat-icon></button>
 } @else {
-<mat-form-field class="activity-picker-field" [class.activity-picker-field--filter]="multiple()" appearance="outline" subscriptSizing="dynamic" (click)="openPicker()">
+<mat-form-field class="activity-picker-field" [class.activity-picker-field--filter]="multiple() && compactField()" appearance="outline" subscriptSizing="dynamic" (click)="openPicker()">
   <mat-label>{{ label() }}</mat-label>
   <input matInput readonly [disabled]="disabled()" role="combobox" aria-haspopup="dialog" [attr.aria-label]="label()"
     [attr.aria-expanded]="pickerOpen()" [attr.aria-controls]="pickerOpen() ? dialogId : null" [value]="summary()"

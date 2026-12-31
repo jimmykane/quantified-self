@@ -1,7 +1,7 @@
 button { min-height: var(--qs-tap-min); }
 .notification-device-trigger { padding-inline: var(--space-2); }
 .notification-button-content { display: flex; align-items: center; justify-content: center; gap: var(--space-2); }
-.notification-button-content mat-icon, .notification-button-content mat-spinner { width: var(--qs-icon-size-lg); height: var(--qs-icon-size-lg); font-size: var(--qs-icon-size-lg); flex: 0 0 20px; }
+.notification-button-content mat-icon, .notification-button-content mat-spinner { width: var(--qs-icon-size-lg); height: var(--qs-icon-size-lg); font-size: var(--qs-icon-size-lg); flex: 0 0 var(--qs-icon-size-lg); }
 h4 { font: var(--mat-sys-title-medium); margin: 0; }
 p { font: var(--mat-sys-body-small); color: var(--mat-sys-on-surface-variant); margin: var(--space-1) 0 0; }
 .notification-categories { margin-top: var(--space-3); }

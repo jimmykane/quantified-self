@@ -229,8 +229,10 @@ describe('dated Training load settings', () => {
     const row = fixture.componentInstance.rows.find(row => row.id === 'running')!;
     row.form.controls.ftp.setValue('250'); row.form.markAsDirty();
     const pending = fixture.componentInstance.save(row); fixture.detectChanges();
-    const button = fixture.nativeElement.querySelector('section[aria-label="Running"] button[mat-stroked-button]') as HTMLButtonElement;
+    const button = fixture.nativeElement.querySelector('section[aria-label="Running"] button[mat-flat-button]');
+
     try {
+      expect(button).toBeInstanceOf(HTMLButtonElement);
       expect(button.textContent).toContain('Saving Running'); expect(button.disabled).toBe(true);
       expect(success).not.toHaveBeenCalled();
     } finally { finish(); await pending; }
