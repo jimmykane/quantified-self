@@ -32,7 +32,7 @@ describe('AppEventReprocessService', () => {
     originalFiles: [{ path: 'users/u1/events/e1/original.fit' }],
     originalFile: { path: 'users/u1/events/e1/original.fit' },
     isMerge: false,
-  }) as any;
+  });
 
   beforeEach(() => {
     eventServiceMock = {

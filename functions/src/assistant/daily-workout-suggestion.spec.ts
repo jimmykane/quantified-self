@@ -512,7 +512,7 @@ describe('daily workout preparation', () => {
     const deps = dependencies(), { preferences } = await deps.store.read('owner');
     deps.store.read.mockResolvedValueOnce({ preferences, status: { localDate: '2026-10-30', state: 'preparing' } });
     expect((await runDailyWorkoutSuggestion({ mode: 'daily-suggestion', action: 'prepare' }, identity, deps)).state).toBe('preparing');
-    deps.store.read.mockResolvedValueOnce({ preferences: null as any, status: { localDate: '', state: 'off' } });
+    deps.store.read.mockResolvedValueOnce({ preferences: null, status: { localDate: '', state: 'off' } });
     expect((await runDailyWorkoutSuggestion({ mode: 'daily-suggestion', action: 'prepare' }, identity, deps)).state).toBe('off');
     expect(deps.store.begin).not.toHaveBeenCalled();
   });
@@ -566,7 +566,7 @@ describe('daily workout preparation', () => {
     deps.store.read.mockResolvedValueOnce(ready).mockResolvedValueOnce({ ...ready, status: { localDate: '2026-10-30', state: 'dismissed' } });
     deps.coverage.mockResolvedValue('planned');
     expect((await runDailyWorkoutSuggestion({ mode: 'daily-suggestion', action: 'status' }, identity, deps)).state).toBe('dismissed');
-    deps.store.read.mockResolvedValueOnce(ready).mockResolvedValueOnce({ preferences: null as any, status: { localDate: '', state: 'off' } });
+    deps.store.read.mockResolvedValueOnce(ready).mockResolvedValueOnce({ preferences: null, status: { localDate: '', state: 'off' } });
     expect((await runDailyWorkoutSuggestion({ mode: 'daily-suggestion', action: 'status' }, identity, deps)).state).toBe('off');
   });
   it('records both model attempts when the first prescription fails validation', async () => {

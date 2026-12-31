@@ -109,8 +109,8 @@ describe('UploadActivitiesComponent', () => {
   function mockFileReaderResult(result: ArrayBuffer): void {
     const mockFileReader = {
       result,
-      onload: null as any,
-      onerror: null as any,
+      onload: null,
+      onerror: null,
       readAsArrayBuffer: vi.fn().mockImplementation(function () {
         this.onload?.();
       }),
@@ -126,15 +126,15 @@ describe('UploadActivitiesComponent', () => {
       extension,
       filename: name.replace(/\.[^/.]+$/, ''),
       status: UPLOAD_STATUS.PROCESSING,
-    } as any;
+    };
   }
 
   function mockFileReaderError(error: DOMException | null = null): void {
     const mockFileReader = {
       error,
-      result: null as any,
-      onload: null as any,
-      onerror: null as any,
+      result: null,
+      onload: null,
+      onerror: null,
       readAsArrayBuffer: vi.fn().mockImplementation(function () {
         this.onerror?.();
       }),

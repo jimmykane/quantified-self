@@ -1452,7 +1452,7 @@ describe('AppShellComponent', () => {
     it('should open whats new dialog with expected config', async () => {
         renderShellFixture();
         const dialog = TestBed.inject(MatDialog) as any;
-        const whatsNewService = TestBed.inject(AppWhatsNewService) as any;
+        const whatsNewService = TestBed.inject(AppWhatsNewService);
         await component.openWhatsNew();
         const [, config] = dialog.open.mock.calls.at(-1);
 

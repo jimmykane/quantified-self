@@ -343,7 +343,7 @@ describe('AppRouteService', () => {
             pointCount: 0,
             routes: [],
             originalFile: { path: 'users/user-1/routes/route-1/original.gpx', startDate: new Date() },
-        } as any);
+        });
 
         expect(updateDoc).not.toHaveBeenCalled();
     });

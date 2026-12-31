@@ -2114,7 +2114,7 @@ describe('AppUserService', () => {
                 acceptedDiagnosticsPolicy: true,
                 acceptedTos: false,
                 displayName: 'Should be ignored',
-            } as any;
+            };
 
             await service.acceptPolicies(policies);
 
@@ -2440,7 +2440,7 @@ describe('AppUserService', () => {
                     : serviceName === ServiceNames.SuuntoApp
                         ? [{ providerUserId: 'suunto-user' }]
                         : []
-            ) as any);
+            ));
             vi.spyOn(service, 'getUserMetaForService').mockReturnValue(of(undefined));
 
             const result = await firstValueFrom(service.watchActivityServiceConnectionState(user));
@@ -2457,7 +2457,7 @@ describe('AppUserService', () => {
             const user = { uid: 'u10b' } as any;
             vi.spyOn(service, 'getServiceToken').mockImplementation((_user, serviceName) => of(
                 serviceName === ServiceNames.SuuntoApp ? [{}] : []
-            ) as any);
+            ));
             vi.spyOn(service, 'getUserMetaForService').mockReturnValue(of(undefined));
 
             const result = await firstValueFrom(service.watchActivityServiceConnectionState(user));
@@ -2521,7 +2521,7 @@ describe('AppUserService', () => {
             const user = { uid: 'u8' } as any;
             vi.spyOn(service, 'getServiceToken').mockImplementation((_user, serviceName) => of(
                 serviceName === ServiceNames.SuuntoApp ? [{ providerUserId: 'suunto-user' }] : []
-            ) as any);
+            ));
             vi.spyOn(service, 'getUserMetaForService').mockReturnValue(of(undefined));
 
             const result = await firstValueFrom(service.watchHasAnyActivityServiceConnection(user));
@@ -2533,7 +2533,7 @@ describe('AppUserService', () => {
             const user = { uid: 'u8b' } as any;
             vi.spyOn(service, 'getServiceToken').mockImplementation((_user, serviceName) => of(
                 serviceName === ServiceNames.SuuntoApp ? [{}] : []
-            ) as any);
+            ));
             vi.spyOn(service, 'getUserMetaForService').mockReturnValue(of(undefined));
 
             const result = await firstValueFrom(service.watchHasAnyActivityServiceConnection(user));

@@ -1173,8 +1173,8 @@ describe('ServicesCorosComponent', () => {
     it('shows an enabled Pro plans action while keeping disconnect available without Pro', () => {
         component.hasProAccess = false;
         component.user = { uid: 'user-1' } as any;
-        component.serviceTokens = [] as any;
-        component.serviceMeta = null as any;
+        component.serviceTokens = [];
+        component.serviceMeta = null;
         fixture.detectChanges();
 
         const connectButton = fixture.nativeElement.querySelector('.qs-mat-primary');
@@ -1319,7 +1319,7 @@ describe('ServicesCorosComponent', () => {
             const snackBarSpy = vi.spyOn(snackBar, 'open');
             component.hasProAccess = true;
             component.user = { uid: 'user-1', settings: {} } as any;
-            component.serviceTokens = [] as any;
+            component.serviceTokens = [];
             component.suuntoConnectionView = buildSuuntoServiceConnectionViewModel({ hasToken: true, serviceMeta: null });
 
             await component.onCorosToSuuntoRouteToggle(true);
@@ -1384,7 +1384,7 @@ describe('ServicesCorosComponent', () => {
                     }
                 }
             } as any;
-            component.serviceTokens = [] as any;
+            component.serviceTokens = [];
             component.suuntoConnectionView = buildSuuntoServiceConnectionViewModel({ hasToken: false, serviceMeta: null });
 
             await component.onCorosToSuuntoRouteToggle(false);

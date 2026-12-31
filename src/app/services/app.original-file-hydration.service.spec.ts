@@ -180,7 +180,7 @@ describe('AppOriginalFileHydrationService', () => {
 
     const parsedEvent = {
       getActivities: () => [parsedActivity],
-    } as any;
+    };
 
     vi.spyOn(service as any, 'fetchAndParseOneFile').mockResolvedValue({ event: parsedEvent });
 
@@ -211,7 +211,7 @@ describe('AppOriginalFileHydrationService', () => {
 
     const parsedEvent = {
       getActivities: () => [parsedActivity],
-    } as any;
+    };
 
     vi.spyOn(service as any, 'fetchAndParseOneFile').mockResolvedValue({ event: parsedEvent });
 
@@ -273,7 +273,7 @@ describe('AppOriginalFileHydrationService', () => {
 
     const parsedEvent = {
       getActivities: () => [parsedSecond, parsedFirst],
-    } as any;
+    };
 
     vi.spyOn(service as any, 'fetchAndParseOneFile').mockResolvedValue({ event: parsedEvent });
 
@@ -339,7 +339,7 @@ describe('AppOriginalFileHydrationService', () => {
 
     const parsedEvent = {
       getActivities: () => [parsedFirst, parsedSecond],
-    } as any;
+    };
 
     vi.spyOn(service as any, 'fetchAndParseOneFile').mockResolvedValue({ event: parsedEvent });
 
@@ -439,7 +439,7 @@ describe('AppOriginalFileHydrationService', () => {
 
     const parsedEvent = {
       getActivities: () => [parsedA, parsedB],
-    } as any;
+    };
 
     vi.spyOn(service as any, 'fetchAndParseOneFile').mockResolvedValue({ event: parsedEvent });
 

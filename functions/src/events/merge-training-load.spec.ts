@@ -40,7 +40,7 @@ function source(id: string, score = 100, method = 'POWER', type = 'Cycling') {
   const item: MergeTrainingLoadSource = { eventId: id, parent: sanitizeEventFirestoreWritePayload(event.toJSON()) as unknown as Record<string, unknown>,
     activities: [{ id: 'leg', data }] };
 
-  const result = { score, method: method as any, estimated: false, reasons: [], provenance: method === 'IMPORTED' ? 'imported' : 'calculated' };
+  const result = { score, method: method, estimated: false, reasons: [], provenance: method === 'IMPORTED' ? 'imported' : 'calculated' };
 
   const metadata: TrainingLoadMetadata = { version: 1, revision: 7, excluded: false, controls: {},
     parentFingerprint: trainingLoadSourceFingerprint(item.parent), legs: { old: { activityId: 'leg',

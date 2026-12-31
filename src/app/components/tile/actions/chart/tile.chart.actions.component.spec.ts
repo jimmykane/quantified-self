@@ -297,7 +297,7 @@ describe('TileChartActionsComponent', () => {
     const emittedStates: boolean[] = [];
     component.savingChange.subscribe(isSaving => emittedStates.push(isSaving));
 
-    await component.changeTileColumnSize({ value: 2 } as any);
+    await component.changeTileColumnSize({ value: 2 });
 
     expect(emittedStates).toEqual([true, false]);
     expect(userMock.updateUserProperties).toHaveBeenCalledWith(userMock, {
@@ -459,11 +459,11 @@ describe('TileChartActionsComponent', () => {
       },
       { order: 1, chartType: ChartTypes.LinesVertical, size: { columns: 1, rows: 1 }, type: 'Chart' },
     ];
-    component.chartType = DASHBOARD_RECOVERY_NOW_CHART_TYPE as any;
+    component.chartType = DASHBOARD_RECOVERY_NOW_CHART_TYPE;
     component.order = 0;
     fixture.detectChanges();
 
-    await component.deleteTile({} as any);
+    await component.deleteTile({});
 
     expect(userMock.settings.dashboardSettings.dismissedCuratedRecoveryNowTile).toBe(true);
     expect(userMock.settings.dashboardSettings.autoTiles.curatedRecoveryNow).toMatchObject({
@@ -494,7 +494,7 @@ describe('TileChartActionsComponent', () => {
     component.order = 0;
     fixture.detectChanges();
 
-    await component.deleteTile({} as any);
+    await component.deleteTile({});
 
     expect(userMock.settings.dashboardSettings.dismissedCuratedRecoveryNowTile).toBe(true);
     expect(userMock.settings.dashboardSettings.autoTiles.curatedRecoveryNow).toMatchObject({
@@ -519,11 +519,11 @@ describe('TileChartActionsComponent', () => {
       },
       { order: 1, chartType: ChartTypes.LinesVertical, size: { columns: 1, rows: 1 }, type: 'Chart' },
     ];
-    component.chartType = DASHBOARD_SLEEP_TREND_CHART_TYPE as any;
+    component.chartType = DASHBOARD_SLEEP_TREND_CHART_TYPE;
     component.order = 0;
     fixture.detectChanges();
 
-    await component.deleteTile({} as any);
+    await component.deleteTile({});
 
     expect(userMock.settings.dashboardSettings.autoTiles.sleepTrend).toMatchObject({
       state: 'dismissed',
@@ -548,11 +548,11 @@ describe('TileChartActionsComponent', () => {
       },
       { order: 1, chartType: ChartTypes.LinesVertical, size: { columns: 1, rows: 1 }, type: TileTypes.Chart },
     ];
-    component.chartType = DASHBOARD_ACTIVITY_CALENDAR_CHART_TYPE as any;
+    component.chartType = DASHBOARD_ACTIVITY_CALENDAR_CHART_TYPE;
     component.order = 0;
     fixture.detectChanges();
 
-    await component.deleteTile({} as any);
+    await component.deleteTile({});
 
     expect(userMock.settings.dashboardSettings.autoTiles.activityCalendar).toMatchObject({
       state: 'dismissed',
@@ -585,11 +585,11 @@ describe('TileChartActionsComponent', () => {
       { order: 1, chartType: ChartTypes.LinesVertical, size: { columns: 1, rows: 1 }, type: 'Chart' },
     ];
     userMock.updateUserProperties.mockRejectedValueOnce(new Error('network down'));
-    component.chartType = DASHBOARD_SLEEP_TREND_CHART_TYPE as any;
+    component.chartType = DASHBOARD_SLEEP_TREND_CHART_TYPE;
     component.order = 0;
     fixture.detectChanges();
 
-    await expect(component.deleteTile({} as any)).rejects.toThrow('network down');
+    await expect(component.deleteTile({})).rejects.toThrow('network down');
 
     expect(userMock.settings.dashboardSettings.tiles).toHaveLength(2);
     expect(userMock.settings.dashboardSettings.tiles[0].chartType).toBe(DASHBOARD_SLEEP_TREND_CHART_TYPE);
@@ -607,11 +607,11 @@ describe('TileChartActionsComponent', () => {
       size: { columns: 1, rows: 1 },
       type: 'Chart',
     }];
-    component.chartType = DASHBOARD_SLEEP_TREND_CHART_TYPE as any;
+    component.chartType = DASHBOARD_SLEEP_TREND_CHART_TYPE;
     component.order = 0;
     fixture.detectChanges();
 
-    await component.deleteTile({} as any);
+    await component.deleteTile({});
     expect(userMock.settings.dashboardSettings.autoTiles.sleepTrend.state).toBe('dismissed');
     expect(userMock.settings.dashboardSettings.tiles).toHaveLength(0);
     expect(userMock.updateUserProperties).toHaveBeenCalled();
@@ -631,11 +631,11 @@ describe('TileChartActionsComponent', () => {
       },
       { order: 1, chartType: ChartTypes.LinesVertical, size: { columns: 1, rows: 1 }, type: 'Chart' },
     ];
-    component.chartType = DASHBOARD_ACWR_KPI_CHART_TYPE as any;
+    component.chartType = DASHBOARD_ACWR_KPI_CHART_TYPE;
     component.order = 0;
     fixture.detectChanges();
 
-    await component.deleteTile({} as any);
+    await component.deleteTile({});
 
     expect(userMock.settings.dashboardSettings.autoTiles.kpiAcwr).toMatchObject({
       state: 'dismissed',
@@ -659,11 +659,11 @@ describe('TileChartActionsComponent', () => {
       },
       { order: 1, chartType: ChartTypes.LinesVertical, size: { columns: 1, rows: 1 }, type: 'Chart' },
     ];
-    component.chartType = DASHBOARD_INTENSITY_DISTRIBUTION_CHART_TYPE as any;
+    component.chartType = DASHBOARD_INTENSITY_DISTRIBUTION_CHART_TYPE;
     component.order = 0;
     fixture.detectChanges();
 
-    await component.deleteTile({} as any);
+    await component.deleteTile({});
 
     expect(userMock.settings.dashboardSettings.autoTiles.curatedIntensityDistribution).toMatchObject({
       state: 'dismissed',

@@ -276,7 +276,7 @@ describe('enforceSubscriptionLimits', () => {
             return mockDoc({});
         });
 
-        vi.spyOn(Claims, 'reconcileClaims').mockRejectedValueOnce({ code: 'auth/user-not-found' } as any);
+        vi.spyOn(Claims, 'reconcileClaims').mockRejectedValueOnce({ code: 'auth/user-not-found' });
 
         const wrapped = enforceSubscriptionLimits as any;
         await wrapped({});
@@ -329,7 +329,7 @@ describe('enforceSubscriptionLimits', () => {
     });
 
     it('should skip fail-safe writes and clean orphaned roots when auth user is missing', async () => {
-        mockGetUser.mockRejectedValueOnce({ code: 'auth/user-not-found' } as any);
+        mockGetUser.mockRejectedValueOnce({ code: 'auth/user-not-found' });
 
         mockFirestoreInstance.collection.mockImplementation((path: string) => {
             if (path === GARMIN_API_TOKENS_COLLECTION_NAME) return mockQuery([{ id: 'user1' }]);
@@ -773,7 +773,7 @@ describe('enforceSubscriptionLimits', () => {
         const pastDate = new Date(Date.now() - 100000);
         const systemDoc = mockDoc({ gracePeriodUntil: Timestamp.fromDate(pastDate) });
 
-        mockGetUser.mockRejectedValueOnce({ code: 'auth/user-not-found' } as any);
+        mockGetUser.mockRejectedValueOnce({ code: 'auth/user-not-found' });
 
         mockFirestoreInstance.collection.mockImplementation((path: string) => {
             if (path === GARMIN_API_TOKENS_COLLECTION_NAME) return mockQuery([{ id: 'user1' }]);

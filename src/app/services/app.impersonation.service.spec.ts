@@ -19,7 +19,7 @@ describe('AppImpersonationService', () => {
     };
 
     const authServiceMock = {
-        currentUser: null as any,
+        currentUser: null,
         loginWithCustomToken: vi.fn()
     };
 

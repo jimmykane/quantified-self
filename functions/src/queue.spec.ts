@@ -1261,13 +1261,13 @@ describe('queue', () => {
 
             mockCollection.get
                 .mockResolvedValueOnce({
-                    docs: [legacyDoc] as any,
+                    docs: [legacyDoc],
                     size: 1,
                     empty: false,
                     isEqual: vi.fn(),
                 })
                 .mockResolvedValueOnce({
-                    docs: [resolvedTokenDoc] as any,
+                    docs: [resolvedTokenDoc],
                     size: 1,
                     empty: false,
                     isEqual: vi.fn(),
@@ -1301,7 +1301,7 @@ describe('queue', () => {
 
             mockCollection.get
                 .mockResolvedValueOnce({
-                    docs: [orphanDoc] as any,
+                    docs: [orphanDoc],
                     size: 1,
                     empty: false,
                     isEqual: vi.fn(),

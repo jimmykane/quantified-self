@@ -195,7 +195,7 @@ describe('EventPowerCurveComponent', () => {
 
     mockPerformanceCurveDataService.buildPowerCurveSeries.mockReturnValue([
       {
-        activity: { getID: () => 'a1' } as any,
+        activity: { getID: () => 'a1' },
         activityId: 'a1',
         label: 'Ride',
         points: densePoints,
@@ -209,7 +209,7 @@ describe('EventPowerCurveComponent', () => {
 
     mockPerformanceCurveDataService.buildPowerCurveSeries.mockReturnValue([
       {
-        activity: { getID: () => 'a1' } as any,
+        activity: { getID: () => 'a1' },
         activityId: 'a1',
         label: 'Ride',
         points: densePoints.slice(0, 120),
@@ -224,7 +224,7 @@ describe('EventPowerCurveComponent', () => {
   it('should add aligned 2h marker points for long durations', async () => {
     mockPerformanceCurveDataService.buildPowerCurveSeries.mockReturnValue([
       {
-        activity: { getID: () => 'a1' } as any,
+        activity: { getID: () => 'a1' },
         activityId: 'a1',
         label: 'Ride',
         points: [
@@ -251,7 +251,7 @@ describe('EventPowerCurveComponent', () => {
   it('should skip some x-axis labels on mobile while keeping anchor labels', async () => {
     mockPerformanceCurveDataService.buildPowerCurveSeries.mockReturnValue([
       {
-        activity: { getID: () => 'a1' } as any,
+        activity: { getID: () => 'a1' },
         activityId: 'a1',
         label: 'Ride',
         points: [
@@ -307,13 +307,13 @@ describe('EventPowerCurveComponent', () => {
 
     mockPerformanceCurveDataService.buildPowerCurveSeries.mockReturnValue([
       {
-        activity: { getID: () => 'a1' } as any,
+        activity: { getID: () => 'a1' },
         activityId: 'a1',
         label: 'Ride',
         points: [{ duration: 60, power: 300 }],
       },
       {
-        activity: { getID: () => 'a2' } as any,
+        activity: { getID: () => 'a2' },
         activityId: 'a2',
         label: 'Run',
         points: [{ duration: 60, power: 280 }],

@@ -77,7 +77,7 @@ describe('TileMapActionsComponent', () => {
     component.user = userMock;
     component.order = 0;
     component.size = { columns: 1, rows: 1 };
-    component.type = TileTypes.Map as any;
+    component.type = TileTypes.Map;
     fixture.detectChanges();
   });
 
@@ -214,7 +214,7 @@ describe('TileMapActionsComponent', () => {
     const emittedStates: boolean[] = [];
     component.savingChange.subscribe(isSaving => emittedStates.push(isSaving));
 
-    await component.changeTileColumnSize({ value: 2 } as any);
+    await component.changeTileColumnSize({ value: 2 });
 
     expect(emittedStates).toEqual([true, false]);
     expect(userMock.updateUserProperties).toHaveBeenCalledWith(userMock, {

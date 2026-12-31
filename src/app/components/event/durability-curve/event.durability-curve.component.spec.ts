@@ -200,7 +200,7 @@ describe('EventDurabilityCurveComponent', () => {
     mockService.buildDurabilitySeriesWithMarkerSource.mockReturnValue({
       renderSeries: [
         {
-          activity: { getID: () => 'a1' } as any,
+          activity: { getID: () => 'a1' },
           activityId: 'a1',
           label: 'Cycling',
           outputUnit: 'W',
@@ -212,7 +212,7 @@ describe('EventDurabilityCurveComponent', () => {
       ],
       markerSourceSeries: [],
       activitySummaries: [{
-        activity: { getID: () => 'a1' } as any,
+        activity: { getID: () => 'a1' },
         activityId: 'a1',
         label: 'Cycling',
         eligibilityLabel: 'Comparable first and second halves',
@@ -280,7 +280,7 @@ describe('EventDurabilityCurveComponent', () => {
     mockService.buildDurabilitySeriesWithMarkerSource.mockReturnValue({
       renderSeries: [
         {
-          activity: { getID: () => 'a1' } as any,
+          activity: { getID: () => 'a1' },
           activityId: 'a1',
           label: 'Ride',
           points: [
@@ -289,7 +289,7 @@ describe('EventDurabilityCurveComponent', () => {
           ],
         },
         {
-          activity: { getID: () => 'a2' } as any,
+          activity: { getID: () => 'a2' },
           activityId: 'a2',
           label: 'Run',
           points: [
@@ -300,7 +300,7 @@ describe('EventDurabilityCurveComponent', () => {
       ],
       markerSourceSeries: [
         {
-          activity: { getID: () => 'a1' } as any,
+          activity: { getID: () => 'a1' },
           activityId: 'a1',
           label: 'Ride',
           points: [
@@ -309,7 +309,7 @@ describe('EventDurabilityCurveComponent', () => {
           ],
         },
         {
-          activity: { getID: () => 'a2' } as any,
+          activity: { getID: () => 'a2' },
           activityId: 'a2',
           label: 'Run',
           points: [
@@ -333,7 +333,7 @@ describe('EventDurabilityCurveComponent', () => {
     mockService.buildDurabilitySeriesWithMarkerSource.mockReturnValue({
       renderSeries: [
         {
-          activity: { getID: () => 'a1' } as any,
+          activity: { getID: () => 'a1' },
           activityId: 'a1',
           label: 'Ride',
           points: [
@@ -344,7 +344,7 @@ describe('EventDurabilityCurveComponent', () => {
       ],
       markerSourceSeries: [
         {
-          activity: { getID: () => 'a1' } as any,
+          activity: { getID: () => 'a1' },
           activityId: 'a1',
           label: 'Ride',
           points: [
@@ -356,7 +356,7 @@ describe('EventDurabilityCurveComponent', () => {
     });
     mockService.buildBestEffortMarkers.mockReturnValue([
       {
-        activity: { getID: () => 'a1' } as any,
+        activity: { getID: () => 'a1' },
         activityId: 'a1',
         activityLabel: 'Ride',
         windowSeconds: 5,
@@ -368,7 +368,7 @@ describe('EventDurabilityCurveComponent', () => {
         endDuration: 14,
       },
       {
-        activity: { getID: () => 'a1' } as any,
+        activity: { getID: () => 'a1' },
         activityId: 'a1',
         activityLabel: 'Ride',
         windowSeconds: 30,
@@ -428,7 +428,7 @@ describe('EventDurabilityCurveComponent', () => {
       renderSeries: [],
       markerSourceSeries: [],
       activitySummaries: [{
-        activity: { getID: () => 'swim-1' } as any,
+        activity: { getID: () => 'swim-1' },
         activityId: 'swim-1',
         label: 'Pool Swimming',
         eligibilityLabel: 'Comparable early and late thirds',
@@ -482,7 +482,7 @@ describe('EventDurabilityCurveComponent', () => {
       renderSeries: [],
       markerSourceSeries: [],
       activitySummaries: [{
-        activity: { getID: () => 'a1' } as any,
+        activity: { getID: () => 'a1' },
         activityId: 'a1',
         label: 'Cycling',
         eligibilityLabel: 'Output varied too much for a steady comparison',

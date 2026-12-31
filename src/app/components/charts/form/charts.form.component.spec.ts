@@ -334,7 +334,7 @@ describe('ChartsFormComponent', () => {
   });
 
   it('should show updating no-data messaging while form derived metrics are pending', async () => {
-    component.formStatus = 'stale' as any;
+    component.formStatus = 'stale';
     component.data = [];
 
     fixture.detectChanges();

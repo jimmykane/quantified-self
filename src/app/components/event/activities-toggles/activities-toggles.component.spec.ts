@@ -103,7 +103,7 @@ describe('ActivitiesTogglesComponent', () => {
         distanceUnits: DistanceUnits.Miles,
       },
     },
-  } as any;
+  };
 
   beforeEach(async () => {
     vi.clearAllMocks();

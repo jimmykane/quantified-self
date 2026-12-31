@@ -295,7 +295,7 @@ describe('sendRoutesToService', () => {
     await expect(sendRoutesToService(createRequest({
       routeIds: ['route-1'],
       destinationServiceName: 'Unsupported API' as ServiceNames,
-    }) as any)).rejects.toMatchObject({
+    }))).rejects.toMatchObject({
       code: 'failed-precondition',
     });
   });
@@ -304,12 +304,12 @@ describe('sendRoutesToService', () => {
     await expect(sendRoutesToService(createRequest({
       routeIds: [],
       destinationServiceName: ServiceNames.SuuntoApp,
-    }) as any)).rejects.toMatchObject({ code: 'invalid-argument' });
+    }))).rejects.toMatchObject({ code: 'invalid-argument' });
 
     await expect(sendRoutesToService(createRequest({
       routeIds: Array.from({ length: SEND_ROUTES_TO_SERVICE_MAX_ROUTE_IDS + 1 }, (_value, index) => `route-${index}`),
       destinationServiceName: ServiceNames.SuuntoApp,
-    }) as any)).rejects.toMatchObject({ code: 'invalid-argument' });
+    }))).rejects.toMatchObject({ code: 'invalid-argument' });
   });
 
   it('rejects non-pro users and returns in-band Suunto auth failures when no Suunto account is connected', async () => {
@@ -317,7 +317,7 @@ describe('sendRoutesToService', () => {
     await expect(sendRoutesToService(createRequest({
       routeIds: ['route-1'],
       destinationServiceName: ServiceNames.SuuntoApp,
-    }) as any)).rejects.toMatchObject({
+    }))).rejects.toMatchObject({
       code: 'permission-denied',
       message: PRO_REQUIRED_MESSAGE,
     });
@@ -392,7 +392,7 @@ describe('sendRoutesToService', () => {
     const result = await sendRoutesToService(createRequest({
       routeIds: ['route-1'],
       destinationServiceName: ServiceNames.GarminAPI,
-    }) as any);
+    }));
 
     expect(result).toMatchObject({
       destinationServiceName: ServiceNames.GarminAPI,
@@ -426,7 +426,7 @@ describe('sendRoutesToService', () => {
     const result = await sendRoutesToService(createRequest({
       routeIds: ['route-1'],
       destinationServiceName: ServiceNames.COROSAPI,
-    }) as any);
+    }));
 
     expect(result.results).toEqual([
       expect.objectContaining({
@@ -469,7 +469,7 @@ describe('sendRoutesToService', () => {
     const result = await sendRoutesToService(createRequest({
       routeIds: ['route-1'],
       destinationServiceName: ServiceNames.WahooAPI,
-    }) as any);
+    }));
 
     expect(wahooRouteMocks.createWahooRouteSendContext).toHaveBeenCalledWith('user-1');
     expect(wahooRouteMocks.sendSavedRouteToWahoo).toHaveBeenCalledWith(
@@ -565,7 +565,7 @@ describe('sendRoutesToService', () => {
     const result = await sendRoutesToService(createRequest({
       routeIds: ['route-1'],
       destinationServiceName: ServiceNames.WahooAPI,
-    }) as any);
+    }));
 
     expect(result.results).toEqual([
       expect.objectContaining({
@@ -592,7 +592,7 @@ describe('sendRoutesToService', () => {
     const result = await sendRoutesToService(createRequest({
       routeIds: ['route-1'],
       destinationServiceName: ServiceNames.GarminAPI,
-    }) as any);
+    }));
 
     expect(result).toMatchObject({
       destinationServiceName: ServiceNames.GarminAPI,
@@ -619,7 +619,7 @@ describe('sendRoutesToService', () => {
     const result = await sendRoutesToService(createRequest({
       routeIds: ['route-1'],
       destinationServiceName: ServiceNames.GarminAPI,
-    }) as any);
+    }));
 
     expect(garminRouteMocks.sendRouteToGarminConnect).toHaveBeenCalledTimes(1);
     expect(routePersistenceMocks.setRouteDeliveryMetadata).toHaveBeenCalledTimes(3);
@@ -655,7 +655,7 @@ describe('sendRoutesToService', () => {
     const result = await sendRoutesToService(createRequest({
       routeIds: ['route-1'],
       destinationServiceName: ServiceNames.GarminAPI,
-    }) as any);
+    }));
 
     expect(garminRouteMocks.sendRouteToGarminConnect).toHaveBeenCalledTimes(1);
     expect(routePersistenceMocks.setRouteDeliveryMetadata).toHaveBeenCalledTimes(3);
@@ -690,7 +690,7 @@ describe('sendRoutesToService', () => {
     const result = await sendRoutesToService(createRequest({
       routeIds: ['route-1', 'route-2'],
       destinationServiceName: ServiceNames.GarminAPI,
-    }) as any);
+    }));
 
     expect(garminRouteMocks.sendRouteToGarminConnect).toHaveBeenCalledTimes(1);
     expect(result).toMatchObject({
@@ -742,7 +742,7 @@ describe('sendRoutesToService', () => {
     const result = await sendRoutesToService(createRequest({
       routeIds: ['route-1', 'route-2'],
       destinationServiceName: ServiceNames.GarminAPI,
-    }) as any);
+    }));
 
     expect(garminRouteMocks.sendRouteToGarminConnect).toHaveBeenCalledTimes(1);
     expect(result).toMatchObject({
@@ -775,7 +775,7 @@ describe('sendRoutesToService', () => {
     await expect(sendRoutesToService(createRequest({
       routeIds: ['route-1'],
       destinationServiceName: ServiceNames.SuuntoApp,
-    }) as any)).rejects.toMatchObject({
+    }))).rejects.toMatchObject({
       code: 'failed-precondition',
     });
   });
@@ -809,7 +809,7 @@ describe('sendRoutesToService', () => {
     const result = await sendRoutesToService(createRequest({
       routeIds: ['route-1'],
       destinationServiceName: ServiceNames.SuuntoApp,
-    }) as any);
+    }));
 
     expect(result).toMatchObject({
       status: 'failure',
@@ -878,7 +878,7 @@ describe('sendRoutesToService', () => {
     const result = await sendRoutesToService(createRequest({
       routeIds: ['route-1', 'route-2', 'route-3'],
       destinationServiceName: ServiceNames.SuuntoApp,
-    }) as any);
+    }));
 
     expect(result).toMatchObject({
       status: 'partial_success',
@@ -948,7 +948,7 @@ describe('sendRoutesToService', () => {
     const result = await sendRoutesToService(createRequest({
       routeIds: ['route-1', 'route-2', 'route-3'],
       destinationServiceName: ServiceNames.SuuntoApp,
-    }) as any);
+    }));
 
     expect(result).toMatchObject({
       status: 'partial_success',
@@ -1011,7 +1011,7 @@ describe('sendRoutesToService', () => {
     const result = await sendRoutesToService(createRequest({
       routeIds: ['route-1', 'route-2', 'route-3'],
       destinationServiceName: ServiceNames.SuuntoApp,
-    }) as any);
+    }));
 
     expect(result).toMatchObject({
       status: 'partial_success',
@@ -1052,7 +1052,7 @@ describe('sendRoutesToService', () => {
     const result = await sendRoutesToService(createRequest({
       routeIds: ['route-1'],
       destinationServiceName: ServiceNames.SuuntoApp,
-    }) as any);
+    }));
 
     expect(routeProcessingMocks.resolveRouteSourceExtension).toHaveBeenCalledWith(
       expect.objectContaining({ path: 'users/user-1/routes/route-1/original.gpx' }),
@@ -1103,7 +1103,7 @@ describe('sendRoutesToService', () => {
     await sendRoutesToService(createRequest({
       routeIds: ['route-1'],
       destinationServiceName: ServiceNames.SuuntoApp,
-    }) as any);
+    }));
 
     expect(suuntoRouteMocks.uploadGPXRouteToSuuntoApp).toHaveBeenCalledWith(
       'user-1',
@@ -1146,7 +1146,7 @@ describe('sendRoutesToService', () => {
     await sendRoutesToService(createRequest({
       routeIds: ['route-1'],
       destinationServiceName: ServiceNames.SuuntoApp,
-    }) as any);
+    }));
 
     expect(routePersistenceMocks.setRouteDeliveryMetadata).toHaveBeenCalledTimes(2);
     expect(routePersistenceMocks.setRouteDeliveryMetadata).toHaveBeenNthCalledWith(1, {
@@ -1200,7 +1200,7 @@ describe('sendRoutesToService', () => {
     const result = await sendRoutesToService(createRequest({
       routeIds: ['route-1'],
       destinationServiceName: ServiceNames.SuuntoApp,
-    }) as any);
+    }));
 
     expect(suuntoRouteMocks.uploadGPXRouteToSuuntoApp).toHaveBeenCalledWith(
       'user-1',
@@ -1251,7 +1251,7 @@ describe('sendRoutesToService', () => {
     const result = await sendRoutesToService(createRequest({
       routeIds: ['route-1'],
       destinationServiceName: ServiceNames.SuuntoApp,
-    }) as any);
+    }));
 
     expect(suuntoRouteMocks.uploadGPXRouteToSuuntoApp).not.toHaveBeenCalled();
     expect(routePersistenceMocks.setRouteDeliveryMetadata).not.toHaveBeenCalled();
@@ -1285,7 +1285,7 @@ describe('sendRoutesToService', () => {
       routeIds: ['route-1'],
       destinationServiceName: ServiceNames.SuuntoApp,
       forceCopy: true,
-    }) as any);
+    }));
 
     expect(suuntoRouteMocks.uploadGPXRouteToSuuntoApp).toHaveBeenCalledWith(
       'user-1',
@@ -1303,7 +1303,7 @@ describe('sendRoutesToService', () => {
       routeIds: ['route-1'],
       destinationServiceName: ServiceNames.SuuntoApp,
       forceCopy: 'yes',
-    }) as any)).rejects.toMatchObject({
+    }))).rejects.toMatchObject({
       code: 'invalid-argument',
       message: 'forceCopy must be a boolean when provided.',
     });
@@ -1353,7 +1353,7 @@ describe('sendRoutesToService', () => {
     const result = await sendRoutesToService(createRequest({
       routeIds: ['route-1', 'route-2'],
       destinationServiceName: ServiceNames.SuuntoApp,
-    }) as any);
+    }));
 
     expect(suuntoRouteMocks.uploadGPXRouteToSuuntoApp).toHaveBeenCalledTimes(1);
     expect(routePersistenceMocks.setRouteDeliveryMetadata).toHaveBeenCalledTimes(3);
@@ -1387,7 +1387,7 @@ describe('sendRoutesToService', () => {
     const result = await sendRoutesToService(createRequest({
       routeIds: ['route-1'],
       destinationServiceName: ServiceNames.GarminAPI,
-    }) as any);
+    }));
 
     expect(garminRouteMocks.createGarminRouteSendContext).toHaveBeenCalledWith('user-1');
     expect(garminRouteMocks.sendRouteToGarminConnect).toHaveBeenCalledWith(
@@ -1445,7 +1445,7 @@ describe('sendRoutesToService', () => {
     const result = await sendRoutesToService(createRequest({
       routeIds: ['route-1', 'route-2'],
       destinationServiceName: ServiceNames.SuuntoApp,
-    }) as any);
+    }));
 
     expect(result.status).toBe('partial_success');
     expect(result.successCount).toBe(1);
@@ -1472,7 +1472,7 @@ describe('sendRoutesToService', () => {
     const result = await sendRoutesToService(createRequest({
       routeIds: ['route-1'],
       destinationServiceName: ServiceNames.SuuntoApp,
-    }) as any);
+    }));
 
     expect(result.status).toBe('failure');
     expect(result.results).toEqual([
@@ -1498,7 +1498,7 @@ describe('sendRoutesToService', () => {
     const result = await sendRoutesToService(createRequest({
       routeIds: ['route-1'],
       destinationServiceName: ServiceNames.SuuntoApp,
-    }) as any);
+    }));
 
     expect(result.status).toBe('failure');
     expect(result.results).toEqual([
@@ -1527,7 +1527,7 @@ describe('sendRoutesToService', () => {
     const result = await sendRoutesToService(createRequest({
       routeIds: ['route-1'],
       destinationServiceName: ServiceNames.SuuntoApp,
-    }) as any);
+    }));
 
     expect(result.status).toBe('failure');
     expect(result.results).toEqual([
@@ -1560,7 +1560,7 @@ describe('sendRoutesToService', () => {
     const result = await sendRoutesToService(createRequest({
       routeIds: ['route-1'],
       destinationServiceName: ServiceNames.SuuntoApp,
-    }) as any);
+    }));
 
     expect(result.status).toBe('failure');
     expect(result.results).toEqual([
@@ -1608,7 +1608,7 @@ describe('sendRoutesToService', () => {
     const result = await sendRoutesToService(createRequest({
       routeIds: ['route-1'],
       destinationServiceName: ServiceNames.SuuntoApp,
-    }) as any);
+    }));
 
     expect(suuntoRouteMocks.uploadGPXRouteToSuuntoApp).toHaveBeenCalledWith(
       'user-1',

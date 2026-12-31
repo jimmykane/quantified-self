@@ -531,7 +531,7 @@ describe('AppSleepService', () => {
   it('checks sleep availability with a one-document query', async () => {
     vi.mocked(collectionData).mockReturnValue(of([
       { id: 'sleep-1', startTimeMs: 1, endTimeMs: 2 },
-    ] as any));
+    ]));
 
     await expect(firstValueFrom(service.watchHasAnySleepSession('user-1'))).resolves.toBe(true);
 
@@ -549,7 +549,7 @@ describe('AppSleepService', () => {
       { id: 'kept-day', startTimeMs: start + 1000, endTimeMs: start + 2000, source: { provider: 'GarminAPI' } },
       { id: 'kept-overnight', startTimeMs: start - (2 * 60 * 60 * 1000), endTimeMs: start + 1, source: { provider: 'SuuntoApp' } },
       { id: 'filtered-before', startTimeMs: start - (20 * 60 * 60 * 1000), endTimeMs: start - 1, source: { provider: 'COROSAPI' } },
-    ] as any));
+    ]));
 
     const sessions = await firstValueFrom(service.watchForDashboard('user-1', start, end));
 
@@ -580,7 +580,7 @@ describe('AppSleepService', () => {
           averageHrv: { 'Average Sleep HRV': 62 },
         },
       },
-    }] as any));
+    }]));
 
     const sessions = await firstValueFrom(service.watchForDashboard('user-1', start, end));
 
@@ -655,7 +655,7 @@ describe('AppSleepService', () => {
     vi.mocked(collectionData).mockReturnValue(of([
       { id: 'later', startTimeMs: Date.UTC(2026, 0, 2), endTimeMs: Date.UTC(2026, 0, 2, 7), source: { provider: 'SuuntoApp' } },
       { id: 'earlier', startTimeMs: Date.UTC(2026, 0, 1), endTimeMs: Date.UTC(2026, 0, 1, 7), source: { provider: 'SuuntoApp' } },
-    ] as any));
+    ]));
 
     const sessions = await firstValueFrom(service.watchForDashboard('user-1', 0, end));
 
@@ -683,7 +683,7 @@ describe('AppSleepService', () => {
       status: 'ready',
       nextBackfillAllowedAtMs: 1_800_000_000_000,
       updatedAtMs: 1_700_000_000_000,
-    } as any));
+    }));
 
     const state = await firstValueFrom(service.watchSyncState('user-1', 'SuuntoApp'));
 

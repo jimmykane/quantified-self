@@ -67,7 +67,7 @@ describe('EventCardChartComponent', () => {
     fillOpacity: 0.4,
     useAnimations: false,
     eventChartOverlayDataTypeByPrimary: {},
-  } as any;
+  };
 
   const chartSettingsSignal = signal({
     ...defaultChartSettings,
@@ -500,7 +500,7 @@ describe('EventCardChartComponent', () => {
   });
 
   it('defaults patterns off, silently follows Settings, and ignores unchanged choices', async () => {
-    component.event = { ...component.event, isMerge: true } as any;
+    component.event = { ...component.event, isMerge: true };
     expect(component.useDistinctLinePatterns()).toBe(false);
     chartSettingsSignal.set({ ...chartSettingsSignal(), useDistinctComparisonLinePatterns: true });
     expect(component.useDistinctLinePatterns()).toBe(true);
@@ -510,7 +510,7 @@ describe('EventCardChartComponent', () => {
   });
 
   it('saves patterns once, blocks pending changes, and permits turning off before the settings snapshot catches up', async () => {
-    component.event = { ...component.event, isMerge: true } as any;
+    component.event = { ...component.event, isMerge: true };
     let finishSave!: () => void;
     mockUserSettingsQuery.updateChartSettings.mockImplementationOnce(() => new Promise<void>(resolve => { finishSave = resolve; }));
     const save = component.onDistinctLinePatternsChange(true);
@@ -533,7 +533,7 @@ describe('EventCardChartComponent', () => {
   });
 
   it('rolls back a failed pattern save and reports the failure once', async () => {
-    component.event = { ...component.event, isMerge: true } as any;
+    component.event = { ...component.event, isMerge: true };
     mockUserSettingsQuery.updateChartSettings.mockRejectedValueOnce(new Error('Save failed'));
     await component.onDistinctLinePatternsChange(true);
     expect(component.useDistinctLinePatterns()).toBe(false);
@@ -545,7 +545,7 @@ describe('EventCardChartComponent', () => {
 
   it('does not change patterns on ordinary events or for a public viewer without a signed-in account', async () => {
     await component.onDistinctLinePatternsChange(true);
-    component.event = { ...component.event, isMerge: true } as any;
+    component.event = { ...component.event, isMerge: true };
     authUserSubject.next(null);
     expect(component.user.uid).toBe('u1');
     expect(component.canChangeDistinctLinePatterns()).toBe(false);
@@ -555,7 +555,7 @@ describe('EventCardChartComponent', () => {
   });
 
   it('ignores old save completion after switching accounts', async () => {
-    component.event = { ...component.event, isMerge: true } as any;
+    component.event = { ...component.event, isMerge: true };
     let finishSave!: () => void;
     mockUserSettingsQuery.updateChartSettings.mockImplementationOnce(() => new Promise<void>(resolve => { finishSave = resolve; }));
     const save = component.onDistinctLinePatternsChange(true);
@@ -568,7 +568,7 @@ describe('EventCardChartComponent', () => {
   });
 
   it('ignores a previous session failure while the same account has a new pattern save pending', async () => {
-    component.event = { ...component.event, isMerge: true } as any;
+    component.event = { ...component.event, isMerge: true };
     let failOldSave!: (error: Error) => void;
     let finishNewSave!: () => void;
     mockUserSettingsQuery.updateChartSettings
@@ -590,7 +590,7 @@ describe('EventCardChartComponent', () => {
   });
 
   it('does not send pattern save feedback after event details are destroyed', async () => {
-    component.event = { ...component.event, isMerge: true } as any;
+    component.event = { ...component.event, isMerge: true };
     let finishSave!: () => void;
     mockUserSettingsQuery.updateChartSettings.mockImplementationOnce(() => new Promise<void>(resolve => { finishSave = resolve; }));
     const save = component.onDistinctLinePatternsChange(true);
@@ -1025,7 +1025,7 @@ describe('EventCardChartComponent', () => {
       getID: () => 'pool-swim',
       getAllStreams: () => streams,
       getStream: (type: string) => streams.find(stream => stream.type === type),
-    } as any;
+    };
 
     fixture.componentRef.setInput('event', {
       isMultiSport: () => false,
@@ -1335,7 +1335,7 @@ describe('EventCardChartComponent', () => {
           }
         ],
       }
-    ] as any;
+    ];
 
     expect(component.hasAltitudeGradeColorData).toBe(true);
   });
@@ -1567,7 +1567,7 @@ describe('EventCardChartComponent', () => {
         maxX: 100,
         series: [],
       },
-    ] as any;
+    ];
 
     vi.spyOn(eventDataHelper, 'buildEventChartPanels').mockReturnValue(panels);
 
@@ -1729,7 +1729,7 @@ describe('EventCardChartComponent', () => {
       DataPower.type,
     ]);
 
-    selectedActivity = {type: ActivityTypes.IndoorCycling, getID: () => 'bike-1'} as any;
+    selectedActivity = {type: ActivityTypes.IndoorCycling, getID: () => 'bike-1'};
     component.selectedActivities = [selectedActivity];
     component.ngOnChanges({selectedActivities: {} as any});
     await fixture.whenStable();

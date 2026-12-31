@@ -415,7 +415,7 @@ describe('EventIntensityZonesComponent', () => {
 
     component.ngOnChanges({
       unknown: new SimpleChange(undefined, 123, false),
-    } as any);
+    });
 
     expect(mockLoader.setOption).toHaveBeenCalledTimes(callCountBefore);
   });

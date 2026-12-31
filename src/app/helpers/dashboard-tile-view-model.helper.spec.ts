@@ -1188,7 +1188,7 @@ describe('dashboard-tile-view-model.helper', () => {
           chronicLoad28: 180,
           ratio: 1.11,
           trend8Weeks: [{ time: Date.UTC(2025, 11, 1), value: 1.0 }],
-        } as any,
+        },
       },
     });
 

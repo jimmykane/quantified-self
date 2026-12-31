@@ -1766,7 +1766,7 @@ describe('HistoryImportFormComponent', () => {
     it('should render Garmin sleep backfill for newly connected users without activity history meta', async () => {
         await fixture.whenStable();
         component.serviceName = ServiceNames.GarminAPI;
-        component.userMetaForService = undefined as any;
+        component.userMetaForService = undefined;
         component.providerConnected = true;
         component.missingPermissions = [];
         component.isPro = true;

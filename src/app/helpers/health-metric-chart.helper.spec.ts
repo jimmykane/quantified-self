@@ -689,7 +689,7 @@ describe('Health metric chart helpers', () => {
       DAY_MS,
       buildDashboardEChartsStyleTokens(false, 640),
       false,
-    ) as any;
+    );
 
     expect(option.series[0].type).toBe('bar');
     expect(option.series[0].data).toEqual([[0, 100], [DAY_MS, 200]]);
@@ -773,7 +773,7 @@ describe('Health metric chart helpers', () => {
       false,
       null,
       compact,
-    ) as any;
+    );
 
     expect(option.series[0]).toMatchObject({ type: 'line', step: 'end', connectNulls: false });
     expect(option.yAxis).toMatchObject({ show: true, type: 'category', data: ['rest', 'high'] });
