@@ -4,7 +4,7 @@
     <mat-icon class="larger_icon" aria-hidden="true">menu</mat-icon>
   </button>
 
-  <button mat-button type="button" class="brand-link" (click)="logoClick.emit()"
+  <button mat-button type="button" class="brand-link" data-brand-effects="lift tint" [disableRipple]="true" (click)="logoClick.emit()"
     [attr.aria-label]="authState === true ? 'Quantified Self Dashboard' : 'Quantified Self home'">
     <span class="brand-content">
       <mat-icon class="app-icon header-logo" svgIcon="logo" aria-hidden="true"></mat-icon>
