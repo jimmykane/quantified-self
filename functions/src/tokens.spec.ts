@@ -287,7 +287,7 @@ describe('tokens', () => {
             createToken: vi.fn().mockReturnValue(mockToken),
         };
 
-        (getServiceAdapter as any).mockReturnValue({
+        vi.mocked(getServiceAdapter, { partial: true }).mockReturnValue({
             getOAuth2Client: vi.fn().mockReturnValue(mockOAuthClient),
             tokenCollectionName: 'test-collection',
         });

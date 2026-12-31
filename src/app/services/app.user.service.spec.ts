@@ -67,19 +67,19 @@ describe('AppUserService', () => {
     beforeEach(() => {
         vi.clearAllMocks();
         vi.mocked(loadUserSettingsUtilities).mockReset().mockResolvedValue(AppUserUtilities);
-        (authState as any).mockImplementation((auth: any) => of(auth?.currentUser || null));
-        (user as any).mockImplementation((auth: any) => of(auth?.currentUser || null));
-        (docData as any).mockReset();
-        (docData as any).mockReturnValue(of({}));
-        (collectionData as any).mockReset();
-        (collectionData as any).mockReturnValue(of([]));
-        (setDoc as any).mockReset();
-        (setDoc as any).mockResolvedValue(undefined);
+        vi.mocked(authState).mockImplementation((auth: any) => of(auth?.currentUser || null));
+        vi.mocked(user).mockImplementation((auth: any) => of(auth?.currentUser || null));
+        vi.mocked(docData).mockReset();
+        vi.mocked(docData).mockReturnValue(of({}));
+        vi.mocked(collectionData).mockReset();
+        vi.mocked(collectionData).mockReturnValue(of([]));
+        vi.mocked(setDoc).mockReset();
+        vi.mocked(setDoc).mockResolvedValue(undefined);
         vi.mocked(runTransaction).mockImplementation(async (_db, callback) => callback({
             get: async () => ({ data: () => ({}) }), set: setDoc,
         } as never));
-        (updateDoc as any).mockReset();
-        (updateDoc as any).mockResolvedValue(undefined);
+        vi.mocked(updateDoc).mockReset();
+        vi.mocked(updateDoc).mockResolvedValue(undefined);
 
         mockAuth = {
             currentUser: {
@@ -576,7 +576,7 @@ describe('AppUserService', () => {
     });
 
     it('should clear stale impersonatedBy when the auth claim is absent', async () => {
-        (docData as any).mockReturnValue(of({
+        vi.mocked(docData).mockReturnValue(of({
             impersonatedBy: 'admin-uid'
         }));
         mockAuth.currentUser.getIdTokenResult.mockResolvedValue({
@@ -597,7 +597,7 @@ describe('AppUserService', () => {
             creationTime,
             lastSignInTime
         };
-        (docData as any)
+        vi.mocked(docData)
             .mockReturnValueOnce(of({ acceptedPrivacyPolicy: true }))
             .mockReturnValueOnce(of({}))
             .mockReturnValueOnce(of({}))
@@ -618,7 +618,7 @@ describe('AppUserService', () => {
 
         let docDataCallCount = 0;
 
-        (docData as any).mockImplementation(() => {
+        vi.mocked(docData).mockImplementation(() => {
             docDataCallCount += 1;
 
             if (docDataCallCount === 1 || docDataCallCount === 5) {
@@ -684,7 +684,7 @@ describe('AppUserService', () => {
         });
 
         const authStateSubject = new Subject<any>();
-        (authState as any).mockReturnValue(authStateSubject);
+        vi.mocked(authState).mockReturnValue(authStateSubject);
 
         vi.useFakeTimers();
 
@@ -731,7 +731,7 @@ describe('AppUserService', () => {
 
         let profileSubscriptionCount = 0;
         const authStateSubject = new Subject<any>();
-        (authState as any).mockReturnValue(authStateSubject);
+        vi.mocked(authState).mockReturnValue(authStateSubject);
 
         vi.useFakeTimers();
 
@@ -788,7 +788,7 @@ describe('AppUserService', () => {
             code: 'auth/network-request-failed'
         });
 
-        (authState as any).mockReturnValue(authStateSubject);
+        vi.mocked(authState).mockReturnValue(authStateSubject);
         mockAuth.currentUser.getIdTokenResult
             .mockResolvedValueOnce({ claims: {} })
             .mockRejectedValueOnce(claimReadError)
@@ -909,7 +909,7 @@ describe('AppUserService', () => {
 
     it('should contain a non-recoverable claim read error without poisoning the user stream', async () => {
         const authStateSubject = new Subject<any>();
-        (authState as any).mockReturnValue(authStateSubject);
+        vi.mocked(authState).mockReturnValue(authStateSubject);
         mockAuth.currentUser.getIdTokenResult.mockRejectedValue(new Error('Malformed token result'));
 
         service = TestBed.inject(AppUserService);
@@ -946,8 +946,8 @@ describe('AppUserService', () => {
         const tokenUserSubject = new Subject<any>();
         let recoveredProfileSubscriber: any;
         let profileSubscriptionCount = 0;
-        (authState as any).mockReturnValue(authStateSubject);
-        (user as any).mockReturnValue(tokenUserSubject);
+        vi.mocked(authState).mockReturnValue(authStateSubject);
+        vi.mocked(user).mockReturnValue(tokenUserSubject);
         mockAuth.currentUser.getIdToken.mockImplementation(async (forceRefresh?: boolean) => {
             if (forceRefresh) {
                 tokenUserSubject.next(mockAuth.currentUser);
@@ -1030,9 +1030,9 @@ describe('AppUserService', () => {
             code: 'unavailable'
         });
 
-        (authState as any).mockReturnValue(of(null));
-        (user as any).mockReturnValue(of(null));
-        (docData as any)
+        vi.mocked(authState).mockReturnValue(of(null));
+        vi.mocked(user).mockReturnValue(of(null));
+        vi.mocked(docData)
             .mockReturnValueOnce(of({ uid: 'u1' }))
             .mockReturnValueOnce(throwError(() => unavailableError))
             .mockReturnValueOnce(of({}))
@@ -1046,9 +1046,9 @@ describe('AppUserService', () => {
     });
 
     it('should not let a non-authoritative profile lookup clear the current-user recovery gate', async () => {
-        (authState as any).mockReturnValue(of(null));
-        (user as any).mockReturnValue(of(null));
-        (docData as any).mockReturnValue(of({ uid: 'u1' }));
+        vi.mocked(authState).mockReturnValue(of(null));
+        vi.mocked(user).mockReturnValue(of(null));
+        vi.mocked(docData).mockReturnValue(of({ uid: 'u1' }));
 
         service = TestBed.inject(AppUserService);
         service['markIncompleteProfileRead']('u1');
@@ -1065,7 +1065,7 @@ describe('AppUserService', () => {
 
         let docDataCallCount = 0;
 
-        (docData as any).mockImplementation(() => {
+        vi.mocked(docData).mockImplementation(() => {
             docDataCallCount += 1;
 
             if (docDataCallCount === 1 || docDataCallCount === 5) {
@@ -1120,7 +1120,7 @@ describe('AppUserService', () => {
         const loggerErrorSpy = vi.spyOn(logger, 'error');
         let docDataCallCount = 0;
 
-        (docData as any).mockImplementation(() => {
+        vi.mocked(docData).mockImplementation(() => {
             docDataCallCount += 1;
 
             if (docDataCallCount === 1 || docDataCallCount === 5) {
@@ -1165,7 +1165,7 @@ describe('AppUserService', () => {
 
         let docDataCallCount = 0;
 
-        (docData as any).mockImplementation(() => {
+        vi.mocked(docData).mockImplementation(() => {
             docDataCallCount += 1;
 
             if ((docDataCallCount - 1) % 4 === 0) {
@@ -1202,7 +1202,7 @@ describe('AppUserService', () => {
     });
 
     it('should create a synthetic onboarding user only after a confirmed missing profile', async () => {
-        (docData as any)
+        vi.mocked(docData)
             .mockReturnValueOnce(of(undefined))
             .mockReturnValueOnce(of(undefined))
             .mockReturnValueOnce(of(undefined))
@@ -1231,7 +1231,7 @@ describe('AppUserService', () => {
     });
 
     it('should recover incorrect missing snapshots before publishing any onboarding user', async () => {
-        (docData as any).mockReturnValue(of(undefined));
+        vi.mocked(docData).mockReturnValue(of(undefined));
         let confirm!: (profile: AppUserInterface) => void;
         mockVerification.verifyIfIncomplete.mockReturnValue(new Promise(resolve => { confirm = resolve; }));
         service = TestBed.inject(AppUserService);
@@ -1255,7 +1255,7 @@ describe('AppUserService', () => {
         vi.useFakeTimers();
 
         try {
-            (docData as any).mockReturnValue(of(undefined));
+            vi.mocked(docData).mockReturnValue(of(undefined));
             mockVerification.verifyIfIncomplete.mockRejectedValue(Object.assign(new Error('offline'), { code: 'unavailable' }));
             service = TestBed.inject(AppUserService);
             const emitted: AppUserInterface[] = [];
@@ -1349,7 +1349,7 @@ describe('AppUserService', () => {
 
     it('should not repeat verification for identical incomplete listener snapshots', async () => {
         const snapshots = new BehaviorSubject(undefined);
-        (docData as any).mockReturnValue(snapshots);
+        vi.mocked(docData).mockReturnValue(snapshots);
         mockVerification.verifyIfIncomplete.mockResolvedValue({ uid: 'u1', acceptedPrivacyPolicy: true, acceptedDataPolicy: true, acceptedTos: true });
         service = TestBed.inject(AppUserService);
         await vi.waitFor(() => expect(service.profileReadState().status).toBe('ready'));
@@ -1446,11 +1446,11 @@ describe('AppUserService', () => {
     });
 
     it('should restart a failed profile stream with refreshed credentials and coalesce manual retries', async () => {
-        (docData as any).mockReturnValue(throwError(() => Object.assign(new Error('failed'), { code: 'internal' })));
+        vi.mocked(docData).mockReturnValue(throwError(() => Object.assign(new Error('failed'), { code: 'internal' })));
         service = TestBed.inject(AppUserService);
         await vi.waitFor(() => expect(service.profileReadState().status).toBe('error'));
         TestBed.flushEffects();
-        (docData as any).mockReturnValue(of({ acceptedPrivacyPolicy: true, acceptedDataPolicy: true, acceptedTos: true, onboardingCompleted: true }));
+        vi.mocked(docData).mockReturnValue(of({ acceptedPrivacyPolicy: true, acceptedDataPolicy: true, acceptedTos: true, onboardingCompleted: true }));
 
         const recovery = service.retryProfileRead();
         expect(service.retryProfileRead()).toBe(recovery);
@@ -1466,8 +1466,8 @@ describe('AppUserService', () => {
     it('should finish a manual recovery as unsuccessful when the account signs out', async () => {
         const firebaseUser = mockAuth.currentUser;
         const authChanges = new BehaviorSubject(firebaseUser);
-        (authState as any).mockReturnValue(authChanges);
-        (docData as any).mockReturnValue(new Observable(() => undefined));
+        vi.mocked(authState).mockReturnValue(authChanges);
+        vi.mocked(docData).mockReturnValue(new Observable(() => undefined));
         service = TestBed.inject(AppUserService);
         const recovery = service.retryProfileRead();
         mockAuth.currentUser = null;
@@ -1595,7 +1595,7 @@ describe('AppUserService', () => {
 
     it('should verify a free account with missing onboarding history before publishing it', async () => {
         const agreements = { acceptedPrivacyPolicy: true, acceptedDataPolicy: true, acceptedTos: true };
-        (docData as any)
+        vi.mocked(docData)
             .mockReturnValueOnce(of(undefined))
             .mockReturnValueOnce(of(agreements))
             .mockReturnValueOnce(of({ stripeRole: 'free' }))
@@ -1620,7 +1620,7 @@ describe('AppUserService', () => {
     });
 
     it('should preserve legal and system data when the legacy main profile document is missing', async () => {
-        (docData as any)
+        vi.mocked(docData)
             .mockReturnValueOnce(of(undefined))
             .mockReturnValueOnce(of({
                 acceptedPrivacyPolicy: true,
@@ -1654,9 +1654,9 @@ describe('AppUserService', () => {
     });
 
     it('should retain the requested uid when only profile sub-documents exist', async () => {
-        (authState as any).mockReturnValue(of(null));
-        (user as any).mockReturnValue(of(null));
-        (docData as any)
+        vi.mocked(authState).mockReturnValue(of(null));
+        vi.mocked(user).mockReturnValue(of(null));
+        vi.mocked(docData)
             .mockReturnValueOnce(of(undefined))
             .mockReturnValueOnce(of({ acceptedPrivacyPolicy: true }))
             .mockReturnValueOnce(of({}))
@@ -1697,7 +1697,7 @@ describe('AppUserService', () => {
                 }
             });
 
-        (docData as any)
+        vi.mocked(docData)
             .mockReturnValueOnce(of({ uid: 'u1' }))
             .mockReturnValueOnce(throwError(() => permissionDeniedError))
             .mockReturnValueOnce(of({}))
@@ -1744,9 +1744,9 @@ describe('AppUserService', () => {
             code: 'unavailable'
         });
 
-        (authState as any).mockReturnValue(of(null));
-        (user as any).mockReturnValue(of(null));
-        (docData as any)
+        vi.mocked(authState).mockReturnValue(of(null));
+        vi.mocked(user).mockReturnValue(of(null));
+        vi.mocked(docData)
             .mockReturnValueOnce(of({ uid: 'u1', acceptedPrivacyPolicy: true }))
             .mockReturnValueOnce(throwError(() => unavailableError))
             .mockReturnValueOnce(throwError(() => unavailableError))
@@ -1766,7 +1766,7 @@ describe('AppUserService', () => {
         service = TestBed.inject(AppUserService);
         const user = { uid: 'u1' } as any;
 
-        (docData as any).mockReturnValue(of({
+        vi.mocked(docData).mockReturnValue(of({
             connectionState: 'reconnect_required',
             lastDisconnectedAt: 123,
             lastAuthFailureMessage: 'invalid_grant',
@@ -1788,7 +1788,7 @@ describe('AppUserService', () => {
         service = TestBed.inject(AppUserService);
         const testUser = { uid: 'u1' } as any;
 
-        (docData as any).mockReturnValue(of({
+        vi.mocked(docData).mockReturnValue(of({
             connectionAccounts: [
                 { providerUserId: 'suunto-user-a', connectedAtMs: 1710000000000 },
                 { providerUserId: 'suunto-user-b', connectedAtMs: 1710001000000 },
@@ -1829,7 +1829,7 @@ describe('AppUserService', () => {
         service = TestBed.inject(AppUserService);
         const testUser = { uid: 'u1' } as any;
 
-        (docData as any).mockReturnValue(of({
+        vi.mocked(docData).mockReturnValue(of({
             connectionAccounts: [
                 { providerUserId: 'suunto-user-a', connectedAtMs: 1710000000000 },
                 { providerUserId: 'suunto-user-b', connectedAtMs: 1710001000000 },
@@ -1849,7 +1849,7 @@ describe('AppUserService', () => {
         service = TestBed.inject(AppUserService);
         const testUser = { uid: 'u1' } as any;
 
-        (docData as any).mockReturnValue(of({
+        vi.mocked(docData).mockReturnValue(of({
             connectionAccounts: [
                 { providerUserId: 'suunto-user-a', connectedAtMs: 1711000000000 },
             ],
@@ -1878,7 +1878,7 @@ describe('AppUserService', () => {
         service = TestBed.inject(AppUserService);
         const testUser = { uid: 'u1' } as any;
 
-        (docData as any).mockReturnValue(of({
+        vi.mocked(docData).mockReturnValue(of({
             connectionAccounts: [],
             didLastRouteImport: {
                 toDate: () => new Date('2026-06-12T09:45:00.000Z'),
@@ -1900,7 +1900,7 @@ describe('AppUserService', () => {
         service = TestBed.inject(AppUserService);
         const testUser = { uid: 'u1' } as any;
 
-        (docData as any).mockReturnValue(of({
+        vi.mocked(docData).mockReturnValue(of({
             connectionAccounts: [{
                 providerUserId: 'garmin-user-1',
                 permissions: ['ACTIVITY_EXPORT'],
@@ -1929,7 +1929,7 @@ describe('AppUserService', () => {
         service = TestBed.inject(AppUserService);
         const testUser = { uid: 'u1' } as any;
 
-        (docData as any).mockReturnValue(of({
+        vi.mocked(docData).mockReturnValue(of({
             connectionAccounts: [{
                 providerUserId: 'garmin-user-1',
                 connectedAtMs: 1700000000000,
@@ -1956,7 +1956,7 @@ describe('AppUserService', () => {
         service = TestBed.inject(AppUserService);
         const testUser = { uid: 'u1' } as any;
 
-        (docData as any).mockReturnValue(of({
+        vi.mocked(docData).mockReturnValue(of({
             connectionAccounts: [{
                 providerUserId: 'garmin-user-1',
                 permissions: ['ACTIVITY_EXPORT'],
@@ -2119,13 +2119,13 @@ describe('AppUserService', () => {
             await service.acceptPolicies(policies);
 
             expect(setDoc).toHaveBeenCalledTimes(1);
-            expect((setDoc as any).mock.calls[0][1]).toEqual({
+            expect(vi.mocked(setDoc).mock.calls[0][1]).toEqual({
                 acceptedPrivacyPolicy: true,
                 acceptedDiagnosticsPolicy: true,
                 acceptedTrackingPolicy: false,
                 acceptedMarketingPolicy: false,
             });
-            expect((setDoc as any).mock.calls[0][2]).toEqual({ merge: true });
+            expect(vi.mocked(setDoc).mock.calls[0][2]).toEqual({ merge: true });
         });
 
         it('should not call updateUser when legal agreement write fails', async () => {
@@ -2142,7 +2142,7 @@ describe('AppUserService', () => {
             const updateUserSpy = vi.spyOn(service, 'updateUser');
 
             try {
-                (setDoc as any)
+                vi.mocked(setDoc)
                     .mockRejectedValueOnce(writeError)
                     .mockRejectedValueOnce(writeError);
 
@@ -2150,7 +2150,7 @@ describe('AppUserService', () => {
 
                 expect(updateUserSpy).not.toHaveBeenCalled();
             } finally {
-                (setDoc as any).mockResolvedValue(undefined);
+                vi.mocked(setDoc).mockResolvedValue(undefined);
             }
         });
     });
@@ -2170,7 +2170,7 @@ describe('AppUserService', () => {
         });
 
         it('denies paid access for a stale Basic profile', async () => {
-            (docData as any).mockReturnValue(of({ stripeRole: 'basic' }));
+            vi.mocked(docData).mockReturnValue(of({ stripeRole: 'basic' }));
             service = TestBed.inject(AppUserService);
             await firstValueFrom(service.user$.pipe(filter(u => !!u), take(1)));
             const hasAccess = await service.hasPaidAccess();
@@ -2181,7 +2181,7 @@ describe('AppUserService', () => {
             mockAuth.currentUser.getIdTokenResult.mockResolvedValue({
                 claims: { stripeRole: 'basic' }
             });
-            (docData as any).mockReturnValue(of({ stripeRole: 'basic' }));
+            vi.mocked(docData).mockReturnValue(of({ stripeRole: 'basic' }));
             service = TestBed.inject(AppUserService);
             await firstValueFrom(service.user$.pipe(filter(u => !!u), take(1)));
             const isPro = await service.isPro();
@@ -2195,7 +2195,7 @@ describe('AppUserService', () => {
             mockAuth.currentUser.getIdTokenResult.mockResolvedValue({
                 claims: { stripeRole: 'free' }
             });
-            (docData as any).mockReturnValue(of({
+            vi.mocked(docData).mockReturnValue(of({
                 stripeRole: 'free',
                 gracePeriodUntil: { toMillis: () => futureDate.getTime() }
             }));
@@ -2206,7 +2206,7 @@ describe('AppUserService', () => {
         });
 
         it('should return pro role', async () => {
-            (docData as any).mockReturnValue(of({ stripeRole: 'pro' }));
+            vi.mocked(docData).mockReturnValue(of({ stripeRole: 'pro' }));
             mockAuth.currentUser.getIdTokenResult.mockResolvedValue({
                 claims: { stripeRole: 'pro' }
             });
@@ -2217,7 +2217,7 @@ describe('AppUserService', () => {
         });
 
         it('hasPaidAccess should return true for pro', async () => {
-            (docData as any).mockReturnValue(of({ stripeRole: 'pro' }));
+            vi.mocked(docData).mockReturnValue(of({ stripeRole: 'pro' }));
             mockAuth.currentUser.getIdTokenResult.mockResolvedValue({
                 claims: { stripeRole: 'pro' }
             });
@@ -2231,7 +2231,7 @@ describe('AppUserService', () => {
             mockAuth.currentUser.getIdTokenResult.mockResolvedValue({
                 claims: { admin: true }
             });
-            (docData as any).mockReturnValue(of({}));
+            vi.mocked(docData).mockReturnValue(of({}));
             service = TestBed.inject(AppUserService);
             await firstValueFrom(service.user$.pipe(filter(u => !!u), take(1)));
             const isAdmin = await service.isAdmin();
@@ -2242,7 +2242,7 @@ describe('AppUserService', () => {
             mockAuth.currentUser.getIdTokenResult.mockResolvedValue({
                 claims: { stripeRole: 'basic' }
             });
-            (docData as any).mockReturnValue(of({ stripeRole: 'basic' }));
+            vi.mocked(docData).mockReturnValue(of({ stripeRole: 'basic' }));
             service = TestBed.inject(AppUserService);
             await firstValueFrom(service.user$.pipe(filter(u => !!u), take(1)));
             expect(await service.getSubscriptionRole()).toBe('free');
@@ -2255,7 +2255,7 @@ describe('AppUserService', () => {
             mockAuth.currentUser.getIdTokenResult.mockResolvedValue({
                 claims: { stripeRole: 'pro' }
             });
-            (docData as any).mockReturnValue(of({ stripeRole: 'pro' }));
+            vi.mocked(docData).mockReturnValue(of({ stripeRole: 'pro' }));
             service = TestBed.inject(AppUserService);
             // Wait for signal to update since mergeClaims is async
             await firstValueFrom(service.user$.pipe(filter(u => !!u), take(1)));
@@ -2272,7 +2272,7 @@ describe('AppUserService', () => {
             mockAuth.currentUser.getIdTokenResult.mockResolvedValue({
                 claims: { stripeRole: 'free', gracePeriodUntil: futureDate.getTime() }
             });
-            (docData as any).mockReturnValue(of({
+            vi.mocked(docData).mockReturnValue(of({
                 stripeRole: 'free',
                 gracePeriodUntil: { toMillis: () => futureDate.getTime() }
             }));
@@ -2294,7 +2294,7 @@ describe('AppUserService', () => {
 
         it('supports server-confirmed service metadata without treating cached absence as disconnected', async () => {
             const metadata = { connectionAccounts: [{ providerUserId: 'garmin-account' }] };
-            (docData as any).mockReturnValueOnce(of(metadata));
+            vi.mocked(docData).mockReturnValueOnce(of(metadata));
             expect(await firstValueFrom(service.getUserMetaForService({ uid: 'owner' } as any,
                 ServiceNames.GarminAPI, { waitForServer: true }))).toEqual(metadata);
             expect(docData).toHaveBeenCalledWith(expect.anything(), { waitForServer: true });
@@ -2303,7 +2303,7 @@ describe('AppUserService', () => {
         it('getServiceToken should read Suunto accounts from safe service metadata', async () => {
             const user = { uid: 'u1' } as any;
             const accounts = [{ providerUserId: 'suunto-user' }];
-            (docData as any).mockReturnValueOnce(of({ connectionAccounts: accounts }));
+            vi.mocked(docData).mockReturnValueOnce(of({ connectionAccounts: accounts }));
 
             const result = await firstValueFrom(service.getServiceToken(user, ServiceNames.SuuntoApp));
 
@@ -2315,7 +2315,7 @@ describe('AppUserService', () => {
         it('getServiceToken should read COROS accounts from safe service metadata', async () => {
             const user = { uid: 'u2' } as any;
             const accounts = [{ providerUserId: 'coros-user' }];
-            (docData as any).mockReturnValueOnce(of({ connectionAccounts: accounts }));
+            vi.mocked(docData).mockReturnValueOnce(of({ connectionAccounts: accounts }));
 
             const result = await firstValueFrom(service.getServiceToken(user, ServiceNames.COROSAPI));
 
@@ -2355,7 +2355,7 @@ describe('AppUserService', () => {
         it('getServiceToken should read Garmin accounts from safe service metadata', async () => {
             const user = { uid: 'u3' } as any;
             const accounts = [{ providerUserId: 'garmin-user', permissions: [] }];
-            (docData as any).mockReturnValueOnce(of({ connectionAccounts: accounts }));
+            vi.mocked(docData).mockReturnValueOnce(of({ connectionAccounts: accounts }));
 
             const result = await firstValueFrom(service.getServiceToken(user, ServiceNames.GarminAPI));
 
@@ -2370,7 +2370,7 @@ describe('AppUserService', () => {
             ServiceNames.GarminAPI,
         ])('getServiceToken should fail closed without a %s projection', async (serviceName) => {
             const user = { uid: 'missing-projection-user' } as any;
-            (docData as any).mockReturnValueOnce(of({ connectionState: 'connected' }));
+            vi.mocked(docData).mockReturnValueOnce(of({ connectionState: 'connected' }));
 
             const result = await firstValueFrom(service.getServiceToken(user, serviceName));
 
@@ -2380,7 +2380,7 @@ describe('AppUserService', () => {
 
         it('getServiceToken should treat an explicit empty projection as authoritative', async () => {
             const user = { uid: 'projected-user' } as any;
-            (docData as any).mockReturnValueOnce(of({ connectionAccounts: [] }));
+            vi.mocked(docData).mockReturnValueOnce(of({ connectionAccounts: [] }));
 
             const result = await firstValueFrom(service.getServiceToken(user, ServiceNames.GarminAPI));
 
@@ -2390,7 +2390,7 @@ describe('AppUserService', () => {
 
         it('getServiceToken should derive Wahoo connection state from safe user metadata', async () => {
             const user = { uid: 'u-wahoo' } as any;
-            (docData as any).mockReturnValueOnce(of({ connectionState: 'connected' }));
+            vi.mocked(docData).mockReturnValueOnce(of({ connectionState: 'connected' }));
 
             const result = await firstValueFrom(service.getServiceToken(user, ServiceNames.WahooAPI));
 
@@ -2409,7 +2409,7 @@ describe('AppUserService', () => {
 
         it('getServiceToken should recover with empty array when Suunto projection read fails', async () => {
             const user = { uid: 'u5' } as any;
-            (docData as any).mockReturnValueOnce(throwError(() => new Error('Suunto read failed')));
+            vi.mocked(docData).mockReturnValueOnce(throwError(() => new Error('Suunto read failed')));
 
             const result = await firstValueFrom(service.getServiceToken(user, ServiceNames.SuuntoApp));
 
@@ -2418,7 +2418,7 @@ describe('AppUserService', () => {
 
         it('getServiceToken should recover with empty array when Garmin projection read fails', async () => {
             const user = { uid: 'u6' } as any;
-            (docData as any).mockReturnValueOnce(throwError(() => new Error('Garmin read failed')));
+            vi.mocked(docData).mockReturnValueOnce(throwError(() => new Error('Garmin read failed')));
 
             const result = await firstValueFrom(service.getServiceToken(user, ServiceNames.GarminAPI));
 
@@ -2675,8 +2675,8 @@ describe('AppUserService', () => {
 
     describe('gracePeriodUntil signal', () => {
         it('should return null if user is not logged in', async () => {
-            (authState as any).mockReturnValue(of(null));
-            (user as any).mockReturnValue(of(null));
+            vi.mocked(authState).mockReturnValue(of(null));
+            vi.mocked(user).mockReturnValue(of(null));
             service = TestBed.inject(AppUserService);
             expect(service.gracePeriodUntil()).toBeNull();
         });
@@ -2692,7 +2692,7 @@ describe('AppUserService', () => {
                 getIdToken: vi.fn().mockResolvedValue('test-token'),
                 getIdTokenResult: vi.fn().mockResolvedValue({ claims: {} })
             }));
-            (docData as any).mockReturnValue(of({}));
+            vi.mocked(docData).mockReturnValue(of({}));
             service = TestBed.inject(AppUserService);
             expect(service.gracePeriodUntil()).toBeNull();
         });
@@ -2709,7 +2709,7 @@ describe('AppUserService', () => {
                 getIdToken: vi.fn().mockResolvedValue('test-token'),
                 getIdTokenResult: vi.fn().mockResolvedValue({ claims: {} })
             }));
-            (docData as any).mockReturnValue(of({
+            vi.mocked(docData).mockReturnValue(of({
                 gracePeriodUntil: { toDate: () => mockDate, toMillis: () => mockDate.getTime() }
             }));
 
@@ -2897,7 +2897,7 @@ describe('AppUserService', () => {
                 code: 'permission-denied'
             });
 
-            (setDoc as any)
+            vi.mocked(setDoc)
                 .mockRejectedValueOnce(permissionDeniedError)
                 .mockResolvedValueOnce(undefined);
 
@@ -2967,7 +2967,7 @@ describe('AppUserService', () => {
                 onboardingCompleted: true
             };
 
-            (updateDoc as any).mockRejectedValueOnce({ code: 'not-found' });
+            vi.mocked(updateDoc).mockRejectedValueOnce({ code: 'not-found' });
 
             await service.updateUserProperties(user, propertiesToUpdate);
 
@@ -2989,7 +2989,7 @@ describe('AppUserService', () => {
                 displayName: 'New Name'
             };
 
-            (updateDoc as any).mockRejectedValueOnce(new Error('permission-denied'));
+            vi.mocked(updateDoc).mockRejectedValueOnce(new Error('permission-denied'));
 
             await expect(service.updateUserProperties(user, propertiesToUpdate)).rejects.toThrow('permission-denied');
         });
@@ -3102,7 +3102,7 @@ describe('AppUserService', () => {
                 creationDate: new Date('2026-01-01T00:00:00.000Z'),
             } as AppUserInterface;
 
-            (setDoc as any)
+            vi.mocked(setDoc)
                 .mockRejectedValueOnce({ code: 'permission-denied' })
                 .mockResolvedValueOnce(undefined);
 

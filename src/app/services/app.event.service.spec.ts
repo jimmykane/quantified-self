@@ -312,7 +312,7 @@ describe('AppEventService', () => {
         });
         mocks.getCountFromServer.mockResolvedValue({ data: () => ({ count: 0 }) });
         mocks.batchCommit.mockResolvedValue(undefined);
-        (limit as Mock).mockImplementation((count: number) => ({ type: 'limit', _limit: count }));
+        vi.mocked(limit).mockImplementation((count: number) => ({ type: 'limit', _limit: count }));
 
         // Polyfills
         // @ts-expect-error - JSDOM does not provide CompressionStream
@@ -351,7 +351,7 @@ describe('AppEventService', () => {
             value,
         }));
         (query as Mock).mockReturnValue(queryRef);
-        (collectionData as Mock).mockReturnValue(of(documents));
+        vi.mocked(collectionData).mockReturnValue(of(documents));
 
         const result = await firstValueFrom(service.watchEventDocumentsBy(user, [{
             fieldPath: 'startDate',
@@ -403,7 +403,7 @@ describe('AppEventService', () => {
         });
 
         it('should watch one scoped PowerCurve event for selected activity types', async () => {
-            (collectionData as Mock).mockReturnValue(of([{ id: 'event-1' }]));
+            vi.mocked(collectionData).mockReturnValue(of([{ id: 'event-1' }]));
 
             await expect(firstValueFrom(service.watchHasAnyPowerCurveEventForActivityTypes(' user-1 ', [
                 ActivityTypes.Cycling,
@@ -449,7 +449,7 @@ describe('AppEventService', () => {
         });
 
         it('should fail closed when scoped PowerCurve eligibility watch errors', async () => {
-            (collectionData as Mock).mockReturnValue(throwError(() => new Error('permission denied')));
+            vi.mocked(collectionData).mockReturnValue(throwError(() => new Error('permission denied')));
 
             await expect(firstValueFrom(service.watchHasAnyPowerCurveEventForActivityTypes('user-1', [
                 ActivityTypes.Running,
@@ -589,8 +589,8 @@ describe('AppEventService', () => {
             startDate: 1710000000000,
         });
 
-        (collection as Mock).mockReturnValue({});
-        (query as Mock).mockReturnValue({});
+        vi.mocked(collection, { partial: true }).mockReturnValue({});
+        vi.mocked(query, { partial: true }).mockReturnValue({});
         (getDocs as Mock).mockResolvedValue({
             docs: [eventDoc],
             size: 1,
@@ -599,7 +599,7 @@ describe('AppEventService', () => {
                 hasPendingWrites: false,
             },
         });
-        (onSnapshot as Mock).mockImplementation((_queryRef, _options, next) => {
+        vi.mocked(onSnapshot).mockImplementation((_queryRef, _options, next) => {
             next(createQuerySnapshot(
                 [eventDoc],
                 [{ type: 'added', doc: eventDoc, oldIndex: -1, newIndex: 0 }]
@@ -645,8 +645,8 @@ describe('AppEventService', () => {
             startDate: 1710003600000,
         });
 
-        (collection as Mock).mockReturnValue({});
-        (query as Mock).mockReturnValue({});
+        vi.mocked(collection, { partial: true }).mockReturnValue({});
+        vi.mocked(query, { partial: true }).mockReturnValue({});
         (getDocs as Mock).mockResolvedValue({
             docs: [firstDoc, secondDoc],
             size: 2,
@@ -655,7 +655,7 @@ describe('AppEventService', () => {
                 hasPendingWrites: false,
             },
         });
-        (onSnapshot as Mock).mockImplementation((_queryRef, _options, next) => {
+        vi.mocked(onSnapshot).mockImplementation((_queryRef, _options, next) => {
             next(createQuerySnapshot(
                 [firstDoc, updatedSecondDoc],
                 [
@@ -696,8 +696,8 @@ describe('AppEventService', () => {
             startDate: 1710000000000,
         });
 
-        (collection as Mock).mockReturnValue({});
-        (query as Mock).mockReturnValue({});
+        vi.mocked(collection, { partial: true }).mockReturnValue({});
+        vi.mocked(query, { partial: true }).mockReturnValue({});
         (getDocs as Mock).mockResolvedValue({
             docs: [eventDoc],
             size: 1,
@@ -706,7 +706,7 @@ describe('AppEventService', () => {
                 hasPendingWrites: false,
             },
         });
-        (onSnapshot as Mock).mockImplementation((_queryRef, _options, next) => {
+        vi.mocked(onSnapshot).mockImplementation((_queryRef, _options, next) => {
             next(createQuerySnapshot(
                 [eventDoc],
                 [{ type: 'added', doc: eventDoc, oldIndex: -1, newIndex: 0 }]
@@ -742,8 +742,8 @@ describe('AppEventService', () => {
                 startDate: 1710000000000,
             });
 
-            (collection as Mock).mockReturnValue({});
-            (query as Mock).mockReturnValue({});
+            vi.mocked(collection, { partial: true }).mockReturnValue({});
+            vi.mocked(query, { partial: true }).mockReturnValue({});
             (getDocs as Mock).mockResolvedValue({
                 docs: [eventDoc],
                 size: 1,
@@ -797,9 +797,9 @@ describe('AppEventService', () => {
             startDate: 1710001800000,
         });
 
-        (collection as Mock).mockReturnValue({});
-        (query as Mock).mockReturnValue({});
-        (onSnapshot as Mock).mockImplementation((_queryRef, _options, next) => {
+        vi.mocked(collection, { partial: true }).mockReturnValue({});
+        vi.mocked(query, { partial: true }).mockReturnValue({});
+        vi.mocked(onSnapshot).mockImplementation((_queryRef, _options, next) => {
             next(createQuerySnapshot(
                 [firstDoc, secondDoc, thirdDoc],
                 [
@@ -835,14 +835,14 @@ describe('AppEventService', () => {
 
     it('waits for server event and child reads instead of taking an incomplete cached model', async () => {
         const cached = { name: 'Cached', startDate: new Date(1000) };
-        (docData as Mock).mockReturnValue(of(cached));
-        (collectionData as Mock).mockReturnValue(of([]));
+        vi.mocked(docData).mockReturnValue(of(cached));
+        vi.mocked(collectionData).mockReturnValue(of([]));
         const eventRef = { kind: 'event' }, activitiesRef = { kind: 'activities' };
         (doc as Mock).mockReturnValueOnce(eventRef);
         (query as Mock).mockReturnValueOnce(activitiesRef);
-        (getDocFromServer as Mock).mockResolvedValue({ data: () => ({ ...cached, name: 'Server' }) });
+        vi.mocked(getDocFromServer, { partial: true }).mockResolvedValue({ data: () => ({ ...cached, name: 'Server' }) });
         let finishChildren!: (snapshot: unknown) => void;
-        (getDocsFromServer as Mock).mockReturnValue(new Promise(resolve => { finishChildren = resolve; }));
+        vi.mocked(getDocsFromServer).mockReturnValue(new Promise(resolve => { finishChildren = resolve; }));
         mocks.getEventFromJSON.mockImplementation(json => {
             const event = createMockEvent(json);
             let activities: any[] = [];
@@ -876,8 +876,8 @@ describe('AppEventService', () => {
 
     it.each(['event', 'activities'])('propagates a failed server %s read without using cached action data', async failedRead => {
         const error = new Error('Server unavailable');
-        (getDocFromServer as Mock).mockResolvedValue({ data: () => ({ name: 'Server' }) });
-        (getDocsFromServer as Mock).mockResolvedValue({ docs: [] });
+        vi.mocked(getDocFromServer, { partial: true }).mockResolvedValue({ data: () => ({ name: 'Server' }) });
+        vi.mocked(getDocsFromServer, { partial: true }).mockResolvedValue({ docs: [] });
         const failed = failedRead === 'event' ? getDocFromServer : getDocsFromServer;
         (failed as Mock).mockRejectedValueOnce(error);
         await expect(firstValueFrom(service.getEventAndActivitiesOnce({ uid: 'owner' } as any, 'event-id'))).rejects.toBe(error);
@@ -886,16 +886,16 @@ describe('AppEventService', () => {
     });
 
     it('returns null when the server confirms that an action event was deleted', async () => {
-        (getDocFromServer as Mock).mockResolvedValue({ data: () => undefined });
-        (getDocsFromServer as Mock).mockResolvedValue({ docs: [] });
+        vi.mocked(getDocFromServer, { partial: true }).mockResolvedValue({ data: () => undefined });
+        vi.mocked(getDocsFromServer, { partial: true }).mockResolvedValue({ docs: [] });
         expect(await firstValueFrom(service.getEventAndActivitiesOnce({ uid: 'owner' } as any, 'deleted'))).toBeNull();
     });
 
     it('does not emit a non-public Activity from a live share read, even for an authorized owner', async () => {
         const eventRef = { kind: 'event' };
         (doc as Mock).mockReturnValueOnce(eventRef);
-        (docData as Mock).mockReturnValue(of({ name: 'Revoked Activity', privacy: 'private' }));
-        (collectionData as Mock).mockReturnValue(of([]));
+        vi.mocked(docData).mockReturnValue(of({ name: 'Revoked Activity', privacy: 'private' }));
+        vi.mocked(collectionData).mockReturnValue(of([]));
         const event = await firstValueFrom(service.getEventDetailsLive({ uid: 'owner' } as User, 'share', { requirePublic: true }));
         expect(event).toBeNull();
         expect(docData).toHaveBeenCalledExactlyOnceWith(eventRef, expect.objectContaining({ waitForServer: true }));
@@ -904,9 +904,9 @@ describe('AppEventService', () => {
 
     it('does not hydrate a cached public Activity while the server is deciding access', async () => {
         const server = new Subject<unknown>();
-        (docData as Mock).mockImplementation((_ref, options) => options?.waitForServer
+        vi.mocked(docData).mockImplementation((_ref, options) => options?.waitForServer
             ? server : of({ name: 'Cached share', privacy: 'public' }));
-        (collectionData as Mock).mockReturnValue(of([]));
+        vi.mocked(collectionData).mockReturnValue(of([]));
         const hydrate = vi.spyOn(service, 'attachStreamsToEventWithActivities').mockReturnValue(throwError(() => new Error('Unexpected hydration')));
         const owner = { uid: 'owner' } as User;
         const result = firstValueFrom(service.getEventActivitiesAndSomeStreams(owner, 'public-event', [], { requirePublic: true }));
@@ -921,8 +921,8 @@ describe('AppEventService', () => {
     it('does not deliver source data if the active server watch sees revocation during hydration', async () => {
         const shared = { name: 'Public Activity', privacy: 'public' };
         const snapshots = new Subject<unknown>();
-        (docData as Mock).mockReturnValue(snapshots);
-        (collectionData as Mock).mockReturnValue(of([]));
+        vi.mocked(docData).mockReturnValue(snapshots);
+        vi.mocked(collectionData).mockReturnValue(of([]));
 
         const source = new Subject<EventInterface>();
         const hydrate = vi.spyOn(service, 'attachStreamsToEventWithActivities').mockReturnValue(source);
@@ -936,8 +936,8 @@ describe('AppEventService', () => {
 
     it.each(['public', 'private', undefined])('hydrates a share only if the server still marks it public (%s)', async privacy => {
         const data = { name: 'Event', startDate: new Date(1000), privacy };
-        (docData as Mock).mockReturnValue(of(data));
-        (collectionData as Mock).mockReturnValue(of([]));
+        vi.mocked(docData).mockReturnValue(of(data));
+        vi.mocked(collectionData).mockReturnValue(of([]));
         const event = createMockEvent(data) as unknown as EventInterface;
         const hydrate = vi.spyOn(service, 'attachStreamsToEventWithActivities').mockReturnValue(of(event));
         const result = await firstValueFrom(service.getEventActivitiesAndSomeStreams({ uid: 'owner' } as User, 'share', [], { requirePublic: true }));
@@ -953,10 +953,10 @@ describe('AppEventService', () => {
         const mockEventData = { id: eventId, name: 'Test Event' };
         const mockActivityData = { id: 'act1', type: 'Run' };
 
-        (doc as Mock).mockReturnValue({}); // eventDoc
-        (docData as Mock).mockReturnValue(of(mockEventData));
-        (collection as Mock).mockReturnValue({}); // activitiesCollection
-        (collectionData as Mock).mockReturnValue(of([mockActivityData]));
+        vi.mocked(doc, { partial: true }).mockReturnValue({}); // eventDoc
+        vi.mocked(docData).mockReturnValue(of(mockEventData));
+        vi.mocked(collection, { partial: true }).mockReturnValue({}); // activitiesCollection
+        vi.mocked(collectionData).mockReturnValue(of([mockActivityData]));
 
         const result = await service.getEventAndActivities(user, eventId).toPromise();
 
@@ -986,8 +986,8 @@ describe('AppEventService', () => {
         const source = { name: 'Run', startDate: new Date(1000), originalFiles: [sourceFile] };
         mocks.getEventFromJSON.mockImplementation(json => createMockEvent(json));
         mockFileService.toDate.mockImplementation(AppFileService.prototype.toDate);
-        (docData as Mock).mockReturnValue(of(source));
-        (collectionData as Mock).mockReturnValue(of([]));
+        vi.mocked(docData).mockReturnValue(of(source));
+        vi.mocked(collectionData).mockReturnValue(of([]));
 
         const event = await firstValueFrom(service.getEventAndActivities({ uid: 'owner' } as any, 'event-id'));
 
@@ -1010,10 +1010,10 @@ describe('AppEventService', () => {
         const eventSnapshots$ = new Subject<any>();
         const emissions: any[] = [];
 
-        (doc as Mock).mockReturnValue({});
-        (collection as Mock).mockReturnValue({});
-        (docData as Mock).mockReturnValue(eventSnapshots$.asObservable());
-        (collectionData as Mock).mockReturnValue(of([mockActivityData]));
+        vi.mocked(doc, { partial: true }).mockReturnValue({});
+        vi.mocked(collection, { partial: true }).mockReturnValue({});
+        vi.mocked(docData).mockReturnValue(eventSnapshots$.asObservable());
+        vi.mocked(collectionData).mockReturnValue(of([mockActivityData]));
         mocks.sanitize.mockImplementation((json: any) => ({ sanitizedJson: json, unknownTypes: [], issues: [] }));
         mocks.getEventFromJSON.mockImplementation((json: any) => {
             const event: any = {
@@ -1058,10 +1058,10 @@ describe('AppEventService', () => {
         const eventSnapshots$ = new Subject<any>();
         const emissions: any[] = [];
 
-        (doc as Mock).mockReturnValue({});
-        (collection as Mock).mockReturnValue({});
-        (docData as Mock).mockReturnValue(eventSnapshots$.asObservable());
-        (collectionData as Mock).mockReturnValue(of([mockActivityData]));
+        vi.mocked(doc, { partial: true }).mockReturnValue({});
+        vi.mocked(collection, { partial: true }).mockReturnValue({});
+        vi.mocked(docData).mockReturnValue(eventSnapshots$.asObservable());
+        vi.mocked(collectionData).mockReturnValue(of([mockActivityData]));
         mocks.sanitize.mockImplementation((json: any) => ({ sanitizedJson: json, unknownTypes: [], issues: [] }));
         mocks.getEventFromJSON.mockImplementation((json: any) => {
             const event: any = {
@@ -1119,8 +1119,8 @@ describe('AppEventService', () => {
             reason: 'Removed event with malformed payload'
         }];
 
-        (collection as Mock).mockReturnValue({});
-        (collectionData as Mock).mockReturnValue(of([mockActivityData]));
+        vi.mocked(collection, { partial: true }).mockReturnValue({});
+        vi.mocked(collectionData).mockReturnValue(of([mockActivityData]));
         mocks.sanitize.mockReturnValue({
             sanitizedJson: { ...mockActivityData, events: [] },
             unknownTypes: [],
@@ -1192,8 +1192,8 @@ describe('AppEventService', () => {
             swimLengths: [rawSwimLength],
         };
 
-        (collection as Mock).mockReturnValue({});
-        (collectionData as Mock).mockReturnValue(of([mockActivityData]));
+        vi.mocked(collection, { partial: true }).mockReturnValue({});
+        vi.mocked(collectionData).mockReturnValue(of([mockActivityData]));
         mocks.getActivityFromJSON.mockReturnValue(importedActivity);
 
         const activities = await firstValueFrom(service.getActivities(user, eventId));
@@ -1220,8 +1220,8 @@ describe('AppEventService', () => {
             events: []
         };
 
-        (collection as Mock).mockReturnValue({});
-        (query as Mock).mockReturnValue({});
+        vi.mocked(collection, { partial: true }).mockReturnValue({});
+        vi.mocked(query, { partial: true }).mockReturnValue({});
         (getDocs as Mock).mockResolvedValue({
             docs: [
                 {
@@ -1259,8 +1259,8 @@ describe('AppEventService', () => {
         const activityId = 'activity-cache-1';
         const mockActivityData = { id: activityId, eventID: eventId, type: 'Run' };
 
-        (collection as Mock).mockReturnValue({});
-        (query as Mock).mockReturnValue({});
+        vi.mocked(collection, { partial: true }).mockReturnValue({});
+        vi.mocked(query, { partial: true }).mockReturnValue({});
         (getDocsFromCache as Mock).mockResolvedValue({
             docs: [
                 {
@@ -1301,8 +1301,8 @@ describe('AppEventService', () => {
         const activityId = 'activity-server-1';
         const mockActivityData = { id: activityId, eventID: eventId, type: 'Ride' };
 
-        (collection as Mock).mockReturnValue({});
-        (query as Mock).mockReturnValue({});
+        vi.mocked(collection, { partial: true }).mockReturnValue({});
+        vi.mocked(query, { partial: true }).mockReturnValue({});
         (getDocsFromCache as Mock).mockResolvedValue({
             docs: [],
             size: 0,
@@ -1563,8 +1563,8 @@ describe('AppEventService', () => {
             events: []
         };
 
-        (collection as Mock).mockReturnValue({});
-        (collectionData as Mock).mockReturnValue(of([mockActivityData]));
+        vi.mocked(collection, { partial: true }).mockReturnValue({});
+        vi.mocked(collectionData).mockReturnValue(of([mockActivityData]));
         mocks.sanitize.mockReturnValue({
             sanitizedJson: { ...mockActivityData, stats: {} },
             unknownTypes: ['UnknownType'],
@@ -1616,8 +1616,8 @@ describe('AppEventService', () => {
             reason: 'Removed event with malformed payload'
         }));
 
-        (collection as Mock).mockReturnValue({});
-        (collectionData as Mock).mockReturnValue(of([mockActivityData]));
+        vi.mocked(collection, { partial: true }).mockReturnValue({});
+        vi.mocked(collectionData).mockReturnValue(of([mockActivityData]));
         mocks.sanitize.mockReturnValue({
             sanitizedJson: mockActivityData,
             unknownTypes: [],
@@ -1639,7 +1639,7 @@ describe('AppEventService', () => {
             })
         );
 
-        const captureArgs = (mockLogger.captureException as Mock).mock.calls[0][1];
+        const captureArgs = vi.mocked(mockLogger.captureException).mock.calls[0][1];
         expect(captureArgs.extra.issues.length).toBe(20);
     });
 
@@ -1658,8 +1658,8 @@ describe('AppEventService', () => {
             events: []
         };
 
-        (collection as Mock).mockReturnValue({});
-        (collectionData as Mock).mockReturnValue(of([mockActivityData]));
+        vi.mocked(collection, { partial: true }).mockReturnValue({});
+        vi.mocked(collectionData).mockReturnValue(of([mockActivityData]));
         mocks.sanitize
             .mockReturnValueOnce({
                 sanitizedJson: mockActivityData,
@@ -1697,8 +1697,8 @@ describe('AppEventService', () => {
         const eventId = 'event1';
         const user = { uid: userId } as any;
 
-        (doc as Mock).mockReturnValue({});
-        (deleteDoc as Mock).mockResolvedValue(undefined);
+        vi.mocked(doc, { partial: true }).mockReturnValue({});
+        vi.mocked(deleteDoc).mockResolvedValue(undefined);
 
         const result = await service.deleteAllEventData(user, eventId);
 
@@ -1711,8 +1711,8 @@ describe('AppEventService', () => {
         const actual = await vi.importActual<typeof import('@sports-alliance/sports-lib')>('@sports-alliance/sports-lib');
         mocks.getEventFromJSON.mockImplementation(json => actual.EventImporterJSON.getEventFromJSON(json));
         const snapshots$ = new Subject<Record<string, unknown>>();
-        (docData as Mock).mockReturnValue(snapshots$.asObservable());
-        (collectionData as Mock).mockReturnValue(of([]));
+        vi.mocked(docData).mockReturnValue(snapshots$.asObservable());
+        vi.mocked(collectionData).mockReturnValue(of([]));
 
         const base = { name: 'Comparison', startDate: Date.UTC(2026, 0, 1), endDate: Date.UTC(2026, 0, 1) + 1000,
             srcFileType: actual.FileType.FIT, privacy: actual.Privacy.Private, stats: {}, activities: [] };
@@ -1826,8 +1826,8 @@ describe('AppEventService', () => {
             },
         };
 
-        (doc as Mock).mockReturnValue({});
-        (updateDoc as Mock).mockResolvedValue(undefined);
+        vi.mocked(doc, { partial: true }).mockReturnValue({});
+        vi.mocked(updateDoc).mockResolvedValue(undefined);
 
         await service.updateEventProperties(user, 'event1', payload);
 
@@ -1856,8 +1856,8 @@ describe('AppEventService', () => {
             privacy: 'public',
         };
 
-        (doc as Mock).mockReturnValue({});
-        (updateDoc as Mock).mockResolvedValue(undefined);
+        vi.mocked(doc, { partial: true }).mockReturnValue({});
+        vi.mocked(updateDoc).mockResolvedValue(undefined);
 
         await service.updateEventProperties(user, 'event1', payload);
 
@@ -1879,25 +1879,25 @@ describe('AppEventService', () => {
 
     it('should keep primitive update payloads unchanged in updateEventProperties', async () => {
         const user = { uid: 'user1' } as any;
-        (doc as Mock).mockReturnValue({});
-        (updateDoc as Mock).mockResolvedValue(undefined);
+        vi.mocked(doc, { partial: true }).mockReturnValue({});
+        vi.mocked(updateDoc).mockResolvedValue(undefined);
 
         await service.updateEventProperties(user, 'event1', 'deviceName');
 
         expect(updateDoc).toHaveBeenCalledTimes(1);
-        expect((updateDoc as Mock).mock.calls[0][1]).toBe('deviceName');
+        expect(vi.mocked(updateDoc).mock.calls[0][1]).toBe('deviceName');
     });
 
     it('should keep array update payloads unchanged in updateEventProperties', async () => {
         const user = { uid: 'user1' } as any;
         const patch = ['invalid-array-patch'];
-        (doc as Mock).mockReturnValue({});
-        (updateDoc as Mock).mockResolvedValue(undefined);
+        vi.mocked(doc, { partial: true }).mockReturnValue({});
+        vi.mocked(updateDoc).mockResolvedValue(undefined);
 
         await service.updateEventProperties(user, 'event1', patch as any);
 
         expect(updateDoc).toHaveBeenCalledTimes(1);
-        expect((updateDoc as Mock).mock.calls[0][1]).toEqual(patch);
+        expect(vi.mocked(updateDoc).mock.calls[0][1]).toEqual(patch);
     });
 
     it('should sanitize updateActivityProperties payload by stripping streams and immutable identity fields', async () => {
@@ -1915,8 +1915,8 @@ describe('AppEventService', () => {
             },
         };
 
-        (doc as Mock).mockReturnValue({});
-        (updateDoc as Mock).mockResolvedValue(undefined);
+        vi.mocked(doc, { partial: true }).mockReturnValue({});
+        vi.mocked(updateDoc).mockResolvedValue(undefined);
 
         await service.updateActivityProperties(user, 'activity1', payload);
 
@@ -1961,7 +1961,7 @@ describe('AppEventService', () => {
             privacy: 'public',
         };
 
-        (doc as Mock).mockReturnValue({});
+        vi.mocked(doc, { partial: true }).mockReturnValue({});
         mocks.batchCommit.mockResolvedValue(undefined);
 
         await service.updateActivityAndEventProperties(
@@ -2033,7 +2033,7 @@ describe('AppEventService', () => {
         const user = { uid: 'user-empty' } as any;
         (collection as Mock).mockReturnValue('events-ref');
         (query as Mock).mockReturnValue('events-existence-query');
-        (getDocs as Mock).mockResolvedValueOnce({
+        vi.mocked(getDocs, { partial: true }).mockResolvedValueOnce({
             empty: true,
             size: 0,
             docs: [],
@@ -2110,8 +2110,8 @@ describe('AppEventService', () => {
 
         expect(builtQuery).toBe('query-result');
         expect(query).toHaveBeenCalledTimes(1);
-        expect((query as Mock).mock.calls[0][0]).toBe('events-ref');
-        expect((query as Mock).mock.calls[0]).toHaveLength(8);
+        expect(vi.mocked(query).mock.calls[0][0]).toBe('events-ref');
+        expect(vi.mocked(query).mock.calls[0]).toHaveLength(8);
         expect(where).toHaveBeenCalledWith('startDate', '>=', clauses[0].value);
         expect(where).toHaveBeenCalledWith('privacy', '==', 'public');
     });
@@ -2124,7 +2124,7 @@ describe('AppEventService', () => {
         expect(getDocsFromServer).toHaveBeenCalledWith('page-query');
         expect(getDocs).not.toHaveBeenCalled();
         expect(result.hasMore).toBe(false);
-        (getDocsFromServer as Mock).mockRejectedValueOnce(new Error('offline'));
+        vi.mocked(getDocsFromServer).mockRejectedValueOnce(new Error('offline'));
         await expect(firstValueFrom(service.getEventsPageOnceByWithMeta(user, [], 'startDate', false, 250, { requireServer: true }))).rejects.toThrow('offline');
         expect(getDocs).not.toHaveBeenCalled();
     });
@@ -2140,13 +2140,13 @@ describe('AppEventService', () => {
         expect(builtQuery).toBe('query-without-limit');
         expect(where).not.toHaveBeenCalled();
         expect(query).toHaveBeenCalledTimes(1);
-        expect((query as Mock).mock.calls[0][0]).toBe('events-ref');
-        expect((query as Mock).mock.calls[0]).toHaveLength(2);
+        expect(vi.mocked(query).mock.calls[0][0]).toBe('events-ref');
+        expect(vi.mocked(query).mock.calls[0]).toHaveLength(2);
     });
 
     it('should emit empty events array when _getEventsAndActivities receives no snapshots', async () => {
         vi.spyOn(service as any, 'getEventQueryForUser').mockReturnValue('events-query');
-        (collectionData as Mock).mockReturnValue(of([]));
+        vi.mocked(collectionData).mockReturnValue(of([]));
 
         const result = await firstValueFrom((service as any)._getEventsAndActivities({ uid: 'user-empty' } as any));
 
@@ -2165,7 +2165,7 @@ describe('AppEventService', () => {
         mocks.getEventFromJSON.mockReturnValueOnce(importedEvent);
 
         vi.spyOn(service as any, 'getEventQueryForUser').mockReturnValue('events-query');
-        (collectionData as Mock).mockReturnValueOnce(of([
+        vi.mocked(collectionData).mockReturnValueOnce(of([
             {
                 id: 'event-hydrated',
                 startDate: new Date('2026-01-01T00:00:00.000Z'),
