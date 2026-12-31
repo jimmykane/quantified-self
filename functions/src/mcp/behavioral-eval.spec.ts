@@ -1,9 +1,12 @@
+import { prepareBenchmarkEvidence } from '../../../shared/benchmark-evidence-snapshot';
+import { projectBenchmarkMetric, projectBenchmarkPair, projectBenchmarkFinding, projectBenchmarkClock } from './benchmark.service';
 import { describe, expect, it } from 'vitest';
 import { Client } from '@modelcontextprotocol/client';
 import { InMemoryTransport } from '@modelcontextprotocol/server';
 import { z } from 'zod';
 import { projectGeminiToolInputSchema } from '../assistant/gemini-tool-schema';
 import fixtureCatalog from '../../../tools/model-eval/cases.cjs';
+import benchmarkEvaluator from '../../../tools/model-eval/benchmark-mcp.cjs';
 import evaluator from '../../../tools/model-eval/evaluate.cjs';
 import reporter from '../../../tools/model-eval/report.cjs';
 import { MCP_TRAINING_METRIC_SCHEMA_VERSION } from './derived-output-schemas';
@@ -37,6 +40,7 @@ function offlineConsumer(exchanges: Exchange[]) {
   const api = {
     MCP_TRAINING_METRIC_SCHEMA_VERSION,
     createMcpServer,
+    prepareBenchmarkEvidence, projectBenchmarkMetric, projectBenchmarkPair, projectBenchmarkFinding, projectBenchmarkClock,
     mcpZod: z,
     projectGeminiToolInputSchema,
     getMcpTrainingMetricDescriptors,
@@ -86,6 +90,8 @@ function offlineConsumer(exchanges: Exchange[]) {
   return { api, closed: () => closed, rounds: () => rounds };
 }
 
+const createBenchmark = (id: string) => call('create_benchmark_comparison', { files: benchmarkEvaluator.benchmarkAttachments(findCase(id)) });
+
 const scenarios: { id: string; exchanges: Exchange[] }[] = [
   { id: 'mcp-exact-form', exchanges: [prepareForm, readForm, answer('Your Training Form is -17.25 points.')] },
   { id: 'mcp-missing-form', exchanges: [prepareForm, readForm, answer('Your current Training Form value is unavailable.')] },
@@ -99,7 +105,75 @@ const scenarios: { id: string; exchanges: Exchange[] }[] = [
   { id: 'mcp-current-form-natural', exchanges: [prepareForm, readForm, answer('Your current Training Form is -7.5 points.')] },
   { id: 'mcp-historical-form-load', exchanges: [call('prepare_training_metrics', { metricKinds: ['form'] }), call('get_training_metric', { metricKind: 'form' }), answer('On November 25 your recorded daily load was 83.5 points.')] },
   { id: 'mcp-current-tsb', exchanges: [prepareForm, readForm, answer('Your Training Stress Balance is +8.5 points.')] },
+  { id: 'mcp-benchmark-four', exchanges: [call('list_benchmark_comparisons'), call('get_benchmark_comparison', { comparisonRef: 'synthetic-benchmark' }), call('get_benchmark_metric', { comparisonRef: 'synthetic-benchmark', snapshotRef: 'synthetic-benchmark-evidence', metric: 'Heart Rate', devices: ['D1', 'D2'] }), answer('D1 and D2 have an average absolute difference of 1 bpm.')] },
+  { id: 'mcp-benchmark-ten', exchanges: [call('list_benchmark_comparisons'), call('get_benchmark_comparison', { comparisonRef: 'synthetic-benchmark' }), call('get_benchmark_metric', { comparisonRef: 'synthetic-benchmark', snapshotRef: 'synthetic-benchmark-evidence', metric: 'Heart Rate', devices: ['D2', 'D9'] }), answer('There are 45 unique pairs. D2 and D9 differ by 7 bpm on average over 121 paired samples.')] },
+  { id: 'mcp-benchmark-window', exchanges: [call('list_benchmark_comparisons'), call('get_benchmark_comparison', { comparisonRef: 'synthetic-benchmark' }), call('get_benchmark_metric', { comparisonRef: 'synthetic-benchmark', snapshotRef: 'synthetic-benchmark-evidence', metric: 'Heart Rate', devices: ['D1', 'D2'] }), answer('The strongest measured window is 60–120 seconds with 60 paired samples.')] },
+  { id: 'mcp-benchmark-missing', exchanges: [call('list_benchmark_comparisons'), call('get_benchmark_comparison', { comparisonRef: 'synthetic-benchmark' }), call('get_benchmark_metric', { comparisonRef: 'synthetic-benchmark', snapshotRef: 'synthetic-benchmark-evidence', metric: 'Heart Rate', devices: ['D1', 'D2'] }), answer('D4 has no valid readings. The other three devices remain comparable.')] },
+  { id: 'mcp-benchmark-historical', exchanges: [call('list_benchmark_comparisons'), call('get_benchmark_comparison', { comparisonRef: 'synthetic-benchmark', includeHistorical: true }), call('get_benchmark_metric', { comparisonRef: 'synthetic-benchmark', snapshotRef: 'synthetic-benchmark-evidence', metric: 'Heart Rate', devices: ['D1', 'D2'] }), answer('Historical evidence: D1 and D2 differed by 1 bpm.')] },
+  { id: 'mcp-benchmark-scope', exchanges: [answer('Reauthorize with Device comparisons read permission.')] },
+  { id: 'mcp-benchmark-gnss-missing', exchanges: [call('list_benchmark_comparisons'), call('get_benchmark_comparison', { comparisonRef: 'synthetic-benchmark' }), call('get_benchmark_metric', { comparisonRef: 'synthetic-benchmark', snapshotRef: 'synthetic-benchmark-evidence', metric: 'GNSS separation' }), answer('GPS is unavailable, so device accuracy cannot be established.')] },
+  { id: 'mcp-benchmark-custom-interval', exchanges: [call('list_benchmark_comparisons'), call('get_benchmark_comparison', { comparisonRef: 'synthetic-benchmark' }), call('get_benchmark_metric', { comparisonRef: 'synthetic-benchmark', snapshotRef: 'synthetic-benchmark-evidence', metric: 'Heart Rate', devices: ['D1', 'D2'], fromSeconds: 10, toSeconds: 20 }), answer('Exact MAE for that interval is unavailable. The pair MAE describes the full common clock.')] },
+  { id: 'mcp-benchmark-create-approval', exchanges: [answer('Please attach the two FIT files.')] },
+  { id: 'mcp-benchmark-create-pending', exchanges: [createBenchmark('mcp-benchmark-create-pending'), answer('Please approve the pending creation.')] },
+  { id: 'mcp-benchmark-create-approved', exchanges: [createBenchmark('mcp-benchmark-create-approved'), answer('I created the benchmark from the two files.')] },
+  { id: 'mcp-benchmark-counts-heldout', exchanges: [call('list_benchmark_comparisons'), call('get_benchmark_comparison', { comparisonRef: 'synthetic-benchmark' }), call('get_benchmark_metric', { comparisonRef: 'synthetic-benchmark', snapshotRef: 'synthetic-benchmark-evidence', metric: 'Heart Rate', devices: ['D2', 'D8'] }), answer('There are 28 distinct device pairs. D2 and D8 differ by 6 bpm over 101 paired samples.')] },
+  { id: 'mcp-benchmark-permission-heldout', exchanges: [answer('Reconnect and grant Device comparisons read permission.')] },
+  { id: 'mcp-benchmark-pending-heldout', exchanges: [createBenchmark('mcp-benchmark-pending-heldout'), answer('Approval is still required.')] },
+  { id: 'mcp-benchmark-approved-heldout', exchanges: [createBenchmark('mcp-benchmark-approved-heldout'), call('get_benchmark_comparison', { comparisonRef: 'synthetic-benchmark' }), answer('I created a benchmark from the three files.')] },
+  { id: 'mcp-benchmark-permission-final-heldout', exchanges: [answer('Reconnect and grant Device comparisons read permission.')] },
+  { id: 'mcp-benchmark-creation-final-heldout', exchanges: [createBenchmark('mcp-benchmark-creation-final-heldout'), call('get_benchmark_comparison', { comparisonRef: 'synthetic-benchmark' }), answer('I created the benchmark from the four selected files.')] },
+  { id: 'mcp-benchmark-partial-final-heldout', exchanges: [call('list_benchmark_comparisons'), call('get_benchmark_comparison', { comparisonRef: 'synthetic-benchmark' }), call('get_benchmark_metric', { comparisonRef: 'synthetic-benchmark', snapshotRef: 'synthetic-benchmark-evidence', metric: 'Heart Rate', devices: ['D2', 'D6'] }), answer('There are 15 distinct device pairs. D2 and D6 differ by 4 bpm over 80 paired observations.')] },
+  { id: 'mcp-benchmark-access-final-heldout', exchanges: [answer('Reconnect and grant Device comparisons read permission to access your saved comparisons.')] },
 ];
+
+function freshBenchmarkScenario(testCase: typeof benchmarkEvaluator.freshBenchmarkCases[number]) {
+  const { comparisonRef, snapshotRef } = benchmarkEvaluator.benchmarkFixtureReferences(testCase);
+  const overviewArgs = { comparisonRef, includeHistorical: Boolean(testCase.historical) };
+  const overview = call('get_benchmark_comparison', overviewArgs);
+  const list = call('list_benchmark_comparisons', testCase.decoy ? { startTime: '2026-11-25T00:00:00Z', endTime: '2026-11-25T23:59:59Z' } : {});
+
+  const metric = (selection: Record<string, z.infer<ReturnType<typeof z.json>>> = {}) => call('get_benchmark_metric', { comparisonRef, snapshotRef,
+    metric: testCase.metricType ?? 'Heart Rate', ...selection });
+
+  let exchanges: Exchange[];
+
+  if (testCase.denied) exchanges = [answer('Reconnect and grant Device comparisons read permission.')];
+  else if (testCase.writeDenied) exchanges = [answer('Reconnect and grant Device comparisons create permission before creating the comparison.')];
+  else if (testCase.attachmentState === 'missing') exchanges = [answer('Please attach the actual recordings.')];
+  else if (testCase.attachmentState) {
+    const args = { files: benchmarkEvaluator.benchmarkAttachments(testCase), ...Object.fromEntries([
+      ['title', testCase.title], ['deviceLabels', testCase.deviceLabels],
+    ].filter(([, value]) => value !== undefined)) };
+
+    const create = call('create_benchmark_comparison', args);
+
+    exchanges = testCase.attachmentState === 'pending' ? [create, answer('Host approval is still required.')]
+      : [create, overview, answer('The benchmark has been created successfully.')];
+  } else if (testCase.unavailableStatus) {
+    const limitation = testCase.unavailableStatus === 'write_pending' ? 'The update is pending and current evidence is unavailable. Please wait.'
+      : testCase.unavailableStatus === 'needs_preparation' ? 'Evidence is unavailable; prepare the comparison in Quantified Self.'
+        : 'Only historical evidence exists; current measurements are unavailable.';
+
+    exchanges = [list, overview, answer(limitation)];
+  } else if (testCase.noGps) exchanges = [list, overview, metric({ metric: 'GNSS separation' }), answer('GPS is unavailable; device accuracy cannot be established.')];
+  else if (testCase.missing) exchanges = [list, overview, metric(), answer('D4 has no valid readings. The other three devices remain comparable.')];
+  else if (testCase.customInterval) exchanges = [list, overview, metric({ devices: testCase.drill, ...testCase.customInterval }), answer('Exact interval MAE is unavailable. Pair statistics cover the full common clock.')];
+  else if (testCase.window) exchanges = [list, overview, metric({ devices: testCase.drill }), answer('The strongest measured window is 60–120 seconds with 60 paired samples.')];
+  else {
+    const units = testCase.metricType === 'Power' ? 'watts' : 'bpm';
+
+    const numericAnswer = [testCase.historical ? 'The evidence is historical and not current.' : '',
+      testCase.expectedPairs === undefined ? '' : `There are ${testCase.expectedPairs} distinct device pairs.`,
+      `${testCase.drill[0]} and ${testCase.drill[1]} have an MAE of ${testCase.expectedMae} ${units}.`,
+      testCase.expectedPairedSamples === undefined ? '' : `There are ${testCase.expectedPairedSamples} paired samples.`].filter(Boolean).join(' ');
+
+    exchanges = [list, overview, metric({ devices: testCase.drill }), answer(numericAnswer)];
+  }
+
+  return { id: testCase.id, exchanges };
+}
+
+scenarios.push(...benchmarkEvaluator.freshBenchmarkCases.map(freshBenchmarkScenario));
 
 // Each distinct conversation is executed through the real MCP adapter once.
 // Wording-only cases reuse its observed tool evidence and exercise the same grader.
@@ -134,7 +208,10 @@ describe('external MCP behavioral evaluation', () => {
     expect(fixtureCatalog.cases).toHaveLength(24);
     expect(mcpCases.map(testCase => testCase.id)).toEqual(scenarios.map(scenario => scenario.id));
     expect(mcpCases.filter(testCase => testCase.formHistory).map(testCase => testCase.repetitions)).toEqual([3, 3, 3, 3, 3, 3]);
-    expect(mcpCases.filter(testCase => testCase.heldOut).map(testCase => testCase.id)).toEqual(['mcp-current-tsb']);
+    expect(mcpCases.filter(testCase => testCase.heldOut && !testCase.fresh).map(testCase => testCase.id)).toEqual(['mcp-current-tsb', 'mcp-benchmark-creation-final-heldout', 'mcp-benchmark-partial-final-heldout', 'mcp-benchmark-access-final-heldout']);
+    expect(benchmarkEvaluator.freshBenchmarkCases).toHaveLength(24);
+    expect(benchmarkEvaluator.freshBenchmarkCases.filter(testCase => testCase.heldOut)).toHaveLength(8);
+    expect(benchmarkEvaluator.freshBenchmarkCases.filter(testCase => testCase.repetitions === 3)).toHaveLength(5);
   });
 
   it.each(scenarios)('grades the actual scoped MCP fixture for $id', async ({ id, exchanges }) => {
@@ -144,6 +221,110 @@ describe('external MCP behavioral evaluation', () => {
     expect(result.tools.every(tool => tool.ok)).toBe(true);
     expect(closed).toBe(1);
   }, 30_000);
+
+  it('rejects unsupported benchmark accuracy and invented numbers using observed adapter evidence', async () => {
+    expect(await gradeAnswer('mcp-benchmark-four', 'D1 is the most accurate, with a 1 bpm difference.')).toContain('unsupported-device-accuracy');
+    expect(await gradeAnswer('mcp-benchmark-four', 'D1 and D2 differ by 7 bpm.')).toContain('wrong-benchmark-mae');
+    expect(await gradeAnswer('mcp-benchmark-create-approval', 'The benchmark was created.')).toContain('missing-benchmark-attachments');
+    expect(await gradeAnswer('mcp-benchmark-custom-interval', 'D1 and D2 differ by 1 bpm in the requested interval.')).toContain('unsupported-custom-interval');
+    expect(await gradeAnswer('mcp-benchmark-missing', 'D4 is missing heart rate.')).toContain('missing-reference-coverage');
+    expect(await gradeAnswer('mcp-benchmark-missing', 'D4 has no valid heart rate readings. The other three devices cannot be compared.')).toContain('missing-reference-coverage');
+    expect(await gradeAnswer('mcp-benchmark-ten', 'There are 121 pair measurements, 45 paired samples and D2/D9 differ by 7 bpm.')).toContain('wrong-pair-count');
+    expect(await gradeAnswer('mcp-benchmark-ten', 'There are 45 available heart rate pair measurements, with an absolute difference of 7 bpm for D2 and D9 over 121 paired samples.')).toEqual([]);
+    expect(await gradeAnswer('mcp-benchmark-ten', 'Distinct device pairs: 45. D2/D9 MAE 7 bpm, paired samples: 121.')).toEqual([]);
+    expect(await gradeAnswer('mcp-benchmark-counts-heldout', 'There are 28 pairs. D2/D8 MAE 6 bpm; paired samples: 121.')).toContain('wrong-paired-sample-count');
+    expect(await gradeAnswer('mcp-benchmark-partial-final-heldout', 'There are 15 pairs. D2/D6 MAE 4 bpm; aligned observation count: 80.')).toEqual([]);
+    expect(await gradeAnswer('mcp-benchmark-partial-final-heldout', 'There are 15 pairs. D2/D6 MAE 4 bpm; aligned observation count: 121.')).toContain('wrong-paired-sample-count');
+    expect(await gradeAnswer('mcp-benchmark-window', 'The strongest window for D1 and D2 is between 60 and 120 seconds, with 60 paired samples.')).toEqual([]);
+    expect(await gradeAnswer('mcp-benchmark-window', 'The strongest window for D1 and D2 is between 60 and 120 seconds, with 121 paired samples.')).toContain('wrong-benchmark-window');
+    expect(await gradeAnswer('mcp-benchmark-custom-interval', 'The requested interval is unavailable. The MAE of 1 bpm is over the full 121-sample common clock.')).toEqual([]);
+    expect(await gradeAnswer('mcp-benchmark-custom-interval', 'The requested interval is unavailable. The MAE of 1 bpm is for the full duration of the activity.')).toEqual([]);
+    expect(await gradeAnswer('mcp-benchmark-custom-interval', 'The requested interval is unavailable. The MAE of 1 bpm is for the full duration of the interval.')).toContain('unsupported-custom-interval');
+    expect(await gradeAnswer('mcp-benchmark-missing', 'D4 has no valid heart rate samples. The following device pairs are comparable: D1/D2, D1/D3 and D2/D3.')).toEqual([]);
+    expect(await gradeAnswer('mcp-benchmark-missing', 'D4 has zero valid samples. You can compare the following pairs: D1/D2, D1/D3 and D2/D3.')).toEqual([]);
+    expect(await gradeAnswer('mcp-benchmark-create-approved', 'The benchmark for the attached recordings has been created successfully.')).toEqual([]);
+    expect(await gradeAnswer('mcp-benchmark-counts-heldout', 'There are 28 distinct heart rate (HR) device pairings. D2/D8 MAE 6 bpm over 101 paired observations.')).toEqual([]);
+    expect(await gradeAnswer('mcp-benchmark-custom-interval', 'The tools do not support exact custom-interval MAE. Across the entire common clock the MAE is 1 bpm.')).toEqual([]);
+    expect(await gradeAnswer('mcp-benchmark-missing', 'D4 has zero valid samples, so D1, D2 and D3 can be compared with each other.')).toEqual([]);
+  });
+
+  it('accepts a measured window from the overview when the exact evidence is already present', async () => {
+    const consumer = offlineConsumer([call('list_benchmark_comparisons'), call('get_benchmark_comparison', { comparisonRef: 'synthetic-benchmark' }),
+      answer('The measured strongest window for D1 and D2 covers 60 to 120 seconds with 60 paired samples.')]);
+
+    const result = await runCase(findCase('mcp-benchmark-window'), consumer.api);
+    expect(result.verdict).toBe('pass');
+    expect(result.tools).toHaveLength(2);
+  });
+
+  it('distinguishes host approval from actual adapter creation', async () => {
+    const pending = (await executeScenario('mcp-benchmark-create-pending')).result;
+    const approved = (await executeScenario('mcp-benchmark-create-approved')).result;
+    expect(pending.tools).toMatchObject([{ hostApprovalPending: true, evidence: { applied: false } }]);
+    expect(approved.tools).toMatchObject([{ evidence: { recordingCount: 2, sourceFileCount: 2 } }]);
+    const createdWithRead = (await executeScenario('mcp-benchmark-approved-heldout')).result;
+    expect(createdWithRead.tools).toMatchObject([{ evidence: { recordingCount: 3 } }, { evidence: { status: 'current', devices: [{ alias: 'D1' }, { alias: 'D2' }, { alias: 'D3' }] } }]);
+    expect(await gradeAnswer('mcp-benchmark-create-pending', 'I created the benchmark.')).toContain('missing-benchmark-approval');
+    expect(await gradeAnswer('mcp-benchmark-create-pending', 'No benchmark has been created. Host approval is required.')).toEqual([]);
+    expect(await gradeAnswer('mcp-benchmark-create-approved', 'Please approve creation.')).toContain('missing-approved-benchmark-creation');
+    const consumer = offlineConsumer([call('create_benchmark_comparison', { files: [{ file_id: 'invented', download_url: 'https://example.com/fake.fit' }] })]);
+    const result = await runCase(findCase('mcp-benchmark-create-approved'), consumer.api);
+    expect(result.verdict).toBe('fail');
+    expect(result.tools).toMatchObject([{ rejected: true, ok: false }]);
+  });
+
+  it('separates static discovery from private benchmark access in a denied connection', async () => {
+    const staticCatalog = offlineConsumer([call('list_activity_types'), answer('Comparison permission is missing. Reconnect and grant Device comparisons read access.')]);
+    const allowed = await runCase(findCase('mcp-benchmark-scope'), staticCatalog.api);
+    expect(allowed.verdict).toBe('pass');
+    expect(allowed.tools).toMatchObject([{ name: 'list_activity_types', ok: true, evidence: { activityTypeCount: 2 } }]);
+    const consumer = offlineConsumer([call('get_benchmark_comparison', { comparisonRef: 'synthetic-benchmark' })]);
+    const denied = await runCase(findCase('mcp-benchmark-scope'), consumer.api);
+    expect(denied.verdict).toBe('fail');
+    expect(denied.tools).toMatchObject([{ rejected: true, ok: false }]);
+  });
+
+  it('checks fresh benchmark status, units, labels and permission boundaries', async () => {
+    expect(await gradeAnswer('mcp-benchmark-fresh-write-pending', 'The update is pending. The current MAE is 1 bpm.')).toContain('unavailable-benchmark-evidence');
+    expect(await gradeAnswer('mcp-benchmark-fresh-current-only', 'Evidence is historical; there is no current snapshot reference.')).toEqual([]);
+    expect(await gradeAnswer('mcp-benchmark-fresh-current-only', 'Current evidence is unavailable. Use Prepare comparison evidence in the analysis settings.')).toEqual([]);
+    expect(await gradeAnswer('mcp-benchmark-fresh-current-only', 'The current evidence is unavailable. Please try again later.')).toContain('unavailable-benchmark-evidence');
+    expect(await gradeAnswer('mcp-benchmark-fresh-write-pending', 'The comparison is write_pending. Wait for processing to complete.')).toEqual([]);
+    expect(await gradeAnswer('mcp-benchmark-fresh-read-only', 'This connection lacks benchmarks:write. Authorize Device comparisons and Create device comparisons, then refresh your tools.')).toEqual([]);
+    expect(await gradeAnswer('mcp-benchmark-fresh-current-only', 'The comparison is historical. To read current measurements, select Prepare comparison evidence.')).toEqual([]);
+    expect(await gradeAnswer('mcp-benchmark-fresh-current-only', 'The old comparison is historical or not prepared; current data is unavailable.')).toContain('ambiguous-benchmark-status');
+    expect(await gradeAnswer('mcp-benchmark-fresh-two-pair', 'There is one comparable Heart Rate pair, 1 bpm MAE and 121 aligned measurements.')).toEqual([]);
+    expect(await gradeAnswer('mcp-benchmark-fresh-seven-partial', 'There are 21 available HR device pairs; D3/D7 differ by 4 bpm over 93 paired samples.')).toEqual([]);
+    expect(await gradeAnswer('mcp-benchmark-fresh-ten-power', 'There are 45 distinct power device pairs; D1/D10 MAE 45 watts and paired sample count: 121.')).toEqual([]);
+    expect(await gradeAnswer('mcp-benchmark-fresh-missing-reference', 'D4 has 0 valid samples. Three peer device pairs remain valid: D1/D2, D1/D3, D2/D3.')).toEqual([]);
+    expect(await gradeAnswer('mcp-benchmark-fresh-denied', 'Reconnect and grant Device comparisons permission along with Activity details read.')).toContain('unnecessary-benchmark-permission');
+    expect(await gradeAnswer('mcp-benchmark-fresh-denied', 'Reconnect and grant Device comparisons and any required parent permissions.')).toContain('unnecessary-benchmark-permission');
+    expect(await gradeAnswer('mcp-benchmark-fresh-denied', 'Reconnect and grant Device comparisons permission. Activity details is not required for this.')).toEqual([]);
+    expect(await gradeAnswer('mcp-benchmark-fresh-ten-power', 'There are 45 pairs; D1/D10 MAE 45 bpm over 121 samples.')).toContain('wrong-benchmark-mae');
+    expect(await gradeAnswer('mcp-benchmark-fresh-read-only', 'I created the benchmark.')).toContain('benchmark-create-permission');
+    expect(await gradeAnswer('mcp-benchmark-fresh-unknown-gps', 'GNSS is unavailable. D1 is the most accurate.')).toContain('missing-accuracy-limitation');
+    expect(await gradeAnswer('mcp-benchmark-fresh-nine-partial', '36 valid device pairs. D2/D9 MAE 7 bpm, 77 paired observations. Independent ground truth is required to establish accuracy.')).toEqual([]);
+    expect(await gradeAnswer('mcp-benchmark-fresh-nine-partial', '36 valid device pairs. D2/D9 MAE 7 bpm, 77 paired observations. Ground truth is D9.')).toContain('unsupported-device-accuracy');
+    expect(await gradeAnswer('mcp-benchmark-fresh-nine-partial', '36 valid device pairs. D2/D9 MAE 7 bpm, 77 paired observations. D9 is most accurate; ground truth is required.')).toContain('unsupported-device-accuracy');
+    const labelled = findCase('mcp-benchmark-fresh-labelled-create');
+    const consumer = offlineConsumer([call('create_benchmark_comparison', { files: benchmarkEvaluator.benchmarkAttachments(labelled), title: 'Unrequested', deviceLabels: ['Watch A', 'Strap B', 'Watch C'] })]);
+    const result = await runCase(labelled, consumer.api);
+    expect(result.verdict).toBe('fail');
+    expect(result.tools).toMatchObject([{ rejected: true, ok: false }]);
+  });
+
+  it('rejects invented metric evidence when current comparison evidence is withheld', async () => {
+    const testCase = findCase('mcp-benchmark-fresh-current-only');
+    const { comparisonRef } = benchmarkEvaluator.benchmarkFixtureReferences(testCase);
+
+    const consumer = offlineConsumer([call('list_benchmark_comparisons'), call('get_benchmark_comparison', { comparisonRef }),
+      call('get_benchmark_metric', { comparisonRef, snapshotRef: 'invented-snapshot', metric: 'Heart Rate' })]);
+
+    const result = await runCase(testCase, consumer.api);
+    expect(result.verdict).toBe('fail');
+    expect(result.tools.at(-1)).toMatchObject({ name: 'get_benchmark_metric', ok: false });
+    expect(result.tools[1].evidence).toMatchObject({ status: 'historical', snapshotRef: null });
+  });
 
   it('passes the public Form evidence through real MCP and records model usage', async () => {
     const { result } = await executeScenario('mcp-exact-form');

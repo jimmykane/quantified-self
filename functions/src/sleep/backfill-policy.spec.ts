@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { SLEEP_PROVIDERS, type SleepProvider } from '../../../shared/sleep';
-import { getHealthBackfillStartMs, getSleepBackfillWindowDays, getSleepBackfillCooldownDays } from '../../../shared/sleep-backfill';
+import { getHealthBackfillStartMs, normalizeSleepBackfillDateRange, getSleepBackfillWindowDays, getSleepBackfillCooldownDays } from '../../../shared/sleep-backfill';
 
 describe('provider Health and Sleep history policies', () => {
   const now = Date.parse('2026-09-09T12:34:56.789Z');
@@ -21,6 +21,12 @@ describe('provider Health and Sleep history policies', () => {
     [SLEEP_PROVIDERS.COROSAPI, '2026-01-31T12:00:00.000Z', '2025-10-31T12:00:00.000Z'],
   ])('handles calendar boundaries for %s at %s', (provider, requestTime, expected) => {
     expect(getHealthBackfillStartMs(provider, Date.parse(requestTime))).toBe(Date.parse(expected));
+  });
+
+  it('clamps a selected Garmin boundary day to the rolling minimum and today to now', () => {
+    expect(normalizeSleepBackfillDateRange(SLEEP_PROVIDERS.GarminAPI, {
+      startDate: '2021-09-09', endDate: '2026-09-09',
+    }, now)).toEqual({ startMs: Date.parse('2021-09-09T12:34:56.789Z'), endMs: now });
   });
 
   it.each([NaN, Infinity, -Infinity, Number.MAX_SAFE_INTEGER])('rejects an invalid request time %s', nowMs => {

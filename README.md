@@ -219,7 +219,7 @@ Never commit environment files, service-account JSON, API tokens, private keys, 
 | Local plugin refresh | `npm run plugin:sync` | Explicitly rebuilds and reinstalls; normal app builds never do this |
 
 The repository-local Quantified Self plugin bundles the registered permission-scoped MCP app with seven discoverable workflows
-for cross-domain analysis, all-day Health, training, sleep, body measurements, activities, and saved routes. Manual Health
+for cross-domain analysis, all-day Health, training, sleep, body measurements, activities and device comparisons, and saved routes. Manual Health
 entry lookup/logging/editing/permanent deletion needs independent `measurements:write` authorization and client approval;
 historical read permissions never grant writes and imports remain immutable. Configure its
 account-specific ChatGPT technical app ID once by setting `QS_CHATGPT_APP_ID` and running
@@ -296,7 +296,7 @@ Unified health history under `users/{uid}/healthSourceRecords` and `healthSample
 ### Product, data and UI
 
 - [Analytics collection, attribution boundaries, and rollout checks](docs/analytics-attribution.md)
-- [Benchmark comparison generation and reparse preservation](docs/benchmark-comparisons.md)
+- [Benchmark comparison generation, external AI evidence and reparse preservation](docs/benchmark-comparisons.md)
 - [Reusable event tag catalog and backfill](docs/event-tag-catalog.md)
 - [Admin dashboard aggregate user history](docs/admin-dashboard-history.md)
 - [Admin demo accounts, synthetic athlete provisioning and local MCP rehearsal](docs/demo-accounts.md)

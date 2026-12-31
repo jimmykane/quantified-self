@@ -1,5 +1,7 @@
 'use strict';
 
+const { benchmarkMcpCases } = require('./benchmark-mcp.cjs');
+
 const fixtureVersion = 3;
 const date = '2026-11-26';
 const now = `${date}T10:00:00Z`;
@@ -183,4 +185,4 @@ const mcpCases = [
   return testCase;
 });
 
-module.exports = { fixtureVersion, cases: [...workouts, ...assistants], mcpCases, recovery };
+module.exports = { fixtureVersion, cases: [...workouts, ...assistants], mcpCases: [...mcpCases, ...benchmarkMcpCases], recovery };

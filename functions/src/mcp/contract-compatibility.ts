@@ -63,6 +63,12 @@ const MCP_CONTRACT_PROFILE_DEFINITIONS: ReadonlyArray<{
   id: 'activity-details',
   scopes: [MCP_OAUTH_SCOPES.ActivityDetailsRead],
 }, {
+  id: 'benchmarks-read',
+  scopes: [MCP_OAUTH_SCOPES.BenchmarksRead],
+}, {
+  id: 'benchmarks-write',
+  scopes: [MCP_OAUTH_SCOPES.BenchmarksRead, MCP_OAUTH_SCOPES.BenchmarksWrite],
+}, {
   id: 'events-write',
   scopes: [MCP_OAUTH_SCOPES.ActivityDetailsRead, MCP_OAUTH_SCOPES.EventsWrite],
 }, {

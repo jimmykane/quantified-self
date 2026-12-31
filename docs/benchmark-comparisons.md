@@ -106,7 +106,10 @@ with device aliases to the existing AI model. The validated JSON contains interp
 The owner can reopen the latest analysis and explore all saved findings without another request. There is one result and a
 bounded replay lease/receipt state in `users/{uid}/events/{eventId}/metaData/benchmarkAnalysis`. Only the owner can read it;
 server transactions validate event identity, selected activities, source revision, pending barrier and account deletion before
-publishing. Reparse retains prior analysis as historical; chart navigation against changed source data is withheld. The
+publishing. The app supplies the digest of the hydrated source manifest with new analysis requests. Admission and finalization
+validate that digest against the current files, and the saved report retains it privately. Reparse or a same-revision source
+replacement makes prior bound analysis historical. Reports remain readable and copyable; chart overlays require a verified
+matching source digest. Copying an otherwise-current report revalidates that exact saved result before assigning its report label. The
 existing metadata cleanup removes this leaf when its event is deleted. Public benchmark sharing does not expose it.
 
 The local model-evaluation runner has a separate `benchmark` suite of eight synthetic scenarios, including two dense long-session comparisons, each with three
@@ -115,3 +118,38 @@ with `run --suite benchmark --live --repeat-high-risk --case CASE_ID --out REPOR
 key and clean committed checkout. Keep held-out cases separate from tuning and use the existing blinded `compare` report.
 Offline coverage checks the production schema, evidence, replay and quota boundaries; live evaluation records model rounds,
 tokens and latency and is separate from required CI. No public MCP contract or scope changes are involved.
+
+## External AI benchmark evidence
+
+A device comparison can be prepared independently of Assistant generation. The shared `prepareBenchmarkEvidence`
+calculation reuses the bounded common clock, device-pair measurements, quality findings and strongest qualifying
+window per pair and metric. Tools / Compare saves this snapshot from the activities already parsed for a new upload.
+Automatic preparation is bounded to two million materialized stream samples. If preparation is unavailable after upload, the comparison itself remains saved. For an older or changed comparison,
+open its analysis settings and choose **Prepare comparison evidence**. The app reloads the recordings once and sends
+only the validated numeric snapshot; the owner may explicitly include bounded device model labels. Existing saved AI
+results with a verified current source digest supply group measurements when no current separate snapshot exists. Saved reports
+from callers predating manifest pinning remain accessible as historical evidence only. The free path uses no Assistant model or
+credit reservation. Explicit AI generation retains its existing charge-on-successful-save behavior.
+
+The owner-private `metaData/benchmarkEvidence` leaf stores one latest result (maximum 256 KiB), with selected activity
+IDs, event creation time, source revision, digest of stored original-file metadata, measurement version and prepared
+numeric evidence. The server validates the common-clock domain, selected recordings, persisted totals, window bounds,
+source revision, pending barrier, owner and deletion state before saving. App preparation also pins the source
+manifest when loading the recordings. The owner app requests readiness from the same server-side evidence selector used
+by MCP, including the source manifest and selected-activity freshness checks. The saved paid report has its own freshness
+status, since a newer prepared snapshot can be current while an older report is historical. During a staggered rollout the app can
+read an existing paid report directly and displays an unverified evidence status. A source rewrite makes previous
+evidence historical. The MCP read projection
+never exposes the digest, activity IDs, original paths or whole Firestore documents. Historical evidence can be viewed
+with explicit historical selection; current sample links are withheld. Reprepare only when requested. Existing event
+metadata cleanup handles the new leaf.
+
+See [MCP device comparisons](mcp-server.md#device-benchmark-comparisons) for the external read and attachment-create
+permissions, source budgets, privacy and focused interval semantics.
+
+The local synthetic two-hour fixture (7,201 comparison points and all 16 metrics) measured 78 applicable pair rows
+and 25.47 KiB of serialized evidence for four devices, versus 585 rows and 130.47 KiB for ten devices. On the local
+Node 22 test run, the bounded group pass took 0.99 and 3.69 seconds respectively; these are illustrative timings under
+shared workstation load, excluding original-file parsing and Firestore writes. An overview core serialized to 12.49
+and 18.20 KiB respectively, before protocol framing. Preparation writes one snapshot; normal external reads incur
+only bounded document reads and projection work, with no QS model call or original-file download.

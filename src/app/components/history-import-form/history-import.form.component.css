@@ -96,6 +96,10 @@
   line-height: 1.4;
 }
 
+.sleep-history-range-toggle {
+  align-self: flex-start;
+}
+
 .sleep-backfill-note {
   opacity: 0.85;
 }

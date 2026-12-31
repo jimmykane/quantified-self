@@ -68,11 +68,12 @@ export const benchmarkEvidenceSchema = z.strictObject({
 });
 
 const idSchema = z.string().min(1).max(150).regex(/^[^/]+$/);
+const sourceDigestSchema = z.string().regex(/^[a-f0-9]{64}$/);
 
 export const benchmarkRequestSchema = z.strictObject({
   eventId: idSchema, requestId: z.string().uuid(), activityIds: z.array(idSchema).min(2).max(10),
   reference: deviceIndex.nullable(), autoAlignTime: z.boolean(), language: z.enum(['en', 'sl']),
-  sourceRevision: z.number().int().nonnegative(), evidence: benchmarkEvidenceSchema,
+  sourceRevision: z.number().int().nonnegative(), sourceDigest: sourceDigestSchema.optional(), evidence: benchmarkEvidenceSchema,
 });
 
 export const benchmarkInterpretationSchema = z.strictObject({
@@ -98,7 +99,7 @@ export type BenchmarkFindingKind = BenchmarkFinding['kind'];
 
 export const benchmarkSavedAnalysisSchema = z.strictObject({
   version: z.literal(1), requestId: z.string().uuid(), signature: z.string().regex(/^[a-f0-9]{64}$/),
-  sourceRevision: z.number().int().nonnegative(), eventCreatedAt: finite.positive(),
+  sourceRevision: z.number().int().nonnegative(), sourceDigest: sourceDigestSchema.optional(), eventCreatedAt: finite.positive(),
   activityIds: z.array(idSchema).min(2).max(10), reference: deviceIndex.nullable(), autoAlignTime: z.boolean(),
   language: z.enum(['en', 'sl']), generatedAtMs: finite.positive(), evidence: benchmarkEvidenceSchema,
   interpretation: benchmarkInterpretationSchema,
@@ -106,7 +107,7 @@ export const benchmarkSavedAnalysisSchema = z.strictObject({
 
 export type BenchmarkSavedAnalysis = z.infer<typeof benchmarkSavedAnalysisSchema>;
 
-export function validateBenchmarkRequest(request: BenchmarkAnalysisRequest): BenchmarkAnalysisRequest {
+export function validateBenchmarkDomain(request: Pick<BenchmarkAnalysisRequest, 'activityIds' | 'reference' | 'autoAlignTime' | 'evidence'>): void {
   const { activityIds, reference, evidence } = request;
   const size = activityIds.length;
 
@@ -182,6 +183,11 @@ export function validateBenchmarkRequest(request: BenchmarkAnalysisRequest): Ben
     }
 
   }
+
+}
+
+export function validateBenchmarkRequest(request: BenchmarkAnalysisRequest): BenchmarkAnalysisRequest {
+  validateBenchmarkDomain(request);
 
   if (new TextEncoder().encode(JSON.stringify(request)).length > BENCHMARK_ANALYSIS_MAX_REQUEST_BYTES) throw new Error('Evidence is too large.');
 

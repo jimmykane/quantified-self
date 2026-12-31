@@ -1,4 +1,6 @@
 export type McpScope =
+  | 'benchmarks:read'
+  | 'benchmarks:write'
   | 'training-thresholds:read'
   | 'training-thresholds:write'
   | 'private-plan-templates:read'
@@ -20,6 +22,7 @@ export type McpScope =
   | 'route-location:read';
 
 export const MCP_SCOPE_PARENTS: Partial<Record<McpScope, McpScope>> = {
+  'benchmarks:write': 'benchmarks:read',
   'training-thresholds:write': 'training-thresholds:read',
   'private-plan-templates:read': 'training-plans:read',
   'training-plans:write': 'training-plans:read',
@@ -35,6 +38,8 @@ export const MCP_SCOPE_CONTENT: Record<McpScope, {
   title: string;
   description: string;
 }> = {
+  'benchmarks:read': { title: 'Device comparisons', description: 'Read saved device benchmark measurements, time alignment, sensor coverage and optional saved interpretations. Original files, GPS coordinates and private source details are excluded.' },
+  'benchmarks:write': { title: 'Create device comparisons', description: 'Create a private device comparison from two to ten files you attach and approve in the client. Existing comparison upload limits apply. Requires Device comparisons read access and spends no Assistant credits.' },
   'training-thresholds:read': {
     title: 'Training thresholds',
     description: 'Read current or dated FTP, threshold/resting/maximum HR, HR formula, CSS and running threshold pace settings by sport family. These are manual Training calibration settings, not daily Health readings; valid file calibration takes precedence. This does not grant Health measurement history or private activity metadata.',
