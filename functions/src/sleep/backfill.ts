@@ -59,6 +59,7 @@ const GARMIN_SLEEP_BACKFILL_URI = 'https://apis.garmin.com/wellness-api/rest/bac
 const GARMIN_BACKFILL_SECOND_MS = 1000;
 const GARMIN_SLEEP_BACKFILL_RETRY_HEADROOM_MS = 30_000;
 const GARMIN_SLEEP_BACKFILL_MAX_ATTEMPTS = 3;
+const GARMIN_SLEEP_HISTORY_UNAVAILABLE = 'Garmin does not provide Sleep history for this date range.';
 const SUUNTO_BACKFILL_WINDOW_BATCH_SIZE = 4;
 const SUUNTO_BACKFILL_MAX_WINDOWS = 512;
 
@@ -81,7 +82,7 @@ interface CorosSleepBackfillToken {
     providerUserId: string;
 }
 
-type GarminSleepBackfillRequestResult = 'requested' | 'already-requested' | 'skipped' | 'aborted';
+type GarminSleepBackfillRequestResult = 'requested' | 'already-requested' | 'skipped' | 'unavailable' | 'aborted';
 
 interface GarminSleepBackfillRequestContext {
     providerUserId: string;
@@ -590,7 +591,7 @@ async function requestGarminSleepBackfillWindow(
         : window.startMs;
 
     if (requestStartMs >= window.endMs) {
-        return 'skipped';
+        return 'unavailable';
     }
 
     return requestGarminSleepBackfillRangeWithRecoveries(userID, token, requestStartMs, window.endMs, context, execution);
@@ -636,7 +637,7 @@ async function requestGarminSleepBackfillRangeWithRecoveries(
             if (minStartMs === null) {
                 logger.warn('[SleepBackfill][Garmin] Provider minimum unavailable; skipping Sleep window.', telemetry);
 
-                return 'skipped';
+                return 'unavailable';
             }
 
             if (await shouldAbortGarminSleepBackfillRequests(userID)) {
@@ -654,7 +655,7 @@ async function requestGarminSleepBackfillRangeWithRecoveries(
             if (!Number.isFinite(providerMinStartMs)) {
                 logger.warn('[SleepBackfill][Garmin] Provider minimum unavailable; skipping Sleep window.', telemetry);
 
-                return 'skipped';
+                return 'unavailable';
             }
 
             if (providerMinStartMs >= requestEndMs) {
@@ -662,7 +663,7 @@ async function requestGarminSleepBackfillRangeWithRecoveries(
                     ...telemetry, nextStartMs: null, outcome: 'window_skipped',
                 });
 
-                return 'skipped';
+                return 'unavailable';
             }
 
             requestStartMs = providerMinStartMs;
@@ -781,17 +782,21 @@ export async function queueSuuntoSleepHealthHistory(userID: string, options: Sle
     // Health admissions fit one padded worker target; Sleep retains its policy.
     const healthWindowDays = options.execution ? windowDays : suuntoHistoryWindowDays('health');
 
+    // Manual calendar dates end inclusively; Health target windows are half-open.
+    const healthEndMs = !options.execution && options.manualCalendarRange === true
+        ? Math.min(requestedAtMs, nowMs + 1) : nowMs;
+
     if (batchedResource && Math.ceil((nowMs - startMs) / (windowDays * 86_400_000)) > SUUNTO_HISTORY_WINDOWS_PER_BATCH) {
         throw new Error('Suunto history batch bound exceeded.');
     }
 
     if (Math.ceil((nowMs - startMs) / (windowDays * 86_400_000)) > SUUNTO_BACKFILL_MAX_WINDOWS
-        || (includeHealth && Math.ceil((nowMs - startMs) / (healthWindowDays * 86_400_000)) > SUUNTO_BACKFILL_MAX_WINDOWS)) {
+        || (includeHealth && Math.ceil((healthEndMs - startMs) / (healthWindowDays * 86_400_000)) > SUUNTO_BACKFILL_MAX_WINDOWS)) {
         throw new HttpsError('resource-exhausted', 'Suunto history exceeds the per-request window limit.');
     }
 
     const sleepWindows = includeSleep ? chunkSleepBackfillRange(startMs, nowMs, windowDays).reverse() : [];
-    const healthWindows = includeHealth ? chunkSleepBackfillRange(startMs, nowMs, healthWindowDays).reverse() : [];
+    const healthWindows = includeHealth ? chunkSleepBackfillRange(startMs, healthEndMs, healthWindowDays).reverse() : [];
 
     const windows = options.execution
         ? Array.from({ length: Math.max(sleepWindows.length, healthWindows.length) }, (_, index) => ({
@@ -1103,10 +1108,10 @@ export async function queueGarminSleepHealthHistory(userID: string, options: Sle
     const windows = !options.resources || options.resources.includes('sleep') ? chunkSleepBackfillRange(startMs, nowMs, windowDays) : [];
     const includeHealth = isGarminHealthSyncEnabled() && (!options.resources || options.resources.includes('health'));
     const healthRangeStartMs = policyStartMs;
-    const selectedManualRange = !options.execution && options.startMs !== undefined;
+    const selectedManualRange = !options.execution && options.manualCalendarRange === true;
 
     if (selectedManualRange && !includeHealth && startMs >= nowMs) {
-        throw new HttpsError('failed-precondition', 'Garmin does not provide Sleep history for this date range.');
+        throw new HttpsError('failed-precondition', GARMIN_SLEEP_HISTORY_UNAVAILABLE);
     }
 
     const recordedStartMs = selectedManualRange && includeHealth ? healthRangeStartMs : startMs;
@@ -1124,6 +1129,7 @@ export async function queueGarminSleepHealthHistory(userID: string, options: Sle
     }
 
     let requested = 0;
+    let unavailableWindows = 0;
     let abortedForDeletion = false;
     let completedStartMs = recordedStartMs;
 
@@ -1143,17 +1149,23 @@ export async function queueGarminSleepHealthHistory(userID: string, options: Sle
 
             if (requestResult === 'requested' || requestResult === 'already-requested') {
                 requested += 1;
+            } else if (requestResult === 'unavailable') {
+                unavailableWindows += 1;
             }
         }
 
-        if (options.execution && options.resources?.includes('sleep') && !includeHealth && requested === 0 && !abortedForDeletion) {
-            throw new HistoryUnavailableError('Garmin does not provide Sleep history for this date range.', requestContext.providerMinStartMs ?? undefined);
+        const unavailableManualRange = selectedManualRange && unavailableWindows === windows.length;
+        const automaticSleepOnly = options.execution && options.resources?.includes('sleep');
+
+        if (!includeHealth && requested === 0 && !abortedForDeletion && (unavailableManualRange || automaticSleepOnly)) {
+            throw new HistoryUnavailableError(GARMIN_SLEEP_HISTORY_UNAVAILABLE, requestContext.providerMinStartMs ?? undefined);
         }
 
         if (!abortedForDeletion) {
-            completedStartMs = selectedManualRange && includeHealth
-                ? healthRangeStartMs
-                : Math.max(startMs, requestContext.providerMinStartMs || startMs);
+            const availableStartMs = Math.max(startMs, requestContext.providerMinStartMs || startMs);
+            completedStartMs = selectedManualRange && (includeHealth || availableStartMs >= nowMs)
+                ? recordedStartMs
+                : availableStartMs;
 
             const finalStateUpdate: Parameters<typeof updateSleepSyncState>[2] = {
                 status: SLEEP_SYNC_STATUSES.Ready,
@@ -1207,7 +1219,14 @@ export async function queueGarminSleepHealthHistory(userID: string, options: Sle
         // Durable imports retain their reservation and provider retry/auth details.
         if (options.execution) throw error;
         const message = error instanceof Error ? error.message : `${error}`;
-        logger.error(`[SleepBackfill] Failed after requesting ${requested} Garmin sleep windows for ${userID}`, error);
+        const unavailableRange = selectedManualRange && error instanceof HistoryUnavailableError;
+
+        if (unavailableRange) {
+            logger.info('[SleepBackfill][Garmin] Selected Sleep range unavailable.');
+        } else {
+            logger.error(`[SleepBackfill] Failed after requesting ${requested} Garmin sleep windows for ${userID}`, error);
+        }
+
         await updateHistorySleepState(options.execution, userID, SLEEP_PROVIDERS.GarminAPI, {
             status: SLEEP_SYNC_STATUSES.Failed,
             lastBackfillQueuedAtMs: null,
@@ -1218,6 +1237,9 @@ export async function queueGarminSleepHealthHistory(userID: string, options: Sle
             healthBackfillWindowsTotal: includeHealth ? healthQueued : undefined,
             lastError: message,
         }, Date.now(), token.lifecycleGuards);
+
+        if (unavailableRange) throw new HttpsError('failed-precondition', GARMIN_SLEEP_HISTORY_UNAVAILABLE);
+
         throw new HttpsError('internal', 'Could not request Garmin history backfill.');
     }
 
@@ -1265,13 +1287,15 @@ function manualSleepHistoryOptions(provider: SleepProvider, request: CallableReq
     }
 
     try {
-        return normalizeSleepBackfillDateRange(provider, { startDate: range.startDate, endDate: range.endDate });
+        return { ...normalizeSleepBackfillDateRange(provider, { startDate: range.startDate, endDate: range.endDate }), manualCalendarRange: true };
     } catch (error) {
         throw new HttpsError('invalid-argument', error instanceof Error ? error.message : 'Invalid history dates.');
     }
 }
 
 export interface SleepHistoryOptions {
+    /** Set only after validating the manual callable's inclusive calendar dates. */
+    manualCalendarRange?: true;
     /** Server-owned coordinator snapshot; never accepted from the callable. */
     suuntoWindowBatchVersion?: 1;
     startMs?: number;
