@@ -64,7 +64,7 @@ import { computeEventPanelRangeStats } from './event-echarts-range-stats.helper'
 import { AppDataColors } from '../services/color/app.data.colors';
 
 describe('swim chart tooltip consistency', () => {
-  const colorService = { getActivityColor: () => '#00aaff' } as Parameters<typeof buildEventLapMarkers>[0]['eventColorService'];
+  const colorService = { getActivityColor: () => '#00aaff' };
 
   const makeActivity = (lengths: unknown[], laps: LapInterface[] = [], type = ActivityTypes.Swimming): ActivityInterface => ({
     type, startDate: new Date(0), endDate: new Date(120000), creator: { name: 'Synthetic swim' },
@@ -215,7 +215,7 @@ it('places a shared multisport lap at its actual ending leg even when it is that
   first.setID('first'); last.setID('last');
 
   const markers = buildEventLapMarkers({ selectedActivities: [first, last], allActivities: [first, last],
-    xAxisType: XAxisTypes.Time, lapTypes: [], eventColorService: { getActivityColor: () => '#123456' } as any });
+    xAxisType: XAxisTypes.Time, lapTypes: [], eventColorService: { getActivityColor: () => '#123456' } });
 
   expect(markers).toHaveLength(1);
   expect(markers[0]).toMatchObject({ xValue: 450_000, activityID: 'last', tooltipTitle: 'Multisport lap 1' });
@@ -294,8 +294,8 @@ describe('event-echarts-data.helper', () => {
 
   function mockEventChartStreamDependencies(displayType = 'Heart Rate', unit = 'bpm'): void {
     vi.spyOn(ActivityUtilities, 'createUnitStreamsFromStreams').mockReturnValue([]);
-    vi.spyOn(DynamicDataLoader, 'getUnitBasedDataTypesFromDataTypes').mockImplementation((types: any) => types as any);
-    vi.spyOn(DynamicDataLoader, 'getUnitBasedDataTypesFromDataType').mockImplementation((type: any) => [type] as any);
+    vi.spyOn(DynamicDataLoader, 'getUnitBasedDataTypesFromDataTypes').mockImplementation((types) => types);
+    vi.spyOn(DynamicDataLoader, 'getUnitBasedDataTypesFromDataType').mockImplementation((type) => [type]);
     vi.spyOn(DynamicDataLoader, 'getNonUnitBasedDataTypes').mockReturnValue([DataDistance.type]);
     vi.spyOn(DynamicDataLoader, 'getDataClassFromDataType').mockImplementation((type: string) => ({
       displayType,
@@ -328,7 +328,7 @@ describe('event-echarts-data.helper', () => {
       const base = {
         selectedActivities: [activity], allActivities: [activity], xAxisType,
         showAllData: false, dataTypesToUse: [DataHeartRate.type], userUnitSettings: {} as any,
-        eventColorService: { getActivityColor: () => '#ff0000' } as any,
+        eventColorService: { getActivityColor: () => '#ff0000' },
       };
 
       const defaultSeries = buildEventChartPanels(base)[0].series[0];
@@ -431,7 +431,7 @@ describe('event-echarts-data.helper', () => {
           selectedActivities: [activity], allActivities: [activity], xAxisType: axis,
           showAllData, dataTypesToUse: [DataDistance.type],
           userUnitSettings: { ...getDefaultUserUnitSettings(), distanceUnits: units },
-          eventColorService: { getActivityColor: () => '#ff0000' } as any,
+          eventColorService: { getActivityColor: () => '#ff0000' },
           lineContinuity: { mode, maxGapSeconds: 2 },
         };
 
@@ -508,7 +508,7 @@ describe('event-echarts-data.helper', () => {
         selectedActivities: [activity], allActivities: [activity], xAxisType: axis,
         showAllData, dataTypesToUse: [DataGNSSDistance.type],
         userUnitSettings: { ...getDefaultUserUnitSettings(), distanceUnits: units },
-        eventColorService: { getActivityColor: () => '#ff0000' } as any,
+        eventColorService: { getActivityColor: () => '#ff0000' },
         lineContinuity: { mode: 'custom' as const, maxGapSeconds: 2 },
       };
 
@@ -569,7 +569,7 @@ describe('event-echarts-data.helper', () => {
 
     const input = { selectedActivities: [activity], allActivities: [activity], xAxisType: XAxisTypes.Duration,
       showAllData, dataTypesToUse: [type], userUnitSettings: settings,
-      eventColorService: { getActivityColor: () => '#ff0000' } as any };
+      eventColorService: { getActivityColor: () => '#ff0000' } };
 
     const before = structuredClone(activity.toJSON());
     const panels = buildEventChartPanels(input);
@@ -604,7 +604,7 @@ describe('event-echarts-data.helper', () => {
 
       const input = { selectedActivities: [activity], allActivities: [activity], xAxisType: XAxisTypes.Duration,
         showAllData, dataTypesToUse: [type], userUnitSettings: getDefaultUserUnitSettings(),
-        eventColorService: { getActivityColor: () => '#ff0000' } as any };
+        eventColorService: { getActivityColor: () => '#ff0000' } };
 
       const before = structuredClone(activity.toJSON());
       const panels = buildEventChartPanels(input);
@@ -635,7 +635,7 @@ describe('event-echarts-data.helper', () => {
 
       const input = { selectedActivities: [activity], allActivities: [activity], xAxisType: XAxisTypes.Duration,
         showAllData: false, dataTypesToUse: [type], userUnitSettings: settings,
-        eventColorService: { getActivityColor: () => '#ff0000' } as any };
+        eventColorService: { getActivityColor: () => '#ff0000' } };
 
       for (const panels of [buildEventChartPanels(input), buildEventChartPanelsFromSnapshot(createEventChartPanelBuildSnapshot(input))]) {
         const panel = panels.find(panel => panel.dataType === selectedType)!;
@@ -659,7 +659,7 @@ describe('event-echarts-data.helper', () => {
 
     const input = { selectedActivities: [activity], allActivities: [activity], xAxisType: XAxisTypes.Duration,
       showAllData, dataTypesToUse: [DataDistance.type], userUnitSettings: normalizeUserUnitSettings({ distanceUnits: DistanceUnits.Miles }),
-      eventColorService: { getActivityColor: () => '#ff0000' } as any };
+      eventColorService: { getActivityColor: () => '#ff0000' } };
 
     for (const panels of [buildEventChartPanels(input), buildEventChartPanelsFromSnapshot(createEventChartPanelBuildSnapshot(input))]) {
       expect(panels).toHaveLength(1);
@@ -683,7 +683,7 @@ describe('event-echarts-data.helper', () => {
 
     const input = { selectedActivities: [activity], allActivities: [activity], xAxisType: XAxisTypes.Duration,
       showAllData: true, dataTypesToUse: [DataDistance.type], userUnitSettings: normalizeUserUnitSettings({ distanceUnits: DistanceUnits.Miles }),
-      eventColorService: { getActivityColor: () => '#ff0000' } as any };
+      eventColorService: { getActivityColor: () => '#ff0000' } };
 
     for (const panels of [buildEventChartPanels(input), buildEventChartPanelsFromSnapshot(createEventChartPanelBuildSnapshot(input))]) {
       expect(panels).toHaveLength(1);
@@ -705,7 +705,7 @@ describe('event-echarts-data.helper', () => {
 
     const panels = buildEventChartPanels({ selectedActivities: [activity], allActivities: [activity],
       xAxisType: XAxisTypes.Duration, showAllData: true, dataTypesToUse: [], userUnitSettings: settings,
-      eventColorService: { getActivityColor: () => '#ff0000' } as any });
+      eventColorService: { getActivityColor: () => '#ff0000' } });
 
     expect(panels.map(panel => panel.dataType).sort()).toEqual([...settings.speedUnits].sort());
     const canonical = panels.find(panel => panel.dataType === DataSpeed.type)!;
@@ -734,7 +734,7 @@ describe('event-echarts-data.helper', () => {
 
     const input = { selectedActivities: [activity], allActivities: [activity], xAxisType: XAxisTypes.Duration,
       showAllData, dataTypesToUse: [type], userUnitSettings: settings,
-      eventColorService: { getActivityColor: () => '#ff0000' } as any };
+      eventColorService: { getActivityColor: () => '#ff0000' } };
 
     const before = structuredClone(activity.toJSON());
     const panels = buildEventChartPanels(input);
@@ -776,7 +776,7 @@ describe('event-echarts-data.helper', () => {
 
       const input = { selectedActivities: [activity], allActivities: [activity], xAxisType: XAxisTypes.Duration,
         showAllData, dataTypesToUse: [type], userUnitSettings: settings,
-        eventColorService: { getActivityColor: () => '#ff0000' } as any };
+        eventColorService: { getActivityColor: () => '#ff0000' } };
 
       for (const panels of [buildEventChartPanels(input), buildEventChartPanelsFromSnapshot(createEventChartPanelBuildSnapshot(input))]) {
         const panel = panels.find(panel => panel.dataType === variant)!;
@@ -803,7 +803,7 @@ describe('event-echarts-data.helper', () => {
 
     const input = { selectedActivities: [activity], allActivities: [activity], xAxisType: XAxisTypes.Duration,
       showAllData, dataTypesToUse: Object.keys(sources), userUnitSettings: settings,
-      eventColorService: { getActivityColor: () => '#ff0000' } as any };
+      eventColorService: { getActivityColor: () => '#ff0000' } };
 
     const panels = buildEventChartPanels(input);
     expect(panels).toHaveLength(4);
@@ -840,7 +840,7 @@ describe('event-echarts-data.helper', () => {
 
     const panel = buildEventChartPanels({ selectedActivities: [activity], allActivities: [activity],
       xAxisType: XAxisTypes.Duration, showAllData: false, dataTypesToUse: ['Weight'], userUnitSettings: settings,
-      eventColorService: { getActivityColor: () => '#ff0000' } as any })[0];
+      eventColorService: { getActivityColor: () => '#ff0000' } })[0];
 
     expect(panel.unit).toBe('lb');
     expect(eventChartSeriesToPoints(panel.series[0]).map(point => point.y)).toEqual([70, null, 80]);
@@ -863,7 +863,7 @@ describe('event-echarts-data.helper', () => {
 
     const input = { selectedActivities: [activity], allActivities: [activity], xAxisType: XAxisTypes.Duration,
       showAllData: false, dataTypesToUse: [DataStrydDistance.type], userUnitSettings: getDefaultUserUnitSettings(),
-      eventColorService: { getActivityColor: () => '#ff0000' } as any };
+      eventColorService: { getActivityColor: () => '#ff0000' } };
 
     for (const panels of [buildEventChartPanels(input), buildEventChartPanelsFromSnapshot(createEventChartPanelBuildSnapshot(input))]) {
       expect(panels[0].unit).toBe('');
@@ -896,7 +896,7 @@ describe('event-echarts-data.helper', () => {
 
     const input = { selectedActivities: [activity], allActivities: [activity], xAxisType: XAxisTypes.Distance,
       showAllData: false, dataTypesToUse: [DataHeartRate.type], userUnitSettings: getDefaultUserUnitSettings(),
-      eventColorService: { getActivityColor: () => '#ff0000' } as any };
+      eventColorService: { getActivityColor: () => '#ff0000' } };
 
     for (const panels of [buildEventChartPanels(input), buildEventChartPanelsFromSnapshot(createEventChartPanelBuildSnapshot(input))]) {
       expect(panels).toHaveLength(1);
@@ -966,15 +966,15 @@ describe('event-echarts-data.helper', () => {
       showAllData: false,
       dataTypesToUse: [input.streamType],
       userUnitSettings: {} as any,
-      eventColorService: eventColorService as any,
+      eventColorService: eventColorService,
       colorIntensityZoneLines: input.colorIntensityZoneLines ?? true,
     });
   }
 
   it('builds full-resolution points for selected data types', () => {
     vi.spyOn(ActivityUtilities, 'createUnitStreamsFromStreams').mockReturnValue([]);
-    vi.spyOn(DynamicDataLoader, 'getUnitBasedDataTypesFromDataTypes').mockImplementation((types: any) => types as any);
-    vi.spyOn(DynamicDataLoader, 'getUnitBasedDataTypesFromDataType').mockImplementation((type: any) => [type] as any);
+    vi.spyOn(DynamicDataLoader, 'getUnitBasedDataTypesFromDataTypes').mockImplementation((types) => types);
+    vi.spyOn(DynamicDataLoader, 'getUnitBasedDataTypesFromDataType').mockImplementation((type) => [type]);
     vi.spyOn(DynamicDataLoader, 'getNonUnitBasedDataTypes').mockReturnValue([DataDistance.type]);
     vi.spyOn(DynamicDataLoader, 'getDataClassFromDataType').mockReturnValue({
       displayType: 'Power',
@@ -1010,7 +1010,7 @@ describe('event-echarts-data.helper', () => {
       userUnitSettings: {} as any,
       eventColorService: {
         getActivityColor: () => '#ff0000'
-      } as any,
+      },
     });
 
     expect(panels).toHaveLength(1);
@@ -1026,8 +1026,8 @@ describe('event-echarts-data.helper', () => {
 
   function mockAltitudeGradePanelDependencies(): void {
     vi.spyOn(ActivityUtilities, 'createUnitStreamsFromStreams').mockReturnValue([]);
-    vi.spyOn(DynamicDataLoader, 'getUnitBasedDataTypesFromDataTypes').mockImplementation((types: any) => types as any);
-    vi.spyOn(DynamicDataLoader, 'getUnitBasedDataTypesFromDataType').mockImplementation((type: any) => [type] as any);
+    vi.spyOn(DynamicDataLoader, 'getUnitBasedDataTypesFromDataTypes').mockImplementation((types) => types);
+    vi.spyOn(DynamicDataLoader, 'getUnitBasedDataTypesFromDataType').mockImplementation((type) => [type]);
     vi.spyOn(DynamicDataLoader, 'getNonUnitBasedDataTypes').mockReturnValue([DataAltitude.type]);
     vi.spyOn(DynamicDataLoader, 'getDataClassFromDataType').mockImplementation((type: string) => ({
       displayType: type,
@@ -1095,7 +1095,7 @@ describe('event-echarts-data.helper', () => {
       showAllData: false,
       dataTypesToUse: [DataAltitude.type],
       userUnitSettings: {} as any,
-      eventColorService: { getActivityColor: () => '#ff0000' } as any,
+      eventColorService: { getActivityColor: () => '#ff0000' },
     });
 
     expect(panels).toHaveLength(1);
@@ -1119,7 +1119,7 @@ describe('event-echarts-data.helper', () => {
       showAllData: false,
       dataTypesToUse: [DataAltitude.type],
       userUnitSettings: {} as any,
-      eventColorService: { getActivityColor: () => '#ff0000' } as any,
+      eventColorService: { getActivityColor: () => '#ff0000' },
     });
 
     expect(panels[0].series[0].gradeColorSourceType).toBe(DataGrade.type);
@@ -1143,7 +1143,7 @@ describe('event-echarts-data.helper', () => {
       showAllData: false,
       dataTypesToUse: [DataAltitude.type],
       userUnitSettings: {} as any,
-      eventColorService: { getActivityColor: () => '#ff0000' } as any,
+      eventColorService: { getActivityColor: () => '#ff0000' },
     });
 
     expect(eventChartSeriesToPoints(panels[0].series[0]).map((point) => point.x)).toEqual([0, 10, 30]);
@@ -1168,7 +1168,7 @@ describe('event-echarts-data.helper', () => {
       showAllData: false,
       dataTypesToUse: [DataAltitude.type],
       userUnitSettings: {} as any,
-      eventColorService: { getActivityColor: () => '#ff0000' } as any,
+      eventColorService: { getActivityColor: () => '#ff0000' },
     });
 
     expect(eventChartSeriesToPoints(panels[0].series[0]).map((point) => point.x)).toEqual([
@@ -1194,7 +1194,7 @@ describe('event-echarts-data.helper', () => {
       showAllData: false,
       dataTypesToUse: [DataAltitude.type],
       userUnitSettings: {} as any,
-      eventColorService: { getActivityColor: () => '#ff0000' } as any,
+      eventColorService: { getActivityColor: () => '#ff0000' },
     });
 
     expect(panels[0].series[0].gradeColorValues).toBeUndefined();
@@ -1218,7 +1218,7 @@ describe('event-echarts-data.helper', () => {
 
     const input = { selectedActivities: activities, allActivities: activities, xAxisType: XAxisTypes.Duration,
       showAllData: false, dataTypesToUse: ['Stamina'], userUnitSettings: getDefaultUserUnitSettings(),
-      eventColorService: { getActivityColor: () => '#ff0000' } as any };
+      eventColorService: { getActivityColor: () => '#ff0000' } };
 
     const snapshot = createEventChartPanelBuildSnapshot(input);
     expect(snapshot.selectedActivities.map(activity => activity.metricManufacturer)).toEqual(['Suunto', 'Garmin']);
@@ -1246,7 +1246,7 @@ describe('event-echarts-data.helper', () => {
       const input = { selectedActivities: [activity], allActivities: [activity], xAxisType: XAxisTypes.Duration,
         showAllData: false, dataTypesToUse: ['Estimated Sustainable Distance'],
         userUnitSettings: { ...getDefaultUserUnitSettings(), distanceUnits },
-        eventColorService: { getActivityColor: () => '#ff0000' } as any };
+        eventColorService: { getActivityColor: () => '#ff0000' } };
 
       for (const panels of [buildEventChartPanels(input), buildEventChartPanelsFromSnapshot(createEventChartPanelBuildSnapshot(input))]) {
         expect(panels).toHaveLength(1);
@@ -1260,8 +1260,8 @@ describe('event-echarts-data.helper', () => {
 
   it('builds stamina panels when stamina streams are selected', () => {
     vi.spyOn(ActivityUtilities, 'createUnitStreamsFromStreams').mockReturnValue([]);
-    vi.spyOn(DynamicDataLoader, 'getUnitBasedDataTypesFromDataTypes').mockImplementation((types: any) => types as any);
-    vi.spyOn(DynamicDataLoader, 'getUnitBasedDataTypesFromDataType').mockImplementation((type: any) => [type] as any);
+    vi.spyOn(DynamicDataLoader, 'getUnitBasedDataTypesFromDataTypes').mockImplementation((types) => types);
+    vi.spyOn(DynamicDataLoader, 'getUnitBasedDataTypesFromDataType').mockImplementation((type) => [type]);
     vi.spyOn(DynamicDataLoader, 'getNonUnitBasedDataTypes').mockReturnValue([DataDistance.type]);
     vi.spyOn(DynamicDataLoader, 'getDataClassFromDataType').mockImplementation((type: string) => ({
       displayType: type,
@@ -1302,7 +1302,7 @@ describe('event-echarts-data.helper', () => {
       userUnitSettings: {} as any,
       eventColorService: {
         getActivityColor: () => '#ff0000'
-      } as any,
+      },
     });
 
     expect(panels.map((panel) => panel.dataType)).toEqual([
@@ -1346,7 +1346,7 @@ describe('event-echarts-data.helper', () => {
       userUnitSettings: {} as any,
       eventColorService: {
         getActivityColor: () => '#ff0000'
-      } as any,
+      },
     });
 
     expect(panels[0].minX).toBe(0);
@@ -1639,8 +1639,8 @@ describe('event-echarts-data.helper', () => {
 
   it('orders event panels with the canonical priority override', () => {
     vi.spyOn(ActivityUtilities, 'createUnitStreamsFromStreams').mockReturnValue([]);
-    vi.spyOn(DynamicDataLoader, 'getUnitBasedDataTypesFromDataTypes').mockImplementation((types: any) => types as any);
-    vi.spyOn(DynamicDataLoader, 'getUnitBasedDataTypesFromDataType').mockImplementation((type: any) => [type] as any);
+    vi.spyOn(DynamicDataLoader, 'getUnitBasedDataTypesFromDataTypes').mockImplementation((types) => types);
+    vi.spyOn(DynamicDataLoader, 'getUnitBasedDataTypesFromDataType').mockImplementation((type) => [type]);
     vi.spyOn(DynamicDataLoader, 'getNonUnitBasedDataTypes').mockReturnValue([DataDistance.type]);
     vi.spyOn(DynamicDataLoader, 'getDataClassFromDataType').mockImplementation((type: string) => ({
       displayType: type,
@@ -1693,7 +1693,7 @@ describe('event-echarts-data.helper', () => {
       userUnitSettings: {} as any,
       eventColorService: {
         getActivityColor: () => '#ff0000'
-      } as any,
+      },
     });
 
     expect(panels.map((panel) => panel.dataType)).toEqual([
@@ -1709,8 +1709,8 @@ describe('event-echarts-data.helper', () => {
 
   it('keeps showAllData semantics and includes streams when enabled', () => {
     vi.spyOn(ActivityUtilities, 'createUnitStreamsFromStreams').mockReturnValue([]);
-    vi.spyOn(DynamicDataLoader, 'getUnitBasedDataTypesFromDataTypes').mockImplementation(() => [] as any);
-    vi.spyOn(DynamicDataLoader, 'getUnitBasedDataTypesFromDataType').mockImplementation((type: any) => [type] as any);
+    vi.spyOn(DynamicDataLoader, 'getUnitBasedDataTypesFromDataTypes').mockImplementation(() => []);
+    vi.spyOn(DynamicDataLoader, 'getUnitBasedDataTypesFromDataType').mockImplementation((type) => [type]);
     vi.spyOn(DynamicDataLoader, 'getNonUnitBasedDataTypes').mockReturnValue([DataDistance.type]);
     vi.spyOn(DynamicDataLoader, 'getDataClassFromDataType').mockReturnValue({
       displayType: 'Power',
@@ -1746,7 +1746,7 @@ describe('event-echarts-data.helper', () => {
       userUnitSettings: {} as any,
       eventColorService: {
         getActivityColor: () => '#00ff00'
-      } as any,
+      },
     });
 
     expect(withShowAllData).toHaveLength(1);
@@ -1796,7 +1796,7 @@ describe('event-echarts-data.helper', () => {
       } as any,
       eventColorService: {
         getActivityColor: () => '#00ff00'
-      } as any,
+      },
     });
 
     expect(panels.map((panel) => panel.dataType)).toEqual(expect.arrayContaining([
@@ -1843,7 +1843,7 @@ describe('event-echarts-data.helper', () => {
       userUnitSettings,
       eventColorService: {
         getActivityColor: () => '#00aaff',
-      } as any,
+      },
     };
 
     expect(resolveEventChartConfiguredDataTypes([DataPace.type], userUnitSettings)).toEqual([
@@ -1863,8 +1863,8 @@ describe('event-echarts-data.helper', () => {
 
   it('skips distance-axis chart building when missing distance streams throw from provider', () => {
     vi.spyOn(ActivityUtilities, 'createUnitStreamsFromStreams').mockReturnValue([]);
-    vi.spyOn(DynamicDataLoader, 'getUnitBasedDataTypesFromDataTypes').mockImplementation((types: any) => types as any);
-    vi.spyOn(DynamicDataLoader, 'getUnitBasedDataTypesFromDataType').mockImplementation((type: any) => [type] as any);
+    vi.spyOn(DynamicDataLoader, 'getUnitBasedDataTypesFromDataTypes').mockImplementation((types) => types);
+    vi.spyOn(DynamicDataLoader, 'getUnitBasedDataTypesFromDataType').mockImplementation((type) => [type]);
     vi.spyOn(DynamicDataLoader, 'getNonUnitBasedDataTypes').mockReturnValue([DataDistance.type]);
     vi.spyOn(DynamicDataLoader, 'getDataClassFromDataType').mockReturnValue({
       displayType: 'Power',
@@ -1908,7 +1908,7 @@ describe('event-echarts-data.helper', () => {
       userUnitSettings: {} as any,
       eventColorService: {
         getActivityColor: () => '#ffaa00'
-      } as any,
+      },
     });
 
     expect(panels).toEqual([]);
@@ -1964,8 +1964,8 @@ describe('event-echarts-data.helper', () => {
     } as any;
 
     const legendItems = buildEventLegendItems([activityA, activityB], {
-      getActivityColor: (_activities: any[], activity: any) => (activity.getID() === 'a' ? '#111111' : '#222222')
-    } as any);
+      getActivityColor: (_activities, activity) => (activity.getID() === 'a' ? '#111111' : '#222222')
+    });
 
     expect(legendItems).toEqual([
       { activityID: 'a', label: 'Garmin', color: '#111111' },
@@ -2009,8 +2009,8 @@ describe('event-echarts-data.helper', () => {
 
   it('applies deterministic multi-activity color variants per datatype panel', () => {
     vi.spyOn(ActivityUtilities, 'createUnitStreamsFromStreams').mockReturnValue([]);
-    vi.spyOn(DynamicDataLoader, 'getUnitBasedDataTypesFromDataTypes').mockImplementation((types: any) => types as any);
-    vi.spyOn(DynamicDataLoader, 'getUnitBasedDataTypesFromDataType').mockImplementation((type: any) => [type] as any);
+    vi.spyOn(DynamicDataLoader, 'getUnitBasedDataTypesFromDataTypes').mockImplementation((types) => types);
+    vi.spyOn(DynamicDataLoader, 'getUnitBasedDataTypesFromDataType').mockImplementation((type) => [type]);
     vi.spyOn(DynamicDataLoader, 'getNonUnitBasedDataTypes').mockReturnValue([DataDistance.type]);
     vi.spyOn(DynamicDataLoader, 'getDataClassFromDataType').mockReturnValue({
       displayType: 'Power',
@@ -2055,7 +2055,7 @@ describe('event-echarts-data.helper', () => {
       userUnitSettings: {} as any,
       eventColorService: {
         getActivityColor: () => '#ff0000'
-      } as any,
+      },
     });
 
     expect(panels).toHaveLength(1);
@@ -2066,8 +2066,8 @@ describe('event-echarts-data.helper', () => {
 
   it('never renders blacklisted duration/time streams', () => {
     vi.spyOn(ActivityUtilities, 'createUnitStreamsFromStreams').mockReturnValue([]);
-    vi.spyOn(DynamicDataLoader, 'getUnitBasedDataTypesFromDataTypes').mockImplementation((types: any) => types as any);
-    vi.spyOn(DynamicDataLoader, 'getUnitBasedDataTypesFromDataType').mockImplementation((type: any) => [type] as any);
+    vi.spyOn(DynamicDataLoader, 'getUnitBasedDataTypesFromDataTypes').mockImplementation((types) => types);
+    vi.spyOn(DynamicDataLoader, 'getUnitBasedDataTypesFromDataType').mockImplementation((type) => [type]);
     vi.spyOn(DynamicDataLoader, 'getNonUnitBasedDataTypes').mockReturnValue([DataDistance.type]);
     vi.spyOn(DynamicDataLoader, 'getDataClassFromDataType').mockImplementation((type: string) => ({
       displayType: type,
@@ -2108,7 +2108,7 @@ describe('event-echarts-data.helper', () => {
       userUnitSettings: {} as any,
       eventColorService: {
         getActivityColor: () => '#ff0000'
-      } as any,
+      },
     });
 
     expect(panels.map((panel) => panel.dataType)).toEqual([DataPower.type]);
@@ -2116,8 +2116,8 @@ describe('event-echarts-data.helper', () => {
 
   it('does not coerce null time values to zero during point mapping', () => {
     vi.spyOn(ActivityUtilities, 'createUnitStreamsFromStreams').mockReturnValue([]);
-    vi.spyOn(DynamicDataLoader, 'getUnitBasedDataTypesFromDataTypes').mockImplementation((types: any) => types as any);
-    vi.spyOn(DynamicDataLoader, 'getUnitBasedDataTypesFromDataType').mockImplementation((type: any) => [type] as any);
+    vi.spyOn(DynamicDataLoader, 'getUnitBasedDataTypesFromDataTypes').mockImplementation((types) => types);
+    vi.spyOn(DynamicDataLoader, 'getUnitBasedDataTypesFromDataType').mockImplementation((type) => [type]);
     vi.spyOn(DynamicDataLoader, 'getNonUnitBasedDataTypes').mockReturnValue([DataDistance.type]);
     vi.spyOn(DynamicDataLoader, 'getDataClassFromDataType').mockReturnValue({
       displayType: 'Power',
@@ -2153,7 +2153,7 @@ describe('event-echarts-data.helper', () => {
       userUnitSettings: {} as any,
       eventColorService: {
         getActivityColor: () => '#ff0000'
-      } as any,
+      },
     });
 
     expect(panels).toHaveLength(1);
@@ -2164,8 +2164,8 @@ describe('event-echarts-data.helper', () => {
 
   it('introduces gaps for pace points when movement is effectively stopped', () => {
     vi.spyOn(ActivityUtilities, 'createUnitStreamsFromStreams').mockReturnValue([]);
-    vi.spyOn(DynamicDataLoader, 'getUnitBasedDataTypesFromDataTypes').mockImplementation((types: any) => types as any);
-    vi.spyOn(DynamicDataLoader, 'getUnitBasedDataTypesFromDataType').mockImplementation((type: any) => [type] as any);
+    vi.spyOn(DynamicDataLoader, 'getUnitBasedDataTypesFromDataTypes').mockImplementation((types) => types);
+    vi.spyOn(DynamicDataLoader, 'getUnitBasedDataTypesFromDataType').mockImplementation((type) => [type]);
     vi.spyOn(DynamicDataLoader, 'getNonUnitBasedDataTypes').mockReturnValue([DataDistance.type]);
     vi.spyOn(DynamicDataLoader, 'getDataClassFromDataType').mockImplementation((type: string) => ({
       displayType: type,
@@ -2214,7 +2214,7 @@ describe('event-echarts-data.helper', () => {
       userUnitSettings: {} as any,
       eventColorService: {
         getActivityColor: () => '#ff0000'
-      } as any,
+      },
     });
 
     expect(panels).toHaveLength(1);
@@ -2228,8 +2228,8 @@ describe('event-echarts-data.helper', () => {
     } as any;
 
     vi.spyOn(ActivityUtilities, 'createUnitStreamsFromStreams').mockReturnValue([convertedPowerStream]);
-    vi.spyOn(DynamicDataLoader, 'getUnitBasedDataTypesFromDataTypes').mockImplementation((types: any) => types as any);
-    vi.spyOn(DynamicDataLoader, 'getUnitBasedDataTypesFromDataType').mockImplementation((type: any) => [type] as any);
+    vi.spyOn(DynamicDataLoader, 'getUnitBasedDataTypesFromDataTypes').mockImplementation((types) => types);
+    vi.spyOn(DynamicDataLoader, 'getUnitBasedDataTypesFromDataType').mockImplementation((type) => [type]);
     vi.spyOn(DynamicDataLoader, 'getNonUnitBasedDataTypes').mockReturnValue([DataDistance.type]);
     vi.spyOn(DynamicDataLoader, 'getDataClassFromDataType').mockReturnValue({
       displayType: 'Power',
@@ -2265,7 +2265,7 @@ describe('event-echarts-data.helper', () => {
       userUnitSettings: {} as any,
       eventColorService: {
         getActivityColor: () => '#ff0000'
-      } as any,
+      },
     });
 
     expect(panels).toHaveLength(1);
@@ -2275,8 +2275,8 @@ describe('event-echarts-data.helper', () => {
 
   it('preserves duplicate raw streams in worker snapshots for quality dedupe', () => {
     vi.spyOn(ActivityUtilities, 'createUnitStreamsFromStreams').mockReturnValue([]);
-    vi.spyOn(DynamicDataLoader, 'getUnitBasedDataTypesFromDataTypes').mockImplementation((types: any) => types as any);
-    vi.spyOn(DynamicDataLoader, 'getUnitBasedDataTypesFromDataType').mockImplementation((type: any) => [type] as any);
+    vi.spyOn(DynamicDataLoader, 'getUnitBasedDataTypesFromDataTypes').mockImplementation((types) => types);
+    vi.spyOn(DynamicDataLoader, 'getUnitBasedDataTypesFromDataType').mockImplementation((type) => [type]);
     vi.spyOn(DynamicDataLoader, 'getNonUnitBasedDataTypes').mockReturnValue([DataDistance.type]);
     vi.spyOn(DynamicDataLoader, 'getDataClassFromDataType').mockReturnValue({
       displayType: 'Power',
@@ -2317,7 +2317,7 @@ describe('event-echarts-data.helper', () => {
       userUnitSettings: {} as any,
       eventColorService: {
         getActivityColor: () => '#ff0000'
-      } as any,
+      },
     });
 
     expect(snapshot.selectedActivities[0].streams.filter((stream) => stream.type === DataPower.type)).toHaveLength(2);
@@ -2368,7 +2368,7 @@ describe('event-echarts-data.helper', () => {
       userUnitSettings: {} as any,
       eventColorService: {
         getActivityColor: () => '#ff0000'
-      } as any,
+      },
     });
 
     expect(snapshot.selectedActivities[0].streams.map((stream) => stream.type)).toEqual([
@@ -2416,7 +2416,7 @@ describe('event-echarts-data.helper', () => {
       userUnitSettings: {} as any,
       eventColorService: {
         getActivityColor: () => '#ff0000'
-      } as any,
+      },
     });
 
     expect(snapshot.selectedActivities[0].streams.map((stream) => stream.type)).toEqual([
@@ -2461,7 +2461,7 @@ describe('event-echarts-data.helper', () => {
       userUnitSettings: {} as any,
       eventColorService: {
         getActivityColor: () => '#ff0000'
-      } as any,
+      },
     });
 
     expect(snapshot.selectedActivities[0].streams.map((stream) => stream.type)).toEqual([
@@ -2509,7 +2509,7 @@ describe('event-echarts-data.helper', () => {
       userUnitSettings: {} as any,
       eventColorService: {
         getActivityColor: () => '#ff0000'
-      } as any,
+      },
     });
 
     expect(snapshot.selectedActivities[0].streams.map((stream) => stream.type)).toEqual([
@@ -2558,7 +2558,7 @@ describe('event-echarts-data.helper', () => {
       userUnitSettings: {} as any,
       eventColorService: {
         getActivityColor: () => '#ff0000'
-      } as any,
+      },
     });
 
     expect(snapshot.selectedActivities[0].streams.map((stream) => stream.type)).toEqual([
@@ -2590,7 +2590,7 @@ describe('event-echarts-data.helper', () => {
     vi.spyOn(DynamicDataLoader, 'getUnitBasedDataTypesFromDataTypes').mockImplementation((types: string[]) => {
       return types.includes(rawType) ? [convertedType] : types as any;
     });
-    vi.spyOn(DynamicDataLoader, 'getUnitBasedDataTypesFromDataType').mockImplementation((type: any) => [type] as any);
+    vi.spyOn(DynamicDataLoader, 'getUnitBasedDataTypesFromDataType').mockImplementation((type) => [type]);
     vi.spyOn(DynamicDataLoader, 'getNonUnitBasedDataTypes').mockReturnValue([DataDistance.type]);
     vi.spyOn(DynamicDataLoader, 'getDataClassFromDataType').mockImplementation((type: string) => ({
       displayType: type,
@@ -2626,7 +2626,7 @@ describe('event-echarts-data.helper', () => {
       userUnitSettings: {} as any,
       eventColorService: {
         getActivityColor: () => '#ff0000'
-      } as any,
+      },
     });
 
     const panels = buildEventChartPanelsFromSnapshot(snapshot);
@@ -2638,8 +2638,8 @@ describe('event-echarts-data.helper', () => {
 
   it('orders panels by canonical datatype order with event priority overrides', () => {
     vi.spyOn(ActivityUtilities, 'createUnitStreamsFromStreams').mockReturnValue([]);
-    vi.spyOn(DynamicDataLoader, 'getUnitBasedDataTypesFromDataTypes').mockImplementation((types: any) => types as any);
-    vi.spyOn(DynamicDataLoader, 'getUnitBasedDataTypesFromDataType').mockImplementation((type: any) => [type] as any);
+    vi.spyOn(DynamicDataLoader, 'getUnitBasedDataTypesFromDataTypes').mockImplementation((types) => types);
+    vi.spyOn(DynamicDataLoader, 'getUnitBasedDataTypesFromDataType').mockImplementation((type) => [type]);
     vi.spyOn(DynamicDataLoader, 'getNonUnitBasedDataTypes').mockReturnValue([DataDistance.type]);
     vi.spyOn(DynamicDataLoader, 'getDataClassFromDataType').mockImplementation((type: string) => {
       if (type === DataDistance.type) {
@@ -2686,7 +2686,7 @@ describe('event-echarts-data.helper', () => {
       userUnitSettings: {} as any,
       eventColorService: {
         getActivityColor: () => '#ff0000'
-      } as any,
+      },
     });
 
     expect(panels.map((panel) => panel.dataType)).toEqual([
@@ -2787,7 +2787,7 @@ describe('event-echarts-data.helper', () => {
       lapTypes: [],
       eventColorService: {
         getActivityColor: () => '#ff0000'
-      } as any,
+      },
     });
 
     expect(markers).toHaveLength(2);
@@ -2817,7 +2817,7 @@ describe('event-echarts-data.helper', () => {
       lapTypes: [],
       eventColorService: {
         getActivityColor: () => '#ff0000'
-      } as any,
+      },
       userUnitSettings: { distanceUnits: DistanceUnits.Miles } as any,
     });
 
@@ -2884,7 +2884,7 @@ describe('event-echarts-data.helper', () => {
       lapTypes: ['Autolap'] as any,
       eventColorService: {
         getActivityColor: () => '#ff0000'
-      } as any,
+      },
     });
 
     expect(markers).toHaveLength(1);
@@ -2930,7 +2930,7 @@ describe('event-echarts-data.helper', () => {
       lapTypes: [LapTypes.session_end],
       eventColorService: {
         getActivityColor: () => '#ff0000'
-      } as any,
+      },
     });
 
     expect(markers).toEqual([]);
@@ -2995,7 +2995,7 @@ describe('event-echarts-data.helper', () => {
       lapTypes: [LapTypes.Manual],
       eventColorService: {
         getActivityColor: () => '#ff0000'
-      } as any,
+      },
     });
 
     expect(markers).toHaveLength(1);
@@ -3027,7 +3027,7 @@ describe('event-echarts-data.helper', () => {
       selectedActivities: [activity], allActivities: [activity],
       xAxisType: XAxisTypes.Duration, lapTypes: [LapTypes.Manual],
       userUnitSettings: { swimPaceUnits: [SwimPaceUnits.MinutesPer100Yard] } as any,
-      eventColorService: { getActivityColor: () => '#00aaff' } as any,
+      eventColorService: { getActivityColor: () => '#00aaff' },
     });
 
     expect(markers).toHaveLength(1);
@@ -3042,7 +3042,7 @@ describe('event-echarts-data.helper', () => {
 
     const baseInput = { selectedActivities: [activity], allActivities: [activity], xAxisType: XAxisTypes.Duration,
       userUnitSettings: { swimPaceUnits: [SwimPaceUnits.MinutesPer100Yard] } as any,
-      eventColorService: { getActivityColor: () => '#00aaff' } as any };
+      eventColorService: { getActivityColor: () => '#00aaff' } };
 
     const getStat = activity.getStat;
     activity.getStat = () => undefined;
@@ -3117,7 +3117,7 @@ describe('event-echarts-data.helper', () => {
       xAxisType: XAxisTypes.Duration,
       eventColorService: {
         getActivityColor: () => '#00aaff',
-      } as any,
+      },
     });
 
     expect(markers).toHaveLength(2);
@@ -3161,7 +3161,7 @@ describe('event-echarts-data.helper', () => {
         timingValidity: { version: 1, reason: 'exceeds-workout-envelope', timerTime: 4000000 } }] } as any;
 
     const markers = buildEventSwimLengthMarkers({ selectedActivities: [activity], allActivities: [activity],
-      xAxisType: XAxisTypes.Duration, eventColorService: { getActivityColor: () => '#00aaff' } as any });
+      xAxisType: XAxisTypes.Duration, eventColorService: { getActivityColor: () => '#00aaff' } });
 
     expect(markers).toHaveLength(1);
     expect(markers[0].tooltipDetails).toEqual(expect.arrayContaining([{ label: 'Distance', value: '25m' }, { label: 'Strokes', value: '9' }]));
@@ -3213,7 +3213,7 @@ describe('event-echarts-data.helper', () => {
       xAxisType: XAxisTypes.Distance,
       eventColorService: {
         getActivityColor: () => '#00aaff',
-      } as any,
+      },
     });
 
     expect(markers).toHaveLength(1);
@@ -3243,7 +3243,7 @@ describe('event-echarts-data.helper', () => {
       xAxisType: XAxisTypes.Duration,
       eventColorService: {
         getActivityColor: () => '#00aaff',
-      } as any,
+      },
       userUnitSettings: {
         distanceUnits: DistanceUnits.Miles,
       } as any,
@@ -3279,7 +3279,7 @@ describe('event-echarts-data.helper', () => {
       xAxisType: XAxisTypes.Duration,
       eventColorService: {
         getActivityColor: () => '#00aaff',
-      } as any,
+      },
       userUnitSettings: {
         swimPaceUnits: [SwimPaceUnits.MinutesPer100Yard],
       } as any,

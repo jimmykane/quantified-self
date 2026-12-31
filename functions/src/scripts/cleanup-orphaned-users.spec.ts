@@ -123,7 +123,6 @@ describe('cleanupOrphanedUsers', () => {
 
         // Setup Readline Mock
         mockQuestion = vi.fn((q, callback) => callback('y'));
-         
         vi.mocked(readline.createInterface, { partial: true }).mockReturnValue({
             question: mockQuestion,
             close: vi.fn(),
