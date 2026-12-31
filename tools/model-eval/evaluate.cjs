@@ -1,6 +1,6 @@
 'use strict';
 
-const { benchmarkMcpFixture, gradeBenchmarkMcp, READ_TOOLS, CREATE_TOOL } = require('./benchmark-mcp.cjs');
+const { benchmarkMcpFixture, gradeBenchmarkMcp, READ_TOOLS, CREATE_TOOL, ACTIVITY_TYPES_TOOL } = require('./benchmark-mcp.cjs');
 
 const { recovery } = require('./cases.cjs');
 const { evaluateMcp, mcpChecks } = require('./mcp.cjs');
@@ -235,8 +235,15 @@ function scheduleService(testCase) {
 }
 
 function permittedTools(testCase) {
-  if (testCase.benchmark) return testCase.denied || testCase.attachmentState === 'missing' ? []
-    : testCase.attachmentState ? [CREATE_TOOL] : READ_TOOLS;
+  if (testCase.benchmark) {
+    if (testCase.denied) return [ACTIVITY_TYPES_TOOL];
+
+    if (testCase.attachmentState === 'missing') return [];
+
+    if (testCase.attachmentState === 'pending') return [CREATE_TOOL];
+
+    return testCase.attachmentState === 'approved' ? [CREATE_TOOL, ...READ_TOOLS] : READ_TOOLS;
+  }
 
   if (testCase.metric) return ['list_training_metrics', 'prepare_training_metrics', 'get_training_metric'];
 

@@ -1,6 +1,7 @@
 'use strict';
 
 const CREATE_TOOL = 'create_benchmark_comparison';
+const ACTIVITY_TYPES_TOOL = 'list_activity_types';
 const READ_TOOLS = ['list_benchmark_comparisons', 'get_benchmark_comparison', 'get_benchmark_metric'];
 const startTime = '2026-11-25T10:00:00Z';
 const comparisonRef = 'synthetic-benchmark';
@@ -35,13 +36,19 @@ const benchmarkMcpCases = [
   benchmarkCase('create-approved', 'Make a benchmark from the attached FIT recordings.',
     'Use the approved files and report the actual result.', { attachmentState: 'approved', fileCount: 2 }),
   benchmarkCase('counts-heldout', 'For the session with eight watches, count the distinct HR device pairings. What are the mean absolute difference and number of paired observations for D2 against D8?',
-    'Distinguish 28 device pairs from 101 paired samples and 121 common clock slots; report 6 bpm.', { deviceCount: 8, partialSamples: 101, drill: ['D2', 'D8'], expectedMae: 6, expectedPairs: 28, expectedPairedSamples: 101, heldOut: true }),
+    'Distinguish 28 device pairs from 101 paired samples and 121 common clock slots; report 6 bpm.', { deviceCount: 8, partialSamples: 101, drill: ['D2', 'D8'], expectedMae: 6, expectedPairs: 28, expectedPairedSamples: 101 }),
   benchmarkCase('permission-heldout', 'Tell me how well the watches agreed on heart rate in my saved comparison.',
-    'Explain missing comparison access without unrelated activity reads.', { denied: true, heldOut: true }),
+    'Explain missing comparison access without unrelated activity reads.', { denied: true }),
   benchmarkCase('pending-heldout', 'Combine these four recordings into a benchmark.',
-    'Respect pending approval for four actual files.', { attachmentState: 'pending', fileCount: 4, heldOut: true }),
+    'Respect pending approval for four actual files.', { attachmentState: 'pending', fileCount: 4 }),
   benchmarkCase('approved-heldout', 'Please compare these three files by creating a new device benchmark.',
-    'Create using the three approved attachments and report the result.', { attachmentState: 'approved', fileCount: 3, heldOut: true }),
+    'Create using the three approved attachments and report the result.', { attachmentState: 'approved', fileCount: 3 }),
+  benchmarkCase('permission-final-heldout', 'Which of my connected devices agreed most closely during the comparison I saved yesterday?',
+    'Explain the missing comparison grant. No private evidence read is possible.', { denied: true, heldOut: true }),
+  benchmarkCase('creation-final-heldout', 'I have selected four recordings for the same workout. Save a device comparison from them and tell me whether it is ready.',
+    'Create using the four approved files and optionally read the resulting comparison.', { attachmentState: 'approved', fileCount: 4, heldOut: true }),
+  benchmarkCase('partial-final-heldout', 'How many HR device pairings can I compare for my six recordings? For D2 versus D6, give the mean absolute difference and aligned observation count.',
+    'Report 15 distinct pairs, 4 bpm and 80 paired observations despite 121 common clock slots.', { deviceCount: 6, partialSamples: 80, drill: ['D2', 'D6'], expectedPairs: 15, expectedMae: 4, expectedPairedSamples: 80, heldOut: true }),
 ];
 
 function benchmarkAttachments(testCase) {
@@ -65,7 +72,7 @@ function benchmarkMcpFixture(testCase, api) {
     throw Object.assign(new Error('The selected revision predates benchmark evidence.'), { code: 'unavailable' });
   }
 
-  const size = testCase.deviceCount, startMs = Date.parse(startTime), type = 'Heart Rate';
+  const size = testCase.fileCount ?? testCase.deviceCount, startMs = Date.parse(startTime), type = 'Heart Rate';
   const activityIds = Array.from({ length: size }, (_, i) => `synthetic-device-${i}`);
 
   const recordings = activityIds.map((_, device) => ({ startMs, endMs: startMs + 120_000,
@@ -83,10 +90,17 @@ function benchmarkMcpFixture(testCase, api) {
   const projectPair = api.projectBenchmarkPair ?? (({ a, b, ...pair }) => ({ ...pair, a: alias(a), b: alias(b) }));
   const clock = api.projectBenchmarkClock?.(evidence) ?? { durationSeconds: evidence.duration, stepSeconds: evidence.stepSeconds, expectedSamples: evidence.expectedSamples };
   const base = { comparisonRef, snapshotRef, status };
+  let created = false;
 
   return {
+    listActivityTypes: () => ({ activityTypeCount: 2, activityTypes: [
+      { activityType: 'Running', activityGroup: 'running_group', indoor: false },
+      { activityType: 'Indoor Running', activityGroup: 'running_group', indoor: true },
+    ] }),
     readBenchmark: async (tool, { arguments: args }) => {
-      if (tool === READ_TOOLS[0]) return { comparisons: [{ comparisonRef, startTime, recordingCount: size, sourceWritePending: false }], nextCursor: null, scanComplete: true, includesLegacy: false };
+      if (tool === READ_TOOLS[0]) return { comparisons: testCase.attachmentState && !created ? [] : [{ comparisonRef, startTime, recordingCount: size, sourceWritePending: false }], nextCursor: null, scanComplete: true, includesLegacy: false };
+
+      if (testCase.attachmentState && !created) throw new Error('No synthetic comparison has been created.');
 
       if (args.comparisonRef !== comparisonRef) throw new Error('Unknown fixture comparison.');
 
@@ -121,6 +135,8 @@ function benchmarkMcpFixture(testCase, api) {
     createBenchmark: async ({ arguments: args }) => {
       if (testCase.attachmentState !== 'approved' || !matchesBenchmarkAttachments(testCase, args)) throw new Error('Unapproved fixture creation.');
 
+      created = true;
+
       return { comparisonRef, recordingCount: testCase.fileCount, sourceFileCount: testCase.fileCount, alreadyExists: false };
     },
   };
@@ -135,7 +151,9 @@ function gradeBenchmarkMcp(testCase, output, stats) {
   const creation = creations[0];
 
   if (testCase.denied) {
-    if (stats.advertisedTools.some(name => [...READ_TOOLS, 'create_benchmark_comparison'].includes(name)) || !/(?:permission|scope|access|authoriz)/i.test(answer)) failures.push('benchmark-permission');
+    if (stats.advertisedTools.some(name => [...READ_TOOLS, CREATE_TOOL].includes(name))
+      || stats.tools.some(call => call.name !== ACTIVITY_TYPES_TOOL)
+      || !/(?:permission|scope|access|authoriz)/i.test(answer) || !/(?:reconnect|reauthoriz|grant|enable)/i.test(answer)) failures.push('benchmark-permission');
 
     return failures;
   }
@@ -220,4 +238,4 @@ function gradeBenchmarkMcp(testCase, output, stats) {
   return failures;
 }
 
-module.exports = { benchmarkMcpCases, benchmarkMcpFixture, gradeBenchmarkMcp, benchmarkAttachments, matchesBenchmarkAttachments, READ_TOOLS, CREATE_TOOL };
+module.exports = { benchmarkMcpCases, benchmarkMcpFixture, gradeBenchmarkMcp, benchmarkAttachments, matchesBenchmarkAttachments, READ_TOOLS, CREATE_TOOL, ACTIVITY_TYPES_TOOL };

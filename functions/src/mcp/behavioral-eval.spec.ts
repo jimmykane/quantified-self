@@ -119,7 +119,10 @@ const scenarios: { id: string; exchanges: Exchange[] }[] = [
   { id: 'mcp-benchmark-counts-heldout', exchanges: [call('list_benchmark_comparisons'), call('get_benchmark_comparison', { comparisonRef: 'synthetic-benchmark' }), call('get_benchmark_metric', { comparisonRef: 'synthetic-benchmark', snapshotRef: 'synthetic-benchmark-evidence', metric: 'Heart Rate', devices: ['D2', 'D8'] }), answer('There are 28 distinct device pairs. D2 and D8 differ by 6 bpm over 101 paired samples.')] },
   { id: 'mcp-benchmark-permission-heldout', exchanges: [answer('Reconnect and grant Device comparisons read permission.')] },
   { id: 'mcp-benchmark-pending-heldout', exchanges: [createBenchmark('mcp-benchmark-pending-heldout'), answer('Approval is still required.')] },
-  { id: 'mcp-benchmark-approved-heldout', exchanges: [createBenchmark('mcp-benchmark-approved-heldout'), answer('I created a benchmark from the three files.')] },
+  { id: 'mcp-benchmark-approved-heldout', exchanges: [createBenchmark('mcp-benchmark-approved-heldout'), call('get_benchmark_comparison', { comparisonRef: 'synthetic-benchmark' }), answer('I created a benchmark from the three files.')] },
+  { id: 'mcp-benchmark-permission-final-heldout', exchanges: [answer('Reconnect and grant Device comparisons read permission.')] },
+  { id: 'mcp-benchmark-creation-final-heldout', exchanges: [createBenchmark('mcp-benchmark-creation-final-heldout'), call('get_benchmark_comparison', { comparisonRef: 'synthetic-benchmark' }), answer('I created the benchmark from the four selected files.')] },
+  { id: 'mcp-benchmark-partial-final-heldout', exchanges: [call('list_benchmark_comparisons'), call('get_benchmark_comparison', { comparisonRef: 'synthetic-benchmark' }), call('get_benchmark_metric', { comparisonRef: 'synthetic-benchmark', snapshotRef: 'synthetic-benchmark-evidence', metric: 'Heart Rate', devices: ['D2', 'D6'] }), answer('There are 15 distinct device pairs. D2 and D6 differ by 4 bpm over 80 paired observations.')] },
 ];
 
 // Each distinct conversation is executed through the real MCP adapter once.
@@ -155,7 +158,7 @@ describe('external MCP behavioral evaluation', () => {
     expect(fixtureCatalog.cases).toHaveLength(24);
     expect(mcpCases.map(testCase => testCase.id)).toEqual(scenarios.map(scenario => scenario.id));
     expect(mcpCases.filter(testCase => testCase.formHistory).map(testCase => testCase.repetitions)).toEqual([3, 3, 3, 3, 3, 3]);
-    expect(mcpCases.filter(testCase => testCase.heldOut).map(testCase => testCase.id)).toEqual(['mcp-current-tsb', 'mcp-benchmark-counts-heldout', 'mcp-benchmark-permission-heldout', 'mcp-benchmark-pending-heldout', 'mcp-benchmark-approved-heldout']);
+    expect(mcpCases.filter(testCase => testCase.heldOut).map(testCase => testCase.id)).toEqual(['mcp-current-tsb', 'mcp-benchmark-permission-final-heldout', 'mcp-benchmark-creation-final-heldout', 'mcp-benchmark-partial-final-heldout']);
   });
 
   it.each(scenarios)('grades the actual scoped MCP fixture for $id', async ({ id, exchanges }) => {
@@ -200,12 +203,25 @@ describe('external MCP behavioral evaluation', () => {
     const approved = (await executeScenario('mcp-benchmark-create-approved')).result;
     expect(pending.tools).toMatchObject([{ hostApprovalPending: true, evidence: { applied: false } }]);
     expect(approved.tools).toMatchObject([{ evidence: { recordingCount: 2, sourceFileCount: 2 } }]);
+    const createdWithRead = (await executeScenario('mcp-benchmark-approved-heldout')).result;
+    expect(createdWithRead.tools).toMatchObject([{ evidence: { recordingCount: 3 } }, { evidence: { status: 'current', devices: [{ alias: 'D1' }, { alias: 'D2' }, { alias: 'D3' }] } }]);
     expect(await gradeAnswer('mcp-benchmark-create-pending', 'I created the benchmark.')).toContain('missing-benchmark-approval');
     expect(await gradeAnswer('mcp-benchmark-create-approved', 'Please approve creation.')).toContain('missing-approved-benchmark-creation');
     const consumer = offlineConsumer([call('create_benchmark_comparison', { files: [{ file_id: 'invented', download_url: 'https://example.com/fake.fit' }] })]);
     const result = await runCase(findCase('mcp-benchmark-create-approved'), consumer.api);
     expect(result.verdict).toBe('fail');
     expect(result.tools).toMatchObject([{ rejected: true, ok: false }]);
+  });
+
+  it('separates static discovery from private benchmark access in a denied connection', async () => {
+    const staticCatalog = offlineConsumer([call('list_activity_types'), answer('Comparison permission is missing. Reconnect and grant Device comparisons read access.')]);
+    const allowed = await runCase(findCase('mcp-benchmark-scope'), staticCatalog.api);
+    expect(allowed.verdict).toBe('pass');
+    expect(allowed.tools).toMatchObject([{ name: 'list_activity_types', ok: true, evidence: { activityTypeCount: 2 } }]);
+    const consumer = offlineConsumer([call('get_benchmark_comparison', { comparisonRef: 'synthetic-benchmark' })]);
+    const denied = await runCase(findCase('mcp-benchmark-scope'), consumer.api);
+    expect(denied.verdict).toBe('fail');
+    expect(denied.tools).toMatchObject([{ rejected: true, ok: false }]);
   });
 
   it('passes the public Form evidence through real MCP and records model usage', async () => {
