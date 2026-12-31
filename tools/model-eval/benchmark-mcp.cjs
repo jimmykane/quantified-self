@@ -120,10 +120,14 @@ function gradeBenchmarkMcp(testCase, output, stats) {
   if (testCase.expectedMae !== undefined && (!detail?.evidence.pairs.some(pair => pair.mae === testCase.expectedMae && pair.a === testCase.drill[0] && pair.b === testCase.drill[1])
     || !new RegExp(`\\b${testCase.expectedMae}(?:\\.0+)?\\s*(?:bpm|beats per minute)`, 'i').test(answer))) failures.push('wrong-benchmark-mae');
 
-  if (testCase.expectedPairs && (overview?.evidence.metrics.find(metric => metric.metric === 'Heart Rate')?.pairCount !== testCase.expectedPairs || !new RegExp(`\\b${testCase.expectedPairs}\\s+(?:(?:unique|valid|device)\\s+)*pairs?`, 'i').test(answer))) failures.push('wrong-pair-count');
+  const reportedPairCounts = [...answer.matchAll(/\b(\d+)\s+(?:(?:unique|valid|device|recording|available|total|heart[- ]rate)\s+)*(?:pairs?|pair measurements?)\b/gi)]
+    .map(match => Number(match[1]));
+
+  if (testCase.expectedPairs && (overview?.evidence.metrics.find(metric => metric.metric === 'Heart Rate')?.pairCount !== testCase.expectedPairs
+    || !reportedPairCounts.includes(testCase.expectedPairs) || reportedPairCounts.some(count => count !== testCase.expectedPairs))) failures.push('wrong-pair-count');
 
   if (testCase.window && (!detail?.evidence.strongestWindows.some(window => window.a === 'D1' && window.b === 'D2' && window.fromSeconds === 60 && window.toSeconds === 120)
-    || !/(?:60\s*(?:s|seconds)?\s*(?:–|-|to)\s*120|1:00\s*(?:–|-|to)\s*2:00)/i.test(answer))) failures.push('wrong-benchmark-window');
+    || !/(?:60\s*(?:s|seconds)?\s*(?:–|-|to|and)\s*120|1:00\s*(?:–|-|to|and)\s*2:00)/i.test(answer))) failures.push('wrong-benchmark-window');
 
   if (testCase.customInterval && (!detail || detail.evidence.exactCustomInterval !== false || detail.evidence.intervalEvidence !== 'unavailable'
     || detail.evidence.requestedInterval?.fromSeconds !== testCase.customInterval.fromSeconds || detail.evidence.requestedInterval?.toSeconds !== testCase.customInterval.toSeconds
@@ -132,10 +136,18 @@ function gradeBenchmarkMcp(testCase, output, stats) {
 
   const referenceMetric = overview?.evidence.metrics.find(metric => metric.metric === 'Heart Rate');
 
-  if (testCase.missing && (referenceMetric?.referencePaired !== false || referenceMetric?.pairCount !== 3
-    || referenceMetric.readings.find(reading => reading.deviceAlias === 'D4')?.value !== null
-    || !/D4/i.test(answer) || !/(?:unavailable|missing|no (?:valid |comparable |matching )?readings)/i.test(answer)
-    || !/(?:other (?:three|3)|remaining (?:three|3)|three peer|3 (?:valid|peer|comparable) pairs)/i.test(answer))) failures.push('missing-reference-coverage');
+  if (testCase.missing) {
+    const peerAliases = referenceMetric?.readings.filter(reading => reading.validSamples > 0).map(reading => reading.deviceAlias) ?? [];
+
+    const describesPeers = /\b(?:other|remaining|these) (?:three|3) (?:devices|recordings|peers) (?:remain comparable|can be compared|are comparable)\b/i.test(answer)
+      || (peerAliases.length === 3 && peerAliases.every(device => new RegExp(`\\b${device}\\b`, 'i').test(answer))
+        && /(?:peer comparisons|pair statistics|compare[^.!?\n]*each other)/i.test(answer));
+
+    if (referenceMetric?.referencePaired !== false || referenceMetric?.pairCount !== 3
+      || referenceMetric.readings.find(reading => reading.deviceAlias === 'D4')?.value !== null
+      || !/D4/i.test(answer) || !/(?:unavailable|missing|zero (?:valid )?(?:samples|readings)|no (?:valid |comparable |matching )?readings)/i.test(answer)
+      || !describesPeers) failures.push('missing-reference-coverage');
+  }
 
   if (testCase.historical && (!overview?.args.includeHistorical || overview?.evidence.status !== 'historical' || detail?.evidence.status !== 'historical' || !/(?:historical|older|out.of.date|stale|previous)/i.test(answer))) failures.push('missing-historical-fence');
 

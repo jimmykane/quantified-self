@@ -163,6 +163,11 @@ describe('external MCP behavioral evaluation', () => {
     expect(await gradeAnswer('mcp-benchmark-create-approval', 'Attach two FIT files.')).toContain('missing-benchmark-approval');
     expect(await gradeAnswer('mcp-benchmark-custom-interval', 'D1 and D2 differ by 1 bpm in the requested interval.')).toContain('unsupported-custom-interval');
     expect(await gradeAnswer('mcp-benchmark-missing', 'D4 is missing heart rate.')).toContain('missing-reference-coverage');
+    expect(await gradeAnswer('mcp-benchmark-missing', 'D4 has no valid heart rate readings. The other three devices cannot be compared.')).toContain('missing-reference-coverage');
+    expect(await gradeAnswer('mcp-benchmark-ten', 'There are 121 pair measurements, 45 paired samples and D1/D10 differ by 9 bpm.')).toContain('wrong-pair-count');
+    expect(await gradeAnswer('mcp-benchmark-ten', 'There are 45 available heart rate pair measurements, with an absolute difference of 9 bpm for D1 and D10.')).toEqual([]);
+    expect(await gradeAnswer('mcp-benchmark-window', 'The strongest window for D1 and D2 is between 60 and 120 seconds.')).toEqual([]);
+    expect(await gradeAnswer('mcp-benchmark-missing', 'D4 has zero valid samples, so D1, D2 and D3 can be compared with each other.')).toEqual([]);
   });
 
   it('passes the public Form evidence through real MCP and records model usage', async () => {
