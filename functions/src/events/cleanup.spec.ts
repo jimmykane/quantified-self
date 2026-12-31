@@ -59,7 +59,7 @@ const {
         doc: docMock,
         recursiveDelete: recursiveDeleteMock,
         runTransaction: runTransactionMock,
-         
+
     };
 
     const deleteFilesMock = vi.fn().mockResolvedValue(undefined);

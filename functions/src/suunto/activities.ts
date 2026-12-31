@@ -1200,11 +1200,21 @@ function decodeSuuntoActivityUpload(value: unknown): Buffer {
   return fileBuffer;
 }
 
-function getSuuntoActivityCallableResumeState(data: unknown): SuuntoActivityUploadResumeIdentifiers | null {
-  const requestData = data as {
-    resumeUploadId?: unknown;
-    resumeProviderUserId?: unknown;
-  } | null;
+interface SuuntoActivityCallableData {
+  file?: unknown;
+  resumeUploadId?: unknown;
+  resumeProviderUserId?: unknown;
+  supportsPendingStatus?: unknown;
+}
+
+interface SuuntoActivityCallableRequest {
+  auth?: { uid: string } | null;
+  app?: { appId: string } | null;
+  data?: SuuntoActivityCallableData | null;
+}
+
+function getSuuntoActivityCallableResumeState(data: SuuntoActivityCallableData | null | undefined): SuuntoActivityUploadResumeIdentifiers | null {
+  const requestData = data;
 
   const rawUploadId = requestData?.resumeUploadId;
   const rawProviderUserId = requestData?.resumeProviderUserId;
@@ -1264,15 +1274,7 @@ function toSuuntoActivityCallableResult(
 /**
  * Uploads an activity to Suunto app
  */
-export const importActivityToSuuntoApp = onCall({
-  region: FUNCTIONS_MANIFEST.importActivityToSuuntoApp.region,
-  secrets: FUNCTION_SECRET_BINDINGS.importActivityToSuuntoApp,
-  cors: ALLOWED_CORS_ORIGINS,
-  memory: '512MiB',
-  timeoutSeconds: 300,
-  concurrency: 1,
-  maxInstances: 1,
-}, async (request) => {
+export async function handleImportActivityToSuuntoApp(request: SuuntoActivityCallableRequest): Promise<Omit<SuuntoActivityUploadResult, 'providerStatus'>> {
   logger.info('START importActivityToSuuntoApp v_POLLING_FIX_1765906212');
 
   if (!request.auth) {
@@ -1359,4 +1361,14 @@ export const importActivityToSuuntoApp = onCall({
 
     throw error;
   }
-});
+}
+
+export const importActivityToSuuntoApp = onCall({
+  region: FUNCTIONS_MANIFEST.importActivityToSuuntoApp.region,
+  secrets: FUNCTION_SECRET_BINDINGS.importActivityToSuuntoApp,
+  cors: ALLOWED_CORS_ORIGINS,
+  memory: '512MiB',
+  timeoutSeconds: 300,
+  concurrency: 1,
+  maxInstances: 1,
+}, handleImportActivityToSuuntoApp);

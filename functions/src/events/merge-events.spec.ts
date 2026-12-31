@@ -306,7 +306,7 @@ vi.mock('../reparse/sports-lib-reparse.service', () => ({
 }));
 
 
-import { mergeEvents } from './merge-events';
+import { handleMergeEvents as mergeEvents } from './merge-events';
 import { EventWriter } from '../shared/event-writer';
 import { HttpsError } from 'firebase-functions/v2/https';
 
@@ -475,7 +475,7 @@ describe('mergeEvents', () => {
       auth: null,
       app: { appId: 'app-id' },
       data: { eventIds: ['e1', 'e2'], mergeType: 'benchmark' },
-    } as any)).rejects.toMatchObject({ code: 'unauthenticated' });
+    })).rejects.toMatchObject({ code: 'unauthenticated' });
   });
 
   it('should reject requests without app check', async () => {
@@ -483,7 +483,7 @@ describe('mergeEvents', () => {
       auth: { uid: 'u1' },
       app: undefined,
       data: { eventIds: ['e1', 'e2'], mergeType: 'benchmark' },
-    } as any)).rejects.toThrow('App Check verification failed.');
+    })).rejects.toThrow('App Check verification failed.');
   });
 
   it('should validate payload', async () => {
@@ -491,55 +491,55 @@ describe('mergeEvents', () => {
       auth: { uid: 'u1' },
       app: { appId: 'app-id' },
       data: { eventIds: ['e1'], mergeType: 'benchmark' },
-    } as any)).rejects.toMatchObject({ code: 'invalid-argument' });
+    })).rejects.toMatchObject({ code: 'invalid-argument' });
 
     await expect(mergeEvents({
       auth: { uid: 'u1' },
       app: { appId: 'app-id' },
       data: { eventIds: ['e1', 'e1'], mergeType: 'benchmark' },
-    } as any)).rejects.toMatchObject({ code: 'invalid-argument' });
+    })).rejects.toMatchObject({ code: 'invalid-argument' });
 
     await expect(mergeEvents({
       auth: { uid: 'u1' },
       app: { appId: 'app-id' },
       data: { eventIds: Array.from({ length: 11 }).map((_, index) => `e${index}`), mergeType: 'benchmark' },
-    } as any)).rejects.toMatchObject({ code: 'invalid-argument' });
+    })).rejects.toMatchObject({ code: 'invalid-argument' });
 
     await expect(mergeEvents({
       auth: { uid: 'u1' },
       app: { appId: 'app-id' },
       data: { eventIds: ['e1', 'e2'], mergeType: 'invalid' },
-    } as any)).rejects.toMatchObject({ code: 'invalid-argument' });
+    })).rejects.toMatchObject({ code: 'invalid-argument' });
 
     await expect(mergeEvents({
       auth: { uid: 'u1' },
       app: { appId: 'app-id' },
       data: { eventIds: 'e1,e2', mergeType: 'benchmark' },
-    } as any)).rejects.toMatchObject({ code: 'invalid-argument' });
+    })).rejects.toMatchObject({ code: 'invalid-argument' });
 
     await expect(mergeEvents({
       auth: { uid: 'u1' },
       app: { appId: 'app-id' },
       data: { eventIds: ['e1/activities/a1', 'e2'], mergeType: 'benchmark' },
-    } as any)).rejects.toMatchObject({ code: 'invalid-argument' });
+    })).rejects.toMatchObject({ code: 'invalid-argument' });
 
     await expect(mergeEvents({
       auth: { uid: 'u1' },
       app: { appId: 'app-id' },
       data: { eventIds: ['e1', 'x'.repeat(129)], mergeType: 'benchmark' },
-    } as any)).rejects.toMatchObject({ code: 'invalid-argument' });
+    })).rejects.toMatchObject({ code: 'invalid-argument' });
 
     await expect(mergeEvents({
       auth: { uid: 'u1' },
       app: { appId: 'app-id' },
       data: { eventIds: ['e1', 'e2\nforged'], mergeType: 'benchmark' },
-    } as any)).rejects.toMatchObject({ code: 'invalid-argument' });
+    })).rejects.toMatchObject({ code: 'invalid-argument' });
 
     await expect(mergeEvents({
       auth: { uid: 'u1' },
       app: { appId: 'app-id' },
       data: { eventIds: ['e1', 2], mergeType: 'benchmark' },
-    } as any)).rejects.toMatchObject({ code: 'invalid-argument' });
+    })).rejects.toMatchObject({ code: 'invalid-argument' });
   });
 
   it('should enforce ownership by user-scoped event paths', async () => {
@@ -549,7 +549,7 @@ describe('mergeEvents', () => {
       auth: { uid: 'u1' },
       app: { appId: 'app-id' },
       data: { eventIds: ['e1', 'e2'], mergeType: 'benchmark' },
-    } as any)).rejects.toMatchObject({ code: 'not-found' });
+    })).rejects.toMatchObject({ code: 'not-found' });
 
     expect(hoisted.mockWriteAllEventData).not.toHaveBeenCalled();
     expect(hoisted.mockSetEventDocumentIfUserActive).not.toHaveBeenCalled();
@@ -565,7 +565,7 @@ describe('mergeEvents', () => {
       auth: { uid: 'u1' },
       app: { appId: 'app-id' },
       data: { eventIds: ['e1', 'e2'], mergeType: 'benchmark' },
-    } as any)).rejects.toMatchObject({ code: 'resource-exhausted' });
+    })).rejects.toMatchObject({ code: 'resource-exhausted' });
 
     hoisted.mockHasBasicAccess.mockResolvedValue(true);
     hoisted.state.eventCount = USAGE_LIMITS.free;
@@ -573,14 +573,14 @@ describe('mergeEvents', () => {
       auth: { uid: 'u1' },
       app: { appId: 'app-id' },
       data: { eventIds: ['e1', 'e2'], mergeType: 'benchmark' },
-    } as any)).rejects.toMatchObject({ code: 'resource-exhausted' });
+    })).rejects.toMatchObject({ code: 'resource-exhausted' });
 
     hoisted.mockHasProAccess.mockResolvedValue(true);
     await expect(mergeEvents({
       auth: { uid: 'u1' },
       app: { appId: 'app-id' },
       data: { eventIds: ['e1', 'e2'], mergeType: 'benchmark' },
-    } as any)).resolves.toMatchObject({ eventId: 'merged-event-id' });
+    })).resolves.toMatchObject({ eventId: 'merged-event-id' });
   });
 
   it('should fail whole merge when a source file is missing', async () => {
@@ -590,7 +590,7 @@ describe('mergeEvents', () => {
       auth: { uid: 'u1' },
       app: { appId: 'app-id' },
       data: { eventIds: ['e1', 'e2'], mergeType: 'benchmark' },
-    } as any)).rejects.toMatchObject({ code: 'failed-precondition' });
+    })).rejects.toMatchObject({ code: 'failed-precondition' });
 
     expect(hoisted.mockWriteAllEventData).not.toHaveBeenCalled();
   });
@@ -612,7 +612,7 @@ describe('mergeEvents', () => {
       auth: { uid: 'u1' },
       app: { appId: 'app-id' },
       data: { eventIds: ['e1', 'e2'], mergeType: 'benchmark' },
-    } as any)).rejects.toMatchObject({ code: 'already-exists' });
+    })).rejects.toMatchObject({ code: 'already-exists' });
 
     expect(hoisted.mockWriteAllEventData).not.toHaveBeenCalled();
   });
@@ -624,7 +624,7 @@ describe('mergeEvents', () => {
       auth: { uid: 'u1' },
       app: { appId: 'app-id' },
       data: { eventIds: ['e1', 'e2'], mergeType: 'benchmark' },
-    } as any)).rejects.toMatchObject({ code: 'already-exists' });
+    })).rejects.toMatchObject({ code: 'already-exists' });
 
     expect(hoisted.mockWriteAllEventData).not.toHaveBeenCalled();
   });
@@ -649,7 +649,7 @@ describe('mergeEvents', () => {
       auth: { uid: 'u1' },
       app: { appId: 'app-id' },
       data: { eventIds: ['e1', 'e2'], mergeType: 'benchmark' },
-    } as any)).rejects.toMatchObject({ code: 'already-exists' });
+    })).rejects.toMatchObject({ code: 'already-exists' });
 
     expect(hoisted.mockWriteAllEventData).not.toHaveBeenCalled();
   });
@@ -659,7 +659,7 @@ describe('mergeEvents', () => {
       auth: { uid: 'u1' },
       app: { appId: 'app-id' },
       data: { eventIds: ['e1', 'e2'], mergeType: 'benchmark' },
-    } as any);
+    });
 
     expect(hoisted.mockMergeEvents).toHaveBeenCalledTimes(1);
     expect(hoisted.mockWriteAllEventData).toHaveBeenCalledTimes(1);
@@ -683,7 +683,7 @@ describe('mergeEvents', () => {
 
   it('prepares and finalizes Training load through EventWriter with source activity identities', async () => {
     await mergeEvents({ auth: { uid: 'u1' }, app: { appId: 'app-id' },
-      data: { eventIds: ['e1', 'e2'], mergeType: 'multi' } } as any);
+      data: { eventIds: ['e1', 'e2'], mergeType: 'multi' } });
     expect(hoisted.mockPrepareTrainingLoad).toHaveBeenCalledWith('u1', expect.anything(), [
       expect.objectContaining({ eventId: 'e1', activities: [expect.objectContaining({ id: 'a1' })] }),
       expect.objectContaining({ eventId: 'e2', activities: [expect.objectContaining({ id: 'a2' })] }),
@@ -698,19 +698,19 @@ describe('mergeEvents', () => {
     const message = 'A selected workout changed or its Training load needs review. Refresh or reparse it before merging.';
     hoisted.mockPrepareTrainingLoad.mockRejectedValueOnce(new HttpsError('failed-precondition', message));
     const request = { auth: { uid: 'u1' }, app: { appId: 'app-id' }, data: { eventIds: ['e1', 'e2'], mergeType: 'multi' } };
-    await expect(mergeEvents(request as any)).rejects.toMatchObject({ code: 'failed-precondition', message });
+    await expect(mergeEvents(request)).rejects.toMatchObject({ code: 'failed-precondition', message });
     expect(hoisted.mockWriteAllEventData).not.toHaveBeenCalled();
     expect(hoisted.mockFinishTrainingLoad).not.toHaveBeenCalled();
     expect([...hoisted.state.eventDocs].find(([path]) => path.includes('/eventMergeOperations/'))?.[1])
       .toMatchObject({ status: 'retryable', resultEventId: 'merged-event-id' });
-    await expect(mergeEvents(request as any)).resolves.toMatchObject({ eventId: 'merged-event-id' });
+    await expect(mergeEvents(request)).resolves.toMatchObject({ eventId: 'merged-event-id' });
   });
 
   it('preserves a completion precondition through wrapping and keeps the same retryable result', async () => {
     const message = 'Account deletion blocks merging.';
     hoisted.mockFinishTrainingLoad.mockRejectedValueOnce(new HttpsError('failed-precondition', message));
     const request = { auth: { uid: 'u1' }, app: { appId: 'app-id' }, data: { eventIds: ['e1', 'e2'], mergeType: 'multi' } };
-    await expect(mergeEvents(request as any)).rejects.toMatchObject({ code: 'failed-precondition', message });
+    await expect(mergeEvents(request)).rejects.toMatchObject({ code: 'failed-precondition', message });
     expect([...hoisted.state.eventDocs].find(([path]) => path.includes('/eventMergeOperations/'))?.[1])
       .toMatchObject({ status: 'retryable', resultEventId: 'merged-event-id' });
   });
@@ -718,11 +718,11 @@ describe('mergeEvents', () => {
   it('retries preparation and finalization failures on the same claimed result', async () => {
     const request = { auth: { uid: 'u1' }, app: { appId: 'app-id' }, data: { eventIds: ['e1', 'e2'], mergeType: 'multi' } };
     hoisted.mockPrepareTrainingLoad.mockRejectedValueOnce(new Error('prepare failed'));
-    await expect(mergeEvents(request as any)).rejects.toMatchObject({ code: 'internal' });
+    await expect(mergeEvents(request)).rejects.toMatchObject({ code: 'internal' });
     expect(hoisted.mockWriteAllEventData).not.toHaveBeenCalled();
     hoisted.mockFinishTrainingLoad.mockRejectedValueOnce(new Error('finish failed'));
-    await expect(mergeEvents(request as any)).rejects.toMatchObject({ code: 'internal' });
-    await expect(mergeEvents(request as any)).resolves.toMatchObject({ eventId: 'merged-event-id' });
+    await expect(mergeEvents(request)).rejects.toMatchObject({ code: 'internal' });
+    await expect(mergeEvents(request)).resolves.toMatchObject({ eventId: 'merged-event-id' });
     expect(hoisted.mockWriteAllEventData.mock.calls.map(call => (call[1] as any).getID())).toEqual(['merged-event-id', 'merged-event-id']);
   });
 
@@ -733,8 +733,8 @@ describe('mergeEvents', () => {
       data: { eventIds: ['e1', 'e2'], mergeType: 'benchmark' },
     };
 
-    const firstResult = await mergeEvents(request as any);
-    const replayedResult = await mergeEvents(request as any);
+    const firstResult = await mergeEvents(request);
+    const replayedResult = await mergeEvents(request);
 
     expect(replayedResult).toEqual(firstResult);
     expect(hoisted.mockWriteAllEventData).toHaveBeenCalledTimes(1);
@@ -765,7 +765,7 @@ describe('mergeEvents', () => {
     };
 
     try {
-      await mergeEvents(request as any);
+      await mergeEvents(request);
 
       const operationEntry = [...hoisted.state.eventDocs.entries()]
         .find(([path]) => path.includes('/eventMergeOperations/'));
@@ -782,7 +782,7 @@ describe('mergeEvents', () => {
       );
 
       vi.setSystemTime(nowMs + (24 * 60 * 60 * 1000));
-      await mergeEvents(request as any);
+      await mergeEvents(request);
 
       const replayedOperation = hoisted.state.eventDocs.get(operationEntry![0]);
       expect((replayedOperation?.expireAt as { toMillis: () => number }).toMillis())
@@ -803,7 +803,7 @@ describe('mergeEvents', () => {
         auth: { uid: 'u1' },
         app: { appId: 'app-id' },
         data: { eventIds: ['e1', 'e2'], mergeType: 'benchmark' },
-      } as any)).rejects.toMatchObject({ code: 'internal' });
+      })).rejects.toMatchObject({ code: 'internal' });
 
       const operationEntry = [...hoisted.state.eventDocs.entries()]
         .find(([path]) => path.includes('/eventMergeOperations/'));
@@ -851,7 +851,7 @@ describe('mergeEvents', () => {
       auth: { uid: 'u1' },
       app: { appId: 'app-id' },
       data: { eventIds: ['e1', 'e2'], mergeType: 'benchmark' },
-    } as any)).resolves.toMatchObject({
+    })).resolves.toMatchObject({
       eventId: 'merged-event-id',
       sourceFilesCount: 7,
       activitiesCount: 8,
@@ -869,7 +869,7 @@ describe('mergeEvents', () => {
       auth: { uid: 'u1' },
       app: { appId: 'app-id' },
       data: { eventIds: ['e1', 'e2'], mergeType: 'benchmark' },
-    } as any)).rejects.toMatchObject({ code: 'internal' });
+    })).rejects.toMatchObject({ code: 'internal' });
 
     expect(hoisted.mockOperationSet).toHaveBeenCalledTimes(3);
   });
@@ -881,10 +881,10 @@ describe('mergeEvents', () => {
       data: { eventIds: ['e1', 'e2'], mergeType: 'benchmark' },
     };
 
-    const firstResult = await mergeEvents(request as any);
+    const firstResult = await mergeEvents(request);
     hoisted.state.eventDocs.delete('users/u1/events/e2');
 
-    await expect(mergeEvents(request as any)).resolves.toEqual(firstResult);
+    await expect(mergeEvents(request)).resolves.toEqual(firstResult);
     expect(hoisted.mockWriteAllEventData).toHaveBeenCalledTimes(1);
   });
 
@@ -895,7 +895,7 @@ describe('mergeEvents', () => {
       data: { eventIds: ['e1', 'e2'], mergeType: 'benchmark' },
     };
 
-    await mergeEvents(request as any);
+    await mergeEvents(request);
 
     const operationEntry = [...hoisted.state.eventDocs.entries()]
       .find(([path]) => path.includes('/eventMergeOperations/'));
@@ -906,7 +906,7 @@ describe('mergeEvents', () => {
       mergeType: 'multi',
     });
 
-    await expect(mergeEvents(request as any)).rejects.toMatchObject({ code: 'internal' });
+    await expect(mergeEvents(request)).rejects.toMatchObject({ code: 'internal' });
     expect(hoisted.mockWriteAllEventData).toHaveBeenCalledTimes(1);
   });
 
@@ -917,7 +917,7 @@ describe('mergeEvents', () => {
       data: { eventIds: ['e1', 'e2'], mergeType: 'benchmark' },
     };
 
-    await mergeEvents(request as any);
+    await mergeEvents(request);
 
     const operationEntry = [...hoisted.state.eventDocs.entries()]
       .find(([path]) => path.includes('/eventMergeOperations/'));
@@ -928,7 +928,7 @@ describe('mergeEvents', () => {
       leaseExpiresAtMs: Number.POSITIVE_INFINITY,
     });
 
-    await expect(mergeEvents(request as any)).rejects.toMatchObject({ code: 'internal' });
+    await expect(mergeEvents(request)).rejects.toMatchObject({ code: 'internal' });
     expect(hoisted.mockWriteAllEventData).toHaveBeenCalledTimes(1);
   });
 
@@ -939,7 +939,7 @@ describe('mergeEvents', () => {
       data: { eventIds: ['e1', 'e2'], mergeType: 'benchmark' },
     };
 
-    await mergeEvents(request as any);
+    await mergeEvents(request);
 
     const operationEntry = [...hoisted.state.eventDocs.entries()]
       .find(([path]) => path.includes('/eventMergeOperations/'));
@@ -950,7 +950,7 @@ describe('mergeEvents', () => {
       expireAt: 'never',
     });
 
-    await expect(mergeEvents(request as any)).rejects.toMatchObject({ code: 'internal' });
+    await expect(mergeEvents(request)).rejects.toMatchObject({ code: 'internal' });
     expect(hoisted.mockWriteAllEventData).toHaveBeenCalledTimes(1);
   });
 
@@ -959,13 +959,13 @@ describe('mergeEvents', () => {
       auth: { uid: 'u1' },
       app: { appId: 'app-id' },
       data: { eventIds: ['e1', 'e2'], mergeType: 'benchmark' },
-    } as any);
+    });
 
     const replayedResult = await mergeEvents({
       auth: { uid: 'u1' },
       app: { appId: 'app-id' },
       data: { eventIds: ['e2', 'e1'], mergeType: 'benchmark' },
-    } as any);
+    });
 
     expect(replayedResult).toEqual(firstResult);
     expect(hoisted.mockWriteAllEventData).toHaveBeenCalledTimes(1);
@@ -986,7 +986,7 @@ describe('mergeEvents', () => {
       data: { eventIds: ['e1', 'e2'], mergeType: 'benchmark' },
     };
 
-    const firstMerge = mergeEvents(request as any);
+    const firstMerge = mergeEvents(request);
     await vi.waitFor(() => {
       expect(hoisted.mockWriteAllEventData).toHaveBeenCalledTimes(1);
     });
@@ -999,7 +999,7 @@ describe('mergeEvents', () => {
     expect((processingOperation?.expireAt as { toMillis: () => number }).toMillis())
       .toBeGreaterThan(Date.now() + retentionMs - 1000);
 
-    await expect(mergeEvents(request as any)).rejects.toMatchObject({ code: 'aborted' });
+    await expect(mergeEvents(request)).rejects.toMatchObject({ code: 'aborted' });
 
     releaseWrite?.();
     await expect(firstMerge).resolves.toMatchObject({ eventId: 'merged-event-id' });
@@ -1022,7 +1022,7 @@ describe('mergeEvents', () => {
     };
 
     const mergeStartedAtMs = Date.now();
-    const firstMerge = mergeEvents(request as any);
+    const firstMerge = mergeEvents(request);
     let nowSpy: ReturnType<typeof vi.spyOn> | undefined;
 
     try {
@@ -1033,7 +1033,7 @@ describe('mergeEvents', () => {
       nowSpy = vi.spyOn(Date, 'now').mockReturnValue(
         mergeStartedAtMs + (3600 * 1000),
       );
-      await expect(mergeEvents(request as any)).rejects.toMatchObject({ code: 'aborted' });
+      await expect(mergeEvents(request)).rejects.toMatchObject({ code: 'aborted' });
       expect(hoisted.mockWriteAllEventData).toHaveBeenCalledTimes(1);
     } finally {
       nowSpy?.mockRestore();
@@ -1056,8 +1056,8 @@ describe('mergeEvents', () => {
       data: { eventIds: ['e1', 'e2'], mergeType: 'benchmark' },
     };
 
-    await expect(mergeEvents(request as any)).rejects.toMatchObject({ code: 'internal' });
-    await expect(mergeEvents(request as any)).resolves.toMatchObject({ eventId: 'merge-result-1' });
+    await expect(mergeEvents(request)).rejects.toMatchObject({ code: 'internal' });
+    await expect(mergeEvents(request)).resolves.toMatchObject({ eventId: 'merge-result-1' });
 
     expect(hoisted.mockGenerateMergeEventID).toHaveBeenCalledTimes(2);
     expect(hoisted.mockWriteAllEventData).toHaveBeenCalledTimes(2);
@@ -1072,10 +1072,10 @@ describe('mergeEvents', () => {
       data: { eventIds: ['e1', 'e2'], mergeType: 'benchmark' },
     };
 
-    await mergeEvents(request as any);
+    await mergeEvents(request);
     hoisted.state.eventDocs.delete('users/u1/events/merged-event-id');
 
-    await expect(mergeEvents(request as any)).resolves.toMatchObject({ eventId: 'merged-event-id' });
+    await expect(mergeEvents(request)).resolves.toMatchObject({ eventId: 'merged-event-id' });
 
     expect(hoisted.mockWriteAllEventData).toHaveBeenCalledTimes(2);
     expect(hoisted.mockGenerateMergeEventID).toHaveBeenCalledTimes(2);
@@ -1103,7 +1103,7 @@ describe('mergeEvents', () => {
       auth: { uid: 'u1' },
       app: { appId: 'app-id' },
       data: { eventIds: ['e1', 'e2'], mergeType: 'benchmark' },
-    } as any);
+    });
 
     expect(hoisted.mockEventImporterJSON.getActivityFromJSON).toHaveBeenCalledTimes(2);
     const firstCallPayload = hoisted.mockEventImporterJSON.getActivityFromJSON.mock.calls[0][0];
@@ -1133,7 +1133,7 @@ describe('mergeEvents', () => {
       auth: { uid: 'u1' },
       app: { appId: 'app-id' },
       data: { eventIds: ['e1', 'e2'], mergeType: 'benchmark' },
-    } as any);
+    });
 
     const writeArgs = hoisted.mockWriteAllEventData.mock.calls[0];
     expect(writeArgs[2]).toHaveLength(2);
@@ -1150,7 +1150,7 @@ describe('mergeEvents', () => {
       auth: { uid: 'u1' },
       app: { appId: 'app-id' },
       data: { eventIds: ['e1', 'e2'], mergeType: 'benchmark' },
-    } as any)).rejects.toMatchObject({ code: 'failed-precondition' });
+    })).rejects.toMatchObject({ code: 'failed-precondition' });
   });
 
   it('should parse and persist multi merges with isMerge=false', async () => {
@@ -1158,7 +1158,7 @@ describe('mergeEvents', () => {
       auth: { uid: 'u1' },
       app: { appId: 'app-id' },
       data: { eventIds: ['e1', 'e2'], mergeType: 'multi' },
-    } as any);
+    });
 
     const writeArgs = hoisted.mockWriteAllEventData.mock.calls[0];
     const mergedEvent = writeArgs[1] as { isMerge?: boolean; mergeType?: string; description?: string };
@@ -1196,7 +1196,7 @@ describe('mergeEvents', () => {
       auth: { uid: 'u1' },
       app: { appId: 'app-id' },
       data: { eventIds: ['e1', 'e2'], mergeType: 'benchmark' },
-    } as any)).rejects.toMatchObject({ code: 'internal' });
+    })).rejects.toMatchObject({ code: 'internal' });
 
     expect(hoisted.mockWriteAllEventData).toHaveBeenCalledTimes(1);
     expect(hoisted.mockDocSet).toHaveBeenCalledWith({
@@ -1220,7 +1220,7 @@ describe('mergeEvents', () => {
       auth: { uid: 'u1' },
       app: { appId: 'app-id' },
       data: { eventIds: ['e1', 'e2'], mergeType: 'benchmark' },
-    } as any)).rejects.toMatchObject({ code: 'internal' });
+    })).rejects.toMatchObject({ code: 'internal' });
 
     expect(hoisted.mockWriteAllEventData).toHaveBeenCalledTimes(1);
     expect(hoisted.mockDocSet).toHaveBeenCalledWith({
@@ -1244,7 +1244,7 @@ describe('mergeEvents', () => {
       auth: { uid: 'u1' },
       app: { appId: 'app-id' },
       data: { eventIds: ['e1', 'e2'], mergeType: 'benchmark' },
-    } as any)).rejects.toMatchObject({ code: 'internal' });
+    })).rejects.toMatchObject({ code: 'internal' });
   });
 
   it('should map unexpected merge failures to internal HttpsError', async () => {
@@ -1256,7 +1256,7 @@ describe('mergeEvents', () => {
       auth: { uid: 'u1' },
       app: { appId: 'app-id' },
       data: { eventIds: ['e1', 'e2'], mergeType: 'benchmark' },
-    } as any)).rejects.toMatchObject({ code: 'internal' });
+    })).rejects.toMatchObject({ code: 'internal' });
   });
 
   it('should trim event IDs and parse timestamp-like source dates', async () => {
@@ -1294,7 +1294,7 @@ describe('mergeEvents', () => {
       auth: { uid: 'u1' },
       app: { appId: 'app-id' },
       data: { eventIds: [' e1 ', ' e2 '], mergeType: 'benchmark' },
-    } as any);
+    });
 
     const writeArgs = hoisted.mockWriteAllEventData.mock.calls[0];
     expect(writeArgs[2][0].startDate).toBeInstanceOf(Date);
@@ -1321,7 +1321,7 @@ describe('mergeEvents', () => {
       auth: { uid: 'u1' },
       app: { appId: 'app-id' },
       data: { eventIds: ['e1', 'e2'], mergeType: 'benchmark' },
-    } as any);
+    });
 
     expect(hoisted.state.downloadAttempts).toContain('custom-bucket:users/u1/events/e1/original.fit');
     expect(hoisted.state.downloadAttempts).toContain('quantified-self-io:users/u1/events/e1/original.fit');
@@ -1336,7 +1336,7 @@ describe('mergeEvents', () => {
       auth: { uid: 'u1' },
       app: { appId: 'app-id' },
       data: { eventIds: ['e1', 'e2'], mergeType: 'benchmark' },
-    } as any)).rejects.toMatchObject({ code: 'failed-precondition' });
+    })).rejects.toMatchObject({ code: 'failed-precondition' });
   });
 
   it('should clear generated merge description even without setDescription helper', async () => {
@@ -1353,7 +1353,7 @@ describe('mergeEvents', () => {
       auth: { uid: 'u1' },
       app: { appId: 'app-id' },
       data: { eventIds: ['e1', 'e2'], mergeType: 'benchmark' },
-    } as any);
+    });
 
     const mergedEvent = hoisted.mockWriteAllEventData.mock.calls[0][1] as { description?: string };
     expect(mergedEvent.description).toBe('');
@@ -1369,7 +1369,7 @@ describe('mergeEvents', () => {
       auth: { uid: 'u1' },
       app: { appId: 'app-id' },
       data: { eventIds: ['e1', 'e2'], mergeType: 'benchmark' },
-    } as any);
+    });
 
     expect(Array.isArray((sourceEvent as any).activities)).toBe(true);
     expect((sourceEvent as any).activities.length).toBeGreaterThan(0);
@@ -1382,7 +1382,7 @@ describe('mergeEvents', () => {
       auth: { uid: 'u1' },
       app: { appId: 'app-id' },
       data: { eventIds: ['e1', 'e2'], mergeType: 'benchmark' },
-    } as any);
+    });
 
     expect(hoisted.mockSetEventDocumentIfUserActive).toHaveBeenCalledWith(
       'u1',
