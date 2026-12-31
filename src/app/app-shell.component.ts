@@ -50,6 +50,7 @@ import {
   isAuthSensitivePublicStartupDocument,
   isAuthSensitivePublicStartupPath,
   isPublicStartupDocument,
+  isReturningCompareStartupDocument,
 } from './shared/public-startup-route';
 
 export const APP_SHELL_HEADER_HEIGHT_PX = 64;
@@ -858,6 +859,9 @@ export class AppShellComponent implements OnInit, OnDestroy {
   }
 
   private shouldUsePublicStartupState(): boolean {
+    // The guest DOM is rebuilt on this route. Keep the shell loader and recovery until it has a destination.
+    if (isReturningCompareStartupDocument(this.documentRef)) return false;
+
     return hasAngularServerContext(this.documentRef) || isPublicStartupDocument(this.documentRef);
   }
 

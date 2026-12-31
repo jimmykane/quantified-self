@@ -304,6 +304,34 @@ async function checkCorosSleepSwitch({ db, uid, send, evaluate, url, awaitUi, vi
   await send('Emulation.setTimezoneOverride', { timezoneId: '' });
 }
 
+export async function checkSlowCompareStartup({ send, evaluate, url, awaitUi }) {
+  // Hold Firebase's session lookup while Angular and the rest of the page load at normal speed.
+  await send('Network.enable');
+  await send('Network.emulateNetworkConditionsByRule', {
+    offline: false,
+    matchedNetworkConditions: [{
+      urlPattern: demoUrl('auth', '/identitytoolkit.googleapis.com/v1/accounts:lookup*'),
+      latency: 6000, downloadThroughput: -1, uploadThroughput: -1,
+    }],
+  });
+
+  try {
+    await send('Page.navigate', { url: new URL('tools/compare', url).href });
+    await awaitUi(`location.pathname === '/tools/compare' && document.body?.classList.contains('app-hydrated')
+      && performance.now() > 3200 && !document.getElementById('qs-home-startup')`, 'mounted Compare after the startup deadline');
+    assert.ok(await evaluate(`(() => {
+      const status = document.querySelector('app-shell [role="status"].qs-loader-overlay');
+      return status?.checkVisibility({ visibilityProperty: true }) && status.innerText.includes('Loading Quantified Self')
+        && !document.querySelector('.guest-sign-in-panel, .signed-in-workspace');
+    })()`), 'Angular must keep an accessible loading screen while the first auth result is pending');
+    await awaitUi(`document.querySelector('.signed-in-workspace')?.checkVisibility({ visibilityProperty: true })
+      && !document.querySelector('.qs-loader-overlay, .guest-sign-in-panel')`, 'Compare after the delayed session restores');
+  } finally {
+    await send('Network.emulateNetworkConditionsByRule', { offline: false, matchedNetworkConditions: [] });
+    await send('Network.disable');
+  }
+}
+
 async function runBrowser(directory, account, fixture, signal, onboarding, starterDb) {
   const origins = services.map(service => demoUrl(service, ''));
   origins.push('http://localhost:' + demoConfig.emulators.functions.port);
@@ -383,6 +411,7 @@ async function runBrowser(directory, account, fixture, signal, onboarding, start
       const historyStability = '30-day stability 10,0% · 14 of 30 nights';
       await awaitUi(visibleText('.dashboard-readiness-hrv', recentStability), 'Today HRV stability before today’s sleep sync');
       await awaitUi(visibleText('app-dashboard-health-chart', recentStability), 'the dashboard HRV tile with computed stability');
+      await checkSlowCompareStartup({ send, evaluate, url, awaitUi });
       await send('Page.navigate', { url: new URL('health?metric=heart_rate_variability', url).href });
       await awaitUi(visibleText('app-health-metric-chart', historyStability), 'the desktop HRV history summary');
 

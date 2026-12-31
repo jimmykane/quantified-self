@@ -22,7 +22,9 @@ if (location.origin === 'https://localhost' && /Android/i.test(navigator.userAge
   window.qsBootMark = new Image();
   window.qsBootMark.src = 'assets/logos/app/logo-mark.png';
 } else if ((isPlainHome || isPrerenderedCompare) && readStartupPreference('qsReturningUser') === '1') {
-  // Cover the public page until the home redirect or Compare resolver finishes.
+  // Angular can start after this temporary screen disappears. Keep its rendering decision stable.
+  if (isPrerenderedCompare) document.body.dataset.qsCompareStartup = 'returning';
+
   const screen = document.createElement('div');
   screen.id = 'qs-home-startup';
   screen.className = 'qs-app-boot-screen qs-app-boot-screen--pending';

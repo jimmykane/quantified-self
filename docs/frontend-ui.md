@@ -1636,10 +1636,15 @@ On the web, the shell stores `qsReturningUser=1` in local storage after a confir
 only when Firebase Auth confirms sign-out. A profile or claims read failure reveals the page and preserves
 the hint for the next visit. This flag controls presentation only. Before first paint, `theme-init.js` can cover
 the prerendered Angular root with the branded screen on `/` without a query or fragment and on `/tools/compare`
-including links with a query or fragment. The screen stays through the homepage redirect or until Compare
-finishes navigation. Under this screen Angular renders Compare afresh so the prerendered Login button cannot
-remain alongside Dashboard. The route resolver still checks Firebase. A missing profile, startup error or
-independent three-second timeout reveals the page. A late successful profile still redirects normally on home.
+including links with a query or fragment. The temporary screen expires after three seconds so the public
+page is available if Angular never starts. A late successful profile still redirects normally on home.
+
+On a returning Compare visit, Angular renders the page afresh so the prerendered Login button cannot remain
+alongside Dashboard. The startup script marks the document so Angular can make this choice even after the
+temporary screen expires. The shell keeps its accessible loading screen until the account check and initial
+navigation finish. The route resolver still checks Firebase. If startup stalls for 15 seconds, the shell
+offers **Try again** and can still recover when the session resolves.
+
 First visits and browsers without the flag see the public page immediately. When the browser denies access
 to local storage, the app uses in-memory storage for that page and follows the system theme until a user
 preference is available. Startup must also tolerate a storage object that rejects individual reads or writes.

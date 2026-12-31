@@ -77,6 +77,7 @@ describe('returning visits before Angular starts', () => {
     expect(screen?.isConnected).toBe(true);
     vi.advanceTimersByTime(1);
     expect(screen?.isConnected).toBe(false);
+    expect(page.body.dataset.qsCompareStartup).toBe(path === '/' ? undefined : 'returning');
   });
 
   it.each(['/help', '/dashboard', '/?source=link', '/#home-plans', '/tools', '/tools/compare/saved', '/share/comparison/user/id'])('leaves %s alone', path => {
@@ -87,11 +88,14 @@ describe('returning visits before Angular starts', () => {
     const page = start(path, 'Android');
     expect(page.body.classList.contains('qs-android-app')).toBe(true);
     expect(page.getElementById('qs-home-startup')).toBeNull();
+    expect(page.body.dataset.qsCompareStartup).toBeUndefined();
   });
 
   it.each(['/', '/tools/compare'])('shows %s immediately without a valid hint or access to storage', path => {
     localStorage.clear();
-    expect(start(path).getElementById('qs-home-startup')).toBeNull();
+    const guest = start(path);
+    expect(guest.getElementById('qs-home-startup')).toBeNull();
+    expect(guest.body.dataset.qsCompareStartup).toBeUndefined();
     localStorage.setItem('qsReturningUser', 'invalid');
     expect(start(path).getElementById('qs-home-startup')).toBeNull();
     vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => { throw new Error('Blocked'); });

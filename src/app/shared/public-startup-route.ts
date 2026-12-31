@@ -69,6 +69,10 @@ export function hasAngularServerContext(documentRef: Document | null | undefined
   return !!documentRef?.querySelector('app-root[ng-server-context]');
 }
 
+export function isReturningCompareStartupDocument(documentRef: Document | null | undefined): boolean {
+  return documentRef?.body?.dataset.qsCompareStartup === 'returning' && documentRoutePath(documentRef) === '/tools/compare';
+}
+
 /**
  * Google Translate serves pages through `*.translate.goog` and may rewrite text
  * nodes before Angular boots. Hydration requires the client DOM to match the
@@ -84,7 +88,7 @@ export function shouldProvideClientHydrationForRuntime(
 
   // Hydrating the guest header can leave its Login button beside Dashboard until Angular stabilizes.
   // Rebuild Compare behind the returning visitor's startup screen while the resolver checks the session.
-  return !(isAuthSensitivePublicStartupDocument(documentRef) && documentRef.getElementById('qs-home-startup'));
+  return !isReturningCompareStartupDocument(documentRef);
 }
 
 export function documentRoutePath(documentRef: Document | null | undefined): string {

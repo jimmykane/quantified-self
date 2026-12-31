@@ -161,6 +161,7 @@ describe('AppShellComponent', () => {
         vi.unstubAllGlobals();
         localStorage.removeItem('qsReturningUser');
         document.getElementById('qs-home-startup')?.remove();
+        delete document.body.dataset.qsCompareStartup;
     });
 
     beforeEach(async () => {
@@ -565,6 +566,34 @@ describe('AppShellComponent', () => {
         mockRouter.events.next(new NavigationEnd(2, '/dashboard', '/dashboard'));
         expect(screen.isConnected).toBe(false);
         expect(mockRouter.navigate).not.toHaveBeenCalled();
+    });
+
+    it('keeps returning Compare accessible through delayed auth, recovery and late navigation', async () => {
+        vi.useFakeTimers();
+        const path = '/tools/compare?from=test';
+        window.history.replaceState(null, '', path);
+        document.body.dataset.qsCompareStartup = 'returning';
+        mockRouter.lastSuccessfulNavigation = null;
+        const { users, screen } = startReturningVisit();
+
+        try {
+            await vi.advanceTimersByTimeAsync(3000);
+            screen.remove();
+            fixture.detectChanges();
+            expect(fixture.nativeElement.querySelector('.qs-loader-overlay[role=status]')?.textContent).toContain('Loading Quantified Self');
+            await vi.advanceTimersByTimeAsync(12000);
+            fixture.detectChanges();
+            expect(fixture.nativeElement.querySelector('[role=alert] button')?.textContent).toContain('Try again');
+            users.next({ uid: 'synthetic' });
+            expect(component.startupStalled()).toBe(true);
+            mockRouter.url = path;
+            mockRouter.events.next(new NavigationEnd(1, path, path));
+            fixture.detectChanges();
+            expect(component.showInitialLoader).toBe(false);
+            expect(component.startupStalled()).toBe(false);
+            expect(fixture.nativeElement.querySelector('router-outlet')).not.toBeNull();
+            expect(mockHapticsService.selection).not.toHaveBeenCalled();
+        } finally { fixture.destroy(); vi.useRealTimers(); }
     });
 
     it('sets only a visual hint after a confirmed user and removes it on sign-out', () => {

@@ -88,24 +88,22 @@ describe('public-startup-route', () => {
     expect(shouldProvideClientHydrationForRuntime(testDocument, true)).toBe(true);
   });
 
-  it('rebuilds the guest DOM only for a covered Compare visit', () => {
+  it('rebuilds the guest DOM for a returning Compare visit even after the temporary screen expires', () => {
     const previousUrl = location.href;
     const root = document.createElement('app-root');
     root.setAttribute('ng-server-context', 'ssg');
-    const screen = document.createElement('div');
-    screen.id = 'qs-home-startup';
     document.body.append(root);
 
     try {
       history.replaceState(null, '', '/tools/compare/?source=link#compare');
       expect(shouldProvideClientHydrationForRuntime(document, true)).toBe(true);
-      root.before(screen);
+      document.body.dataset.qsCompareStartup = 'returning';
       expect(shouldProvideClientHydrationForRuntime(document, true)).toBe(false);
       expect(shouldProvideClientHydrationForRuntime(document, false)).toBe(true);
       history.replaceState(null, '', '/');
       expect(shouldProvideClientHydrationForRuntime(document, true)).toBe(true);
     } finally {
-      screen.remove();
+      delete document.body.dataset.qsCompareStartup;
       root.remove();
       history.replaceState(null, '', previousUrl);
     }
