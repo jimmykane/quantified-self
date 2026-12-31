@@ -49,7 +49,7 @@ function cleanRevision(checkout) {
   return git(checkout, ['rev-parse', 'HEAD']);
 }
 
-function loadApi(checkout, suite, selected) {
+function loadApi(checkout, suite, selected, mcpModel) {
   const compiled = join(checkout, 'functions', 'lib');
   const assistant = name => require(join(compiled, 'functions', 'src', 'assistant', `${name}.js`));
   const mcp = name => require(join(compiled, 'functions', 'src', 'mcp', `${name}.js`));
@@ -79,6 +79,11 @@ function loadApi(checkout, suite, selected) {
     const requireFromFunctions = createRequire(join(checkout, 'functions', 'package.json'));
     const { Client } = requireFromFunctions('@modelcontextprotocol/client');
     const { InMemoryTransport } = requireFromFunctions('@modelcontextprotocol/server');
+
+    if (mcpModel) {
+      api.mcpModel = requireFromFunctions('@genkit-ai/google-genai').googleAI.model(mcpModel);
+      api.model = mcpModel;
+    }
 
     api.mcpZod = requireFromFunctions('zod').z;
     api.getMcpTrainingMetricDescriptors = mcp('training-metric-catalog').getMcpTrainingMetricDescriptors;
@@ -141,7 +146,7 @@ async function run(args) {
     live: { type: 'boolean' }, all: { type: 'boolean' }, case: { type: 'string', multiple: true },
     suite: { type: 'string' },
     checkout: { type: 'string' }, out: { type: 'string' }, 'repeat-high-risk': { type: 'boolean' },
-    'github-actions': { type: 'boolean' },
+    'github-actions': { type: 'boolean' }, 'mcp-model': { type: 'string' },
   } });
 
   if (!values.live || !values.out || Boolean(values.all) === Boolean(values.case?.length)) {
@@ -155,6 +160,10 @@ async function run(args) {
   if (!values.all && selected.length !== ids.size) throw new Error('Unknown evaluation case. Use list with the selected suite to find case IDs.');
 
   validateRunEnvironment(values['github-actions']);
+
+  if (values['mcp-model'] && (values.suite !== 'mcp' || values['github-actions'] || !['gemini-3.1-flash-lite', 'gemini-3.8-flash'].includes(values['mcp-model']))) {
+    throw new Error('Choose a supported local MCP evaluation model.');
+  }
 
   const developmentKey = process.env.QS_EVAL_GEMINI_API_KEY;
 
@@ -177,7 +186,7 @@ async function run(args) {
 
   for (const key of geminiKeyVariables) process.env[key] = developmentKey;
 
-  const api = loadApi(checkout, values.suite, selected);
+  const api = loadApi(checkout, values.suite, selected, values['mcp-model']);
   const startedAt = new Date().toISOString();
   const rows = [];
 

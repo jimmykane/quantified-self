@@ -6,7 +6,7 @@ const maxRounds = 6;
 const maxCalls = 8;
 
 function scopesFor(testCase) {
-  if (testCase.benchmark) return testCase.denied ? [] : ['benchmarks:read', ...(testCase.attachmentState ? ['benchmarks:write'] : [])];
+  if (testCase.benchmark) return testCase.denied ? [] : ['benchmarks:read', ...(testCase.attachmentState && !testCase.writeDenied ? ['benchmarks:write'] : [])];
 
   if (testCase.metric) return ['metrics:read'];
 
@@ -118,11 +118,12 @@ async function evaluateMcp(testCase, api, stats, fixture) {
       abortSignal.throwIfAborted();
       stats.modelRounds++;
 
-      const response = await api.assistantGenkit.generate({
-        system, messages, returnToolRequests: true, toolChoice: 'auto', abortSignal,
-        tools,
-        config: { maxOutputTokens: 4096 },
-      });
+      const generationOptions = { system, messages, returnToolRequests: true, toolChoice: 'auto', abortSignal,
+        tools, config: { maxOutputTokens: 4096 } };
+
+      if (api.mcpModel) generationOptions.model = api.mcpModel;
+
+      const response = await api.assistantGenkit.generate(generationOptions);
 
       fixture.recordUsage(stats, response.usage);
 

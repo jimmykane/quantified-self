@@ -238,6 +238,8 @@ function permittedTools(testCase) {
   if (testCase.benchmark) {
     if (testCase.denied) return [ACTIVITY_TYPES_TOOL];
 
+    if (testCase.writeDenied) return [ACTIVITY_TYPES_TOOL, ...READ_TOOLS];
+
     if (testCase.attachmentState === 'missing') return [];
 
     if (testCase.attachmentState === 'pending') return [CREATE_TOOL];

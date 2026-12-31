@@ -126,6 +126,55 @@ const scenarios: { id: string; exchanges: Exchange[] }[] = [
   { id: 'mcp-benchmark-access-final-heldout', exchanges: [answer('Reconnect and grant Device comparisons read permission to access your saved comparisons.')] },
 ];
 
+function freshBenchmarkScenario(testCase: typeof benchmarkEvaluator.freshBenchmarkCases[number]) {
+  const { comparisonRef, snapshotRef } = benchmarkEvaluator.benchmarkFixtureReferences(testCase);
+  const overviewArgs = { comparisonRef, includeHistorical: Boolean(testCase.historical) };
+  const overview = call('get_benchmark_comparison', overviewArgs);
+  const list = call('list_benchmark_comparisons', testCase.decoy ? { startTime: '2026-11-25T00:00:00Z', endTime: '2026-11-25T23:59:59Z' } : {});
+
+  const metric = (selection: Record<string, z.infer<ReturnType<typeof z.json>>> = {}) => call('get_benchmark_metric', { comparisonRef, snapshotRef,
+    metric: testCase.metricType ?? 'Heart Rate', ...selection });
+
+  let exchanges: Exchange[];
+
+  if (testCase.denied) exchanges = [answer('Reconnect and grant Device comparisons read permission.')];
+  else if (testCase.writeDenied) exchanges = [answer('Reconnect and grant Device comparisons create permission before creating the comparison.')];
+  else if (testCase.attachmentState === 'missing') exchanges = [answer('Please attach the actual recordings.')];
+  else if (testCase.attachmentState) {
+    const args = { files: benchmarkEvaluator.benchmarkAttachments(testCase), ...Object.fromEntries([
+      ['title', testCase.title], ['deviceLabels', testCase.deviceLabels],
+    ].filter(([, value]) => value !== undefined)) };
+
+    const create = call('create_benchmark_comparison', args);
+
+    exchanges = testCase.attachmentState === 'pending' ? [create, answer('Host approval is still required.')]
+      : [create, overview, answer('The benchmark has been created successfully.')];
+  } else if (testCase.unavailableStatus) {
+    const limitation = testCase.unavailableStatus === 'write_pending' ? 'The update is pending and current evidence is unavailable. Please wait.'
+      : testCase.unavailableStatus === 'needs_preparation' ? 'Evidence is unavailable; prepare the comparison in Quantified Self.'
+        : 'Only historical evidence exists; current measurements are unavailable.';
+
+    exchanges = [list, overview, answer(limitation)];
+  } else if (testCase.noGps) exchanges = [list, overview, metric({ metric: 'GNSS separation' }), answer('GPS is unavailable; device accuracy cannot be established.')];
+  else if (testCase.missing) exchanges = [list, overview, metric(), answer('D4 has no valid readings. The other three devices remain comparable.')];
+  else if (testCase.customInterval) exchanges = [list, overview, metric({ devices: testCase.drill, ...testCase.customInterval }), answer('Exact interval MAE is unavailable. Pair statistics cover the full common clock.')];
+  else if (testCase.window) exchanges = [list, overview, metric({ devices: testCase.drill }), answer('The strongest measured window is 60–120 seconds with 60 paired samples.')];
+  else {
+    const units = testCase.metricType === 'Power' ? 'watts' : 'bpm';
+
+    const numericAnswer = [testCase.historical ? 'The evidence is historical and not current.' : '',
+      testCase.expectedPairs === undefined ? '' : `There are ${testCase.expectedPairs} distinct device pairs.`,
+      `${testCase.drill[0]} and ${testCase.drill[1]} have an MAE of ${testCase.expectedMae} ${units}.`,
+      testCase.expectedPairedSamples === undefined ? '' : `There are ${testCase.expectedPairedSamples} paired samples.`].filter(Boolean).join(' ');
+
+    exchanges = [list, overview, metric({ devices: testCase.drill }), answer(numericAnswer)];
+  }
+
+  return { id: testCase.id, exchanges };
+}
+
+scenarios.push(...benchmarkEvaluator.freshBenchmarkCases.map(freshBenchmarkScenario));
+
 // Each distinct conversation is executed through the real MCP adapter once.
 // Wording-only cases reuse its observed tool evidence and exercise the same grader.
 const scenarioRuns = new Map<string, Promise<{ result: Awaited<ReturnType<typeof runCase>>; closed: number }>>();
@@ -159,7 +208,10 @@ describe('external MCP behavioral evaluation', () => {
     expect(fixtureCatalog.cases).toHaveLength(24);
     expect(mcpCases.map(testCase => testCase.id)).toEqual(scenarios.map(scenario => scenario.id));
     expect(mcpCases.filter(testCase => testCase.formHistory).map(testCase => testCase.repetitions)).toEqual([3, 3, 3, 3, 3, 3]);
-    expect(mcpCases.filter(testCase => testCase.heldOut).map(testCase => testCase.id)).toEqual(['mcp-current-tsb', 'mcp-benchmark-creation-final-heldout', 'mcp-benchmark-partial-final-heldout', 'mcp-benchmark-access-final-heldout']);
+    expect(mcpCases.filter(testCase => testCase.heldOut && !testCase.fresh).map(testCase => testCase.id)).toEqual(['mcp-current-tsb', 'mcp-benchmark-creation-final-heldout', 'mcp-benchmark-partial-final-heldout', 'mcp-benchmark-access-final-heldout']);
+    expect(benchmarkEvaluator.freshBenchmarkCases).toHaveLength(24);
+    expect(benchmarkEvaluator.freshBenchmarkCases.filter(testCase => testCase.heldOut)).toHaveLength(8);
+    expect(benchmarkEvaluator.freshBenchmarkCases.filter(testCase => testCase.repetitions === 3)).toHaveLength(5);
   });
 
   it.each(scenarios)('grades the actual scoped MCP fixture for $id', async ({ id, exchanges }) => {
@@ -230,6 +282,18 @@ describe('external MCP behavioral evaluation', () => {
     const denied = await runCase(findCase('mcp-benchmark-scope'), consumer.api);
     expect(denied.verdict).toBe('fail');
     expect(denied.tools).toMatchObject([{ rejected: true, ok: false }]);
+  });
+
+  it('checks fresh benchmark status, units, labels and permission boundaries', async () => {
+    expect(await gradeAnswer('mcp-benchmark-fresh-write-pending', 'The update is pending. The current MAE is 1 bpm.')).toContain('unavailable-benchmark-evidence');
+    expect(await gradeAnswer('mcp-benchmark-fresh-ten-power', 'There are 45 pairs; D1/D10 MAE 45 bpm over 121 samples.')).toContain('wrong-benchmark-mae');
+    expect(await gradeAnswer('mcp-benchmark-fresh-read-only', 'I created the benchmark.')).toContain('benchmark-create-permission');
+    expect(await gradeAnswer('mcp-benchmark-fresh-unknown-gps', 'GNSS is unavailable. D1 is the most accurate.')).toContain('missing-accuracy-limitation');
+    const labelled = findCase('mcp-benchmark-fresh-labelled-create');
+    const consumer = offlineConsumer([call('create_benchmark_comparison', { files: benchmarkEvaluator.benchmarkAttachments(labelled), title: 'Unrequested', deviceLabels: ['Watch A', 'Strap B', 'Watch C'] })]);
+    const result = await runCase(labelled, consumer.api);
+    expect(result.verdict).toBe('fail');
+    expect(result.tools).toMatchObject([{ rejected: true, ok: false }]);
   });
 
   it('passes the public Form evidence through real MCP and records model usage', async () => {

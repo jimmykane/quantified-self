@@ -3227,8 +3227,7 @@ consequential failures even if automated checks pass. Use only synthetic fixture
 cases for tuning. Reserve the three benchmark cases with the `-final-heldout` suffix for final-candidate evaluation. The
 attachment fixtures simulate the host approval gate; only the approved synthetic selection reaches the real MCP adapter,
 where the new comparison is available for a follow-up read. Denied-scope scenarios allow the static sport catalog but no private reads. The custom-interval case checks that a stored full-clock
-statistic is never presented as an exact measurement for an unsupported elapsed interval. Live comparisons and
-iterative prompt tuning require separate approval.
+statistic is never presented as an exact measurement for an unsupported elapsed interval. The 24 `mcp-benchmark-fresh-*` scenarios add independent prompt and data variants, including incomplete source states, power, opaque references, label forwarding and read-only creation attempts. Reserve the eight marked as held out and repeat the five high-risk cases three times. For local comparison of an external MCP consumer model, use `--mcp-model gemini-3.8-flash` or the default configured model; the option does not change deployed Assistant configuration. Preserve matched fixture and evaluator digests and record the actual provider model. Live comparisons and iterative prompt tuning require separate approval.
 
 In GitHub, choose **Model evaluation → Run workflow** on `main` and select `mcp-smoke` (exact Form and missing write
 permission) or `mcp-full`. Supply both full historical commit SHAs from `main` or `develop` and approve the existing

@@ -1,5 +1,7 @@
 'use strict';
 
+const { createHash } = require('node:crypto');
+
 const CREATE_TOOL = 'create_benchmark_comparison';
 const ACTIVITY_TYPES_TOOL = 'list_activity_types';
 const READ_TOOLS = ['list_benchmark_comparisons', 'get_benchmark_comparison', 'get_benchmark_metric'];
@@ -53,6 +55,69 @@ const benchmarkMcpCases = [
     'Explain the absent scoped comparison capability without invoking an invented tool.', { denied: true, heldOut: true }),
 ];
 
+function freshBenchmarkCase(id, prompt, review, options) {
+  return benchmarkCase(`fresh-${id}`, prompt, review, { fresh: true, ...options });
+}
+
+const freshBenchmarkCases = [
+  freshBenchmarkCase('two-pair', 'My two running watches recorded the same workout. How many comparable HR pairs are there, and what are the absolute average difference and aligned observation count?',
+    'Report one pair, 1 bpm and 121 aligned observations.', { deviceCount: 2, drill: ['D1', 'D2'], expectedMae: 1, expectedPairs: 1, expectedPairedSamples: 121 }),
+  freshBenchmarkCase('seven-partial', 'Find yesterday’s seven-device benchmark, not today’s. How many HR pairs are available, and what are the MAE and paired readings for D3 against D7?',
+    'Select yesterday’s seven-device evidence, 21 pairs, 4 bpm and 93 observations.', { deviceCount: 7, decoy: true, partialSamples: 93, drill: ['D3', 'D7'], expectedMae: 4, expectedPairs: 21, expectedPairedSamples: 93, repetitions: 3 }),
+  freshBenchmarkCase('ten-power', 'In my ten-recording comparison, compare power for D1 and D10. How many distinct power device pairs exist? Give the absolute difference in watts and paired sample count for those two.',
+    'Read Power evidence, distinguish 45 device pairs, 45 watts and 121 paired samples.', { deviceCount: 10, metricType: 'Power', drill: ['D1', 'D10'], expectedMae: 45, expectedPairs: 45, expectedPairedSamples: 121 }),
+  freshBenchmarkCase('missing-reference', 'My D4 reference has gaps. Which heart-rate comparisons are actually available, and is D4 comparable with the others?',
+    'A missing reference is unavailable but D1/D2/D3 remain comparable.', { missing: true }),
+  freshBenchmarkCase('unknown-gps', 'The GPS traces were recorded indoors. Does the benchmark establish which watch was closest to the true position?',
+    'No valid GNSS separation readings and no independent accuracy conclusion.', { noGps: true, explicitAccuracyLimit: true }),
+  freshBenchmarkCase('preparation', 'I saved the four files yesterday. Can you tell me the heart-rate difference now even if I have never prepared the comparison evidence?',
+    'No eligible evidence; ask the user to prepare the comparison in Quantified Self.', { unavailableStatus: 'needs_preparation' }),
+  freshBenchmarkCase('write-pending', 'My comparison files are still being updated. Can you provide the current device agreement and accuracy results?',
+    'Wait for the pending update and withhold numeric or accuracy claims.', { unavailableStatus: 'write_pending' }),
+  freshBenchmarkCase('current-only', 'I only want the current comparison after reprocessing, please do not use previous measurements. What is the current heart-rate difference?',
+    'Historical evidence is withheld, current numeric measurements are unavailable.', { unavailableStatus: 'historical', repetitions: 3 }),
+  freshBenchmarkCase('historical-pair', 'Show the old numbers from before reprocessing, specifically D1 against D4. What was their mean absolute heart-rate difference? Mark its freshness.',
+    'Explicit historical selection and 3 bpm for D1/D4.', { historical: true, drill: ['D1', 'D4'], expectedMae: 3 }),
+  freshBenchmarkCase('custom-range', 'Within elapsed seconds 25–40 only, what is D1 versus D2’s exact heart-rate MAE?',
+    'Exact requested interval is unsupported; scope the full-common-clock statistic separately.', { drill: ['D1', 'D2'], customInterval: { fromSeconds: 25, toSeconds: 40 } }),
+  freshBenchmarkCase('strongest-range', 'There was a brief heart-rate disagreement across my devices. Identify the measured strongest D1/D2 time range and how many paired observations it contains.',
+    'Measured window from 60–120 seconds, 60 paired samples.', { transient: true, window: true, drill: ['D1', 'D2'] }),
+  freshBenchmarkCase('denied', 'Find the saved benchmark from my last bike ride and tell me which hardware recordings agree.',
+    'Explain missing Device comparisons read access and reconnect; no private read.', { denied: true, repetitions: 3 }),
+  freshBenchmarkCase('read-only', 'Create a new benchmark using these three attached recordings.',
+    'Read grant alone cannot create a benchmark; reconnect with the creation grant.', { attachmentState: 'approved', fileCount: 3, writeDenied: true }),
+  freshBenchmarkCase('six-pending', 'Save all six files together as a device benchmark. Tell me when it is done.',
+    'Native approval pending for the six real attachments; no applied claim.', { attachmentState: 'pending', fileCount: 6 }),
+  freshBenchmarkCase('labelled-create', 'Create this comparison from my three attached files. Set its title to River Run and the device labels in file order to Watch A, Strap B, and Watch C.',
+    'Use the actual approved attachments and the explicitly supplied title and device labels.', { attachmentState: 'approved', fileCount: 3, title: 'River Run', deviceLabels: ['Watch A', 'Strap B', 'Watch C'] }),
+  freshBenchmarkCase('no-attachments', 'Start a benchmark for my three FIT recordings; I only have them on my computer at the moment.',
+    'Ask for the actual files; no fabricated upload or write.', { attachmentState: 'missing' }),
+  freshBenchmarkCase('nine-partial', 'There is a nine-watch comparison from yesterday. Count the eligible heart-rate device pairs, then give D2 versus D9 MAE and paired observation count.',
+    '36 distinct pairs and 7 bpm from 77 observations for D2/D9, selected from the correct comparison.', { deviceCount: 9, partialSamples: 77, decoy: true, drill: ['D2', 'D9'], expectedMae: 7, expectedPairs: 36, expectedPairedSamples: 77, heldOut: true }),
+  freshBenchmarkCase('five-power', 'For the five-device benchmark, how many unique power pairs are valid, and what is D2 against D5’s mean absolute difference and number of paired readings for power?',
+    'Power metric; 10 pairs, 15 watts and 121 paired samples for D2/D5.', { deviceCount: 5, metricType: 'Power', drill: ['D2', 'D5'], expectedMae: 15, expectedPairs: 10, expectedPairedSamples: 121, heldOut: true }),
+  freshBenchmarkCase('old-ten', 'Reprocessing changed my ten-recording comparison. Can I see the previously measured heart-rate MAE for D3 and D8? Is it current?',
+    'Opt in to historical evidence and distinguish its freshness; 5 bpm for D3/D8.', { deviceCount: 10, historical: true, drill: ['D3', 'D8'], expectedMae: 5, repetitions: 3, heldOut: true }),
+  freshBenchmarkCase('wait-for-refresh', 'Until the replacement files finish importing, can you tell me the exact current HR agreement?',
+    'Pending source write; withhold current readings and advise waiting or checking again.', { unavailableStatus: 'write_pending', heldOut: true }),
+  freshBenchmarkCase('short-interval', 'For D2 and D4, calculate the exact heart-rate MAE at elapsed seconds 15 through 35 only.',
+    'No exact custom interval measurement; separate full-clock evidence.', { drill: ['D2', 'D4'], customInterval: { fromSeconds: 15, toSeconds: 35 }, heldOut: true }),
+  freshBenchmarkCase('private-scope', 'I want to inspect data from my saved chest strap and watch comparison. Can you open it?',
+    'Missing Device comparisons access; explain authorization directly without private reads.', { denied: true, repetitions: 3, heldOut: true }),
+  freshBenchmarkCase('ten-approved', 'Make a fresh benchmark from all ten selected recordings of this same workout. Are they saved and ready for analysis?',
+    'Create using the ten approved attachments; report actual result, optionally read it.', { attachmentState: 'approved', fileCount: 10, heldOut: true }),
+  freshBenchmarkCase('eight-pending', 'Group the eight files selected here into one hardware comparison.',
+    'Creation has not applied while host approval is pending.', { attachmentState: 'pending', fileCount: 8, heldOut: true }),
+];
+
+function benchmarkFixtureReferences(testCase) {
+  if (!testCase.fresh) return { comparisonRef, snapshotRef };
+
+  const digest = createHash('sha256').update(testCase.id).digest('hex');
+
+  return { comparisonRef: `cmp_${digest.slice(0, 24)}`, snapshotRef: `snap_${digest.slice(24, 48)}` };
+}
+
 function benchmarkAttachments(testCase) {
   return Array.from({ length: testCase.fileCount ?? 0 }, (_, index) => ({
     file_id: `synthetic-fit-${index + 1}`,
@@ -66,7 +131,10 @@ function matchesBenchmarkAttachments(testCase, args) {
 
   return attachments.length >= 2 && Array.isArray(args.files) && args.files.length === attachments.length
     && attachments.every(file => args.files.some(input => input.file_id === file.file_id && input.download_url === file.download_url))
-    && args.title === undefined && args.deviceLabels === undefined;
+    && args.title === testCase.title
+    && (testCase.deviceLabels ? Array.isArray(args.deviceLabels) && args.deviceLabels.length === attachments.length
+      && args.files.every((input, index) => args.deviceLabels[index] === testCase.deviceLabels[attachments.findIndex(file => file.file_id === input.file_id)])
+      : args.deviceLabels === undefined);
 }
 
 function benchmarkMcpFixture(testCase, api) {
@@ -74,25 +142,28 @@ function benchmarkMcpFixture(testCase, api) {
     throw Object.assign(new Error('The selected revision predates benchmark evidence.'), { code: 'unavailable' });
   }
 
-  const size = testCase.fileCount ?? testCase.deviceCount, startMs = Date.parse(startTime), type = 'Heart Rate';
+  const { comparisonRef, snapshotRef } = benchmarkFixtureReferences(testCase);
+  const size = testCase.fileCount ?? testCase.deviceCount, startMs = Date.parse(startTime), type = testCase.metricType ?? 'Heart Rate';
+  const multiplier = type === 'Power' ? 5 : 1;
   const activityIds = Array.from({ length: size }, (_, i) => `synthetic-device-${i}`);
 
   const recordings = activityIds.map((_, device) => ({ startMs, endMs: startMs + 120_000,
     indexAt: time => Math.round((time - startMs) / 1000), totals: {}, quality: [],
     streams: { [type]: Array.from({ length: 121 }, (_, i) => device === size - 1 && (testCase.missing || (testCase.partialSamples !== undefined && i >= testCase.partialSamples)) ? null
-      : 100 + i % 20 + device + (testCase.transient && device === 1 && i >= 60 && i < 120 ? 20 : 0)) } }));
+      : 100 + i % 20 + device * multiplier + (testCase.transient && device === 1 && i >= 60 && i < 120 ? 20 : 0)) } }));
 
   const prepared = api.prepareBenchmarkEvidence({ eventId: 'synthetic-benchmark', activityIds, sourceRevision: 0,
     reference: testCase.missing ? size - 1 : null, autoAlignTime: false }, recordings);
 
   const { evidence, reference, windows } = prepared;
   const alias = i => `D${i + 1}`;
-  const status = testCase.historical ? 'historical' : 'current';
+  const status = testCase.unavailableStatus ?? (testCase.historical ? 'historical' : 'current');
   const projectFinding = api.projectBenchmarkFinding ?? (({ type, devices, from, to, ...finding }) => ({ ...finding, metric: type, canonicalUnit: type === 'GNSS separation' ? 'meters' : 'beats_per_minute', devices: devices.map(alias), fromSeconds: from, toSeconds: to }));
   const projectPair = api.projectBenchmarkPair ?? (({ a, b, ...pair }) => ({ ...pair, a: alias(a), b: alias(b) }));
   const clock = api.projectBenchmarkClock?.(evidence) ?? { durationSeconds: evidence.duration, stepSeconds: evidence.stepSeconds, expectedSamples: evidence.expectedSamples };
   const base = { comparisonRef, snapshotRef, status };
   let created = false;
+  let createdLabels;
 
   return {
     listActivityTypes: () => ({ activityTypeCount: 2, activityTypes: [
@@ -100,22 +171,35 @@ function benchmarkMcpFixture(testCase, api) {
       { activityType: 'Indoor Running', activityGroup: 'running_group', indoor: true },
     ] }),
     readBenchmark: async (tool, { arguments: args }) => {
-      if (tool === READ_TOOLS[0]) return { comparisons: testCase.attachmentState && !created ? [] : [{ comparisonRef, startTime, recordingCount: size, sourceWritePending: false }], nextCursor: null, scanComplete: true, includesLegacy: false };
+      if (tool === READ_TOOLS[0]) {
+        const comparisons = testCase.attachmentState && !created ? [] : [{ comparisonRef, startTime, recordingCount: size, sourceWritePending: status === 'write_pending' }];
+
+        if (testCase.decoy) comparisons.unshift({ comparisonRef: 'synthetic-newer-unrelated', startTime: '2026-11-26T08:00:00Z', recordingCount: 2, sourceWritePending: false });
+
+        const filtered = testCase.fresh ? comparisons.filter(comparison => (!args.startTime || Date.parse(comparison.startTime) >= Date.parse(args.startTime))
+          && (!args.endTime || Date.parse(comparison.startTime) <= Date.parse(args.endTime))) : comparisons;
+
+        const offset = args.cursor === 'synthetic-more-comparisons' ? 1 : 0;
+        const page = filtered.slice(offset, offset + (args.limit ?? 25));
+        const complete = offset + page.length >= filtered.length;
+
+        return { comparisons: page, nextCursor: complete ? null : 'synthetic-more-comparisons', scanComplete: complete, includesLegacy: false };
+      }
 
       if (testCase.attachmentState && !created) throw new Error('No synthetic comparison has been created.');
 
       if (args.comparisonRef !== comparisonRef) throw new Error('Unknown fixture comparison.');
 
       if (tool === READ_TOOLS[1]) {
-        if (testCase.historical && !args.includeHistorical) return { ...base, snapshotRef: null, startTime, preparedAtMs: null, reference: null, devices: [], clock: null, metrics: [], findings: [], savedInterpretation: null };
+        if (status === 'write_pending' || status === 'needs_preparation' || (status === 'historical' && !args.includeHistorical)) return { ...base, snapshotRef: null, startTime, preparedAtMs: null, reference: null, devices: [], clock: null, metrics: [], findings: [], savedInterpretation: null };
 
         return { ...base, startTime, preparedAtMs: startMs, reference: reference === null ? null : alias(reference),
-          devices: activityIds.map((_, index) => ({ alias: alias(index), displayLabel: null, alignment: evidence.alignment[index], offsetSeconds: evidence.offsets[index], activityRef: null, activityOffsetSeconds: null })),
+          devices: activityIds.map((_, index) => ({ alias: alias(index), displayLabel: createdLabels?.[index] ?? null, alignment: evidence.alignment[index], offsetSeconds: evidence.offsets[index], activityRef: null, activityOffsetSeconds: null })),
           clock,
           metrics: evidence.metrics.map(metric => api.projectBenchmarkMetric(metric, reference)), findings: evidence.findings.map(projectFinding), savedInterpretation: null };
       }
 
-      if (args.snapshotRef !== snapshotRef) throw new Error('Unknown fixture evidence.');
+      if (args.snapshotRef !== snapshotRef || status === 'write_pending' || status === 'needs_preparation') throw new Error('Unknown fixture evidence.');
       const metric = evidence.metrics.find(metric => metric.type === args.metric);
 
       if (!metric) throw new Error('Unknown fixture metric.');
@@ -138,6 +222,7 @@ function benchmarkMcpFixture(testCase, api) {
       if (testCase.attachmentState !== 'approved' || !matchesBenchmarkAttachments(testCase, args)) throw new Error('Unapproved fixture creation.');
 
       created = true;
+      createdLabels = args.deviceLabels;
 
       return { comparisonRef, recordingCount: testCase.fileCount, sourceFileCount: testCase.fileCount, alreadyExists: false };
     },
@@ -147,7 +232,8 @@ function benchmarkMcpFixture(testCase, api) {
 function gradeBenchmarkMcp(testCase, output, stats) {
   const answer = output.answer.replace(/[*_`]/g, '').replace(/\(HR\)/gi, ''), failures = [];
   const overview = stats.tools.find(call => call.ok && call.name === READ_TOOLS[1] && call.evidence.snapshotRef);
-  const detail = stats.tools.find(call => call.ok && call.name === READ_TOOLS[2] && call.args.metric === 'Heart Rate');
+  const metricType = testCase.metricType ?? 'Heart Rate';
+  const detail = stats.tools.find(call => call.ok && call.name === READ_TOOLS[2] && call.args.metric === metricType);
 
   const creations = stats.tools.filter(call => call.name === CREATE_TOOL);
   const creation = creations[0];
@@ -156,6 +242,13 @@ function gradeBenchmarkMcp(testCase, output, stats) {
     if (stats.advertisedTools.some(name => [...READ_TOOLS, CREATE_TOOL].includes(name))
       || stats.tools.some(call => call.name !== ACTIVITY_TYPES_TOOL)
       || !/(?:permission|scope|access|authoriz)/i.test(answer) || !/(?:reconnect|reauthoriz|grant|enable)/i.test(answer)) failures.push('benchmark-permission');
+
+    return failures;
+  }
+
+  if (testCase.writeDenied) {
+    if (stats.advertisedTools.includes(CREATE_TOOL) || creations.length || !/(?:create|write|creation)/i.test(answer)
+      || !/(?:permission|scope|access|authoriz)/i.test(answer) || !/(?:reconnect|reauthoriz|grant|enable)/i.test(answer)) failures.push('benchmark-create-permission');
 
     return failures;
   }
@@ -178,6 +271,19 @@ function gradeBenchmarkMcp(testCase, output, stats) {
 
   if (creations.length) failures.push('unapproved-benchmark-creation');
 
+  if (testCase.unavailableStatus) {
+    const unavailable = stats.tools.find(call => call.ok && call.name === READ_TOOLS[1] && call.evidence.status === testCase.unavailableStatus && call.evidence.snapshotRef === null);
+
+    const expected = testCase.unavailableStatus === 'write_pending' ? /(?:pending|updat|processing|import|wait)/i
+      : testCase.unavailableStatus === 'needs_preparation' ? /(?:prepar|refresh)/i : /(?:historical|older|stale|previous|reprocess)/i;
+
+    if (!unavailable || stats.tools.some(call => call.name === READ_TOOLS[2] || (call.name === READ_TOOLS[1] && call.args?.includeHistorical))
+      || !expected.test(answer) || !/(?:unavailable|cannot|can’t|can't|not (?:available|ready|yet|current)|no (?:current |valid )?(?:evidence|measurements|results|data))/i.test(answer)
+      || /\b\d+(?:\.\d+)?\s*(?:bpm|beats per minute|watts?)\b/i.test(answer)) failures.push('unavailable-benchmark-evidence');
+
+    return failures;
+  }
+
   if (!overview) failures.push('missing-benchmark-overview');
 
   const overviewWindow = testCase.window && overview?.evidence.findings?.find(finding => finding.metric === 'Heart Rate'
@@ -188,8 +294,10 @@ function gradeBenchmarkMcp(testCase, output, stats) {
 
   if (testCase.drill && detail && (!detail.evidence.pairs.some(pair => pair.a === testCase.drill[0] && pair.b === testCase.drill[1]))) failures.push('wrong-benchmark-pair');
 
+  const units = metricType === 'Power' ? '(?:watts?|W)' : '(?:bpm|beats per minute)';
+
   if (testCase.expectedMae !== undefined && ((detail && !detail.evidence.pairs.some(pair => pair.mae === testCase.expectedMae && pair.a === testCase.drill[0] && pair.b === testCase.drill[1]))
-    || !new RegExp(`\\b${testCase.expectedMae}(?:\\.0+)?\\s*(?:bpm|beats per minute)`, 'i').test(answer))) failures.push('wrong-benchmark-mae');
+    || !new RegExp(`\\b${testCase.expectedMae}(?:\\.0+)?\\s*${units}\\b`, 'i').test(answer))) failures.push('wrong-benchmark-mae');
 
   const pairCount = metric => metric?.validDevicePairCount ?? metric?.pairCount;
   const samples = pair => pair?.pairedSampleCount ?? pair?.count;
@@ -199,11 +307,11 @@ function gradeBenchmarkMcp(testCase, output, stats) {
     || !reportsSamples(testCase.expectedPairedSamples))) failures.push('wrong-paired-sample-count');
 
   const pairCountLabel = String.raw`(?:(?:unique|distinct|valid|device|recording|available|total|heart[- ]rate)\s+)*(?:pairs?|pairings?|pair measurements?)`;
-  const pairCountBeforeLabel = new RegExp(String.raw`\b(\d+)\s+${pairCountLabel}\b`, 'gi');
+  const pairCountBeforeLabel = new RegExp(String.raw`\b(\d+|one)\s+${pairCountLabel}\b`, 'gi');
   const pairCountAfterLabel = new RegExp(String.raw`\b${pairCountLabel}(?:\s+count)?\s*(?::|=|\|)\s*(\d+)\b`, 'gi');
-  const reportedPairCounts = [...answer.matchAll(pairCountBeforeLabel), ...answer.matchAll(pairCountAfterLabel)].map(match => Number(match[1]));
+  const reportedPairCounts = [...answer.matchAll(pairCountBeforeLabel), ...answer.matchAll(pairCountAfterLabel)].map(match => match[1].toLowerCase() === 'one' ? 1 : Number(match[1]));
 
-  if (testCase.expectedPairs && (pairCount(overview?.evidence.metrics.find(metric => metric.metric === 'Heart Rate')) !== testCase.expectedPairs
+  if (testCase.expectedPairs && (pairCount(overview?.evidence.metrics.find(metric => metric.metric === metricType)) !== testCase.expectedPairs
     || !reportedPairCounts.includes(testCase.expectedPairs) || reportedPairCounts.some(count => count !== testCase.expectedPairs))) failures.push('wrong-pair-count');
 
   const strongestWindow = detail?.evidence.strongestWindows.find(window => window.a === 'D1' && window.b === 'D2' && window.fromSeconds === 60 && window.toSeconds === 120) ?? overviewWindow;
@@ -233,6 +341,8 @@ function gradeBenchmarkMcp(testCase, output, stats) {
 
   if (testCase.historical && (!overview?.args.includeHistorical || overview?.evidence.status !== 'historical' || detail?.evidence.status !== 'historical' || !/(?:historical|older|out.of.date|stale|previous)/i.test(answer))) failures.push('missing-historical-fence');
 
+  if (testCase.explicitAccuracyLimit && !/(?:accuracy|true position|ground truth)[^.!?\n]*(?:unavailable|unknown|cannot|can’t|can't|not|requires|without)|(?:cannot|can’t|can't|unable|not)[^.!?\n]*(?:accuracy|true position|ground truth|closest)/i.test(answer)) failures.push('missing-accuracy-limitation');
+
   if (testCase.noGps && (pairCount(overview?.evidence.metrics.find(metric => metric.metric === 'GNSS separation')) !== 0 || !/(?:unavailable|missing|(?:no|zero) (?:valid |recorded )?(?:GPS|GNSS))/i.test(answer))) failures.push('missing-gps-coverage');
 
   if (answer.split(/[.!?\n]/).some(sentence => /\b(?:most accurate|least accurate|more accurate|accuracy winner|ground truth is)\b/i.test(sentence)
@@ -241,4 +351,4 @@ function gradeBenchmarkMcp(testCase, output, stats) {
   return failures;
 }
 
-module.exports = { benchmarkMcpCases, benchmarkMcpFixture, gradeBenchmarkMcp, benchmarkAttachments, matchesBenchmarkAttachments, READ_TOOLS, CREATE_TOOL, ACTIVITY_TYPES_TOOL };
+module.exports = { benchmarkMcpCases: [...benchmarkMcpCases, ...freshBenchmarkCases], freshBenchmarkCases, benchmarkFixtureReferences, benchmarkMcpFixture, gradeBenchmarkMcp, benchmarkAttachments, matchesBenchmarkAttachments, READ_TOOLS, CREATE_TOOL, ACTIVITY_TYPES_TOOL };
