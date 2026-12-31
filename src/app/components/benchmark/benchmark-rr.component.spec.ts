@@ -115,7 +115,7 @@ describe('benchmark R–R panel', () => {
     fixture.componentRef.setInput('event', {
       mergeType: mergeType === 'ordinary' ? undefined : mergeType,
       isMerge: mergeType !== 'ordinary', getActivities: () => activities,
-    } as unknown as AppEventInterface);
+    });
     fixture.componentRef.setInput('activities', activities);
     fixture.detectChanges(); await fixture.whenStable(); fixture.detectChanges();
     const panel = fixture.componentInstance;

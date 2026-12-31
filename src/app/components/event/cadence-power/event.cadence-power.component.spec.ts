@@ -53,7 +53,7 @@ describe('EventCadencePowerComponent', () => {
     globalThis.requestAnimationFrame = vi.fn((callback: FrameRequestCallback) => {
       callback(0);
       return 1;
-    }) as unknown as typeof requestAnimationFrame;
+    });
 
     class ResizeObserverMock {
       observe = vi.fn();

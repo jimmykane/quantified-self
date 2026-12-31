@@ -74,7 +74,7 @@ describe('TrackMapManager', () => {
       createFlagMarker: vi.fn(() => createMarkerElement()),
       createEndpointDotMarker: vi.fn(() => createMarkerElement()),
       createCursorMarker: vi.fn(() => createMarkerElement()),
-    } as unknown as MarkerFactoryService;
+    };
     manager = new TrackMapManager(markerFactory, {
       log: vi.fn(),
       warn: vi.fn(),

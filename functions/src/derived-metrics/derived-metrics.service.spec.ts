@@ -1733,7 +1733,7 @@ describe('buildTrainingBuildComparisonMetricPayload', () => {
             [],
             {},
             Date.UTC(2026, 5, 30, 12),
-            sleepDocs as unknown as FirebaseFirestore.QueryDocumentSnapshot<FirebaseFirestore.DocumentData>[],
+            sleepDocs,
         );
 
         expect(result.payload.recovery.current).toMatchObject({
@@ -1841,7 +1841,7 @@ describe('buildTrainingBuildComparisonMetricPayload', () => {
             [],
             {},
             Date.UTC(2026, 5, 30, 12),
-            sleepDocs as unknown as FirebaseFirestore.QueryDocumentSnapshot<FirebaseFirestore.DocumentData>[],
+            sleepDocs,
         );
 
         expect(result.payload.recovery.current).toMatchObject({
@@ -4375,7 +4375,7 @@ describe('buildTrainingSummaryMetricPayload', () => {
 
         const result = buildTrainingSummaryMetricPayload(buildTrainingActivitySources([
             createEvent(currentDay, ActivityTypes.Training, 'Suunto'),
-            createEvent(currentDay, 'Chores' as ActivityTypes, 'Garmin'),
+            createEvent(currentDay, 'Chores', 'Garmin'),
             createEvent(currentDay, ActivityTypes.Triathlon, 'Garmin'),
         ]), nowMs);
 

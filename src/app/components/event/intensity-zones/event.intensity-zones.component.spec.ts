@@ -97,7 +97,7 @@ describe('EventIntensityZonesComponent', () => {
 
       return 1;
     });
-    globalThis.requestAnimationFrame = requestAnimationFrameMock as unknown as typeof requestAnimationFrame;
+    globalThis.requestAnimationFrame = requestAnimationFrameMock;
     globalThis.cancelAnimationFrame = vi.fn();
 
     class ResizeObserverMock {

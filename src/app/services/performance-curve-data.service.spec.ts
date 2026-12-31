@@ -517,8 +517,8 @@ describe('PerformanceCurveDataService', () => {
     // 2h20m duration, with frequent gaps (nulls) that reduce sample count.
     for (let second = 0; second < 8400; second += 1) {
       const hasGap = second % 11 === 0 || second % 17 === 0;
-      power.push(hasGap ? null as unknown as number : 240 + (second % 5));
-      hr.push(hasGap ? null as unknown as number : 145 + (second % 3));
+      power.push(hasGap ? null : 240 + (second % 5));
+      hr.push(hasGap ? null : 145 + (second % 3));
     }
 
     const activity = createActivity({

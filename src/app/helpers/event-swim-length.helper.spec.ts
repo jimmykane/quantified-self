@@ -166,7 +166,7 @@ describe('event-swim-length.helper', () => {
     const lap = (active: boolean | undefined) => ({
       startDate: new Date(rawSwimLength.startDate),
       getStat: (type: string) => type === DataActiveLap.type && active !== undefined ? new DataActiveLap(active) : undefined,
-    }) as unknown as LapInterface;
+    });
 
     for (const laps of [[lap(undefined), lap(true)], [lap(true), lap(false)], [lap(false), lap(true), lap(true)]]) {
       const activity = {

@@ -72,7 +72,7 @@ describe('chart list thumbnail shapes', () => {
     const template = tile.intensityDistribution!.weeks[0];
     tile.intensityDistribution!.weeks = Array.from({ length: 30 }, (_, index) => ({ ...template, weekStartMs: index * 7 * 86400000, easySeconds: index }));
     tile.displaySettings = { ...tile.displaySettings, derivedChartRange: '8w' };
-    const series = buildDashboardChartThumbnailOption(preview, false).series as SeriesOption[];
+    const series = buildDashboardChartThumbnailOption(preview, false).series;
     expect(series[0].data).toEqual([22, 23, 24, 25, 26, 27, 28, 29]);
   });
   it('preserves activity stacks for date columns', () => {
@@ -91,7 +91,7 @@ describe('chart list thumbnail shapes', () => {
     } });
 
     expect(preview.source).toBe('user');
-    const series = buildDashboardChartThumbnailOption(preview, false).series as SeriesOption[];
+    const series = buildDashboardChartThumbnailOption(preview, false).series;
     expect(series[0].data).toEqual([[1, 1.4], [2, null], [3, .8]]);
     expect(series[0].type).toBe('bar');
   });
@@ -146,7 +146,7 @@ describe('chart list thumbnail shapes', () => {
     } });
 
     expect(preview.source).toBe('user');
-    const series = buildDashboardChartThumbnailOption(preview, false).series as SeriesOption[];
+    const series = buildDashboardChartThumbnailOption(preview, false).series;
     expect(series).toEqual([]);
   });
 });

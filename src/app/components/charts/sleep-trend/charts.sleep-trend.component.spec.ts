@@ -232,7 +232,7 @@ describe('ChartsSleepTrendComponent', () => {
       addEventListener: vi.fn(),
       removeEventListener: vi.fn(),
       dispatchEvent: vi.fn(),
-    })) as unknown as typeof window.matchMedia;
+    }));
 
     try {
       const chartElement = optionalTestElement(fixture.nativeElement.querySelector('.sleep-chart'), HTMLDivElement);
@@ -285,7 +285,7 @@ describe('ChartsSleepTrendComponent', () => {
       addEventListener: vi.fn(),
       removeEventListener: vi.fn(),
       dispatchEvent: vi.fn(),
-    })) as unknown as typeof window.matchMedia;
+    }));
 
     try {
       const chartElement = optionalTestElement(fixture.nativeElement.querySelector('.sleep-chart'), HTMLDivElement);
@@ -889,7 +889,7 @@ describe('ChartsSleepTrendComponent', () => {
       dispatchEvent: vi.fn(),
     }));
 
-    window.matchMedia = matchMediaSpy as unknown as typeof window.matchMedia;
+    window.matchMedia = matchMediaSpy;
 
     try {
       const point = buildSleepPoint();

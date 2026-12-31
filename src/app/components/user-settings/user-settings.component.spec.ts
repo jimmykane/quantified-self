@@ -2304,7 +2304,7 @@ describe('UserSettingsComponent', () => {
 
     it('should not open delete dialog when a deletion is already in progress', async () => {
         await createSettings();
-        const dialog = TestBed.inject(MatDialog) as { open: ReturnType<typeof vi.fn> };
+        const dialog = TestBed.inject(MatDialog);
         component.isDeleting = true;
 
         component.deleteUser(new Event('click'));

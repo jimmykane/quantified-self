@@ -294,7 +294,7 @@ describe('sendRoutesToService', () => {
   it('rejects unsupported destinations', async () => {
     await expect(sendRoutesToService(createRequest({
       routeIds: ['route-1'],
-      destinationServiceName: 'Unsupported API' as ServiceNames,
+      destinationServiceName: 'Unsupported API',
     }))).rejects.toMatchObject({
       code: 'failed-precondition',
     });

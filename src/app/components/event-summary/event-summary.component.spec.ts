@@ -612,7 +612,7 @@ describe('EventSummaryComponent', () => {
 
         it('does not give tag feedback for a missing user or unsaved activity', async () => {
             component.isOwner = true;
-            component.user = null as unknown as User;
+            component.user = null;
             await component.openTags();
             component.user = mockUser;
             component.event = { ...mockEvent, getID: () => '' };

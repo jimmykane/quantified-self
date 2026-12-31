@@ -20,7 +20,7 @@ describe('shared Health request queue', () => {
 
   beforeEach(() => {
     vi.clearAllMocks(); pending.length=0; user.set({uid:'owner'});
-    health.loadMetricRange.mockImplementation(() => new Promise(resolve => pending.push(() => resolve({} as HealthWorkspaceRangeLoad))));
+    health.loadMetricRange.mockImplementation(() => new Promise(resolve => pending.push(() => resolve({}))));
     TestBed.configureTestingModule({providers:[
       {provide:AppUserService,useValue:{user}}, {provide:AppHealthService,useValue:health},
       {provide:AppSleepService,useValue:sleep}, {provide:HealthActivityQueryService,useValue:{}},

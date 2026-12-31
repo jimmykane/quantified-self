@@ -196,7 +196,7 @@ describe('EventCardChartPanelComponent', () => {
       }
     }
 
-    globalThis.IntersectionObserver = IntersectionObserverMock as unknown as typeof IntersectionObserver;
+    globalThis.IntersectionObserver = IntersectionObserverMock;
     originalRequestFullscreenDescriptor = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'requestFullscreen');
     originalExitFullscreenDescriptor = Object.getOwnPropertyDescriptor(document, 'exitFullscreen');
     originalFullscreenElementDescriptor = Object.getOwnPropertyDescriptor(document, 'fullscreenElement');
@@ -539,7 +539,7 @@ describe('EventCardChartPanelComponent', () => {
       length: touches.length,
       item: (index: number) => touches[index] ?? null,
       ...touches,
-    } as unknown as TouchList;
+    };
   }
 
   function dispatchChartTouch(
@@ -1808,7 +1808,7 @@ describe('EventCardChartPanelComponent', () => {
   it('toggles fullscreen on the current panel only', async () => {
     await renderComponent();
 
-    const panelElement = component.panelRoot.nativeElement as HTMLElement & { requestFullscreen: ReturnType<typeof vi.fn> };
+    const panelElement = component.panelRoot.nativeElement;
     const requestFullscreenSpy = vi.spyOn(panelElement, 'requestFullscreen');
     const exitFullscreenSpy = vi.spyOn(document, 'exitFullscreen');
 

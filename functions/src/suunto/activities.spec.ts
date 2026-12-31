@@ -20,7 +20,7 @@ const requestMocks = {
 };
 
 const callableMocks = vi.hoisted(() => ({
-    options: undefined as unknown,
+    options: undefined,
 }));
 
 const outboundFingerprintMocks = vi.hoisted(() => ({
