@@ -130,6 +130,16 @@ describe('help.content', () => {
     expect(copy).not.toContain('MCP cannot add, edit, delete or backfill measurements');
   });
 
+  it('describes EU storage and the Frankfurt backend with the connected-service processing scope', () => {
+    const copy = HELP_SECTIONS.find(section => section.id === 'data-and-privacy')!.content;
+    expect(copy).toContain('stored encrypted in Google Cloud\'s EU region');
+    expect(copy).toContain('Frankfurt, Germany');
+    expect(copy).toContain('Our Firestore database is hosted in Frankfurt, Germany.');
+    expect(copy).toContain('We never sell your data.');
+    expect(copy).toContain('may be processed by their providers under their respective policies');
+    expect(copy).toContain('[Privacy Policy](/privacy)');
+  });
+
   it('explains plan setup, optional goals, normal allowance and explicit Assistant review', () => {
     const copy = HELP_SECTIONS.find(section => section.id === 'training-plans')!.content;
 

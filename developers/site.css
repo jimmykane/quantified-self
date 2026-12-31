@@ -1212,6 +1212,17 @@ footer address {
   align-items: center;
   min-height: var(--space-8);
 }
+.footer-privacy {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  margin-top: var(--space-3);
+  max-width: 24rem;
+  line-height: 1.55;
+}
+.footer-privacy img {
+  flex: none;
+}
 footer i {
   font-size: 16px;
 }

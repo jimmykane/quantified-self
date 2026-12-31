@@ -176,12 +176,29 @@ describe('HomeComponent', () => {
 
     expect(paths).toEqual(expect.arrayContaining(newLinks));
     expect(paths.every(path => newLinks.includes(path) || path === '/login' || path === '/integrations' || path === '/pricing'
-      || path === '/help' || path === '/help#data-and-privacy'
+      || path === '/help' || path === '/help#data-and-privacy' || path === 'https://github.com/jimmykane/quantified-self'
       || path === '/guides/sync-wahoo-to-suunto' || path === '/guides/wahoo-garmin-training-data'
       || fixture.componentInstance.features.some(feature => path === '#home-' + feature.id)
       || path.startsWith('/features/'))).toBe(true);
     expect(paths).not.toContain('/demo');
     expect(fixture.nativeElement.querySelector('nav[aria-label="Homepage features"]')).toBeTruthy();
+  });
+
+  it('states the privacy commitments in the ownership section and links to the existing public Help article', () => {
+    renderHome();
+    vi.spyOn(router, 'navigateByUrl').mockResolvedValue(true);
+    const section: HTMLElement = fixture.nativeElement.querySelector('.sovereignty-section');
+
+    expect(section.textContent).toContain('We never sell your data.');
+    expect(section.textContent).toContain('Frankfurt, Germany');
+    expect(section.textContent).toContain('Activity database');
+    expect(section.textContent).toContain('activity and health data is stored encrypted in the European Union');
+    const helpLink = section.querySelector<HTMLAnchorElement>('a[href="/help#data-and-privacy"]')!;
+    const sourceLink = section.querySelector<HTMLAnchorElement>('a[href="https://github.com/jimmykane/quantified-self"]')!;
+    expect(sourceLink.rel).toContain('noopener');
+    expect(selection).not.toHaveBeenCalled();
+    helpLink.click();
+    expect(selection).toHaveBeenCalledExactlyOnceWith();
   });
 
   it('takes visitors straight to Compare and records the homepage entry', () => {
