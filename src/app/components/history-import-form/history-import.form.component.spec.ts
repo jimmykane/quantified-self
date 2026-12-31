@@ -2212,20 +2212,25 @@ describe('HistoryImportFormComponent', () => {
             expect(component.formGroup.errors?.['dateRangeInvalid']).toBe(true);
         });
 
-        it('should enforce COROS 3-month limit on minDate', () => {
-            component.serviceName = ServiceNames.COROSAPI;
-            component.userMetaForService = {} as UserServiceMetaInterface;
+        describe('COROS three-month calendar limit', () => {
+            afterEach(() => vi.useRealTimers());
 
-            // Trigger logic
-            (component as any).processChanges();
+            it.each([
+                ['2026-10-15', '2026-07-15'],
+                ['2026-12-31', '2026-09-30'],
+                ['2026-05-31', '2026-02-28'],
+                ['2024-05-31', '2024-02-29'],
+                ['2026-01-31', '2025-10-31'],
+            ])('sets the COROS minimum on %s to %s', async (currentDate, minimumDate) => {
+                await fixture.whenStable();
+                vi.useFakeTimers({ toFake: ['Date'] });
+                vi.setSystemTime(new Date(`${currentDate}T12:00:00`));
+                fixture.componentRef.setInput('serviceName', ServiceNames.COROSAPI);
+                fixture.componentRef.setInput('userMetaForService', {});
+                fixture.detectChanges();
 
-            expect(component.minDate).toBeTruthy();
-            const expectedMinDate = new Date();
-            expectedMinDate.setMonth(expectedMinDate.getMonth() - component.corosHistoryLimitMonths);
-
-            // Check roughly equal (within slightly different execution times)
-            expect(component.minDate!.getDate()).toBe(expectedMinDate.getDate());
-            expect(component.minDate!.getMonth()).toBe(expectedMinDate.getMonth());
+                expect(component.minDate).toEqual(new Date(`${minimumDate}T00:00:00`));
+            });
         });
 
         it('should enforce Garmin 5-year limit on minDate', () => {

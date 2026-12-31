@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import * as utils from '../utils';
 import * as history from '../history';
 import { https } from 'firebase-functions/v1';
@@ -357,33 +357,42 @@ describe('COROS History to Queue', () => {
                 .rejects.toThrow(`COROS API limits history to the last ${COROS_HISTORY_IMPORT_LIMIT_MONTHS} months.`);
         });
 
-        it('should clamp start date if it is older than the limit', async () => {
-            const limitDate = new Date();
-            limitDate.setMonth(limitDate.getMonth() - COROS_HISTORY_IMPORT_LIMIT_MONTHS);
-            limitDate.setHours(0, 0, 0, 0);
+        describe('COROS three-month calendar limit', () => {
+            afterEach(() => vi.useRealTimers());
 
-            const olderThanLimit = new Date(limitDate.getTime() - 86400000); // 1 day older
+            it.each([
+                ['2026-10-15', '2026-07-15'],
+                ['2026-12-31', '2026-09-30'],
+                ['2026-05-31', '2026-02-28'],
+                ['2024-05-31', '2024-02-29'],
+                ['2026-01-31', '2025-10-31'],
+            ])('clamps the COROS start on %s to %s', async (currentDate, minimumDate) => {
+                vi.useFakeTimers({ toFake: ['Date'] });
+                vi.setSystemTime(new Date(`${currentDate}T12:00:00.000Z`));
+                const limitDate = new Date(`${minimumDate}T00:00:00.000Z`);
 
-            data = {
-                startDate: olderThanLimit.toISOString(),
-                endDate: new Date().toISOString()
-            };
+                data = {
+                    startDate: new Date(limitDate.getTime() - 86400000).toISOString(),
+                    endDate: new Date().toISOString()
+                };
 
-            const result = await addCOROSAPIHistoryToQueue(data, context);
+                const result = await addCOROSAPIHistoryToQueue(data, context);
 
-            expect(history.addHistoryToQueue).toHaveBeenCalled();
-            const callArgs = (history.addHistoryToQueue as any).mock.calls[0];
-            expect(callArgs[2].getTime()).toBeGreaterThanOrEqual(limitDate.getTime());
-            const expectedBatches = (history.addHistoryToQueue as any).mock.calls.length;
-            expect(expectedBatches).toBeGreaterThan(0);
-            expect(result).toEqual({
-                result: 'History items added to queue',
-                stats: {
-                    successCount: expectedBatches,
-                    failureCount: 0,
-                    processedBatches: expectedBatches,
-                    failedBatches: 0
-                }
+                expect(history.addHistoryToQueue).toHaveBeenCalled();
+                const calls = vi.mocked(history.addHistoryToQueue).mock.calls;
+                expect(calls[0][2]).toEqual(limitDate);
+                expect(calls[calls.length - 1][3]).toEqual(new Date(`${currentDate}T00:00:00.000Z`));
+                const expectedBatches = calls.length;
+                expect(expectedBatches).toBeGreaterThan(0);
+                expect(result).toEqual({
+                    result: 'History items added to queue',
+                    stats: {
+                        successCount: expectedBatches,
+                        failureCount: 0,
+                        processedBatches: expectedBatches,
+                        failedBatches: 0
+                    }
+                });
             });
         });
 
