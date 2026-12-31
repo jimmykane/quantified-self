@@ -252,7 +252,7 @@ describe('Training delivery queue trigger', () => {
     };
 
     vi.mocked(getCloudTaskQueueDepthForQueue).mockResolvedValue(0);
-    vi.mocked(getUserDeletionGuardStateInTransaction).mockResolvedValue({ shouldSkip: false } as never);
+    vi.mocked(getUserDeletionGuardStateInTransaction, { partial: true }).mockResolvedValue({ shouldSkip: false });
     vi.mocked(productionDeliveryRuntime).mockReturnValue({ now: () => 100,
       db: {
         collection,

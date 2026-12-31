@@ -626,10 +626,10 @@ describe('Garmin Queue', () => { // Grouping for cleaner output
             });
 
             // Mock getTokenData success
-            vi.mocked(getTokenData).mockResolvedValue({
+            vi.mocked(getTokenData, { partial: true }).mockResolvedValue({
                 accessToken: 'fresh-token',
                 userID: 'garmin-user-id',
-            } as any);
+            });
 
             mockSetEvent.mockResolvedValue({
                 eventID: 'saved-event-id',

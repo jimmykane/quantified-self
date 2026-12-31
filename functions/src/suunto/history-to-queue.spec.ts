@@ -368,7 +368,7 @@ describe('Suunto history rejection diagnostics', () => {
         }));
         expect(JSON.stringify(vi.mocked(logger.error).mock.calls)).not.toMatch(/private-|testUserID/);
         vi.clearAllMocks();
-        vi.mocked(startManualActivityHistory).mockResolvedValueOnce({ runId: 'run', active: true } as never);
+        vi.mocked(startManualActivityHistory, { partial: true }).mockResolvedValueOnce({ runId: 'run', active: true });
         await addSuuntoAppHistoryToQueue(createMockRequest({ data: dates }));
         expect(logger.error).not.toHaveBeenCalled(); expect(logger.warn).not.toHaveBeenCalled();
     });

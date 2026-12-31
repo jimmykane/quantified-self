@@ -2298,7 +2298,7 @@ describe('activity-sync/process-queue-item', () => {
       const providerPost = vi.fn();
       mockUploadActivityFileToCOROS.mockImplementationOnce(async (_user, _fit, options) => {
         // The queue changed between the claim commit and the provider adapter's final guard.
-        vi.mocked(item.ref!.get).mockResolvedValue({ exists: true, data: () => ({ ...item, retryCount: item.retryCount + 1 }) } as never);
+        vi.mocked(item.ref!.get, { partial: true }).mockResolvedValue({ exists: true, data: () => ({ ...item, retryCount: item.retryCount + 1 }) });
         await options.beforeProviderRequest();
         providerPost();
       });
@@ -2394,7 +2394,7 @@ describe('activity-sync/process-queue-item', () => {
 
       mockDownload.mockResolvedValue([original]);
       const current: Record<string, unknown> = { ...item };
-      vi.mocked(item.ref!.get).mockResolvedValue({ exists: true, data: () => ({ ...current }) } as never);
+      vi.mocked(item.ref!.get, { partial: true }).mockResolvedValue({ exists: true, data: () => ({ ...current }) });
       mockUpdateQueueItemIfUserActive.mockImplementation(async ({ isCurrent, updateData }) => {
         if (!isCurrent(current)) return 'not_current';
         Object.assign(current, updateData);
@@ -2633,7 +2633,7 @@ describe('activity-sync/process-queue-item', () => {
       mockUploadActivityFileToCOROS.mockImplementationOnce(async (_user, _fit, options) => {
         await options.beforeProviderRequest();
         // SAFETY: The worker reads only snapshot existence and data from this stub.
-        vi.mocked(item.ref!.get).mockResolvedValue({ exists: true, data: () => ({ ...item, sendBatchID: 'new-batch' }) } as never);
+        vi.mocked(item.ref!.get, { partial: true }).mockResolvedValue({ exists: true, data: () => ({ ...item, sendBatchID: 'new-batch' }) });
         await options.beforeProviderDispatch();
         providerPost();
       });
