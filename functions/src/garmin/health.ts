@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import { z } from 'zod';
 import {
   HEALTH_COVERAGE_STATUSES,
   HEALTH_MAX_METRICS_PER_SOURCE_RECORD,
@@ -53,7 +54,7 @@ export class GarminHealthValidationError extends Error {
 interface GarminHealthValidationDiagnostic {
   summaryType: 'dailies' | 'stressDetails' | 'skinTemp';
   summaryIndex: number;
-  field: 'averageStressLevel' | 'timeOffsetStressLevelValues' | 'durationInSeconds';
+  field: 'averageStressLevel' | 'maxStressLevel' | 'timeOffsetStressLevelValues' | 'durationInSeconds';
   reason: 'invalid_type' | 'non_finite' | 'out_of_range' | 'not_integer' | 'unsupported_stress_code' | 'negative_duration';
   valueType: string;
   numericValue: number | null;
@@ -634,6 +635,32 @@ function addDailyCanonicalMetric(
   }));
 }
 
+function optionalDailyStressLevel(
+  summary: ExternalRecord,
+  index: number,
+  field: 'averageStressLevel' | 'maxStressLevel',
+): number | null {
+  const minimum = field === 'averageStressLevel' ? -2 : 0;
+
+  try {
+    return optionalNumber(summary, field, minimum, 100, true);
+  } catch (error) {
+    if (!(error instanceof GarminHealthValidationError)) throw error;
+
+    const rejectedValue = summary[field];
+    const parsed = z.number().safeParse(rejectedValue);
+
+    const reason = Object.is(rejectedValue, Number.NaN) || rejectedValue === Infinity || rejectedValue === -Infinity ? 'non_finite'
+      : !parsed.success ? 'invalid_type'
+        : parsed.data < minimum || parsed.data > 100 ? 'out_of_range'
+          : 'not_integer';
+
+    throw new GarminHealthValidationError(error.message, healthValidationDiagnostic(
+      'dailies', index, field, reason, rejectedValue,
+    ));
+  }
+}
+
 function mapDaily(
   value: unknown,
   providerAccountId: string,
@@ -727,26 +754,10 @@ function mapDaily(
     }));
   }
 
-  let averageStress: number | null;
-
-  try {
-    // Garmin also emits -2 for daily averages. Its meaning is not specified
-    // for this field in API 1.2.4; retain the code without inventing a score
-    // or borrowing the meaning of -2 from the separate Stress Details feed.
-    averageStress = optionalNumber(interval.summary, 'averageStressLevel', -2, 100, true);
-  } catch (error) {
-    if (!(error instanceof GarminHealthValidationError)) throw error;
-    const rejectedValue = interval.summary.averageStressLevel;
-
-    const reason = typeof rejectedValue !== 'number' ? 'invalid_type'
-      : !Number.isFinite(rejectedValue) ? 'non_finite'
-        : rejectedValue < -2 || rejectedValue > 100 ? 'out_of_range'
-          : 'not_integer';
-
-    throw new GarminHealthValidationError(error.message, healthValidationDiagnostic(
-      'dailies', index, 'averageStressLevel', reason, rejectedValue,
-    ));
-  }
+  // Garmin also emits -2 for daily averages. Its meaning is not specified
+  // for this field in API 1.2.4; retain the code without inventing a score
+  // or borrowing the meaning of -2 from the separate Stress Details feed.
+  const averageStress = optionalDailyStressLevel(interval.summary, index, 'averageStressLevel');
 
   if (averageStress !== null) {
     if (averageStress > 0) {
@@ -771,7 +782,7 @@ function mapDaily(
     }
   }
 
-  const maxStress = optionalNumber(interval.summary, 'maxStressLevel', 1, 100, true);
+  const maxStress = optionalDailyStressLevel(interval.summary, index, 'maxStressLevel');
 
   if (maxStress !== null) {
     metrics.push(canonicalNumberMetric({
