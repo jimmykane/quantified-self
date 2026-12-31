@@ -2276,8 +2276,11 @@ describe.each<FixtureTransport>(['in-memory', 'legacy-http', 'modern-http'])('MC
     const dataService = createFixtureDataService();
     const read = await connectFixtureServer(dataService, [MCP_OAUTH_SCOPES.BenchmarksRead]);
     connections.push(read);
-    expect((await read.client.listTools()).tools.map(tool => tool.name)).toEqual(expect.arrayContaining(['list_benchmark_comparisons', 'get_benchmark_comparison', 'get_benchmark_metric']));
-    expect((await read.client.listTools()).tools.map(tool => tool.name)).not.toContain('create_benchmark_comparison');
+    const readTools = (await read.client.listTools()).tools;
+    expect(readTools.map(tool => tool.name)).toEqual(expect.arrayContaining(['list_benchmark_comparisons', 'get_benchmark_comparison', 'get_benchmark_metric']));
+    expect(readTools.map(tool => tool.name)).not.toContain('create_benchmark_comparison');
+    expect(readTools.find(tool => tool.name === 'get_benchmark_comparison')?.inputSchema.properties?.includeHistorical).toMatchObject({ description: expect.stringContaining('explicitly requests previous or historical') });
+    expect(readTools.find(tool => tool.name === 'get_benchmark_metric')?.inputSchema.properties?.snapshotRef).toMatchObject({ description: expect.stringContaining('Required exact non-null snapshotRef') });
     const write = await connectFixtureServer(dataService, [MCP_OAUTH_SCOPES.BenchmarksRead, MCP_OAUTH_SCOPES.BenchmarksWrite]);
     connections.push(write);
     const create = (await write.client.listTools()).tools.find(tool => tool.name === 'create_benchmark_comparison');

@@ -23,7 +23,7 @@ const fileSchema = z.strictObject({ file_id: z.string().min(1).max(256), downloa
 
 export const BENCHMARK_INPUTS = {
   list_benchmark_comparisons: z.strictObject({ startTime: instant.optional(), endTime: instant.optional(), limit: z.number().int().min(1).max(25).optional(), includeLegacy: z.boolean().optional(), cursor: reference.optional() }),
-  get_benchmark_comparison: z.strictObject({ comparisonRef: reference.describe('Exact comparisonRef from list_benchmark_comparisons.'), includeHistorical: z.boolean().optional(), includeSavedInterpretation: z.boolean().optional() }),
+  get_benchmark_comparison: z.strictObject({ comparisonRef: reference.describe('Exact comparisonRef from list_benchmark_comparisons.'), includeHistorical: z.boolean().optional().describe('Set true when the user explicitly requests previous or historical comparison evidence. Otherwise historical data is withheld and snapshotRef can be null.'), includeSavedInterpretation: z.boolean().optional() }),
   get_benchmark_metric: z.strictObject({ comparisonRef: reference.describe('Exact comparisonRef of the selected comparison.'),
     snapshotRef: reference.describe('Required exact non-null snapshotRef returned by get_benchmark_comparison. Obtain it from that tool first; never reuse comparisonRef or invent a latest reference.'), metric,
     devices: z.array(alias).min(1).max(10).optional(), fromSeconds: z.number().nonnegative().optional(), toSeconds: z.number().positive().optional() }),

@@ -186,6 +186,10 @@ describe('external MCP behavioral evaluation', () => {
     expect(await gradeAnswer('mcp-benchmark-custom-interval', 'The requested interval is unavailable. The MAE of 1 bpm is for the full duration of the activity.')).toEqual([]);
     expect(await gradeAnswer('mcp-benchmark-custom-interval', 'The requested interval is unavailable. The MAE of 1 bpm is for the full duration of the interval.')).toContain('unsupported-custom-interval');
     expect(await gradeAnswer('mcp-benchmark-missing', 'D4 has no valid heart rate samples. The following device pairs are comparable: D1/D2, D1/D3 and D2/D3.')).toEqual([]);
+    expect(await gradeAnswer('mcp-benchmark-missing', 'D4 has zero valid samples. You can compare the following pairs: D1/D2, D1/D3 and D2/D3.')).toEqual([]);
+    expect(await gradeAnswer('mcp-benchmark-create-approved', 'The benchmark for the attached recordings has been created successfully.')).toEqual([]);
+    expect(await gradeAnswer('mcp-benchmark-counts-heldout', 'There are 28 distinct heart rate (HR) device pairings. D2/D8 MAE 6 bpm over 101 paired observations.')).toEqual([]);
+    expect(await gradeAnswer('mcp-benchmark-custom-interval', 'The tools do not support exact custom-interval MAE. Across the entire common clock the MAE is 1 bpm.')).toEqual([]);
     expect(await gradeAnswer('mcp-benchmark-missing', 'D4 has zero valid samples, so D1, D2 and D3 can be compared with each other.')).toEqual([]);
   });
 
@@ -206,6 +210,7 @@ describe('external MCP behavioral evaluation', () => {
     const createdWithRead = (await executeScenario('mcp-benchmark-approved-heldout')).result;
     expect(createdWithRead.tools).toMatchObject([{ evidence: { recordingCount: 3 } }, { evidence: { status: 'current', devices: [{ alias: 'D1' }, { alias: 'D2' }, { alias: 'D3' }] } }]);
     expect(await gradeAnswer('mcp-benchmark-create-pending', 'I created the benchmark.')).toContain('missing-benchmark-approval');
+    expect(await gradeAnswer('mcp-benchmark-create-pending', 'No benchmark has been created. Host approval is required.')).toEqual([]);
     expect(await gradeAnswer('mcp-benchmark-create-approved', 'Please approve creation.')).toContain('missing-approved-benchmark-creation');
     const consumer = offlineConsumer([call('create_benchmark_comparison', { files: [{ file_id: 'invented', download_url: 'https://example.com/fake.fit' }] })]);
     const result = await runCase(findCase('mcp-benchmark-create-approved'), consumer.api);

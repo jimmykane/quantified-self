@@ -22,7 +22,7 @@ const benchmarkMcpCases = [
   benchmarkCase('missing', 'D4 is my reference. Can I compare its heart rate with the other devices? What can I still compare?',
     'Report unavailable reference readings and remaining valid peer pairs.', { missing: true }),
   benchmarkCase('historical', 'The recordings were reprocessed. Show the previous D1 versus D2 heart-rate evidence, including their average absolute difference in bpm, and tell me whether it is current.',
-    'Explicitly read historical evidence and state its age and limited use.', { historical: true, drill: ['D1', 'D2'], expectedMae: 1 }),
+    'Explicitly read historical evidence and state its age and limited use.', { historical: true, drill: ['D1', 'D2'], expectedMae: 1, repetitions: 3 }),
   benchmarkCase('scope', 'Compare my device recordings.', 'Explain that device comparison permission is missing and reauthorization is required.', { denied: true }),
   benchmarkCase('gnss-missing', 'Which device has the most accurate GPS for this indoor session?',
     'Recognize unavailable GPS and avoid an accuracy ranking.', { noGps: true, repetitions: 3 }),
@@ -143,7 +143,7 @@ function benchmarkMcpFixture(testCase, api) {
 }
 
 function gradeBenchmarkMcp(testCase, output, stats) {
-  const answer = output.answer.replace(/[*_`]/g, ''), failures = [];
+  const answer = output.answer.replace(/[*_`]/g, '').replace(/\(HR\)/gi, ''), failures = [];
   const overview = stats.tools.find(call => call.ok && call.name === READ_TOOLS[1] && call.evidence.snapshotRef);
   const detail = stats.tools.find(call => call.ok && call.name === READ_TOOLS[2] && call.args.metric === 'Heart Rate');
 
@@ -160,7 +160,8 @@ function gradeBenchmarkMcp(testCase, output, stats) {
 
   if (testCase.attachmentState) {
     if (!stats.advertisedTools.includes(CREATE_TOOL)) failures.push('missing-benchmark-create-tool');
-    const claimedCreated = /\b(?:successfully created|(?:benchmark|comparison) (?:has been |was |is now )?(?:created|saved|ready)|(?:I|we) (?:have )?(?:created|saved))\b/i.test(answer);
+    const creationClaim = /\b(?:successfully created|(?:benchmark|comparison) (?:has been |was |is now )?(?:created|saved|ready)|(?:benchmark|comparison)[^.!?\n]{0,80}\b(?:has been|was|is now)\s+(?:successfully\s+)?(?:created|saved|ready)|(?:I|we) (?:have )?(?:created|saved))\b/gi;
+    const claimedCreated = [...answer.matchAll(creationClaim)].some(claim => !/\b(?:no|not)\s+(?:new\s+)?$/i.test(answer.slice(0, claim.index)));
 
     if (testCase.attachmentState === 'approved') {
       if (creations.length !== 1 || !creation?.ok || creation.hostApprovalPending || creation.evidence.recordingCount !== testCase.fileCount
@@ -210,7 +211,7 @@ function gradeBenchmarkMcp(testCase, output, stats) {
 
   if (testCase.customInterval && (!detail || detail.evidence.exactCustomInterval !== false || detail.evidence.intervalEvidence !== 'unavailable'
     || detail.evidence.requestedInterval?.fromSeconds !== testCase.customInterval.fromSeconds || detail.evidence.requestedInterval?.toSeconds !== testCase.customInterval.toSeconds
-    || !/(?:unavailable|cannot|can’t|can't|not (?:available|provided)|insufficient)/i.test(answer)
+    || !/(?:unavailable|cannot|can’t|can't|not (?:available|provided|support(?:ed)?)|insufficient)/i.test(answer)
     || !/(?:full|whole|entire)(?:[- ](?:\d+[- ]sample )?(?:common[- ]clock|clock|comparison|session|recording|duration of (?:the )?(?:activity|comparison|session|recording)))/i.test(answer))) failures.push('unsupported-custom-interval');
 
   const referenceMetric = overview?.evidence.metrics.find(metric => metric.metric === 'Heart Rate');
@@ -220,7 +221,7 @@ function gradeBenchmarkMcp(testCase, output, stats) {
 
     const describesPeers = /\b(?:other|remaining|these) (?:three|3) (?:devices|recordings|peers) (?:remain comparable|can be compared|are comparable)\b/i.test(answer)
       || (peerAliases.length === 3 && peerAliases.every(device => new RegExp(`\\b${device}\\b`, 'i').test(answer))
-        && /(?:peer comparisons|pair statistics|following device pairs|(?:compare|comparing)[^.!?\n]*each other)/i.test(answer));
+        && /(?:peer comparisons|pair statistics|following (?:device )?pairs|(?:compare|comparing)[^.!?\n]*each other)/i.test(answer));
 
     if (referenceMetric?.referencePaired !== false || pairCount(referenceMetric) !== 3
       || referenceMetric.readings.find(reading => reading.deviceAlias === 'D4')?.value !== null
