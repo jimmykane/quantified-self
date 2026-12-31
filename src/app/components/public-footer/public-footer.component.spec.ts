@@ -1,5 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { RouterTestingModule } from '@angular/router/testing';
+import { Router } from '@angular/router';
 import { MatButtonModule } from '@angular/material/button';
 import { describe, expect, it, beforeEach, vi } from 'vitest';
 import { AppHapticsService } from '../../services/app.haptics.service';
@@ -29,6 +30,17 @@ describe('PublicFooterComponent', () => {
     link.addEventListener('click', event => event.preventDefault());
     link.click();
     expect(selection).toHaveBeenCalledTimes(1);
+  });
+
+  it('shows the EU privacy statement and links to public data and privacy Help', () => {
+    vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
+    const trust: HTMLElement = fixture.nativeElement.querySelector('.public-footer__brand .public-footer__trust');
+    expect(trust.textContent).toContain('Independently built. EU-hosted activity and health data.');
+    expect(trust.textContent).toContain('We never sell your data.');
+    const link = trust.querySelector<HTMLAnchorElement>('a[href="/help#data-and-privacy"]')!;
+    expect(selection).not.toHaveBeenCalled();
+    link.click();
+    expect(selection).toHaveBeenCalledExactlyOnceWith();
   });
 
   it('renders product, support, legal, and company information', () => {

@@ -337,9 +337,33 @@
   </section>
 
   <section class="sovereignty-section" aria-labelledby="home-data-title">
-    <mat-icon aria-hidden="true">verified_user</mat-icon>
-    <div><h2 appHomeReveal id="home-data-title">Your data. Yours to keep.</h2><p>Open-source code. Connections you control. Download your original activity files whenever you want—for a backup, a change of service, or analysis elsewhere.</p></div>
-    <a mat-button routerLink="/help" fragment="data-and-privacy">How QS works <mat-icon iconPositionEnd>arrow_forward</mat-icon></a>
+    <mat-card appearance="outlined" class="privacy-panel qs-card-plain">
+      <div class="privacy-promise">
+        <p class="privacy-label"><mat-icon aria-hidden="true">verified_user</mat-icon> Our privacy promise</p>
+        <h2 appHomeReveal id="home-data-title">We never sell your data.</h2>
+        <p>Quantified Self is independent, open source and supported by its members. Your workouts and health data belong to you.</p>
+        <div class="privacy-actions">
+          <a mat-button routerLink="/help" fragment="data-and-privacy" appHapticTap>Privacy &amp; data <mat-icon iconPositionEnd>arrow_forward</mat-icon></a>
+          <a mat-button [href]="sourceCodeUrl" target="_blank" rel="noopener noreferrer" appHapticTap>View source code <mat-icon iconPositionEnd>open_in_new</mat-icon></a>
+        </div>
+      </div>
+      <div class="privacy-residency">
+        <div class="privacy-location">
+          <img src="assets/icons/eu-flag.svg" width="78" height="52" alt="" />
+          <div><h3>Data hosted in the EU</h3><p>Frankfurt, Germany · Activity database</p></div>
+        </div>
+        <div class="privacy-facts">
+          <div class="privacy-fact">
+            <mat-icon aria-hidden="true">lock_outline</mat-icon>
+            <div><h3>Encrypted at rest</h3><p>Your activity and health data is stored encrypted in the European Union.</p></div>
+          </div>
+          <div class="privacy-fact">
+            <mat-icon aria-hidden="true">download</mat-icon>
+            <div><h3>Yours to take with you</h3><p>Export your original files and manage your connections.</p></div>
+          </div>
+        </div>
+      </div>
+    </mat-card>
   </section>
 
   <section class="faq-section" aria-labelledby="home-faq-title">
