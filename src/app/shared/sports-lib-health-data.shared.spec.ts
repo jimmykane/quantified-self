@@ -297,7 +297,7 @@ describe('Sports Lib Health and sleep storage codec', () => {
             stageDurationsSeconds: {},
             score: { qualifier: 'good' },
             vitals: null,
-        } as unknown as SleepSession;
+        };
 
         const decoded = decodeSleepSessionSportsLibData(newOnly);
         expect(decoded.durationSeconds).toBe(legacy.durationSeconds);

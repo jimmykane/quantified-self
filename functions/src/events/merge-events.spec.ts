@@ -461,7 +461,7 @@ describe('mergeEvents', () => {
       auth: { uid: 'u1' },
       app: { appId: 'app-id' },
       data: { eventIds: ['e1', 'e2'], mergeType: 'benchmark' },
-    } as never)).rejects.toMatchObject({ code: 'internal' });
+    })).rejects.toMatchObject({ code: 'internal' });
 
     expect(hoisted.mockAssertEventWriteUserActive).toHaveBeenCalledWith('u1', 'merge_event_start');
     expect(hoisted.mockEventImporterJSON.getEventFromJSON).not.toHaveBeenCalled();

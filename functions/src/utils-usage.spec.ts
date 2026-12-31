@@ -627,7 +627,7 @@ describe('utils higher-level helpers', () => {
             const metaData = {
                 serviceName: 'WAHOOAPI',
                 toJSON: () => ({ meta: true }),
-            } as unknown as SetEventParameters[3];
+            };
 
             const originalFile = {
                 data: Buffer.from('123456789'),
@@ -719,7 +719,7 @@ describe('utils higher-level helpers', () => {
             const metaData = {
                 serviceName: 'WAHOOAPI',
                 toJSON: () => ({ meta: true }),
-            } as unknown as SetEventParameters[3];
+            };
 
             const originalFile = {
                 data: Buffer.from('file'),
@@ -792,7 +792,7 @@ describe('utils higher-level helpers', () => {
             const metaData = {
                 serviceName: 'WAHOOAPI',
                 toJSON: () => ({ meta: true }),
-            } as unknown as SetEventParameters[3];
+            };
 
             const originalFile = {
                 data: Buffer.from('file'),
@@ -842,7 +842,7 @@ describe('utils higher-level helpers', () => {
             const metaData = {
                 serviceName: 'WAHOOAPI',
                 toJSON: () => ({ meta: true }),
-            } as unknown as SetEventParameters[3];
+            };
 
             const originalFile = {
                 data: Buffer.from('file'),

@@ -53,7 +53,7 @@ describe('assistantGuard', () => {
       acceptedDiagnosticsPolicy: true,
     } as any);
 
-    const result = await TestBed.runInInjectionContext(() => assistantGuard({} as any, [] as any));
+    const result = await TestBed.runInInjectionContext(() => assistantGuard({}, []));
 
     expect(result).toBe(true);
   });
@@ -70,7 +70,7 @@ describe('assistantGuard', () => {
       acceptedDiagnosticsPolicy: true,
     } as any);
 
-    const result = await TestBed.runInInjectionContext(() => assistantGuard({} as any, [] as any));
+    const result = await TestBed.runInInjectionContext(() => assistantGuard({}, []));
 
     expect(result).toBe(true);
   });
@@ -87,7 +87,7 @@ describe('assistantGuard', () => {
       acceptedDiagnosticsPolicy: true,
     } as any);
 
-    const result = await TestBed.runInInjectionContext(() => assistantGuard({} as any, [] as any));
+    const result = await TestBed.runInInjectionContext(() => assistantGuard({}, []));
 
     expect(result).toBe(true);
   });
@@ -104,7 +104,7 @@ describe('assistantGuard', () => {
       acceptedDiagnosticsPolicy: true,
     } as any);
 
-    const result = await TestBed.runInInjectionContext(() => assistantGuard({} as any, [] as any));
+    const result = await TestBed.runInInjectionContext(() => assistantGuard({}, []));
 
     expect(result).toBe(true);
   });
@@ -122,7 +122,7 @@ describe('assistantGuard', () => {
       acceptedDiagnosticsPolicy: true,
     } as any);
 
-    const result = await TestBed.runInInjectionContext(() => assistantGuard({} as any, [] as any));
+    const result = await TestBed.runInInjectionContext(() => assistantGuard({}, []));
 
     expect(result).toBe(true);
   });
@@ -139,7 +139,7 @@ describe('assistantGuard', () => {
       acceptedDiagnosticsPolicy: true,
     } as any);
 
-    const result = await TestBed.runInInjectionContext(() => assistantGuard({} as any, [] as any));
+    const result = await TestBed.runInInjectionContext(() => assistantGuard({}, []));
 
     expect(result).toBe(false);
   });
@@ -151,7 +151,7 @@ describe('assistantGuard', () => {
     profileReadStateSubject.next({ status: 'loading', uid: 'current-user' });
 
     const resultPromise = TestBed.runInInjectionContext(() => assistantGuard(
-      {} as any,
+      {},
       [{ path: 'ai-insights' }] as any
     ));
 

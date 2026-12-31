@@ -215,14 +215,14 @@ describe('Suunto History to Queue', () => {
         ])('preserves shared admission refusal %s without a false failure report', async error => {
             vi.mocked(history.addHistoryToQueue).mockRejectedValueOnce(error);
             const request = createMockRequest({ data: { startDate: '2026-10-01', endDate: '2026-10-02' } });
-            await expect(addSuuntoAppHistoryToQueue(request as never)).rejects.toBe(error);
+            await expect(addSuuntoAppHistoryToQueue(request)).rejects.toBe(error);
             expect(logger.error).not.toHaveBeenCalled();
         });
 
         it('returns a callable precondition error after its shared manual lease is superseded', async () => {
             vi.mocked(history.addHistoryToQueue).mockRejectedValueOnce(new HistoryLifecycleChangedError());
             const request = createMockRequest({ data: { startDate: '2026-10-01', endDate: '2026-10-02' } });
-            await expect(addSuuntoAppHistoryToQueue(request as never)).rejects.toMatchObject({
+            await expect(addSuuntoAppHistoryToQueue(request)).rejects.toMatchObject({
                 code: 'failed-precondition', httpErrorCode: { status: 400 }, message: 'History import is no longer active. Please retry.',
             });
             expect(logger.error).not.toHaveBeenCalled();
@@ -306,7 +306,7 @@ describe('Suunto history rejection diagnostics', () => {
         [{ ...dates, notification: { private: 'private-payload-canary' } }, 'notification_consent', 'invalid_notification_target'],
     ])('records the fixed reason for rejected request data', async (data, failureStage, reason) => {
         const request = { ...createMockRequest({ data }), rawRequest: { get: () => 'https://quantified-self.io' } };
-        await expect(addSuuntoAppHistoryToQueue(request as never)).rejects.toMatchObject({ code: 'invalid-argument' });
+        await expect(addSuuntoAppHistoryToQueue(request)).rejects.toMatchObject({ code: 'invalid-argument' });
         expect(logger.warn).toHaveBeenCalledExactlyOnceWith('[SuuntoHistoryImport] Request failed.', expect.objectContaining({
             failureStage, reason, errorCode: 'invalid-argument', elapsedMs: expect.any(Number),
         }));
@@ -325,7 +325,7 @@ describe('Suunto history rejection diagnostics', () => {
     ])('identifies a background admission rejection without changing the response', async (message, reason) => {
         const error = new HttpsError('failed-precondition', message, { private: 'private-details-canary' });
         vi.mocked(startManualActivityHistory).mockRejectedValueOnce(error);
-        await expect(addSuuntoAppHistoryToQueue(createMockRequest({ data: dates }) as never)).rejects.toBe(error);
+        await expect(addSuuntoAppHistoryToQueue(createMockRequest({ data: dates }))).rejects.toBe(error);
         expect(logger.warn).toHaveBeenCalledExactlyOnceWith('[SuuntoHistoryImport] Request failed.', {
             failureStage: 'background_admission', mode: 'background', notificationRequested: false,
             errorCode: 'failed-precondition', reason, elapsedMs: expect.any(Number),
@@ -343,14 +343,14 @@ describe('Suunto history rejection diagnostics', () => {
     ])('covers the %s guard without logging account data or dates', async (guard, failureStage, reason) => {
         const request = createMockRequest({ data: { ...dates, background: false } });
 
-        if (guard === 'app_check') request.app = null as never;
+        if (guard === 'app_check') request.app = null;
 
-        if (guard === 'authentication') request.auth = null as never;
+        if (guard === 'authentication') request.auth = null;
 
         if (guard === 'subscription') vi.mocked(utils.hasProAccess).mockResolvedValueOnce(false);
 
         if (guard === 'cooldown') vi.mocked(history.getNextAllowedHistoryImportDate).mockResolvedValueOnce(new Date(Date.now() + 86400000));
-        await expect(addSuuntoAppHistoryToQueue(request as never)).rejects.toBeInstanceOf(HttpsError);
+        await expect(addSuuntoAppHistoryToQueue(request)).rejects.toBeInstanceOf(HttpsError);
         expect(logger.warn).toHaveBeenCalledWith('[SuuntoHistoryImport] Request failed.', expect.objectContaining({ failureStage, reason }));
         const diagnostics = vi.mocked(logger.warn).mock.calls.filter(call => call[0] === '[SuuntoHistoryImport] Request failed.');
         expect(diagnostics).toHaveLength(1);
@@ -362,14 +362,14 @@ describe('Suunto history rejection diagnostics', () => {
     it('records unexpected background failures safely and does not log success as a failure', async () => {
         const error = Object.assign(new Error('private-message-canary'), { payload: 'private-payload-canary' });
         vi.mocked(startManualActivityHistory).mockRejectedValueOnce(error);
-        await expect(addSuuntoAppHistoryToQueue(createMockRequest({ data: dates }) as never)).rejects.toBe(error);
+        await expect(addSuuntoAppHistoryToQueue(createMockRequest({ data: dates }))).rejects.toBe(error);
         expect(logger.error).toHaveBeenCalledExactlyOnceWith('[SuuntoHistoryImport] Request failed.', expect.objectContaining({
             failureStage: 'background_admission', reason: 'unexpected_error', errorCode: 'internal',
         }));
         expect(JSON.stringify(vi.mocked(logger.error).mock.calls)).not.toMatch(/private-|testUserID/);
         vi.clearAllMocks();
         vi.mocked(startManualActivityHistory).mockResolvedValueOnce({ runId: 'run', active: true } as never);
-        await addSuuntoAppHistoryToQueue(createMockRequest({ data: dates }) as never);
+        await addSuuntoAppHistoryToQueue(createMockRequest({ data: dates }));
         expect(logger.error).not.toHaveBeenCalled(); expect(logger.warn).not.toHaveBeenCalled();
     });
 });

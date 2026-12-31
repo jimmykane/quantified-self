@@ -4,6 +4,7 @@ import { AppHapticsService } from '../../../services/app.haptics.service';
 import type { HealthChangeSignal } from '../../../helpers/health-change-summary.helper';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
+import { requireTestElement } from '../../../test-support/dom-elements';
 
 describe('Health change summary disclosure', () => {
   const haptics = { selection: vi.fn() };
@@ -23,7 +24,7 @@ describe('Health change summary disclosure', () => {
     fixture.componentRef.setInput('scopeKey', 'first-owner');
     fixture.componentRef.setInput('summaryId', 'test-summary');
     fixture.detectChanges();
-    const host = fixture.nativeElement as HTMLElement;
+    const host = requireTestElement(fixture.nativeElement, HTMLElement);
     const button = host.querySelector('button')!;
     const details = host.querySelector<HTMLElement>('#test-summary-details')!;
     expect(details.hidden).toBe(true);
@@ -72,7 +73,7 @@ describe('Health change summary disclosure', () => {
         statusText: 'Latest night', detailText: 'Latest sleep reading' },
     ]);
     fixture.detectChanges();
-    const host = fixture.nativeElement as HTMLElement;
+    const host = requireTestElement(fixture.nativeElement, HTMLElement);
     expect(host.querySelector('h2')?.textContent).toBe('At a glance');
     expect(host.querySelector('app-summary-disclosure')?.getAttribute('data-glance-state')).toBe('within-range');
     expect(host.querySelector('section')?.getAttribute('data-tone')).toBe('positive');
@@ -102,7 +103,7 @@ describe('Health change summary disclosure', () => {
     fixture.componentRef.setInput('summaryId', 'glance');
     fixture.componentRef.setInput('signals', [attention, sleep]);
     fixture.detectChanges();
-    const host = fixture.nativeElement as HTMLElement;
+    const host = requireTestElement(fixture.nativeElement, HTMLElement);
     expect(host.querySelector('app-summary-disclosure')?.getAttribute('data-glance-state')).toBe('outside-range');
     expect(host.querySelector('.health-change-glance-icon')).toBeNull();
     expect(host.querySelector('[role="status"]')?.textContent).toBe('Your 7-day HRV average is outside your usual range.');
@@ -122,7 +123,7 @@ describe('Health change summary disclosure', () => {
     fixture.componentRef.setInput('signals', [{ id: 'hrv', label: 'HRV', state: 'outside-range',
       sourceLabel: 'Suunto', statusText: 'Outside range', detailText: '7-day average compared with 60 days' }]);
     fixture.detectChanges();
-    const host = fixture.nativeElement as HTMLElement;
+    const host = requireTestElement(fixture.nativeElement, HTMLElement);
     host.querySelector('button')!.click(); fixture.detectChanges();
     expect(host.querySelector<HTMLElement>('#summary-details')?.hidden).toBe(false);
     fixture.componentRef.setInput('compact', true); fixture.detectChanges();
@@ -149,7 +150,7 @@ describe('Health change summary disclosure', () => {
     fixture.componentRef.setInput('signals', [{ id: state === 'attention' || state === 'available' ? 'readiness' : 'hrv', label: 'HRV', sourceLabel: 'Suunto',
       state, statusText: state, detailText: 'Same-source evidence' }]);
     fixture.detectChanges();
-    const host = fixture.nativeElement as HTMLElement;
+    const host = requireTestElement(fixture.nativeElement, HTMLElement);
     expect(host.querySelector('app-summary-disclosure')?.getAttribute('data-glance-state')).toBe(state);
     expect(host.querySelector('section')?.getAttribute('data-tone')).toBe(
       state === 'within-range' || state === 'available' ? 'positive'

@@ -680,7 +680,7 @@ describe('one-import notification device consent', () => {
   it('rechecks category opt-out after the device lookup', async () => {
     const service = await enabled();
     let resolve!: (value: unknown) => void;
-    vi.mocked(getDocFromServer).mockReturnValueOnce(new Promise(done => { resolve = done; }) as never);
+    vi.mocked(getDocFromServer).mockReturnValueOnce(new Promise(done => { resolve = done; }));
     const pending = service.historyNotificationTarget('owner'); categoryEnabled.set(false);
     resolve({ exists: () => true, data: () => registration });
     await expect(pending).rejects.toThrow('changed');
@@ -688,7 +688,7 @@ describe('one-import notification device consent', () => {
   it('rejects account changes during the authoritative registration lookup', async () => {
     const service = await enabled();
     let resolve: (value: unknown) => void;
-    vi.mocked(getDocFromServer).mockReturnValueOnce(new Promise(done => { resolve = done; }) as never);
+    vi.mocked(getDocFromServer).mockReturnValueOnce(new Promise(done => { resolve = done; }));
     const pending = service.historyNotificationTarget('owner'); auth.currentUser = null;
     resolve!({ exists: () => true, data: () => registration });
     await expect(pending).rejects.toThrow('changed');

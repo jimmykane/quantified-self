@@ -1273,7 +1273,7 @@ describe('AppUserService', () => {
 
     describe('Lite profile transport recovery', () => {
         const complete = { uid: 'u1', acceptedPrivacyPolicy: true, acceptedDataPolicy: true,
-            acceptedTos: true, onboardingCompleted: true } as AppUserInterface;
+            acceptedTos: true, onboardingCompleted: true };
 
         beforeEach(() => {
             TestBed.overrideProvider(UserProfileVerificationService, { useClass: UserProfileVerificationService });
@@ -2023,7 +2023,7 @@ describe('AppUserService', () => {
                 uid: 'u1',
                 acceptedPrivacyPolicy: true,
                 acceptedDataPolicy: true,
-            } as AppUserInterface;
+            };
 
             service['markIncompleteProfileRead']('u1');
 
@@ -2042,7 +2042,7 @@ describe('AppUserService', () => {
             } as AppUserInterface;
 
             const acceptPoliciesSpy = vi.spyOn(service, 'acceptPolicies');
-            const updateUserSpy = vi.spyOn(service, 'updateUser').mockResolvedValue(undefined as any);
+            const updateUserSpy = vi.spyOn(service, 'updateUser').mockResolvedValue(undefined);
 
             await service.createOrUpdateUser(user);
 
@@ -3436,8 +3436,8 @@ describe('AppUserService', () => {
                 await service.backfillActivitySyncRouteForCurrentUser(
                     'Garmin API' as any,
                     'Suunto app' as any,
-                    startDateIso as any,
-                    endDateIso as any,
+                    startDateIso,
+                    endDateIso,
                 );
 
                 expect(mockFunctionsService.call).toHaveBeenCalledWith('backfillActivitySyncRoute', {
@@ -3453,7 +3453,7 @@ describe('AppUserService', () => {
                     service.backfillActivitySyncRouteForCurrentUser(
                         'Garmin API' as any,
                         'Suunto app' as any,
-                        null as any,
+                        null,
                         endDate,
                     )
                 ).rejects.toThrow('Invalid startDate');
@@ -3467,7 +3467,7 @@ describe('AppUserService', () => {
                         'Garmin API' as any,
                         'Suunto app' as any,
                         startDate,
-                        undefined as any,
+                        undefined,
                     )
                 ).rejects.toThrow('Invalid endDate');
 

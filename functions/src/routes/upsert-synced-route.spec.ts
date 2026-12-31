@@ -219,7 +219,7 @@ describe('upsertSyncedRoute', () => {
     const execution = { inTransaction: guard } as unknown as HistoryExecution;
     await expect(withHistoryExecution(execution, () => upsertSyncedRoute({
       userID: 'user-1', routeID: 'route-1', routeFile: { name: 'Updated Route' } as never,
-      sourceMetadata: { sourceType: 'service_sync', sourceServiceName: 'suuntoApp' } as never,
+      sourceMetadata: { sourceType: 'service_sync', sourceServiceName: 'suuntoApp' },
       originalFile: { data: Buffer.from('<gpx />'), extension: 'gpx', originalFilename: 'Updated Route.gpx' },
     }))).rejects.toThrow('history connection changed');
     expect(transactionSetPayloadForPath('users/user-1/routes/route-1')).toBeUndefined();
@@ -235,7 +235,7 @@ describe('upsertSyncedRoute', () => {
       sourceMetadata: {
         sourceType: 'service_sync',
         sourceServiceName: 'suuntoApp',
-      } as never,
+      },
       originalFile: {
         data: Buffer.from('<gpx />'),
         extension: 'gpx',
@@ -292,7 +292,7 @@ describe('upsertSyncedRoute', () => {
       sourceMetadata: {
         sourceType: 'service_sync',
         sourceServiceName: 'suuntoApp',
-      } as never,
+      },
       originalFile: {
         data: Buffer.from('<gpx />'),
         extension: 'gpx',
@@ -338,7 +338,7 @@ describe('upsertSyncedRoute', () => {
       sourceMetadata: {
         sourceType: 'service_sync',
         sourceServiceName: 'suuntoApp',
-      } as never,
+      },
       originalFile: {
         data: Buffer.from('<gpx />'),
         extension: 'gpx',
@@ -383,7 +383,7 @@ describe('upsertSyncedRoute', () => {
       sourceMetadata: {
         sourceType: 'service_sync',
         sourceServiceName: 'suuntoApp',
-      } as never,
+      },
       originalFile: {
         data: Buffer.from('<gpx />'),
         extension: 'gpx',
@@ -406,7 +406,7 @@ describe('upsertSyncedRoute', () => {
       sourceMetadata: {
         sourceType: 'service_sync',
         sourceServiceName: 'suuntoApp',
-      } as never,
+      },
       originalFile: {
         data: Buffer.from('<gpx />'),
         extension: 'gpx',
@@ -444,7 +444,7 @@ describe('upsertSyncedRoute', () => {
       sourceMetadata: {
         sourceType: 'service_sync',
         sourceServiceName: 'suuntoApp',
-      } as never,
+      },
       originalFile: {
         data: Buffer.from('<gpx />'),
         extension: 'gpx',
@@ -482,7 +482,7 @@ describe('upsertSyncedRoute', () => {
       sourceMetadata: {
         sourceType: 'service_sync',
         sourceServiceName: 'suuntoApp',
-      } as never,
+      },
       originalFile: {
         data: Buffer.from('<gpx />'),
         extension: 'gpx',
@@ -507,7 +507,7 @@ describe('upsertSyncedRoute', () => {
       sourceMetadata: {
         sourceType: 'service_sync',
         sourceServiceName: 'suuntoApp',
-      } as never,
+      },
       originalFile: {
         data: Buffer.from('<gpx />'),
         extension: 'gpx',
@@ -531,7 +531,7 @@ describe('upsertSyncedRoute', () => {
       sourceMetadata: {
         sourceType: 'service_sync',
         sourceServiceName: 'suuntoApp',
-      } as never,
+      },
       originalFile: {
         data: Buffer.from('<gpx />'),
         extension: 'gpx',
@@ -557,7 +557,7 @@ describe('upsertSyncedRoute', () => {
       sourceMetadata: {
         sourceType: 'service_sync',
         sourceServiceName: 'suuntoApp',
-      } as never,
+      },
       originalFile: {
         data: Buffer.from('<gpx />'),
         extension: 'gpx',
@@ -582,7 +582,7 @@ describe('upsertSyncedRoute', () => {
       sourceMetadata: {
         sourceType: 'service_sync',
         sourceServiceName: 'suuntoApp',
-      } as never,
+      },
       originalFile: {
         data: Buffer.from('<gpx />'),
         extension: 'gpx',

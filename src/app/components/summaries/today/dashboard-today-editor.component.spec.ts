@@ -15,6 +15,7 @@ import type { AppUserInterface } from '../../../models/app-user.interface';
 import { defaultDashboardTodaySettings } from '../../../helpers/dashboard-today-settings.helper';
 import { DashboardTodayAvailabilityService } from '../../../services/dashboard-today-availability.service';
 import { buildDashboardTodayAvailability } from '../../../helpers/dashboard-today-availability.helper';
+import { requireTestElement } from '../../../test-support/dom-elements';
 
 describe('Customize Today', () => {
   const haptics = { selection: vi.fn(), success: vi.fn(), error: vi.fn() };
@@ -59,7 +60,7 @@ describe('Customize Today', () => {
 
   it('shows live availability for selected and unselected metrics without disabling choices or restarting checks', () => {
     const fixture = render(), editor = fixture.componentInstance;
-    const host = fixture.nativeElement as HTMLElement;
+    const host = requireTestElement(fixture.nativeElement, HTMLElement);
     expect(evidence.connect).toHaveBeenCalledExactlyOnceWith(user);
     expect(host.querySelector('#today-data-weight')?.textContent).toContain('Checking data');
     evidence.availability.update(current => ({ ...current,
@@ -96,7 +97,7 @@ describe('Customize Today', () => {
     expect(haptics.selection).not.toHaveBeenCalled();
     expect(announcer.announce).not.toHaveBeenCalled();
     expect(
-      (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>(
+      requireTestElement(fixture.nativeElement, HTMLElement).querySelector<HTMLButtonElement>(
         'button[mat-flat-button]'
       )?.disabled
     ).toBe(true);
@@ -104,7 +105,7 @@ describe('Customize Today', () => {
     fixture.detectChanges();
 
     const button = (
-      fixture.nativeElement as HTMLElement
+      requireTestElement(fixture.nativeElement, HTMLElement)
     ).querySelector<HTMLButtonElement>('button[aria-label="Move Weight up"]')!;
 
     button.click();
@@ -167,7 +168,7 @@ describe('Customize Today', () => {
     await pending;
     fixture.detectChanges();
     expect(
-      (fixture.nativeElement as HTMLElement).querySelector('[role="alert"]')
+      requireTestElement(fixture.nativeElement, HTMLElement).querySelector('[role="alert"]')
         ?.textContent
     ).toContain('Your dashboard settings have changed.');
     expect(user.settings.dashboardSettings.today).toBeUndefined();
@@ -180,7 +181,7 @@ describe('Customize Today', () => {
       editor = fixture.componentInstance;
 
     const save = () =>
-      (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>(
+      requireTestElement(fixture.nativeElement, HTMLElement).querySelector<HTMLButtonElement>(
         'button[mat-flat-button]'
       )!;
 
@@ -211,7 +212,7 @@ describe('Customize Today', () => {
     await fixture.whenStable();
 
     const input = () =>
-      (fixture.nativeElement as HTMLElement).querySelector<HTMLInputElement>(
+      requireTestElement(fixture.nativeElement, HTMLElement).querySelector<HTMLInputElement>(
         '#today-metric-weight input'
       )!;
 
@@ -244,7 +245,7 @@ describe('Customize Today', () => {
     await editor.save();
     fixture.detectChanges();
 
-    const error = (fixture.nativeElement as HTMLElement).querySelector(
+    const error = requireTestElement(fixture.nativeElement, HTMLElement).querySelector(
       '[role="alert"]'
     );
 

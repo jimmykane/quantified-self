@@ -19,6 +19,7 @@ import { AppEventService } from '../../services/app.event.service';
 import { AppHapticsService } from '../../services/app.haptics.service';
 import { TrainingDeliveryButtonComponent } from './training-delivery-button.component';
 import { ServiceSourceIconComponent } from '../event-summary/service-source-icon/service-source-icon.component';
+import { requireTestElement } from '../../test-support/dom-elements';
 
 describe('Training delivery summaries on the workspace', () => {
   const user = signal<{ uid: string } | null>({ uid: 'owner' });
@@ -100,7 +101,7 @@ describe('Training delivery summaries on the workspace', () => {
     fixture.componentRef.setInput('title', 'Saved run'); fixture.componentRef.setInput('standalone', true);
     fixture.componentRef.setInput('prominent', true); fixture.detectChanges();
     await vi.waitFor(() => { fixture.detectChanges(); expect(fixture.componentInstance.readState().loaded).toBe(true); });
-    const button = fixture.nativeElement.querySelector('button[mat-flat-button]') as HTMLButtonElement;
+    const button = requireTestElement(fixture.nativeElement.querySelector('button[mat-flat-button]'), HTMLButtonElement);
     expect(button).toBeTruthy(); expect(button.textContent).toContain('Send to Suunto');
     expect(open).not.toHaveBeenCalled(); button.click();
     expect(open).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({

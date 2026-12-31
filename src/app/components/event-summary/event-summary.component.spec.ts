@@ -44,6 +44,7 @@ import { HeroMetricsComponent } from '../shared/hero-metrics/hero-metrics.compon
 import { ActivityTypeIconComponent } from '../activity-type-icon/activity-type-icon.component';
 import { AppEventColorService } from '../../services/color/app.event.color.service';
 import { AppEventSummary } from '@shared/event-summary';
+import { requireTestElement, optionalTestElement } from '../../test-support/dom-elements';
 
 @Component({
     standalone: false,
@@ -179,7 +180,7 @@ describe('EventSummaryComponent', () => {
         fixture.componentRef.setInput('selectedActivities', activities);
         fixture.detectChanges();
 
-        const summary = fixture.nativeElement as HTMLElement;
+        const summary = requireTestElement(fixture.nativeElement, HTMLElement);
         const grid = fixture.nativeElement.querySelector('app-event-card-stats-grid');
         expect(grid.compareRecordings).toBe(true);
         expect(summary.querySelector('app-hero-metrics')).toBeNull();
@@ -310,7 +311,7 @@ describe('EventSummaryComponent', () => {
         fixture.componentRef.setInput('event', { ...mockEvent, ...classification });
         fixture.componentRef.setInput('isOwner', true);
         fixture.detectChanges();
-        const button = fixture.nativeElement.querySelector('[aria-label="Edit Training load"]') as HTMLButtonElement;
+        const button = requireTestElement(fixture.nativeElement.querySelector('[aria-label="Edit Training load"]'), HTMLButtonElement);
         expect(button).toBeTruthy();
         button.click();
         expect(mockDialog.open).toHaveBeenCalledWith(TrainingLoadDialogComponent, expect.objectContaining({
@@ -372,7 +373,7 @@ describe('EventSummaryComponent', () => {
         fixture.componentRef.setInput('isOwner', false);
         fixture.detectChanges();
 
-        const banner = fixture.nativeElement.querySelector('.event-tags-banner') as HTMLElement;
+        const banner = optionalTestElement(fixture.nativeElement.querySelector('.event-tags-banner'), HTMLElement);
         const chipSet = banner?.querySelector('mat-chip-set');
         expect(banner?.textContent).toContain('Race');
         expect(banner?.textContent).toContain('2026');
@@ -386,7 +387,7 @@ describe('EventSummaryComponent', () => {
         fixture.componentRef.setInput('isOwner', true);
         fixture.detectChanges();
 
-        const button = fixture.nativeElement.querySelector('.event-tags-button') as HTMLButtonElement;
+        const button = optionalTestElement(fixture.nativeElement.querySelector('.event-tags-button'), HTMLButtonElement);
         const chipSet = button?.querySelector('mat-chip-set');
         expect(button?.getAttribute('aria-label')).toBe('Edit activity tags');
         expect(chipSet?.getAttribute('aria-hidden')).toBe('true');
@@ -397,8 +398,8 @@ describe('EventSummaryComponent', () => {
         fixture.componentRef.setInput('isOwner', true);
         fixture.detectChanges();
 
-        const row = fixture.nativeElement.querySelector('.event-metadata-row') as HTMLElement;
-        const button = row.querySelector('.event-tags-button') as HTMLButtonElement;
+        const row = requireTestElement(fixture.nativeElement.querySelector('.event-metadata-row'), HTMLElement);
+        const button = requireTestElement(row.querySelector('.event-tags-button'), HTMLButtonElement);
         expect(row.querySelector('.device-info-banner')?.textContent).toContain('Suunto');
         expect(button.getAttribute('aria-label')).toBe('Add activity tags');
         expect(button.textContent).toContain('Add tags');
@@ -420,7 +421,7 @@ describe('EventSummaryComponent', () => {
 
         fixture.componentRef.setInput('event', { ...mockEvent, tags: ['Race'] } as any);
         fixture.detectChanges();
-        const row = fixture.nativeElement.querySelector('.event-metadata-row') as HTMLElement;
+        const row = requireTestElement(fixture.nativeElement.querySelector('.event-metadata-row'), HTMLElement);
         expect(row.textContent).toContain('Race');
         expect(row.textContent).not.toContain('Add tags');
         expect(row.querySelectorAll('.event-tags-button')).toHaveLength(1);
@@ -533,8 +534,8 @@ describe('EventSummaryComponent', () => {
 
         it('does not overwrite a newer same-event refresh after the tag save completes', async () => {
             component.isOwner = true;
-            const originalEvent = { ...mockEvent, getID: () => 'event-a', tags: ['Original'] } as any;
-            const refreshedEvent = { ...mockEvent, getID: () => 'event-a', tags: ['Concurrent'] } as any;
+            const originalEvent = { ...mockEvent, getID: () => 'event-a', tags: ['Original'] };
+            const refreshedEvent = { ...mockEvent, getID: () => 'event-a', tags: ['Concurrent'] };
             component.event = originalEvent;
             fixture.detectChanges();
 
@@ -561,7 +562,7 @@ describe('EventSummaryComponent', () => {
 
         it('keeps an open tag dialog pinned to the event that opened it', async () => {
             component.isOwner = true;
-            const originalEvent = { ...mockEvent, getID: () => 'event-a', tags: ['Original'] } as any;
+            const originalEvent = { ...mockEvent, getID: () => 'event-a', tags: ['Original'] };
 
             const replacementEvent = {
                 ...mockEvent,

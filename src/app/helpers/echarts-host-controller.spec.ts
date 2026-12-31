@@ -264,7 +264,7 @@ describe('EChartsHostController', () => {
       eChartsLoader: loader as any,
     });
 
-    const didSet = controller.setOption({} as any, { notMerge: true });
+    const didSet = controller.setOption({}, { notMerge: true });
 
     expect(didSet).toBe(false);
     expect(loader.setOption).not.toHaveBeenCalled();
@@ -282,7 +282,7 @@ describe('EChartsHostController', () => {
     Object.defineProperty(container, 'clientHeight', { configurable: true, value: 180 });
 
     await controller.init(container);
-    const didSet = controller.setOption({ series: [] } as any, { notMerge: true, lazyUpdate: true });
+    const didSet = controller.setOption({ series: [] }, { notMerge: true, lazyUpdate: true });
     controller.scheduleResize();
 
     expect(didSet).toBe(true);

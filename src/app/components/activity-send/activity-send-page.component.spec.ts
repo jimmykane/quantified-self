@@ -13,6 +13,7 @@ import { AppUserService } from '../../services/app.user.service';
 import { AppHapticsService } from '../../services/app.haptics.service';
 import { BrowserCompatibilityService } from '../../services/browser.compatibility.service';
 import { ActivitySendBatch, ActivitySendRow } from '@shared/activity-send';
+import { requireTestElement } from '../../test-support/dom-elements';
 
 describe('activity sending workspace', () => {
   const batchValue: ActivitySendBatch = { id: 'batch-1', provider: 'suunto', source: 'files', state: 'draft', revision: 2, accountLabel: 'Connected Suunto account', createdAt: 1, updatedAt: 1, reviewed: true, total: 1, finished: 0 };
@@ -74,7 +75,7 @@ describe('activity sending workspace', () => {
   it('shows an empty send history only after a successful read', () => {
     sends.loadingRecent.set(true);
     const fixture = render();
-    const history = fixture.nativeElement.querySelector('[aria-label="Recent sends"]') as HTMLElement;
+    const history = requireTestElement(fixture.nativeElement.querySelector('[aria-label="Recent sends"]'), HTMLElement);
     expect(history.textContent).toContain('Loading recent sends');
     expect(history.textContent).not.toContain('No sends');
     sends.loadingRecent.set(false); sends.readError.set('Offline'); fixture.detectChanges();
@@ -108,7 +109,7 @@ describe('activity sending workspace', () => {
     push.deliveryNotificationsAvailable.set(true); push.canNotifyDelivery.set(true); push.state.set('enabled');
     const target = { installationId: 'device', generation: 'generation' }; push.deliveryNotificationTarget.mockResolvedValue(target);
     const fixture = render(); sends.batch.set(batchValue); sends.rows.set([row]); fixture.detectChanges();
-    const checkbox = fixture.nativeElement.querySelector('mat-checkbox input') as HTMLInputElement; checkbox.click(); fixture.detectChanges();
+    const checkbox = requireTestElement(fixture.nativeElement.querySelector('mat-checkbox input'), HTMLInputElement); checkbox.click(); fixture.detectChanges();
     expect(fixture.componentInstance.notifyWhenFinished()).toBe(true); expect(sends.command).not.toHaveBeenCalled();
     await fixture.componentInstance.confirm();
     expect(push.deliveryNotificationTarget).toHaveBeenCalledWith('owner');
@@ -124,7 +125,7 @@ describe('activity sending workspace', () => {
     });
     const fixture = render(); sends.batch.set(batchValue); fixture.detectChanges();
     const pending = fixture.componentInstance.enableNotifications(); fixture.detectChanges();
-    const button = fixture.nativeElement.querySelector('mat-spinner')?.closest('button') as HTMLButtonElement;
+    const button = requireTestElement(fixture.nativeElement.querySelector('mat-spinner')?.closest('button'), HTMLButtonElement);
     expect(button.disabled).toBe(true); expect(button.textContent).toContain('Enable notifications on this device');
     expect(fixture.nativeElement.textContent).not.toContain('Checking your selection');
     expect(haptics.success).not.toHaveBeenCalled();
@@ -142,7 +143,7 @@ describe('activity sending workspace', () => {
     push.deliveryNotificationsAvailable.set(true); push.canNotifyDelivery.set(true);
     const fixture = render(); sends.batch.set(batchValue); sends.rows.set([row]); fixture.detectChanges();
     fixture.componentInstance.chooseNotification(true); push.canNotifyDelivery.set(false); push.state.set('denied'); fixture.detectChanges();
-    const checkbox = fixture.nativeElement.querySelector('mat-checkbox input') as HTMLInputElement;
+    const checkbox = requireTestElement(fixture.nativeElement.querySelector('mat-checkbox input'), HTMLInputElement);
     expect(checkbox.checked).toBe(true); expect(checkbox.disabled).toBe(false); checkbox.click(); fixture.detectChanges();
     await fixture.componentInstance.confirm(); expect(push.deliveryNotificationTarget).not.toHaveBeenCalled(); expect(sends.command).toHaveBeenCalled();
   });
@@ -184,7 +185,7 @@ describe('activity sending workspace', () => {
     });
     const fixture = render(); sends.batch.set(batchValue); fixture.detectChanges();
     const pending = fixture.componentInstance.enableDeliveryCategory(); fixture.detectChanges();
-    const button = fixture.nativeElement.querySelector('mat-spinner')?.closest('button') as HTMLButtonElement;
+    const button = requireTestElement(fixture.nativeElement.querySelector('mat-spinner')?.closest('button'), HTMLButtonElement);
     expect(button).toBeDefined(); expect(button.disabled).toBe(true);
     expect(button.textContent).toContain('Turn on Activity delivery');
     expect(fixture.nativeElement.textContent).not.toContain('Checking your selection');
@@ -321,16 +322,16 @@ describe('activity sending workspace', () => {
   it('restores the destination radio after cancelled navigation', async () => {
     const fixture = render();
     vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(false);
-    const coros = fixture.nativeElement.querySelector('mat-radio-button input[value="coros"]') as HTMLInputElement;
+    const coros = requireTestElement(fixture.nativeElement.querySelector('mat-radio-button input[value="coros"]'), HTMLInputElement);
     coros.click(); await Promise.resolve(); await Promise.resolve(); fixture.detectChanges();
-    expect((fixture.nativeElement.querySelector('mat-radio-button input[value="suunto"]') as HTMLInputElement).checked).toBe(true);
+    expect(requireTestElement(fixture.nativeElement.querySelector('mat-radio-button input[value="suunto"]'), HTMLInputElement).checked).toBe(true);
     expect(coros.checked).toBe(false);
     expect(haptics.selection).not.toHaveBeenCalled(); expect(sends.command).not.toHaveBeenCalled();
   });
   it('restores the source toggle after cancelled navigation', async () => {
     const fixture = render();
     vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(false);
-    (fixture.nativeElement.querySelector('mat-button-toggle[value="saved"] button') as HTMLButtonElement).click();
+    requireTestElement(fixture.nativeElement.querySelector('mat-button-toggle[value="saved"] button'), HTMLButtonElement).click();
     await Promise.resolve(); await Promise.resolve(); fixture.detectChanges();
     expect(fixture.nativeElement.querySelector('mat-button-toggle[value="files"] button').getAttribute('aria-checked')).toBe('true');
     expect(haptics.selection).not.toHaveBeenCalled(); expect(sends.command).not.toHaveBeenCalled();
@@ -411,8 +412,8 @@ describe('activity sending workspace', () => {
   });
   it('uses an accessible, initially closed Material disclosure with one feedback owner', () => {
     const fixture = render(); sends.batch.set(batchValue); sends.rows.set([row]); fixture.detectChanges();
-    const button = fixture.nativeElement.querySelector('[aria-controls="activity-send-details"]') as HTMLButtonElement;
-    const details = fixture.nativeElement.querySelector('#activity-send-details') as HTMLElement;
+    const button = requireTestElement(fixture.nativeElement.querySelector('[aria-controls="activity-send-details"]'), HTMLButtonElement);
+    const details = requireTestElement(fixture.nativeElement.querySelector('#activity-send-details'), HTMLElement);
     expect(button.getAttribute('aria-expanded')).toBe('false'); expect(details.hidden).toBe(true);
     expect(haptics.selection).not.toHaveBeenCalled();
     button.click(); fixture.detectChanges();

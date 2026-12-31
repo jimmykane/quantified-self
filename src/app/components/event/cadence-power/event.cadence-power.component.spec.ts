@@ -179,7 +179,7 @@ describe('EventCadencePowerComponent', () => {
       },
     ]);
 
-    component.ngOnChanges({ activities: { currentValue: [], previousValue: [], firstChange: false, isFirstChange: () => false } as any });
+    component.ngOnChanges({ activities: { currentValue: [], previousValue: [], firstChange: false, isFirstChange: () => false } });
     await waitForChartStabilization();
 
     expect(getLastOption().legend.show).toBe(true);

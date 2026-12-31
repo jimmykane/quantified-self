@@ -10,6 +10,7 @@ import type { TimelineNote, TimelineNoteRange } from '@shared/timeline-notes';
 import { AppHapticsService } from '../../services/app.haptics.service';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
+import { requireTestElement } from '../../test-support/dom-elements';
 
 @Component({ standalone: true, imports: [TimelineNotesWorkspaceComponent, ActiveSicknessNoteComponent],
   template: '<app-timeline-notes-workspace #notes ownerUid="owner" /><app-active-sickness-note [context]="notes.context()" />' })
@@ -392,7 +393,7 @@ describe('Timeline notes workspace ownership', () => {
     service.loadRange.mockImplementation(() => new Promise(value => { resolveLoad = value; }));
     const fixture = TestBed.createComponent(TimelineNotesWorkspaceComponent);
     fixture.detectChanges();
-    const host = fixture.nativeElement as HTMLElement;
+    const host = requireTestElement(fixture.nativeElement, HTMLElement);
     const button = host.querySelector<HTMLButtonElement>('.timeline-notes-button')!;
     const icon = button.querySelector('mat-icon');
     const progress = host.querySelector('mat-progress-bar')!;

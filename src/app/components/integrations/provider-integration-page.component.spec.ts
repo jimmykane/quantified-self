@@ -8,6 +8,7 @@ import { ProviderIntegrationPageComponent } from './provider-integration-page.co
 import { AppEventService } from '../../services/app.event.service';
 import { IntegrationProviderKey } from './integration-pages.content';
 import { AppHapticsService } from '../../services/app.haptics.service';
+import { optionalTestElement } from '../../test-support/dom-elements';
 
 describe('ProviderIntegrationPageComponent', () => {
   let routeStub: { snapshot: { data: { integrationProvider: IntegrationProviderKey } } };
@@ -127,7 +128,7 @@ describe('ProviderIntegrationPageComponent', () => {
 
   it.each(['garmin', 'wahoo'] as const)('links %s visitors to the Garmin-to-Wahoo guide with one haptic on selection', provider => {
     const fixture = renderProvider(provider);
-    const link = fixture.nativeElement.querySelector('a[href="/guides/sync-garmin-to-wahoo"]') as HTMLAnchorElement;
+    const link = optionalTestElement(fixture.nativeElement.querySelector('a[href="/guides/sync-garmin-to-wahoo"]'), HTMLAnchorElement);
     expect(link?.textContent).toContain('Garmin to Wahoo Activity Sync');
     expect(selection).not.toHaveBeenCalled();
     vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);

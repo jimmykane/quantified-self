@@ -5,6 +5,7 @@ import { readFileSync } from 'fs';
 import { resolve } from 'path';
 import { describe, expect, it, beforeEach, vi } from 'vitest';
 import { MapActivityPopupComponent } from './map-activity-popup.component';
+import { requireTestElement } from '../../../test-support/dom-elements';
 
 describe('MapActivityPopupComponent', () => {
   let fixture: ComponentFixture<MapActivityPopupComponent>;
@@ -35,7 +36,7 @@ describe('MapActivityPopupComponent', () => {
 
     fixture.detectChanges();
 
-    const nativeElement = fixture.nativeElement as HTMLElement;
+    const nativeElement = requireTestElement(fixture.nativeElement, HTMLElement);
     expect(nativeElement.querySelector('app-summary-primary-info')).toBeNull();
     expect(nativeElement.querySelector('.track-start-popup-header')).toBeTruthy();
     expect(nativeElement.querySelector('.track-start-popup-header--dismissible')).toBeTruthy();
@@ -56,7 +57,7 @@ describe('MapActivityPopupComponent', () => {
 
     fixture.detectChanges();
 
-    const nativeElement = fixture.nativeElement as HTMLElement;
+    const nativeElement = requireTestElement(fixture.nativeElement, HTMLElement);
     expect(nativeElement.querySelector('.track-start-popup-close')).toBeNull();
     expect(nativeElement.querySelector('.track-start-popup-header--dismissible')).toBeNull();
   });
@@ -71,9 +72,9 @@ describe('MapActivityPopupComponent', () => {
 
     fixture.detectChanges();
 
-    const nativeElement = fixture.nativeElement as HTMLElement;
-    (nativeElement.querySelector('.track-start-popup-actions button') as HTMLButtonElement).click();
-    (nativeElement.querySelector('.track-start-popup-close') as HTMLButtonElement).click();
+    const nativeElement = requireTestElement(fixture.nativeElement, HTMLElement);
+    requireTestElement(nativeElement.querySelector('.track-start-popup-actions button'), HTMLButtonElement).click();
+    requireTestElement(nativeElement.querySelector('.track-start-popup-close'), HTMLButtonElement).click();
 
     expect(actionSpy).toHaveBeenCalledTimes(1);
     expect(dismissSpy).toHaveBeenCalledTimes(1);

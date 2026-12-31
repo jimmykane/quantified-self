@@ -55,6 +55,7 @@ import { EVENT_LAP_STROKES_COLUMN, EVENT_LAP_SWOLF_COLUMN } from '../../../helpe
 import { createSwimIntervalFixture } from '../../../helpers/event-swim-interval.test-fixtures';
 import { getSwimLapLengths } from '../../../helpers/event-swim-length.helper';
 import { createNominalYardPoolFixture } from '../../../helpers/event-swim-distance-display.test-fixtures';
+import { requireTestElement } from '../../../test-support/dom-elements';
 
 function createActivity(laps: LapInterface[]): ActivityInterface {
     return {
@@ -1055,7 +1056,7 @@ describe('EventCardLapsComponent', () => {
         expect(component.getColumns(activity, LapTypes.Manual)).toContain(EVENT_LAP_STROKE_COLUMN);
         expect(fixture.nativeElement.textContent).toContain('Freestyle');
         const table = component.lapTableGroups.find(group => group.lapType === LapTypes.Manual)!.tables[0];
-        const footer = fixture.nativeElement.querySelector('.lap-selected-summary-row') as HTMLElement;
+        const footer = requireTestElement(fixture.nativeElement.querySelector('.lap-selected-summary-row'), HTMLElement);
         expect(footer.getAttribute('hidden')).toBe('');
         expect(haptics.selection).not.toHaveBeenCalled();
         component.toggleAllLapSelections(table);
@@ -1437,7 +1438,7 @@ describe('EventCardLapsComponent', () => {
         fixture.detectChanges();
 
         const table = component.lapTableGroups[0].tables[0];
-        const summary = fixture.nativeElement.querySelector('.lap-average-row') as HTMLElement;
+        const summary = requireTestElement(fixture.nativeElement.querySelector('.lap-average-row'), HTMLElement);
         expect(summary.querySelector('.lap-average-label')?.textContent?.trim()).toBe('Summary');
         expect(summary.querySelector('.lap-average-index-spacer')?.textContent?.trim()).toBe('');
         expect(summary.querySelector('.lap-average-index-spacer .lap-index-label')).toBeNull();
@@ -1451,7 +1452,7 @@ describe('EventCardLapsComponent', () => {
 
         fixture.nativeElement.querySelector('input[aria-label="Select lap 1"]').click();
         fixture.detectChanges();
-        const footer = fixture.nativeElement.querySelector('.lap-selected-summary-row:not([hidden])') as HTMLElement;
+        const footer = requireTestElement(fixture.nativeElement.querySelector('.lap-selected-summary-row:not([hidden])'), HTMLElement);
         expect(footer.querySelector('.lap-selected-summary-label')?.textContent).toContain('Selected summary · 1');
         expect(footer.querySelector('.lap-selected-summary-index-spacer')?.textContent?.trim()).toBe('');
         expect(haptics.selection).toHaveBeenCalledOnce();

@@ -34,6 +34,7 @@ import { MapboxAutoResizeService } from '../../services/map/mapbox-auto-resize.s
 import { MapboxLayersControlService } from '../../services/map/mapbox-layers-control.service';
 import { AppHapticsService } from '../../services/app.haptics.service';
 import { By } from '@angular/platform-browser';
+import { requireTestElement, optionalTestElement } from '../../test-support/dom-elements';
 
 const waitForAsyncWork = async () => {
   await new Promise((resolve) => setTimeout(resolve, 0));
@@ -610,7 +611,7 @@ describe('TracksComponent', () => {
     });
 
     it('should wait for authenticated user before loading tracks', async () => {
-      const logger = TestBed.inject(LoggerService) as any;
+      const logger = TestBed.inject(LoggerService);
       await component['loadTracksMapForUserByDateRange'](undefined, DateRanges.thisWeek, []);
 
       expect(mockEventService.getEventsOnceBy).not.toHaveBeenCalled();
@@ -2162,7 +2163,7 @@ describe('TracksComponent', () => {
 
       component.openSelectedStartPointEvent();
 
-      const router = TestBed.inject(Router) as any;
+      const router = TestBed.inject(Router);
       expect(router.navigate).toHaveBeenCalledWith(['/user', 'user-1', 'event', 'event-42']);
       expect(component.selectedStartPoint()).toBeNull();
       expect(component.selectedStartPointScreen()).toBeNull();
@@ -2223,9 +2224,9 @@ describe('TracksComponent', () => {
         'app-peek-panel.tracks-search-peek app-event-search.compact-filter-layout'
       ));
 
-      const eventSearch = fixture.nativeElement.querySelector(
+      const eventSearch = optionalTestElement(fixture.nativeElement.querySelector(
         'app-peek-panel.tracks-search-peek app-event-search.compact-filter-layout'
-      ) as HTMLElement;
+      ), HTMLElement);
 
       expect(eventSearch).not.toBeNull();
       expect(eventSearchDebug.properties['showDatePicker']).toBe(true);
@@ -2340,9 +2341,9 @@ describe('TracksComponent', () => {
         fixture.nativeElement.querySelectorAll('.trip-location') as NodeListOf<HTMLElement>,
       ).map((element) => element.textContent?.trim());
 
-      const sortButton = fixture.nativeElement.querySelector(
+      const sortButton = optionalTestElement(fixture.nativeElement.querySelector(
         'button[aria-label="Showing newest trips first. Show oldest trips first."]',
-      ) as HTMLButtonElement | null;
+      ), HTMLButtonElement);
 
       expect(tripLocations()).toEqual(['Home', 'Newest trip', 'Oldest trip']);
       expect(sortButton).not.toBeNull();
@@ -2375,7 +2376,7 @@ describe('TracksComponent', () => {
       fixture.detectChanges();
 
       const beforeCalls = mockUserSettingsQuery.updateMyTracksSettings.mock.calls.length;
-      const toggle = fixture.nativeElement.querySelector('.tracks-trips-peek .peek-toggle') as HTMLButtonElement;
+      const toggle = requireTestElement(fixture.nativeElement.querySelector('.tracks-trips-peek .peek-toggle'), HTMLButtonElement);
       toggle.click();
       fixture.detectChanges();
 
@@ -2668,7 +2669,7 @@ describe('TracksComponent', () => {
       component.hasEvaluatedTripDetection.set(true);
       fixture.detectChanges();
 
-      const locationLabel = fixture.nativeElement.querySelector('.trip-location') as HTMLElement | null;
+      const locationLabel = optionalTestElement(fixture.nativeElement.querySelector('.trip-location'), HTMLElement);
       expect(locationLabel?.textContent?.trim()).toBe('Trip');
     });
 
@@ -2755,7 +2756,7 @@ describe('TracksComponent', () => {
       fixture.detectChanges();
 
       const beforeCalls = mockUserSettingsQuery.updateMyTracksSettings.mock.calls.length;
-      const tripButton = fixture.nativeElement.querySelector('.detected-trip-button') as HTMLButtonElement | null;
+      const tripButton = optionalTestElement(fixture.nativeElement.querySelector('.detected-trip-button'), HTMLButtonElement);
       tripButton?.click();
 
       expect(fitBoundsSpy).toHaveBeenCalledWith([[84.9, 27.5], [85.6, 28]]);
@@ -2774,7 +2775,7 @@ describe('TracksComponent', () => {
       component.hasEvaluatedTripDetection.set(true);
       fixture.detectChanges();
 
-      const tripButton = fixture.nativeElement.querySelector('.detected-trip-button') as HTMLButtonElement | null;
+      const tripButton = optionalTestElement(fixture.nativeElement.querySelector('.detected-trip-button'), HTMLButtonElement);
       tripButton?.click();
 
       expect(fitBoundsSpy).toHaveBeenCalledWith([
@@ -2883,7 +2884,7 @@ describe('TracksComponent', () => {
       component.hasEvaluatedTripDetection.set(true);
       fixture.detectChanges();
 
-      const tripButton = fixture.nativeElement.querySelector('.detected-trip-button') as HTMLButtonElement | null;
+      const tripButton = optionalTestElement(fixture.nativeElement.querySelector('.detected-trip-button'), HTMLButtonElement);
       tripButton?.dispatchEvent(new Event('pointerenter'));
 
       expect(component.hoveredDetectedTripId()).toBe('trip-id');
@@ -2900,7 +2901,7 @@ describe('TracksComponent', () => {
       component.hasEvaluatedTripDetection.set(true);
       fixture.detectChanges();
 
-      const tripButton = fixture.nativeElement.querySelector('.detected-trip-button') as HTMLButtonElement | null;
+      const tripButton = optionalTestElement(fixture.nativeElement.querySelector('.detected-trip-button'), HTMLButtonElement);
       tripButton?.dispatchEvent(new Event('pointerenter'));
       tripButton?.dispatchEvent(new Event('pointerleave'));
 

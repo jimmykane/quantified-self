@@ -95,14 +95,14 @@ describe('processDerivedMetricsTask', () => {
         });
         hoisted.isDerivedMetricsUserWriteBlocked.mockResolvedValue(false);
         hoisted.markDerivedMetricSnapshotsBuilding.mockResolvedValue(undefined);
-        hoisted.fetchDerivedMetricsEventDocs.mockResolvedValue([{ id: 'form-doc' }] as any);
-        hoisted.fetchDerivedMetricsHealthDocs.mockResolvedValue([] as any);
+        hoisted.fetchDerivedMetricsEventDocs.mockResolvedValue([{ id: 'form-doc' }]);
+        hoisted.fetchDerivedMetricsHealthDocs.mockResolvedValue([]);
         hoisted.hasAnyDerivedMetricsHealthRecord.mockResolvedValue(false);
-        hoisted.fetchDerivedMetricsActivityDocs.mockResolvedValue([{ id: 'activity-doc' }] as any);
-        hoisted.fetchRecoveryLookbackEventDocs.mockResolvedValue([{ id: 'recovery-doc' }] as any);
+        hoisted.fetchDerivedMetricsActivityDocs.mockResolvedValue([{ id: 'activity-doc' }]);
+        hoisted.fetchRecoveryLookbackEventDocs.mockResolvedValue([{ id: 'recovery-doc' }]);
         hoisted.fetchTrainingBuildBenchmarkSettings.mockResolvedValue({ trainingSettings: {} });
-        hoisted.fetchTrainingBuildSleepDocs.mockResolvedValue([{ id: 'sleep-doc' }] as any);
-        hoisted.fetchTrainingReadinessSleepDocs.mockResolvedValue([{ id: 'readiness-sleep-doc' }] as any);
+        hoisted.fetchTrainingBuildSleepDocs.mockResolvedValue([{ id: 'sleep-doc' }]);
+        hoisted.fetchTrainingReadinessSleepDocs.mockResolvedValue([{ id: 'readiness-sleep-doc' }]);
         hoisted.joinTrainingActivitySources.mockReturnValue([{ activityId: 'joined-activity' }]);
         hoisted.writeDerivedMetricSnapshotsReady.mockResolvedValue(undefined);
         hoisted.completeDerivedMetricsProcessing.mockResolvedValue({
@@ -260,8 +260,8 @@ describe('processDerivedMetricsTask', () => {
             startedAtMs: Date.now(),
             eventMutationVersion: 12,
         });
-        hoisted.fetchDerivedMetricsEventDocs.mockResolvedValueOnce([{ id: 'tss-doc' }] as any);
-        hoisted.fetchRecoveryLookbackEventDocs.mockResolvedValueOnce([] as any);
+        hoisted.fetchDerivedMetricsEventDocs.mockResolvedValueOnce([{ id: 'tss-doc' }]);
+        hoisted.fetchRecoveryLookbackEventDocs.mockResolvedValueOnce([]);
 
         await (processDerivedMetricsTask as any)({
             data: {
@@ -299,8 +299,8 @@ describe('processDerivedMetricsTask', () => {
             eventMutationVersion: 15,
         });
         hoisted.fetchDerivedMetricsHealthDocs
-            .mockResolvedValueOnce([{ id: 'weight-health' }] as any)
-            .mockResolvedValueOnce([{ id: 'manual-vo2' }] as any);
+            .mockResolvedValueOnce([{ id: 'weight-health' }])
+            .mockResolvedValueOnce([{ id: 'manual-vo2' }]);
         hoisted.hasAnyDerivedMetricsHealthRecord.mockResolvedValueOnce(true);
 
         await (processDerivedMetricsTask as any)({
@@ -443,7 +443,7 @@ describe('processDerivedMetricsTask', () => {
             sourceDocCount: 7,
             dailyLoads: [{ dayMs: Date.UTC(2026, 0, 1), load: 10, activityCount: 5 }],
         });
-        hoisted.fetchDerivedMetricsEventDocs.mockResolvedValueOnce([{ id: 'power-doc' }] as any);
+        hoisted.fetchDerivedMetricsEventDocs.mockResolvedValueOnce([{ id: 'power-doc' }]);
 
         await (processDerivedMetricsTask as any)({
             data: { uid: 'user-power', generation: 91 },
@@ -511,7 +511,7 @@ describe('processDerivedMetricsTask', () => {
             startedAtMs: Date.now(),
             eventMutationVersion: 13,
         });
-        hoisted.fetchDerivedMetricsEventDocs.mockResolvedValueOnce([{ id: 'training-doc' }] as any);
+        hoisted.fetchDerivedMetricsEventDocs.mockResolvedValueOnce([{ id: 'training-doc' }]);
         const settings = { trainingSettings: { buildBenchmarks: { running: { mode: 'period', durationWeeks: 12 } } } };
         hoisted.fetchTrainingBuildBenchmarkSettings.mockResolvedValueOnce(settings);
 
@@ -682,7 +682,7 @@ describe('processDerivedMetricsTask', () => {
             startedAtMs: Date.now(),
             eventMutationVersion: 13,
         });
-        hoisted.fetchDerivedMetricsEventDocs.mockResolvedValueOnce([{ id: 'kpi-doc' }] as any);
+        hoisted.fetchDerivedMetricsEventDocs.mockResolvedValueOnce([{ id: 'kpi-doc' }]);
 
         await (processDerivedMetricsTask as any)({
             data: {

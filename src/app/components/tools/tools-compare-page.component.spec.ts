@@ -42,6 +42,7 @@ import { BenchmarkReviewTagsDialogComponent } from '../benchmark/benchmark-revie
 import { AppBreakpoints } from '../../constants/breakpoints';
 import { AppEventSharingService } from '../../services/app.event-sharing.service';
 import { ConfirmationDialogComponent } from '../confirmation-dialog/confirmation-dialog.component';
+import { requireTestElement, optionalTestElement } from '../../test-support/dom-elements';
 
 function makeComparisonEvent(id: string, overrides: {
   title?: string;
@@ -536,7 +537,7 @@ describe('ToolsComparePageComponent', () => {
     await Promise.resolve();
     fixture.detectChanges();
 
-    const fileInput = fixture.nativeElement.querySelector('input[type="file"]') as HTMLInputElement | null;
+    const fileInput = optionalTestElement(fixture.nativeElement.querySelector('input[type="file"]'), HTMLInputElement);
 
     expect(fileInput?.accept).toBe('.fit,.gpx,.tcx,.json,.sml,.fit.gz,.gpx.gz,.tcx.gz,.json.gz,.sml.gz');
   });
@@ -907,7 +908,7 @@ describe('ToolsComparePageComponent', () => {
 
     expect(component.needsAccountSetup()).toBe(true);
 
-    const input = fixture.nativeElement.querySelector('input[type="file"]') as HTMLInputElement;
+    const input = requireTestElement(fixture.nativeElement.querySelector('input[type="file"]'), HTMLInputElement);
     expect(input.disabled).toBe(true);
 
     const setupButton = (Array.from(fixture.nativeElement.querySelectorAll('button')) as HTMLButtonElement[])
@@ -1306,7 +1307,7 @@ describe('ToolsComparePageComponent', () => {
     ]);
     fixture.detectChanges();
 
-    const metricButton = (fixture.nativeElement as HTMLElement).querySelector('.mat-column-gnss .benchmark-summary-action') as HTMLButtonElement;
+    const metricButton = requireTestElement(requireTestElement(fixture.nativeElement, HTMLElement).querySelector('.mat-column-gnss .benchmark-summary-action'), HTMLButtonElement);
     expect(metricButton).toBeTruthy();
     expect(metricButton.getAttribute('title')).toContain('Run the benchmark report');
     expect(metricButton.textContent).toContain('Run');
@@ -1315,7 +1316,7 @@ describe('ToolsComparePageComponent', () => {
     fixture.detectChanges();
 
     expect(component.benchmarkingEventID()).toBe('draft-comparison');
-    expect((fixture.nativeElement as HTMLElement).querySelector('.mat-column-gnss mat-progress-spinner')).toBeTruthy();
+    expect(requireTestElement(fixture.nativeElement, HTMLElement).querySelector('.mat-column-gnss mat-progress-spinner')).toBeTruthy();
     expect(benchmarkFlowServiceMock.openBenchmarkSelectionDialog).toHaveBeenCalledWith(expect.objectContaining({
       event: component.comparisonItems()[0].event,
       persistEvent: component.comparisonItems()[0].event,
@@ -1378,7 +1379,7 @@ describe('ToolsComparePageComponent', () => {
     expect(item.gnssBenchmark.canRerunReport).toBe(true);
     expect(item.gnssBenchmark.title).toContain('Click to rerun the benchmark');
 
-    const metricButton = (fixture.nativeElement as HTMLElement).querySelector('.mat-column-gnss .benchmark-rerun-action') as HTMLButtonElement;
+    const metricButton = requireTestElement(requireTestElement(fixture.nativeElement, HTMLElement).querySelector('.mat-column-gnss .benchmark-rerun-action'), HTMLButtonElement);
     expect(metricButton).toBeTruthy();
     expect(metricButton.textContent).toContain('Rerun');
     expect(metricButton.getAttribute('aria-label')).toContain('Rerun benchmark report');
@@ -1441,7 +1442,7 @@ describe('ToolsComparePageComponent', () => {
     fixture.detectChanges();
 
     expect(component.benchmarkingEventID()).toBe('draft-comparison');
-    expect((fixture.nativeElement as HTMLElement).querySelector('.mat-column-gnss mat-progress-spinner')).toBeTruthy();
+    expect(requireTestElement(fixture.nativeElement, HTMLElement).querySelector('.mat-column-gnss mat-progress-spinner')).toBeTruthy();
 
     capturedConfig?.onGenerationComplete?.('failure');
     fixture.detectChanges();
@@ -1491,7 +1492,7 @@ describe('ToolsComparePageComponent', () => {
     expect(item.statusState).toBe('error');
     expect(item.statusTitle).toContain('Last benchmark attempt failed');
     expect(item.statusTitle).toContain('Activities do not overlap in time.');
-    const statusCell = (fixture.nativeElement as HTMLElement).querySelector('.mat-column-status .status-cell') as HTMLElement;
+    const statusCell = requireTestElement(requireTestElement(fixture.nativeElement, HTMLElement).querySelector('.mat-column-status .status-cell'), HTMLElement);
     expect(statusCell.classList.contains('status-cell--error')).toBe(true);
     expect(statusCell.textContent).toContain('No time overlap');
     expect(statusCell.getAttribute('title')).toContain('Choose overlapping activities');
@@ -1542,7 +1543,7 @@ describe('ToolsComparePageComponent', () => {
       component.displayedComparisonColumns.indexOf('actions'),
     );
 
-    const tableHeaders = Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('th'))
+    const tableHeaders = Array.from(requireTestElement(fixture.nativeElement, HTMLElement).querySelectorAll('th'))
       .map(header => header.textContent?.replace(/\s+/g, ' ').trim())
       .filter(Boolean);
 
@@ -1634,7 +1635,7 @@ describe('ToolsComparePageComponent', () => {
 
     fixture.detectChanges();
 
-    const sharingCells = Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('.sharing-cell'));
+    const sharingCells = Array.from(requireTestElement(fixture.nativeElement, HTMLElement).querySelectorAll('.sharing-cell'));
     const publicCell = sharingCells.find(cell => cell.textContent?.includes('Shared'));
     const privateCell = sharingCells.find(cell => cell.getAttribute('aria-label') === 'Not shared');
     expect(publicCell?.textContent).toContain('Shared');
@@ -1754,7 +1755,7 @@ describe('ToolsComparePageComponent', () => {
     ]);
     fixture.detectChanges();
 
-    const titleCell = fixture.nativeElement.querySelector('.title-cell') as HTMLElement;
+    const titleCell = requireTestElement(fixture.nativeElement.querySelector('.title-cell'), HTMLElement);
     expect(titleCell.getAttribute('title')).toBe(fullTitle);
   });
 
@@ -1789,7 +1790,7 @@ describe('ToolsComparePageComponent', () => {
       { id: 'unknown-devices', devicesLabel: 'Devices unknown' },
     ]);
 
-    const devicesCell = fixture.nativeElement.querySelector('.devices-cell') as HTMLElement;
+    const devicesCell = requireTestElement(fixture.nativeElement.querySelector('.devices-cell'), HTMLElement);
     expect(devicesCell.getAttribute('title')).toBe('Garmin Forerunner 265, COROS PACE 3');
 
     component.updateComparisonFilter('pace 3');
@@ -1877,13 +1878,13 @@ describe('ToolsComparePageComponent', () => {
       },
     ]);
 
-    expect((fixture.nativeElement as HTMLElement).textContent).toContain('Distance');
-    expect((fixture.nativeElement as HTMLElement).textContent).toContain('Ascent');
-    expect((fixture.nativeElement as HTMLElement).textContent).toContain('Descent');
-    expect((fixture.nativeElement as HTMLElement).textContent).toContain('Garmin Edge 3130');
-    expect((fixture.nativeElement as HTMLElement).textContent).toContain('10.02 km');
+    expect(requireTestElement(fixture.nativeElement, HTMLElement).textContent).toContain('Distance');
+    expect(requireTestElement(fixture.nativeElement, HTMLElement).textContent).toContain('Ascent');
+    expect(requireTestElement(fixture.nativeElement, HTMLElement).textContent).toContain('Descent');
+    expect(requireTestElement(fixture.nativeElement, HTMLElement).textContent).toContain('Garmin Edge 3130');
+    expect(requireTestElement(fixture.nativeElement, HTMLElement).textContent).toContain('10.02 km');
 
-    const deviceLines = Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('.device-summary-line'))
+    const deviceLines = Array.from(requireTestElement(fixture.nativeElement, HTMLElement).querySelectorAll('.device-summary-line'))
       .map(line => ({
         label: line.querySelector('.device-name-label')?.textContent?.trim(),
         style: line.getAttribute('style') || '',
@@ -1891,15 +1892,15 @@ describe('ToolsComparePageComponent', () => {
 
     expect(deviceLines).toContainEqual({ label: 'Garmin Edge 3130', style: '--device-accent-color: #123456;' });
     expect(deviceLines).toContainEqual({ label: 'Suunto Race', style: '--device-accent-color: #abcdef;' });
-    expect((fixture.nativeElement as HTMLElement).querySelectorAll('.device-name-swatch').length).toBeGreaterThanOrEqual(2);
+    expect(requireTestElement(fixture.nativeElement, HTMLElement).querySelectorAll('.device-name-swatch').length).toBeGreaterThanOrEqual(2);
 
-    const sportTypeLines = Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('.summary-type-line'))
+    const sportTypeLines = Array.from(requireTestElement(fixture.nativeElement, HTMLElement).querySelectorAll('.summary-type-line'))
       .map(line => line.querySelector('.summary-type-value')?.textContent?.trim());
 
-    expect((fixture.nativeElement as HTMLElement).querySelector('.summary-type-device')).toBeNull();
+    expect(requireTestElement(fixture.nativeElement, HTMLElement).querySelector('.summary-type-device')).toBeNull();
     expect(sportTypeLines).toContain('Cycling');
     expect(sportTypeLines).toContain('Running');
-    const activityTypeIcons = Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('.summary-type-line app-activity-type-icon'));
+    const activityTypeIcons = Array.from(requireTestElement(fixture.nativeElement, HTMLElement).querySelectorAll('.summary-type-line app-activity-type-icon'));
     expect(activityTypeIcons.length).toBeGreaterThanOrEqual(4);
     const firstActivityTypeIconStyle = activityTypeIcons[0].querySelector('mat-icon')?.getAttribute('style') || '';
     expect(firstActivityTypeIconStyle).toContain('16px');
@@ -2101,7 +2102,7 @@ describe('ToolsComparePageComponent', () => {
     expect(draft?.heartRateBenchmark.title).toBe(draft?.gnssBenchmark.title);
     expect(draft?.altitudeBenchmark.title).toBe(draft?.gnssBenchmark.title);
 
-    const text = (fixture.nativeElement as HTMLElement).textContent;
+    const text = requireTestElement(fixture.nativeElement, HTMLElement).textContent;
     expect(text).toContain('GNSS');
     expect(text).toContain('HR');
     expect(text).toContain('Alt');
@@ -2109,7 +2110,7 @@ describe('ToolsComparePageComponent', () => {
     expect(text).toContain('Rerun');
     expect(text).toContain('+6.5 m');
     expect(text).toContain('Garmin Forerunner 965 -> Suunto Race');
-    const renderedGnssCells = Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('.mat-column-gnss .benchmark-summary-stack'));
+    const renderedGnssCells = Array.from(requireTestElement(fixture.nativeElement, HTMLElement).querySelectorAll('.mat-column-gnss .benchmark-summary-stack'));
     expect(renderedGnssCells.map(cell => cell.getAttribute('data-severity'))).toEqual([
       'moderate error',
       'moderate error',
@@ -2172,7 +2173,7 @@ describe('ToolsComparePageComponent', () => {
     });
 
     dialogOpenSpy.mockClear();
-    const deviceDotButton = (fixture.nativeElement as HTMLElement).querySelector('.device-color-trigger') as HTMLButtonElement;
+    const deviceDotButton = requireTestElement(requireTestElement(fixture.nativeElement, HTMLElement).querySelector('.device-color-trigger'), HTMLButtonElement);
     deviceDotButton.click();
 
     await vi.waitFor(() => {
@@ -2221,7 +2222,7 @@ describe('ToolsComparePageComponent', () => {
       component.displayedComparisonColumns.indexOf('devices'),
     );
 
-    const tagButtonLabels = Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('.tags-summary-button'))
+    const tagButtonLabels = Array.from(requireTestElement(fixture.nativeElement, HTMLElement).querySelectorAll('.tags-summary-button'))
       .map(button => button.textContent?.replace(/\s+/g, ' ').trim() || '');
 
     expect(tagButtonLabels).toEqual(expect.arrayContaining([
@@ -2340,7 +2341,7 @@ describe('ToolsComparePageComponent', () => {
 
     fixture.detectChanges();
 
-    const headerLabels = Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('th .comparison-header-label'));
+    const headerLabels = Array.from(requireTestElement(fixture.nativeElement, HTMLElement).querySelectorAll('th .comparison-header-label'));
     const headerTexts = headerLabels.map(header => header.textContent?.replace(/\s+/g, ' ').trim() || '');
     expect(headerTexts).toEqual(expect.arrayContaining([
       expect.stringContaining('Date'),
@@ -2362,7 +2363,7 @@ describe('ToolsComparePageComponent', () => {
       expect.stringContaining('Actions'),
     ]));
 
-    const headerIcons = Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('th .comparison-header-label mat-icon'))
+    const headerIcons = Array.from(requireTestElement(fixture.nativeElement, HTMLElement).querySelectorAll('th .comparison-header-label mat-icon'))
       .map(icon => icon.textContent?.replace(/\s+/g, ' ').trim())
       .filter(Boolean);
 
@@ -2457,10 +2458,10 @@ describe('ToolsComparePageComponent', () => {
       { deviceLabel: 'Suunto Race', activityTypeLabel: roadRunning },
     ]);
 
-    const sportTypeLines = Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('.summary-type-line'))
+    const sportTypeLines = Array.from(requireTestElement(fixture.nativeElement, HTMLElement).querySelectorAll('.summary-type-line'))
       .map(line => line.querySelector('.summary-type-value')?.textContent?.trim());
 
-    expect((fixture.nativeElement as HTMLElement).querySelector('.summary-type-device')).toBeNull();
+    expect(requireTestElement(fixture.nativeElement, HTMLElement).querySelector('.summary-type-device')).toBeNull();
     expect(sportTypeLines).toContain('Cycling');
     expect(sportTypeLines).toContain(roadRunning);
     expect(item.activityTypesTitle).toBe(`Cycling\n${roadRunning}`);
@@ -2539,7 +2540,7 @@ describe('ToolsComparePageComponent', () => {
       ] }),
     ] })]);
     fixture.detectChanges();
-    const button = fixture.nativeElement.querySelector('.rr-summary-button') as HTMLButtonElement;
+    const button = requireTestElement(fixture.nativeElement.querySelector('.rr-summary-button'), HTMLButtonElement);
     // Native keyboard activation belongs to the button, never to the row's open-details handler.
     button.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
     expect(routerNavigateSpy).not.toHaveBeenCalled();
@@ -2564,7 +2565,7 @@ describe('ToolsComparePageComponent', () => {
       ]));
       expect(overlay.textContent).toContain('HRV values do not measure device accuracy');
       expect(overlay.textContent).not.toContain('No RR device');
-      expect((overlay.querySelector('.rr-dialog-device') as HTMLElement).style.borderColor).toBe('rgb(171, 205, 239)');
+      expect(requireTestElement(overlay.querySelector('.rr-dialog-device'), HTMLElement).style.borderColor).toBe('rgb(171, 205, 239)');
       expect(routerNavigateSpy).not.toHaveBeenCalled();
       expect(benchmarkFlowServiceMock.openBenchmarkReport).not.toHaveBeenCalled();
       expect(eventServiceMock.getActivitiesOnceByEventsWithOptions).not.toHaveBeenCalled();
@@ -2587,7 +2588,7 @@ describe('ToolsComparePageComponent', () => {
       makeActivity('rr', { deviceName: 'RR device', activityType: 'Running', rrStats: [new DataRRRMSSD(12)] }),
     ] })]);
     fixture.detectChanges();
-    (fixture.nativeElement.querySelector('.rr-summary-button') as HTMLButtonElement).click();
+    requireTestElement(fixture.nativeElement.querySelector('.rr-summary-button'), HTMLButtonElement).click();
     fixture.detectChanges();
 
     try {
@@ -2621,7 +2622,7 @@ describe('ToolsComparePageComponent', () => {
     ] })]);
     component.bulkActionInProgress.set(true);
     fixture.detectChanges();
-    const button = fixture.nativeElement.querySelector('.rr-summary-button') as HTMLButtonElement;
+    const button = requireTestElement(fixture.nativeElement.querySelector('.rr-summary-button'), HTMLButtonElement);
     expect(button.disabled).toBe(true);
     button.click();
     component.openRRStats(component.comparisonItems()[0], null!);
@@ -2790,9 +2791,9 @@ describe('ToolsComparePageComponent', () => {
     expect(fixture.nativeElement.querySelector('.description-editor')).toBeNull();
     expect(fixture.nativeElement.querySelector('.description-display mat-icon')).toBeNull();
 
-    const editButton = fixture.nativeElement.querySelector(
+    const editButton = requireTestElement(fixture.nativeElement.querySelector(
       'button[aria-label="Edit comparison description"]',
-    ) as HTMLButtonElement;
+    ), HTMLButtonElement);
 
     expect(editButton.textContent).toContain('Original note');
     editButton.click();
@@ -2821,9 +2822,9 @@ describe('ToolsComparePageComponent', () => {
     ]);
     fixture.detectChanges();
 
-    const addButton = fixture.nativeElement.querySelector(
+    const addButton = requireTestElement(fixture.nativeElement.querySelector(
       'button[aria-label="Add comparison description"]',
-    ) as HTMLButtonElement;
+    ), HTMLButtonElement);
 
     expect(addButton.textContent?.trim()).toBe('Add note');
     expect(addButton.querySelector('mat-icon')).toBeNull();

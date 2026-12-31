@@ -4,6 +4,7 @@ import { MatIconTestingModule } from '@angular/material/icon/testing';
 import { RouterTestingModule } from '@angular/router/testing';
 import { describe, expect, it } from 'vitest';
 import { SupportedActivitiesPageComponent } from './supported-activities-page.component';
+import { requireTestElement, optionalTestElement } from '../../test-support/dom-elements';
 
 describe('SupportedActivitiesPageComponent', () => {
   it('renders all activity families and filters the expanded catalog by activity type', () => {
@@ -23,8 +24,8 @@ describe('SupportedActivitiesPageComponent', () => {
     expect(fixture.nativeElement.querySelectorAll('.family-card')).toHaveLength(18);
     expect(fixture.nativeElement.querySelector('[data-family-id="motorized_group"]')?.textContent).toContain('Boating');
 
-    const activityTypeList = fixture.nativeElement.querySelector('.activity-type-list') as HTMLElement;
-    const activityTypeChip = activityTypeList.querySelector('mat-chip') as HTMLElement;
+    const activityTypeList = requireTestElement(fixture.nativeElement.querySelector('.activity-type-list'), HTMLElement);
+    const activityTypeChip = requireTestElement(activityTypeList.querySelector('mat-chip'), HTMLElement);
     expect(activityTypeList.getAttribute('role')).toBe('list');
     expect(activityTypeChip.getAttribute('role')).toBe('listitem');
     expect(activityTypeChip.hasAttribute('disableRipple')).toBe(true);
@@ -60,10 +61,10 @@ describe('SupportedActivitiesPageComponent', () => {
     fixture.detectChanges();
 
     const text = fixture.nativeElement.textContent;
-    const heroSection = fixture.nativeElement.querySelector('.hero-section') as HTMLElement;
-    const catalogSection = fixture.nativeElement.querySelector('#activity-catalog') as HTMLElement;
-    const specializedSection = fixture.nativeElement.querySelector('#specialized-surfaces-title')?.closest('section') as HTMLElement;
-    const divingDetails = fixture.nativeElement.querySelector('.diving-details-section') as HTMLElement;
+    const heroSection = requireTestElement(fixture.nativeElement.querySelector('.hero-section'), HTMLElement);
+    const catalogSection = requireTestElement(fixture.nativeElement.querySelector('#activity-catalog'), HTMLElement);
+    const specializedSection = optionalTestElement(fixture.nativeElement.querySelector('#specialized-surfaces-title')?.closest('section'), HTMLElement);
+    const divingDetails = requireTestElement(fixture.nativeElement.querySelector('.diving-details-section'), HTMLElement);
 
     const helpLink = Array.from(divingDetails.querySelectorAll('a')).find(
       (link: HTMLAnchorElement) => link.textContent?.includes('Read dive details in Help'),
@@ -101,9 +102,9 @@ describe('SupportedActivitiesPageComponent', () => {
     const fixture: ComponentFixture<SupportedActivitiesPageComponent> = TestBed.createComponent(SupportedActivitiesPageComponent);
     fixture.detectChanges();
 
-    const providerSection = fixture.nativeElement.querySelector('.provider-section') as HTMLElement;
-    const divingDetails = fixture.nativeElement.querySelector('.diving-details-section') as HTMLElement;
-    const supportDetails = fixture.nativeElement.querySelector('.support-details-section') as HTMLElement;
+    const providerSection = requireTestElement(fixture.nativeElement.querySelector('.provider-section'), HTMLElement);
+    const divingDetails = requireTestElement(fixture.nativeElement.querySelector('.diving-details-section'), HTMLElement);
+    const supportDetails = requireTestElement(fixture.nativeElement.querySelector('.support-details-section'), HTMLElement);
 
     expect(supportDetails.querySelector('mat-card')).toBeTruthy();
     expect(supportDetails.querySelector('.support-level-grid')).toBeNull();

@@ -51,6 +51,7 @@ import { ActivitiesPageComponent } from './activities-page.component';
 import { ConfirmationDialogComponent } from '../confirmation-dialog/confirmation-dialog.component';
 import { ActivityFilterPickerComponent } from '../shared/activity-filter-picker/activity-filter-picker.component';
 import { USAGE_LIMITS } from '@shared/limits';
+import { requireTestElement, optionalTestElement } from '../../test-support/dom-elements';
 
 @Component({ selector: 'app-event-table', standalone: true, template: '<ng-content select="[event-table-filters]"></ng-content><ng-content select="[event-table-active-filters]"></ng-content>' })
 class EventTableStub {
@@ -267,10 +268,10 @@ describe('ActivitiesPageComponent', () => {
     const c = await setup();
     await render(c);
     const header: HTMLElement = c.fixture.nativeElement.querySelector('app-page-header');
-    const action = header.querySelector('app-upload-activities button') as HTMLButtonElement;
+    const action = optionalTestElement(header.querySelector('app-upload-activities button'), HTMLButtonElement);
     expect(action?.textContent).toContain('Upload');
     expect(action.textContent).toContain(`${USAGE_LIMITS.free} remaining`);
-    const picker = header.querySelector('input[type="file"]') as HTMLInputElement;
+    const picker = requireTestElement(header.querySelector('input[type="file"]'), HTMLInputElement);
     expect(picker.multiple).toBe(true);
     expect(picker.accept).toContain('.fit');
     const open = vi.spyOn(picker, 'click').mockImplementation(() => {});
@@ -284,8 +285,8 @@ describe('ActivitiesPageComponent', () => {
     const c = await setup();
     await render(c);
     const host: HTMLElement = c.fixture.nativeElement;
-    const action = host.querySelector('app-upload-activities button') as HTMLButtonElement;
-    const picker = host.querySelector('app-upload-activities input') as HTMLInputElement;
+    const action = requireTestElement(host.querySelector('app-upload-activities button'), HTMLButtonElement);
+    const picker = requireTestElement(host.querySelector('app-upload-activities input'), HTMLInputElement);
     expect(picker).not.toBeNull();
     vi.spyOn(picker, 'click').mockImplementation(() => {});
     action.focus();
@@ -303,10 +304,10 @@ describe('ActivitiesPageComponent', () => {
   it('passes a selected activity to the shared upload flow and uses its processing and completion feedback', async () => {
     const c = await setup();
     await render(c);
-    const picker = c.fixture.nativeElement.querySelector('app-upload-activities input') as HTMLInputElement;
+    const picker = requireTestElement(c.fixture.nativeElement.querySelector('app-upload-activities input'), HTMLInputElement);
     expect(picker).not.toBeNull();
     vi.spyOn(picker, 'click').mockImplementation(() => {});
-    (c.fixture.nativeElement.querySelector('app-upload-activities button') as HTMLButtonElement).click();
+    requireTestElement(c.fixture.nativeElement.querySelector('app-upload-activities button'), HTMLButtonElement).click();
     Object.defineProperty(picker, 'files', { value: [new File(['fixture'], 'synthetic.fit')] });
     picker.dispatchEvent(new Event('change', { bubbles: true }));
     await vi.waitFor(() => expect(c.processing.completeJob).toHaveBeenCalledWith('job'));
@@ -323,7 +324,7 @@ describe('ActivitiesPageComponent', () => {
     c.events.getEventCount.mockResolvedValue(USAGE_LIMITS.free);
     await render(c);
     const header: HTMLElement = c.fixture.nativeElement.querySelector('app-page-header');
-    const upgrade = header.querySelector('app-upload-activities a') as HTMLAnchorElement;
+    const upgrade = optionalTestElement(header.querySelector('app-upload-activities a'), HTMLAnchorElement);
     expect(upgrade?.textContent).toContain('Upgrade to Pro');
     expect(header.querySelector('app-upload-activities button')).toBeNull();
     expect(c.router.createUrlTree).toHaveBeenCalledWith(['/subscriptions'], expect.anything());
@@ -702,7 +703,7 @@ describe('ActivitiesPageComponent', () => {
     const activityCount = c.fixture.nativeElement.querySelectorAll('tr.activity-row').length;
     const metricReads = records.map(record => vi.spyOn(record, 'getStat'));
     const selections = c.haptics.selection.mock.calls.length;
-    const expandTotals = c.fixture.nativeElement.querySelector('.activity-total-toggle') as HTMLButtonElement;
+    const expandTotals = requireTestElement(c.fixture.nativeElement.querySelector('.activity-total-toggle'), HTMLButtonElement);
     expect(expandTotals.getAttribute('aria-expanded')).toBe('false');
     expandTotals.click(); await render(c);
     expect(expandTotals.getAttribute('aria-expanded')).toBe('true');
@@ -855,7 +856,7 @@ describe('ActivitiesPageComponent', () => {
     c.component.selectPeriod('custom'); await render(c);
     expect(c.component.period()).toBe('month'); expect(c.events.getEventSummariesBy).toHaveBeenCalledOnce();
     expect(c.fixture.nativeElement.querySelector('mat-select[aria-label="Date range"]')).toBeNull();
-    const controls = [...c.fixture.nativeElement.querySelectorAll('.activity-explorer-filters > *')] as HTMLElement[];
+    const controls = [...c.fixture.nativeElement.querySelectorAll('.activity-explorer-filters > *')];
     expect(controls.map(control => control.tagName)).toEqual(['APP-TABLE-DATE-FILTER', 'APP-ACTIVITY-FILTER-PICKER', 'APP-ACTIVITY-FILTER-PICKER']);
     expect(c.fixture.nativeElement.querySelector('.activity-explorer-filters mat-form-field')).toBeNull();
     expect(c.fixture.nativeElement.querySelector('form')).toBeNull();
@@ -926,7 +927,7 @@ describe('ActivitiesPageComponent', () => {
     clickDate('2026-09-04'); await render(c);
     expect(c.component.customDateForm.controls.end.value?.format('YYYY-MM-DD')).not.toBe('2026-09-04');
     expect(c.events.getEventSummariesBy).toHaveBeenCalledOnce();
-    const apply = overlay.querySelector('button[matDateRangePickerApply]') as HTMLButtonElement;
+    const apply = requireTestElement(overlay.querySelector('button[matDateRangePickerApply]'), HTMLButtonElement);
     expect(apply.disabled).toBe(false); apply.click(); await render(c);
     expect(c.events.getEventSummariesBy).toHaveBeenCalledTimes(2);
     expect(c.component.customDateForm.controls.start.value?.format('YYYY-MM-DD')).toBe('2026-09-03');
@@ -954,7 +955,7 @@ describe('ActivitiesPageComponent', () => {
     c.component.selectPeriod('custom'); await render(c);
     c.component.customDateForm.setValue({ start: dayjs('2026-09-03'), end: dayjs('2026-09-04') }); c.component.applyCustomRange(); await render(c);
     expect(c.fixture.nativeElement.querySelector('.table-date-filter-button').textContent).toContain('3–4 Sep 2026');
-    const clear = c.fixture.nativeElement.querySelector('button[aria-label="Clear custom dates and show date presets"]') as HTMLButtonElement;
+    const clear = requireTestElement(c.fixture.nativeElement.querySelector('button[aria-label="Clear custom dates and show date presets"]'), HTMLButtonElement);
     clear.focus(); clear.click(); await render(c);
     expect(c.component.period()).toBe('month'); expect(c.component.selectedTags()).toEqual(['Endurance']);
     expect(c.events.getEventSummariesBy).toHaveBeenCalledTimes(4); expect(c.events.getEventSummariesBy.mock.lastCall[1]).toHaveLength(2);
@@ -1329,7 +1330,7 @@ describe('ActivitiesPageComponent', () => {
     const settle = async () => { c.fixture.detectChanges(); await c.fixture.whenStable(); c.fixture.detectChanges(); };
 
     await settle();
-    const root = c.fixture.nativeElement as HTMLElement;
+    const root = requireTestElement(c.fixture.nativeElement, HTMLElement);
     const table = c.fixture.debugElement.query(By.directive(EventTableComponent)).componentInstance as EventTableComponent;
     const header = root.querySelector('.event-table-header');
     const paginator = table.paginator;
@@ -1397,7 +1398,7 @@ describe('ActivitiesPageComponent', () => {
     const settle = async () => { c.fixture.detectChanges(); await c.fixture.whenStable(); c.fixture.detectChanges(); };
 
     await settle();
-    const root = c.fixture.nativeElement as HTMLElement;
+    const root = requireTestElement(c.fixture.nativeElement, HTMLElement);
     expect(c.component.loading()).toBe(true); expect(root.querySelector('.activity-table-empty')).toBeNull();
     stream.next([]); await render(c);
     const table = c.fixture.debugElement.query(By.directive(EventTableComponent)).componentInstance as EventTableComponent;
@@ -1580,7 +1581,7 @@ describe('Activity filter picker Material integration', () => {
     const settle = async () => { fixture.detectChanges(); await fixture.whenStable(); fixture.detectChanges(); };
 
     await settle();
-    const trigger = fixture.nativeElement.querySelector('.activity-picker-text-trigger') as HTMLButtonElement;
+    const trigger = requireTestElement(fixture.nativeElement.querySelector('.activity-picker-text-trigger'), HTMLButtonElement);
     expect(trigger.textContent).toContain('2 sports'); expect(trigger.querySelector('app-activity-type-icon')).toBeTruthy();
     expect(fixture.nativeElement.querySelector('mat-form-field')).toBeNull(); expect(haptics.selection).not.toHaveBeenCalled();
     trigger.focus(); trigger.click(); await settle();
@@ -1611,7 +1612,7 @@ describe('Activity filter picker Material integration', () => {
 
     await settle();
     expect(haptics.selection).not.toHaveBeenCalled();
-    const trigger = fixture.nativeElement.querySelector('input') as HTMLInputElement;
+    const trigger = requireTestElement(fixture.nativeElement.querySelector('input'), HTMLInputElement);
     trigger.focus(); trigger.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })); await settle();
     const overlay = TestBed.inject(OverlayContainer).getContainerElement();
     expect(overlay.querySelector('mat-selection-list')?.getAttribute('aria-multiselectable')).toBe('false');
@@ -1683,7 +1684,7 @@ describe('Activity filter picker Material integration', () => {
     const settle = async () => { fixture.detectChanges(); await fixture.whenStable(); fixture.detectChanges(); };
 
     await settle();
-    const trigger = fixture.nativeElement.querySelector('input') as HTMLInputElement;
+    const trigger = requireTestElement(fixture.nativeElement.querySelector('input'), HTMLInputElement);
     trigger.focus(); trigger.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })); await settle();
     expect(trigger.getAttribute('aria-expanded')).toBe('true');
     const overlay = TestBed.inject(OverlayContainer).getContainerElement();
@@ -1763,7 +1764,7 @@ describe('Activity filter picker Material integration', () => {
     fixture.componentRef.setInput('compact', true); fixture.componentRef.setInput('triggerLabel', 'Filter tile activities');
     fixture.componentRef.setInput('disabled', true);
     const emit = vi.spyOn(fixture.componentInstance.selectionChange, 'emit'); fixture.detectChanges();
-    const trigger = fixture.nativeElement.querySelector('button') as HTMLButtonElement;
+    const trigger = optionalTestElement(fixture.nativeElement.querySelector('button'), HTMLButtonElement);
     expect(trigger.getAttribute('aria-label')).toBe('Filter tile activities: All sports');
     expect(trigger.disabled).toBe(true); trigger.click(); fixture.componentInstance.openPicker();
     fixture.componentInstance.toggleShortcut({ label: 'Running', values: ['Running'] }, true);

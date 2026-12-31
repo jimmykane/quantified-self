@@ -37,6 +37,7 @@ vi.mock('app/firebase/auth', async () => {
 });
 
 import { signInWithPopup, OAuthProvider, authState } from 'app/firebase/auth';
+import { requireTestElement } from '../../test-support/dom-elements';
 
 describe('LoginComponent', () => {
     let component: LoginComponent;
@@ -176,7 +177,7 @@ describe('LoginComponent', () => {
             ],
         });
         const fixture = TestBed.createComponent(LoginComponent);
-        const host = fixture.nativeElement as HTMLElement;
+        const host = requireTestElement(fixture.nativeElement, HTMLElement);
 
         try {
             fixture.detectChanges();

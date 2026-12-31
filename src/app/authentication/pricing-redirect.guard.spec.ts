@@ -32,7 +32,7 @@ describe('pricingRedirectGuard', () => {
         authServiceStub.authState$ = of({ uid: '123' } as any);
 
         const result = await firstValueFrom(
-            TestBed.runInInjectionContext(() => pricingRedirectGuard({} as any, []))
+            TestBed.runInInjectionContext(() => pricingRedirectGuard({}, []))
         );
 
         expect(router.parseUrl).toHaveBeenCalledWith('/subscriptions');
@@ -43,7 +43,7 @@ describe('pricingRedirectGuard', () => {
         authServiceStub.authState$ = of(null);
 
         const result = await firstValueFrom(
-            TestBed.runInInjectionContext(() => pricingRedirectGuard({} as any, []))
+            TestBed.runInInjectionContext(() => pricingRedirectGuard({}, []))
         );
 
         expect(result).toBe(true);

@@ -41,6 +41,7 @@ import { Auth } from 'app/firebase/auth';
 import { NoopAnimationsModule } from '@angular/platform-browser/animations';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { requireTestElement, optionalTestElement } from '../../test-support/dom-elements';
 
 // Mock MatTableDataSource without hiding MatTableModule from shared Material imports.
 vi.mock('@angular/material/table', (importOriginal) => importOriginal<typeof import('@angular/material/table')>()
@@ -443,10 +444,10 @@ describe('EventTableComponent', () => {
     });
 
     it('should render a table toolbar with a filter projection slot', () => {
-        const toolbar = fixture.nativeElement.querySelector('.table-toolbar') as HTMLElement;
-        const mainRow = fixture.nativeElement.querySelector('.table-toolbar-main') as HTMLElement;
-        const filtersRow = fixture.nativeElement.querySelector('.table-toolbar-filters') as HTMLElement;
-        const searchField = fixture.nativeElement.querySelector('.qs-search-field') as HTMLElement;
+        const toolbar = optionalTestElement(fixture.nativeElement.querySelector('.table-toolbar'), HTMLElement);
+        const mainRow = requireTestElement(fixture.nativeElement.querySelector('.table-toolbar-main'), HTMLElement);
+        const filtersRow = optionalTestElement(fixture.nativeElement.querySelector('.table-toolbar-filters'), HTMLElement);
+        const searchField = requireTestElement(fixture.nativeElement.querySelector('.qs-search-field'), HTMLElement);
 
         expect(toolbar).toBeTruthy();
         expect(mainRow).toBeTruthy();
@@ -458,7 +459,7 @@ describe('EventTableComponent', () => {
         fixture.detectChanges();
         expect(mainRow.querySelector('.table-toolbar-actions app-event-table-actions')).toBeTruthy();
         expect(fixture.nativeElement.querySelector('th app-event-table-actions')).toBeNull();
-        const scrollRegion = fixture.nativeElement.querySelector('[role="region"][aria-label="Activity table"]') as HTMLElement;
+        const scrollRegion = requireTestElement(fixture.nativeElement.querySelector('[role="region"][aria-label="Activity table"]'), HTMLElement);
         expect(scrollRegion.getAttribute('tabindex')).toBe('0');
     });
 
@@ -811,8 +812,8 @@ describe('EventTableComponent', () => {
     it('keeps search focused after its clear button disappears and gives one feedback', () => {
         component.searchTerm = 'run';
         fixture.detectChanges();
-        const search = fixture.nativeElement.querySelector('input[aria-label="Search activities"]') as HTMLInputElement;
-        const clear = fixture.nativeElement.querySelector('.table-search-clear') as HTMLButtonElement;
+        const search = requireTestElement(fixture.nativeElement.querySelector('input[aria-label="Search activities"]'), HTMLInputElement);
+        const clear = requireTestElement(fixture.nativeElement.querySelector('.table-search-clear'), HTMLButtonElement);
         clear.focus();
         clear.click();
         fixture.detectChanges();
@@ -890,8 +891,8 @@ describe('EventTableComponent', () => {
         component.selection.select({ Event: new MockEvent('selected') } as any);
         fixture.detectChanges();
 
-        const mainRow = fixture.nativeElement.querySelector('.table-toolbar-main') as HTMLElement;
-        const selectionToolbar = fixture.nativeElement.querySelector('.table-selection-toolbar') as HTMLElement;
+        const mainRow = requireTestElement(fixture.nativeElement.querySelector('.table-toolbar-main'), HTMLElement);
+        const selectionToolbar = requireTestElement(fixture.nativeElement.querySelector('.table-selection-toolbar'), HTMLElement);
         const actionButtons = fixture.nativeElement.querySelectorAll('.table-selection-toolbar .bulk-action-button');
 
         expect(selectionToolbar).toBeTruthy();
@@ -1445,7 +1446,7 @@ describe('EventTableComponent', () => {
 
     it('should preserve selected event IDs across live row refreshes and drop removed rows', () => {
         const previousEvents = [...component.events];
-        const selectedRows = component.data.data.slice(0, 2) as any[];
+        const selectedRows = component.data.data.slice(0, 2);
         const refreshedEvent = new MockEvent('event1') as any;
         component.selection.select(...selectedRows);
         component.events = [
@@ -1828,7 +1829,7 @@ describe('EventTableComponent', () => {
     it('should apply bulk add/remove changes and update selected event rows', async () => {
         const changes = vi.fn();
         component.eventsChange.subscribe(changes);
-        const selectedRows = component.data.data.slice(0, 2) as any[];
+        const selectedRows = component.data.data.slice(0, 2);
         component.selection.select(...selectedRows);
         mockEventTagService.applyBulkChanges.mockResolvedValue({
             event1: ['Race'],
@@ -1931,7 +1932,7 @@ describe('EventTableComponent', () => {
     it('should reject oversized bulk tag selections before opening the dialog', async () => {
         const selectedRows = Array.from({ length: 251 }, (_value, index) => ({
             Event: new MockEvent(`event-${index}`),
-        })) as any[];
+        }));
 
         component.selection.select(...selectedRows);
 
@@ -2153,7 +2154,7 @@ describe('EventTableComponent', () => {
         const refreshedRows = [
             { Event: new MockEvent('event1') },
             { Event: new MockEvent('event2') },
-        ] as any[];
+        ];
 
         component.data.data = refreshedRows;
         mockEventMergeService.mergeEvents.mockImplementationOnce(async () => {
@@ -2964,7 +2965,7 @@ async function setupColumnPicker(selected = ['Distance', 'Duration']) {
     const settle = async () => { fixture.detectChanges(); await fixture.whenStable(); fixture.detectChanges(); };
 
     await settle();
-    const trigger = fixture.nativeElement.querySelector('button') as HTMLButtonElement;
+    const trigger = requireTestElement(fixture.nativeElement.querySelector('button'), HTMLButtonElement);
     trigger.focus(); trigger.click(); await settle();
     const dialog = document.querySelector<HTMLElement>('[role="dialog"]')!;
     const columns = () => Array.from(dialog.querySelectorAll<HTMLElement>('[data-event-column]')).map(row => row.dataset.eventColumn);

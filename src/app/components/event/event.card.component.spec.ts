@@ -63,6 +63,7 @@ import { PerformanceCurveDataService } from '../../services/performance-curve-da
 import { AppBenchmarkFlowService } from '../../services/app.benchmark-flow.service';
 import { TrainingImpactService, type TrainingImpactSnapshotState } from '../../services/training-impact.service';
 import type { AppEventInterface, BenchmarkResult } from '@shared/app-event.interface';
+import { requireTestElement } from '../../test-support/dom-elements';
 
 vi.mock('../../helpers/intensity-zones-chart-data-helper', () => ({
     shouldRenderIntensityZonesChart: vi.fn(),
@@ -459,7 +460,7 @@ describe('EventCardComponent', () => {
         expect(component.isOwner()).toBe(true);
         expect(component.trainingImpact()?.availability).toBe('missing-tss');
         expect(mockTrainingImpactService.watch).toHaveBeenCalledWith('testUser', [component.event()]);
-        const impact = fixture.nativeElement.querySelector('app-training-impact') as HTMLElement;
+        const impact = requireTestElement(fixture.nativeElement.querySelector('app-training-impact'), HTMLElement);
         expect(impact.hasAttribute('after-summary')).toBe(true);
         expect(impact.getAttribute('variant')).toBe('strip');
         expect(impact.hasAttribute('after-stats')).toBe(false);
@@ -744,7 +745,7 @@ describe('EventCardComponent', () => {
         const activityA = createActivity('act-a');
         const activityB = createActivity('act-b');
         const initialEvent = createEvent('evt1', [activityA, activityB], 'Initial Multi Event');
-        component.event.set(initialEvent as any);
+        component.event.set(initialEvent);
         component.selectedActivitiesInstant.set([activityB]);
         component.selectedActivitiesDebounced.set([activityB]);
 
@@ -1146,7 +1147,7 @@ describe('EventCardComponent', () => {
 
         fixture.detectChanges();
 
-        const chartTags = Array.from((fixture.nativeElement as HTMLElement).querySelectorAll(
+        const chartTags = Array.from(requireTestElement(fixture.nativeElement, HTMLElement).querySelectorAll(
             'app-event-dive-profile, app-event-performance-charts, app-event-card-chart',
         )).map((element) => element.tagName.toLowerCase());
 
@@ -1324,7 +1325,7 @@ describe('EventCardComponent', () => {
         });
 
         it('separates Jumps from Laps without leaving a divider when no jumps are selected', () => {
-            const divider = fixture.nativeElement.querySelector('.event-jumps-divider') as HTMLElement;
+            const divider = requireTestElement(fixture.nativeElement.querySelector('.event-jumps-divider'), HTMLElement);
             expect(divider.previousElementSibling?.tagName).toBe('APP-EVENT-CARD-LAPS');
             expect(divider.nextElementSibling?.tagName).toBe('APP-EVENT-CARD-JUMPS');
 
@@ -1392,7 +1393,7 @@ describe('EventCardComponent', () => {
                     endDate: new Date(600_000),
                     getDuration: () => new DataDuration(600),
                 }],
-            } as unknown as ActivityInterface;
+            };
 
             const sessionEndOnlyEvent = {
                 ...eventWithData,

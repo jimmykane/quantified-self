@@ -60,6 +60,7 @@ import { BreakpointObserver } from '@angular/cdk/layout';
 import { of } from 'rxjs';
 import { CompactSelectComponent } from '../../shared/compact-select/compact-select.component';
 import { MatSelect } from '@angular/material/select';
+import { requireTestElement } from '../../../test-support/dom-elements';
 
 const createStat = (type: string) => ({
     getType: () => type,
@@ -346,7 +347,7 @@ describe('EventCardStatsGridComponent', () => {
         const rows = () => Array.from(fixture.nativeElement.querySelectorAll('table[aria-label="Distance"] .comparison-row'),
             (row: HTMLElement) => row.textContent);
 
-        const grid = fixture.nativeElement as HTMLElement;
+        const grid = requireTestElement(fixture.nativeElement, HTMLElement);
         expect(grid.querySelectorAll('app-compact-select')).toHaveLength(1);
         expect(grid.querySelector('mat-tab-group app-compact-select')).toBeNull();
         expect(grid.querySelectorAll('table')).toHaveLength(0);
@@ -444,7 +445,7 @@ describe('EventCardStatsGridComponent', () => {
         await fixture.whenStable();
         fixture.detectChanges();
 
-        const grid = fixture.nativeElement as HTMLElement;
+        const grid = requireTestElement(fixture.nativeElement, HTMLElement);
         const headers = () => [...grid.querySelectorAll<HTMLElement>('.comparison-metric-header')];
         const tables = () => [...grid.querySelectorAll('table')];
         const [duration, distance, cadence] = headers();
@@ -549,7 +550,7 @@ describe('EventCardStatsGridComponent', () => {
         fixture.componentRef.setInput('event', event);
         fixture.componentRef.setInput('selectedActivities', activities);
         fixture.detectChanges(); await fixture.whenStable(); fixture.detectChanges();
-        const host = fixture.nativeElement as HTMLElement;
+        const host = requireTestElement(fixture.nativeElement, HTMLElement);
         expect(host.querySelector('[role="tab"]')?.textContent).toContain('R–R & HRV');
         expect(host.textContent).toContain('8.1 ms');
         const summary = host.querySelector('.rr-recording-summary')!;
@@ -934,7 +935,7 @@ describe('EventCardStatsGridComponent', () => {
             getStats: eventStatsSpy,
         } as any;
 
-        const summarySpy = vi.spyOn(ActivityUtilities, 'getSummaryStatsForActivities').mockReturnValue([durationStat] as any);
+        const summarySpy = vi.spyOn(ActivityUtilities, 'getSummaryStatsForActivities').mockReturnValue([durationStat]);
 
         component.event = mockEvent;
         component.selectedActivities = [activity1, activity2];
@@ -977,7 +978,7 @@ describe('EventCardStatsGridComponent', () => {
             getStats: () => eventStatsMap,
         } as any;
 
-        const summarySpy = vi.spyOn(ActivityUtilities, 'getSummaryStatsForActivities').mockReturnValue([powerStat] as any);
+        const summarySpy = vi.spyOn(ActivityUtilities, 'getSummaryStatsForActivities').mockReturnValue([powerStat]);
 
         component.event = mockEvent;
         component.selectedActivities = [activity1, activity2];

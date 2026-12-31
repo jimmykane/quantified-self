@@ -20,6 +20,7 @@ import { TrainingPlansService } from '../../services/training-plans.service';
 import { TrainingGoalsService } from '../../services/training-goals.service';
 import type { TrainingGoalV1 } from '@shared/training-goals';
 import { copyFileSync, cpSync, readdirSync, writeFileSync } from 'node:fs';
+import { requireTestElement } from '../../test-support/dom-elements';
 
 const goal: TrainingGoalV1 = { schemaVersion: 1, id: 'one', revision: 1, createdAtMs: 1, updatedAtMs: 1, name: 'Athens marathon',
   kind: 'event', lifecycle: 'active', priority: 'high', startLocalDate: '2026-11-01', targetLocalDate: '2026-11-08',
@@ -58,7 +59,7 @@ describe('Calendar goal surfaces', () => {
 
     try {
       const { fixture, component, save, haptics } = await setup({ goal }, locale);
-      const root = fixture.nativeElement as HTMLElement;
+      const root = requireTestElement(fixture.nativeElement, HTMLElement);
       expect(root.querySelector('input[type="date"]')).toBeNull();
       const inputs = root.querySelectorAll<HTMLInputElement>('input.mat-datepicker-input');
       expect(inputs[0].value).toBe(start);
@@ -105,7 +106,7 @@ describe('Calendar goal surfaces', () => {
   });
   it('explains the preparation period and switches goal type through a compact menu', async () => {
     const { fixture, component, haptics } = await setup({ createDate: '2099-12-15' });
-    const root = fixture.nativeElement as HTMLElement;
+    const root = requireTestElement(fixture.nativeElement, HTMLElement);
     expect(root.textContent).toContain('Preparation starts'); expect(root.textContent).toContain('Event date');
     expect(root.textContent).toContain('from preparation start through the final day');
     expect(root.textContent).toContain('The calendar flag appears on this date.'); expect(root.querySelector('mat-select')).toBeNull();
@@ -123,9 +124,9 @@ describe('Calendar goal surfaces', () => {
   });
   it('preserves collapsed plan/status edits and rejects busy or unchanged progress choices', async () => {
     const { fixture, component, haptics } = await setup({ createDate: '2099-12-15' });
-    const region = fixture.nativeElement.querySelector('#goal-plan-status') as HTMLElement;
+    const region = requireTestElement(fixture.nativeElement.querySelector('#goal-plan-status'), HTMLElement);
     expect(region.hidden).toBe(true);
-    const disclosure = fixture.nativeElement.querySelector('[aria-controls="goal-plan-status"]') as HTMLButtonElement;
+    const disclosure = requireTestElement(fixture.nativeElement.querySelector('[aria-controls="goal-plan-status"]'), HTMLButtonElement);
     disclosure.click(); fixture.detectChanges(); expect(region.hidden).toBe(false);
     component.set('lifecycle', 'paused'); disclosure.click(); fixture.detectChanges();
     expect(region.hidden).toBe(true); expect(component.fields().lifecycle).toBe('paused');
@@ -152,7 +153,7 @@ describe('Calendar goal surfaces', () => {
     const { fixture, component, save, haptics } = await setup({ createDate: '2099-11-08' });
     expect(component.fields().startLocalDate).toBe(component.today); expect(component.fields().targetLocalDate).toBe('2099-11-08');
     expect(component.parsed()).toBeNull(); expect(haptics.selection).not.toHaveBeenCalled();
-    const name = fixture.nativeElement.querySelector('input[maxlength="120"]') as HTMLInputElement;
+    const name = requireTestElement(fixture.nativeElement.querySelector('input[maxlength="120"]'), HTMLInputElement);
     name.value = 'My marathon'; name.dispatchEvent(new Event('input')); fixture.detectChanges(); await fixture.whenStable();
     expect(component.parsed()?.name).toBe('My marathon'); expect(haptics.selection).not.toHaveBeenCalled();
     await component.save(); expect(save).toHaveBeenCalledOnce(); expect(haptics.success).toHaveBeenCalledOnce();

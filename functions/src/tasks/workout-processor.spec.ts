@@ -605,7 +605,7 @@ describe('processWorkoutTask', () => {
         });
 
         // Use a value that doesn't exist in QueueResult enum
-        mockParseWorkoutQueueItemForServiceName.mockResolvedValue('UNKNOWN_RESULT' as any);
+        mockParseWorkoutQueueItemForServiceName.mockResolvedValue('UNKNOWN_RESULT');
 
         const request = {
             data: { queueItemId, serviceName }

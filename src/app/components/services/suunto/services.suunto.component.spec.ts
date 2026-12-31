@@ -33,6 +33,7 @@ import { ServiceNames, User } from '@sports-alliance/sports-lib';
 import { ACTIVITY_SYNC_ROUTE_IDS } from '@shared/activity-sync-routes';
 import { ROUTE_DELIVERY_SYNC_ROUTE_IDS } from '@shared/route-delivery-sync-routes';
 import { ServiceConnectionStatusComponent } from '../service-connection-status/service-connection-status.component';
+import { optionalTestElement } from '../../../test-support/dom-elements';
 
 describe('ServicesSuuntoComponent', () => {
     let component: ServicesSuuntoComponent;
@@ -280,7 +281,7 @@ describe('ServicesSuuntoComponent', () => {
         component.showAdvancedTools = false;
         fixture.detectChanges();
 
-        const hint = fixture.nativeElement.querySelector('#suunto-sign-in-hint') as HTMLElement | null;
+        const hint = optionalTestElement(fixture.nativeElement.querySelector('#suunto-sign-in-hint'), HTMLElement);
         expect(!!hint).toBe(visible);
 
         if (hint) {

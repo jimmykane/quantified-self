@@ -20,6 +20,7 @@ import { MatMenuModule } from '@angular/material/menu';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { NoopAnimationsModule } from '@angular/platform-browser/animations';
+import { requireTestElement } from '../../../test-support/dom-elements';
 
 describe('EventCardMapComponent', () => {
   let component: EventCardMapComponent;
@@ -348,7 +349,7 @@ describe('EventCardMapComponent', () => {
     emitMapEvent('style.load');
     fixture.detectChanges();
 
-    const host = fixture.nativeElement as HTMLElement;
+    const host = requireTestElement(fixture.nativeElement, HTMLElement);
     const trigger = host.querySelector<HTMLButtonElement>('app-event-section-header .map-tracks-trigger');
     expect(host.querySelector('app-event-section-header .map-tracks-trigger ~ app-map-layers-actions')).not.toBeNull();
     expect(trigger?.getAttribute('aria-label')).toBe('Tracks, 2 visible');

@@ -936,7 +936,7 @@ describe('dashboard-tile-view-model.helper', () => {
         }),
       ],
       derivedMetrics: {
-        recoveryNow: derivedRecoveryContext as any,
+        recoveryNow: derivedRecoveryContext,
       },
     });
 
@@ -1066,7 +1066,7 @@ describe('dashboard-tile-view-model.helper', () => {
       tiles,
       events: [oldEvent, recentEvent],
       derivedMetrics: {
-        recoveryNow: derivedRecoveryContext as any,
+        recoveryNow: derivedRecoveryContext,
       },
     });
 
@@ -1160,7 +1160,7 @@ describe('dashboard-tile-view-model.helper', () => {
       ],
       events,
       derivedMetrics: {
-        recoveryNow: derivedRecoveryContext as any,
+        recoveryNow: derivedRecoveryContext,
       },
     });
 
@@ -1289,12 +1289,12 @@ describe('dashboard-tile-view-model.helper', () => {
             formPriorDay: -4,
           },
         ] as any,
-        formNow: { latestDayMs: Date.UTC(2026, 0, 8), value: -6, trend8Weeks: [] } as any,
+        formNow: { latestDayMs: Date.UTC(2026, 0, 8), value: -6, trend8Weeks: [] },
         rampRate: { rampRate: 1.6, trend8Weeks: [] } as any,
         formPlus7d: { value: 4, trend8Weeks: [] } as any,
         easyPercent: { value: 68, trend8Weeks: [] } as any,
         hardPercent: { value: 14, trend8Weeks: [] } as any,
-        freshnessForecast: freshnessForecast as any,
+        freshnessForecast: freshnessForecast,
         intensityDistribution: intensityDistribution as any,
       },
     });
@@ -1449,7 +1449,7 @@ describe('dashboard-tile-view-model.helper', () => {
         easyPercent: { value: 64, trend8Weeks: [] } as any,
         hardPercent: { value: 14, trend8Weeks: [] } as any,
         efficiencyDelta4w: { deltaAbs: 0.12, deltaPct: 6, trend8Weeks: [] } as any,
-        freshnessForecast: { generatedAtMs: Date.now(), points: [] } as any,
+        freshnessForecast: { generatedAtMs: Date.now(), points: [] },
         intensityDistribution: { weeks: [], latestWeekStartMs: null } as any,
         efficiencyTrend: { points: [], latestWeekStartMs: null } as any,
       },
@@ -1543,7 +1543,7 @@ describe('dashboard-tile-view-model.helper', () => {
       })) as any,
       events: [],
       derivedMetrics: {
-        formNow: { value: 10, latestDayMs: nowMs, trend8Weeks: [] } as any,
+        formNow: { value: 10, latestDayMs: nowMs, trend8Weeks: [] },
         rampRate: { rampRate: 1.5, latestDayMs: nowMs, trend8Weeks: [] } as any,
         trainingCapacity: {
           asOfDayMs: nowMs,

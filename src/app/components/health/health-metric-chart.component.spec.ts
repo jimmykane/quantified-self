@@ -19,6 +19,7 @@ import {
 import { HealthWorkspaceSeries } from '../../helpers/health-workspace.helper';
 import { HealthMetricChartComponent } from './health-metric-chart.component';
 import { HealthMetricSeriesChartComponent } from './health-metric-series-chart.component';
+import { requireTestElement } from '../../test-support/dom-elements';
 
 @Component({
   selector: 'app-health-metric-series-chart',
@@ -81,7 +82,7 @@ describe('HealthMetricChartComponent', () => {
     fixture.detectChanges();
     await fixture.whenStable();
 
-    return fixture.nativeElement as HTMLElement;
+    return requireTestElement(fixture.nativeElement, HTMLElement);
   }
 
   it('shows reported device attribution beside the chart metadata', async () => {

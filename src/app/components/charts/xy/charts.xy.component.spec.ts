@@ -297,7 +297,7 @@ describe('ChartsXYComponent', () => {
     const expectedValue = formatDashboardNumericValue(
       DataPaceAvg.type,
       422.3478623928474,
-      undefined as any,
+      undefined,
       component.userUnitSettings,
     );
 
@@ -324,7 +324,7 @@ describe('ChartsXYComponent', () => {
     const expectedValue = formatDashboardNumericValue(
       DataDistance.type,
       10000,
-      undefined as any,
+      undefined,
       component.userUnitSettings,
     );
 
@@ -332,7 +332,7 @@ describe('ChartsXYComponent', () => {
     expect(option.yAxis.axisLabel.formatter(10000)).toBe(formatDashboardAxisNumericValue(
       DataDistance.type,
       10000,
-      undefined as any,
+      undefined,
       component.userUnitSettings,
       option.yAxis.max,
     ));

@@ -8,6 +8,7 @@ import { ActivityTypesMultiSelectComponent } from './activity-types-multi-select
 import { ActivityFilterPickerComponent } from '../shared/activity-filter-picker/activity-filter-picker.component';
 import { AppHapticsService } from '../../services/app.haptics.service';
 import { AppEventColorService } from '../../services/color/app.event.color.service';
+import { requireTestElement } from '../../test-support/dom-elements';
 
 describe('ActivityTypesMultiSelectComponent', () => {
   const create = () => {
@@ -77,11 +78,11 @@ describe('ActivityTypesMultiSelectComponent', () => {
     const settle = async () => { fixture.detectChanges(); await fixture.whenStable(); fixture.detectChanges(); };
 
     await settle(); expect(selection).not.toHaveBeenCalled();
-    const trigger = fixture.nativeElement.querySelector('input') as HTMLInputElement; trigger.focus(); trigger.click(); await settle();
+    const trigger = requireTestElement(fixture.nativeElement.querySelector('input'), HTMLInputElement); trigger.focus(); trigger.click(); await settle();
     const overlay = TestBed.inject(OverlayContainer).getContainerElement();
     expect(overlay.querySelector('input[aria-label="Search sports"]')).toBeTruthy();
     expect(overlay.querySelectorAll('app-activity-type-icon')).toHaveLength(2);
-    const family = overlay.querySelector('mat-checkbox input') as HTMLInputElement;
+    const family = requireTestElement(overlay.querySelector('mat-checkbox input'), HTMLInputElement);
     expect(family.indeterminate).toBe(true); family.click(); await settle();
     expect(fixture.componentInstance.selectedActivityTypes).toEqual([ActivityTypes.Running, ActivityTypes.Treadmill]);
     expect(emit).toHaveBeenCalledOnce(); expect(selection).toHaveBeenCalledTimes(2);

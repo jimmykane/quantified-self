@@ -21,6 +21,7 @@ import { AppHapticsService } from '../../../../services/app.haptics.service';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { MatDividerModule } from '@angular/material/divider';
+import { requireTestElement, optionalTestElement } from '../../../../test-support/dom-elements';
 
 describe('EventCardChartActionsComponent', () => {
   let component: EventCardChartActionsComponent;
@@ -94,9 +95,9 @@ describe('EventCardChartActionsComponent', () => {
   }
 
   function zoneColorToggle(overlay: HTMLElement): HTMLButtonElement | undefined {
-    return Array.from(overlay.querySelectorAll('mat-slide-toggle'))
+    return optionalTestElement(Array.from(overlay.querySelectorAll('mat-slide-toggle'))
       .find(toggle => toggle.textContent?.includes('Color by zones'))
-      ?.querySelector('button[role="switch"]') as HTMLButtonElement | undefined;
+      ?.querySelector('button[role="switch"]'), HTMLButtonElement);
   }
 
   it('shows Continuous by default and emits a mode choice while leaving feedback to the parent', async () => {
@@ -162,7 +163,7 @@ describe('EventCardChartActionsComponent', () => {
     component.lineContinuity = { mode: 'custom', maxGapSeconds: 10 };
     const emit = vi.spyOn(component.lineContinuityChange, 'emit');
     const overlay = await openSettingsSubmenu('Line continuity');
-    const input = overlay.querySelector('input[type="number"]') as HTMLInputElement;
+    const input = requireTestElement(overlay.querySelector('input[type="number"]'), HTMLInputElement);
     hapticsServiceMock.selection.mockClear();
 
     const type = (value: string) => {
@@ -203,7 +204,7 @@ describe('EventCardChartActionsComponent', () => {
     component.lineContinuity = { mode: 'custom', maxGapSeconds: 10 };
     const emit = vi.spyOn(component.lineContinuityChange, 'emit');
     const overlay = await openSettingsSubmenu('Line continuity');
-    const input = overlay.querySelector('input[type="number"]') as HTMLInputElement;
+    const input = requireTestElement(overlay.querySelector('input[type="number"]'), HTMLInputElement);
     input.value = '20';
     input.dispatchEvent(new Event('input', { bubbles: true }));
     fixture.detectChanges();
@@ -304,7 +305,7 @@ describe('EventCardChartActionsComponent', () => {
     component.useDistinctLinePatterns = true;
     const emit = vi.spyOn(component.distinctLinePatternsChange, 'emit');
     const overlay = await openOptionsMenu();
-    const toggle = overlay.querySelector('.chart-options-menu__pattern-row button[role="switch"]') as HTMLButtonElement;
+    const toggle = requireTestElement(overlay.querySelector('.chart-options-menu__pattern-row button[role="switch"]'), HTMLButtonElement);
     expect(toggle.getAttribute('aria-checked')).toBe('true');
     toggle.click();
     expect(emit).toHaveBeenCalledExactlyOnceWith(false);
@@ -316,7 +317,7 @@ describe('EventCardChartActionsComponent', () => {
     component.showDistinctLinePatternsToggle = true;
     component.canChangeDistinctLinePatterns = true;
     const overlay = await openOptionsMenu();
-    const toggle = overlay.querySelector('.chart-options-menu__pattern-row button[role="switch"]') as HTMLButtonElement;
+    const toggle = requireTestElement(overlay.querySelector('.chart-options-menu__pattern-row button[role="switch"]'), HTMLButtonElement);
     toggle.click();
     fixture.detectChanges();
     expect(component.useDistinctLinePatterns).toBe(false);
@@ -329,7 +330,7 @@ describe('EventCardChartActionsComponent', () => {
     component.isSavingDistinctLinePatterns = true;
     const emit = vi.spyOn(component.distinctLinePatternsChange, 'emit');
     const overlay = await openOptionsMenu();
-    const toggle = overlay.querySelector('.chart-options-menu__pattern-row button[role="switch"]') as HTMLButtonElement;
+    const toggle = requireTestElement(overlay.querySelector('.chart-options-menu__pattern-row button[role="switch"]'), HTMLButtonElement);
     expect(toggle.disabled).toBe(false);
     expect(toggle.getAttribute('aria-disabled')).toBe('true');
     expect(toggle.tabIndex).toBe(0);
@@ -343,7 +344,7 @@ describe('EventCardChartActionsComponent', () => {
     component.showDistinctLinePatternsToggle = true;
     const emit = vi.spyOn(component.distinctLinePatternsChange, 'emit');
     const overlay = await openOptionsMenu();
-    const toggle = overlay.querySelector('.chart-options-menu__pattern-row button[role="switch"]') as HTMLButtonElement;
+    const toggle = requireTestElement(overlay.querySelector('.chart-options-menu__pattern-row button[role="switch"]'), HTMLButtonElement);
     expect(toggle.disabled).toBe(true);
     component.onDistinctLinePatternsChange(patternChange(true));
     component.canChangeDistinctLinePatterns = true;

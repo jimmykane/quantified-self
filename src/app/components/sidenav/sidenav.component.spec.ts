@@ -25,6 +25,7 @@ import { AppWhatsNewService } from '../../services/app.whats-new.service';
 import { computed, signal } from '@angular/core';
 import { AppThemes, User } from '@sports-alliance/sports-lib';
 import { SYSTEM_THEME_PREFERENCE } from '../../models/app-theme-preference.type';
+import { requireTestElement } from '../../test-support/dom-elements';
 
 const TRAINING_PLANNING_NAVIGATION_ALLOWED_UID = 'planning-user';
 
@@ -483,7 +484,7 @@ describe('SideNavComponent', () => {
         ] as const;
 
         for (const [headingId, expectedLabels] of expectedGroups) {
-            const group = fixture.nativeElement.querySelector(`[aria-labelledby="${headingId}"]`) as HTMLElement;
+            const group = requireTestElement(fixture.nativeElement.querySelector(`[aria-labelledby="${headingId}"]`), HTMLElement);
             expect(group.querySelector(`#${headingId}`)?.classList.contains('sidenav-section-header')).toBe(true);
             const rows = Array.from(group.children).filter(row => row.matches('mat-list-item, [mat-list-item]'));
             expect(rows.map(row => row.querySelector('span')?.textContent?.trim())).toEqual(expectedLabels);
@@ -563,7 +564,7 @@ describe('SideNavComponent', () => {
         expect(fixture.nativeElement.querySelector('#sidenav-overview-heading, #sidenav-training-health-heading, #sidenav-explore-heading')).toBeNull();
         mockUserService.user.mockReturnValue(new User('notes-owner'));
         fixture.detectChanges();
-        const link = fixture.nativeElement.querySelector('.sidenav-notes-item') as HTMLAnchorElement;
+        const link = requireTestElement(fixture.nativeElement.querySelector('.sidenav-notes-item'), HTMLAnchorElement);
         expect(link.tagName).toBe('A'); expect(link.getAttribute('href')).toBe('/health/compare');
         expect(link.hasAttribute('aria-haspopup')).toBe(false);
         expect(link.querySelector('mat-icon')?.textContent).toBe('edit_note');
@@ -579,7 +580,7 @@ describe('SideNavComponent', () => {
         await TestBed.inject(Router).navigateByUrl('/dashboard');
         fixture.detectChanges();
         expect(mockHapticsService.selection).not.toHaveBeenCalled();
-        (fixture.nativeElement.querySelector('.sidenav-notes-item') as HTMLAnchorElement).click();
+        requireTestElement(fixture.nativeElement.querySelector('.sidenav-notes-item'), HTMLAnchorElement).click();
         await fixture.whenStable();
         expect(TestBed.inject(Router).url).toBe('/health/compare');
         expect(mockSideNavService.close).toHaveBeenCalledOnce();
@@ -590,8 +591,8 @@ describe('SideNavComponent', () => {
     it('marks Timeline notes independently of Health while comparing and clears selection on other routes', async () => {
         mockUserService.user.mockReturnValue(new User('notes-owner')); fixture.detectChanges();
         const router = TestBed.inject(Router);
-        const health = fixture.nativeElement.querySelector('[routerlink="/health"]') as HTMLElement;
-        const notes = fixture.nativeElement.querySelector('.sidenav-notes-item') as HTMLElement;
+        const health = requireTestElement(fixture.nativeElement.querySelector('[routerlink="/health"]'), HTMLElement);
+        const notes = requireTestElement(fixture.nativeElement.querySelector('.sidenav-notes-item'), HTMLElement);
 
         for (const path of ['/health/compare', '/health/compare/' + 'a'.repeat(64), '/health/compare/' + 'b'.repeat(64) + '?view=history#chart']) {
             await router.navigateByUrl(path); await fixture.whenStable(); fixture.detectChanges();
@@ -610,8 +611,8 @@ describe('SideNavComponent', () => {
         mockUserService.user = vi.fn().mockReturnValue({ uid: TRAINING_PLANNING_NAVIGATION_ALLOWED_UID });
         fixture.detectChanges();
         const router = TestBed.inject(Router);
-        const trainingItem = fixture.nativeElement.querySelector('[routerlink="/training"]') as HTMLElement;
-        const plansItem = fixture.nativeElement.querySelector('[routerlink="/training/plans"]') as HTMLElement;
+        const trainingItem = requireTestElement(fixture.nativeElement.querySelector('[routerlink="/training"]'), HTMLElement);
+        const plansItem = requireTestElement(fixture.nativeElement.querySelector('[routerlink="/training/plans"]'), HTMLElement);
 
         await router.navigateByUrl('/training/plans/standalone?date=2026-08-03');
         await fixture.whenStable();

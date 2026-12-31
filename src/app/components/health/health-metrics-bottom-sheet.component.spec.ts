@@ -5,6 +5,7 @@ import { HEALTH_METRIC_IDS } from '@shared/health';
 import { buildHealthMetricCatalogGroups } from '../../helpers/health-workspace.helper';
 import { AppHapticsService } from '../../services/app.haptics.service';
 import { HealthMetricsBottomSheetComponent, type HealthMetricsData } from './health-metrics-bottom-sheet.component';
+import { requireTestElement } from '../../test-support/dom-elements';
 
 describe('HealthMetricsBottomSheetComponent', () => {
   async function create() {
@@ -26,7 +27,7 @@ describe('HealthMetricsBottomSheetComponent', () => {
 
   it('shows available grouped metrics with icons and marks the current selection', async () => {
     const { fixture, haptics, dismiss } = await create();
-    const host = fixture.nativeElement as HTMLElement;
+    const host = requireTestElement(fixture.nativeElement, HTMLElement);
     expect(host.querySelectorAll('button[mat-list-item]')).toHaveLength(3);
     expect(host.querySelector('[aria-pressed="true"]')?.textContent).toContain('Resting heart rate');
     expect(host.querySelectorAll('[cdkFocusInitial]')).toHaveLength(1);

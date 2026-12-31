@@ -8,6 +8,7 @@ import { AppHapticsService } from '../../../services/app.haptics.service';
 import type { TimelineNote } from '@shared/timeline-notes';
 import { calendarTimelineNotesByDate } from '../../../helpers/calendar-timeline-notes.helper';
 import type { PlannedWorkoutCalendarOverlay } from '../../../helpers/planned-workout-calendar.helper';
+import { requireTestElement, optionalTestElement } from '../../../test-support/dom-elements';
 
 describe('ActivityCalendarGridComponent', () => {
   it.each([false, true])('explains flags in the shared legend only when a goal is visible (compact: %s)', async compact => {
@@ -28,7 +29,7 @@ describe('ActivityCalendarGridComponent', () => {
     fixture.componentRef.setInput('calmMonth', true);
     fixture.componentRef.setInput('goalsByDate', { '2026-08-03': { label: 'My first marathon', count: 2, ariaLabel: '2 goals: My first marathon, Weekly consistency' } });
     fixture.detectChanges();
-    const day = fixture.nativeElement.querySelector('[aria-label*="2 goals:"]') as HTMLElement;
+    const day = requireTestElement(fixture.nativeElement.querySelector('[aria-label*="2 goals:"]'), HTMLElement);
     expect(day.querySelector('.activity-calendar-goal')?.textContent).toContain('+1');
     expect(day.querySelector('.activity-calendar-marker')).toBeTruthy();
 
@@ -44,8 +45,8 @@ describe('ActivityCalendarGridComponent', () => {
     fixture.componentRef.setInput('calmMonth', true);
     fixture.componentRef.setInput('selectedDateKey', '2026-08-04');
     fixture.detectChanges();
-    const today = fixture.nativeElement.querySelector('.activity-calendar-day--today') as HTMLButtonElement;
-    const selected = fixture.nativeElement.querySelector('.activity-calendar-day--selected') as HTMLButtonElement;
+    const today = requireTestElement(fixture.nativeElement.querySelector('.activity-calendar-day--today'), HTMLButtonElement);
+    const selected = optionalTestElement(fixture.nativeElement.querySelector('.activity-calendar-day--selected'), HTMLButtonElement);
     expect(today).not.toBe(selected);
     expect(today.getAttribute('aria-label')).toMatch(/^Today\. /);
     expect(today.querySelector('.activity-calendar-today-corner')?.getAttribute('aria-hidden')).toBe('true');
@@ -71,7 +72,7 @@ describe('ActivityCalendarGridComponent', () => {
     fixture.componentRef.setInput('timelineNotesByDate', calendarTimelineNotesByDate(fixture.componentInstance.model, [note]));
     fixture.componentRef.setInput('calmMonth', true);
     fixture.detectChanges();
-    const day = fixture.nativeElement.querySelector('[aria-label*="1 Timeline note"]') as HTMLElement;
+    const day = requireTestElement(fixture.nativeElement.querySelector('[aria-label*="1 Timeline note"]'), HTMLElement);
     expect(fixture.nativeElement.querySelector('.activity-calendar--calm-month')).toBeTruthy();
     expect(fixture.nativeElement.querySelector('.activity-calendar-month--surface').classList).not.toContain('qs-glass-card-panel');
     expect(day.querySelector('.activity-calendar-calm-note')).toBeTruthy();
@@ -97,7 +98,7 @@ describe('ActivityCalendarGridComponent', () => {
     const fixture = await renderGrid('month', false, [createEvent('context', new Date(2026, 6, 28), ActivityTypes.Cycling, 3600)]);
     fixture.componentRef.setInput('calmMonth', true);
     fixture.detectChanges();
-    const context = fixture.nativeElement.querySelector('.activity-calendar-day--outside') as HTMLButtonElement;
+    const context = requireTestElement(fixture.nativeElement.querySelector('.activity-calendar-day--outside'), HTMLButtonElement);
     expect(context).toBeTruthy();
     expect(context.querySelector('.activity-calendar-day-month')?.textContent).toContain('Jul');
     expect(fixture.nativeElement.querySelector('.activity-calendar-calm-legend')?.textContent).toContain('Cycling');
@@ -111,7 +112,7 @@ describe('ActivityCalendarGridComponent', () => {
     fixture.componentRef.setInput('calmMonth', true);
     fixture.componentRef.setInput('dashboardDayContext', compact);
     fixture.detectChanges();
-    const button = fixture.nativeElement.querySelector('[aria-label*="Planned rest day"]') as HTMLElement;
+    const button = requireTestElement(fixture.nativeElement.querySelector('[aria-label*="Planned rest day"]'), HTMLElement);
     expect(button.querySelector('.planned-rest-day-marker')).toBeTruthy();
     expect(button.querySelectorAll('.activity-calendar-workout-preview')).toHaveLength(1);
     expect(button.textContent).toContain('Rest day');
@@ -150,7 +151,7 @@ describe('ActivityCalendarGridComponent', () => {
     fixture.componentRef.setInput('calmMonth', true);
     fixture.componentRef.setInput('dashboardDayContext', compact);
     fixture.detectChanges();
-    const button = fixture.nativeElement.querySelector('[aria-label*="Rest day, Calendar"]') as HTMLButtonElement;
+    const button = requireTestElement(fixture.nativeElement.querySelector('[aria-label*="Rest day, Calendar"]'), HTMLButtonElement);
     expect(button.querySelector('.activity-calendar-day-number-value')?.textContent).toBe('1');
     expect(button.querySelector('.activity-calendar-day-month')?.textContent).toBe('Nov');
     expect(button.querySelector('.activity-calendar-marker')).toBeTruthy();
@@ -170,7 +171,7 @@ describe('ActivityCalendarGridComponent', () => {
   it('marks only the selected date without changing the today marker or day layout', async () => {
     const fixture = await renderGrid('month', false, []);
     fixture.componentRef.setInput('selectedDateKey', '2026-08-03'); fixture.detectChanges();
-    const selected = fixture.nativeElement.querySelector('.activity-calendar-day--selected') as HTMLButtonElement;
+    const selected = requireTestElement(fixture.nativeElement.querySelector('.activity-calendar-day--selected'), HTMLButtonElement);
     expect(selected).toBeTruthy();
     expect(selected.getAttribute('aria-pressed')).toBe('true');
     expect(selected.querySelector('.activity-calendar-day-number-value')?.textContent?.trim()).toBe('3');
@@ -206,7 +207,7 @@ describe('ActivityCalendarGridComponent', () => {
     const fixture = await renderGrid('month', false, [], DaysOfTheWeek.Monday, plannedWorkoutsByDate);
     fixture.componentRef.setInput('calmMonth', true);
     fixture.detectChanges();
-    const day = fixture.nativeElement.querySelector('[aria-label*="1 planned workout, 1 skipped workout"]') as HTMLButtonElement;
+    const day = requireTestElement(fixture.nativeElement.querySelector('[aria-label*="1 planned workout, 1 skipped workout"]'), HTMLButtonElement);
     expect(day.getAttribute('aria-label')).toContain('First: tempo');
     expect(day.querySelector('.activity-calendar-workout-preview')?.textContent).toContain('tempo');
     expect(day.querySelector('.activity-calendar-workout-preview-more')?.textContent).toBe('+1');
@@ -247,13 +248,13 @@ describe('ActivityCalendarGridComponent', () => {
     expect(fixture.nativeElement.querySelectorAll('.activity-calendar-day-button').length).toBeGreaterThan(0);
     fixture.componentRef.setInput('timelineNotesByDate', calendarTimelineNotesByDate(fixture.componentInstance.model, [note]));
     fixture.detectChanges();
-    const button = fixture.nativeElement.querySelector('[aria-label*="1 Timeline note"]') as HTMLButtonElement;
+    const button = requireTestElement(fixture.nativeElement.querySelector('[aria-label*="1 Timeline note"]'), HTMLButtonElement);
     expect(button.querySelector('.activity-calendar-note-indicator')?.textContent).toBe('beach_access');
     expect(fixture.nativeElement.querySelectorAll('.activity-calendar-note-indicator')).toHaveLength(1);
     expect(button.querySelector('.activity-calendar-note-colors')?.getAttribute('aria-hidden')).toBe('true');
     expect(button.querySelectorAll('.activity-calendar-note-color')).toHaveLength(1);
-    expect((button.querySelector('.activity-calendar-note-color') as HTMLElement).style.backgroundColor).toBe('rgb(125, 125, 125)');
-    expect((button.querySelector('.activity-calendar-note-indicator') as HTMLElement).style.color).toBe('rgb(125, 125, 125)');
+    expect(requireTestElement(button.querySelector('.activity-calendar-note-color'), HTMLElement).style.backgroundColor).toBe('rgb(125, 125, 125)');
+    expect(requireTestElement(button.querySelector('.activity-calendar-note-indicator'), HTMLElement).style.color).toBe('rgb(125, 125, 125)');
     expect(button.querySelector('.activity-calendar-marker')).toBeNull();
     const selected = vi.fn(); fixture.componentInstance.daySelected.subscribe(selected);
     expect(fixture.componentRef.injector.get(AppHapticsService).selection).not.toHaveBeenCalled();
@@ -271,12 +272,12 @@ describe('ActivityCalendarGridComponent', () => {
       createEvent('run-1', new Date(2026, 7, 3, 8), ActivityTypes.Running, 3600),
     ]);
 
-    const activityMarker = fixture.nativeElement.querySelector('.activity-calendar-marker') as HTMLElement;
+    const activityMarker = requireTestElement(fixture.nativeElement.querySelector('.activity-calendar-marker'), HTMLElement);
     const originalMarkerStyle = activityMarker.getAttribute('style');
     const note: TimelineNote = { id: 'a'.repeat(64), category: 'travel', color: 'purple', title: 'Trip', startDate: '2026-08-03', endDate: '2026-08-03', timeZone: 'UTC', revision: 1, createdAtMs: 1, updatedAtMs: 1 };
     fixture.componentRef.setInput('timelineNotesByDate', calendarTimelineNotesByDate(fixture.componentInstance.model, [note]));
     fixture.detectChanges();
-    const icon = () => fixture.nativeElement.querySelector('.activity-calendar-note-indicator') as HTMLElement;
+    const icon = () => optionalTestElement(fixture.nativeElement.querySelector('.activity-calendar-note-indicator'), HTMLElement);
     expect(icon().textContent).toBe('flight');
     expect(icon().style.color).toBe('rgb(158, 108, 236)');
 
@@ -354,10 +355,10 @@ describe('ActivityCalendarGridComponent', () => {
     const note: TimelineNote = { id: 'a'.repeat(64), category: 'vacation', color: 'purple', title: 'Vacation', startDate: '2026-08-03', endDate: '2026-08-03', timeZone: 'UTC', revision: 1, createdAtMs: 1, updatedAtMs: 1 };
     fixture.componentRef.setInput('timelineNotesByDate', calendarTimelineNotesByDate(fixture.componentInstance.model, [note]));
     fixture.detectChanges();
-    const combinedDay = fixture.nativeElement.querySelector('[aria-label*="1 Timeline note"]') as HTMLElement;
+    const combinedDay = requireTestElement(fixture.nativeElement.querySelector('[aria-label*="1 Timeline note"]'), HTMLElement);
     expect(combinedDay.getAttribute('aria-label')).toContain('2 planned workouts, 1 skipped workout');
     expect(combinedDay.querySelector('.planned-workout-markers')).toBe(plannedMarkers);
-    expect((combinedDay.querySelector('.activity-calendar-note-color') as HTMLElement).style.backgroundColor).toBe('rgb(158, 108, 236)');
+    expect(requireTestElement(combinedDay.querySelector('.activity-calendar-note-color'), HTMLElement).style.backgroundColor).toBe('rgb(158, 108, 236)');
     expect(combinedDay.querySelector('.activity-calendar-note-indicator')?.textContent).toBe('beach_access');
     expect(combinedDay.querySelector('.activity-calendar-marker')?.getAttribute('style')).toBe(originalActivityStyle);
   });
@@ -369,7 +370,7 @@ describe('ActivityCalendarGridComponent', () => {
     ]);
 
     const stage = fixture.nativeElement.querySelector('.activity-calendar-marker-stage');
-    const markers = [...stage.querySelectorAll('.activity-calendar-marker')] as HTMLElement[];
+    const markers = [...stage.querySelectorAll('.activity-calendar-marker')];
 
     expect(stage.classList).toContain('activity-calendar-marker-stage--concentric');
     expect(markers).toHaveLength(2);
@@ -417,7 +418,7 @@ describe('ActivityCalendarGridComponent', () => {
     fixture.componentRef.setInput('hideOutsideDays', true);
     fixture.componentRef.setInput('fillHeight', false);
     fixture.detectChanges();
-    const days = [...fixture.nativeElement.querySelectorAll('.activity-calendar-day')] as HTMLElement[];
+    const days = [...fixture.nativeElement.querySelectorAll('.activity-calendar-day')];
     expect(days).toHaveLength(count);
     // Leading blanks preserve weekday alignment; every real date remains selectable.
     const first = model.months[0].days.findIndex(day => day.inPrimaryPeriod);
@@ -449,7 +450,7 @@ describe('ActivityCalendarGridComponent', () => {
 
   it('renders twelve glass month panels in yearly mode', async () => {
     const fixture = await renderGrid('year', false, []);
-    const monthPanels = [...fixture.nativeElement.querySelectorAll('.activity-calendar-month')] as HTMLElement[];
+    const monthPanels = [...fixture.nativeElement.querySelectorAll('.activity-calendar-month')];
 
     expect(monthPanels).toHaveLength(12);
     expect(monthPanels.every(panel => panel.classList.contains('qs-glass-card-panel'))).toBe(true);
@@ -459,7 +460,7 @@ describe('ActivityCalendarGridComponent', () => {
 
   it('marks the configured week start and actual weekend columns', async () => {
     const fixture = await renderGrid('month', false, [], DaysOfTheWeek.Sunday);
-    const weekdays = [...fixture.nativeElement.querySelectorAll('.activity-calendar-weekdays span')] as HTMLElement[];
+    const weekdays = [...fixture.nativeElement.querySelectorAll('.activity-calendar-weekdays span')];
     const firstWeek = [...fixture.nativeElement.querySelectorAll('.activity-calendar-day')].slice(0, 7) as HTMLElement[];
 
     expect(weekdays.map(weekday => weekday.textContent?.trim())).toEqual([
@@ -476,7 +477,7 @@ describe('ActivityCalendarGridComponent', () => {
 
   it('paints height-filling weekend columns continuously for either week start', async () => {
     const fixture = await renderGrid('month', true, []);
-    const days = fixture.nativeElement.querySelector('.activity-calendar-days') as HTMLElement;
+    const days = requireTestElement(fixture.nativeElement.querySelector('.activity-calendar-days'), HTMLElement);
     expect(days.style.backgroundImage).toContain('71.42857142857143%');
     expect(days.style.backgroundImage).toContain('100%');
 

@@ -65,6 +65,7 @@ class MockMatDialog {
 }
 
 import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { requireTestElement, optionalTestElement } from '../../test-support/dom-elements';
 
 describe('PricingComponent', () => {
     let routeParams: BehaviorSubject<ReturnType<typeof convertToParamMap>>;
@@ -324,7 +325,7 @@ describe('PricingComponent', () => {
         expect(!!fixture.nativeElement.querySelector('.pricing-intro')).toBe(!isOnboarding);
         expect(Array.from(fixture.nativeElement.querySelectorAll('.plan-title') as NodeListOf<HTMLElement>)
             .map(heading => heading.textContent?.trim())).toEqual(['Pro', 'Starter']);
-        const firstCard = fixture.nativeElement.querySelector('.product-card') as HTMLElement;
+        const firstCard = requireTestElement(fixture.nativeElement.querySelector('.product-card'), HTMLElement);
         const billing = firstCard.querySelector('.plan-billing')!;
         const features = firstCard.querySelector('.features-list')!;
         expect(billing.compareDocumentPosition(features) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
@@ -1508,7 +1509,7 @@ describe('PricingComponent', () => {
         await component.ngOnInit();
         fixture.detectChanges();
 
-        const currentPlanButton = fixture.nativeElement.querySelector('button.current-plan-button') as HTMLButtonElement | null;
+        const currentPlanButton = optionalTestElement(fixture.nativeElement.querySelector('button.current-plan-button'), HTMLButtonElement);
 
         expect(currentPlanButton).toBeTruthy();
         expect(currentPlanButton?.disabled).toBe(true);
@@ -1634,7 +1635,7 @@ describe('PricingComponent', () => {
 
         const prices = products.flatMap(product => product.prices ?? []);
 
-        const getButtons = () => Array.from((fixture.nativeElement as HTMLElement)
+        const getButtons = () => Array.from(requireTestElement(fixture.nativeElement, HTMLElement)
             .querySelectorAll<HTMLButtonElement>('.plan-price-section button'));
 
         beforeEach(async () => {
@@ -1797,7 +1798,7 @@ describe('PricingComponent', () => {
 
         fixture.detectChanges();
 
-        const continueForFreeButton = fixture.nativeElement.querySelector('button.continue-free-button') as HTMLButtonElement | null;
+        const continueForFreeButton = optionalTestElement(fixture.nativeElement.querySelector('button.continue-free-button'), HTMLButtonElement);
 
         expect(continueForFreeButton).toBeTruthy();
         expect(continueForFreeButton?.disabled).toBe(true);
@@ -1885,7 +1886,7 @@ describe('PricingComponent', () => {
         await component.ngOnInit();
         fixture.detectChanges();
 
-        const currentPlanButton = fixture.nativeElement.querySelector('button.current-plan-button') as HTMLButtonElement | null;
+        const currentPlanButton = optionalTestElement(fixture.nativeElement.querySelector('button.current-plan-button'), HTMLButtonElement);
 
         expect(currentPlanButton).toBeTruthy();
         expect(currentPlanButton?.disabled).toBe(true);
@@ -1940,7 +1941,7 @@ describe('PricingComponent', () => {
         fixture.detectChanges();
 
         const content = fixture.nativeElement.textContent as string;
-        const title = fixture.nativeElement.querySelector('.manage-title') as HTMLElement | null;
+        const title = optionalTestElement(fixture.nativeElement.querySelector('.manage-title'), HTMLElement);
         expect(content).toContain('Pro Membership');
         expect(content).toContain('One included daily workout suggestion');
         expect(content).toContain('Opt in from Dashboard Today');
@@ -2040,7 +2041,7 @@ describe('PricingComponent', () => {
         fixture.detectChanges();
 
         const content = fixture.nativeElement.textContent as string;
-        const title = fixture.nativeElement.querySelector('.manage-title') as HTMLElement | null;
+        const title = optionalTestElement(fixture.nativeElement.querySelector('.manage-title'), HTMLElement);
         expect(title?.textContent).toContain('Pro Membership');
         expect(title?.textContent).toContain('Yearly');
         expect(content).not.toContain('Current billing cadence:');

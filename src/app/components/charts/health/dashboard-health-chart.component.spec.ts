@@ -17,6 +17,7 @@ import { projectLoadedHealthRange } from '@shared/health-query';
 import { WeightUnits } from '@sports-alliance/sports-lib';
 import { normalizeUserUnitSettings } from '@shared/unit-aware-display';
 import { HEALTH_METRIC_CATALOG, type HealthSourceRecord } from '@shared/health';
+import { requireTestElement } from '../../../test-support/dom-elements';
 
 describe('independent dashboard Health views',()=>{
   const owner=signal(true), watch=vi.fn(), haptics={selection:vi.fn()};
@@ -493,7 +494,7 @@ describe('dashboard chart source interactions', () => {
     readings.next(evidence); fixture.detectChanges();
     const manual = component.context()!.sources.find(source => source.provider === 'QuantifiedSelf')!;
     fixture.componentRef.setInput('settings', { metric: 'body_weight', range: '30d', sourceKey: manual.key }); fixture.detectChanges();
-    const host = fixture.nativeElement as HTMLElement;
+    const host = requireTestElement(fixture.nativeElement, HTMLElement);
     expect(host.querySelector('.health-value-row strong')?.textContent).toBe('72.0 kg');
     expect(host.querySelector('.health-range-controls')).toBeNull();
     expect(host.querySelector('.health-recorded-date')?.textContent).toBe('Recorded ' + component.recordedDate());
@@ -542,7 +543,7 @@ describe('dashboard chart source interactions', () => {
   it.each(['sleep_duration', 'sleep'] as const)('changes %s from a compact menu without additional reads or resetting the range', async metric => {
     const fixture = create(metric), component = fixture.componentInstance;
     const changed = vi.fn(); component.settingsChange.subscribe(changed);
-    const trigger = fixture.nativeElement.querySelector('.chart-source-trigger') as HTMLButtonElement;
+    const trigger = requireTestElement(fixture.nativeElement.querySelector('.chart-source-trigger'), HTMLButtonElement);
     expect(trigger).toBeTruthy(); expect(fixture.nativeElement.querySelector('mat-form-field')).toBeNull();
     expect(trigger.closest(metric === 'sleep' ? '.health-tile-controls' : '.health-value-row')).toBeTruthy();
     const watchCount = watch.mock.calls.length;
@@ -560,7 +561,7 @@ describe('dashboard chart source interactions', () => {
   it('uses a styled range menu with full labels, checked state, stable focus and one haptic per accepted action', async () => {
     const fixture = create('heart_rate'), component = fixture.componentInstance;
     const changed = vi.fn(); component.settingsChange.subscribe(changed);
-    const trigger = fixture.nativeElement.querySelector('.health-range-trigger') as HTMLButtonElement;
+    const trigger = requireTestElement(fixture.nativeElement.querySelector('.health-range-trigger'), HTMLButtonElement);
     const overlay = TestBed.inject(OverlayContainer).getContainerElement();
     const watchCount = watch.mock.calls.length;
     expect(fixture.nativeElement.querySelector('mat-select')).toBeNull();
@@ -582,7 +583,7 @@ describe('dashboard chart source interactions', () => {
   });
   it('supports keyboard dismissal and keeps disabled range choices silent', async () => {
     const fixture = create(), component = fixture.componentInstance;
-    const trigger = fixture.nativeElement.querySelector('.health-range-trigger') as HTMLButtonElement;
+    const trigger = requireTestElement(fixture.nativeElement.querySelector('.health-range-trigger'), HTMLButtonElement);
     const overlay = TestBed.inject(OverlayContainer).getContainerElement(), changed = vi.fn();
     component.settingsChange.subscribe(changed);
     component.context.update(context => ({ ...context!, sampleRangeLimited: true })); fixture.detectChanges();
@@ -620,7 +621,7 @@ describe('dashboard chart source interactions', () => {
     expect(minimum).toBeDefined();
     fixture.componentRef.setInput('settings', { metric: 'heart_rate', range: '30d', sourceKey: minimum.key });
     fixture.detectChanges();
-    const host = fixture.nativeElement as HTMLElement;
+    const host = requireTestElement(fixture.nativeElement, HTMLElement);
     expect(host.querySelector('.health-value-row app-chart-source-picker')?.textContent).toContain('Minimum sleep HR');
     expect(host.classList.contains('health-dashboard-tile')).toBe(true);
     const picker = host.querySelector('.health-value-row app-chart-source-picker')!;

@@ -8,6 +8,7 @@ import {
   WorkspaceSectionNavigationComponent,
   type WorkspaceSectionNavigationItem,
 } from './workspace-section-navigation.component';
+import { requireTestElement } from '../../../test-support/dom-elements';
 
 describe('WorkspaceSectionNavigationComponent', () => {
   let component: WorkspaceSectionNavigationComponent;
@@ -75,7 +76,7 @@ describe('WorkspaceSectionNavigationComponent', () => {
     component.sectionSelected.subscribe(selected);
     fixture.detectChanges();
 
-    const section = fixture.nativeElement.querySelector('.workspace-navigation__mobile-tab') as HTMLAnchorElement;
+    const section = requireTestElement(fixture.nativeElement.querySelector('.workspace-navigation__mobile-tab'), HTMLAnchorElement);
     section.click();
 
     expect(selected).toHaveBeenCalledWith('profile');

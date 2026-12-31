@@ -4,6 +4,7 @@ import { MatButtonModule } from '@angular/material/button';
 import { describe, expect, it, beforeEach, vi } from 'vitest';
 import { AppHapticsService } from '../../services/app.haptics.service';
 import { PublicFooterComponent } from './public-footer.component';
+import { optionalTestElement } from '../../test-support/dom-elements';
 
 describe('PublicFooterComponent', () => {
   let fixture: ComponentFixture<PublicFooterComponent>;
@@ -31,7 +32,7 @@ describe('PublicFooterComponent', () => {
   });
 
   it('renders product, support, legal, and company information', () => {
-    const footer = fixture.nativeElement.querySelector('.public-footer') as HTMLElement | null;
+    const footer = optionalTestElement(fixture.nativeElement.querySelector('.public-footer'), HTMLElement);
     const text = footer?.textContent ?? '';
 
     expect(footer).toBeTruthy();
@@ -54,7 +55,7 @@ describe('PublicFooterComponent', () => {
     expect(footer?.querySelector('a[href="/privacy"]')).toBeTruthy();
     expect(footer?.querySelector('a[href="/terms"]')).toBeTruthy();
     expect(footer?.querySelector('a[href="/policies"]')).toBeTruthy();
-    const statusLink = footer?.querySelector('a[href="https://status.quantified-self.io"]') as HTMLAnchorElement | null;
+    const statusLink = optionalTestElement(footer?.querySelector('a[href="https://status.quantified-self.io"]'), HTMLAnchorElement);
     expect(statusLink).toBeTruthy();
     expect(statusLink?.textContent).toContain('System status');
     expect(statusLink?.target).toBe('_blank');

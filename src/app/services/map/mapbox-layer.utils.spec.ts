@@ -19,7 +19,7 @@ describe('mapbox-layer.utils', () => {
 
     const feature = { type: 'FeatureCollection', features: [] };
 
-    upsertGeoJsonSource(map as any, 's1', feature);
+    upsertGeoJsonSource(map, 's1', feature);
 
     expect(map.addSource).toHaveBeenCalledWith('s1', expect.objectContaining({
       type: 'geojson',
@@ -35,7 +35,7 @@ describe('mapbox-layer.utils', () => {
       addSource: vi.fn(),
     };
 
-    upsertGeoJsonSource(map as any, 's1', { type: 'Feature', geometry: { type: 'LineString', coordinates: [] } });
+    upsertGeoJsonSource(map, 's1', { type: 'Feature', geometry: { type: 'LineString', coordinates: [] } });
 
     expect(setData).toHaveBeenCalledTimes(1);
     expect(map.addSource).not.toHaveBeenCalled();
@@ -47,7 +47,7 @@ describe('mapbox-layer.utils', () => {
       addSource: vi.fn(),
     };
 
-    upsertGeoJsonSource(map as any, 's1', { type: 'FeatureCollection', features: [] }, {
+    upsertGeoJsonSource(map, 's1', { type: 'FeatureCollection', features: [] }, {
       cluster: true,
       clusterRadius: 60,
     });
@@ -71,7 +71,7 @@ describe('mapbox-layer.utils', () => {
 
     const feature = { type: 'FeatureCollection', features: [] };
 
-    upsertGeoJsonSource(map as any, 's1', feature);
+    upsertGeoJsonSource(map, 's1', feature);
 
     expect(map.addSource).toHaveBeenCalledWith('s1', expect.objectContaining({
       type: 'geojson',
@@ -100,7 +100,7 @@ describe('mapbox-layer.utils', () => {
       setPaintProperty: vi.fn(),
     };
 
-    setPaintIfLayerExists(map as any, 'track-layer-1', {
+    setPaintIfLayerExists(map, 'track-layer-1', {
       'line-color': '#2ca3ff',
       'line-width': 3,
     });
@@ -120,13 +120,13 @@ describe('mapbox-layer.utils', () => {
     const handlerA = vi.fn();
     const handlerB = vi.fn();
 
-    bindLayerClickOnce(map as any, registry, 'track-layer-1', handlerA);
-    bindLayerClickOnce(map as any, registry, 'track-layer-1', handlerB);
+    bindLayerClickOnce(map, registry, 'track-layer-1', handlerA);
+    bindLayerClickOnce(map, registry, 'track-layer-1', handlerB);
 
     expect(map.on).toHaveBeenCalledTimes(1);
     expect(registry.length).toBe(1);
 
-    unbindLayerClicks(map as any, registry, 'track-layer-1');
+    unbindLayerClicks(map, registry, 'track-layer-1');
     expect(map.off).toHaveBeenCalledWith('click', 'track-layer-1', handlerA);
     expect(registry.length).toBe(0);
   });
@@ -139,10 +139,10 @@ describe('mapbox-layer.utils', () => {
       removeSource: vi.fn(),
     };
 
-    removeLayerIfExists(map as any, 'missing-layer');
-    removeLayerIfExists(map as any, 'existing-layer');
-    removeSourceIfExists(map as any, 'missing-source');
-    removeSourceIfExists(map as any, 'existing-source');
+    removeLayerIfExists(map, 'missing-layer');
+    removeLayerIfExists(map, 'existing-layer');
+    removeSourceIfExists(map, 'missing-source');
+    removeSourceIfExists(map, 'existing-source');
 
     expect(map.removeLayer).toHaveBeenCalledTimes(1);
     expect(map.removeLayer).toHaveBeenCalledWith('existing-layer');

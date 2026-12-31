@@ -168,7 +168,7 @@ export class CalendarPageComponent {
   readonly goalsState = toSignal(toObservable(this.goalOwner).pipe(switchMap(uid => this.goalsService.watch(uid))),
     { initialValue: { status: 'loading' as const, goals: [] } });
   readonly goalsByDate = computed(() => trainingGoalMarkers(this.goalsState().goals));
-  readonly eventState = toSignal(combineLatest([
+  readonly eventState = toSignal<CalendarEventsState, CalendarEventsState>(combineLatest([
     this.userService.user$,
     this.routeState$,
     toObservable(this.reloadSequence),
@@ -179,51 +179,51 @@ export class CalendarPageComponent {
     distinctUntilChanged((a, b) => a.user?.uid === b.user?.uid && a.reload === b.reload
       && a.bounded === b.bounded && a.window.startMs === b.window.startMs && a.window.endExclusiveMs === b.window.endExclusiveMs),
     switchMap(({ user, bounded, window: queryWindow }) => {
-      if (!user?.uid) return of({ status: 'ready', events: [] } as CalendarEventsState);
+      if (!user?.uid) return of<CalendarEventsState>({ status: 'ready', events: [] });
       const startedAt = Date.now();
 
       const events$ = bounded ? this.calendarService.watchSummaryEvents(user, queryWindow)
         : this.calendarService.watchEvents(user, queryWindow).pipe(map(events => ({ events, complete: true })));
 
       return events$.pipe(
-        map(result => ({ status: 'ready', ...result }) as CalendarEventsState),
-        startWith({ status: 'loading', events: [] } as CalendarEventsState),
+        map((result): CalendarEventsState => ({ status: 'ready', ...result })),
+        startWith<CalendarEventsState>({ status: 'loading', events: [] }),
         catchError((error: unknown) => {
           this.logReadFailure('activities', error, startedAt, bounded);
 
-          return of({ status: 'error', events: [] } as CalendarEventsState);
+          return of<CalendarEventsState>({ status: 'error', events: [] });
         }),
       );
     }),
-  ), { initialValue: { status: 'loading', events: [] } as CalendarEventsState });
-  readonly plansState = toSignal(combineLatest([this.userService.user$, this.routeState$, toObservable(this.reloadSequence)]).pipe(
+  ), { initialValue: { status: 'loading', events: [] } });
+  readonly plansState = toSignal<CalendarPlansState, CalendarPlansState>(combineLatest([this.userService.user$, this.routeState$, toObservable(this.reloadSequence)]).pipe(
     map(([user, state, reload]) => ({ uid: user?.uid, reload,
       window: resolveActivityCalendarQueryWindow(state.view, state.anchorDate, user?.settings?.unitSettings?.startOfTheWeek) })),
     distinctUntilChanged((a, b) => a.uid === b.uid && a.reload === b.reload
       && a.window.startMs === b.window.startMs && a.window.endExclusiveMs === b.window.endExclusiveMs),
     switchMap(({ uid, window }) => {
-      if (!uid) return of({ status: 'ready', schedule: null } as CalendarPlansState);
+      if (!uid) return of<CalendarPlansState>({ status: 'ready', schedule: null });
       const startedAt = Date.now();
 
       const schedule$ = this.plansService.watchCalendarSchedule(uid, formatActivityCalendarDateParam(new Date(window.startMs)),
         formatActivityCalendarDateParam(new Date(window.endExclusiveMs - 1)));
 
       return schedule$.pipe(
-        map(schedule => schedule.restoreUnavailable
-          ? ({ status: 'error', schedule: null, restoreInProgress: true } as CalendarPlansState)
-          : ({ status: 'ready', schedule } as CalendarPlansState)),
-        startWith({ status: 'loading', schedule: null } as CalendarPlansState),
+        map((schedule): CalendarPlansState => schedule.restoreUnavailable
+          ? { status: 'error', schedule: null, restoreInProgress: true }
+          : { status: 'ready', schedule }),
+        startWith<CalendarPlansState>({ status: 'loading', schedule: null }),
         catchError((error: unknown) => {
           this.logReadFailure('planned-workouts', error, startedAt, true);
 
-          return of({ status: 'error', schedule: null } as CalendarPlansState);
+          return of<CalendarPlansState>({ status: 'error', schedule: null });
         }),
       );
     }),
-  ), { initialValue: { status: 'loading', schedule: null } as CalendarPlansState });
+  ), { initialValue: { status: 'loading', schedule: null } });
   private readonly completionContext = computed(() => JSON.stringify([this.currentUser()?.uid, this.isPrescriptionSummaryView(), this.reloadSequence(),
     this.plansState().schedule ? selectCalendarVisibleScheduledWorkouts(this.plansState().schedule!).map(workout => workout.id).sort() : []]));
-  readonly completionState = toSignal(combineLatest([this.userService.user$, toObservable(this.plansState),
+  readonly completionState = toSignal<CalendarCompletionState, CalendarCompletionState>(combineLatest([this.userService.user$, toObservable(this.plansState),
     toObservable(this.isPrescriptionSummaryView), toObservable(this.reloadSequence)]).pipe(
     map(([user, plans, bounded, reload]) => ({ uid: user?.uid, bounded, reload, status: plans.status,
       ids: plans.schedule ? selectCalendarVisibleScheduledWorkouts(plans.schedule).map(workout => workout.id).sort() : [] })),
@@ -232,23 +232,23 @@ export class CalendarPageComponent {
     switchMap(({ uid, bounded, reload, status, ids }) => {
       const context = JSON.stringify([uid, bounded, reload, ids]);
 
-      if (!uid) return of({ status: 'ready', data: [], complete: true, context } as CalendarCompletionState);
+      if (!uid) return of<CalendarCompletionState>({ status: 'ready', data: [], complete: true, context });
 
-      if (bounded && status !== 'ready') return of({ status, data: [], complete: false, context } as CalendarCompletionState);
+      if (bounded && status !== 'ready') return of<CalendarCompletionState>({ status, data: [], complete: false, context });
       const startedAt = Date.now();
       const links$ = bounded ? this.plansService.watchWorkoutCompletionsForWorkouts(uid, ids) : this.plansService.watchWorkoutCompletions(uid);
 
       return links$.pipe(
-        map(data => ({ status: 'ready', data, complete: true, context } as CalendarCompletionState)),
-        startWith({ status: 'loading', data: [], complete: false, context } as CalendarCompletionState),
+        map((data): CalendarCompletionState => ({ status: 'ready', data, complete: true, context })),
+        startWith<CalendarCompletionState>({ status: 'loading', data: [], complete: false, context }),
         catchError((error: unknown) => {
           this.logReadFailure('workout-completions', error, startedAt, bounded);
 
-          return of({ status: 'error', data: [], complete: false, context } as CalendarCompletionState);
+          return of<CalendarCompletionState>({ status: 'error', data: [], complete: false, context });
         }),
       );
     }),
-  ), { initialValue: { status: 'loading', data: [], complete: false, context: '' } as CalendarCompletionState });
+  ), { initialValue: { status: 'loading', data: [], complete: false, context: '' } });
   private readonly currentCompletions = computed<CalendarPeriodSource<TrainingWorkoutCompletionV1[]>>(() =>
     this.completionState().context === this.completionContext() ? this.completionState() : { status: 'loading', data: [], complete: false });
   readonly workoutCompletions = computed(() => this.currentCompletions().data);
@@ -399,11 +399,11 @@ export class CalendarPageComponent {
 
     return uid
       ? this.trainingImpact.watch(uid, this.selectedDay()?.events ?? [])
-      : of({ status: 'private', formPoints: null } as TrainingImpactSnapshotState);
+      : of<TrainingImpactSnapshotState>({ status: 'private', formPoints: null });
   });
-  readonly trainingImpactState = toSignal(
+  readonly trainingImpactState = toSignal<TrainingImpactSnapshotState, TrainingImpactSnapshotState>(
     toObservable(this.trainingImpactSource).pipe(switchMap(source => source)),
-    { initialValue: { status: 'private', formPoints: null } as TrainingImpactSnapshotState },
+    { initialValue: { status: 'private', formPoints: null } },
   );
   readonly selectedDayNotes = computed(() => this.notesByDate().get(this.selectedDay()?.dateKey || '')?.notes ?? []);
   readonly selectedDayPlanned = computed(() => this.plannedWorkoutsByDate()[this.selectedDay()?.dateKey || '']?.entries ?? []);

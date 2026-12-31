@@ -7,6 +7,7 @@ import type { PreviewAdminSubscriptionGiftResponse } from '../../../../../shared
 import { AdminService, AdminUser } from '../../../services/admin.service';
 import { BrowserCompatibilityService } from '../../../services/browser.compatibility.service';
 import { AdminSubscriptionGiftDialogComponent } from './admin-subscription-gift-dialog.component';
+import { requireTestElement } from '../../../test-support/dom-elements';
 
 const user: AdminUser = {
     uid: 'user-1',
@@ -88,7 +89,7 @@ describe('AdminSubscriptionGiftDialogComponent', () => {
         await fixture.whenStable();
         fixture.detectChanges();
 
-        const text = (fixture.nativeElement as HTMLElement).textContent || '';
+        const text = requireTestElement(fixture.nativeElement, HTMLElement).textContent || '';
         expect(adminService.previewSubscriptionGift).toHaveBeenCalledWith({ uid: user.uid, months: 1 });
         expect(text).toContain('Runner One');
         expect(text).toContain('Will remain canceled');
@@ -201,8 +202,8 @@ describe('AdminSubscriptionGiftDialogComponent', () => {
         expect(component.requiresReview()).toBe(true);
         expect(component.requestLockedForRetry()).toBe(true);
         expect(component.canGrant()).toBe(true);
-        expect((fixture.nativeElement as HTMLElement).textContent).toContain('Operation to reconcile');
-        expect((fixture.nativeElement as HTMLElement).textContent).toContain('Stored target end');
+        expect(requireTestElement(fixture.nativeElement, HTMLElement).textContent).toContain('Operation to reconcile');
+        expect(requireTestElement(fixture.nativeElement, HTMLElement).textContent).toContain('Stored target end');
 
         await component.grant();
 
@@ -248,8 +249,8 @@ describe('AdminSubscriptionGiftDialogComponent', () => {
 
         expect(component.retryingNotification()).toBe(true);
         expect(component.primaryActionLabel()).toBe('Check email delivery');
-        expect((fixture.nativeElement as HTMLElement).textContent).toContain('Notification to reconcile');
-        expect((fixture.nativeElement as HTMLElement).textContent).toContain('Subscription time was already granted');
+        expect(requireTestElement(fixture.nativeElement, HTMLElement).textContent).toContain('Notification to reconcile');
+        expect(requireTestElement(fixture.nativeElement, HTMLElement).textContent).toContain('Subscription time was already granted');
 
         await component.grant();
 
@@ -360,6 +361,6 @@ describe('AdminSubscriptionGiftDialogComponent', () => {
         expect(component.retryingNotification()).toBe(true);
         expect(component.canGrant()).toBe(true);
         expect(component.primaryActionLabel()).toBe('Check email delivery');
-        expect((fixture.nativeElement as HTMLElement).textContent).toContain('Email delivery is pending');
+        expect(requireTestElement(fixture.nativeElement, HTMLElement).textContent).toContain('Email delivery is pending');
     });
 });

@@ -45,6 +45,7 @@ import { getDefaultUserUnitSettings } from '@shared/unit-aware-display';
 import { init } from 'echarts';
 import type { LineSeriesOption } from 'echarts/charts';
 import { AppHapticsService } from '../../../../services/app.haptics.service';
+import { requireTestElement } from '../../../../test-support/dom-elements';
 
 describe('EventCardChartPanelComponent', () => {
   let fixture: ComponentFixture<EventCardChartPanelComponent>;
@@ -124,7 +125,7 @@ describe('EventCardChartPanelComponent', () => {
     expect(option.series.every((series: any) => series.lineStyle.width === 1)).toBe(true);
     expect(option.series.slice(4).every((series: any) => series.lineStyle.opacity === 1)).toBe(true);
     expect(option.series[4].lineStyle.width).toBe(option.series[0].lineStyle.width);
-    const samples = [...fixture.nativeElement.querySelectorAll('.event-chart-panel__series-legend-dot--line')] as HTMLElement[];
+    const samples = [...fixture.nativeElement.querySelectorAll('.event-chart-panel__series-legend-dot--line')];
     expect(samples.map(sample => sample.getAttribute('aria-label'))).toEqual([
       'solid line', 'dashed line', 'dotted line', 'dash-dot line', 'solid line', 'dashed line', 'dotted line', 'dash-dot line',
     ]);
@@ -160,7 +161,7 @@ describe('EventCardChartPanelComponent', () => {
     fixture.componentRef.setInput('overlayPanel', { ...component.overlayPanel!, series: component.overlayPanel!.series.map(series => ({ ...series, lineStyle: 'dashed' })) });
     await renderComponent();
     expect(getRenderedOption().series.map((series: any) => series.lineStyle.width)).toEqual(normalWidths);
-    const samples = [...fixture.nativeElement.querySelectorAll('.event-chart-panel__series-legend-dot--line')] as HTMLElement[];
+    const samples = [...fixture.nativeElement.querySelectorAll('.event-chart-panel__series-legend-dot--line')];
     expect(samples.map(sample => sample.style.getPropertyValue('--series-line-width'))).toEqual(normalWidths.map(width => `${width}px`));
   });
 
@@ -1796,7 +1797,7 @@ describe('EventCardChartPanelComponent', () => {
     component.showResetChartState = true;
     fixture.detectChanges();
 
-    const resetButton = fixture.nativeElement.querySelector('.event-chart-panel__reset-button') as HTMLButtonElement;
+    const resetButton = requireTestElement(fixture.nativeElement.querySelector('.event-chart-panel__reset-button'), HTMLButtonElement);
     expect(resetButton).not.toBeNull();
 
     resetButton.click();
@@ -1809,7 +1810,7 @@ describe('EventCardChartPanelComponent', () => {
 
     const panelElement = component.panelRoot.nativeElement as HTMLElement & { requestFullscreen: ReturnType<typeof vi.fn> };
     const requestFullscreenSpy = vi.spyOn(panelElement, 'requestFullscreen');
-    const exitFullscreenSpy = vi.spyOn(document, 'exitFullscreen' as never);
+    const exitFullscreenSpy = vi.spyOn(document, 'exitFullscreen');
 
     await component.onFullscreenToggle();
     expect(requestFullscreenSpy).toHaveBeenCalledTimes(1);
@@ -2922,7 +2923,7 @@ describe('EventCardChartPanelComponent', () => {
     const down = zr.on.mock.calls.find(([name]) => name === 'mousedown')![1];
     const up = zr.on.mock.calls.find(([name]) => name === 'mouseup')![1];
     const brushEnd = chart.on.mock.calls.find(([name]) => name === 'brushEnd')![1];
-    const previousButton = fixture.nativeElement.querySelector('[aria-label="Previous zoom"]') as HTMLButtonElement;
+    const previousButton = requireTestElement(fixture.nativeElement.querySelector('[aria-label="Previous zoom"]'), HTMLButtonElement);
 
     vi.useFakeTimers();
 
@@ -4812,7 +4813,7 @@ describe('EventCardChartPanelComponent', () => {
   it('stops wheel event propagation on chart container to preserve page scrolling', async () => {
     await renderComponent();
 
-    const hostElement = fixture.nativeElement as HTMLElement;
+    const hostElement = requireTestElement(fixture.nativeElement, HTMLElement);
     const bubbleWheelSpy = vi.fn();
     hostElement.addEventListener('wheel', bubbleWheelSpy);
 
@@ -4844,7 +4845,7 @@ describe('EventCardChartPanelComponent', () => {
   it('copies a themed panel image on right click while suppressing native canvas copy', async () => {
     await renderComponent();
 
-    const hostElement = fixture.nativeElement as HTMLElement;
+    const hostElement = requireTestElement(fixture.nativeElement, HTMLElement);
     const chartDiv = component.chartDiv.nativeElement;
     vi.spyOn(component.panelRoot.nativeElement, 'getBoundingClientRect').mockReturnValue({
       width: 640,

@@ -1265,13 +1265,13 @@ describe('queue', () => {
                     size: 1,
                     empty: false,
                     isEqual: vi.fn(),
-                } as any)
+                })
                 .mockResolvedValueOnce({
                     docs: [resolvedTokenDoc] as any,
                     size: 1,
                     empty: false,
                     isEqual: vi.fn(),
-                } as any);
+                });
 
             await dispatchQueueItemTasks(ServiceNames.SuuntoApp);
 
@@ -1305,13 +1305,13 @@ describe('queue', () => {
                     size: 1,
                     empty: false,
                     isEqual: vi.fn(),
-                } as any)
+                })
                 .mockResolvedValueOnce({
                     docs: [],
                     size: 0,
                     empty: true,
                     isEqual: vi.fn(),
-                } as any);
+                });
 
             await dispatchQueueItemTasks(ServiceNames.SuuntoApp);
 
@@ -3569,7 +3569,7 @@ describe('queue', () => {
             vi.mocked(utils.setEvent).mockResolvedValueOnce({
                 eventID: 'standardized-event-id',
                 savedOriginalFiles: [],
-            } as any);
+            });
 
             const result = await parseWorkoutQueueItemForServiceName(ServiceNames.SuuntoApp, suuntoQueueItem);
 
@@ -3704,7 +3704,7 @@ describe('queue', () => {
                 size: 0,
                 docs: [],
                 empty: true,
-            } as any);
+            });
 
             const result = await parseWorkoutQueueItemForServiceName(ServiceNames.SuuntoApp, suuntoQueueItem);
 
@@ -3721,7 +3721,7 @@ describe('queue', () => {
                 size: 0,
                 docs: [],
                 empty: true,
-            } as any);
+            });
 
             const corosItem: COROSAPIWorkoutQueueItemInterface = {
                 id: 'test-coros-item',

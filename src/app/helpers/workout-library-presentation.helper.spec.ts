@@ -23,7 +23,7 @@ describe('workout library presentation', () => {
 
   it('keeps interval notes and previews unsupported prescriptions without editing or degrading them', () => {
     const item = { ...run, structure: { ...run.structure, nodes: [{ ...run.structure.nodes[0],
-      ending: { kind: 'kilojoules' as const, kilojoules: 500 } }] } } as typeof run;
+      ending: { kind: 'kilojoules' as const, kilojoules: 500 } }] } };
 
     const before = JSON.stringify(item);
     const preview = presentWorkoutLibraryItem(item);

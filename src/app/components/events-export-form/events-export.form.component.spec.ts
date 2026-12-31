@@ -37,6 +37,7 @@ import {
   Privacy,
   SwimPaceUnits
 } from '@sports-alliance/sports-lib';
+import { requireTestElement } from '../../test-support/dom-elements';
 
 const haptics = { selection: vi.fn(), success: vi.fn(), error: vi.fn() };
 
@@ -159,7 +160,7 @@ describe('EventsExportFormComponent', () => {
     fixture.nativeElement.querySelector('button[type=button]').click();
     expect(haptics.selection).toHaveBeenCalledTimes(2);
     haptics.selection.mockClear();
-    const form = fixture.nativeElement.querySelector('form') as HTMLFormElement;
+    const form = requireTestElement(fixture.nativeElement.querySelector('form'), HTMLFormElement);
     form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
     await fixture.whenStable();
     expect(haptics.selection).toHaveBeenCalledOnce();

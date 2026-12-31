@@ -526,8 +526,8 @@ describe('PerformanceCurveDataService', () => {
       type: 'Cycling',
       durationSeconds: 8400,
       streams: {
-        [DataPower.type]: power as unknown as (number | null)[],
-        [DataHeartRate.type]: hr as unknown as (number | null)[],
+        [DataPower.type]: power,
+        [DataHeartRate.type]: hr,
       },
     });
 

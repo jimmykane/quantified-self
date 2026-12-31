@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ChartSourcePickerComponent } from './chart-source-picker.component';
 import { AppHapticsService } from '../../../services/app.haptics.service';
 import type { ChartSourceChoice } from '../../../helpers/chart-source.helper';
+import { requireTestElement } from '../../../test-support/dom-elements';
 
 describe('compact chart source picker', () => {
   const haptics = { selection: vi.fn() };
@@ -77,7 +78,7 @@ describe('compact chart source picker', () => {
 
     const fixture = create(options, 'minimum'), changed = vi.fn();
     fixture.componentInstance.selected.subscribe(changed);
-    const trigger = (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>('[aria-label^="Heart rate measurement:"]')!;
+    const trigger = requireTestElement(fixture.nativeElement, HTMLElement).querySelector<HTMLButtonElement>('[aria-label^="Heart rate measurement:"]')!;
     expect(trigger.textContent).toContain('Minimum sleep HR');
     expect(haptics.selection).not.toHaveBeenCalled();
     trigger.click(); fixture.detectChanges(); await fixture.whenStable();
@@ -106,7 +107,7 @@ describe('compact chart source picker', () => {
   });
   it('opens full descriptions with checked state and emits only an accepted change', async () => {
     const fixture = create(); const changed = vi.fn(); fixture.componentInstance.selected.subscribe(changed);
-    const trigger = fixture.nativeElement.querySelector('button') as HTMLButtonElement;
+    const trigger = requireTestElement(fixture.nativeElement.querySelector('button'), HTMLButtonElement);
     expect(trigger.getAttribute('aria-label')).toContain('Sleep duration source: Suunto');
     trigger.click(); fixture.detectChanges(); await fixture.whenStable();
     const overlay = TestBed.inject(OverlayContainer).getContainerElement();

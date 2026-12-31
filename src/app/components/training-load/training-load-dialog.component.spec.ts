@@ -342,7 +342,7 @@ describe('Training load editor', () => {
   });
   it('removes an override when the number input is cleared instead of saving zero', async () => {
     // Angular's number value accessor emits null for an empty native number input.
-    component.form.controls.override.setValue(null as never); component.form.markAsDirty();
+    component.form.controls.override.setValue(null); component.form.markAsDirty();
     await component.save();
     expect(save.mock.calls[0][3].control).toEqual({ method: 'AUTOMATIC', included: true });
   });

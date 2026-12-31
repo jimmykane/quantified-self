@@ -326,7 +326,7 @@ describe('admin subscription gift callables', () => {
     it('rejects malformed requests before reading Stripe', async () => {
         await expect(previewGift(callableRequest({ uid: 'target-user', months: 0 })))
             .rejects.toMatchObject({ code: 'invalid-argument' });
-        await expect(previewGift(callableRequest({ uid: 'target-user', months: 1, unexpected: true } as never)))
+        await expect(previewGift(callableRequest({ uid: 'target-user', months: 1, unexpected: true })))
             .rejects.toMatchObject({ code: 'invalid-argument' });
         expect(mockStripeRetrieve).not.toHaveBeenCalled();
     });

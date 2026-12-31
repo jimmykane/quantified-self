@@ -49,6 +49,7 @@ import {
     VerticalSpeedUnits,
     WeightUnits, ElevationUnits,
 } from '@sports-alliance/sports-lib';
+import { optionalTestElement } from '../../test-support/dom-elements';
 
 
 
@@ -662,7 +663,7 @@ describe('UserSettingsComponent', () => {
         component.ngOnChanges();
         fixture.detectChanges();
 
-        const emailLine = fixture.nativeElement.querySelector('.user-email') as HTMLElement | null;
+        const emailLine = optionalTestElement(fixture.nativeElement.querySelector('.user-email'), HTMLElement);
         expect(emailLine).toBeTruthy();
         expect(emailLine?.textContent).toContain('runner@example.com');
     });
@@ -1517,7 +1518,7 @@ describe('UserSettingsComponent', () => {
         await createSettings();
         const userService = TestBed.inject(AppUserService);
         const updateUserPropertiesSpy = vi.spyOn(userService, 'updateUserProperties').mockResolvedValue(true as any);
-        const analyticsService = TestBed.inject(AppAnalyticsService) as any;
+        const analyticsService = TestBed.inject(AppAnalyticsService);
         vi.spyOn(analyticsService, 'logEvent');
 
         component.user.acceptedTrackingPolicy = false;

@@ -164,14 +164,14 @@ export class ActivityCalendarTileComponent {
     const anchorDate = this.anchorDate();
     this.reloadSequence();
 
-    if (!user?.uid) return of({ status: 'ready', events: [] } as ActivityCalendarTileState);
+    if (!user?.uid) return of<ActivityCalendarTileState>({ status: 'ready', events: [] });
 
     const queryWindow = resolveActivityCalendarQueryWindow(
       this.mode(), anchorDate, user.settings?.unitSettings?.startOfTheWeek,
     );
 
     const live$ = defer(() => this.calendarService.watchEvents(user, queryWindow)).pipe(
-      map(events => ({ status: 'ready', events }) as ActivityCalendarTileState),
+      map((events): ActivityCalendarTileState => ({ status: 'ready', events })),
     );
 
     const source$ = this.dashboardRefresh && this.dayContextEnabled() && !this.calmMonth()
@@ -185,8 +185,8 @@ export class ActivityCalendarTileComponent {
       : live$;
 
     return source$.pipe(
-      startWith({ status: 'loading', events: [] } as ActivityCalendarTileState),
-      catchError(() => of({ status: 'error', events: [] } as ActivityCalendarTileState)),
+      startWith<ActivityCalendarTileState>({ status: 'loading', events: [] }),
+      catchError(() => of<ActivityCalendarTileState>({ status: 'error', events: [] })),
       shareReplay({ bufferSize: 1, refCount: true }),
     );
   });
@@ -195,12 +195,12 @@ export class ActivityCalendarTileComponent {
   readonly goalsState = toSignal(toObservable(this.goalOwner).pipe(switchMap(uid => this.goalsService.watch(uid))),
     { initialValue: { status: 'loading' as const, goals: [] } });
   readonly goalsByDate = computed(() => trainingGoalMarkers(this.goalsState().goals));
-  readonly eventState = toSignal(toObservable(this.eventsSource).pipe(switchMap(source => source)),
-    { initialValue: { status: 'loading', events: [] } as ActivityCalendarTileState });
+  readonly eventState = toSignal<ActivityCalendarTileState, ActivityCalendarTileState>(toObservable(this.eventsSource).pipe(switchMap(source => source)),
+    { initialValue: { status: 'loading', events: [] } });
   private readonly plansSource = computed(() => {
     const user = this.user();
 
-    if (!user?.uid) return of({ status: 'ready', schedule: null } as ActivityCalendarTilePlansState);
+    if (!user?.uid) return of<ActivityCalendarTilePlansState>({ status: 'ready', schedule: null });
     const window = resolveActivityCalendarQueryWindow(this.mode(), this.anchorDate(), user.settings?.unitSettings?.startOfTheWeek);
 
     // A popup's user input is a snapshot. Keep the live viewer fence inside the shared
@@ -210,17 +210,17 @@ export class ActivityCalendarTileComponent {
       distinctUntilChanged(),
       switchMap(viewerUid => viewerUid === user.uid ? this.plansService.watchCalendarSchedule(user.uid, formatActivityCalendarDateParam(new Date(window.startMs)),
         formatActivityCalendarDateParam(new Date(window.endExclusiveMs - 1))).pipe(
-        map(schedule => schedule.restoreUnavailable
-          ? ({ status: 'error', schedule: null, restoreInProgress: true } as ActivityCalendarTilePlansState)
-          : ({ status: 'ready', schedule } as ActivityCalendarTilePlansState)),
-        startWith({ status: 'loading', schedule: null } as ActivityCalendarTilePlansState),
-        catchError(() => of({ status: 'error', schedule: null } as ActivityCalendarTilePlansState)),
-      ) : of({ status: 'ready', schedule: null } as ActivityCalendarTilePlansState)),
+        map((schedule): ActivityCalendarTilePlansState => schedule.restoreUnavailable
+          ? { status: 'error', schedule: null, restoreInProgress: true }
+          : { status: 'ready', schedule }),
+        startWith<ActivityCalendarTilePlansState>({ status: 'loading', schedule: null }),
+        catchError(() => of<ActivityCalendarTilePlansState>({ status: 'error', schedule: null })),
+      ) : of<ActivityCalendarTilePlansState>({ status: 'ready', schedule: null })),
       shareReplay({ bufferSize: 1, refCount: true }),
     );
   });
-  readonly plansState = toSignal(toObservable(this.plansSource).pipe(switchMap(source => source)),
-    { initialValue: { status: 'loading', schedule: null } as ActivityCalendarTilePlansState });
+  readonly plansState = toSignal<ActivityCalendarTilePlansState, ActivityCalendarTilePlansState>(toObservable(this.plansSource).pipe(switchMap(source => source)),
+    { initialValue: { status: 'loading', schedule: null } });
   private readonly completionsSource = computed(() => {
     const user = this.user();
 
@@ -277,11 +277,11 @@ export class ActivityCalendarTileComponent {
 
     return uid
       ? this.trainingImpact.watch(uid, this.selectedDay()?.events ?? [])
-      : of({ status: 'private', formPoints: null } as TrainingImpactSnapshotState);
+      : of<TrainingImpactSnapshotState>({ status: 'private', formPoints: null });
   });
-  readonly trainingImpactState = toSignal(
+  readonly trainingImpactState = toSignal<TrainingImpactSnapshotState, TrainingImpactSnapshotState>(
     toObservable(this.trainingImpactSource).pipe(switchMap(source => source)),
-    { initialValue: { status: 'private', formPoints: null } as TrainingImpactSnapshotState },
+    { initialValue: { status: 'private', formPoints: null } },
   );
   readonly selectedDayNotes = computed(() => this.notesByDate().get(this.selectedDay()?.dateKey || '')?.notes ?? []);
   readonly selectedDayPlanned = computed(() => this.plannedWorkoutsByDate()[this.selectedDay()?.dateKey || '']?.entries ?? []);

@@ -8,6 +8,7 @@ import { defaultSuuntoSwimmingGuideSettings } from '@shared/suunto-swimming-guid
 import { AppUserService } from '../../services/app.user.service';
 import { AppHapticsService } from '../../services/app.haptics.service';
 import { SuuntoSwimmingGuideSettingsComponent } from './suunto-swimming-guide-settings.component';
+import { requireTestElement } from '../../test-support/dom-elements';
 
 describe('Suunto swimming screen preferences', () => {
   const user = signal({ uid: 'owner', settings: { suuntoSwimmingGuide: defaultSuuntoSwimmingGuideSettings() } });
@@ -24,7 +25,7 @@ describe('Suunto swimming screen preferences', () => {
     return fixture; };
 
   it('initializes silently, keeps controls disclosed and explains previous-lap limitations', () => {
-    const fixture = render(); const element = fixture.nativeElement as HTMLElement;
+    const fixture = render(); const element = requireTestElement(fixture.nativeElement, HTMLElement);
     expect(element.querySelector('section')?.hidden).toBe(true);
     expect(element.textContent).toContain('planned, not measured');
     expect(element.textContent).toContain('only its final segment');
@@ -57,7 +58,7 @@ describe('Suunto swimming screen preferences', () => {
     const ids = new Set<string>();
 
     for (const fixture of [first, second]) {
-      const host = fixture.nativeElement as HTMLElement;
+      const host = requireTestElement(fixture.nativeElement, HTMLElement);
 
       for (const toggle of Array.from(host.querySelectorAll('button[aria-controls]'))) {
         const id = toggle.getAttribute('aria-controls')!;
@@ -75,7 +76,7 @@ describe('Suunto swimming screen preferences', () => {
     const original = structuredClone(component.draft());
     component.toggle(); fixture.detectChanges();
     await fixture.whenStable(); fixture.detectChanges();
-    const element = fixture.nativeElement as HTMLElement;
+    const element = requireTestElement(fixture.nativeElement, HTMLElement);
     const selectedLabels = Array.from(element.querySelectorAll('mat-select')).map(select => select.textContent?.trim());
     expect(selectedLabels).toContain('Last work block: planned distance');
     expect(selectedLabels).toContain('Next work block: planned distance');
@@ -192,7 +193,7 @@ describe('Suunto swimming screen preferences', () => {
     fixture.componentRef.setInput('structure', structure);
     component.add('workFields'); component.choose('workFields', 4, 'workoutDistance');
     component.toggle(); fixture.detectChanges();
-    const element = fixture.nativeElement as HTMLElement;
+    const element = requireTestElement(fixture.nativeElement, HTMLElement);
     const total = component.sections()[0].fields.find(row => row.field === 'workoutDistance')!;
     expect(total.allocation).toMatchObject({ omitted: true, summary: 'Omitted on 10 of 10 Work steps.' });
     expect(total.allocation?.reasons).toHaveLength(1);
@@ -265,7 +266,7 @@ describe('Suunto swimming screen preferences', () => {
 
     const structure: WorkoutStructureV1 = { version: 1, sport: ActivityTypes.Swimming, nodes: [work, rest] };
     component.toggle(); fixture.componentRef.setInput('structure', structure); fixture.detectChanges();
-    const element = fixture.nativeElement as HTMLElement;
+    const element = requireTestElement(fixture.nativeElement, HTMLElement);
     const summary = () => element.querySelector('.allocation-summary');
     expect(summary()?.textContent).toContain('Large Guides may omit');
     expect(summary()?.closest('[hidden]')).toBeNull();
