@@ -620,7 +620,7 @@ describe('EventCardChartComponent', () => {
     expect(buildPanelsSpy).toHaveBeenCalled();
     expect(component.sportProfile.profileID).toBe('cycling');
     expect(component.allChartPanels.map((panel) => panel.dataType)).toEqual([DataPower.type]);
-    expect((component as any).automaticDataTypeIDs).toEqual([DataPower.type]);
+    expect(component['automaticDataTypeIDs']).toEqual([DataPower.type]);
     expect(component.chartPanels).toHaveLength(1);
     expect(component.dataTypeLegendItems).toHaveLength(1);
     expect(component.xDomain).toEqual({ start: 0, end: 1 });
@@ -656,15 +656,15 @@ describe('EventCardChartComponent', () => {
     const worker = TestBed.inject(EventChartPanelWorkerService);
     vi.spyOn(worker, 'shouldUseWorker').mockReturnValue(true);
     vi.spyOn(worker, 'buildPanels').mockResolvedValue(panels);
-    await (component as any).rebuildPanels('comparison-test');
+    await component['rebuildPanels']('comparison-test');
     expect(component.allChartPanels[0].series.map(series => series.lineStyle)).toEqual(['solid', 'dashed', 'dotted', 'dash-dot']);
     expect(component.allChartPanels[0].series[2].color).toBe('#000000');
     component.darkTheme = true;
-    await (component as any).rebuildPanels('theme-test');
+    await component['rebuildPanels']('theme-test');
     expect(component.allChartPanels[0].series[2].color).not.toBe('#000000');
     deviceColors.set({ b: '#A68A5B' });
     fixture.detectChanges();
-    await (component as any).rebuildPanels('preference-test');
+    await component['rebuildPanels']('preference-test');
     expect(component.allChartPanels[0].series[1].color).toBe(resolveDeviceChartColor('#A68A5B', true));
     expect(component.allChartPanels[0].series[1].lineStyle).toBe('dashed');
     expect(panels[0].series[2].color).toBe('#FF0000');
@@ -681,13 +681,13 @@ describe('EventCardChartComponent', () => {
       series: activities.map(activity => ({ activityID: activity.getID(), color: '#FF0000' })),
     }] as any);
 
-    await (component as any).rebuildPanels('initial');
+    await component['rebuildPanels']('initial');
     expect(component.allChartPanels[0].series.map(series => series.lineStyle)).toEqual([undefined, undefined]);
     chartSettingsSignal.set({ ...chartSettingsSignal(), useDistinctComparisonLinePatterns: true });
-    await (component as any).rebuildPanels('enabled');
+    await component['rebuildPanels']('enabled');
     expect(component.allChartPanels[0].series.map(series => series.lineStyle)).toEqual(['solid', 'dashed']);
     chartSettingsSignal.set({ ...chartSettingsSignal(), useDistinctComparisonLinePatterns: false });
-    await (component as any).rebuildPanels('disabled');
+    await component['rebuildPanels']('disabled');
     expect(component.allChartPanels[0].series.map(series => series.lineStyle)).toEqual([undefined, undefined]);
     expect(buildPanels).toHaveBeenCalledOnce();
   });
@@ -708,11 +708,11 @@ describe('EventCardChartComponent', () => {
       series: [{ activityID: activity.getID(), color: '#FF0000' }],
     }] as any);
 
-    await (component as any).rebuildPanels('initial');
+    await component['rebuildPanels']('initial');
     expect(component.allChartPanels[0].series[0].color).toBe('#000000');
     component.darkTheme = true;
     chartSettingsSignal.set({ ...chartSettingsSignal(), [setting]: false });
-    await (component as any).rebuildPanels('theme-and-markers');
+    await component['rebuildPanels']('theme-and-markers');
 
     expect(buildPanels).toHaveBeenCalledOnce();
     expect(component.allChartPanels[0].series[0].color).toBe(resolveDeviceChartColor('#000000', true));
@@ -851,12 +851,12 @@ describe('EventCardChartComponent', () => {
     expect(buildPanelsSpy).toHaveBeenCalledTimes(1);
 
     activity.intensityZones[0].zone2LowerLimit = 125;
-    (component as any).rebuildPanels('heart-rate-zone-boundary-change');
+    component['rebuildPanels']('heart-rate-zone-boundary-change');
 
     expect(buildPanelsSpy).toHaveBeenCalledTimes(2);
 
     activity.intensityZones[1].zone2LowerLimit = 185;
-    (component as any).rebuildPanels('power-zone-boundary-change');
+    component['rebuildPanels']('power-zone-boundary-change');
 
     expect(buildPanelsSpy).toHaveBeenCalledTimes(3);
 
@@ -865,7 +865,7 @@ describe('EventCardChartComponent', () => {
       getActivities: () => [activity],
       getID: () => 'event-1',
     } as any;
-    (component as any).rebuildPanels('merge-flag-change');
+    component['rebuildPanels']('merge-flag-change');
 
     expect(buildPanelsSpy).toHaveBeenCalledTimes(4);
   });
@@ -1200,7 +1200,7 @@ describe('EventCardChartComponent', () => {
     await flushCursorBehaviourPersistQueue();
 
     expect(component.cursorBehaviour).toBe(ChartCursorBehaviours.SelectX);
-    expect((component as any).cursorBehaviourOverride).toBe(ChartCursorBehaviours.SelectX);
+    expect(component['cursorBehaviourOverride']).toBe(ChartCursorBehaviours.SelectX);
 
     chartSettingsSignal.set({
       ...chartSettingsSignal(),
@@ -1209,7 +1209,7 @@ describe('EventCardChartComponent', () => {
     TestBed.flushEffects();
 
     expect(component.cursorBehaviour).toBe(ChartCursorBehaviours.SelectX);
-    expect((component as any).cursorBehaviourOverride).toBeNull();
+    expect(component['cursorBehaviourOverride']).toBeNull();
   });
 
   it('serializes rapid cursor mode changes so the latest button state wins', async () => {
@@ -2195,7 +2195,7 @@ describe('EventCardChartComponent', () => {
         power: 'speed',
       },
     }, { force: true });
-    expect((component as any).eventChartOverlayDataTypeByPrimaryOverride).toEqual({
+    expect(component['eventChartOverlayDataTypeByPrimaryOverride']).toEqual({
       speed: 'power',
       power: 'speed',
     });
@@ -2240,7 +2240,7 @@ describe('EventCardChartComponent', () => {
     rejectFirst?.(firstError);
     await flushOverlayPersistQueue();
 
-    expect((component as any).eventChartOverlayDataTypeByPrimaryOverride).toEqual({
+    expect(component['eventChartOverlayDataTypeByPrimaryOverride']).toEqual({
       power: 'heart-rate',
     });
     expect(mockLogger.error).toHaveBeenCalledWith('[EventCardChart] Failed to persist event chart overlay setting', firstError);
@@ -2367,7 +2367,7 @@ describe('EventCardChartComponent', () => {
     expect(component.chartPanels.map((panel) => panel.dataType)).toEqual([DataPower.type, DataSpeed.type]);
 
     preferredDataTypes = [DataSpeed.type, DataPower.type];
-    (component as any).rebuildPanels('order-change');
+    component['rebuildPanels']('order-change');
 
     expect(buildPanelsSpy).toHaveBeenCalledTimes(1);
     expect(component.chartPanels.map((panel) => panel.dataType)).toEqual([DataPower.type, DataSpeed.type]);

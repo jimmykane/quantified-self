@@ -90,7 +90,7 @@ describe('paidGuard', () => {
         // Expect a UrlTree (or our mock of it)
         expect(result).not.toBe(true);
         expect(result).not.toBe(false);
-        expect((result as any).toString()).toContain('/subscriptions');
+        expect(result.toString()).toContain('/subscriptions');
     });
 
     it('should deny without redirect when onboarding is incomplete', async () => {

@@ -1260,7 +1260,7 @@ describe('DashboardTileConfiguration', () => {
       },
     ];
 
-    await (component as any).persistDashboardSettings(dashboardSettings);
+    await component['persistDashboardSettings'](dashboardSettings);
 
     expect(dashboardSettings.tiles).toHaveLength(1);
     expect(dashboardSettings.tiles[0]).toMatchObject({
@@ -2048,8 +2048,8 @@ describe('DashboardTileConfiguration', () => {
       dataTimeInterval: TimeIntervals.Auto,
       size: { columns: 1, rows: 1 },
     });
-    (component as any).data.initialMode = 'edit';
-    (component as any).data.initialEditTileOrder = 1;
+    component.data.initialMode = 'edit';
+    component.data.initialEditTileOrder = 1;
 
     component.initialize();
 

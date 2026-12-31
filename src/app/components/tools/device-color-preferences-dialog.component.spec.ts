@@ -260,7 +260,7 @@ describe('DeviceColorPreferencesDialogComponent', () => {
 
   it('keeps the editor open and shows a snackbar when save fails', async () => {
     createComponent();
-    const snackBarOpenSpy = vi.spyOn((component as any).snackBar, 'open');
+    const snackBarOpenSpy = vi.spyOn(component['snackBar'], 'open');
     deviceColorPreferenceServiceMock.applyDeviceColorChanges.mockRejectedValueOnce(new Error('write failed'));
 
     component.setSelectedDeviceColor('#16B4EA');

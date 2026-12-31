@@ -739,7 +739,7 @@ describe('EventsMapComponent', () => {
 
   it('should use mytracks-like popup metric slots without activities count', () => {
     const event = createEvent('event-1');
-    (event as any).getActivities = () => [];
+    event.getActivities = () => [];
     (event as any).getDuration = () => ({ getType: () => DataDuration.type, getDisplayValue: () => '42:10', getDisplayUnit: () => '' });
     (event as any).getDistance = () => ({ getType: () => DataDistance.type, getDisplayValue: () => '10.0', getDisplayUnit: () => 'km' });
     (event as any).getStat = (type: string) => {

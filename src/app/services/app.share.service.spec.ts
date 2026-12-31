@@ -36,7 +36,7 @@ describe('AppShareService', () => {
     vi.clearAllMocks();
 
     originalRaf = globalThis.requestAnimationFrame;
-    originalRic = (window as any).requestIdleCallback;
+    originalRic = window.requestIdleCallback;
     originalClipboardItem = globalThis.ClipboardItem;
     originalClipboardDescriptor = Object.getOwnPropertyDescriptor(Navigator.prototype, 'clipboard')
       ?? Object.getOwnPropertyDescriptor(navigator, 'clipboard');
@@ -46,7 +46,7 @@ describe('AppShareService', () => {
       return 0;
     };
 
-    (window as any).requestIdleCallback = (cb: IdleRequestCallback) => {
+    window.requestIdleCallback = (cb: IdleRequestCallback) => {
       cb({ didTimeout: false, timeRemaining: () => 0 });
 
       return 0;
@@ -59,9 +59,9 @@ describe('AppShareService', () => {
     }
 
     if (originalRic) {
-      (window as any).requestIdleCallback = originalRic;
+      window.requestIdleCallback = originalRic;
     } else {
-      delete (window as any).requestIdleCallback;
+      delete window.requestIdleCallback;
     }
 
     if (originalClipboardItem) {

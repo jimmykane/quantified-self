@@ -295,11 +295,11 @@ describe('ChartsEfficiencyTrendComponent', () => {
     await fixture.whenStable();
 
     expect(fixture.nativeElement.querySelector('.chart-range-selector-button')).toBeNull();
-    expect((component as any).getVisiblePoints()).toHaveLength(52);
+    expect(component['getVisiblePoints']()).toHaveLength(52);
 
     component.range = '8w';
 
     expect(component.selectedRange).toBe('8w');
-    expect((component as any).getVisiblePoints()).toHaveLength(8);
+    expect(component['getVisiblePoints']()).toHaveLength(8);
   });
 });

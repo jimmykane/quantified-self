@@ -1021,7 +1021,7 @@ describe('event-echarts-data.helper', () => {
     expect(panels[0].series[0].pointCount).toBe(5);
     expect(eventChartSeriesToPoints(panels[0].series[0])).toHaveLength(5);
     expect(eventChartSeriesToPoints(panels[0].series[0]).map((point) => point.x)).toEqual([0, 1, 2, 3, 4]);
-    expect(panels[0].series[0].color).toBe((AppDataColors as any).Power);
+    expect(panels[0].series[0].color).toBe(AppDataColors.Power);
   });
 
   function mockAltitudeGradePanelDependencies(): void {
@@ -2060,8 +2060,8 @@ describe('event-echarts-data.helper', () => {
 
     expect(panels).toHaveLength(1);
     expect(panels[0].series).toHaveLength(2);
-    expect(panels[0].series[0].color).toBe((AppDataColors as any).Power_0);
-    expect(panels[0].series[1].color).toBe((AppDataColors as any).Power_1);
+    expect(panels[0].series[0].color).toBe(AppDataColors.Power_0);
+    expect(panels[0].series[1].color).toBe(AppDataColors.Power_1);
   });
 
   it('never renders blacklisted duration/time streams', () => {

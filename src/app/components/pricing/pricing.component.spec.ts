@@ -134,7 +134,7 @@ describe('PricingComponent', () => {
     });
 
     it('blocks checkout and Starter selection while the parent finishes onboarding', async () => {
-        (component as any).onboardingBusy = true;
+        component.onboardingBusy = true;
         const payment = TestBed.inject(AppPaymentService);
         const checkout = vi.spyOn(payment, 'appendCheckoutSession');
         const free = vi.spyOn(TestBed.inject(AppUserService), 'setFreeTier');

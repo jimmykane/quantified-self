@@ -549,15 +549,15 @@ describe('ServicesComponent', () => {
 
     it('defaults non-Pro users to MCP and Pro users to Garmin without overriding explicit provider links', () => {
         component.hasProAccess = false;
-        expect((component as any).getSectionFromServiceName(null)).toBe('mcp');
-        expect((component as any).getSectionFromServiceName('unknown')).toBe('mcp');
-        expect((component as any).getSectionFromServiceName(ServiceNames.GarminAPI)).toBe('garmin');
-        expect((component as any).getSectionFromServiceName(ServiceNames.SuuntoApp)).toBe('suunto');
-        expect((component as any).getSectionFromServiceName(ServiceNames.COROSAPI)).toBe('coros');
-        expect((component as any).getSectionFromServiceName(ServiceNames.WahooAPI)).toBe('wahoo');
+        expect(component['getSectionFromServiceName'](null)).toBe('mcp');
+        expect(component['getSectionFromServiceName']('unknown')).toBe('mcp');
+        expect(component['getSectionFromServiceName'](ServiceNames.GarminAPI)).toBe('garmin');
+        expect(component['getSectionFromServiceName'](ServiceNames.SuuntoApp)).toBe('suunto');
+        expect(component['getSectionFromServiceName'](ServiceNames.COROSAPI)).toBe('coros');
+        expect(component['getSectionFromServiceName'](ServiceNames.WahooAPI)).toBe('wahoo');
 
         component.hasProAccess = true;
-        expect((component as any).getSectionFromServiceName(null)).toBe('garmin');
+        expect(component['getSectionFromServiceName'](null)).toBe('garmin');
     });
 
     it('should expose service navigation sections in display order', () => {
@@ -617,7 +617,7 @@ describe('ServicesComponent', () => {
     });
 
     it('maps the Suunto query parameter to the Suunto panel', () => {
-        expect((component as any).getSectionFromServiceName(ServiceNames.SuuntoApp)).toBe('suunto');
+        expect(component['getSectionFromServiceName'](ServiceNames.SuuntoApp)).toBe('suunto');
     });
 
     it('selects MCP through a stable query parameter', async () => {
@@ -629,7 +629,7 @@ describe('ServicesComponent', () => {
             queryParams: { serviceName: 'mcp' },
             queryParamsHandling: '',
         });
-        expect((component as any).getSectionFromServiceName('mcp')).toBe('mcp');
+        expect(component['getSectionFromServiceName']('mcp')).toBe('mcp');
     });
 
     it('keeps full provider labels in the shared Material tab selector', () => {

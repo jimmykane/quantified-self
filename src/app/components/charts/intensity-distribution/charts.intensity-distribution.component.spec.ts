@@ -406,12 +406,12 @@ describe('ChartsIntensityDistributionComponent', () => {
     await fixture.whenStable();
 
     expect(fixture.nativeElement.querySelector('.chart-range-selector-button')).toBeNull();
-    expect((component as any).getVisibleWeeks()).toHaveLength(52);
+    expect(component['getVisibleWeeks']()).toHaveLength(52);
 
     component.range = '8w';
 
     expect(component.selectedRange).toBe('8w');
-    expect((component as any).getVisibleWeeks()).toHaveLength(8);
+    expect(component['getVisibleWeeks']()).toHaveLength(8);
   });
 
   it('allows the chart to fill a constrained parent card', () => {

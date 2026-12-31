@@ -1051,7 +1051,7 @@ describe('AppUserService', () => {
         (docData as any).mockReturnValue(of({ uid: 'u1' }));
 
         service = TestBed.inject(AppUserService);
-        (service as any).markIncompleteProfileRead('u1');
+        service['markIncompleteProfileRead']('u1');
 
         await firstValueFrom(service.getUserByID('u1').pipe(take(1)));
 
@@ -1753,7 +1753,7 @@ describe('AppUserService', () => {
             .mockReturnValueOnce(throwError(() => unavailableError));
 
         service = TestBed.inject(AppUserService);
-        const loggerErrorSpy = vi.spyOn((service as any).logger, 'error');
+        const loggerErrorSpy = vi.spyOn(service['logger'], 'error');
         const loadedUser = await firstValueFrom(service.getUserByID('u1').pipe(take(1)));
 
         expect(loadedUser?.uid).toBe('u1');
@@ -2009,7 +2009,7 @@ describe('AppUserService', () => {
                 acceptedDataPolicy: true,
             } as AppUserInterface;
 
-            (service as any).markIncompleteProfileRead('u1');
+            service['markIncompleteProfileRead']('u1');
 
             await expect(service.createOrUpdateUser(user)).rejects.toThrow(
                 'Cannot create or update user while the authoritative profile read is incomplete.'
@@ -2025,7 +2025,7 @@ describe('AppUserService', () => {
                 acceptedDataPolicy: true,
             } as AppUserInterface;
 
-            (service as any).markIncompleteProfileRead('u1');
+            service['markIncompleteProfileRead']('u1');
 
             await expect(service.acceptPolicies(policies)).rejects.toThrow(
                 'Cannot update legal consent while the authoritative profile read is incomplete.'
@@ -2048,8 +2048,8 @@ describe('AppUserService', () => {
 
             expect(acceptPoliciesSpy).toHaveBeenCalledWith(user);
             expect(updateUserSpy).toHaveBeenCalledWith(user);
-            const acceptOrder = (acceptPoliciesSpy as any).mock.invocationCallOrder[0];
-            const updateOrder = (updateUserSpy as any).mock.invocationCallOrder[0];
+            const acceptOrder = acceptPoliciesSpy.mock.invocationCallOrder[0];
+            const updateOrder = updateUserSpy.mock.invocationCallOrder[0];
             expect(acceptOrder).toBeLessThan(updateOrder);
         });
 
@@ -2281,7 +2281,7 @@ describe('AppUserService', () => {
             await firstValueFrom(service.user$.pipe(filter(u => !!u), take(1)));
             const u = service.user();
             expect(u).not.toBeNull();
-            expect((u as any).gracePeriodUntil).toBeDefined();
+            expect(u.gracePeriodUntil).toBeDefined();
             expect(service.isProSignal()).toBe(true);
             expect(service.hasPaidAccessSignal()).toBe(true);
         });
@@ -2326,7 +2326,7 @@ describe('AppUserService', () => {
 
         it('should fail closed when COROS metadata pins a token that is no longer present', () => {
             service = TestBed.inject(AppUserService);
-            const hasConnectedToken = (service as any).hasConnectedActivityServiceToken.bind(service);
+            const hasConnectedToken = service['hasConnectedActivityServiceToken'].bind(service);
 
             expect(hasConnectedToken(
                 ServiceNames.COROSAPI,
@@ -2342,7 +2342,7 @@ describe('AppUserService', () => {
 
         it('should recognize an unpinned legacy COROS token until the backend pins it', () => {
             service = TestBed.inject(AppUserService);
-            const hasConnectedToken = (service as any).hasConnectedActivityServiceToken.bind(service);
+            const hasConnectedToken = service['hasConnectedActivityServiceToken'].bind(service);
 
             expect(hasConnectedToken(
                 ServiceNames.COROSAPI,
@@ -2601,7 +2601,7 @@ describe('AppUserService', () => {
                 },
             } as any;
 
-            (service as any).usersWithIncompleteProfileReads.add('u12');
+            service['usersWithIncompleteProfileReads'].add('u12');
 
             await expect(service.updateActivitySyncRouteSettings(user, {
                 [ACTIVITY_SYNC_ROUTE_IDS.COROSAPI_to_SuuntoApp]: true,
@@ -2660,7 +2660,7 @@ describe('AppUserService', () => {
                 },
             } as any;
 
-            (service as any).usersWithIncompleteProfileReads.add('u14');
+            service['usersWithIncompleteProfileReads'].add('u14');
 
             await expect(service.updateRouteDeliverySyncRouteSettings(user, {
                 [ROUTE_DELIVERY_SYNC_ROUTE_IDS.SuuntoApp_to_GarminAPI]: true,
@@ -2717,7 +2717,7 @@ describe('AppUserService', () => {
             await firstValueFrom(service.user$.pipe(filter(u => !!u), take(1)));
             const u = service.user();
             expect(u).not.toBeNull();
-            expect((u as any).gracePeriodUntil).toBeDefined();
+            expect(u.gracePeriodUntil).toBeDefined();
             expect(service.gracePeriodUntil()?.getTime()).toEqual(mockDate.getTime());
         });
     });
@@ -2734,7 +2734,7 @@ describe('AppUserService', () => {
             const user = { uid: 'u1' } as any;
             const settings = { theme: 'dark' };
 
-            (service as any).usersWithIncompleteProfileReads.add('u1');
+            service['usersWithIncompleteProfileReads'].add('u1');
             await expect(service.updateUserProperties(user, { settings }))
                 .rejects.toThrow('Cannot update user settings until user profile finishes loading.');
 
@@ -2751,7 +2751,7 @@ describe('AppUserService', () => {
                 acceptedMarketingPolicy: false
             };
 
-            (service as any).usersWithIncompleteProfileReads.add('u1');
+            service['usersWithIncompleteProfileReads'].add('u1');
             await expect(service.updateUserProperties(user, updates))
                 .rejects.toThrow('Cannot update legal consent until user profile finishes loading.');
 
@@ -3128,7 +3128,7 @@ describe('AppUserService', () => {
         it('should handle errors', async () => {
             const error = new Error('Delete failed');
             mockFunctionsService.call.mockRejectedValue(error);
-            const loggerSpy = vi.spyOn((service as any).logger, 'error');
+            const loggerSpy = vi.spyOn(service['logger'], 'error');
 
             await expect(service.deleteAllUserData({ uid: 'u1' } as any)).rejects.toThrow(error);
             expect(loggerSpy).toHaveBeenCalledWith(error);

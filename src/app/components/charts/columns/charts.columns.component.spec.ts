@@ -906,7 +906,7 @@ describe('ChartsColumnsComponent', () => {
     component.chartDataType = DataDistance.type;
     component.chartDataValueType = ChartDataValueTypes.Maximum;
 
-    const tooltipText = (component as any).formatDateActivityTooltip(
+    const tooltipText = component['formatDateActivityTooltip'](
       [
         {
           index: 0,

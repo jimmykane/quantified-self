@@ -177,12 +177,12 @@ describe('TrainingWorkspaceComponent', () => {
     expect(metrics.find((metric: any) => metric.id === 'plus-seven-days').history).toMatchObject({
       mode: 'forecast', points: [{ time, value: 8, valueText: '+8' }, { time: time + 86400000, value: 9, valueText: '+9' }],
     });
-    const noHistory = (component as any).buildTrainingLoadMetricItems();
+    const noHistory = component['buildTrainingLoadMetricItems']();
     expect(noHistory.find((metric: any) => metric.id === 'ctl').history).toBeUndefined();
     expect(noHistory.find((metric: any) => metric.id === 'plus-seven-days').history).toBeUndefined();
     component.derivedState.formPoints = buildDashboardFormPointsFromDailyLoads([10, 20, 30].map((load, index) => ({ dayMs: time + index * 86400000, load })));
     component.derivedState.monotonyStrain!.latestDayMs = time + 2 * 86400000;
-    const withMonotony = (component as any).buildTrainingLoadMetricItems();
+    const withMonotony = component['buildTrainingLoadMetricItems']();
     expect(withMonotony.find((metric: any) => metric.id === 'monotony').history).toMatchObject({
       caption: '8-week history', points: [{ time, value: 2.4495, valueText: '2.45' }],
     });
@@ -1794,8 +1794,8 @@ describe('TrainingWorkspaceComponent', () => {
         }],
       },
     };
-    (component as any).currentUserUID = 'user-1';
-    (component as any).refreshSportSpecificViewModels();
+    component['currentUserUID'] = 'user-1';
+    component['refreshSportSpecificViewModels']();
     expect(component.sportShortcuts).toEqual(['running']);
     expect(component.visibleDisciplines).toEqual([
       'running', 'cycling', 'swimming', 'rowing', 'walking-hiking', 'nordic-skiing', 'strength',
@@ -1848,7 +1848,7 @@ describe('TrainingWorkspaceComponent', () => {
       null,
     );
 
-    (component as any).currentUserUID = 'user-1';
+    component['currentUserUID'] = 'user-1';
 
     component.selectTrainingDestination('cycling', 'shortcut');
     component.selectTrainingDestination('rowing', 'desktop_selector');
@@ -1921,7 +1921,7 @@ describe('TrainingWorkspaceComponent', () => {
     });
 
     component.selectedTrainingDestination = 'strength';
-    (component as any).refreshTrainingSportVisibility();
+    component['refreshTrainingSportVisibility']();
     expect(component.visibleSportShortcuts).toEqual(['strength']);
 
     component.derivedState = {
@@ -1939,7 +1939,7 @@ describe('TrainingWorkspaceComponent', () => {
         ],
       } as any,
     };
-    (component as any).refreshTrainingSportVisibility();
+    component['refreshTrainingSportVisibility']();
 
     expect(component.sportShortcuts).toEqual(['cycling', 'strength', 'swimming', 'running']);
     expect(component.visibleSportShortcuts).toEqual(['strength', 'cycling', 'swimming', 'running']);
@@ -1958,7 +1958,7 @@ describe('TrainingWorkspaceComponent', () => {
         ],
       } as any,
     };
-    (component as any).refreshTrainingSportVisibility();
+    component['refreshTrainingSportVisibility']();
 
     expect(component.sportShortcuts).toEqual(['rowing', 'cycling', 'swimming', 'strength']);
     expect(component.visibleSportShortcuts).toEqual(['strength', 'cycling', 'swimming', 'rowing']);
@@ -2001,7 +2001,7 @@ describe('TrainingWorkspaceComponent', () => {
       } as any,
     };
 
-    (component as any).refreshTrainingSportVisibility();
+    component['refreshTrainingSportVisibility']();
 
     expect(component.trainingDestinationOptions.map(option => option.id)).toContain('fitness-gym');
     expect(component.trainingDestinationOptions.find(option => option.id === 'wheelchair')).toMatchObject({
@@ -2094,7 +2094,7 @@ describe('TrainingWorkspaceComponent', () => {
       bottomSheet as any,
     );
 
-    (component as any).currentUserUID = 'user-1';
+    component['currentUserUID'] = 'user-1';
     component.sportShortcuts = ['cycling'];
 
     component.openTrainingMobileDestinationSheet();
@@ -2140,7 +2140,7 @@ describe('TrainingWorkspaceComponent', () => {
       hapticsService as any,
     );
 
-    (component as any).currentUserUID = 'user-1';
+    component['currentUserUID'] = 'user-1';
 
     component.selectTrainingDestination('cycling', 'desktop_selector');
 
@@ -2181,19 +2181,19 @@ describe('TrainingWorkspaceComponent', () => {
       null,
     );
 
-    (component as any).currentUserUID = 'user-1';
-    (component as any).trainingWorkspacePreferences = { preferredDestination: 'overview' };
+    component['currentUserUID'] = 'user-1';
+    component['trainingWorkspacePreferences'] = { preferredDestination: 'overview' };
 
     component.selectTrainingDestination('cycling', 'shortcut');
-    (component as any).trainingWorkspacePreferences = { preferredDestination: 'cycling' };
-    (component as any).reconcilePreferredTrainingDestination();
+    component['trainingWorkspacePreferences'] = { preferredDestination: 'cycling' };
+    component['reconcilePreferredTrainingDestination']();
 
-    expect((component as any).preferredDestinationOverride).toBe('cycling');
+    expect(component['preferredDestinationOverride']).toBe('cycling');
     write.reject(new Error('permission-denied'));
     await vi.waitFor(() => expect(component.isSavingDestination).toBe(false));
 
-    (component as any).trainingWorkspacePreferences = { preferredDestination: 'overview' };
-    (component as any).reconcilePreferredTrainingDestination();
+    component['trainingWorkspacePreferences'] = { preferredDestination: 'overview' };
+    component['reconcilePreferredTrainingDestination']();
     expect(component.selectedTrainingDestination).toBe('cycling');
   });
 
@@ -2222,28 +2222,28 @@ describe('TrainingWorkspaceComponent', () => {
       null,
     );
 
-    (component as any).currentUserUID = 'user-1';
-    (component as any).trainingWorkspacePreferences = { preferredDestination: 'overview' };
+    component['currentUserUID'] = 'user-1';
+    component['trainingWorkspacePreferences'] = { preferredDestination: 'overview' };
 
     component.selectTrainingDestination('cycling', 'shortcut');
     component.selectTrainingDestination('swimming', 'mobile_selector');
-    (component as any).trainingWorkspacePreferences = { preferredDestination: 'cycling' };
-    (component as any).reconcilePreferredTrainingDestination();
+    component['trainingWorkspacePreferences'] = { preferredDestination: 'cycling' };
+    component['reconcilePreferredTrainingDestination']();
     expect(component.selectedTrainingDestination).toBe('swimming');
 
     firstWrite.resolve();
     await vi.waitFor(() => expect(preferenceWriter.updateTrainingWorkspacePreferences).toHaveBeenCalledTimes(2));
-    (component as any).reconcilePreferredTrainingDestination();
+    component['reconcilePreferredTrainingDestination']();
     expect(component.selectedTrainingDestination).toBe('swimming');
 
-    (component as any).trainingWorkspacePreferences = { preferredDestination: 'swimming' };
-    (component as any).reconcilePreferredTrainingDestination();
-    expect((component as any).preferredDestinationOverride).toBe('swimming');
+    component['trainingWorkspacePreferences'] = { preferredDestination: 'swimming' };
+    component['reconcilePreferredTrainingDestination']();
+    expect(component['preferredDestinationOverride']).toBe('swimming');
     finalWrite.resolve();
     await vi.waitFor(() => expect(component.isSavingDestination).toBe(false));
 
     expect(component.selectedTrainingDestination).toBe('swimming');
-    expect((component as any).preferredDestinationOverride).toBeNull();
+    expect(component['preferredDestinationOverride']).toBeNull();
   });
 
   it('drops queued destination writes and optimistic state when the account changes', async () => {
@@ -2396,17 +2396,17 @@ describe('TrainingWorkspaceComponent', () => {
       { markForCheck: vi.fn() } as any,
     );
 
-    (component as any).currentUserUID = 'user-1';
-    (component as any).trainingWorkspacePreferences = { sportShortcuts: ['cycling'] };
-    (component as any).refreshSportSpecificViewModels();
+    component['currentUserUID'] = 'user-1';
+    component['trainingWorkspacePreferences'] = { sportShortcuts: ['cycling'] };
+    component['refreshSportSpecificViewModels']();
 
     component.openTrainingSportVisibilityDialog();
     afterClosed.next({ saved: true, visibleDisciplines: ['cycling'] });
 
-    expect((component as any).pendingTrainingVisibleDisciplines).toBeUndefined();
-    (component as any).trainingWorkspacePreferences = { sportShortcuts: ['running'] };
-    (component as any).reconcilePendingTrainingSportVisibility();
-    (component as any).refreshSportSpecificViewModels();
+    expect(component['pendingTrainingVisibleDisciplines']).toBeUndefined();
+    component['trainingWorkspacePreferences'] = { sportShortcuts: ['running'] };
+    component['reconcilePendingTrainingSportVisibility']();
+    component['refreshSportSpecificViewModels']();
     expect(component.sportShortcuts).toEqual(['running']);
   });
 
@@ -2423,18 +2423,18 @@ describe('TrainingWorkspaceComponent', () => {
       { markForCheck: vi.fn() } as any,
     );
 
-    (component as any).currentUserUID = 'user-1';
-    (component as any).refreshSportSpecificViewModels();
+    component['currentUserUID'] = 'user-1';
+    component['refreshSportSpecificViewModels']();
 
     component.openTrainingSportVisibilityDialog();
     afterClosed.next({ saved: true, visibleDisciplines: ['cycling'] });
     expect(component.sportShortcuts).toEqual(['cycling']);
 
-    (component as any).trainingWorkspacePreferences = { sportShortcuts: ['running'] };
-    (component as any).reconcilePendingTrainingSportVisibility();
-    (component as any).refreshSportSpecificViewModels();
+    component['trainingWorkspacePreferences'] = { sportShortcuts: ['running'] };
+    component['reconcilePendingTrainingSportVisibility']();
+    component['refreshSportSpecificViewModels']();
 
-    expect((component as any).pendingTrainingVisibleDisciplines).toBeUndefined();
+    expect(component['pendingTrainingVisibleDisciplines']).toBeUndefined();
     expect(component.sportShortcuts).toEqual(['running']);
   });
 
@@ -2469,25 +2469,25 @@ describe('TrainingWorkspaceComponent', () => {
       ...createDashboardDerivedMetricsMissingState(),
       trainingBuildComparisonStatus: 'ready',
     };
-    expect((component as any).resolveTrainingBuildEventSuggestionsState(null)).toBe('loading');
-    expect((component as any).resolveTrainingBuildEventSuggestionsState(readySource)).toBe('ready');
-    expect((component as any).resolveTrainingBuildCardState('running', null, null)).toBe('not-configured');
-    expect((component as any).resolveTrainingBuildCardState('running', readySource, selection)).toBe('ready');
-    expect((component as any).resolveTrainingBuildCardState('running', readySource, {
+    expect(component['resolveTrainingBuildEventSuggestionsState'](null)).toBe('loading');
+    expect(component['resolveTrainingBuildEventSuggestionsState'](readySource)).toBe('ready');
+    expect(component['resolveTrainingBuildCardState']('running', null, null)).toBe('not-configured');
+    expect(component['resolveTrainingBuildCardState']('running', readySource, selection)).toBe('ready');
+    expect(component['resolveTrainingBuildCardState']('running', readySource, {
       mode: 'period', durationWeeks: 10, endDayMs: Date.UTC(2025, 5, 1),
     })).toBe('updating');
-    expect((component as any).resolveTrainingBuildCardState('running', { ...readySource, status: 'invalid-selection' }, selection)).toBe('invalid');
+    expect(component['resolveTrainingBuildCardState']('running', { ...readySource, status: 'invalid-selection' }, selection)).toBe('invalid');
 
     component.derivedState = { ...component.derivedState, trainingBuildComparisonStatus: 'building' };
-    expect((component as any).resolveTrainingBuildCardState('running', null, selection)).toBe('updating');
+    expect(component['resolveTrainingBuildCardState']('running', null, selection)).toBe('updating');
     component.derivedState = { ...component.derivedState, trainingBuildComparisonStatus: 'failed' };
-    expect((component as any).resolveTrainingBuildEventSuggestionsState(null)).toBe('unavailable');
-    expect((component as any).resolveTrainingBuildCardState('running', null, selection)).toBe('unavailable');
+    expect(component['resolveTrainingBuildEventSuggestionsState'](null)).toBe('unavailable');
+    expect(component['resolveTrainingBuildCardState']('running', null, selection)).toBe('unavailable');
     expect(component.formatTrainingBuildDelta(14, 10)).toBe('+4');
     expect(component.formatTrainingBuildDurationDelta(5_400, 3_600)).toBe('+30m');
     expect(component.formatTrainingBuildDurationDelta(3_600, 3_600)).toBe('Same');
-    expect((component as any).formatTrainingBuildActiveWeeks(8, 12)).toBe('8 / 12');
-    expect((component as any).formatTrainingBuildActiveWeeks(8, null)).toBe('--');
+    expect(component['formatTrainingBuildActiveWeeks'](8, 12)).toBe('8 / 12');
+    expect(component['formatTrainingBuildActiveWeeks'](8, null)).toBe('--');
 
     component.derivedState = { ...component.derivedState, trainingBuildComparisonStatus: 'ready' };
 
@@ -2613,8 +2613,8 @@ describe('TrainingWorkspaceComponent', () => {
       expect.objectContaining({ label: 'Bedtime variation', deltaText: '15m more variable', deltaTone: 'negative' }),
       expect.objectContaining({ label: 'Overnight HRV', deltaTone: 'negative' }),
     ]));
-    expect((component as any).resolveTrainingComparisonDeltaTone(100.4, 100, 'direct', 0.5)).toBe('neutral');
-    expect((component as any).resolveTrainingComparisonDeltaTone(null, 100)).toBe('neutral');
+    expect(component['resolveTrainingComparisonDeltaTone'](100.4, 100, 'direct', 0.5)).toBe('neutral');
+    expect(component['resolveTrainingComparisonDeltaTone'](null, 100)).toBe('neutral');
     expect((component as any).formatTrainingRecoveryCoverageDelta(
       { ...recoveryComparison.current, recordedNightCount: 21 },
       { ...recoveryComparison.reference, recordedNightCount: 62 },
@@ -2743,13 +2743,13 @@ describe('TrainingWorkspaceComponent', () => {
     ]));
     expect(component.formatTrainingBuildFootnote('cycling')).toContain('Enduro and Downhill');
     expect(component.formatTrainingBuildFootnote('rowing')).toContain('durability is not available');
-    expect((component as any).formatTrainingProfileMetric('stroke-distance', 10, 'rowing')).toBe('10.0 m');
-    expect((component as any).formatTrainingProfileMetric('stroke-rate', 28, 'rowing')).toBe('28 spm');
-    expect((component as any).formatTrainingProfileMetric('descent', 4_000, 'cycling')).toMatch(/^4[,.]000 m$/);
+    expect(component['formatTrainingProfileMetric']('stroke-distance', 10, 'rowing')).toBe('10.0 m');
+    expect(component['formatTrainingProfileMetric']('stroke-rate', 28, 'rowing')).toBe('28 spm');
+    expect(component['formatTrainingProfileMetric']('descent', 4_000, 'cycling')).toMatch(/^4[,.]000 m$/);
     component.unitSettings = normalizeUserUnitSettings({ distanceUnits: DistanceUnits.Miles });
-    expect((component as any).formatTrainingProfileMetric('max-jump-distance', 7.4, 'cycling')).toBe('24.3 ft');
+    expect(component['formatTrainingProfileMetric']('max-jump-distance', 7.4, 'cycling')).toBe('24.3 ft');
     component.unitSettings = null;
-    expect((component as any).buildTrainingContextMetricViews([{
+    expect(component['buildTrainingContextMetricViews']([{
       context: 'strength', profile: 'strength', activityCount: 2,
       metrics: [{ metric: 'elapsed-time', value: 7_200, sourceActivityCount: 2 }],
     }], [], 'strength', true)).toEqual([expect.objectContaining({
@@ -2838,7 +2838,7 @@ describe('TrainingWorkspaceComponent', () => {
       timeZone: 'UTC',
     });
 
-    expect((component as any).formatTrainingBuildRange(Date.UTC(2026, 0, 1), Date.UTC(2026, 0, 2)))
+    expect(component['formatTrainingBuildRange'](Date.UTC(2026, 0, 1), Date.UTC(2026, 0, 2)))
       .toBe(`${rangeFormatter.format(new Date(Date.UTC(2026, 0, 1)))} – ${rangeFormatter.format(new Date(Date.UTC(2026, 0, 2)))}`);
   });
 
@@ -2966,11 +2966,11 @@ describe('TrainingWorkspaceComponent', () => {
     const milesRows = (component as any).buildTrainingContextMetricViews(contexts, [], 'walking-hiking', true)[0].metrics;
     expect(milesRows.find(row => row.metric === 'distance').currentText).toBe('1.00 mi');
     expect(milesRows.find(row => row.metric === 'ascent').currentText).toBe('120 m');
-    expect((component as any).formatTrainingProfileMetric('elapsed-time', 0, 'dance')).toBe('0s');
-    expect((component as any).formatTrainingProfileMetric('descent-time', 0, 'mountain-snow')).toBe('0s');
-    expect((component as any).formatTrainingProfileMetric('elapsed-time', undefined, 'dance')).toBe('--');
-    expect((component as any).formatTrainingProfileMetricDelta('elapsed-time', 120, 0, 'dance')).toBe('+02m');
-    expect((component as any).formatTrainingProfileMetric('elapsed-time', 90_000, 'dance')).toBe('1d 01h 00m');
+    expect(component['formatTrainingProfileMetric']('elapsed-time', 0, 'dance')).toBe('0s');
+    expect(component['formatTrainingProfileMetric']('descent-time', 0, 'mountain-snow')).toBe('0s');
+    expect(component['formatTrainingProfileMetric']('elapsed-time', undefined, 'dance')).toBe('--');
+    expect(component['formatTrainingProfileMetricDelta']('elapsed-time', 120, 0, 'dance')).toBe('+02m');
+    expect(component['formatTrainingProfileMetric']('elapsed-time', 90_000, 'dance')).toBe('1d 01h 00m');
   });
 
   it('keeps build sleep comparison compact until details are requested', async () => {
@@ -3097,11 +3097,11 @@ describe('TrainingWorkspaceComponent', () => {
       },
     } as any;
     component.selectedTrainingDestination = 'cycling';
-    (component as any).refreshTrainingSportVisibility();
+    component['refreshTrainingSportVisibility']();
     (component as any).trainingBuildBenchmarkDialogRef = { componentInstance: { updateEventSuggestions } };
-    (component as any).trainingBuildBenchmarkDialogDiscipline = 'cycling';
+    component['trainingBuildBenchmarkDialogDiscipline'] = 'cycling';
 
-    (component as any).refreshTrainingBuildCards();
+    component['refreshTrainingBuildCards']();
 
     expect(updateEventSuggestions).toHaveBeenCalledWith({
       asOfDayMs: Date.UTC(2026, 0, 2),
@@ -3270,16 +3270,16 @@ describe('TrainingWorkspaceComponent', () => {
 
     component.derivedState = createRouteReadyDerivedState({ recoveryNowStatus: 'failed' });
 
-    (component as any).refreshTrainingRecoveryEstimate();
-    (component as any).refreshDerivedMetricsRouteStatus();
+    component['refreshTrainingRecoveryEstimate']();
+    component['refreshDerivedMetricsRouteStatus']();
     expect(component.derivedMetricsRouteStatus).toBeNull();
 
     component.derivedState = createRouteReadyDerivedState({
       recoveryNowStatus: 'failed',
       recoveryNow: { totalSeconds: 3_600, endTimeMs: nowMs },
     });
-    (component as any).refreshTrainingRecoveryEstimate();
-    (component as any).refreshDerivedMetricsRouteStatus();
+    component['refreshTrainingRecoveryEstimate']();
+    component['refreshDerivedMetricsRouteStatus']();
     expect(component.derivedMetricsRouteStatus?.type).toBe('warning');
   });
 
@@ -3297,7 +3297,7 @@ describe('TrainingWorkspaceComponent', () => {
       trainingBuildComparisonStatus: 'failed',
     });
 
-    (component as any).refreshDerivedMetricsRouteStatus();
+    component['refreshDerivedMetricsRouteStatus']();
 
     expect(component.derivedMetricsRouteStatus?.type).toBe('warning');
   });
@@ -3317,11 +3317,11 @@ describe('TrainingWorkspaceComponent', () => {
     component.isSportDestination = true;
     component.visibleTrainingCapabilities = new Set(['best-build']);
 
-    (component as any).refreshDerivedMetricsRouteStatus();
+    component['refreshDerivedMetricsRouteStatus']();
     expect(component.derivedMetricsRouteStatus).toBeNull();
 
     component.visibleTrainingCapabilities = new Set(['best-build', 'durability']);
-    (component as any).refreshDerivedMetricsRouteStatus();
+    component['refreshDerivedMetricsRouteStatus']();
     expect(component.derivedMetricsRouteStatus?.type).toBe('warning');
   });
 
@@ -3340,11 +3340,11 @@ describe('TrainingWorkspaceComponent', () => {
     component.isSportDestination = true;
     component.visibleTrainingCapabilities = new Set(['training-mix']);
 
-    (component as any).refreshDerivedMetricsRouteStatus();
+    component['refreshDerivedMetricsRouteStatus']();
     expect(component.derivedMetricsRouteStatus).toBeNull();
 
     component.visibleTrainingCapabilities = new Set(['training-mix', 'best-build']);
-    (component as any).refreshDerivedMetricsRouteStatus();
+    component['refreshDerivedMetricsRouteStatus']();
     expect(component.derivedMetricsRouteStatus?.type).toBe('warning');
   });
 
@@ -3402,15 +3402,15 @@ describe('TrainingWorkspaceComponent', () => {
       formPlus7dStatus: 'failed',
     });
 
-    (component as any).refreshDerivedMetricsRouteStatus();
+    component['refreshDerivedMetricsRouteStatus']();
     expect(component.derivedMetricsRouteStatus).toBeNull();
 
     component.derivedState = { ...component.derivedState, formPoints: null };
-    (component as any).refreshDerivedMetricsRouteStatus();
+    component['refreshDerivedMetricsRouteStatus']();
     expect(component.derivedMetricsRouteStatus?.type).toBe('warning');
 
     component.derivedState = { ...component.derivedState, formPoints, freshnessForecast: null };
-    (component as any).refreshDerivedMetricsRouteStatus();
+    component['refreshDerivedMetricsRouteStatus']();
     expect(component.derivedMetricsRouteStatus?.type).toBe('warning');
   });
 });

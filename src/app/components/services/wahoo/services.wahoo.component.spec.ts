@@ -143,7 +143,7 @@ describe('ServicesWahooComponent', () => {
       providerUserId: '60462',
     } as any;
 
-    (component as any).onServiceDataChanged();
+    component['onServiceDataChanged']();
     fixture.detectChanges();
 
     expect(component.wahooAccountId()).toBe('60462');
@@ -155,7 +155,7 @@ describe('ServicesWahooComponent', () => {
 
   it('shows the safe Wahoo account ID instead of a generic connected label', () => {
     component.serviceMeta = { connectionState: 'connected', providerUserId: '60462' } as any;
-    (component as any).onServiceDataChanged();
+    component['onServiceDataChanged']();
 
     fixture.detectChanges();
 
@@ -170,7 +170,7 @@ describe('ServicesWahooComponent', () => {
     functionsService.call.mockResolvedValue({ data: { providerUserId: '60462' } });
     component.serviceMeta = { connectionState: 'connected' } as any;
 
-    (component as any).onServiceDataChanged();
+    component['onServiceDataChanged']();
     await vi.waitFor(() => expect(component.wahooAccountId()).toBe('60462'));
 
     expect(functionsService.call).toHaveBeenCalledWith('getWahooAPIConnectionAccount');
@@ -181,7 +181,7 @@ describe('ServicesWahooComponent', () => {
     component.hasProAccess = false;
 
     expect(component.canConnectServiceWithCurrentAccess).toBe(false);
-    expect((component as any).canDisconnectWithoutProAccess).toBe(true);
+    expect(component['canDisconnectWithoutProAccess']).toBe(true);
   });
 
   it('keeps non-Pro upsell actions keyboard-accessible through Material buttons', () => {

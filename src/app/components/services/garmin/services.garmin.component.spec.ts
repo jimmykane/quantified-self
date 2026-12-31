@@ -972,7 +972,7 @@ describe('ServicesGarminComponent', () => {
             const connectButton = fixture.nativeElement.querySelector('.qs-mat-primary');
 
             expect(component.canConnectServiceWithCurrentAccess).toBe(false);
-            expect((component as any).canDisconnectWithoutProAccess).toBe(true);
+            expect(component['canDisconnectWithoutProAccess']).toBe(true);
             expect(connectButton?.textContent).toContain('View Pro plans');
             expect(connectButton?.disabled).toBe(false);
         });

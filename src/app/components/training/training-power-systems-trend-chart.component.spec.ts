@@ -151,7 +151,7 @@ describe('TrainingPowerSystemsTrendChartComponent', () => {
     component.chartDiv = new ElementRef(document.createElement('div'));
 
     await refresh(component);
-    const option = (component as any).buildOption();
+    const option = component['buildOption']();
 
     expect(component.hasReadyValues).toBe(false);
     expect(component.chartAriaLabel)

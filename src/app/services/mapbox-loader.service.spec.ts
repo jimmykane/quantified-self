@@ -48,7 +48,7 @@ describe('MapboxLoaderService', () => {
         mapboxEsmMock.runtime.workerUrl = '';
 
         // Reset static/global mocks
-        (window as any).mapboxgl = undefined;
+        window.mapboxgl = undefined;
     });
 
     afterEach(() => {
@@ -62,7 +62,7 @@ describe('MapboxLoaderService', () => {
 
     describe('loadMapbox', () => {
         it('should return cached instance if already loaded', async () => {
-            (service as any).mapboxgl = mockMapbox;
+            service['mapboxgl'] = mockMapbox;
             const result = await service.loadMapbox();
             expect(result).toBe(mockMapbox);
         });
@@ -89,7 +89,7 @@ describe('MapboxLoaderService', () => {
 
         it('should wait for the lazy static stylesheet before resolving Mapbox', async () => {
             const stylesheetService = new MapboxLoaderService(zone, PLATFORM_BROWSER_ID as any);
-            const stylesPromise = (stylesheetService as any).loadMapboxStyles();
+            const stylesPromise = stylesheetService['loadMapboxStyles']();
             const stylesheet = document.querySelector<HTMLLinkElement>('[data-mapbox-gl-stylesheet="true"]');
 
             expect(stylesheet?.href).toBe(resolveMapboxCssUrl(document.baseURI));
@@ -100,13 +100,13 @@ describe('MapboxLoaderService', () => {
 
         it('should allow a retry when lazy static stylesheet loading fails', async () => {
             const stylesheetService = new MapboxLoaderService(zone, PLATFORM_BROWSER_ID as any);
-            const firstAttempt = (stylesheetService as any).loadMapboxStyles();
+            const firstAttempt = stylesheetService['loadMapboxStyles']();
             const rejectedFirstAttempt = expect(firstAttempt).rejects.toThrow('Failed to load Mapbox GL CSS.');
             document.querySelector<HTMLLinkElement>('[data-mapbox-gl-stylesheet="true"]')?.dispatchEvent(new Event('error'));
 
             await rejectedFirstAttempt;
 
-            const secondAttempt = (stylesheetService as any).loadMapboxStyles();
+            const secondAttempt = stylesheetService['loadMapboxStyles']();
             document.querySelector<HTMLLinkElement>('[data-mapbox-gl-stylesheet="true"]')?.dispatchEvent(new Event('load'));
 
             await expect(secondAttempt).resolves.toBeUndefined();
@@ -117,7 +117,7 @@ describe('MapboxLoaderService', () => {
     describe('createMap', () => {
         it('should run outside angular zone', async () => {
             const zoneSpy = vi.spyOn(zone, 'runOutsideAngular'); // Use vi.spyOn
-            (service as any).mapboxgl = mockMapbox; // Mock loaded state
+            service['mapboxgl'] = mockMapbox; // Mock loaded state
 
             const container = document.createElement('div');
             await service.createMap(container, { zoom: 10 });

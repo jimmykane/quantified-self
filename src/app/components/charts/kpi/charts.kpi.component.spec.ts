@@ -242,7 +242,7 @@ describe('ChartsKpiComponent', () => {
     expect(nativeElement.querySelector('.kpi-subtitle-row')?.textContent).toContain('Strain');
     expect(nativeElement.querySelector('.kpi-value-block .kpi-value')?.textContent?.trim()).toBe('612');
 
-    await (component as any).refreshChart();
+    await component['refreshChart']();
     const latestSetOptionArgs = mockLoader.setOption.mock.calls.at(-1) || [];
 
     const option = latestSetOptionArgs.find((arg) => (
@@ -304,7 +304,7 @@ describe('ChartsKpiComponent', () => {
 
     fixture.detectChanges();
     await fixture.whenStable();
-    await (component as any).refreshChart();
+    await component['refreshChart']();
     fixture.detectChanges();
 
     const nativeElement = fixture.nativeElement as HTMLElement;
@@ -635,7 +635,7 @@ describe('ChartsKpiComponent', () => {
 
     fixture.detectChanges();
     await fixture.whenStable();
-    await (component as any).refreshChart();
+    await component['refreshChart']();
 
     expect(component.kpiNoDataState).toBe('missing');
     expect(component.primaryLabel).toBe(expectedLabel);
@@ -670,7 +670,7 @@ describe('ChartsKpiComponent', () => {
 
     fixture.detectChanges();
     await fixture.whenStable();
-    await (component as any).refreshChart();
+    await component['refreshChart']();
 
     expect(mockLoader.setOption.mock.calls.length).toBeGreaterThan(noDataCallCount);
     const latestSetOptionArgs = mockLoader.setOption.mock.calls.at(-1) || [];
@@ -706,7 +706,7 @@ describe('ChartsKpiComponent', () => {
     try {
       fixture.detectChanges();
       await fixture.whenStable();
-      await (component as any).refreshChart();
+      await component['refreshChart']();
 
       const latestSetOptionArgs = mockLoader.setOption.mock.calls.at(-1) || [];
 
@@ -785,7 +785,7 @@ describe('ChartsKpiComponent', () => {
 
     fixture.detectChanges();
     await fixture.whenStable();
-    await (component as any).refreshChart();
+    await component['refreshChart']();
 
     expect(mockLoader.setOption.mock.calls.length).toBeGreaterThan(0);
     const latestSetOptionArgs = mockLoader.setOption.mock.calls.at(-1) || [];
@@ -823,7 +823,7 @@ describe('ChartsKpiComponent', () => {
 
     fixture.detectChanges();
     await fixture.whenStable();
-    await (component as any).refreshChart();
+    await component['refreshChart']();
 
     const latestSetOptionArgs = mockLoader.setOption.mock.calls.at(-1) || [];
 
@@ -943,7 +943,7 @@ describe('ChartsKpiComponent', () => {
 
     fixture.detectChanges();
     await fixture.whenStable();
-    await (component as any).refreshChart();
+    await component['refreshChart']();
 
     const latestSetOptionArgs = mockLoader.setOption.mock.calls.at(-1) || [];
 
@@ -976,7 +976,7 @@ describe('ChartsKpiComponent', () => {
 
     fixture.detectChanges();
     await fixture.whenStable();
-    await (component as any).refreshChart();
+    await component['refreshChart']();
 
     const latestSetOptionArgs = mockLoader.setOption.mock.calls.at(-1) || [];
 
@@ -1008,7 +1008,7 @@ describe('ChartsKpiComponent', () => {
 
     fixture.detectChanges();
     await fixture.whenStable();
-    await (component as any).refreshChart();
+    await component['refreshChart']();
 
     const latestSetOptionArgs = mockLoader.setOption.mock.calls.at(-1) || [];
 

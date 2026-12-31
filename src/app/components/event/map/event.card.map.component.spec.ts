@@ -354,7 +354,7 @@ describe('EventCardMapComponent', () => {
     expect(trigger?.getAttribute('aria-label')).toBe('Tracks, 2 visible');
     expect(trigger?.getAttribute('aria-expanded')).toBe('false');
     expect(mockHaptics.selection).not.toHaveBeenCalled();
-    const render = vi.spyOn((component as any).mapManager, 'renderActivities');
+    const render = vi.spyOn(component['mapManager'], 'renderActivities');
     const streamReads = activities.map(activity => activity.generateTimeStream.mock.calls.length);
     const items = () => [...document.querySelectorAll<HTMLButtonElement>('[role="menuitemcheckbox"]')];
 
@@ -422,7 +422,7 @@ describe('EventCardMapComponent', () => {
   });
 
   it('leaves style resource removal to Mapbox when destroyed', () => {
-    const clearAllSpy = vi.spyOn((component as any).mapManager, 'clearAll');
+    const clearAllSpy = vi.spyOn(component['mapManager'], 'clearAll');
 
     component.ngOnDestroy();
 
@@ -448,8 +448,8 @@ describe('EventCardMapComponent', () => {
     const mapActivitiesSpy = vi.spyOn(component as any, 'mapActivities');
     mapActivitiesSpy.mockClear();
 
-    (component as any).mapReady = false;
-    (component as any).requestMapActivities(true, 'test-style-loading');
+    component['mapReady'] = false;
+    component['requestMapActivities'](true, 'test-style-loading');
     expect(mapActivitiesSpy).not.toHaveBeenCalled();
 
     mockMap.isStyleLoaded.mockReturnValue(true);
@@ -472,14 +472,14 @@ describe('EventCardMapComponent', () => {
       laps: [],
       jumps: [],
     }];
-    const renderActivitiesSpy = vi.spyOn((component as any).mapManager, 'renderActivities');
+    const renderActivitiesSpy = vi.spyOn(component['mapManager'], 'renderActivities');
 
     mockMap.isStyleLoaded.mockReturnValue(false);
-    (component as any).renderMapData(false);
+    component['renderMapData'](false);
 
     expect(renderActivitiesSpy).not.toHaveBeenCalled();
-    expect((component as any).mapReady).toBe(false);
-    expect((component as any).deferredMapActivities).toEqual(expect.objectContaining({
+    expect(component['mapReady']).toBe(false);
+    expect(component['deferredMapActivities']).toEqual(expect.objectContaining({
       lastReason: 'renderMapData:style-not-ready'
     }));
   });
@@ -504,10 +504,10 @@ describe('EventCardMapComponent', () => {
       }];
 
       const fitBoundsSpy = vi
-        .spyOn((component as any).mapManager, 'fitBoundsToTracks')
+        .spyOn(component['mapManager'], 'fitBoundsToTracks')
         .mockReturnValue(true);
 
-      (component as any).renderMapData(true);
+      component['renderMapData'](true);
 
       expect(fitBoundsSpy).not.toHaveBeenCalled();
       vi.advanceTimersByTime(251);
@@ -530,7 +530,7 @@ describe('EventCardMapComponent', () => {
   });
 
   it('should update 3d setting through user settings service and manager', async () => {
-    const toggleSpy = vi.spyOn((component as any).mapManager, 'toggleTerrain');
+    const toggleSpy = vi.spyOn(component['mapManager'], 'toggleTerrain');
     component.onShow3DChange(true);
     expect(mockSettingsQuery.updateMapSettings).toHaveBeenCalledWith({ is3D: true });
     expect(toggleSpy).toHaveBeenCalledWith(true, true);
@@ -586,8 +586,8 @@ describe('EventCardMapComponent', () => {
       }
     } as any;
 
-    (component as any).jumpHangTimeMin = 1;
-    (component as any).jumpHangTimeMax = 2;
+    component['jumpHangTimeMin'] = 1;
+    component['jumpHangTimeMax'] = 2;
 
     const options = component.getJumpMarkerOptions(jump, '#ff0000');
 
@@ -605,8 +605,8 @@ describe('EventCardMapComponent', () => {
       }
     } as any;
 
-    (component as any).jumpHangTimeMin = 1.5;
-    (component as any).jumpHangTimeMax = 1.5;
+    component['jumpHangTimeMin'] = 1.5;
+    component['jumpHangTimeMax'] = 1.5;
 
     component.getJumpMarkerOptions(jump, '#00ff00');
 
@@ -627,8 +627,8 @@ describe('EventCardMapComponent', () => {
       }
     } as any;
 
-    (component as any).jumpHangTimeMin = 1;
-    (component as any).jumpHangTimeMax = 5;
+    component['jumpHangTimeMin'] = 1;
+    component['jumpHangTimeMax'] = 5;
 
     component.getJumpMarkerOptions(jump, '#0000ff');
 
@@ -709,9 +709,9 @@ describe('EventCardMapComponent', () => {
     }] as any;
     component.lapTypes = [LapTypes.AutoLap];
     component.showLaps = true;
-    (component as any).processSequence = 1;
+    component['processSequence'] = 1;
 
-    (component as any).mapActivities(1, false);
+    component['mapActivities'](1, false);
 
     expect(component.activitiesMapData).toHaveLength(1);
     expect(component.activitiesMapData[0].laps).toHaveLength(1);
@@ -744,9 +744,9 @@ describe('EventCardMapComponent', () => {
     }] as any;
     component.lapTypes = [LapTypes.session_end];
     component.showLaps = true;
-    (component as any).processSequence = 1;
+    component['processSequence'] = 1;
 
-    (component as any).mapActivities(1, false);
+    component['mapActivities'](1, false);
 
     expect(component.activitiesMapData).toHaveLength(1);
     expect(component.activitiesMapData[0].laps).toEqual([]);
@@ -764,8 +764,8 @@ describe('EventCardMapComponent', () => {
       getLaps: () => [lap], getAllEvents: () => [],
     })) as never;
     component.lapTypes = [LapTypes.Manual]; component.showLaps = true;
-    (component as any).processSequence = 1;
-    (component as any).mapActivities(1, false);
+    component['processSequence'] = 1;
+    component['mapActivities'](1, false);
     expect(component.activitiesMapData.map(a => a.laps.length)).toEqual([0, 1]);
   });
 
@@ -805,9 +805,9 @@ describe('EventCardMapComponent', () => {
     }] as any;
     component.lapTypes = [LapTypes.Manual];
     component.showLaps = true;
-    (component as any).processSequence = 1;
+    component['processSequence'] = 1;
 
-    (component as any).mapActivities(1, false);
+    component['mapActivities'](1, false);
 
     expect(component.activitiesMapData).toHaveLength(1);
     expect(component.activitiesMapData[0].laps).toEqual([

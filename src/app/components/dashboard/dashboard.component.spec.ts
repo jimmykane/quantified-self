@@ -620,8 +620,8 @@ describe('DashboardComponent', () => {
         mockUser.stripeRole = 'free';
         mockUser.settings.appSettings = {};
         component.user = mockUser;
-        (component as any).uploadedActivityCount = 0;
-        (component as any).syncDashboardActionPromptState();
+        component['uploadedActivityCount'] = 0;
+        component['syncDashboardActionPromptState']();
 
         await component.dismissFirstActivityUploadPrompt();
 
@@ -885,7 +885,7 @@ describe('DashboardComponent', () => {
                 [ACTIVITY_SYNC_ROUTE_IDS.COROSAPI_to_SuuntoApp]: { enabled: false },
             },
         };
-        (component as any).user = mockUser;
+        component.user = mockUser;
         (component as any).activityServiceConnectionState = {
             [ServiceNames.GarminAPI]: true,
             [ServiceNames.SuuntoApp]: true,
@@ -902,7 +902,7 @@ describe('DashboardComponent', () => {
             });
         });
 
-        (component as any).syncDashboardActionPromptState();
+        component['syncDashboardActionPromptState']();
         expect(component.dashboardActionPrompts.some(prompt => prompt.id === 'enableActivityAutoSync')).toBe(true);
 
         await component.enableActivityAutoSyncPrompt();
@@ -930,7 +930,7 @@ describe('DashboardComponent', () => {
             [ServiceNames.SuuntoApp]: true,
             [ServiceNames.COROSAPI]: false,
         };
-        (component as any).syncDashboardActionPromptState();
+        component['syncDashboardActionPromptState']();
 
         await component.dismissActivityAutoSyncPrompt();
 
@@ -1073,19 +1073,19 @@ describe('DashboardComponent', () => {
             [ServiceNames.SuuntoApp]: false,
             [ServiceNames.COROSAPI]: false,
         };
-        (component as any).garminSleepSyncStateLoaded = true;
-        (component as any).garminSleepBackfillPermissionsLoaded = true;
-        (component as any).hasGarminSleepBackfillPermissions = true;
-        (component as any).garminConnectionHistoryLoaded = true;
-        (component as any).analyticsService.logEvent = vi.fn();
-        (component as any).syncDashboardActionPromptState();
+        component['garminSleepSyncStateLoaded'] = true;
+        component['garminSleepBackfillPermissionsLoaded'] = true;
+        component['hasGarminSleepBackfillPermissions'] = true;
+        component['garminConnectionHistoryLoaded'] = true;
+        component['analyticsService'].logEvent = vi.fn();
+        component['syncDashboardActionPromptState']();
 
         expect(component.dashboardActionPrompts.some(prompt => prompt.id === 'backfillGarminSleep')).toBe(true);
 
         await component.backfillGarminSleepPrompt();
 
         expect(mockUserService.backfillGarminHealthForCurrentUser).toHaveBeenCalled();
-        expect((component as any).analyticsService.logEvent).toHaveBeenCalledWith('backfilled_sleep_history', {
+        expect(component['analyticsService'].logEvent).toHaveBeenCalledWith('backfilled_sleep_history', {
             method: ServiceNames.GarminAPI,
             source: 'dashboard_prompt',
         });
@@ -1106,11 +1106,11 @@ describe('DashboardComponent', () => {
             [ServiceNames.SuuntoApp]: false,
             [ServiceNames.COROSAPI]: false,
         };
-        (component as any).garminSleepSyncStateLoaded = true;
-        (component as any).garminSleepBackfillPermissionsLoaded = true;
-        (component as any).hasGarminSleepBackfillPermissions = true;
-        (component as any).garminConnectionHistoryLoaded = true;
-        (component as any).syncDashboardActionPromptState();
+        component['garminSleepSyncStateLoaded'] = true;
+        component['garminSleepBackfillPermissionsLoaded'] = true;
+        component['hasGarminSleepBackfillPermissions'] = true;
+        component['garminConnectionHistoryLoaded'] = true;
+        component['syncDashboardActionPromptState']();
 
         await component.dismissGarminSleepBackfillPrompt();
 
@@ -1174,8 +1174,8 @@ describe('DashboardComponent', () => {
     it('hides first activity upload prompt after a successful upload completes', async () => {
         mockUser.stripeRole = 'free';
         component.user = mockUser;
-        (component as any).uploadedActivityCount = 0;
-        (component as any).syncDashboardActionPromptState();
+        component['uploadedActivityCount'] = 0;
+        component['syncDashboardActionPromptState']();
 
         expect(component.dashboardActionPrompts.some(prompt => prompt.id === 'firstActivityUpload')).toBe(true);
 
@@ -1190,8 +1190,8 @@ describe('DashboardComponent', () => {
     it('hides the no-activity dashboard state after a successful upload completes', () => {
         component.user = mockUser;
         component.isInitialized = true;
-        (component as any).hasAnyActivity = false;
-        (component as any).syncDashboardActionPromptState();
+        component['hasAnyActivity'] = false;
+        component['syncDashboardActionPromptState']();
 
         expect(component.showNoActivityDashboardState).toBe(true);
 
@@ -1226,8 +1226,8 @@ describe('DashboardComponent', () => {
         mockUser.stripeRole = 'pro';
         mockUser.settings.appSettings = {};
         component.user = mockUser;
-        (component as any).hasActivityServiceConnection = false;
-        (component as any).syncDashboardActionPromptState();
+        component.hasActivityServiceConnection = false;
+        component['syncDashboardActionPromptState']();
 
         await component.dismissConnectActivityServicePrompt();
 
@@ -1273,11 +1273,11 @@ describe('DashboardComponent', () => {
         mockUser.stripeRole = 'pro';
         mockUser.settings.appSettings = {};
         component.user = mockUser;
-        (component as any).suuntoConnectionView = buildSuuntoServiceConnectionViewModel({
+        component['suuntoConnectionView'] = buildSuuntoServiceConnectionViewModel({
             hasToken: false,
             serviceMeta: { connectionState: 'reconnect_required' } as any,
         });
-        (component as any).syncDashboardActionPromptState();
+        component['syncDashboardActionPromptState']();
 
         await component.dismissReconnectSuuntoServicePrompt();
 
@@ -1557,7 +1557,7 @@ describe('DashboardComponent', () => {
             getID: () => 'event-1', name: 'Run', startDate: new Date(1000), tags: ['Recovery'],
         } as any;
 
-        expect((component as any).buildEventsIdentityKey([previous])).not.toBe((component as any).buildEventsIdentityKey([current]));
+        expect(component['buildEventsIdentityKey']([previous])).not.toBe(component['buildEventsIdentityKey']([current]));
     });
 
     it('applies metric-only source updates and in-place summary revisions while reusing unchanged emissions', async () => {
@@ -1828,7 +1828,7 @@ describe('DashboardComponent', () => {
             expect(mockHaptics.selection).not.toHaveBeenCalled();
             mockUser.settings.dashboardSettings.eventTableFilters.rangeNavigation = { preset: 'month', anchor: '2026-10-11' };
             mockUser.settings.dashboardSettings.eventTableFilters.dateRange = DateRanges.custom;
-            (component as any).applyEventTableFilterDates(component.eventTableFilters, mockUser);
+            component['applyEventTableFilterDates'](component.eventTableFilters, mockUser);
             vi.setSystemTime(new Date(2026, 10, 12, 12)); component.refreshEventTableDates();
             expect(mockEventService.getEventSummariesBy.mock.calls.length).toBe(before + 1);
         } finally { vi.useRealTimers(); }

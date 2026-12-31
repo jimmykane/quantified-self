@@ -34,7 +34,7 @@ describe('AppFitUploadService', () => {
   beforeEach(() => {
     fetchMock = vi.fn();
     observeUpload.mockReset().mockReturnValue(of([undefined, undefined]));
-    (globalThis as any).fetch = fetchMock;
+    globalThis.fetch = fetchMock;
 
     authMock = {
       currentUser: {

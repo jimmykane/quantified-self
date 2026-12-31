@@ -64,9 +64,9 @@ describe('event-echarts-style.helper', () => {
   });
 
   it('uses explicit AppDataColors variants when available', () => {
-    expect(resolveEventSeriesColor('Power', 0, 3)).toBe((AppDataColors as any).Power_0);
-    expect(resolveEventSeriesColor('Power', 1, 3)).toBe((AppDataColors as any).Power_1);
-    expect(resolveEventSeriesColor(DataCadence.type, 0, 1)).toBe((AppDataColors as any).Cadence);
+    expect(resolveEventSeriesColor('Power', 0, 3)).toBe(AppDataColors.Power_0);
+    expect(resolveEventSeriesColor('Power', 1, 3)).toBe(AppDataColors.Power_1);
+    expect(resolveEventSeriesColor(DataCadence.type, 0, 1)).toBe(AppDataColors.Cadence);
     expect(resolveEventSeriesColor(DataStrokeRate.type, 0, 1)).toBe((AppDataColors as any)['Stroke Rate']);
   });
 
@@ -74,8 +74,8 @@ describe('event-echarts-style.helper', () => {
     const base = resolveEventSeriesColor('Altitude', 0, 2);
     const compare = resolveEventSeriesColor('Altitude', 1, 2);
 
-    expect(base).toBe((AppDataColors as any).Altitude_0);
-    expect(compare).not.toBe((AppDataColors as any).Altitude_1);
+    expect(base).toBe(AppDataColors.Altitude_0);
+    expect(compare).not.toBe(AppDataColors.Altitude_1);
     expect(compare).not.toBe(base);
   });
 

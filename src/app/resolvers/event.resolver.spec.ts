@@ -216,7 +216,7 @@ describe('eventResolver', () => {
 
     it('should return public fallback data instead of redirecting when shared route params are missing', () => new Promise<void>(done => {
         const route = new ActivatedRouteSnapshot();
-        (route as any).data = {
+        route.data = {
             publicShare: true,
             shareKind: 'event',
         };
@@ -242,7 +242,7 @@ describe('eventResolver', () => {
         userServiceSpy.getUserChartDataTypesToUse.mockReturnValue([]);
 
         const route = new ActivatedRouteSnapshot();
-        (route as any).data = {
+        route.data = {
             publicShare: true,
             shareKind: 'comparison',
             openBenchmarkOnLoad: true,
