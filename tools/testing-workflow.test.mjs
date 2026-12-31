@@ -145,7 +145,9 @@ test('the real model CLI runs with dependencies only in the selected revision', 
     let round = 0;
     exports.assistantGenkit = {
       dynamicTool: definition => definition,
-      generate: async ({ messages, tools }) => {
+      generate: async ({ messages, tools, model }) => {
+        if (process.env.QS_SYNTHETIC_MODEL && model?.name !== process.env.QS_SYNTHETIC_MODEL) throw new Error('Model override not used.');
+        if (process.env.QS_SYNTHETIC_MODEL && round > 0 && (messages.at(-1)?.role !== 'user' || !messages.at(-1)?.content?.[0]?.toolResponse)) throw new Error('Incorrect native function response for the override.');
         if (tools.map(tool => tool.name).join(',') !== 'prepare_training_metrics,get_training_metric') throw new Error('Incorrect native tools.');
         if (++round === 3) return { text: 'Your Training Form is -17.25 points.', toolRequests: [] };
         const request = { toolRequest: { ref: String(round), ...(round === 1
@@ -174,6 +176,7 @@ test('the real model CLI runs with dependencies only in the selected revision', 
           ? { status: 'ready', readyMetricKinds: ['form_now'] } : { payload: { value: -17.25 } } }; }
       };`);
     write(checkout, modules + '@modelcontextprotocol/server/index.js', 'exports.InMemoryTransport = { createLinkedPair: () => [{}, {}] };');
+    write(checkout, modules + '@genkit-ai/google-genai/index.js', 'exports.googleAI = { model: name => ({ name }) };');
     symlinkSync(resolve(root, 'node_modules/zod'), resolve(checkout, modules + 'zod'), 'dir');
   }
 
@@ -206,6 +209,30 @@ test('the real model CLI runs with dependencies only in the selected revision', 
     assert.equal(comparison.status, 0, comparison.stderr);
     assert.match(comparison.stdout, /pass \| pass/);
   }
+
+  const strongerReport = resolve(directory, 'mcp-stronger.json');
+
+  const stronger = spawnSync(process.execPath, ['--no-global-search-paths', resolve(runner, 'cli.cjs'), 'run', '--live', '--suite', 'mcp',
+    '--case', 'mcp-exact-form', '--mcp-model', 'gemini-3.8-flash', '--checkout', baseline, '--out', strongerReport], {
+    cwd: resolve(directory, 'workflow'), encoding: 'utf8', env: { PATH: process.env.PATH, QS_EVAL_GEMINI_API_KEY: 'synthetic', QS_SYNTHETIC_MODEL: 'gemini-3.8-flash' },
+  });
+
+  assert.equal(stronger.status, 0, stronger.stderr);
+  assert.equal(JSON.parse(readFileSync(strongerReport, 'utf8')).model, 'gemini-3.8-flash');
+
+  const mixedReport = resolve(directory, 'mixed-mcp.json');
+
+  const mixed = cli('run', '--live', '--github-actions', '--suite', 'mcp', '--case', 'mcp-exact-form',
+    '--case', 'mcp-benchmark-four', '--checkout', baseline, '--out', mixedReport);
+
+  assert.equal(mixed.status, 1, mixed.stderr);
+
+  const mixedRows = JSON.parse(readFileSync(mixedReport, 'utf8')).rows;
+  assert.equal(mixedRows.find(row => row.id === 'mcp-exact-form').verdict, 'pass');
+
+  const benchmarkRow = mixedRows.find(row => row.id === 'mcp-benchmark-four');
+  assert.deepEqual(benchmarkRow.failures, ['execution-failed:unavailable']);
+  assert.equal(benchmarkRow.modelRounds, 0);
 });
 
 test('model evaluation preserves the blinded report on a new regression', t => {

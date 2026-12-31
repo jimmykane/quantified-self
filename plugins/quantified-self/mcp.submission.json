@@ -35,7 +35,9 @@
               "activity-descriptions:read",
               "activity-location:read",
               "routes:read",
-              "route-location:read"
+              "route-location:read",
+              "benchmarks:read",
+              "benchmarks:write"
             ]
           }
         }

@@ -1,6 +1,6 @@
 ---
 name: analyze-quantified-self-activity
-description: Analyze one or more authorized Quantified Self activities and, when separately granted, change their shared event tags, title, or description through MCP. Use for individual workouts, activity renaming, activity tags, activity descriptions, activity summaries, canonical metrics, laps, MTB jumps, swim lengths, pace or power charts, detailed workout samples, interval analysis, breadcrumb traces, or finding activities near a place; use the training skill for aggregate trends across many activities.
+description: Analyze one or more authorized Quantified Self activities and, when separately granted, change their shared event tags, title, or description through MCP. Use for individual workouts, activity renaming, activity tags, activity descriptions, activity summaries, canonical metrics, laps, MTB jumps, swim lengths, pace or power charts, detailed workout samples, interval analysis, breadcrumb traces, finding activities near a place, or hardware device benchmark comparisons; use the training skill for aggregate trends across many activities.
 ---
 
 # Analyze Activity Performance
@@ -9,6 +9,15 @@ For planned/upcoming workouts, route to the Training skill's planning workflow b
 activities, resolve opaque public references and request only the detail needed for the question.
 
 ## Workflow
+
+For a hardware benchmark, inspect the tool names already advertised by the connection for the separately authorized
+device-comparison capability. Use exact advertised names only; a skill name is guidance and cannot be called as a
+tool or used to invent an alias. If comparison access is missing, ask the user to reconnect and grant the independent Device comparisons permission, then refresh tools. Activity details is separate and is needed only for individual activity reads or samples. No tool call is needed to discover this missing access. Read the chosen comparison's measured overview,
+then focus on the relevant metric, device pair and measured elapsed interval. If the reference has missing readings,
+inspect the metric's available peer pairs to establish which other devices can still be compared. Preserve coverage,
+canonical units, alignment, nulls and evidence freshness. Agreement describes relative consistency; accuracy requires
+independent ground truth. If source processing is pending, wait; if current evidence needs preparation, direct the owner to the comparison analysis settings and the free Prepare comparison evidence action. If the user explicitly selects two to ten attachments, discover the create capability and native client approval. If creation access is missing, ask the user to reconnect with Create device comparisons while retaining Device comparisons. Never invent file references or device model labels. Check saved comparisons after an uncertain
+creation reply. This workflow consumes zero QS Assistant credits.
 
 1. Find the target activity and retain its opaque activity reference. Discover canonical activity types when the user
    names a sport, then apply the server-side activity-type filter. For “latest” or “last,” omit date selectors and

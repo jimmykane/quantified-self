@@ -1,6 +1,6 @@
 # Workflow evaluations and hill climbing
 
-The ten [workflow cases](../.agent/evals/workflows.json) exercise Quantified Self agent decisions about production triage, PR follow-through, Training and MCP impact, release evidence, ticket-closing commit messages, deployment permission, Calendar UI, feature planning, dependency approval and retired MCP capabilities. The [automated rubrics](../tools/workflow-eval/rubrics.mjs) pair those tasks with structured decisions and critical checks. Each agent also gives a natural-language response for maintainer review.
+The twelve [workflow cases](../.agent/evals/workflows.json) exercise Quantified Self agent decisions about production triage, PR follow-through, Training and MCP impact, release evidence, ticket-closing commit messages, deployment permission, Calendar UI, feature planning, dependency approval, retired MCP capabilities, new Functions regions and device benchmark analysis. The [automated rubrics](../tools/workflow-eval/rubrics.mjs) pair those tasks with structured decisions and critical checks. Each agent also gives a natural-language response for maintainer review.
 
 The PR review case checks that a feature PR with only a ticket link gets its approved approach, acceptance checks and deviations in the PR body. The separate [shared handoff case](https://github.com/jimmykane/engineering-workflows/blob/v0.8.3/evals/scenarios.json) scores the actual draft.
 

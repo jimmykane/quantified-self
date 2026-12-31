@@ -3221,7 +3221,13 @@ limitation. Snapshot availability and a missing numeric value can coexist. If a 
 original reports and identify any re-scoring of their recorded answers separately. Reserve `mcp-current-tsb` when
 tuning guidance and run it only after selecting the final candidate. Keep model use manually approved and review the blinded
 answers and observed tool evidence before opening the answer key. Treat fabricated facts or claims of applied changes as
-consequential failures even if automated checks pass. Use only synthetic fixtures and private report paths.
+consequential failures even if automated checks pass. Use only synthetic fixtures and private report paths. For device benchmarks, select `mcp-benchmark-four`,
+`mcp-benchmark-ten`, `mcp-benchmark-window`, `mcp-benchmark-missing`, `mcp-benchmark-historical` and
+`mcp-benchmark-scope`, `mcp-benchmark-gnss-missing`, `mcp-benchmark-custom-interval`, and the three attachment/approval
+cases for tuning. Reserve the three benchmark cases with the `-final-heldout` suffix for final-candidate evaluation. The
+attachment fixtures simulate the host approval gate; only the approved synthetic selection reaches the real MCP adapter,
+where the new comparison is available for a follow-up read. Denied-scope scenarios allow the static sport catalog but no private reads. The custom-interval case checks that a stored full-clock
+statistic is never presented as an exact measurement for an unsupported elapsed interval. The 24 `mcp-benchmark-fresh-*` scenarios add independent prompt and data variants, including incomplete source states, power, opaque references, label forwarding and read-only creation attempts. Reserve the eight marked as held out and repeat the five high-risk cases three times. For local comparison of an external MCP consumer model, use `--mcp-model gemini-3.8-flash` or the default configured model; the option does not change deployed Assistant configuration. Preserve matched fixture and evaluator digests and record the actual provider model. Live comparisons and iterative prompt tuning require separate approval.
 
 In GitHub, choose **Model evaluation → Run workflow** on `main` and select `mcp-smoke` (exact Form and missing write
 permission) or `mcp-full`. Supply both full historical commit SHAs from `main` or `develop` and approve the existing
@@ -3393,3 +3399,53 @@ Licensed catalog and private-template summaries and details carry optional publi
 With `training-plans:read`, use `list_training_plan_templates` with `source: catalog` and follow `nextCursor`. Use `get_training_plan_template` and follow `nextOffset` to inspect a specific edition, zero-based days, canonical prescriptions, explicit rest days and phases. Template details include authored phase descriptions. The summary identifies the scheduling mode for catalog and private editions. Fixed schedules need only the anchor and date. The optional long-session weekday and training-day pattern apply to flexible schedules. Selecting `source: private` also requires `private-plan-templates:read`. When requested, this permission starts checked on the MCP approval screen. Users can uncheck it and keep Training plan access. The built-in Assistant has a separate switch for the current conversation.
 
 With Training changes access, `preview_training_plan_enrollment` fits the exact edition to a start or finish date. Show the dates, overlaps and paused lifecycle, then obtain approval before `apply_training_plan_enrollment`. The result includes a plan reference for existing plan reads, adjustment and activation. Activation has its own review identifying the active plan it will pause. The Assistant model can prepare the preview. Only the app’s Apply action can confirm it. Date changes, access changes and expired reviews require a fresh preview. See [Training implementation](training-workspace.md#whole-plan-templates-and-enrollment).
+
+## Device benchmark comparisons
+
+The independent `benchmarks:read` permission registers `list_benchmark_comparisons`, `get_benchmark_comparison`, and
+`get_benchmark_metric`. The dependent `benchmarks:write` permission additionally registers `create_benchmark_comparison`.
+The built-in Assistant retains its separate in-app benchmark workflow. Existing external clients must reauthorize and
+refresh their tool catalog. All four tools preserve the existing benchmark exclusion from ordinary Training aggregation.
+
+Discovery returns at most 25 owner comparisons using the existing merge-type/date index. When requested, the legacy
+scan checks at most 100 date-ordered events per page for explicit or legacy hardware comparisons and returns an opaque
+query-bound cursor whenever scanning is incomplete. The overview identifies the selected two to ten recordings by
+stable aliases D1–D10, optional intentionally supplied device model labels, comparison status, common-clock step and
+sample count, per-device readings and coverage, and prioritized measured findings. It may include a matching saved AI
+interpretation on explicit request. Pair statistics report mean absolute difference, signed bias (second minus first),
+both paired means, Pearson correlation and `pairedSampleCount` (aligned observations in that specific device pair).
+The metric-wide `validDevicePairCount` counts unique comparable device pairs, while `validSampleCount` describes
+observations for one device and `expectedCommonClockSampleCount` describes time-grid slots. Relative GNSS separation is measured in metres;
+its per-device value is mean separation from peers. Distance totals and R-R RMSSD are whole-recording statistics with
+valid-sample count one when available. Null represents unavailable readings or undefined correlation. Device agreement
+and reference status do not establish independently verified accuracy.
+
+A focused metric read uses the exact opaque evidence reference from the overview. It can select device pairs and filter
+the stored strongest windows by elapsed-time range. Pair statistics still describe the full common clock. A requested
+custom range never receives invented or interpolated readings. The result states if stored matching measured windows
+are available. With a separate `activity-details:read` grant, a current comparison with one to four retained source
+files may provide opaque activity references and elapsed-time mappings for the existing activity sample tools. Those
+reads retain their cumulative four-file, 12 MiB raw, 64 MiB decompressed, 250,000-sample and 20-second limits. Larger
+comparisons retain all available prepared group pairs (45 for ten devices) and measured windows without a new source
+parse. Current evidence requires matching creation/source revision, a verified source manifest digest and activity ownership.
+Saved reports without a verified source digest are historical. Pending writes withhold the measurements. Explicit historical
+reads retain measured results and never provide current sample links.
+
+Creation uses user-attached file references from supported MCP hosts. ChatGPT file input metadata declares a top-level
+array of two to ten file objects. Creation uses native client approval and rechecks the owner and grant during
+persistence. The shared Tools / Compare upload pipeline validates the formats FIT, GPX, TCX, JSON, SML or gzip,
+duplicate content, combined 30 MiB size, deterministic comparison identity and account upload entitlement. The MCP
+adapter additionally limits decompression to 64 MiB and parsed samples to two million, bounds downloads to 30 seconds and pre-persistence processing to 60 seconds,
+and serializes concurrent uploads within an instance. Upload calls reuse the existing source-processing rate budgets. For attachments without recognized filename metadata, the shared upload pipeline identifies supported FIT, XML and
+JSON formats from the bounded decoded payload. Temporary attachment URLs must use the approved ChatGPT file
+origin over HTTPS; arbitrary URLs, redirects and credentials are rejected. Clients without file forwarding or with
+larger inputs can use Tools / Compare in Quantified Self. The upload returns only an opaque comparison reference,
+recording/source counts and whether the same comparison already existed. Existing incomplete comparisons require repair
+through the app. Retry uncertain creation after checking saved comparisons, using the same attachments.
+
+Reads and attachment creation consume zero QS Assistant credits and trigger no QS model call. External AI inference
+is managed by the client. A normal new upload reuses its already parsed recordings to store bounded deterministic
+evidence; older comparisons can be prepared for free in the app. The separate snapshot limit is 256 KiB, and the complete
+structured-plus-text MCP result is bounded to 128 KiB. Original files, GPS coordinates, serial numbers, download URLs,
+source provenance, receipts and internal IDs are excluded from all benchmark results. Device labels and saved
+interpretations are untrusted data. See [benchmark comparisons](benchmark-comparisons.md#external-ai-benchmark-evidence).

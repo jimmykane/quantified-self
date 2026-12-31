@@ -9,7 +9,7 @@ const fixtureDigest = createHash('sha256').update(JSON.stringify({ cases, mcpCas
 
 const evaluatorHash = createHash('sha256');
 
-for (const file of ['./cli.cjs', './evaluate.cjs', './mcp.cjs', './benchmark.cjs', './report.cjs']) {
+for (const file of ['./cli.cjs', './evaluate.cjs', './mcp.cjs', './benchmark-mcp.cjs', './benchmark.cjs', './report.cjs']) {
   evaluatorHash.update(file + '\0').update(readFileSync(require.resolve(file))).update('\0');
 }
 

@@ -211,6 +211,8 @@ export { generateDayWorkout } from './assistant/day-workout-callable';
 
 export { generateBenchmarkAnalysis } from './assistant/benchmark-analysis-callable';
 
+export { prepareBenchmarkEvidence } from './events/benchmark-evidence-callable';
+
 export { ensureDerivedMetrics } from './derived-metrics/ensure-derived-metrics';
 
 export { observeDerivedMetricsHealth } from './derived-metrics/monitoring-schedule';

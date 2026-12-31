@@ -13,7 +13,7 @@ const NO_TARGET = '__NO_TARGET__';
 // Exercise a property inherited from Object.prototype so the fallback check
 // also guards against accidental prototype-based routing.
 const UNKNOWN_TARGET = 'toString';
-const EXPECTED_FULL_EXPORT_COUNT = 217;
+const EXPECTED_FULL_EXPORT_COUNT = 218;
 const BILLING_TARGETS = ["createStripeCheckoutSession", "createStripePortalLink", "ext-firestore-stripe-payments-createPortalLink", "stripeBillingWebhook", "dispatchStripeBillingJob", "recoverStripeBillingJobs", "processStripeBillingTask", "deleteStripeCustomerOnDocumentDeleted"];
 
 const ACCOUNT_CLEANUP_SECRETS = [
@@ -330,6 +330,7 @@ const TRAINING_TARGET_METADATA = new Map<string, TargetMetadata>(Object.entries(
   enrollAndroidNotificationDevice: { memoryMb: 256, timeoutSeconds: 15, trigger: 'callable', concurrency: 20, maxInstances: 2, minInstances: 0 },
   getTrainingGoalsProgress: { memoryMb: 256, timeoutSeconds: 30, trigger: 'callable', maxInstances: 100 },
   generateDayWorkout: { memoryMb: 2048, timeoutSeconds: 180, trigger: 'callable', secrets: ['GEMINI_API_KEY'], concurrency: 10, maxInstances: 10 },
+  prepareBenchmarkEvidence: { memoryMb: 256, timeoutSeconds: 30, trigger: 'callable', concurrency: 10, maxInstances: 10 },
   generateBenchmarkAnalysis: { memoryMb: 2048, timeoutSeconds: 180, trigger: 'callable', secrets: ['GEMINI_API_KEY'], concurrency: 10, maxInstances: 10 },
   applyAssistantTrainingProposal: { memoryMb: 512, timeoutSeconds: null, trigger: 'callable', secrets: ['SUUNTOAPP_GUIDE_OWNER'] },
   ensureDerivedMetrics: { memoryMb: 512, timeoutSeconds: 120, trigger: 'callable', maxInstances: 100 },
@@ -712,7 +713,7 @@ function verifyDiscoveryOverrides(discovery: ProbeResult): void {
 
   for (const target of [
     canaryTarget,
-    'generateDayWorkout', 'generateBenchmarkAnalysis', 'assistantChat', 'cancelAssistantChat', 'getMcpAuthorizationRequest', 'deleteSelf', 'wahooAPIWebhook',
+    'generateDayWorkout', 'generateBenchmarkAnalysis', 'prepareBenchmarkEvidence', 'assistantChat', 'cancelAssistantChat', 'getMcpAuthorizationRequest', 'deleteSelf', 'wahooAPIWebhook',
     'getGoogleHealthAPIAuthRequestTokenRedirectURI', 'requestAndSetGoogleHealthAPIAccessToken', 'deauthorizeGoogleHealthAPI', 'addGoogleHealthAPIHistoryToQueue',
     'processMailOutbox', 'sendRegistrationWelcomeEmail', 'saveTimelineNote', 'deleteTimelineNote',
     'saveManualHealthMeasurement', 'deleteManualHealthMeasurement',
@@ -766,7 +767,7 @@ function verifyIsolatedTargets(discovery: ProbeResult): void {
 
 async function verifySecretBindingsAndManifest(discovery: ProbeResult): Promise<void> {
   for (const target of [
-    'generateDayWorkout', 'generateBenchmarkAnalysis', 'assistantChat', 'cancelAssistantChat', 'getMcpAuthorizationRequest', 'deleteSelf', 'wahooAPIWebhook',
+    'generateDayWorkout', 'generateBenchmarkAnalysis', 'prepareBenchmarkEvidence', 'assistantChat', 'cancelAssistantChat', 'getMcpAuthorizationRequest', 'deleteSelf', 'wahooAPIWebhook',
     'getGoogleHealthAPIAuthRequestTokenRedirectURI', 'requestAndSetGoogleHealthAPIAccessToken', 'deauthorizeGoogleHealthAPI', 'addGoogleHealthAPIHistoryToQueue',
     'processMailOutbox', 'sendRegistrationWelcomeEmail', 'saveTimelineNote', 'deleteTimelineNote',
     'saveManualHealthMeasurement', 'deleteManualHealthMeasurement',

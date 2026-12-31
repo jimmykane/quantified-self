@@ -154,6 +154,7 @@ describe('function target loader', () => {
       'addWahooAPIHistoryToQueue',
       'generateDayWorkout',
       'generateBenchmarkAnalysis',
+      'prepareBenchmarkEvidence',
       'assistantChat',
       'cancelAssistantChat',
       'backfillActivitySyncRoute',

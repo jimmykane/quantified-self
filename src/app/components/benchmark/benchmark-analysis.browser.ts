@@ -36,8 +36,10 @@ import { LoggerService } from '../../services/logger.service';
 import { Clipboard } from '@angular/cdk/clipboard';
 import { getDefaultUserUnitSettings } from '@shared/unit-aware-display';
 import { analyzeBenchmarkGroup } from '@shared/benchmark-group-evidence';
+import { benchmarkSourceManifest } from '@shared/benchmark-evidence-snapshot';
+import { sha256Hex } from '../../helpers/file-content-hash.helper';
 import { BENCHMARK_TERMINAL_RECEIPT_REASON, benchmarkInterpretationSchema, benchmarkSavedAnalysisSchema, type BenchmarkAnalysisRequest } from '@shared/benchmark-analysis';
-import { getBenchmarkPairKey, type AppEventInterface, type BenchmarkResult } from '@shared/app-event.interface';
+import { BenchmarkSourceChangedError, getBenchmarkPairKey, type AppEventInterface, type BenchmarkResult } from '@shared/app-event.interface';
 import type { BenchmarkSavedAnalysis } from '@shared/benchmark-analysis';
 
 const startMs = 1_800_000_000_000;
@@ -70,6 +72,20 @@ event.toolSource = 'tools/compare';
 
 event.benchmarkSourceRevision = Number(sessionStorage.getItem('benchmark-fixture-source-revision') || '0');
 
+function fixtureOriginalFile() {
+  return { path: 'synthetic-source.fit', startDate: new Date(startMs), generation: sessionStorage.getItem('benchmark-fixture-source-generation') || '1' };
+}
+
+event.originalFiles = [fixtureOriginalFile()];
+
+async function fixtureSourceDigest(): Promise<string> {
+  const digest = await sha256Hex([benchmarkSourceManifest({ originalFiles: [fixtureOriginalFile()] })]);
+
+  if (!digest) throw new Error('Fixture source verification unavailable.');
+
+  return digest;
+}
+
 event.getActivities().forEach((activity, i) => {
   activity.setID(`device-${i + 1}`);
   activity.addStream(new Stream(XAxisTypes.Time, Array.from({ length: duration + 1 }, (_, index) => startMs + index * 1000)));
@@ -88,6 +104,7 @@ event.benchmarkResults = previousPairs;
 
 let generated = Number(sessionStorage.getItem('benchmark-fixture-requests') || '0');
 let modelGenerations = Number(sessionStorage.getItem('benchmark-fixture-model-generations') || '0');
+let preparedRevision: number | undefined;
 let successfulGenerations = Number(sessionStorage.getItem('benchmark-fixture-credits') || '0');
 
 const terminalReceipts = new Set<string>();
@@ -118,26 +135,59 @@ async function waitForFixture(stage: string): Promise<FixtureOutcome> {
   return outcome;
 }
 
+async function fixtureSavedReportCurrent(report: BenchmarkSavedAnalysis | null): Promise<boolean> {
+  return !!report && !!saved && saved.requestId === report.requestId && saved.signature === report.signature
+    && !event.benchmarkSourceWritePending && document.body.dataset['benchmarkEvidenceSourceChanged'] !== 'true'
+    && report.sourceRevision === (event.benchmarkSourceRevision ?? 0) && report.sourceDigest === await fixtureSourceDigest();
+}
+
 const service = {
   ownerChanges: () => of(true), isOwner: () => true,
   observeSavedAnalysis: () => savedStatus$.asObservable(),
   load: async () => {
     await waitForFixture('load');
 
-    return { result: saved, sourceRevision: event.benchmarkSourceRevision ?? 0, pending: event.benchmarkSourceWritePending === true };
+    const sourceRevision = event.benchmarkSourceRevision ?? 0;
+    const pending = event.benchmarkSourceWritePending === true;
+
+    const currentPrepared = preparedRevision === sourceRevision
+      || sessionStorage.getItem('benchmark-fixture-prepared-generation') === fixtureOriginalFile().generation;
+
+    const sourceUnchanged = document.body.dataset['benchmarkEvidenceSourceChanged'] !== 'true';
+    const savedReportCurrent = await fixtureSavedReportCurrent(saved);
+    const hasEvidence = currentPrepared || preparedRevision !== undefined || !!saved;
+    const currentEvidence = sourceUnchanged && (currentPrepared || savedReportCurrent);
+
+    return { result: saved, sourceRevision, pending, savedReportCurrent, status: pending ? 'write_pending' : !hasEvidence ? 'needs_preparation' : currentEvidence ? 'current' : 'historical' };
   },
-  prepare: async (_user: User, input: Omit<BenchmarkAnalysisRequest, 'sourceRevision' | 'evidence'>) => {
+  isSavedReportCurrent: async (_user: User, _eventId: string, report: BenchmarkSavedAnalysis) => {
+    document.body.dataset['reportCopyChecks'] = String(Number(document.body.dataset['reportCopyChecks'] || '0') + 1);
+
+    return fixtureSavedReportCurrent(report);
+  },
+  saveEvidence: async () => {
+    await waitForFixture('free-prepare');
+    preparedRevision = event.benchmarkSourceRevision ?? 0;
+    delete document.body.dataset['benchmarkEvidenceSourceChanged'];
+
+    return { status: 'current', sourceRevision: preparedRevision,
+      savedReportCurrent: await fixtureSavedReportCurrent(saved) };
+  },
+  prepare: async (_user: User, input: Omit<BenchmarkAnalysisRequest, 'sourceRevision' | 'sourceDigest' | 'evidence'>) => {
     await waitForFixture('prepare');
     const selected = input.activityIds.map(id => recordings[Number(id.split('-')[1]) - 1]);
 
-    return { request: { ...input, sourceRevision: event.benchmarkSourceRevision ?? 0, evidence: analyzeBenchmarkGroup(selected, input.reference, input.autoAlignTime) }, recordings: selected };
+    return { request: { ...input, sourceRevision: event.benchmarkSourceRevision ?? 0, sourceDigest: await fixtureSourceDigest(), evidence: analyzeBenchmarkGroup(selected, input.reference, input.autoAlignTime) }, recordings: selected };
   },
-  recordings: async (_user: User, _eventId: string, ids: string[]) => {
+  recordings: async (_user: User, _eventId: string, ids: string[], expectedRevision?: number, expectedDigest?: string) => {
     await waitForFixture('chart');
+    const sourceDigest = await fixtureSourceDigest();
+
+    if (expectedDigest !== sourceDigest || expectedRevision !== (event.benchmarkSourceRevision ?? 0)) throw new BenchmarkSourceChangedError();
 
     return {
       activities: event.getActivities().filter(activity => ids.includes(activity.getID())),
-      recordings: ids.map(id => recordings[Number(id.split('-')[1]) - 1]), sourceRevision: event.benchmarkSourceRevision ?? 0,
+      recordings: ids.map(id => recordings[Number(id.split('-')[1]) - 1]), sourceRevision: event.benchmarkSourceRevision ?? 0, sourceDigest,
     };
   },
   generate: async (_user: User, request: BenchmarkAnalysisRequest) => {
@@ -167,7 +217,7 @@ const service = {
     const window = request.evidence.findings.find(item => item.type === 'GNSS separation' && item.fact === 'window');
     const ordered = window ? [window, ...request.evidence.findings.filter(item => item !== window)] : request.evidence.findings;
 
-    saved = { version: 1, requestId: request.requestId, signature: 'a'.repeat(64), sourceRevision: request.sourceRevision, eventCreatedAt: startMs,
+    saved = { version: 1, requestId: request.requestId, signature: 'a'.repeat(64), sourceRevision: request.sourceRevision, sourceDigest: request.sourceDigest, eventCreatedAt: startMs,
       activityIds: request.activityIds, reference: request.reference, autoAlignTime: request.autoAlignTime, language: request.language,
       generatedAtMs: startMs, evidence: request.evidence, interpretation: benchmarkInterpretationSchema.parse({
         summary: 'Three recordings stay close while D3 diverges during a sustained interval. Compare sensor agreement and the recorded distance totals.',
