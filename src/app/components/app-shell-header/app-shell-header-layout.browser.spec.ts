@@ -1,4 +1,6 @@
 import assert from 'node:assert/strict';
+import { writeFile } from 'node:fs/promises';
+import { join } from 'node:path';
 import { it } from 'vitest';
 import { waitFor, withAngularBrowser } from '../../../../tools/angular-browser-test.mjs';
 
@@ -23,6 +25,7 @@ it('keeps the route context, navigation actions and grace-period banner usable w
         const artwork = logo.querySelector('svg');
         return {
           height: rect(toolbar).height,
+          bottomBorder: getComputedStyle(toolbar).borderBottomWidth,
           titleFits: title.scrollWidth <= title.clientWidth + 1 && title.scrollHeight <= title.clientHeight + 1,
           title: title.textContent.trim(),
           accessibleLocation: document.querySelector('.route-context').getAttribute('aria-label'),
@@ -46,6 +49,15 @@ it('keeps the route context, navigation actions and grace-period banner usable w
       })()`);
 
       const initial = await layout();
+      await waitFor(() => evaluate('!document.querySelector(".route-loading-bar")'), 'idle route loader is absent');
+      const evidence = process.env.QS_HEADER_EVIDENCE_DIR;
+
+      if (evidence) {
+        const screenshot = await send('Page.captureScreenshot', { format: 'png' });
+        await writeFile(join(evidence, `shell-header-${width}-${dark ? 'dark' : 'light'}.png`), Buffer.from(screenshot.data, 'base64'));
+      }
+
+      assert.equal(initial.bottomBorder, '0px', `No idle toolbar separator at ${width}px`);
       assert.equal(initial.height, 64);
       assert.equal(initial.title, 'Saved comparisons');
       assert.equal(initial.accessibleLocation, 'Current location: Tools / Compare / Saved comparisons');
@@ -57,6 +69,17 @@ it('keeps the route context, navigation actions and grace-period banner usable w
       assert.equal(initial.contextLogo, mobile);
       assert.equal(initial.logoFits, mobile);
       assert.ok(initial.titleFits && initial.buttonsFit && initial.pageFits, `Idle toolbar fits at ${width}px`);
+
+      await evaluate('document.querySelector("#toggle-route-read").click()');
+      await waitFor(() => evaluate(`(() => {
+        const bar = document.querySelector('.route-loading-bar');
+        const toolbar = document.querySelector('.custom-header').getBoundingClientRect();
+        return !!bar && getComputedStyle(bar).visibility === 'visible' &&
+          bar.getBoundingClientRect().height === 3 && Math.abs(bar.getBoundingClientRect().top - toolbar.bottom) <= 1;
+      })()`), 'real destination progress is visible directly below the toolbar');
+      await evaluate('document.querySelector("#toggle-route-read").click()');
+      await waitFor(() => evaluate('!document.querySelector(".route-loading-bar")'), 'completed destination progress is removed');
+      assert.equal((await layout()).height, initial.height, 'Progress retains the toolbar height');
 
       await evaluate('document.querySelector(".hamburger-link").click()');
       await waitFor(() => evaluate('document.querySelector(".hamburger-link").getAttribute("aria-expanded") === "true"'), 'drawer opens');
@@ -89,6 +112,7 @@ it('keeps the route context, navigation actions and grace-period banner usable w
       })()`), 'banner and toolbar offsets settle');
 
       const withBanner = await layout();
+      assert.equal(withBanner.bottomBorder, '0px');
       assert.equal(withBanner.logoFits, mobile);
       assert.ok(withBanner.buttonsFit && withBanner.pageFits && withBanner.titleFits, 'The banner does not crowd route context or toolbar actions');
       assert.ok(await evaluate(`(() => {

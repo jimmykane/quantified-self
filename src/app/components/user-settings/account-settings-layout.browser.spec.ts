@@ -158,9 +158,9 @@ it('uses the responsive Settings directory, scoped saves, profile dialog, and no
       const capture = async (name: string) => {
         const evidence = process.env.QS_SETTINGS_EVIDENCE_DIR;
 
-        if (!evidence || dark) return;
+        if (!evidence) return;
         const result = await send('Page.captureScreenshot', { format: 'png' });
-        await writeFile(join(evidence, `${name}-${width}.png`), Buffer.from(result.data, 'base64'));
+        await writeFile(join(evidence, `${name}-${width}${dark ? '-dark' : ''}.png`), Buffer.from(result.data, 'base64'));
       };
 
       await capture('after');
@@ -264,6 +264,16 @@ it('uses the responsive Settings directory, scoped saves, profile dialog, and no
       assert.equal(await evaluate(`getComputedStyle(document.querySelector('.load-settings-grid')).gridTemplateColumns.split(' ').length`), 1, 'Training fields respond to drawer width');
       assert.ok(await evaluate(`document.querySelector('.settings-management-body').scrollWidth <= document.querySelector('.settings-management-body').clientWidth + 1`));
       await capture('after-training');
+
+      const drawerHeader = await evaluate(`(() => {
+        const header = document.querySelector('.settings-management-header');
+        const body = document.querySelector('.settings-management-body');
+        const rect = header.getBoundingClientRect();
+        return { border: getComputedStyle(header).borderBottomWidth, height: rect.height,
+          bodyGap: body.getBoundingClientRect().top - rect.bottom, overflow: getComputedStyle(body).overflowY };
+      })()`);
+
+      assert.deepEqual(drawerHeader, { border: '0px', height: 64, bodyGap: 0, overflow: 'auto' }, 'The management drawer header and scroll body meet without a decorative separator');
       await activate('button[aria-label="Back to settings"]');
       await waitFor(() => evaluate(`!document.querySelector('.settings-management-panel').classList.contains('mat-drawer-opened')`), 'training closed');
       await activate('#settings-workout-power-title');

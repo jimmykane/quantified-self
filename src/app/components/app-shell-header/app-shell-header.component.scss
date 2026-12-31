@@ -375,7 +375,6 @@ nav button.hamburger-link {
 :host-context(.dark-theme) {
   .custom-header {
     background-color: var(--mat-sys-surface-container-lowest);
-    border-bottom: 1px solid var(--mat-sys-outline-variant);
     box-shadow: 0 2px 4px color-mix(in srgb, var(--mat-sys-shadow) 20%, transparent);
   }
 
