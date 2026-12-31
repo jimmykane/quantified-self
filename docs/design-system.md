@@ -204,6 +204,7 @@ Use the existing shared components for page headings, compact rows, loading over
 Settings, Connections (`/services`) and Assistant use one centred column, `--qs-page-width-focused` (800px), with 24px (`--space-6`) top spacing and the shared page title style: `--mat-sys-headline-small`, weight 600, line height 1.2, matching `<app-page-header>`. Before this, the three pages used 800, 760 and 920px columns and 24, 32 and 28px titles, so the title jumped between them.
 
 - Settings, Connections and Assistant use `<app-page-header>` directly. Connections projects its provider count into the title row, and Assistant projects its existing help and new-chat actions into the compact header.
+- Settings uses Connections-style directory surfaces and an end-positioned Material management drawer, with inline quick preferences and scoped save actions.
 - Training plan library and saved-route detail headers use the same component, including their existing back links.
 - Workspace pages (Training, Activities, Calendar, Dashboard) share the `qs-workspace-page` shell. Public pages (Help, Integrations, Tools) retain their page-specific layouts.
 

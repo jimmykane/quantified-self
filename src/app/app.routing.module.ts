@@ -809,9 +809,9 @@ const topLevelRoutes: Routes = [
     data: {
       shellHeader: ['Settings'],
       shellHeaderSections: {
-        account: 'Profile', profile: 'Profile', units: 'Units & formatting', dashboard: 'Dashboard',
-        training: 'Training load', 'workout-power': 'Workout power', charts: 'Charts', map: 'Maps',
-        notifications: 'Notifications', privacy: 'Privacy & emails', 'data-management': 'Data management',
+        account: 'Profile', profile: 'Profile', units: 'Customize units', dashboard: 'Charts & summaries',
+        training: 'Training load', 'workout-power': 'Workout power', charts: 'Charts & summaries', map: 'Maps',
+        notifications: 'Notifications', privacy: 'Account & privacy', 'data-management': 'Data management',
         'delete-account': 'Data management',
       },
       title: 'Settings', preload: true,

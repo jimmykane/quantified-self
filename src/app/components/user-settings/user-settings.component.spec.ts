@@ -3,7 +3,9 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { ComponentFixture, DeferBlockBehavior, DeferBlockState, TestBed } from '@angular/core/testing';
 import { DeferredLoadErrorComponent } from '../shared/deferred-load-error/deferred-load-error.component';
+import { CompactSelectComponent } from '../shared/compact-select/compact-select.component';
 import { Clipboard } from '@angular/cdk/clipboard';
+import { OverlayContainer } from '@angular/cdk/overlay';
 import { UserSettingsComponent } from './user-settings.component';
 import { DeleteAccountDialogComponent } from '../delete-account-dialog/delete-account-dialog.component';
 import { AppAuthService } from '../../authentication/app.auth.service';
@@ -160,25 +162,17 @@ describe('UserSettingsComponent', () => {
         };
         await TestBed.configureTestingModule({
             declarations: [UserSettingsComponent],
-            imports: [DeferredLoadErrorComponent, ReactiveFormsModule, MaterialModule, SharedModule, NoopAnimationsModule],
+            imports: [DeferredLoadErrorComponent, CompactSelectComponent, ReactiveFormsModule, MaterialModule, SharedModule, NoopAnimationsModule],
             providers: [
                 UserSettingsComponent,
                 { provide: AppAuthService, useValue: { user$: of(null) } },
                 { provide: AppThemeService, useValue: themeService },
                 { provide: Clipboard, useValue: clipboardMock },
                 { provide: ActivatedRoute, useValue: mockActivatedRoute },
-                { provide: AppUserService, useValue: { isBranded: vi.fn().mockResolvedValue(false), updateUserProperties: vi.fn(), deleteAllUserData: vi.fn(), isAdmin: vi.fn().mockResolvedValue(false) } },
+                { provide: AppUserService, useValue: { user: signal(mockUser), isBranded: vi.fn().mockResolvedValue(false), updateUserProperties: vi.fn(), deleteAllUserData: vi.fn(), isAdmin: vi.fn().mockResolvedValue(false) } },
                 { provide: Router, useValue: mockRouter },
                 { provide: MatSnackBar, useValue: snackBarMock },
                 { provide: AppWindowService, useValue: {} },
-                {
-                    provide: MatDialog,
-                    useValue: {
-                        open: vi.fn(() => ({
-                            afterClosed: () => of(false)
-                        }))
-                    }
-                },
                 { provide: LoggerService, useValue: { error: vi.fn(), warn: vi.fn(), captureMessage: vi.fn() } },
                 { provide: AppAnalyticsService, useValue: { logEvent: vi.fn() } },
                 { provide: AppHapticsService, useValue: hapticsServiceMock },
@@ -192,6 +186,7 @@ describe('UserSettingsComponent', () => {
     // Form/payload/route tests need DI and lifecycle hooks, but not the Material view.
     // TestBed owns and destroys the provided instance, including its subscriptions.
     async function createSettings(): Promise<void> {
+        vi.spyOn(TestBed.inject(MatDialog), 'open');
         component = TestBed.inject(UserSettingsComponent);
         component.user = mockUser as User;
         component.ngOnChanges();
@@ -202,6 +197,7 @@ describe('UserSettingsComponent', () => {
 
     // UI tests keep the real template, controls, Angular lifecycle and teardown.
     async function renderSettings(): Promise<void> {
+        vi.spyOn(TestBed.inject(MatDialog), 'open');
         fixture = TestBed.createComponent(UserSettingsComponent);
         component = fixture.componentInstance;
         component.user = mockUser as User;
@@ -210,11 +206,29 @@ describe('UserSettingsComponent', () => {
         await Promise.resolve();
     }
 
+    function compactChoice(label: string): CompactSelectComponent {
+        return fixture.debugElement.queryAll(By.directive(CompactSelectComponent))
+            .map((element): CompactSelectComponent => element.componentInstance)
+            .find(control => control.label() === label)!;
+    }
+
+    function profileDialog(): HTMLElement {
+        return TestBed.inject(OverlayContainer).getContainerElement().querySelector('mat-dialog-container')!;
+    }
+
+    async function openProfile(): Promise<HTMLElement> {
+        fixture.nativeElement.querySelector('#settings-account-title').click();
+        fixture.detectChanges();
+        await fixture.whenStable();
+        fixture.detectChanges();
+
+        return profileDialog();
+    }
+
     it('applies and saves a theme selection immediately without staging the general form', async () => {
         await renderSettings();
         const theme = fixture.nativeElement.querySelector('.settings-theme-control');
-        const dark = Array.from(theme.querySelectorAll('mat-button-toggle'))
-            .find((button: HTMLElement) => button.textContent.trim() === 'Dark') as HTMLElement;
+        const selector = compactChoice('Theme');
         const service = TestBed.inject(AppThemeService);
         const progress = TestBed.inject(RouteProgressService);
         const setTheme = vi.mocked(service.setPreferredTheme);
@@ -224,7 +238,7 @@ describe('UserSettingsComponent', () => {
             return new Promise<void>(resolve => { finish = resolve; });
         });
 
-        dark.querySelector('button').click();
+        selector.select(AppThemes.Dark);
         fixture.detectChanges();
         expect(component.themePreference()).toBe(AppThemes.Dark);
         expect(setTheme).toHaveBeenCalledExactlyOnceWith(AppThemes.Dark);
@@ -288,15 +302,17 @@ describe('UserSettingsComponent', () => {
         expect(hapticsServiceMock.success).not.toHaveBeenCalled();
     });
 
-    it('places name in Account, watermark in Charts, and week start in Units', async () => {
+    it('places name in the profile dialog, watermark in Charts, and week start in the directory', async () => {
         await renderSettings();
-        const account = fixture.nativeElement.querySelector('#settings-account-content');
+        const account = await openProfile();
         const charts = fixture.nativeElement.querySelector('#settings-charts-content');
         const units = fixture.nativeElement.querySelector('#settings-units-content');
-        expect(account.querySelector('[formControlName="displayName"]')).toBeTruthy();
+        expect(account.querySelector('#settings-profile-display-name')).toBeTruthy();
         expect(account.querySelector('[formControlName="brandText"]')).toBeNull();
         expect(charts.querySelector('[formControlName="brandText"]')).toBeTruthy();
-        expect(units.querySelector('[formControlName="startOfTheWeek"]')).toBeTruthy();
+        expect(units.querySelector('[formControlName="startOfTheWeek"]')).toBeNull();
+        expect(compactChoice('Start of the week').value()).toBe('1');
+
         const controls = Array.from(fixture.nativeElement.querySelectorAll('[formControlName]'))
             .map((element: Element) => element.getAttribute('formControlName'));
         expect(new Set(controls).size).toBe(controls.length);
@@ -344,25 +360,24 @@ describe('UserSettingsComponent', () => {
             expect(hapticsServiceMock.selection).not.toHaveBeenCalled();
         });
 
-    it('opens Customize units without dirtying the form and retains edits across collapse', async () => {
+    it('opens Customize units without dirtying the form and retains edits across drawer closure', async () => {
         await renderSettings();
-        component.activeSection = 'units'; fixture.detectChanges();
-        const toggle = fixture.nativeElement.querySelector('.settings-customize-units') as HTMLButtonElement;
-        const custom = fixture.nativeElement.querySelector('#settings-custom-units') as HTMLElement;
+        const toggle: HTMLButtonElement = fixture.nativeElement.querySelector('#settings-units-title');
+        const custom: HTMLElement = fixture.nativeElement.querySelector('#settings-units-content');
         toggle.click(); fixture.detectChanges();
         expect(toggle.getAttribute('aria-expanded')).toBe('true');
         expect(custom.hidden).toBe(false);
         expect(component.userSettingsFormGroup.pristine).toBe(true);
         const weight = component.userSettingsFormGroup.get('weightUnitsToUse');
         weight.setValue(WeightUnits.Pounds); weight.markAsDirty();
-        toggle.click(); fixture.detectChanges();
+        fixture.nativeElement.querySelector('button[aria-label="Back to settings"]').click(); fixture.detectChanges();
         expect(custom.hidden).toBe(true);
         expect(weight.value).toBe(WeightUnits.Pounds);
         expect(weight.dirty).toBe(true);
         expect(hapticsServiceMock.selection).toHaveBeenCalledTimes(2);
         component.isSaving = true;
-        component.toggleCustomUnits(); component.onPreferenceChange();
-        expect(component.customUnitsExpanded()).toBe(true);
+        await component.selectSettingsSection('units'); component.onPreferenceChange();
+        expect(component.drawerSection).toBe('units');
         expect(hapticsServiceMock.selection).toHaveBeenCalledTimes(4);
     });
 
@@ -372,21 +387,21 @@ describe('UserSettingsComponent', () => {
         try {
             const update = vi.mocked(TestBed.inject(AppUserService).updateUserProperties);
             update.mockRejectedValueOnce(new Error('offline')).mockResolvedValueOnce([]);
-            const name = component.userSettingsFormGroup.get('displayName');
-            name.setValue('Retry name');
+            const name = component.userSettingsFormGroup.get('eventsPerPage');
+            name.setValue(50);
             name.markAsDirty();
-            await component.onSubmit(new Event('submit'));
+            await component.onSubmit(new Event('submit'), 'preferences');
             fixture.detectChanges();
-            const footer = fixture.nativeElement.querySelector('.settings-save-bar');
+            const footer = fixture.nativeElement.querySelector('[data-save-scope="preferences"]');
             const status = footer.querySelector('.settings-save-status');
             const save = footer.querySelector('button');
             expect(status.getAttribute('role')).toBe('alert');
             expect(status.textContent).toContain('Try again');
             expect(save.disabled).toBe(false);
-            expect(name.value).toBe('Retry name');
+            expect(name.value).toBe(50);
             expect(name.dirty).toBe(true);
 
-            await component.onSubmit(new Event('submit'));
+            await component.onSubmit(new Event('submit'), 'preferences');
             fixture.detectChanges();
             expect(component.errorSaving).toBeNull();
             expect(status.getAttribute('role')).toBe('status');
@@ -398,7 +413,7 @@ describe('UserSettingsComponent', () => {
 
             vi.advanceTimersByTime(2000);
             fixture.detectChanges();
-            expect(fixture.nativeElement.querySelector('.settings-save-bar')).toBeNull();
+            expect(fixture.nativeElement.querySelector('[data-save-scope="preferences"]')).toBeNull();
         } finally {
             vi.useRealTimers();
         }
@@ -652,44 +667,37 @@ describe('UserSettingsComponent', () => {
 
     it('copies the Account user ID to the clipboard from the profile editor', async () => {
         await renderSettings();
-        component.activeSection = 'account';
-        fixture.detectChanges();
-
-        const copyButton = fixture.nativeElement.querySelector('button[aria-label="Copy user ID"]') as HTMLButtonElement;
+        const editor = await openProfile();
+        const copyButton = editor.querySelector<HTMLButtonElement>('button[aria-label="Copy user ID"]');
         copyButton.click();
-
         expect(clipboardMock.copy).toHaveBeenCalledWith('test-uid');
         expect(snackBarMock.open).toHaveBeenCalledWith('User ID copied.', undefined, { duration: 2000 });
     });
 
-    it('keeps the profile summary above Theme while editing or browsing other sections', async () => {
+    it('keeps the profile summary above preferences and retains profile drafts across the dialog', async () => {
         await renderSettings();
         const overview: HTMLElement = fixture.nativeElement.querySelector('.settings-overview');
         const summary = overview.querySelector<HTMLElement>('.settings-profile-shell')!;
-        const profilePanel = summary.querySelector<HTMLElement>('#settings-account-content')!;
-        const edit = summary.querySelector<HTMLButtonElement>('#settings-account-title')!;
         expect(overview.firstElementChild).toBe(summary);
-        expect(summary.nextElementSibling.classList.contains('settings-theme-control')).toBe(true);
+        expect(summary.nextElementSibling.querySelector('.settings-theme-control')).toBeTruthy();
         expect(summary.querySelector('.user-profile-header')).toBeTruthy();
+        const edit = summary.querySelector<HTMLButtonElement>('#settings-account-title')!;
         expect(edit.getAttribute('aria-label')).toBe('Edit profile');
         expect(edit.getAttribute('aria-expanded')).toBe('false');
-        expect(profilePanel.hidden).toBe(true);
+        expect(profileDialog()).toBeNull();
         expect(summary.querySelector('.settings-plan-label')?.textContent).toContain('Starter');
-
-        edit.click();
-        await fixture.whenStable(); fixture.detectChanges();
+        const editor = await openProfile();
         expect(edit.getAttribute('aria-expanded')).toBe('true');
-        expect(edit.getAttribute('aria-label')).toBe('Close editor');
-        expect(profilePanel.hidden).toBe(false);
-        expect(overview.querySelector<HTMLElement>('#settings-data-management-content')!.hidden).toBe(true);
+        expect(editor.querySelector('#settings-account-content')).toBeTruthy();
+        expect(editor.textContent).not.toContain('Delete account');
         component.userSettingsFormGroup.get('displayName').setValue('Draft name');
         component.userSettingsFormGroup.get('displayName').markAsDirty();
         await component.selectSettingsSection('units');
-        fixture.detectChanges();
-        expect(profilePanel.hidden).toBe(true);
+        fixture.detectChanges(); await fixture.whenStable();
+        expect(profileDialog()).toBeNull();
         expect(summary.querySelector('#settings-profile-name').textContent).toContain('Draft name');
+        expect(summary.textContent).toContain('Unsaved profile changes');
         expect(overview.firstElementChild).toBe(summary);
-        expect(fixture.nativeElement.querySelector('.settings-save-bar button')).toBeTruthy();
     });
 
     it('does not expose the About You profile description in user settings', async () => {
@@ -716,65 +724,54 @@ describe('UserSettingsComponent', () => {
         expect(component.userSettingsFormGroup.get('privacy')).toBeNull();
     });
 
-    it('should expose settings navigation sections in display order', async () => {
+    it('exposes drawer sections in directory order', async () => {
         await createSettings();
         expect(component.settingsSectionOptions.map(section => section.id)).toEqual([
-            'units',
-            'dashboard',
-            'training',
-            'workout-power',
-            'charts',
-            'map',
-            'notifications',
-            'privacy',
-            'data-management',
+            'units', 'training', 'workout-power', 'charts', 'map', 'notifications',
         ]);
     });
 
-    it('renders every settings disclosure in two ordered groups with Material buttons', async () => {
+    it('renders grouped directory rows with inline controls and accessible Material drawer actions', async () => {
         await renderSettings();
         const groups = fixture.nativeElement.querySelectorAll('.settings-group');
-        expect(groups).toHaveLength(2);
-        expect(groups[0].querySelector('.settings-group-title').textContent).toBe('Preferences');
-        expect(groups[1].querySelector('.settings-group-title').textContent).toBe('Privacy & data');
-        const triggers = Array.from(fixture.nativeElement.querySelectorAll('.settings-section-trigger')) as HTMLButtonElement[];
-        expect(triggers.map(button => button.getAttribute('aria-label'))).toEqual([
-            'Units & formatting', 'Dashboard', 'Training load', 'Workout power', 'Charts', 'Maps', 'Notifications', 'Privacy & emails', 'Data management',
+        expect(groups).toHaveLength(3);
+        expect(Array.from(groups).map((group: HTMLElement) => group.querySelector('.settings-group-title').textContent)).toEqual([
+            'Preferences', 'Training & display', 'Account & privacy',
         ]);
-        expect(triggers.every(button => button.classList.contains('mat-mdc-button'))).toBe(true);
-        expect(triggers.every(button => button.type === 'button')).toBe(true);
+        const triggers = Array.from<HTMLButtonElement>(fixture.nativeElement.querySelectorAll('.settings-manage-row button'));
+        expect(triggers.map(button => button.getAttribute('aria-label'))).toEqual([
+            'Manage Training load', 'Manage Workout power', 'Manage Charts & summaries', 'Manage Maps', 'Manage Notifications',
+        ]);
+        expect(triggers.every(button => button.classList.contains('mat-mdc-button') && button.type === 'button')).toBe(true);
         expect(triggers.every(button => button.getAttribute('aria-expanded') === 'false')).toBe(true);
         expect(fixture.nativeElement.querySelector('app-workspace-section-navigation')).toBeNull();
         for (const button of triggers) {
             const panel = fixture.nativeElement.querySelector('#' + button.getAttribute('aria-controls'));
-            expect(panel.getAttribute('aria-labelledby')).toBe(button.id);
             expect(panel.hidden).toBe(true);
         }
+
+        expect(groups[0].querySelectorAll('app-compact-select')).toHaveLength(4);
+        expect(groups[2].querySelectorAll('mat-slide-toggle')).toHaveLength(2);
     });
 
-    it('replaces only the open section summary and restores the draft summary on collapse', async () => {
+    it('keeps directory summaries and mounted sections when switching the management drawer', async () => {
         await renderSettings();
         const root: HTMLElement = fixture.nativeElement;
-        const dashboard = root.querySelector<HTMLButtonElement>('#settings-dashboard-title')!;
-        dashboard.click();
-        await fixture.whenStable(); fixture.detectChanges();
-        expect(dashboard.querySelector('.settings-section-description')).toBeNull();
-        expect(root.querySelector('#settings-dashboard-content')!.hasAttribute('hidden')).toBe(false);
+        const charts = root.querySelector<HTMLButtonElement>('#settings-charts-title')!;
+        charts.click(); fixture.detectChanges();
+        expect(root.querySelector('#settings-charts-content')!.hasAttribute('hidden')).toBe(false);
         const count = component.userSettingsFormGroup.get('eventsPerPage');
         count.setValue(50); count.markAsDirty();
-        const maps = root.querySelector<HTMLButtonElement>('#settings-map-title')!;
-        maps.scrollIntoView = vi.fn();
-        maps.click();
-        await fixture.whenStable(); fixture.detectChanges();
-        fixture.ngZone!.run(() => TestBed.tick());
-        expect(maps.scrollIntoView).toHaveBeenCalledExactlyOnceWith({ block: 'start' });
-        expect(dashboard.textContent).toContain('50 activities per page');
-        expect(root.querySelector('#settings-dashboard-content')!.hasAttribute('hidden')).toBe(true);
-        expect(root.querySelectorAll('.settings-section-trigger[aria-expanded="true"]')).toHaveLength(1);
-        expect(root.querySelector('.settings-save-bar')).toBeTruthy();
-        maps.click();
-        await fixture.whenStable(); fixture.detectChanges();
-        expect(maps.scrollIntoView).toHaveBeenCalledOnce();
+        await component.selectSettingsSection('map');
+        fixture.detectChanges();
+        expect(compactChoice('Activities per page').value()).toBe('50');
+        expect(root.querySelector('#settings-charts-content')!.hasAttribute('hidden')).toBe(true);
+        expect(root.querySelector('#settings-map-content')!.hasAttribute('hidden')).toBe(false);
+        expect(root.querySelectorAll('.settings-manage-row button[aria-expanded="true"]')).toHaveLength(1);
+        expect(root.querySelector('[data-save-scope="preferences"]')).toBeTruthy();
+        root.querySelector<HTMLButtonElement>('button[aria-label="Back to settings"]')!.click(); fixture.detectChanges();
+        expect(component.drawerSection).toBeNull();
+        expect(count.dirty).toBe(true);
     });
 
     it('renders the settings heading before the overview', async () => {
@@ -784,36 +781,244 @@ describe('UserSettingsComponent', () => {
         expect(pageHeader.nextElementSibling.classList.contains('settings-overview')).toBe(true);
     });
 
-    it('expands and collapses a section through its button without discarding edits', async () => {
+    it('opens and closes a drawer through its controls without discarding edits', async () => {
         await renderSettings();
         const root: HTMLElement = fixture.nativeElement;
-        const trigger = root.querySelector<HTMLButtonElement>('#settings-account-title')!;
-        trigger.click();
-        await fixture.whenStable(); fixture.detectChanges();
-        expect(component.activeSection).toBe('account');
+        const trigger = root.querySelector<HTMLButtonElement>('#settings-map-title')!;
+        trigger.click(); fixture.detectChanges();
+        expect(component.activeSection).toBe('map');
         expect(trigger.getAttribute('aria-expanded')).toBe('true');
-        const form = component.userSettingsFormGroup;
-        form.get('displayName').setValue('Unsaved name');
-        form.get('displayName').markAsDirty();
-        trigger.click();
-        await fixture.whenStable(); fixture.detectChanges();
+        const width = component.userSettingsFormGroup.get('mapStrokeWidth');
+        width.setValue(5); width.markAsDirty();
+        root.querySelector<HTMLButtonElement>('button[aria-label="Back to settings"]')!.click(); fixture.detectChanges();
         expect(component.activeSection).toBeNull();
         expect(trigger.getAttribute('aria-expanded')).toBe('false');
-        expect(form.get('displayName').value).toBe('Unsaved name');
-        expect(form.dirty).toBe(true);
+        expect(width.value).toBe(5);
+        expect(width.dirty).toBe(true);
         expect(mockRouter.navigate).toHaveBeenLastCalledWith([], {
-            relativeTo: mockActivatedRoute, queryParams: { section: null }, queryParamsHandling: 'merge',
+            relativeTo: mockActivatedRoute, queryParams: { section: null }, queryParamsHandling: 'merge', replaceUrl: true,
         });
         expect(hapticsServiceMock.selection).toHaveBeenCalledTimes(2);
     });
 
-    it('keeps save available for edits when Account is open', async () => {
+    it('keeps the scoped Save available inside the profile dialog', async () => {
         await renderSettings();
         component.userSettingsFormGroup.get('displayName').markAsDirty();
-        await component.selectSettingsSection('account');
+        const editor = await openProfile();
+        const save = Array.from(editor.querySelectorAll('button')).find(button => button.textContent.trim() === 'Save changes');
+        expect(save.disabled).toBe(false);
+        expect(editor.querySelector('.settings-save-status').textContent).toContain('Unsaved changes');
+    });
+
+    it('saves the profile dialog without committing unrelated preferences', async () => {
+        await renderSettings();
+        component.updateInlineNumber('eventsPerPage', '50');
+        const editor = await openProfile();
+        const name = editor.querySelector('input');
+        name.value = 'Updated profile';
+        name.dispatchEvent(new Event('input', { bubbles: true }));
         fixture.detectChanges();
-        expect(fixture.nativeElement.querySelector('.settings-save-bar button')).toBeTruthy();
-        expect(fixture.nativeElement.querySelector('.settings-save-status').textContent).toContain('Unsaved changes');
+        fixture.ngZone!.run(() => TestBed.tick());
+        expect(component.userSettingsFormGroup.get('displayName').value).toBe('Updated profile');
+        expect(component.userSettingsFormGroup.get('displayName').dirty).toBe(true);
+        const save = Array.from(editor.querySelectorAll('button')).find(button => button.textContent.trim() === 'Save changes');
+        expect(save.disabled).toBe(false);
+        save.click();
+        await fixture.whenStable(); fixture.detectChanges();
+        expect(TestBed.inject(AppUserService).updateUserProperties).toHaveBeenCalledExactlyOnceWith(component.user, { displayName: 'Updated profile' });
+        expect(profileDialog()).toBeNull();
+        expect(component.userSettingsFormGroup.get('eventsPerPage').dirty).toBe(true);
+        expect(component.userSettingsFormGroup.get('displayName').pristine).toBe(true);
+    });
+
+    it('commits only the fields belonging to the selected scope, even when another draft is invalid', async () => {
+        await createSettings();
+        const form = component.userSettingsFormGroup;
+        form.get('acceptedTrackingPolicy').setValue(true);
+        form.get('acceptedTrackingPolicy').markAsDirty();
+        form.get('dataTypesToUse').setValue([]);
+        form.get('dataTypesToUse').markAsDirty();
+        form.get('weightUnitsToUse').setValue(WeightUnits.Pounds);
+        form.get('weightUnitsToUse').markAsDirty();
+        component.updateInlineNumber('eventsPerPage', '50');
+        const update = vi.mocked(TestBed.inject(AppUserService).updateUserProperties);
+        expect(component.saveStates.charts.invalid).toBe(true);
+        expect(component.saveStates.privacy.invalid).toBe(false);
+        await component.onSubmit(new Event('submit'), 'privacy');
+        expect(update).toHaveBeenNthCalledWith(1, component.user, { acceptedTrackingPolicy: true });
+        expect(form.get('acceptedTrackingPolicy').pristine).toBe(true);
+        expect(form.get('dataTypesToUse').dirty).toBe(true);
+        expect(form.get('eventsPerPage').dirty).toBe(true);
+        await component.onSubmit(new Event('submit'), 'preferences');
+        expect(update).toHaveBeenNthCalledWith(2, component.user, { settings: { dashboardSettings: { tableSettings: { eventsPerPage: 50 } } } });
+        expect(form.get('dataTypesToUse').dirty).toBe(true);
+        expect(form.get('eventsPerPage').pristine).toBe(true);
+        expect(form.get('weightUnitsToUse').dirty).toBe(true);
+        expect(component.saveStates.preferences.dirty).toBe(false);
+        expect(component.saveStates.units.dirty).toBe(true);
+    });
+
+    it('keeps unsaved individual units out of Preferences, including invalid unit drafts', async () => {
+        await renderSettings();
+        const form = component.userSettingsFormGroup;
+        await component.selectSettingsSection('units');
+        fixture.detectChanges();
+        const distance = form.get('distanceUnitsToUse');
+        distance.setValue(DistanceUnits.Miles);
+        distance.markAsDirty();
+        fixture.debugElement.query(By.css('mat-select[formControlName="distanceUnitsToUse"]'))
+            .triggerEventHandler('selectionChange', { value: DistanceUnits.Miles });
+        await component.selectSettingsSection(null);
+        component.updateInlineNumber('eventsPerPage', '50');
+        const update = vi.mocked(TestBed.inject(AppUserService).updateUserProperties);
+        await component.onSubmit(new Event('submit'), 'preferences');
+        expect(update).toHaveBeenNthCalledWith(1, component.user, { settings: { dashboardSettings: { tableSettings: { eventsPerPage: 50 } } } });
+        expect(distance.dirty).toBe(true);
+        expect(distance.value).toBe(DistanceUnits.Miles);
+        expect(component.saveStates.preferences.dirty).toBe(false);
+        expect(component.saveStates.units.dirty).toBe(true);
+
+        const speed = form.get('speedUnitsToUse');
+        speed.setValue([]);
+        speed.markAsDirty();
+        component.updateInlineNumber('eventsPerPage', '100');
+        expect(component.saveStates.units.invalid).toBe(true);
+        expect(component.saveStates.preferences.invalid).toBe(false);
+        await component.onSubmit(new Event('submit'), 'preferences');
+        expect(update).toHaveBeenNthCalledWith(2, component.user, { settings: { dashboardSettings: { tableSettings: { eventsPerPage: 100 } } } });
+        expect(speed.dirty).toBe(true);
+        expect(distance.dirty).toBe(true);
+
+        speed.setValue([SpeedUnits.MilesPerHour]);
+        await component.onSubmit(new Event('submit'), 'units');
+        expect(update.mock.calls[2][1].settings.unitSettings).toEqual({
+            distanceUnits: DistanceUnits.Miles, speedUnits: [SpeedUnits.MilesPerHour],
+            gradeAdjustedSpeedUnits: [GradeAdjustedSpeedUnits.MilesPerHour],
+        });
+        expect(component.saveStates.units.dirty).toBe(false);
+    });
+
+    it('saves weight in Customize units while retaining the complete pending Preferences preset', async () => {
+        await renderSettings();
+        const form = component.userSettingsFormGroup;
+        compactChoice('Unit preset').select('miles');
+        await component.selectSettingsSection('units');
+        fixture.detectChanges();
+        expect(component.saveStates.preferences.dirty).toBe(true);
+        expect(component.saveStates.units.dirty).toBe(false);
+        const weight = form.get('weightUnitsToUse');
+        weight.setValue(WeightUnits.Pounds);
+        weight.markAsDirty();
+        fixture.debugElement.query(By.css('mat-select[formControlName="weightUnitsToUse"]'))
+            .triggerEventHandler('selectionChange', { value: WeightUnits.Pounds });
+        expect(component.saveStates.units.dirty).toBe(true);
+        const update = vi.mocked(TestBed.inject(AppUserService).updateUserProperties);
+        await component.onSubmit(new Event('submit'), 'units');
+        expect(update).toHaveBeenCalledTimes(1);
+        expect(update.mock.calls[0][1].settings.unitSettings).toEqual({ weightUnits: WeightUnits.Pounds });
+        expect(weight.pristine).toBe(true);
+        expect(component.saveStates.units.dirty).toBe(false);
+        expect(component.saveStates.preferences.dirty).toBe(true);
+        expect(form.get('distanceUnitsToUse').dirty).toBe(true);
+        expect(form.get('distanceUnitsToUse').value).toBe(DistanceUnits.Miles);
+        await component.selectSettingsSection(null);
+        await component.onSubmit(new Event('submit'), 'preferences');
+        expect(update.mock.calls[1][1].settings.unitSettings).toEqual({
+            distanceUnits: DistanceUnits.Miles, elevationUnits: ElevationUnits.Feet,
+            speedUnits: [SpeedUnits.MilesPerHour], paceUnits: [PaceUnits.MinutesPerMile],
+            swimPaceUnits: [SwimPaceUnits.MinutesPer100Yard], verticalSpeedUnits: [VerticalSpeedUnits.FeetPerSecond],
+            gradeAdjustedPaceUnits: [GradeAdjustedPaceUnits.MinutesPerMile],
+            gradeAdjustedSpeedUnits: [GradeAdjustedSpeedUnits.MilesPerHour],
+        });
+        expect(form.pristine).toBe(true);
+    });
+
+    it('moves a staged preset into Customize units when a shared unit is individually edited', async () => {
+        await renderSettings();
+        const form = component.userSettingsFormGroup;
+        component.onUnitPresetChange('miles');
+        expect(component.saveStates.preferences.dirty).toBe(true);
+        await component.selectSettingsSection('units');
+        fixture.detectChanges();
+        const elevation = form.get('elevationUnitsToUse');
+        elevation.setValue(ElevationUnits.Meters);
+        fixture.debugElement.query(By.css('mat-select[formControlName="elevationUnitsToUse"]'))
+            .triggerEventHandler('selectionChange', { value: ElevationUnits.Meters });
+        await component.selectSettingsSection(null);
+        expect(component.saveStates.preferences.dirty).toBe(false);
+        expect(component.saveStates.units.dirty).toBe(true);
+        component.updateInlineNumber('eventsPerPage', '50');
+        await component.onSubmit(new Event('submit'), 'preferences');
+        const update = vi.mocked(TestBed.inject(AppUserService).updateUserProperties);
+        expect(update).toHaveBeenNthCalledWith(1, component.user, { settings: { dashboardSettings: { tableSettings: { eventsPerPage: 50 } } } });
+        expect(form.get('distanceUnitsToUse').dirty).toBe(true);
+        expect(elevation.dirty).toBe(true);
+        await component.onSubmit(new Event('submit'), 'units');
+        expect(update.mock.calls[1][1].settings.unitSettings).toMatchObject({
+            distanceUnits: DistanceUnits.Miles, elevationUnits: ElevationUnits.Meters,
+            paceUnits: [PaceUnits.MinutesPerMile], gradeAdjustedPaceUnits: [GradeAdjustedPaceUnits.MinutesPerMile],
+        });
+        expect(component.saveStates.units.dirty).toBe(false);
+    });
+
+    it('retains the complete newly staged preset when a unit save is in flight', async () => {
+        await createSettings();
+        const form = component.userSettingsFormGroup;
+        const distance = form.get('distanceUnitsToUse');
+        distance.setValue(DistanceUnits.Miles);
+        distance.markAsDirty();
+        let finishSave!: () => void;
+
+        const update = vi.mocked(TestBed.inject(AppUserService).updateUserProperties)
+            .mockImplementationOnce(() => new Promise<[]>(resolve => { finishSave = () => resolve([]); }));
+
+        const saving = component.onSubmit(new Event('submit'), 'units');
+        component.onUnitPresetChange('miles');
+        finishSave();
+        await saving;
+        expect(distance.dirty).toBe(true);
+        expect(component.saveStates.preferences.dirty).toBe(true);
+        await component.onSubmit(new Event('submit'), 'preferences');
+        expect(update.mock.calls[1][1].settings.unitSettings).toMatchObject({
+            distanceUnits: DistanceUnits.Miles, elevationUnits: ElevationUnits.Feet,
+            speedUnits: [SpeedUnits.MilesPerHour], paceUnits: [PaceUnits.MinutesPerMile],
+            swimPaceUnits: [SwimPaceUnits.MinutesPer100Yard], verticalSpeedUnits: [VerticalSpeedUnits.FeetPerSecond],
+            gradeAdjustedPaceUnits: [GradeAdjustedPaceUnits.MinutesPerMile],
+            gradeAdjustedSpeedUnits: [GradeAdjustedSpeedUnits.MilesPerHour],
+        });
+        expect(form.pristine).toBe(true);
+    });
+
+    it('preserves independent quick preferences when saving a coupled custom-unit draft', async () => {
+        await createSettings();
+        const form = component.userSettingsFormGroup;
+        component.onUnitPresetChange('miles');
+        form.get('elevationUnitsToUse').setValue(ElevationUnits.Meters);
+        component.onCustomUnitChange();
+        form.get('weightUnitsToUse').setValue(WeightUnits.Pounds);
+        form.get('weightUnitsToUse').markAsDirty();
+        component.updateInlineNumber('startOfTheWeek', '2');
+        const update = vi.mocked(TestBed.inject(AppUserService).updateUserProperties);
+        await component.onSubmit(new Event('submit'), 'units');
+        const submitted = update.mock.calls[0][1];
+        expect(submitted.settings.unitSettings).toMatchObject({
+            distanceUnits: DistanceUnits.Miles, elevationUnits: ElevationUnits.Meters,
+            weightUnits: WeightUnits.Pounds, gradeAdjustedPaceUnits: [GradeAdjustedPaceUnits.MinutesPerMile],
+        });
+        expect(submitted.settings.unitSettings).not.toHaveProperty('startOfTheWeek');
+        expect(form.get('startOfTheWeek').dirty).toBe(true);
+        expect(component.saveStates.units.dirty).toBe(false);
+        expect(component.saveStates.preferences.dirty).toBe(true);
+    });
+
+    it('keeps the legacy Dashboard section addressable through the combined chart and summaries drawer', async () => {
+        await renderSettings();
+        queryParamMapSubject.next(convertToParamMap({ section: 'dashboard' }));
+        fixture.detectChanges();
+        expect(component.drawerSection).toBe('charts');
+        expect(fixture.nativeElement.querySelector('#settings-charts-content').hidden).toBe(false);
+        expect(fixture.nativeElement.querySelector('#settings-dashboard-content app-activity-types-multi-select')).toBeTruthy();
+        expect(hapticsServiceMock.selection).not.toHaveBeenCalled();
     });
 
     it('loads Training preferences on first expansion and retains them when collapsed', async () => {
@@ -833,7 +1038,7 @@ describe('UserSettingsComponent', () => {
 
         component.userSettingsFormGroup.get('displayName').markAsDirty();
         fixture.detectChanges();
-        expect(fixture.nativeElement.querySelector('.settings-save-bar button')).toBeTruthy();
+        expect(fixture.nativeElement.querySelector('.settings-profile-shell').textContent).toContain('Unsaved profile changes');
         await component.selectSettingsSection('map');
         fixture.detectChanges();
         expect(fixture.nativeElement.querySelector('app-training-load-settings')).toBe(preferences);
@@ -841,23 +1046,26 @@ describe('UserSettingsComponent', () => {
         expect(hapticsServiceMock.selection).toHaveBeenCalledTimes(2);
     });
 
-    it('makes Save changes the only submit action, including inside collapsed sections', async () => {
+    it('uses explicit scoped Save actions without implicit cross-section form submits', async () => {
         await renderSettings();
-        component.userSettingsFormGroup.markAsDirty();
+        component.userSettingsFormGroup.get('eventsPerPage').markAsDirty();
+        component.userSettingsFormGroup.get('mapStrokeWidth').markAsDirty();
         fixture.detectChanges();
         const buttons = Array.from(fixture.nativeElement.querySelectorAll('form button')) as HTMLButtonElement[];
-        const saveButton = fixture.nativeElement.querySelector('.settings-save-bar button') as HTMLButtonElement;
-        expect(buttons.filter(button => button.type === 'submit')).toEqual([saveButton]);
-        expect(saveButton.textContent.trim()).toBe('Save changes');
-        expect(saveButton.querySelector('mat-icon')).toBeNull();
+        const saveButtons = Array.from<HTMLButtonElement>(fixture.nativeElement.querySelectorAll('.settings-save-bar button'));
+        expect(saveButtons).toHaveLength(2);
+        expect(buttons.every(button => button.type !== 'submit')).toBe(true);
+        expect(saveButtons.every(button => button.textContent.trim() === 'Save changes' && !button.querySelector('mat-icon'))).toBe(true);
         const deleteButton = buttons.find(button => button.textContent?.includes('Delete account…'))!;
         expect(deleteButton.type).toBe('button');
+        fixture.nativeElement.querySelector('form').dispatchEvent(new Event('submit', { cancelable: true }));
+        expect(TestBed.inject(AppUserService).updateUserProperties).not.toHaveBeenCalled();
     });
 
     it.each([false, true])('keeps Settings editable while blocking duplicate saves and deletion, failure=%s', async fail => {
         await renderSettings();
-        const name = component.userSettingsFormGroup.get('displayName');
-        name.setValue('Pending name');
+        const name = component.userSettingsFormGroup.get('startOfTheWeek');
+        name.setValue(2);
         name.markAsDirty();
         component.activeSection = 'data-management';
         let finishSave!: () => void;
@@ -865,13 +1073,13 @@ describe('UserSettingsComponent', () => {
             (resolve, reject) => { finishSave = () => fail ? reject(new Error('offline')) : resolve([]); }
         ));
         component.userSettingsFormGroup.markAsDirty();
-        const save = component.onSubmit(new Event('submit'));
+        const save = component.onSubmit(new Event('submit'), 'preferences');
         fixture.detectChanges();
-        const overview = fixture.nativeElement.querySelector('.settings-overview') as HTMLElement;
-        const deleteButton = fixture.nativeElement.querySelector('#settings-data-management-content button') as HTMLButtonElement;
+        const overview: HTMLElement = fixture.nativeElement.querySelector('.settings-overview');
+        const deleteButton: HTMLButtonElement = fixture.nativeElement.querySelector('#settings-data-management-title button');
         expect(overview.hasAttribute('inert')).toBe(false);
         expect(deleteButton.disabled).toBe(true);
-        const saveButton = fixture.nativeElement.querySelector('.settings-save-bar button') as HTMLButtonElement;
+        const saveButton: HTMLButtonElement = fixture.nativeElement.querySelector('[data-save-scope="preferences"] button');
         expect(saveButton.disabled).toBe(true);
         expect(TestBed.inject(RouteProgressService).savingSettings()).toBe(true);
         expect(saveButton.textContent.trim()).toBe('Save changes');
@@ -879,7 +1087,7 @@ describe('UserSettingsComponent', () => {
         const pages = component.userSettingsFormGroup.get('eventsPerPage');
         pages.setValue(100);
         pages.markAsDirty();
-        await component.onSubmit(new Event('submit'));
+        await component.onSubmit(new Event('submit'), 'preferences');
         deleteButton.click();
         component.deleteUser(new Event('click'));
         expect(TestBed.inject(MatDialog).open).not.toHaveBeenCalled();
@@ -889,45 +1097,45 @@ describe('UserSettingsComponent', () => {
         fixture.detectChanges();
         expect(overview.hasAttribute('inert')).toBe(false);
         expect(deleteButton.disabled).toBe(false);
-        expect(name.value).toBe('Pending name');
+        expect(name.value).toBe(2);
         expect(name.dirty).toBe(fail);
         expect(pages.dirty).toBe(true);
         expect(pages.value).toBe(100);
         expect(TestBed.inject(RouteProgressService).savingSettings()).toBe(false);
-        expect(fixture.nativeElement.querySelector('.settings-content').classList.contains('settings-content--has-save-bar'))
-            .toBe(true);
+        expect(fixture.nativeElement.querySelector('[data-save-scope="preferences"]')).toBeTruthy();
     });
 
-    it('keeps subsection headings beneath their group and disclosure headings', async () => {
+    it('keeps drawer subsection headings beneath its title', async () => {
         await renderSettings();
-        const panels = Array.from(fixture.nativeElement.querySelectorAll('.settings-panel-section')) as HTMLElement[];
-        for (const panel of panels) {
-            const headings = Array.from(panel.querySelectorAll('h1,h2,h3,h4,h5,h6'));
-            expect(headings.every(heading => Number(heading.tagName.slice(1)) >= 4)).toBe(true);
+        const drawer = fixture.nativeElement.querySelector('.settings-management-panel');
+        expect(drawer.querySelector('#settings-drawer-title').tagName).toBe('H2');
+        const sections = Array.from<HTMLElement>(drawer.querySelectorAll('.settings-management-body > section'));
+
+        for (const section of sections) {
+            expect(Array.from(section.querySelectorAll('h1,h2')).length).toBe(0);
         }
-        const units = fixture.nativeElement.querySelector('#settings-units-content');
-        expect(units.querySelectorAll('h4')).toHaveLength(3);
+
+        expect(drawer.querySelector('#settings-summaries-title').tagName).toBe('H3');
     });
 
     it('allows disclosure while saving and ignores it during deletion', async () => {
         await createSettings();
         component.isSaving = true;
-        await component.toggleSettingsSection('privacy');
+        await component.selectSettingsSection('privacy');
         component.isSaving = false; component.isDeleting = true;
-        await component.toggleSettingsSection('account');
+        await component.selectSettingsSection('account');
         expect(component.activeSection).toBe('privacy');
         expect(hapticsServiceMock.selection).toHaveBeenCalledOnce();
         expect(mockRouter.navigate).toHaveBeenCalledOnce();
     });
 
-    it('lays out the overview in one column at every width with a sticky save action', () => {
+    it('lays out directory rows and the fixed responsive management drawer', () => {
         const styles = readFileSync(resolve(process.cwd(), 'src/app/components/user-settings/user-settings.component.scss'), 'utf8');
-        const overviewColumns = Array.from(styles.matchAll(/\.settings-overview\s*\{([^}]*)\}/g))
-            .flatMap(rule => Array.from(rule[1].matchAll(/grid-template-columns:\s*([^;]+);/g), match => match[1]));
         expect(styles).toContain('max-width: var(--qs-page-width-focused)');
-        expect(overviewColumns).toEqual(['minmax(0, 1fr)']);
-        expect(styles).toContain('position: sticky');
-        expect(styles).not.toContain('position: fixed');
+        expect(styles).toMatch(/\.settings-management-panel\s*\{[^}]*position: fixed[^}]*width: min\(100%, 38rem\)/s);
+        expect(styles).toContain('.settings-management-panel { width: 100%; }');
+        expect(styles).toMatch(/\.settings-management-body\s*\{[^}]*overflow: auto/s);
+        expect(styles).toContain('.settings-management-body .settings-save-bar');
     });
 
     it('uses dynamic Material subscript sizing for settings form fields', async () => {
@@ -947,13 +1155,13 @@ describe('UserSettingsComponent', () => {
         }
     });
 
-    it('places Data management last while Account remains a direct section at the top', async () => {
-        await createSettings();
-        const sectionIds = component.settingsSectionOptions.map(section => section.id);
-
-        expect(sectionIds.slice(-2)).toEqual(['privacy', 'data-management']);
-        expect(component.sectionOrder).toEqual(['account', ...sectionIds]);
-        expect(component.settingsGroups.flatMap(group => group.sections.map(section => section.id))).toEqual(sectionIds);
+    it('places data management last while retaining the profile shortcut above preferences', async () => {
+        await renderSettings();
+        const root = fixture.nativeElement;
+        expect(root.querySelector('.settings-overview').firstElementChild.classList.contains('settings-profile-shell')).toBe(true);
+        expect(root.querySelector('#settings-privacy-content .settings-directory').lastElementChild.id).toBe('settings-data-management-title');
+        expect(component.sectionOrder).toContain('dashboard');
+        expect(component.sectionOrder).toContain('privacy');
     });
 
     it('should update section query param when a settings section is selected', async () => {
@@ -972,39 +1180,33 @@ describe('UserSettingsComponent', () => {
         expect(component.activeSection).toBe('map');
     });
 
-    it('keeps settings panels mounted while switching the visible section', async () => {
+    it('keeps the management editors mounted while switching the visible section', async () => {
         await renderSettings();
-        component.activeSection = 'account';
-        fixture.detectChanges();
-
-        const panels = fixture.nativeElement.querySelectorAll('.settings-panel-section');
-        const profilePanel = fixture.nativeElement.querySelector('[aria-labelledby="settings-account-title"]');
-        const mapPanel = fixture.nativeElement.querySelector('[aria-labelledby="settings-map-title"]');
-
-        expect(panels).toHaveLength(10);
-        expect(profilePanel.hidden).toBe(false);
-        expect(mapPanel.hidden).toBe(true);
-
-        component.activeSection = 'map';
-        fixture.detectChanges();
-
-        expect(fixture.nativeElement.querySelector('[aria-labelledby="settings-account-title"]')).toBe(profilePanel);
-        expect(fixture.nativeElement.querySelector('[aria-labelledby="settings-map-title"]')).toBe(mapPanel);
-        expect(profilePanel.hidden).toBe(true);
-        expect(mapPanel.hidden).toBe(false);
+        const root = fixture.nativeElement;
+        component.activeSection = 'units'; fixture.detectChanges();
+        const units = root.querySelector('#settings-units-content');
+        const map = root.querySelector('#settings-map-content');
+        expect(root.querySelectorAll('.settings-management-body > section')).toHaveLength(6);
+        expect(units.hidden).toBe(false);
+        expect(map.hidden).toBe(true);
+        component.activeSection = 'map'; fixture.detectChanges();
+        expect(root.querySelector('#settings-units-content')).toBe(units);
+        expect(root.querySelector('#settings-map-content')).toBe(map);
+        expect(units.hidden).toBe(true);
+        expect(map.hidden).toBe(false);
     });
 
-    it('brings the expanded Notifications panel into view on navigation without a second haptic', async () => {
+    it('opens Notifications with a reset management body on navigation without a second haptic', async () => {
         await renderSettings();
         const title = fixture.nativeElement.querySelector('#settings-notifications-title');
-
-        title.scrollIntoView = vi.fn();
+        const body = fixture.nativeElement.querySelector('.settings-management-body');
+        body.scrollTop = 90;
         queryParamMapSubject.next(convertToParamMap({ section: 'notifications' }));
         fixture.detectChanges();
         fixture.ngZone!.run(() => TestBed.tick());
         expect(title.getAttribute('aria-expanded')).toBe('true');
         expect(fixture.nativeElement.querySelector('#settings-notifications-content').hidden).toBe(false);
-        expect(title.scrollIntoView).toHaveBeenCalledExactlyOnceWith({ block: 'start' });
+        expect(body.scrollTop).toBe(0);
         expect(hapticsServiceMock.selection).not.toHaveBeenCalled();
     });
 
@@ -1034,8 +1236,8 @@ describe('UserSettingsComponent', () => {
         await renderSettings();
 
         expect(component.activeSection).toBe('data-management');
-        expect(fixture.nativeElement.querySelector('#settings-data-management-content').hidden).toBe(false);
-        expect(fixture.nativeElement.querySelector('#settings-account-content').hidden).toBe(true);
+        expect(fixture.nativeElement.querySelector('#settings-data-management-title').hidden).toBe(false);
+        expect(profileDialog()).toBeNull();
         expect(TestBed.inject(MatDialog).open).not.toHaveBeenCalled();
         expect(hapticsServiceMock.selection).not.toHaveBeenCalled();
     });
@@ -1049,61 +1251,40 @@ describe('UserSettingsComponent', () => {
         expect(component.activeSection).toBeNull();
     });
 
-    it('keeps deletion collapsed on arrival and separate from Account and profile links', async () => {
+    it('keeps deletion in the directory and separate from Account and profile links', async () => {
         await renderSettings();
-        const accountPanel = fixture.nativeElement.querySelector('[aria-labelledby="settings-account-title"]');
-        const dataPanel = fixture.nativeElement.querySelector('#settings-data-management-content');
+        const dataRow = fixture.nativeElement.querySelector('#settings-data-management-title');
         expect(component.activeSection).toBeNull();
-        expect(dataPanel.hidden).toBe(true);
-        expect(dataPanel.textContent).toContain('Delete account…');
-        expect(accountPanel.textContent).not.toContain('Delete account');
+        expect(dataRow.textContent).toContain('Delete account…');
+        expect(profileDialog()).toBeNull();
         expect(fixture.nativeElement.textContent).not.toContain('Danger Zone');
-        expect(accountPanel.querySelector('app-mcp-connections')).toBeNull();
-        expect(accountPanel.textContent).not.toContain('MCP connections');
-        expect(accountPanel.querySelector('[formControlName="displayName"]')).toBeTruthy();
 
         for (const section of ['account', 'profile']) {
             queryParamMapSubject.next(convertToParamMap({ section }));
-            fixture.detectChanges();
-            expect(accountPanel.hidden).toBe(false);
-            expect(dataPanel.hidden).toBe(true);
+            fixture.detectChanges(); await fixture.whenStable(); fixture.detectChanges();
+            const editor = profileDialog();
+            expect(editor.querySelector('#settings-profile-display-name')).toBeTruthy();
+            expect(editor.textContent).not.toContain('Delete account');
+            expect(editor.querySelector('app-mcp-connections')).toBeNull();
+            expect(editor.textContent).not.toContain('MCP connections');
         }
 
-        expect(fixture.nativeElement.querySelector('.settings-save-bar')).toBeNull();
-        expect(TestBed.inject(MatDialog).open).not.toHaveBeenCalled();
+        expect(TestBed.inject(MatDialog).open).toHaveBeenCalledOnce();
         expect(hapticsServiceMock.selection).not.toHaveBeenCalled();
     });
 
-    it('opens Data management by disclosure and requires the existing deletion confirmation', async () => {
+    it('requires the existing deletion confirmation directly from the directory', async () => {
         await renderSettings();
-        const trigger = fixture.nativeElement.querySelector('#settings-data-management-title') as HTMLButtonElement;
-        const panel = fixture.nativeElement.querySelector('#settings-data-management-content') as HTMLElement;
-        trigger.click();
-        await fixture.whenStable(); fixture.detectChanges();
-
-        expect(component.activeSection).toBe('data-management');
-        expect(trigger.getAttribute('aria-expanded')).toBe('true');
-        expect(panel.hidden).toBe(false);
+        const trigger: HTMLButtonElement = fixture.nativeElement.querySelector('#settings-data-management-title button');
+        trigger.click(); fixture.detectChanges();
+        expect(component.activeSection).toBeNull();
         expect(component.userSettingsFormGroup.pristine).toBe(true);
-        expect(mockRouter.navigate).toHaveBeenCalledWith([], {
-            relativeTo: mockActivatedRoute,
-            queryParams: { section: 'data-management' },
-            queryParamsHandling: 'merge',
-        });
-        expect(hapticsServiceMock.selection).toHaveBeenCalledOnce();
-
-        panel.querySelector('button').click();
+        expect(mockRouter.navigate).not.toHaveBeenCalled();
         expect(TestBed.inject(MatDialog).open).toHaveBeenCalledExactlyOnceWith(DeleteAccountDialogComponent, {
             data: { displayName: component.user.displayName, hasActiveSubscription: false },
         });
-        expect(hapticsServiceMock.selection).toHaveBeenCalledTimes(2);
+        expect(hapticsServiceMock.selection).toHaveBeenCalledTimes(1);
         expect(TestBed.inject(AppUserService).deleteAllUserData).not.toHaveBeenCalled();
-
-        trigger.click();
-        await fixture.whenStable(); fixture.detectChanges();
-        expect(panel.hidden).toBe(true);
-        expect(trigger.getAttribute('aria-expanded')).toBe('false');
-        expect(hapticsServiceMock.selection).toHaveBeenCalledTimes(3);
     });
 
     it('should initialize acceptedTrackingPolicy from user data', async () => {
@@ -1117,29 +1298,23 @@ describe('UserSettingsComponent', () => {
         expect(component.userSettingsFormGroup.get('acceptedTrackingPolicy').value).toBe(false);
     });
 
-    it('opens both consent switches through the Privacy disclosure and direct section link', async () => {
+    it('keeps consent switches directly available in the directory and supports the privacy deep link', async () => {
         await renderSettings();
-        component.activeSection = 'account';
-        fixture.detectChanges();
-        const privacyTab = fixture.nativeElement.querySelector('#settings-privacy-title') as HTMLButtonElement;
-        privacyTab.click();
-        await fixture.whenStable(); fixture.detectChanges();
-        expect(component.activeSection).toBe('privacy');
-        expect(hapticsServiceMock.selection).toHaveBeenCalledTimes(1);
-        const privacy = fixture.nativeElement.querySelector('[aria-labelledby="settings-privacy-title"]') as HTMLElement;
-        const appearance = fixture.nativeElement.querySelector('.settings-theme-control') as HTMLElement;
+        const privacy: HTMLElement = fixture.nativeElement.querySelector('#settings-privacy-content');
+        const appearance: HTMLElement = fixture.nativeElement.querySelector('.settings-theme-control');
         expect(privacy.hidden).toBe(false);
-        expect(appearance.querySelector('mat-button-toggle-group[aria-label="Theme"]')).toBeTruthy();
+        expect(appearance.querySelector('app-compact-select')).toBeTruthy();
         expect(privacy.querySelectorAll('mat-slide-toggle')).toHaveLength(2);
         expect(appearance.querySelector('mat-slide-toggle')).toBeNull();
-        expect(privacy.textContent).toContain('Save changes');
         expect(privacy.textContent).toContain('Account and billing emails will still be sent.');
-        queryParamMapSubject.next(convertToParamMap({ section: 'profile' }));
+        const title = fixture.nativeElement.querySelector('#settings-privacy-title');
+        title.scrollIntoView = vi.fn();
         queryParamMapSubject.next(convertToParamMap({ section: 'privacy' }));
-        fixture.detectChanges();
+        fixture.detectChanges(); fixture.ngZone!.run(() => TestBed.tick());
         expect(component.activeSection).toBe('privacy');
-        expect(privacy.hidden).toBe(false);
-        expect(hapticsServiceMock.selection).toHaveBeenCalledTimes(1);
+        expect(component.drawerSection).toBeNull();
+        expect(title.scrollIntoView).toHaveBeenCalledExactlyOnceWith({ block: 'start' });
+        expect(hapticsServiceMock.selection).not.toHaveBeenCalled();
     });
 
     it.each([
@@ -1151,7 +1326,7 @@ describe('UserSettingsComponent', () => {
         component.ngOnChanges();
         queryParamMapSubject.next(convertToParamMap({ section: 'privacy' }));
         fixture.detectChanges();
-        const toggle = fixture.nativeElement.querySelector(`mat-slide-toggle[formControlName="${field}"] button[role="switch"]`) as HTMLButtonElement;
+        const toggle: HTMLButtonElement = fixture.nativeElement.querySelector(`mat-slide-toggle[formControlName="${field}"] button[role="switch"]`);
         expect(toggle.getAttribute('aria-label')).toBe(label);
         expect(toggle.getAttribute('aria-checked')).toBe('true');
         toggle.click(); fixture.detectChanges();
@@ -1161,7 +1336,7 @@ describe('UserSettingsComponent', () => {
         expect(hapticsServiceMock.selection).toHaveBeenCalledTimes(1);
         const update = vi.spyOn(TestBed.inject(AppUserService), 'updateUserProperties').mockResolvedValue(true);
         component.userSettingsFormGroup.markAsDirty();
-        await component.onSubmit(new Event('submit'));
+        await component.onSubmit(new Event('submit'), 'privacy');
         expect(update).toHaveBeenCalledWith(expect.objectContaining({ uid: 'test-uid' }), expect.objectContaining({ [field]: false }));
         expect(update.mock.calls[0][1]).not.toHaveProperty(other);
         expect(hapticsServiceMock.success).toHaveBeenCalledTimes(1);
@@ -1543,17 +1718,15 @@ describe('UserSettingsComponent', () => {
         expect(component.formatLocaleOptions.every(option => option.preview.date && option.preview.number)).toBe(true);
     });
 
-    it('shows the unit preset before regional formatting and individual overrides', async () => {
+    it('shows the unit preset and regional formatting inline above management settings', async () => {
         await renderSettings();
-        component.activeSection = 'units';
-        fixture.detectChanges();
-
         const regionalFormat = fixture.nativeElement.querySelector('.settings-regional-format');
-        const presetGroup = fixture.nativeElement.querySelector('mat-button-toggle-group[aria-label="Unit preset"]');
+        const presetGroup = fixture.nativeElement.querySelector('.settings-units-row app-compact-select');
         expect(regionalFormat).toBeTruthy();
         expect(presetGroup.compareDocumentPosition(regionalFormat) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-        expect(regionalFormat.textContent).toContain('Regional formatting');
-        expect(regionalFormat.textContent).toContain('exported dates stay separate');
+        expect(regionalFormat.parentElement.textContent).toContain('Regional format');
+        expect(regionalFormat.parentElement.textContent).toContain('exported dates stay separate');
+        expect(fixture.nativeElement.querySelector('#settings-units-content').hidden).toBe(true);
     });
 
     it('keeps regional options and previews readable at the narrow settings breakpoint', () => {
@@ -1562,8 +1735,9 @@ describe('UserSettingsComponent', () => {
             'utf8',
         );
 
-        expect(styles).toMatch(/\.settings-regional-format mat-form-field\s*\{[^}]*flex:\s*0 1 auto/s);
-        expect(styles).toContain('width: min(100%, 390px)');
+        expect(styles).toMatch(/\.settings-regional-format\s*\{[^}]*width: 100%/s);
+        expect(styles).toContain('width: min(100%, 15rem)');
+        expect(styles).toContain('.settings-regional-format { grid-column: 1; width: 100%; }');
         expect(styles).toMatch(/\.regional-format-option\s*\{[^}]*min-height:\s*64px/s);
         expect(styles).toMatch(/\.regional-format-option__content\s*\{[^}]*grid-template-columns:\s*1fr/s);
     });
@@ -1704,23 +1878,21 @@ describe('UserSettingsComponent', () => {
     });
     it('allows reapplying the same preset after customizing its unit choices', async () => {
         await renderSettings();
-        component.activeSection = 'units';
         component.onUnitPresetChange('kilometers');
-        component.userSettingsFormGroup.get('paceUnitsToUse').setValue([PaceUnits.MinutesPerMile]);
+        hapticsServiceMock.selection.mockClear();
+        const form = component.userSettingsFormGroup;
+        form.get('paceUnitsToUse').setValue([PaceUnits.MinutesPerMile]);
+        form.get('paceUnitsToUse').markAsDirty();
         fixture.detectChanges();
         expect(component.selectedUnitPreset).toBeNull();
-        const group = fixture.nativeElement.querySelector('mat-button-toggle-group[aria-label="Unit preset"]');
-        expect(group.querySelector('[aria-checked="true"]')).toBeNull();
-        expect(group.parentElement.textContent).toContain('Custom unit choices');
-        const kilometers = Array.from(group.querySelectorAll('mat-button-toggle'))
-            .find((toggle: HTMLElement) => toggle.textContent.trim() === 'Kilometers') as HTMLElement;
-        hapticsServiceMock.selection.mockClear();
-        kilometers.querySelector('button').click();
+        const choice = compactChoice('Unit preset');
+        expect(choice.selectedLabel()).toBe('Custom');
+        choice.select('kilometers');
         fixture.detectChanges();
         expect(component.selectedUnitPreset).toBe('kilometers');
-        expect(component.userSettingsFormGroup.get('paceUnitsToUse').value).toEqual([PaceUnits.MinutesPerKilometer]);
+        expect(form.get('paceUnitsToUse').value).toEqual([PaceUnits.MinutesPerKilometer]);
         expect(hapticsServiceMock.selection).toHaveBeenCalledOnce();
-        expect(group.parentElement.textContent).not.toContain('Custom unit choices');
+        expect(choice.selectedLabel()).toBe('Kilometers');
         component.onUnitPresetChange('kilometers');
         expect(hapticsServiceMock.selection).toHaveBeenCalledOnce();
     });
@@ -1740,7 +1912,9 @@ describe('UserSettingsComponent', () => {
         component.onUnitPresetChange(expected.preset);
         expect(TestBed.inject(AppUserService).updateUserProperties).not.toHaveBeenCalled();
         component.activeSection = 'account';
-        await component.onSubmit(new Event('submit'));
+        component.userSettingsFormGroup.get('weightUnitsToUse').markAsDirty();
+        expect(component.saveStates.preferences.dirty).toBe(true);
+        await component.onSubmit(new Event('submit'), 'preferences');
         expect(TestBed.inject(AppUserService).updateUserProperties).toHaveBeenCalledWith(
             component.user,
             { settings: {
@@ -1755,30 +1929,27 @@ describe('UserSettingsComponent', () => {
         );
         expect(component.userSettingsFormGroup.getRawValue()).toMatchObject(independent);
         expect(component.selectedUnitPreset).toBe(expected.preset);
-        expect(component.userSettingsFormGroup.pristine).toBe(true);
+        expect(component.saveStates.preferences.dirty).toBe(false);
+        expect(component.userSettingsFormGroup.get('weightUnitsToUse').dirty).toBe(true);
+        expect(component.saveStates.units.dirty).toBe(true);
     });
 
-    it('keeps individual unit controls mounted behind Customize units', async () => {
+    it('keeps individual unit controls mounted in Customize units', async () => {
         await renderSettings();
-        component.activeSection = 'units';
-        fixture.detectChanges();
-
-        const presetGroup = fixture.nativeElement.querySelector('mat-button-toggle-group[aria-label="Unit preset"]');
-        const unitsFieldList = fixture.nativeElement.querySelector('.settings-field-list--units');
-        const formFields = fixture.nativeElement.querySelectorAll('mat-form-field');
-
-        expect(presetGroup).toBeTruthy();
-        expect(unitsFieldList).toBeTruthy();
-        expect(presetGroup.hasAttribute('hideSingleSelectionIndicator')).toBe(true);
-        expect(fixture.nativeElement.querySelector('mat-expansion-panel')).toBeFalsy();
-        expect(fixture.nativeElement.textContent).toContain('Customize units');
-        expect(fixture.nativeElement.querySelector('#settings-custom-units').hidden).toBe(true);
-        expect(fixture.nativeElement.textContent).toContain('Health and Training body weight');
-        expect(fixture.nativeElement.textContent).toContain('first preference selects swim distance in meters or yards');
-        expect(fixture.nativeElement.textContent).toContain('dive depth and rate units');
-        expect(formFields.length).toBeGreaterThanOrEqual(5);
-        expect(fixture.nativeElement.querySelector('.unit-simple-settings')).toBeFalsy();
-        expect(fixture.nativeElement.querySelector('.unit-advanced-settings')).toBeFalsy();
+        const preset = compactChoice('Unit preset');
+        const units = fixture.nativeElement.querySelector('#settings-units-content');
+        const fieldList = units.querySelector('.settings-field-list--units');
+        expect(preset).toBeTruthy();
+        expect(fieldList).toBeTruthy();
+        expect(units.hidden).toBe(true);
+        expect(units.textContent).toContain('Health and Training body weight');
+        expect(units.textContent).toContain('first preference selects swim distance in meters or yards');
+        expect(units.textContent).toContain('dive depth and rate units');
+        expect(fieldList.querySelectorAll('mat-form-field')).toHaveLength(7);
+        expect(fixture.nativeElement.querySelector('mat-expansion-panel')).toBeNull();
+        await component.selectSettingsSection('units'); fixture.detectChanges();
+        expect(units.hidden).toBe(false);
+        expect(units.querySelector('.settings-field-list--units')).toBe(fieldList);
     });
 
     it('should save trimmed brandText for paid users', async () => {
@@ -2090,11 +2261,14 @@ describe('UserSettingsComponent', () => {
         component.ngOnChanges();
         component.userSettingsFormGroup.markAsDirty();
         component.userSettingsFormGroup.get('dataTypesToUse').setValue([]);
+        component.userSettingsFormGroup.get('dataTypesToUse').markAsDirty();
+        component.activeSection = 'charts';
         fixture.detectChanges();
 
-        const saveButton = fixture.nativeElement.querySelector('.settings-save-bar button') as HTMLButtonElement;
+        const saveButton: HTMLButtonElement = fixture.nativeElement.querySelector('[data-save-scope="charts"] button');
         expect(saveButton).toBeTruthy();
         expect(saveButton.disabled).toBe(true);
+        expect(fixture.nativeElement.querySelector('[data-save-scope="charts"] [role="status"]').textContent).toContain('Default chart metrics');
     });
 
     it('allows an empty display name', async () => {
