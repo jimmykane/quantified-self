@@ -95,7 +95,11 @@ function loadApi(checkout, suite, selected) {
 
       if (existsSync(snapshot)) {
         api.prepareBenchmarkEvidence = require(snapshot).prepareBenchmarkEvidence;
-        api.projectBenchmarkMetric = mcp('benchmark.service').projectBenchmarkMetric;
+        const benchmark = mcp('benchmark.service');
+        api.projectBenchmarkMetric = benchmark.projectBenchmarkMetric;
+        api.projectBenchmarkPair = benchmark.projectBenchmarkPair;
+        api.projectBenchmarkFinding = benchmark.projectBenchmarkFinding;
+        api.projectBenchmarkClock = benchmark.projectBenchmarkClock;
       }
     }
   }
