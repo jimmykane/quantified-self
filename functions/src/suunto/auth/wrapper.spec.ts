@@ -83,13 +83,13 @@ vi.mock('../../service-auth-lifecycle', () => ({
 import {
     getSuuntoAPIAuthRequestTokenRedirectURI,
     requestAndSetSuuntoAPIAccessToken,
-    deauthorizeSuuntoApp
+    handleDeauthorizeSuuntoApp as deauthorizeSuuntoApp
 } from './wrapper';
 
 // Helper to create mock request
 function createMockRequest(overrides: Partial<{
     auth: { uid: string } | null;
-    app: object | null;
+    app: { appId: string } | null;
     data: any;
 }> = {}) {
     return {
@@ -490,7 +490,7 @@ describe('Suunto Auth Wrapper', () => {
                 data: {}
             });
 
-            const result = await deauthorizeSuuntoApp(request as any);
+            const result = await deauthorizeSuuntoApp(request);
 
             expect(oauth2.disconnectServiceForUser).toHaveBeenCalledWith('testUserID', ServiceNames.SuuntoApp);
             expect(result).toEqual({ result: 'Deauthorized' });
@@ -502,7 +502,7 @@ describe('Suunto Auth Wrapper', () => {
                 data: {}
             });
 
-            await expect(deauthorizeSuuntoApp(request as any))
+            await expect(deauthorizeSuuntoApp(request))
                 .rejects.toThrow('App Check verification failed.');
         });
 
@@ -513,7 +513,7 @@ describe('Suunto Auth Wrapper', () => {
                 data: {}
             });
 
-            await expect(deauthorizeSuuntoApp(request as any))
+            await expect(deauthorizeSuuntoApp(request))
                 .rejects.toThrow('Deauthorization Error');
         });
 
@@ -532,7 +532,7 @@ describe('Suunto Auth Wrapper', () => {
                 }),
             );
 
-            await expect(deauthorizeSuuntoApp(createMockRequest() as any)).rejects.toMatchObject({
+            await expect(deauthorizeSuuntoApp(createMockRequest())).rejects.toMatchObject({
                 code: 'unavailable',
                 details,
             });

@@ -1,3 +1,4 @@
+import { queryTestElements } from '../../test-support/dom-elements';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { RouterTestingModule } from '@angular/router/testing';
 import { NoopAnimationsModule } from '@angular/platform-browser/animations';
@@ -88,7 +89,7 @@ describe('WorkoutDataComparisonPageComponent', () => {
   });
 
   it('exposes public CTAs and support links', () => {
-    const links = Array.from(fixture.nativeElement.querySelectorAll('a')) as HTMLAnchorElement[];
+    const links = queryTestElements(fixture.nativeElement, 'a', HTMLAnchorElement);
     const hrefs = links.map(link => link.getAttribute('href') ?? '');
 
     const primaryLinks = links.filter(link => link.hasAttribute('mat-flat-button'));

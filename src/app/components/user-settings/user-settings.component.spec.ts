@@ -49,7 +49,7 @@ import {
     VerticalSpeedUnits,
     WeightUnits, ElevationUnits,
 } from '@sports-alliance/sports-lib';
-import { optionalTestElement } from '../../test-support/dom-elements';
+import { optionalTestElement, queryTestElements } from '../../test-support/dom-elements';
 
 
 
@@ -1065,7 +1065,7 @@ describe('UserSettingsComponent', () => {
         component.userSettingsFormGroup.get('eventsPerPage').markAsDirty();
         component.userSettingsFormGroup.get('mapStrokeWidth').markAsDirty();
         fixture.detectChanges();
-        const buttons = Array.from(fixture.nativeElement.querySelectorAll('form button')) as HTMLButtonElement[];
+        const buttons = queryTestElements(fixture.nativeElement, 'form button', HTMLButtonElement);
         const saveButtons = Array.from<HTMLButtonElement>(fixture.nativeElement.querySelectorAll('.settings-save-bar button'));
         expect(saveButtons).toHaveLength(2);
         expect(buttons.every(button => button.type !== 'submit')).toBe(true);
@@ -1426,7 +1426,13 @@ describe('UserSettingsComponent', () => {
         component.userSettingsFormGroup.markAsDirty();
         const save = component.onSubmit(new Event('submit'));
         fixture.detectChanges();
-        const switches = Array.from(fixture.nativeElement.querySelectorAll('[aria-labelledby="settings-privacy-title"] button[role="switch"]')) as HTMLButtonElement[];
+
+        const switches = queryTestElements(
+            fixture.nativeElement,
+            '[aria-labelledby="settings-privacy-title"] button[role="switch"]',
+            HTMLButtonElement,
+        );
+
         expect(switches).toHaveLength(2);
         expect(switches.every(button => !button.disabled)).toBe(true);
         switches[0].click();

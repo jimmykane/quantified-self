@@ -22,7 +22,7 @@ import { HomeComponent } from './home.component';
 import { FEATURED_PRESS_PUBLICATIONS, HOME_ADDITIONAL_PRESS_PUBLICATIONS, REVIEWER_PRESS_PUBLICATIONS } from '../press/press-publications.content';
 import { AppThemeService } from '../../services/app.theme.service';
 import { TerrainComponent, TERRAIN_RENDERER_LOADER } from '../shared/terrain/terrain.component';
-import { requireTestElement } from '../../test-support/dom-elements';
+import { requireTestElement, queryTestElements } from '../../test-support/dom-elements';
 
 @Component({ standalone: true, template: '<p>Destination</p>' })
 class HomeDestinationStub {}
@@ -444,7 +444,7 @@ describe('HomeComponent', () => {
 
   it('opens and closes FAQ answers with one feedback owner and valid control targets', () => {
     renderHome();
-    const buttons = Array.from(fixture.nativeElement.querySelectorAll('.faq-row button')) as HTMLButtonElement[];
+    const buttons = queryTestElements(fixture.nativeElement, '.faq-row button', HTMLButtonElement);
     expect(buttons.every(button => button.getAttribute('aria-expanded') === 'false')).toBe(true);
     expect(buttons.every(button => !!fixture.nativeElement.querySelector('#' + button.getAttribute('aria-controls')))).toBe(true);
     buttons[0].click();
@@ -468,7 +468,7 @@ describe('HomeComponent', () => {
 
   it('keeps every feature visible with direct jump links rather than selection controls', () => {
     renderHome();
-    const links = Array.from(fixture.nativeElement.querySelectorAll('.home-navigation a')) as HTMLAnchorElement[];
+    const links = queryTestElements(fixture.nativeElement, '.home-navigation a', HTMLAnchorElement);
     expect(links.map(link => link.getAttribute('href')))
       .toEqual(fixture.componentInstance.features.map(feature => '#home-' + feature.id));
 

@@ -1,5 +1,6 @@
 'use strict';
 
+import type { CallableHandlerInput } from '../shared/callable-policy';
 import * as functions from 'firebase-functions/v1';
 import { onCall, HttpsError } from 'firebase-functions/v2/https';
 import * as logger from 'firebase-functions/logger';
@@ -257,13 +258,7 @@ export const insertSuuntoAppRouteToQueue = functions.region(FUNCTIONS_REGION).ru
   }
 });
 
-export const addSuuntoAppRoutesToQueue = onCall({
-  region: FUNCTIONS_MANIFEST.addSuuntoAppRoutesToQueue.region,
-  secrets: FUNCTION_SECRET_BINDINGS.addSuuntoAppRoutesToQueue,
-  cors: ALLOWED_CORS_ORIGINS,
-  memory: '512MiB',
-  maxInstances: 10,
-}, async (request): Promise<SuuntoRouteCatchUpResponse> => {
+export async function handleAddSuuntoAppRoutesToQueue(request: CallableHandlerInput<unknown>): Promise<SuuntoRouteCatchUpResponse> {
   enforceAppCheck(request);
 
   if (!request.auth) {
@@ -365,4 +360,12 @@ export const addSuuntoAppRoutesToQueue = onCall({
   await updateSuuntoRouteImportMeta(userID, summary, providerStatesBySourceKey);
 
   return summary;
-});
+}
+
+export const addSuuntoAppRoutesToQueue = onCall({
+  region: FUNCTIONS_MANIFEST.addSuuntoAppRoutesToQueue.region,
+  secrets: FUNCTION_SECRET_BINDINGS.addSuuntoAppRoutesToQueue,
+  cors: ALLOWED_CORS_ORIGINS,
+  memory: '512MiB',
+  maxInstances: 10,
+}, handleAddSuuntoAppRoutesToQueue);

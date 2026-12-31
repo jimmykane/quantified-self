@@ -90,7 +90,7 @@ vi.mock('firebase-admin/firestore', () => ({
   },
 }));
 
-import { addSuuntoAppRoutesToQueue, insertSuuntoAppRouteToQueue } from './route-sync';
+import { handleAddSuuntoAppRoutesToQueue as addSuuntoAppRoutesToQueue, insertSuuntoAppRouteToQueue } from './route-sync';
 
 function createWebhookResponse() {
   const response = {
@@ -137,7 +137,7 @@ describe('Suunto route sync', () => {
       auth: { uid: 'user-1' },
       app: { appId: 'app-1' },
       data: {},
-    } as any);
+    });
 
     expect(createSuuntoRouteUploadContextMock).toHaveBeenCalledWith('user-1');
     expect(listSuuntoRoutesMock).toHaveBeenCalledWith('user-1', {
@@ -218,7 +218,7 @@ describe('Suunto route sync', () => {
       auth: { uid: 'user-1' },
       app: { appId: 'app-1' },
       data: {},
-    } as any);
+    });
 
     expect(result).toEqual({
       queuedCount: 1,
@@ -269,7 +269,7 @@ describe('Suunto route sync', () => {
       auth: { uid: 'user-1' },
       app: { appId: 'app-1' },
       data: {},
-    } as any);
+    });
 
     expect(result).toEqual({
       queuedCount: 1,
@@ -308,14 +308,14 @@ describe('Suunto route sync', () => {
       auth: null,
       app: { appId: 'app-1' },
       data: {},
-    } as any)).rejects.toMatchObject({ code: 'unauthenticated' });
+    })).rejects.toMatchObject({ code: 'unauthenticated' });
 
     hasProAccessMock.mockResolvedValueOnce(false);
     await expect(addSuuntoAppRoutesToQueue({
       auth: { uid: 'user-1' },
       app: { appId: 'app-1' },
       data: {},
-    } as any)).rejects.toMatchObject({ code: 'permission-denied' });
+    })).rejects.toMatchObject({ code: 'permission-denied' });
   });
 
   it('rejects invalid route webhook signatures', async () => {

@@ -9,7 +9,7 @@ import { Auth } from 'app/firebase/auth';
 import { describe, beforeEach, expect, it, vi } from 'vitest';
 
 import { EventTagsBulkDialogComponent } from './event-tags-bulk-dialog.component';
-import { requireTestElement } from '../../test-support/dom-elements';
+import { requireTestElement, queryTestElements } from '../../test-support/dom-elements';
 
 function autocompleteEvent(value: string): any {
   return { option: { value } };
@@ -111,7 +111,7 @@ describe('EventTagsBulkDialogComponent', () => {
   });
 
   it('applies the persisted tag length limit to both inputs', () => {
-    const inputs = Array.from(fixture.nativeElement.querySelectorAll('input')) as HTMLInputElement[];
+    const inputs = queryTestElements(fixture.nativeElement, 'input', HTMLInputElement);
 
     expect(inputs.map(input => input.maxLength)).toEqual([32, 32]);
   });

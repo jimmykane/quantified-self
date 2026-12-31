@@ -41,7 +41,7 @@ import { Auth } from 'app/firebase/auth';
 import { NoopAnimationsModule } from '@angular/platform-browser/animations';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { requireTestElement, optionalTestElement } from '../../test-support/dom-elements';
+import { requireTestElement, optionalTestElement, queryTestElements } from '../../test-support/dom-elements';
 
 // Mock MatTableDataSource without hiding MatTableModule from shared Material imports.
 vi.mock('@angular/material/table', (importOriginal) => importOriginal<typeof import('@angular/material/table')>()
@@ -911,9 +911,7 @@ describe('EventTableComponent', () => {
         component.selection.select({ Event: new MockEvent('selected-2') } as any);
         fixture.detectChanges();
 
-        const actionButtons = Array.from(
-            fixture.nativeElement.querySelectorAll('.table-selection-toolbar .bulk-action-button')
-        ) as HTMLButtonElement[];
+        const actionButtons = queryTestElements(fixture.nativeElement, '.table-selection-toolbar .bulk-action-button', HTMLButtonElement);
 
         expect(actionButtons.map((button) => button.getAttribute('aria-label'))).toEqual([
             'Update tags on 2 selected activities',

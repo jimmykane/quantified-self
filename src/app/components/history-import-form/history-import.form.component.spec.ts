@@ -33,7 +33,7 @@ import { HISTORY_IMPORT_ACTIVITIES_PER_DAY_LIMIT } from '@shared/history-import.
 import dayjs from 'dayjs';
 import { SleepSyncState } from '@shared/sleep';
 import type { ConnectionHistoryStatusProjection } from '@shared/connection-history';
-import { requireTestElement } from '../../test-support/dom-elements';
+import { requireTestElement, queryTestElements } from '../../test-support/dom-elements';
 
 vi.mock('../../services/app.event.service');
 
@@ -1775,7 +1775,7 @@ describe('HistoryImportFormComponent', () => {
         fixture.detectChanges();
 
         const text = fixture.nativeElement.textContent;
-        const buttons = Array.from(fixture.nativeElement.querySelectorAll('button')) as HTMLButtonElement[];
+        const buttons = queryTestElements(fixture.nativeElement, 'button', HTMLButtonElement);
         const sleepButton = buttons.find(button => button.textContent?.includes('Import Sleep history'));
 
         expect(text).toContain('Import Sleep history');
@@ -1833,7 +1833,7 @@ describe('HistoryImportFormComponent', () => {
         await fixture.whenStable();
         fixture.detectChanges();
 
-        const buttons = Array.from(fixture.nativeElement.querySelectorAll('button')) as HTMLButtonElement[];
+        const buttons = queryTestElements(fixture.nativeElement, 'button', HTMLButtonElement);
         const sleepButton = buttons.find(button => button.textContent?.includes('Import Sleep history'));
         expect(sleepButton?.disabled).toBe(true);
         const timing = requireTestElement(fixture.nativeElement.querySelector('[aria-label="Sleep history import timing"]'), HTMLElement);
@@ -2020,7 +2020,7 @@ describe('HistoryImportFormComponent', () => {
         await fixture.whenStable();
         fixture.detectChanges();
 
-        const buttons = Array.from(fixture.nativeElement.querySelectorAll('button')) as HTMLButtonElement[];
+        const buttons = queryTestElements(fixture.nativeElement, 'button', HTMLButtonElement);
         const sleepButton = buttons.find(button => button.textContent?.includes('Import Sleep history'));
         expect(sleepButton?.disabled).toBe(true);
         expect(fixture.nativeElement.textContent).toContain('Reconnect Garmin');
