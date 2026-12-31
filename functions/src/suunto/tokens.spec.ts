@@ -16,7 +16,7 @@ describe('Suunto Token Refresh Scheduler', () => {
     });
 
     it('should delegate to refreshStaleTokens', async () => {
-        await (refreshSuuntoAppRefreshTokens as any)({});
+        await (refreshSuuntoAppRefreshTokens)({});
 
         expect(tokens.refreshStaleTokens).toHaveBeenCalledTimes(1);
 

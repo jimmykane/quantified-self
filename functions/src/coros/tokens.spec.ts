@@ -16,7 +16,7 @@ describe('COROS Token Refresh Scheduler', () => {
     });
 
     it('should delegate to refreshStaleTokens', async () => {
-        await (refreshCOROSAPIRefreshTokens as any)({});
+        await (refreshCOROSAPIRefreshTokens)({});
 
         expect(tokens.refreshStaleTokens).toHaveBeenCalledTimes(1);
 

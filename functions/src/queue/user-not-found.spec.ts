@@ -254,7 +254,7 @@ describe('User Not Found Scenarios', () => {
                 getUser: vi.fn().mockRejectedValue({ code: 'auth/user-not-found' })
             });
 
-            const bulkWriter = (admin.firestore() as any).bulkWriter();
+            const bulkWriter = (admin.firestore()).bulkWriter();
 
             await parseWorkoutQueueItemForServiceName(
                 ServiceNames.SuuntoApp,
@@ -298,7 +298,7 @@ describe('User Not Found Scenarios', () => {
                 requestHelper.getBinaryResponse.mockRejectedValueOnce(new Error('Network Error'));
             }
 
-            const bulkWriter = (admin.firestore() as any).bulkWriter();
+            const bulkWriter = (admin.firestore()).bulkWriter();
 
             await parseWorkoutQueueItemForServiceName(
                 ServiceNames.SuuntoApp,
@@ -365,7 +365,7 @@ describe('User Not Found Scenarios', () => {
             firestoreMock.collection().where().get.mockResolvedValue(twoTokensSnapshot);
 
 
-            const bulkWriter = (admin.firestore() as any).bulkWriter();
+            const bulkWriter = (admin.firestore()).bulkWriter();
 
             await parseWorkoutQueueItemForServiceName(
                 ServiceNames.SuuntoApp,
@@ -416,7 +416,7 @@ describe('User Not Found Scenarios', () => {
                 getUser: vi.fn().mockRejectedValue({ code: 'auth/user-not-found' })
             });
 
-            const bulkWriter = (admin.firestore() as any).bulkWriter();
+            const bulkWriter = (admin.firestore()).bulkWriter();
 
             await processGarminAPIActivityQueueItem(
                 queueItem,

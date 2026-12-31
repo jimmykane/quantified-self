@@ -67,7 +67,7 @@ describe('event-echarts-style.helper', () => {
     expect(resolveEventSeriesColor('Power', 0, 3)).toBe(AppDataColors.Power_0);
     expect(resolveEventSeriesColor('Power', 1, 3)).toBe(AppDataColors.Power_1);
     expect(resolveEventSeriesColor(DataCadence.type, 0, 1)).toBe(AppDataColors.Cadence);
-    expect(resolveEventSeriesColor(DataStrokeRate.type, 0, 1)).toBe((AppDataColors as any)['Stroke Rate']);
+    expect(resolveEventSeriesColor(DataStrokeRate.type, 0, 1)).toBe((AppDataColors)['Stroke Rate']);
   });
 
   it('upgrades weak two-series compare variants to a higher-contrast pair', () => {
