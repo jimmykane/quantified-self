@@ -67,8 +67,8 @@ describe('RoutesPageComponent', () => {
         expect(template).toContain('class="comparison-table-controls"');
         expect(template).toContain('Filter loaded routes');
         expect(template).toContain('(input)="updateRouteFilter($any($event.target).value)"');
-        expect(template).toContain('(selectionChange)="updateRouteFileTypeFilter($event.value)"');
-        expect(template).toContain('(selectionChange)="updateRouteActivityTypeFilter($event.value)"');
+        expect(template).toContain("(selectionChange)=\"updateRouteFileTypeFilter($event ?? '')\"");
+        expect(template).toContain("(selectionChange)=\"updateRouteActivityTypeFilter($event[0] ?? '')\"");
         expect(template).toContain('{{ routeResultSummary() }}');
         expect(template).toContain('{{ loadedRouteCount() }}');
         expect(template).toContain('class="routes-map-panel"');
@@ -190,7 +190,7 @@ describe('RoutesPageComponent', () => {
         expect(styles).toContain('min-width: 12rem;');
         expect(styles).toContain('max-width: 16rem;');
         expect(styles).toContain('.route-table .mat-column-preview');
-        expect(styles).toContain('width: 6.25rem;');
+        expect(styles).toMatch(/\.route-table \.mat-column-preview\s*\{[^}]*width: 80px;/);
         expect(styles).toContain('.route-table .mat-column-sourceService');
         expect(styles).toContain('.route-source-service-cell');
         expect(styles).toContain('.route-original-file-cell');
@@ -204,7 +204,7 @@ describe('RoutesPageComponent', () => {
             'utf8',
         );
 
-        const styles = compile('src/app/components/routes/routes-page.component.scss').css;
+        const styles = compile('src/app/components/routes/routes-page.component.scss', { loadPaths: ['node_modules'] }).css;
 
         expect(template).toContain('class="route-table-shell" tabindex="0"');
         expect(template).not.toContain('class="route-table-scroll"');

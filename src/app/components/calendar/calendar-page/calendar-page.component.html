@@ -6,12 +6,22 @@
         [queryParams]="dayBackNavigation().query" [attr.aria-label]="dayBackNavigation().ariaLabel" (click)="prepareDayBackNavigation()">
         <mat-icon aria-hidden="true">arrow_back</mat-icon>{{ dayBackNavigation().label }}
       </a>
-      <app-training-goals-button [uid]="currentUser()?.uid" />
-      <app-timeline-notes-workspace [visibleRange]="timelineNoteRange()"></app-timeline-notes-workspace>
+      <div class="calendar-day-toolbar-actions">
+        <button mat-button appHapticTap type="button" class="calendar-today-action"
+          aria-label="Go to today" matTooltip="Go to today" (click)="goToToday()">
+          <mat-icon aria-hidden="true">today</mat-icon><span>Today</span>
+        </button>
+        <app-training-goals-button [uid]="currentUser()?.uid" />
+        <app-timeline-notes-workspace [visibleRange]="timelineNoteRange()"></app-timeline-notes-workspace>
+      </div>
     </header>
   } @else {
     <app-page-header class="calendar-page-header" title="Calendar" titleId="calendar-page-title" variant="route"
       leadingIcon="calendar_month">
+      <button pageHeaderTitleActions mat-button appHapticTap type="button" class="calendar-today-action"
+        aria-label="Go to today" matTooltip="Go to today" (click)="goToToday()">
+        <mat-icon aria-hidden="true">today</mat-icon><span>Today</span>
+      </button>
       <app-training-goals-button pageHeaderTitleActions [uid]="currentUser()?.uid" />
       <app-timeline-notes-workspace pageHeaderTitleActions [visibleRange]="timelineNoteRange()"></app-timeline-notes-workspace>
       <mat-button-toggle-group pageHeaderActions class="calendar-view-toggle" aria-label="Calendar view"
@@ -48,15 +58,6 @@
     } @else {
       <h2 aria-live="polite">{{ calendarModel().periodLabel }}</h2>
     }
-    <button class="calendar-today-button--desktop" mat-stroked-button type="button" appHapticTap
-      (click)="goToToday()">
-      <mat-icon aria-hidden="true">today</mat-icon>
-      <span>Today</span>
-    </button>
-    <button class="calendar-today-button--mobile" mat-icon-button type="button" appHapticTap
-      aria-label="Go to today" (click)="goToToday()">
-      <mat-icon aria-hidden="true">today</mat-icon>
-    </button>
     <button mat-icon-button type="button" appHapticTap [matTooltip]="isDayRoute ? 'Next day' : 'Next ' + periodUnitLabel()"
       [attr.aria-label]="isDayRoute ? 'Next day' : 'Next ' + periodUnitLabel()" (click)="navigatePeriod(1)">
       <mat-icon>chevron_right</mat-icon>
@@ -125,7 +126,7 @@
     }
     @if (isDayRoute) {
       @if (selectedDayData(); as dayData) {
-        <app-calendar-day-context class="calendar-selected-day qs-glass-card-panel" [data]="dayData"
+        <app-calendar-day-context class="calendar-selected-day" [data]="dayData"
           [standaloneDayPage]="true" (noteSelected)="selectDayNote($event.id)"></app-calendar-day-context>
       }
     } @else {

@@ -54,7 +54,7 @@
           <a mat-list-item appHapticTap class="calendar-day-entry-item calendar-day-planned-item" [routerLink]="['/training/plans/workout', planned.id]"
             (click)="prepareWorkoutNavigation()">
             <div class="calendar-day-entry">
-              <app-activity-type-icon class="calendar-day-entry-icon" [activityType]="planned.sport" size="20px"
+              <app-activity-type-icon class="calendar-day-entry-icon" [activityType]="planned.sport" size="var(--qs-icon-size-lg)"
                 aria-hidden="true"></app-activity-type-icon>
               <div class="calendar-day-entry-copy">
                 <span class="calendar-day-entry-title">{{ planned.title }}</span>
@@ -106,7 +106,7 @@
           <a mat-list-item appHapticTap class="calendar-day-entry-item calendar-day-event-item" [routerLink]="event.route"
             (click)="prepareEventNavigation(event.route)">
             <div class="calendar-day-entry">
-              <app-activity-type-icon class="calendar-day-entry-icon" [activityType]="event.activityType" size="20px"
+              <app-activity-type-icon class="calendar-day-entry-icon" [activityType]="event.activityType" size="var(--qs-icon-size-lg)"
                 aria-hidden="true"></app-activity-type-icon>
               <div class="calendar-day-entry-copy">
                 <span class="calendar-day-entry-title">{{ event.label }}</span>
@@ -138,7 +138,7 @@
           } @else {
           <div mat-list-item class="calendar-day-entry-item calendar-day-event-item">
             <div class="calendar-day-entry">
-              <app-activity-type-icon class="calendar-day-entry-icon" [activityType]="event.activityType" size="20px"
+              <app-activity-type-icon class="calendar-day-entry-icon" [activityType]="event.activityType" size="var(--qs-icon-size-lg)"
                 aria-hidden="true"></app-activity-type-icon>
               <div class="calendar-day-entry-copy">
                 <span class="calendar-day-entry-title">{{ event.label }}</span>

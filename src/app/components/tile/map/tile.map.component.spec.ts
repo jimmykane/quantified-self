@@ -202,7 +202,7 @@ describe('TileMapComponent', () => {
     const stylePath = resolve(process.cwd(), 'src/app/components/tile/map/tile.map.component.css');
     const styles = readFileSync(stylePath, 'utf8');
 
-    expect(styles).toContain('grid-template-rows: var(--tile-header-controls-height, 48px) minmax(0, 1fr);');
+    expect(styles).toContain('grid-template-rows: minmax(var(--tile-header-controls-height, 48px), auto) minmax(0, 1fr);');
     expect(styles).toContain('min-height: var(--tile-header-controls-height, 48px);');
   });
 

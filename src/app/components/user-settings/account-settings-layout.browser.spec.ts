@@ -137,6 +137,10 @@ it('uses the responsive Settings directory, scoped saves, profile dialog, and no
           plan: profile.querySelector('.pro-badge').textContent.trim(),
           editorClosed: !document.querySelector('mat-dialog-container #settings-account-content'),
           headersVisible: getComputedStyle(document.querySelector('.settings-directory-labels')).display !== 'none',
+          regionHeight: rect(document.querySelector('.settings-regional-format .mat-mdc-text-field-wrapper')).height,
+          regionText: getComputedStyle(document.querySelector('.settings-regional-format .mat-mdc-select-value')).fontSize,
+          compactText: getComputedStyle(theme.querySelector('app-compact-select button')).fontSize,
+          manageTargets: [...document.querySelectorAll('.settings-manage-row .settings-manage')].every(button => rect(button).width >= 48 && rect(button).height >= 48),
         };
       })()`);
 
@@ -147,13 +151,16 @@ it('uses the responsive Settings directory, scoped saves, profile dialog, and no
       assert.ok(layout.name.includes('Alexandra Longdistance Athlete') && layout.email.includes('alexandra.athlete@example.test') && layout.plan.includes('PRO'));
       assert.equal(layout.editorClosed, true);
       assert.equal(layout.headersVisible, !touch);
+      assert.equal(layout.regionHeight, touch ? 48 : 40, 'Regional format follows compact control density with a full touch target');
+      assert.equal(layout.regionText, layout.compactText, 'Regional format uses the same text size as adjacent compact selects');
+      assert.equal(layout.manageTargets, true, 'Management actions have full tap targets');
 
       const capture = async (name: string) => {
         const evidence = process.env.QS_SETTINGS_EVIDENCE_DIR;
 
-        if (!evidence || dark) return;
+        if (!evidence) return;
         const result = await send('Page.captureScreenshot', { format: 'png' });
-        await writeFile(join(evidence, `${name}-${width}.png`), Buffer.from(result.data, 'base64'));
+        await writeFile(join(evidence, `${name}-${width}${dark ? '-dark' : ''}.png`), Buffer.from(result.data, 'base64'));
       };
 
       await capture('after');
@@ -207,6 +214,26 @@ it('uses the responsive Settings directory, scoped saves, profile dialog, and no
       })()`), `bounded, horizontally fitting Charts management panel at ${width}px`);
       await capture('after-charts');
 
+      const chartLayout = await evaluate(`(() => {
+        const grid = document.querySelector('.settings-slider-grid');
+        const inputs = [...grid.querySelectorAll('input[type=range]')];
+        const dashboard = document.querySelector('#settings-dashboard-content');
+        return {
+          columns: getComputedStyle(grid).gridTemplateColumns.split(' ').length,
+          labels: inputs.map(input => input.getAttribute('aria-label')),
+          values: [...grid.querySelectorAll('output')].map(output => output.textContent.trim()),
+          standardFields: dashboard.querySelectorAll('mat-form-field.activity-picker-field:not(.activity-picker-field--filter)').length,
+          normalHints: [...dashboard.querySelectorAll('mat-hint')].every(hint => getComputedStyle(hint).fontStyle === 'normal' && getComputedStyle(hint).opacity === '1'),
+        };
+      })()`);
+
+      assert.equal(chartLayout.columns, touch ? 1 : 2);
+      assert.deepEqual(chartLayout.labels, ['Chart line width in pixels', 'Chart fill opacity']);
+      assert.match(chartLayout.values[0], /px$/);
+      assert.match(chartLayout.values[1], /%$/);
+      assert.equal(chartLayout.standardFields, 2);
+      assert.ok(chartLayout.normalHints, 'Nested picker hints have the same supporting typography');
+
       if (!dark && !touch) {
         await evaluate('history.back(); true');
         await waitFor(() => evaluate(`location.search === '' && !document.querySelector('.settings-management-panel').classList.contains('mat-drawer-opened')`), 'browser Back closes management drawer');
@@ -225,6 +252,48 @@ it('uses the responsive Settings directory, scoped saves, profile dialog, and no
       await waitFor(() => evaluate(`document.querySelector('[data-save-scope="charts"] button')?.disabled === false`), 'retained chart draft');
       await activate('[data-save-scope="charts"] button');
       await waitFor(() => evaluate(`document.querySelector('[data-save-scope="charts"] [role=status]')?.textContent.includes('Settings saved.')`), 'chart save completed');
+
+      await activate('button[aria-label="Back to settings"]');
+      await waitFor(() => evaluate(`!document.querySelector('.settings-management-panel').classList.contains('mat-drawer-opened')`), 'charts closed after save');
+      await activate('#settings-training-title');
+      await waitFor(() => evaluate(`(() => {
+        const panel = document.querySelector('.settings-management-panel');
+        return panel.classList.contains('mat-drawer-opened') && Math.abs(panel.getBoundingClientRect().right - document.documentElement.clientWidth) <= 1
+          && document.querySelector('.load-settings-grid .load-settings-family')?.getBoundingClientRect().width > 0;
+      })()`), 'training settings load for an account without saved settings');
+      assert.equal(await evaluate(`getComputedStyle(document.querySelector('.load-settings-grid')).gridTemplateColumns.split(' ').length`), 1, 'Training fields respond to drawer width');
+      assert.ok(await evaluate(`document.querySelector('.settings-management-body').scrollWidth <= document.querySelector('.settings-management-body').clientWidth + 1`));
+      await capture('after-training');
+
+      const drawerHeader = await evaluate(`(() => {
+        const header = document.querySelector('.settings-management-header');
+        const body = document.querySelector('.settings-management-body');
+        const rect = header.getBoundingClientRect();
+        return { border: getComputedStyle(header).borderBottomWidth, height: rect.height,
+          bodyGap: body.getBoundingClientRect().top - rect.bottom, overflow: getComputedStyle(body).overflowY };
+      })()`);
+
+      assert.deepEqual(drawerHeader, { border: '0px', height: 64, bodyGap: 0, overflow: 'auto' }, 'The management drawer header and scroll body meet without a decorative separator');
+      await activate('button[aria-label="Back to settings"]');
+      await waitFor(() => evaluate(`!document.querySelector('.settings-management-panel').classList.contains('mat-drawer-opened')`), 'training closed');
+      await activate('#settings-workout-power-title');
+      await waitFor(() => evaluate(`(() => {
+        const panel = document.querySelector('.settings-management-panel');
+        return panel.classList.contains('mat-drawer-opened') && Math.abs(panel.getBoundingClientRect().right - document.documentElement.clientWidth) <= 1
+          && !!document.querySelector('app-workout-power-settings app-activity-filter-picker');
+      })()`), 'workout power settings load');
+      await activate('app-workout-power-settings button', 'Add a source-specific override');
+      await waitFor(() => evaluate(`document.querySelector('.power-fields mat-form-field')?.getBoundingClientRect().width > 0`), 'power override fields');
+
+      const powerLayout = await evaluate(`(() => {
+        const fields = [...document.querySelectorAll('.power-fields mat-form-field')];
+        return { count: fields.length,
+          noEmptySubscript: fields.filter(field => !field.querySelector('mat-hint')).every(field => field.querySelector('.mat-mdc-form-field-subscript-wrapper').getBoundingClientRect().height === 0),
+          fits: document.querySelector('.settings-management-body').scrollWidth <= document.querySelector('.settings-management-body').clientWidth + 1 };
+      })()`);
+
+      assert.deepEqual(powerLayout, { count: 6, noEmptySubscript: true, fits: true });
+      await capture('after-workout-power');
 
       console.log(`${version} verified Settings at ${width}px in ${dark ? 'dark' : 'light'} mode`);
     }

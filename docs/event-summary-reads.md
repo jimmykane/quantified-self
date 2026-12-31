@@ -162,13 +162,13 @@ Sport totals consume all filtered activity rows before pagination. `activity-tra
 Duration, Distance and eligible Ascent, formats through Sports Lib, and retains missing/zero/partial coverage,
 elevation exclusions, exact sports and one Multisport group per recording. Generated comparisons are excluded.
 The combined total is aggregated from raw sport accumulators before canonical formatting, avoiding rounding or
-unit-conversion errors from summing display strings. One combined row is visible initially; its disclosure shows
-the existing sport rows. Expansion is local to the table and does not reread metrics or request data.
-Totals are appended to the rendered page stream, outside the activity data source used for sorting, filtering,
-selection and exports. They share the table columns, have no event links/actions, and disappear while loading or
-failed. Their sport icon and leading color mark reuse the activity palette. Sport names sit in the sport/name column,
-falling back to the date column when that column is hidden. Counts stay separate from the sport label. The shared
-table owns the underlying data-source connection and disconnects it on destruction. Neither row construction nor
+unit-conversion errors from summing display strings. The combined readings are visible in a full-width panel below
+the activity scroll region; its disclosure reveals sport totals in page flow. Expansion is local and does not reread
+metrics or request data. The panel sits outside the activity data source used for sorting, filtering, selection and
+exports. It displays the three canonical readings and their coverage independently of selected table columns and
+disappears while loading or failed. Sport icons reuse the activity palette, with a separate activity count and
+readings for each sport. The shared table owns the underlying data-source connection and disconnects it on destruction.
+Neither row construction nor
 totals hydrate child activities or streams. GAP continues to use its persisted canonical stat and
 unit conversion; absent historical values remain unavailable.
 

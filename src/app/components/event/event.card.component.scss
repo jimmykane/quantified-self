@@ -1,11 +1,11 @@
 /* Dashboard Layout Styles */
 
 .event-dashboard-container {
-  --event-section-header-padding: 0 0 8px;
+  --event-section-header-padding: 0 0 var(--space-2);
   display: flex;
   flex-direction: column;
   position: relative;
-  gap: 0.5rem;
+  gap: var(--space-2);
 }
 
 .shared-event-state {
@@ -64,36 +64,14 @@ mat-card-header mat-icon {
 }
 
 .condensed-stats-row {
-  margin-top: 1rem;
-  margin-bottom: 0.5rem;
+  margin-top: var(--space-4);
+  margin-bottom: var(--space-2);
 }
 
 .responsive-grid {
   display: flex;
   flex-direction: column;
-  gap: 0.5rem;
-}
-
-/* Inside tabs, we might want cards to be flatter or blend in.
-   "no-shadow" helper to remove elevation if we want them to feel like part of the background,
-   OR keep them as cards. User didn't specify, but nested cards usually look better without double padding/shadow.
-   Let's keep them distinct for now, but remove margin/padding if needed.
-*/
-.no-shadow {
-  box-shadow: none !important;
-  border: none !important;
-  padding: 0 !important;
-}
-
-/* --- Pill Tabs Styling --- */
-/* Standard Material Tabs (No Overrides) */
-::ng-deep .mat-mdc-tab-body-wrapper {
-  margin-top: 0.5rem;
-}
-
-.tab-content-wrapper {
-  /* Optional: specific padding for tab content if not provided by children */
-  padding: 0.5rem 0;
+  gap: var(--space-2);
 }
 
 /* Ensure identical padding and sizing for alignment */

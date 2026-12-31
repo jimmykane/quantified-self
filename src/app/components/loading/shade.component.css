@@ -12,19 +12,19 @@
   left: 0;
   bottom: 0;
   right: 0;
-  background: rgba(0, 0, 0, 0.55);
+  background: color-mix(in srgb, var(--mat-sys-scrim, black) 55%, transparent);
   z-index: 1;
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 1rem;
+  padding: var(--space-4);
   border-radius: var(--loading-shade-border-radius, 0.5em);
   pointer-events: auto;
 }
 
 .loading-shade.pass-through {
   background: transparent;
-  padding: 16px;
+  padding: var(--space-4);
   pointer-events: none;
 }
 
@@ -36,8 +36,8 @@
   line-height: 1.4;
   display: inline-flex;
   align-items: center;
-  gap: 12px;
-  padding: 14px 18px;
+  gap: var(--space-3);
+  padding: var(--space-4) var(--space-5);
   background: transparent;
   border-radius: 0;
   backdrop-filter: none;
@@ -49,9 +49,9 @@
   gap: var(--space-3);
   align-items: center;
   width: min(320px, 100%);
-  padding: var(--loading-shade-error-padding, 16px);
+  padding: var(--loading-shade-error-padding, var(--space-4));
   border: var(--loading-shade-error-border, 1px solid var(--qs-overlay-surface-border));
-  border-radius: var(--loading-shade-error-radius, 8px);
+  border-radius: var(--loading-shade-error-radius, var(--radius-sm));
   background: var(--loading-shade-error-background, var(--qs-overlay-surface));
   color: var(--mat-sys-on-surface);
   text-align: start;
@@ -92,7 +92,7 @@
 }
 
 .error-copy .hint {
-  margin-top: 2px;
+  margin-top: var(--space-0-5);
   font-size: 0.9rem;
   color: rgba(255, 255, 255, 0.8);
 }

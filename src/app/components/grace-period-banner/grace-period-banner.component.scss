@@ -1,13 +1,14 @@
 @use '../../../styles/breakpoints' as bp;
+@use '@angular/material' as mat;
 
 .grace-period-banner {
-    background-color: #fff3cd;
-    color: #856404;
+    background-color: color-mix(in srgb, var(--qs-status-caution) 12%, var(--mat-sys-surface));
+    color: var(--mat-sys-on-surface);
     padding: calc(var(--space-3) + var(--qs-safe-top)) calc(var(--space-4) + var(--qs-safe-right)) var(--space-3) calc(var(--space-4) + var(--qs-safe-left));
     display: flex;
     align-items: center;
     gap: var(--space-3);
-    border-bottom: 1px solid #ffeeba;
+    border-bottom: 1px solid var(--qs-status-caution);
     z-index: 1002;
     /* Above nav bar (z-index: 1001) */
     position: fixed;
@@ -19,7 +20,7 @@
 
     .banner-warning-icon {
         flex-shrink: 0;
-        color: #856404;
+        color: var(--qs-status-caution);
         font-size: var(--qs-icon-size-lg);
         height: var(--qs-icon-size-lg);
         width: var(--qs-icon-size-lg);
@@ -32,14 +33,9 @@
 
     .banner-close-btn {
         flex-shrink: 0;
-        width: 32px;
-        height: 32px;
-        // line-height: 32px; // Removed line-height as it can cause alignment issues
-        display: flex; // Use flexbox for perfect centering
-        align-items: center;
-        justify-content: center;
-        padding: 0; // Ensure no padding interferes
-        color: #856404;
+        @include mat.icon-button-overrides((icon-color: var(--mat-sys-on-surface),
+            state-layer-size: 32px, icon-size: var(--qs-icon-size-md)));
+        color: var(--mat-sys-on-surface);
 
         mat-icon {
             font-size: var(--qs-icon-size-md);
@@ -49,18 +45,18 @@
         }
 
         &:hover {
-            background-color: rgba(133, 100, 4, 0.1);
+            background-color: color-mix(in srgb, var(--mat-sys-on-surface) 10%, transparent);
         }
     }
 
     a {
-        color: #856404;
+        color: var(--mat-sys-on-surface);
         font-weight: 400;
         text-decoration: underline;
         cursor: pointer;
 
         &:hover {
-            color: #533f03;
+            color: var(--mat-sys-on-surface);
         }
     }
 }
@@ -79,10 +75,6 @@
         }
 
         .banner-close-btn {
-            width: 28px;
-            height: 28px;
-            // line-height: 28px; // Removed
-
             mat-icon {
                 font-size: var(--qs-icon-size-sm);
                 width: var(--qs-icon-size-sm);
@@ -99,28 +91,8 @@
     }
 }
 
-:host-context(.dark-theme) .grace-period-banner {
-    background-color: #332b00;
-    color: #ffda6a;
-    border-bottom: 1px solid #4d4100;
-
-    .banner-warning-icon {
-        color: #ffda6a;
-    }
-
-    .banner-close-btn {
-        color: #ffda6a;
-
-        &:hover {
-            background-color: rgba(255, 218, 106, 0.1);
-        }
-    }
-
-    a {
-        color: #ffda6a;
-
-        &:hover {
-            color: #fff;
-        }
+@media (pointer: coarse) {
+    .grace-period-banner .banner-close-btn {
+        @include mat.icon-button-overrides((state-layer-size: var(--qs-tap-min), touch-target-size: var(--qs-tap-min)));
     }
 }

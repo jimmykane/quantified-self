@@ -1,5 +1,5 @@
-<section class="qs-workspace-page activities-page">
-  <app-page-header title="Activities" leadingIcon="list_alt" subtitle="Find activities by date, sport or tag.">
+<main class="qs-workspace-page activities-page" aria-labelledby="activities-title">
+  <app-page-header title="Activities" titleId="activities-title" leadingIcon="list_alt" subtitle="Find activities by date, sport or tag.">
     <button pageHeaderTitleActions mat-icon-button aria-label="Refresh activities" (click)="refresh()"
       [disabled]="loading() || catalogLoading() || !user()">
       <mat-icon>refresh</mat-icon>
@@ -56,4 +56,4 @@
       </app-event-table>
     }
   }
-</section>
+</main>

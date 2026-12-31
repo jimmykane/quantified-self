@@ -15,13 +15,13 @@
 .assistant-example__answer {
   box-sizing: border-box;
   min-width: 0;
-  padding: 1rem;
+  padding: var(--space-4);
 }
 
 .assistant-example__prompt {
   display: grid;
   align-content: center;
-  gap: 0.65rem;
+  gap: var(--space-3);
   border-right: 1px solid var(--mat-sys-outline-variant);
   background: var(--mat-sys-surface-container-low);
 
@@ -42,7 +42,7 @@
 }
 
 .assistant-example__answer-heading {
-  gap: 0.65rem;
+  gap: var(--space-3);
 
   > mat-icon { color: var(--mat-sys-primary); }
   div { display: grid; gap: 0.1rem; }
@@ -50,7 +50,7 @@
 }
 
 .assistant-example__answer p {
-  margin: 0.85rem 0;
+  margin: var(--space-3) 0;
   color: var(--mat-sys-on-surface-variant);
   font-size: 0.9rem;
   line-height: 1.55;
@@ -58,13 +58,13 @@
 
 .assistant-example__evidence {
   flex-wrap: wrap;
-  gap: 0.4rem;
+  gap: var(--space-2);
 
   span {
-    gap: 0.25rem;
+    gap: var(--space-1);
     min-height: 1.8rem;
-    padding: 0 0.55rem;
-    border-radius: 999px;
+    padding: 0 var(--space-2);
+    border-radius: var(--radius-pill);
     background: var(--mat-sys-secondary-container);
     color: var(--mat-sys-on-secondary-container);
     font-size: 0.72rem;

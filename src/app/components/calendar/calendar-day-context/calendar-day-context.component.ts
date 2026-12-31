@@ -55,6 +55,7 @@ interface HealthState {
     '[class.calendar-day-context--dashboard]': 'dashboardTile()',
     '[class.calendar-day-context--calm-month]': 'calmMonth()',
     '[class.calendar-day-context--compact]': 'compact()',
+    '[class.calendar-day-context--standalone]': 'standaloneDayPage()',
   },
   imports: [TrainingGoalsDayComponent, SharedModule, ActivityCalendarVolumeListComponent, HealthSleepStageSummaryComponent, TrainingImpactComponent, CalendarActivityRowComponent],
   templateUrl: './calendar-day-context.component.html',
@@ -87,6 +88,8 @@ export class CalendarDayContextComponent implements OnChanges {
   readonly hideHealth = input(false);
   private readonly todayKey = signal(localDateKey(Date.now()));
   readonly hideDayHealth = computed(() => this.hideHealth() || this.data().day.dateKey > this.todayKey());
+  readonly loadingHealthMetricLabels = computed(() => this.data().day.dateKey === this.todayKey()
+    ? ['Readiness', 'Sleep', 'HRV', 'Recovery left'] : ['Readiness', 'Sleep', 'HRV']);
   readonly noteSelected = output<TimelineNote>();
   readonly navigationRequested = output<void>();
   readonly dayWorkoutMenu = viewChild<MatMenu>('addDayWorkoutMenu');

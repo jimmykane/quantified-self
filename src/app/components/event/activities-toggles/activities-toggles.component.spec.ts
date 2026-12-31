@@ -260,6 +260,21 @@ describe('ActivitiesTogglesComponent', () => {
     expect(fixture.nativeElement.textContent).toContain('6.22 mi');
   });
 
+  it('updates the selection outline state when the selected recording changes', () => {
+    const { a1, a2 } = setupInputs(false);
+    const chips = fixture.nativeElement.querySelectorAll('mat-chip-option');
+
+    fixture.componentRef.setInput('selectedActivities', [a1]);
+    fixture.detectChanges();
+    expect(chips[0].classList.contains('activity-chip--selected')).toBe(true);
+    expect(chips[1].classList.contains('activity-chip--selected')).toBe(false);
+
+    fixture.componentRef.setInput('selectedActivities', [a2]);
+    fixture.detectChanges();
+    expect(chips[0].classList.contains('activity-chip--selected')).toBe(false);
+    expect(chips[1].classList.contains('activity-chip--selected')).toBe(true);
+  });
+
   it('edit button click does not toggle activity selection', () => {
     setupInputs(true);
     const toggleSpy = vi.spyOn(component, 'toggleActivity');

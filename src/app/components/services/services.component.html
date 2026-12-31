@@ -52,9 +52,9 @@
 } @else {
 <div class="settings-container">
   <app-loading-overlay [isLoading]="isLoading" [showSkeleton]="false" height="auto">
-    <main class="services-content" [class.settings-content]="isSyncSetup" [class.qs-workspace-page]="!isSyncSetup">
+    <main class="services-content" [attr.aria-label]="isSyncSetup ? 'Sync between services' : 'Connections'" [class.settings-content]="isSyncSetup" [class.qs-workspace-page]="!isSyncSetup">
         @if (isSyncSetup) {
-          <app-page-header class="services-page-header" title="Sync between services" />
+          <app-page-header class="services-page-header" title="Sync between services" titleId="services-sync-title" />
 
           @if (hasProAccess && firstTransferOptions.length) {
             <section class="service-overview-card first-transfer" aria-labelledby="first-transfer-title">

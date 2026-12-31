@@ -1,3 +1,5 @@
+@use '../../../styles/breakpoints' as bp;
+
 @use '@angular/cdk' as cdk;
 
 @include cdk.a11y-visually-hidden();
@@ -80,14 +82,14 @@ app-event-table {
 
 .dashboard-no-activity__content {
     display: grid;
-    gap: 1rem;
-    padding: 1rem;
+    gap: var(--space-4);
+    padding: var(--space-4);
 }
 
 .dashboard-no-activity__intro {
     display: grid;
     grid-template-columns: auto minmax(0, 1fr);
-    gap: 0.875rem;
+    gap: var(--space-4);
     align-items: start;
 }
 
@@ -104,7 +106,7 @@ app-event-table {
 
 .dashboard-no-activity__copy {
     display: grid;
-    gap: 0.25rem;
+    gap: var(--space-1);
     min-width: 0;
 }
 
@@ -127,7 +129,7 @@ app-event-table {
     display: flex;
     align-items: center;
     flex-wrap: wrap;
-    gap: 0.75rem;
+    gap: var(--space-3);
 }
 
 .dashboard-no-activity__actions button,
@@ -144,7 +146,7 @@ app-event-search {
     // margin-top: var(--space-4);
 }
 
-@media (max-width: 640px) {
+@media (max-width: bp.$bp-max-640) {
     .dashboard-no-activity__actions {
         align-items: stretch;
         flex-direction: column;
@@ -163,7 +165,7 @@ app-event-search {
 @media (max-width: 420px) {
     .dashboard-no-activity__intro {
         grid-template-columns: 1fr;
-        gap: 0.75rem;
+        gap: var(--space-3);
     }
 }
 
@@ -174,7 +176,7 @@ app-event-search {
 
 mat-divider {
     // border-top-color: rgba(0, 0, 0, 0.06); /* REMOVED or adapted */
-    margin: 2rem 0;
+    margin: var(--space-8) 0;
     opacity: 0.1; // Let the border color be handled by currentColor or default, just adjust opacity
 }
 

@@ -1715,7 +1715,7 @@ describe('ToolsComparePageComponent', () => {
   });
 
   it('keeps saved comparison bulk actions within the horizontal scroller and allows page scrolling', () => {
-    const styles = compile('src/app/components/tools/tools-compare-page.component.scss').css;
+    const styles = compile('src/app/components/tools/tools-compare-page.component.scss', { loadPaths: ['node_modules'] }).css;
     const tableShellStyles = styles.match(/\.comparison-table-shell\s*{(?<body>[^}]*)}/)?.groups?.['body'] ?? '';
     const selectionToolbarStyles = styles.match(/\.comparison-selection-toolbar\s*{(?<body>[^}]*)}/)?.groups?.['body'] ?? '';
 
@@ -1903,7 +1903,7 @@ describe('ToolsComparePageComponent', () => {
     const activityTypeIcons = Array.from(requireTestElement(fixture.nativeElement, HTMLElement).querySelectorAll('.summary-type-line app-activity-type-icon'));
     expect(activityTypeIcons.length).toBeGreaterThanOrEqual(4);
     const firstActivityTypeIconStyle = activityTypeIcons[0].querySelector('mat-icon')?.getAttribute('style') || '';
-    expect(firstActivityTypeIconStyle).toContain('16px');
+    expect(firstActivityTypeIconStyle).toContain('var(--qs-icon-size-sm)');
     expect(firstActivityTypeIconStyle.toLowerCase()).toMatch(/#16b4ea|rgb\(22,\s*180,\s*234\)/);
     expect(eventColorServiceMock.getColorForActivityTypeByActivityTypeGroup).toHaveBeenCalled();
     expect(longCourse?.activityTypesTitle).toBe('Cycling');
@@ -3282,7 +3282,7 @@ describe('ToolsComparePageComponent', () => {
     expect(rowDefinition).toContain('tabindex="0"');
     expect(styles).toContain('.comparison-table-row');
     expect(styles).toContain('cursor: pointer;');
-    expect(styles).toContain('.comparison-table-row:hover');
+    expect(readFileSync('src/styles/_table-controls.scss', 'utf8')).toContain('.mat-mdc-row:hover > .mat-mdc-cell:not(.mat-column-sticky)');
     expect(styles).toContain('.comparison-table-row:focus-visible');
   });
 

@@ -24,6 +24,8 @@ import { AppWhatsNewService } from '../../services/app.whats-new.service';
 import { AppWindowService } from '../../services/app.window.service';
 import { LoggerService } from '../../services/logger.service';
 import { AppSideNavService } from '../../services/side-nav/app-side-nav.service';
+import { TrainingLoadService } from '../../services/training-load.service';
+import { WorkoutPowerSettingsService } from '../../services/workout-power-settings.service';
 import { PushNotificationSettingsComponent } from '../push-notification-settings/push-notification-settings.component';
 import { DeferredLoadErrorComponent } from '../shared/deferred-load-error/deferred-load-error.component';
 import { CompactSelectComponent } from '../shared/compact-select/compact-select.component';
@@ -91,6 +93,10 @@ class AccountSettingsBrowserRoute {
     { provide: AppWhatsNewService, useValue: { unreadCount: signal(0) } },
     { provide: AppLocaleService, useValue: {} },
     { provide: AppWindowService, useValue: {} },
+    { provide: TrainingLoadService, useValue: { watchPolicies: () => of([]), readFtpSuggestions: async () => ({}) } },
+    { provide: WorkoutPowerSettingsService, useValue: {
+      load: async () => ({ version: 1, revision: 0, profiles: [] }), loadSharedFtp: async () => null,
+    } },
     { provide: LoggerService, useValue: {
       ...console, error: (...args: unknown[]) => { if (!args.includes(expectedSaveFailure)) console.error(...args); },
     } },

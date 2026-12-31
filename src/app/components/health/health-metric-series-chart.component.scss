@@ -1,3 +1,5 @@
+@use '../../../styles/breakpoints' as bp;
+
 :host {
   display: block;
   min-width: 0;
@@ -10,7 +12,7 @@
   width: 100%;
 }
 
-@media (max-width: 640px) {
+@media (max-width: bp.$bp-max-640) {
   .health-metric-series-chart {
     height: 210px;
   }

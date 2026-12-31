@@ -3,11 +3,12 @@ import { Component, Input } from '@angular/core';
 @Component({
     selector: 'app-service-syncing-state',
     template: `
-    <div style="display: flex; align-items: center; justify-content: center; padding: 24px; flex-direction: column; opacity: 0.7;">
-      <mat-spinner class="qs-spinner-accent" [diameter]="diameter" style="margin-bottom: 12px;"></mat-spinner>
-      <div style="font-size: 0.9rem;">{{ message }}</div>
+    <div class="service-syncing-state" role="status" aria-live="polite">
+      <mat-spinner class="qs-spinner-accent" [diameter]="diameter" aria-hidden="true"></mat-spinner>
+      <span>{{ message }}</span>
     </div>
   `,
+    styleUrls: ['./service-syncing-state.component.css'],
     standalone: false
 })
 export class ServiceSyncingStateComponent {

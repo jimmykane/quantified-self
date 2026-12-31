@@ -37,7 +37,7 @@ describe('TrainingMetricGridComponent', () => {
     expect(styles).toMatch(/\.training-metric-grid--workspace > div\s*\{\s*padding:\s*var\(--space-3\) var\(--space-4\);\s*\}/s);
     expect(styles).toMatch(/\.training-metric-grid--workspace app-metric-history-chart\s*\{\s*padding-top:\s*var\(--space-1\);\s*\}/s);
     expect(styles).toMatch(/\.training-metric-grid app-metric-history-chart\s*\{[^}]*margin-top:\s*auto;/s);
-    expect(styles).toMatch(/\.training-metric-grid--preview-context > div\s*\{\s*padding:\s*\.9rem 1rem;/s);
+    expect(styles).toMatch(/\.training-metric-grid--preview-context > div\s*\{\s*padding:\s*var\(--space-4\) var\(--space-4\);/s);
   });
 
   it('renders exact metric values through the shared numeric formatter', async () => {

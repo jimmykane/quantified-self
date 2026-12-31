@@ -1,6 +1,8 @@
+@use '../../../../styles/breakpoints' as bp;
+
 .historical-send {
   display: grid;
-  gap: 16px;
+  gap: var(--space-4);
   min-width: 0;
 }
 
@@ -12,7 +14,7 @@
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   align-items: start;
-  gap: 12px;
+  gap: var(--space-3);
 }
 
 .historical-send__dates mat-form-field {
@@ -21,14 +23,14 @@
 
 .historical-send__sources {
   display: grid;
-  gap: 4px;
+  gap: var(--space-1);
   border: 0;
   padding: 0;
   margin: 0;
 }
 
 .historical-send__sources legend {
-  margin-bottom: 8px;
+  margin-bottom: var(--space-2);
 }
 
 .historical-send__note {
@@ -37,20 +39,20 @@
 
 .historical-send__exclusions {
   display: grid;
-  gap: 4px;
-  margin-top: 12px;
+  gap: var(--space-1);
+  margin-top: var(--space-3);
 }
 
 .historical-send__exclusions dl {
   display: grid;
-  gap: 4px;
+  gap: var(--space-1);
   margin: 0;
 }
 
 .historical-send__exclusions dl > div {
   display: flex;
   justify-content: space-between;
-  gap: 12px;
+  gap: var(--space-3);
 }
 
 .historical-send__exclusions dd {
@@ -64,14 +66,14 @@
 .historical-send__actions {
   display: flex;
   flex-wrap: wrap;
-  gap: 12px;
+  gap: var(--space-3);
 }
 
 .historical-send__progress {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
+  gap: var(--space-2);
 }
 
 .historical-send__progress p {
@@ -86,10 +88,10 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 8px;
+  gap: var(--space-2);
 }
 
-@media (max-width: 480px) {
+@media (max-width: bp.$bp-max-480) {
   .historical-send__dates {
     grid-template-columns: minmax(0, 1fr);
   }

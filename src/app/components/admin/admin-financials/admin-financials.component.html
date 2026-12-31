@@ -19,14 +19,15 @@
             <div class="app-spinner-mini" *ngIf="loading">
                 <mat-spinner diameter="24"></mat-spinner>
             </div>
-            <span class="stat-subtitle" *ngIf="stats" style="font-size: 0.75rem; opacity: 0.8;">
+            <span class="stat-subtitle" *ngIf="stats">
                 from {{ stats.revenue.invoiceCount }} paid invoices
             </span>
         </mat-card>
 
         <!-- GCP Costs -->
-        <mat-card class="app-stat-card status-pending" style="cursor: pointer;" *ngIf="stats?.cost?.reportUrl"
-            (click)="openExternalLink(stats?.cost?.reportUrl)">
+        <mat-card class="app-stat-card status-pending billing-report-card" *ngIf="stats?.cost?.reportUrl"
+            role="link" tabindex="0" (click)="openExternalLink(stats?.cost?.reportUrl)"
+            (keydown.enter)="openExternalLink(stats?.cost?.reportUrl)">
             <div class="app-stat-header">
                 <mat-icon>cloud</mat-icon>
                 <span>GCP Estimated Cost</span>
@@ -37,27 +38,23 @@
             </div>
 
             <!-- Fallback to "View Report" if no numerical total is available -->
-            <div class="app-stat-value" *ngIf="!loading && stats?.cost?.total === null"
-                style="font-size: 1.5rem; display: flex; align-items: center; gap: 8px;">
-                View Report <mat-icon style="font-size: 1.5rem; width: 1.5rem; height: 1.5rem;">open_in_new</mat-icon>
+            <div class="app-stat-value billing-report-value" *ngIf="!loading && stats?.cost?.total === null">
+                View Report <mat-icon>open_in_new</mat-icon>
             </div>
             <div class="app-spinner-mini" *ngIf="loading">
                 <mat-spinner diameter="24"></mat-spinner>
             </div>
-            <div class="stat-subtitle" *ngIf="stats"
-                style="font-size: 0.75rem; opacity: 0.8; display: flex; flex-direction: column; gap: 4px;">
+            <div class="stat-subtitle billing-metadata" *ngIf="stats">
                 <span>Billing ID: {{ stats.cost.billingAccountId || 'N/A' }} ({{
                     stats.cost.currency | uppercase }})</span>
-                <span *ngIf="stats.cost.budget" style="font-weight: 500;">
+                <span *ngIf="stats.cost.budget" class="billing-budget">
                     Budget: {{ formatCurrency(stats.cost.budget.amount,
                     stats.cost.budget.currency) }}
                 </span>
-                <span *ngIf="stats.cost.advice"
-                    style="font-size: 0.65rem; color: var(--mat-sys-primary); margin-top: 4px; font-style: italic;">
+                <span *ngIf="stats.cost.advice" class="billing-advice">
                     {{ stats.cost.advice }}
                 </span>
-                <span *ngIf="stats.cost.lastUpdated"
-                    style="font-size: 0.65rem; color: var(--mat-sys-on-surface-variant); margin-top: 4px; opacity: 0.7;">
+                <span *ngIf="stats.cost.lastUpdated" class="billing-updated">
                     Last update: {{ stats.cost.lastUpdated | date:'short' }}
                 </span>
             </div>
@@ -68,7 +65,7 @@
                 <mat-icon>cloud_off</mat-icon>
                 <span>GCP Billing</span>
             </div>
-            <div class="app-stat-value" style="font-size: 1.2rem;">Not Configured</div>
+            <div class="app-stat-value billing-unconfigured">Not Configured</div>
             <span class="stat-subtitle">Check IAM permissions</span>
         </mat-card>
     </div>

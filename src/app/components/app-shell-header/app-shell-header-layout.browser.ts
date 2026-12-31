@@ -18,8 +18,10 @@ import { AppIconService } from '../../services/app.icon.service';
 import { AppProcessingService } from '../../services/app.processing.service';
 import { AppUserService } from '../../services/app.user.service';
 import { HistoryImportProgressService } from '../../services/history-import-progress.service';
+import { RouteProgressService } from '../../services/route-progress.service';
 import { GracePeriodBannerComponent } from '../grace-period-banner/grace-period-banner.component';
 import { ProcessingIndicatorComponent } from '../notifications/processing-indicator/processing-indicator.component';
+import { RouteLoaderComponent } from '../route-loader/route-loader.component';
 import { AppShellHeaderComponent } from './app-shell-header.component';
 
 const historyView = signal(buildHistoryImportProgress([], Date.now()));
@@ -32,14 +34,17 @@ class AppShellHeaderFixtureRoute {}
   selector: 'app-shell-header-layout-browser',
   standalone: false,
   template: `
-    <div class="fixture-shell" [class.has-banner]="bannerHeight() > 0" [style.--qs-banner-height]="bannerHeight() + 'px'">
+    <div class="fixture-shell" [class.has-banner]="bannerHeight() > 0" [style.--qs-banner-height]="bannerHeight() + 'px'"
+      [style.--qs-visible-top-offset]="(headerHeight() + bannerHeight()) + 'px'">
       <app-grace-period-banner (heightChanged)="bannerHeight.set($event)" />
+      <app-route-loader />
       <app-shell-header [authState]="authState()" [context]="context()" [isHandset]="handset()" [isDashboardRoute]="isDashboardRoute()" [sidenavOpen]="drawerOpen()"
         [bannerHeight]="bannerHeight()" (toggleSidenav)="drawerOpen.set(!drawerOpen())" (heightChanged)="headerHeight.set($event)"
         (logoClick)="navigateByLogo()" (dashboardClick)="navigateByLogo()" />
       <main [style.paddingTop.px]="headerHeight() + bannerHeight()">
         <h1>{{ context()?.title }}</h1>
         <button mat-button id="start-processing" type="button" (click)="startProcessing()">Start processing fixture</button>
+        <button mat-button id="toggle-route-read" type="button" (click)="toggleRouteRead()">Toggle pending route read</button>
         <button mat-button id="show-grace-period" type="button" (click)="showGracePeriod()">Show grace period fixture</button>
         <button mat-button id="show-guest-help" type="button" (click)="showGuestHelp()">Show signed-out Help fixture</button>
         @if (drawerOpen()) { <nav aria-label="Fixture navigation">Main navigation</nav> }
@@ -65,6 +70,19 @@ class AppShellHeaderLayoutBrowserFixture {
   readonly headerHeight = signal(64);
   readonly bannerHeight = signal(0);
   private readonly processing = inject(AppProcessingService);
+  private readonly routeProgress = inject(RouteProgressService);
+  private endRouteRead?: () => void;
+
+  toggleRouteRead(): void {
+    if (this.endRouteRead) {
+      this.endRouteRead();
+      this.endRouteRead = undefined;
+
+      return;
+    }
+
+    this.endRouteRead = this.routeProgress.beginRead();
+  }
 
   startProcessing(): void {
     this.processing.addJob('process', 'Synthetic recording');
@@ -91,7 +109,7 @@ class AppShellHeaderLayoutBrowserFixture {
     { path: 'help', component: AppShellHeaderFixtureRoute, data: { shellHeader: ['Help & support'] } },
     { path: 'dashboard', component: AppShellHeaderFixtureRoute, data: { shellHeader: ['Dashboard'] } },
   ])],
-  declarations: [AppShellHeaderLayoutBrowserFixture, AppShellHeaderComponent, ProcessingIndicatorComponent, GracePeriodBannerComponent],
+  declarations: [AppShellHeaderLayoutBrowserFixture, AppShellHeaderComponent, ProcessingIndicatorComponent, GracePeriodBannerComponent, RouteLoaderComponent],
   providers: [
     provideHttpClient(),
     { provide: MAT_ICON_DEFAULT_OPTIONS, useValue: { fontSet: 'material-symbols-rounded' } },

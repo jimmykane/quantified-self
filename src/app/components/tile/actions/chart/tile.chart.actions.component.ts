@@ -28,7 +28,7 @@ import { AppDashboardAutoTileState, AppDashboardSettingsInterface } from '../../
 @Component({
   selector: 'app-tile-chart-actions',
   templateUrl: '../tile-actions-menu.html',
-  styleUrls: ['../tile.actions.abstract.css'],
+  styleUrls: ['../tile.actions.abstract.scss'],
   providers: [],
   standalone: false
 })

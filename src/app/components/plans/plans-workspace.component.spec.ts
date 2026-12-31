@@ -16,6 +16,7 @@ import { MatSnackBar } from '@angular/material/snack-bar';
 import { MatSidenavContainer } from '@angular/material/sidenav';
 import { MatDatepickerInput } from '@angular/material/datepicker';
 import { MatSelect } from '@angular/material/select';
+import { ActivityFilterPickerComponent } from '../shared/activity-filter-picker/activity-filter-picker.component';
 import { MAT_FORM_FIELD_DEFAULT_OPTIONS, MatFormField } from '@angular/material/form-field';
 import { ActivatedRoute, Router, convertToParamMap, provideRouter, type Data, type ParamMap } from '@angular/router';
 import { ActivityTypes, AppThemes, DataDistance, DistanceUnits, PaceUnits, SpeedUnits, SwimPaceUnits, WeightUnits } from '@sports-alliance/sports-lib';
@@ -1434,7 +1435,7 @@ describe('PlansWorkspaceComponent', () => {
     const fixture = await renderPlans();
     const component = fixture.componentInstance;
     expect(component.libraryRows()).toHaveLength(2);
-    expect(fixture.debugElement.query(By.directive(MatSelect)).componentInstance.value).toBe('all');
+    expect(fixture.debugElement.query(By.directive(ActivityFilterPickerComponent)).componentInstance.selectedValues()).toEqual(['all']);
     component.setLibrarySport('all');
     expect(haptics.selection).not.toHaveBeenCalled();
     component.librarySearch.set('  EASY ');

@@ -6,7 +6,7 @@
 
 .tile-map-layout {
   display: grid;
-  grid-template-rows: var(--tile-header-controls-height, 48px) minmax(0, 1fr);
+  grid-template-rows: minmax(var(--tile-header-controls-height, 48px), auto) minmax(0, 1fr);
   height: 100%;
   min-width: 0;
   min-height: 0;
@@ -16,13 +16,14 @@
   position: relative;
   z-index: 2;
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   box-sizing: border-box;
   min-width: 0;
   min-height: var(--tile-header-controls-height, 48px);
-  gap: 8px;
-  padding: 0 8px 0 10px;
+  gap: var(--space-2);
+  padding: 0 var(--space-2) 0 var(--space-3);
   border-bottom: 1px solid var(--mat-sys-outline-variant);
 }
 
@@ -38,7 +39,8 @@
   position: static;
   z-index: auto;
   flex: 0 1 auto;
-  max-width: min(78%, 420px);
+  max-width: 100%;
+  margin-inline-start: auto;
 }
 
 .tile-map-body {
@@ -60,18 +62,15 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 8px;
+  gap: var(--space-2);
   height: 100%;
   color: var(--mat-sys-on-surface-variant);
 }
 
 @media (max-width: 640px) {
   .tile-map-header {
-    gap: 6px;
-    padding-inline: 8px;
+    gap: var(--space-2);
+    padding-inline: var(--space-2);
   }
 
-  .tile-map-layout .tile-header-controls {
-    max-width: min(84%, 360px);
-  }
 }

@@ -4,7 +4,7 @@
 }
 
 .jump-activity-label {
-  margin: 0 0 8px;
+  margin: 0 0 var(--space-2);
   color: var(--mat-sys-on-surface-variant);
   overflow-wrap: anywhere;
 }
@@ -20,7 +20,7 @@
 }
 
 .jump-table .jump-table-cell {
-  padding-inline: 8px;
+  padding-inline: var(--space-2);
   white-space: nowrap;
 }
 

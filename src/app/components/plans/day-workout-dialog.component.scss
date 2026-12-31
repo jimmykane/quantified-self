@@ -1,36 +1,35 @@
 :host { display: flex; flex-direction: column; min-height: 0; max-height: 100%; }
 fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
-.controls-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 16px; margin-block: 8px; }
-.duration-controls { min-width: 0; display: grid; gap: 8px; align-content: start; }
+.controls-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-3) var(--space-4); margin-block: var(--space-2); }
+.duration-controls { min-width: 0; display: grid; gap: var(--space-2); align-content: start; }
 .duration-controls .hint { margin: 0; }
 mat-form-field { width: 100%; min-width: 0; }
-mat-checkbox { display: block; margin-block: 8px; }
-.context-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 12px; padding-block: 4px; }
+mat-checkbox { display: block; margin-block: var(--space-2); }
+.context-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-2) var(--space-3); padding-block: var(--space-1); }
 .context-grid mat-checkbox { margin-block: 0; }
 .hint { color: var(--mat-sys-on-surface-variant); font: var(--mat-sys-body-small); }
-.review-destination, .review-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 8px; }
+.review-destination, .review-actions { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-1) var(--space-2); }
 .review-destination p { flex: 1 1 240px; margin: 0; font: var(--mat-sys-body-small); }
 .personalization-heading p { flex: 1 1 0; min-width: 0; }
-.section-title { margin-block: 12px 4px; font: var(--mat-sys-title-small); }
-.review p { margin-block: 8px; }
-.power-notice p { margin-block: 8px; }
-.power-notice .review-actions { column-gap: 4px; }
-.review app-summary-disclosure { margin-top: 12px; }
+.section-title { margin-block: var(--space-3) var(--space-1); font: var(--mat-sys-title-small); }
+.review p { margin-block: var(--space-2); }
+.power-notice p { margin-block: var(--space-2); }
+.power-notice .review-actions { column-gap: var(--space-1); }
+.review app-summary-disclosure { margin-top: var(--space-3); }
 .sets { list-style: none; margin: 0; }
-.review-actions { margin-top: 8px; }
-[hidden] { display: none !important; }
+.review-actions { margin-top: var(--space-2); }
 p, li, h3, h4 { overflow-wrap: anywhere; }
-.saved-workout h3 { display: flex; align-items: center; gap: 8px; }
+.saved-workout h3 { display: flex; align-items: center; gap: var(--space-2); }
 .saved-workout h3 mat-icon { flex: 0 0 auto; color: var(--qs-status-positive); }
-.saved-workout app-training-delivery-button { display: block; margin-top: 16px; }
-ol, ul { padding-inline-start: 24px; }
+.saved-workout app-training-delivery-button { display: block; margin-top: var(--space-4); }
+ol, ul { padding-inline-start: var(--space-6); }
 ul.sets { padding: 0; }
-li { margin-block: 4px; }
-mat-dialog-actions { gap: 4px; }
-.daily-delivery { margin-top: 12px; padding-top: 8px; border-top: 1px solid var(--mat-sys-outline-variant); }
-.daily-delivery .hint { margin-block: 6px; }
-#daily-delivery-services { display: grid; gap: 4px; margin-block: 8px; }
-.daily-delivery-provider { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+li { margin-block: var(--space-1); }
+mat-dialog-actions { gap: var(--space-1); }
+.daily-delivery { margin-top: var(--space-3); padding-top: var(--space-2); border-top: 1px solid var(--mat-sys-outline-variant); }
+.daily-delivery .hint { margin-block: var(--space-2); }
+#daily-delivery-services { display: grid; gap: var(--space-1); margin-block: var(--space-2); }
+.daily-delivery-provider { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-2); }
 .daily-delivery-provider small { color: var(--mat-sys-on-surface-variant); font: var(--mat-sys-body-small); }
 .allowance { flex: 1 1 180px; margin: 0; text-align: start; }
 @media (max-width: 600px) { .controls-grid { grid-template-columns: minmax(0, 1fr); } mat-dialog-content { max-height: none; } .allowance { flex-basis: 100%; } }

@@ -13,7 +13,7 @@
 h3,
 h4 {
   font: var(--mat-sys-title-small);
-  margin: var(--space-5) 0 6px;
+  margin: var(--space-5) 0 var(--space-2);
 }
 .today-editor-hint,
 small {
@@ -37,8 +37,8 @@ mat-checkbox {
   display: flex;
   align-items: flex-start;
   gap: var(--space-1);
-  padding-inline-start: 44px;
-  margin-block-end: 6px;
+  padding-inline-start: var(--space-12);
+  margin-block-end: var(--space-2);
   overflow-wrap: anywhere;
 }
 .today-editor-available .today-editor-availability { display: flex; }
@@ -58,7 +58,7 @@ mat-checkbox {
 }
 .today-editor-available small {
   display: block;
-  padding-inline-start: 44px;
+  padding-inline-start: var(--space-12);
 }
 .today-editor-save {
   display: flex;

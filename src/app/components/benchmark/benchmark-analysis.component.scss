@@ -1,4 +1,7 @@
+@use '../../../styles/breakpoints' as bp;
+
 @use '@angular/material' as mat;
+@use '../../../styles/table-filters' as filters;
 
 :host { display: block; }
 .configuration-summary, .generation-line, .inline-status {
@@ -17,6 +20,7 @@ p { margin: 0; overflow-wrap: anywhere; }
   align-items: center;
   gap: var(--space-3);
 }
+.analysis-controls mat-form-field { @include filters.search-field; }
 .generation-line { padding-block: var(--space-2); }
 .generation-line p { margin-block-start: var(--space-1); }
 .generation-line button { flex: none; }
@@ -73,7 +77,7 @@ h3 { font: var(--mat-sys-title-medium); margin-block: var(--space-2); overflow-w
 .device-table th { text-align: start; overflow-wrap: anywhere; }
 .device-table td, .device-table thead th:not(:first-child) { text-align: end; font-variant-numeric: tabular-nums; }
 .matrix thead, .device-table thead { color: var(--mat-sys-on-surface-variant); }
-@media (max-width: 768px) {
+@media (max-width: bp.$bp-max-768) {
   .configuration-summary { align-items: flex-start; flex-direction: column; gap: var(--space-1); }
   .configuration-summary button { align-self: flex-start; }
   .analysis-controls { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }

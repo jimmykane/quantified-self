@@ -1,23 +1,33 @@
-<main class="qs-workspace-page">
-  <app-page-header title="Training plan library">
+<main class="qs-workspace-page" aria-labelledby="plan-catalog-title">
+  <app-page-header title="Training plan library" titleId="plan-catalog-title">
     <a pageHeaderActions mat-button routerLink="/training/plans">← My plans</a>
   </app-page-header>
   <nav aria-label="Plan collections">
-    <button mat-button [attr.aria-pressed]="source() === 'catalog'" (click)="openSource('catalog')" [disabled]="busy()">Free plans</button>
-    <button mat-button [attr.aria-pressed]="source() === 'private'" (click)="openSource('private')" [disabled]="busy()">My templates</button>
+    <mat-button-toggle-group aria-label="Plan collection" [value]="source()" [disabled]="busy()" (change)="selectSource($event.value)">
+      <mat-button-toggle value="catalog">Free plans</mat-button-toggle>
+      <mat-button-toggle value="private">My templates</mat-button-toggle>
+    </mat-button-toggle-group>
   </nav>
+  @if (busy()) {
+    <div class="catalog-status" role="status"><mat-spinner diameter="20" aria-hidden="true"></mat-spinner><span>Loading…</span></div>
+  }
   <div class="layout">
     <aside aria-label="Choose a plan">
       @if (items().length) {
         <app-compact-select class="mobile-choice" label="Choose a plan" [options]="planOptions()"
           [value]="selected()?.id ?? null" [disabled]="busy()" (selectionChange)="selectById($event)" />
       }
-      @for (item of items(); track item.id) {
-        <button class="choice" [attr.aria-pressed]="selected()?.id === item.id" [disabled]="busy()" (click)="selectById(item.id)">
-          <strong>{{ item.name }}</strong><small>{{ item.sport }} · {{ item.days }} days · {{ item.workoutCount }} workouts</small>
-        </button>
-      } @empty {
-        @if (!busy() && !error()) { <p>To save your first template, open one of your plans and choose “Save to my templates”.</p> }
+      <mat-action-list class="desktop-choices" aria-label="Available plans">
+        @for (item of items(); track item.id) {
+          <button mat-list-item type="button" class="choice" [attr.aria-pressed]="selected()?.id === item.id" [disabled]="busy()" (click)="selectById(item.id)">
+            <span matListItemTitle>{{ item.name }}</span>
+            <span matListItemLine>{{ item.sport }} · {{ item.days }} days · {{ item.workoutCount }} workouts</span>
+            @if (selected()?.id === item.id) { <mat-icon matListItemMeta aria-hidden="true">check</mat-icon> }
+          </button>
+        }
+      </mat-action-list>
+      @if (!items().length && !busy() && !error()) {
+        <p>{{ source() === 'private' ? 'To save your first template, open one of your plans and choose “Save to my templates”.' : 'No free plans are available.' }}</p>
       }
     </aside>
     @if (selected(); as plan) {
@@ -32,28 +42,29 @@
         <section>
           <h3>Weekly schedule</h3>
           <small>Weekly training time</small>
-          <div class="workload" aria-label="Scheduled time by week">
+          <div #workloadChart class="workload" role="img" aria-label="Scheduled time by week"></div>
+          <ul class="cdk-visually-hidden" role="list" aria-label="Weekly training time totals">
             @for (load of workloads(); track $index) {
-              <button type="button" [attr.aria-pressed]="week() === $index" (click)="week.set($index)"
-                [title]="'Week ' + ($index + 1) + ' · ' + load.text" [attr.aria-label]="'Week ' + ($index + 1) + ', ' + load.text">
-                <span class="bar-track"><span class="bar" [class.partial]="load.partial" [style.height.%]="load.percent"></span></span><small>{{ $index + 1 }}</small>
-              </button>
+              <li>Week {{ $index + 1 }}: {{ load.text }}@if (load.partial) { · incomplete duration total }</li>
             }
-          </div>
-          <label>Week <select [ngModel]="week()" (ngModelChange)="week.set($event)">
-            @for (i of weeks(); track i) { <option [ngValue]="i">{{ i + 1 }}</option> }
-          </select></label>
+          </ul>
+          @if (hasPartialWorkloads()) { <small>Faded bars show the covered time for weeks with incomplete duration totals.</small> }
+          <app-compact-select label="Week" [options]="weekOptions()" [value]="weekKey()" [disabled]="busy()" (selectionChange)="selectWeek($event)" />
           @for (phase of weekPhases(); track phase.id) {
             <p><strong>{{ phase.name }}</strong>@if (phase.description) { · {{ phase.description }} }</p>
           }
           <p class="weekly-total">{{ workloads()[week()]?.text }}</p>
           @for (session of weekRows(); track $index) {
-            <details><summary>{{ dayLabel(session.day, true) }} · {{ session.title }} · {{ session.totals }}</summary>
+            <app-summary-disclosure [title]="dayLabel(session.day, true) + ' · ' + session.title + ' · ' + session.totals"
+              [headingLevel]="4" [summaryId]="'catalog-workout-' + week() + '-' + $index"
+              [scopeKey]="plan.id + '/' + session.day + '/' + $index" [detailsAvailable]="true">
+              <div summaryDetails>
               <app-workout-profile [structure]="session.structure" [unitSettings]="users.user()?.settings?.unitSettings ?? null"
                 [contextKey]="plan.id + '/' + session.day + '/' + $index" [initiallyExpanded]="false" />
               @for (step of session.steps; track $index) { <p>{{ step }}</p> }
               @if (session.strength; as strength) { @for (exercise of strength.exercises; track $index) { <p>{{ exercise.name }}</p> } }
-            </details>
+              </div>
+            </app-summary-disclosure>
           } @empty { <p>No prescribed workouts this week.</p> }
           @if (weekRest().length) {
             <small>Rest days in this week @for (day of weekRest(); track day) { <span> · {{ dayLabel(day) }}</span> }</small>
@@ -61,11 +72,8 @@
         </section>
         <section>
           <h3>Fit this plan to your calendar</h3>
-          <fieldset [disabled]="busy()"><label>Schedule by
-            <select [ngModel]="options().anchor" (ngModelChange)="change({anchor: $event})">
-              <option value="start">{{ flexibleDays() ? 'Start on or after' : 'Start on' }}</option><option value="finish">Finish on</option>
-            </select>
-          </label>
+          <fieldset [disabled]="busy()">
+          <app-compact-select label="Schedule by" [options]="anchorOptions()" [value]="options().anchor" [disabled]="busy()" (selectionChange)="selectAnchor($event)" />
           <mat-form-field subscriptSizing="dynamic">
             <mat-label>Date</mat-label>
             <input matInput required [matDatepicker]="calendar" [ngModel]="pickerDate()"
@@ -75,12 +83,10 @@
             <mat-error>Choose a valid date.</mat-error>
           </mat-form-field>
           @if (flexibleDays()) {
-            <label>Long session <select [disabled]="options().anchor === 'finish'" [ngModel]="options().longDay" (ngModelChange)="change({longDay: $event})">
-              @for (day of weekdays; track day.value) { <option [ngValue]="day.value">{{ day.label }}</option> }
-            </select></label>
-            <label>Training days <select [ngModel]="options().pattern" (ngModelChange)="change({pattern: $event})">
-              <option value="standard">{{ patternLabel('standard') }}</option><option value="early">{{ patternLabel('early') }}</option>
-            </select></label>
+            <app-compact-select label="Long session" [options]="longDayOptions" [value]="longDayKey()"
+              [disabled]="busy() || options().anchor === 'finish'" (selectionChange)="selectLongDay($event)" />
+            <app-compact-select label="Training days" [options]="patternOptions()" [value]="options().pattern"
+              [disabled]="busy()" (selectionChange)="selectPattern($event)" />
           } @else { <p>Workout spacing follows the template.</p> }</fieldset>
           <button mat-stroked-button (click)="review()" [disabled]="busy() || !options().date">Preview dates</button>
         </section>
@@ -89,12 +95,14 @@
             <h3 #reviewHeading id="plan-review-heading" tabindex="-1">Review your plan</h3>
             <p>{{ review.start | date:'mediumDate' }} – {{ review.end | date:'mediumDate' }} · {{ review.dates.length }} workouts · {{ review.restDays.length }} rest days</p>
             @if (review.conflicts.length) { <p>Already scheduled on @for (day of review.conflicts; track $index) { {{ day | date:'mediumDate' }}{{ $last ? '' : ' · ' }} }</p> }
-            <details><summary>See all dates</summary>
+            <app-summary-disclosure title="All dates" [headingLevel]="4" summaryId="catalog-review-dates" [scopeKey]="review.id" [detailsAvailable]="true">
+              <div summaryDetails>
               <p>Workouts · @for (day of review.dates; track $index) { {{ day | date:'mediumDate' }}{{ $last ? '' : ' · ' }} }</p>
               @if (review.restDays.length) {
                 <p>Rest · @for (day of review.restDays; track $index) { {{ day | date:'mediumDate' }}{{ $last ? '' : ' · ' }} }</p>
               }
-            </details>
+              </div>
+            </app-summary-disclosure>
             <p>Your copy starts paused. You can activate it and choose device delivery from My plans.</p>
             <button mat-flat-button (click)="confirm()" [disabled]="busy()">Add paused plan</button>
           </section>
@@ -102,6 +110,5 @@
       </article>
     }
   </div>
-  @if (busy()) { <p role="status">Loading…</p> }
   @if (error()) { <p #errorMessage role="alert" tabindex="-1">{{ error() }}</p> }
 </main>

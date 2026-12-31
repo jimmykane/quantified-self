@@ -113,7 +113,7 @@ type DashboardRecoveryNowSnapshotStatus = DerivedMetricSnapshotStatus | 'missing
 @Component({
   selector: 'app-tile-chart',
   templateUrl: './tile.chart.component.html',
-  styleUrls: ['../tile.abstract.css', './tile.chart.component.css'],
+  styleUrls: ['../tile.abstract.scss', './tile.chart.component.css'],
   changeDetection: ChangeDetectionStrategy.OnPush,
   standalone: false
 })

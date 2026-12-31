@@ -3,45 +3,35 @@
 
 .dialog-subtitle {
   color: var(--mat-sys-on-surface-variant);
-  margin-bottom: 1rem;
+  margin-bottom: var(--space-4);
 }
 
 .loading-hint {
   font-size: 0.9rem;
   color: var(--mat-sys-on-surface-variant);
-  margin-bottom: 0.75rem;
+  margin-bottom: var(--space-3);
 }
 
 .benchmark-selection-overlay {
   --benchmark-overlay-min-height: 160px;
-}
-
-::ng-deep .benchmark-selection-overlay .loading-overlay-container {
-  display: flex;
-  flex-direction: column;
-  height: 100%;
+  --loading-overlay-display: flex;
+  --loading-overlay-direction: column;
 }
 
 .selection-list {
-  margin-bottom: 0.5rem;
+  margin-bottom: var(--space-2);
   width: 100%;
   flex: 1 1 auto;
   min-height: 0;
 }
 
-::ng-deep .selection-list .mat-mdc-list-item,
-::ng-deep .selection-list .mdc-list-item {
-  height: auto !important;
+.selection-list mat-list-option {
+  height: auto;
   min-height: 56px;
 }
 
-::ng-deep .selection-list .mdc-list-item__content {
-  align-items: stretch;
-  white-space: normal;
-}
-
 .empty-state {
-  padding: 1rem;
+  padding: var(--space-4);
   text-align: center;
   color: var(--mat-sys-on-surface-variant);
 }
@@ -50,7 +40,7 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 0.75rem;
+  gap: var(--space-3);
   width: 100%;
   box-sizing: border-box;
 }
@@ -58,7 +48,7 @@
 .activity-main {
   display: flex;
   flex-direction: column;
-  gap: 0.25rem;
+  gap: var(--space-1);
   min-width: 0;
 }
 
@@ -77,8 +67,8 @@
 .device-pill {
   display: inline-flex;
   align-items: center;
-  gap: 0.35rem;
-  padding: 0.2rem 0.5rem;
+  gap: var(--space-1);
+  padding: var(--space-1) var(--space-2);
   border-radius: var(--radius-pill);
   font-size: 0.7rem;
   font-weight: 600;
@@ -106,24 +96,24 @@
 }
 
 mat-list-option {
-  margin-bottom: 0.5rem;
-  padding: 0.5rem 0;
+  margin-bottom: var(--space-2);
+  padding: var(--space-2) 0;
   border-radius: var(--radius-sm);
 }
 
 .selection-hint {
   display: flex;
   align-items: center;
-  gap: 0.5rem;
-  padding: 0.75rem 1rem;
-  margin-top: 1rem;
+  gap: var(--space-2);
+  padding: var(--space-3) var(--space-4);
+  margin-top: var(--space-4);
   border-radius: var(--radius-sm);
   color: var(--mat-sys-on-surface-variant);
 }
 
 .preview-title {
   font-weight: 500;
-  margin-bottom: 0.5rem;
+  margin-bottom: var(--space-2);
   text-align: center;
 }
 
@@ -131,8 +121,8 @@ mat-list-option {
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 0.5rem;
-  margin-top: 0.5rem;
+  gap: var(--space-2);
+  margin-top: var(--space-2);
   flex-wrap: wrap;
 }
 
@@ -140,7 +130,7 @@ mat-list-option {
   display: flex;
   flex-direction: column;
   align-items: center;
-  padding: 0.75rem 1rem;
+  padding: var(--space-3) var(--space-4);
   border-radius: var(--radius-sm);
   min-width: 140px;
   text-align: center;
@@ -161,7 +151,7 @@ mat-list-option {
   text-transform: uppercase;
   letter-spacing: 0.05em;
   opacity: 0.8;
-  margin-bottom: 0.25rem;
+  margin-bottom: var(--space-1);
 }
 
 .device-name {
@@ -174,11 +164,11 @@ mat-list-option {
 }
 
 .options-container {
-  margin-top: 1rem;
+  margin-top: var(--space-4);
   display: flex;
   flex-direction: column;
   align-items: stretch;
-  gap: 0.75rem;
+  gap: var(--space-3);
 }
 
 .auto-align-checkbox {
@@ -195,7 +185,7 @@ mat-list-option {
   opacity: 0.8;
 }
 
-::ng-deep .auto-align-checkbox .mdc-label {
+.auto-align-checkbox {
   white-space: normal;
   line-height: 1.2;
 }
@@ -208,13 +198,13 @@ mat-list-option {
   .activity-line {
     flex-direction: column;
     align-items: flex-start;
-    gap: 0.35rem;
+    gap: var(--space-1);
   }
 
   .activity-line .device-pill {
     align-self: flex-start;
     font-size: 0.6rem;
-    padding: 0.1rem 0.4rem;
+    padding: 0.1rem var(--space-2);
     max-width: 100%;
   }
 
@@ -235,7 +225,7 @@ mat-list-option {
   .role-card {
     width: 100%;
     min-width: 0;
-    padding: 0.6rem 0.75rem;
+    padding: var(--space-2) var(--space-3);
   }
 
   .role-label {
@@ -243,11 +233,11 @@ mat-list-option {
   }
 
   .auto-align-info ul {
-    padding-left: 1.25rem;
+    padding-left: var(--space-5);
   }
 
   .auto-align-info li {
-    margin-bottom: 0.4rem;
+    margin-bottom: var(--space-2);
   }
 }
 
