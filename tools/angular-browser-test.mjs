@@ -236,7 +236,7 @@ export async function waitForChromePort(browser, stopped, profile) {
   }
 }
 
-export function chromeLaunchArguments(profile) {
+export function chromeLaunchArguments(profile, { softwareWebGL = false } = {}) {
   return [
     '--headless=new',
     '--remote-debugging-port=0',
@@ -246,11 +246,12 @@ export function chromeLaunchArguments(profile) {
     '--disable-background-networking',
     '--no-first-run',
     '--no-default-browser-check',
+    ...(softwareWebGL ? ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] : []),
     'about:blank',
   ];
 }
 
-async function withChrome(executable, directory, profile, verify, { appOrigins, signal, spaRoutes } = {}) {
+async function withChrome(executable, directory, profile, verify, { appOrigins, signal, spaRoutes, softwareWebGL } = {}) {
   const server = serveBrowserBuild(directory, { appOrigins, spaRoutes });
   let browser;
   let page;
@@ -268,7 +269,7 @@ async function withChrome(executable, directory, profile, verify, { appOrigins, 
     const host = appOrigins ? 'localhost' : LOOPBACK;
     const url = `http://${host}:${server.address().port}/`;
 
-    browser = spawn(executable, chromeLaunchArguments(profile), { stdio: ['ignore', 'ignore', 'pipe'] });
+    browser = spawn(executable, chromeLaunchArguments(profile, { softwareWebGL }), { stdio: ['ignore', 'ignore', 'pipe'] });
     stopped = once(browser, 'exit').catch(error => { throw new Error('Could not launch Chrome', { cause: error }); });
 
     const port = await waitForChromePort(browser, stopped, profile);
@@ -295,7 +296,7 @@ export async function withBuiltAngularApp(directory, appOrigins, verify, signal)
   await withChrome(executable, directory, profile, verify, { appOrigins, signal });
 }
 
-export async function withAngularBrowser(entry, selector, verify, { spaRoutes = false } = {}) {
+export async function withAngularBrowser(entry, selector, verify, { spaRoutes = false, softwareWebGL = false } = {}) {
   const executable = await findChrome();
   // Angular resolves the entry, index and tsconfig from its workspace.
   await mkdir(join(root, 'tmp'), { recursive: true });
@@ -332,7 +333,7 @@ export async function withAngularBrowser(entry, selector, verify, { spaRoutes = 
     await withChrome(executable, join(build, 'browser'), profile, async page => {
       await verify(page);
       if (page.errors.length) throw new Error(page.errors.map(error => error.message).join('\n'));
-    }, { spaRoutes });
+    }, { spaRoutes, softwareWebGL });
   } finally {
     await rm(work, { recursive: true, force: true });
   }

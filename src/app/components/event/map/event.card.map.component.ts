@@ -65,7 +65,7 @@ import {
   EventTrackRenderData,
 } from './event-card-map.manager';
 import { isEventLapTypeAllowed } from '../../../helpers/event-lap-type.helper';
-import { isStyleReady } from '../../../services/map/mapbox-style-ready.utils';
+import { deferStyleDataHandler, isStyleReady } from '../../../services/map/mapbox-style-ready.utils';
 import { isValidTrackMapPosition } from '../../../services/map/track-map.manager';
 import { getBenchmarkRRLabels } from '../../../helpers/benchmark-rr.helper';
 import { AppHapticsService } from '../../../services/app.haptics.service';
@@ -805,7 +805,7 @@ export class EventCardMapComponent extends MapAbstractDirective implements OnCha
       type StyleReadySource = 'style.load' | 'style.import.load' | 'styledata' | 'idle' | 'load';
       let initialStyleReadyHandled = false;
       const applyStyleReadyState = (source: StyleReadySource) => {
-        if (!this.isMapStyleReady(map)) {
+        if (this.destroyed || this.mapInstance() !== map || !this.isMapStyleReady(map)) {
           return;
         }
 
@@ -848,9 +848,9 @@ export class EventCardMapComponent extends MapAbstractDirective implements OnCha
         this.zone.run(() => applyStyleReadyState('style.import.load'));
       });
 
-      map.on('styledata', () => {
+      map.on('styledata', deferStyleDataHandler(() => {
         this.zone.run(() => applyStyleReadyState('styledata'));
-      });
+      }));
 
       map.on('idle', () => {
         this.zone.run(() => applyStyleReadyState('idle'));

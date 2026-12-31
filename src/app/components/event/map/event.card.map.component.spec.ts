@@ -455,10 +455,29 @@ describe('EventCardMapComponent', () => {
     expect(mapActivitiesSpy).toHaveBeenCalledTimes(1);
   });
 
+  it('flushes deferred map activities only after styledata returns and cancels on destruction', async () => {
+    await component.ngAfterViewInit();
+    // SAFETY: The initialized component owns this private method; observe when it flushes activity data.
+    const flush = vi.spyOn(component as any, 'flushDeferredMapActivities');
+    mockMap.isStyleLoaded = vi.fn().mockReturnValue(true);
+
+    emitMapEvent('styledata');
+    expect(flush).not.toHaveBeenCalled();
+    await Promise.resolve();
+    expect(flush).toHaveBeenCalledWith('styleReady:styledata');
+
+    flush.mockClear();
+    emitMapEvent('styledata');
+    fixture.destroy();
+    await Promise.resolve();
+    expect(flush).not.toHaveBeenCalled();
+  });
+
   it('should skip and defer renderMapData when style is not ready', async () => {
     await component.ngAfterViewInit();
     mockMap.isStyleLoaded = vi.fn().mockReturnValue(true);
     emitMapEvent('styledata');
+    await Promise.resolve();
 
     (component as any).activitiesMapData = [{
       activity: { getID: () => 'activity-1' },

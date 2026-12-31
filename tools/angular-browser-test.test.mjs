@@ -16,6 +16,16 @@ test('uses a disposable profile and mock credential storage for headless Chrome'
   assert.ok(argumentsForChrome.includes('--use-mock-keychain'));
 });
 
+test('enables software WebGL only for browser fixtures that request it', () => {
+  const profile = '/synthetic-chrome-profile';
+  const defaultArguments = chromeLaunchArguments(profile);
+  const webglArguments = chromeLaunchArguments(profile, { softwareWebGL: true });
+  assert.ok(!defaultArguments.includes('--enable-unsafe-swiftshader'));
+  assert.ok(webglArguments.includes('--use-angle=swiftshader'));
+  assert.ok(webglArguments.includes('--enable-unsafe-swiftshader'));
+  assert.ok(!webglArguments.includes('--no-sandbox'));
+});
+
 test('serves direct Angular navigations with loopback connections while missing assets stay missing', async t => {
   const directory = await mkdtemp(join(tmpdir(), 'qs-browser-routing-test-'));
   t.after(() => rm(directory, { recursive: true, force: true }));
