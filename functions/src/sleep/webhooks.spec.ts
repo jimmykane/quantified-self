@@ -10,9 +10,9 @@ const hoisted = vi.hoisted(() => ({
     garminEnabled: false,
     garminHealthEnabled: false,
     suuntoEnabled: true,
-    allowedUserIDs: ['test-user-uid'] as string[],
+    allowedUserIDs: ['test-user-uid'],
     suuntoWebhookTokenMatches: true,
-    suuntoWebhookResolvedUserIDs: ['test-user-uid'] as string[],
+    suuntoWebhookResolvedUserIDs: ['test-user-uid'],
 }));
 
 vi.mock('firebase-functions/v1', () => ({

@@ -229,7 +229,7 @@ describe('CalendarDayDetailsComponent', () => {
       'Training Stress Score': 42,
     });
 
-    const startDate = event.startDate as Date;
+    const startDate = event.startDate;
     const dayMs = Date.UTC(startDate.getUTCFullYear(), startDate.getUTCMonth(), startDate.getUTCDate());
 
     const formPoints = buildTrainingLoadPoints([{ dayMs, load: 42 }]).map(point => ({
@@ -615,7 +615,7 @@ async function renderDayDetails(eventOrEvents: EventInterface | EventInterface[]
     userId: planningUserUid,
     locale: 'en-US',
     ...overrides,
-  } as CalendarDayDetailsData;
+  };
 
   await TestBed.configureTestingModule({
     imports: [CalendarDayDetailsComponent],

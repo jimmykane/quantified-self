@@ -145,7 +145,7 @@ describe('AppOriginalFileHydrationService', () => {
 
     const parsedEvent = {
       getActivities: () => [],
-    } as any;
+    };
 
     vi.spyOn(service as any, 'fetchAndParseOneFile').mockResolvedValue({ event: parsedEvent });
 
@@ -384,7 +384,7 @@ describe('AppOriginalFileHydrationService', () => {
 
     const parsedEvent = {
       getActivities: () => [parsedActivity],
-    } as any;
+    };
 
     vi.spyOn(service as any, 'fetchAndParseOneFile').mockResolvedValue({ event: parsedEvent });
 
@@ -469,9 +469,9 @@ describe('AppOriginalFileHydrationService', () => {
       getActivities: () => [],
     } as any;
 
-    const parsedEvent1 = { getActivities: () => [] } as any;
-    const parsedEvent2 = { getActivities: () => [] } as any;
-    const mergedEvent = { getActivities: () => [] } as any;
+    const parsedEvent1 = { getActivities: () => [] };
+    const parsedEvent2 = { getActivities: () => [] };
+    const mergedEvent = { getActivities: () => [] };
     vi.spyOn(service as any, 'fetchAndParseOneFile')
       .mockResolvedValueOnce({ event: parsedEvent1 })
       .mockResolvedValueOnce({ event: parsedEvent2 });
@@ -496,8 +496,8 @@ describe('AppOriginalFileHydrationService', () => {
       getActivities: () => [],
     } as any;
 
-    const parsedEvent1 = { getActivities: () => [] } as any;
-    const parsedEvent2 = { getActivities: () => [] } as any;
+    const parsedEvent1 = { getActivities: () => [] };
+    const parsedEvent2 = { getActivities: () => [] };
     vi.spyOn(service as any, 'fetchAndParseOneFile')
       .mockResolvedValueOnce({ event: parsedEvent1 })
       .mockResolvedValueOnce({ event: parsedEvent2 });
@@ -521,7 +521,7 @@ describe('AppOriginalFileHydrationService', () => {
       getActivities: () => [],
     } as any;
 
-    const parsedEvent = { getActivities: () => [] } as any;
+    const parsedEvent = { getActivities: () => [] };
     vi.spyOn(service as any, 'fetchAndParseOneFile')
       .mockResolvedValueOnce({ event: parsedEvent })
       .mockResolvedValueOnce({ event: null, reason: 'Parse error' });
@@ -572,7 +572,7 @@ describe('AppOriginalFileHydrationService', () => {
   });
 
   it('should return source file from legacy originalFile metadata', async () => {
-    const parsedEvent = { getActivities: () => [] } as any;
+    const parsedEvent = { getActivities: () => [] };
     vi.spyOn(service as any, 'fetchAndParseOneFile').mockResolvedValue({ event: parsedEvent });
 
     const event = {
@@ -686,7 +686,7 @@ describe('AppOriginalFileHydrationService', () => {
   });
 
   it('preserves the metadata and byte-cache options when parsing the original', async () => {
-    const parsedEvent = { getActivities: () => [] } as any;
+    const parsedEvent = { getActivities: () => [] };
     const downloadSpy = vi.spyOn(service, 'downloadFile').mockResolvedValue(new ArrayBuffer(8));
     vi.spyOn(EventImporterFIT, 'getFromArrayBuffer').mockResolvedValue(parsedEvent as any);
 
@@ -829,7 +829,7 @@ describe('AppOriginalFileHydrationService', () => {
   });
 
   it('should parse GPX/TCX/JSON/SML extensions', async () => {
-    const parsedEvent = { getActivities: () => [] } as any;
+    const parsedEvent = { getActivities: () => [] };
     vi.spyOn(service, 'downloadFile').mockResolvedValue(new TextEncoder().encode('<xml></xml>').buffer);
     vi.spyOn(EventImporterGPX, 'getFromString').mockResolvedValue(parsedEvent as any);
     vi.spyOn(EventImporterTCX, 'getFromXML').mockResolvedValue(parsedEvent as any);

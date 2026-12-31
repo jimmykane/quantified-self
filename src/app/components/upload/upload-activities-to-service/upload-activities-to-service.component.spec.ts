@@ -938,8 +938,8 @@ describe('UploadActivitiesToServiceComponent', () => {
 
         const mockFileReader = {
             result: oversizedPayload,
-            onload: null as (() => void) | null,
-            onerror: null as (() => void) | null,
+            onload: null,
+            onerror: null,
             readAsArrayBuffer: vi.fn(function (this: { onload: (() => void) | null }) {
                 this.onload?.();
             }),

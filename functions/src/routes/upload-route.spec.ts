@@ -251,7 +251,7 @@ function makeRouteFile() {
   const routeFile = {
     name: '',
     srcFileType: 'gpx',
-    createdAt: null as Date | null,
+    createdAt: null,
     getID: () => id,
     setID: (newID: string) => {
       id = newID;

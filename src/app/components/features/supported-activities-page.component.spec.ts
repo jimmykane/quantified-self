@@ -68,7 +68,7 @@ describe('SupportedActivitiesPageComponent', () => {
 
     const helpLink = Array.from(divingDetails.querySelectorAll('a')).find(
       (link: HTMLAnchorElement) => link.textContent?.includes('Read dive details in Help'),
-    ) as HTMLAnchorElement | undefined;
+    );
 
     expect(heroSection.querySelector('.hero-actions')).toBeNull();
     expect(

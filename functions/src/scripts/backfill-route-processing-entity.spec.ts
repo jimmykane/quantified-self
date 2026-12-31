@@ -22,7 +22,7 @@ const hoisted = vi.hoisted(() => {
         enabled: false,
         scanLimit: 200,
         enqueueLimit: 100,
-        uidAllowlist: [] as string[],
+        uidAllowlist: [],
     };
 
     const userRoutesByUID = new Map<string, any[]>();

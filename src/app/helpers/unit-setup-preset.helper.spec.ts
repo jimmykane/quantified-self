@@ -57,7 +57,7 @@ describe('unit setup preset helper', () => {
       if (originalNavigator) {
         Object.defineProperty(globalThis, 'navigator', originalNavigator);
       } else {
-        delete (globalThis as { navigator?: Navigator }).navigator;
+        delete (globalThis).navigator;
       }
     }
   });

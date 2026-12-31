@@ -97,7 +97,7 @@ describe('AppUpdateService', () => {
             type: 'VERSION_READY',
             currentVersion: { hash: 'v1-current', appData: {} },
             latestVersion: { hash: 'v1-latest', appData: {} }
-        } as VersionReadyEvent);
+        });
 
         expect(snackBarMock.open).toHaveBeenCalledWith(
             'There is a new version available',
@@ -112,7 +112,7 @@ describe('AppUpdateService', () => {
             type: 'VERSION_READY',
             currentVersion: { hash: 'v1-current', appData: {} },
             latestVersion: { hash: 'v1-latest', appData: {} }
-        } as VersionReadyEvent);
+        });
 
         // Wait for async operations
         await new Promise(resolve => setTimeout(resolve, 10));
@@ -250,13 +250,13 @@ describe('AppUpdateService', () => {
             type: 'VERSION_READY',
             currentVersion: { hash: 'v1-current', appData: {} },
             latestVersion: { hash: 'v1-latest', appData: {} }
-        } as VersionReadyEvent);
+        });
 
         versionUpdatesSubject.next({
             type: 'VERSION_READY',
             currentVersion: { hash: 'v1-latest', appData: {} },
             latestVersion: { hash: 'v2-latest', appData: {} }
-        } as VersionReadyEvent);
+        });
 
         expect(snackBarMock.open).toHaveBeenCalledTimes(2);
     });
@@ -268,7 +268,7 @@ describe('AppUpdateService', () => {
             type: 'VERSION_READY',
             currentVersion: { hash: 'v1-current', appData: {} },
             latestVersion: { hash: 'v1-latest', appData: {} }
-        } as VersionReadyEvent);
+        });
 
         expect(snackBarMock.open).toHaveBeenCalledTimes(1);
         expect(mockWindow.localStorage.getItem).not.toHaveBeenCalled();

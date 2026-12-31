@@ -1524,7 +1524,7 @@ describe('EventCardChartComponent', () => {
       input.showAllData
         ? [chartPanel(DataTemperature.type)]
         : []
-    ) as any);
+    ));
 
     fixture.detectChanges();
     await fixture.whenStable();

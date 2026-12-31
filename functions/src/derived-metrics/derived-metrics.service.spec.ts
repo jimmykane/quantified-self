@@ -6675,7 +6675,7 @@ describe('writeDerivedMetricSnapshotsReady', () => {
                 DERIVED_METRIC_KINDS.EfficiencyTrend,
             ],
             {
-                formDocs: formDocs as any,
+                formDocs: formDocs,
                 trainingActivities: buildTrainingActivitySources(formDocs.map((doc, index) => ({
                     id: `source-${index}`,
                     data: () => ({ ...doc.data(), stats: { ...doc.data().stats, [DataActivityTypes.type]: [ActivityTypes.Running] } }),
@@ -6802,7 +6802,7 @@ describe('writeDerivedMetricSnapshotsReady', () => {
                 DERIVED_METRIC_KINDS.FreshnessForecast,
             ],
             {
-                formDocs: formDocs as any,
+                formDocs: formDocs,
                 recoveryNowDocs: [],
             },
         );
@@ -6866,7 +6866,7 @@ describe('writeDerivedMetricSnapshotsReady', () => {
             'user-1',
             [DERIVED_METRIC_KINDS.EfficiencyDelta4w],
             {
-                formDocs: formDocs as any,
+                formDocs: formDocs,
                 recoveryNowDocs: [],
             },
         );
@@ -6992,8 +6992,8 @@ describe('writeDerivedMetricSnapshotsReady', () => {
             'user-1',
             [DERIVED_METRIC_KINDS.Form, DERIVED_METRIC_KINDS.RecoveryNow],
             {
-                formDocs: formDocs as any,
-                recoveryNowDocs: formDocs as any,
+                formDocs: formDocs,
+                recoveryNowDocs: formDocs,
             },
             {
                 builtFromEventMutationVersion: 42,

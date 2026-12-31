@@ -10,7 +10,7 @@ import { LoggerService } from './logger.service';
 import { PUBLIC_PRICING_SNAPSHOT_URL, PUBLIC_PRICING_TRANSFER_STATE_KEY } from './public-pricing-snapshot';
 
 
-const { renderCallbacks, loadCatalog } = vi.hoisted(() => ({ renderCallbacks: [] as Array<() => void>, loadCatalog: vi.fn() }));
+const { renderCallbacks, loadCatalog } = vi.hoisted(() => ({ renderCallbacks: [], loadCatalog: vi.fn() }));
 
 vi.mock('@angular/core', async original => ({ ...await original<typeof import('@angular/core')>(),
   afterNextRender: (callback: () => void) => { renderCallbacks.push(callback); return { destroy() {} }; },

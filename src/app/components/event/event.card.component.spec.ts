@@ -651,7 +651,7 @@ describe('EventCardComponent', () => {
         const version = (generation: string, name: string) => ({
             ...createEvent('evt1', [createActivity('act1')], name),
             originalFile: { path: 'original.fit', generation, startDate: new Date(0) },
-        }) as AppEventInterface;
+        });
 
         component.event.set(version('1', 'Old source'));
         const loading$ = new Subject<AppEventInterface>();
@@ -694,7 +694,7 @@ describe('EventCardComponent', () => {
         const version = (generation: string, legs: ActivityInterface[]) => ({
             ...createEvent('evt1', legs),
             originalFile: { path: 'original.fit', generation, startDate: new Date(0) },
-        }) as AppEventInterface;
+        });
 
         component.event.set(version('1', activities));
         component.selectedActivitiesInstant.set(activities);

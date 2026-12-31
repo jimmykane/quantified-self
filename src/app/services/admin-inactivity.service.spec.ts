@@ -14,7 +14,7 @@ vi.mock('app/firebase/firestore', async importOriginal => ({
 }));
 
 describe('AdminInactivityService', () => {
-  const auth = { currentUser: { uid: 'admin' } as { uid: string } | null };
+  const auth = { currentUser: { uid: 'admin' } };
   const functions = { call: vi.fn() };
   const settings: InactivitySettings = { mode: 'warnings-only', warningDailyLimit: 10, deletionDailyLimit: 0, revision: 2 };
   let service: AdminInactivityService;

@@ -65,11 +65,11 @@ describe('EChartsHostController', () => {
       if (typeof listener === 'function') {
         windowEventListeners.set(type, listener);
       }
-    }) as typeof window.addEventListener);
+    }));
 
     vi.spyOn(window, 'removeEventListener').mockImplementation(((type: string) => {
       windowEventListeners.delete(type);
-    }) as typeof window.removeEventListener);
+    }));
 
     Object.defineProperty(window, 'visualViewport', {
       configurable: true,
@@ -90,19 +90,19 @@ describe('EChartsHostController', () => {
     if (originalResizeObserver) {
       globalThis.ResizeObserver = originalResizeObserver;
     } else {
-      delete (globalThis as { ResizeObserver?: typeof ResizeObserver }).ResizeObserver;
+      delete (globalThis).ResizeObserver;
     }
 
     if (originalRequestAnimationFrame) {
       globalThis.requestAnimationFrame = originalRequestAnimationFrame;
     } else {
-      delete (globalThis as { requestAnimationFrame?: typeof requestAnimationFrame }).requestAnimationFrame;
+      delete (globalThis).requestAnimationFrame;
     }
 
     if (originalCancelAnimationFrame) {
       globalThis.cancelAnimationFrame = originalCancelAnimationFrame;
     } else {
-      delete (globalThis as { cancelAnimationFrame?: typeof cancelAnimationFrame }).cancelAnimationFrame;
+      delete (globalThis).cancelAnimationFrame;
     }
 
     Object.defineProperty(window, 'visualViewport', {
@@ -487,7 +487,7 @@ describe('EChartsHostController', () => {
   });
 
   it('keeps chart reuse and size callbacks working without ResizeObserver', async () => {
-    delete (globalThis as { ResizeObserver?: typeof ResizeObserver }).ResizeObserver;
+    delete (globalThis).ResizeObserver;
     const frames: FrameRequestCallback[] = [];
     globalThis.requestAnimationFrame = vi.fn(callback => { frames.push(callback);
 

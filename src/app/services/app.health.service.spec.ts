@@ -573,7 +573,7 @@ describe('AppHealthService', () => {
             },
             metrics: [],
             metricIds: [HEALTH_METRIC_IDS.Steps],
-        } as HealthSourceRecord));
+        }));
 
         mockPagedReads(records);
 
@@ -825,7 +825,7 @@ describe('AppHealthService', () => {
                 sourceRecordKey: `record-${index}`,
                 revision: { order: index, token: `token-${index}`, digest: `digest-${index}` },
             },
-        } as HealthSourceRecord));
+        }));
 
         mockPagedReads(records);
 

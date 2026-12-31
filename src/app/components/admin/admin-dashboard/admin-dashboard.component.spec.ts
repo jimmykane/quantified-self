@@ -267,7 +267,7 @@ describe('AdminDashboardComponent', () => {
             changelogs: signal([
                 { id: 'old', title: 'Old', description: '', date: new Date('2026-01-01T00:00:00Z'), published: true, type: 'minor' },
                 { id: 'new', title: 'New Draft', description: '', date: new Date('2026-02-01T00:00:00Z'), published: false, type: 'patch' },
-            ] as ChangelogPost[]),
+            ]),
             setAdminMode: vi.fn(),
             requestAdminMode: vi.fn(() => releaseChangelogAdminModeSpy),
         };

@@ -69,7 +69,7 @@ describe('pool-only Guide screens', () => {
 
   const cases = (['work', 'rest'] as const).flatMap(purpose =>
     ([{ kind: 'manual' }, { kind: 'time', seconds: 90.5 }, { kind: 'distance', meters: 100.25 }] as const).flatMap(ending =>
-      ([[], [hr], [pace], [hr, pace], [pace, hr], [power, hr]] as WorkoutStepV1['targets'][]).flatMap(targets =>
+      ([[], [hr], [pace], [hr, pace], [pace, hr], [power, hr]]).flatMap(targets =>
         [undefined, 'Freestyle'].map(note => ({ purpose, ending, targets, note })))));
 
   it.each(cases)('preserves authored content and budget: $purpose $ending $targets $note', changes => {

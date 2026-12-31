@@ -55,7 +55,7 @@ describe('responsive chart picker interactions', () => {
     fixture.detectChanges(); await fixture.whenStable();
   };
 
-  const button = (label: string): HTMLButtonElement => Array.from(document.body.querySelectorAll('button') as NodeListOf<HTMLButtonElement>).find(element => element.textContent?.includes(label))!;
+  const button = (label: string): HTMLButtonElement => Array.from(document.body.querySelectorAll('button')).find(element => element.textContent?.includes(label))!;
   beforeEach(async () => {
     vi.restoreAllMocks(); vi.clearAllMocks(); mobile = false; discard = false; save.mockResolvedValue(undefined);
     discovery.seenRevision.mockImplementation((owner, lane) => owner.settings.appSettings?.dashboardChartLibrarySeen?.[lane] || 1);

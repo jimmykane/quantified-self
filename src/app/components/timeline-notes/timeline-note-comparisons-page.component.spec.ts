@@ -18,7 +18,7 @@ const note: TimelineNote = { id: 'a'.repeat(64), title: 'Stopped late coffee', d
 describe('Note comparisons landing page', () => {
   const uid = signal<string | null>('owner'), changes$ = new Subject<void>(), closed$ = new Subject<void>();
   const notes = { uid, changes$, isOwner: (id: string) => id === uid(), list: vi.fn() };
-  const dialogs = { open: vi.fn(), openDialogs: [] as Array<{ componentInstance: object }> };
+  const dialogs = { open: vi.fn(), openDialogs: [] };
   const haptics = { selection: vi.fn(), success: vi.fn(), error: vi.fn() };
 
   const flush = async (fixture: ReturnType<typeof TestBed.createComponent<TimelineNoteComparisonsPageComponent>>) => {

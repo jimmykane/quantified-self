@@ -636,12 +636,12 @@ describe('Firestore MCP OAuth store', () => {
     for (const scenario of [
       {
         name: 'current grant',
-        connectionGrantId: 'family-1' as string | undefined,
+        connectionGrantId: 'family-1',
         expectRevoked: true,
       },
       {
         name: 'replacement grant',
-        connectionGrantId: 'family-2' as string | undefined,
+        connectionGrantId: 'family-2',
         expectRevoked: false,
       },
       {

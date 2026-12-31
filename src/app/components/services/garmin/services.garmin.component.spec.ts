@@ -657,7 +657,7 @@ describe('ServicesGarminComponent', () => {
         it('locks disconnect confirmation and cancels it when the account changes', async () => {
             component.user.settings.serviceSyncSettings = { activitySyncRoutes: {
                 [ACTIVITY_SYNC_ROUTE_IDS.GarminAPI_to_SuuntoApp]: { enabled: true },
-            } } as typeof component.user.settings.serviceSyncSettings;
+            } };
             const closed = new Subject<boolean>();
             const close = vi.fn((result: boolean) => { closed.next(result); closed.complete(); });
             mockDialog.open.mockReturnValue({ afterClosed: () => closed, close });

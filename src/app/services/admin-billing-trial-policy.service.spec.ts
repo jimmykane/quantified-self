@@ -11,7 +11,7 @@ vi.mock('app/firebase/firestore', async original => ({ ...await original<typeof 
 }));
 
 describe('AdminBillingTrialPolicyService', () => {
-  const auth = { currentUser: { uid: 'admin' } as { uid: string } | null };
+  const auth = { currentUser: { uid: 'admin' } };
   let service: AdminBillingTrialPolicyService;
   beforeEach(() => {
     vi.clearAllMocks(); auth.currentUser = { uid: 'admin' };

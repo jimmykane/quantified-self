@@ -67,7 +67,7 @@ describe('AppShareService', () => {
     if (originalClipboardItem) {
       globalThis.ClipboardItem = originalClipboardItem;
     } else {
-      delete (globalThis as { ClipboardItem?: unknown }).ClipboardItem;
+      delete (globalThis).ClipboardItem;
     }
 
     if (originalClipboardDescriptor) {

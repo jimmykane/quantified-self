@@ -985,7 +985,7 @@ describe('AdminQueueStatsComponent', () => {
             const host: HTMLElement = fixture.nativeElement;
             expect(host.textContent).not.toContain('Cloud Tasks (All Queues)');
 
-            const cards = Array.from(host.querySelectorAll('.app-stat-card')) as HTMLElement[];
+            const cards = Array.from(host.querySelectorAll('.app-stat-card'));
 
             const readCardValue = (label: string): string | undefined => {
                 const card = cards.find((node) =>
@@ -1765,7 +1765,7 @@ describe('AdminQueueStatsComponent', () => {
             const host: HTMLElement = fixture.nativeElement;
             expect(host.textContent).toContain('Cloud Tasks (Derived Ingress)');
             expect(host.textContent).toContain('Cloud Tasks (Derived Workers)');
-            const derivedCards = Array.from(host.querySelectorAll('.app-stat-card')) as HTMLElement[];
+            const derivedCards = Array.from(host.querySelectorAll('.app-stat-card'));
 
             const readDerivedCardValue = (label: string): string | undefined => derivedCards.find((card) =>
                 card.querySelector('.app-stat-header span')?.textContent?.trim() === label

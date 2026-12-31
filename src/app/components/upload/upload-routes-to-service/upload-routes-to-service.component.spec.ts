@@ -52,7 +52,7 @@ class MockFileReader {
 
     readAsText(file: File): void {
         const readText = typeof (file as File & { text?: () => Promise<string> }).text === 'function'
-            ? (file as File & { text: () => Promise<string> }).text()
+            ? (file).text()
             : Promise.resolve('<gpx></gpx>');
 
         readText.then((text) => {
@@ -63,7 +63,7 @@ class MockFileReader {
 
     readAsArrayBuffer(file: File): void {
         const readBuffer = typeof (file as File & { arrayBuffer?: () => Promise<ArrayBuffer> }).arrayBuffer === 'function'
-            ? (file as File & { arrayBuffer: () => Promise<ArrayBuffer> }).arrayBuffer()
+            ? (file).arrayBuffer()
             : Promise.resolve(Uint8Array.from([1, 2, 3]).buffer);
 
         readBuffer.then((buffer) => {
@@ -151,7 +151,7 @@ describe('UploadRoutesToServiceComponent', () => {
             return stream;
         };
 
-        globalThis.CompressionStream = MockCompressionStream as unknown as typeof CompressionStream;
+        globalThis.CompressionStream = MockCompressionStream;
         globalThis.FileReader = MockFileReader as unknown as typeof FileReader;
     });
 
@@ -162,7 +162,7 @@ describe('UploadRoutesToServiceComponent', () => {
         if (originalCompressionStream) {
             globalThis.CompressionStream = originalCompressionStream;
         } else {
-            delete (globalThis as unknown as { CompressionStream?: typeof CompressionStream }).CompressionStream;
+            delete (globalThis).CompressionStream;
         }
     });
 

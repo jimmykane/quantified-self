@@ -481,7 +481,7 @@ describe('ToolsComparePageComponent', () => {
     expect(comparisonServiceMock.getBenchmarkComparisonPage).not.toHaveBeenCalled();
 
     const addFilesButton = Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('button'))
-      .find(button => button.textContent?.includes('Add files')) as HTMLButtonElement | undefined;
+      .find(button => button.textContent?.includes('Add files'));
 
     expect(addFilesButton?.disabled).toBe(true);
   });
@@ -2148,7 +2148,7 @@ describe('ToolsComparePageComponent', () => {
     fixture.detectChanges();
 
     const colorButton = Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('button'))
-      .find(button => button.textContent?.includes('Device colors')) as HTMLButtonElement | undefined;
+      .find(button => button.textContent?.includes('Device colors'));
 
     expect(colorButton?.disabled).toBe(false);
     expect(colorButton?.closest('.workspace-header-actions')).not.toBeNull();

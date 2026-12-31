@@ -40,7 +40,7 @@ describe('WorkoutTargetsEditorComponent', () => {
       child.add(); await settle();
       expect(child.rows()[0].kinds.map(kind => kind.value)).toContain('cadence');
       child.select(0, 'kind', 'speed'); await settle();
-      expect(host.targets()[0].presentation).toBe((MANUAL_WORKOUT_EDITOR_CYCLING_SPORTS_V1 as readonly ActivityTypes[]).includes(sport) ? 'speed' : 'pace');
+      expect(host.targets()[0].presentation).toBe((MANUAL_WORKOUT_EDITOR_CYCLING_SPORTS_V1).includes(sport) ? 'speed' : 'pace');
     });
 
   it('adds two unique targets, rejects duplicates, reorders and removes with one haptic per accepted action', async () => {

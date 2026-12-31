@@ -449,7 +449,7 @@ describe('MCP registered-contract compatibility', () => {
         };
         tool.securitySchemes = [{
           type: 'oauth2',
-        }] as JsonValue;
+        }];
         tool.unrecognizedContractField = true;
       },
     );

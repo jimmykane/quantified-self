@@ -86,7 +86,7 @@ describe('AppShellComponent', () => {
         createUrlTree: vi.fn(),
         serializeUrl: vi.fn(),
         routerState,
-        lastSuccessfulNavigation: {} as object | null,
+        lastSuccessfulNavigation: {},
         url: '/'
     };
 
