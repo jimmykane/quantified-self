@@ -88,11 +88,13 @@ it('keeps date selector and Next period boundary taps separate above 768px', asy
           return Math.max(button.getBoundingClientRect().height, target?.getBoundingClientRect().height ?? 0);
         });
         return { table: getComputedStyle(table, '::before').borderTopWidth, chart: getComputedStyle(chart, '::before').borderTopWidth,
+          segmentBorders: ['borderInlineStartWidth', 'borderInlineEndWidth'].map(property => getComputedStyle(table.querySelector('.table-date-choice'), '::after')[property]),
           tableRadius: getComputedStyle(table, '::before').borderTopLeftRadius, chartRadius: getComputedStyle(chart, '::before').borderTopLeftRadius,
           touches, width: chart.getBoundingClientRect().width, viewport: innerWidth };
       })()`);
 
       assert.deepEqual([layout.table, layout.chart], ['1px', '1px']);
+      assert.deepEqual(layout.segmentBorders, ['1px', '1px'], 'The period choice retains both segment dividers');
       assert.deepEqual([layout.tableRadius, layout.chartRadius], ['8px', '8px']);
       assert.ok(layout.touches.every(height => height >= 48), 'Every chart filter has a full touch target');
       assert.ok(layout.width <= layout.viewport, 'Chart filters fit on a narrow phone');

@@ -2,6 +2,7 @@
 
 @use '../../../../styles/icon-primitives' as icons;
 @use '../../../../styles/table-filters' as filters;
+@use '../../../../styles/surface-primitives' as surfaces;
 @use '../calendar-day-presentation' as day;
 
 :host {
@@ -354,7 +355,8 @@
 
 .calendar-page--day .calendar-selected-day {
   padding: var(--space-2) 0 0;
-  border-top: 1px solid var(--mat-sys-outline-variant);
+  // Keep the shared day gutters while enclosing the entire day context.
+  @include surfaces.panel-frame($outline-offset: var(--space-1));
 }
 
 .calendar-page--calm-month {

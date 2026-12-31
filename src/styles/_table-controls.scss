@@ -1,6 +1,7 @@
 @use 'breakpoints' as bp;
 @use '@angular/material' as mat;
 @use 'table-filters' as filters;
+@use 'surface-primitives' as surfaces;
 
 @mixin comparisonTableControlsLayout($includeDeviceColorsButton: false) {
   .comparison-table-controls {
@@ -66,6 +67,7 @@
 }
 
 @mixin scroll-shell {
+  @include surfaces.panel-frame(var(--radius-sm));
   background: transparent;
   max-width: 100%;
   min-width: 0;
@@ -145,11 +147,16 @@
   }
 }
 
-@mixin workspace-table-paginator {
+@mixin workspace-table-paginator($framed: false) {
   @include mat.paginator-overrides((
     container-background-color: transparent,
     container-text-color: var(--mat-sys-on-surface-variant),
   ));
+  @if $framed {
+    @include surfaces.panel-outline;
+    border-block-start: 0;
+    border-radius: 0 0 var(--radius-sm) var(--radius-sm);
+  }
 }
 
 @mixin selection-toolbar {

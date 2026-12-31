@@ -143,6 +143,8 @@ it('keeps the comparison tab strip and loaded workspace stable while switching s
           pageWidth: document.documentElement.scrollWidth,
           pageTop: document.scrollingElement.scrollTop,
           frame: getComputedStyle(shell).borderTopWidth,
+          paginatorFrame: getComputedStyle(document.querySelector('mat-paginator')).borderLeftWidth,
+          paginatorTop: getComputedStyle(document.querySelector('mat-paginator')).borderTopWidth,
           divider: cell.borderBottomWidth,
           headerHeight: shell.querySelector('th').getBoundingClientRect().height,
           shadedHeader,
@@ -161,7 +163,9 @@ it('keeps the comparison tab strip and loaded workspace stable while switching s
       assert.equal(layout.exploreLink, false, 'The explore link is removed');
       assert.ok(layout.height >= layout.contentHeight - 1, 'All rows are in the page flow');
       assert.ok(layout.contentWidth > layout.width, 'Horizontal column overflow is available');
-      assert.equal(layout.frame, '0px', 'The full-page table uses the workspace surface');
+      assert.equal(layout.frame, '1px', 'The workspace table retains its shared perimeter');
+      assert.equal(layout.paginatorFrame, '1px', 'The paginator continues the table perimeter');
+      assert.equal(layout.paginatorTop, '0px', 'The paginator and table share one divider');
       assert.equal(layout.divider, '1px', 'Row dividers remain visible');
       assert.equal(layout.headerHeight, touch ? 41 : 40, 'The compact header matches Activities');
       assert.ok(layout.shadedHeader && layout.font.includes('Barlow Condensed'), 'Comparisons share the Activities header surface and typography');

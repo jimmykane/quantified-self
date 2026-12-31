@@ -57,6 +57,18 @@
   }
 }
 
+@mixin range-segment-divider {
+  position: relative;
+
+  &::after {
+    position: absolute;
+    inset: calc((var(--qs-filter-hit-size) - var(--qs-control-height)) / 2) 0;
+    content: '';
+    border-inline: 1px solid var(--mat-sys-outline-variant);
+    pointer-events: none;
+  }
+}
+
 @mixin icon-control {
   display: inline-flex;
   align-items: center;

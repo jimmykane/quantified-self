@@ -372,6 +372,8 @@ h2 {
   --comparison-table-min-width: 160rem;
 
   @include tableControls.scroll-shell;
+  border-end-start-radius: 0;
+  border-end-end-radius: 0;
 }
 
 .comparison-selection-toolbar {
@@ -1039,7 +1041,7 @@ button.benchmark-summary-stack:disabled {
 }
 
 mat-paginator {
-  @include tableControls.workspace-table-paginator;
+  @include tableControls.workspace-table-paginator($framed: true);
 }
 
 @include bp.max-768 {

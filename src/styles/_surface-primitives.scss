@@ -8,8 +8,13 @@
   border: $width solid panel-color($color);
 }
 
-@mixin panel-frame($radius: var(--radius-md), $color: var(--mat-sys-outline-variant), $width: 1px) {
-  @include panel-outline($color, $width);
+@mixin panel-frame($radius: var(--radius-md), $color: var(--mat-sys-outline-variant), $width: 1px, $outline-offset: null) {
+  @if $outline-offset != null {
+    outline: $width solid panel-color($color);
+    outline-offset: $outline-offset;
+  } @else {
+    @include panel-outline($color, $width);
+  }
   border-radius: $radius;
 }
 

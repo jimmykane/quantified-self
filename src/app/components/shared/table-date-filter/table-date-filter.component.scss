@@ -42,6 +42,11 @@ button.is-selected { background: color-mix(in srgb, var(--mat-sys-primary) 12%, 
   flex-wrap: nowrap;
   @include filters.range-shell;
 
+  .table-date-choice {
+    @include filters.range-segment-divider;
+    align-self: stretch;
+  }
+
   .table-date-filter-button {
     border: 0;
     border-radius: 0;

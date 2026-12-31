@@ -9,12 +9,24 @@
 .activity-chips {
   display: block;
   width: 100%;
-  @include mat.chips-overrides((container-height: 56px));
+  @include mat.chips-overrides((
+    container-height: 56px,
+    outline-width: 1px,
+    outline-color: var(--mat-sys-outline),
+    flat-selected-outline-width: 2px,
+  ));
 }
 
 .activity-chip {
   min-width: 140px;
   max-width: 100%;
+
+  &.activity-chip--selected {
+    @include mat.chips-overrides((
+      outline-color: var(--chip-accent-color, var(--mat-sys-primary)),
+      disabled-outline-color: var(--chip-accent-color, var(--mat-sys-primary)),
+    ));
+  }
 }
 
 .chip-content {

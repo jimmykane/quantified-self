@@ -105,6 +105,8 @@ it('aligns Calendar navigation, day metrics and the Training preview at phone an
               recovery[0].left
             ].map(left => Math.abs(left - nav.left)),
             columnAlignment: recovery.every((cell, index) => Math.abs(cell.left - impact[index].left) <= 1),
+            dayFrame: getComputedStyle(element('.calendar-selected-day')).outlineWidth,
+            dayFrameStyle: getComputedStyle(element('.calendar-selected-day')).outlineStyle,
             impactColumns: getComputedStyle(element('.training-impact--summary .training-impact-metrics')).gridTemplateColumns.split(' ').length,
             goalGap: goal.top - rect('.calendar-period-summary').bottom,
             goalTarget: goal.height >= 48,
@@ -116,6 +118,7 @@ it('aligns Calendar navigation, day metrics and the Training preview at phone an
         assert.ok(layout.titleOffset <= 1 && layout.titleFits, `Centered, readable day title at ${width}px: ${JSON.stringify(layout)}`);
         assert.ok(layout.itemInsets.every(inset => inset <= 1), `Shared section and action gutters at ${width}px: ${JSON.stringify(layout)}`);
         assert.equal(layout.columnAlignment, true, 'Training and recovery use the same column boundaries');
+        assert.deepEqual([layout.dayFrame, layout.dayFrameStyle], ['1px', 'solid'], 'Day context has its shared perimeter');
         assert.equal(layout.impactColumns, mobile ? 2 : 4);
         assert.ok(layout.goalGap >= 0 && layout.goalGap <= 16, 'No redundant gap between totals and day actions');
         assert.ok(layout.goalTarget && layout.actionGap >= 0 && layout.actionGap <= 8 && layout.fits, `Actions remain aligned and usable: ${JSON.stringify(layout)}`);

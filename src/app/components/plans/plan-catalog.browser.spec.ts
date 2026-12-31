@@ -21,6 +21,7 @@ it('shows exact weekly workload totals when hovering the chart without changing 
 
     assert.equal(data.week, 'Week: Week 1');
     assert.ok(data.total);
+    assert.equal(await evaluate(`getComputedStyle(document.querySelector('.choice[aria-pressed="true"]')).outlineWidth`), '1px');
 
     await send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: data.x, y: data.y });
     await waitFor(() => evaluate(`Array.from(document.querySelectorAll('.workload div')).some(element => {

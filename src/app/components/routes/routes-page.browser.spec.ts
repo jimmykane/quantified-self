@@ -44,7 +44,7 @@ it('scrolls saved route rows with the page and keeps wide columns keyboard acces
       assert.ok(layout.height >= layout.contentHeight - 1, 'All rows are in the page flow');
       assert.ok(layout.contentWidth > layout.width, 'Horizontal column overflow is available');
       assert.ok(layout.pageWidth <= width + 1, 'The viewport does not overflow horizontally');
-      assert.equal(layout.frame, '0px', 'The full-page table uses the workspace surface');
+      assert.equal(layout.frame, '1px', 'The workspace table retains its shared perimeter');
       assert.equal(layout.divider, '1px', 'Row dividers remain visible');
       assert.equal(layout.headerHeight, width < 960 ? 41 : 40, 'The compact header matches Activities');
       assert.ok(layout.shadedHeader && layout.font.includes('Barlow Condensed'), 'Routes share the Activities header surface and typography');

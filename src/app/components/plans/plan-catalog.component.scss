@@ -6,7 +6,12 @@ h3 { font: var(--mat-sys-title-medium); }
 nav { display: flex; flex-wrap: wrap; gap: var(--space-1); margin-block: var(--space-3); }
 .layout { display: grid; grid-template-columns: minmax(15rem, 1fr) minmax(0, 2fr); gap: clamp(1rem, 3vw, 3rem); align-items: start; }
 aside { display: grid; gap: var(--space-1); }
-.choice[aria-pressed='true'] { background: var(--mat-sys-secondary-container); }
+.choice[aria-pressed='true'] {
+  background: var(--mat-sys-secondary-container);
+  outline: 1px solid var(--mat-sys-primary);
+  outline-offset: -1px;
+  border-radius: var(--radius-sm);
+}
 small { display: block; margin-top: var(--space-1); color: var(--mat-sys-on-surface-variant); }
 article { min-width: 0; }
 section { border-top: 1px solid var(--mat-sys-outline-variant); padding: var(--space-1) 0 var(--space-4); }

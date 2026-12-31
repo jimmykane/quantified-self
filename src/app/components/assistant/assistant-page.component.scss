@@ -321,6 +321,11 @@ p {
   margin-top: var(--space-3);
 }
 
+.evidence-item {
+  @include surfaces.panel-frame(var(--qs-glass-panel-radius));
+  padding-inline: var(--space-2);
+}
+
 .evidence-item dt {
   color: var(--mat-sys-on-surface-variant);
   font: var(--mat-sys-body-small);
