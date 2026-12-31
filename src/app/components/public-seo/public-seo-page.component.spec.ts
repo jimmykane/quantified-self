@@ -264,6 +264,8 @@ describe('PublicSeoPageComponent', () => {
     expect(text).toContain('Sleep, readiness, and daily context');
     expect(text).toContain('Saved routes and optional locations');
     expect(text).toContain('Workout details and charts');
+    expect(text).toContain('Device benchmark comparisons');
+    expect(text).toContain('Compare two to ten recording devices');
     expect(text).toContain('Find recent activities');
     expect(text).toContain('exact event tag');
     expect(text).toContain('Can an MCP client find workouts by tag?');
@@ -275,7 +277,7 @@ describe('PublicSeoPageComponent', () => {
     expect(text).toContain('plan your next workout');
     expect(text).toContain('Focused, approval-gated writes');
     expect(text).toContain('External clients have their own privacy and retention practices');
-    expect(mcpFixture.debugElement.queryAll(By.directive(CompactRowComponent))).toHaveLength(9);
+    expect(mcpFixture.debugElement.queryAll(By.directive(CompactRowComponent))).toHaveLength(10);
     expect(mcpFixture.nativeElement.querySelectorAll('.faq-item')).toHaveLength(PUBLIC_SEO_PAGES.mcpServer.faqItems.length);
     expect(text).toContain('Can I analyze detailed workout samples instead of the 400-point chart?');
     expect(text).toContain('no new permission or provider reconnection is required');
