@@ -18,6 +18,7 @@ export const getSuuntoHealthSyncAvailability = onCall({
   enforceAppCheck(request);
 
   return {
+    dateRangeSupported: true,
     available: isSuuntoHealthSyncEnabled(),
   };
 });

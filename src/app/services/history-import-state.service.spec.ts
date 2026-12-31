@@ -21,6 +21,16 @@ describe('HistoryImportStateService', () => {
     expect(service.begin(key)).toBeNull();
   });
 
+  it('retains the range of a pending request for a reopened observer', () => {
+    const service = new HistoryImportStateService();
+    const key = service.key('owner', 'Suunto', 'sleep');
+    const range = { startDate: new Date('2026-03-01'), endDate: new Date('2026-03-03') };
+    expect(service.begin(key, range)).not.toBeNull();
+    let state: unknown;
+    service.watch$(key).subscribe(value => state = value).unsubscribe();
+    expect(state).toEqual({ status: 'pending', range });
+  });
+
   it('retains cooldowns and fences an obsolete completion after expiration and retry', () => {
     vi.useFakeTimers();
     const service = new HistoryImportStateService();
