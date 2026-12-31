@@ -53,7 +53,7 @@ const hoisted = vi.hoisted(() => {
         enabled: false,
         scanLimit: 200,
         enqueueLimit: 100,
-        uidAllowlist: null as string[] | null,
+        uidAllowlist: null,
     };
 
     const jobGet = vi.fn();

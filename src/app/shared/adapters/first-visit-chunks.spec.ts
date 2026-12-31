@@ -5,7 +5,7 @@ afterEach(() => vi.unstubAllGlobals());
 
 it('hands off only same-origin hashed scripts started before first control, including late completions', async () => {
   const origin = 'https://example.test';
-  const worker = Object.assign(new EventTarget(), { controller: null as object | null });
+  const worker = Object.assign(new EventTarget(), { controller: null });
   let deliver!: (entries: { name: string; startTime: number }[]) => void;
 
   class Observer {

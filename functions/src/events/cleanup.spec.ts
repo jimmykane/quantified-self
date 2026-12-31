@@ -59,8 +59,8 @@ const {
         doc: docMock,
         recursiveDelete: recursiveDeleteMock,
         runTransaction: runTransactionMock,
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    } as any;
+         
+    };
 
     const deleteFilesMock = vi.fn().mockResolvedValue(undefined);
     const fileDeleteMock = vi.fn().mockResolvedValue(undefined);

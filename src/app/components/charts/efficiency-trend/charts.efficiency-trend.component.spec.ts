@@ -68,7 +68,7 @@ describe('ChartsEfficiencyTrendComponent', () => {
     if (originalResizeObserver) {
       globalThis.ResizeObserver = originalResizeObserver;
     } else {
-      delete (globalThis as { ResizeObserver?: typeof ResizeObserver }).ResizeObserver;
+      delete (globalThis).ResizeObserver;
     }
   });
 

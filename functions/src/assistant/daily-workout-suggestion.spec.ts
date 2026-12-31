@@ -74,7 +74,7 @@ function dependencies() {
       return { controls, evidence: await deps.context(uid, { requestId: `daily-suggestion:${controls.localDate}`, controls }, now,
         { allowEventAdvice: true, deferUntilTrainingReady: !useAvailable }) };
     }),
-    importActive: vi.fn(async () => false), coverage: vi.fn(async () => null as 'planned' | 'completed' | 'rest-day' | null), context: vi.fn<DayWorkoutDependencies['context']>(async () => evidence()), generate: vi.fn(async (_request, _evidence, _correction, usage) => {
+    importActive: vi.fn(async () => false), coverage: vi.fn(async () => null), context: vi.fn<DayWorkoutDependencies['context']>(async () => evidence()), generate: vi.fn(async (_request, _evidence, _correction, usage) => {
       usage?.({ available: true, inputTokens: 100, outputTokens: 20, thoughtsTokens: 40 });
 
       return { kind: 'rest', rationale: 'Keep today easy.' };
@@ -397,7 +397,7 @@ describe('daily workout preparation', () => {
   });
   it('uses selected provider formats for new suggestions without regenerating a cached day after provider changes', async () => {
     const deps = dependencies(), originalRead = deps.store.read.getMockImplementation()!;
-    let deliveryPreferences = { enabled: true, providers: ['wahoo' as 'wahoo' | 'garmin'] };
+    let deliveryPreferences = { enabled: true, providers: ['wahoo'] };
     deps.store.read.mockImplementation(async () => ({ ...await originalRead(), deliveryPreferences }));
 
     const generated = (ending: { kind: 'time'; seconds: number } | { kind: 'distance'; meters: number }) => ({

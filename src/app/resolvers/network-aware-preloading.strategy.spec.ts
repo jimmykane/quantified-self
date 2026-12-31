@@ -73,7 +73,7 @@ describe('NetworkAwarePreloadingStrategy', () => {
     });
 
     it('does not preload while the current document is public content', () => {
-        (documentRef.location as Location).pathname = '/';
+        (documentRef.location).pathname = '/';
         const load = vi.fn(() => of('loaded'));
         let result: unknown;
 

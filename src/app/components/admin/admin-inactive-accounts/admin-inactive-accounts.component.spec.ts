@@ -29,7 +29,7 @@ async function setup() {
   const firstPage = entries.slice(0, 25).map(row => row.uid);
 
   const loadLoginOrder = vi.fn(async (_view: InactivityAdminView) => ({
-    entries, snapshot: response(), dryRunId: undefined as string | undefined,
+    entries, snapshot: response(), dryRunId: undefined,
   }));
 
   const service = { currentUid: () => 'admin', watchOwner: vi.fn(callback => { ownerChanged = callback;

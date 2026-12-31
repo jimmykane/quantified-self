@@ -33,7 +33,7 @@ interface InMemoryFirestore {
 function isDeleteTransform(value: unknown): boolean {
   return typeof value === 'object'
     && value !== null
-    && (value as { constructor?: { name?: unknown } }).constructor?.name === 'DeleteTransform';
+    && (value).constructor?.name === 'DeleteTransform';
 }
 
 function createInMemoryCoordinator(initialToken: StoredToken) {

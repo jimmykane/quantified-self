@@ -3808,7 +3808,7 @@ describe('Assistant runtime', () => {
       const session: AssistantMcpSession = {
         instructions: 'Use current account facts only.',
         tools: example.toolWorkflow.map(toolName => ({
-          name: toolName as AssistantMcpToolName,
+          name: toolName,
           title: `Title ${toolName}`,
           description: `Description ${toolName}`,
           inputSchema: {
@@ -3905,7 +3905,7 @@ describe('Assistant runtime', () => {
     const session: AssistantMcpSession = {
       instructions: 'Discover measurement types before querying measurements.',
       tools: example.toolWorkflow.map(toolName => ({
-        name: toolName as AssistantMcpToolName,
+        name: toolName,
         title: `Title ${toolName}`,
         description: `Description ${toolName}`,
         inputSchema: { type: 'object', properties: {} },
@@ -3942,7 +3942,7 @@ describe('Assistant runtime', () => {
     const session: AssistantMcpSession = {
       instructions: 'Discover Training metrics before reading one.',
       tools: example.toolWorkflow.map(toolName => ({
-        name: toolName as AssistantMcpToolName,
+        name: toolName,
         title: `Title ${toolName}`,
         description: `Description ${toolName}`,
         inputSchema: { type: 'object', properties: {} },

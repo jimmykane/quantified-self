@@ -161,7 +161,7 @@ describe('EventCardLapsComponent', () => {
 
         fixture = TestBed.createComponent(EventCardLapsComponent);
         component = fixture.componentInstance;
-        component.selectedActivities = [] as ActivityInterface[];
+        component.selectedActivities = [];
         component.unitSettings = {} as UserUnitSettingsInterface;
         component.event = { getActivities: () => [] } as EventInterface;
         fixture.detectChanges();
@@ -518,7 +518,7 @@ describe('EventCardLapsComponent', () => {
         const laps = [1, 2].map(() => ({
             ...createRenderableLap(LapTypes.Manual),
             getDistance: () => new DataDistance(22.86),
-        } as LapInterface));
+        }));
 
         const activity = { ...createActivity(laps), type: 'Swimming', getSwimLengths: () => [
             { index: 1, lapIndex: 1, type: 'active', stroke: 'freestyle', startDate: 0, endDate: 30_000,
@@ -2155,7 +2155,7 @@ describe('EventCardLapsComponent', () => {
     it('keeps a final segment separate when the sequence timing is missing', () => {
         const activity = createActivity([
             createRenderableLap(LapTypes.Manual),
-            { ...createRenderableLap(LapTypes.session_end), getDuration: () => new DataDuration(480) } as LapInterface,
+            { ...createRenderableLap(LapTypes.session_end), getDuration: () => new DataDuration(480) },
         ]);
 
         component.selectedActivities = [activity];

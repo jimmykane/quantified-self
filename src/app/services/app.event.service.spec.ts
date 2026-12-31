@@ -91,7 +91,7 @@ function createQuerySnapshot(
 function createMockEvent(json: Record<string, unknown>) {
     return {
         ...json,
-        id: null as string | null,
+        id: null,
         clearActivities: vi.fn(),
         addActivities: vi.fn(),
         setID(id: string) {
@@ -502,7 +502,7 @@ describe('AppEventService', () => {
         event.hasBenchmark = false;
         event.benchmarkDevices = ['garmin forerunner 265'];
         event.benchmarkLatestAt = new Date('2026-01-01T00:00:00.000Z');
-        const activity = { getID: () => 'activity-1' } as any;
+        const activity = { getID: () => 'activity-1' };
 
         const clonedEvent = (service as any).cloneEventWithActivities(event, [activity]) as AppEventInterface;
 
@@ -1768,7 +1768,7 @@ describe('AppEventService', () => {
         const oldResult = { referenceId: 'other-ref', testId: 'other-test', timestamp: new Date(0) };
 
         const report = { referenceId: 'ref', testId: 'test', referenceName: ' Device A ', testName: 'Device B', timestamp: new Date(1),
-            metrics: { gnss: null, streamMetrics: {} }, nested: { streams: [123] } } as any;
+            metrics: { gnss: null, streamMetrics: {} }, nested: { streams: [123] } };
 
         const update = vi.fn();
         (runTransaction as Mock).mockImplementation(async (_db, callback) => callback({
@@ -1894,7 +1894,7 @@ describe('AppEventService', () => {
         vi.mocked(doc, { partial: true }).mockReturnValue({});
         vi.mocked(updateDoc).mockResolvedValue(undefined);
 
-        await service.updateEventProperties(user, 'event1', patch as any);
+        await service.updateEventProperties(user, 'event1', patch);
 
         expect(updateDoc).toHaveBeenCalledTimes(1);
         expect(vi.mocked(updateDoc).mock.calls[0][1]).toEqual(patch);
@@ -2093,9 +2093,9 @@ describe('AppEventService', () => {
     });
 
     it('should build Firestore query with startDate precedence, filters, and cursors', () => {
-        const user = { uid: 'user-query' } as any;
-        const startCursor = { id: 'start' } as any;
-        const endCursor = { id: 'end' } as any;
+        const user = { uid: 'user-query' };
+        const startCursor = { id: 'start' };
+        const endCursor = { id: 'end' };
 
         const clauses = [
             { fieldPath: 'startDate', opStr: '>=', value: new Date('2026-01-01T00:00:00.000Z') },
@@ -2130,7 +2130,7 @@ describe('AppEventService', () => {
     });
 
     it('should build Firestore query without limit/cursors when disabled', () => {
-        const user = { uid: 'user-query' } as any;
+        const user = { uid: 'user-query' };
 
         (collection as Mock).mockReturnValue('events-ref');
         (query as Mock).mockReturnValue('query-without-limit');
@@ -2160,7 +2160,7 @@ describe('AppEventService', () => {
             getID: vi.fn().mockReturnValue('event-hydrated'),
             getStat: vi.fn().mockReturnValue(undefined),
             clearActivities: vi.fn(),
-        } as any;
+        };
 
         mocks.getEventFromJSON.mockReturnValueOnce(importedEvent);
 
@@ -2262,23 +2262,23 @@ describe('AppEventService', () => {
             const mockActivity = { ...identity(),
                 getID: vi.fn().mockReturnValue(activityId),
                 setID: vi.fn().mockReturnThis(),
-            } as any;
+            };
 
             const mockEvent = {
                 getActivities: vi.fn().mockReturnValue([mockActivity]),
                 originalFile: { path: 'path/to/file.fit' },
                 getID: vi.fn().mockReturnValue('event1')
-            } as any;
+            };
 
             // Mock re-parsed activity (without ID)
             const parsedActivity = { ...identity(),
                 getID: vi.fn().mockReturnValue(null),
                 setID: vi.fn().mockReturnThis(),
-            } as any;
+            };
 
             const parsedEvent = {
                 getActivities: vi.fn().mockReturnValue([parsedActivity]),
-            } as any;
+            };
 
             // Mock fetchAndParseOneFile helper
             vi.spyOn(service as any, 'fetchAndParseOneFile').mockResolvedValue(parsedEvent);
@@ -2296,23 +2296,23 @@ describe('AppEventService', () => {
             const existingActivity = { ...identity(),
                 getID: vi.fn().mockReturnValue(activityId),
                 creator: { name: 'Renamed Device' },
-            } as any;
+            };
 
             const mockEvent = {
                 getActivities: vi.fn().mockReturnValue([existingActivity]),
                 originalFile: { path: 'path/to/file.fit' },
                 getID: vi.fn().mockReturnValue('event1')
-            } as any;
+            };
 
             const parsedActivity = { ...identity(),
                 getID: vi.fn().mockReturnValue(null),
                 setID: vi.fn().mockReturnThis(),
                 creator: { name: 'Original Parsed Name' },
-            } as any;
+            };
 
             const parsedEvent = {
                 getActivities: vi.fn().mockReturnValue([parsedActivity]),
-            } as any;
+            };
 
             vi.spyOn(service as any, 'fetchAndParseOneFile').mockResolvedValue(parsedEvent);
 
@@ -2329,23 +2329,23 @@ describe('AppEventService', () => {
             const existingActivity = { ...identity(),
                 getID: vi.fn().mockReturnValue(activityId),
                 creator: { name: 'Unknown' },
-            } as any;
+            };
 
             const mockEvent = {
                 getActivities: vi.fn().mockReturnValue([existingActivity]),
                 originalFile: { path: 'path/to/file.fit' },
                 getID: vi.fn().mockReturnValue('event1')
-            } as any;
+            };
 
             const parsedActivity = { ...identity(),
                 getID: vi.fn().mockReturnValue(null),
                 setID: vi.fn().mockReturnThis(),
                 creator: { name: 'Garmin Edge 1030 Plus' },
-            } as any;
+            };
 
             const parsedEvent = {
                 getActivities: vi.fn().mockReturnValue([parsedActivity]),
-            } as any;
+            };
 
             vi.spyOn(service as any, 'fetchAndParseOneFile').mockResolvedValue(parsedEvent);
 
@@ -2358,28 +2358,28 @@ describe('AppEventService', () => {
 
         it('should transfer activity IDs in merged events scenario (Multiple Files)', async () => {
             // Firestore activities
-            const mockActivity1 = { ...identity(0), getID: () => 'act1' } as any;
-            const mockActivity2 = { ...identity(1), getID: () => 'act2' } as any;
+            const mockActivity1 = { ...identity(0), getID: () => 'act1' };
+            const mockActivity2 = { ...identity(1), getID: () => 'act2' };
 
             const mockEvent = {
                 getID: () => 'event1',
                 getActivities: () => [mockActivity1, mockActivity2],
                 originalFiles: [{ path: 'f1.fit' }, { path: 'f2.fit' }]
-            } as any;
+            };
 
             // Mock re-parsed activities (without IDs)
             const parsedActivity1 = { ...identity(0),
                 getID: vi.fn().mockReturnValue(null),
                 setID: vi.fn().mockReturnThis(),
-            } as any;
+            };
 
             const parsedActivity2 = { ...identity(1),
                 getID: vi.fn().mockReturnValue(null),
                 setID: vi.fn().mockReturnThis(),
-            } as any;
+            };
 
-            const parsedEvent1 = { getActivities: () => [parsedActivity1] } as any;
-            const parsedEvent2 = { getActivities: () => [parsedActivity2] } as any;
+            const parsedEvent1 = { getActivities: () => [parsedActivity1] };
+            const parsedEvent2 = { getActivities: () => [parsedActivity2] };
 
             vi.spyOn(service as any, 'fetchAndParseOneFile')
                 .mockResolvedValueOnce(parsedEvent1)
@@ -2402,20 +2402,20 @@ describe('AppEventService', () => {
         });
 
         it('should handle mismatched activity counts gracefully (More parsed than Firestore)', async () => {
-            const mockActivity1 = { ...identity(0), getID: () => 'act1' } as any;
+            const mockActivity1 = { ...identity(0), getID: () => 'act1' };
 
             const mockEvent = {
                 getActivities: () => [mockActivity1],
                 originalFile: { path: 'path/to/file.fit' },
                 getID: () => 'event1'
-            } as any;
+            };
 
-            const parsedActivity1 = { ...identity(0), getID: () => null, setID: vi.fn().mockReturnThis() } as any;
-            const parsedActivity2 = { ...identity(1), getID: () => null, setID: vi.fn().mockReturnThis() } as any;
+            const parsedActivity1 = { ...identity(0), getID: () => null, setID: vi.fn().mockReturnThis() };
+            const parsedActivity2 = { ...identity(1), getID: () => null, setID: vi.fn().mockReturnThis() };
 
             const parsedEvent = {
                 getActivities: () => [parsedActivity1, parsedActivity2],
-            } as any;
+            };
 
             vi.spyOn(service as any, 'fetchAndParseOneFile').mockResolvedValue(parsedEvent);
 
@@ -2427,20 +2427,20 @@ describe('AppEventService', () => {
         });
 
         it('should handle mismatched activity counts gracefully (Fewer parsed than Firestore)', async () => {
-            const mockActivity1 = { ...identity(0), getID: () => 'act1' } as any;
-            const mockActivity2 = { ...identity(1), getID: () => 'act2' } as any;
+            const mockActivity1 = { ...identity(0), getID: () => 'act1' };
+            const mockActivity2 = { ...identity(1), getID: () => 'act2' };
 
             const mockEvent = {
                 getActivities: () => [mockActivity1, mockActivity2],
                 originalFile: { path: 'path/to/file.fit' },
                 getID: () => 'event1'
-            } as any;
+            };
 
-            const parsedActivity1 = { ...identity(0), getID: () => null, setID: vi.fn().mockReturnThis() } as any;
+            const parsedActivity1 = { ...identity(0), getID: () => null, setID: vi.fn().mockReturnThis() };
 
             const parsedEvent = {
                 getActivities: () => [parsedActivity1],
-            } as any;
+            };
 
             vi.spyOn(service as any, 'fetchAndParseOneFile').mockResolvedValue(parsedEvent);
 
@@ -2464,13 +2464,13 @@ describe('AppEventService', () => {
                 getActivities: () => [],
                 originalFile: { path: 'path/to/file.fit' },
                 getID: () => 'event1'
-            } as any;
+            };
 
-            const parsedActivity1 = { ...identity(0), getID: () => null, setID: vi.fn().mockReturnThis() } as any;
+            const parsedActivity1 = { ...identity(0), getID: () => null, setID: vi.fn().mockReturnThis() };
 
             const parsedEvent = {
                 getActivities: () => [parsedActivity1],
-            } as any;
+            };
 
             vi.spyOn(service as any, 'fetchAndParseOneFile').mockResolvedValue(parsedEvent);
 
@@ -2710,19 +2710,19 @@ describe('AppEventService', () => {
                 addStreams: vi.fn(),
                 setDiveSourceRecords: vi.fn(),
                 getStat: vi.fn().mockImplementation((type: string) => type === 'Ascent' ? oldAscentStat : undefined),
-            } as any;
+            };
 
             const parsedActivity = {
                 creator: { manufacturer: 'Suunto', serialNumber: 'private-serial' },
                 getID: () => 'a-1',
                 getAllStreams: vi.fn().mockReturnValue(parsedStreams),
                 getDiveSourceRecords: vi.fn().mockReturnValue(parsedDiveSourceRecords),
-            } as any;
+            };
 
             const parsedEvent = {
                 setID: vi.fn().mockReturnThis(),
                 getActivities: vi.fn().mockReturnValue([parsedActivity]),
-            } as any;
+            };
 
             vi.spyOn(hydrationService, 'parseEventFromOriginalFiles').mockResolvedValue({
                 finalEvent: parsedEvent,
@@ -2769,18 +2769,18 @@ describe('AppEventService', () => {
                 clearStreams: vi.fn(),
                 addStreams: vi.fn(),
                 setDiveSourceRecords: vi.fn(),
-            } as any;
+            };
 
             const parsedActivity = {
                 getID: () => 'a-1',
                 getAllStreams: vi.fn().mockReturnValue(parsedStreams),
                 getDiveSourceRecords: vi.fn().mockReturnValue({ gases: [], tankSummaries: [], tankUpdates: [] }),
-            } as any;
+            };
 
             const parsedEvent = {
                 setID: vi.fn().mockReturnThis(),
                 getActivities: vi.fn().mockReturnValue([parsedActivity]),
-            } as any;
+            };
 
             vi.spyOn(hydrationService, 'parseEventFromOriginalFiles').mockResolvedValue({
                 finalEvent: parsedEvent,
@@ -2830,18 +2830,18 @@ describe('AppEventService', () => {
                 clearStreams: vi.fn(),
                 addStreams: vi.fn(),
                 setDiveSourceRecords: vi.fn(),
-            } as any;
+            };
 
             const parsedActivity = {
                 getID: () => 'a-1',
                 getAllStreams: vi.fn().mockReturnValue(filteredParsedStreams),
                 getDiveSourceRecords: vi.fn().mockReturnValue({ gases: [], tankSummaries: [], tankUpdates: [] }),
-            } as any;
+            };
 
             const parsedEvent = {
                 setID: vi.fn().mockReturnThis(),
                 getActivities: vi.fn().mockReturnValue([parsedActivity]),
-            } as any;
+            };
 
             vi.spyOn(hydrationService, 'parseEventFromOriginalFiles').mockResolvedValue({
                 finalEvent: parsedEvent,
@@ -2881,31 +2881,31 @@ describe('AppEventService', () => {
                 clearStreams: vi.fn(),
                 addStreams: vi.fn(),
                 setDiveSourceRecords: vi.fn(),
-            } as any;
+            };
 
             const existingActivityB = {
                 getID: () => 'a-2',
                 clearStreams: vi.fn(),
                 addStreams: vi.fn(),
                 setDiveSourceRecords: vi.fn(),
-            } as any;
+            };
 
             const parsedActivityA = {
                 getID: () => 'a-1',
                 getAllStreams: vi.fn().mockReturnValue([{ type: 'Speed' }]),
                 getDiveSourceRecords: vi.fn().mockReturnValue({ gases: [], tankSummaries: [], tankUpdates: [] }),
-            } as any;
+            };
 
             const parsedActivityOther = {
                 getID: () => 'b-9',
                 getAllStreams: vi.fn().mockReturnValue([{ type: 'Power' }]),
                 getDiveSourceRecords: vi.fn().mockReturnValue({ gases: [], tankSummaries: [], tankUpdates: [] }),
-            } as any;
+            };
 
             const parsedEvent = {
                 setID: vi.fn().mockReturnThis(),
                 getActivities: vi.fn().mockReturnValue([parsedActivityA, parsedActivityOther]),
-            } as any;
+            };
 
             vi.spyOn(hydrationService, 'parseEventFromOriginalFiles').mockResolvedValue({
                 finalEvent: parsedEvent,
@@ -2940,12 +2940,12 @@ describe('AppEventService', () => {
 
         it('should replace activities when hydrationMode is replace_activities', async () => {
             const hydrationService = (service as any).originalFileHydrationService;
-            const parsedActivity = { getID: () => 'a-1' } as any;
+            const parsedActivity = { getID: () => 'a-1' };
 
             const parsedEvent = {
                 setID: vi.fn().mockReturnThis(),
                 getActivities: vi.fn().mockReturnValue([parsedActivity]),
-            } as any;
+            };
 
             vi.spyOn(hydrationService, 'parseEventFromOriginalFiles').mockResolvedValue({
                 finalEvent: parsedEvent,
@@ -2990,7 +2990,7 @@ describe('AppEventService', () => {
             const parsedEvent = {
                 setID: vi.fn().mockReturnThis(),
                 getActivities: vi.fn().mockReturnValue([{ getID: () => 'a-1' }]),
-            } as any;
+            };
 
             vi.spyOn(hydrationService, 'parseEventFromOriginalFiles').mockResolvedValue({
                 finalEvent: parsedEvent,

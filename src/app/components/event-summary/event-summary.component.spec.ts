@@ -997,7 +997,7 @@ describe('EventSummaryComponent', () => {
                     }
                     return null;
                 }
-            } as any;
+            };
 
             fixture.detectChanges();
 

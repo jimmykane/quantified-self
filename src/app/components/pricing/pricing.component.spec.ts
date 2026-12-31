@@ -2255,7 +2255,7 @@ describe('PricingComponent', () => {
                 current_period_start: new Date('2026-05-15T12:00:00Z'),
                 cancel_at_period_end: false
             }
-        ] as StripeSubscription[]));
+        ]));
         vi.spyOn(paymentService, 'getUpcomingRenewalAmount').mockResolvedValue({
             status: 'ready',
             amountMinor: 2000,
@@ -2294,7 +2294,7 @@ describe('PricingComponent', () => {
                 current_period_start: new Date('2026-06-01T12:00:00Z'),
                 cancel_at_period_end: false
             }
-        ] as StripeSubscription[]));
+        ]));
         vi.spyOn(paymentService, 'getUpcomingRenewalAmount').mockResolvedValue({
             status: 'ready',
             amountMinor: 2000,

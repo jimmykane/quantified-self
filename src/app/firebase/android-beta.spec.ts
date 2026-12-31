@@ -5,7 +5,7 @@ import { androidBetaAppCheckToken, getAndroidBetaAppCheck, getAndroidPackageName
 const sdk = vi.hoisted(() => ({
   app: {},
   appCheck: {},
-  auth: { currentUser: null as null | { uid: string }, authStateReady: vi.fn() },
+  auth: { currentUser: null, authStateReady: vi.fn() },
   initializeAppCheck: vi.fn(),
   getAppCheckToken: vi.fn(),
   beforeAuthStateChanged: vi.fn(),

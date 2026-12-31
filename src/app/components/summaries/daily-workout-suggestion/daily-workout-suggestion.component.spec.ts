@@ -316,7 +316,7 @@ describe('compact daily workout in Today', () => {
 
     const call = vi.fn(async (_name: string, request: { action: string }) => request.action === 'prepare'
       ? new Promise<{ data: DailyWorkoutSuggestionStatus }>(resolve => { finish = resolve; })
-      : { data: { localDate: dayWorkoutLocalDate(new Date(), controls.timeZone), state: 'waiting-sleep' } as DailyWorkoutSuggestionStatus });
+      : { data: { localDate: dayWorkoutLocalDate(new Date(), controls.timeZone), state: 'waiting-sleep' } });
 
     const values = new Map<string, string>();
     TestBed.configureTestingModule({ imports: [DailyWorkoutSuggestionComponent], providers: [importProvider(), DailyWorkoutSuggestionService,
@@ -514,11 +514,11 @@ describe('compact daily workout in Today', () => {
     const generate = vi.fn(), revisions = new Subject<{ uid: string; revision: number }>();
 
     const call = vi.fn(async (_name: string, request: { action: string }) => {
-      if (covered) return { data: { localDate: controls.localDate, state: 'planned' } as DailyWorkoutSuggestionStatus };
+      if (covered) return { data: { localDate: controls.localDate, state: 'planned' } };
 
       if (request.action === 'prepare' && !generated) { generated = true; generate(); }
 
-      return { data: generated ? ready : { localDate: controls.localDate, state: 'waiting' } as DailyWorkoutSuggestionStatus };
+      return { data: generated ? ready : { localDate: controls.localDate, state: 'waiting' } };
     });
 
     const values = new Map<string, string>(), haptics = { selection: vi.fn(), success: vi.fn(), error: vi.fn() };

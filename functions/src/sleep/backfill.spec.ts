@@ -20,7 +20,7 @@ const hoisted = vi.hoisted(() => ({
     stateData: null as Record<string, unknown> | null,
     transactionStateData: undefined as Record<string, unknown> | null | undefined,
     userExists: true,
-    transactionUserExists: undefined as boolean | undefined,
+    transactionUserExists: undefined,
     tombstoneData: null as Record<string, unknown> | null,
     transactionTombstoneData: undefined as Record<string, unknown> | null | undefined,
     transactionSet: vi.fn(),
