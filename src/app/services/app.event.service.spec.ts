@@ -854,7 +854,7 @@ describe('AppEventService', () => {
         mocks.getActivityFromJSON.mockImplementation(json => createMockEvent(json));
         let settled = false;
 
-        const result = firstValueFrom(service.getEventAndActivitiesOnce({ uid: 'owner' } as any, 'event-id'))
+        const result = firstValueFrom(service.getEventAndActivitiesOnce({ uid: 'owner' }, 'event-id'))
             .then(event => { settled = true;
 
                 return event; });
@@ -880,7 +880,7 @@ describe('AppEventService', () => {
         vi.mocked(getDocsFromServer, { partial: true }).mockResolvedValue({ docs: [] });
         const failed = failedRead === 'event' ? getDocFromServer : getDocsFromServer;
         (failed as Mock).mockRejectedValueOnce(error);
-        await expect(firstValueFrom(service.getEventAndActivitiesOnce({ uid: 'owner' } as any, 'event-id'))).rejects.toBe(error);
+        await expect(firstValueFrom(service.getEventAndActivitiesOnce({ uid: 'owner' }, 'event-id'))).rejects.toBe(error);
         expect(docData).not.toHaveBeenCalled();
         expect(collectionData).not.toHaveBeenCalled();
     });
@@ -888,7 +888,7 @@ describe('AppEventService', () => {
     it('returns null when the server confirms that an action event was deleted', async () => {
         vi.mocked(getDocFromServer, { partial: true }).mockResolvedValue({ data: () => undefined });
         vi.mocked(getDocsFromServer, { partial: true }).mockResolvedValue({ docs: [] });
-        expect(await firstValueFrom(service.getEventAndActivitiesOnce({ uid: 'owner' } as any, 'deleted'))).toBeNull();
+        expect(await firstValueFrom(service.getEventAndActivitiesOnce({ uid: 'owner' }, 'deleted'))).toBeNull();
     });
 
     it('does not emit a non-public Activity from a live share read, even for an authorized owner', async () => {
@@ -1098,7 +1098,7 @@ describe('AppEventService', () => {
     it('should warn and send to Sentry when sanitizer reports malformed activity issues', async () => {
         const userId = 'user1';
         const eventId = 'event1';
-        const user = { uid: userId } as any;
+        const user = { uid: userId };
         const activityId = 'activity-1';
 
         const mockActivityData = {
@@ -1153,7 +1153,7 @@ describe('AppEventService', () => {
     it('should pass Firestore swim length rows through to the JSON importer', async () => {
         const userId = 'user1';
         const eventId = 'event1';
-        const user = { uid: userId } as any;
+        const user = { uid: userId };
         const activityId = 'activity-1';
 
         const rawSwimLength = {
@@ -1255,7 +1255,7 @@ describe('AppEventService', () => {
     it('should return cached one-shot activities when preferCache is enabled and cache has data', async () => {
         const userId = 'user1';
         const eventId = 'event-cached';
-        const user = { uid: userId } as any;
+        const user = { uid: userId };
         const activityId = 'activity-cache-1';
         const mockActivityData = { id: activityId, eventID: eventId, type: 'Run' };
 
@@ -1297,7 +1297,7 @@ describe('AppEventService', () => {
     it('should fall back to server one-shot activities when preferCache is enabled but cache is empty', async () => {
         const userId = 'user1';
         const eventId = 'event-cache-fallback';
-        const user = { uid: userId } as any;
+        const user = { uid: userId };
         const activityId = 'activity-server-1';
         const mockActivityData = { id: activityId, eventID: eventId, type: 'Ride' };
 
@@ -1345,7 +1345,7 @@ describe('AppEventService', () => {
 
     it('should batch one-shot activities by event ID and preserve empty event groups', async () => {
         const userId = 'user1';
-        const user = { uid: userId } as any;
+        const user = { uid: userId };
         const firstActivityData = { id: 'activity-1', eventID: 'event-1', type: 'Run' };
         const secondActivityData = { id: 'activity-2', eventID: 'event-2', type: 'Ride' };
 
@@ -1417,7 +1417,7 @@ describe('AppEventService', () => {
 
     it('should chunk batched one-shot activities by Firestore in-query limits', async () => {
         const userId = 'user1';
-        const user = { uid: userId } as any;
+        const user = { uid: userId };
         const requestedEventIDs = Array.from({ length: 35 }, (_value, index) => `event-${index + 1}`);
         mocks.getActivityFromJSON.mockImplementation((json: Record<string, unknown>) => ({
             id: '',
@@ -1477,7 +1477,7 @@ describe('AppEventService', () => {
 
     it('should fall back to server batched activities when cache covers only some requested events', async () => {
         const userId = 'user1';
-        const user = { uid: userId } as any;
+        const user = { uid: userId };
         const cachedActivityData = { id: 'activity-cache-1', eventID: 'event-1', type: 'Run' };
         const serverActivityData = { id: 'activity-server-2', eventID: 'event-2', type: 'Ride' };
         mocks.getActivityFromJSON.mockImplementation((json: Record<string, unknown>) => ({
@@ -1550,7 +1550,7 @@ describe('AppEventService', () => {
     it('should keep unknown-type reporting via captureMessage without captureException', async () => {
         const userId = 'user1';
         const eventId = 'event1';
-        const user = { uid: userId } as any;
+        const user = { uid: userId };
         const activityId = 'activity-2';
 
         const mockActivityData = {
@@ -1596,7 +1596,7 @@ describe('AppEventService', () => {
     it('should cap issue payload size and include Sentry fingerprint', async () => {
         const eventId = 'event-issues-cap';
         const activityId = 'activity-cap';
-        const user = { uid: 'user1' } as any;
+        const user = { uid: 'user1' };
 
         const mockActivityData = {
             id: activityId,
@@ -1646,7 +1646,7 @@ describe('AppEventService', () => {
     it('should rate-limit Sentry malformed-data reports with same summary signature', async () => {
         const eventId = 'event-rate-limit';
         const activityId = 'activity-rate-limit';
-        const user = { uid: 'user1' } as any;
+        const user = { uid: 'user1' };
 
         const mockActivityData = {
             id: activityId,
@@ -1695,7 +1695,7 @@ describe('AppEventService', () => {
     it('should delete all event data', async () => {
         const userId = 'user1';
         const eventId = 'event1';
-        const user = { uid: userId } as any;
+        const user = { uid: userId };
 
         vi.mocked(doc, { partial: true }).mockReturnValue({});
         vi.mocked(deleteDoc).mockResolvedValue(undefined);
@@ -1737,7 +1737,7 @@ describe('AppEventService', () => {
             get: vi.fn().mockResolvedValue({ exists: () => true, data: () => ({ benchmarkResults: { other: newer } }) }), update: vi.fn(),
         }));
 
-        const saved = await service.saveBenchmarkResult({ uid: 'u1' } as any, 'e1', {
+        const saved = await service.saveBenchmarkResult({ uid: 'u1' }, 'e1', {
             referenceId: 'ref', testId: 'test', timestamp: new Date(1000), metrics: { gnss: null, streamMetrics: {} },
         });
 
@@ -1755,7 +1755,7 @@ describe('AppEventService', () => {
             get: vi.fn().mockResolvedValue({ exists: () => true, data: () => ({ benchmarkResults: { other: previous } }) }), update: vi.fn(),
         }));
 
-        const saved = await service.saveBenchmarkResult({ uid: 'u1' } as any, 'e1', {
+        const saved = await service.saveBenchmarkResult({ uid: 'u1' }, 'e1', {
             referenceId: 'ref', testId: 'test', timestamp: new Date(1000), metrics: { gnss: null, streamMetrics: {} },
         });
 
@@ -1774,7 +1774,7 @@ describe('AppEventService', () => {
         (runTransaction as Mock).mockImplementation(async (_db, callback) => callback({
             get: vi.fn().mockResolvedValue({ exists: () => true, data: () => ({ benchmarkSourceRevision: 2, benchmarkSourceWritePending: false, benchmarkResults: { other: oldResult } }) }), update,
         }));
-        const result = await service.saveBenchmarkResult({ uid: 'u1' } as any, 'e1', report, 2);
+        const result = await service.saveBenchmarkResult({ uid: 'u1' }, 'e1', report, 2);
         expect(result.benchmarkResults).toMatchObject({ other: oldResult, ref_test: { ...report, nested: {} } });
         expect(hasStreamsKey(result)).toBe(false);
         expect(result.benchmarkDevices).toEqual(['device a', 'device b']);
@@ -1789,7 +1789,7 @@ describe('AppEventService', () => {
         (runTransaction as Mock).mockImplementation(async (_db, callback) => callback({
             get: vi.fn().mockResolvedValue({ exists: () => true, data: () => ({ benchmarkResults: {}, benchmarkResult: legacy }) }), update: vi.fn(),
         }));
-        const saved = await service.saveBenchmarkResult({ uid: 'u1' } as any, 'e1', report);
+        const saved = await service.saveBenchmarkResult({ uid: 'u1' }, 'e1', report);
         expect(saved.benchmarkResults).toEqual({ 'old-ref_old-test': legacy, ref_test: report });
     });
 
@@ -1815,7 +1815,7 @@ describe('AppEventService', () => {
     });
 
     it('should sanitize updateEventProperties payload by stripping streams and top-level activities', async () => {
-        const user = { uid: 'user1' } as any;
+        const user = { uid: 'user1' };
 
         const payload = {
             name: 'Updated event name',
@@ -1839,7 +1839,7 @@ describe('AppEventService', () => {
     });
 
     it('should strip server-owned event metadata in updateEventProperties', async () => {
-        const user = { uid: 'user1' } as any;
+        const user = { uid: 'user1' };
 
         const payload = {
             name: 'Updated event name',
@@ -1878,7 +1878,7 @@ describe('AppEventService', () => {
     });
 
     it('should keep primitive update payloads unchanged in updateEventProperties', async () => {
-        const user = { uid: 'user1' } as any;
+        const user = { uid: 'user1' };
         vi.mocked(doc, { partial: true }).mockReturnValue({});
         vi.mocked(updateDoc).mockResolvedValue(undefined);
 
@@ -1889,7 +1889,7 @@ describe('AppEventService', () => {
     });
 
     it('should keep array update payloads unchanged in updateEventProperties', async () => {
-        const user = { uid: 'user1' } as any;
+        const user = { uid: 'user1' };
         const patch = ['invalid-array-patch'];
         vi.mocked(doc, { partial: true }).mockReturnValue({});
         vi.mocked(updateDoc).mockResolvedValue(undefined);
@@ -1901,7 +1901,7 @@ describe('AppEventService', () => {
     });
 
     it('should sanitize updateActivityProperties payload by stripping streams and immutable identity fields', async () => {
-        const user = { uid: 'user1' } as any;
+        const user = { uid: 'user1' };
 
         const payload = {
             creator: { name: 'Renamed Device' },
@@ -1932,7 +1932,7 @@ describe('AppEventService', () => {
     });
 
     it('should atomically patch activity and event using batch.update with sanitized payloads', async () => {
-        const user = { uid: 'user1' } as any;
+        const user = { uid: 'user1' };
 
         const activityPatch = {
             creator: { name: 'Device B' },
@@ -2011,7 +2011,7 @@ describe('AppEventService', () => {
     });
 
     it('should check whether any event exists using a single-document query', async () => {
-        const user = { uid: 'user-any' } as any;
+        const user = { uid: 'user-any' };
         (collection as Mock).mockReturnValue('events-ref');
         (query as Mock).mockReturnValue('events-existence-query');
         (getDocs as Mock).mockResolvedValueOnce({
@@ -2030,7 +2030,7 @@ describe('AppEventService', () => {
     });
 
     it('should return false when the single-document event existence query is empty', async () => {
-        const user = { uid: 'user-empty' } as any;
+        const user = { uid: 'user-empty' };
         (collection as Mock).mockReturnValue('events-ref');
         (query as Mock).mockReturnValue('events-existence-query');
         vi.mocked(getDocs, { partial: true }).mockResolvedValueOnce({

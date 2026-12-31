@@ -604,7 +604,7 @@ export class AppEventService implements OnDestroy {
   }
 
   /** Complete, server-confirmed action input. Propagates read failures instead of falling back to cache. */
-  public getEventAndActivitiesOnce(user: User, eventID: string): Observable<AppEventInterface | null> {
+  public getEventAndActivitiesOnce(user: Pick<User, 'uid'>, eventID: string): Observable<AppEventInterface | null> {
     const eventDoc = doc(this.firestore, 'users', user.uid, 'events', eventID);
     const activitiesQuery = query(collection(this.firestore, 'users', user.uid, 'activities'), where('eventID', '==', eventID));
 
@@ -953,7 +953,7 @@ export class AppEventService implements OnDestroy {
     return this._getEventActivitiesAndAllOrSomeStreams(user, eventID);
   }
 
-  public getActivities(user: User, eventID: string): Observable<ActivityInterface[]> {
+  public getActivities(user: Pick<User, 'uid'>, eventID: string): Observable<ActivityInterface[]> {
     this.logger.log(`[AppEventService] getActivities called for event: ${eventID}`);
     const activitiesCollection = collection(this.firestore, 'users', user.uid, 'activities');
     const q = query(activitiesCollection, where('eventID', '==', eventID));
@@ -975,7 +975,7 @@ export class AppEventService implements OnDestroy {
   }
 
   public getActivitiesOnceByEventWithOptions(
-    user: User,
+    user: Pick<User, 'uid'>,
     eventID: string,
     options: GetEventsOnceOptions = {},
   ): Observable<ActivityInterface[]> {
@@ -994,7 +994,7 @@ export class AppEventService implements OnDestroy {
   }
 
   public getActivitiesOnceByEventsWithOptions(
-    user: User,
+    user: Pick<User, 'uid'>,
     eventIDs: string[],
     options: GetEventsOnceOptions = {},
   ): Observable<Map<string, ActivityInterface[]>> {
@@ -1069,7 +1069,7 @@ export class AppEventService implements OnDestroy {
     );
   }
 
-  public async updateActivityProperties(user: User, activityID: string, propertiesToUpdate: any) {
+  public async updateActivityProperties(user: Pick<User, 'uid'>, activityID: string, propertiesToUpdate: any) {
     let sanitizedProperties = propertiesToUpdate;
 
     if (propertiesToUpdate && typeof propertiesToUpdate === 'object' && !Array.isArray(propertiesToUpdate)) {
@@ -1086,7 +1086,7 @@ export class AppEventService implements OnDestroy {
    * Both patch payloads are sanitized at the write boundary.
    */
   public async updateActivityAndEventProperties(
-    user: User,
+    user: Pick<User, 'uid'>,
     eventID: string,
     activityID: string,
     activityPatch: any,
@@ -1133,7 +1133,7 @@ export class AppEventService implements OnDestroy {
   }
 
   /** Owner-scoped transaction: retain other pairs and reject a report overtaken by reparse. */
-  public async saveBenchmarkResult(user: User, eventID: string, result: BenchmarkResult, expectedSourceRevision = 0) {
+  public async saveBenchmarkResult(user: Pick<User, 'uid'>, eventID: string, result: BenchmarkResult, expectedSourceRevision = 0) {
     const eventRef = doc(this.firestore, 'users', user.uid, 'events', eventID);
 
     return runTransaction(this.firestore, async transaction => {
@@ -1177,7 +1177,7 @@ export class AppEventService implements OnDestroy {
     });
   }
 
-  public async updateEventProperties(user: User, eventID: string, propertiesToUpdate: any) {
+  public async updateEventProperties(user: Pick<User, 'uid'>, eventID: string, propertiesToUpdate: any) {
     // @todo check if properties are allowed on object via it's JSON export interface keys
     // Mandatory shared write policy: sanitize ad-hoc event patch payloads before updateDoc.
     let sanitizedProperties = propertiesToUpdate;
@@ -1198,7 +1198,7 @@ export class AppEventService implements OnDestroy {
    * are handled by the `cleanupEventFile` Cloud Function which triggers
    * on document deletion. See: functions/src/events/cleanup.ts
    */
-  public async deleteAllEventData(user: User, eventID: string): Promise<boolean> {
+  public async deleteAllEventData(user: Pick<User, 'uid'>, eventID: string): Promise<boolean> {
     await deleteDoc(doc(this.firestore, 'users', user.uid, 'events', eventID));
 
     return true;
@@ -2554,7 +2554,7 @@ export class AppEventService implements OnDestroy {
     return this.getEventCountBy(user);
   }
 
-  public async hasAnyEvent(user: User): Promise<boolean> {
+  public async hasAnyEvent(user: Pick<User, 'uid'>): Promise<boolean> {
     const path = `users/${user.uid}/events`;
     const eventsRef = collection(this.firestore, path);
     const eventsQuery = query(eventsRef, limit(1));

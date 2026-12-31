@@ -32,7 +32,7 @@ export class EventTagService {
   }
 
   async saveTags(
-    user: User,
+    user: Pick<User, 'uid'>,
     event: EventRead,
     value: unknown,
     expectedValue: unknown = this.getTags(event),
@@ -75,7 +75,7 @@ export class EventTagService {
   }
 
   async applyBulkChanges(
-    user: User,
+    user: Pick<User, 'uid'>,
     eventIDs: string[],
     changes: EventTagChanges,
   ): Promise<Record<string, string[]>> {

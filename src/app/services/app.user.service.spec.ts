@@ -2295,7 +2295,7 @@ describe('AppUserService', () => {
         it('supports server-confirmed service metadata without treating cached absence as disconnected', async () => {
             const metadata = { connectionAccounts: [{ providerUserId: 'garmin-account' }] };
             vi.mocked(docData).mockReturnValueOnce(of(metadata));
-            expect(await firstValueFrom(service.getUserMetaForService({ uid: 'owner' } as any,
+            expect(await firstValueFrom(service.getUserMetaForService({ uid: 'owner' },
                 ServiceNames.GarminAPI, { waitForServer: true }))).toEqual(metadata);
             expect(docData).toHaveBeenCalledWith(expect.anything(), { waitForServer: true });
         });
@@ -2731,7 +2731,7 @@ describe('AppUserService', () => {
         });
 
         it('should reject settings writes when profile reads are incomplete', async () => {
-            const user = { uid: 'u1' } as any;
+            const user = { uid: 'u1' };
             const settings = { theme: 'dark' };
 
             service['usersWithIncompleteProfileReads'].add('u1');
@@ -2743,7 +2743,7 @@ describe('AppUserService', () => {
         });
 
         it('should reject optional legal writes when profile reads are incomplete', async () => {
-            const user = { uid: 'u1' } as AppUserInterface;
+            const user = { uid: 'u1' };
 
             const updates = {
                 displayName: 'New Name',
@@ -2765,7 +2765,7 @@ describe('AppUserService', () => {
         });
 
         it('should split settings and other properties', async () => {
-            const user = { uid: 'u1' } as any;
+            const user = { uid: 'u1' };
             const settings = { theme: 'dark' };
             const updates = { displayName: 'New Name', settings };
 
@@ -2779,7 +2779,7 @@ describe('AppUserService', () => {
         });
 
         it('persists swimming Guide display preferences only in canonical owner config without changing Training authority', async () => {
-            const user = { uid: 'u1' } as AppUserInterface;
+            const user = { uid: 'u1' };
             const preferences = { ...defaultSuuntoSwimmingGuideSettings(), workFields: ['strokes'] };
             vi.mocked(doc).mockClear();
             await service.updateUserProperties(user, { settings: { suuntoSwimmingGuide: preferences } });
@@ -2790,7 +2790,7 @@ describe('AppUserService', () => {
         });
 
         it('strips server-owned Training and independently revised power settings while retaining workspace preferences', async () => {
-            const user = { uid: 'u1' } as AppUserInterface;
+            const user = { uid: 'u1' };
 
             const updates = {
                 displayName: 'New Name',
@@ -2838,7 +2838,7 @@ describe('AppUserService', () => {
 
         it.each([{}, { notificationInvitation: { version: 1, choice: 'snoozed', until: 100 } }])(
             'does not erase the invitation through an empty general settings map', async appSettings => {
-                await service.updateUserProperties({ uid: 'u1' } as AppUserInterface, { settings: { appSettings } });
+                await service.updateUserProperties({ uid: 'u1' }, { settings: { appSettings } });
                 expect(setDoc).not.toHaveBeenCalled();
             });
 
@@ -2860,7 +2860,7 @@ describe('AppUserService', () => {
         });
 
         it('should split writes for legal fields', async () => {
-            const user = { uid: 'test-uid' } as AppUserInterface;
+            const user = { uid: 'test-uid' };
 
             const propertiesToUpdate = {
                 displayName: 'New Name',
@@ -2891,7 +2891,7 @@ describe('AppUserService', () => {
         });
 
         it('should refresh the auth token and retry optional legal writes after permission-denied', async () => {
-            const user = { uid: 'u1' } as AppUserInterface;
+            const user = { uid: 'u1' };
 
             const permissionDeniedError = Object.assign(new Error('Missing or insufficient permissions.'), {
                 code: 'permission-denied'
@@ -2917,7 +2917,7 @@ describe('AppUserService', () => {
         });
 
         it('should ignore non-boolean optional legal field updates', async () => {
-            const user = { uid: 'test-uid' } as AppUserInterface;
+            const user = { uid: 'test-uid' };
 
             const propertiesToUpdate = {
                 displayName: 'New Name',
@@ -2935,7 +2935,7 @@ describe('AppUserService', () => {
         });
 
         it('should strip restricted legal fields from update', async () => {
-            const user = { uid: 'test-uid' } as AppUserInterface;
+            const user = { uid: 'test-uid' };
 
             const propertiesToUpdate = {
                 displayName: 'New Name',
@@ -2961,7 +2961,7 @@ describe('AppUserService', () => {
         });
 
         it('should fallback to setDoc merge when main user doc is missing', async () => {
-            const user = { uid: 'test-uid' } as AppUserInterface;
+            const user = { uid: 'test-uid' };
 
             const propertiesToUpdate = {
                 onboardingCompleted: true
@@ -2983,7 +2983,7 @@ describe('AppUserService', () => {
         });
 
         it('should throw when main user doc update fails for non-not-found errors', async () => {
-            const user = { uid: 'test-uid' } as AppUserInterface;
+            const user = { uid: 'test-uid' };
 
             const propertiesToUpdate = {
                 displayName: 'New Name'
@@ -2995,7 +2995,7 @@ describe('AppUserService', () => {
         });
 
         it('should strip impersonatedBy from partial updates before writing the main user doc', async () => {
-            const user = { uid: 'test-uid' } as AppUserInterface;
+            const user = { uid: 'test-uid' };
 
             const propertiesToUpdate = {
                 displayName: 'New Name',
@@ -3011,7 +3011,7 @@ describe('AppUserService', () => {
         });
 
         it('should strip auth-managed date fields from partial updates', async () => {
-            const user = { uid: 'test-uid' } as AppUserInterface;
+            const user = { uid: 'test-uid' };
 
             const propertiesToUpdate = {
                 displayName: 'New Name',
@@ -3028,7 +3028,7 @@ describe('AppUserService', () => {
         });
 
         it('should strip deprecated account privacy from partial updates', async () => {
-            const user = { uid: 'test-uid' } as AppUserInterface;
+            const user = { uid: 'test-uid' };
 
             const propertiesToUpdate = {
                 displayName: 'New Name',
