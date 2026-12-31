@@ -339,8 +339,7 @@
     </button>
     } @else if (serviceName === serviceNames.GarminAPI) {
     <p>
-      Imports Garmin sleep{{ isSleepAndHealthBackfill ? ' and available Health metrics' : '' }} from
-      {{ sleepBackfillStartDate | date:'mediumDate':'UTC' }} to today (up to five years). Garmin may allow a shorter
+      Imports Garmin sleep{{ isSleepAndHealthBackfill ? ' and available Health metrics' : '' }} for the selected dates (up to five years). Garmin may allow a shorter
       range. Records may appear gradually over the next few hours.
     </p>
     } @else if (serviceName === serviceNames.COROSAPI) {
@@ -350,14 +349,60 @@
     </p>
     } @else if (isSleepAndHealthBackfill) {
     <p>
-      Requests Suunto sleep and available 24/7 Health metrics from {{ sleepBackfillStartDate | date:'mediumDate':'UTC' }} to
-      today. Only history available from Suunto can be imported. Existing records are updated instead of duplicated.
+      Requests Suunto sleep and available 24/7 Health metrics for the selected dates. Only history available from Suunto can be imported. Existing records are updated instead of duplicated.
     </p>
     } @else {
     <p>
-      Requests Suunto sleep from {{ sleepBackfillStartDate | date:'mediumDate':'UTC' }} to today. Only history available
+      Requests Suunto sleep for the selected dates. Only history available
       from Suunto can be imported. Existing records are updated instead of duplicated.
     </p>
+    }
+    @if (supportsSleepHistoryDates) {
+      @if (sleepHistoryDisplayRange; as range) {
+      <p>Selected range: {{ range.startDate | date:'mediumDate' }} – {{ range.endDate | date:'mediumDate' }}</p>
+      }
+      @if (!isSleepBackfillSubmitting()) {
+      <button mat-button type="button" class="qs-mat-primary sleep-history-range-toggle"
+        [attr.aria-expanded]="showSleepHistoryDates" aria-controls="sleep-history-dates"
+        (click)="toggleSleepHistoryDates()">
+        <mat-icon>{{ showSleepHistoryDates ? 'expand_less' : 'expand_more' }}</mat-icon>
+        {{ showSleepHistoryDates ? 'Hide date selection' : 'Change dates' }}
+      </button>
+      <div id="sleep-history-dates" [hidden]="!showSleepHistoryDates" [formGroup]="sleepHistoryDates">
+        <mat-form-field appearance="outline" class="history-range-field">
+          <mat-label>{{ isSleepAndHealthBackfill ? 'Sleep & Health history range' : 'Sleep history range' }}</mat-label>
+          <mat-select [value]="selectedSleepHistoryRange" (selectionChange)="onSleepHistoryRangeChange($event.value)">
+            <mat-select-trigger>{{ selectedSleepHistoryRangeLabel }}</mat-select-trigger>
+            @for (option of historyRangeOptions; track option.value) {
+              <mat-option [value]="option.value">{{ option.label }}</mat-option>
+            }
+            <mat-option value="custom">Custom dates</mat-option>
+          </mat-select>
+        </mat-form-field>
+        <div class="date-fields">
+          <mat-form-field appearance="outline">
+            <mat-label>Start Date</mat-label>
+            <input matInput [matDatepicker]="sleepStartPicker" [min]="sleepHistoryMinimum"
+              [max]="sleepHistoryDates.get('endDate')?.value || sleepHistoryToday" formControlName="startDate"
+              (dateInput)="onSleepHistoryDatesChange(sleepStartPicker.opened)" (click)="sleepStartPicker.open()">
+            <mat-datepicker-toggle matSuffix [for]="sleepStartPicker"></mat-datepicker-toggle>
+            <mat-datepicker #sleepStartPicker></mat-datepicker>
+          </mat-form-field>
+          <mat-form-field appearance="outline">
+            <mat-label>End Date</mat-label>
+            <input matInput [matDatepicker]="sleepEndPicker" [min]="sleepHistoryDates.get('startDate')?.value || sleepHistoryMinimum"
+              [max]="sleepHistoryToday" formControlName="endDate"
+              (dateInput)="onSleepHistoryDatesChange(sleepEndPicker.opened)" (click)="sleepEndPicker.open()">
+            <mat-datepicker-toggle matSuffix [for]="sleepEndPicker"></mat-datepicker-toggle>
+            <mat-datepicker #sleepEndPicker></mat-datepicker>
+          </mat-form-field>
+        </div>
+        <p>Available dates: {{ sleepBackfillStartDate | date:'mediumDate':'UTC' }} to today (UTC).</p>
+      </div>
+      @if (!sleepHistoryDateRange) {
+      <p role="alert">Select valid dates within the available range.</p>
+      }
+      }
     }
     @if (sleepSyncStatus() === 'loading') {
     <p class="sleep-backfill-note" role="status">Checking when the next import is available...</p>
@@ -398,8 +443,8 @@
     @if (pendingSleepBackfillResult()) {
     <p class="sleep-backfill-note" role="status" aria-live="polite">
       {{ historyBackfillResultText }} from
-      {{ pendingSleepBackfillResult()?.startDate | date:'mediumDate' }} to
-      {{ pendingSleepBackfillResult()?.endDate | date:'mediumDate' }}.
+      {{ pendingSleepBackfillResult()?.startDate | date:'mediumDate':'UTC' }} to
+      {{ pendingSleepBackfillResult()?.endDate | date:'mediumDate':'UTC' }}.
     </p>
     }
   </div>

@@ -337,6 +337,12 @@ Shared completion survives dialog closure, while teardown or account/provider ch
 Acceptance confirms only queued/requested work. These frontend changes leave the #830 worker/dispatch/queue monitoring
 coverage unchanged and do not enforce admission across tabs or reloads.
 
+## Manual Garmin and Suunto date selection
+
+The Connections Sleep/Health action defaults to the latest rolling year and displays the selected range. **Change dates** expands the range menu (30 days, 90 days, one year, two years, maximum available, and Custom dates) and start/end datepickers independently of the Activities range. Date edits switch the menu to Custom dates. Both dates are UTC calendar labels. The server validates both dates against the current provider policy, includes the selected end day up to the request time, and clamps Garmin's earliest day to the exact rolling five-year boundary. Garmin's provider-reported Sleep minimum can narrow Sleep separately from Health. For selected Sleep-only ranges, a provider-minimum rejection of every requested window releases the reservation and reports the range as unavailable, including when a usable minimum was not returned. Combined history can still submit the selected Health range and report its accepted requests. Suunto Health admission translates the inclusive selected end day to its half-open worker target boundary, bounded by the request time. Cooldown and request timestamps are based on admission time, including requests ending in the past. Legacy empty requests (including the existing one-time Garmin Dashboard prompt) continue to use maximum available history. The automatic connection-history coordinator and COROS full three-month import retain their existing policies.
+
+Release the compatible `backfillSuuntoAppSleep` and `backfillGarminAPIHealth` Functions first, then `getSuuntoHealthSyncAvailability` and `getGarminHealthSyncAvailability`, before the frontend. The availability response advertises date-selection support, so a newer UI blocks admission when connected to an older availability revision. During rollback, revert the frontend or capability advertisement before reverting the backfill functions. The existing per-provider queue caps, cooldown, deletion and lifecycle checks remain authoritative. Existing Sleep/Health monitoring (#830) covers these requests and queues; no new monitoring resources or MCP/Training contract changes are needed.
+
 ## Suunto Sleep and Health Backfill
 
 The existing Suunto history callable, cooldown, and public Function name remain stable. While the Health

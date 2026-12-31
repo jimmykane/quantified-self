@@ -3017,6 +3017,8 @@ describe('help.content', () => {
     expect(serviceConnectionsSection?.content).toContain('without keeping the full content of incoming notifications');
     expect(serviceConnectionsSection?.content).toContain('import the available last three months');
     expect(serviceConnectionsSection?.content).toContain('Jan 1, 2000');
+    expect(serviceConnectionsSection?.content).toContain('defaults to the latest year');
+    expect(serviceConnectionsSection?.content).toContain('**Change dates**');
     expect(serviceConnectionsSection?.content).toContain('up to the latest rolling five years');
     expect(serviceConnectionsSection?.content).toContain('Garmin may allow a shorter range');
     expect(serviceConnectionsSection?.content).not.toContain('2016');

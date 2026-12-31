@@ -3319,6 +3319,33 @@ describe('AppUserService', () => {
             });
         });
 
+        it.each([
+            ['Suunto', 'backfillSuuntoAppSleep'],
+            ['Garmin', 'backfillGarminAPIHealth'],
+        ] as const)('sends the selected %s Sleep/Health dates', async (provider, callable) => {
+            const range = { startDate: '2026-03-01', endDate: '2026-04-01' };
+            const response = { queued: 1 };
+            mockFunctionsService.call.mockResolvedValueOnce({ data: response });
+
+            const result = provider === 'Suunto'
+                ? await service.backfillSuuntoSleepForCurrentUser(undefined, range)
+                : await service.backfillGarminHealthForCurrentUser(undefined, range);
+
+            expect(result).toEqual(response);
+            expect(mockFunctionsService.call).toHaveBeenCalledWith(callable, range, { canExecute: expect.any(Function) });
+        });
+
+        it.each(['Suunto', 'Garmin'] as const)('blocks date selection against an older %s backend', async provider => {
+            const check = () => provider === 'Suunto'
+                ? service.getSuuntoHealthSyncAvailabilityForCurrentUser(true)
+                : service.getGarminHealthSyncAvailabilityForCurrentUser(true);
+
+            mockFunctionsService.call.mockResolvedValueOnce({ data: { available: true } });
+            await expect(check()).rejects.toThrow('date selection is temporarily unavailable');
+            mockFunctionsService.call.mockResolvedValueOnce({ data: { available: false, dateRangeSupported: true } });
+            await expect(check()).resolves.toBe(false);
+        });
+
         describe('backfillCorosSleepForCurrentUser', () => {
             it('should call cloud function for COROS sleep backfill', async () => {
                 const response = {
