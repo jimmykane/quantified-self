@@ -95,7 +95,7 @@ describe('stats-diff.helper', () => {
       'km/h'
     );
 
-    vi.spyOn(DynamicDataLoader, 'getUnitBasedDataFromDataInstance').mockReturnValue([speedKphStat] as any);
+    vi.spyOn(DynamicDataLoader, 'getUnitBasedDataFromDataInstance').mockReturnValue([speedKphStat]);
 
     const displayList = buildStatDisplayList(
       [speedBaseStat],
@@ -113,7 +113,7 @@ describe('stats-diff.helper', () => {
 
   it('should keep non-unit labels unchanged and dedupe by display type', () => {
     const powerStat = createStat(DataPowerAvg.type, 'Average Power', 250, 'W');
-    vi.spyOn(DynamicDataLoader, 'getUnitBasedDataFromDataInstance').mockReturnValue([powerStat] as any);
+    vi.spyOn(DynamicDataLoader, 'getUnitBasedDataFromDataInstance').mockReturnValue([powerStat]);
 
     const displayList = buildStatDisplayList(
       [powerStat],
@@ -221,7 +221,7 @@ describe('stats-diff.helper', () => {
       'km/h'
     );
 
-    vi.spyOn(DynamicDataLoader, 'getUnitBasedDataFromDataInstance').mockReturnValue([speedKphStat] as any);
+    vi.spyOn(DynamicDataLoader, 'getUnitBasedDataFromDataInstance').mockReturnValue([speedKphStat]);
 
     const activityA = {
       getStat: (type: string) => {

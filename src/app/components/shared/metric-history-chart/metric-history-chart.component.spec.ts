@@ -4,6 +4,7 @@ import { AppHapticsService } from '../../../services/app.haptics.service';
 import { EChartsLoaderService } from '../../../services/echarts-loader.service';
 import { LoggerService } from '../../../services/logger.service';
 import { MetricHistoryChartComponent } from './metric-history-chart.component';
+import { requireTestElement, optionalTestElement } from '../../../test-support/dom-elements';
 
 const time = Date.UTC(2026, 7, 3);
 
@@ -50,7 +51,7 @@ describe('MetricHistoryChartComponent', () => {
     expect(option().series[0].type).toBe('bar');
     expect(loader.attachMobileSeriesTapFeedback).toHaveBeenCalledTimes(1);
     expect(haptics.selection).not.toHaveBeenCalled();
-    const image = fixture.nativeElement.querySelector('[role="img"]') as HTMLElement;
+    const image = requireTestElement(fixture.nativeElement.querySelector('[role="img"]'), HTMLElement);
     expect(image.getAttribute('aria-label')).toContain('+3.2');
     expect(image.getAttribute('aria-label')).toContain('Unavailable');
 
@@ -105,9 +106,9 @@ describe('MetricHistoryChartComponent', () => {
     try {
       const { fixture, loader, haptics, option } = await setup();
       expect(option().tooltip.triggerOn).toBe('mousemove|click');
-      const image = fixture.nativeElement.querySelector('[role="img"]') as HTMLElement;
+      const image = optionalTestElement(fixture.nativeElement.querySelector('[role="img"]'), HTMLElement);
       Object.defineProperties(image, { clientWidth: { value: 200, configurable: true }, clientHeight: { value: 38 } });
-      const resize = loader.subscribeToViewportResize.mock.calls[0][0] as () => void;
+      const resize: () => void = loader.subscribeToViewportResize.mock.calls[0][0];
       mobile = true;
       resize();
       await vi.waitFor(() => expect(option().tooltip.triggerOn).toBe('click'));

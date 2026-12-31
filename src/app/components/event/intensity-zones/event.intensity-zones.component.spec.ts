@@ -14,6 +14,7 @@ import { getViewportConstrainedTooltipPosition } from '../../../helpers/echarts-
 import { AppChartSettingsLocalStorageService } from '../../../services/storage/app.chart.settings.local.storage.service';
 import { AppHapticsService } from '../../../services/app.haptics.service';
 import { NoopAnimationsModule } from '@angular/platform-browser/animations';
+import { requireTestElement } from '../../../test-support/dom-elements';
 
 vi.mock('../../../helpers/intensity-zones-chart-data-helper', () => ({
   convertIntensityZonesStatsToEchartsData: vi.fn(),
@@ -96,7 +97,7 @@ describe('EventIntensityZonesComponent', () => {
 
       return 1;
     });
-    globalThis.requestAnimationFrame = requestAnimationFrameMock as unknown as typeof requestAnimationFrame;
+    globalThis.requestAnimationFrame = requestAnimationFrameMock;
     globalThis.cancelAnimationFrame = vi.fn();
 
     class ResizeObserverMock {
@@ -214,7 +215,7 @@ describe('EventIntensityZonesComponent', () => {
     await waitForChartStabilization();
     fixture.detectChanges();
 
-    const host = fixture.nativeElement as HTMLElement;
+    const host = requireTestElement(fixture.nativeElement, HTMLElement);
     expect(host.querySelector('.intensity-metrics-trigger')).toBeNull();
     expect(host.querySelector('.intensity-metric-legend')?.textContent).toContain('Heart rate');
     expect(host.querySelector('.intensity-zones-chart')?.getAttribute('aria-hidden')).toBeNull();
@@ -282,11 +283,11 @@ describe('EventIntensityZonesComponent', () => {
     fixture.detectChanges();
     await waitForChartStabilization();
     fixture.detectChanges();
-    const trigger = fixture.nativeElement.querySelector('.intensity-metrics-trigger') as HTMLButtonElement;
+    const trigger = requireTestElement(fixture.nativeElement.querySelector('.intensity-metrics-trigger'), HTMLButtonElement);
     trigger.click();
     fixture.detectChanges();
     await fixture.whenStable();
-    const choice = document.querySelector('button[role="menuitemcheckbox"]') as HTMLButtonElement;
+    const choice = requireTestElement(document.querySelector('button[role="menuitemcheckbox"]'), HTMLButtonElement);
     expect(choice.getAttribute('aria-checked')).toBe('true');
     choice.click();
     fixture.detectChanges();
@@ -324,19 +325,19 @@ describe('EventIntensityZonesComponent', () => {
     if (originalResizeObserver) {
       globalThis.ResizeObserver = originalResizeObserver;
     } else {
-      delete (globalThis as { ResizeObserver?: typeof ResizeObserver }).ResizeObserver;
+      delete (globalThis).ResizeObserver;
     }
 
     if (originalRequestAnimationFrame) {
       globalThis.requestAnimationFrame = originalRequestAnimationFrame;
     } else {
-      delete (globalThis as { requestAnimationFrame?: typeof requestAnimationFrame }).requestAnimationFrame;
+      delete (globalThis).requestAnimationFrame;
     }
 
     if (originalCancelAnimationFrame) {
       globalThis.cancelAnimationFrame = originalCancelAnimationFrame;
     } else {
-      delete (globalThis as { cancelAnimationFrame?: typeof cancelAnimationFrame }).cancelAnimationFrame;
+      delete (globalThis).cancelAnimationFrame;
     }
 
     document.body.classList.remove('dark-theme');
@@ -376,7 +377,7 @@ describe('EventIntensityZonesComponent', () => {
   });
 
   it('should sanitize nullish activities input before conversion', async () => {
-    component.activities = undefined as unknown as any;
+    component.activities = undefined;
 
     fixture.detectChanges();
     await waitForChartStabilization();
@@ -414,7 +415,7 @@ describe('EventIntensityZonesComponent', () => {
 
     component.ngOnChanges({
       unknown: new SimpleChange(undefined, 123, false),
-    } as any);
+    });
 
     expect(mockLoader.setOption).toHaveBeenCalledTimes(callCountBefore);
   });
@@ -718,7 +719,7 @@ describe('EventIntensityZonesComponent', () => {
       rafCallbacks.push(callback);
       rafHandle += 1;
       return rafHandle;
-    }) as typeof requestAnimationFrame;
+    });
 
     fixture.detectChanges();
     await waitForChartStabilization();

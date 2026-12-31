@@ -544,7 +544,7 @@ export class GarminTrainingTransport implements TrainingDeliveryTransport {
         await this.save(operation, checkpoint, { ...operation.artifact, ids }, 'schedule-delete', 'accepted');
       } else {
         // PUT/DELETE operate on an inspected, retained ID, never on a new create key.
-        await this.save(operation, checkpoint, { ...operation.artifact, localDate: found.date }, progress.step as Step, 'ready');
+        await this.save(operation, checkpoint, { ...operation.artifact, localDate: found.date }, progress.step, 'ready');
       }
 
       return { kind: 'resume' };

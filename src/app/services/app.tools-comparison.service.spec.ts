@@ -92,7 +92,7 @@ describe('AppToolsComparisonService', () => {
 
   beforeEach(() => {
     fetchMock = vi.fn();
-    (globalThis as any).fetch = fetchMock;
+    globalThis.fetch = fetchMock;
 
     authMock = {
       currentUser: {
@@ -222,13 +222,13 @@ describe('AppToolsComparisonService', () => {
         });
 
         this.readable = transform.readable as unknown as ReadableStream<Uint8Array>;
-        this.writable = transform.writable as unknown as WritableStream<Uint8Array>;
+        this.writable = transform.writable;
       }
     }
 
     Object.defineProperty(globalThis, 'DecompressionStream', {
       configurable: true,
-      value: NodeGunzipDecompressionStream as unknown as typeof DecompressionStream,
+      value: NodeGunzipDecompressionStream,
     });
   }
 
@@ -366,13 +366,13 @@ describe('AppToolsComparisonService', () => {
         });
 
         this.readable = transform.readable as unknown as ReadableStream<Uint8Array>;
-        this.writable = transform.writable as unknown as WritableStream<Uint8Array>;
+        this.writable = transform.writable;
       }
     }
 
     Object.defineProperty(globalThis, 'DecompressionStream', {
       configurable: true,
-      value: OversizedDecompressionStream as unknown as typeof DecompressionStream,
+      value: OversizedDecompressionStream,
     });
 
     const payloadForHash = await (service as any).resolvePayloadForComparisonHash({

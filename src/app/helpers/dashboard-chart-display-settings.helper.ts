@@ -10,7 +10,6 @@ import type {
   AppDashboardChartTileDisplaySettingsInterface,
   AppDashboardDerivedChartRange,
   AppDashboardFormTimelineWindow,
-  AppDashboardPowerCurveCompareMode,
 } from '../models/app-user.interface';
 import {
   DASHBOARD_DERIVED_CHART_DEFAULT_RANGE,
@@ -90,7 +89,7 @@ export function normalizeDashboardChartTileDisplaySettings(
   if (shouldNormalizePowerCurveCompareMode) {
     normalized.powerCurveCompareMode = normalizeDashboardPowerCurveCompareMode(
       source.powerCurveCompareMode || (options.includeDefaults ? DASHBOARD_POWER_CURVE_DEFAULT_COMPARE_MODE : undefined),
-    ) as AppDashboardPowerCurveCompareMode;
+    );
   }
 
   if (options.includePerformanceContext) {

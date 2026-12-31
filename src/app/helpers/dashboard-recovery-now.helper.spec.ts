@@ -68,7 +68,7 @@ describe('dashboard-recovery-now.helper', () => {
         endDate: Date.UTC(2024, 0, 3, 10, 0, 0),
         recoverySeconds: 5400,
       }),
-    ] as any);
+    ]);
 
     expect(context).toEqual({
       totalSeconds: 6600,
@@ -228,14 +228,14 @@ describe('dashboard-recovery-now.helper', () => {
 
   it('returns null for invalid or missing recovery contexts', () => {
     expect(resolveAggregatedRecoveryNowContext(null)).toBeNull();
-    expect(resolveAggregatedRecoveryNowContext([] as any)).toBeNull();
+    expect(resolveAggregatedRecoveryNowContext([])).toBeNull();
     expect(resolveAggregatedRecoveryNowContext([
       buildEvent({
         startDate: Date.UTC(2024, 0, 1, 9, 0, 0),
         endDate: Date.UTC(2024, 0, 1, 10, 0, 0),
         recoverySeconds: 15 * 24 * 60 * 60,
       }),
-    ] as any)).toBeNull();
+    ])).toBeNull();
 
     expect(resolveRemainingRecoverySeconds(null)).toBeNull();
     expect(resolveRemainingRecoverySeconds({
@@ -257,7 +257,7 @@ describe('dashboard-recovery-now.helper', () => {
         endDate: Date.UTC(2024, 0, 2, 10, 0, 0),
         recoverySeconds: 1800,
       }),
-    ] as any;
+    ];
 
     expect(resolveLatestRecoveryNowContext(events)).toEqual(
       resolveAggregatedRecoveryNowContext(events),

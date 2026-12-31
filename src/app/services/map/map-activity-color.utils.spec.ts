@@ -15,8 +15,8 @@ describe('resolveThemedActivityColor', () => {
     const result = resolveThemedActivityColor(
       ActivityTypes.Running,
       AppThemes.Dark,
-      colorSource as any,
-      colorAdjuster as any,
+      colorSource,
+      colorAdjuster,
     );
 
     expect(colorSource.getColorForActivityTypeByActivityTypeGroup).toHaveBeenCalledWith(ActivityTypes.Running);
@@ -36,8 +36,8 @@ describe('resolveThemedActivityColor', () => {
     const result = resolveThemedActivityColor(
       ActivityTypes.Cycling,
       AppThemes.Normal,
-      colorSource as any,
-      colorAdjuster as any,
+      colorSource,
+      colorAdjuster,
       '#2ca3ff',
     );
 

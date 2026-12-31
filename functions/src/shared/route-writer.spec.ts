@@ -223,13 +223,13 @@ describe('RouteWriter', () => {
             }],
         }));
 
-        expect(payload.routes[0].stats?.Distance as number).toBeCloseTo(222.39, 1);
+        expect(payload.routes[0].stats?.Distance).toBeCloseTo(222.39, 1);
         expect(payload.routes[0].stats).toMatchObject({
             Ascent: 5,
             Descent: 3,
         });
-        expect(payload.routes[0].stats?.['Minimum Grade'] as number).toBeCloseTo(-2.7, 1);
-        expect(payload.routes[0].stats?.['Maximum Grade'] as number).toBeCloseTo(4.5, 1);
+        expect(payload.routes[0].stats?.['Minimum Grade']).toBeCloseTo(-2.7, 1);
+        expect(payload.routes[0].stats?.['Maximum Grade']).toBeCloseTo(4.5, 1);
     });
 
     it('normalizes aliased route stats into canonical stat names', () => {

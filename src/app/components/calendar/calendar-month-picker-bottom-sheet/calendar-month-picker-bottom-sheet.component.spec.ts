@@ -14,6 +14,7 @@ import {
   CalendarMonthPickerBottomSheetComponent,
   type CalendarMonthPickerBottomSheetData,
 } from './calendar-month-picker-bottom-sheet.component';
+import { requireTestElement } from '../../../test-support/dom-elements';
 
 describe('CalendarMonthPickerBottomSheetComponent', () => {
   const data: CalendarMonthPickerBottomSheetData = {
@@ -67,7 +68,7 @@ describe('CalendarMonthPickerBottomSheetComponent', () => {
     expect(fixture.nativeElement.querySelector('.activity-calendar-tile--auto-height')).not.toBeNull();
     expect(selection).not.toHaveBeenCalled();
 
-    (fixture.nativeElement.querySelector('[aria-label="Close calendar"]') as HTMLButtonElement).click();
+    requireTestElement(fixture.nativeElement.querySelector('[aria-label="Close calendar"]'), HTMLButtonElement).click();
     expect(dismiss).toHaveBeenCalledOnce();
     expect(selection).toHaveBeenCalledOnce();
   });

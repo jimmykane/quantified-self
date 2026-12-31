@@ -30,6 +30,7 @@ import { of, Subject } from 'rxjs';
 import { ConfirmationDialogComponent } from '../confirmation-dialog/confirmation-dialog.component';
 import { CalendarDayDetailsNavigationService } from '../../services/calendar-day-details-navigation.service';
 import { AppHapticsService } from '../../services/app.haptics.service';
+import { requireTestElement } from '../../test-support/dom-elements';
 
 vi.mock('app/firebase/analytics', () => ({
     Analytics: class { },
@@ -241,7 +242,7 @@ describe('EventActionsComponent', () => {
             const closed = new Subject<boolean>();
             mockDialog.open.mockReturnValueOnce({ afterClosed: () => closed });
             const work = component[action]();
-            component.event = { ...component.event, getID: () => 'other-event' } as any;
+            component.event = { ...component.event, getID: () => 'other-event' };
             closed.next(true);
             await work;
             expect(mockEventService.getEventAndActivitiesOnce).not.toHaveBeenCalled();
@@ -419,7 +420,7 @@ describe('EventActionsComponent', () => {
         mockEventService.getEventAsGPXBloB.mockReturnValue(new Promise<Blob>(resolve => finish = resolve));
         const work = component.downloadGPX();
         await vi.waitFor(() => expect(mockEventService.getEventAsGPXBloB).toHaveBeenCalledOnce());
-        component.event = { ...component.event, getID: () => 'other-event' } as any;
+        component.event = { ...component.event, getID: () => 'other-event' };
         finish(new Blob());
         await work;
         expect(mockFileService.downloadFile).not.toHaveBeenCalled();
@@ -631,7 +632,7 @@ describe('EventActionsComponent', () => {
             component.event.privacy = Privacy.Public;
         }
 
-        const trigger = fixture.nativeElement.querySelector('button') as HTMLButtonElement;
+        const trigger = requireTestElement(fixture.nativeElement.querySelector('button'), HTMLButtonElement);
         expect(trigger.disabled).toBe(false);
         expect(trigger.querySelector('mat-spinner')).toBeNull();
 
@@ -674,7 +675,7 @@ describe('EventActionsComponent', () => {
         await component.shareEventLink();
         fixture.detectChanges();
 
-        const trigger = fixture.nativeElement.querySelector('button') as HTMLButtonElement;
+        const trigger = requireTestElement(fixture.nativeElement.querySelector('button'), HTMLButtonElement);
         expect(component.isSharing).toBe(false);
         expect(trigger.disabled).toBe(false);
         expect(trigger.querySelector('mat-spinner')).toBeNull();

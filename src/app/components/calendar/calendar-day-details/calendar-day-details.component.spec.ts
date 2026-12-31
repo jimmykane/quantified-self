@@ -32,6 +32,7 @@ import { TrainingWorkoutDuplicateService } from '../../../services/training-work
 import type { PlannedWorkoutCalendarEntry } from '../../../helpers/planned-workout-calendar.helper';
 import { CalendarDayDetailsComponent, type CalendarDayDetailsData } from './calendar-day-details.component';
 import { buildTrainingLoadPoints } from '@shared/training-load';
+import { requireTestElement, optionalTestElement } from '../../../test-support/dom-elements';
 
 const planningUserUid = 'planning-user';
 
@@ -112,7 +113,7 @@ describe('CalendarDayDetailsComponent', () => {
       Object.assign(createEvent('Untagged run', undefined, 'Running', {}, 'untagged'), { tags: [], benchmarkReviewTags: ['Hidden legacy'] }),
     ]);
 
-    const rows = [...fixture.nativeElement.querySelectorAll('.calendar-day-event-item')] as HTMLElement[];
+    const rows = [...fixture.nativeElement.querySelectorAll('.calendar-day-event-item')];
     expect(rows.map(row => [...row.querySelectorAll('.calendar-activity-tag-label')].map(tag => tag.textContent)))
       .toEqual([['Race', 'Autumn build'], ['Easy'], []]);
     expect(rows[0].querySelector('.calendar-day-entry-title')?.nextElementSibling?.tagName)
@@ -120,14 +121,14 @@ describe('CalendarDayDetailsComponent', () => {
     expect(rows[0].querySelector('button, [tabindex="0"]')).toBeNull();
     expect(TestBed.inject(AppHapticsService).selection).not.toHaveBeenCalled();
     vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
-    (rows[0].querySelector('.calendar-activity-tag-label') as HTMLElement).click();
+    requireTestElement(rows[0].querySelector('.calendar-activity-tag-label'), HTMLElement).click();
     expect(TestBed.inject(MatBottomSheetRef).dismiss).toHaveBeenCalledOnce();
     expect(TestBed.inject(AppHapticsService).selection).toHaveBeenCalledOnce();
   });
 
   it('offers the selected full day from the Today sheet and preserves the return date', async () => {
     const fixture = await renderDayDetails([]);
-    const link = fixture.nativeElement.querySelector('.calendar-day-details-full-day') as HTMLAnchorElement;
+    const link = optionalTestElement(fixture.nativeElement.querySelector('.calendar-day-details-full-day'), HTMLAnchorElement);
     expect(link?.getAttribute('href')).toBe('/calendar/day/2026-08-03');
     const navigation = TestBed.inject(CalendarDayDetailsNavigationService);
     const prepareReturn = vi.spyOn(navigation, 'prepareReturn');
@@ -142,13 +143,13 @@ describe('CalendarDayDetailsComponent', () => {
 
   it('marks a full day opened from the dashboard Today calendar for a dashboard return', async () => {
     const fixture = await renderDayDetails([], { returnToDashboard: true });
-    const link = fixture.nativeElement.querySelector('.calendar-day-details-full-day') as HTMLAnchorElement;
+    const link = optionalTestElement(fixture.nativeElement.querySelector('.calendar-day-details-full-day'), HTMLAnchorElement);
     expect(link?.getAttribute('href')).toBe('/calendar/day/2026-08-03?from=dashboard&calendarSurface=today-sheet');
   });
 
   it('carries the mini-calendar displayed period into Full day', async () => {
     const fixture = await renderDayDetails([], { calendarReturn: { view: 'month', anchor: '2026-08-01' } });
-    const link = fixture.nativeElement.querySelector('.calendar-day-details-full-day') as HTMLAnchorElement;
+    const link = requireTestElement(fixture.nativeElement.querySelector('.calendar-day-details-full-day'), HTMLAnchorElement);
     expect(link.getAttribute('href')).toBe('/calendar/day/2026-08-03?calendarView=month&calendarAnchor=2026-08-01');
   });
 
@@ -159,7 +160,7 @@ describe('CalendarDayDetailsComponent', () => {
 
   it('closes the day sheet with one selection haptic', async () => {
     const fixture = await renderDayDetails([]);
-    (fixture.nativeElement.querySelector('[aria-label="Close day details"]') as HTMLButtonElement).click();
+    requireTestElement(fixture.nativeElement.querySelector('[aria-label="Close day details"]'), HTMLButtonElement).click();
     expect(TestBed.inject(MatBottomSheetRef).dismiss).toHaveBeenCalledOnce();
     expect(TestBed.inject(AppHapticsService).selection).toHaveBeenCalledOnce();
   });
@@ -181,11 +182,11 @@ describe('CalendarDayDetailsComponent', () => {
     expect(fixture.nativeElement.querySelector('#calendar-day-notes-title')?.textContent).toBe('Timeline notes');
     expect(fixture.nativeElement.textContent).not.toContain('No completed activities for this day');
     expect(fixture.nativeElement.querySelector('.calendar-day-total')).toBeNull();
-    const button = fixture.nativeElement.querySelector('mat-action-list button') as HTMLButtonElement;
+    const button = requireTestElement(fixture.nativeElement.querySelector('mat-action-list button'), HTMLButtonElement);
     expect(button.textContent).toContain('<b>Trip</b>');
     expect(button.textContent).toContain('Travel');
     expect(button.querySelector('mat-icon')?.textContent).toBe('flight');
-    expect((button.querySelector('mat-icon') as HTMLElement).style.color).toBe('rgb(158, 108, 236)');
+    expect(requireTestElement(button.querySelector('mat-icon'), HTMLElement).style.color).toBe('rgb(158, 108, 236)');
     expect([...button.querySelectorAll('.calendar-day-entry-supporting')].map(line => line.textContent?.trim()))
       .toEqual(['Travel', '2026-08-01 – ongoing']);
     expect(button.querySelector('.calendar-day-entry-title')?.textContent).toBe('<b>Trip</b>');
@@ -195,7 +196,7 @@ describe('CalendarDayDetailsComponent', () => {
     button.click();
     expect(TestBed.inject(MatBottomSheetRef).dismiss).toHaveBeenCalledExactlyOnceWith(note.id);
     notes.set([{ ...note, color: 'default' }]); fixture.detectChanges();
-    expect((button.querySelector('mat-icon') as HTMLElement).style.color).toBe('rgb(125, 125, 125)');
+    expect(requireTestElement(button.querySelector('mat-icon'), HTMLElement).style.color).toBe('rgb(125, 125, 125)');
     notes.set([]); fixture.detectChanges();
     fixture.componentInstance.selectNote(note.id);
     expect(TestBed.inject(MatBottomSheetRef).dismiss).toHaveBeenCalledOnce();
@@ -228,7 +229,7 @@ describe('CalendarDayDetailsComponent', () => {
       'Training Stress Score': 42,
     });
 
-    const startDate = event.startDate as Date;
+    const startDate = event.startDate;
     const dayMs = Date.UTC(startDate.getUTCFullYear(), startDate.getUTCMonth(), startDate.getUTCDate());
 
     const formPoints = buildTrainingLoadPoints([{ dayMs, load: 42 }]).map(point => ({
@@ -298,7 +299,7 @@ describe('CalendarDayDetailsComponent', () => {
       color: 'purple',
     }] });
 
-    const addButton = fixture.nativeElement.querySelector('.calendar-day-plan-add') as HTMLButtonElement;
+    const addButton = optionalTestElement(fixture.nativeElement.querySelector('.calendar-day-plan-add'), HTMLButtonElement);
 
     expect(fixture.nativeElement.querySelector('.calendar-day-planned-item')?.getAttribute('href'))
       .toBe('/training/plans/workout/workout-1');
@@ -312,7 +313,7 @@ describe('CalendarDayDetailsComponent', () => {
     addButton.click();
     fixture.detectChanges();
     await fixture.whenStable();
-    const actions = [...document.querySelectorAll('.mat-mdc-menu-panel a[mat-menu-item]')] as HTMLAnchorElement[];
+    const actions = [...document.querySelectorAll('.mat-mdc-menu-panel a[mat-menu-item]')];
     expect(actions.map(action => action.getAttribute('href'))).toEqual([
       '/training/plans/new?date=2026-08-03',
       '/training/plans/standalone/new?date=2026-08-03',
@@ -339,7 +340,7 @@ describe('CalendarDayDetailsComponent', () => {
     });
 
     const list = fixture.nativeElement.querySelector('.calendar-day-planned mat-nav-list');
-    const link = list.querySelector('a') as HTMLAnchorElement;
+    const link = requireTestElement(list.querySelector('a'), HTMLAnchorElement);
     expect(list.querySelector('button')).toBeNull();
     expect(list.textContent).not.toContain('content_copy');
     expect(link.parentElement?.tagName).toBe('MAT-NAV-LIST');
@@ -374,7 +375,7 @@ describe('CalendarDayDetailsComponent', () => {
       plannedWorkouts: [{ workout: createPlannedWorkout(), planName: 'Autumn build' }],
     });
 
-    const metaSlots = [...fixture.nativeElement.querySelectorAll('.calendar-day-item-meta')] as HTMLElement[];
+    const metaSlots = [...fixture.nativeElement.querySelectorAll('.calendar-day-item-meta')];
     expect(metaSlots).toHaveLength(2);
     expect(metaSlots.every(slot => slot.getAttribute('aria-hidden') === 'true')).toBe(true);
     expect(metaSlots.map(slot => slot.textContent?.trim()))
@@ -614,7 +615,7 @@ async function renderDayDetails(eventOrEvents: EventInterface | EventInterface[]
     userId: planningUserUid,
     locale: 'en-US',
     ...overrides,
-  } as CalendarDayDetailsData;
+  };
 
   await TestBed.configureTestingModule({
     imports: [CalendarDayDetailsComponent],

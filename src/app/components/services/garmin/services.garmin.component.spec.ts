@@ -42,6 +42,7 @@ import { of, Subject } from 'rxjs';
 import { ACTIVITY_SYNC_ROUTE_IDS } from '@shared/activity-sync-routes';
 import { ServiceConnectionStatusComponent } from '../service-connection-status/service-connection-status.component';
 import { buildSuuntoServiceConnectionViewModel } from '../../../helpers/suunto-service-connection.helper';
+import { requireTestElement } from '../../../test-support/dom-elements';
 
 const ACTIVITY_SYNC_ALLOWLISTED_UID = 'test-user-uid';
 
@@ -445,7 +446,7 @@ describe('ServicesGarminComponent', () => {
             fixture.detectChanges();
             let resolve!: (value: { redirect_uri: string }) => void;
             mockUserService.getCurrentUserServiceTokenAndRedirectURI.mockReturnValue(new Promise(value => { resolve = value; }));
-            const button = fixture.nativeElement.querySelector('.qs-mat-primary') as HTMLButtonElement;
+            const button = requireTestElement(fixture.nativeElement.querySelector('.qs-mat-primary'), HTMLButtonElement);
             button.click(); fixture.detectChanges(); button.click();
             expect(button.disabled).toBe(true);
             expect(fixture.nativeElement.querySelector('.connection-disconnect-button')?.disabled).toBe(true);
@@ -656,7 +657,7 @@ describe('ServicesGarminComponent', () => {
         it('locks disconnect confirmation and cancels it when the account changes', async () => {
             component.user.settings.serviceSyncSettings = { activitySyncRoutes: {
                 [ACTIVITY_SYNC_ROUTE_IDS.GarminAPI_to_SuuntoApp]: { enabled: true },
-            } } as typeof component.user.settings.serviceSyncSettings;
+            } };
             const closed = new Subject<boolean>();
             const close = vi.fn((result: boolean) => { closed.next(result); closed.complete(); });
             mockDialog.open.mockReturnValue({ afterClosed: () => closed, close });
@@ -965,14 +966,14 @@ describe('ServicesGarminComponent', () => {
         it('shows an enabled Pro plans action while keeping disconnect available without Pro', () => {
             component.hasProAccess = false;
             component.user = { uid: 'user-1' } as any;
-            component.serviceTokens = [] as any;
-            component.serviceMeta = null as any;
+            component.serviceTokens = [];
+            component.serviceMeta = null;
             fixture.detectChanges();
 
             const connectButton = fixture.nativeElement.querySelector('.qs-mat-primary');
 
             expect(component.canConnectServiceWithCurrentAccess).toBe(false);
-            expect((component as any).canDisconnectWithoutProAccess).toBe(true);
+            expect(component['canDisconnectWithoutProAccess']).toBe(true);
             expect(connectButton?.textContent).toContain('View Pro plans');
             expect(connectButton?.disabled).toBe(false);
         });
@@ -1021,10 +1022,10 @@ describe('ServicesGarminComponent', () => {
             component.showOnlyActiveProviderTool = true;
             component.activeProviderTool = tool;
             fixture.detectChanges();
-            const panel = fixture.nativeElement.querySelector('.provider-tool-panel') as HTMLElement;
+            const panel = requireTestElement(fixture.nativeElement.querySelector('.provider-tool-panel'), HTMLElement);
             panel.click();
             expect(mockRouter.navigate).not.toHaveBeenCalled();
-            const action = panel.querySelector('button.pro-required-inline') as HTMLButtonElement;
+            const action = requireTestElement(panel.querySelector('button.pro-required-inline'), HTMLButtonElement);
             expect(action.type).toBe('button');
             expect(action.disabled).toBe(false);
             action.click();
@@ -1221,7 +1222,7 @@ describe('ServicesGarminComponent', () => {
             };
             mockUserService.getServiceToken.mockReturnValueOnce(of([]));
             mockUserService.getUserMetaForService.mockReturnValueOnce(of({ didLastHistoryImport: 0 }));
-            mockUserService.requestAndSetCurrentUserGarminAPIAccessToken.mockResolvedValueOnce(undefined as any);
+            mockUserService.requestAndSetCurrentUserGarminAPIAccessToken.mockResolvedValueOnce(undefined);
 
             await component.ngOnChanges();
             await new Promise(resolve => setTimeout(resolve, 0));
@@ -1498,7 +1499,7 @@ describe('ServicesGarminComponent', () => {
             const snackBarSpy = vi.spyOn(snackBar, 'open');
             component.hasProAccess = true;
             component.user = { uid: ACTIVITY_SYNC_ALLOWLISTED_UID, settings: {} } as any;
-            component.serviceTokens = [] as any;
+            component.serviceTokens = [];
             component.suuntoConnectionView = buildSuuntoServiceConnectionViewModel({ hasToken: true, serviceMeta: null });
 
             await component.onGarminToSuuntoRouteToggle(true);
@@ -1544,7 +1545,7 @@ describe('ServicesGarminComponent', () => {
                     }
                 }
             } as any;
-            component.serviceTokens = [] as any;
+            component.serviceTokens = [];
             component.suuntoConnectionView = buildSuuntoServiceConnectionViewModel({ hasToken: false, serviceMeta: null });
 
             await component.onGarminToSuuntoRouteToggle(false);

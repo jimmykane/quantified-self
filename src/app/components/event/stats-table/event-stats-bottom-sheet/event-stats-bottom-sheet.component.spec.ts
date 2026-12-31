@@ -23,7 +23,7 @@ describe('EventStatsBottomSheetComponent', () => {
         bottom: height,
         left: 0,
         toJSON: () => ({})
-    } as DOMRect);
+    });
 
     beforeEach(async () => {
         bottomSheetRefMock = {
@@ -110,8 +110,8 @@ describe('EventStatsBottomSheetComponent', () => {
 
         measuredHeight = 200;
         measuredWidth = 320;
-        (component as any).captureAndLockSheetHeight();
-        (component as any).captureAndLockSheetWidth();
+        component['captureAndLockSheetHeight']();
+        component['captureAndLockSheetWidth']();
         fixture.detectChanges();
 
         expect(component.lockedSheetHeightPx).toBe(500);

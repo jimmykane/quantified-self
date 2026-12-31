@@ -13,7 +13,7 @@ function createFakeFirestore(initialPaths: Partial<Record<RetiredCollectionGroup
       collectionGroup,
       [...(initialPaths[collectionGroup] ?? [])],
     ]),
-  ) as Record<RetiredCollectionGroup, string[]>;
+  );
 
   const close = vi.fn().mockResolvedValue(undefined);
   const onWriteError = vi.fn();

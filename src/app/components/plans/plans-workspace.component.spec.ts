@@ -49,6 +49,7 @@ import { createManualWorkoutEditorStep, manualWorkoutEditorToStructure, workoutS
 import { readFileSync, writeFileSync } from 'node:fs';
 import { resolve, join } from 'node:path';
 import { createRequire } from 'node:module';
+import { requireTestElement, optionalTestElement } from '../../test-support/dom-elements';
 
 describe('PlansWorkspaceComponent', () => {
   const user = { uid: 'planning-user', settings: { unitSettings: {} } };
@@ -455,7 +456,7 @@ describe('PlansWorkspaceComponent', () => {
     component.moveEditorNode(originalIds[1], -1, repeat.id);
     component.duplicateEditorNode(repeat.id);
     component.moveEditorNode(first.id, 1);
-    const copied = component.editor()!.value.nodes[2] as ManualWorkoutEditorRepeat;
+    const copied = component.editor()!.value.nodes[2];
     component.updateStep(2, 0, 'endingValue', 2, 120);
     expect((component.editor()!.value.nodes[0] as ManualWorkoutEditorRepeat).steps[0].endingValue).toBe(10);
     expect(mutate).not.toHaveBeenCalled(); expect(libraryMutate).not.toHaveBeenCalled();
@@ -588,13 +589,13 @@ describe('PlansWorkspaceComponent', () => {
     const fixture = await renderPlans(); const component = fixture.componentInstance;
     component.addEditorRepeat(); fixture.detectChanges(); await fixture.whenStable();
     const [first, repeat] = component.editor()!.value.nodes;
-    const list = { data: null } as CdkDropList<string | null>;
+    const list = { data: null };
 
     const drop = (over = true, target = list) => component.dropEditorNode({ item: { data: repeat.id },
       previousContainer: list, container: target, currentIndex: 0, isPointerOverContainer: over } as CdkDragDrop<string | null>);
 
     component.startEditorDrag(repeat.id); drop(false);
-    component.startEditorDrag(repeat.id); drop(true, { data: null } as CdkDropList<string | null>);
+    component.startEditorDrag(repeat.id); drop(true, { data: null });
     component.moveEditorNode(first.id, -1);
     component.startEditorDrag(repeat.id); component.addEditorStep(); drop();
     component.startEditorDrag(repeat.id); component.busyAction.set('save-workout'); drop();
@@ -910,7 +911,7 @@ describe('PlansWorkspaceComponent', () => {
 
     for (const group of [groups[0], groups[1]]) {
       for (const [part, value] of [['minutes', Math.floor(seconds / 60)], ['seconds', seconds % 60]]) {
-        const input = group.querySelector(`[data-duration-part="${part}"]`) as HTMLInputElement;
+        const input = requireTestElement(group.querySelector(`[data-duration-part="${part}"]`), HTMLInputElement);
         input.value = String(value); input.dispatchEvent(new Event('input', { bubbles: true }));
         fixture.detectChanges(); await fixture.whenStable(); fixture.detectChanges();
       }
@@ -1270,7 +1271,7 @@ describe('PlansWorkspaceComponent', () => {
     libraryItems.next([item]);
     setRouteState({ mode: 'library-browse' });
     const fixture = await renderPlans();
-    const row = fixture.nativeElement.querySelector('.workout-library app-compact-row') as HTMLElement;
+    const row = requireTestElement(fixture.nativeElement.querySelector('.workout-library app-compact-row'), HTMLElement);
     expect(row.classList.contains('compact-row-host--mobile-action-full')).toBe(true);
 
     fixture.componentInstance.beginLibraryPlacement(item);
@@ -1554,7 +1555,7 @@ describe('PlansWorkspaceComponent', () => {
     libraryPlace.mockResolvedValue({ workoutIds: ['copy'] });
     const fixture = await renderPlans();
     const component = fixture.componentInstance;
-    (fixture.nativeElement.querySelector('[data-library-add="saved-run"]') as HTMLButtonElement).click();
+    requireTestElement(fixture.nativeElement.querySelector('[data-library-add="saved-run"]'), HTMLButtonElement).click();
     fixture.detectChanges(); await fixture.whenStable();
     expect(document.activeElement).toBe(fixture.nativeElement.querySelector('#library-placement-heading'));
 
@@ -1674,7 +1675,7 @@ describe('PlansWorkspaceComponent', () => {
     setRouteState({ mode: 'library-browse' });
     const fixture = await renderPlans();
     expect(fixture.nativeElement.querySelector('[aria-label="Edit saved workout Easy run"]')).toBeNull();
-    const disclosure = fixture.nativeElement.querySelector('[aria-controls="library-details-saved-run"]') as HTMLButtonElement;
+    const disclosure = requireTestElement(fixture.nativeElement.querySelector('[aria-controls="library-details-saved-run"]'), HTMLButtonElement);
     expect(disclosure.getAttribute('aria-expanded')).toBe('false');
     disclosure.click(); fixture.detectChanges();
     expect(disclosure.getAttribute('aria-expanded')).toBe('true');
@@ -1797,7 +1798,7 @@ describe('PlansWorkspaceComponent', () => {
   it('offers a visible save-to-library action on a scheduled workout row', async () => {
     libraryMutate.mockResolvedValue({ mutationId: 'mutation-1', item: null });
     const fixture = await renderPlans(true);
-    const row = fixture.nativeElement.querySelector('[data-workout-id="plan-workout"]') as HTMLElement;
+    const row = requireTestElement(fixture.nativeElement.querySelector('[data-workout-id="plan-workout"]'), HTMLElement);
     expect(row.classList.contains('compact-row-host--mobile-action-full')).toBe(true);
 
     const saveButton = [...row.querySelectorAll('.workout-row-actions button')]
@@ -1828,7 +1829,7 @@ describe('PlansWorkspaceComponent', () => {
     component.updateStep(0, null, 'endingValue', 45);
     fixture.detectChanges();
 
-    const saveButton = fixture.nativeElement.querySelector('.editor-library-copy-action') as HTMLButtonElement;
+    const saveButton = requireTestElement(fixture.nativeElement.querySelector('.editor-library-copy-action'), HTMLButtonElement);
     expect(saveButton).toBeTruthy();
     saveButton.click();
     await fixture.whenStable();
@@ -1971,14 +1972,14 @@ describe('PlansWorkspaceComponent', () => {
 
   it('shows only the selected day and prefills that date and plan when adding to an empty day', async () => {
     const fixture = await renderPlans();
-    const day = fixture.nativeElement.querySelector('[data-plan-date="2026-09-10"]') as HTMLButtonElement;
+    const day = requireTestElement(fixture.nativeElement.querySelector('[data-plan-date="2026-09-10"]'), HTMLButtonElement);
     day.click();
     fixture.detectChanges();
     expect(fixture.componentInstance.displayedWorkoutRows()).toEqual([]);
     expect(fixture.nativeElement.querySelector('.workout-empty-state')?.textContent).toContain('Nothing scheduled');
     expect(fixture.nativeElement.querySelectorAll('.workout-row')).toHaveLength(0);
     expect(haptics.selection).toHaveBeenCalledOnce();
-    (fixture.nativeElement.querySelector('.workout-list-heading button') as HTMLButtonElement).click();
+    requireTestElement(fixture.nativeElement.querySelector('.workout-list-heading button'), HTMLButtonElement).click();
     fixture.detectChanges();
     expect(fixture.componentInstance.editor()).toMatchObject({ destinationPlanId: 'active-plan', value: { localDate: '2026-09-10' } });
     fixture.componentInstance.cancelEditor();
@@ -2028,7 +2029,7 @@ describe('PlansWorkspaceComponent', () => {
     fixture.detectChanges();
     await fixture.whenStable();
     fixture.detectChanges();
-    const focusedRow = fixture.nativeElement.querySelector('[data-workout-id="new-copy"]') as HTMLElement;
+    const focusedRow = optionalTestElement(fixture.nativeElement.querySelector('[data-workout-id="new-copy"]'), HTMLElement);
     expect(focusedRow).toBeTruthy();
     expect(document.activeElement).toBe(focusedRow);
   });
@@ -2085,7 +2086,7 @@ describe('PlansWorkspaceComponent', () => {
 
     fixture.componentInstance.selectView('standalone');
     fixture.detectChanges();
-    (fixture.nativeElement.querySelector('.workout-list-heading button') as HTMLButtonElement).click();
+    requireTestElement(fixture.nativeElement.querySelector('.workout-list-heading button'), HTMLButtonElement).click();
     expect(fixture.componentInstance.editor()?.value.localDate).toBe('2026-09-11');
     expect(mutate).not.toHaveBeenCalled();
   });
@@ -2135,7 +2136,7 @@ describe('PlansWorkspaceComponent', () => {
     fixture.componentInstance.selectView('standalone');
     fixture.detectChanges();
     vi.setSystemTime(new Date(2026, 8, 10, 0, 0, 1));
-    (fixture.nativeElement.querySelector('.workout-list-heading button') as HTMLButtonElement).click();
+    requireTestElement(fixture.nativeElement.querySelector('.workout-list-heading button'), HTMLButtonElement).click();
     expect(fixture.componentInstance.editor()?.value.localDate).toBe('2026-09-10');
     expect(mutate).not.toHaveBeenCalled();
   });
@@ -2232,7 +2233,7 @@ describe('PlansWorkspaceComponent', () => {
 
   it('uses compact rows for editable steps and repeats without nesting cards or changing edit actions', async () => {
     const fixture = await renderPlans();
-    (fixture.nativeElement.querySelector('.workout-row-actions [aria-label="Edit workout"]') as HTMLButtonElement).click();
+    requireTestElement(fixture.nativeElement.querySelector('.workout-row-actions [aria-label="Edit workout"]'), HTMLButtonElement).click();
     fixture.detectChanges();
     await fixture.whenStable();
     expect(fixture.componentInstance.editor()?.original?.id).toBe('plan-workout');
@@ -2805,7 +2806,7 @@ describe('PlansWorkspaceComponent', () => {
     live.next({ ...schedule, plans: [{ ...plan, color: 'purple', revision: plan.revision + 1 }] });
     fixture.detectChanges();
     expect(fixture.componentInstance.selectedPlanAppearance()).toEqual(trainingPlanAppearance({ color: 'purple' }));
-    expect((fixture.nativeElement.querySelector('.plan-calendar') as HTMLElement).style.getPropertyValue('--plan-calendar-color'))
+    expect(requireTestElement(fixture.nativeElement.querySelector('.plan-calendar'), HTMLElement).style.getPropertyValue('--plan-calendar-color'))
       .toBe(trainingPlanAppearance({ color: 'purple' }).color);
     expect(fixture.componentInstance.planScheduleDate()).toBe('2026-09-09');
     expect(haptics.selection).toHaveBeenCalledOnce();
@@ -2855,7 +2856,7 @@ describe('PlansWorkspaceComponent', () => {
     expect(fixture.nativeElement.querySelector('mat-select')).toBeNull();
     expect(fixture.nativeElement.querySelector('.workout-list')).toBeNull();
     expect(fixture.nativeElement.querySelectorAll('.plans-empty-state')).toHaveLength(1);
-    const actions = [...fixture.nativeElement.querySelectorAll('.plans-empty-state button')] as HTMLButtonElement[];
+    const actions = [...fixture.nativeElement.querySelectorAll('.plans-empty-state button')];
     expect(actions.map(button => button.textContent?.trim())).toEqual(['auto_awesomeGenerate plan', 'Create your first plan']);
     actions[0].click(); await fixture.whenStable();
     expect(TestBed.inject(PlanGenerationService).open).toHaveBeenCalledWith(user.uid, expect.any(Function));
@@ -2902,7 +2903,7 @@ describe('PlansWorkspaceComponent', () => {
     expect(savePreferences).not.toHaveBeenCalled();
     await fixture.componentInstance.selectView('plans');
     expect(savePreferences).not.toHaveBeenCalled();
-    (fixture.nativeElement.querySelector('mat-button-toggle[value="standalone"] button') as HTMLButtonElement).click();
+    requireTestElement(fixture.nativeElement.querySelector('mat-button-toggle[value="standalone"] button'), HTMLButtonElement).click();
     fixture.detectChanges(); await fixture.whenStable();
     expect(savePreferences).toHaveBeenLastCalledWith(user.uid, { plansView: 'standalone' });
     await fixture.componentInstance.selectView('plans');
@@ -3000,7 +3001,7 @@ describe('PlansWorkspaceComponent', () => {
     expect([...fixture.nativeElement.querySelectorAll('h2')].map((el: HTMLElement) => el.textContent?.trim()))
       .toEqual(['Standalone workouts (1)']);
     expect(fixture.nativeElement.textContent).not.toContain('New plan');
-    const add = fixture.nativeElement.querySelector('.workout-list-heading button') as HTMLButtonElement;
+    const add = requireTestElement(fixture.nativeElement.querySelector('.workout-list-heading button'), HTMLButtonElement);
     add.click();
     fixture.detectChanges();
     await fixture.whenStable();
@@ -3009,10 +3010,10 @@ describe('PlansWorkspaceComponent', () => {
 
   it('focuses the editor, hides competing actions, and restores focus without replacing a draft', async () => {
     const fixture = await renderPlans();
-    (fixture.nativeElement.querySelector('.workout-list-heading button') as HTMLButtonElement).click();
+    requireTestElement(fixture.nativeElement.querySelector('.workout-list-heading button'), HTMLButtonElement).click();
     fixture.detectChanges();
     await fixture.whenStable();
-    const title = fixture.nativeElement.querySelector('input[maxlength="120"]') as HTMLInputElement;
+    const title = optionalTestElement(fixture.nativeElement.querySelector('input[maxlength="120"]'), HTMLInputElement);
     expect(document.activeElement).toBe(title);
     expect(fixture.nativeElement.querySelector('.plans-view-navigation')).toBeNull();
     expect(fixture.nativeElement.querySelector('.plan-scope')).toBeNull();
@@ -3175,7 +3176,7 @@ describe('PlansWorkspaceComponent', () => {
     setRouteState({ mode: 'edit', workoutId: 'plan-workout' });
     const fixture = await renderPlans(); const component = fixture.componentInstance;
     haptics.selection.mockClear();
-    const checkbox = fixture.nativeElement.querySelector('.early-lap-option input[type="checkbox"]') as HTMLInputElement;
+    const checkbox = requireTestElement(fixture.nativeElement.querySelector('.early-lap-option input[type="checkbox"]'), HTMLInputElement);
     const lapOption: HTMLElement = fixture.nativeElement.querySelector('.early-lap-option');
     const hint: HTMLElement = lapOption.querySelector('.editor-hint')!;
     const hintText = () => hint.textContent!.replace(/\s+/g, ' ').trim();
@@ -3222,9 +3223,9 @@ describe('PlansWorkspaceComponent', () => {
     ] };
     setRouteState({ mode: 'edit', workoutId: 'plan-workout' });
     const fixture = await renderPlans();
-    const options = [...fixture.nativeElement.querySelectorAll('.early-lap-option')] as HTMLElement[];
-    const checkboxes = options.map(option => option.querySelector('input[type="checkbox"]') as HTMLInputElement);
-    const hints = options.map(option => option.querySelector('.editor-hint') as HTMLElement);
+    const options = [...fixture.nativeElement.querySelectorAll('.early-lap-option')];
+    const checkboxes = options.map(option => optionalTestElement(option.querySelector('input[type="checkbox"]'), HTMLInputElement));
+    const hints = options.map(option => optionalTestElement(option.querySelector('.editor-hint'), HTMLElement));
     expect(checkboxes).toHaveLength(2);
     expect(checkboxes.map(checkbox => checkbox.checked)).toEqual([false, false]);
     expect(hints[0].textContent!.replace(/\s+/g, ' ').trim())
@@ -3374,7 +3375,7 @@ describe('PlansWorkspaceComponent', () => {
     getStrengthDetails.mockResolvedValue(details);
     setRouteState({ mode: 'browse', scope: 'standalone' });
     const fixture = await renderPlans();
-    const row = fixture.nativeElement.querySelector('[data-workout-id="standalone-workout"]') as HTMLElement;
+    const row = requireTestElement(fixture.nativeElement.querySelector('[data-workout-id="standalone-workout"]'), HTMLElement);
     expect(row.querySelector('.strength-summary-hint')?.textContent).toContain('Interval summary only. Choose Edit for the full workout and any saved lifting loads.');
     expect(row.querySelector('app-workout-profile') !== null).toBe(sport !== ActivityTypes.StrengthTraining);
     expect(getStrengthDetails).not.toHaveBeenCalled();
@@ -4056,7 +4057,7 @@ describe('PlansWorkspaceComponent', () => {
     const component = fixture.componentInstance;
     component.updateEditorField('title', ''); // Invalid unsaved edits must not prevent deleting the saved workout.
     fixture.detectChanges();
-    const button = fixture.nativeElement.querySelector('.editor-delete-action') as HTMLButtonElement;
+    const button = requireTestElement(fixture.nativeElement.querySelector('.editor-delete-action'), HTMLButtonElement);
     expect(button.disabled).toBe(false);
     expect(button.classList.contains('qs-mat-warn')).toBe(true);
     expect(haptics.selection).not.toHaveBeenCalled();
@@ -4117,7 +4118,7 @@ describe('PlansWorkspaceComponent', () => {
     mutate.mockReturnValue(new Promise(resolve => { finish = resolve; }));
     schedule.workouts[0] = { ...schedule.workouts[0], revision: 2 };
     fixture.detectChanges();
-    const button = fixture.nativeElement.querySelector('.editor-delete-action') as HTMLButtonElement;
+    const button = requireTestElement(fixture.nativeElement.querySelector('.editor-delete-action'), HTMLButtonElement);
     button.click();
     await Promise.resolve();
     fixture.detectChanges();
@@ -4255,7 +4256,7 @@ describe('PlansWorkspaceComponent', () => {
     fixture.detectChanges();
     expect(fixture.nativeElement.querySelector('.history-status')?.textContent).toContain('Could not load revision history');
     expect(haptics.error).toHaveBeenCalledOnce();
-    (fixture.nativeElement.querySelector('.history-status button') as HTMLButtonElement).click();
+    requireTestElement(fixture.nativeElement.querySelector('.history-status button'), HTMLButtonElement).click();
     await fixture.whenStable();
     fixture.detectChanges();
     expect(fixture.nativeElement.querySelector('.history-entry h3')?.textContent).toContain('Revision 3 · update-workout');
@@ -4303,7 +4304,7 @@ describe('PlansWorkspaceComponent', () => {
     try {
       fixture.nativeElement.querySelector('.deleted-workout-actions button').click();
       fixture.detectChanges(); await fixture.whenStable(); fixture.detectChanges();
-      const panel = fixture.nativeElement.querySelector('#history-panel') as HTMLElement;
+      const panel = requireTestElement(fixture.nativeElement.querySelector('#history-panel'), HTMLElement);
       expect(panel.textContent).toContain('Loading history…');
       expect(panel.getAttribute('role')).toBe('region');
       expect(panel.getAttribute('aria-labelledby')).toBe('history-panel-title');
@@ -4423,7 +4424,7 @@ describe('PlansWorkspaceComponent', () => {
     const permanentDelete = vi.spyOn(fixture.componentInstance, 'permanentlyDeleteWorkout').mockResolvedValue();
     const secondRow = fixture.nativeElement.querySelectorAll('.deleted-workout-row')[1] as HTMLElement;
     ([...secondRow.querySelectorAll('button')].find(button => button.textContent?.includes('History')) as HTMLButtonElement).click();
-    (secondRow.querySelector('button[aria-label="Delete workout permanently"]') as HTMLButtonElement).click();
+    requireTestElement(secondRow.querySelector('button[aria-label="Delete workout permanently"]'), HTMLButtonElement).click();
     expect(openHistory).toHaveBeenCalledWith({ kind: 'plan', id: 'active-plan' });
     expect(permanentDelete).toHaveBeenCalledWith(expect.objectContaining({ id: second.id }));
   });
@@ -4564,7 +4565,7 @@ describe('PlansWorkspaceComponent', () => {
       .replace(/:host-context\(([^)]+)\)/g, '$1 &')
       .replace(/:host\(([^)]+)\)/g, '&$1').replace(/:host/g, '&') + '}').css).join('\n');
 
-    const source = fixture.nativeElement.querySelector(selector) as HTMLElement;
+    const source = requireTestElement(fixture.nativeElement.querySelector(selector), HTMLElement);
     const rendered = source.cloneNode(true) as HTMLElement;
     const inputs = rendered.querySelectorAll('input');
     source.querySelectorAll('input').forEach((input, index) => {

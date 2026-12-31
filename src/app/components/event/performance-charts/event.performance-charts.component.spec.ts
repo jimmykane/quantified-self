@@ -20,6 +20,7 @@ import { EventPerformanceChartsComponent } from './event.performance-charts.comp
 import { AppHapticsService } from '../../../services/app.haptics.service';
 import { AppUserSettingsQueryService } from '../../../services/app.user-settings-query.service';
 import { CompactSelectComponent } from '../../shared/compact-select/compact-select.component';
+import { requireTestElement, optionalTestElement } from '../../../test-support/dom-elements';
 
 @Component({
   selector: 'app-event-intensity-zones, app-event-power-curve, app-event-durability-curve, app-event-cadence-power',
@@ -61,18 +62,18 @@ describe('EventPerformanceChartsComponent', () => {
     fixture.componentRef.setInput('viewer', new User('viewer'));
     component.hasIntensity = true; component.hasPowerCurve = true;
     fixture.detectChanges(); await fixture.whenStable();
-    let button = fixture.nativeElement.querySelector('.performance-disclosure') as HTMLButtonElement;
+    let button = requireTestElement(fixture.nativeElement.querySelector('.performance-disclosure'), HTMLButtonElement);
     expect(button.getAttribute('aria-expanded')).toBe('true');
     expect(button.getAttribute('aria-label')).toBe('Hide performance charts');
     expect(button.querySelector('.performance-disclosure-label').textContent).toBe('Hide');
     expect(button.closest('.performance-charts-toolbar').querySelector('nav')).not.toBeNull();
-    const controlledRegion = fixture.nativeElement.querySelector(`#${button.getAttribute('aria-controls')}`) as HTMLElement;
+    const controlledRegion = requireTestElement(fixture.nativeElement.querySelector(`#${button.getAttribute('aria-controls')}`), HTMLElement);
     expect(controlledRegion.getAttribute('aria-label')).toBe('Performance charts');
     expect(controlledRegion.contains(fixture.nativeElement.querySelector('.performance-charts-tabs'))).toBe(true);
     expect(controlledRegion.contains(fixture.nativeElement.querySelector('app-event-intensity-zones'))).toBe(true);
     expect(updateChartSettings).not.toHaveBeenCalled(); expect(haptics.selection).not.toHaveBeenCalled();
     button.click(); fixture.detectChanges(); await fixture.whenStable(); fixture.detectChanges();
-    button = fixture.nativeElement.querySelector('.performance-disclosure') as HTMLButtonElement;
+    button = optionalTestElement(fixture.nativeElement.querySelector('.performance-disclosure'), HTMLButtonElement);
     expect(button.getAttribute('aria-expanded')).toBe('false');
     expect(button.getAttribute('aria-label')).toBe('Show performance charts');
     expect(button.textContent).toContain('Show performance charts');
@@ -112,7 +113,7 @@ describe('EventPerformanceChartsComponent', () => {
     expect(labels()).toEqual(names.length > 1 ? names : []);
     expect(component.chartTitles).toEqual(names.map(name => name === 'Intensity' ? 'Intensity Zones' : name));
     expect(fixture.nativeElement.querySelector('mat-tab-nav-panel').getAttribute('role')).toBe(names.length > 1 ? 'tabpanel' : 'region');
-    const hide = fixture.nativeElement.querySelector('.performance-disclosure') as HTMLButtonElement;
+    const hide = requireTestElement(fixture.nativeElement.querySelector('.performance-disclosure'), HTMLButtonElement);
     expect(hide.closest(names.length > 1 ? '.performance-charts-toolbar' : '.chart-intro')).not.toBeNull();
     await component.toggleExpanded(); fixture.detectChanges();
     expect(labels()).toEqual([]);
@@ -130,7 +131,7 @@ describe('EventPerformanceChartsComponent', () => {
     fixture.componentRef.setInput('viewer', new User('viewer'));
     component.hasIntensity = true; component.hasPowerCurve = true;
     fixture.detectChanges(); await fixture.whenStable();
-    const tabs = (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLButtonElement>('[role="tab"]');
+    const tabs = requireTestElement(fixture.nativeElement, HTMLElement).querySelectorAll<HTMLButtonElement>('[role="tab"]');
     tabs[1].click(); fixture.detectChanges(); await fixture.whenStable(); fixture.detectChanges();
     expect(component.activeTab).toBe('powerCurve'); expect(component.expanded()).toBe(true);
     expect(fixture.nativeElement.querySelector('app-event-power-curve')).not.toBeNull();
@@ -175,9 +176,9 @@ describe('EventPerformanceChartsComponent', () => {
       finishSave = () => { chartSettings.set(settings); resolveSave(); };
     }));
     fixture.detectChanges(); await fixture.whenStable();
-    let button = fixture.nativeElement.querySelector('.performance-disclosure') as HTMLButtonElement;
+    let button = requireTestElement(fixture.nativeElement.querySelector('.performance-disclosure'), HTMLButtonElement);
     button.focus(); button.click(); fixture.detectChanges(); await fixture.whenStable(); fixture.detectChanges();
-    button = fixture.nativeElement.querySelector('.performance-disclosure') as HTMLButtonElement;
+    button = optionalTestElement(fixture.nativeElement.querySelector('.performance-disclosure'), HTMLButtonElement);
     expect(button.disabled).toBe(false);
     expect(button.getAttribute('aria-disabled')).toBe('true');
     expect(button.getAttribute('aria-busy')).toBe('true');
@@ -237,13 +238,13 @@ describe('EventPerformanceChartsComponent', () => {
   it('keeps panel labels valid when switching between tabs, the phone picker and a single chart', async () => {
     component.hasIntensity = true; component.hasPowerCurve = true;
     fixture.detectChanges(); await fixture.whenStable();
-    const panel = fixture.nativeElement.querySelector('mat-tab-nav-panel') as HTMLElement;
+    const panel = requireTestElement(fixture.nativeElement.querySelector('mat-tab-nav-panel'), HTMLElement);
 
     const expectLinkedTab = () => {
       expect(panel.getAttribute('role')).toBe('tabpanel');
       const labelID = panel.getAttribute('aria-labelledby');
       expect(labelID).toBeTruthy();
-      const tab = fixture.nativeElement.querySelector(`#${labelID}`) as HTMLButtonElement;
+      const tab = requireTestElement(fixture.nativeElement.querySelector(`#${labelID}`), HTMLButtonElement);
       expect(tab).not.toBeNull();
       expect(tab.getAttribute('aria-selected')).toBe('true');
       expect(tab.getAttribute('aria-controls')).toBe(panel.id);
@@ -286,7 +287,7 @@ describe('EventPerformanceChartsComponent', () => {
     fixture.detectChanges();
     await fixture.whenStable();
 
-    const nativeElement = fixture.nativeElement as HTMLElement;
+    const nativeElement = requireTestElement(fixture.nativeElement, HTMLElement);
     expect(nativeElement.querySelector('nav[mat-tab-nav-bar]')).not.toBeNull();
     expect(Array.from(nativeElement.querySelectorAll('[role="tab"]')).map(tab => tab.getAttribute('aria-label')))
       .toEqual(['Intensity', 'Power Curve', 'Durability', 'Cadence vs Power']);
@@ -306,7 +307,7 @@ describe('EventPerformanceChartsComponent', () => {
 
     fixture.detectChanges();
 
-    const nativeElement = fixture.nativeElement as HTMLElement;
+    const nativeElement = requireTestElement(fixture.nativeElement, HTMLElement);
 
     expect(nativeElement.querySelector('nav[mat-tab-nav-bar]')).toBeNull();
     expect(nativeElement.querySelector('app-event-durability-curve')).not.toBeNull();
@@ -321,7 +322,7 @@ describe('EventPerformanceChartsComponent', () => {
 
     fixture.detectChanges();
 
-    const nativeElement = fixture.nativeElement as HTMLElement;
+    const nativeElement = requireTestElement(fixture.nativeElement, HTMLElement);
 
     expect(nativeElement.querySelector('nav[mat-tab-nav-bar]')).toBeNull();
     expect(nativeElement.querySelector('app-event-durability-curve')).toBeNull();
@@ -374,7 +375,7 @@ describe('EventPerformanceChartsComponent', () => {
 
     fixture.detectChanges();
 
-    const nativeElement = fixture.nativeElement as HTMLElement;
+    const nativeElement = requireTestElement(fixture.nativeElement, HTMLElement);
 
     expect(nativeElement.querySelector('nav[mat-tab-nav-bar]')).toBeNull();
     expect(nativeElement.querySelector('app-event-cadence-power')).not.toBeNull();
@@ -388,7 +389,7 @@ describe('EventPerformanceChartsComponent', () => {
 
     fixture.detectChanges();
 
-    const nativeElement = fixture.nativeElement as HTMLElement;
+    const nativeElement = requireTestElement(fixture.nativeElement, HTMLElement);
 
     expect(nativeElement.querySelector('nav[mat-tab-nav-bar]')).toBeNull();
     expect(nativeElement.querySelector('app-event-intensity-zones')).toBeNull();

@@ -40,7 +40,7 @@ export function filterDashboardHealthEvidence(evidence: DashboardHealthEvidence,
     };
 
     return { ...evidence, health: filterLoad(evidence.health), history: filterLoad(evidence.history),
-        sessions: evidence.sessions.filter(session => allowed.has(session.source.provider as HealthProvider)),
+        sessions: evidence.sessions.filter(session => allowed.has(session.source.provider)),
         activities: evidence.activities ? { ...evidence.activities, observations: evidence.activities.observations.filter(observation => allowed.has(observation.provider)) } : null };
 }
 
@@ -103,7 +103,7 @@ export function buildDashboardHealthContext(evidence: DashboardHealthEvidence, s
         const context = buildDashboardSleepTrendContext(sessions.filter(item => sleepEvidenceSourceKey(item) === key));
 
         if (!context.hasRealPoints) return [];
-        const provider = session.source.provider as HealthProvider;
+        const provider: HealthProvider = session.source.provider;
         const label = context.latestPoint!.providerLabel;
 
         return [{ key, provider, label, points: context.points.filter(point => !point.isPlaceholder).map(point => ({

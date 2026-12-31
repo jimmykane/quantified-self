@@ -89,7 +89,7 @@ describe('compiled event chart worker', () => {
     [false, false, XAxisTypes.Duration], [false, true, XAxisTypes.Distance],
     [false, false, XAxisTypes.Time], [true, false, XAxisTypes.Duration], [true, true, XAxisTypes.Distance],
   ])('matches the synchronous builder for swimming=%s, imperial=%s, axis=%s', (swimming, imperial, axis) => {
-    const input = snapshot(swimming as boolean, imperial as boolean, axis as XAxisTypes);
+    const input = snapshot(swimming, imperial, axis);
     const expected = buildEventChartPanelsFromSnapshot(input);
     expect(expected.length).toBeGreaterThan(0);
     const instance = worker();
@@ -194,7 +194,7 @@ describe('compiled event chart worker', () => {
         showAllData: false, dataTypesToUse: [DataHeartRate.type, DataDistance.type],
         lineContinuity: { mode, maxGapSeconds: 2 },
         userUnitSettings: { ...getDefaultUserUnitSettings(), distanceUnits: units },
-        eventColorService: { getActivityColor: () => '#123456' } as BuildEventChartPanelsInput['eventColorService'],
+        eventColorService: { getActivityColor: () => '#123456' },
       };
 
       const expected = buildEventChartPanels(input);
@@ -232,7 +232,7 @@ describe('compiled event chart worker', () => {
 
   it('preserves the error envelope and handles the next request', () => {
     const instance = worker();
-    instance.send({ requestID: 1, input: null as unknown as EventChartPanelBuildSnapshotInput });
+    instance.send({ requestID: 1, input: null });
     expect(instance.messages[0].response).toMatchObject({ requestID: 1, error: expect.any(String) });
     instance.send({ requestID: 2, input: snapshot(false, false, XAxisTypes.Duration) });
     expect(instance.messages[1].response).toMatchObject({ requestID: 2, panels: expect.any(Array) });

@@ -38,7 +38,7 @@ describe('BrowserCompatibilityService', () => {
         if (originalClipboardItem) {
             globalThis.ClipboardItem = originalClipboardItem;
         } else {
-            delete (globalThis as { ClipboardItem?: unknown }).ClipboardItem;
+            delete (globalThis).ClipboardItem;
         }
 
         vi.clearAllMocks();
@@ -132,7 +132,7 @@ describe('BrowserCompatibilityService', () => {
             expect(BrowserCompatibilityService.getSupportedTimeZones()).toContain('Europe/Helsinki');
         } finally {
             if (descriptor) Object.defineProperty(Intl, 'supportedValuesOf', descriptor);
-            else delete (Intl as typeof Intl & { supportedValuesOf?: unknown }).supportedValuesOf;
+            else delete (Intl).supportedValuesOf;
         }
 
         expect(BrowserCompatibilityService.getSupportedTimeZones()).toContain('Europe/Helsinki');
@@ -230,7 +230,7 @@ describe('BrowserCompatibilityService', () => {
         });
 
         it('should return false when ClipboardItem is missing', () => {
-            delete (globalThis as { ClipboardItem?: unknown }).ClipboardItem;
+            delete (globalThis).ClipboardItem;
             mockWindowService.windowRef.navigator = {
                 clipboard: {
                     write: vi.fn()

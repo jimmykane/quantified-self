@@ -254,7 +254,7 @@ export class EventCardComponent implements OnInit {
   private readonly analytics = inject(AppAnalyticsService);
   private lastMeasuredView = '';
   private readonly measureOwnedResult = effect(() => {
-    const viewer = this.currentUser() as AppUserInterface | null;
+    const viewer: AppUserInterface | null = this.currentUser();
     const event = this.event();
     const owner = this.targetUserID();
     const id = event?.getID?.();
@@ -408,7 +408,7 @@ export class EventCardComponent implements OnInit {
           this.isPublicShare.set(resolvedData.publicShare === true);
           this.shareKind.set(resolvedData.shareKind === 'comparison' ? 'comparison' : 'event');
           this.loadError.set(resolvedData.loadError ?? null);
-          this.event.set(resolvedData.event as AppEventInterface | null);
+          this.event.set(resolvedData.event);
           this.currentUser.set(resolvedData.user);
           this.syncPublicViewerUser();
           this.logger.log('[EventCard] route.data applied wrapped resolver payload', {
@@ -421,7 +421,7 @@ export class EventCardComponent implements OnInit {
           this.shareKind.set('event');
           this.loadError.set(null);
           this.publicViewerUser.set(null);
-          this.event.set(resolvedData as AppEventInterface | null);
+          this.event.set(resolvedData);
           this.logger.log('[EventCard] route.data applied direct event payload', {
             eventID: resolvedData?.getID?.(),
             activityCount: resolvedData?.getActivities?.()?.length ?? 0,
@@ -573,7 +573,7 @@ export class EventCardComponent implements OnInit {
               retry ? { metadataCacheTtlMs: 0, bypassCachedBytes: true } : undefined,
             )).pipe(
               tap(hydratedEvent => {
-                const hydrated = hydratedEvent as AppEventInterface;
+                const hydrated: AppEventInterface = hydratedEvent;
                 const current = latest ?? hydrated;
                 const ids = selectedIDs ?? current.getActivities().map(activity => activity.getID());
                 const reconciled = reconcileEventDetailsLiveUpdate(hydrated, current, ids);
@@ -790,7 +790,7 @@ export class EventCardComponent implements OnInit {
 
       // A user can change or clear their leg selection while source files are loading.
       const previousSelectedIDs = this.selectedActivitiesInstant().map((activity) => activity.getID());
-      this.event.set(refreshedEvent as AppEventInterface);
+      this.event.set(refreshedEvent);
       const refreshedActivityIDs = (refreshedEvent.getActivities() || []).map((activity) => activity.getID());
       const refreshedIDSet = new Set(refreshedActivityIDs);
       const preservedIDs = previousSelectedIDs.filter((activityID) => refreshedIDSet.has(activityID));

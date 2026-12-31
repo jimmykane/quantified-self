@@ -239,8 +239,8 @@ export class ManualHealthMeasurementDialogComponent {
     }
 
     if (this.isVo2()) {
-      const vo2Context = value.vo2Context as ManualVo2Context;
-      const vo2Method = value.vo2Method as ManualVo2Method;
+      const vo2Context: ManualVo2Context = value.vo2Context;
+      const vo2Method: ManualVo2Method = value.vo2Method;
       result.vo2Context = vo2Context;
       result.vo2Method = vo2Method;
       this.rememberVo2Choice(VO2_CONTEXT_STORAGE_KEY, vo2Context);

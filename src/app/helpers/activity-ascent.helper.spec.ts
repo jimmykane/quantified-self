@@ -5,9 +5,9 @@ import { applyActivityAscentCorrection, applyCorrectedEventAscent, readAscentCor
 
 describe('activity ascent corrections', () => {
   function activity(ascent = 100): AscentCorrectedActivity {
-    const result = EventImporterJSON.getActivityFromJSON({ startDate: 0, endDate: 3600000,
+    const result: AscentCorrectedActivity = EventImporterJSON.getActivityFromJSON({ startDate: 0, endDate: 3600000,
       type: ActivityTypes.Running, creator: { name: 'Test' }, laps: [], intensityZones: [],
-      stats: {}, streams: {} }) as AscentCorrectedActivity;
+      stats: {}, streams: {} });
 
     result.addStat(new DataAscent(ascent));
     result.addStat(new DataDistance(10000));

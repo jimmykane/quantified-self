@@ -18,6 +18,7 @@ import { AssistantQuotaService } from '../../services/assistant-quota.service';
 import { TrainingGoalsService, type TrainingGoalsState } from '../../services/training-goals.service';
 import { PlanGenerationDialogComponent } from './plan-generation-dialog.component';
 import { ActivityFilterPickerComponent } from '../shared/activity-filter-picker/activity-filter-picker.component';
+import { requireTestElement } from '../../test-support/dom-elements';
 
 const sdk = vi.hoisted(() => ({ authState: vi.fn() }));
 
@@ -116,7 +117,7 @@ describe('PlanGenerationDialogComponent', () => {
     const { fixture, component, close } = await setup();
     const checkbox = fixture.debugElement.queryAll(By.directive(MatCheckbox))[1].componentInstance as MatCheckbox;
     checkbox.change.emit({ source: checkbox, checked: false }); fixture.detectChanges(); await fixture.whenStable();
-    const input = fixture.nativeElement.querySelector('input[type="number"]') as HTMLInputElement;
+    const input = requireTestElement(fixture.nativeElement.querySelector('input[type="number"]'), HTMLInputElement);
     input.value = ''; input.dispatchEvent(new Event('input')); fixture.detectChanges(); await fixture.whenStable(); fixture.detectChanges();
     expect(fixture.nativeElement.querySelector('input[type="number"]')).not.toBeNull();
     expect(checkbox.checked).toBe(false); expect(component.canContinue()).toBe(false);

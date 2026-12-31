@@ -43,6 +43,7 @@ import {
   DASHBOARD_TRAINING_BALANCE_KPI_CHART_TYPE,
 } from '../../../helpers/dashboard-special-chart-types';
 import { DASHBOARD_ECHARTS_MOBILE_TAP_FEEDBACK_OPTIONS } from '../../../helpers/echarts-tooltip-interaction.helper';
+import { requireTestElement } from '../../../test-support/dom-elements';
 
 @Component({
   selector: 'app-columns-chart',
@@ -589,7 +590,7 @@ describe('TileChartComponent', () => {
 
     fixture.detectChanges();
 
-    const headerControls = fixture.nativeElement.querySelector('.tile-header-controls') as HTMLElement;
+    const headerControls = requireTestElement(fixture.nativeElement.querySelector('.tile-header-controls'), HTMLElement);
     expect(headerControls).toBeTruthy();
     expect(headerControls.querySelector('.tile-event-filter-controls')).toBeTruthy();
     expect(headerControls.querySelector('.actions')).toBeTruthy();
@@ -617,7 +618,7 @@ describe('TileChartComponent', () => {
       latestEventStartMs: Date.now(),
     };
 
-    component.chartType = DASHBOARD_POWER_CURVE_CHART_TYPE as any;
+    component.chartType = DASHBOARD_POWER_CURVE_CHART_TYPE;
     component.tileName = 'Running Power Curve';
     component.powerCurve = powerCurve as any;
     component.powerCurveCompareMode = 'best30d';
@@ -642,7 +643,7 @@ describe('TileChartComponent', () => {
     const compareSelector = getRangeSelectorComponents().find(selector => selector.ariaLabel === 'Select Power Curve comparison');
     expect(compareSelector).toBeTruthy();
     expect(compareSelector?.value).toBe('best30d');
-    expect((fixture.nativeElement.querySelector('section') as HTMLElement).classList.contains('tile-has-stacked-mobile-controls')).toBe(true);
+    expect(requireTestElement(fixture.nativeElement.querySelector('section'), HTMLElement).classList.contains('tile-has-stacked-mobile-controls')).toBe(true);
     compareSelector?.valueChange.emit('best90d');
     expect(compareModes).toEqual(['best90d']);
   });
@@ -653,21 +654,21 @@ describe('TileChartComponent', () => {
 
     fixture.detectChanges();
 
-    expect((fixture.nativeElement.querySelector('section') as HTMLElement).classList.contains('tile-has-header-controls')).toBe(true);
+    expect(requireTestElement(fixture.nativeElement.querySelector('section'), HTMLElement).classList.contains('tile-has-header-controls')).toBe(true);
   });
 
   it('should not offset compact KPI row loading shades', () => {
-    component.chartType = DASHBOARD_ACWR_KPI_CHART_TYPE as any;
+    component.chartType = DASHBOARD_ACWR_KPI_CHART_TYPE;
     component.showActions = true;
     component.compactKpiRow = true;
 
     fixture.detectChanges();
 
-    expect((fixture.nativeElement.querySelector('section') as HTMLElement).classList.contains('tile-has-header-controls')).toBe(false);
+    expect(requireTestElement(fixture.nativeElement.querySelector('section'), HTMLElement).classList.contains('tile-has-header-controls')).toBe(false);
   });
 
   it('should hide event filter controls for derived chart tiles', () => {
-    component.chartType = DASHBOARD_FORM_CHART_TYPE as any;
+    component.chartType = DASHBOARD_FORM_CHART_TYPE;
 
     fixture.detectChanges();
 
@@ -677,7 +678,7 @@ describe('TileChartComponent', () => {
   it('should keep generic pie renderer in non-curated mode', () => {
     const recoveryNow = { totalSeconds: 4800, endTimeMs: Date.UTC(2024, 0, 3, 10, 0, 0) };
     component.chartType = ChartTypes.Pie;
-    component.recoveryNow = recoveryNow as any;
+    component.recoveryNow = recoveryNow;
 
     fixture.detectChanges();
 
@@ -688,9 +689,9 @@ describe('TileChartComponent', () => {
 
   it('should render curated recovery chart type using pie renderer', () => {
     const recoveryNow = { totalSeconds: 3600, endTimeMs: Date.UTC(2024, 0, 1, 12, 0, 0) };
-    component.chartType = DASHBOARD_RECOVERY_NOW_CHART_TYPE as any;
-    component.recoveryNow = recoveryNow as any;
-    component.recoveryNowStatus = 'stale' as any;
+    component.chartType = DASHBOARD_RECOVERY_NOW_CHART_TYPE;
+    component.recoveryNow = recoveryNow;
+    component.recoveryNowStatus = 'stale';
 
     fixture.detectChanges();
 
@@ -702,8 +703,8 @@ describe('TileChartComponent', () => {
   });
 
   it('should render form chart type using form renderer', () => {
-    component.chartType = DASHBOARD_FORM_CHART_TYPE as any;
-    component.formStatus = 'stale' as any;
+    component.chartType = DASHBOARD_FORM_CHART_TYPE;
+    component.formStatus = 'stale';
     component.absoluteLatestFormPoint = {
       time: Date.UTC(2024, 0, 5),
       trainingStressScore: 12,
@@ -723,9 +724,9 @@ describe('TileChartComponent', () => {
   });
 
   it('should route ACWR KPI chart type to the KPI renderer', () => {
-    component.chartType = DASHBOARD_ACWR_KPI_CHART_TYPE as any;
+    component.chartType = DASHBOARD_ACWR_KPI_CHART_TYPE;
     component.acwr = { ratio: 1.1 } as any;
-    component.acwrStatus = 'ready' as any;
+    component.acwrStatus = 'ready';
 
     fixture.detectChanges();
 
@@ -736,16 +737,16 @@ describe('TileChartComponent', () => {
   });
 
   it('should route Ramp Rate KPI chart type to the KPI renderer', () => {
-    component.chartType = DASHBOARD_RAMP_RATE_KPI_CHART_TYPE as any;
+    component.chartType = DASHBOARD_RAMP_RATE_KPI_CHART_TYPE;
     component.rampRate = { rampRate: 3 } as any;
-    component.rampRateStatus = 'stale' as any;
+    component.rampRateStatus = 'stale';
     fixture.detectChanges();
 
     expect(getKpiComponent().chartType).toBe(DASHBOARD_RAMP_RATE_KPI_CHART_TYPE);
   });
 
   it('should route Monotony/Strain KPI chart type to the KPI renderer', () => {
-    component.chartType = DASHBOARD_MONOTONY_STRAIN_KPI_CHART_TYPE as any;
+    component.chartType = DASHBOARD_MONOTONY_STRAIN_KPI_CHART_TYPE;
     component.monotonyStrain = { strain: 500 } as any;
     fixture.detectChanges();
 
@@ -753,9 +754,9 @@ describe('TileChartComponent', () => {
   });
 
   it('should route Form Now KPI chart type to the KPI renderer', () => {
-    component.chartType = DASHBOARD_FORM_NOW_KPI_CHART_TYPE as any;
+    component.chartType = DASHBOARD_FORM_NOW_KPI_CHART_TYPE;
     component.formNow = { value: -3.2 } as any;
-    component.formNowStatus = 'processing' as any;
+    component.formNowStatus = 'processing';
     fixture.detectChanges();
 
     const kpi = getKpiComponent();
@@ -765,9 +766,9 @@ describe('TileChartComponent', () => {
   });
 
   it('should route Fitness CTL KPI chart type to the KPI renderer', () => {
-    component.chartType = DASHBOARD_FITNESS_CTL_KPI_CHART_TYPE as any;
+    component.chartType = DASHBOARD_FITNESS_CTL_KPI_CHART_TYPE;
     component.fitnessCtl = { value: 58.4 } as any;
-    component.fitnessCtlStatus = 'ready' as any;
+    component.fitnessCtlStatus = 'ready';
     fixture.detectChanges();
 
     const kpi = getKpiComponent();
@@ -777,9 +778,9 @@ describe('TileChartComponent', () => {
   });
 
   it('should route Fatigue ATL KPI chart type to the KPI renderer', () => {
-    component.chartType = DASHBOARD_FATIGUE_ATL_KPI_CHART_TYPE as any;
+    component.chartType = DASHBOARD_FATIGUE_ATL_KPI_CHART_TYPE;
     component.fatigueAtl = { value: 71.4 } as any;
-    component.fatigueAtlStatus = 'stale' as any;
+    component.fatigueAtlStatus = 'stale';
     fixture.detectChanges();
 
     const kpi = getKpiComponent();
@@ -789,12 +790,12 @@ describe('TileChartComponent', () => {
   });
 
   it('should route Load Status KPI chart type to the KPI renderer', () => {
-    component.chartType = DASHBOARD_LOAD_STATUS_KPI_CHART_TYPE as any;
+    component.chartType = DASHBOARD_LOAD_STATUS_KPI_CHART_TYPE;
     component.formNow = { value: -3 } as any;
     component.rampRate = { rampRate: 1.2 } as any;
     component.fitnessCtl = { value: 40 } as any;
     component.fatigueAtl = { value: 55 } as any;
-    component.formNowStatus = 'ready' as any;
+    component.formNowStatus = 'ready';
     fixture.detectChanges();
 
     const kpi = getKpiComponent();
@@ -806,11 +807,11 @@ describe('TileChartComponent', () => {
   });
 
   it('should route Recovery Debt KPI chart type to the KPI renderer', () => {
-    component.chartType = DASHBOARD_RECOVERY_DEBT_KPI_CHART_TYPE as any;
+    component.chartType = DASHBOARD_RECOVERY_DEBT_KPI_CHART_TYPE;
     component.formNow = { value: -3 } as any;
     component.formPlus7d = { value: 5 } as any;
     component.freshnessForecast = { points: [] } as any;
-    component.freshnessForecastStatus = 'processing' as any;
+    component.freshnessForecastStatus = 'processing';
     fixture.detectChanges();
 
     const kpi = getKpiComponent();
@@ -822,11 +823,11 @@ describe('TileChartComponent', () => {
   });
 
   it('should route Training Balance KPI chart type to the KPI renderer', () => {
-    component.chartType = DASHBOARD_TRAINING_BALANCE_KPI_CHART_TYPE as any;
+    component.chartType = DASHBOARD_TRAINING_BALANCE_KPI_CHART_TYPE;
     component.easyPercent = { value: 70 } as any;
     component.hardPercent = { value: 12 } as any;
     component.intensityDistribution = { latestEasyPercent: 70, latestModeratePercent: 18, latestHardPercent: 12 } as any;
-    component.intensityDistributionStatus = 'ready' as any;
+    component.intensityDistributionStatus = 'ready';
     fixture.detectChanges();
 
     const kpi = getKpiComponent();
@@ -838,7 +839,7 @@ describe('TileChartComponent', () => {
   });
 
   it('should route Fitness Trend KPI chart type to the KPI renderer', () => {
-    component.chartType = DASHBOARD_FITNESS_TREND_KPI_CHART_TYPE as any;
+    component.chartType = DASHBOARD_FITNESS_TREND_KPI_CHART_TYPE;
     component.fitnessCtl = { value: 58.4 } as any;
     fixture.detectChanges();
 
@@ -847,7 +848,7 @@ describe('TileChartComponent', () => {
   });
 
   it('should route Fatigue Trend KPI chart type to the KPI renderer', () => {
-    component.chartType = DASHBOARD_FATIGUE_TREND_KPI_CHART_TYPE as any;
+    component.chartType = DASHBOARD_FATIGUE_TREND_KPI_CHART_TYPE;
     component.fatigueAtl = { value: 71.4 } as any;
     fixture.detectChanges();
 
@@ -856,7 +857,7 @@ describe('TileChartComponent', () => {
   });
 
   it('should hide layout controls for compact KPI row actions', () => {
-    component.chartType = DASHBOARD_FORM_NOW_KPI_CHART_TYPE as any;
+    component.chartType = DASHBOARD_FORM_NOW_KPI_CHART_TYPE;
     component.showActions = true;
     component.compactKpiRow = true;
     fixture.detectChanges();
@@ -874,52 +875,52 @@ describe('TileChartComponent', () => {
   });
 
   it('should route Efficiency Δ (4w) KPI chart type to the KPI renderer', () => {
-    component.chartType = DASHBOARD_EFFICIENCY_DELTA_4W_KPI_CHART_TYPE as any;
+    component.chartType = DASHBOARD_EFFICIENCY_DELTA_4W_KPI_CHART_TYPE;
     component.efficiencyDelta4w = { deltaAbs: 0.12, deltaPct: 6 } as any;
-    component.efficiencyDelta4wStatus = 'queued' as any;
+    component.efficiencyDelta4wStatus = 'queued';
     fixture.detectChanges();
 
     expect(getKpiComponent().chartType).toBe(DASHBOARD_EFFICIENCY_DELTA_4W_KPI_CHART_TYPE);
   });
 
   it('should route Easy % KPI chart type to the KPI renderer', () => {
-    component.chartType = DASHBOARD_EASY_PERCENT_KPI_CHART_TYPE as any;
+    component.chartType = DASHBOARD_EASY_PERCENT_KPI_CHART_TYPE;
     component.easyPercent = { value: 67 } as any;
-    component.easyPercentStatus = 'ready' as any;
+    component.easyPercentStatus = 'ready';
     fixture.detectChanges();
     expect(getKpiComponent().chartType).toBe(DASHBOARD_EASY_PERCENT_KPI_CHART_TYPE);
   });
 
   it('should route Hard % KPI chart type to the KPI renderer', () => {
-    component.chartType = DASHBOARD_HARD_PERCENT_KPI_CHART_TYPE as any;
+    component.chartType = DASHBOARD_HARD_PERCENT_KPI_CHART_TYPE;
     component.hardPercent = { value: 12 } as any;
-    component.hardPercentStatus = 'ready' as any;
+    component.hardPercentStatus = 'ready';
     fixture.detectChanges();
     expect(getKpiComponent().chartType).toBe(DASHBOARD_HARD_PERCENT_KPI_CHART_TYPE);
   });
 
   it('should route Form +7d KPI chart type to the KPI renderer', () => {
-    component.chartType = DASHBOARD_FORM_PLUS_7D_KPI_CHART_TYPE as any;
+    component.chartType = DASHBOARD_FORM_PLUS_7D_KPI_CHART_TYPE;
     component.formPlus7d = { value: 4.1 } as any;
-    component.formPlus7dStatus = 'ready' as any;
+    component.formPlus7dStatus = 'ready';
     fixture.detectChanges();
     expect(getKpiComponent().chartType).toBe(DASHBOARD_FORM_PLUS_7D_KPI_CHART_TYPE);
   });
 
   it('should route freshness forecast chart type to dedicated renderer', () => {
-    component.chartType = DASHBOARD_FRESHNESS_FORECAST_CHART_TYPE as any;
+    component.chartType = DASHBOARD_FRESHNESS_FORECAST_CHART_TYPE;
     component.freshnessForecast = { points: [] } as any;
-    component.freshnessForecastStatus = 'queued' as any;
+    component.freshnessForecastStatus = 'queued';
     fixture.detectChanges();
     expect(getFreshnessForecastComponent().forecast).toEqual(component.freshnessForecast);
   });
 
   it('should route intensity distribution chart type to dedicated renderer', () => {
-    component.chartType = DASHBOARD_INTENSITY_DISTRIBUTION_CHART_TYPE as any;
+    component.chartType = DASHBOARD_INTENSITY_DISTRIBUTION_CHART_TYPE;
     component.showActions = true;
     component.derivedChartRange = '12w';
     component.intensityDistribution = { weeks: [] } as any;
-    component.intensityDistributionStatus = 'processing' as any;
+    component.intensityDistributionStatus = 'processing';
     fixture.detectChanges();
     const intensityDistribution = getIntensityDistributionComponent();
     const rangeSelector = getRangeSelectorComponents()[0];
@@ -933,10 +934,10 @@ describe('TileChartComponent', () => {
   });
 
   it('should route efficiency trend chart type to dedicated renderer', () => {
-    component.chartType = DASHBOARD_EFFICIENCY_TREND_CHART_TYPE as any;
+    component.chartType = DASHBOARD_EFFICIENCY_TREND_CHART_TYPE;
     component.showActions = true;
     component.efficiencyTrend = { points: [] } as any;
-    component.efficiencyTrendStatus = 'failed' as any;
+    component.efficiencyTrendStatus = 'failed';
     fixture.detectChanges();
     const efficiencyTrend = getEfficiencyTrendComponent();
     const rangeSelector = getRangeSelectorComponents()[0];
@@ -949,7 +950,7 @@ describe('TileChartComponent', () => {
   });
 
   it('should update derived chart range through the shared tile header selector', () => {
-    component.chartType = DASHBOARD_INTENSITY_DISTRIBUTION_CHART_TYPE as any;
+    component.chartType = DASHBOARD_INTENSITY_DISTRIBUTION_CHART_TYPE;
     component.showActions = true;
     const ranges: string[] = [];
     component.derivedChartRangeChange.subscribe(range => ranges.push(range));
@@ -965,7 +966,7 @@ describe('TileChartComponent', () => {
   });
 
   it('should route form chart window selection through the shared tile header selector', () => {
-    component.chartType = DASHBOARD_FORM_CHART_TYPE as any;
+    component.chartType = DASHBOARD_FORM_CHART_TYPE;
     component.showActions = true;
     component.formTimelineWindow = 'y';
     const windows: string[] = [];
@@ -987,9 +988,9 @@ describe('TileChartComponent', () => {
   });
 
   it('should route sleep trend chart type to dedicated renderer', () => {
-    component.chartType = DASHBOARD_SLEEP_TREND_CHART_TYPE as any;
+    component.chartType = DASHBOARD_SLEEP_TREND_CHART_TYPE;
     component.showActions = true;
-    component.sleepTrend = { points: [], latestPoint: null } as any;
+    component.sleepTrend = { points: [], latestPoint: null };
     component.sleepTrendRange = '30d';
     component.sleepTrendWindowLabel = 'Last 30 days';
     component.sleepTrendCanNavigateOlder = true;
@@ -1052,7 +1053,7 @@ describe('TileChartComponent', () => {
   });
 
   it('should emit sleep trend range and navigation events from shared tile header controls', () => {
-    component.chartType = DASHBOARD_SLEEP_TREND_CHART_TYPE as any;
+    component.chartType = DASHBOARD_SLEEP_TREND_CHART_TYPE;
     component.sleepTrendRange = '14d';
     component.sleepTrendCanNavigateOlder = true;
     component.sleepTrendCanNavigateNewer = true;
@@ -1073,7 +1074,7 @@ describe('TileChartComponent', () => {
   });
 
   it('should pass info tooltip text to derived curated chart renderers', () => {
-    component.chartType = DASHBOARD_FORM_CHART_TYPE as any;
+    component.chartType = DASHBOARD_FORM_CHART_TYPE;
     component.showActions = false;
     fixture.detectChanges();
 
@@ -1082,7 +1083,7 @@ describe('TileChartComponent', () => {
   });
 
   it('should pass info tooltip text to KPI chart renderer', () => {
-    component.chartType = DASHBOARD_ACWR_KPI_CHART_TYPE as any;
+    component.chartType = DASHBOARD_ACWR_KPI_CHART_TYPE;
     component.showActions = true;
     fixture.detectChanges();
 
@@ -1092,7 +1093,7 @@ describe('TileChartComponent', () => {
   });
 
   it('should pass compact KPI row mode to the KPI renderer', () => {
-    component.chartType = DASHBOARD_ACWR_KPI_CHART_TYPE as any;
+    component.chartType = DASHBOARD_ACWR_KPI_CHART_TYPE;
     component.compactKpiRow = true;
     fixture.detectChanges();
 

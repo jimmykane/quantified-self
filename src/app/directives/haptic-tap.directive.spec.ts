@@ -4,6 +4,7 @@ import { By } from '@angular/platform-browser';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { AppHapticsService } from '../services/app.haptics.service';
 import { HapticTapDirective } from './haptic-tap.directive';
+import { requireTestElement } from '../test-support/dom-elements';
 
 @Component({
   template: `
@@ -50,7 +51,7 @@ describe('HapticTapDirective', () => {
   });
 
   it('triggers selection haptic by default', () => {
-    const button = fixture.debugElement.query(By.css('#default-btn')).nativeElement as HTMLButtonElement;
+    const button = requireTestElement(fixture.debugElement.query(By.css('#default-btn')).nativeElement, HTMLButtonElement);
 
     button.click();
 
@@ -61,7 +62,7 @@ describe('HapticTapDirective', () => {
   });
 
   it('triggers success haptic for explicit success mode', () => {
-    const button = fixture.debugElement.query(By.css('#success-btn')).nativeElement as HTMLButtonElement;
+    const button = requireTestElement(fixture.debugElement.query(By.css('#success-btn')).nativeElement, HTMLButtonElement);
 
     button.click();
 
@@ -72,7 +73,7 @@ describe('HapticTapDirective', () => {
   it('does not trigger haptics when directive is disabled', () => {
     hostComponent.isDisabled = true;
     fixture.detectChanges();
-    const button = fixture.debugElement.query(By.css('#disabled-btn')).nativeElement as HTMLButtonElement;
+    const button = requireTestElement(fixture.debugElement.query(By.css('#disabled-btn')).nativeElement, HTMLButtonElement);
 
     button.click();
 
@@ -83,7 +84,7 @@ describe('HapticTapDirective', () => {
   });
 
   it('does not trigger haptics when aria-disabled is true', () => {
-    const button = fixture.debugElement.query(By.css('#aria-disabled-btn')).nativeElement as HTMLButtonElement;
+    const button = requireTestElement(fixture.debugElement.query(By.css('#aria-disabled-btn')).nativeElement, HTMLButtonElement);
 
     button.click();
 

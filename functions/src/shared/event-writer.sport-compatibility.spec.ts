@@ -40,7 +40,7 @@ describe('split event/activity persistence preserves canonical sport JSON', () =
           ...(method ? { [DataTrainingStressScoreMethod.type]: method } : {}),
         };
 
-        const event = EventImporterJSON.getEventFromJSON({
+        const event: AppEventInterface = EventImporterJSON.getEventFromJSON({
           name: 'Synthetic compatibility workout', startDate: 0, endDate: 60_000,
           srcFileType: FileType.JSON, privacy: Privacy.Private, description: null,
           isMerge: false, powerCurve: null, stats: { ...stats, [DataActivityTypes.type]: [sport] },
@@ -50,7 +50,7 @@ describe('split event/activity persistence preserves canonical sport JSON', () =
             streams: [{ type: DataPower.type, data: [1, null, 3] }], laps: [],
             creator: { name: 'Synthetic device', devices: [] }, intensityZones: [], events: [],
           }],
-        }) as AppEventInterface;
+        });
 
         event.setID('event-1');
         const activity = event.getFirstActivity();

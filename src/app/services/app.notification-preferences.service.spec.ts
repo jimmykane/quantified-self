@@ -46,7 +46,7 @@ beforeEach(() => {
   auth = { currentUser: owner }; owners = new BehaviorSubject(owner); vi.mocked(user).mockReturnValue(owners as never);
   vi.mocked(onSnapshot).mockImplementation(((_ref, _options, next, error) => {
     const stop = vi.fn(); listeners.push({ next, error, stop }); return stop;
-  }) as never);
+  }));
   tx = { get: vi.fn(async () => ({ data: () => saved })), set: vi.fn() };
   vi.mocked(runTransaction).mockImplementation((async (_db, action) => action(tx as never)) as typeof runTransaction);
 });

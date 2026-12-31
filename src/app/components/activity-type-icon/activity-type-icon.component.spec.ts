@@ -148,7 +148,7 @@ describe('ActivityTypeIconComponent', () => {
     const activities = [
       { getID: () => 'a1' },
       { getID: () => 'a2' },
-    ] as any[];
+    ];
 
     const component = new ActivityTypeIconComponent(mockColorService);
     component.activityType = 'Run';

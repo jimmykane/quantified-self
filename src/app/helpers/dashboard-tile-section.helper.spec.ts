@@ -127,12 +127,12 @@ describe('resolveDashboardTileSection', () => {
   });
 
   it('orders Calendar before KPIs and the remaining intent sections while preserving each lane', () => {
-    const mapTile = {
+    const mapTile: TileSettingsInterface = {
       type: TileTypes.Map,
       order: 0,
       name: 'Map',
       size: { columns: 1, rows: 1 },
-    } as TileSettingsInterface;
+    };
 
     const secondActivityTile = createChartTile(ChartTypes.ColumnsVertical, DataDuration.type, ChartDataCategoryTypes.DateType, 'Duration');
     const kpiTile = createChartTile(DASHBOARD_ACWR_KPI_CHART_TYPE, DataDistance.type, ChartDataCategoryTypes.DateType, 'ACWR');
@@ -147,7 +147,7 @@ describe('resolveDashboardTileSection', () => {
       kpiTile,
       powerTile,
       firstActivityTile,
-    ]).map(tile => (tile as TileSettingsInterface & { name?: string }).name);
+    ]).map(tile => (tile).name);
 
     expect(orderedNames).toEqual(['Calendar', 'ACWR', 'Power', 'Duration', 'Distance', 'Map']);
   });

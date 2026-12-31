@@ -33,7 +33,7 @@ function unitSettings(swimPaceUnit: SwimPaceUnits) {
     swimPaceUnits: [swimPaceUnit],
     distanceUnits: DistanceUnits.Kilometers,
     startOfTheWeek: 1,
-  } as any;
+  };
 }
 
 function buildActivity(input: {

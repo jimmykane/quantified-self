@@ -180,7 +180,7 @@ describe('convertIntensityZonesStatsToEchartsData', () => {
     });
 
     it('should handle nullish input safely', () => {
-        vi.mocked(ActivityUtilities.getIntensityZonesStatsAggregated).mockReturnValue([] as any);
+        vi.mocked(ActivityUtilities.getIntensityZonesStatsAggregated).mockReturnValue([]);
 
         const result = convertIntensityZonesStatsToEchartsData(undefined);
 
@@ -265,7 +265,7 @@ describe('shouldRenderIntensityZonesChart', () => {
     });
 
     it('should return false for nullish input', () => {
-        vi.mocked(ActivityUtilities.getIntensityZonesStatsAggregated).mockReturnValue([] as any);
+        vi.mocked(ActivityUtilities.getIntensityZonesStatsAggregated).mockReturnValue([]);
 
         expect(shouldRenderIntensityZonesChart(undefined)).toBe(false);
     });

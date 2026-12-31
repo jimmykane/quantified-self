@@ -20,7 +20,7 @@ describe('executeWithTokenRetry', () => {
 
     beforeEach(() => {
         vi.clearAllMocks();
-        mockTokenDoc = { id: 'test-token-id' } as any;
+        mockTokenDoc = { id: 'test-token-id' };
         mockOperation = vi.fn();
     });
 

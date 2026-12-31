@@ -119,7 +119,7 @@ describe('EventChartPanelWorkerService', () => {
   });
 
   it('posts transferable snapshots to the worker and resolves worker panels', async () => {
-    vi.stubGlobal('Worker', MockWorker as unknown as typeof Worker);
+    vi.stubGlobal('Worker', MockWorker);
     const service = createService();
     const snapshot = buildSnapshot();
     const fallbackBuilder = vi.fn(() => buildPanels());
@@ -149,7 +149,7 @@ describe('EventChartPanelWorkerService', () => {
   });
 
   it('falls back after a worker failure and disables later worker attempts', async () => {
-    vi.stubGlobal('Worker', MockWorker as unknown as typeof Worker);
+    vi.stubGlobal('Worker', MockWorker);
     const service = createService();
     const fallbackPanels = buildPanels();
     const fallbackBuilder = vi.fn(() => fallbackPanels);
@@ -174,7 +174,7 @@ describe('EventChartPanelWorkerService', () => {
   });
 
   it('falls back and disables the worker after a runtime worker error event', async () => {
-    vi.stubGlobal('Worker', MockWorker as unknown as typeof Worker);
+    vi.stubGlobal('Worker', MockWorker);
     const service = createService();
     const fallbackPanels = buildPanels();
     const fallbackBuilder = vi.fn(() => fallbackPanels);
@@ -190,7 +190,7 @@ describe('EventChartPanelWorkerService', () => {
   });
 
   it('falls back when worker construction throws', async () => {
-    vi.stubGlobal('Worker', ThrowingWorker as unknown as typeof Worker);
+    vi.stubGlobal('Worker', ThrowingWorker);
     const service = createService();
     const fallbackPanels = buildPanels();
     const fallbackBuilder = vi.fn(() => fallbackPanels);

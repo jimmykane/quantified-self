@@ -113,7 +113,7 @@ describe('HomeMyTracksPreviewComponent', () => {
 
     const coastButton = Array.from(
       fixture.nativeElement.querySelectorAll('.detected-trip-button') as NodeListOf<HTMLButtonElement>,
-    ).find((button) => button.textContent?.includes('Epirus Coast')) as HTMLButtonElement;
+    ).find((button) => button.textContent?.includes('Epirus Coast'));
 
     coastButton.click();
     fixture.detectChanges();
@@ -136,7 +136,7 @@ describe('HomeMyTracksPreviewComponent', () => {
 
     const selectedTripButton = Array.from(
       fixture.nativeElement.querySelectorAll('.detected-trip-button') as NodeListOf<HTMLButtonElement>,
-    ).find((button) => button.textContent?.includes('Ioannina')) as HTMLButtonElement;
+    ).find((button) => button.textContent?.includes('Ioannina'));
 
     selectedTripButton.click();
 
@@ -156,7 +156,7 @@ describe('HomeMyTracksPreviewComponent', () => {
 
     const homeButton = Array.from(
       fixture.nativeElement.querySelectorAll('.detected-trip-button') as NodeListOf<HTMLButtonElement>,
-    ).find((button) => button.textContent?.includes('Home area')) as HTMLButtonElement;
+    ).find((button) => button.textContent?.includes('Home area'));
 
     homeButton.click();
     fixture.detectChanges();

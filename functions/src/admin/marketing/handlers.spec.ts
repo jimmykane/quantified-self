@@ -49,7 +49,7 @@ describe('email monitoring reuses existing handlers', () => {
     vi.mocked(observeEmailOutbox).mockResolvedValue(undefined);
   });
   afterEach(() => vi.unstubAllEnvs());
-  const tick = (scheduleTime: string) => ({ scheduleTime } as Parameters<typeof dispatchMarketingCampaigns.run>[0]);
+  const tick = (scheduleTime: string) => ({ scheduleTime });
   it('observes only the first five-minute slot in each UTC quarter-hour, including idle/capped dispatches', async () => {
     await dispatchMarketingCampaigns.run(tick('2026-10-12T08:05:00Z'));
     expect(observeEmailOutbox).not.toHaveBeenCalled();

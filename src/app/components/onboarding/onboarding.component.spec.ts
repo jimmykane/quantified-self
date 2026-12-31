@@ -21,6 +21,7 @@ import { MatDialog } from '@angular/material/dialog';
 import { By } from '@angular/platform-browser';
 import { PricingComponent } from '../pricing/pricing.component';
 import { ShellNavigationEffectsService } from '../../services/shell-navigation-effects.service';
+import { requireTestElement } from '../../test-support/dom-elements';
 
 describe('OnboardingComponent', () => {
     let component: OnboardingComponent;
@@ -148,7 +149,7 @@ describe('OnboardingComponent', () => {
         if (render) fixture.detectChanges();
         else component.ngOnInit();
         await fixture.whenStable();
-        await vi.waitFor(() => expect((component as any).advancing).toBe(false));
+        await vi.waitFor(() => expect(component['advancing']).toBe(false));
         vi.clearAllMocks();
     };
 
@@ -196,10 +197,10 @@ describe('OnboardingComponent', () => {
         { choice: 'compare', path: '/tools/compare' },
     ] as const)('completes $choice directly into $path without loading prices or checkout', async ({ choice, path }) => {
         await setupComponent(true);
-        expect((fixture.nativeElement.querySelector('.onboarding-actions button[mat-flat-button]') as HTMLButtonElement).disabled).toBe(true);
+        expect(requireTestElement(fixture.nativeElement.querySelector('.onboarding-actions button[mat-flat-button]'), HTMLButtonElement).disabled).toBe(true);
         expect(Array.from(fixture.nativeElement.querySelectorAll('mat-radio-button')).map((radio: Element) => radio.getAttribute('value')))
             .toEqual(['analyze', 'sync', 'compare']);
-        (fixture.nativeElement.querySelector(`mat-radio-button[value="${choice}"] input`) as HTMLInputElement).click();
+        requireTestElement(fixture.nativeElement.querySelector(`mat-radio-button[value="${choice}"] input`), HTMLInputElement).click();
         fixture.detectChanges();
         clickButton('Continue');
         expect(component.stage()).toBe('privacy');
@@ -296,7 +297,7 @@ describe('OnboardingComponent', () => {
 
     it('lets a general signup choose Compare and change their starting point before saving', async () => {
         await setupComponent(true);
-        const radio = fixture.nativeElement.querySelector('mat-radio-button[value="compare"] input') as HTMLInputElement;
+        const radio = requireTestElement(fixture.nativeElement.querySelector('mat-radio-button[value="compare"] input'), HTMLInputElement);
         radio.click();
         fixture.detectChanges();
         // The choice does not shift the starting-point layout mid-interaction.
@@ -420,8 +421,8 @@ describe('OnboardingComponent', () => {
         await setupComponent(true);
         component.stage.set('privacy');
         fixture.detectChanges();
-        const button = fixture.nativeElement.querySelector('.policy-read-more') as HTMLButtonElement;
-        const region = fixture.nativeElement.querySelector(`#${button.getAttribute('aria-controls')}`) as HTMLElement;
+        const button = requireTestElement(fixture.nativeElement.querySelector('.policy-read-more'), HTMLButtonElement);
+        const region = requireTestElement(fixture.nativeElement.querySelector(`#${button.getAttribute('aria-controls')}`), HTMLElement);
         expect(region.hidden).toBe(true);
         button.click();
         fixture.detectChanges();
@@ -1084,7 +1085,7 @@ describe('OnboardingComponent', () => {
             acceptedTos: true
         } as any;
         component.user = { ...component.user, stripeRole: 'pro' } as any;
-        const finishSpy = vi.spyOn(component as any, 'finishOnboarding').mockResolvedValue(undefined);
+        const finishSpy = vi.spyOn(component, 'finishOnboarding').mockResolvedValue(undefined);
         component.ngOnChanges({ user: { firstChange: false } as any });
         await fixture.whenStable();
 
@@ -1095,7 +1096,7 @@ describe('OnboardingComponent', () => {
     it('keeps the goal choice for saved consent without a remembered intent', async () => {
         await setupComponent();
         component.user = {...mockUser, acceptedPrivacyPolicy:true, acceptedDataPolicy:true, acceptedTos:true} as any;
-        await (component as any).checkAndAdvance();
+        await component['checkAndAdvance']();
         expect(component.stage()).toBe('start');
         expect(mockUserService.setFreeTier).not.toHaveBeenCalled();
         expect(mockRouter.navigate).not.toHaveBeenCalled();
@@ -1106,15 +1107,15 @@ describe('OnboardingComponent', () => {
         component.user = { ...mockUser, acceptedPrivacyPolicy: true, acceptedDataPolicy: false, acceptedTos: true } as any;
         mockUserService.hasPaidAccess.mockResolvedValue(true);
         const finish = vi.spyOn(component, 'finishOnboarding');
-        await (component as any).checkAndAdvance();
+        await component['checkAndAdvance']();
         expect(component.stage()).toBe('start');
         expect(finish).not.toHaveBeenCalled();
     });
 
     it('does not check membership before the user is available', async () => {
         await setupComponent(false);
-        component.user = undefined as any;
-        await (component as any).checkAndAdvance();
+        component.user = undefined;
+        await component['checkAndAdvance']();
         expect(mockUserService.isPro).not.toHaveBeenCalled();
         expect(mockUserService.hasPaidAccess).not.toHaveBeenCalled();
     });
@@ -1570,7 +1571,7 @@ describe('OnboardingComponent', () => {
 
     it('should return empty string for empty form control name mapping', async () => {
         await setupComponent(false);
-        const mapped = (component as any).mapFormControlNameToUserProperty('');
+        const mapped = component['mapFormControlNameToUserProperty']('');
 
         expect(mapped).toBe('');
     });
@@ -1584,10 +1585,10 @@ describe('OnboardingComponent', () => {
             icon: 'rule',
             content: ['x'],
             isOptional: false
-        }] as any;
-        const finishSpy = vi.spyOn(component as any, 'finishOnboarding').mockResolvedValue(undefined);
+        }];
+        const finishSpy = vi.spyOn(component, 'finishOnboarding').mockResolvedValue(undefined);
 
-        await (component as any).checkAndAdvance();
+        await component['checkAndAdvance']();
 
         expect(finishSpy).not.toHaveBeenCalled();
     });
@@ -1602,7 +1603,7 @@ describe('OnboardingComponent', () => {
                 icon: 'rule',
                 content: ['x'],
                 isOptional: true
-            } as any
+            }
         ];
         setRequiredPoliciesAccepted();
 

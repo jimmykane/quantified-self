@@ -11,113 +11,113 @@ const loadGoogleHealthAuth = (): typeof import('./google-health/auth/wrapper') =
 const loadDemoHandlers = (): typeof import('./demo/handlers') =>
   module.require('./demo/handlers');
 
-const loadMarketingHandlers = (): FunctionModule =>
-  module.require('./admin/marketing/handlers') as FunctionModule;
+const loadMarketingHandlers = (): typeof import('./admin/marketing/handlers') =>
+  module.require('./admin/marketing/handlers');
 
-const loadAdminUsersHandlers = (): FunctionModule =>
-  module.require('./admin/handlers/users.handlers') as FunctionModule;
+const loadAdminUsersHandlers = (): typeof import('./admin/handlers/users.handlers') =>
+  module.require('./admin/handlers/users.handlers');
 
-const loadAdminQueuesHandlers = (): FunctionModule =>
-  module.require('./admin/handlers/queues.handlers') as FunctionModule;
+const loadAdminQueuesHandlers = (): typeof import('./admin/handlers/queues.handlers') =>
+  module.require('./admin/handlers/queues.handlers');
 
-const loadAdminDashboardHistoryHandlers = (): FunctionModule =>
-  module.require('./admin/handlers/dashboard-history.handlers') as FunctionModule;
+const loadAdminDashboardHistoryHandlers = (): typeof import('./admin/handlers/dashboard-history.handlers') =>
+  module.require('./admin/handlers/dashboard-history.handlers');
 
-const loadAdminTrendsHandlers = (): FunctionModule =>
-  module.require('./admin/handlers/trends.handlers') as FunctionModule;
+const loadAdminTrendsHandlers = (): typeof import('./admin/handlers/trends.handlers') =>
+  module.require('./admin/handlers/trends.handlers');
 
-const loadAdminMaintenanceHandlers = (): FunctionModule =>
-  module.require('./admin/handlers/maintenance.handlers') as FunctionModule;
+const loadAdminMaintenanceHandlers = (): typeof import('./admin/handlers/maintenance.handlers') =>
+  module.require('./admin/handlers/maintenance.handlers');
 
-const loadAdminImpersonationHandlers = (): FunctionModule =>
-  module.require('./admin/handlers/impersonation.handlers') as FunctionModule;
+const loadAdminImpersonationHandlers = (): typeof import('./admin/handlers/impersonation.handlers') =>
+  module.require('./admin/handlers/impersonation.handlers');
 
-const loadAdminSubscriptionGiftHandlers = (): FunctionModule =>
-  module.require('./admin/handlers/subscription-gifts.handlers') as FunctionModule;
+const loadAdminSubscriptionGiftHandlers = (): typeof import('./admin/handlers/subscription-gifts.handlers') =>
+  module.require('./admin/handlers/subscription-gifts.handlers');
 
-const loadTrainingScheduleHistory = (): FunctionModule =>
-  module.require('./training-plans/history-callables') as FunctionModule;
+const loadTrainingScheduleHistory = (): typeof import('./training-plans/history-callables') =>
+  module.require('./training-plans/history-callables');
 
-const loadTrainingDeliveryCommands = (): FunctionModule =>
-  module.require('./training-plans/delivery/commands') as FunctionModule;
+const loadTrainingDeliveryCommands = (): typeof import('./training-plans/delivery/commands') =>
+  module.require('./training-plans/delivery/commands');
 
-const loadTrainingDeliveryTasks = (): FunctionModule =>
-  module.require('./training-plans/delivery/tasks') as FunctionModule;
+const loadTrainingDeliveryTasks = (): typeof import('./training-plans/delivery/tasks') =>
+  module.require('./training-plans/delivery/tasks');
 
-const loadTrainingDeliveryLifecycle = (): FunctionModule =>
-  module.require('./training-plans/delivery/lifecycle') as FunctionModule;
+const loadTrainingDeliveryLifecycle = (): typeof import('./training-plans/delivery/lifecycle') =>
+  module.require('./training-plans/delivery/lifecycle');
 
-const loadDashboardDerivedMetricsTriggers = (): FunctionModule =>
-  module.require('./derived-metrics/derived-metrics.trigger') as FunctionModule;
+const loadDashboardDerivedMetricsTriggers = (): typeof import('./derived-metrics/derived-metrics.trigger') =>
+  module.require('./derived-metrics/derived-metrics.trigger');
 
-const loadSleepPolling = (): FunctionModule =>
-  module.require('./sleep/polling') as FunctionModule;
+const loadSleepPolling = (): typeof import('./sleep/polling') =>
+  module.require('./sleep/polling');
 
-const loadServiceConnectionAccountProjection = (): FunctionModule =>
-  module.require('./service-connection-account-projection') as FunctionModule;
+const loadServiceConnectionAccountProjection = (): typeof import('./service-connection-account-projection') =>
+  module.require('./service-connection-account-projection');
 
-const loadActivityImportDispatchers = (): FunctionModule =>
-  module.require('./queue') as FunctionModule;
+const loadActivityImportDispatchers = (): typeof import('./queue') =>
+  module.require('./queue');
 
 const TARGET_LOADERS: Readonly<Record<string, ModuleLoader>> = Object.freeze({
-  linkExistingStripeCustomer: () => module.require('./stripe/claims') as FunctionModule,
-  restoreUserClaims: () => module.require('./stripe/claims') as FunctionModule,
-  getUpcomingRenewalAmount: () => module.require('./stripe/get-upcoming-renewal-amount') as FunctionModule,
-  onSubscriptionUpdated: () => module.require('./stripe/subscriptions') as FunctionModule,
-  enforceSubscriptionLimits: () => module.require('./schedule/enforce-subscription-limits') as FunctionModule,
-  sendTestPushNotification: () => module.require('./web-push') as FunctionModule,
+  linkExistingStripeCustomer: (): typeof import('./stripe/claims') => module.require('./stripe/claims'),
+  restoreUserClaims: (): typeof import('./stripe/claims') => module.require('./stripe/claims'),
+  getUpcomingRenewalAmount: (): typeof import('./stripe/get-upcoming-renewal-amount') => module.require('./stripe/get-upcoming-renewal-amount'),
+  onSubscriptionUpdated: (): typeof import('./stripe/subscriptions') => module.require('./stripe/subscriptions'),
+  enforceSubscriptionLimits: (): typeof import('./schedule/enforce-subscription-limits') => module.require('./schedule/enforce-subscription-limits'),
+  sendTestPushNotification: (): typeof import('./web-push') => module.require('./web-push'),
   // SAFETY: The owner module exports enrollAndroidNotificationDevice and the loader checks that name.
   enrollAndroidNotificationDevice: () => module.require('./web-push/android-enrollment') as FunctionModule,
-  sendHistoryImportNotification: () => module.require('./web-push/history') as FunctionModule,
-  queueTrainingSyncNotification: () => module.require('./web-push/training-admission') as FunctionModule,
-  queueActivitySendNotification: () => module.require('./web-push/delivery-admission') as FunctionModule,
-  queueAutomaticDeliveryNotification: () => module.require('./web-push/delivery-admission') as FunctionModule,
-  sendActivitySyncNotifications: () => module.require('./web-push/activity') as FunctionModule,
-  processInactiveAccounts: () => module.require('./schedule/inactive-accounts') as FunctionModule,
-  continueInactiveAccounts: () => module.require('./schedule/inactive-accounts') as FunctionModule,
-  getInactivityAdmin: () => module.require('./admin/handlers/inactivity.handlers') as FunctionModule,
-  processMailOutbox: () => module.require('./email/process-mail-outbox') as FunctionModule,
-  checkSubscriptionNotifications: () => module.require('./schedule/notifications') as FunctionModule,
-  cleanupStripeCustomer: () => module.require('./stripe/cleanup') as FunctionModule,
-  cleanupUserAccounts: () => module.require('./users/cleanup') as FunctionModule,
-  'createStripeCheckoutSession': () => module.require('./stripe/billing/handlers') as FunctionModule,
-  'createStripePortalLink': () => module.require('./stripe/billing/handlers') as FunctionModule,
-  'ext-firestore-stripe-payments-createPortalLink': () => module.require('./stripe/billing/handlers') as FunctionModule,
-  'stripeBillingWebhook': () => module.require('./stripe/billing/handlers') as FunctionModule,
-  'dispatchStripeBillingJob': () => module.require('./stripe/billing/handlers') as FunctionModule,
-  'recoverStripeBillingJobs': () => module.require('./stripe/billing/handlers') as FunctionModule,
-  'processStripeBillingTask': () => module.require('./stripe/billing/handlers') as FunctionModule,
-  'deleteStripeCustomerOnDocumentDeleted': () => module.require('./stripe/billing/handlers') as FunctionModule,
-  mcpApi: () => module.require('./mcp/server') as FunctionModule,
-  stageAndroidProviderReturn: () => module.require('./android-provider-return-handler') as FunctionModule,
+  sendHistoryImportNotification: (): typeof import('./web-push/history') => module.require('./web-push/history'),
+  queueTrainingSyncNotification: (): typeof import('./web-push/training-admission') => module.require('./web-push/training-admission'),
+  queueActivitySendNotification: (): typeof import('./web-push/delivery-admission') => module.require('./web-push/delivery-admission'),
+  queueAutomaticDeliveryNotification: (): typeof import('./web-push/delivery-admission') => module.require('./web-push/delivery-admission'),
+  sendActivitySyncNotifications: (): typeof import('./web-push/activity') => module.require('./web-push/activity'),
+  processInactiveAccounts: (): typeof import('./schedule/inactive-accounts') => module.require('./schedule/inactive-accounts'),
+  continueInactiveAccounts: (): typeof import('./schedule/inactive-accounts') => module.require('./schedule/inactive-accounts'),
+  getInactivityAdmin: (): typeof import('./admin/handlers/inactivity.handlers') => module.require('./admin/handlers/inactivity.handlers'),
+  processMailOutbox: (): typeof import('./email/process-mail-outbox') => module.require('./email/process-mail-outbox'),
+  checkSubscriptionNotifications: (): typeof import('./schedule/notifications') => module.require('./schedule/notifications'),
+  cleanupStripeCustomer: (): typeof import('./stripe/cleanup') => module.require('./stripe/cleanup'),
+  cleanupUserAccounts: (): typeof import('./users/cleanup') => module.require('./users/cleanup'),
+  'createStripeCheckoutSession': (): typeof import('./stripe/billing/handlers') => module.require('./stripe/billing/handlers'),
+  'createStripePortalLink': (): typeof import('./stripe/billing/handlers') => module.require('./stripe/billing/handlers'),
+  'ext-firestore-stripe-payments-createPortalLink': (): typeof import('./stripe/billing/handlers') => module.require('./stripe/billing/handlers'),
+  'stripeBillingWebhook': (): typeof import('./stripe/billing/handlers') => module.require('./stripe/billing/handlers'),
+  'dispatchStripeBillingJob': (): typeof import('./stripe/billing/handlers') => module.require('./stripe/billing/handlers'),
+  'recoverStripeBillingJobs': (): typeof import('./stripe/billing/handlers') => module.require('./stripe/billing/handlers'),
+  'processStripeBillingTask': (): typeof import('./stripe/billing/handlers') => module.require('./stripe/billing/handlers'),
+  'deleteStripeCustomerOnDocumentDeleted': (): typeof import('./stripe/billing/handlers') => module.require('./stripe/billing/handlers'),
+  mcpApi: (): typeof import('./mcp/server') => module.require('./mcp/server'),
+  stageAndroidProviderReturn: (): typeof import('./android-provider-return-handler') => module.require('./android-provider-return-handler'),
   getSuuntoAPIAuthRequestTokenRedirectURI:
-    () => module.require('./suunto/auth/wrapper') as FunctionModule,
+    (): typeof import('./suunto/auth/wrapper') => module.require('./suunto/auth/wrapper'),
   requestAndSetSuuntoAPIAccessToken:
-    () => module.require('./suunto/auth/wrapper') as FunctionModule,
+    (): typeof import('./suunto/auth/wrapper') => module.require('./suunto/auth/wrapper'),
   receiveSuunto247Data:
-    () => module.require('./sleep/webhooks') as FunctionModule,
+    (): typeof import('./sleep/webhooks') => module.require('./sleep/webhooks'),
   receiveGarminAPIHealthData:
-    () => module.require('./sleep/webhooks') as FunctionModule,
+    (): typeof import('./sleep/webhooks') => module.require('./sleep/webhooks'),
   projectSuuntoConnectionOnTokenWrite: loadServiceConnectionAccountProjection,
   projectGarminConnectionOnTokenWrite: loadServiceConnectionAccountProjection,
   processSleepSyncTask:
-    () => module.require('./tasks/sleep-sync-worker') as FunctionModule,
+    (): typeof import('./tasks/sleep-sync-worker') => module.require('./tasks/sleep-sync-worker'),
   processGarminHealthBackfillTask:
-    () => module.require('./tasks/garmin-health-backfill-worker') as FunctionModule,
+    (): typeof import('./tasks/garmin-health-backfill-worker') => module.require('./tasks/garmin-health-backfill-worker'),
   dispatchSleepSyncQueue:
-    () => module.require('./sleep/dispatcher') as FunctionModule,
+    (): typeof import('./sleep/dispatcher') => module.require('./sleep/dispatcher'),
   processWorkoutTask:
-    () => module.require('./tasks/workout-processor') as FunctionModule,
+    (): typeof import('./tasks/workout-processor') => module.require('./tasks/workout-processor'),
   processSportsLibReparseTask:
-    () => module.require('./tasks/sports-lib-reparse-worker') as FunctionModule,
+    (): typeof import('./tasks/sports-lib-reparse-worker') => module.require('./tasks/sports-lib-reparse-worker'),
   processSportsLibReparseHeavyTask:
-    () => module.require('./tasks/sports-lib-reparse-worker') as FunctionModule,
+    (): typeof import('./tasks/sports-lib-reparse-worker') => module.require('./tasks/sports-lib-reparse-worker'),
   processSportsLibRouteReparseTask:
-    () => module.require('./tasks/sports-lib-route-reparse-worker') as FunctionModule,
+    (): typeof import('./tasks/sports-lib-route-reparse-worker') => module.require('./tasks/sports-lib-route-reparse-worker'),
   scheduleSportsLibReparseScan:
-    () => module.require('./schedule/sports-lib-reparse') as FunctionModule,
+    (): typeof import('./schedule/sports-lib-reparse') => module.require('./schedule/sports-lib-reparse'),
   scheduleSportsLibRouteReparseScan:
-    () => module.require('./schedule/sports-lib-route-reparse') as FunctionModule,
+    (): typeof import('./schedule/sports-lib-route-reparse') => module.require('./schedule/sports-lib-route-reparse'),
   parseGarminAPIActivityQueue: loadActivityImportDispatchers,
   parseSuuntoAppActivityQueue: loadActivityImportDispatchers,
   parseCOROSAPIWorkoutQueue: loadActivityImportDispatchers,
@@ -126,37 +126,37 @@ const TARGET_LOADERS: Readonly<Record<string, ModuleLoader>> = Object.freeze({
   parseGoogleHealthAPIWorkoutQueue: loadActivityImportDispatchers,
   parseWahooAPIWorkoutQueue: loadActivityImportDispatchers,
   processActivitySyncTask:
-    () => module.require('./tasks/activity-sync-worker') as FunctionModule,
+    (): typeof import('./tasks/activity-sync-worker') => module.require('./tasks/activity-sync-worker'),
   dispatchActivitySyncQueue:
-    () => module.require('./activity-sync/dispatcher') as FunctionModule,
+    (): typeof import('./activity-sync/dispatcher') => module.require('./activity-sync/dispatcher'),
   processRouteSyncTask:
-    () => module.require('./tasks/route-sync-worker') as FunctionModule,
+    (): typeof import('./tasks/route-sync-worker') => module.require('./tasks/route-sync-worker'),
   processRouteDeliverySyncTask:
-    () => module.require('./tasks/route-delivery-sync-worker') as FunctionModule,
+    (): typeof import('./tasks/route-delivery-sync-worker') => module.require('./tasks/route-delivery-sync-worker'),
   dispatchRouteDeliverySyncQueue:
-    () => module.require('./route-delivery-sync/dispatcher') as FunctionModule,
+    (): typeof import('./route-delivery-sync/dispatcher') => module.require('./route-delivery-sync/dispatcher'),
   cleanupRejectedRouteOriginalFile:
-    () => module.require('./routes/rejected-original-cleanup') as FunctionModule,
+    (): typeof import('./routes/rejected-original-cleanup') => module.require('./routes/rejected-original-cleanup'),
   cleanupEventFile:
-    () => module.require('./events/cleanup') as FunctionModule,
-  activitySendCommand: () => module.require('./activity-send/commands') as FunctionModule,
-  uploadActivitySendFile: () => module.require('./activity-send/upload') as FunctionModule,
-  admitActivitySend: () => module.require('./activity-send/lifecycle') as FunctionModule,
-  projectActivitySendDelivery: () => module.require('./activity-send/lifecycle') as FunctionModule,
-  cleanupActivitySends: () => module.require('./activity-send/lifecycle') as FunctionModule,
-  cleanupActivitySendOnDelete: () => module.require('./activity-send/lifecycle') as FunctionModule,
+    (): typeof import('./events/cleanup') => module.require('./events/cleanup'),
+  activitySendCommand: (): typeof import('./activity-send/commands') => module.require('./activity-send/commands'),
+  uploadActivitySendFile: (): typeof import('./activity-send/upload') => module.require('./activity-send/upload'),
+  admitActivitySend: (): typeof import('./activity-send/lifecycle') => module.require('./activity-send/lifecycle'),
+  projectActivitySendDelivery: (): typeof import('./activity-send/lifecycle') => module.require('./activity-send/lifecycle'),
+  cleanupActivitySends: (): typeof import('./activity-send/lifecycle') => module.require('./activity-send/lifecycle'),
+  cleanupActivitySendOnDelete: (): typeof import('./activity-send/lifecycle') => module.require('./activity-send/lifecycle'),
   uploadActivity:
-    () => module.require('./events/upload-activity') as FunctionModule,
+    (): typeof import('./events/upload-activity') => module.require('./events/upload-activity'),
   fanOutSuuntoHealthWebhookIngress:
-    () => module.require('./suunto/health-webhook-ingress') as FunctionModule,
+    (): typeof import('./suunto/health-webhook-ingress') => module.require('./suunto/health-webhook-ingress'),
   dispatchGarminPingBatchOnWrite:
-    () => module.require('./sleep/garmin-ping-batch-dispatcher') as FunctionModule,
+    (): typeof import('./sleep/garmin-ping-batch-dispatcher') => module.require('./sleep/garmin-ping-batch-dispatcher'),
   scheduleSuuntoHealthSync: loadSleepPolling,
   scheduleSuuntoSleepSync: loadSleepPolling,
   redriveRejectedRouteOriginalCleanup:
-    () => module.require('./routes/rejected-original-cleanup') as FunctionModule,
+    (): typeof import('./routes/rejected-original-cleanup') => module.require('./routes/rejected-original-cleanup'),
   retryPendingServiceDisconnects:
-    () => module.require('./schedule/retry-pending-service-disconnects') as FunctionModule,
+    (): typeof import('./schedule/retry-pending-service-disconnects') => module.require('./schedule/retry-pending-service-disconnects'),
   manageDemoAccounts: loadDemoHandlers,
   processDemoAccount: loadDemoHandlers,
   recoverDemoAccounts: loadDemoHandlers,
@@ -165,7 +165,7 @@ const TARGET_LOADERS: Readonly<Record<string, ModuleLoader>> = Object.freeze({
   getQueueStats: loadAdminQueuesHandlers,
   retrySportsLibReparseHeavyJob: loadAdminQueuesHandlers,
   setSportsLibReparseSettings:
-    () => module.require('./admin/handlers/reparse-settings.handlers') as FunctionModule,
+    (): typeof import('./admin/handlers/reparse-settings.handlers') => module.require('./admin/handlers/reparse-settings.handlers'),
   getAdminDashboardHistory: loadAdminDashboardHistoryHandlers,
   scheduleAdminDashboardSnapshot: loadAdminDashboardHistoryHandlers,
   getSubscriptionHistoryTrend: loadAdminTrendsHandlers,
@@ -175,7 +175,7 @@ const TARGET_LOADERS: Readonly<Record<string, ModuleLoader>> = Object.freeze({
   impersonateUser: loadAdminImpersonationHandlers,
   stopImpersonation: loadAdminImpersonationHandlers,
   getFinancialStats:
-    () => module.require('./admin/handlers/financials.handlers') as FunctionModule,
+    (): typeof import('./admin/handlers/financials.handlers') => module.require('./admin/handlers/financials.handlers'),
   previewAdminSubscriptionGift: loadAdminSubscriptionGiftHandlers,
   grantAdminSubscriptionGift: loadAdminSubscriptionGiftHandlers,
   listMarketingCampaigns: loadMarketingHandlers,
@@ -190,38 +190,38 @@ const TARGET_LOADERS: Readonly<Record<string, ModuleLoader>> = Object.freeze({
   trackMarketingDelivery: loadMarketingHandlers,
   marketingUnsubscribe: loadMarketingHandlers,
   processConnectionHistoryTask:
-    () => module.require('./connection-history/tasks') as FunctionModule,
+    (): typeof import('./connection-history/tasks') => module.require('./connection-history/tasks'),
   onConnectionHistoryImportWritten:
-    () => module.require('./connection-history/tasks') as FunctionModule,
+    (): typeof import('./connection-history/tasks') => module.require('./connection-history/tasks'),
   recoverConnectionHistoryImports:
-    () => module.require('./connection-history/tasks') as FunctionModule,
+    (): typeof import('./connection-history/tasks') => module.require('./connection-history/tasks'),
   retryConnectionHistoryImport:
-    () => module.require('./connection-history/tasks') as FunctionModule,
+    (): typeof import('./connection-history/tasks') => module.require('./connection-history/tasks'),
   reconcileTrainingPlanCleanup:
-    () => module.require('./training-plans/cleanup-worker') as FunctionModule,
+    (): typeof import('./training-plans/cleanup-worker') => module.require('./training-plans/cleanup-worker'),
   reconcileTrainingWorkoutExpiry:
-    () => module.require('./training-plans/cleanup-worker') as FunctionModule,
+    (): typeof import('./training-plans/cleanup-worker') => module.require('./training-plans/cleanup-worker'),
   reconcileTrainingBulkShift:
-    () => module.require('./training-plans/bulk-shift-worker') as FunctionModule,
+    (): typeof import('./training-plans/bulk-shift-worker') => module.require('./training-plans/bulk-shift-worker'),
   applyAssistantTrainingProposal:
-    () => module.require('./assistant/callable') as FunctionModule,
+    (): typeof import('./assistant/callable') => module.require('./assistant/callable'),
   ensureDerivedMetrics:
-    () => module.require('./derived-metrics/ensure-derived-metrics') as FunctionModule,
+    (): typeof import('./derived-metrics/ensure-derived-metrics') => module.require('./derived-metrics/ensure-derived-metrics'),
   setTrainingBuildBenchmark:
-    () => module.require('./derived-metrics/set-training-build-benchmark') as FunctionModule,
+    (): typeof import('./derived-metrics/set-training-build-benchmark') => module.require('./derived-metrics/set-training-build-benchmark'),
   mutateTrainingSchedule:
-    () => module.require('./training-plans/mutate-training-schedule') as FunctionModule,
-  trainingPlanTemplates: () => module.require('./training-plans/plan-template-callable') as FunctionModule,
+    (): typeof import('./training-plans/mutate-training-schedule') => module.require('./training-plans/mutate-training-schedule'),
+  trainingPlanTemplates: (): typeof import('./training-plans/plan-template-callable') => module.require('./training-plans/plan-template-callable'),
   mutateWorkoutLibrary:
-    () => module.require('./training-plans/workout-library-callables') as FunctionModule,
+    (): typeof import('./training-plans/workout-library-callables') => module.require('./training-plans/workout-library-callables'),
   placeWorkoutLibrary:
-    () => module.require('./training-plans/workout-library-callables') as FunctionModule,
+    (): typeof import('./training-plans/workout-library-callables') => module.require('./training-plans/workout-library-callables'),
   getTrainingScheduleHistory: loadTrainingScheduleHistory,
   previewTrainingScheduleRestore: loadTrainingScheduleHistory,
   restoreTrainingScheduleRevision:
-    () => module.require('./training-plans/restore-callable') as FunctionModule,
+    (): typeof import('./training-plans/restore-callable') => module.require('./training-plans/restore-callable'),
   deleteTrainingPlan:
-    () => module.require('./training-plans/delete-training-plan-callable') as FunctionModule,
+    (): typeof import('./training-plans/delete-training-plan-callable') => module.require('./training-plans/delete-training-plan-callable'),
   previewTrainingProviderDelivery: loadTrainingDeliveryCommands,
   mutateTrainingProviderDelivery: loadTrainingDeliveryCommands,
   processTrainingDeliveryTask: loadTrainingDeliveryTasks,
@@ -237,105 +237,104 @@ const TARGET_LOADERS: Readonly<Record<string, ModuleLoader>> = Object.freeze({
   onTrainingLoadMetadataWrite: loadDashboardDerivedMetricsTriggers,
   onDashboardDerivedMetricsHealthWrite: loadDashboardDerivedMetricsTriggers,
   processDerivedMetricsTask:
-    () => module.require('./tasks/derived-metrics-worker') as FunctionModule,
+    (): typeof import('./tasks/derived-metrics-worker') => module.require('./tasks/derived-metrics-worker'),
   processDerivedMetricsIngressTask:
-    () => module.require('./tasks/derived-metrics-ingress-worker') as FunctionModule,
+    (): typeof import('./tasks/derived-metrics-ingress-worker') => module.require('./tasks/derived-metrics-ingress-worker'),
   observeDerivedMetricsHealth:
-    () => module.require('./derived-metrics/monitoring-schedule') as FunctionModule,
+    (): typeof import('./derived-metrics/monitoring-schedule') => module.require('./derived-metrics/monitoring-schedule'),
   // All deployed functions have direct owner-module loaders. Keep the four
   // public callable aliases mapped to their original Firebase handler objects.
-  addCOROSAPIHistoryToQueue: () => module.require('./coros/history-to-queue') as FunctionModule,
-  addSuuntoAppHistoryToQueue: () => module.require('./suunto/history-to-queue') as FunctionModule,
-  addSuuntoAppRoutesToQueue: () => module.require('./suunto/route-sync') as FunctionModule,
+  addCOROSAPIHistoryToQueue: (): typeof import('./coros/history-to-queue') => module.require('./coros/history-to-queue'),
+  addSuuntoAppHistoryToQueue: (): typeof import('./suunto/history-to-queue') => module.require('./suunto/history-to-queue'),
+  addSuuntoAppRoutesToQueue: (): typeof import('./suunto/route-sync') => module.require('./suunto/route-sync'),
   addGoogleHealthAPIHistoryToQueue: loadGoogleHealthAuth,
-  addWahooAPIHistoryToQueue: () => module.require('./wahoo/history-to-queue') as FunctionModule,
-  generateDayWorkout: () => module.require('./assistant/day-workout-callable') as FunctionModule,
+  addWahooAPIHistoryToQueue: (): typeof import('./wahoo/history-to-queue') => module.require('./wahoo/history-to-queue'),
+  generateDayWorkout: (): typeof import('./assistant/day-workout-callable') => module.require('./assistant/day-workout-callable'),
   // SAFETY: this owner module exports the callable target registered in the function manifest.
   generateBenchmarkAnalysis: () => module.require('./assistant/benchmark-analysis-callable') as FunctionModule,
-  // SAFETY: the owner module exports the declared Firebase callable.
-  prepareBenchmarkEvidence: () => module.require('./events/benchmark-evidence-callable') as FunctionModule,
-  assistantChat: () => module.require('./assistant/callable') as FunctionModule,
-  cancelAssistantChat: () => module.require('./assistant/callable') as FunctionModule,
-  backfillActivitySyncRoute: () => module.require('./activity-sync/backfill') as FunctionModule,
-  backfillCorosAPISleep: () => module.require('./sleep/backfill') as FunctionModule,
-  backfillGarminAPIActivities: () => module.require('./garmin/backfill') as FunctionModule,
-  backfillGarminAPIHealth: () => module.require('./sleep/backfill') as FunctionModule,
-  backfillRouteDeliverySyncRoute: () => module.require('./route-delivery-sync/backfill') as FunctionModule,
-  backfillSuuntoAppSleep: () => module.require('./sleep/backfill') as FunctionModule,
-  cleanupRouteFiles: () => module.require('./routes/cleanup') as FunctionModule,
-  createToolComparisonEvent: () => module.require('./events/create-tool-comparison-event') as FunctionModule,
-  deauthorizeCOROSAPI: () => module.require('./coros/auth/wrapper') as FunctionModule,
-  deauthorizeGarminAPI: () => module.require('./garmin/auth/wrapper') as FunctionModule,
-  deauthorizeGarminAPIUsers: () => module.require('./garmin/auth/wrapper') as FunctionModule,
-  deauthorizeSuuntoApp: () => module.require('./suunto/auth/wrapper') as FunctionModule,
+  prepareBenchmarkEvidence: (): typeof import('./events/benchmark-evidence-callable') => module.require('./events/benchmark-evidence-callable'),
+  assistantChat: (): typeof import('./assistant/callable') => module.require('./assistant/callable'),
+  cancelAssistantChat: (): typeof import('./assistant/callable') => module.require('./assistant/callable'),
+  backfillActivitySyncRoute: (): typeof import('./activity-sync/backfill') => module.require('./activity-sync/backfill'),
+  backfillCorosAPISleep: (): typeof import('./sleep/backfill') => module.require('./sleep/backfill'),
+  backfillGarminAPIActivities: (): typeof import('./garmin/backfill') => module.require('./garmin/backfill'),
+  backfillGarminAPIHealth: (): typeof import('./sleep/backfill') => module.require('./sleep/backfill'),
+  backfillRouteDeliverySyncRoute: (): typeof import('./route-delivery-sync/backfill') => module.require('./route-delivery-sync/backfill'),
+  backfillSuuntoAppSleep: (): typeof import('./sleep/backfill') => module.require('./sleep/backfill'),
+  cleanupRouteFiles: (): typeof import('./routes/cleanup') => module.require('./routes/cleanup'),
+  createToolComparisonEvent: (): typeof import('./events/create-tool-comparison-event') => module.require('./events/create-tool-comparison-event'),
+  deauthorizeCOROSAPI: (): typeof import('./coros/auth/wrapper') => module.require('./coros/auth/wrapper'),
+  deauthorizeGarminAPI: (): typeof import('./garmin/auth/wrapper') => module.require('./garmin/auth/wrapper'),
+  deauthorizeGarminAPIUsers: (): typeof import('./garmin/auth/wrapper') => module.require('./garmin/auth/wrapper'),
+  deauthorizeSuuntoApp: (): typeof import('./suunto/auth/wrapper') => module.require('./suunto/auth/wrapper'),
   deauthorizeGoogleHealthAPI: loadGoogleHealthAuth,
-  deauthorizeWahooAPI: () => module.require('./wahoo/auth/wrapper') as FunctionModule,
-  decideMcpAuthorization: () => module.require('./mcp/callables') as FunctionModule,
+  deauthorizeWahooAPI: (): typeof import('./wahoo/auth/wrapper') => module.require('./wahoo/auth/wrapper'),
+  decideMcpAuthorization: (): typeof import('./mcp/callables') => module.require('./mcp/callables'),
   deleteManualHealthMeasurement: () => ({
     deleteManualHealthMeasurement: module.require('./health/manual-callable').deleteManualHealthMeasurementCallable,
   }),
-  deleteSelf: () => module.require('./user/user') as FunctionModule,
+  deleteSelf: (): typeof import('./user/user') => module.require('./user/user'),
   deleteTimelineNote: () => ({
     deleteTimelineNote: module.require('./timeline-notes/callable').deleteTimelineNoteCallable,
   }),
-  disableActivitySyncRoutesOnCOROSTokenRootDelete: () => module.require('./activity-sync/disconnect-routes') as FunctionModule,
-  disableActivitySyncRoutesOnGarminTokenRootDelete: () => module.require('./activity-sync/disconnect-routes') as FunctionModule,
-  disableActivitySyncRoutesOnSuuntoTokenRootDelete: () => module.require('./activity-sync/disconnect-routes') as FunctionModule,
-  disableActivitySyncRoutesOnWahooTokenRootDelete: () => module.require('./activity-sync/disconnect-routes') as FunctionModule,
-  getAssistantConversation: () => module.require('./assistant/callable') as FunctionModule,
-  getAssistantQuotaStatus: () => module.require('./assistant/callable') as FunctionModule,
-  getCOROSAPIAuthRequestTokenRedirectURI: () => module.require('./coros/auth/wrapper') as FunctionModule,
-  getCOROSAPIBindingState: () => module.require('./coros/binding-state') as FunctionModule,
-  getCOROSAPIWorkoutFileUploadStatus: () => module.require('./coros/activities') as FunctionModule,
-  getGarminAPIAuthRequestTokenRedirectURI: () => module.require('./garmin/auth/wrapper') as FunctionModule,
-  getGarminHealthSyncAvailability: () => module.require('./garmin/health-availability') as FunctionModule,
-  getMcpAuthorizationRequest: () => module.require('./mcp/callables') as FunctionModule,
-  getSuuntoHealthSyncAvailability: () => module.require('./suunto/health-availability') as FunctionModule,
+  disableActivitySyncRoutesOnCOROSTokenRootDelete: (): typeof import('./activity-sync/disconnect-routes') => module.require('./activity-sync/disconnect-routes'),
+  disableActivitySyncRoutesOnGarminTokenRootDelete: (): typeof import('./activity-sync/disconnect-routes') => module.require('./activity-sync/disconnect-routes'),
+  disableActivitySyncRoutesOnSuuntoTokenRootDelete: (): typeof import('./activity-sync/disconnect-routes') => module.require('./activity-sync/disconnect-routes'),
+  disableActivitySyncRoutesOnWahooTokenRootDelete: (): typeof import('./activity-sync/disconnect-routes') => module.require('./activity-sync/disconnect-routes'),
+  getAssistantConversation: (): typeof import('./assistant/callable') => module.require('./assistant/callable'),
+  getAssistantQuotaStatus: (): typeof import('./assistant/callable') => module.require('./assistant/callable'),
+  getCOROSAPIAuthRequestTokenRedirectURI: (): typeof import('./coros/auth/wrapper') => module.require('./coros/auth/wrapper'),
+  getCOROSAPIBindingState: (): typeof import('./coros/binding-state') => module.require('./coros/binding-state'),
+  getCOROSAPIWorkoutFileUploadStatus: (): typeof import('./coros/activities') => module.require('./coros/activities'),
+  getGarminAPIAuthRequestTokenRedirectURI: (): typeof import('./garmin/auth/wrapper') => module.require('./garmin/auth/wrapper'),
+  getGarminHealthSyncAvailability: (): typeof import('./garmin/health-availability') => module.require('./garmin/health-availability'),
+  getMcpAuthorizationRequest: (): typeof import('./mcp/callables') => module.require('./mcp/callables'),
+  getSuuntoHealthSyncAvailability: (): typeof import('./suunto/health-availability') => module.require('./suunto/health-availability'),
   getGoogleHealthAPIAuthRequestTokenRedirectURI: loadGoogleHealthAuth,
-  getWahooAPIAuthRequestTokenRedirectURI: () => module.require('./wahoo/auth/wrapper') as FunctionModule,
-  getWahooAPIConnectionAccount: () => module.require('./wahoo/auth/wrapper') as FunctionModule,
-  getWahooAPIWorkoutFileUploadStatus: () => module.require('./wahoo/activities') as FunctionModule,
-  importActivityToCOROSAPI: () => module.require('./coros/activities') as FunctionModule,
-  importActivityToSuuntoApp: () => module.require('./suunto/activities') as FunctionModule,
-  importActivityToWahooAPI: () => module.require('./wahoo/activities') as FunctionModule,
-  importRouteToCOROSAPI: () => module.require('./coros/routes') as FunctionModule,
-  importRouteToGarminAPI: () => module.require('./garmin/manual-route-upload') as FunctionModule,
-  importRouteToSuuntoApp: () => module.require('./suunto/routes') as FunctionModule,
-  importRouteToWahooAPI: () => module.require('./wahoo/routes') as FunctionModule,
-  insertCOROSAPIWorkoutDataToQueue: () => module.require('./coros/queue') as FunctionModule,
-  insertGarminAPIActivityFileToQueue: () => module.require('./garmin/queue') as FunctionModule,
-  insertSuuntoAppActivityToQueue: () => module.require('./suunto/queue') as FunctionModule,
-  insertSuuntoAppRouteToQueue: () => module.require('./suunto/route-sync') as FunctionModule,
-  listMcpConnections: () => module.require('./mcp/callables') as FunctionModule,
-  mergeEvents: () => module.require('./events/merge-events') as FunctionModule,
-  projectCOROSConnectionOnTokenWrite: () => module.require('./service-connection-account-projection') as FunctionModule,
-  queryActivityHealthRange: () => module.require('./health/activity-callable') as FunctionModule,
-  queryHealthRange: () => module.require('./health/callable') as FunctionModule,
-  getTrainingGoalsProgress: () => module.require('./training-goals/callable') as FunctionModule,
-  receiveGarminAPIUserPermissions: () => module.require('./garmin/auth/wrapper') as FunctionModule,
-  refreshCOROSAPIRefreshTokens: () => module.require('./coros/tokens') as FunctionModule,
-  refreshGarminAPIRefreshTokens: () => module.require('./garmin/tokens') as FunctionModule,
-  refreshSuuntoAppRefreshTokens: () => module.require('./suunto/tokens') as FunctionModule,
-  reprocessEvent: () => module.require('./events/reprocess-event') as FunctionModule,
-  reprocessRoute: () => module.require('./routes/reprocess-route') as FunctionModule,
-  requestAndSetCOROSAPIAccessToken: () => module.require('./coros/auth/wrapper') as FunctionModule,
-  requestAndSetGarminAPIAccessToken: () => module.require('./garmin/auth/wrapper') as FunctionModule,
+  getWahooAPIAuthRequestTokenRedirectURI: (): typeof import('./wahoo/auth/wrapper') => module.require('./wahoo/auth/wrapper'),
+  getWahooAPIConnectionAccount: (): typeof import('./wahoo/auth/wrapper') => module.require('./wahoo/auth/wrapper'),
+  getWahooAPIWorkoutFileUploadStatus: (): typeof import('./wahoo/activities') => module.require('./wahoo/activities'),
+  importActivityToCOROSAPI: (): typeof import('./coros/activities') => module.require('./coros/activities'),
+  importActivityToSuuntoApp: (): typeof import('./suunto/activities') => module.require('./suunto/activities'),
+  importActivityToWahooAPI: (): typeof import('./wahoo/activities') => module.require('./wahoo/activities'),
+  importRouteToCOROSAPI: (): typeof import('./coros/routes') => module.require('./coros/routes'),
+  importRouteToGarminAPI: (): typeof import('./garmin/manual-route-upload') => module.require('./garmin/manual-route-upload'),
+  importRouteToSuuntoApp: (): typeof import('./suunto/routes') => module.require('./suunto/routes'),
+  importRouteToWahooAPI: (): typeof import('./wahoo/routes') => module.require('./wahoo/routes'),
+  insertCOROSAPIWorkoutDataToQueue: (): typeof import('./coros/queue') => module.require('./coros/queue'),
+  insertGarminAPIActivityFileToQueue: (): typeof import('./garmin/queue') => module.require('./garmin/queue'),
+  insertSuuntoAppActivityToQueue: (): typeof import('./suunto/queue') => module.require('./suunto/queue'),
+  insertSuuntoAppRouteToQueue: (): typeof import('./suunto/route-sync') => module.require('./suunto/route-sync'),
+  listMcpConnections: (): typeof import('./mcp/callables') => module.require('./mcp/callables'),
+  mergeEvents: (): typeof import('./events/merge-events') => module.require('./events/merge-events'),
+  projectCOROSConnectionOnTokenWrite: (): typeof import('./service-connection-account-projection') => module.require('./service-connection-account-projection'),
+  queryActivityHealthRange: (): typeof import('./health/activity-callable') => module.require('./health/activity-callable'),
+  queryHealthRange: (): typeof import('./health/callable') => module.require('./health/callable'),
+  getTrainingGoalsProgress: (): typeof import('./training-goals/callable') => module.require('./training-goals/callable'),
+  receiveGarminAPIUserPermissions: (): typeof import('./garmin/auth/wrapper') => module.require('./garmin/auth/wrapper'),
+  refreshCOROSAPIRefreshTokens: (): typeof import('./coros/tokens') => module.require('./coros/tokens'),
+  refreshGarminAPIRefreshTokens: (): typeof import('./garmin/tokens') => module.require('./garmin/tokens'),
+  refreshSuuntoAppRefreshTokens: (): typeof import('./suunto/tokens') => module.require('./suunto/tokens'),
+  reprocessEvent: (): typeof import('./events/reprocess-event') => module.require('./events/reprocess-event'),
+  reprocessRoute: (): typeof import('./routes/reprocess-route') => module.require('./routes/reprocess-route'),
+  requestAndSetCOROSAPIAccessToken: (): typeof import('./coros/auth/wrapper') => module.require('./coros/auth/wrapper'),
+  requestAndSetGarminAPIAccessToken: (): typeof import('./garmin/auth/wrapper') => module.require('./garmin/auth/wrapper'),
   requestAndSetGoogleHealthAPIAccessToken: loadGoogleHealthAuth,
-  requestAndSetWahooAPIAccessToken: () => module.require('./wahoo/auth/wrapper') as FunctionModule,
-  resetAssistantConversation: () => module.require('./assistant/callable') as FunctionModule,
-  revokeMcpConnection: () => module.require('./mcp/callables') as FunctionModule,
+  requestAndSetWahooAPIAccessToken: (): typeof import('./wahoo/auth/wrapper') => module.require('./wahoo/auth/wrapper'),
+  resetAssistantConversation: (): typeof import('./assistant/callable') => module.require('./assistant/callable'),
+  revokeMcpConnection: (): typeof import('./mcp/callables') => module.require('./mcp/callables'),
   saveManualHealthMeasurement: () => ({
     saveManualHealthMeasurement: module.require('./health/manual-callable').saveManualHealthMeasurementCallable,
   }),
   saveTimelineNote: () => ({
     saveTimelineNote: module.require('./timeline-notes/callable').saveTimelineNoteCallable,
   }),
-  scheduleCOROSSleepSync: () => module.require('./sleep/polling') as FunctionModule,
-  sendRegistrationWelcomeEmail: () => module.require('./email/registration-welcome') as FunctionModule,
-  sendRoutesToService: () => module.require('./routes/send-routes-to-service') as FunctionModule,
-  setEventSharing: () => module.require('./events/set-event-sharing') as FunctionModule,
-  uploadRoute: () => module.require('./routes/upload-route') as FunctionModule,
-  wahooAPIWebhook: () => module.require('./wahoo/webhook') as FunctionModule,
+  scheduleCOROSSleepSync: (): typeof import('./sleep/polling') => module.require('./sleep/polling'),
+  sendRegistrationWelcomeEmail: (): typeof import('./email/registration-welcome') => module.require('./email/registration-welcome'),
+  sendRoutesToService: (): typeof import('./routes/send-routes-to-service') => module.require('./routes/send-routes-to-service'),
+  setEventSharing: (): typeof import('./events/set-event-sharing') => module.require('./events/set-event-sharing'),
+  uploadRoute: (): typeof import('./routes/upload-route') => module.require('./routes/upload-route'),
+  wahooAPIWebhook: (): typeof import('./wahoo/webhook') => module.require('./wahoo/webhook'),
 });
 
 export const OPTIMIZED_FUNCTION_TARGETS = Object.freeze(Object.keys(TARGET_LOADERS));

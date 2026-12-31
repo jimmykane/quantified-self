@@ -26,6 +26,7 @@ import { ActivityTypesMultiSelectComponent } from '../activity-types-multi-selec
 import { MaterialModule } from '../../modules/material.module';
 import { AppChartSharedModule } from '../../modules/app-chart-shared.module';
 import { AppHapticsService } from '../../services/app.haptics.service';
+import { requireTestElement } from '../../test-support/dom-elements';
 
 @Component({
   selector: 'app-merged-filter-test-host',
@@ -100,7 +101,7 @@ describe('Merged toolbar filter rendering', () => {
       const fixture = TestBed.createComponent(MergedFilterTestHost);
       fixture.detectChanges(); await fixture.whenStable();
       const search = fixture.debugElement.query(By.directive(EventSearchComponent)).componentInstance as EventSearchComponent;
-      const previous = fixture.nativeElement.querySelector('[aria-label="Previous period"]') as HTMLButtonElement;
+      const previous = requireTestElement(fixture.nativeElement.querySelector('[aria-label="Previous period"]'), HTMLButtonElement);
       expect(previous).toBeTruthy();
       expect(fixture.nativeElement.querySelector('.table-date-filter-button').textContent).toContain('Week');
       expect(fixture.nativeElement.querySelector('[aria-label="Next period"]').disabled).toBe(true);
@@ -136,7 +137,7 @@ describe('Merged toolbar filter rendering', () => {
       const fixture = TestBed.createComponent(MergedFilterTestHost);
       fixture.componentInstance.range = DateRanges.lastWeek;
       fixture.detectChanges(); await fixture.whenStable(); fixture.detectChanges();
-      const previous = fixture.nativeElement.querySelector('[aria-label="Previous period"]') as HTMLButtonElement;
+      const previous = requireTestElement(fixture.nativeElement.querySelector('[aria-label="Previous period"]'), HTMLButtonElement);
       expect(previous).toBeTruthy();
       expect(haptics.selection).not.toHaveBeenCalled();
       previous.click(); fixture.detectChanges(); await fixture.whenStable(); fixture.detectChanges();
@@ -151,7 +152,7 @@ describe('Merged toolbar filter rendering', () => {
   it('keeps the merged checkmark aligned when the parent rejects a filter change', async () => {
     const fixture = TestBed.createComponent(MergedFilterTestHost);
     fixture.detectChanges();
-    const button = fixture.nativeElement.querySelector('.merged-events-button') as HTMLButtonElement;
+    const button = requireTestElement(fixture.nativeElement.querySelector('.merged-events-button'), HTMLButtonElement);
 
     button.click();
     await fixture.whenStable();
@@ -186,7 +187,7 @@ describe('Merged toolbar filter rendering', () => {
 
     await settle();
     const search = fixture.debugElement.query(By.directive(EventSearchComponent)).componentInstance as EventSearchComponent;
-    const trigger = fixture.nativeElement.querySelector('.table-date-filter-button') as HTMLButtonElement;
+    const trigger = requireTestElement(fixture.nativeElement.querySelector('.table-date-filter-button'), HTMLButtonElement);
     const overlay = TestBed.inject(OverlayContainer).getContainerElement();
     expect(haptics.selection).not.toHaveBeenCalled();
     search.openToolbarDateFilter(); await settle(); search.openToolbarDateFilter();
@@ -240,7 +241,7 @@ describe('Merged toolbar filter rendering', () => {
     const settle = async () => { fixture.detectChanges(); await fixture.whenStable(); fixture.detectChanges(); };
 
     await settle();
-    const trigger = fixture.nativeElement.querySelector('.table-date-filter-button') as HTMLButtonElement;
+    const trigger = requireTestElement(fixture.nativeElement.querySelector('.table-date-filter-button'), HTMLButtonElement);
     trigger.focus(); trigger.click(); await settle();
     const overlay = TestBed.inject(OverlayContainer).getContainerElement();
     const allDates = [...overlay.querySelectorAll<HTMLButtonElement>('[role="menuitemradio"]')].find(button => button.textContent?.includes('All dates'))!;
@@ -276,12 +277,12 @@ describe('Merged toolbar filter rendering', () => {
     const settle = async () => { fixture.detectChanges(); await fixture.whenStable(); fixture.detectChanges(); };
 
     await settle();
-    const trigger = fixture.nativeElement.querySelector('input[aria-label="Sports"]') as HTMLInputElement;
+    const trigger = requireTestElement(fixture.nativeElement.querySelector('input[aria-label="Sports"]'), HTMLInputElement);
     expect(trigger).toBeTruthy(); trigger.click(); await settle();
     const overlay = TestBed.inject(OverlayContainer).getContainerElement();
     expect([...overlay.querySelectorAll('mat-list-option')].map(option => option.getAttribute('aria-label'))).toEqual(['Cycling', 'Running']);
     expect(host.requests).toEqual([]); expect(haptics.selection).toHaveBeenCalledOnce();
-    (overlay.querySelector('[aria-label="Cycling"]') as HTMLElement).click(); await settle();
+    requireTestElement(overlay.querySelector('[aria-label="Cycling"]'), HTMLElement).click(); await settle();
     expect(host.requests).toEqual([expect.objectContaining({ activityTypes: [ActivityTypes.Running, ActivityTypes.Cycling], dateRange: DateRanges.thisWeek })]);
     expect(haptics.selection).toHaveBeenCalledTimes(2);
     [...overlay.querySelectorAll('button')].find(button => button.textContent?.trim() === 'Done')!.click(); await settle();
@@ -295,7 +296,7 @@ describe('Merged toolbar filter rendering', () => {
     const settle = async () => { fixture.detectChanges(); await fixture.whenStable(); fixture.detectChanges(); };
 
     await settle();
-    const trigger = fixture.nativeElement.querySelector('input[aria-label="Sports"]') as HTMLInputElement;
+    const trigger = requireTestElement(fixture.nativeElement.querySelector('input[aria-label="Sports"]'), HTMLInputElement);
     expect(trigger.value).toBe('All sports');
     expect(host.requests).toEqual([]); expect(haptics.selection).not.toHaveBeenCalled();
     trigger.focus(); trigger.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true })); await settle();
@@ -319,7 +320,7 @@ describe('Merged toolbar filter rendering', () => {
     const fixture = TestBed.createComponent(MergedFilterTestHost);
     fixture.detectChanges();
     const host = fixture.componentInstance;
-    const button = fixture.nativeElement.querySelector('.merged-events-button') as HTMLButtonElement;
+    const button = requireTestElement(fixture.nativeElement.querySelector('.merged-events-button'), HTMLButtonElement);
 
     host.includeMerged = false;
     host.disabled = true;

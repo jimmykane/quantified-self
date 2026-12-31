@@ -98,7 +98,7 @@ describe('dashboard-manager-presets.helper', () => {
       dataType: DataDuration.type,
       dataTimeInterval: TimeIntervals.Daily,
     });
-    expect((tile as { eventFilters?: unknown }).eventFilters).toBeUndefined();
+    expect((tile).eventFilters).toBeUndefined();
   });
 
   it('builds the Sleep preset as a curated dashboard manager tile', () => {

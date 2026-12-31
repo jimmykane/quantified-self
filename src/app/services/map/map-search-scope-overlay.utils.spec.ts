@@ -126,7 +126,7 @@ describe('map-search-scope-overlay.utils', () => {
     });
 
     expect(featureCollection).not.toBeNull();
-    upsertMapSearchScopeOverlay(map as any, {
+    upsertMapSearchScopeOverlay(map, {
       sourceId: 'scope-source',
       fillLayerId: 'scope-fill',
       outlineLayerId: 'scope-outline',
@@ -141,7 +141,7 @@ describe('map-search-scope-overlay.utils', () => {
     expect(map.addLayer).toHaveBeenCalledWith(expect.objectContaining({ id: 'scope-fill' }));
     expect(map.addLayer).toHaveBeenCalledWith(expect.objectContaining({ id: 'scope-outline' }));
 
-    removeMapSearchScopeOverlay(map as any, 'scope-source', 'scope-fill', 'scope-outline');
+    removeMapSearchScopeOverlay(map, 'scope-source', 'scope-fill', 'scope-outline');
     expect(map.removeLayer).toHaveBeenCalledWith('scope-outline');
     expect(map.removeLayer).toHaveBeenCalledWith('scope-fill');
     expect(map.removeSource).toHaveBeenCalledWith('scope-source');

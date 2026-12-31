@@ -252,7 +252,7 @@ describe('BenchmarkReportComponent', () => {
             benchmarkReviewTags: {} as any,
         });
 
-        const reviewService = TestBed.inject(BenchmarkReviewService) as unknown as { buildSummary: ReturnType<typeof vi.fn> };
+        const reviewService = TestBed.inject(BenchmarkReviewService);
         expect(reviewService.buildSummary).toHaveBeenCalledWith(component.result, ['firmware'], component.unitSettings);
         expect(component.atAGlanceItems).toEqual([
             { key: 'overall', label: 'Overall', value: 'Excellent agreement' },

@@ -2095,7 +2095,7 @@ describe('sleep queue', () => {
                     data: () => ({ ...queueState }),
                 })),
                 update,
-            } as unknown as admin.firestore.DocumentReference;
+            };
 
             const queueItem = {
                 ...queueState,
@@ -2220,7 +2220,7 @@ describe('sleep queue', () => {
                     data: () => ({ ...queueState }),
                 })),
                 update,
-            } as unknown as admin.firestore.DocumentReference;
+            };
 
             const queueItem = {
                 ...queueState,
@@ -6589,7 +6589,7 @@ describe('sleep queue', () => {
             const update = vi.fn(async (data: Record<string, unknown>) => { Object.assign(state, data); });
 
             const ref = { path: 'sleepSyncQueue/suunto-continuation', parent: { id: 'sleepSyncQueue' }, update,
-                get: async () => ({ exists: true, data: () => ({ ...state }) }) } as unknown as admin.firestore.DocumentReference;
+                get: async () => ({ exists: true, data: () => ({ ...state }) }) };
 
             hoisted.claimSleepQueueRevision.mockImplementation(async (_item, _user, owner) => {
                 state.processingOwner = owner;

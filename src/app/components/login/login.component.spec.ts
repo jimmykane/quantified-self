@@ -37,6 +37,7 @@ vi.mock('app/firebase/auth', async () => {
 });
 
 import { signInWithPopup, OAuthProvider, authState } from 'app/firebase/auth';
+import { requireTestElement } from '../../test-support/dom-elements';
 
 describe('LoginComponent', () => {
     let component: LoginComponent;
@@ -93,8 +94,8 @@ describe('LoginComponent', () => {
         mockUserService.profileReadState.set({ status: 'signed-out' });
         mockUserService.retryProfileRead.mockReset().mockResolvedValue(true);
         profileReadStateSubject.next({ status: 'signed-out' });
-        (mockRouter.navigate as any).mockResolvedValue(true);
-        (mockRouter.navigateByUrl as any).mockResolvedValue(true);
+        vi.mocked(mockRouter.navigate).mockResolvedValue(true);
+        vi.mocked(mockRouter.navigateByUrl).mockResolvedValue(true);
         activatedRouteSnapshot = { queryParamMap: convertToParamMap({}) };
 
         const userSubject = new BehaviorSubject<any>(null);
@@ -176,7 +177,7 @@ describe('LoginComponent', () => {
             ],
         });
         const fixture = TestBed.createComponent(LoginComponent);
-        const host = fixture.nativeElement as HTMLElement;
+        const host = requireTestElement(fixture.nativeElement, HTMLElement);
 
         try {
             fixture.detectChanges();
@@ -942,7 +943,7 @@ describe('LoginComponent', () => {
     it('should handle successful redirect result on init', async () => {
         const mockRedirectResult = { user: { uid: 'redirect-user' }, credential: { signInMethod: 'google.com' } };
         (mockAuthService.getRedirectResult as any).mockResolvedValue(mockRedirectResult);
-        (mockUserService.getUserByID as any).mockReturnValue(of({ displayName: 'Redirect User' }));
+        vi.mocked(mockUserService.getUserByID).mockReturnValue(of({ displayName: 'Redirect User' }));
 
         component.ngOnInit(); // Do not await ngOnInit directly if it returns void/promise we don't control fully? Actually it is async.
         // But we want to trigger emission.
@@ -1257,7 +1258,7 @@ describe('LoginComponent', () => {
     it('should retry dashboard navigation after a rejected navigation attempt', async () => {
         const mockRedirectResult = { user: { uid: 'retry-user' }, credential: { signInMethod: 'google.com' } };
         (mockAuthService.getRedirectResult as any).mockResolvedValue(mockRedirectResult);
-        (mockRouter.navigateByUrl as any)
+        vi.mocked(mockRouter.navigateByUrl)
             .mockRejectedValueOnce(new Error('guard failure'))
             .mockResolvedValueOnce(true);
 

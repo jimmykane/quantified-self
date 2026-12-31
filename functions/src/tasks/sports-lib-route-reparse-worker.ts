@@ -161,7 +161,7 @@ async function processSportsLibRouteReparseTaskRequest(
     request: { data: SportsLibRouteReparseTaskPayload },
 ): Promise<void> {
     const startedAtMs = Date.now();
-    const payload = request.data as SportsLibRouteReparseTaskPayload;
+    const payload: SportsLibRouteReparseTaskPayload = request.data;
     const jobId = payload?.jobId;
 
     if (!jobId) {

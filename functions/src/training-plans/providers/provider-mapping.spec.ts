@@ -40,7 +40,7 @@ import { serializeSuuntoGuideJsonV1, serializeSuuntoGuideV2ForRecovery, serializ
 import { serializeWahooPlanJsonV1 } from './wahoo-plan.serializer';
 import { wahooDurationSeconds } from '../delivery/wahoo/mapping';
 
-const RUNNING_FIXTURE = canonicalRunningFixture as WorkoutStructureV1;
+const RUNNING_FIXTURE = canonicalRunningFixture;
 
 function oneStepStructure(overrides: Partial<WorkoutStructureV1['nodes'][number]> = {}): WorkoutStructureV1 {
     return {

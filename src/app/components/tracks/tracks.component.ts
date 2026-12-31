@@ -214,7 +214,7 @@ export class TracksComponent implements OnInit, OnDestroy {
   private tripDetectionService = inject(MyTracksTripDetectionService);
   private tripLocationLabelService = inject(TripLocationLabelService);
   private myTracksPolylineCacheService = inject(MyTracksPolylineCacheService);
-  public readonly myTracksSettings = computed(() => this.userSettingsQuery.myTracksSettings() as AppMyTracksSettings);
+  public readonly myTracksSettings = computed(() => this.userSettingsQuery.myTracksSettings());
   public readonly selectedMyTracksStartDate = computed(() => this.dateFromTimestamp(this.myTracksSettings()?.startDate));
   public readonly selectedMyTracksEndDate = computed(() => this.dateFromTimestamp(this.myTracksSettings()?.endDate));
   public availableMyTracksActivityTypes: WritableSignal<ActivityTypes[] | null> = signal(null);
@@ -277,8 +277,8 @@ export class TracksComponent implements OnInit, OnDestroy {
 
     // Unified Reactive State: Combines Settings and Theme
     const viewState = computed(() => {
-      const myTracksSettings = this.userSettingsQuery.myTracksSettings() as AppMyTracksSettings;
-      const mapSettings = this.userSettingsQuery.mapSettings() as AppMapSettingsInterface;
+      const myTracksSettings: AppMyTracksSettings = this.userSettingsQuery.myTracksSettings();
+      const mapSettings: AppMapSettingsInterface = this.userSettingsQuery.mapSettings();
       const theme = this.themeService.appTheme();
 
       return { myTracksSettings, mapSettings, theme };
@@ -295,7 +295,7 @@ export class TracksComponent implements OnInit, OnDestroy {
 
       // 1. Update Map Style via Synchronizer
       const mapStyle = this.mapStyleService.normalizeStyle(mapSettings?.mapStyle);
-      this.tracksMapManager.setMapStyle(mapStyle as MapStyleName);
+      this.tracksMapManager.setMapStyle(mapStyle);
       const resolved = this.mapStyleService.resolve(mapStyle, theme);
       synchronizer.update(resolved);
 
@@ -341,8 +341,8 @@ export class TracksComponent implements OnInit, OnDestroy {
     effect(() => {
       const map = this.mapSignal();
       const user = this.userSignal();
-      const mapSettings = this.userSettingsQuery.mapSettings() as AppMapSettingsInterface;
-      const myTracksSettings = this.userSettingsQuery.myTracksSettings() as AppMyTracksSettings;
+      const mapSettings: AppMapSettingsInterface = this.userSettingsQuery.mapSettings();
+      const myTracksSettings: AppMyTracksSettings = this.userSettingsQuery.myTracksSettings();
       const loading = this.isLoading();
 
       if (!map || !mapSettings || !myTracksSettings) {
@@ -372,7 +372,7 @@ export class TracksComponent implements OnInit, OnDestroy {
     try {
       // --- Constructor Style Injection ---
       // Resolve user's preferred style BEFORE creating the map.
-      const initialMapSettings = this.userSettingsQuery.mapSettings() as AppMapSettingsInterface;
+      const initialMapSettings: AppMapSettingsInterface = this.userSettingsQuery.mapSettings();
       const prefMapStyle = this.mapStyleService.normalizeStyle(initialMapSettings?.mapStyle);
       const initialTheme = this.themeService.appTheme();
       const resolved = this.mapStyleService.resolve(prefMapStyle, initialTheme);
@@ -473,7 +473,7 @@ export class TracksComponent implements OnInit, OnDestroy {
   }
 
   public isJumpHeatmapEnabled(): boolean {
-    const settings = this.userSettingsQuery.myTracksSettings() as AppMyTracksSettings;
+    const settings: AppMyTracksSettings = this.userSettingsQuery.myTracksSettings();
 
     return settings?.showJumpHeatmap !== false;
   }
@@ -539,7 +539,7 @@ export class TracksComponent implements OnInit, OnDestroy {
 
     this.mapLayersControlHandle = this.mapboxLayersControlService.create({
       outputs: {
-        mapStyleChange: (style) => this.setMapStyle(style as MapStyleName),
+        mapStyleChange: (style) => this.setMapStyle(style),
         is3DChange: (value) => this.onMyTracks3DToggle(value),
         showJumpHeatmapChange: (value) => this.onShowJumpHeatmapToggle(value),
       },
@@ -554,8 +554,8 @@ export class TracksComponent implements OnInit, OnDestroy {
       return;
     }
 
-    const mapSettings = this.userSettingsQuery.mapSettings() as AppMapSettingsInterface;
-    const myTracksSettings = this.userSettingsQuery.myTracksSettings() as AppMyTracksSettings;
+    const mapSettings: AppMapSettingsInterface = this.userSettingsQuery.mapSettings();
+    const myTracksSettings: AppMyTracksSettings = this.userSettingsQuery.myTracksSettings();
 
     this.mapLayersControlHandle.updateInputs({
       user: this.userSignal(),
@@ -2126,7 +2126,7 @@ export class TracksComponent implements OnInit, OnDestroy {
   private getTripDetectionInputFromEvent(event: any): TripDetectionInput | null {
     const eventId = event?.getID?.();
     const startPositionStat = event?.getStat?.(DataStartPosition.type) as DataStartPosition | undefined;
-    const startPosition = startPositionStat?.getValue?.() as DataPositionInterface | undefined;
+    const startPosition: DataPositionInterface | undefined = startPositionStat?.getValue?.();
 
     if (!eventId || !startPosition) return null;
 
@@ -2228,7 +2228,7 @@ export class TracksComponent implements OnInit, OnDestroy {
   }
 
   private normalizeTimestamp(timestamp: number | null | undefined): number | null {
-    return Number.isFinite(timestamp) ? timestamp as number : null;
+    return Number.isFinite(timestamp) ? timestamp : null;
   }
 
   private async getHomeInferenceCandidatesForCurrentLoad(

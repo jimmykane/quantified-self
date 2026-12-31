@@ -87,8 +87,8 @@ export function resolveTrainingBodyWeightMetricPayload(
     change28dPercent,
     recordedDayCount7d,
     recordedDayCount28d,
-    points: points as DerivedBodyWeightTrendMetricPayload['points'],
-    series: series as DerivedBodyWeightTrendSeries[],
+    points: points,
+    series: series,
   };
 }
 
@@ -172,7 +172,7 @@ function normalizeSeries(
     change28dPercent,
     recordedDayCount7d,
     recordedDayCount28d,
-    points: points as DerivedBodyWeightTrendSeries['points'],
+    points: points,
   };
 }
 

@@ -7,7 +7,7 @@ import { ActivityAscentService, type ActivityAscentRow } from './activity-ascent
 
 describe('ActivityAscentService', () => {
   const call = vi.fn();
-  const auth = { currentUser: { uid: 'owner' } as { uid: string } | null };
+  const auth = { currentUser: { uid: 'owner' } };
   const row: ActivityAscentRow = { id: 'leg', label: 'Hike', value: 100, fingerprint: 'a'.repeat(64), correction: null };
   const saved = { activityId: 'leg', metric: 'ascent', value: 75, eventValue: 275, correction: { value: 75, sourceValue: 100 } };
   beforeEach(() => {

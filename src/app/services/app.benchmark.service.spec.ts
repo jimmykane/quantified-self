@@ -234,49 +234,49 @@ describe('AppBenchmarkService', () => {
 
     describe('Helper Methods', () => {
         it('mean should calculate average', () => {
-            expect((service as any).mean([1, 2, 3, 4, 5])).toBe(3);
+            expect(service['mean']([1, 2, 3, 4, 5])).toBe(3);
         });
 
         it('mean should handle single value', () => {
-            expect((service as any).mean([10])).toBe(10);
+            expect(service['mean']([10])).toBe(10);
         });
 
         it('meanAbsoluteError should calculate MAE', () => {
-            expect((service as any).meanAbsoluteError([10, 20], [12, 18])).toBe(2);
+            expect(service['meanAbsoluteError']([10, 20], [12, 18])).toBe(2);
         });
 
         it('meanAbsoluteError should return 0 for identical arrays', () => {
-            expect((service as any).meanAbsoluteError([1, 2, 3], [1, 2, 3])).toBe(0);
+            expect(service['meanAbsoluteError']([1, 2, 3], [1, 2, 3])).toBe(0);
         });
 
         it('meanDeviation should calculate signed test-minus-reference bias', () => {
-            expect((service as any).meanDeviation([10, 20, 30], [13, 22, 31])).toBe(2);
+            expect(service['meanDeviation']([10, 20, 30], [13, 22, 31])).toBe(2);
         });
 
         it('rmse should calculate RMSE', () => {
             // sqrt(( (10-12)^2 + (20-18)^2 ) / 2) = sqrt((4 + 4) / 2) = sqrt(4) = 2
-            expect((service as any).rmse([10, 20], [12, 18])).toBe(2);
+            expect(service['rmse']([10, 20], [12, 18])).toBe(2);
         });
 
         it('rmse should return 0 for identical arrays', () => {
-            expect((service as any).rmse([5, 10, 15], [5, 10, 15])).toBe(0);
+            expect(service['rmse']([5, 10, 15], [5, 10, 15])).toBe(0);
         });
 
         it('pearsonCorrelation should return 1 for perfect positive correlation', () => {
-            expect((service as any).pearsonCorrelation([1, 2, 3], [1, 2, 3])).toBe(1);
+            expect(service['pearsonCorrelation']([1, 2, 3], [1, 2, 3])).toBe(1);
         });
 
         it('pearsonCorrelation should return -1 for perfect negative correlation', () => {
-            expect((service as any).pearsonCorrelation([1, 2, 3], [3, 2, 1])).toBeCloseTo(-1);
+            expect(service['pearsonCorrelation']([1, 2, 3], [3, 2, 1])).toBeCloseTo(-1);
         });
 
         it('pearsonCorrelation should return ~0 for uncorrelated data', () => {
             // Perfectly uncorrelated data
-            expect(Math.abs((service as any).pearsonCorrelation([1, 2, 3, 4], [2, 4, 1, 3]))).toBeLessThan(0.5);
+            expect(Math.abs(service['pearsonCorrelation']([1, 2, 3, 4], [2, 4, 1, 3]))).toBeLessThan(0.5);
         });
 
         it('pearsonCorrelation should handle zero variance', () => {
-            const result = (service as any).pearsonCorrelation([1, 1, 1], [1, 1, 1]);
+            const result = service['pearsonCorrelation']([1, 1, 1], [1, 1, 1]);
             expect(isNaN(result)).toBe(true); // Division by zero
         });
 
@@ -287,7 +287,7 @@ describe('AppBenchmarkService', () => {
                 getAllStreams: () => [{ type: 'Latitude' }, { type: 'Longitude' }]
             } as any;
 
-            expect((service as any).getPositionAtTime(act, new Date())).toBeNull();
+            expect(service['getPositionAtTime'](act, new Date())).toBeNull();
         });
 
         it('getPositionAtTime should return null if index out of bounds', () => {
@@ -297,7 +297,7 @@ describe('AppBenchmarkService', () => {
                 getAllStreams: () => [{ type: 'Latitude' }, { type: 'Longitude' }]
             } as any;
 
-            expect((service as any).getPositionAtTime(act, new Date())).toBeNull();
+            expect(service['getPositionAtTime'](act, new Date())).toBeNull();
         });
 
         it('getPositionAtTime should return null if lat/lng is null', () => {
@@ -307,7 +307,7 @@ describe('AppBenchmarkService', () => {
                 getAllStreams: () => [{ type: 'Latitude' }, { type: 'Longitude' }]
             } as any;
 
-            expect((service as any).getPositionAtTime(act, new Date())).toBeNull();
+            expect(service['getPositionAtTime'](act, new Date())).toBeNull();
         });
 
         it('getValueAtTime should return null if index is -1', () => {
@@ -315,7 +315,7 @@ describe('AppBenchmarkService', () => {
                 getDateIndex: () => -1
             } as any;
 
-            expect((service as any).getValueAtTime(act, 'HeartRate', new Date())).toBeNull();
+            expect(service['getValueAtTime'](act, 'HeartRate', new Date())).toBeNull();
         });
 
         it('getValueAtTime should return null if stream is empty', () => {
@@ -324,7 +324,7 @@ describe('AppBenchmarkService', () => {
                 getStreamData: () => null
             } as any;
 
-            expect((service as any).getValueAtTime(act, 'HeartRate', new Date())).toBeNull();
+            expect(service['getValueAtTime'](act, 'HeartRate', new Date())).toBeNull();
         });
 
         it('getValueAtTime should return null if index out of bounds', () => {
@@ -333,7 +333,7 @@ describe('AppBenchmarkService', () => {
                 getStreamData: () => [1, 2, 3]
             } as any;
 
-            expect((service as any).getValueAtTime(act, 'HeartRate', new Date())).toBeNull();
+            expect(service['getValueAtTime'](act, 'HeartRate', new Date())).toBeNull();
         });
 
         it('getValueAtTime should return correct value at index', () => {
@@ -342,39 +342,39 @@ describe('AppBenchmarkService', () => {
                 getStreamData: () => [100, 110, 120]
             } as any;
 
-            expect((service as any).getValueAtTime(act, 'HeartRate', new Date())).toBe(110);
+            expect(service['getValueAtTime'](act, 'HeartRate', new Date())).toBe(110);
         });
     });
 
     describe('Haversine Distance', () => {
         it('should return 0 for identical coordinates', () => {
-            const result = (service as any).haversineDistance(40.7128, -74.0060, 40.7128, -74.0060);
+            const result = service['haversineDistance'](40.7128, -74.0060, 40.7128, -74.0060);
             expect(result).toBe(0);
         });
 
         it('should calculate ~111km for 1 degree latitude at equator', () => {
-            const result = (service as any).haversineDistance(0, 0, 1, 0);
+            const result = service['haversineDistance'](0, 0, 1, 0);
             // 1 degree latitude ≈ 111.32 km
             expect(result).toBeGreaterThan(110000);
             expect(result).toBeLessThan(112000);
         });
 
         it('should calculate ~111m for 0.001 degrees latitude at equator', () => {
-            const result = (service as any).haversineDistance(0, 0, 0.001, 0);
+            const result = service['haversineDistance'](0, 0, 0.001, 0);
             // 0.001 degree latitude ≈ 111 meters
             expect(result).toBeGreaterThan(100);
             expect(result).toBeLessThan(120);
         });
 
         it('should handle longitude wrapping (cross dateline)', () => {
-            const result = (service as any).haversineDistance(0, 179, 0, -179);
+            const result = service['haversineDistance'](0, 179, 0, -179);
             // Distance should be ~222km (2 degrees longitude at equator)
             expect(result).toBeLessThan(250000);
         });
 
         it('should handle known distance (NYC to LA ~3935km)', () => {
             // NYC: 40.7128° N, 74.0060° W,  LA: 34.0522° N, 118.2437° W
-            const result = (service as any).haversineDistance(40.7128, -74.0060, 34.0522, -118.2437);
+            const result = service['haversineDistance'](40.7128, -74.0060, 34.0522, -118.2437);
             // Should be approximately 3930-3940km
             expect(result / 1000).toBeGreaterThan(3900);
             expect(result / 1000).toBeLessThan(4000);

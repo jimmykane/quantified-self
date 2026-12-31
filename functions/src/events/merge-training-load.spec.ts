@@ -40,7 +40,7 @@ function source(id: string, score = 100, method = 'POWER', type = 'Cycling') {
   const item: MergeTrainingLoadSource = { eventId: id, parent: sanitizeEventFirestoreWritePayload(event.toJSON()) as unknown as Record<string, unknown>,
     activities: [{ id: 'leg', data }] };
 
-  const result = { score, method: method as any, estimated: false, reasons: [], provenance: method === 'IMPORTED' ? 'imported' : 'calculated' };
+  const result = { score, method: method, estimated: false, reasons: [], provenance: method === 'IMPORTED' ? 'imported' : 'calculated' };
 
   const metadata: TrainingLoadMetadata = { version: 1, revision: 7, excluded: false, controls: {},
     parentFingerprint: trainingLoadSourceFingerprint(item.parent), legs: { old: { activityId: 'leg',
@@ -112,7 +112,7 @@ describe('merge Training load snapshots', () => {
     a.metadata.controls.old = { override: 0 }; b.metadata.excluded = true;
     c.metadata.legs!.old.policy.included = false;
     const copied = mergedTrainingLoadLegs('merged', [a, b, c].map(record => ({ ...record.item, metadata: record.metadata })));
-    const metadata = { version: 1, revision: 1, excluded: false, ...copied } as TrainingLoadMetadata;
+    const metadata: TrainingLoadMetadata = { version: 1, revision: 1, excluded: false, ...copied };
     expect(resolveEffectiveTrainingLoad({ stats: { 'Training Stress Score': 999 } }, metadata)).toMatchObject({ score: 0, status: 'available' });
     expect(copied.legs![mergedActivityId('merged', 'a', 'leg')].policy).toEqual(a.metadata.legs!.old.policy);
     expect(copied.controls[mergedActivityId('merged', 'b', 'leg')]).toEqual({ included: false });

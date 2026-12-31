@@ -7,6 +7,7 @@ import { AppColors } from '../../services/color/app.colors';
 import { EChartsLoaderService } from '../../services/echarts-loader.service';
 import { LoggerService } from '../../services/logger.service';
 import { HealthSleepStageSummaryComponent } from './health-sleep-stage-summary.component';
+import { requireTestElement } from '../../test-support/dom-elements';
 
 function sleepPoint(overrides: Partial<DashboardSleepTrendPoint> = {}): DashboardSleepTrendPoint {
   return {
@@ -93,7 +94,7 @@ describe('HealthSleepStageSummaryComponent', () => {
     if (originalResizeObserver) {
       globalThis.ResizeObserver = originalResizeObserver;
     } else {
-      delete (globalThis as { ResizeObserver?: typeof ResizeObserver }).ResizeObserver;
+      delete (globalThis).ResizeObserver;
     }
   });
 
@@ -107,7 +108,7 @@ describe('HealthSleepStageSummaryComponent', () => {
 
     const optionCall = mockLoader.setOption.mock.calls.at(-1) || [];
     const option = (optionCall[1] || optionCall[0]) as Record<string, any>;
-    const host = fixture.nativeElement as HTMLElement;
+    const host = requireTestElement(fixture.nativeElement, HTMLElement);
 
     expect(option.xAxis).toMatchObject({ type: 'value', show: false, max: 28_800 });
     expect(option.yAxis).toMatchObject({ type: 'category', show: false });
@@ -137,7 +138,7 @@ describe('HealthSleepStageSummaryComponent', () => {
     fixture.detectChanges();
     await fixture.whenStable();
 
-    const host = fixture.nativeElement as HTMLElement;
+    const host = requireTestElement(fixture.nativeElement, HTMLElement);
     expect(host.querySelector('.sleep-stage-chart')).toBeNull();
     expect(host.textContent).toContain('Sleep stages were not provided for this session.');
     expect(mockLoader.init).not.toHaveBeenCalled();

@@ -9,6 +9,7 @@ import { LoggerService } from '../../services/logger.service';
 import { WorkoutProfileComponent } from '../plans/workout-profile.component';
 import { PlanScheduleCalendarComponent } from '../plans/plan-schedule-calendar.component';
 import { TrainingPlansPreviewComponent } from './training-plans-preview.component';
+import { requireTestElement } from '../../test-support/dom-elements';
 
 describe('TrainingPlansPreviewComponent', () => {
   const selection = vi.fn();
@@ -59,7 +60,7 @@ describe('TrainingPlansPreviewComponent', () => {
     expect(profile.summary()).toContain('step order, not time or distance');
     expect(selection).toHaveBeenCalledOnce();
 
-    const firstStep = fixture.nativeElement.querySelector('[data-profile-index="0"]') as HTMLButtonElement;
+    const firstStep = requireTestElement(fixture.nativeElement.querySelector('[data-profile-index="0"]'), HTMLButtonElement);
     firstStep.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
     fixture.detectChanges();
     expect(profile.selected()?.stepId).toBe('threshold');
@@ -154,14 +155,14 @@ describe('TrainingPlansPreviewComponent', () => {
       !== fixture.componentInstance.today.slice(0, 7);
 
     if (changesMonth) {
-      (fixture.nativeElement.querySelector('[aria-label="Next plan month"]') as HTMLButtonElement).click();
+      requireTestElement(fixture.nativeElement.querySelector('[aria-label="Next plan month"]'), HTMLButtonElement).click();
       fixture.detectChanges();
       await fixture.whenStable();
     }
 
-    const emptyDate = fixture.nativeElement.querySelector(
+    const emptyDate = requireTestElement(fixture.nativeElement.querySelector(
       `[data-plan-date="${fixture.componentInstance.preview.emptyDate}"]`,
-    ) as HTMLButtonElement;
+    ), HTMLButtonElement);
 
     expect(emptyDate).toBeTruthy();
     expect(emptyDate.disabled).toBe(false);
@@ -184,17 +185,17 @@ describe('TrainingPlansPreviewComponent', () => {
 
     expect(fixture.componentInstance.selectedDate()).toBe(fixture.componentInstance.today);
     const skippedWorkout = fixture.componentInstance.workouts.find(workout => workout.lifecycle === 'skipped')!;
-    (fixture.nativeElement.querySelector('[aria-label="Next plan month"]') as HTMLButtonElement).click();
+    requireTestElement(fixture.nativeElement.querySelector('[aria-label="Next plan month"]'), HTMLButtonElement).click();
     fixture.detectChanges();
     await fixture.whenStable();
 
     while (fixture.componentInstance.selectedDate().slice(0, 7) > skippedWorkout.localDate.slice(0, 7)) {
-      (fixture.nativeElement.querySelector('[aria-label="Previous plan month"]') as HTMLButtonElement).click();
+      requireTestElement(fixture.nativeElement.querySelector('[aria-label="Previous plan month"]'), HTMLButtonElement).click();
       fixture.detectChanges();
       await fixture.whenStable();
     }
 
-    const skipped = fixture.nativeElement.querySelector('[aria-label^="Preview Long progression run"]') as HTMLButtonElement;
+    const skipped = requireTestElement(fixture.nativeElement.querySelector('[aria-label^="Preview Long progression run"]'), HTMLButtonElement);
     expect(skipped).toBeTruthy();
     skipped.click();
     fixture.detectChanges();

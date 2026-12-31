@@ -164,7 +164,7 @@ describe('AdminChangelogComponent', () => {
     it('should normalize timestamp-like date objects when editing', () => {
         const rawTimestampPost: ChangelogPost = {
             ...mockChangelog,
-            date: { seconds: 1735689600 } as unknown as Timestamp
+            date: { seconds: 1735689600 }
         };
 
         component.edit(rawTimestampPost);

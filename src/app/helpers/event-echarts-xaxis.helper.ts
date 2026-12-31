@@ -190,9 +190,9 @@ export function buildEventCanonicalXAxisScaleOptions(
   }
 
   return {
-    interval: interval as number,
-    minInterval: interval as number,
-    maxInterval: interval as number,
+    interval: interval,
+    minInterval: interval,
+    maxInterval: interval,
     splitNumber: EVENT_X_AXIS_TARGET_TICK_COUNT,
   };
 }

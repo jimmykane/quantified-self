@@ -8,6 +8,7 @@ import type { InactivityAdminRequest, InactivityAdminResponse, InactivityAdminVi
 import { AdminInactiveAccountsComponent } from './admin-inactive-accounts.component';
 import { AdminInactivityService } from '../../../services/admin-inactivity.service';
 import { AppHapticsService } from '../../../services/app.haptics.service';
+import { requireTestElement } from '../../../test-support/dom-elements';
 
 function response(): InactivityAdminResponse {
   return { settings: { mode: 'off', warningDailyLimit: 100, deletionDailyLimit: 25, revision: 2 }, settingsValid: true,
@@ -28,7 +29,7 @@ async function setup() {
   const firstPage = entries.slice(0, 25).map(row => row.uid);
 
   const loadLoginOrder = vi.fn(async (_view: InactivityAdminView) => ({
-    entries, snapshot: response(), dryRunId: undefined as string | undefined,
+    entries, snapshot: response(), dryRunId: undefined,
   }));
 
   const service = { currentUid: () => 'admin', watchOwner: vi.fn(callback => { ownerChanged = callback;
@@ -96,7 +97,7 @@ describe('Admin inactive accounts route', () => {
       finishDirectory = () => resolve({ entries, snapshot: old, dryRunId: undefined });
     }));
     fixture.detectChanges(); await vi.waitFor(() => expect(component.accountsLoading()).toBe(true)); fixture.detectChanges();
-    const change = fixture.nativeElement.querySelector('.mode-toolbar button') as HTMLButtonElement;
+    const change = requireTestElement(fixture.nativeElement.querySelector('.mode-toolbar button'), HTMLButtonElement);
     expect(change.disabled).toBe(false); change.click(); fixture.detectChanges();
     expect(fixture.nativeElement.querySelector('#retention-settings input').disabled).toBe(false);
     finishDirectory(); await vi.waitFor(() => expect(component.rows()).toHaveLength(1));

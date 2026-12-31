@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { DashboardTileBoardComponent } from './dashboard-tile-board.component';
 import { CoalescedFrameTask } from '../../../helpers/coalesced-frame-task';
+import { requireTestElement } from '../../../test-support/dom-elements';
 
 describe('DashboardTileBoardComponent', () => {
   let fixture: ComponentFixture<DashboardTileBoardComponent>;
@@ -25,7 +26,7 @@ describe('DashboardTileBoardComponent', () => {
 
     fixture.detectChanges();
 
-    const host = fixture.nativeElement as HTMLElement;
+    const host = requireTestElement(fixture.nativeElement, HTMLElement);
     expect(host.classList.contains('qs-glass-card-panel')).toBe(true);
     expect(host.style.getPropertyValue('--dashboard-tile-board-cols')).toBe('3');
     expect(host.style.getPropertyValue('--dashboard-tile-board-row-height')).toBe('180px');
@@ -40,7 +41,7 @@ describe('DashboardTileBoardComponent', () => {
 
     fixture.detectChanges();
 
-    const host = fixture.nativeElement as HTMLElement;
+    const host = requireTestElement(fixture.nativeElement, HTMLElement);
     expect(host.style.getPropertyValue('--dashboard-tile-board-cols')).toBe('1');
     expect(host.style.getPropertyValue('--dashboard-tile-board-row-height')).toBe('150px');
     expect(host.style.getPropertyValue('--dashboard-tile-cell-inline-divider')).toBe('0');
@@ -102,7 +103,7 @@ describe('DashboardTileBoardComponent', () => {
       await createBoardFixture();
       fixture.detectChanges();
       await fixture.whenStable();
-      const host = fixture.nativeElement as HTMLElement;
+      const host = requireTestElement(fixture.nativeElement, HTMLElement);
       host.innerHTML = '<header>Source</header><div data-dashboard-chart-plot><div>Tooltip</div></div>';
       await Promise.resolve();
       request.mockClear();

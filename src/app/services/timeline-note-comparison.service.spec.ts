@@ -59,7 +59,7 @@ describe('Timeline note comparison reads', () => {
           calendarDate: '2026-10-01', startTimeMs: endTimeMs, endTimeMs, sourceRecordType: 'daily', sourceRecordKey: 'opaque', receivedAtMs: endTimeMs,
           coverage: { status: 'complete' }, device: null, entry: { kind: 'value', metricId: 'resting_heart_rate', valueType: 'number', aggregation: 'average',
             semanticVariant: 'daily_resting', origin: 'provider_summary', recordingMethod: 'provider_calculated', quality: { status: 'valid' }, normalizationStatus: 'canonical',
-            native: { metric: 'restingHeartRate', value: 64, unit: 'bpm' }, canonical: { value: 64, unit: 'bpm' } } } as HealthObservation);
+            native: { metric: 'restingHeartRate', value: 64, unit: 'bpm' }, canonical: { value: 64, unit: 'bpm' } } });
       }
 
       return { result, limitReached: null };

@@ -249,7 +249,7 @@ export function workoutStructureToManualEditor(
   structure: WorkoutStructureV1,
   units?: UserUnitSettingsInterface | null,
 ): ManualWorkoutEditorValue {
-  if (!MANUAL_WORKOUT_EDITOR_SPORTS_V1.includes(structure.sport as ManualWorkoutEditorSportV1)
+  if (!MANUAL_WORKOUT_EDITOR_SPORTS_V1.includes(structure.sport)
     && !(isStrengthWorkoutSportV1(structure.sport) && structure.sport !== ActivityTypes.StrengthTraining)) {
     throw new Error('This workout sport is not supported by the manual editor.');
   }
@@ -257,7 +257,7 @@ export function workoutStructureToManualEditor(
   return {
     title,
     localDate,
-    sport: structure.sport as ManualWorkoutEditorSportV1,
+    sport: structure.sport,
     ...(structure.poolLength ? {
       poolLengthValue: structure.poolLength.presentation === 'yards'
         ? roundEditorNumber(structure.poolLength.meters / 0.9144)
@@ -268,9 +268,9 @@ export function workoutStructureToManualEditor(
         ...structure.poolLength },
     } : {}),
     nodes: structure.nodes.map(node => node.kind === 'step'
-      ? editorStep(node, structure.sport as ManualWorkoutSport, units)
+      ? editorStep(node, structure.sport, units)
       : { kind: 'repeat', id: node.id, count: node.count,
-        steps: node.steps.map(step => editorStep(step, structure.sport as ManualWorkoutSport, units)) }),
+        steps: node.steps.map(step => editorStep(step, structure.sport, units)) }),
   };
 }
 

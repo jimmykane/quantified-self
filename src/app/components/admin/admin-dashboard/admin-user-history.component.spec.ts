@@ -8,6 +8,7 @@ import { AppThemeService } from '../../../services/app.theme.service';
 import { EChartsLoaderService } from '../../../services/echarts-loader.service';
 import { LoggerService } from '../../../services/logger.service';
 import { AdminUserHistoryComponent } from './admin-user-history.component';
+import { requireTestElement } from '../../../test-support/dom-elements';
 
 describe('AdminUserHistoryComponent', () => {
     let fixture: ComponentFixture<AdminUserHistoryComponent>;
@@ -69,7 +70,7 @@ describe('AdminUserHistoryComponent', () => {
         fixture.componentRef.setInput('history', history(7));
         fixture.detectChanges();
 
-        const text = (fixture.nativeElement as HTMLElement).textContent || '';
+        const text = requireTestElement(fixture.nativeElement, HTMLElement).textContent || '';
         expect(text).toContain('Collecting daily history');
         expect(text).toContain('7 of 8 snapshots');
         expect(loader.init).not.toHaveBeenCalled();
@@ -86,7 +87,7 @@ describe('AdminUserHistoryComponent', () => {
         await vi.waitFor(() => expect(loader.setOption).toHaveBeenCalledTimes(5));
         expect(loader.init).toHaveBeenCalledTimes(5);
 
-        const text = (fixture.nativeElement as HTMLElement).textContent || '';
+        const text = requireTestElement(fixture.nativeElement, HTMLElement).textContent || '';
         expect(text).toContain('Authentication activity');
         expect(text).toContain('Active users by plan');
         expect(text).toContain('User and plan mix');
@@ -94,7 +95,7 @@ describe('AdminUserHistoryComponent', () => {
         expect(text).toContain('History is current');
         expect(text).toContain('1y');
 
-        const chartElements = (fixture.nativeElement as HTMLElement).querySelectorAll('.history-chart[role="img"]');
+        const chartElements = requireTestElement(fixture.nativeElement, HTMLElement).querySelectorAll('.history-chart[role="img"]');
         expect(chartElements).toHaveLength(5);
         chartElements.forEach(element => expect(element.getAttribute('aria-label')).toBeTruthy());
 
@@ -133,7 +134,7 @@ describe('AdminUserHistoryComponent', () => {
             expect(series.areaStyle).toBeUndefined();
         });
         expect(haptics.selection).not.toHaveBeenCalled();
-        expect((fixture.nativeElement as HTMLElement).querySelectorAll('mat-chip-listbox')).toHaveLength(4);
+        expect(requireTestElement(fixture.nativeElement, HTMLElement).querySelectorAll('mat-chip-listbox')).toHaveLength(4);
     });
 
     it('switches the active-plan rolling window locally', async () => {
@@ -165,10 +166,10 @@ describe('AdminUserHistoryComponent', () => {
         await fixture.whenStable();
         await vi.waitFor(() => expect(loader.setOption).toHaveBeenCalledTimes(4));
 
-        const text = (fixture.nativeElement as HTMLElement).textContent || '';
+        const text = requireTestElement(fixture.nativeElement, HTMLElement).textContent || '';
         expect(text).toContain('0 of 8 plan snapshots');
         expect(text).toContain('Legacy snapshots remain in the other charts');
-        expect((fixture.nativeElement as HTMLElement).querySelectorAll('.history-chart[role="img"]')).toHaveLength(4);
+        expect(requireTestElement(fixture.nativeElement, HTMLElement).querySelectorAll('.history-chart[role="img"]')).toHaveLength(4);
     });
 
     it('keeps unknown cadence series hidden until an unknown value occurs', async () => {
@@ -270,7 +271,7 @@ describe('AdminUserHistoryComponent', () => {
         fixture.componentRef.setInput('history', history(8));
         await renderCharts();
 
-        const picker = (fixture.nativeElement as HTMLElement)
+        const picker = requireTestElement(fixture.nativeElement, HTMLElement)
             .querySelector('mat-chip-listbox[aria-label="authentication activity series"]')!;
 
         const option = (label: string) => Array.from(picker.querySelectorAll<HTMLElement>('[role="option"]'))
@@ -288,7 +289,7 @@ describe('AdminUserHistoryComponent', () => {
             .toEqual({ 'Active 24h': true, 'Active 7d': false, 'Active 30d': false });
         expect(haptics.selection).toHaveBeenCalledTimes(2);
 
-        const reset = (fixture.nativeElement as HTMLElement)
+        const reset = requireTestElement(fixture.nativeElement, HTMLElement)
             .querySelector<HTMLButtonElement>('button[aria-label="Show all authentication activity series"]')!;
 
         expect(reset.disabled).toBe(false);
@@ -358,7 +359,7 @@ describe('AdminUserHistoryComponent', () => {
     it('switches through Material controls and keeps percentages independent of hidden series', async () => {
         fixture.componentRef.setInput('history', history(8));
         await renderCharts();
-        const toggle = (fixture.nativeElement as HTMLElement).querySelector('mat-button-toggle-group[aria-label="User history values"]')!;
+        const toggle = requireTestElement(fixture.nativeElement, HTMLElement).querySelector('mat-button-toggle-group[aria-label="User history values"]')!;
         const percentageButton = Array.from(toggle.querySelectorAll('button')).find(button => button.textContent?.includes('Percentage'))!;
         percentageButton.click();
         await renderCharts();
@@ -384,7 +385,7 @@ describe('AdminUserHistoryComponent', () => {
         component.selectScale('zero');
         await renderCharts();
         expect(latestOption('Free').yAxis).toMatchObject({ min: 0, max: 100 });
-        expect((fixture.nativeElement as HTMLElement).querySelector('[aria-label*="percentages of total users"]')?.getAttribute('aria-label')).toContain('percentage');
+        expect(requireTestElement(fixture.nativeElement, HTMLElement).querySelector('[aria-label*="percentages of total users"]')?.getAttribute('aria-label')).toContain('percentage');
     });
 
     it('distinguishes within-plan activity rates from shares and preserves the rolling window', async () => {
@@ -418,7 +419,7 @@ describe('AdminUserHistoryComponent', () => {
         component.selectMode('percentage');
         await renderCharts(4);
         expect(component.activePlanHistoryPoints()).toBe(0);
-        expect((fixture.nativeElement as HTMLElement).textContent).toContain('Use Count or Share of active users for older snapshots');
+        expect(requireTestElement(fixture.nativeElement, HTMLElement).textContent).toContain('Use Count or Share of active users for older snapshots');
         component.selectActivePlanBasis('activeShare');
         await renderCharts();
         expect(component.activePlanHistoryPoints()).toBe(8);
@@ -450,17 +451,17 @@ describe('AdminUserHistoryComponent', () => {
     it('exposes the plan basis only for percentages and preserves it through count mode', async () => {
         fixture.componentRef.setInput('history', history(8));
         await renderCharts();
-        const basisControl = () => (fixture.nativeElement as HTMLElement).querySelector('[aria-label="Active plan percentage basis"]');
+        const basisControl = () => requireTestElement(fixture.nativeElement, HTMLElement).querySelector('[aria-label="Active plan percentage basis"]');
         expect(basisControl()).toBeNull();
         component.selectActivePlanBasis('activeShare');
         expect(component.selectedActivePlanBasis()).toBe('withinPlan');
         expect(haptics.selection).not.toHaveBeenCalled();
 
-        const percentageButton = (fixture.nativeElement as HTMLElement).querySelector('mat-button-toggle[value="percentage"] button') as HTMLButtonElement;
+        const percentageButton = requireTestElement(requireTestElement(fixture.nativeElement, HTMLElement).querySelector('mat-button-toggle[value="percentage"] button'), HTMLButtonElement);
         percentageButton.click();
         await renderCharts();
         expect(basisControl()).not.toBeNull();
-        const shareButton = basisControl()!.querySelector('mat-button-toggle[value="activeShare"] button') as HTMLButtonElement;
+        const shareButton = requireTestElement(basisControl()!.querySelector('mat-button-toggle[value="activeShare"] button'), HTMLButtonElement);
         shareButton.click();
         await renderCharts();
         expect(component.selectedActivePlanBasis()).toBe('activeShare');

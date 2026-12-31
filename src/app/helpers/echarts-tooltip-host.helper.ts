@@ -17,7 +17,7 @@ function resolveTooltipHostParent(chartContainer: HTMLElement, doc: FullscreenCa
 }
 
 export function getOrCreateEChartsTooltipHost(chartContainer: HTMLElement): HTMLElement {
-  const doc = (chartContainer?.ownerDocument ?? document) as FullscreenCapableDocument;
+  const doc: FullscreenCapableDocument = (chartContainer?.ownerDocument ?? document);
   const hostParent = resolveTooltipHostParent(chartContainer, doc);
   const existingHost = doc.getElementById(ECHARTS_TOOLTIP_HOST_ID);
 

@@ -8,6 +8,7 @@ import { ActivityTypesMultiSelectComponent } from '../activity-types-multi-selec
 import { ActivityFilterPickerComponent } from '../shared/activity-filter-picker/activity-filter-picker.component';
 import { AppHapticsService } from '../../services/app.haptics.service';
 import { AppEventColorService } from '../../services/color/app.event.color.service';
+import { requireTestElement } from '../../test-support/dom-elements';
 
 async function setup(disabled = false) {
   const selection = vi.fn();
@@ -31,14 +32,14 @@ async function setup(disabled = false) {
 
 describe('ActivityTypesFilterMenuComponent', () => {
   it('uses a compact accessible trigger for the same searchable checkbox picker and restores focus', async () => {
-    const c = await setup(); const button = c.fixture.nativeElement.querySelector('button') as HTMLButtonElement;
+    const c = await setup(); const button = requireTestElement(c.fixture.nativeElement.querySelector('button'), HTMLButtonElement);
     expect(button.getAttribute('aria-label')).toBe('Filter tile activities: Running');
     expect(c.fixture.nativeElement.querySelector('mat-form-field')).toBeNull();
     expect(c.selection).not.toHaveBeenCalled(); button.focus(); button.click(); await c.settle();
     const overlay = TestBed.inject(OverlayContainer).getContainerElement();
     expect(overlay.querySelector('input[aria-label="Search sports"]')).toBeTruthy();
     expect(overlay.querySelector('[aria-label="Running"]')?.getAttribute('aria-selected')).toBe('true');
-    (overlay.querySelector('mat-checkbox input') as HTMLInputElement).click(); await c.settle();
+    requireTestElement(overlay.querySelector('mat-checkbox input'), HTMLInputElement).click(); await c.settle();
     expect(c.emit).toHaveBeenLastCalledWith([ActivityTypes.Running, ActivityTypes.Treadmill]);
     expect(c.selection).toHaveBeenCalledTimes(2);
     [...overlay.querySelectorAll('button')].find(button => button.textContent?.trim() === 'Clear selection')!.click(); await c.settle();
@@ -48,7 +49,7 @@ describe('ActivityTypesFilterMenuComponent', () => {
   });
 
   it('does not open or emit while disabled and hydrates parent changes silently', async () => {
-    const c = await setup(true); const button = c.fixture.nativeElement.querySelector('button') as HTMLButtonElement;
+    const c = await setup(true); const button = requireTestElement(c.fixture.nativeElement.querySelector('button'), HTMLButtonElement);
     button.click(); await c.settle(); expect(button.disabled).toBe(true);
     expect(TestBed.inject(OverlayContainer).getContainerElement().querySelector('[role="dialog"]')).toBeNull();
     c.fixture.componentRef.setInput('selectedActivityTypes', []); await c.settle();

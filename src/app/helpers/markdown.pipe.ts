@@ -23,7 +23,7 @@ export class MarkdownPipe implements PipeTransform {
             const { marked } = await import('marked');
             const html = await marked.parse(value);
 
-            return this.sanitizer.bypassSecurityTrustHtml(html as string);
+            return this.sanitizer.bypassSecurityTrustHtml(html);
         } catch (error) {
             this.logger.error('Error parsing markdown', error);
 

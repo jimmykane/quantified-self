@@ -18,7 +18,7 @@ describe('dashboard-echarts-cartesian.helper', () => {
       Number.isNaN(Number(key))
       && typeof (ActivityTypes as any)[key] === 'string'
       && `${(ActivityTypes as any)[key]}`.toLowerCase() !== 'unknown sport'
-    )) as string;
+    ));
 
     const activityTypeValue = (ActivityTypes as any)[activityTypeAlias] as ActivityTypes;
 

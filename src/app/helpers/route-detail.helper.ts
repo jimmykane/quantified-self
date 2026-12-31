@@ -172,10 +172,10 @@ export function buildRouteWaypointDetailViews(
         isRouteShapingPoint: presentation.isRouteShapingPoint,
         isRouteTurnInstruction: presentation.isRouteTurnInstruction,
         distanceLabel: Number.isFinite(waypoint.distance)
-          ? formatRouteMetricValue(DataDistance.type, waypoint.distance as number, unitSettings)
+          ? formatRouteMetricValue(DataDistance.type, waypoint.distance, unitSettings)
           : null,
-        routeIndex: Number.isFinite(waypoint.routeIndex) ? waypoint.routeIndex as number : null,
-        routePointIndex: Number.isFinite(waypoint.routePointIndex) ? waypoint.routePointIndex as number : null,
+        routeIndex: Number.isFinite(waypoint.routeIndex) ? waypoint.routeIndex : null,
+        routePointIndex: Number.isFinite(waypoint.routePointIndex) ? waypoint.routePointIndex : null,
         latitudeDegrees: waypoint.latitudeDegrees,
         longitudeDegrees: waypoint.longitudeDegrees,
       };

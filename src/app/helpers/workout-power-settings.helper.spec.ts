@@ -10,7 +10,7 @@ const profile = { sport: ActivityTypes.Running, provider: 'suunto' as const, sou
   referenceDate: '2026-11-01', zoneUpperBoundsWatts: [150, 200] };
 
 describe('workout power presentation', () => {
-  it.each([undefined, { speedUnits: [SpeedUnits.MilesPerHour] } as Partial<UserUnitSettingsInterface>])('uses canonical power display with unit settings %j', units => {
+  it.each([undefined, { speedUnits: [SpeedUnits.MilesPerHour] }])('uses canonical power display with unit settings %j', units => {
     expect(workoutPowerSummary(profile, units as UserUnitSettingsInterface | undefined)).toContain('Running · Suunto · Watch power · Critical power 250 watt · Reference date 2026-11-01');
     expect(workoutPowerZones(profile, units as UserUnitSettingsInterface | undefined)).toEqual(['Z1: 0 watt to below 150 watt', 'Z2: 150 watt to below 200 watt', 'Z3: 200 watt and above']);
   });
@@ -40,7 +40,7 @@ describe('workout power presentation', () => {
     expect(workoutPowerZones({ ...profile, zoneUpperBoundsWatts: [] })).toEqual([]);
     expect(workoutPowerSummary({ ...profile, reference: { kind: 'functional-threshold-power', watts: 200 } })).toContain('FTP 200 watt');
   });
-  it.each([undefined, { speedUnits: [SpeedUnits.MilesPerHour] } as Partial<UserUnitSettingsInterface>])(
+  it.each([undefined, { speedUnits: [SpeedUnits.MilesPerHour] }])(
     'displays a shared FTP snapshot without invented source metadata or zone boundaries for units %j', units => {
       const snapshot = sharedWorkoutFtpReference(ActivityTypes.Cycling, { method: 'AUTOMATIC', included: true,
         functionalThresholdPower: 280, revision: 3, effectiveAt: Date.parse('2026-11-01T12:00:00Z') }, Date.now())!;

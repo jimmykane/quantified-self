@@ -649,14 +649,14 @@ describe('recover-suunto-outage script helpers', () => {
         expect(shouldIncludeSuuntoRouteForIncident({
             created: Date.parse('2026-07-20T03:00:00Z'),
             modified: null,
-        } as any, {
+        }, {
             startMs: Date.parse(incidentStart),
             endMs: Date.parse(incidentEnd),
         })).toBe(true);
         expect(shouldIncludeSuuntoRouteForIncident({
             created: Date.parse('2026-07-19T03:00:00Z'),
             modified: Date.parse('2026-07-21T03:00:00Z'),
-        } as any, {
+        }, {
             startMs: Date.parse(incidentStart),
             endMs: Date.parse(incidentEnd),
         })).toBe(false);

@@ -26,6 +26,7 @@ import { TrainingWorkoutDuplicateService } from '../../../services/training-work
 import { ActivityCalendarTileComponent } from './activity-calendar-tile.component';
 import { STANDALONE_WORKOUT_COLOR, trainingPlanAppearance } from '../../../helpers/training-plan-appearance.helper';
 import { TrainingImpactService } from '../../../services/training-impact.service';
+import { requireTestElement } from '../../../test-support/dom-elements';
 
 describe('ActivityCalendarTileComponent', () => {
   const planningUserUid = 'planning-user';
@@ -161,7 +162,7 @@ describe('ActivityCalendarTileComponent', () => {
     expect(values()).toEqual(['2', '2h', '--', '--', '--']);
     expect(watchEvents).toHaveBeenCalledTimes(readCount);
     expect(haptics.selection).not.toHaveBeenCalled();
-    (selectedDayPanel.querySelector('[aria-label="Edit goal Autumn 10K"]') as HTMLButtonElement).click();
+    requireTestElement(selectedDayPanel.querySelector('[aria-label="Edit goal Autumn 10K"]'), HTMLButtonElement).click();
     expect(goals.open).toHaveBeenCalledExactlyOnceWith(planningUserUid, undefined, renamedRace);
     expect(haptics.selection).toHaveBeenCalledOnce();
     const invalidationCount = vi.mocked(goals.invalidateProgress).mock.calls.length;
@@ -229,7 +230,7 @@ describe('ActivityCalendarTileComponent', () => {
     expect(values()).toEqual(['--', '--', '--', '--', '--']);
     expect(fixture.nativeElement.querySelector('.activity-calendar-goal-name')?.textContent).toBe('Autumn race');
     expect(fixture.nativeElement.querySelector('app-training-goals-day .goal-title')?.textContent).toBe('Autumn race');
-    (fixture.nativeElement.querySelector('[aria-label="Retry loading calendar"]') as HTMLButtonElement).click();
+    requireTestElement(fixture.nativeElement.querySelector('[aria-label="Retry loading calendar"]'), HTMLButtonElement).click();
     fixture.detectChanges(); await fixture.whenStable(); fixture.detectChanges();
     expect(values()).toEqual(['0', '0m', '0.0 m', '0 m', '--']);
     expect(fixture.nativeElement.querySelector('.activity-calendar-goal-name')?.textContent).toBe('Autumn race');
@@ -257,7 +258,7 @@ describe('ActivityCalendarTileComponent', () => {
     fixture.componentRef.setInput('user', user);
     fixture.componentRef.setInput('showPeriodTotals', true);
     fixture.detectChanges(); await fixture.whenStable(); fixture.detectChanges();
-    const strip = fixture.nativeElement.querySelector('.calendar-period-totals-strip') as HTMLElement;
+    const strip = requireTestElement(fixture.nativeElement.querySelector('.calendar-period-totals-strip'), HTMLElement);
     expect(strip.getAttribute('aria-busy')).toBe('true');
     expect(fixture.componentInstance.periodTotals().every(metric => metric.value === '--')).toBe(true);
     events.next([]);
@@ -482,7 +483,7 @@ describe('ActivityCalendarTileComponent', () => {
     expect(haptics.selection).not.toHaveBeenCalled();
     fixture.componentInstance.navigateMonth(-1);
     fixture.detectChanges();
-    (fixture.nativeElement.querySelector('[aria-label="Go to today"]') as HTMLButtonElement).click();
+    requireTestElement(fixture.nativeElement.querySelector('[aria-label="Go to today"]'), HTMLButtonElement).click();
     fixture.detectChanges();
     expect(fixture.componentInstance.selectedDay()?.isToday).toBe(true);
     expect(haptics.selection).toHaveBeenCalledOnce();
@@ -698,7 +699,7 @@ describe('ActivityCalendarTileComponent', () => {
     }).bottomSheet;
 
     vi.spyOn(componentBottomSheet, 'open').mockImplementation(openBottomSheet);
-    (fixture.nativeElement.querySelector('.activity-calendar-day-button') as HTMLButtonElement).click();
+    requireTestElement(fixture.nativeElement.querySelector('.activity-calendar-day-button'), HTMLButtonElement).click();
 
     expect(openBottomSheet).toHaveBeenCalledWith(expect.any(Function), expect.objectContaining({
       data: expect.objectContaining({
@@ -726,7 +727,7 @@ describe('ActivityCalendarTileComponent', () => {
     vi.spyOn(fixture.debugElement.injector.get(MatBottomSheet), 'open').mockImplementation(openBottomSheet);
     const calendarRange = [...ranges.values()][0];
     expect(calendarRange.startDate <= note.startDate && calendarRange.endDate >= note.endDate!).toBe(true);
-    const button = fixture.nativeElement.querySelector('[aria-label*="1 Timeline note"]') as HTMLButtonElement;
+    const button = requireTestElement(fixture.nativeElement.querySelector('[aria-label*="1 Timeline note"]'), HTMLButtonElement);
     expect(button.querySelector('.activity-calendar-note-indicator')?.textContent).toBe('flight');
     expect(fixture.nativeElement.querySelector('.activity-calendar-marker')).toBeNull();
     button.click();
@@ -757,7 +758,7 @@ describe('ActivityCalendarTileComponent', () => {
     fixture.componentRef.setInput('timelineNotes', signal({ ownerUid: user.uid, notes: [note], select: vi.fn(), reportRange: vi.fn() }));
     fixture.detectChanges(); await fixture.whenStable(); fixture.detectChanges();
     vi.spyOn(fixture.debugElement.injector.get(MatBottomSheet), 'open').mockImplementation(openBottomSheet);
-    (fixture.nativeElement.querySelector('[aria-label*="1 Timeline note"]') as HTMLButtonElement).click();
+    requireTestElement(fixture.nativeElement.querySelector('[aria-label*="1 Timeline note"]'), HTMLButtonElement).click();
     const data = openBottomSheet.mock.calls[0][1].data as CalendarDayDetailsData;
     expect(data.timelineNotes?.()).toEqual([note]);
     expect(data.activities?.().status).toBe('loading');
@@ -879,7 +880,7 @@ describe('ActivityCalendarTileComponent', () => {
 
     schedule.next({ ...emptySchedule(), restDays: [{ schemaVersion: 1, localDate, isRestDay: true, revision: 1 }] });
     fixture.detectChanges(); await fixture.whenStable(); fixture.detectChanges();
-    const cell = fixture.nativeElement.querySelector('[aria-label*="Rest day, Calendar"]') as HTMLElement;
+    const cell = requireTestElement(fixture.nativeElement.querySelector('[aria-label*="Rest day, Calendar"]'), HTMLElement);
     expect(cell.querySelector('.planned-rest-day-marker')).toBeTruthy();
     expect(cell.querySelector('.activity-calendar-workout-preview--rest')?.textContent).toBe('Rest day');
     expect(fixture.nativeElement.querySelector('.activity-calendar-calm-legend-rest')).toBeTruthy();
@@ -940,7 +941,7 @@ describe('ActivityCalendarTileComponent', () => {
     await fixture.whenStable();
     fixture.detectChanges();
     const originalModel = fixture.componentInstance.calendarModel();
-    const activity = fixture.nativeElement.querySelector('.activity-calendar-marker') as HTMLElement;
+    const activity = requireTestElement(fixture.nativeElement.querySelector('.activity-calendar-marker'), HTMLElement);
     const originalActivityStyle = activity.getAttribute('style');
     const colors = () => fixture.componentInstance.plannedWorkoutsByDate()[plannedDate].visibleEntries.map(entry => entry.color);
     expect(colors()).toEqual([trainingPlanAppearance(null).color, STANDALONE_WORKOUT_COLOR]);
@@ -967,7 +968,7 @@ describe('ActivityCalendarTileComponent', () => {
     fixture.detectChanges();
 
     const initialPeriod = fixture.componentInstance.calendarModel().periodLabel;
-    const previousMonth = fixture.nativeElement.querySelector('[aria-label="Previous month"]') as HTMLButtonElement;
+    const previousMonth = requireTestElement(fixture.nativeElement.querySelector('[aria-label="Previous month"]'), HTMLButtonElement);
     expect(fixture.nativeElement.querySelector('#activity-calendar-tile-title')).toBeNull();
     expect(fixture.nativeElement.querySelector('.activity-calendar-tile-navigation')?.textContent).toContain(initialPeriod);
 

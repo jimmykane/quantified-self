@@ -220,7 +220,7 @@ export class TrainingDurabilityTrajectoryChartComponent implements AfterViewInit
         formatter: (params: TrajectoryTooltipParam | TrajectoryTooltipParam[]) => {
           const entries = Array.isArray(params) ? params : [params];
           const dataIndex = entries.find(entry => Number.isInteger(entry?.dataIndex))?.dataIndex;
-          const point = Number.isInteger(dataIndex) ? points[dataIndex as number] : null;
+          const point = Number.isInteger(dataIndex) ? points[dataIndex] : null;
 
           if (!point) {
             return '';
@@ -313,7 +313,7 @@ export class TrainingDurabilityTrajectoryChartComponent implements AfterViewInit
           fontSize: 10,
           formatter: (params: { dataIndex?: number }) => {
             const point = Number.isInteger(params.dataIndex)
-              ? points[params.dataIndex as number]
+              ? points[params.dataIndex]
               : null;
 
             if (!point) {

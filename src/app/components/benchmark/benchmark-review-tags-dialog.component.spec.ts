@@ -11,6 +11,7 @@ import {
   BenchmarkReviewTagsDialogComponent,
   BenchmarkReviewTagsDialogData,
 } from './benchmark-review-tags-dialog.component';
+import { requireTestElement, optionalTestElement } from '../../test-support/dom-elements';
 
 describe('BenchmarkReviewTagsDialogComponent', () => {
   let fixture: ComponentFixture<BenchmarkReviewTagsDialogComponent>;
@@ -63,8 +64,8 @@ describe('BenchmarkReviewTagsDialogComponent', () => {
   });
 
   it('renders the Material chip remove icon for staged tags', () => {
-    const removeButton = fixture.nativeElement.querySelector('mat-chip-row button[matChipRemove]') as HTMLButtonElement | null;
-    const removeIcon = removeButton?.querySelector('mat-icon') as HTMLElement | null;
+    const removeButton = optionalTestElement(fixture.nativeElement.querySelector('mat-chip-row button[matChipRemove]'), HTMLButtonElement);
+    const removeIcon = optionalTestElement(removeButton?.querySelector('mat-icon'), HTMLElement);
 
     expect(removeButton).toBeTruthy();
     expect(removeButton?.classList.contains('tag-remove-button')).toBe(true);
@@ -75,13 +76,13 @@ describe('BenchmarkReviewTagsDialogComponent', () => {
   });
 
   it('labels the shared chip grid with the active dialog context', () => {
-    const chipGrid = fixture.nativeElement.querySelector('mat-chip-grid') as HTMLElement | null;
+    const chipGrid = optionalTestElement(fixture.nativeElement.querySelector('mat-chip-grid'), HTMLElement);
 
     expect(chipGrid?.getAttribute('aria-label')).toBe('Comparison tags');
   });
 
   it('exposes the persisted tag length limit on the input', () => {
-    const input = fixture.nativeElement.querySelector('input[placeholder="Add tag"]') as HTMLInputElement;
+    const input = requireTestElement(fixture.nativeElement.querySelector('input[placeholder="Add tag"]'), HTMLInputElement);
 
     expect(input.maxLength).toBe(32);
     expect(fixture.nativeElement.textContent).toContain('32 characters per tag');

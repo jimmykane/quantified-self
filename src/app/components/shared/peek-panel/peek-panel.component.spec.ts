@@ -2,6 +2,7 @@ import { Component } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { PeekPanelComponent } from './peek-panel.component';
+import { requireTestElement } from '../../../test-support/dom-elements';
 
 @Component({
   template: `
@@ -65,8 +66,8 @@ describe('PeekPanelComponent', () => {
     host.defaultExpanded = false;
     fixture.detectChanges();
 
-    const toggle = fixture.nativeElement.querySelector('.peek-toggle') as HTMLButtonElement;
-    const panel = fixture.nativeElement.querySelector('.peek-panel') as HTMLElement;
+    const toggle = requireTestElement(fixture.nativeElement.querySelector('.peek-toggle'), HTMLButtonElement);
+    const panel = requireTestElement(fixture.nativeElement.querySelector('.peek-panel'), HTMLElement);
 
     expect(panel.classList.contains('collapsed')).toBe(true);
     toggle.click();
@@ -80,8 +81,8 @@ describe('PeekPanelComponent', () => {
     host.expanded = false;
     fixture.detectChanges();
 
-    const toggle = fixture.nativeElement.querySelector('.peek-toggle') as HTMLButtonElement;
-    const panel = fixture.nativeElement.querySelector('.peek-panel') as HTMLElement;
+    const toggle = requireTestElement(fixture.nativeElement.querySelector('.peek-toggle'), HTMLButtonElement);
+    const panel = requireTestElement(fixture.nativeElement.querySelector('.peek-panel'), HTMLElement);
 
     expect(panel.classList.contains('collapsed')).toBe(true);
     toggle.click();
@@ -92,7 +93,7 @@ describe('PeekPanelComponent', () => {
   });
 
   it('applies position classes', () => {
-    const panel = fixture.nativeElement.querySelector('.peek-panel') as HTMLElement;
+    const panel = requireTestElement(fixture.nativeElement.querySelector('.peek-panel'), HTMLElement);
 
     host.position = 'left';
     fixture.detectChanges();
@@ -108,7 +109,7 @@ describe('PeekPanelComponent', () => {
   });
 
   it('applies top anchor class', () => {
-    const panel = fixture.nativeElement.querySelector('.peek-panel') as HTMLElement;
+    const panel = requireTestElement(fixture.nativeElement.querySelector('.peek-panel'), HTMLElement);
 
     host.position = 'top';
     host.topAnchor = 'center';
@@ -118,12 +119,12 @@ describe('PeekPanelComponent', () => {
   });
 
   it('uses shared panel styling classes', () => {
-    const panel = fixture.nativeElement.querySelector('.peek-panel') as HTMLElement;
+    const panel = requireTestElement(fixture.nativeElement.querySelector('.peek-panel'), HTMLElement);
     expect(panel.classList.contains('qs-glass-card-panel')).toBe(true);
   });
 
   it('supports optional border mode for content border rendering', () => {
-    const panel = fixture.nativeElement.querySelector('.peek-panel') as HTMLElement;
+    const panel = requireTestElement(fixture.nativeElement.querySelector('.peek-panel'), HTMLElement);
 
     host.borderMode = 'content';
     fixture.detectChanges();
@@ -137,7 +138,7 @@ describe('PeekPanelComponent', () => {
   });
 
   it('supports no-border rendering mode', () => {
-    const panel = fixture.nativeElement.querySelector('.peek-panel') as HTMLElement;
+    const panel = requireTestElement(fixture.nativeElement.querySelector('.peek-panel'), HTMLElement);
 
     host.borderMode = 'none';
     fixture.detectChanges();
@@ -147,7 +148,7 @@ describe('PeekPanelComponent', () => {
   });
 
   it('supports toggle thickness size presets', () => {
-    const panel = fixture.nativeElement.querySelector('.peek-panel') as HTMLElement;
+    const panel = requireTestElement(fixture.nativeElement.querySelector('.peek-panel'), HTMLElement);
 
     host.toggleThicknessSize = 'small';
     fixture.detectChanges();
@@ -161,7 +162,7 @@ describe('PeekPanelComponent', () => {
   });
 
   it('supports toggle length size presets', () => {
-    const panel = fixture.nativeElement.querySelector('.peek-panel') as HTMLElement;
+    const panel = requireTestElement(fixture.nativeElement.querySelector('.peek-panel'), HTMLElement);
 
     host.toggleLengthSize = 'small';
     fixture.detectChanges();
@@ -173,7 +174,7 @@ describe('PeekPanelComponent', () => {
   });
 
   it('keeps backward compatibility with toggleSize alias', () => {
-    const panel = fixture.nativeElement.querySelector('.peek-panel') as HTMLElement;
+    const panel = requireTestElement(fixture.nativeElement.querySelector('.peek-panel'), HTMLElement);
 
     host.toggleThicknessSize = 'auto';
     host.toggleSize = 'small';
@@ -186,7 +187,7 @@ describe('PeekPanelComponent', () => {
     host.defaultExpanded = false;
     fixture.detectChanges();
 
-    const toggle = fixture.nativeElement.querySelector('.peek-toggle') as HTMLButtonElement;
+    const toggle = requireTestElement(fixture.nativeElement.querySelector('.peek-toggle'), HTMLButtonElement);
 
     expect(toggle.getAttribute('aria-expanded')).toBe('false');
     expect(toggle.getAttribute('aria-label')).toBe('Open panel');

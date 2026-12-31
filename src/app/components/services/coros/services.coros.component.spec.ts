@@ -247,8 +247,8 @@ describe('ServicesCorosComponent', () => {
         component.user = { uid: 'user-1', settings: {} } as any;
         component.serviceTokens = [{ accessToken: 'token', openId: 'coros-user' }] as any;
 
-        (component as any).onServiceDataChanged();
-        (component as any).onServiceDataChanged();
+        component['onServiceDataChanged']();
+        component['onServiceDataChanged']();
         await Promise.resolve();
 
         expect(mockUserService.checkCurrentUserCOROSBindingState).toHaveBeenCalledTimes(1);
@@ -325,13 +325,13 @@ describe('ServicesCorosComponent', () => {
         component.serviceTokens = [{ accessToken: 'token', openId: 'coros-user' }] as any;
         component.showConnectionSummary = false;
 
-        (component as any).onServiceDataChanged();
+        component['onServiceDataChanged']();
         await Promise.resolve();
         expect(mockUserService.checkCurrentUserCOROSBindingState).not.toHaveBeenCalled();
 
         component.showConnectionSummary = true;
         component.serviceMeta = { connectionState: 'reconnect_required' } as any;
-        (component as any).onServiceDataChanged();
+        component['onServiceDataChanged']();
         await Promise.resolve();
         expect(mockUserService.checkCurrentUserCOROSBindingState).not.toHaveBeenCalled();
     });
@@ -350,12 +350,12 @@ describe('ServicesCorosComponent', () => {
         component.serviceTokens = [{ accessToken: 'token', openId: 'coros-user' }] as any;
         component.serviceMeta = { connectionState: 'connected', providerUserId: 'coros-user' } as any;
 
-        (component as any).onServiceDataChanged();
+        component['onServiceDataChanged']();
         await Promise.resolve();
         component.serviceMeta = { connectionState: 'reconnect_required', providerUserId: 'coros-user' } as any;
-        (component as any).onServiceDataChanged();
+        component['onServiceDataChanged']();
         component.serviceMeta = { connectionState: 'connected', providerUserId: 'coros-user' } as any;
-        (component as any).onServiceDataChanged();
+        component['onServiceDataChanged']();
         await Promise.resolve();
 
         expect(mockUserService.checkCurrentUserCOROSBindingState).toHaveBeenCalledTimes(2);
@@ -941,7 +941,7 @@ describe('ServicesCorosComponent', () => {
         component.user = { uid: 'user-1', settings: {} } as any;
         component.serviceTokens = [{ accessToken: 'token', openId: 'coros-user' }] as any;
 
-        (component as any).onServiceDataChanged();
+        component['onServiceDataChanged']();
         await Promise.resolve();
         fixture.detectChanges();
 
@@ -970,7 +970,7 @@ describe('ServicesCorosComponent', () => {
             component.user = { uid: 'user-1', settings: {} } as any;
             component.serviceTokens = [{ accessToken: 'token', openId: 'coros-user' }] as any;
 
-            (component as any).onServiceDataChanged();
+            component['onServiceDataChanged']();
             await Promise.resolve();
             fixture.detectChanges();
 
@@ -1173,14 +1173,14 @@ describe('ServicesCorosComponent', () => {
     it('shows an enabled Pro plans action while keeping disconnect available without Pro', () => {
         component.hasProAccess = false;
         component.user = { uid: 'user-1' } as any;
-        component.serviceTokens = [] as any;
-        component.serviceMeta = null as any;
+        component.serviceTokens = [];
+        component.serviceMeta = null;
         fixture.detectChanges();
 
         const connectButton = fixture.nativeElement.querySelector('.qs-mat-primary');
 
         expect(component.canConnectServiceWithCurrentAccess).toBe(false);
-        expect((component as any).canDisconnectWithoutProAccess).toBe(true);
+        expect(component['canDisconnectWithoutProAccess']).toBe(true);
         expect(connectButton?.textContent).toContain('View Pro plans');
         expect(connectButton?.disabled).toBe(false);
     });
@@ -1319,7 +1319,7 @@ describe('ServicesCorosComponent', () => {
             const snackBarSpy = vi.spyOn(snackBar, 'open');
             component.hasProAccess = true;
             component.user = { uid: 'user-1', settings: {} } as any;
-            component.serviceTokens = [] as any;
+            component.serviceTokens = [];
             component.suuntoConnectionView = buildSuuntoServiceConnectionViewModel({ hasToken: true, serviceMeta: null });
 
             await component.onCorosToSuuntoRouteToggle(true);
@@ -1384,7 +1384,7 @@ describe('ServicesCorosComponent', () => {
                     }
                 }
             } as any;
-            component.serviceTokens = [] as any;
+            component.serviceTokens = [];
             component.suuntoConnectionView = buildSuuntoServiceConnectionViewModel({ hasToken: false, serviceMeta: null });
 
             await component.onCorosToSuuntoRouteToggle(false);

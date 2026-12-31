@@ -400,7 +400,7 @@ describe('UploadActivitiesToServiceComponent', () => {
             uploadId: '9223372036854775806',
             providerUserId: 'coros-user-1',
             message: 'COROS is processing the activity.',
-        } as any);
+        });
         mockFunctionsService.call.mockResolvedValueOnce({
             data: { status: 'success', message: 'Activity uploaded to COROS.' },
         });
@@ -938,8 +938,8 @@ describe('UploadActivitiesToServiceComponent', () => {
 
         const mockFileReader = {
             result: oversizedPayload,
-            onload: null as (() => void) | null,
-            onerror: null as (() => void) | null,
+            onload: null,
+            onerror: null,
             readAsArrayBuffer: vi.fn(function (this: { onload: (() => void) | null }) {
                 this.onload?.();
             }),
@@ -1009,8 +1009,8 @@ describe('UploadActivitiesToServiceComponent', () => {
             .mockReturnValueOnce('job-2');
 
         vi.spyOn(component, 'processAndUploadFile')
-            .mockResolvedValueOnce({ success: true, duplicate: false, message: 'Uploaded to Suunto App' } as any)
-            .mockResolvedValueOnce({ success: true, duplicate: false, message: 'Uploaded to Suunto App' } as any);
+            .mockResolvedValueOnce({ success: true, duplicate: false, message: 'Uploaded to Suunto App' })
+            .mockResolvedValueOnce({ success: true, duplicate: false, message: 'Uploaded to Suunto App' });
 
         await component.getFiles(event);
 
@@ -1052,8 +1052,8 @@ describe('UploadActivitiesToServiceComponent', () => {
             .mockReturnValueOnce('job-3');
 
         vi.spyOn(component, 'processAndUploadFile')
-            .mockResolvedValueOnce({ success: true, duplicate: false } as any)
-            .mockResolvedValueOnce({ success: true, duplicate: true } as any)
+            .mockResolvedValueOnce({ success: true, duplicate: false })
+            .mockResolvedValueOnce({ success: true, duplicate: true })
             .mockRejectedValueOnce(new Error('Third upload failed'));
 
         await component.getFiles(event);
@@ -1103,7 +1103,7 @@ describe('UploadActivitiesToServiceComponent', () => {
 
         mockProcessingService.addJob.mockReturnValueOnce('job-1');
         vi.spyOn(component, 'processAndUploadFile')
-            .mockResolvedValueOnce({ success: true, duplicate: false, message: 'Uploaded to Suunto App' } as any);
+            .mockResolvedValueOnce({ success: true, duplicate: false, message: 'Uploaded to Suunto App' });
 
         await component.getFiles(event);
 
@@ -1139,7 +1139,7 @@ describe('UploadActivitiesToServiceComponent', () => {
 
         const uploadSpy = vi.spyOn(component, 'processAndUploadFile')
             .mockReturnValueOnce(firstUpload as any)
-            .mockResolvedValueOnce({ success: true, duplicate: false, message: 'Uploaded to Suunto App' } as any);
+            .mockResolvedValueOnce({ success: true, duplicate: false, message: 'Uploaded to Suunto App' });
 
         const uploadPromise = component.getFiles(event);
         await Promise.resolve();
@@ -1241,7 +1241,7 @@ describe('UploadActivitiesToServiceComponent', () => {
 
         const uploadSpy = vi.spyOn(component, 'processAndUploadFile')
             .mockRejectedValueOnce(new Error('temporary failure'))
-            .mockResolvedValueOnce({ success: true, duplicate: false, message: 'Uploaded to Suunto App' } as any);
+            .mockResolvedValueOnce({ success: true, duplicate: false, message: 'Uploaded to Suunto App' });
 
         await component.getFiles(event);
 
@@ -1282,7 +1282,7 @@ describe('UploadActivitiesToServiceComponent', () => {
 
         const uploadSpy = vi.spyOn(component, 'processAndUploadFile')
             .mockRejectedValueOnce(resumeError)
-            .mockResolvedValueOnce({ success: true, duplicate: false, message: 'Uploaded to Suunto App' } as any);
+            .mockResolvedValueOnce({ success: true, duplicate: false, message: 'Uploaded to Suunto App' });
 
         await component.getFiles(event);
 
@@ -1353,8 +1353,8 @@ describe('UploadActivitiesToServiceComponent', () => {
 
         const uploadSpy = vi.spyOn(component, 'processAndUploadFile')
             .mockRejectedValueOnce(new Error('temporary failure'))
-            .mockResolvedValueOnce({ success: true, duplicate: false, message: 'Uploaded to Suunto App' } as any)
-            .mockResolvedValueOnce({ success: true, duplicate: false, message: 'Uploaded to Suunto App' } as any);
+            .mockResolvedValueOnce({ success: true, duplicate: false, message: 'Uploaded to Suunto App' })
+            .mockResolvedValueOnce({ success: true, duplicate: false, message: 'Uploaded to Suunto App' });
 
         await component.getFiles(event);
         await component.retryFailedUploads();

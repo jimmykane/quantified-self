@@ -8,7 +8,7 @@ describe('echarts-tooltip-position.helper', () => {
       getViewportConstrainedTooltipPosition(
         [100, 80],
         undefined,
-        {} as HTMLElement,
+        {},
         undefined,
         { contentSize: [120, 60], viewSize: [500, 300] }
       )
@@ -20,7 +20,7 @@ describe('echarts-tooltip-position.helper', () => {
       getViewportConstrainedTooltipPosition(
         [280, 80],
         undefined,
-        {} as HTMLElement,
+        {},
         undefined,
         { contentSize: [120, 60], viewSize: [320, 300] }
       )
@@ -32,7 +32,7 @@ describe('echarts-tooltip-position.helper', () => {
       getViewportConstrainedTooltipPosition(
         [120, 180],
         undefined,
-        {} as HTMLElement,
+        {},
         undefined,
         { contentSize: [100, 70], viewSize: [320, 220] }
       )
@@ -44,7 +44,7 @@ describe('echarts-tooltip-position.helper', () => {
       getViewportConstrainedTooltipPosition(
         [10, 10],
         undefined,
-        {} as HTMLElement,
+        {},
         undefined,
         { contentSize: [500, 300], viewSize: [320, 220] }
       )
@@ -58,7 +58,7 @@ describe('echarts-tooltip-position.helper', () => {
     } as unknown as HTMLElement;
 
     const position = buildViewportHostedTooltipPosition(chart);
-    const [left, top] = position([56, 19], undefined, {} as HTMLElement, undefined, { contentSize: [242, 86], viewSize: [106, 38] });
+    const [left, top] = position([56, 19], undefined, {}, undefined, { contentSize: [242, 86], viewSize: [106, 38] });
     expect([left + 172, top + 460]).toEqual([8, 491]);
     expect(left).toBeLessThan(0); // ECharts translates this outside the small chart into the shared host.
   });
@@ -68,10 +68,10 @@ describe('echarts-tooltip-position.helper', () => {
     const viewport = { clientWidth: 320, clientHeight: 800 };
     const chart = { ownerDocument: { documentElement: viewport }, getBoundingClientRect: () => bounds } as unknown as HTMLElement;
     const position = buildViewportHostedTooltipPosition(chart);
-    expect(position([56, 19], undefined, {} as HTMLElement, undefined, { contentSize: [242, 86] })).toEqual([-164, -79]);
+    expect(position([56, 19], undefined, {}, undefined, { contentSize: [242, 86] })).toEqual([-164, -79]);
     bounds.left = 20;
     bounds.top = 40;
     viewport.clientWidth = 1440;
-    expect(position([56, 19], undefined, {} as HTMLElement, undefined, { contentSize: [242, 86] })).toEqual([68, 31]);
+    expect(position([56, 19], undefined, {}, undefined, { contentSize: [242, 86] })).toEqual([68, 31]);
   });
 });

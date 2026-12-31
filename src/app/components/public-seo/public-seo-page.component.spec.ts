@@ -12,6 +12,7 @@ import { PublicFeaturePreviewComponent } from './public-feature-preview.componen
 import { CompactRowComponent } from '../shared/compact-row/compact-row.component';
 import { AppHapticsService } from '../../services/app.haptics.service';
 import { ServiceNames } from '@sports-alliance/sports-lib';
+import { requireTestElement } from '../../test-support/dom-elements';
 
 describe('PublicSeoPageComponent', () => {
   let routeStub: { snapshot: { data: { publicSeoPage: PublicSeoPage } } };
@@ -80,7 +81,7 @@ describe('PublicSeoPageComponent', () => {
     guideFixture.detectChanges();
 
     const text = guideFixture.nativeElement.textContent as string;
-    const steps = Array.from(guideFixture.nativeElement.querySelectorAll('.how-to-list li')) as HTMLElement[];
+    const steps = Array.from(guideFixture.nativeElement.querySelectorAll('.how-to-list li'));
 
     expect(text).toContain('Step-by-step workflow');
     expect(steps.length).toBe(PUBLIC_SEO_PAGES.syncGarminToSuunto.howToSteps?.length);
@@ -109,7 +110,7 @@ describe('PublicSeoPageComponent', () => {
       routeStub.snapshot.data.publicSeoPage = page;
       const fixture = TestBed.createComponent(PublicSeoPageComponent);
       fixture.detectChanges();
-      const root = fixture.nativeElement as HTMLElement;
+      const root = requireTestElement(fixture.nativeElement, HTMLElement);
       expect(root.querySelector('h1')?.textContent).toBe(page.h1);
       expect(root.textContent).toContain(page.accessNote);
       expect(root.querySelectorAll('.how-to-list li')).toHaveLength(5);
@@ -145,7 +146,7 @@ describe('PublicSeoPageComponent', () => {
     routeStub.snapshot.data.publicSeoPage = PUBLIC_SEO_PAGES.syncGarminToWahoo;
     const guideFixture = TestBed.createComponent(PublicSeoPageComponent);
     guideFixture.detectChanges();
-    const root = guideFixture.nativeElement as HTMLElement;
+    const root = requireTestElement(guideFixture.nativeElement, HTMLElement);
     expect(root.querySelector('h1')?.textContent).toBe('Sync Garmin activities to Wahoo');
     expect(root.textContent).toContain('activity sync require Pro');
     expect(root.textContent).toContain('Preview sends nothing');
@@ -167,7 +168,7 @@ describe('PublicSeoPageComponent', () => {
     routeStub.snapshot.data.publicSeoPage = page;
     const guideFixture = TestBed.createComponent(PublicSeoPageComponent);
     guideFixture.detectChanges();
-    const root = guideFixture.nativeElement as HTMLElement;
+    const root = requireTestElement(guideFixture.nativeElement, HTMLElement);
     expect(root.querySelector('h1')?.textContent).toBe(`Sync ${provider} activities to Suunto`);
     expect(root.querySelector('.hero-access-note')?.textContent).toContain('require Pro');
     expect(root.textContent).toContain('Preview sends nothing');
@@ -321,7 +322,7 @@ describe('PublicSeoPageComponent', () => {
     routeStub.snapshot.data.publicSeoPage = PUBLIC_SEO_PAGES.trainingPlans;
     const fixture = TestBed.createComponent(PublicSeoPageComponent);
     fixture.detectChanges();
-    const catalog = fixture.nativeElement.querySelector('app-public-training-catalog') as HTMLElement;
+    const catalog = requireTestElement(fixture.nativeElement.querySelector('app-public-training-catalog'), HTMLElement);
     const licensedEntry = catalog.querySelector('#plan-tredict-running-base')!.closest('li')!;
     const credit = licensedEntry.querySelector<HTMLElement>('[aria-label="Plan attribution"]')!;
     expect(credit.textContent).toContain('Felix Gertz');
@@ -365,7 +366,7 @@ describe('PublicSeoPageComponent', () => {
     const fixture = TestBed.createComponent(PublicSeoPageComponent);
     fixture.detectChanges();
     const shell = document.createElement('mat-sidenav-content');
-    const root = fixture.nativeElement as HTMLElement;
+    const root = requireTestElement(fixture.nativeElement, HTMLElement);
     root.before(shell);
     shell.append(root);
     const previousState = history.state;

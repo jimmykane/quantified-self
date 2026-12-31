@@ -99,7 +99,7 @@ describe('ChartsColumnsComponent', () => {
     globalThis.requestAnimationFrame = vi.fn((callback: FrameRequestCallback) => {
       callback(0);
       return 1;
-    }) as unknown as typeof requestAnimationFrame;
+    });
     globalThis.cancelAnimationFrame = vi.fn();
 
     mockLoader = {
@@ -145,19 +145,19 @@ describe('ChartsColumnsComponent', () => {
     if (originalResizeObserver) {
       globalThis.ResizeObserver = originalResizeObserver;
     } else {
-      delete (globalThis as { ResizeObserver?: typeof ResizeObserver }).ResizeObserver;
+      delete (globalThis).ResizeObserver;
     }
 
     if (originalRequestAnimationFrame) {
       globalThis.requestAnimationFrame = originalRequestAnimationFrame;
     } else {
-      delete (globalThis as { requestAnimationFrame?: typeof requestAnimationFrame }).requestAnimationFrame;
+      delete (globalThis).requestAnimationFrame;
     }
 
     if (originalCancelAnimationFrame) {
       globalThis.cancelAnimationFrame = originalCancelAnimationFrame;
     } else {
-      delete (globalThis as { cancelAnimationFrame?: typeof cancelAnimationFrame }).cancelAnimationFrame;
+      delete (globalThis).cancelAnimationFrame;
     }
 
     document.body.classList.remove('dark-theme');
@@ -437,7 +437,7 @@ describe('ChartsColumnsComponent', () => {
     const expectedValue = formatDashboardNumericValue(
       DataPaceAvg.type,
       422.3478623928474,
-      undefined as any,
+      undefined,
       component.userUnitSettings,
     );
 
@@ -464,7 +464,7 @@ describe('ChartsColumnsComponent', () => {
     const expectedValue = formatDashboardNumericValue(
       DataDistance.type,
       10000,
-      undefined as any,
+      undefined,
       component.userUnitSettings,
     );
 
@@ -472,7 +472,7 @@ describe('ChartsColumnsComponent', () => {
     expect(option.yAxis.axisLabel.formatter(10000)).toBe(formatDashboardAxisNumericValue(
       DataDistance.type,
       10000,
-      undefined as any,
+      undefined,
       component.userUnitSettings,
       option.yAxis.max,
     ));
@@ -566,7 +566,7 @@ describe('ChartsColumnsComponent', () => {
       dispatchEvent: vi.fn(),
     }));
 
-    window.matchMedia = matchMediaSpy as unknown as typeof window.matchMedia;
+    window.matchMedia = matchMediaSpy;
 
     try {
       component.chartDataCategoryType = ChartDataCategoryTypes.DateType;
@@ -906,7 +906,7 @@ describe('ChartsColumnsComponent', () => {
     component.chartDataType = DataDistance.type;
     component.chartDataValueType = ChartDataValueTypes.Maximum;
 
-    const tooltipText = (component as any).formatDateActivityTooltip(
+    const tooltipText = component['formatDateActivityTooltip'](
       [
         {
           index: 0,
@@ -1060,7 +1060,7 @@ describe('ChartsColumnsComponent', () => {
       Number.isNaN(Number(key))
       && typeof (ActivityTypes as any)[key] === 'string'
       && `${(ActivityTypes as any)[key]}`.toLowerCase() !== 'unknown sport'
-    )) as string;
+    ));
 
     const normalizedActivityType = (ActivityTypes as any)[activityTypeAlias] as ActivityTypes;
     component.data = [

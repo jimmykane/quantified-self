@@ -218,7 +218,7 @@ describe('history', () => {
     describe('getNextAllowedHistoryImportDate', () => {
         it('should return null if no meta document exists', async () => {
             const firestore = admin.firestore();
-            (firestore.collection('').doc('').collection('').doc('').get as any).mockResolvedValue({ exists: false });
+            vi.mocked(firestore.collection('').doc('').collection('').doc('').get, { partial: true }).mockResolvedValue({ exists: false });
 
             const result = await history.getNextAllowedHistoryImportDate('uid', ServiceNames.SuuntoApp);
             expect(result).toBeNull();
@@ -227,7 +227,7 @@ describe('history', () => {
         it('should return the correct date if throttled', async () => {
             const firestore = admin.firestore();
             const lastImportTime = Date.now() - (1 * 24 * 60 * 60 * 1000); // 1 day ago
-            (firestore.collection('').doc('').collection('').doc('').get as any).mockResolvedValue({
+            vi.mocked(firestore.collection('').doc('').collection('').doc('').get, { partial: true }).mockResolvedValue({
                 exists: true,
                 data: () => ({
                     didLastHistoryImport: lastImportTime,
@@ -244,7 +244,7 @@ describe('history', () => {
 
         it('should return null if processedActivitiesFromLastHistoryImportCount is 0', async () => {
             const firestore = admin.firestore();
-            (firestore.collection('').doc('').collection('').doc('').get as any).mockResolvedValue({
+            vi.mocked(firestore.collection('').doc('').collection('').doc('').get, { partial: true }).mockResolvedValue({
                 exists: true,
                 data: () => ({
                     didLastHistoryImport: Date.now(),
@@ -260,7 +260,7 @@ describe('history', () => {
     describe('isAllowedToDoHistoryImport', () => {
         it('should return true if no nextAllowedDate', async () => {
             const firestore = admin.firestore();
-            (firestore.collection('').doc('').collection('').doc('').get as any).mockResolvedValue({ exists: false });
+            vi.mocked(firestore.collection('').doc('').collection('').doc('').get, { partial: true }).mockResolvedValue({ exists: false });
 
             const result = await history.isAllowedToDoHistoryImport('uid', ServiceNames.SuuntoApp);
             expect(result).toBe(true);
@@ -268,7 +268,7 @@ describe('history', () => {
 
         it('should return false if nextAllowedDate is in the future', async () => {
             const firestore = admin.firestore();
-            (firestore.collection('').doc('').collection('').doc('').get as any).mockResolvedValue({
+            vi.mocked(firestore.collection('').doc('').collection('').doc('').get, { partial: true }).mockResolvedValue({
                 exists: true,
                 data: () => ({
                     didLastHistoryImport: Date.now(), // just now
@@ -285,7 +285,7 @@ describe('history', () => {
             vi.setSystemTime(now);
 
             const firestore = admin.firestore();
-            (firestore.collection('').doc('').collection('').doc('').get as any).mockResolvedValue({
+            vi.mocked(firestore.collection('').doc('').collection('').doc('').get, { partial: true }).mockResolvedValue({
                 exists: true,
                 data: () => ({
                     didLastHistoryImport: now - (1 * 24 * 60 * 60 * 1000), // 1 day ago
@@ -305,7 +305,7 @@ describe('history', () => {
             vi.setSystemTime(now);
 
             const firestore = admin.firestore();
-            (firestore.collection('').doc('').collection('').doc('').get as any).mockResolvedValue({
+            vi.mocked(firestore.collection('').doc('').collection('').doc('').get, { partial: true }).mockResolvedValue({
                 exists: true,
                 data: () => ({
                     didLastHistoryImport: now - (1 * 24 * 60 * 60 * 1000) - 1, // 1 day + 1ms ago
@@ -321,7 +321,7 @@ describe('history', () => {
 
         it('should return true if nextAllowedDate is in the past', async () => {
             const firestore = admin.firestore();
-            (firestore.collection('').doc('').collection('').doc('').get as any).mockResolvedValue({
+            vi.mocked(firestore.collection('').doc('').collection('').doc('').get, { partial: true }).mockResolvedValue({
                 exists: true,
                 data: () => ({
                     didLastHistoryImport: Date.now() - (2 * 24 * 60 * 60 * 1000), // 2 days ago
@@ -728,7 +728,7 @@ describe('history', () => {
 
         it('should fetch workouts and commit in batches', async () => {
             const firestore = admin.firestore();
-            (requestHelper.get as any).mockResolvedValue(JSON.stringify({
+            vi.mocked(requestHelper.get).mockResolvedValue(JSON.stringify({
                 payload: [
                     { workoutKey: 'w1' },
                     { workoutKey: 'w2' }
@@ -764,7 +764,7 @@ describe('history', () => {
         });
 
         it('releases its reservation after empty history without admitting queue items', async () => {
-            (requestHelper.get as any).mockResolvedValue(JSON.stringify({ payload: [] }));
+            vi.mocked(requestHelper.get).mockResolvedValue(JSON.stringify({ payload: [] }));
 
             const result = await history.addHistoryToQueue('uid', ServiceNames.SuuntoApp, new Date(), new Date());
 
@@ -784,7 +784,7 @@ describe('history', () => {
             vi.setSystemTime(now);
 
             const workouts = Array.from({ length: 451 }, (_, i) => ({ workoutKey: `w${i}` }));
-            (requestHelper.get as any).mockResolvedValue(JSON.stringify({ payload: workouts }));
+            vi.mocked(requestHelper.get).mockResolvedValue(JSON.stringify({ payload: workouts }));
 
             // Bind failure to the one-item batch, independently of lease reads.
             hoisted.transactionGetAllMock.mockImplementation(async (...refs: unknown[]) => {
@@ -810,14 +810,14 @@ describe('history', () => {
         });
 
         it('should propagate upstream errors when service history call fails', async () => {
-            (requestHelper.get as any).mockRejectedValue(new Error('service down'));
+            vi.mocked(requestHelper.get).mockRejectedValue(new Error('service down'));
 
             await expect(history.addHistoryToQueue('uid', ServiceNames.SuuntoApp, new Date(), new Date()))
                 .rejects.toThrow('service down');
         });
 
         it('aborts queue persistence atomically when account deletion starts', async () => {
-            (requestHelper.get as any).mockResolvedValue(JSON.stringify({
+            vi.mocked(requestHelper.get).mockResolvedValue(JSON.stringify({
                 payload: [{ workoutKey: 'w1' }],
             }));
             hoisted.getUserDeletionGuardStateInTransaction.mockResolvedValueOnce({
@@ -1162,7 +1162,7 @@ describe('history', () => {
             const generateIDFromParts = await import('./utils');
             vi.mocked(generateIDFromParts.generateIDFromParts).mockImplementation((parts: string[]) => parts.join('-'));
 
-            (requestHelper.get as any).mockResolvedValue(JSON.stringify({
+            vi.mocked(requestHelper.get).mockResolvedValue(JSON.stringify({
                 payload: [
                     { workoutKey: 'keep-1' },
                     { workoutKey: null },
@@ -1256,7 +1256,7 @@ describe('history', () => {
         });
 
         it('bounds Suunto workout history when a caller supplies a repair limit', async () => {
-            (requestHelper.get as any).mockResolvedValue(JSON.stringify({ payload: [] }));
+            vi.mocked(requestHelper.get).mockResolvedValue(JSON.stringify({ payload: [] }));
 
             await history.getWorkoutQueueItems(
                 ServiceNames.SuuntoApp,
@@ -1284,7 +1284,7 @@ describe('history', () => {
         });
 
         it('should throw when Suunto response contains error field', async () => {
-            (requestHelper.get as any).mockResolvedValue(JSON.stringify({
+            vi.mocked(requestHelper.get).mockResolvedValue(JSON.stringify({
                 error: 'Rate limited'
             }));
 
@@ -1297,7 +1297,7 @@ describe('history', () => {
         });
 
         it('should throw when COROS message is not OK', async () => {
-            (requestHelper.get as any).mockResolvedValue(JSON.stringify({
+            vi.mocked(requestHelper.get).mockResolvedValue(JSON.stringify({
                 message: 'ERROR',
                 result: 500,
             }));
@@ -1311,7 +1311,7 @@ describe('history', () => {
         });
 
         it('should throw when COROS returns a failure result code without an error message', async () => {
-            (requestHelper.get as any).mockResolvedValue(JSON.stringify({
+            vi.mocked(requestHelper.get).mockResolvedValue(JSON.stringify({
                 result: '5006',
                 data: [],
             }));
@@ -1340,7 +1340,7 @@ describe('history', () => {
 
         it('should accept an explicit COROS success result code', async () => {
             const { convertCOROSWorkoutsToQueueItems } = await import('./coros/queue');
-            (requestHelper.get as any).mockResolvedValue(JSON.stringify({
+            vi.mocked(requestHelper.get).mockResolvedValue(JSON.stringify({
                 result: '0000',
                 data: [{ workoutId: 'c1' }],
             }));
@@ -1382,7 +1382,7 @@ describe('history', () => {
 
         it('should convert COROS data via helper and include openId', async () => {
             const { convertCOROSWorkoutsToQueueItems } = await import('./coros/queue');
-            (requestHelper.get as any).mockResolvedValue(JSON.stringify({
+            vi.mocked(requestHelper.get).mockResolvedValue(JSON.stringify({
                 result: '0000',
                 message: 'OK',
                 data: [{ workoutId: 'c1' }]

@@ -1601,7 +1601,7 @@ export class EventCardChartComponent implements OnInit, OnChanges, OnDestroy {
 
       this.activityCursorService.setCursor({
         activityID,
-        time: cursorTime as number,
+        time: cursorTime,
         byChart: true,
       });
     });

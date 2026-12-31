@@ -58,18 +58,18 @@ describe('EChartsHostController', () => {
     globalThis.requestAnimationFrame = vi.fn((callback: FrameRequestCallback) => {
       callback(0);
       return 1;
-    }) as unknown as typeof requestAnimationFrame;
+    });
     globalThis.cancelAnimationFrame = vi.fn();
 
     vi.spyOn(window, 'addEventListener').mockImplementation(((type: string, listener: EventListenerOrEventListenerObject) => {
       if (typeof listener === 'function') {
         windowEventListeners.set(type, listener);
       }
-    }) as typeof window.addEventListener);
+    }));
 
     vi.spyOn(window, 'removeEventListener').mockImplementation(((type: string) => {
       windowEventListeners.delete(type);
-    }) as typeof window.removeEventListener);
+    }));
 
     Object.defineProperty(window, 'visualViewport', {
       configurable: true,
@@ -90,19 +90,19 @@ describe('EChartsHostController', () => {
     if (originalResizeObserver) {
       globalThis.ResizeObserver = originalResizeObserver;
     } else {
-      delete (globalThis as { ResizeObserver?: typeof ResizeObserver }).ResizeObserver;
+      delete (globalThis).ResizeObserver;
     }
 
     if (originalRequestAnimationFrame) {
       globalThis.requestAnimationFrame = originalRequestAnimationFrame;
     } else {
-      delete (globalThis as { requestAnimationFrame?: typeof requestAnimationFrame }).requestAnimationFrame;
+      delete (globalThis).requestAnimationFrame;
     }
 
     if (originalCancelAnimationFrame) {
       globalThis.cancelAnimationFrame = originalCancelAnimationFrame;
     } else {
-      delete (globalThis as { cancelAnimationFrame?: typeof cancelAnimationFrame }).cancelAnimationFrame;
+      delete (globalThis).cancelAnimationFrame;
     }
 
     Object.defineProperty(window, 'visualViewport', {
@@ -264,7 +264,7 @@ describe('EChartsHostController', () => {
       eChartsLoader: loader as any,
     });
 
-    const didSet = controller.setOption({} as any, { notMerge: true });
+    const didSet = controller.setOption({}, { notMerge: true });
 
     expect(didSet).toBe(false);
     expect(loader.setOption).not.toHaveBeenCalled();
@@ -282,7 +282,7 @@ describe('EChartsHostController', () => {
     Object.defineProperty(container, 'clientHeight', { configurable: true, value: 180 });
 
     await controller.init(container);
-    const didSet = controller.setOption({ series: [] } as any, { notMerge: true, lazyUpdate: true });
+    const didSet = controller.setOption({ series: [] }, { notMerge: true, lazyUpdate: true });
     controller.scheduleResize();
 
     expect(didSet).toBe(true);
@@ -487,7 +487,7 @@ describe('EChartsHostController', () => {
   });
 
   it('keeps chart reuse and size callbacks working without ResizeObserver', async () => {
-    delete (globalThis as { ResizeObserver?: typeof ResizeObserver }).ResizeObserver;
+    delete (globalThis).ResizeObserver;
     const frames: FrameRequestCallback[] = [];
     globalThis.requestAnimationFrame = vi.fn(callback => { frames.push(callback);
 
@@ -501,7 +501,7 @@ describe('EChartsHostController', () => {
     await controller.init(container); await controller.init(container);
     expect(loader.init).toHaveBeenCalledOnce();
     expect(resizeObserverRecords).toHaveLength(0);
-    const viewportChanged = loader.subscribeToViewportResize.mock.calls[0][0] as () => void;
+    const viewportChanged: () => void = loader.subscribeToViewportResize.mock.calls[0][0];
     viewportChanged(); frames.shift()!(0);
     viewportChanged(); frames.shift()!(16);
     expect(onContainerResize).toHaveBeenCalledExactlyOnceWith({ width: 800, height: 400 });

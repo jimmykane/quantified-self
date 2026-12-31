@@ -10,7 +10,7 @@ import { LoggerService } from './logger.service';
 import { PUBLIC_PRICING_SNAPSHOT_URL, PUBLIC_PRICING_TRANSFER_STATE_KEY } from './public-pricing-snapshot';
 
 
-const { renderCallbacks, loadCatalog } = vi.hoisted(() => ({ renderCallbacks: [] as Array<() => void>, loadCatalog: vi.fn() }));
+const { renderCallbacks, loadCatalog } = vi.hoisted(() => ({ renderCallbacks: [], loadCatalog: vi.fn() }));
 
 vi.mock('@angular/core', async original => ({ ...await original<typeof import('@angular/core')>(),
   afterNextRender: (callback: () => void) => { renderCallbacks.push(callback); return { destroy() {} }; },
@@ -92,7 +92,7 @@ describe('PublicPricingCatalogService', () => {
   });
   it('reads current terms after hydration, without reusing the build-time trial', async () => {
     const products = [{ ...TRANSFERRED_PRODUCTS[0], prices: [{ id: 'price_basic', metadata: { trial_days: '30' }, trial_period_days: 30 }] }] as StripeProduct[];
-    const current = [{ ...TRANSFERRED_PRODUCTS[0], prices: [{ id: 'price_basic', metadata: { trial_days: '0' }, trial_period_days: null, trialPolicyRevision: 1 }] }] as StripeProduct[];
+    const current = [{ ...TRANSFERRED_PRODUCTS[0], prices: [{ id: 'price_basic', metadata: { trial_days: '0' }, trial_period_days: null, trialPolicyRevision: 1 }] }];
     loadCatalog.mockResolvedValue(current);
     const service = configure(products);
     expect((await firstValueFrom(service.getProducts()))[0].prices[0].metadata.trial_days).toBe('0');

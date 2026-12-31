@@ -23,7 +23,7 @@ describe('AppRouteUploadService', () => {
     environment.useFunctionsEmulator = true;
 
     fetchMock = vi.fn();
-    (globalThis as any).fetch = fetchMock;
+    globalThis.fetch = fetchMock;
 
     authMock = {
       currentUser: {

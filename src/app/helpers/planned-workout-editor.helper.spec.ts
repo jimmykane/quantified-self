@@ -361,7 +361,7 @@ describe('manual planned-workout editor conversion', () => {
     const editor = workoutStructureToManualEditor('Existing', '2026-09-03', structure, units);
     expect(editor.nodes[0]).toMatchObject({ endingValue: 0.621371 });
     expect(manualWorkoutEditorToStructure(editor, units)).toEqual(structure);
-    const changed = { ...editor, nodes: [{ ...editor.nodes[0], endingValue: 1 } as ManualWorkoutEditorValue['nodes'][number]] };
+    const changed = { ...editor, nodes: [{ ...editor.nodes[0], endingValue: 1 }] };
     expect(manualWorkoutEditorToStructure(changed, units).nodes[0]).toMatchObject({
       ending: { kind: 'distance', meters: 1609.344 },
     });

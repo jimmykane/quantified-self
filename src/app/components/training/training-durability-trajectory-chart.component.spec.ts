@@ -309,7 +309,7 @@ describe('TrainingDurabilityTrajectoryChartComponent', () => {
       addEventListener: vi.fn(),
       removeEventListener: vi.fn(),
       dispatchEvent: vi.fn(),
-    }) as unknown as typeof window.matchMedia;
+    });
 
     try {
       const component = createComponent();

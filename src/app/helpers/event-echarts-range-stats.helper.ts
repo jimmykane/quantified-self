@@ -110,7 +110,7 @@ export function computeEventPanelRangeStats(input: ComputeEventPanelRangeStatsIn
 
     stat.entries = entries;
 
-    stats.push(stat as EventPanelRangeStat);
+    stats.push(stat);
 
     return stats;
   }, []);

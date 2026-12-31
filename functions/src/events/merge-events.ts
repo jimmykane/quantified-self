@@ -50,8 +50,14 @@ import { mergeRecordedEvents } from './merge-recorded-events';
 import { prepareMergedTrainingLoad, type MergeTrainingLoadSource } from './merge-training-load';
 
 interface MergeEventRequest {
-  eventIds: string[];
-  mergeType: MergeType;
+  eventIds?: unknown;
+  mergeType?: unknown;
+}
+
+interface MergeEventHandlerRequest {
+  auth?: { uid: string } | null;
+  app?: { appId: string } | null;
+  data?: MergeEventRequest | null;
 }
 
 interface SourceFileMeta {
@@ -665,12 +671,7 @@ async function downloadOriginalFilesForMerge(sourceFiles: SourceFileMeta[]): Pro
   return originalFiles;
 }
 
-export const mergeEvents = onCall({
-  region: FUNCTIONS_MANIFEST.mergeEvents.region,
-  ...ACTIVITY_PROCESSING_HTTPS_RUNTIME_OPTIONS,
-  memory: '2GiB',
-  cors: ALLOWED_CORS_ORIGINS,
-}, async (request) => {
+export async function handleMergeEvents(request: MergeEventHandlerRequest): Promise<MergeEventResponse> {
   if (!request.auth) {
     throw new HttpsError('unauthenticated', 'The function must be called while authenticated.');
   }
@@ -678,7 +679,7 @@ export const mergeEvents = onCall({
   enforceAppCheck(request);
 
   const userID = request.auth.uid;
-  const payload = request.data as MergeEventRequest | undefined;
+  const payload = request.data;
   const eventIDs = normalizeEventIds(payload?.eventIds);
   const mergeType = normalizeMergeType(payload?.mergeType);
   const requestFingerprint = buildMergeRequestFingerprint(eventIDs, mergeType);
@@ -826,4 +827,11 @@ export const mergeEvents = onCall({
     });
     throw new HttpsError('internal', 'Could not merge events.');
   }
-});
+}
+
+export const mergeEvents = onCall({
+  region: FUNCTIONS_MANIFEST.mergeEvents.region,
+  ...ACTIVITY_PROCESSING_HTTPS_RUNTIME_OPTIONS,
+  memory: '2GiB',
+  cors: ALLOWED_CORS_ORIGINS,
+}, handleMergeEvents);

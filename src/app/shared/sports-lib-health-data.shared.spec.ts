@@ -30,7 +30,7 @@ import {
 } from '@shared/sleep';
 import { SPORTS_LIB_DATA_SCHEMA_VERSION } from '@shared/sports-lib-data';
 
-const HEALTH_METRIC_IDS_IN_ORDER = Object.values(HEALTH_METRIC_IDS) as HealthMetricId[];
+const HEALTH_METRIC_IDS_IN_ORDER: HealthMetricId[] = Object.values(HEALTH_METRIC_IDS);
 
 function healthMetric(metricId: HealthMetricId): HealthMetricValue {
     const definition = HEALTH_METRIC_CATALOG[metricId];
@@ -163,10 +163,10 @@ describe('Sports Lib Health and sleep storage codec', () => {
     });
 
     it('keeps Weight JSON canonical in kilograms even when display preference is pounds', () => {
-        const metric = {
+        const metric: HealthMetricValue = {
             ...healthMetric(HEALTH_METRIC_IDS.BodyWeight),
             canonical: { value: 80, unit: 'kg' },
-        } as HealthMetricValue;
+        };
 
         const encoded = encodeHealthMetricSportsLibData(metric) as HealthMetricValue;
         expect(encoded.sportsLibData?.metrics.value).toEqual({ Weight: 80 });
@@ -297,7 +297,7 @@ describe('Sports Lib Health and sleep storage codec', () => {
             stageDurationsSeconds: {},
             score: { qualifier: 'good' },
             vitals: null,
-        } as unknown as SleepSession;
+        };
 
         const decoded = decodeSleepSessionSportsLibData(newOnly);
         expect(decoded.durationSeconds).toBe(legacy.durationSeconds);

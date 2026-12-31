@@ -46,7 +46,7 @@ function lazyRouteData<T extends object>(
   return Object.fromEntries(keys.map(key => [
     String(key),
     () => loadData().then(data => data[key]),
-  ])) as ResolveData;
+  ]));
 }
 
 function integrationHubRouteData(): ResolveData {

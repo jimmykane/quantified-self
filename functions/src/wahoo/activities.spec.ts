@@ -216,7 +216,7 @@ describe('Wahoo activity uploads', () => {
       auth: { uid: 'user-1' },
       app: { appId: 'test-app' },
       data: { file: fileBuffer.toString('base64'), filename: 'ride.fit' },
-    } as never)).resolves.toMatchObject({
+    })).resolves.toMatchObject({
       status: 'pending',
       uploadId: 'upload-1',
       expectedWorkoutTypeId: 9,
@@ -386,7 +386,7 @@ describe('Wahoo activity uploads', () => {
       auth: { uid: 'user-1' },
       app: { appId: 'test-app' },
       data: { file: Buffer.from('FIT').toString('base64') },
-    } as never)).resolves.toMatchObject({
+    })).resolves.toMatchObject({
       status: 'pending',
       uploadId: 'upload-status-resume',
       expectedWorkoutTypeId: 9,
@@ -405,7 +405,7 @@ describe('Wahoo activity uploads', () => {
         uploadId: 'upload-status-resume',
         expectedWorkoutTypeId: 9,
       },
-    } as never)).resolves.toMatchObject({ status: 'success', expectedWorkoutTypeId: 9 });
+    })).resolves.toMatchObject({ status: 'success', expectedWorkoutTypeId: 9 });
 
     expect(mocks.requestWahooAPI.mock.calls.map(([, , request]) => request?.method || 'GET'))
       .toEqual(['POST', 'GET', 'PUT']);
@@ -430,7 +430,7 @@ describe('Wahoo activity uploads', () => {
       auth: { uid: 'user-1' },
       app: { appId: 'test-app' },
       data: { file: Buffer.from('FIT').toString('base64') },
-    } as never)).resolves.toEqual({
+    })).resolves.toEqual({
       status: 'pending',
       message: 'Wahoo is processing the activity.',
       uploadId: 'upload-unmapped-direct',
@@ -454,7 +454,7 @@ describe('Wahoo activity uploads', () => {
     await expect(importActivityToWahooAPI({
       auth: { uid: 'user-1' }, app: { appId: 'test-app' },
       data: { file: Buffer.from('FIT').toString('base64') },
-    } as never)).resolves.toMatchObject({ status: 'pending', expectedWorkoutTypeId: id });
+    })).resolves.toMatchObject({ status: 'pending', expectedWorkoutTypeId: id });
   });
 
   it('maps multiple direct FIT activity types to Wahoo MULTISPORT', async () => {
@@ -472,7 +472,7 @@ describe('Wahoo activity uploads', () => {
       auth: { uid: 'user-1' },
       app: { appId: 'test-app' },
       data: { file: Buffer.from('FIT').toString('base64') },
-    } as never)).resolves.toMatchObject({
+    })).resolves.toMatchObject({
       status: 'pending',
       expectedWorkoutTypeId: 62,
     });
@@ -485,7 +485,7 @@ describe('Wahoo activity uploads', () => {
         auth: { uid: 'user-1' },
         app: { appId: 'test-app' },
         data: { uploadId: 'upload-invalid-type', expectedWorkoutTypeId },
-      } as never)).rejects.toMatchObject({ code: 'invalid-argument' });
+      })).rejects.toMatchObject({ code: 'invalid-argument' });
       expect(mocks.requestWahooAPI).not.toHaveBeenCalled();
     },
   );
@@ -499,7 +499,7 @@ describe('Wahoo activity uploads', () => {
       auth: { uid: 'user-1' },
       app: { appId: 'test-app' },
       data: { uploadId: 'upload-legacy-status' },
-    } as never)).resolves.toEqual({
+    })).resolves.toEqual({
       status: 'success',
       message: 'Activity uploaded to Wahoo.',
       uploadId: 'upload-legacy-status',
@@ -521,7 +521,7 @@ describe('Wahoo activity uploads', () => {
       auth: { uid: 'user-1' },
       app: { appId: 'test-app' },
       data: { uploadId: 'upload-altered-type', expectedWorkoutTypeId: 1 },
-    } as never)).resolves.toMatchObject({
+    })).resolves.toMatchObject({
       status: 'success',
       expectedWorkoutTypeId: 1,
     });
@@ -542,7 +542,7 @@ describe('Wahoo activity uploads', () => {
       auth: { uid: 'user-1' },
       app: { appId: 'test-app' },
       data: { file: Buffer.from('FIT').toString('base64') },
-    } as never)).rejects.toMatchObject({
+    })).rejects.toMatchObject({
       code: 'unavailable',
       details: {
         retryMode: 'resume',
@@ -571,7 +571,7 @@ describe('Wahoo activity uploads', () => {
       auth: { uid: 'user-1' },
       app: { appId: 'test-app' },
       data: { file: Buffer.from('FIT').toString('base64') },
-    } as never)).rejects.toMatchObject({
+    })).rejects.toMatchObject({
       code: 'unauthenticated',
       details: {
         retryMode: 'resume',
@@ -603,7 +603,7 @@ describe('Wahoo activity uploads', () => {
       auth: { uid: 'user-1' },
       app: { appId: 'test-app' },
       data: { file: Buffer.from('FIT').toString('base64') },
-    } as never)).rejects.toMatchObject({
+    })).rejects.toMatchObject({
       code: 'unavailable',
       details: {
         retryMode: 'resume',
@@ -638,7 +638,7 @@ describe('Wahoo activity uploads', () => {
       auth: { uid: 'user-1' },
       app: { appId: 'test-app' },
       data: { file: Buffer.from('FIT').toString('base64') },
-    } as never)).rejects.toMatchObject({
+    })).rejects.toMatchObject({
       code: 'permission-denied',
       details: {
         retryMode: 'resume',
@@ -660,7 +660,7 @@ describe('Wahoo activity uploads', () => {
       auth: { uid: 'user-1' },
       app: { appId: 'test-app' },
       data: { file: Buffer.from('FIT').toString('base64') },
-    } as never)).rejects.toMatchObject({
+    })).rejects.toMatchObject({
       code: 'failed-precondition',
       message: 'Wahoo completed the activity upload without returning the workout identifier required to correct its type.',
       details: {
@@ -682,7 +682,7 @@ describe('Wahoo activity uploads', () => {
       auth: { uid: 'user-1' },
       app: { appId: 'test-app' },
       data: { file: Buffer.from('FIT').toString('base64') },
-    } as never)).rejects.toMatchObject({
+    })).rejects.toMatchObject({
       code: 'failed-precondition',
       message: 'Account is being deleted or no longer exists.',
     });
@@ -701,7 +701,7 @@ describe('Wahoo activity uploads', () => {
       auth: { uid: 'user-1' },
       app: { appId: 'test-app' },
       data: { file: Buffer.from('FIT').toString('base64') },
-    } as never)).rejects.toMatchObject({ code: 'unauthenticated' });
+    })).rejects.toMatchObject({ code: 'unauthenticated' });
 
     expect(mocks.rollbackActivitySyncOutboundFingerprint).toHaveBeenCalledWith({
       userID: 'user-1',
@@ -728,7 +728,7 @@ describe('Wahoo activity uploads', () => {
       auth: { uid: 'user-1' },
       app: { appId: 'test-app' },
       data: { file: Buffer.from('FIT').toString('base64') },
-    } as never)).rejects.toBe(accountChanged);
+    })).rejects.toBe(accountChanged);
 
     expect(mocks.markActivitySyncOutboundFingerprintProviderRequestStarted).toHaveBeenCalledTimes(1);
     expect(mocks.assertWahooActiveAccountGuardCurrent).toHaveBeenCalledTimes(2);
@@ -750,7 +750,7 @@ describe('Wahoo activity uploads', () => {
       auth: { uid: 'user-1' },
       app: { appId: 'test-app' },
       data: { file: Buffer.from('FIT').toString('base64') },
-    } as never)).rejects.toThrow('fingerprint promotion unavailable');
+    })).rejects.toThrow('fingerprint promotion unavailable');
 
     expect(mocks.rollbackActivitySyncOutboundFingerprint).toHaveBeenCalledWith({
       userID: 'user-1',
@@ -767,7 +767,7 @@ describe('Wahoo activity uploads', () => {
       auth: { uid: 'user-1' },
       app: { appId: 'test-app' },
       data: { file: Buffer.from('FIT').toString('base64') },
-    } as never)).rejects.toMatchObject({ code: 'failed-precondition' });
+    })).rejects.toMatchObject({ code: 'failed-precondition' });
 
     expect(mocks.requestWahooAPI).toHaveBeenCalledTimes(1);
     expect(mocks.rollbackActivitySyncOutboundFingerprint).not.toHaveBeenCalled();
@@ -782,7 +782,7 @@ describe('Wahoo activity uploads', () => {
       auth: { uid: 'user-1' },
       app: { appId: 'test-app' },
       data: { file: Buffer.from('FIT').toString('base64') },
-    } as never)).rejects.toMatchObject({ code: 'unauthenticated' });
+    })).rejects.toMatchObject({ code: 'unauthenticated' });
     expect(mocks.recordActivitySyncOutboundFingerprint).not.toHaveBeenCalled();
     expect(mocks.requestWahooAPI).not.toHaveBeenCalled();
   });

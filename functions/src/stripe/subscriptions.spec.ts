@@ -760,7 +760,7 @@ describe('onSubscriptionUpdated', () => {
             authSpy.mockReturnValue({
                 getUser: vi.fn().mockResolvedValue({ customClaims: { stripeRole: 'pro' } }),
                 setCustomUserClaims: vi.fn().mockResolvedValue(undefined)
-            } as unknown as admin.auth.Auth);
+            });
 
             await expect(onSubscriptionUpdated(event as any)).resolves.not.toThrow();
 
@@ -800,7 +800,7 @@ describe('onSubscriptionUpdated', () => {
             authSpy.mockReturnValue({
                 getUser: vi.fn().mockResolvedValue({ customClaims: {} }),
                 setCustomUserClaims: vi.fn().mockResolvedValue(undefined)
-            } as unknown as admin.auth.Auth);
+            });
 
             await expect(onSubscriptionUpdated(event as any)).resolves.not.toThrow();
             expect(mockReconcileClaims).toHaveBeenCalledTimes(2);
@@ -818,7 +818,7 @@ describe('onSubscriptionUpdated', () => {
             authSpy.mockReturnValue({
                 getUser: vi.fn().mockResolvedValue({ customClaims: undefined }), // No claims
                 setCustomUserClaims: vi.fn().mockResolvedValue(undefined)
-            } as unknown as admin.auth.Auth);
+            });
 
             await expect(onSubscriptionUpdated(event as any)).resolves.not.toThrow();
             expect(mockReconcileClaims).toHaveBeenCalledTimes(2);

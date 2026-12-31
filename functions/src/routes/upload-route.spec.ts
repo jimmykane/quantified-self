@@ -251,7 +251,7 @@ function makeRouteFile() {
   const routeFile = {
     name: '',
     srcFileType: 'gpx',
-    createdAt: null as Date | null,
+    createdAt: null,
     getID: () => id,
     setID: (newID: string) => {
       id = newID;
@@ -298,10 +298,10 @@ function makeRequest(overrides?: {
 function makeResponse(): MockUploadRouteResponse {
   const json = vi.fn();
 
-  const response = {
+  const response: MockUploadRouteResponse = {
     json,
     status: vi.fn(),
-  } as MockUploadRouteResponse;
+  };
 
   response.status.mockImplementation(() => response);
 

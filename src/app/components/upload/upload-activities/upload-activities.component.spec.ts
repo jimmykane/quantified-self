@@ -20,6 +20,7 @@ import { USAGE_LIMITS } from '@shared/limits';
 import { UploadError } from '../../../services/upload-error';
 import { Subject } from 'rxjs';
 import { isUploadErrorUserActionHandled } from '../../../services/upload-error';
+import { requireTestElement } from '../../../test-support/dom-elements';
 
 describe('UploadActivitiesComponent', () => {
   let component: UploadActivitiesComponent;
@@ -108,8 +109,8 @@ describe('UploadActivitiesComponent', () => {
   function mockFileReaderResult(result: ArrayBuffer): void {
     const mockFileReader = {
       result,
-      onload: null as any,
-      onerror: null as any,
+      onload: null,
+      onerror: null,
       readAsArrayBuffer: vi.fn().mockImplementation(function () {
         this.onload?.();
       }),
@@ -125,15 +126,15 @@ describe('UploadActivitiesComponent', () => {
       extension,
       filename: name.replace(/\.[^/.]+$/, ''),
       status: UPLOAD_STATUS.PROCESSING,
-    } as any;
+    };
   }
 
   function mockFileReaderError(error: DOMException | null = null): void {
     const mockFileReader = {
       error,
-      result: null as any,
-      onload: null as any,
-      onerror: null as any,
+      result: null,
+      onload: null,
+      onerror: null,
       readAsArrayBuffer: vi.fn().mockImplementation(function () {
         this.onerror?.();
       }),
@@ -180,7 +181,7 @@ describe('UploadActivitiesComponent', () => {
     await component.ngOnInit();
     fixture.detectChanges();
 
-    const button = fixture.nativeElement.querySelector('button') as HTMLButtonElement;
+    const button = requireTestElement(fixture.nativeElement.querySelector('button'), HTMLButtonElement);
 
     expect(button.classList.contains('qs-mat-primary')).toBe(true);
     expect(button.classList.contains('prompt-action')).toBe(true);
@@ -196,7 +197,7 @@ describe('UploadActivitiesComponent', () => {
     await component.ngOnInit();
     fixture.detectChanges();
 
-    const button = fixture.nativeElement.querySelector('button') as HTMLButtonElement;
+    const button = requireTestElement(fixture.nativeElement.querySelector('button'), HTMLButtonElement);
 
     expect(button.classList.contains('full-width-action')).toBe(true);
   });

@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const hoisted = vi.hoisted(() => ({
   addToQueueForSuunto: vi.fn(),
-  resolvedUserIDs: ['firebase-user-1'] as string[],
+  resolvedUserIDs: ['firebase-user-1'],
 }));
 
 vi.mock('firebase-functions/v1', () => ({

@@ -225,9 +225,9 @@ describe('BenchmarkBottomSheetComponent', () => {
         component.data.brandText = '  My Brand  ';
         component.shareFrame = {
             nativeElement: document.createElement('div'),
-        } as any;
+        };
 
-        await (component as any).buildSharePayload();
+        await component['buildSharePayload']();
 
         expect(shareServiceMock.shareBenchmarkAsImage).toHaveBeenCalledWith(
             expect.any(HTMLElement),
@@ -244,9 +244,9 @@ describe('BenchmarkBottomSheetComponent', () => {
         component.data.brandText = '   ';
         component.shareFrame = {
             nativeElement: document.createElement('div'),
-        } as any;
+        };
 
-        await (component as any).buildSharePayload();
+        await component['buildSharePayload']();
 
         expect(shareServiceMock.shareBenchmarkAsImage).toHaveBeenCalledWith(
             expect.any(HTMLElement),

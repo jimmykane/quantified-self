@@ -792,7 +792,7 @@ export class EventTableComponent extends DataTableAbstractDirective implements O
     if (!row) return index;
 
     if (row['Sport Total']) return row['Total Row ID'];
-    const event = ('Event' in row ? row.Event : undefined) as EventRead | undefined;
+    const event: EventRead | undefined = ('Event' in row ? row.Event : undefined);
 
     return event?.getID ? event.getID() : index;
   }
@@ -1629,7 +1629,7 @@ export class EventTableComponent extends DataTableAbstractDirective implements O
   ): void {
     fallbackEvent.tags = tags;
     delete fallbackEvent.benchmarkReviewTags;
-    const loadedEvent = this.events.find(event => event.getID() === eventID) as EventRead | undefined;
+    const loadedEvent: EventRead | undefined = this.events.find(event => event.getID() === eventID);
 
     if (loadedEvent && loadedEvent !== fallbackEvent) {
       loadedEvent.tags = tags;
@@ -1905,7 +1905,7 @@ export class EventTableComponent extends DataTableAbstractDirective implements O
 
     const processStart = performance.now();
     const dateFormat = this.isHandset ? 'd MMM yy' : 'EEEEEE d MMM yy HH:mm';
-    const removedAscentTypes = new Set((this.user.settings.summariesSettings?.removeAscentForEventTypes || []) as ActivityTypes[]);
+    const removedAscentTypes = new Set((this.user.settings.summariesSettings?.removeAscentForEventTypes || []));
     const removedDescentTypes = new Set((((this.user.settings.summariesSettings as any)?.removeDescentForEventTypes || [])) as ActivityTypes[]);
     const renderContextKey = this.buildRowRenderContextKey(dateFormat);
     const previousRowCacheSize = this.rowCache.size;
@@ -2067,7 +2067,7 @@ export class EventTableComponent extends DataTableAbstractDirective implements O
 
     statRowElement['Merged Event'] = event.isMerge;
     statRowElement['Description'] = event.description;
-    const tags = getEventTags(event as EventRead);
+    const tags = getEventTags(event);
     statRowElement['Tags'] = tags.join(' ');
     statRowElement['Tag Values'] = tags;
     statRowElement['Tags Title'] = tags.join('\n');
@@ -2194,10 +2194,10 @@ export class EventTableComponent extends DataTableAbstractDirective implements O
   }
 
   private buildRowRenderContextKey(dateFormat: string): string {
-    const summariesSettings = this.user?.settings?.summariesSettings as {
+    const summariesSettings: {
       removeAscentForEventTypes?: ActivityTypes[];
       removeDescentForEventTypes?: ActivityTypes[];
-    } | undefined;
+    } | undefined = this.user?.settings?.summariesSettings;
 
     return JSON.stringify({
       owner: this.targetUser?.uid || this.user?.uid,
@@ -2221,7 +2221,7 @@ export class EventTableComponent extends DataTableAbstractDirective implements O
     return JSON.stringify({
       name: event.name ?? null,
       description: event.description ?? null,
-      tags: getEventTags(event as EventRead),
+      tags: getEventTags(event),
       privacy: event.privacy ?? null,
       isMerge: event.isMerge ?? false,
       startDate,
@@ -2317,7 +2317,7 @@ export class EventTableComponent extends DataTableAbstractDirective implements O
       return null;
     }
 
-    const eventWithID = event as EventRead & { id?: string };
+    const eventWithID: EventRead & { id?: string } = event;
 
     if (typeof eventWithID.getID === 'function') {
       return eventWithID.getID() || null;

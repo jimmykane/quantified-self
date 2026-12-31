@@ -236,7 +236,7 @@ export class CalendarDayDetailsComponent {
       id: eventId || `${startDate?.getTime() || 'activity'}`,
       familyId: eventFamily?.id || null,
       label,
-      tags: getEventTags(event as EventRead),
+      tags: getEventTags(event),
       activityType: activityTypeLabel,
       detailLabel: detailParts.map(part => part.text).join(' - '),
       detailParts,

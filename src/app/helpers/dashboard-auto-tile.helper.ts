@@ -34,7 +34,6 @@ import {
 import {
   ChartDataCategoryTypes,
   ChartDataValueTypes,
-  ChartTypes,
   DataRecoveryTime,
   MapThemes,
   MapTypes,
@@ -130,13 +129,13 @@ export interface DashboardAutoTileDescriptor {
 export function buildDashboardSleepTrendAutoTile(
   order: number,
   size: { columns: number; rows: number } = getDefaultDashboardChartTileSizeForChartType(DASHBOARD_SLEEP_TREND_CHART_TYPE),
-): TileChartSettingsInterface {
+): AppDashboardChartTileSettingsInterface {
   return {
     name: 'Sleep',
     type: TileTypes.Chart,
     order,
     size,
-    chartType: DASHBOARD_SLEEP_TREND_CHART_TYPE as unknown as ChartTypes,
+    chartType: DASHBOARD_SLEEP_TREND_CHART_TYPE,
     dataType: 'SleepDuration',
     dataValueType: ChartDataValueTypes.Total,
     dataCategoryType: ChartDataCategoryTypes.DateType,
@@ -155,7 +154,7 @@ export function buildDashboardCuratedAutoTile(
       type: TileTypes.Chart,
       order,
       size,
-      chartType: DASHBOARD_RECOVERY_NOW_CHART_TYPE as unknown as ChartTypes,
+      chartType: DASHBOARD_RECOVERY_NOW_CHART_TYPE,
       dataType: DataRecoveryTime.type,
       dataValueType: ChartDataValueTypes.Total,
       dataCategoryType: ChartDataCategoryTypes.DateType,
@@ -169,7 +168,7 @@ export function buildDashboardCuratedAutoTile(
       type: TileTypes.Chart,
       order,
       size,
-      chartType: DASHBOARD_FORM_CHART_TYPE as unknown as ChartTypes,
+      chartType: DASHBOARD_FORM_CHART_TYPE,
       dataType: DASHBOARD_FORM_TRAINING_STRESS_SCORE_TYPE,
       dataValueType: ChartDataValueTypes.Total,
       dataCategoryType: ChartDataCategoryTypes.DateType,
@@ -204,7 +203,7 @@ export function buildDashboardCuratedAutoTile(
     type: TileTypes.Chart,
     order,
     size,
-    chartType: chartType as unknown as ChartTypes,
+    chartType: chartType,
     dataType: DASHBOARD_FORM_TRAINING_STRESS_SCORE_TYPE,
     dataValueType: ChartDataValueTypes.Total,
     dataCategoryType: ChartDataCategoryTypes.DateType,
@@ -237,14 +236,14 @@ export function buildDashboardRoutePreviewAutoTile(
     showHeatMap: false,
     clusterMarkers: false,
     showRouteEndpointMarkers: true,
-  } as AppDashboardMapTileSettingsInterface;
+  };
 }
 
 export function buildDashboardKpiAutoTile(
   chartType: DashboardKpiChartType,
   order: number,
   size: { columns: number; rows: number } = { columns: 1, rows: 1 },
-): TileChartSettingsInterface {
+): AppDashboardChartTileSettingsInterface {
   const definition = getDashboardKpiChartDefinitions().find(candidate => candidate.chartType === chartType);
 
   return {
@@ -252,7 +251,7 @@ export function buildDashboardKpiAutoTile(
     type: TileTypes.Chart,
     order,
     size,
-    chartType: chartType as unknown as ChartTypes,
+    chartType: chartType,
     dataType: DASHBOARD_FORM_TRAINING_STRESS_SCORE_TYPE,
     dataValueType: ChartDataValueTypes.Total,
     dataCategoryType: ChartDataCategoryTypes.DateType,
@@ -421,5 +420,5 @@ export function ensureDashboardAutoTiles(
 ): Record<string, AppDashboardAutoTileState | undefined> {
   dashboardSettings.autoTiles = dashboardSettings.autoTiles || {};
 
-  return dashboardSettings.autoTiles as Record<string, AppDashboardAutoTileState | undefined>;
+  return dashboardSettings.autoTiles;
 }

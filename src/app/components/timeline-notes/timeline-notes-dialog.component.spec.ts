@@ -14,6 +14,7 @@ import { BrowserCompatibilityService } from '../../services/browser.compatibilit
 import { AppHapticsService } from '../../services/app.haptics.service';
 import { TimelineNoteDateAdapter, timelineNoteDateInput, timelineNoteDateLabel } from './timeline-note-date-adapter';
 import { TimelineNoteComparisonNavigationService } from '../../services/timeline-note-comparison-navigation.service';
+import { requireTestElement } from '../../test-support/dom-elements';
 
 describe('Timeline notes editor', () => {
   const note = { id: 'a'.repeat(64), category: 'sickness' as const, title: 'Sickness', startDate: '2026-01-01', endDate: null, timeZone: 'Europe/Helsinki', revision: 1, createdAtMs: 1, updatedAtMs: 1 };
@@ -90,7 +91,7 @@ describe('Timeline notes editor', () => {
     fixture.componentInstance.edit(null);
     expect(fixture.componentInstance.form.controls.color.value).toBe('default');
     fixture.detectChanges();
-    const defaultIcons = [...fixture.nativeElement.querySelectorAll('mat-select-trigger mat-icon')] as HTMLElement[];
+    const defaultIcons = [...fixture.nativeElement.querySelectorAll('mat-select-trigger mat-icon')];
     expect(defaultIcons).toHaveLength(2);
     expect(defaultIcons.every(icon => icon.style.color === 'rgb(125, 125, 125)')).toBe(true);
   });
@@ -121,7 +122,7 @@ describe('Timeline notes editor', () => {
   it.each(['single', 'ongoing'] as const)('ignores hidden range errors in %s mode and restores validation on return', async mode => {
     const fixture = TestBed.createComponent(TimelineNotesDialogComponent);
     fixture.componentInstance.mode.set('range'); fixture.detectChanges();
-    const end = fixture.nativeElement.querySelector('input[formControlName="endDate"]') as HTMLInputElement;
+    const end = requireTestElement(fixture.nativeElement.querySelector('input[formControlName="endDate"]'), HTMLInputElement);
     end.value = 'not a date'; end.dispatchEvent(new Event('input')); fixture.detectChanges();
     expect(fixture.componentInstance.form.invalid).toBe(true);
     fixture.componentInstance.mode.set(mode); fixture.detectChanges();
@@ -161,7 +162,7 @@ describe('Timeline notes editor', () => {
     service.list.mockResolvedValueOnce({ notes: [{ ...note, showOnCharts: false }], cursor: null });
     const fixture = TestBed.createComponent(TimelineNotesDialogComponent);
     await fixture.componentInstance.showList(); fixture.detectChanges();
-    const row = fixture.nativeElement.querySelector('.note-row') as HTMLButtonElement;
+    const row = requireTestElement(fixture.nativeElement.querySelector('.note-row'), HTMLButtonElement);
     expect(row.textContent).toContain('Hidden');
     row.click(); fixture.detectChanges();
     expect(fixture.componentInstance.form.controls.showOnCharts.value).toBe(false);

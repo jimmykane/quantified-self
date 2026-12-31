@@ -535,7 +535,7 @@ export class EventSummaryComponent implements OnChanges {
   }
 
   private getEventDeviceNamesAsString(): string {
-    const sourceEvent = this.event as AppEventInterface & { getDeviceNamesAsString?: () => string };
+    const sourceEvent: AppEventInterface & { getDeviceNamesAsString?: () => string } = this.event;
 
     if (!sourceEvent || typeof sourceEvent.getDeviceNamesAsString !== 'function') {
       return '';

@@ -467,7 +467,7 @@ export async function getTokenData(
 
   if (claimResult.kind === 'superseded') {
     return retryWithLatestTokenSnapshot(
-      claimResult.snapshot as DocumentSnapshot | null,
+      claimResult.snapshot,
       serviceName,
       doc.id,
       options,
@@ -778,7 +778,7 @@ export async function getTokenData(
     }
 
     return await retryWithLatestTokenSnapshot(
-      persistResult.snapshot as DocumentSnapshot | null,
+      persistResult.snapshot,
       serviceName,
       doc.id,
       options,

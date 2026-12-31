@@ -41,7 +41,7 @@ describe('RoutePreviewMapComponent', () => {
       x: 0,
       y: 0,
       toJSON: () => ({}),
-    } as DOMRect);
+    });
     mapMock = {
       remove: vi.fn(),
       on: vi.fn(),
@@ -346,6 +346,24 @@ describe('RoutePreviewMapComponent', () => {
     expect(mapMock.remove).toHaveBeenCalledTimes(1);
   });
 
+  it('waits until styledata returns before rendering the initially ready map', async () => {
+    mapMock.isStyleLoaded.mockReturnValue(false);
+    fixture.detectChanges();
+    createMapResolve(mapMock);
+    await Promise.resolve();
+    await Promise.resolve();
+
+    const styleDataHandler = mapMock.on.mock.calls.find(([eventName]) => eventName === 'styledata')?.[1];
+    expect(styleDataHandler).toBeTruthy();
+
+    mapMock.isStyleLoaded.mockReturnValue(true);
+    styleDataHandler();
+    expect(fixture.componentInstance.apiLoaded()).toBe(false);
+
+    await Promise.resolve();
+    expect(fixture.componentInstance.apiLoaded()).toBe(true);
+  });
+
   it('does not re-render route previews for styledata after the map is already ready', async () => {
     fixture.detectChanges();
     createMapResolve(mapMock);
@@ -358,6 +376,7 @@ describe('RoutePreviewMapComponent', () => {
 
     expect(styleDataHandler).toBeTruthy();
     styleDataHandler();
+    await Promise.resolve();
 
     expect(renderSpy).not.toHaveBeenCalled();
   });

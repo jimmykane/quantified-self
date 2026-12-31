@@ -79,7 +79,7 @@ describe('ActivityToggleComponent', () => {
       isMerge: true,
       getActivities: () => [activity],
       ...eventOverrides,
-    } as any;
+    };
 
     fixture.componentRef.setInput('event', event);
     fixture.componentRef.setInput('activity', activity);

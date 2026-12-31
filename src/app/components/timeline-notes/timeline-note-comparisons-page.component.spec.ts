@@ -2,7 +2,6 @@ import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { MatDialog } from '@angular/material/dialog';
 import { Router, provideRouter } from '@angular/router';
-import type { QueryDocumentSnapshot } from 'firebase/firestore';
 import { Subject } from 'rxjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { TimelineNote } from '@shared/timeline-notes';
@@ -11,6 +10,7 @@ import { AppHapticsService } from '../../services/app.haptics.service';
 import { AppTimelineNotesService, type TimelineNotesPage } from '../../services/app.timeline-notes.service';
 import { ShellNavigationEffectsService } from '../../services/shell-navigation-effects.service';
 import { TimelineNoteComparisonsPageComponent } from './timeline-note-comparisons-page.component';
+import { requireTestElement } from '../../test-support/dom-elements';
 
 const note: TimelineNote = { id: 'a'.repeat(64), title: 'Stopped late coffee', details: 'Private detail', category: 'other',
   startDate: '2026-09-30', endDate: null, timeZone: 'Europe/Helsinki', revision: 1, createdAtMs: 1, updatedAtMs: 1 };
@@ -18,7 +18,7 @@ const note: TimelineNote = { id: 'a'.repeat(64), title: 'Stopped late coffee', d
 describe('Note comparisons landing page', () => {
   const uid = signal<string | null>('owner'), changes$ = new Subject<void>(), closed$ = new Subject<void>();
   const notes = { uid, changes$, isOwner: (id: string) => id === uid(), list: vi.fn() };
-  const dialogs = { open: vi.fn(), openDialogs: [] as Array<{ componentInstance: object }> };
+  const dialogs = { open: vi.fn(), openDialogs: [] };
   const haptics = { selection: vi.fn(), success: vi.fn(), error: vi.fn() };
 
   const flush = async (fixture: ReturnType<typeof TestBed.createComponent<TimelineNoteComparisonsPageComponent>>) => {
@@ -48,7 +48,7 @@ describe('Note comparisons landing page', () => {
     const fixture = await render();
     expect(fixture.nativeElement.querySelector('main').classList.contains('qs-workspace-page')).toBe(true);
     expect(fixture.nativeElement.querySelector('h1').textContent).toContain('Note comparisons');
-    const link = fixture.nativeElement.querySelector('a.comparison-note') as HTMLAnchorElement;
+    const link = requireTestElement(fixture.nativeElement.querySelector('a.comparison-note'), HTMLAnchorElement);
     expect(link.getAttribute('href')).toBe(`/health/compare/${note.id}`);
     expect(link.textContent).toContain(note.title); expect(link.textContent).toContain(comparisonDateLabel(note.startDate));
     expect(link.textContent).toContain('Ongoing'); expect(fixture.nativeElement.textContent).not.toContain('Private detail');
@@ -80,7 +80,7 @@ describe('Note comparisons landing page', () => {
     expect(haptics.success).not.toHaveBeenCalled(); expect(haptics.error).not.toHaveBeenCalled();
   });
   it('paginates using existing bounded cursors and resets after a note change without background feedback', async () => {
-    const cursor = { id: 'cursor' } as QueryDocumentSnapshot;
+    const cursor = { id: 'cursor' };
     notes.list.mockResolvedValueOnce({ notes: [note], cursor }); const fixture = await render();
     fixture.componentInstance.older(); await flush(fixture); expect(notes.list).toHaveBeenLastCalledWith('owner', cursor);
     expect(fixture.componentInstance.pageNumber()).toBe(1);

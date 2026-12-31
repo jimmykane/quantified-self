@@ -35,6 +35,7 @@ import { buildDashboardExampleEvents } from '../../../helpers/dashboard-chart-pr
 import { getDashboardChartCatalog } from '../../../helpers/dashboard-chart-catalog.helper';
 import { buildDashboardHealthContext } from '../../../helpers/dashboard-health-context.helper';
 import { resolveHealthWorkspaceWindow } from '../../../helpers/health-workspace.helper';
+import { requireTestElement } from '../../../test-support/dom-elements';
 
 describe('responsive chart picker interactions', () => {
   let fixture: ComponentFixture<DashboardChartLibraryComponent>;
@@ -54,7 +55,7 @@ describe('responsive chart picker interactions', () => {
     fixture.detectChanges(); await fixture.whenStable();
   };
 
-  const button = (label: string): HTMLButtonElement => Array.from(document.body.querySelectorAll('button') as NodeListOf<HTMLButtonElement>).find(element => element.textContent?.includes(label))!;
+  const button = (label: string): HTMLButtonElement => Array.from(document.body.querySelectorAll('button')).find(element => element.textContent?.includes(label))!;
   beforeEach(async () => {
     vi.restoreAllMocks(); vi.clearAllMocks(); mobile = false; discard = false; save.mockResolvedValue(undefined);
     discovery.seenRevision.mockImplementation((owner, lane) => owner.settings.appSettings?.dashboardChartLibrarySeen?.[lane] || 1);
@@ -564,7 +565,7 @@ describe('responsive chart picker interactions', () => {
   });
   it('opens details before adding, then updates availability after the saved layout arrives', async () => {
     mobile = true;
-    button('Add KPI').click(); await settle(); (document.body.querySelector('button[mat-list-item]') as HTMLButtonElement).click(); await settle();
+    button('Add KPI').click(); await settle(); requireTestElement(document.body.querySelector('button[mat-list-item]'), HTMLButtonElement).click(); await settle();
     expect(document.body.querySelector('.has-selection .chart-library-detail')).not.toBeNull();
     expect(button('Add to dashboard')).toBeDefined(); expect(save).not.toHaveBeenCalled();
     expect(component.dataScope()).toContain('recorded training data');
@@ -577,7 +578,7 @@ describe('responsive chart picker interactions', () => {
   it('returns from details without mutation and keeps initialization and unchanged group selection silent', async () => {
     mobile = true;
     expect(haptics.selection).not.toHaveBeenCalled(); component.selectGroup('all'); expect(haptics.selection).not.toHaveBeenCalled();
-    button('Add KPI').click(); await settle(); (document.body.querySelector('button[mat-list-item]') as HTMLButtonElement).click(); await settle();
+    button('Add KPI').click(); await settle(); requireTestElement(document.body.querySelector('button[mat-list-item]'), HTMLButtonElement).click(); await settle();
     button('Back to KPIs').click(); await settle();
     expect(document.body.querySelector('.chart-library-detail')).toBeNull();
     expect(component.expanded()).toBe(true); expect(save).not.toHaveBeenCalled();
@@ -730,7 +731,7 @@ describe('responsive chart picker interactions', () => {
     const fields = Array.from(document.body.querySelectorAll('mat-form-field'));
     const typeField = fields.find(field => field.querySelector('mat-label')?.textContent?.trim() === 'Chart type')!;
     haptics.selection.mockClear();
-    (typeField.querySelector('mat-select') as HTMLElement).click(); await settle();
+    requireTestElement(typeField.querySelector('mat-select'), HTMLElement).click(); await settle();
     const pie = Array.from(document.body.querySelectorAll('mat-option')).find(option => option.textContent?.trim() === 'Pie')!;
     (pie as HTMLElement).click(); await settle();
     expect(component.state.draft()?.['chartType']).toBe('Pie');

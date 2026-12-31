@@ -32,7 +32,7 @@ import { LoggerService } from '../../../services/logger.service';
 import { MarkerFactoryService } from '../../../services/map/marker-factory.service';
 import { MapboxAutoResizeService } from '../../../services/map/mapbox-auto-resize.service';
 import { MapboxStyleSynchronizer } from '../../../services/map/mapbox-style-synchronizer';
-import { isStyleReady } from '../../../services/map/mapbox-style-ready.utils';
+import { deferStyleDataHandler, isStyleReady } from '../../../services/map/mapbox-style-ready.utils';
 import { resolveTrackMapInitialCamera } from '../../../services/map/track-map-view-state.helper';
 import { TrackMapClickEvent, TrackMapManager, TrackMapRenderData } from '../../../services/map/track-map.manager';
 import { MapStyleName } from '../../../services/map/map-style.types';
@@ -253,7 +253,7 @@ export class RoutePreviewMapComponent extends MapAbstractDirective implements Af
       map.addControl(new mapboxgl.ScaleControl({ maxWidth: 100, unit: 'metric' }), 'bottom-left');
 
       const applyReadyState = (rerenderWhenReady = false) => {
-        if (!isStyleReady(map)) {
+        if (this.destroyed || this.mapInstance() !== map || !isStyleReady(map)) {
           return;
         }
 
@@ -279,7 +279,8 @@ export class RoutePreviewMapComponent extends MapAbstractDirective implements Af
         { eventName: 'idle', rerenderWhenReady: false },
         { eventName: 'load', rerenderWhenReady: false },
       ].forEach(({ eventName, rerenderWhenReady }) => {
-        const handler = () => this.zone.run(() => applyReadyState(rerenderWhenReady));
+        const apply = () => this.zone.run(() => applyReadyState(rerenderWhenReady));
+        const handler = eventName === 'styledata' ? deferStyleDataHandler(apply) : apply;
         this.mapLifecycleHandlers.push({ eventName, handler });
         map.on(eventName, handler);
       });

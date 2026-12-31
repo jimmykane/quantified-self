@@ -70,7 +70,7 @@ describe('private workout power settings persistence', () => {
           revision: 2, effectiveAt: Date.parse('2026-11-01T12:00Z') }) } as never);
       expect(await service.loadReference('owner', ActivityTypes.Cycling, 'Europe/Athens', false)).toMatchObject({ kind: 'training-ftp', sport: ActivityTypes.Cycling,
         reference: { kind: 'functional-threshold-power', watts: 240 } });
-      expect(vi.mocked(getDoc).mock.calls.map(([ref]) => (ref as unknown as { path: string }).path))
+      expect(vi.mocked(getDoc).mock.calls.map(([ref]) => (ref).path))
         .toEqual(['users/owner/config/settings', 'users/owner/trainingLoadPolicies/cycling']);
       expect(set).not.toHaveBeenCalled();
     });
@@ -136,7 +136,7 @@ describe('private workout power settings persistence', () => {
 
     try {
       let finish!: (value: unknown) => void;
-      vi.mocked(getDoc).mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }) as never);
+      vi.mocked(getDoc).mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }));
       const pending = service.loadSharedFtp('owner', ActivityTypes.Running), settled = vi.fn();
       pending.then(settled, () => undefined);
       const failure = expect(pending).rejects.toThrow();

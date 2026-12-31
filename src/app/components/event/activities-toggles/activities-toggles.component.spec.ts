@@ -17,6 +17,7 @@ import { MatSnackBar } from '@angular/material/snack-bar';
 import { LoggerService } from '../../../services/logger.service';
 import { ActivityTypes, DataDistance, DataDuration, DistanceUnits, EventImporterJSON, FileType, Privacy } from '@sports-alliance/sports-lib';
 import { AppHapticsService } from '../../../services/app.haptics.service';
+import { requireTestElement } from '../../../test-support/dom-elements';
 
 const createActivity = (id: string, creatorName: string, serialNumber: string, swInfo = ''): any => ({
   getID: () => id,
@@ -102,7 +103,7 @@ describe('ActivitiesTogglesComponent', () => {
         distanceUnits: DistanceUnits.Miles,
       },
     },
-  } as any;
+  };
 
   beforeEach(async () => {
     vi.clearAllMocks();
@@ -142,7 +143,7 @@ describe('ActivitiesTogglesComponent', () => {
       isMerge: true,
       getActivities: () => [a1, a2],
       addStat: vi.fn(),
-    } as any;
+    };
 
     fixture.componentRef.setInput('event', event);
     fixture.componentRef.setInput('selectedActivities', [a1, a2]);
@@ -199,7 +200,7 @@ describe('ActivitiesTogglesComponent', () => {
     const c2 = fixture2.componentInstance;
     const a1 = createActivity('a1', 'Garmin', '111');
     const a2 = createActivity('a2', 'Wahoo', '222');
-    const event = { getID: () => 'event-2', isMerge: true, getActivities: () => [a1, a2], addStat: vi.fn() } as any;
+    const event = { getID: () => 'event-2', isMerge: true, getActivities: () => [a1, a2], addStat: vi.fn() };
     fixture2.componentRef.setInput('event', event);
     fixture2.componentRef.setInput('selectedActivities', [a1, a2]);
     fixture2.componentRef.setInput('isOwner', false);
@@ -220,7 +221,7 @@ describe('ActivitiesTogglesComponent', () => {
       hasBenchmark: true,
       getActivities: () => [a1],
       addStat: vi.fn(),
-    } as any;
+    };
 
     fixture.componentRef.setInput('event', event);
     fixture.componentRef.setInput('selectedActivities', [a1]);
@@ -241,7 +242,7 @@ describe('ActivitiesTogglesComponent', () => {
       hasBenchmark: false,
       getActivities: () => [a1],
       addStat: vi.fn(),
-    } as any;
+    };
 
     fixture.componentRef.setInput('event', event);
     fixture.componentRef.setInput('selectedActivities', [a1]);
@@ -263,7 +264,7 @@ describe('ActivitiesTogglesComponent', () => {
     setupInputs(true);
     const toggleSpy = vi.spyOn(component, 'toggleActivity');
 
-    const firstEditButton = fixture.nativeElement.querySelector('.chip-device-edit-button') as HTMLButtonElement;
+    const firstEditButton = requireTestElement(fixture.nativeElement.querySelector('.chip-device-edit-button'), HTMLButtonElement);
     firstEditButton.click();
 
     expect(toggleSpy).not.toHaveBeenCalled();
@@ -348,7 +349,7 @@ describe('ActivitiesTogglesComponent', () => {
       isMerge: true,
       getActivities: () => [noIdA, noIdB],
       addStat: vi.fn(),
-    } as any;
+    };
 
     fixture.componentRef.setInput('event', event);
     fixture.componentRef.setInput('selectedActivities', [noIdA]);

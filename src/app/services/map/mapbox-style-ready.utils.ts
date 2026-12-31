@@ -61,6 +61,21 @@ export function shouldDeferForMapboxStyle(
   return !isStyleReady(map) || isMapboxStyleLifecycleError(error);
 }
 
+// Mapbox can emit styledata after evaluating layer layouts but before symbol placement.
+// Let that render finish before adding or updating layers in response to the event.
+export function deferStyleDataHandler(callback: () => void): () => void {
+  let scheduled = false;
+
+  return () => {
+    if (scheduled) return;
+    scheduled = true;
+    queueMicrotask(() => {
+      scheduled = false;
+      callback();
+    });
+  };
+}
+
 export function runWhenStyleReady(
   map: MapboxLikeMap | null | undefined,
   callback: () => void,
@@ -74,16 +89,23 @@ export function runWhenStyleReady(
   const cleanup = () => {
     if (cleanedUp) return;
     cleanedUp = true;
-    events.forEach((event) => map.off?.(event, readyHandler));
+    listeners.forEach(({ event, handler }) => map.off?.(event, handler));
   };
 
   const readyHandler = () => {
-    if (!isStyleReady(map)) return;
+    if (cleanedUp || !isStyleReady(map)) return;
     cleanup();
     callback();
   };
 
-  events.forEach((event) => map.on?.(event, readyHandler));
+  const deferredReadyHandler = deferStyleDataHandler(readyHandler);
+
+  const listeners = events.map(event => ({
+    event,
+    handler: event === 'styledata' ? deferredReadyHandler : readyHandler,
+  }));
+
+  listeners.forEach(({ event, handler }) => map.on?.(event, handler));
 
   if (options.runImmediately !== false) {
     readyHandler();

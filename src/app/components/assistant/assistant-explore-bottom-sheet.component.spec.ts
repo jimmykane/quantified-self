@@ -20,6 +20,7 @@ import { AssistantExploreBottomSheetComponent } from './assistant-explore-bottom
 import { AppHapticsService } from '../../services/app.haptics.service';
 import { writeFileSync, readFileSync, readdirSync } from 'node:fs';
 import { compile } from 'sass';
+import { requireTestElement, optionalTestElement } from '../../test-support/dom-elements';
 
 describe('AssistantExploreBottomSheetComponent', () => {
   let fixture: ComponentFixture<AssistantExploreBottomSheetComponent>;
@@ -206,8 +207,8 @@ describe('AssistantExploreBottomSheetComponent', () => {
   });
 
   it('keeps tag and note writes separate and disables note writes without note reads', () => {
-    const tagToggle = fixture.nativeElement.querySelector('[aria-label^="Activity tag changes"]') as HTMLButtonElement;
-    const noteWriteToggle = fixture.nativeElement.querySelector('[aria-label^="Timeline note changes"]') as HTMLButtonElement;
+    const tagToggle = optionalTestElement(fixture.nativeElement.querySelector('[aria-label^="Activity tag changes"]'), HTMLButtonElement);
+    const noteWriteToggle = requireTestElement(fixture.nativeElement.querySelector('[aria-label^="Timeline note changes"]'), HTMLButtonElement);
     expect(tagToggle).not.toBeNull();
     expect(noteWriteToggle.disabled).toBe(true);
     expect(fixture.nativeElement.textContent).toContain('Nothing changes until you approve it');

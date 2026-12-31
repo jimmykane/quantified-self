@@ -120,7 +120,7 @@ describe('firestore-write-sanitizer', () => {
       nested: {
         activities: [{ id: 'still-allowed-nested' }],
       },
-    } as any);
+    });
 
     expect(payload.name).toBe('Event');
     expect((payload as any).activities).toBeUndefined();
@@ -141,7 +141,7 @@ describe('firestore-write-sanitizer', () => {
       },
     };
 
-    const payload = sanitizeEventFirestoreWritePayload(sourcePayload as any);
+    const payload = sanitizeEventFirestoreWritePayload(sourcePayload);
 
     expect((payload as any).activities).toBeUndefined();
     expect(hasStreamsKey(payload)).toBe(false);

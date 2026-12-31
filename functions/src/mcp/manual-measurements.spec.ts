@@ -20,10 +20,10 @@ describe('manual measurement MCP contracts', () => {
     ['blood_pressure_systolic', 120, 'mmHg', { diastolicValue: 80, pulseValue: 60 }],
     ['vo2_max', 50, 'ml_per_kg_per_min', { vo2Context: 'cycling', vo2Method: 'lab_test' }],
   ])('normalizes %s using canonical UI semantics', (metricId, value, unit, metadata) => {
-    const args = MCP_MANUAL_MEASUREMENT_INPUTS.create_manual_measurement.parse({ ...base, metricId, value, unit, ...metadata as object });
+    const args = MCP_MANUAL_MEASUREMENT_INPUTS.create_manual_measurement.parse({ ...base, metricId, value, unit, ...metadata });
     const result = resolveManualMeasurementFields(args, now);
     expect(result.metricId).toBe(metricId);
-    expect(result.canonicalValue).toBeCloseTo(metricId === 'body_weight' ? 80 : value as number, 5);
+    expect(result.canonicalValue).toBeCloseTo(metricId === 'body_weight' ? 80 : value, 5);
     expect(result.observedAtMs).toBe(Date.parse(base.observedAt));
     expect(result.timezoneOffsetSeconds).toBe(10800);
   });

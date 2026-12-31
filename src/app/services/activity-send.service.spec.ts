@@ -12,7 +12,7 @@ import { AppCheckReadinessService } from './app-check-readiness.service';
 import { AppProcessingService } from './app.processing.service';
 import { ACTIVITY_SEND_LIMITS } from '@shared/activity-send';
 
-const streams = vi.hoisted(() => ({ reads: [] as Array<Subject<unknown>>, data: vi.fn(), count: vi.fn(), doc: vi.fn() }));
+const streams = vi.hoisted(() => ({ reads: [], data: vi.fn(), count: vi.fn(), doc: vi.fn() }));
 
 vi.mock('app/firebase/firestore', () => ({ Firestore: class {}, collection: vi.fn(), doc: vi.fn(), limit: vi.fn(), orderBy: vi.fn(), where: vi.fn(), query: vi.fn(), onSnapshot: vi.fn((_query, _options, next, error) => {
   const subscription = streams.data().subscribe({ next, error });
@@ -283,7 +283,7 @@ describe('ActivitySendService owner and upload boundaries', () => {
   it.each(['error', 'abort'])('gives recoverable guidance when reading the selected file emits %s', async event => {
     vi.spyOn(FileReader.prototype, 'readAsArrayBuffer').mockImplementation(function (this: FileReader) {
       const handler = event === 'error' ? this.onerror : this.onabort;
-      queueMicrotask(() => handler?.call(this, new ProgressEvent(event) as ProgressEvent<FileReader>));
+      queueMicrotask(() => handler?.call(this, new ProgressEvent(event)));
     });
     await expect(service.upload('batch', 'row', new File(['x'], 'private-name.fit'), vi.fn()))
       .rejects.toThrow('The file could not be read. Download it to this device and select it again.');

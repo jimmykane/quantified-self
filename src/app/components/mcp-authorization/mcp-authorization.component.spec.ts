@@ -11,6 +11,7 @@ import { AppHapticsService } from '../../services/app.haptics.service';
 import { McpAuthorizationComponent } from './mcp-authorization.component';
 import { AppAuthService } from '../../authentication/app.auth.service';
 import { AppUserService, type AppUserProfileReadState } from '../../services/app.user.service';
+import { requireTestElement } from '../../test-support/dom-elements';
 
 describe('McpAuthorizationComponent', () => {
   const assign = vi.fn();
@@ -469,9 +470,9 @@ describe('McpAuthorizationComponent', () => {
     await fixture.whenStable();
     fixture.detectChanges();
 
-    const actions = fixture.nativeElement.querySelector(
+    const actions = requireTestElement(fixture.nativeElement.querySelector(
       '.mcp-authorization__actions',
-    ) as HTMLElement;
+    ), HTMLElement);
 
     const buttons = Array.from(actions.querySelectorAll('button'));
 

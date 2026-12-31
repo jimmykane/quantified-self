@@ -14,6 +14,7 @@ import { BrowserAnimationsModule } from '@angular/platform-browser/animations';
 import { vi } from 'vitest';
 import { TileTypes } from '@sports-alliance/sports-lib';
 import { getDashboardChartCatalog } from '../../../../helpers/dashboard-chart-catalog.helper';
+import { requireTestElement } from '../../../../test-support/dom-elements';
 
 describe('TileMapActionsComponent', () => {
   let component: TileMapActionsComponent;
@@ -76,13 +77,13 @@ describe('TileMapActionsComponent', () => {
     component.user = userMock;
     component.order = 0;
     component.size = { columns: 1, rows: 1 };
-    component.type = TileTypes.Map as any;
+    component.type = TileTypes.Map;
     fixture.detectChanges();
   });
 
   it('uses map wording and disables all actions while an open menu is saving', async () => {
     expect(hapticsMock.selection).not.toHaveBeenCalled();
-    const trigger = fixture.nativeElement.querySelector('.tile-actions-trigger') as HTMLButtonElement;
+    const trigger = requireTestElement(fixture.nativeElement.querySelector('.tile-actions-trigger'), HTMLButtonElement);
     expect(trigger.getAttribute('aria-label')).toBe('Map actions');
     trigger.click(); fixture.detectChanges(); await fixture.whenStable();
     const menu = document.body.querySelector('[role="menu"]')!;
@@ -97,7 +98,7 @@ describe('TileMapActionsComponent', () => {
     expect(hapticsMock.selection).not.toHaveBeenCalled();
   });
   it('includes Remove map in keyboard navigation and persists it once', async () => {
-    const trigger = fixture.nativeElement.querySelector('.tile-actions-trigger') as HTMLButtonElement;
+    const trigger = requireTestElement(fixture.nativeElement.querySelector('.tile-actions-trigger'), HTMLButtonElement);
     trigger.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', keyCode: 13, bubbles: true }));
     trigger.click(); fixture.detectChanges(); await fixture.whenStable();
     const menu = document.body.querySelector<HTMLElement>('[role="menu"]')!;
@@ -118,7 +119,7 @@ describe('TileMapActionsComponent', () => {
     ['columns', 'Columns: 1', '2 columns'],
     ['rows', 'Rows: 1', '2 rows'],
   ])('opens %s with arrow keys and saves the selected size once', async (dimension, label, choice) => {
-    const trigger = fixture.nativeElement.querySelector('.tile-actions-trigger') as HTMLButtonElement;
+    const trigger = requireTestElement(fixture.nativeElement.querySelector('.tile-actions-trigger'), HTMLButtonElement);
     trigger.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', keyCode: 13, bubbles: true }));
     trigger.click(); fixture.detectChanges(); await fixture.whenStable();
     const menu = document.body.querySelector<HTMLElement>('[role="menu"]')!;
@@ -188,7 +189,7 @@ describe('TileMapActionsComponent', () => {
     }));
     const save = component.changeTileColumnSize({ value: 2 }).catch(error => error);
     fixture.detectChanges();
-    const trigger = fixture.nativeElement.querySelector('.tile-actions-trigger') as HTMLButtonElement;
+    const trigger = requireTestElement(fixture.nativeElement.querySelector('.tile-actions-trigger'), HTMLButtonElement);
     expect(trigger.disabled).toBe(true);
     expect(trigger.getAttribute('aria-busy')).toBe('true');
     expect(trigger.querySelector('[role="progressbar"]')?.getAttribute('aria-label')).toBe('Saving dashboard changes');
@@ -213,7 +214,7 @@ describe('TileMapActionsComponent', () => {
     const emittedStates: boolean[] = [];
     component.savingChange.subscribe(isSaving => emittedStates.push(isSaving));
 
-    await component.changeTileColumnSize({ value: 2 } as any);
+    await component.changeTileColumnSize({ value: 2 });
 
     expect(emittedStates).toEqual([true, false]);
     expect(userMock.updateUserProperties).toHaveBeenCalledWith(userMock, {

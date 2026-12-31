@@ -195,7 +195,7 @@ export class TrainingPowerSystemsTrendChartComponent implements AfterViewInit, O
         formatter: (params: TrendTooltipParam | TrendTooltipParam[]) => {
           const entries = Array.isArray(params) ? params : [params];
           const time = entries.find(entry => Number.isFinite(entry?.data?.[0]))?.data?.[0];
-          const point = Number.isFinite(time) ? pointsByTime.get(time as number) : null;
+          const point = Number.isFinite(time) ? pointsByTime.get(time) : null;
 
           if (!point) {
             return '';
@@ -261,7 +261,7 @@ function resolvePointAtIndex(
   points: TrainingPowerSystemsTrendPointViewModel[],
   index: number | undefined,
 ): TrainingPowerSystemsTrendPointViewModel | null {
-  return Number.isInteger(index) ? points[index as number] || null : null;
+  return Number.isInteger(index) ? points[index] || null : null;
 }
 
 function formatTrendValue(value: number, unit: TrainingPowerSystemsTrendViewModel['unit']): string {

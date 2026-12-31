@@ -15,6 +15,7 @@ import type { TrainingDayImpactView, TrainingSessionImpactView } from '../../hel
 import { AppHapticsService } from '../../services/app.haptics.service';
 import { AppWindowService } from '../../services/app.window.service';
 import { TrainingImpactComponent, type TrainingImpactVariant } from './training-impact.component';
+import { requireTestElement } from '../../test-support/dom-elements';
 
 describe('TrainingImpactComponent', () => {
   const haptics = { selection: vi.fn() };
@@ -62,7 +63,7 @@ describe('TrainingImpactComponent', () => {
       ...session(), availability: 'private', message: 'Private-state fallback must not be displayed',
     });
     fixture.detectChanges();
-    const element = fixture.nativeElement as HTMLElement;
+    const element = requireTestElement(fixture.nativeElement, HTMLElement);
     expect(element.textContent?.trim()).toBe('');
     expect(element.querySelector('section, span, button, [role]')).toBeNull();
     expect(haptics.selection).not.toHaveBeenCalled();
@@ -85,7 +86,7 @@ describe('TrainingImpactComponent', () => {
 
   it('shows only three short metrics and moves the full breakdown into the event disclosure', () => {
     const fixture = render(session(), 'strip');
-    const element = fixture.nativeElement as HTMLElement;
+    const element = requireTestElement(fixture.nativeElement, HTMLElement);
     const values = Array.from(element.querySelectorAll('.training-impact-session-metrics strong')).map(value => value.textContent);
     const button = element.querySelector('button')!;
     expect(element.querySelector('.training-impact--strip')).toBeTruthy();
@@ -105,7 +106,7 @@ describe('TrainingImpactComponent', () => {
     expect(button.textContent?.trim()).toBe('info_outline');
     expect(button.getAttribute('aria-label')).toBe('How Training impact is calculated');
     expect(button.getAttribute('aria-expanded')).toBe('false');
-    const details = element.querySelector('.training-impact-calculation') as HTMLElement;
+    const details = requireTestElement(element.querySelector('.training-impact-calculation'), HTMLElement);
     expect(button.getAttribute('aria-controls')).toBe(details.id);
     expect(details.getAttribute('role')).toBe('region');
     expect(details.getAttribute('aria-labelledby')).toBe(button.id);
@@ -130,9 +131,9 @@ describe('TrainingImpactComponent', () => {
 
   it('opens and closes calculation details with one feedback per click and silent initialization', () => {
     const fixture = render(session(), 'strip');
-    const element = fixture.nativeElement as HTMLElement;
+    const element = requireTestElement(fixture.nativeElement, HTMLElement);
     const button = element.querySelector('button')!;
-    const details = element.querySelector('.training-impact-calculation') as HTMLElement;
+    const details = requireTestElement(element.querySelector('.training-impact-calculation'), HTMLElement);
     const contributions = element.querySelector('.training-impact-session-metrics')?.textContent;
     expect(haptics.selection).not.toHaveBeenCalled();
     button.click(); fixture.detectChanges();
@@ -150,7 +151,7 @@ describe('TrainingImpactComponent', () => {
   it('leaves touch scrolling available on the info icon without opening details or giving feedback', () => {
     TestBed.overrideProvider(Platform, { useValue: { isBrowser: true, ANDROID: true, IOS: false } });
     const fixture = render(session(), 'strip');
-    const button = fixture.nativeElement.querySelector('button') as HTMLButtonElement;
+    const button = requireTestElement(fixture.nativeElement.querySelector('button'), HTMLButtonElement);
     const tooltip = fixture.debugElement.query(By.directive(MatTooltip)).injector.get(MatTooltip);
     const show = vi.spyOn(tooltip, 'show');
     const touchStart = new TouchEvent('touchstart', { bubbles: true, cancelable: true });
@@ -178,7 +179,7 @@ describe('TrainingImpactComponent', () => {
     [Number.EPSILON, '0'], [-Number.EPSILON, '0'], [0.0049, '0'], [-0.0049, '0'],
   ])('renders the net day change %s without confusing it with the workout contribution', (change, expected) => {
     const view = session();
-    view.impact!.day = { ...view.impact!.day, ctlChange: change as number };
+    view.impact!.day = { ...view.impact!.day, ctlChange: change };
     const element = render(view, 'strip').nativeElement as HTMLElement;
     expect(element.querySelector('.training-impact-session-metrics > div:last-child strong')?.textContent).toBe(expected);
     expect(element.querySelector('.training-impact-session-metrics > div:nth-child(2) strong')?.textContent).toBe('+2');
@@ -223,7 +224,7 @@ describe('TrainingImpactComponent', () => {
 
   it('retains the disclosure on same-event refresh but resets it on event, day, or availability changes', () => {
     const fixture = render(session(), 'strip');
-    const element = fixture.nativeElement as HTMLElement;
+    const element = requireTestElement(fixture.nativeElement, HTMLElement);
     element.querySelector('button')!.click(); fixture.detectChanges();
     fixture.componentRef.setInput('impact', session()); fixture.detectChanges();
     expect(element.querySelector('button')?.getAttribute('aria-expanded')).toBe('true');
@@ -256,7 +257,7 @@ describe('TrainingImpactComponent', () => {
         eventId: 'event', dayMs: null, impact: null,
       }, 'strip');
 
-      const element = fixture.nativeElement as HTMLElement;
+      const element = requireTestElement(fixture.nativeElement, HTMLElement);
       expect(element.textContent).toContain(`${availability} explanation`);
       expect(element.querySelector('.training-impact-state')?.getAttribute('role')).toBe(availability === 'error' ? 'alert' : 'status');
       expect(element.querySelector('section')?.getAttribute('aria-busy')).toBe(String(availability === 'updating'));

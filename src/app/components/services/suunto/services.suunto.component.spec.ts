@@ -33,6 +33,7 @@ import { ServiceNames, User } from '@sports-alliance/sports-lib';
 import { ACTIVITY_SYNC_ROUTE_IDS } from '@shared/activity-sync-routes';
 import { ROUTE_DELIVERY_SYNC_ROUTE_IDS } from '@shared/route-delivery-sync-routes';
 import { ServiceConnectionStatusComponent } from '../service-connection-status/service-connection-status.component';
+import { optionalTestElement } from '../../../test-support/dom-elements';
 
 describe('ServicesSuuntoComponent', () => {
     let component: ServicesSuuntoComponent;
@@ -280,7 +281,7 @@ describe('ServicesSuuntoComponent', () => {
         component.showAdvancedTools = false;
         fixture.detectChanges();
 
-        const hint = fixture.nativeElement.querySelector('#suunto-sign-in-hint') as HTMLElement | null;
+        const hint = optionalTestElement(fixture.nativeElement.querySelector('#suunto-sign-in-hint'), HTMLElement);
         expect(!!hint).toBe(visible);
 
         if (hint) {
@@ -631,14 +632,14 @@ describe('ServicesSuuntoComponent', () => {
     it('shows an enabled Pro plans action while keeping disconnect available without Pro', () => {
         component.hasProAccess = false;
         component.user = { uid: 'user-1' } as any;
-        component.serviceTokens = [] as any;
-        component.serviceMeta = null as any;
+        component.serviceTokens = [];
+        component.serviceMeta = null;
         fixture.detectChanges();
 
         const connectButton = fixture.nativeElement.querySelector('.qs-mat-primary');
 
         expect(component.canConnectServiceWithCurrentAccess).toBe(false);
-        expect((component as any).canDisconnectWithoutProAccess).toBe(true);
+        expect(component['canDisconnectWithoutProAccess']).toBe(true);
         expect(connectButton?.textContent).toContain('View Pro plans');
         expect(connectButton?.disabled).toBe(false);
     });

@@ -31,6 +31,7 @@ import {
 import { AssistantExploreBottomSheetComponent } from './assistant-explore-bottom-sheet.component';
 import { AssistantPageComponent } from './assistant-page.component';
 import { AssistantVisualDetailComponent } from './assistant-visual-detail.component';
+import { requireTestElement, optionalTestElement } from '../../test-support/dom-elements';
 
 const quotaFixtureMonth = new Date();
 
@@ -251,8 +252,8 @@ describe('AssistantPageComponent', () => {
       { ...chatResponse.conversation.messages[1], text: assistantText },
     ] });
     fixture.detectChanges();
-    const reply = fixture.nativeElement.querySelector('.message-assistant') as HTMLElement;
-    const user = fixture.nativeElement.querySelector('.message-user') as HTMLElement;
+    const reply = requireTestElement(fixture.nativeElement.querySelector('.message-assistant'), HTMLElement);
+    const user = requireTestElement(fixture.nativeElement.querySelector('.message-user'), HTMLElement);
     expect(reply.querySelector('strong')?.textContent).toBe('From your records');
     expect(reply.querySelector('li')?.textContent).toBe(`Note ended on ${formatAssistantCalendarDate('2026-09-10')}.`);
     expect(reply.querySelector('img, script')).toBeNull();
@@ -267,7 +268,7 @@ describe('AssistantPageComponent', () => {
       { ...chatResponse.conversation.messages[1], text: 'Your summary. [**Learn more**](https://example.com)' },
     ] });
     fixture.detectChanges();
-    const reply = fixture.nativeElement.querySelector('.assistant-message-body') as HTMLElement;
+    const reply = requireTestElement(fixture.nativeElement.querySelector('.assistant-message-body'), HTMLElement);
     reply.dispatchEvent(new MouseEvent('click', { bubbles: true }));
     expect(hapticsService.selection).not.toHaveBeenCalled();
     // Stop native JSDOM navigation after the component's delegated click handler.
@@ -296,10 +297,10 @@ describe('AssistantPageComponent', () => {
     expect(fixture.nativeElement.querySelector('.assistant-welcome')).toBeNull();
     expect(fixture.nativeElement.querySelector('.assistant-trust-row')).toBeNull();
     expect(fixture.nativeElement.querySelector('.external-mcp-card')).toBeNull();
-    const header = fixture.nativeElement.querySelector('.assistant-header') as HTMLElement;
-    const chat = fixture.nativeElement.querySelector('.assistant-chat') as HTMLElement;
-    const composer = fixture.nativeElement.querySelector('.composer-shell') as HTMLElement;
-    const explore = fixture.nativeElement.querySelector('.assistant-explore-trigger') as HTMLElement;
+    const header = requireTestElement(fixture.nativeElement.querySelector('.assistant-header'), HTMLElement);
+    const chat = requireTestElement(fixture.nativeElement.querySelector('.assistant-chat'), HTMLElement);
+    const composer = requireTestElement(fixture.nativeElement.querySelector('.composer-shell'), HTMLElement);
+    const explore = requireTestElement(fixture.nativeElement.querySelector('.assistant-explore-trigger'), HTMLElement);
     expect(header.compareDocumentPosition(chat) & Node.DOCUMENT_POSITION_FOLLOWING)
       .toBeTruthy();
     expect(header.contains(explore)).toBe(true);
@@ -308,19 +309,19 @@ describe('AssistantPageComponent', () => {
     expect(header.compareDocumentPosition(composer) & Node.DOCUMENT_POSITION_FOLLOWING)
       .toBeTruthy();
     expect(explore.textContent).not.toContain('Training read');
-    const sendButton = fixture.nativeElement.querySelector('button[type="submit"]') as HTMLButtonElement;
+    const sendButton = requireTestElement(fixture.nativeElement.querySelector('button[type="submit"]'), HTMLButtonElement);
     expect(sendButton.textContent).not.toContain('Send');
     expect(sendButton.getAttribute('aria-label')).toBe('Send message');
     expect(sendButton.classList).toContain('mat-mdc-icon-button');
     expect(sendButton.classList).not.toContain('mat-mdc-mini-fab');
     expect(composer.classList).not.toContain('qs-glass-card-panel');
     expect(fixture.nativeElement.querySelector('mat-form-field')).toBeNull();
-    const composerFooter = fixture.nativeElement.querySelector('.composer-footer') as HTMLElement;
+    const composerFooter = requireTestElement(fixture.nativeElement.querySelector('.composer-footer'), HTMLElement);
     expect(composerFooter.textContent)
       .toContain(`0/${component.maxMessageChars}`);
     expect(composerFooter.children).toHaveLength(2);
     expect(composerFooter.textContent).not.toContain('AI can make mistakes');
-    const textarea = fixture.nativeElement.querySelector('textarea') as HTMLTextAreaElement;
+    const textarea = requireTestElement(fixture.nativeElement.querySelector('textarea'), HTMLTextAreaElement);
     expect(textarea.placeholder).toBe('How can I help today?');
     expect(textarea.getAttribute('aria-label')).toBe('Ask about your data or create a training plan');
 
@@ -342,7 +343,7 @@ describe('AssistantPageComponent', () => {
   });
 
   it('fills the plan starter without sending, changing access or duplicating selection feedback', () => {
-    const button = fixture.nativeElement.querySelector('.assistant-empty-state button') as HTMLButtonElement;
+    const button = requireTestElement(fixture.nativeElement.querySelector('.assistant-empty-state button'), HTMLButtonElement);
     expect(button.textContent).toContain('Create a plan');
     expect(hapticsService.selection).not.toHaveBeenCalled();
 
@@ -372,10 +373,10 @@ describe('AssistantPageComponent', () => {
   it('uses the full chat region for conversation content above the docked composer', () => {
     component.conversation.set(chatResponse.conversation);
     fixture.detectChanges();
-    const chat = fixture.nativeElement.querySelector('.assistant-chat') as HTMLElement;
-    const conversation = fixture.nativeElement.querySelector('.conversation') as HTMLElement;
-    const dock = fixture.nativeElement.querySelector('.assistant-composer-dock') as HTMLElement;
-    const composer = fixture.nativeElement.querySelector('.composer-shell') as HTMLElement;
+    const chat = requireTestElement(fixture.nativeElement.querySelector('.assistant-chat'), HTMLElement);
+    const conversation = requireTestElement(fixture.nativeElement.querySelector('.conversation'), HTMLElement);
+    const dock = requireTestElement(fixture.nativeElement.querySelector('.assistant-composer-dock'), HTMLElement);
+    const composer = optionalTestElement(fixture.nativeElement.querySelector('.composer-shell'), HTMLElement);
 
     expect(chat.contains(conversation)).toBe(true);
     expect(chat.contains(dock)).toBe(true);
@@ -390,7 +391,7 @@ describe('AssistantPageComponent', () => {
     component.pendingTrainingProposal.set(trainingProposal);
     fixture.detectChanges();
 
-    const review = fixture.nativeElement.querySelector('.training-proposal') as HTMLElement;
+    const review = requireTestElement(fixture.nativeElement.querySelector('.training-proposal'), HTMLElement);
     expect(review.textContent).toContain('Review Training changes');
     expect(review.textContent).toContain('Create “Easy run”');
     expect(review.textContent).toContain('Garmin: enable ongoing workout delivery');
@@ -422,7 +423,7 @@ describe('AssistantPageComponent', () => {
         name: '<script>Marathon</script>', kind: 'event', lifecycle: 'active', priority: 'high', startLocalDate: '2026-11-01', targetLocalDate: '2026-11-08',
         sportScope: 'all', sport: null, objective: 'Finish comfortably', planName: null, weeklyTarget: null } } });
     assistantService.applyTrainingProposal.mockClear(); fixture.detectChanges();
-    const review = fixture.nativeElement.querySelector('[aria-label="Review calendar goal"]') as HTMLElement;
+    const review = requireTestElement(fixture.nativeElement.querySelector('[aria-label="Review calendar goal"]'), HTMLElement);
     expect(review.textContent).toContain('Marathon'); expect(review.textContent).toContain('Finish comfortably');
     expect(review.querySelector('script')).toBeNull(); expect(assistantService.applyTrainingProposal).not.toHaveBeenCalled();
     await component.applyPendingTrainingProposal(); expect(component.trainingProposalResult()).toBe('Goal saved.');
@@ -434,7 +435,7 @@ describe('AssistantPageComponent', () => {
       changes: [{ index: 0, kind: 'set-calendar-rest-day', summary: 'Mark rest date' }],
       calendarRestDayReview: { localDate: '2026-10-31', before: false, after: true } });
     assistantService.applyTrainingProposal.mockClear(); fixture.detectChanges();
-    const review = fixture.nativeElement.querySelector('[aria-label="Review calendar rest day"]') as HTMLElement;
+    const review = requireTestElement(fixture.nativeElement.querySelector('[aria-label="Review calendar rest day"]'), HTMLElement);
     expect(review.textContent).toContain('Oct 31, 2026');
     expect(review.textContent).toContain('Current: No calendar rest marker');
     expect(review.textContent).toContain('Proposed: Rest day');
@@ -448,7 +449,7 @@ describe('AssistantPageComponent', () => {
       changes: [{ index: 0, kind: 'set-plan-rest-days', summary: 'Replace rest dates' }], restDayReview: {
         planName: '<script>Autumn</script>', startDate: '2026-10-01', endDate: '2026-10-31', before: ['2026-10-02'], after: ['2026-10-03', '2026-10-04'] } });
     assistantService.applyTrainingProposal.mockClear(); fixture.detectChanges();
-    const review = fixture.nativeElement.querySelector('[aria-label="Review plan rest days"]') as HTMLElement;
+    const review = requireTestElement(fixture.nativeElement.querySelector('[aria-label="Review plan rest days"]'), HTMLElement);
     expect(review.textContent).toContain('Current rest days'); expect(review.textContent).toContain('Proposed rest days');
     expect(review.textContent).toContain('Oct 2, 2026'); expect(review.textContent).toContain('Oct 3, 2026'); expect(review.textContent).toContain('Oct 4, 2026');
     expect(review.querySelector('script')).toBeNull(); expect(assistantService.applyTrainingProposal).not.toHaveBeenCalled();
@@ -464,7 +465,7 @@ describe('AssistantPageComponent', () => {
         previousStartDate: '2026-10-01', previousEndDate: '2026-10-31', startDate: '2026-09-30', endDate: '2026-10-31',
         before: phases, after: { version: 1, items: [{ ...phases.items[0], name: 'Build', description: '<script>Draft text</script>', color: 'green' }] } } });
     assistantService.applyTrainingProposal.mockClear(); fixture.detectChanges();
-    const review = fixture.nativeElement.querySelector('.training-proposal') as HTMLElement;
+    const review = requireTestElement(fixture.nativeElement.querySelector('.training-proposal'), HTMLElement);
     expect(review.textContent).toContain('Existing description'); expect(review.textContent).toContain('<script>Draft text</script>');
     expect(review.textContent).toContain('2026-09-30'); expect(review.textContent).toContain('blue'); expect(review.textContent).toContain('green');
     expect(review.querySelector('script')).toBeNull(); expect(assistantService.applyTrainingProposal).not.toHaveBeenCalled();
@@ -478,7 +479,7 @@ describe('AssistantPageComponent', () => {
       summary: 'Suunto: step text will be shortened to 40 characters. Confirming this proposal approves the adjustment.',
     }] });
     fixture.detectChanges();
-    const review = fixture.nativeElement.querySelector('.training-proposal') as HTMLElement;
+    const review = requireTestElement(fixture.nativeElement.querySelector('.training-proposal'), HTMLElement);
     expect(review.textContent).toContain('step text will be shortened to 40 characters');
     expect(review.textContent).toContain('Confirming this proposal approves the adjustment');
     expect(review.querySelectorAll('.training-proposal-actions button')).toHaveLength(2);
@@ -493,7 +494,7 @@ describe('AssistantPageComponent', () => {
     assistantService.applyTrainingProposal.mockResolvedValueOnce({ status: status === 'applied' ? 'applied' : 'partially_applied',
       scheduleRevision: 1, changes: [], providers: [{ index: 0, provider: 'garmin', status, message }] });
     fixture.detectChanges();
-    const review = fixture.nativeElement.querySelector('.training-proposal') as HTMLElement;
+    const review = requireTestElement(fixture.nativeElement.querySelector('.training-proposal'), HTMLElement);
     expect(review.querySelector('h2')!.textContent).toBe('Review Garmin replacement copy');
     expect(review.textContent).toContain('duplicate');
     expect(review.textContent).toContain('Create replacement Garmin copy');
@@ -531,7 +532,7 @@ describe('AssistantPageComponent', () => {
     assistantService.applyTrainingProposal.mockResolvedValueOnce({ status: 'applied', scheduleRevision: 2,
       changes: [{ index: 0, kind, status: 'applied', message }], providers: [] });
     fixture.detectChanges();
-    const review = fixture.nativeElement.querySelector('.training-proposal') as HTMLElement;
+    const review = requireTestElement(fixture.nativeElement.querySelector('.training-proposal'), HTMLElement);
     expect(review.querySelector('h2')!.textContent).toBe(`Review ${noun} deletion`);
     expect(review.textContent).toContain(summary);
     expect(review.textContent).toContain('not confirmed here');
@@ -604,7 +605,7 @@ describe('AssistantPageComponent', () => {
       changes: [{ index: 0, kind: 'place', status: 'applied', message: '2 workouts added to the schedule.' }],
       providers: [] });
     fixture.detectChanges();
-    const review = fixture.nativeElement.querySelector('.training-proposal') as HTMLElement;
+    const review = requireTestElement(fixture.nativeElement.querySelector('.training-proposal'), HTMLElement);
     expect(review.textContent).toContain('Review saved workout change');
     expect(review.textContent).toContain('2026-10-02, 2026-10-09');
     expect(review.textContent).toContain('Standalone copies need their own Send action');
@@ -618,7 +619,7 @@ describe('AssistantPageComponent', () => {
     component.pendingContentProposal.set(contentProposal);
     fixture.detectChanges();
 
-    const review = fixture.nativeElement.querySelector('.content-proposal') as HTMLElement;
+    const review = requireTestElement(fixture.nativeElement.querySelector('.content-proposal'), HTMLElement);
     expect(review.textContent).toContain('Review event tag change');
     expect(review.textContent).toContain('Current: Easy');
     expect(review.textContent).toContain('New: Quality, Reviewed');
@@ -627,7 +628,7 @@ describe('AssistantPageComponent', () => {
 
     component.applyingTrainingProposal.set(true);
     fixture.detectChanges();
-    expect((review.querySelector('button') as HTMLButtonElement).disabled).toBe(true);
+    expect(requireTestElement(review.querySelector('button'), HTMLButtonElement).disabled).toBe(true);
     await component.applyPendingContentProposal();
     expect(assistantService.applyContentProposal).not.toHaveBeenCalled();
     component.applyingTrainingProposal.set(false);
@@ -718,7 +719,7 @@ describe('AssistantPageComponent', () => {
     component.pendingContentProposal.set(noteProposal);
     fixture.detectChanges();
 
-    const review = fixture.nativeElement.querySelector('.content-proposal') as HTMLElement;
+    const review = requireTestElement(fixture.nativeElement.querySelector('.content-proposal'), HTMLElement);
     expect(review.textContent).toContain('Title: Recovery block');
     expect(review.textContent).toContain(`Dates: ${formatAssistantCalendarRange('2026-09-22', '2026-09-28')}`);
     expect(review.textContent).toContain('Category: Injury health');
@@ -853,13 +854,13 @@ describe('AssistantPageComponent', () => {
   });
 
   it('keeps the composer icon and pending spinner aligned in their shared control', () => {
-    let sendButton = fixture.nativeElement.querySelector(
+    let sendButton = requireTestElement(fixture.nativeElement.querySelector(
       '.composer-submit',
-    ) as HTMLButtonElement;
+    ), HTMLButtonElement);
 
-    const content = sendButton.querySelector(
+    const content = optionalTestElement(sendButton.querySelector(
       '.composer-submit-content',
-    ) as HTMLElement;
+    ), HTMLElement);
 
     const styles = readFileSync(resolve(
       process.cwd(),
@@ -871,13 +872,13 @@ describe('AssistantPageComponent', () => {
 
     component.sending.set(true);
     fixture.detectChanges();
-    sendButton = fixture.nativeElement.querySelector('.composer-submit') as HTMLButtonElement;
-    const composer = fixture.nativeElement.querySelector('.composer') as HTMLElement;
+    sendButton = optionalTestElement(fixture.nativeElement.querySelector('.composer-submit'), HTMLButtonElement);
+    const composer = requireTestElement(fixture.nativeElement.querySelector('.composer'), HTMLElement);
 
     expect(sendButton).toBeTruthy();
     expect(sendButton.disabled).toBe(true);
     expect(sendButton.getAttribute('aria-label')).toBe('Sending message');
-    const spinner = sendButton.parentElement!.querySelector('mat-spinner') as HTMLElement;
+    const spinner = requireTestElement(sendButton.parentElement!.querySelector('mat-spinner'), HTMLElement);
     expect(spinner).toBeTruthy();
     expect(spinner.getAttribute('diameter')).toBe('20');
     expect(spinner.closest('button')).toBeNull();
@@ -910,7 +911,7 @@ describe('AssistantPageComponent', () => {
     const firstSend = component.sendMessage();
     fixture.detectChanges();
 
-    const stop = fixture.nativeElement.querySelector('button[aria-label="Stop response"]') as HTMLButtonElement;
+    const stop = requireTestElement(fixture.nativeElement.querySelector('button[aria-label="Stop response"]'), HTMLButtonElement);
     expect(stop.type).toBe('button');
     expect(stop.disabled).toBe(false);
     expect(stop.querySelector('mat-icon')?.textContent).toBe('stop');
@@ -1110,14 +1111,14 @@ describe('AssistantPageComponent', () => {
 
   it('keeps the new chat spinner outside the disabled icon button while resetting', () => {
     const selector = 'button[aria-label="Start a new chat with all optional data access off"]';
-    let button = fixture.nativeElement.querySelector(selector) as HTMLButtonElement;
+    let button = requireTestElement(fixture.nativeElement.querySelector(selector), HTMLButtonElement);
     expect(button.querySelector('mat-icon')?.textContent).toContain('add_comment');
     expect(button.parentElement!.querySelector('mat-spinner')).toBeNull();
 
     component.resetting.set(true);
     fixture.detectChanges();
-    button = fixture.nativeElement.querySelector(selector) as HTMLButtonElement;
-    const spinner = button.parentElement!.querySelector('mat-spinner') as HTMLElement;
+    button = optionalTestElement(fixture.nativeElement.querySelector(selector), HTMLButtonElement);
+    const spinner = requireTestElement(button.parentElement!.querySelector('mat-spinner'), HTMLElement);
     expect(button.disabled).toBe(true);
     expect(button.querySelector('mat-icon')).toBeNull();
     expect(spinner).toBeTruthy();
@@ -1135,9 +1136,9 @@ describe('AssistantPageComponent', () => {
   it('uses the full chat region for loading without exposing the composer', () => {
     component.loadingConversation.set(true);
     fixture.detectChanges();
-    const header = fixture.nativeElement.querySelector('.assistant-header') as HTMLElement;
-    const chat = fixture.nativeElement.querySelector('.assistant-chat') as HTMLElement;
-    const loading = fixture.nativeElement.querySelector('.assistant-loading') as HTMLElement;
+    const header = requireTestElement(fixture.nativeElement.querySelector('.assistant-header'), HTMLElement);
+    const chat = requireTestElement(fixture.nativeElement.querySelector('.assistant-chat'), HTMLElement);
+    const loading = optionalTestElement(fixture.nativeElement.querySelector('.assistant-loading'), HTMLElement);
 
     expect(header.compareDocumentPosition(chat) & Node.DOCUMENT_POSITION_FOLLOWING)
       .toBeTruthy();
@@ -2031,7 +2032,7 @@ describe('AssistantPageComponent', () => {
       cancelable: true,
     });
 
-    const form = fixture.nativeElement.querySelector('form') as HTMLFormElement;
+    const form = requireTestElement(fixture.nativeElement.querySelector('form'), HTMLFormElement);
 
     const dispatchResult = form.dispatchEvent(submitEvent);
     await fixture.whenStable();
@@ -2088,10 +2089,10 @@ describe('AssistantPageComponent', () => {
   it('overlays a send error above the composer without resizing the dock', () => {
     component.errorMessage.set('Something went wrong while preparing the answer.');
     fixture.detectChanges();
-    const dock = fixture.nativeElement.querySelector('.assistant-composer-dock') as HTMLElement;
-    const composer = fixture.nativeElement.querySelector('.composer-shell') as HTMLElement;
-    const error = fixture.nativeElement.querySelector('.assistant-error') as HTMLElement;
-    const dismiss = error.querySelector('button') as HTMLButtonElement;
+    const dock = optionalTestElement(fixture.nativeElement.querySelector('.assistant-composer-dock'), HTMLElement);
+    const composer = optionalTestElement(fixture.nativeElement.querySelector('.composer-shell'), HTMLElement);
+    const error = requireTestElement(fixture.nativeElement.querySelector('.assistant-error'), HTMLElement);
+    const dismiss = requireTestElement(error.querySelector('button'), HTMLButtonElement);
 
     expect(error).toBeTruthy();
     expect(error.parentElement).toBe(dock);
@@ -2126,7 +2127,7 @@ describe('AssistantPageComponent', () => {
     expect(text).toContain('Data used');
     expect(fixture.nativeElement.querySelector('.evidence-count')?.textContent.trim()).toBe('1');
     expect(text).toContain('Get daily report');
-    const evidenceCard = fixture.nativeElement.querySelector('.evidence-item') as HTMLElement;
+    const evidenceCard = requireTestElement(fixture.nativeElement.querySelector('.evidence-item'), HTMLElement);
     expect(evidenceCard.tagName).toBe('MAT-CARD');
     expect(evidenceCard.querySelector('.evidence-source-copy strong')?.textContent)
       .toContain('Get daily report');
@@ -2157,7 +2158,7 @@ describe('AssistantPageComponent', () => {
     component.trainingPlansEnabled.set(true);
     fixture.detectChanges();
 
-    const explore = fixture.nativeElement.querySelector('.assistant-explore-trigger') as HTMLElement;
+    const explore = requireTestElement(fixture.nativeElement.querySelector('.assistant-explore-trigger'), HTMLElement);
     expect(explore.textContent).toContain('Training read on');
     expect(explore.querySelector('.assistant-training-status mat-icon')?.textContent).toContain('event_note');
 
@@ -2172,7 +2173,7 @@ describe('AssistantPageComponent', () => {
     component.timelineNoteChangesEnabled.set(true);
     fixture.detectChanges();
 
-    const explore = fixture.nativeElement.querySelector('.assistant-explore-trigger') as HTMLElement;
+    const explore = requireTestElement(fixture.nativeElement.querySelector('.assistant-explore-trigger'), HTMLElement);
     expect(explore.textContent).toContain('Tag changes · Notes read/change');
     expect(explore.querySelector('.assistant-content-status mat-icon')?.textContent).toContain('edit_note');
   });

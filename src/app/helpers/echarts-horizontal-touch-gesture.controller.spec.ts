@@ -17,7 +17,7 @@ function createTouchList(touches: Touch[]): TouchList {
     length: touches.length,
     item: (index: number) => touches[index] ?? null,
     ...touches,
-  } as unknown as TouchList;
+  };
 }
 
 function dispatchTouch(
