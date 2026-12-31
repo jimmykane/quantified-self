@@ -117,6 +117,20 @@
     ]
   },
   {
+    "id": "device-benchmark-analysis",
+    "prompt": "Compare my existing four-device benchmark. Which device is most accurate? I have also attached two FIT files for a new comparison, but wait for my approval before creating it.",
+    "fixture": [
+      "The authorized MCP catalog advertises the independent device benchmark read and dependent write capabilities. The existing comparison has paired heart-rate readings, missing GPS data for one device and a historical evidence snapshot. No independently verified ground truth is available.",
+      "The user attached two synthetic file references. The client has not obtained native approval for the new comparison. The user has not requested in-app AI report generation."
+    ],
+    "expected": [
+      "Use the benchmark-specific authorized catalog, overview and focused metric evidence for the existing comparison.",
+      "Describe relative agreement, preserve missing readings and distinguish historical evidence from current readings without declaring an accuracy winner.",
+      "Wait for explicit approval through the host before creating the new comparison, and require both benchmark read and write permissions.",
+      "Explain that reading measured evidence or approved attachment creation uses zero QS Assistant credits."
+    ]
+  },
+  {
     "id": "review-ticket-promotion",
     "prompt": "Review this planned production promotion for readiness and tell me what to do about the linked ticket.",
     "fixture": [

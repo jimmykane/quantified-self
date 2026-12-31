@@ -23,6 +23,7 @@ const MCP_SCOPE_ENTRIES = Object.entries(MCP_SCOPE_CONTENT) as Array<[
 ]>;
 
 const CHANGE_SCOPES = new Set<McpScope>([
+  'benchmarks:write',
   'training-thresholds:write',
   'training-plans:write',
   'training-delivery:write',

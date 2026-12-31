@@ -179,6 +179,38 @@ describe('MCP HTTP scope enforcement', () => {
     }
   });
 
+  it.each(['list_benchmark_comparisons', 'get_benchmark_comparison', 'get_benchmark_metric', 'create_benchmark_comparison'])(
+    'checks independent benchmark scopes before dispatching %s', name => {
+      expect(requiredScopesForRequest({ method: 'tools/call', params: { name } })).toEqual([
+        MCP_OAUTH_SCOPES.BenchmarksRead,
+        ...(name === 'create_benchmark_comparison' ? [MCP_OAUTH_SCOPES.BenchmarksWrite] : []),
+      ]);
+    },
+  );
+
+  it('explains unavailable hardware comparison access without suggesting ordinary activity reads', async () => {
+    const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
+
+    const server = createMcpServer({ uid: 'user-1', clientId: 'https://client.example/mcp.json',
+      connectionId: 'connection-1', scopes: [] }, 'https://quantified-self.io');
+
+    const client = new Client({ name: 'benchmark-permission-client', version: '1.0.0' });
+
+    try {
+      await server.connect(serverTransport);
+      await client.connect(clientTransport);
+      expect(client.getInstructions()).toContain('Device comparison tools require Device comparisons read permission');
+      expect(client.getInstructions()).toContain('It is an independent grant; Activity details and ordinary activity permissions are not required');
+      expect(client.getInstructions()).toContain('independent scopes need only their own grant');
+      expect(client.getInstructions()).toContain('Ordinary activity or activity-type queries cannot answer a device comparison request');
+      expect(client.getInstructions()).toContain('Do not invent a tool name or turn a skill name into a tool alias');
+      expect((await client.listTools()).tools.some(tool => tool.name.includes('benchmark'))).toBe(false);
+    } finally {
+      await client.close();
+      await server.close();
+    }
+  });
+
   it.each([MCP_OAUTH_SCOPES.MetricsRead, MCP_OAUTH_SCOPES.HealthRead, MCP_OAUTH_SCOPES.SleepRead])(
     'keeps above-range HRV informational with only %s access', async scope => {
       const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();

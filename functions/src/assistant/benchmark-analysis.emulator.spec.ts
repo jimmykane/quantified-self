@@ -1,3 +1,9 @@
+import { benchmarkComparisonRef, readBenchmarkTool } from '../mcp/benchmark.service';
+import { BENCHMARK_OUTPUTS } from '../mcp/benchmark.schemas';
+import { readAccessGeneration } from '../mcp/content-write.service';
+import { prepareBenchmarkEvidence } from '../../../shared/benchmark-evidence-snapshot';
+import { benchmarkSourceDigest, saveBenchmarkEvidence } from '../events/benchmark-evidence-store';
+import { readOwnerBenchmarkEvidenceState } from '../events/benchmark-evidence-context';
 import { afterAll, describe, expect, it, vi } from 'vitest';
 import { Firestore } from 'firebase-admin/firestore';
 import { randomUUID } from 'node:crypto';
@@ -14,6 +20,172 @@ describe.skipIf(!host)('Benchmark analysis persisted admission', () => {
   if (host && !/^(127\.0\.0\.1|localhost):\d+$/.test(host)) throw new Error('Loopback emulator required');
   const db = new Firestore({ projectId: 'demo-benchmark-analysis' });
   afterAll(() => db.terminate());
+
+  it('saves deterministic four-device evidence without an Assistant reservation and rejects stale or deleted sources', async () => {
+    const uid = `evidence-${randomUUID()}`, user = db.doc(`users/${uid}`), eventId = 'comparison';
+    const event = user.collection('events').doc(eventId);
+    const source = { mergeType: 'benchmark', benchmarkSourceRevision: 0, originalFiles: [{ path: 'synthetic-source', generation: '1' }] };
+    const startMs = 1_800_000_000_000;
+    const activityIds = ['d1', 'd2', 'd3', 'd4'];
+
+    const input = prepareBenchmarkEvidence({ eventId, activityIds, sourceRevision: 0, reference: null, autoAlignTime: false },
+      activityIds.map((_, device) => ({ startMs, endMs: startMs + 120_000, indexAt: time => (time - startMs) / 1000,
+        streams: { 'Heart Rate': Array.from({ length: 121 }, (_, i) => 100 + i + device) }, totals: {}, quality: [] })));
+
+    try {
+      await user.set({});
+      await event.set({ ...source, startDate: startMs });
+      await Promise.all(activityIds.map(id => user.collection('activities').doc(id).set({ eventID: eventId })));
+      const saved = await saveBenchmarkEvidence(uid, input, 'app', { db, expectedDigest: benchmarkSourceDigest(source) });
+      expect(saved.evidence.metrics.find(metric => metric.type === 'Heart Rate')?.pairs).toHaveLength(6);
+      expect((await event.collection('metaData').doc('benchmarkEvidence').get()).get('result')).toEqual(saved);
+      expect((await event.collection('metaData').doc('benchmarkAnalysis').get()).exists).toBe(false);
+
+      const connection = user.collection('mcpConnections').doc('synthetic-benchmark-connection');
+      const scopes = ['benchmarks:read'];
+      const access = { uid, connectionId: connection.id, grantId: 'synthetic-grant', scopes, arguments: {} };
+      await connection.set({ status: 'active', grantId: access.grantId, scopes });
+      await Promise.all([
+        user.collection('events').doc('older').set({ mergeType: 'benchmark', startDate: startMs - 1000 }),
+        user.collection('events').doc('legacy').set({ isMerge: true, startDate: startMs - 2000 }),
+        user.collection('events').doc('multi').set({ mergeType: 'multi', isMerge: true, startDate: startMs - 3000 }),
+      ]);
+      const deps = { db, authorize: async () => { await readAccessGeneration({ db, now: Date.now }, access, scopes); } };
+      const first = BENCHMARK_OUTPUTS.list_benchmark_comparisons.parse(await readBenchmarkTool('list_benchmark_comparisons', { ...access, arguments: { limit: 1 } }, deps));
+      expect(first.comparisons).toHaveLength(1);
+      expect(first.scanComplete).toBe(false);
+
+      const comparison = BENCHMARK_OUTPUTS.get_benchmark_comparison.parse(await readBenchmarkTool('get_benchmark_comparison',
+        { ...access, arguments: { comparisonRef: first.comparisons[0].comparisonRef } }, deps));
+
+      expect(comparison.status).toBe('current');
+      expect(comparison.devices).toHaveLength(4);
+      expect(await readOwnerBenchmarkEvidenceState(uid, eventId, db)).toMatchObject({ status: 'current', sourceRevision: 0, result: null });
+      await event.update({ originalFiles: [{ path: 'synthetic-source', generation: '2' }] });
+      expect(await readOwnerBenchmarkEvidenceState(uid, eventId, db)).toMatchObject({ status: 'historical', sourceRevision: 0 });
+      expect(await readBenchmarkTool('get_benchmark_comparison', { ...access, arguments: { comparisonRef: first.comparisons[0].comparisonRef } }, deps)).toMatchObject({ status: 'historical', metrics: [] });
+      await event.update({ originalFiles: source.originalFiles });
+      await user.collection('activities').doc(activityIds[0]).update({ eventID: 'changed-comparison' });
+      expect(await readOwnerBenchmarkEvidenceState(uid, eventId, db)).toMatchObject({ status: 'historical', sourceRevision: 0 });
+      await user.collection('activities').doc(activityIds[0]).update({ eventID: eventId });
+      await saveBenchmarkEvidence(uid, input, 'app', { db, expectedDigest: benchmarkSourceDigest(source) });
+      expect(await readOwnerBenchmarkEvidenceState(uid, eventId, db)).toMatchObject({ status: 'current', sourceRevision: 0 });
+
+
+      const next = BENCHMARK_OUTPUTS.list_benchmark_comparisons.parse(await readBenchmarkTool('list_benchmark_comparisons',
+        { ...access, arguments: { limit: 1, cursor: first.nextCursor } }, deps));
+
+      expect(next.comparisons).toHaveLength(1);
+      expect(next.scanComplete).toBe(true);
+
+      const all = BENCHMARK_OUTPUTS.list_benchmark_comparisons.parse(await readBenchmarkTool('list_benchmark_comparisons',
+        { ...access, arguments: { includeLegacy: true } }, deps));
+
+      expect(all.comparisons).toHaveLength(3);
+      await connection.update({ revokedAtMs: Date.now() });
+      await expect(readBenchmarkTool('get_benchmark_comparison', { ...access, arguments: { comparisonRef: first.comparisons[0].comparisonRef } }, deps)).rejects.toThrow('required permission');
+
+
+      const allowance = createAssistantQuota({ db: () => db, getUserRoleAndGracePeriod: async () => ({ role: 'free' }),
+        getActiveSubscriptionPeriod: async () => null, isGracePeriodActive: () => false });
+
+      expect(await allowance.getAssistantQuotaStatus(uid)).toMatchObject({ successfulRequestCount: 0, activeRequestCount: 0 });
+      await event.update({ benchmarkSourceWritePending: true });
+      await expect(saveBenchmarkEvidence(uid, input, 'app', { db })).rejects.toMatchObject({ code: 'failed-precondition' });
+      await event.update({ benchmarkSourceWritePending: false, benchmarkSourceRevision: 1 });
+      await expect(saveBenchmarkEvidence(uid, input, 'app', { db })).rejects.toMatchObject({ code: 'failed-precondition' });
+      await db.doc(`userDeletionTombstones/${uid}`).set({});
+      await expect(saveBenchmarkEvidence(uid, { ...input, sourceRevision: 1 }, 'app', { db })).rejects.toMatchObject({ code: 'permission-denied' });
+    } finally { await db.recursiveDelete(user); await db.doc(`userDeletionTombstones/${uid}`).delete(); }
+  }, 30_000);
+
+  it('requires a verified source manifest for saved-only evidence and fences same-revision changes during generation', async () => {
+    const uid = `saved-only-${randomUUID()}`, user = db.doc(`users/${uid}`);
+    const input: BenchmarkAnalysisRequest = { ...fixtures.benchmarkRequest(fixtures.benchmarkCases[0], { analyzeBenchmarkGroup, validateBenchmarkRequest }), requestId: randomUUID() };
+    const event = user.collection('events').doc(input.eventId);
+    const metadata = event.collection('metaData').doc('benchmarkAnalysis');
+    const originalFiles = (generation: string) => [{ path: 'synthetic-source', generation }];
+    const source = { mergeType: 'benchmark', benchmarkSourceRevision: input.sourceRevision, originalFiles: originalFiles('1'), startDate: input.evidence.startMs };
+    const store = createBenchmarkAnalysisStore(() => db);
+
+    const allowance = createAssistantQuota({ db: () => db, getUserRoleAndGracePeriod: async () => ({ role: 'free' }),
+      getActiveSubscriptionPeriod: async () => null, isGracePeriodActive: () => false });
+
+    const deps = { store, now: Date.now, legal: vi.fn(), reserve: vi.fn(allowance.reserveAssistantQuotaForRequest),
+      release: vi.fn(allowance.releaseAssistantQuotaReservation), generate: vi.fn(async (request: BenchmarkAnalysisRequest) => ({
+        summary: 'Synthetic agreement', metrics: request.evidence.metrics.map(metric => ({ type: metric.type,
+          evidenceIds: [request.evidence.findings.find(item => item.type === metric.type)!.id], interpretation: 'Compare measurements.' })),
+        findings: request.evidence.findings.map(item => ({ id: item.id, interpretation: 'Inspect the evidence.' })),
+      })) };
+
+    const auth = { auth: { uid }, app: {} };
+    const connection = user.collection('mcpConnections').doc('synthetic-benchmark-connection');
+    const scopes = ['benchmarks:read'];
+    const access = { uid, connectionId: connection.id, grantId: 'synthetic-grant', scopes };
+    const comparisonRef = benchmarkComparisonRef(access, input.eventId);
+    const readDeps = { db, authorize: async () => { await readAccessGeneration({ db, now: Date.now }, { ...access, arguments: {} }, scopes); } };
+
+    const overview = async (includeHistorical = false) => BENCHMARK_OUTPUTS.get_benchmark_comparison.parse(await readBenchmarkTool('get_benchmark_comparison',
+      { ...access, arguments: { comparisonRef, includeHistorical, includeSavedInterpretation: true } }, readDeps));
+
+    try {
+      await user.set({});
+      await event.set(source);
+      await connection.set({ status: 'active', grantId: access.grantId, scopes });
+      await Promise.all(input.activityIds.map(id => user.collection('activities').doc(id).set({ eventID: input.eventId })));
+
+      // A caller from before manifest pinning can still buy and reopen its report.
+      const legacy = await runGenerateBenchmarkAnalysis(input, auth, deps);
+      expect(legacy.sourceDigest).toBeUndefined();
+      expect((await event.collection('metaData').doc('benchmarkEvidence').get()).exists).toBe(false);
+      expect(await readOwnerBenchmarkEvidenceState(uid, input.eventId, db)).toMatchObject({ status: 'historical', savedReportCurrent: false, result: legacy });
+      expect(await overview()).toMatchObject({ status: 'historical', snapshotRef: null, metrics: [] });
+
+      // Replacing only the original file generation leaves the revision and activities unchanged.
+      await event.update({ originalFiles: originalFiles('2') });
+      expect(await readOwnerBenchmarkEvidenceState(uid, input.eventId, db)).toMatchObject({ status: 'historical', savedReportCurrent: false, sourceRevision: input.sourceRevision, result: legacy });
+      expect(await overview()).toMatchObject({ status: 'historical', snapshotRef: null, metrics: [] });
+      const historical = await overview(true);
+      expect(historical).toMatchObject({ status: 'historical', savedInterpretation: legacy.interpretation });
+      expect(historical.metrics.length).toBeGreaterThan(0);
+      expect(historical.devices.every(device => device.activityRef === null)).toBe(true);
+
+      const verified = { ...input, requestId: randomUUID(), sourceDigest: benchmarkSourceDigest({ originalFiles: originalFiles('2') }) };
+      const saved = await runGenerateBenchmarkAnalysis(verified, auth, deps);
+      expect((await metadata.get()).get('result.sourceDigest')).toBe(verified.sourceDigest);
+      expect(await readOwnerBenchmarkEvidenceState(uid, input.eventId, db)).toMatchObject({ status: 'current', savedReportCurrent: true, result: saved });
+      const current = await overview();
+      expect(current).toMatchObject({ status: 'current', savedInterpretation: saved.interpretation });
+      expect(current.metrics.length).toBeGreaterThan(0);
+      expect(JSON.stringify(current)).not.toContain(verified.sourceDigest);
+
+      const generate = deps.generate.getMockImplementation()!;
+      deps.generate.mockImplementationOnce(async request => {
+        await event.update({ originalFiles: originalFiles('3') });
+
+        return generate(request);
+      });
+      await expect(runGenerateBenchmarkAnalysis({ ...verified, requestId: randomUUID() }, auth, deps)).rejects.toMatchObject({ code: 'failed-precondition' });
+      expect(await allowance.getAssistantQuotaStatus(uid)).toMatchObject({ successfulRequestCount: 2, activeRequestCount: 0 });
+      expect((await metadata.get()).get('result')).toEqual(saved);
+      expect(await readOwnerBenchmarkEvidenceState(uid, input.eventId, db)).toMatchObject({ status: 'historical', savedReportCurrent: false, sourceRevision: input.sourceRevision, result: saved });
+      expect(await overview()).toMatchObject({ status: 'historical', snapshotRef: null, metrics: [] });
+      expect((await overview(true)).devices.every(device => device.activityRef === null)).toBe(true);
+
+      const refreshedEvidence = prepareBenchmarkEvidence({ eventId: input.eventId, activityIds: input.activityIds, sourceRevision: input.sourceRevision,
+        reference: input.reference, autoAlignTime: input.autoAlignTime }, fixtures.recordingsFor(fixtures.benchmarkCases[0]));
+
+      await saveBenchmarkEvidence(uid, refreshedEvidence, 'app', { db, expectedDigest: benchmarkSourceDigest({ originalFiles: originalFiles('3') }) });
+      expect(await readOwnerBenchmarkEvidenceState(uid, input.eventId, db)).toMatchObject({ status: 'current', savedReportCurrent: false, result: saved });
+      expect(await overview()).toMatchObject({ status: 'current' });
+
+      await expect(runGenerateBenchmarkAnalysis({ ...verified, requestId: randomUUID() }, auth, deps)).rejects.toMatchObject({ code: 'failed-precondition' });
+      expect(deps.reserve).toHaveBeenCalledTimes(3);
+      expect(deps.generate).toHaveBeenCalledTimes(3);
+      const refreshed = await store.begin(uid, { ...verified, requestId: randomUUID(), sourceDigest: benchmarkSourceDigest({ originalFiles: originalFiles('3') }) });
+      expect('token' in refreshed).toBe(true);
+    } finally { await db.recursiveDelete(user); }
+  }, 30_000);
 
   it('admits one concurrent request, replays a saved result and fences reparse and deletion', async () => {
     const uid = `analysis-${randomUUID()}`, user = db.doc(`users/${uid}`);
