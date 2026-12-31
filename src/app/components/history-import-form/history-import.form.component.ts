@@ -842,8 +842,10 @@ export class HistoryImportFormComponent implements OnInit, OnDestroy, OnChanges 
   get sleepHistoryDateRange(): SleepBackfillDateRange | null {
     const { startDate, endDate } = this.sleepHistoryDates.getRawValue();
 
-    if (!startDate || !endDate || !this.sleepHistoryDates.valid) return null;
-    const range = { startDate: dayjs(startDate).format('YYYY-MM-DD'), endDate: dayjs(endDate).format('YYYY-MM-DD') };
+    // The datepicker updates cross-field min/max validators during rendering.
+    // Admission must use the current calendar values and shared range policy.
+    if (!startDate?.isValid() || !endDate?.isValid()) return null;
+    const range = { startDate: startDate.format('YYYY-MM-DD'), endDate: endDate.format('YYYY-MM-DD') };
     const provider = this.sleepBackfillProvider;
 
     if (!provider) return null;
@@ -920,9 +922,9 @@ export class HistoryImportFormComponent implements OnInit, OnDestroy, OnChanges 
   }
 
   private sleepHistoryDateRangeKey(): string {
-    const range = this.sleepHistoryDateRange;
+    const { startDate, endDate } = this.sleepHistoryDates.getRawValue();
 
-    return range ? `${range.startDate}/${range.endDate}` : '';
+    return [startDate, endDate].map(date => date?.isValid() ? date.format('YYYY-MM-DD') : '').join('/');
   }
 
   get sleepBackfillCooldownDays(): number {
@@ -983,6 +985,13 @@ export class HistoryImportFormComponent implements OnInit, OnDestroy, OnChanges 
     const sleepQueued = result.sleepQueued ?? result.queued;
     const healthQueued = result.healthQueued;
     const acceptedScope = this.getCombinedHistoryBackfillScopeTitle();
+
+    if (sleepQueued === 0 && (healthQueued ?? 0) > 0) {
+      this.historyBackfillResultText = `Health history import started for ${healthQueued} Health ${healthQueued === 1 ? 'request' : 'requests'}`;
+
+      return;
+    }
+
     this.historyBackfillResultText = typeof healthQueued === 'number' && healthQueued > 0
       ? healthQueued === sleepQueued
         ? `${acceptedScope} import started for ${sleepQueued} date ranges`
@@ -1092,7 +1101,11 @@ export class HistoryImportFormComponent implements OnInit, OnDestroy, OnChanges 
         : historyName;
 
       const sleepQueued = result.sleepQueued ?? result.queued;
-      this.snackBar.open(`${this.sleepBackfillProviderLabel} ${startedHistoryName} import started for ${sleepQueued} date ranges.`, undefined, {
+
+      const confirmation = sleepQueued === 0 && (result.healthQueued ?? 0) > 0
+        ? this.historyBackfillResultText : `${startedHistoryName} import started for ${sleepQueued} date ranges`;
+
+      this.snackBar.open(`${this.sleepBackfillProviderLabel} ${confirmation}.`, undefined, {
         duration: 3000,
       });
       this.hapticsService.success();
