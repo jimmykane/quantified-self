@@ -3,7 +3,3 @@
   align-items: center;
   justify-content: space-around;
 }
-::ng-deep .mat-card-header-text{
-  width: 100%;
-  /*margin: 0;*/
-}

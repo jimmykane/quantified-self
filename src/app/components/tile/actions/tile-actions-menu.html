@@ -1,7 +1,7 @@
 <button mat-icon-button class="tile-actions-trigger" [disabled]="isActionSaving" [attr.aria-busy]="isActionSaving" (menuOpened)="onMenuOpened()" [matMenuTriggerFor]="tileOptions" [attr.aria-label]="presentation.actions"
   (click)="$event.preventDefault(); $event.stopPropagation();">
   @if (isActionSaving) {
-  <mat-spinner diameter="18" aria-label="Saving dashboard changes"></mat-spinner>
+  <mat-spinner diameter="18" [attr.aria-label]="calendarViewSaving ? 'Saving calendar view' : 'Saving dashboard changes'"></mat-spinner>
   } @else {
   <mat-icon>more_vert</mat-icon>
   }

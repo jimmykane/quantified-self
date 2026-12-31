@@ -1,3 +1,5 @@
+@use '../../../styles/breakpoints' as bp;
+
 @use '../../../styles/surface-primitives' as surfaces;
 
 @use '../shared/reviewer-benchmark-preview/placeholder' as reviewer;
@@ -5,7 +7,7 @@
 :host {
   display: block;
   min-width: 0;
-  margin-top: 1rem;
+  margin-top: var(--space-4);
 }
 
 :host,
@@ -80,7 +82,7 @@
 @media (max-width: 980px) { .preview-placeholder--health-overview { min-height: 106rem; } }
 @media (max-width: 600px) { .preview-placeholder--health-overview { min-height: 190rem; } }
 
-@media (max-width: 599.98px) {
+@media (max-width: bp.$bp-xsmall-max) {
   .preview-placeholder--reviewer { min-height: 135rem; }
 }
 

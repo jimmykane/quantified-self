@@ -16,6 +16,7 @@ export const getGarminHealthSyncAvailability = onCall({
   }
 
   return {
+    dateRangeSupported: true,
     available: isGarminHealthSyncEnabled(),
   };
 });

@@ -45,7 +45,7 @@ class SidenavProfileLayoutBrowserFixture {}
     { provide: AppThemeService, useValue: { getThemePreference: () => of(SYSTEM_THEME_PREFERENCE) } },
     { provide: AppAnalyticsService, useValue: {} },
     { provide: AppHapticsService, useValue: { selection: () => undefined } },
-    { provide: AppWhatsNewService, useValue: { unreadCount: signal(0) } },
+    { provide: AppWhatsNewService, useValue: { unreadCount: signal(12) } },
   ],
 })
 class SidenavProfileLayoutBrowserModule implements DoBootstrap {

@@ -40,6 +40,8 @@ import type { AssistantQuotaStatus } from '@shared/assistant.types';
 import { ASSISTANT_CREATE_PLAN_PROMPT } from '@shared/assistant.prompts';
 import { MaterialModule } from '../../modules/material.module';
 import { PageHeaderComponent } from '../shared/page-header/page-header.component';
+import { SummaryDisclosureComponent } from '../shared/summary-disclosure/summary-disclosure.component';
+import { CompactRowComponent } from '../shared/compact-row/compact-row.component';
 import { AssistantQuotaService, hasSameAssistantQuotaWindow, watchAssistantQuotaRenewal } from '../../services/assistant-quota.service';
 import { AppHapticsService } from '../../services/app.haptics.service';
 import { AppUserSettingsQueryService } from '../../services/app.user-settings-query.service';
@@ -190,6 +192,8 @@ function contentProposalDetails(proposal: AssistantContentProposalPreview): stri
     RouterModule,
     MaterialModule,
     PageHeaderComponent,
+    SummaryDisclosureComponent,
+    CompactRowComponent,
     TextFieldModule,
     AssistantVisualChartComponent,
     AssistantVisualMapComponent,

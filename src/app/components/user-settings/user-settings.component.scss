@@ -1,11 +1,12 @@
 @use '../../../styles/typography' as typography;
 @use '../../../styles/surface-primitives' as surfaces;
+@use '../../../styles/management-drawer' as management;
+@use '../../../styles/table-filters' as filters;
+@use '../../../styles/icon-primitives' as icons;
 
 @use '../../../styles/breakpoints' as bp;
-@use '@angular/material' as mat;
 
 :host {
-    --settings-accent: color-mix(in srgb, var(--mat-sys-primary) 60%, var(--mat-sys-on-surface));
     --settings-directory-border: color-mix(in srgb, var(--mat-sys-outline-variant) 55%, transparent);
 }
 
@@ -36,7 +37,7 @@
     width: var(--qs-tap-min);
     height: var(--qs-tap-min);
     flex-shrink: 0;
-    color: var(--settings-accent);
+    color: var(--mat-sys-primary);
 }
 
 .user-profile-header {
@@ -102,9 +103,7 @@
         white-space: nowrap;
 
         mat-icon {
-            font-size: var(--space-4);
-            width: var(--space-4);
-            height: var(--space-4);
+            @include icons.size(var(--qs-icon-size-sm));
         }
     }
 }
@@ -130,13 +129,6 @@
 .qs-form {
     max-width: none;
     gap: 0;
-
-    mat-form-field mat-hint {
-        font: var(--mat-sys-body-small);
-        color: var(--mat-sys-on-surface-variant);
-        opacity: 1;
-        margin-bottom: 0;
-    }
 }
 
 .settings-content {
@@ -152,8 +144,7 @@
 .settings-group-title { margin: 0 0 var(--space-3); font: var(--mat-sys-title-medium); font-weight: 600; }
 
 .settings-directory {
-    background: var(--mat-sys-surface-container-lowest);
-    @include surfaces.panel-frame(var(--radius-lg), $color: var(--settings-directory-border));
+    @include surfaces.panel-surface(var(--radius-lg), var(--mat-sys-surface-container-lowest), var(--settings-directory-border));
     overflow: clip;
 }
 
@@ -191,6 +182,7 @@
 .settings-manage { justify-self: end; min-height: var(--qs-tap-min); }
 .settings-manage-row {
     &:has(.settings-manage:hover) { background: var(--mat-sys-surface-container-low); }
+    .settings-manage mat-icon { @include icons.size(var(--qs-icon-size-md)); }
     .settings-manage::after { content: ''; position: absolute; inset: 0; }
     .settings-manage:focus-visible::after { outline: 2px solid currentColor; outline-offset: -2px; }
 }
@@ -200,28 +192,14 @@
 .settings-privacy-note { margin: var(--space-2) 0 0; }
 
 .settings-management-panel {
-    position: fixed;
-    top: var(--qs-visible-top-offset, var(--qs-layout-top-offset, 0px));
-    box-sizing: border-box;
-    width: min(100%, 38rem);
-    background: var(--mat-sidenav-container-background-color);
-    --mat-sidenav-container-shape: 0;
+    @include management.panel;
 }
 .settings-management-header {
-    display: flex;
-    align-items: center;
-    height: calc(var(--space-8) * 2);
-    padding-inline: var(--space-2);
-    border-bottom: 1px solid var(--mat-sys-outline-variant);
+    @include management.header;
 }
 .settings-management-body {
-    box-sizing: border-box;
-    height: calc(100% - 2 * var(--space-8));
-    overflow: auto;
-    overscroll-behavior: contain;
-    padding: var(--space-6) var(--space-6) calc(var(--space-6) + var(--qs-safe-bottom, 0px));
-    scroll-padding-bottom: calc(2 * var(--space-8));
     container-type: inline-size;
+    @include management.body;
 
     > h2 { margin: 0 0 var(--space-4); font: var(--mat-sys-headline-small); font-weight: 600; }
 }
@@ -259,11 +237,18 @@
     }
 }
 
-.settings-regional-format { width: 100%; min-width: 0; }
+.settings-regional-format {
+    @include filters.search-field;
+    --mat-form-field-container-height: var(--qs-filter-hit-size);
+    --mat-form-field-container-vertical-padding: calc(var(--space-2) + (var(--qs-filter-hit-size) - var(--qs-control-height)) / 2);
+    --mat-select-trigger-text-size: var(--qs-text-caption);
+    width: 100%;
+    min-width: 0;
+}
 
 .regional-format-option {
     height: auto;
-    min-height: 64px;
+    min-height: calc(2 * var(--space-8));
 }
 
 .regional-format-option__content {
@@ -271,7 +256,7 @@
     grid-template-columns: 1fr;
     gap: var(--space-0-5);
     width: 100%;
-    padding-block: 6px;
+    padding-block: var(--space-2);
     line-height: 1.3;
 }
 
@@ -296,19 +281,12 @@
     }
 }
 
-@container (min-width: 540px) {
-    .settings-field-list--units {
-        display: grid;
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-    }
-}
-
 .settings-toggle-list .settings-toggle-block + .settings-toggle-block {
     border-top: 1px solid var(--mat-sys-outline-variant);
 }
 
 .settings-slider-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-columns: minmax(0, 1fr);
     display: grid;
     gap: var(--space-6);
 }
@@ -323,13 +301,15 @@
         font: var(--mat-sys-title-small);
 
         output {
-            color: var(--settings-accent);
+            color: var(--mat-sys-on-surface);
+            font: var(--mat-sys-label-large);
+            font-family: var(--qs-font-numeric);
         }
     }
 
     mat-slider {
         // Leave room for Material's thumb and its touch target at both ends.
-        width: calc(100% - 48px);
+        width: calc(100% - 2 * var(--space-6));
         margin-inline: var(--space-6);
     }
 }
@@ -342,7 +322,7 @@
     color: var(--mat-sys-on-surface-variant);
 
     mat-icon {
-        color: var(--settings-accent);
+        color: var(--mat-sys-primary);
     }
 }
 
@@ -370,7 +350,8 @@
     font: var(--mat-sys-body-small);
 }
 
-.settings-save-status--error {
+.settings-save-status--error,
+.settings-section-description small.settings-save-status--error {
     color: var(--mat-sys-error);
 }
 
@@ -383,8 +364,12 @@
     color: var(--mat-sys-error);
 }
 
-@container (max-width: 720px) {
-    .settings-slider-grid { grid-template-columns: 1fr; }
+@container (min-width: 540px) {
+    .settings-field-list--units,
+    .settings-slider-grid {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
 }
 
 @include bp.max-768 {
@@ -399,14 +384,18 @@
     .settings-manage-row .settings-manage,
     .settings-data-row .settings-manage { grid-column: 2; grid-row: 1 / span 2; }
     .settings-manage-label { display: none; }
+    .settings-manage-row .settings-manage {
+        width: var(--qs-tap-min);
+        min-width: var(--qs-tap-min);
+        padding-inline: 0;
+        mat-icon { margin: 0; }
+    }
     .settings-inline-row app-compact-select,
     .settings-inline-row mat-slide-toggle { justify-self: end; }
     .settings-regional-format { grid-column: 2; width: min(100%, 15rem); }
     .settings-units-row .settings-customize-units { grid-column: 1 / -1; }
     .settings-theme-status { grid-column: 1 / -1; }
-    .settings-management-panel { width: 100%; }
     .settings-management-body {
-        padding: var(--space-4) var(--space-4) calc(var(--space-4) + var(--qs-safe-bottom, 0px));
         > h2 { font: var(--mat-sys-title-large); font-weight: 600; }
     }
     .settings-save-status { min-width: 0; flex-basis: max-content; }
@@ -415,12 +404,4 @@
 @include bp.max-480 {
     .settings-regional-row { grid-template-columns: minmax(0, 1fr); gap: var(--space-2); }
     .settings-regional-format { grid-column: 1; width: 100%; }
-}
-
-.settings-sport-picker {
-    --qs-table-filter-height: 56px;
-    --qs-table-filter-padding: 16px;
-    --qs-table-filter-text-size: 1rem;
-    width: 100%;
-    min-width: 0;
 }

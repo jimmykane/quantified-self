@@ -1,15 +1,11 @@
-<div class="admin-container">
-    <div class="header-container">
-        <div class="header-content">
-            <button mat-icon-button routerLink="/admin" matTooltip="Back to Dashboard">
-                <mat-icon>arrow_back</mat-icon>
-            </button>
-            <div>
-                <h1 class="app-text-gradient">Changelog Management</h1>
-                <p class="premium-subtitle">Manage application release notes and updates</p>
-            </div>
-        </div>
-    </div>
+<main class="qs-workspace-page" aria-labelledby="changelog-title">
+    <app-page-header title="Changelog Management" titleId="changelog-title" eyebrow="Administration"
+        subtitle="Manage application release notes and updates" [leadingAction]="true">
+        <button pageHeaderLeading mat-icon-button routerLink="/admin" matTooltip="Back to Dashboard"
+            aria-label="Back to Dashboard">
+            <mat-icon>arrow_back</mat-icon>
+        </button>
+    </app-page-header>
 
     <div class="dashboard-section">
         <!-- Editor Section -->
@@ -58,20 +54,24 @@
 
                 <mat-tab-group class="description-tabs">
                     <mat-tab label="Write">
-                        <mat-form-field appearance="outline" class="full-width editor-field">
-                            <mat-label>Description (Markdown supported)</mat-label>
-                            <textarea matInput formControlName="description" cdkTextareaAutosize cdkAutosizeMinRows="5"
-                                cdkAutosizeMaxRows="30"></textarea>
-                            <mat-error *ngIf="form.get('description')?.hasError('required')">Description is
-                                required</mat-error>
-                        </mat-form-field>
+                        <div class="description-tab-content">
+                            <mat-form-field appearance="outline" class="full-width editor-field">
+                                <mat-label>Description (Markdown supported)</mat-label>
+                                <textarea matInput formControlName="description" cdkTextareaAutosize cdkAutosizeMinRows="5"
+                                    cdkAutosizeMaxRows="30"></textarea>
+                                <mat-error *ngIf="form.get('description')?.hasError('required')">Description is
+                                    required</mat-error>
+                            </mat-form-field>
+                        </div>
                     </mat-tab>
                     <mat-tab label="Preview">
-                        <div class="preview-container">
-                            <app-whats-new-item [post]="previewPost" [displayMode]="'full'" [expanded]="true">
-                            </app-whats-new-item>
-                            <div *ngIf="!form.get('description')?.value" class="preview-empty">
-                                Nothing to preview
+                        <div class="description-tab-content">
+                            <div class="preview-container">
+                                <app-whats-new-item [post]="previewPost" [displayMode]="'full'" [expanded]="true">
+                                </app-whats-new-item>
+                                <div *ngIf="!form.get('description')?.value" class="preview-empty">
+                                    Nothing to preview
+                                </div>
                             </div>
                         </div>
                     </mat-tab>
@@ -175,4 +175,4 @@
             </div>
         </mat-card>
     </div>
-</div>
+</main>

@@ -9,6 +9,6 @@
       </div>
     }
     @if (state().status === 'error') { <p class="goal-error" role="status">Goals are unavailable. Open Goals to retry.</p> }
-    <button mat-button appHapticTap type="button" (click)="goals.open(uid(), localDate())"><mat-icon>flag</mat-icon>Add goal</button>
+    <button mat-button appHapticTap type="button" class="goal-add" (click)="goals.open(uid(), localDate())"><mat-icon>flag</mat-icon>Add goal</button>
   </section>
 }

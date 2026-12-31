@@ -3,7 +3,7 @@
   [attr.tabindex]="focusable ? 0 : null" [attr.aria-hidden]="focusable ? 'false' : 'true'"
   [attr.aria-label]="focusable ? (tooltip || statTooltips[dataType] || dataType) : null"
   [ngClass]="getColumnHeaderIconClass(dataType)"
-  [ngStyle]="{'font-size': size ? size : '24px', 'width':  size ? size : '24px', 'height':  size ? size : '24px', 'vertical-align': vAlign? vAlign : 'middle'}">
+  [ngStyle]="{'font-size': size ? size : 'var(--qs-icon-size-xl)', 'width':  size ? size : 'var(--qs-icon-size-xl)', 'height':  size ? size : 'var(--qs-icon-size-xl)', 'vertical-align': vAlign? vAlign : 'middle'}">
   {{ getColumnHeaderIcon(dataType) }}
 </mat-icon>
 }
@@ -11,7 +11,7 @@
 <mat-icon [matTooltip]="tooltip || statTooltips[dataType] || dataType"
   [attr.tabindex]="focusable ? 0 : null" [attr.aria-hidden]="focusable ? 'false' : 'true'"
   [attr.aria-label]="focusable ? (tooltip || statTooltips[dataType] || dataType) : null"
-  [ngStyle]="{'font-size': size ? size : '24px', 'width':  size ? size : '24px', 'height':  size ? size : '24px', 'vertical-align': vAlign? vAlign : 'middle'}"
+  [ngStyle]="{'font-size': size ? size : 'var(--qs-icon-size-xl)', 'width':  size ? size : 'var(--qs-icon-size-xl)', 'height':  size ? size : 'var(--qs-icon-size-xl)', 'vertical-align': vAlign? vAlign : 'middle'}"
   [svgIcon]="getColumnHeaderSVGIcon(dataType)">
 </mat-icon>
 }
@@ -19,6 +19,6 @@
 <section [attr.role]="focusable ? 'img' : null" [matTooltip]="tooltip || statTooltips[dataType] || dataType"
   [attr.tabindex]="focusable ? 0 : null" [attr.aria-hidden]="focusable ? 'false' : 'true'"
   [attr.aria-label]="focusable ? (tooltip || statTooltips[dataType] || dataType) : null" [attr.data-letters]="getColumnHeaderTextInitials(dataType)"
-  [ngStyle]="{'font-size': size ? size : '24px', 'width':  size ? size : '24px', 'height':  size ? size : '24px', 'vertical-align': vAlign? vAlign : 'middle'}">
+  [ngStyle]="{'font-size': size ? size : 'var(--qs-icon-size-xl)', 'width':  size ? size : 'var(--qs-icon-size-xl)', 'height':  size ? size : 'var(--qs-icon-size-xl)', 'vertical-align': vAlign? vAlign : 'middle'}">
 </section>
 }

@@ -22,7 +22,7 @@ import { DashboardPreviewInput, buildDashboardThumbnailPreview, dashboardPreview
 import { DashboardChartLibraryState } from './dashboard-chart-library-state.service';
 import { DashboardChartPreviewService } from '../../../services/dashboard-chart-preview.service';
 
-@Component({ selector: 'app-dashboard-chart-library', standalone: false, templateUrl: './dashboard-chart-library.component.html', styleUrls: ['./dashboard-chart-library.component.css'], providers: [DashboardChartPreviewService] })
+@Component({ selector: 'app-dashboard-chart-library', standalone: false, templateUrl: './dashboard-chart-library.component.html', styleUrls: ['./dashboard-chart-library.component.scss'], providers: [DashboardChartPreviewService] })
 export class DashboardChartLibraryComponent {
   private readonly todayEditor = inject(DashboardTodayEditorService);
   private handingOffToday = false;
@@ -380,6 +380,10 @@ export class DashboardChartLibraryComponent {
 
     await this.openSection(lane, this.allSections());
   }
+  readonly sectionOptions = computed(() => this.sections().map(section => ({
+    value: section.lane, label: section.label + (section.unseen.length ? ' · New' : ''),
+  })));
+
   async openSection(lane: DashboardTileLaneKey, browseAll = false): Promise<void> {
     if (this.state.busy() || this.expanded() && this.browseLane() === lane) return;
 
@@ -427,7 +431,8 @@ export class DashboardChartLibraryComponent {
         const browser = this.browser()?.nativeElement;
 
         // Focus the section selector without outlining the entire list or opening a phone keyboard.
-        return this.allSections() ? browser?.querySelector<HTMLElement>('mat-select') || browser : browser;
+
+        return this.allSections() ? browser?.querySelector<HTMLElement>('app-compact-select button') || browser : browser;
       });
 
       return;

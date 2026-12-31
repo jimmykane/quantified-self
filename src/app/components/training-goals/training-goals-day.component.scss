@@ -1,7 +1,13 @@
 @use '../calendar/calendar-day-presentation' as day;
+@use '@angular/material' as mat;
 :host { display: block; min-width: 0; }
-.goal-row { @include day.entry-row; padding: 8px 0; }
+.goal-row { @include day.entry-row; padding: var(--space-2) 0; }
 .goal-row > mat-icon { @include day.entry-icon; color: var(--mat-sys-primary); }
-.goal-title { @include day.entry-title; margin: 0 0 4px; &:hover { text-decoration: none; } }
+.goal-title { @include day.entry-title; margin: 0 0 var(--space-1); &:hover { text-decoration: none; } }
 .goal-meta { @include day.supporting-text; margin: 0; overflow-wrap: anywhere; }
 .goal-error { @include day.supporting-text; color: var(--mat-sys-error); }
+.goal-add {
+  @include mat.button-overrides((text-horizontal-padding: 0, text-with-icon-horizontal-padding: 0));
+  min-height: var(--qs-tap-min);
+  mat-icon { @include day.entry-icon; margin-inline-end: var(--space-2); }
+}

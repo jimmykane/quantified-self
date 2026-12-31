@@ -8,7 +8,7 @@
 
 .route-detail-page {
   display: grid;
-  gap: 24px;
+  gap: var(--space-6);
 }
 
 .route-back-link {
@@ -40,9 +40,9 @@ h2 {
   max-width: min(100%, 360px);
   min-width: 0;
   min-height: 24px;
-  padding: 0 10px;
+  padding: 0 var(--space-3);
   border: 1px solid var(--mat-sys-outline-variant);
-  border-radius: 999px;
+  border-radius: var(--radius-pill);
   background: var(--mat-sys-surface-container-high);
   color: var(--mat-sys-on-surface-variant);
   font-size: 0.75rem;
@@ -50,7 +50,7 @@ h2 {
 }
 
 .route-chip--segment {
-  gap: 6px;
+  gap: var(--space-2);
   text-transform: none;
 }
 
@@ -58,7 +58,7 @@ h2 {
   width: 8px;
   height: 8px;
   flex: 0 0 8px;
-  border-radius: 50%;
+  border-radius: var(--radius-circle);
 }
 
 .route-chip-prefix {
@@ -77,7 +77,7 @@ h2 {
 .route-summary-actions {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
+  gap: var(--space-1);
 }
 
 .segment-swatch {
@@ -85,25 +85,25 @@ h2 {
   width: 10px;
   height: 10px;
   flex: 0 0 10px;
-  border-radius: 50%;
+  border-radius: var(--radius-circle);
 }
 
 .route-detail-section {
   display: grid;
-  gap: 16px;
+  gap: var(--space-4);
 }
 
 .route-section-header {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
+  gap: var(--space-3);
   min-width: 0;
 }
 
 .route-section-header > div {
   display: grid;
-  gap: 2px;
+  gap: var(--space-0-5);
   min-width: 0;
 }
 
@@ -113,14 +113,14 @@ h2 {
 }
 
 .route-data-table-wrap {
-  --qs-route-table-header-bg: #ffffff;
+  --qs-route-table-header-bg: var(--mat-sys-surface-container-lowest);
 
   @include surfaces.panel-surface(var(--radius-sm), var(--mat-sys-surface-container-low));
   overflow: auto;
 }
 
 :host-context(.dark-theme) .route-data-table-wrap {
-  --qs-route-table-header-bg: #242424;
+  --qs-route-table-header-bg: var(--mat-sys-surface);
 }
 
 .segment-table-wrap {
@@ -248,7 +248,7 @@ h2 {
 .segment-name-content {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--space-2);
   min-width: 0;
 }
 
@@ -259,7 +259,7 @@ h2 {
 
 .segment-name-stack {
   display: grid;
-  gap: 2px;
+  gap: var(--space-0-5);
   min-width: 0;
 }
 
@@ -289,7 +289,7 @@ h2 {
 .waypoint-name-content {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: var(--space-3);
   min-width: 0;
 }
 
@@ -301,7 +301,7 @@ h2 {
   height: 24px;
   flex: 0 0 24px;
   border: 1px solid var(--mat-sys-surface-container-highest);
-  border-radius: 50%;
+  border-radius: var(--radius-circle);
   background: var(--route-waypoint-color);
   color: #fff;
 }
@@ -336,7 +336,7 @@ h2 {
 .waypoint-type-stack {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: var(--space-2);
   max-width: 100%;
   min-width: 0;
   vertical-align: middle;
@@ -347,9 +347,9 @@ h2 {
 .waypoint-segment {
   display: inline-block;
   max-width: 100%;
-  padding: 2px 8px;
+  padding: var(--space-0-5) var(--space-2);
   border: 1px solid var(--mat-sys-outline-variant);
-  border-radius: 999px;
+  border-radius: var(--radius-pill);
   background: var(--mat-sys-surface-container);
   color: var(--mat-sys-on-surface-variant);
   font-size: 0.78rem;
@@ -380,13 +380,13 @@ h2 {
 .route-send-status {
   display: flex;
   align-items: center;
-  gap: 8px;
-  padding: 0 16px;
+  gap: var(--space-2);
+  padding: 0 var(--space-4);
   overflow-wrap: anywhere;
   color: var(--mat-sys-on-surface-variant);
 
   &:has(span) {
-    padding-bottom: 16px;
+    padding-bottom: var(--space-4);
   }
 
   mat-spinner {

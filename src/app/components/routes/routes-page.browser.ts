@@ -2,7 +2,7 @@ import { ApplicationRef, Component, DoBootstrap, NgModule, signal } from '@angul
 import { MAT_ICON_DEFAULT_OPTIONS } from '@angular/material/icon';
 import { BrowserModule, platformBrowser } from '@angular/platform-browser';
 import { RouterModule } from '@angular/router';
-import { AppThemes, User } from '@sports-alliance/sports-lib';
+import { AppThemes, User, encodeRoutePolyline5 } from '@sports-alliance/sports-lib';
 import { EMPTY, of } from 'rxjs';
 import type { FirestoreRouteJSON } from '@shared/app-route.interface';
 import { AppAuthService } from '../../authentication/app.auth.service';
@@ -34,6 +34,16 @@ const routes: FirestoreRouteJSON[] = Array.from({ length: 25 }, (_, index) => ({
   createdAt: new Date(Date.UTC(2026, 8, index + 1)),
   stats: { Distance: 10000, Ascent: 120, Descent: 100 },
   routes: [],
+  previewReady: true,
+  preview: {
+    version: 1, encoding: 'polyline5', precision: 5, pointCount: 3, sourcePointCount: 3,
+    segments: [{ id: 'synthetic-segment', name: 'Synthetic route', pointCount: 3, sourcePointCount: 3,
+      encodedPolyline: encodeRoutePolyline5([
+        { latitudeDegrees: 39, longitudeDegrees: 20 },
+        { latitudeDegrees: 39.05, longitudeDegrees: 20.02 },
+        { latitudeDegrees: 39.02, longitudeDegrees: 20.08 },
+      ]) }],
+  },
   routeCount: 1,
   waypointCount: 0,
   pointCount: 200,

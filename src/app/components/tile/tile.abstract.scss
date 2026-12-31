@@ -1,0 +1,128 @@
+@use '../../../styles/table-filters' as filters;
+
+section{
+  position: relative;
+  isolation: isolate;
+  --tile-header-controls-height: 48px;
+  --qs-dashboard-chart-content-inset: var(--space-2);
+  --qs-dashboard-chart-outer-inset: 0px;
+  width: 100%;
+  height: 100%;
+}
+
+.tile-has-header-controls {
+  --loading-overlay-top-offset: var(--tile-header-controls-height);
+}
+
+section > :not(.tile-header-controls) {
+  position: relative;
+  z-index: 1;
+}
+
+.actions{
+  position: absolute;
+  right: 2px;
+  top: 8px;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.tile-header-controls {
+  position: absolute;
+  right: 2px;
+  top: 8px;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-1);
+  max-width: calc(100% - 16px);
+  min-width: 0;
+}
+
+.tile-header-controls .actions {
+  position: static;
+  right: auto;
+  top: auto;
+  z-index: auto;
+  flex: 0 0 auto;
+}
+
+.tile-header-controls .tile-event-filter-controls {
+  position: static;
+  flex: 0 1 auto;
+  min-width: 0;
+}
+
+.tile-header-controls .tile-local-range-selector {
+  flex: 0 0 auto;
+}
+
+.tile-header-controls .tile-local-range-navigation {
+  flex: 0 0 auto;
+  --chart-range-selector-border: 0;
+  @include filters.range-shell;
+}
+
+.tile-local-range-nav-button {
+  @include filters.icon-control;
+}
+
+.actions app-tile-chart-actions,
+.actions app-tile-map-actions {
+  display: inline-flex;
+  align-items: center;
+}
+
+.calendar-route-action,
+.drag-handle-indicator {
+  box-sizing: border-box;
+  border-radius: var(--radius-circle);
+  @include filters.icon-control;
+}
+
+.drag-handle-indicator {
+  cursor: grab;
+}
+
+.drag-handle-indicator:active {
+  cursor: grabbing;
+}
+
+@media (max-width: 859px) {
+  .tile-has-filter-row {
+    box-sizing: border-box;
+    padding-block-start: var(--tile-header-controls-height);
+    --loading-overlay-top-offset: 0px;
+    --qs-chart-header-action-reserve: 0px;
+  }
+
+  .tile-has-filter-row > .tile-header-controls {
+    top: 0;
+    right: 0;
+    max-width: 100%;
+  }
+
+  .tile-has-stacked-mobile-controls {
+    --tile-header-controls-height: 48px;
+  }
+
+  .tile-has-stacked-mobile-controls .tile-header-controls {
+    right: 0;
+    top: 0;
+    max-width: 100%;
+    flex-wrap: nowrap;
+    gap: var(--space-0-5) var(--space-1);
+    justify-content: flex-end;
+  }
+
+  .tile-has-stacked-mobile-controls .tile-event-filter-controls {
+    flex: 0 0 auto;
+  }
+
+  .tile-has-stacked-mobile-controls app-power-curve-chart {
+    --power-curve-mobile-header-reserve-right: var(--qs-chart-header-action-reserve, 176px);
+  }
+}

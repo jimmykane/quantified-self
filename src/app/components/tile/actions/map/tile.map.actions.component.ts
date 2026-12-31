@@ -6,7 +6,7 @@ import { TileActionsAbstractDirective } from '../tile-actions-abstract.directive
 @Component({
   selector: 'app-tile-map-actions',
   templateUrl: '../tile-actions-menu.html',
-  styleUrls: ['../tile.actions.abstract.css'],
+  styleUrls: ['../tile.actions.abstract.scss'],
   providers: [],
   standalone: false
 })

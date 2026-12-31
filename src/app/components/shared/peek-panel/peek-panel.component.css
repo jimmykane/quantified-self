@@ -17,7 +17,7 @@
 }
 
 .peek-panel.border-mode-content {
-  border-color: transparent !important;
+  --qs-glass-panel-outline-color: transparent;
 }
 
 .peek-panel.border-mode-content .peek-main {
@@ -30,7 +30,7 @@
 }
 
 .peek-panel.border-mode-none {
-  border-color: transparent !important;
+  --qs-glass-panel-outline-color: transparent;
 }
 
 .peek-panel.border-mode-none .peek-main {
@@ -61,23 +61,20 @@
 
 .peek-panel.position-left {
   transform-origin: left center;
-  border-top-left-radius: 0 !important;
-  border-bottom-left-radius: 0 !important;
+  --qs-glass-panel-shape: 0 var(--qs-glass-panel-radius) var(--qs-glass-panel-radius) 0;
 }
 
 .peek-panel.position-right {
   flex-direction: row-reverse;
   transform-origin: right center;
-  border-top-right-radius: 0 !important;
-  border-bottom-right-radius: 0 !important;
+  --qs-glass-panel-shape: var(--qs-glass-panel-radius) 0 0 var(--qs-glass-panel-radius);
 }
 
 .peek-panel.position-top {
   flex-direction: column;
   width: 100%;
   transform-origin: center top;
-  border-top-left-radius: 0 !important;
-  border-top-right-radius: 0 !important;
+  --qs-glass-panel-shape: 0 0 var(--qs-glass-panel-radius) var(--qs-glass-panel-radius);
 }
 
 .peek-panel.position-top.top-anchor-left {
@@ -279,16 +276,11 @@
 .peek-header-wrapper {
   display: block;
   border-bottom: 1px solid var(--mat-sys-outline-variant);
-}
-
-/* Target the inner component styles */
-::ng-deep .peek-header-wrapper .bottom-sheet-header {
-  padding: 16px 16px 8px 16px !important;
-  margin-bottom: 0 !important;
+  --bottom-sheet-header-padding: var(--space-4) var(--space-4) var(--space-2);
 }
 
 .bottom-sheet-content {
-  padding: 16px 16px 16px 16px;
+  padding: var(--space-4) var(--space-4) var(--space-4) var(--space-4);
 }
 
 .peek-header:empty {
@@ -298,7 +290,8 @@
 .peek-body {
   min-height: 0;
   flex: 1;
-  overflow: auto;
+  overflow-y: auto;
+  overflow-x: var(--peek-body-overflow-x, auto);
 }
 
 @media (prefers-reduced-motion: reduce) {

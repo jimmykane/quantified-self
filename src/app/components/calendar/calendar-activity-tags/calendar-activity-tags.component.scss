@@ -16,7 +16,7 @@ mat-chip {
 
 .calendar-activity-tag-label {
   display: block;
-  padding-block: 3px;
+  padding-block: var(--space-1);
   white-space: normal;
   overflow-wrap: anywhere;
   font: var(--mat-sys-body-small);

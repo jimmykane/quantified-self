@@ -277,7 +277,7 @@ describe('Merged toolbar filter rendering', () => {
     const settle = async () => { fixture.detectChanges(); await fixture.whenStable(); fixture.detectChanges(); };
 
     await settle();
-    const trigger = requireTestElement(fixture.nativeElement.querySelector('input[aria-label="Sports"]'), HTMLInputElement);
+    const trigger = requireTestElement(fixture.nativeElement.querySelector('button[aria-label="Sports: Running"]'), HTMLButtonElement);
     expect(trigger).toBeTruthy(); trigger.click(); await settle();
     const overlay = TestBed.inject(OverlayContainer).getContainerElement();
     expect([...overlay.querySelectorAll('mat-list-option')].map(option => option.getAttribute('aria-label'))).toEqual(['Cycling', 'Running']);
@@ -289,6 +289,48 @@ describe('Merged toolbar filter rendering', () => {
     expect(host.requests).toHaveLength(1);
   });
 
+  it('keeps the accepted My Tracks dates when a rejected calendar range is followed by a sport selection', async () => {
+    const fixture = TestBed.createComponent(MergedFilterTestHost);
+    const host = fixture.componentInstance;
+    host.toolbar = false;
+    host.availableSports = [ActivityTypes.Cycling];
+    const render = async () => { fixture.detectChanges(); await fixture.whenStable(); fixture.detectChanges(); };
+
+    await render();
+    const accepted = getDatesForDateRange(host.range, host.weekStart);
+    const picker = fixture.debugElement.query(By.directive(MatDateRangePicker)).injector.get(MatDateRangePicker);
+    picker.startAt = dayjs('2019-01-01');
+    const overlay = TestBed.inject(OverlayContainer).getContainerElement();
+    const adapter = fixture.debugElement.query(By.directive(MatDateRangeInput)).injector.get<DateAdapter<Dayjs>>(DateAdapter);
+    const element: HTMLElement = fixture.nativeElement;
+    const trigger = element.querySelector<HTMLButtonElement>('.table-date-filter-button')!;
+    trigger.click(); await render();
+    [...overlay.querySelectorAll<HTMLElement>('[role="menuitemradio"]')].find(option => option.textContent?.includes('Custom dates'))!.click(); await render();
+
+    const clickDay = async (date: string) => {
+      const label = adapter.format(dayjs(date), 'LL');
+      [...overlay.querySelectorAll<HTMLElement>('[aria-label]')].find(element => element.getAttribute('aria-label') === label)!.click();
+      await render();
+    };
+
+    await clickDay('2019-01-01');
+    overlay.querySelector<HTMLButtonElement>('.mat-calendar-period-button')!.click(); await render();
+    [...overlay.querySelectorAll<HTMLButtonElement>('mat-multi-year-view .mat-calendar-body-cell')].find(button => button.textContent?.trim() === '2026')!.click(); await render();
+    overlay.querySelector<HTMLButtonElement>('mat-year-view .mat-calendar-body-cell')!.click(); await render();
+    await clickDay('2026-01-01');
+    overlay.querySelector<HTMLButtonElement>('button[matDateRangePickerApply]')!.click(); await render();
+    expect(fixture.nativeElement.querySelector('[role="alert"]')?.textContent).toContain('up to 5 years');
+    expect(host.requests).toEqual([]);
+    expect(trigger.textContent).toContain('This week');
+
+    fixture.nativeElement.querySelector('button[aria-label="Sports: All sports"]').click(); await render();
+    overlay.querySelector<HTMLElement>('mat-list-option[aria-label="Cycling"]')!.click(); await render();
+    expect(host.requests).toEqual([expect.objectContaining({
+      activityTypes: [ActivityTypes.Cycling], dateRange: host.range,
+      startDate: accepted.startDate, endDate: accepted.endDate,
+    })]);
+  });
+
   it.each([undefined, null])('handles a missing My Tracks sport filter (%s) and later hydration without searching', async savedSports => {
     const fixture = TestBed.createComponent(MergedFilterTestHost);
     const host = fixture.componentInstance;
@@ -296,22 +338,22 @@ describe('Merged toolbar filter rendering', () => {
     const settle = async () => { fixture.detectChanges(); await fixture.whenStable(); fixture.detectChanges(); };
 
     await settle();
-    const trigger = requireTestElement(fixture.nativeElement.querySelector('input[aria-label="Sports"]'), HTMLInputElement);
-    expect(trigger.value).toBe('All sports');
+    const trigger = requireTestElement(fixture.nativeElement.querySelector('button[aria-label="Sports: All sports"]'), HTMLButtonElement);
+    expect(trigger.textContent).toContain('All sports');
     expect(host.requests).toEqual([]); expect(haptics.selection).not.toHaveBeenCalled();
-    trigger.focus(); trigger.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true })); await settle();
+    trigger.focus(); trigger.click(); await settle();
     const overlay = TestBed.inject(OverlayContainer).getContainerElement();
     host.sports = [ActivityTypes.Running]; await settle();
-    expect(trigger.value).toBe('Running');
+    expect(trigger.textContent).toContain('Running');
     expect(overlay.querySelector('[aria-label="Running"]')?.getAttribute('aria-selected')).toBe('true');
     host.sports = savedSports; await settle();
-    expect(trigger.value).toBe('All sports');
+    expect(trigger.textContent).toContain('All sports');
     expect(overlay.querySelector('[aria-label="Running"]')).toBeNull();
     expect(host.requests).toEqual([]); expect(haptics.selection).toHaveBeenCalledOnce();
     const cycling = overlay.querySelector<HTMLElement>('mat-list-option[aria-label="Cycling"]')!;
     cycling.focus(); cycling.dispatchEvent(new KeyboardEvent('keydown', { key: ' ', keyCode: 32, bubbles: true })); await settle();
     expect(host.requests).toEqual([expect.objectContaining({ activityTypes: [ActivityTypes.Cycling] })]);
-    expect(trigger.value).toBe('Cycling'); expect(haptics.selection).toHaveBeenCalledTimes(2);
+    expect(trigger.textContent).toContain('Cycling'); expect(haptics.selection).toHaveBeenCalledTimes(2);
     [...overlay.querySelectorAll('button')].find(button => button.textContent?.trim() === 'Done')!.click(); await settle();
     expect(document.activeElement).toBe(trigger);
   });
@@ -518,6 +560,28 @@ describe('EventSearchComponent', () => {
     expect(searchSpy).toHaveBeenCalledTimes(1);
     expect(component.selectedDateRange).toBe(DateRanges.lastWeek);
     expect(hapticsService.selection).toHaveBeenCalledTimes(1);
+  });
+
+  it('retains the compact map date choices and only applies a valid custom selection', async () => {
+    const { component } = createComponent(undefined, c => { c.compact = true; c.toolbarRangeLayout = false; });
+    const emit = vi.spyOn(component.searchChange, 'emit');
+    expect(component.compactDateRangeOptions.map(option => option.value)).toEqual(expect.arrayContaining([
+      DateRanges.thisWeek, DateRanges.lastWeek, DateRanges.lastSevenDays, DateRanges.thisMonth, DateRanges.lastMonth,
+      DateRanges.lastThirtyDays, DateRanges.thisYear, DateRanges.lastYear, DateRanges.custom, DateRanges.all,
+    ]));
+    await component.onCompactDateRangeChange(DateRanges.lastWeek);
+    expect(emit).toHaveBeenCalledOnce();
+    const previousStart = component.selectedStartDate;
+    await component.onCompactDateRangeChange(DateRanges.custom);
+    component.compactRangeForm.patchValue({ startDate: dayjs('2026-09-01'), endDate: dayjs('2026-09-02') });
+    expect(component.startDateControl.value).toEqual(previousStart);
+    expect(emit).toHaveBeenCalledOnce();
+    await component.onCompactDateRangeChange(DateRanges.custom);
+    expect(component.compactRangeForm.get('startDate')?.value).toEqual(previousStart);
+    component.compactRangeForm.patchValue({ startDate: dayjs('2026-09-01'), endDate: dayjs('2026-09-02') });
+    await component.applyCompactCustomRange();
+    expect(emit).toHaveBeenCalledTimes(2);
+    expect(emit).toHaveBeenLastCalledWith(expect.objectContaining({ dateRange: DateRanges.custom }));
   });
 
   it('accepts activity filter changes without duplicating the selector feedback', async () => {

@@ -4,6 +4,40 @@ import { join } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import { waitFor, withAngularBrowser } from '../../../../tools/angular-browser-test.mjs';
 
+it('keeps owner activity-summary actions separate from the activity identity and metrics', async () => {
+  await withAngularBrowser(new URL('./benchmark-analysis.browser.ts', import.meta.url), 'app-benchmark-browser', async ({ send, evaluate, url }) => {
+    for (const width of [320, 390, 768, 1280]) {
+      const touch = width < 1000;
+      await send('Emulation.setDeviceMetricsOverride', { width, height: 900, deviceScaleFactor: 1, mobile: touch });
+      await send('Emulation.setTouchEmulationEnabled', { enabled: touch, maxTouchPoints: 1 });
+      await send('Page.navigate', { url: new URL('user/synthetic-owner/event/synthetic-comparison', url).href });
+      await waitFor(() => evaluate('!!document.querySelector(".event-summary-actions-primary")'), 'activity owner actions');
+      await evaluate('document.fonts.ready.then(() => true)');
+
+      const layout = await evaluate(`(() => {
+        const summary = document.querySelector('app-event-summary app-summary-primary-info');
+        const parts = [...summary.querySelectorAll('.activity-icon-container,.top-meta .date,.top-meta .time,.chips-row .chip,app-hero-metrics .metric-item')];
+        const actions = [...summary.querySelectorAll('.event-summary-actions button')]
+          .filter(button => button.getBoundingClientRect().width > 0);
+        const collisions = actions.flatMap(button => parts.filter(part => {
+          const a = button.getBoundingClientRect(), b = part.getBoundingClientRect();
+          return Math.min(a.right, b.right) - Math.max(a.left, b.left) > 1
+            && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 1;
+        }).map(part => ({ action: button.getAttribute('aria-label'), text: part.textContent.trim() })));
+        return { collisions, count: actions.length,
+          touchTargets: actions.filter(button => button.hasAttribute('mat-icon-button')).every(button => button.getBoundingClientRect().height >= 48),
+          pageFits: document.documentElement.scrollWidth <= innerWidth + 1 };
+      })()`);
+
+      expect(layout.count).toBeGreaterThanOrEqual(4);
+      expect(layout.collisions, `Activity summary at ${width}px`).toEqual([]);
+      expect(layout.pageFits).toBe(true);
+
+      if (touch) expect(layout.touchTargets).toBe(true);
+    }
+  }, { spaRoutes: true });
+}, 90_000);
+
 it('navigates and reopens both benchmark routes, then exercises every four-device analysis tab on phones', async () => {
   await withAngularBrowser(new URL('./benchmark-analysis.browser.ts', import.meta.url), 'app-benchmark-browser', async ({ send, evaluate, url }) => {
     async function click(text: string, selector = 'button') {

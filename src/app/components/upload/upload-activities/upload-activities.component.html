@@ -5,6 +5,7 @@
     (dragleave)="handleDragLeave($event)"
     [disabled]="disabled"
     [class.upload-cta]="!promptAction"
+  [class.qs-mat-accent]="!promptAction"
     [class.prompt-action]="promptAction"
     [class.qs-mat-primary]="promptAction"
     [class.full-width-action]="fullWidth"
@@ -31,6 +32,7 @@
   *ngIf="!hasProAccess && uploadCount !== null && uploadLimit !== null && uploadCount >= uploadLimit"
   [disabled]="disabled"
   [class.upload-cta]="!promptAction"
+  [class.qs-mat-accent]="!promptAction"
   [class.prompt-action]="promptAction"
   [class.qs-mat-primary]="promptAction"
   [class.full-width-action]="fullWidth"
@@ -43,5 +45,5 @@
     <span>{{ upgradeLabel || 'Upgrade to Pro' }}</span>
   </span>
 </a>
-<input #inputFile type="file" accept=".json, .tcx, .fit, .gpx, .sml" multiple style="display: none;"
+<input #inputFile type="file" accept=".json, .tcx, .fit, .gpx, .sml" multiple hidden
   (change)="getFiles($event, pickerTapFeedback)" />

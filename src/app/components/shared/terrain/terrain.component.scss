@@ -1,3 +1,5 @@
+@use '../../../../styles/breakpoints' as bp;
+
 :host {
   display: block;
   position: absolute;
@@ -52,7 +54,7 @@ canvas.is-ready {
     transition: opacity 600ms ease;
   }
 }
-@media (max-width: 959.98px) {
+@media (max-width: bp.$bp-small-max) {
   :host {
     --terrain-top-fade-start: 0%;
     --terrain-top-fade-end: 85%;

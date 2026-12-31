@@ -1,6 +1,7 @@
 import { ActivityTypesMultiSelectComponent } from '../activity-types-multi-select/activity-types-multi-select.component';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
+import { compile } from 'sass';
 import { ComponentFixture, DeferBlockBehavior, DeferBlockState, TestBed } from '@angular/core/testing';
 import { DeferredLoadErrorComponent } from '../shared/deferred-load-error/deferred-load-error.component';
 import { CompactSelectComponent } from '../shared/compact-select/compact-select.component';
@@ -437,7 +438,7 @@ describe('UserSettingsComponent', () => {
 
         expect(control.value).toBe(false);
         expect(toggle).toBeTruthy();
-        expect(toggle.nativeElement.closest('.settings-slider-block')?.querySelector('[formControlName="chartStrokeWidth"]')).toBeTruthy();
+        expect(toggle.nativeElement.closest('.settings-toggle-block')?.previousElementSibling?.querySelector('[formControlName="chartStrokeWidth"]')).toBeTruthy();
         expect(hapticsServiceMock.selection).not.toHaveBeenCalled();
         toggle.triggerEventHandler('change', { checked: true });
         expect(hapticsServiceMock.selection).toHaveBeenCalledOnce();
@@ -1147,10 +1148,12 @@ describe('UserSettingsComponent', () => {
 
     it('lays out directory rows and the fixed responsive management drawer', () => {
         const styles = readFileSync(resolve(process.cwd(), 'src/app/components/user-settings/user-settings.component.scss'), 'utf8');
+        const compiled = compile('src/app/components/user-settings/user-settings.component.scss').css;
         expect(styles).toContain('max-width: var(--qs-page-width-focused)');
-        expect(styles).toMatch(/\.settings-management-panel\s*\{[^}]*position: fixed[^}]*width: min\(100%, 38rem\)/s);
-        expect(styles).toContain('.settings-management-panel { width: 100%; }');
-        expect(styles).toMatch(/\.settings-management-body\s*\{[^}]*overflow: auto/s);
+        expect(compiled).toMatch(/\.settings-management-panel\s*\{[^}]*position: fixed[^}]*width: min\(100%, 38rem\)/s);
+        expect(compiled).toMatch(/\.settings-management-panel\s*\{\s*width: 100%;\s*\}/);
+        expect(compiled).toMatch(/\.settings-management-body\s*\{[^}]*overflow: auto/s);
+        expect(compiled).toMatch(/\.settings-management-header\s*\{[^}]*box-sizing: border-box/s);
         expect(styles).toContain('.settings-management-body .settings-save-bar');
     });
 
@@ -1762,7 +1765,7 @@ describe('UserSettingsComponent', () => {
         expect(styles).toMatch(/\.settings-regional-format\s*\{[^}]*width: 100%/s);
         expect(styles).toContain('width: min(100%, 15rem)');
         expect(styles).toContain('.settings-regional-format { grid-column: 1; width: 100%; }');
-        expect(styles).toMatch(/\.regional-format-option\s*\{[^}]*min-height:\s*64px/s);
+        expect(styles).toMatch(/\.regional-format-option\s*\{[^}]*min-height:\s*calc\(2 \* var\(--space-8\)\)/s);
         expect(styles).toMatch(/\.regional-format-option__content\s*\{[^}]*grid-template-columns:\s*1fr/s);
     });
 

@@ -16,7 +16,7 @@ mat-dialog-content {
 
 mat-dialog-actions {
   flex-wrap: wrap;
-  gap: 8px;
+  gap: var(--space-2);
 
   button {
     min-height: var(--qs-tap-min);
@@ -30,12 +30,12 @@ mat-dialog-actions {
 }
 
 .past-provider-cleanup-option {
-  margin-block-start: 16px;
+  margin-block-start: var(--space-4);
 }
 
 .past-provider-cleanup-option p {
   color: var(--mat-sys-on-surface-variant);
   font-size: var(--mat-sys-body-small-size);
   line-height: var(--mat-sys-body-small-line-height);
-  margin: 4px 0 0 32px;
+  margin: var(--space-1) 0 0 var(--space-8);
 }

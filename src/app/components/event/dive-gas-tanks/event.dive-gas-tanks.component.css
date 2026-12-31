@@ -4,27 +4,27 @@
 }
 
 .dive-gas-tanks-section {
-  margin-top: 16px;
+  margin-top: var(--space-4);
 }
 
 .dive-source-activity + .dive-source-activity {
-  margin-top: 24px;
+  margin-top: var(--space-6);
 }
 
 .dive-source-activity-title {
   color: var(--mat-sys-on-surface);
   font: var(--mat-sys-title-small);
-  margin: 0 0 12px;
+  margin: 0 0 var(--space-3);
 }
 
 .dive-source-record-group + .dive-source-record-group {
-  margin-top: 20px;
+  margin-top: var(--space-5);
 }
 
 .dive-source-record-title {
   color: var(--mat-sys-on-surface);
   font: var(--mat-sys-title-small);
-  margin: 0 0 8px;
+  margin: 0 0 var(--space-2);
 }
 
 .dive-source-record-table-container {

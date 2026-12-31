@@ -9,7 +9,7 @@ function createStartupDocument(): Document {
         <span class="qs-app-boot-brand">Quantified Self</span>
       </div>
     </app-root>
-    <div class="qs-startup-metrics" hidden aria-hidden="true"></div>`;
+    <div class="qs-startup-metrics" aria-hidden="true"></div>`;
 
   return page;
 }

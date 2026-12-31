@@ -1,7 +1,12 @@
+@use '../../../../styles/breakpoints' as bp;
+@use 'training-summary-presentation' as presentation;
+
 :host {
   display: block;
   min-width: 0;
 }
+
+:host(.training-summary-cards--preview) { container-type: inline-size; }
 .training-summary-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
@@ -83,20 +88,16 @@ app-metric-indicator {
 }
 
 .training-summary-grid--preview {
-  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 0;
-  margin-top: 1.25rem;
+  margin-top: var(--space-5);
   border-top: 1px solid var(--mat-sys-outline-variant);
   border-bottom: 1px solid var(--mat-sys-outline-variant);
+  @include presentation.preview-metric-columns;
 }
 
 .training-summary-grid--preview .training-summary-card {
   min-height: 0;
-  padding: 1rem;
-}
-
-.training-summary-grid--preview .training-summary-card:first-child {
-  padding-left: 0;
+  padding: var(--space-4);
 }
 
 .training-summary-grid--preview .training-summary-card:not(:first-child) {
@@ -108,7 +109,7 @@ app-metric-indicator {
 }
 
 .training-summary-grid--preview .training-summary-value-row {
-  margin-top: .35rem;
+  margin-top: var(--space-1);
 }
 
 .training-summary-grid--preview .training-summary-value-row strong {
@@ -123,7 +124,7 @@ app-metric-indicator {
 }
 
 .training-summary-grid--preview .training-summary-caption {
-  margin-top: .35rem;
+  margin-top: var(--space-1);
   font-size: .7rem;
 }
 
@@ -132,12 +133,12 @@ app-metric-indicator {
 }
 
 .training-summary-grid--preview app-metric-indicator {
-  margin-top: .65rem;
+  margin-top: var(--space-3);
   margin-bottom: 0;
 }
 
-@media (max-width: 640px) {
-  .training-summary-grid {
+@media (max-width: bp.$bp-max-640) {
+  .training-summary-grid:not(.training-summary-grid--preview) {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
@@ -163,12 +164,9 @@ app-metric-indicator {
     font-size: 12px;
   }
 
-  .training-summary-grid--preview .training-summary-card,
-  .training-summary-grid--preview .training-summary-card:first-child {
-    min-height: 0;
-    padding: .9rem .75rem;
-  }
+}
 
+@container (max-width: #{bp.$bp-max-640}) {
   .training-summary-grid--preview .training-state-panel {
     grid-column: auto;
   }

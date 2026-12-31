@@ -23,7 +23,7 @@
   flex: 0 0 var(--lap-index-column-width);
   width: var(--lap-index-column-width);
   max-width: var(--lap-index-column-width);
-  padding-inline: 8px;
+  padding-inline: var(--space-2);
 }
 
 /* Cross-leg context needs a readable label while retaining the table's shared horizontal scroll. */
@@ -86,13 +86,13 @@
   width: 100cqi;
   max-width: 100cqi;
   min-width: 0;
-  padding: 12px 0;
+  padding: var(--space-3) 0;
   position: sticky;
   left: 0;
 }
 
 .lap-length-detail-cell p {
-  margin: 0 16px 8px;
+  margin: 0 var(--space-4) var(--space-2);
 }
 
 .swim-swolf-heading {
@@ -123,28 +123,28 @@
 
 .lap-column-dialog-body {
   /* Floating labels need space above the first field inside the scroll viewport. */
-  padding-block-start: 8px;
+  padding-block-start: var(--space-2);
 }
 
 .lap-column-family-field {
   display: block;
   width: 100%;
   min-width: 0;
-  margin-block-end: 12px;
+  margin-block-end: var(--space-3);
 }
 
 .lap-column-menu-copy {
   color: var(--mat-sys-on-surface-variant);
   font: var(--mat-sys-body-small);
   margin: 0;
-  margin-block: 8px;
+  margin-block: var(--space-2);
 }
 
 .lap-column-availability-summary {
   color: var(--mat-sys-on-surface-variant);
   font: var(--mat-sys-label-medium);
   margin: 0;
-  margin-block: 8px;
+  margin-block: var(--space-2);
 }
 
 .lap-column-search-field {
@@ -158,7 +158,7 @@
   color: var(--mat-sys-on-surface-variant);
   font: var(--mat-sys-body-medium);
   margin: 0;
-  padding-block: 12px;
+  padding-block: var(--space-3);
 }
 
 .lap-column-menu-saving {
@@ -166,13 +166,13 @@
   color: var(--mat-sys-on-surface-variant);
   display: flex;
   font: var(--mat-sys-label-medium);
-  gap: 8px;
-  padding-block: 8px;
+  gap: var(--space-2);
+  padding-block: var(--space-2);
 }
 
 .lap-column-section-title {
   font: var(--mat-sys-title-small);
-  margin-block: 16px 8px;
+  margin-block: var(--space-4) var(--space-2);
 }
 
 .lap-column-selected-list {
@@ -184,9 +184,9 @@
 .lap-column-selected-row {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--space-2);
   min-width: 0;
-  padding-block: 4px;
+  padding-block: var(--space-1);
 }
 
 .lap-column-selected-metric {
@@ -198,13 +198,13 @@
 .lap-column-metric-availability {
   font: var(--mat-sys-body-small);
   color: var(--mat-sys-on-surface-variant);
-  margin: 0 0 4px 8px;
+  margin: 0 0 var(--space-1) var(--space-2);
 }
 
 .lap-column-order-actions {
   display: flex;
   flex: 0 0 auto;
-  gap: 8px;
+  gap: var(--space-2);
 }
 
 .lap-tab-label {
@@ -247,7 +247,7 @@
   flex: 0 0 calc(var(--lap-selection-column-width) + var(--lap-index-column-width));
   justify-content: flex-start;
   max-width: calc(var(--lap-selection-column-width) + var(--lap-index-column-width));
-  padding-inline: 8px;
+  padding-inline: var(--space-2);
   white-space: normal;
   width: calc(var(--lap-selection-column-width) + var(--lap-index-column-width));
 }
@@ -278,13 +278,13 @@
 }
 
 .lap-column-additional-controls {
-  margin-block: 8px;
+  margin-block: var(--space-2);
 }
 
 .lap-column-dialog-content .lap-column-metric-option {
   height: auto;
   min-height: 64px;
-  padding-block: 8px;
+  padding-block: var(--space-2);
 }
 
 .lap-column-dialog-content .lap-column-metric-option .lap-column-metric-title,
@@ -296,11 +296,11 @@
 }
 
 .swim-interval-controls {
-  margin: 8px 16px 16px;
+  margin: var(--space-2) var(--space-4) var(--space-4);
 }
 
 .swim-interval-controls p {
-  margin-block: 8px 0;
+  margin-block: var(--space-2) 0;
   color: var(--mat-sys-on-surface-variant);
 }
 

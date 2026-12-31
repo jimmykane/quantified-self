@@ -44,10 +44,13 @@ export class ActivityFilterPickerComponent {
   readonly options = input.required<readonly ActivityFilterPickerOption[]>();
   readonly multiple = input(true);
   readonly selectedValues = input<readonly string[]>([]);
+  readonly unfilteredValue = input('');
+  readonly hasActiveSelection = computed(() => this.selectedValues().some(value => this.multiple() || value !== this.unfilteredValue()));
   readonly shortcuts = input<readonly ActivityFilterPickerShortcut[]>([]);
   readonly loading = input(false);
   readonly disabled = input(false);
   readonly compact = input(false);
+  readonly compactField = input(true);
   readonly textButton = input(false);
   readonly triggerIcon = input('filter_list');
   readonly triggerLabel = input<string>();

@@ -43,6 +43,7 @@ it('aligns Event Details toolbars and expands the live map on browsers without n
           box.y - 1 < other.y + other.height + 1 && other.y - 1 < box.y + box.height + 1));
         return { width: document.documentElement.scrollWidth, bounds,
           labelCount: labels.length, collisions: collisions.length,
+          plotHeight: intensity.querySelector('.intensity-zones-plot').getBoundingClientRect().height,
           titleSize: parseFloat(getComputedStyle(document.querySelector('.chart-title')).fontSize),
           descriptionSize: parseFloat(getComputedStyle(document.querySelector('.chart-description')).fontSize) };
       })()`);
@@ -51,6 +52,7 @@ it('aligns Event Details toolbars and expands the live map on browsers without n
       assert.ok(layout.titleSize >= 14 && layout.descriptionSize >= 12, 'Event performance text is readable');
       assert.equal(layout.labelCount, 17, 'All nonempty recorded percentage labels render');
       assert.equal(layout.collisions, 0, 'Percentage badges fit without overlapping');
+      assert.ok(layout.plotHeight <= (phone ? 280 : 301), 'The seven-zone comparison plot stays compact');
 
       for (const button of layout.bounds) {
         if (phone) {

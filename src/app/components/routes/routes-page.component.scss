@@ -14,12 +14,12 @@
 .routes-workspace {
   display: flex;
   flex-direction: column;
-  gap: 1.25rem;
+  gap: var(--space-5);
   min-width: 0;
 }
 
 .routes-header {
-  padding: 0.75rem 0 0.25rem;
+  padding: var(--space-3) 0 var(--space-1);
 }
 
 .routes-header-actions {
@@ -37,9 +37,9 @@
   @include surfaces.panel-frame(var(--radius-sm));
   display: flex;
   flex-wrap: wrap;
-  gap: 0.75rem;
+  gap: var(--space-3);
   margin: 0;
-  padding: 0.75rem 1rem;
+  padding: var(--space-3) var(--space-4);
 }
 
 .route-table-shell,
@@ -49,7 +49,7 @@
 
 .summary-item {
   display: grid;
-  gap: 0.15rem;
+  gap: var(--space-0-5);
   min-width: 8rem;
 }
 
@@ -69,13 +69,13 @@
 
 .routes-table-panel {
   display: grid;
-  gap: 0.75rem;
+  gap: var(--space-3);
   min-width: 0;
 }
 
 .routes-map-panel {
   display: grid;
-  gap: 0.75rem;
+  gap: var(--space-3);
   min-width: 0;
 }
 
@@ -83,7 +83,7 @@
   align-items: flex-end;
   display: flex;
   flex-wrap: wrap;
-  gap: 0.5rem 1rem;
+  gap: var(--space-2) var(--space-4);
   justify-content: space-between;
 }
 
@@ -96,7 +96,7 @@
 .routes-map-result-count {
   color: var(--mat-sys-on-surface-variant);
   font: var(--mat-sys-body-small);
-  margin: 0.2rem 0 0;
+  margin: var(--space-1) 0 0;
 }
 
 .routes-map-result-count {
@@ -127,6 +127,7 @@
 .route-table {
   min-width: var(--route-table-min-width);
   width: 100%;
+  @include tableControls.compact-table-presentation;
 }
 
 .route-selection-toolbar {
@@ -153,7 +154,7 @@
 
 .route-selection-actions {
   flex-wrap: wrap;
-  gap: 0.25rem;
+  gap: var(--space-1);
   justify-content: flex-start;
 }
 
@@ -162,7 +163,7 @@
 }
 
 .route-bulk-action-content {
-  gap: 0.35rem;
+  gap: var(--space-1);
 }
 
 .route-bulk-action-content mat-icon {
@@ -172,31 +173,12 @@
   width: 1.1rem;
 }
 
-.route-table th {
-  white-space: nowrap;
-}
-
-.route-table td,
-.route-table th {
-  padding-right: 12px;
-  vertical-align: middle;
-}
-
 .route-table td {
-  font-family: var(--qs-font-numeric);
-  font-size: 0.95rem;
   line-height: 1.25rem;
-  padding-bottom: 10px;
-  padding-top: 10px;
 }
 
 .route-table-row {
   cursor: pointer;
-  transition: background-color 120ms ease;
-}
-
-.route-table-row:hover {
-  background: color-mix(in srgb, var(--mat-sys-primary) 8%, transparent);
 }
 
 .route-table-row:focus-visible {
@@ -205,21 +187,8 @@
 }
 
 .route-header-label {
-  align-items: center;
-  display: inline-flex;
-  gap: var(--space-1);
-  line-height: 1;
-  min-width: 0;
+  @include tableControls.column-heading;
   vertical-align: middle;
-}
-
-.route-header-label mat-icon,
-.route-header-label app-data-type-icon {
-  align-items: center;
-  color: var(--mat-sys-on-surface-variant);
-  display: inline-flex;
-  flex: 0 0 auto;
-  justify-content: center;
 }
 
 .route-header-label mat-icon {
@@ -235,20 +204,21 @@
 }
 
 .route-table .mat-column-select {
-  padding-left: 8px;
-  padding-right: 4px;
-  text-align: center;
-  width: 3.25rem;
+  @include tableControls.selection-column;
 }
 
 .route-table .mat-column-preview {
-  width: 6.25rem;
-  min-width: 6.25rem;
+  width: 80px;
+  min-width: 80px;
+
+  @include bp.medium-and-up {
+    width: 76px;
+    min-width: 76px;
+  }
 }
 
 .route-table .mat-column-date {
-  width: 8rem;
-  min-width: 8rem;
+  @include tableControls.date-column;
 }
 
 .route-table .mat-column-name {
@@ -286,17 +256,13 @@
   font-variant-numeric: tabular-nums;
 }
 
-.route-table td:is(.mat-column-distance, .mat-column-ascent, .mat-column-descent, .mat-column-minGrade, .mat-column-maxGrade, .mat-column-pointCount) {
-  font-family: var(--qs-font-numeric);
-}
-
 .route-table .mat-column-originalFilename {
   width: 14rem;
   min-width: 14rem;
 }
 
 .route-table .mat-column-actions {
-  padding-right: 8px;
+  padding-right: var(--space-2);
   text-align: right;
   width: 4.5rem;
 }
@@ -304,7 +270,7 @@
 .route-name-cell {
   align-items: center;
   display: flex;
-  gap: 8px;
+  gap: var(--space-2);
   max-width: 100%;
   min-width: 0;
   width: 100%;
@@ -314,7 +280,7 @@
 .route-name-stack {
   display: grid;
   flex: 1 1 auto;
-  gap: 2px;
+  gap: var(--space-0-5);
   min-width: 0;
 }
 
@@ -336,14 +302,14 @@
 .route-file-type {
   align-items: center;
   border: 1px solid var(--mat-sys-outline-variant);
-  border-radius: 999px;
+  border-radius: var(--radius-pill);
   color: var(--mat-sys-on-surface-variant);
   display: inline-flex;
   flex: 0 0 auto;
   font-size: 0.75rem;
   justify-content: center;
   line-height: 1;
-  padding: 4px 8px;
+  padding: var(--space-1) var(--space-2);
   text-transform: uppercase;
   vertical-align: middle;
 }
@@ -352,7 +318,7 @@
   align-items: center;
   color: var(--mat-sys-on-surface, inherit);
   display: inline-flex;
-  gap: 0.35rem;
+  gap: var(--space-1);
   max-width: 100%;
   min-width: 0;
   vertical-align: middle;
@@ -378,14 +344,14 @@
 .route-type-stack {
   align-content: center;
   display: grid;
-  gap: 2px;
+  gap: var(--space-0-5);
   min-width: 0;
 }
 
 .route-type-line {
   align-items: center;
   display: flex;
-  gap: 0.35rem;
+  gap: var(--space-1);
   min-width: 0;
 }
 
@@ -408,7 +374,7 @@
   align-content: center;
   color: inherit;
   display: grid;
-  gap: 2px;
+  gap: var(--space-0-5);
 }
 
 .route-actions-cell {
@@ -459,8 +425,4 @@
     --route-table-min-width: 1060px;
   }
 
-  .route-table .mat-column-preview {
-    min-width: 5.5rem;
-    width: 5.5rem;
-  }
 }

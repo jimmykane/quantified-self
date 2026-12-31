@@ -1,3 +1,5 @@
+@use '../../../styles/breakpoints' as bp;
+
 :host {
   position: relative;
   display: block;
@@ -28,7 +30,7 @@
   font-size: var(--training-inter-fine-font-size, 11px);
 }
 
-@media (max-width: 640px) {
+@media (max-width: bp.$bp-max-640) {
   .training-power-systems-trend-chart {
     height: 132px;
   }

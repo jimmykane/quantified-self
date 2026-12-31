@@ -9,6 +9,7 @@ import {
 import { SLEEP_PROVIDERS } from '../../../shared/sleep';
 import { chunkCOROSInclusiveTimestampRange } from '../coros/date-range';
 import { countGarminHealthBackfillRequests } from '../garmin/health-backfill-range';
+import { createTestCallableRequest } from '../test-support/callable-request';
 
 const hoisted = vi.hoisted(() => ({
     tokenDocs: [] as Array<{
@@ -264,14 +265,15 @@ import * as logger from 'firebase-functions/logger';
 type BackfillRequest = Parameters<typeof backfillSuuntoAppSleep>[0];
 
 function createRequest(overrides: Partial<{
-    app: object | null;
+    app: { appId: string } | null;
     auth: { uid: string } | null;
+    data: Record<string, string | number>;
 }> = {}): BackfillRequest {
-    return {
-        app: overrides.app === undefined ? { appId: 'test-app' } : overrides.app,
-        auth: overrides.auth === undefined ? { uid: 'user-1' } : overrides.auth,
-        data: {},
-    } as unknown as BackfillRequest;
+    return createTestCallableRequest({
+        app: overrides.app === undefined ? { appId: 'test-app' } : overrides.app ?? undefined,
+        auth: overrides.auth === undefined ? { uid: 'user-1' } : overrides.auth ?? undefined,
+        data: overrides.data ?? {},
+    });
 }
 
 function seedSuuntoToken(serviceName: string | undefined = undefined) {
@@ -358,6 +360,38 @@ describe('backfillSuuntoAppSleep', () => {
 
     afterEach(() => {
         vi.useRealTimers();
+    });
+
+    it('queues only the selected historic Suunto dates and starts cooldown at admission', async () => {
+        seedSuuntoToken();
+        const start = Date.parse('2026-03-01T00:00:00.000Z');
+        const end = Date.parse('2026-03-03T23:59:59.999Z');
+        hoisted.stateData = { nextBackfillAllowedAtMs: nowMs - 86_400_000 };
+        const result = await backfillSuuntoAppSleep(createRequest({ data: { startDate: '2026-03-01', endDate: '2026-03-03' } }));
+
+        expect(result).toMatchObject({ queued: 1, sleepQueued: 1, healthQueued: 1,
+            startDate: new Date(start).toISOString(), endDate: new Date(end).toISOString(),
+            nextAllowedAtMs: nowMs + SLEEP_BACKFILL_COOLDOWN_MS });
+        expect(hoisted.addSleepSyncQueueItem).toHaveBeenCalledTimes(2);
+        expect(hoisted.addSleepSyncQueueItem.mock.calls.map(([job]) => [job.type, job.rangeStartMs, job.rangeEndMs]))
+            .toEqual(expect.arrayContaining([['suunto_poll', start, end], ['suunto_health_poll', start, end + 1]]));
+        expect(hoisted.transactionSet).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({
+            lastBackfillQueuedAtMs: nowMs, lastBackfillStartMs: start, lastBackfillEndMs: end,
+            nextBackfillAllowedAtMs: nowMs + SLEEP_BACKFILL_COOLDOWN_MS,
+        }), { merge: true });
+    });
+
+    it.each([
+        { startDate: '2026-03-01' },
+        { startDate: 123, endDate: '2026-03-01' },
+        { startDate: '1999-12-31', endDate: '2026-03-01' },
+        { startDate: '2026-03-02', endDate: '2026-03-01' },
+        { startDate: '2026-02-30', endDate: '2026-03-01' },
+        { startDate: '2026-03-01', endDate: '2026-05-01' },
+    ])('rejects invalid selected Suunto dates before admission: %j', async data => {
+        await expect(backfillSuuntoAppSleep(createRequest({ data }))).rejects.toMatchObject({ code: 'invalid-argument' });
+        expect(hoisted.transactionSet).not.toHaveBeenCalled();
+        expect(hoisted.addSleepSyncQueueItem).not.toHaveBeenCalled();
     });
 
     it('aligns manual Health targets independently while preserving 28-day Sleep coverage', async () => {
@@ -1285,6 +1319,125 @@ describe('backfillGarminAPIHealth', () => {
 
     afterEach(() => {
         vi.useRealTimers();
+    });
+
+    it('requests the selected Garmin day for both datasets and applies cooldown at admission', async () => {
+        seedGarminToken();
+        const start = Date.parse('2026-03-01T00:00:00.000Z');
+        const end = Date.parse('2026-03-01T23:59:59.999Z');
+        const result = await backfillGarminAPIHealth(createRequest({ data: { startDate: '2026-03-01', endDate: '2026-03-01' } }));
+
+        expect(result).toMatchObject({ sleepQueued: 1, startDate: new Date(start).toISOString(),
+            endDate: new Date(end).toISOString(), nextAllowedAtMs: nowMs + cooldownMs });
+        expect(hoisted.requestGet).toHaveBeenCalledTimes(1);
+        expect(hoisted.requestGet).toHaveBeenCalledWith(expect.objectContaining({
+            url: `https://apis.garmin.com/wellness-api/rest/backfill/sleeps?summaryStartTimeInSeconds=${start / 1000}&summaryEndTimeInSeconds=${Math.floor(end / 1000)}`,
+        }));
+        expect(hoisted.addSleepSyncQueueItem).toHaveBeenCalledWith(expect.objectContaining({
+            type: 'garmin_health_backfill', rangeStartMs: start, rangeEndMs: Math.floor(end / 1000) * 1000,
+        }));
+        expect(hoisted.transactionSet).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({
+            lastBackfillQueuedAtMs: nowMs, lastBackfillStartMs: start, lastBackfillEndMs: end,
+            nextBackfillAllowedAtMs: nowMs + cooldownMs,
+        }), { merge: true });
+    });
+
+    it('keeps selected Garmin Health dates even if the account Sleep minimum is later', async () => {
+        seedGarminToken();
+        hoisted.stateData = {
+            providerMinBackfillStartMs: Date.parse('2026-04-01T00:00:00.000Z'),
+            providerMinBackfillStartProviderUserId: 'garmin-user-1',
+        };
+        const start = Date.parse('2026-03-01T00:00:00.000Z');
+        const end = Date.parse('2026-03-02T23:59:59.999Z');
+        const result = await backfillGarminAPIHealth(createRequest({ data: { startDate: '2026-03-01', endDate: '2026-03-02' } }));
+
+        expect(result).toMatchObject({ sleepQueued: 0, startDate: new Date(start).toISOString(), endDate: new Date(end).toISOString() });
+        expect(hoisted.requestGet).not.toHaveBeenCalled();
+        expect(hoisted.addSleepSyncQueueItem).toHaveBeenCalledWith(expect.objectContaining({
+            type: 'garmin_health_backfill', rangeStartMs: start, rangeEndMs: Math.floor(end / 1000) * 1000,
+        }));
+    });
+
+    it('rejects a selected Sleep-only Garmin range before its known account minimum', async () => {
+        seedGarminToken();
+        hoisted.isGarminHealthSyncEnabled.mockReturnValue(false);
+        hoisted.stateData = {
+            providerMinBackfillStartMs: Date.parse('2026-04-01T00:00:00.000Z'),
+            providerMinBackfillStartProviderUserId: 'garmin-user-1',
+        };
+        await expect(backfillGarminAPIHealth(createRequest({ data: { startDate: '2026-03-01', endDate: '2026-03-02' } })))
+            .rejects.toMatchObject({ code: 'failed-precondition' });
+        expect(hoisted.transactionSet).not.toHaveBeenCalled();
+        expect(hoisted.requestGet).not.toHaveBeenCalled();
+    });
+
+    it.each([
+        'start date before min start time 2026-04-01T00:00:00.000Z',
+        'start date before min start time',
+    ])('releases the cooldown when every selected Sleep-only window is outside the Garmin minimum: %s', async errorMessage => {
+        seedGarminToken();
+        hoisted.isGarminHealthSyncEnabled.mockReturnValue(false);
+        hoisted.requestGet.mockRejectedValueOnce({ statusCode: 400, error: { error: { errorMessage } } });
+
+        await expect(backfillGarminAPIHealth(createRequest({ data: { startDate: '2026-03-01', endDate: '2026-03-02' } })))
+            .rejects.toMatchObject({ code: 'failed-precondition', message: 'Garmin does not provide Sleep history for this date range.' });
+        expect(hoisted.requestGet).toHaveBeenCalledOnce();
+        expect(hoisted.addSleepSyncQueueItem).not.toHaveBeenCalled();
+        expect(hoisted.updateSleepSyncState).toHaveBeenCalledWith('user-1', SLEEP_PROVIDERS.GarminAPI, expect.objectContaining({
+            status: 'failed', lastBackfillQueuedAtMs: null, nextBackfillAllowedAtMs: null,
+            lastBackfillQueueItems: 0, lastError: 'Garmin does not provide Sleep history for this date range.',
+        }), nowMs, garminLifecycleGuards());
+        expect(hoisted.updateSleepSyncState).not.toHaveBeenCalledWith('user-1', SLEEP_PROVIDERS.GarminAPI, expect.objectContaining({
+            status: 'ready', lastBackfillQueueItems: 0, nextBackfillAllowedAtMs: nowMs + cooldownMs,
+        }), expect.anything());
+        expect(logger.error).not.toHaveBeenCalled();
+    });
+
+    it('still imports the selected Health range when Garmin discovers that all Sleep dates are unavailable', async () => {
+        seedGarminToken();
+        const minimumMs = Date.parse('2026-04-01T00:00:00.000Z');
+        const start = Date.parse('2026-03-01T00:00:00.000Z');
+        const end = Date.parse('2026-03-02T23:59:59.999Z');
+        hoisted.requestGet.mockRejectedValueOnce({ statusCode: 400, error: { error: {
+            errorMessage: `start date before min start time ${new Date(minimumMs).toISOString()}`,
+        } } });
+
+        const result = await backfillGarminAPIHealth(createRequest({ data: { startDate: '2026-03-01', endDate: '2026-03-02' } }));
+
+        expect(result).toMatchObject({ sleepQueued: 0, healthQueued: expect.any(Number), startDate: new Date(start).toISOString(),
+            endDate: new Date(end).toISOString(), nextAllowedAtMs: nowMs + cooldownMs });
+        expect(result.healthQueued).toBeGreaterThan(0);
+        expect(hoisted.addSleepSyncQueueItem).toHaveBeenCalledWith(expect.objectContaining({ type: 'garmin_health_backfill',
+            rangeStartMs: start, rangeEndMs: Math.floor(end / 1000) * 1000 }));
+        expect(hoisted.updateSleepSyncState).toHaveBeenCalledWith('user-1', SLEEP_PROVIDERS.GarminAPI, expect.objectContaining({
+            status: 'ready', providerMinBackfillStartMs: minimumMs, nextBackfillAllowedAtMs: nowMs + cooldownMs,
+        }), nowMs);
+    });
+
+    it('retains the cooldown when a later selected Sleep-only window is accepted after an unavailable window', async () => {
+        seedGarminToken();
+        hoisted.isGarminHealthSyncEnabled.mockReturnValue(false);
+        const minimumMs = Date.parse('2026-04-04T00:00:00.000Z');
+        hoisted.requestGet.mockRejectedValueOnce({ statusCode: 400, error: { error: {
+            errorMessage: `start date before min start time ${new Date(minimumMs).toISOString()}`,
+        } } });
+
+        const result = await backfillGarminAPIHealth(createRequest({ data: { startDate: '2026-01-01', endDate: '2026-04-20' } }));
+
+        expect(result).toMatchObject({ sleepQueued: 1, healthQueued: 0, startDate: new Date(minimumMs).toISOString(),
+            endDate: '2026-04-20T23:59:59.999Z', nextAllowedAtMs: nowMs + cooldownMs });
+        expect(hoisted.requestGet).toHaveBeenCalledTimes(2);
+        expect(hoisted.updateSleepSyncState).toHaveBeenCalledWith('user-1', SLEEP_PROVIDERS.GarminAPI, expect.objectContaining({
+            lastBackfillQueueItems: 1, status: 'ready', nextBackfillAllowedAtMs: nowMs + cooldownMs,
+        }), nowMs);
+    });
+
+    it('rejects a selected Garmin date outside the rolling five-year limit', async () => {
+        await expect(backfillGarminAPIHealth(createRequest({ data: { startDate: '2021-04-29', endDate: '2026-03-01' } })))
+            .rejects.toMatchObject({ code: 'invalid-argument' });
+        expect(hoisted.transactionSet).not.toHaveBeenCalled();
+        expect(hoisted.requestGet).not.toHaveBeenCalled();
     });
 
     it('keeps Garmin Sleep history available when the Health rollback switch is disabled', async () => {

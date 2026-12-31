@@ -8,9 +8,9 @@
 .health-section-heading {
   align-items: end;
   display: flex;
-  gap: 0.75rem;
+  gap: var(--space-3);
   justify-content: space-between;
-  margin-bottom: 0.5rem;
+  margin-bottom: var(--space-2);
 }
 
 .health-section-heading h2 {
@@ -49,7 +49,7 @@
 
 .health-priority-card {
   min-width: 0;
-  padding-inline: 0.625rem;
+  padding-inline: var(--space-3);
 }
 
 .health-priority-card:first-child { padding-inline-start: 0; }
@@ -68,14 +68,14 @@
   flex: 0 0 auto;
   min-height: 44px;
   min-width: 0;
-  padding-inline: 0.35rem;
+  padding-inline: var(--space-1);
 }
 
 .health-priority-open-button mat-icon {
   font-size: 17px;
   height: 17px;
   line-height: 17px;
-  margin: 0 0 0 0.15rem;
+  margin: 0 0 0 var(--space-0-5);
   width: 17px;
 }
 
@@ -91,7 +91,7 @@
 .health-priority-state {
   color: var(--mat-sys-on-surface-variant);
   font: var(--mat-sys-body-small);
-  gap: 0.5rem;
+  gap: var(--space-2);
   min-height: 28px;
 }
 
@@ -121,14 +121,14 @@
 
 .health-priority-source-tabs .health-priority-chart-source,
 .health-priority-source-tabs .health-priority-source-row {
-  padding-top: 0.4rem;
+  padding-top: var(--space-2);
 }
 
 .health-priority-chart-source {
   display: grid;
   gap: var(--space-0-5);
   min-width: 0;
-  padding-block: 0.15rem;
+  padding-block: var(--space-0-5);
 }
 
 .health-priority-chart-source > small {
@@ -146,12 +146,12 @@
   align-items: center;
   display: flex;
   font: var(--mat-sys-label-medium);
-  gap: 0.35rem;
+  gap: var(--space-1);
   margin-top: 0.1rem;
 }
 
 .health-priority-range-status-dot {
-  border-radius: 50%;
+  border-radius: var(--radius-circle);
   flex: 0 0 0.5rem;
   height: 0.5rem;
   width: 0.5rem;
@@ -165,7 +165,7 @@
   display: block;
   min-height: 27px;
   min-width: 0;
-  padding: 0.15rem 0;
+  padding: var(--space-0-5) 0;
 }
 
 .health-priority-value {
@@ -178,7 +178,7 @@
 .health-priority-reading {
   align-items: baseline;
   display: flex;
-  gap: 0.35rem;
+  gap: var(--space-1);
   justify-content: space-between;
   min-width: 0;
 }
@@ -209,14 +209,14 @@
 .health-priority-details {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.25rem 0.65rem;
-  margin: 0.25rem 0 0;
+  gap: var(--space-1) var(--space-3);
+  margin: var(--space-1) 0 0;
 }
 
 .health-priority-details > div {
   align-items: baseline;
   display: flex;
-  gap: 0.2rem;
+  gap: var(--space-1);
 }
 
 .health-priority-details dt {
@@ -264,7 +264,7 @@
   .health-section-heading {
     align-items: stretch;
     flex-direction: column;
-    gap: 0.5rem;
+    gap: var(--space-2);
   }
 
   .health-section-heading > p {

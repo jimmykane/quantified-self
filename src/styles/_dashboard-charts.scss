@@ -4,7 +4,7 @@
   --qs-dashboard-chart-canvas-height: 252px;
   --qs-dashboard-chart-extra-height: 0px;
   --qs-dashboard-chart-grow: 1;
-  --qs-dashboard-chart-content-inset: 8px;
+  --qs-dashboard-chart-content-inset: var(--space-2);
   --qs-dashboard-chart-outer-inset: 0px;
 
   // Keep every wrapper in the height chain flexible. The existing ECharts host

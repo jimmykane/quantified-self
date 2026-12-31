@@ -1,7 +1,7 @@
 /* Glass Card Effect */
 :host {
   display: block;
-  padding: 8px 12px;
+  padding: var(--space-2) var(--space-3);
   margin-bottom: 0.5em;
 }
 
@@ -27,7 +27,7 @@ mat-icon {
   height: auto;
   width: auto;
   text-align: left;
-  padding-top: 8px;
+  padding-top: var(--space-2);
 }
 
 /* Compact Title */

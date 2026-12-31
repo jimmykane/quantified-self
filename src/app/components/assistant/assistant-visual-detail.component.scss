@@ -8,10 +8,10 @@
 
 .assistant-visual-detail {
   display: grid;
-  gap: 14px;
+  gap: var(--space-4);
   width: min(820px, calc(100vw - 48px));
   max-height: min(86vh, 760px);
-  padding: 20px;
+  padding: var(--space-5);
   overflow: auto;
   box-sizing: border-box;
 }
@@ -20,7 +20,7 @@ header {
   display: grid;
   grid-template-columns: 42px minmax(0, 1fr) auto;
   align-items: center;
-  gap: 12px;
+  gap: var(--space-3);
 }
 
 .visual-icon {
@@ -28,7 +28,7 @@ header {
   place-items: center;
   width: 42px;
   height: 42px;
-  border-radius: 14px;
+  border-radius: var(--radius-lg);
   color: var(--mat-sys-primary);
   background: var(--mat-sys-primary-container);
 }
@@ -57,7 +57,7 @@ header p {
 .map-disclosure {
   display: flex;
   align-items: flex-start;
-  gap: 7px;
+  gap: var(--space-2);
   color: var(--mat-sys-on-surface-variant);
   font-size: 0.78rem;
   line-height: 1.4;
@@ -72,6 +72,6 @@ header p {
     width: 100%;
     min-height: min(88dvh, 760px);
     max-height: 88dvh;
-    padding: 16px 14px calc(16px + var(--qs-safe-bottom));
+    padding: var(--space-4) 14px calc(var(--space-4) + var(--qs-safe-bottom));
   }
 }
