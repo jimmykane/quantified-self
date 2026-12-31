@@ -369,6 +369,16 @@
         {{ showSleepHistoryDates ? 'Hide date selection' : 'Change dates' }}
       </button>
       <div id="sleep-history-dates" [hidden]="!showSleepHistoryDates" [formGroup]="sleepHistoryDates">
+        <mat-form-field appearance="outline" class="history-range-field">
+          <mat-label>{{ isSleepAndHealthBackfill ? 'Sleep & Health history range' : 'Sleep history range' }}</mat-label>
+          <mat-select [value]="selectedSleepHistoryRange" (selectionChange)="onSleepHistoryRangeChange($event.value)">
+            <mat-select-trigger>{{ selectedSleepHistoryRangeLabel }}</mat-select-trigger>
+            @for (option of historyRangeOptions; track option.value) {
+              <mat-option [value]="option.value">{{ option.label }}</mat-option>
+            }
+            <mat-option value="custom">Custom dates</mat-option>
+          </mat-select>
+        </mat-form-field>
         <div class="date-fields">
           <mat-form-field appearance="outline">
             <mat-label>Start Date</mat-label>

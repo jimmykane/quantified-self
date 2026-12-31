@@ -1673,6 +1673,41 @@ describe('HistoryImportFormComponent', () => {
         expect(request).toHaveBeenCalledWith('123', { startDate: start.format('YYYY-MM-DD'), endDate: end.format('YYYY-MM-DD') });
     });
 
+    it.each([ServiceNames.SuuntoApp, ServiceNames.GarminAPI])('reuses quick ranges and switches individual date edits to custom for %s', async provider => {
+        await fixture.whenStable();
+        component.serviceName = provider;
+        component.userMetaForService = { didLastHistoryImport: 0, processedActivitiesFromLastHistoryImportCount: 0 };
+        component.providerConnected = true;
+        component['processChanges']();
+        await fixture.whenStable();
+        fixture.detectChanges();
+        component.toggleSleepHistoryDates();
+        fixture.detectChanges();
+
+        const select = fixture.debugElement.query(By.css('#sleep-history-dates mat-select')).injector.get(MatSelect);
+        expect(select.options.map(option => option.value)).toEqual(['30_days', '90_days', '1_year', '2_years', 'maximum', 'custom']);
+        expect(select.value).toBe('1_year');
+        const initialActivityRange = component.formGroup.getRawValue();
+        const today = component.sleepHistoryToday;
+        haptics.selection.mockClear();
+        select.selectionChange.emit({ source: select, value: '30_days' });
+        fixture.detectChanges();
+        expect(component.sleepHistoryDateRange).toEqual({ startDate: today.subtract(29, 'day').format('YYYY-MM-DD'), endDate: today.format('YYYY-MM-DD') });
+        expect(haptics.selection).toHaveBeenCalledOnce();
+        expect(component.formGroup.getRawValue()).toEqual(initialActivityRange);
+        component.onSleepHistoryRangeChange('maximum');
+        fixture.detectChanges();
+        expect(component.sleepHistoryDateRange?.startDate).toBe(component.sleepHistoryMinimum?.format('YYYY-MM-DD'));
+        component.onSleepHistoryRangeChange('90_days');
+        fixture.detectChanges();
+        expect(component.sleepHistoryDateRange?.startDate).toBe(today.subtract(89, 'day').format('YYYY-MM-DD'));
+        component.sleepHistoryDates.patchValue({ endDate: today.subtract(2, 'day') });
+        component.onSleepHistoryDatesChange(false);
+        fixture.detectChanges();
+        expect(select.value).toBe('custom');
+        expect(component.sleepHistoryDateRange?.endDate).toBe(today.subtract(2, 'day').format('YYYY-MM-DD'));
+    });
+
     it('blocks invalid Sleep/Health dates even when the editor is collapsed', async () => {
         await fixture.whenStable();
         component.serviceName = ServiceNames.SuuntoApp;

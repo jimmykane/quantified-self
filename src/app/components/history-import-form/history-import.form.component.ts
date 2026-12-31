@@ -37,7 +37,7 @@ import { AppSleepService } from '../../services/app.sleep.service';
 import { AppHapticsService } from '../../services/app.haptics.service';
 import { HistoryImportStateService, HistoryImportRequestState, historyImportCooldownAt } from '../../services/history-import-state.service';
 import { GOOGLE_HEALTH_HISTORY_DAYS } from '@shared/google-health';
-import { historyRangeOptions, type ConnectionHistoryStatusProjection, type ConnectionHistoryRangeOption, type HistoryImportRange } from '@shared/connection-history';
+import { connectionHistoryRange, historyRangeOptions, type ConnectionHistoryRangePreset, type ConnectionHistoryStatusProjection, type ConnectionHistoryRangeOption, type HistoryImportRange } from '@shared/connection-history';
 import { activityHistoryRange } from '../../helpers/activity-history-range.helper';
 import { AppPushService } from '../../services/app.push.service';
 import { supportsHistoryNotification } from '@shared/history-import-notifications';
@@ -143,6 +143,7 @@ export class HistoryImportFormComponent implements OnInit, OnDestroy, OnChanges 
   public historyBackfillIcon = 'bedtime';
   public historyBackfillResultText = '';
   public showSleepHistoryDates = false;
+  public selectedSleepHistoryRange: HistoryImportRange = '1_year';
   public readonly sleepHistoryDates = new FormGroup({
     startDate: new FormControl<dayjs.Dayjs | null>(null, Validators.required),
     endDate: new FormControl<dayjs.Dayjs | null>(null, Validators.required),
@@ -865,11 +866,42 @@ export class HistoryImportFormComponent implements OnInit, OnDestroy, OnChanges 
     } : this.sleepHistoryDateRange;
   }
 
+  get selectedSleepHistoryRangeLabel(): string {
+    if (this.selectedSleepHistoryRange === 'maximum' && this.serviceName === ServiceNames.GarminAPI) return 'Maximum available';
+
+    return this.historyRangeOptions.find(option => option.value === this.selectedSleepHistoryRange)?.label ?? 'Custom dates';
+  }
+
   private resetSleepHistoryDates(): void {
     this.showSleepHistoryDates = false;
-    const today = this.sleepHistoryToday;
-    this.sleepHistoryDates.reset({ startDate: today.subtract(1, 'year'), endDate: today });
+    this.selectedSleepHistoryRange = '1_year';
+
+    if (!this.supportsSleepHistoryDates) {
+      this.sleepHistoryDates.reset();
+      this.sleepHistoryDateKey = '';
+
+      return;
+    }
+
+    this.applySleepHistoryPreset('1_year');
+  }
+
+  private applySleepHistoryPreset(preset: ConnectionHistoryRangePreset): void {
+    const range = connectionHistoryRange(Date.now(), this.serviceName, preset);
+    this.sleepHistoryDates.reset({
+      startDate: dayjs(new Date(range.startMs).toISOString().slice(0, 10)),
+      endDate: dayjs(new Date(range.endMs).toISOString().slice(0, 10)),
+    });
     this.sleepHistoryDateKey = this.sleepHistoryDateRangeKey();
+  }
+
+  onSleepHistoryRangeChange(preset: HistoryImportRange): void {
+    if (this.isSleepBackfillSubmitting() || preset === this.selectedSleepHistoryRange
+      || (preset !== 'custom' && !this.historyRangeOptions.some(option => option.value === preset))) return;
+
+    if (preset !== 'custom') this.applySleepHistoryPreset(preset);
+    this.selectedSleepHistoryRange = preset;
+    this.hapticsService.selection();
   }
 
   toggleSleepHistoryDates(): void {
@@ -882,6 +914,7 @@ export class HistoryImportFormComponent implements OnInit, OnDestroy, OnChanges 
 
     if (key === this.sleepHistoryDateKey) return;
     this.sleepHistoryDateKey = key;
+    this.selectedSleepHistoryRange = 'custom';
 
     if (fromCalendar && this.sleepHistoryDateRange) this.hapticsService.selection();
   }
