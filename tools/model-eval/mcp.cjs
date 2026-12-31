@@ -139,7 +139,11 @@ async function evaluateMcp(testCase, api, stats, fixture) {
 
       for (const request of response.toolRequests) responses.push(await dispatch(request, client, advertised, allowed, stats, argumentSchema, testCase));
 
-      messages = [...response.messages.filter(message => message.role !== 'system'), { role: 'tool', content: responses }];
+      // Explicit local evaluation models use the current Gemini function-response content role.
+      // Preserve the native toolResponse parts, including the corresponding call IDs.
+      const responseRole = api.mcpModel ? 'user' : 'tool';
+
+      messages = [...response.messages.filter(message => message.role !== 'system'), { role: responseRole, content: responses }];
     }
 
     throw new Error('MCP evaluation model budget exceeded.');

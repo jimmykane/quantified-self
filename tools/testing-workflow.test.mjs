@@ -147,6 +147,7 @@ test('the real model CLI runs with dependencies only in the selected revision', 
       dynamicTool: definition => definition,
       generate: async ({ messages, tools, model }) => {
         if (process.env.QS_SYNTHETIC_MODEL && model?.name !== process.env.QS_SYNTHETIC_MODEL) throw new Error('Model override not used.');
+        if (process.env.QS_SYNTHETIC_MODEL && round > 0 && (messages.at(-1)?.role !== 'user' || !messages.at(-1)?.content?.[0]?.toolResponse)) throw new Error('Incorrect native function response for the override.');
         if (tools.map(tool => tool.name).join(',') !== 'prepare_training_metrics,get_training_metric') throw new Error('Incorrect native tools.');
         if (++round === 3) return { text: 'Your Training Form is -17.25 points.', toolRequests: [] };
         const request = { toolRequest: { ref: String(round), ...(round === 1
