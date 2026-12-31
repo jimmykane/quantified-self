@@ -1,3 +1,4 @@
+import { z } from 'zod';
 import { onRequest } from 'firebase-functions/v2/https';
 import * as logger from 'firebase-functions/logger';
 import * as admin from 'firebase-admin';
@@ -210,6 +211,19 @@ function resolveComparisonExtension(extensionHeader?: string, originalFilename?:
   return baseExtension;
 }
 
+function detectComparisonExtension(payload: Buffer): string {
+  if (payload.length >= 12 && payload.subarray(8, 12).toString('ascii') === '.FIT') return 'fit';
+  const prefix = payload.subarray(0, 8192).toString('utf8').trimStart();
+
+  if (prefix.startsWith('{') || prefix.startsWith('[')) return 'json';
+  const root = prefix.replace(/^(?:\s*<\?[^?]*\?>|\s*<!--[\s\S]*?-->)*\s*/, '').match(/^<(?:[\w.-]+:)?(gpx|trainingcenterdatabase|sml)(?=[\s/>])/i)?.[1]?.toLowerCase();
+
+  if (root === 'trainingcenterdatabase') return 'tcx';
+
+  if (root === 'gpx' || root === 'sml') return root;
+  throw new HttpStatusError(400, 'Could not identify the attached recording format. Use a named FIT, TCX, GPX, SML or JSON file.');
+}
+
 function resolveStoredExtension(resolvedExtension: string, payload: Buffer): string {
   const baseExtension = getToolComparisonBaseExtension(resolvedExtension);
 
@@ -343,6 +357,7 @@ function parseFileManifest(encodedManifest?: string): ToolComparisonManifestFile
 function normalizeManifestFiles(
   manifestFiles: ToolComparisonManifestFile[],
   rawBodyLength: number,
+  detectMissingExtension = false,
 ): NormalizedComparisonFile[] {
   let currentOffset = 0;
 
@@ -364,10 +379,8 @@ function normalizeManifestFiles(
       typeof file?.originalFilename === 'string' ? file.originalFilename : undefined,
     );
 
-    const extension = resolveComparisonExtension(
-      typeof file?.extension === 'string' ? file.extension : undefined,
-      originalFilename,
-    );
+    const suppliedExtension = z.string().safeParse(file?.extension).data;
+    const extension = detectMissingExtension && !suppliedExtension ? 'auto' : resolveComparisonExtension(suppliedExtension, originalFilename);
 
     const startOffset = currentOffset;
     const endOffset = startOffset + byteLength;
@@ -787,12 +800,12 @@ function prepareComparisonFilesForParsing(
   const seenHashByFilename = new Map<string, string>();
   let totalDecompressedBytes = 0;
 
-  for (const file of normalizedFiles) {
-    const rawBytes = rawBody.subarray(file.startOffset, file.endOffset);
+  for (const normalized of normalizedFiles) {
+    const rawBytes = rawBody.subarray(normalized.startOffset, normalized.endOffset);
     const remaining = maximumDecompressedBytes - totalDecompressedBytes;
 
     if (remaining <= 0) throw new HttpStatusError(400, 'Combined files exceed the decompression limit.');
-    const payloadForParsing = maybeDecompressPayloadForParsing(rawBytes, file.extension, maximumDecompressedBytes === MAX_TOOL_COMPARISON_DECOMPRESSED_BYTES ? maximumDecompressedBytes : remaining);
+    const payloadForParsing = maybeDecompressPayloadForParsing(rawBytes, normalized.extension, maximumDecompressedBytes === MAX_TOOL_COMPARISON_DECOMPRESSED_BYTES ? maximumDecompressedBytes : remaining);
     totalDecompressedBytes += payloadForParsing.length;
 
     if (totalDecompressedBytes > maximumDecompressedBytes) {
@@ -802,6 +815,8 @@ function prepareComparisonFilesForParsing(
       );
     }
 
+    const baseExtension = normalized.extension === 'auto' ? detectComparisonExtension(payloadForParsing) : normalized.baseExtension;
+    const file = normalized.extension === 'auto' ? { ...normalized, baseExtension, extension: resolveStoredExtension(baseExtension, rawBytes) } : normalized;
     const contentHash = sha256Hex(buildToolComparisonContentHashParts(file.baseExtension, payloadForParsing));
     const duplicateFilename = seenHashByFilename.get(contentHash);
 
@@ -1157,7 +1172,7 @@ async function deleteLinkedActivitiesBeforeComparisonRewrite(userID: string, eve
 }
 
 export async function createToolComparisonFromPayload(userID: string, rawBody: Buffer | undefined, manifestHeader: string | undefined,
-  titleHeader?: string, eventHint?: string, options: { authorize?: ComparisonAuthorization; maxDecompressedBytes?: number; maxSelectedSamples?: number; fileLabels?: (string | null)[]; maxParseMs?: number } = {}) {
+  titleHeader?: string, eventHint?: string, options: { authorize?: ComparisonAuthorization; maxDecompressedBytes?: number; maxSelectedSamples?: number; fileLabels?: (string | null)[]; maxParseMs?: number; detectMissingExtension?: boolean } = {}) {
   const { authorize, maxDecompressedBytes, maxSelectedSamples, fileLabels } = options;
   const startedAt = Date.now();
 
@@ -1186,7 +1201,7 @@ export async function createToolComparisonFromPayload(userID: string, rawBody: B
   }
 
   const manifest = parseFileManifest(manifestHeader);
-  const normalizedFiles = normalizeManifestFiles(manifest, rawBody.length);
+  const normalizedFiles = normalizeManifestFiles(manifest, rawBody.length, options.detectMissingExtension);
   const comparisonTitle = resolveComparisonTitle(titleHeader, normalizedFiles);
   const eventIDHint = normalizeToolComparisonEventIDHint(eventHint);
   const { currentCount, uploadLimit } = await resolveUploadQuotaStateForUser(userID);

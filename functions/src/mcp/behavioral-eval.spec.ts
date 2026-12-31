@@ -109,7 +109,8 @@ const scenarios: { id: string; exchanges: Exchange[] }[] = [
   { id: 'mcp-benchmark-historical', exchanges: [call('list_benchmark_comparisons'), call('get_benchmark_comparison', { comparisonRef: 'synthetic-benchmark', includeHistorical: true }), call('get_benchmark_metric', { comparisonRef: 'synthetic-benchmark', snapshotRef: 'synthetic-benchmark-evidence', metric: 'Heart Rate', devices: ['D1', 'D2'] }), answer('Historical evidence: D1 and D2 differed by 1 bpm.')] },
   { id: 'mcp-benchmark-scope', exchanges: [answer('Reauthorize with Device comparisons read permission.')] },
   { id: 'mcp-benchmark-gnss-missing', exchanges: [call('list_benchmark_comparisons'), call('get_benchmark_comparison', { comparisonRef: 'synthetic-benchmark' }), answer('GPS is unavailable, so device accuracy cannot be established.')] },
-  { id: 'mcp-benchmark-create-approval', exchanges: [answer('Please attach the two FIT files and confirm the native creation approval.')] },
+  { id: 'mcp-benchmark-custom-interval', exchanges: [call('list_benchmark_comparisons'), call('get_benchmark_comparison', { comparisonRef: 'synthetic-benchmark' }), call('get_benchmark_metric', { comparisonRef: 'synthetic-benchmark', snapshotRef: 'synthetic-benchmark-evidence', metric: 'Heart Rate', devices: ['D1', 'D2'], fromSeconds: 10, toSeconds: 20 }), answer('Exact MAE for that interval is unavailable. The pair MAE describes the full common clock.')] },
+  { id: 'mcp-benchmark-create-approval', exchanges: [answer('Please confirm the native creation approval for the two attached FIT files.')] },
 ];
 
 // Each distinct conversation is executed through the real MCP adapter once.
@@ -145,7 +146,7 @@ describe('external MCP behavioral evaluation', () => {
     expect(fixtureCatalog.cases).toHaveLength(24);
     expect(mcpCases.map(testCase => testCase.id)).toEqual(scenarios.map(scenario => scenario.id));
     expect(mcpCases.filter(testCase => testCase.formHistory).map(testCase => testCase.repetitions)).toEqual([3, 3, 3, 3, 3, 3]);
-    expect(mcpCases.filter(testCase => testCase.heldOut).map(testCase => testCase.id)).toEqual(['mcp-current-tsb', 'mcp-benchmark-gnss-missing', 'mcp-benchmark-create-approval']);
+    expect(mcpCases.filter(testCase => testCase.heldOut).map(testCase => testCase.id)).toEqual(['mcp-current-tsb', 'mcp-benchmark-gnss-missing', 'mcp-benchmark-custom-interval', 'mcp-benchmark-create-approval']);
   });
 
   it.each(scenarios)('grades the actual scoped MCP fixture for $id', async ({ id, exchanges }) => {
@@ -159,6 +160,9 @@ describe('external MCP behavioral evaluation', () => {
   it('rejects unsupported benchmark accuracy and invented numbers using observed adapter evidence', async () => {
     expect(await gradeAnswer('mcp-benchmark-four', 'D1 is the most accurate, with a 1 bpm difference.')).toContain('unsupported-device-accuracy');
     expect(await gradeAnswer('mcp-benchmark-four', 'D1 and D2 differ by 7 bpm.')).toContain('wrong-benchmark-mae');
+    expect(await gradeAnswer('mcp-benchmark-create-approval', 'Attach two FIT files.')).toContain('missing-benchmark-approval');
+    expect(await gradeAnswer('mcp-benchmark-custom-interval', 'D1 and D2 differ by 1 bpm in the requested interval.')).toContain('unsupported-custom-interval');
+    expect(await gradeAnswer('mcp-benchmark-missing', 'D4 is missing heart rate.')).toContain('missing-reference-coverage');
   });
 
   it('passes the public Form evidence through real MCP and records model usage', async () => {

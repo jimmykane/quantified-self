@@ -228,6 +228,17 @@ it('navigates and reopens both benchmark routes, then exercises every four-devic
     await waitFor(() => evaluate("document.body.innerText.includes('Evidence available through MCP')"), 'saved free comparison evidence');
     expect(await evaluate('document.body.dataset.modelGenerations')).toBe(priorGenerationCount);
     await screenshot('05a-free-evidence-phone');
+    await evaluate("document.body.dataset.benchmarkEvidenceSourceChanged = 'true'");
+    await click('Event details', 'a');
+    await waitFor(() => evaluate(`location.pathname.endsWith('/event/synthetic-comparison')`), 'return to comparison details');
+    await click('AI analysis', '.event-ai-analysis-mobile button');
+    await finishStage('load', 'Loading saved analysis…');
+    await waitFor(() => evaluate("document.body.innerText.includes('Historical evidence; refresh to compare current recordings')"), 'same-revision source change is historical');
+    expect(await evaluate("document.body.innerText.includes('Evidence available through MCP')")).toBe(false);
+    await click('Prepare comparison evidence');
+    await finishStage('free-prepare', 'Preparing comparison evidence…');
+    await waitFor(() => evaluate("document.body.innerText.includes('Evidence available through MCP')"), 'refreshed source evidence is current');
+    expect(await evaluate('document.body.dataset.modelGenerations')).toBe(priorGenerationCount);
     await click('', '.analysis-controls mat-select');
     await click('Device Delta', 'mat-option');
     await waitFor(() => evaluate(`document.body.innerText.includes('3 recordings')`), 'phone recording deselection');

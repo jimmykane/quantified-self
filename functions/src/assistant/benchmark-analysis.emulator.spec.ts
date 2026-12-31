@@ -3,6 +3,7 @@ import { BENCHMARK_OUTPUTS } from '../mcp/benchmark.schemas';
 import { readAccessGeneration } from '../mcp/content-write.service';
 import { prepareBenchmarkEvidence } from '../../../shared/benchmark-evidence-snapshot';
 import { benchmarkSourceDigest, saveBenchmarkEvidence } from '../events/benchmark-evidence-store';
+import { readOwnerBenchmarkEvidenceState } from '../events/benchmark-evidence-context';
 import { afterAll, describe, expect, it, vi } from 'vitest';
 import { Firestore } from 'firebase-admin/firestore';
 import { randomUUID } from 'node:crypto';
@@ -59,6 +60,17 @@ describe.skipIf(!host)('Benchmark analysis persisted admission', () => {
 
       expect(comparison.status).toBe('current');
       expect(comparison.devices).toHaveLength(4);
+      expect(await readOwnerBenchmarkEvidenceState(uid, eventId, db)).toMatchObject({ status: 'current', sourceRevision: 0, result: null });
+      await event.update({ originalFiles: [{ path: 'synthetic-source', generation: '2' }] });
+      expect(await readOwnerBenchmarkEvidenceState(uid, eventId, db)).toMatchObject({ status: 'historical', sourceRevision: 0 });
+      expect(await readBenchmarkTool('get_benchmark_comparison', { ...access, arguments: { comparisonRef: first.comparisons[0].comparisonRef } }, deps)).toMatchObject({ status: 'historical', metrics: [] });
+      await event.update({ originalFiles: source.originalFiles });
+      await user.collection('activities').doc(activityIds[0]).update({ eventID: 'changed-comparison' });
+      expect(await readOwnerBenchmarkEvidenceState(uid, eventId, db)).toMatchObject({ status: 'historical', sourceRevision: 0 });
+      await user.collection('activities').doc(activityIds[0]).update({ eventID: eventId });
+      await saveBenchmarkEvidence(uid, input, 'app', { db, expectedDigest: benchmarkSourceDigest(source) });
+      expect(await readOwnerBenchmarkEvidenceState(uid, eventId, db)).toMatchObject({ status: 'current', sourceRevision: 0 });
+
 
       const next = BENCHMARK_OUTPUTS.list_benchmark_comparisons.parse(await readBenchmarkTool('list_benchmark_comparisons',
         { ...access, arguments: { limit: 1, cursor: first.nextCursor } }, deps));

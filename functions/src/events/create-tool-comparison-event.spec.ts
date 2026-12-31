@@ -495,6 +495,45 @@ describe('createToolComparisonEvent', () => {
     expect(hoisted.mockVerifyIdToken).not.toHaveBeenCalled();
   });
 
+  it('identifies unnamed supported attachments after bounded decoding and keeps their native comparison identity', async () => {
+    const fit = Buffer.alloc(14);
+    fit.write('.FIT', 8, 'ascii');
+    const secondFit = Buffer.from(fit);
+    secondFit[1] = 1;
+
+    const files = [
+      { bytes: fit, extension: 'fit' }, { bytes: gzipSync(secondFit), extension: 'fit.gz' },
+      { bytes: Buffer.from('<?xml version="1.0"?><gpx/>'), extension: 'gpx' },
+      { bytes: Buffer.from('<TrainingCenterDatabase/>'), extension: 'tcx' },
+      { bytes: Buffer.from('<SML/>'), extension: 'sml' },
+      { bytes: Buffer.from('{"synthetic":true}'), extension: 'json' },
+    ];
+
+    const request = makeRequest({ files: files.map(({ bytes }) => ({ bytes })) });
+    const authorize = vi.fn(async () => undefined);
+    const db = admin.firestore();
+    // SAFETY: this mock authorization callback never accesses the transaction's Firestore methods.
+    const tx = { getAll: vi.fn() } as FirebaseFirestore.Transaction;
+    // SAFETY: the upload admission uses the existing Firestore fixture and this transaction method only.
+    const scopedDb = { ...db, runTransaction: async <T>(operation: (transaction: FirebaseFirestore.Transaction) => Promise<T>) => operation(tx) } as FirebaseFirestore.Firestore;
+    vi.mocked(admin.firestore).mockReturnValueOnce(db).mockReturnValueOnce(scopedDb);
+
+    const result = await createToolComparisonFromPayload('user-1', request.rawBody, request.header('X-Tool-Comparison-Files-Encoded'),
+      undefined, undefined, { authorize, detectMissingExtension: true, maxDecompressedBytes: 64 * 1024 * 1024, maxSelectedSamples: 2_000_000 });
+
+    expect(result).toMatchObject({ eventId: generateExpectedComparisonEventID('user-1', files), sourceFilesCount: 6, activitiesCount: 6 });
+    expect(hoisted.mockFITImporter.getFromArrayBuffer).toHaveBeenCalledTimes(2);
+    expect(hoisted.mockWriteAllEventData).toHaveBeenCalledTimes(1);
+  });
+
+  it('rejects unidentified attachment content before invoking the importer or writer', async () => {
+    const request = makeRequest({ files: [{ bytes: Buffer.from('unsupported') }, { bytes: Buffer.from('also unsupported') }] });
+    await expect(createToolComparisonFromPayload('user-1', request.rawBody, request.header('X-Tool-Comparison-Files-Encoded'),
+      undefined, undefined, { detectMissingExtension: true, maxDecompressedBytes: 64 * 1024 * 1024 })).rejects.toThrow('Could not identify');
+    expect(hoisted.mockFITImporter.getFromArrayBuffer).not.toHaveBeenCalled();
+    expect(hoisted.mockWriteAllEventData).not.toHaveBeenCalled();
+  });
+
   it('registers with activity processing runtime limits', () => {
     expect(hoisted.capturedOnRequestOptions.value).toEqual(expect.objectContaining({
       region: 'europe-west3',

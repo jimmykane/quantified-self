@@ -8,7 +8,7 @@ import {
   benchmarkSavedAnalysisSchema, benchmarkRequestSchema, validateBenchmarkRequest, validateBenchmarkInterpretation,
   type BenchmarkAnalysisRequest, type BenchmarkSavedAnalysis,
 } from '@shared/benchmark-analysis';
-import { benchmarkEvidenceSnapshotSchema, benchmarkSourceManifest, prepareBenchmarkEvidence, safeBenchmarkDeviceLabel, type BenchmarkEvidenceInput } from '@shared/benchmark-evidence-snapshot';
+import { benchmarkEvidenceReadinessSchema, benchmarkSourceManifest, prepareBenchmarkEvidence, safeBenchmarkDeviceLabel, type BenchmarkEvidenceInput, type BenchmarkEvidenceReadiness } from '@shared/benchmark-evidence-snapshot';
 import type { AppEventInterface } from '@shared/app-event.interface';
 import { analyzeBenchmarkGroup, toBenchmarkRecording, type BenchmarkRecording } from '@shared/benchmark-group-evidence';
 import { AppEventService } from './app.event.service';
@@ -41,14 +41,24 @@ export class BenchmarkAnalysisService {
     if (!this.isOwner(uid)) throw new Error('Sign in to your comparison account.');
   }
 
-  async load(user: User, eventId: string): Promise<{ result: BenchmarkSavedAnalysis | null; sourceRevision: number; pending: boolean; preparedRevision?: number }> {
+  async load(user: User, eventId: string): Promise<Omit<BenchmarkEvidenceReadiness, 'status'> & { status: BenchmarkEvidenceReadiness['status'] | 'unavailable' }> {
     this.requireOwner(user.uid);
+
+    try {
+      const response = await this.functions.call<{ readinessFor: string }, BenchmarkEvidenceReadiness>('prepareBenchmarkEvidence', { readinessFor: eventId },
+        { canExecute: () => this.isOwner(user.uid) });
+
+      this.requireOwner(user.uid);
+
+      return benchmarkEvidenceReadinessSchema.parse(response.data);
+    } catch { this.requireOwner(user.uid); }
+
+    // Keep the paid report available during a staggered Functions/Hosting rollout, without asserting MCP freshness.
     const path = ['users', user.uid, 'events', eventId] as const;
 
-    const [event, state, prepared] = await Promise.all([
+    const [event, state] = await Promise.all([
       getDocFromServer(doc(this.firestore, ...path)),
       getDocFromServer(doc(this.firestore, ...path, 'metaData', 'benchmarkAnalysis')),
-      getDocFromServer(doc(this.firestore, ...path, 'metaData', 'benchmarkEvidence')).catch(() => null),
     ]);
 
     this.requireOwner(user.uid);
@@ -66,10 +76,7 @@ export class BenchmarkAnalysisService {
 
     const sourceRevision = z.number().int().nonnegative().parse(source['benchmarkSourceRevision'] ?? 0);
 
-    const snapshot = benchmarkEvidenceSnapshotSchema.safeParse(prepared?.data()?.['result']);
-
-    return { result, sourceRevision, pending: source['benchmarkSourceWritePending'] === true,
-      preparedRevision: snapshot.success ? snapshot.data.sourceRevision : result?.sourceRevision };
+    return { result, sourceRevision, pending: source['benchmarkSourceWritePending'] === true, status: 'unavailable' };
   }
 
   private requestFromSaved(eventId: string, saved: BenchmarkSavedAnalysis): BenchmarkAnalysisRequest {
@@ -106,7 +113,7 @@ export class BenchmarkAnalysisService {
   }
 
   async saveEvidence(user: User, options: Omit<BenchmarkEvidenceInput, 'sourceRevision' | 'evidence' | 'windows' | 'deviceLabels'>,
-    shareDeviceLabels: boolean): Promise<number> {
+    shareDeviceLabels: boolean): Promise<Pick<BenchmarkEvidenceReadiness, 'status' | 'sourceRevision'>> {
     this.requireOwner(user.uid);
     const event = await getDocFromServer(doc(this.firestore, 'users', user.uid, 'events', options.eventId));
     const source = event.data();
@@ -118,11 +125,13 @@ export class BenchmarkAnalysisService {
     const { activities, recordings, sourceRevision } = await this.recordings(user, options.eventId, options.activityIds, source['benchmarkSourceRevision'] ?? 0);
     const deviceLabels = shareDeviceLabels ? activities.map(activity => safeBenchmarkDeviceLabel(activity.creator?.name)) : undefined;
     const input = prepareBenchmarkEvidence({ ...options, sourceRevision, deviceLabels }, recordings);
-    await this.functions.call<{ input: BenchmarkEvidenceInput; sourceDigest: string }, { preparedAtMs: number }>('prepareBenchmarkEvidence', { input, sourceDigest },
+
+    const response = await this.functions.call<{ input: BenchmarkEvidenceInput; sourceDigest: string }, Pick<BenchmarkEvidenceReadiness, 'status' | 'sourceRevision'>>('prepareBenchmarkEvidence', { input, sourceDigest },
       { canExecute: () => this.isOwner(user.uid) });
+
     this.requireOwner(user.uid);
 
-    return sourceRevision;
+    return benchmarkEvidenceReadinessSchema.pick({ status: true, sourceRevision: true }).strip().parse(response.data);
   }
 
   async generate(user: User, request: BenchmarkAnalysisRequest): Promise<BenchmarkSavedAnalysis> {

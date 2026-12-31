@@ -2,13 +2,10 @@ import { createHash } from 'node:crypto';
 import * as admin from 'firebase-admin';
 import { FieldPath, Timestamp } from 'firebase-admin/firestore';
 import { z } from 'zod';
-import { BENCHMARK_METRIC_TYPES, BENCHMARK_GPS_METRIC, BENCHMARK_TOTAL_METRICS, benchmarkSavedAnalysisSchema,
-  validateBenchmarkDomain, validateBenchmarkInterpretation, type BenchmarkEvidence, type BenchmarkFinding,
-  type BenchmarkMetric, type BenchmarkPair, type BenchmarkSavedAnalysis } from '../../../shared/benchmark-analysis';
-import { benchmarkEvidenceSnapshotSchema, validateBenchmarkEvidenceInput, type BenchmarkEvidenceSnapshot } from '../../../shared/benchmark-evidence-snapshot';
-import type { BenchmarkMetricWindows } from '../../../shared/benchmark-group-evidence';
+import { BENCHMARK_METRIC_TYPES, BENCHMARK_GPS_METRIC, BENCHMARK_TOTAL_METRICS, type BenchmarkEvidence, type BenchmarkFinding,
+  type BenchmarkMetric, type BenchmarkPair } from '../../../shared/benchmark-analysis';
 import { isBenchmarkAnalysisEvent } from '../../../shared/event-classification';
-import { benchmarkSourceDigest } from '../events/benchmark-evidence-store';
+import { BenchmarkEvidenceReadError, readBenchmarkEvidenceContext } from '../events/benchmark-evidence-context';
 import { decodeOpaqueValue, encodeOpaqueValue, McpDataError } from './data.service';
 import { readAccessGeneration, McpContentWriteError, type McpContentWriteInput } from './content-write.service';
 import { BENCHMARK_INPUTS, BENCHMARK_OUTPUTS, BENCHMARK_READ_SCOPE, type BENCHMARK_READ_TOOLS, type BenchmarkReadResult } from './benchmark.schemas';
@@ -43,60 +40,11 @@ function timestamp(value: BenchmarkTimestamp): number | null {
 
 type BenchmarkFilter = { startTime: string | null; endTime: string | null; includesLegacy: boolean };
 
-function digest(value: BenchmarkEvidenceSnapshot | BenchmarkSavedAnalysis | BenchmarkEvidence | BenchmarkFilter): string {
+function digest(value: BenchmarkFilter): string {
   return createHash('sha256').update(JSON.stringify(value)).digest('hex');
 }
 
-function unavailable(): never { throw new McpDataError('detail_not_available', 'The benchmark comparison is unavailable.'); }
-
 function invalid(message: string): never { throw new McpDataError('invalid_request', message); }
-
-interface EvidenceCandidate {
-  preparedAtMs: number;
-  eventCreatedAt: number;
-  sourceRevision: number;
-  activityIds: string[];
-  reference: number | null;
-  evidence: BenchmarkEvidence;
-  windows: BenchmarkMetricWindows[];
-  sourceDigest: string | null;
-  deviceLabels?: (string | null)[];
-  signature: string;
-  interpretation: BenchmarkSavedAnalysis['interpretation'] | null;
-}
-
-function fromPrepared(eventId: string, value: BenchmarkEvidenceSnapshot | undefined): EvidenceCandidate | null {
-  const parsed = benchmarkEvidenceSnapshotSchema.safeParse(value);
-
-  if (!parsed.success) return null;
-  const snapshot = parsed.data;
-
-  try { validateBenchmarkEvidenceInput({ eventId, ...snapshot }); } catch { return null; }
-
-  return { ...snapshot, signature: digest(snapshot), interpretation: null };
-}
-
-function fromSaved(value: BenchmarkSavedAnalysis | undefined): EvidenceCandidate | null {
-  const parsed = benchmarkSavedAnalysisSchema.safeParse(value);
-
-  if (!parsed.success) return null;
-  const saved = parsed.data;
-
-  try { validateBenchmarkDomain(saved); validateBenchmarkInterpretation(saved.interpretation, saved.evidence); } catch { return null; }
-
-  const windows = saved.evidence.metrics.map(metric => ({ type: metric.type,
-    windows: saved.evidence.findings.flatMap(finding => {
-      if (finding.type !== metric.type || finding.fact !== 'window' || finding.from === null || finding.to === null
-        || finding.mae === null || finding.count === null) return [];
-      const [a, b] = finding.devices;
-
-      return [{ a, b, count: finding.count, mae: finding.mae, meanA: finding.values[0], meanB: finding.values[1],
-        bias: finding.values[0] === null || finding.values[1] === null ? null : finding.values[1] - finding.values[0],
-        correlation: finding.correlation, from: finding.from, to: finding.to }];
-    }) }));
-
-  return { ...saved, preparedAtMs: saved.generatedAtMs, windows, sourceDigest: null, signature: digest(saved) };
-}
 
 export function projectBenchmarkMetric(metric: BenchmarkMetric, reference: number | null) {
   const total = BENCHMARK_TOTAL_METRICS.includes(metric.type);
@@ -202,76 +150,7 @@ async function listComparisons(access: BenchmarkAccess, input: z.infer<typeof BE
 }
 
 async function readContext(access: BenchmarkAccess, eventId: string, deps: BenchmarkReadDependencies) {
-  const event = deps.db.doc(`users/${access.uid}/events/${eventId}`);
-  const prepared = event.collection('metaData').doc('benchmarkEvidence');
-  const analysis = event.collection('metaData').doc('benchmarkAnalysis');
-
-  const [[parent], [preparedDoc, analysisDoc]] = await Promise.all([
-    deps.db.getAll(event, { fieldMask: ['startDate', 'mergeType', 'isMerge', 'benchmarkSourceRevision', 'benchmarkSourceWritePending', 'originalFiles', 'originalFile'] }),
-    deps.db.getAll(prepared, analysis),
-  ]);
-
-  const data = parent.data(), created = parent.createTime?.toMillis();
-
-  if (!data || !created || !isBenchmarkAnalysisEvent(data)) unavailable();
-  const pending = data.benchmarkSourceWritePending === true;
-  let candidates: EvidenceCandidate[] = [];
-
-  if (!pending) {
-    candidates = [fromPrepared(eventId, preparedDoc.data()?.result), fromSaved(analysisDoc.data()?.result)]
-      .filter((candidate): candidate is EvidenceCandidate => !!candidate && candidate.eventCreatedAt === created)
-      .sort((a, b) => b.preparedAtMs - a.preparedAtMs);
-  }
-
-  let sourceDigest: string | null = null;
-
-  try { sourceDigest = benchmarkSourceDigest(data); } catch { /* Malformed source metadata cannot establish current evidence. */ }
-
-  const revision = data.benchmarkSourceRevision ?? 0;
-  const possibleCurrent = candidates.filter(candidate => sourceDigest !== null && candidate.sourceRevision === revision && (!candidate.sourceDigest || candidate.sourceDigest === sourceDigest));
-  const activityIds = [...new Set(possibleCurrent.flatMap(candidate => candidate.activityIds))];
-  const activities = activityIds.length ? await deps.db.getAll(...activityIds.map(id => deps.db.doc(`users/${access.uid}/activities/${id}`)), { fieldMask: ['eventID', 'startDate'] }) : [];
-  const linked = new Map(activities.filter(activity => activity.exists && activity.data()?.eventID === eventId).map(activity => [activity.id, activity]));
-
-  const available = possibleCurrent.filter(candidate => candidate.activityIds.every(id => {
-    const activity = linked.get(id);
-
-    return !!activity && (activity.updateTime?.toMillis() ?? Infinity) <= candidate.preparedAtMs;
-  }));
-
-  const latest = available[0] ?? candidates[0] ?? null;
-
-  const sameEvidence = (a: EvidenceCandidate, b: EvidenceCandidate) => a.sourceRevision === b.sourceRevision
-    && JSON.stringify(a.activityIds) === JSON.stringify(b.activityIds) && a.reference === b.reference
-    && digest(a.evidence) === digest(b.evidence);
-  // Retain the fuller pair-window snapshot when an equivalent paid result exists.
-
-  const selected = latest ? (available.length ? available : candidates).find(candidate => candidate.sourceDigest && sameEvidence(candidate, latest)) ?? latest : null;
-  const current = selected && available.includes(selected) ? selected : undefined;
-
-  const status = pending ? 'write_pending' as const : current ? 'current' as const : selected ? 'historical' as const : 'needs_preparation' as const;
-
-  const compatibleAnalysis = candidates.find(candidate => candidate.interpretation && selected && sameEvidence(candidate, selected));
-
-  const assertStable = async () => {
-    const [afterParent, afterPrepared, afterAnalysis] = await deps.db.getAll(event, prepared, analysis, { fieldMask: [] });
-
-    const same = (before: FirebaseFirestore.DocumentSnapshot, after: FirebaseFirestore.DocumentSnapshot) => before.exists === after.exists
-      && (!before.updateTime || !after.updateTime ? before.updateTime === after.updateTime
-        : before.updateTime.isEqual(after.updateTime));
-
-    if (!same(parent, afterParent) || !same(preparedDoc, afterPrepared) || !same(analysisDoc, afterAnalysis)) invalid('The comparison changed. Read it again.');
-
-    if (current) {
-      const afterActivities = await deps.db.getAll(...current.activityIds.map(id => linked.get(id)!.ref), { fieldMask: ['eventID'] });
-
-      if (afterActivities.some(activity => !same(linked.get(activity.id)!, activity) || activity.data()?.eventID !== eventId)) invalid('The comparison recordings changed. Read it again.');
-    }
-
-    await deps.authorize(access);
-  };
-
-  return { data, selected, status, linked, compatibleAnalysis, assertStable };
+  return readBenchmarkEvidenceContext(deps.db, access.uid, eventId, () => deps.authorize(access));
 }
 
 async function getComparison(access: BenchmarkAccess, input: z.infer<typeof BENCHMARK_INPUTS.get_benchmark_comparison>, deps: BenchmarkReadDependencies): Promise<z.infer<typeof BENCHMARK_OUTPUTS.get_benchmark_comparison>> {
@@ -349,9 +228,14 @@ export async function readBenchmarkTool(tool: ReadTool, access: McpContentWriteI
   if (!access.scopes.includes(BENCHMARK_READ_SCOPE) || access.assistantConversationId) invalid('Device comparison read permission is required.');
   await deps.authorize(access);
 
-  switch (tool) {
-    case 'list_benchmark_comparisons': return listComparisons(access, BENCHMARK_INPUTS[tool].parse(access.arguments), deps);
-    case 'get_benchmark_comparison': return getComparison(access, BENCHMARK_INPUTS[tool].parse(access.arguments), deps);
-    case 'get_benchmark_metric': return getMetric(access, BENCHMARK_INPUTS[tool].parse(access.arguments), deps);
+  try {
+    switch (tool) {
+      case 'list_benchmark_comparisons': return await listComparisons(access, BENCHMARK_INPUTS.list_benchmark_comparisons.parse(access.arguments), deps);
+      case 'get_benchmark_comparison': return await getComparison(access, BENCHMARK_INPUTS.get_benchmark_comparison.parse(access.arguments), deps);
+      case 'get_benchmark_metric': return await getMetric(access, BENCHMARK_INPUTS.get_benchmark_metric.parse(access.arguments), deps);
+    }
+  } catch (error) {
+    if (error instanceof BenchmarkEvidenceReadError) throw new McpDataError(error.reason === 'unavailable' ? 'detail_not_available' : 'invalid_request', error.message);
+    throw error;
   }
 }

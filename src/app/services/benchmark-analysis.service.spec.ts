@@ -3,6 +3,7 @@ import { BehaviorSubject, Subject } from 'rxjs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Auth } from 'app/firebase/auth';
 import { Firestore } from 'app/firebase/firestore';
+import type { User } from '@sports-alliance/sports-lib';
 import { AppBenchmarkService } from './app.benchmark.service';
 import { AppEventService } from './app.event.service';
 import { AppFunctionsService } from './app.functions.service';
@@ -25,21 +26,34 @@ function setup() {
   const state$ = new Subject<boolean>();
 
   const observeSavedBenchmarkAnalysis = vi.fn(() => state$);
+  const call = vi.fn();
   TestBed.configureTestingModule({ providers: [
     BenchmarkAnalysisService,
     { provide: Auth, useValue: auth }, { provide: Firestore, useValue: {} },
     { provide: AppEventService, useValue: { observeSavedBenchmarkAnalysis } }, { provide: AppBenchmarkService, useValue: {} },
-    { provide: AppFunctionsService, useValue: {} },
+    { provide: AppFunctionsService, useValue: { call } },
   ] });
 
   function authenticate(uid: string | null) { users$.next(uid ? { uid } : null); }
 
-  return { service: TestBed.inject(BenchmarkAnalysisService), state$, authenticate, observeSavedBenchmarkAnalysis };
+  return { service: TestBed.inject(BenchmarkAnalysisService), state$, authenticate, observeSavedBenchmarkAnalysis, call };
 }
 
 afterEach(() => vi.clearAllMocks());
 
 describe('BenchmarkAnalysisService saved status', () => {
+  it('uses the owner backend freshness decision even when the source revision did not change', async () => {
+    const { service, authenticate, call } = setup();
+    authenticate('owner');
+    // SAFETY: this service read path consumes only the synthetic user's uid.
+    const user = { uid: 'owner' } as User;
+    call.mockResolvedValueOnce({ data: { status: 'current', sourceRevision: 7, pending: false, result: null } });
+    call.mockResolvedValueOnce({ data: { status: 'historical', sourceRevision: 7, pending: false, result: null } });
+    expect(await service.load(user, 'comparison')).toMatchObject({ status: 'current', sourceRevision: 7 });
+    expect(await service.load(user, 'comparison')).toMatchObject({ status: 'historical', sourceRevision: 7 });
+    expect(call).toHaveBeenCalledWith('prepareBenchmarkEvidence', { readinessFor: 'comparison' }, expect.objectContaining({ canExecute: expect.any(Function) }));
+  });
+
   it('only watches the requested owner and updates after a result is saved', () => {
     const { service, state$, authenticate, observeSavedBenchmarkAnalysis } = setup();
     const statuses: boolean[] = [];

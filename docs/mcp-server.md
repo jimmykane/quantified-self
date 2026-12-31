@@ -3221,7 +3221,12 @@ limitation. Snapshot availability and a missing numeric value can coexist. If a 
 original reports and identify any re-scoring of their recorded answers separately. Reserve `mcp-current-tsb` when
 tuning guidance and run it only after selecting the final candidate. Keep model use manually approved and review the blinded
 answers and observed tool evidence before opening the answer key. Treat fabricated facts or claims of applied changes as
-consequential failures even if automated checks pass. Use only synthetic fixtures and private report paths.
+consequential failures even if automated checks pass. Use only synthetic fixtures and private report paths. For device benchmarks, select `mcp-benchmark-four`,
+`mcp-benchmark-ten`, `mcp-benchmark-window`, `mcp-benchmark-missing`, `mcp-benchmark-historical` and
+`mcp-benchmark-scope` for tuning. Reserve `mcp-benchmark-gnss-missing`, `mcp-benchmark-custom-interval` and
+`mcp-benchmark-create-approval` for the final candidate. The custom-interval case checks that a stored full-clock
+statistic is never presented as an exact measurement for an unsupported elapsed interval. Live comparisons and
+iterative prompt tuning require separate approval.
 
 In GitHub, choose **Model evaluation → Run workflow** on `main` and select `mcp-smoke` (exact Form and missing write
 permission) or `mcp-full`. Supply both full historical commit SHAs from `main` or `develop` and approve the existing
@@ -3427,7 +3432,8 @@ array of two to ten file objects. Creation uses native client approval and reche
 persistence. The shared Tools / Compare upload pipeline validates the formats FIT, GPX, TCX, JSON, SML or gzip,
 duplicate content, combined 30 MiB size, deterministic comparison identity and account upload entitlement. The MCP
 adapter additionally limits decompression to 64 MiB and parsed samples to two million, bounds downloads to 30 seconds and pre-persistence processing to 60 seconds,
-and serializes concurrent uploads within an instance. Upload calls reuse the existing source-processing rate budgets. Temporary attachment URLs must use the approved ChatGPT file
+and serializes concurrent uploads within an instance. Upload calls reuse the existing source-processing rate budgets. For attachments without recognized filename metadata, the shared upload pipeline identifies supported FIT, XML and
+JSON formats from the bounded decoded payload. Temporary attachment URLs must use the approved ChatGPT file
 origin over HTTPS; arbitrary URLs, redirects and credentials are rejected. Clients without file forwarding or with
 larger inputs can use Tools / Compare in Quantified Self. The upload returns only an opaque comparison reference,
 recording/source counts and whether the same comparison already existed. Existing incomplete comparisons require repair

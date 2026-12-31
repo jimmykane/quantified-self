@@ -125,13 +125,19 @@ const service = {
   load: async () => {
     await waitForFixture('load');
 
-    return { result: saved, sourceRevision: event.benchmarkSourceRevision ?? 0, pending: event.benchmarkSourceWritePending === true, preparedRevision };
+    const sourceRevision = event.benchmarkSourceRevision ?? 0;
+    const pending = event.benchmarkSourceWritePending === true;
+    const hasEvidence = preparedRevision !== undefined || !!saved;
+    const currentEvidence = (preparedRevision ?? saved?.sourceRevision) === sourceRevision && document.body.dataset['benchmarkEvidenceSourceChanged'] !== 'true';
+
+    return { result: saved, sourceRevision, pending, status: pending ? 'write_pending' : !hasEvidence ? 'needs_preparation' : currentEvidence ? 'current' : 'historical' };
   },
   saveEvidence: async () => {
     await waitForFixture('free-prepare');
     preparedRevision = event.benchmarkSourceRevision ?? 0;
+    delete document.body.dataset['benchmarkEvidenceSourceChanged'];
 
-    return preparedRevision;
+    return { status: 'current', sourceRevision: preparedRevision };
   },
   prepare: async (_user: User, input: Omit<BenchmarkAnalysisRequest, 'sourceRevision' | 'evidence'>) => {
     await waitForFixture('prepare');

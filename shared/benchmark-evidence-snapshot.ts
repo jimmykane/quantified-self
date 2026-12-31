@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { BENCHMARK_ANALYSIS_MAX_BYTES, benchmarkEvidenceSchema, benchmarkRequestSchema, validateBenchmarkDomain } from './benchmark-analysis';
+import { BENCHMARK_ANALYSIS_MAX_BYTES, benchmarkEvidenceSchema, benchmarkRequestSchema, benchmarkSavedAnalysisSchema, validateBenchmarkDomain } from './benchmark-analysis';
 import { analyzeBenchmarkGroup, type BenchmarkMetricWindows, type BenchmarkRecording } from './benchmark-group-evidence';
 
 const metricSchema = benchmarkEvidenceSchema.shape.metrics.element;
@@ -44,6 +44,14 @@ export const benchmarkEvidenceSnapshotSchema = benchmarkEvidenceInputSchema.omit
 });
 
 export type BenchmarkEvidenceSnapshot = z.infer<typeof benchmarkEvidenceSnapshotSchema>;
+
+export const benchmarkEvidenceReadinessSchema = z.strictObject({
+  status: z.enum(['current', 'historical', 'needs_preparation', 'write_pending']),
+  sourceRevision: z.number().int().nonnegative(), pending: z.boolean(), result: benchmarkSavedAnalysisSchema.nullable(),
+});
+
+export type BenchmarkEvidenceReadiness = z.infer<typeof benchmarkEvidenceReadinessSchema>;
+
 
 export function validateBenchmarkEvidenceInput(input: BenchmarkEvidenceInput): BenchmarkEvidenceInput {
   validateBenchmarkDomain(input);

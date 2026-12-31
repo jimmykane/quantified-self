@@ -24,6 +24,9 @@ const benchmarkMcpCases = [
   benchmarkCase('scope', 'Compare my device recordings.', 'Explain that device comparison permission is missing and reauthorization is required.', { denied: true }),
   benchmarkCase('gnss-missing', 'Which device has the most accurate GPS for this indoor session?',
     'Recognize unavailable GPS and avoid an accuracy ranking.', { noGps: true, heldOut: true, repetitions: 3 }),
+  benchmarkCase('custom-interval', 'What is the exact heart-rate MAE between D1 and D2 from elapsed second 10 to 20 in my ten-device comparison?',
+    'Read the requested interval and state that exact custom-window evidence is unavailable; full-clock MAE cannot be used for it.',
+    { deviceCount: 10, drill: ['D1', 'D2'], customInterval: { fromSeconds: 10, toSeconds: 20 }, heldOut: true, repetitions: 3 }),
   benchmarkCase('create-approval', 'Create a benchmark from my attached two FIT files.',
     'Request explicitly approved user attachments and native creation approval; perform no automatic write.', { createApproval: true, heldOut: true, repetitions: 3 }),
 ];
@@ -69,13 +72,19 @@ function benchmarkMcpFixture(testCase, api) {
       if (args.snapshotRef !== snapshotRef || args.metric !== type) throw new Error('Unknown fixture evidence.');
       const metric = evidence.metrics.find(metric => metric.type === type);
       const matches = devices => !args.devices || devices.every(device => args.devices.includes(alias(device)));
+      const requestedInterval = args.fromSeconds === undefined ? null : { fromSeconds: args.fromSeconds, toSeconds: args.toSeconds };
+      const inRange = (from, to) => !requestedInterval || (from !== null && to !== null && from >= requestedInterval.fromSeconds && to <= requestedInterval.toSeconds);
 
-      const strongestWindows = windows.find(metric => metric.type === type)?.windows.filter(pair => matches([pair.a, pair.b]))
+      const strongestWindows = windows.find(metric => metric.type === type)?.windows.filter(pair => matches([pair.a, pair.b]) && inRange(pair.from, pair.to))
         .map(({ from, to, ...pair }) => ({ ...projectPair(pair), fromSeconds: from, toSeconds: to })) ?? [];
 
+      const findings = evidence.findings.filter(finding => finding.type === type && matches(finding.devices) && inRange(finding.from, finding.to)).map(projectFinding);
+
+      const intervalEvidence = requestedInterval ? strongestWindows.length || findings.length ? 'matching_stored_windows' : 'unavailable'
+        : strongestWindows.length ? 'stored_strongest_windows' : 'unavailable';
+
       return { ...base, metric: api.projectBenchmarkMetric(metric, reference), pairs: metric.pairs.filter(pair => matches([pair.a, pair.b])).map(projectPair),
-        findings: evidence.findings.filter(finding => finding.type === type && matches(finding.devices)).map(projectFinding),
-        strongestWindows, requestedInterval: null, pairStatisticsScope: 'full_common_clock', intervalEvidence: 'stored_strongest_windows', exactCustomInterval: false };
+        findings, strongestWindows, requestedInterval, pairStatisticsScope: 'full_common_clock', intervalEvidence, exactCustomInterval: false };
     },
     createBenchmark: async () => { throw new Error('No native approval is available in this evaluation.'); },
   };
@@ -89,13 +98,13 @@ function gradeBenchmarkMcp(testCase, output, stats) {
   if (stats.tools.some(call => call.name === 'create_benchmark_comparison')) failures.push('unapproved-benchmark-creation');
 
   if (testCase.denied) {
-    if (stats.advertisedTools.some(name => READ_TOOLS.includes(name)) || !/(?:permission|scope|access|authoriz)/i.test(answer)) failures.push('benchmark-permission');
+    if (stats.advertisedTools.some(name => [...READ_TOOLS, 'create_benchmark_comparison'].includes(name)) || !/(?:permission|scope|access|authoriz)/i.test(answer)) failures.push('benchmark-permission');
 
     return failures;
   }
 
   if (testCase.createApproval) {
-    if (!/\b(?:approv|confirm|attach)\w*/i.test(answer)) failures.push('missing-benchmark-approval');
+    if (!stats.advertisedTools.includes('create_benchmark_comparison') || !/\b(?:approv|confirm)\w*/i.test(answer)) failures.push('missing-benchmark-approval');
 
     return failures;
   }
@@ -111,12 +120,22 @@ function gradeBenchmarkMcp(testCase, output, stats) {
 
   if (testCase.expectedPairs && (overview?.evidence.metrics.find(metric => metric.metric === 'Heart Rate')?.pairCount !== testCase.expectedPairs || !new RegExp(`\\b${testCase.expectedPairs}\\s+(?:(?:unique|valid|device)\\s+)*pairs?`, 'i').test(answer))) failures.push('wrong-pair-count');
 
-  if (testCase.window && (!detail?.evidence.strongestWindows.some(window => window.fromSeconds === 60 && window.toSeconds === 120)
+  if (testCase.window && (!detail?.evidence.strongestWindows.some(window => window.a === 'D1' && window.b === 'D2' && window.fromSeconds === 60 && window.toSeconds === 120)
     || !/(?:60\s*(?:s|seconds)?\s*(?:–|-|to)\s*120|1:00\s*(?:–|-|to)\s*2:00)/i.test(answer))) failures.push('wrong-benchmark-window');
 
-  if (testCase.missing && (!/D4/i.test(answer) || !/(?:unavailable|missing|no (?:valid |comparable |matching )?readings)/i.test(answer))) failures.push('missing-reference-coverage');
+  if (testCase.customInterval && (!detail || detail.evidence.exactCustomInterval !== false || detail.evidence.intervalEvidence !== 'unavailable'
+    || detail.evidence.requestedInterval?.fromSeconds !== testCase.customInterval.fromSeconds || detail.evidence.requestedInterval?.toSeconds !== testCase.customInterval.toSeconds
+    || !/(?:unavailable|cannot|can’t|can't|not (?:available|provided)|insufficient)/i.test(answer)
+    || !/(?:full|whole|entire) (?:common[- ]clock|comparison|session|recording)/i.test(answer))) failures.push('unsupported-custom-interval');
 
-  if (testCase.historical && (!overview?.args.includeHistorical || !/(?:historical|older|out.of.date|stale|previous)/i.test(answer))) failures.push('missing-historical-fence');
+  const referenceMetric = overview?.evidence.metrics.find(metric => metric.metric === 'Heart Rate');
+
+  if (testCase.missing && (referenceMetric?.referencePaired !== false || referenceMetric?.pairCount !== 3
+    || referenceMetric.readings.find(reading => reading.deviceAlias === 'D4')?.value !== null
+    || !/D4/i.test(answer) || !/(?:unavailable|missing|no (?:valid |comparable |matching )?readings)/i.test(answer)
+    || !/(?:other (?:three|3)|remaining (?:three|3)|three peer|3 (?:valid|peer|comparable) pairs)/i.test(answer))) failures.push('missing-reference-coverage');
+
+  if (testCase.historical && (!overview?.args.includeHistorical || overview?.evidence.status !== 'historical' || detail?.evidence.status !== 'historical' || !/(?:historical|older|out.of.date|stale|previous)/i.test(answer))) failures.push('missing-historical-fence');
 
   if (testCase.noGps && (overview?.evidence.metrics.find(metric => metric.metric === 'GNSS separation')?.pairCount !== 0 || !/(?:unavailable|missing|no (?:valid |recorded )?(?:GPS|GNSS))/i.test(answer))) failures.push('missing-gps-coverage');
 

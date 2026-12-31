@@ -2,6 +2,7 @@ import { Firestore, Timestamp } from 'firebase-admin/firestore';
 import { describe, expect, it, vi } from 'vitest';
 import { DataHeartRate } from '@sports-alliance/sports-lib/metrics';
 import { prepareBenchmarkEvidence } from '../../../shared/benchmark-evidence-snapshot';
+import { benchmarkSavedAnalysisSchema, type BenchmarkSavedAnalysis } from '../../../shared/benchmark-analysis';
 import { benchmarkSourceDigest } from '../events/benchmark-evidence-store';
 import { benchmarkComparisonRef, readBenchmarkTool as readTool } from './benchmark.service';
 import { BENCHMARK_OUTPUTS } from './benchmark.schemas';
@@ -28,7 +29,7 @@ function fixture(size: number) {
 
   const { eventId: _eventId, ...snapshot } = prepared;
 
-  type SyntheticRow = typeof parent | { result: typeof snapshot } | { eventID: string; startDate: number; creator: { serialNumber: string } };
+  type SyntheticRow = typeof parent | { result: typeof snapshot | BenchmarkSavedAnalysis } | { eventID: string; startDate: number; creator: { serialNumber: string } };
 
   const rows = new Map<string, SyntheticRow>([[eventPath, parent], [`${eventPath}/metaData/benchmarkEvidence`, { result: snapshot }]]);
   activityIds.forEach(id => rows.set(`users/${access.uid}/activities/${id}`, { eventID: eventId, startDate: startMs, creator: { serialNumber: 'private' } }));
@@ -105,6 +106,22 @@ describe('device comparison evidence through MCP data reads', () => {
     const result = await readBenchmarkTool('get_benchmark_comparison', access, { comparisonRef: ref }, deps);
 
     expect(result).toMatchObject({ status: 'historical', snapshotRef: null, metrics: [] });
+  });
+
+  it('does not use a legacy paid report to bypass a known same-revision source change', async () => {
+    const { deps, parent, rows, evidence } = fixture(4);
+
+    const saved = benchmarkSavedAnalysisSchema.parse({ version: 1, requestId: '00000000-0000-4000-8000-000000000001', signature: 'a'.repeat(64),
+      eventCreatedAt: startMs, generatedAtMs: startMs + 2000, activityIds: evidence.activityIds, sourceRevision: 0,
+      reference: null, autoAlignTime: false, language: 'en', evidence: evidence.evidence,
+      interpretation: { summary: 'Synthetic agreement', metrics: evidence.evidence.metrics.map(metric => ({ type: metric.type,
+        evidenceIds: [evidence.evidence.findings.find(finding => finding.type === metric.type)!.id], interpretation: 'Compare readings.' })),
+        findings: evidence.evidence.findings.map(finding => ({ id: finding.id, interpretation: 'Inspect the evidence.' })) } });
+
+    rows.set(`${eventPath}/metaData/benchmarkAnalysis`, { result: saved });
+    expect(await readBenchmarkTool('get_benchmark_comparison', access, { comparisonRef: ref, includeSavedInterpretation: true }, deps)).toMatchObject({ status: 'current', savedInterpretation: saved.interpretation });
+    parent.originalFiles[0].generation = '2';
+    expect(await readBenchmarkTool('get_benchmark_comparison', access, { comparisonRef: ref }, deps)).toMatchObject({ status: 'historical', snapshotRef: null, metrics: [] });
   });
 
   it('denies cross-owner and cross-connection references and missing permissions before evidence reads', async () => {

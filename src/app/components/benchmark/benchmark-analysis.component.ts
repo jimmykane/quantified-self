@@ -6,6 +6,7 @@ import type { AppEventInterface } from '@shared/app-event.interface';
 import type { AssistantQuotaStatus } from '@shared/assistant.types';
 import { BENCHMARK_TOTAL_METRICS, benchmarkTerminalReceiptErrorSchema, type BenchmarkAnalysisRequest, type BenchmarkFindingKind, type BenchmarkSavedAnalysis } from '@shared/benchmark-analysis';
 import type { BenchmarkRecording } from '@shared/benchmark-group-evidence';
+import type { BenchmarkEvidenceReadiness } from '@shared/benchmark-evidence-snapshot';
 import { normalizeUserUnitSettings } from '@shared/unit-aware-display';
 import { MaterialModule } from '../../modules/material.module';
 import { SharedModule } from '../../modules/shared.module';
@@ -55,7 +56,7 @@ export class BenchmarkAnalysisComponent implements OnInit {
   readonly autoAlignTime = signal(true);
   readonly quota = signal<AssistantQuotaStatus | null>(null);
   readonly loading = signal(true);
-  readonly preparedRevision = signal<number | null>(null);
+  readonly evidenceReadiness = signal<{ status: BenchmarkEvidenceReadiness['status'] | 'unavailable'; revision: number } | null>(null);
   readonly shareDeviceLabels = signal(false);
   readonly evidenceError = signal('');
   readonly generationPhase = signal<'savingEvidence' | 'preparing' | 'generating' | 'checking' | 'refreshing' | null>(null);
@@ -118,8 +119,18 @@ export class BenchmarkAnalysisComponent implements OnInit {
   readonly canPrepare = computed(() => !this.loadError() && !this.loading() && !this.generating() && !this.pendingSource()
     && this.selectedIds().length >= 2 && this.selectedIds().length <= 10 && this.selectedChoices().length === this.selectedIds().length);
   readonly canGenerate = computed(() => this.canPrepare() && (this.quota()?.remainingCount ?? 0) > 0);
-  readonly evidenceStatus = computed(() => this.pendingSource() ? 'Recordings are updating' : this.preparedRevision() === null
-    ? 'Evidence needs preparation' : this.preparedRevision() === this.sourceStatus().revision ? 'Evidence available through MCP' : 'Historical evidence; refresh to compare current recordings');
+  readonly evidenceStatus = computed(() => {
+    const readiness = this.evidenceReadiness();
+
+    if (this.pendingSource()) return 'Recordings are updating';
+
+    if (!readiness || readiness.status === 'needs_preparation') return 'Evidence needs preparation';
+
+    if (readiness.status === 'unavailable' || readiness.status === 'write_pending') return 'Evidence availability could not be verified';
+
+    return readiness.status === 'current' && readiness.revision === this.sourceStatus().revision
+      ? 'Evidence available through MCP' : 'Historical evidence; refresh to compare current recordings';
+  });
   readonly resultDevices = computed(() => (this.result()?.activityIds ?? []).map((id, i) => this.choices().find(choice => choice.id === id)
     ?? { id, label: `Recording ${i + 1}`, color: 'var(--mat-sys-outline)' }));
   readonly findings = computed(() => {
@@ -207,7 +218,7 @@ export class BenchmarkAnalysisComponent implements OnInit {
 
       if (!this.current) return;
       this.quota.set(quota);
-      this.preparedRevision.set(saved.preparedRevision ?? saved.result?.sourceRevision ?? null);
+      this.evidenceReadiness.set({ status: saved.status, revision: saved.sourceRevision });
 
       if (saved.sourceRevision > this.sourceStatus().revision
         || (comparison === this.data() && saved.sourceRevision === this.sourceStatus().revision)) {
@@ -260,10 +271,10 @@ export class BenchmarkAnalysisComponent implements OnInit {
     try {
       const activityIds = [...this.selectedIds()];
 
-      const revision = await this.service.saveEvidence(this.data().user, { eventId: this.eventId, activityIds,
+      const readiness = await this.service.saveEvidence(this.data().user, { eventId: this.eventId, activityIds,
         reference: this.referenceId() ? activityIds.indexOf(this.referenceId()!) : null, autoAlignTime: this.autoAlignTime() }, this.shareDeviceLabels());
 
-      if (this.current) { this.preparedRevision.set(revision); this.haptics.success(); }
+      if (this.current) { this.evidenceReadiness.set({ status: readiness.status, revision: readiness.sourceRevision }); this.haptics.success(); }
     } catch (error) {
       if (this.current) { this.evidenceError.set(error instanceof Error ? error.message : 'Could not prepare evidence.'); this.haptics.error(); }
     } finally { if (this.current) this.generationPhase.set(null); }

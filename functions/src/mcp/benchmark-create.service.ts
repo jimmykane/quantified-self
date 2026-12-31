@@ -28,15 +28,11 @@ export function benchmarkDownloadUrl(value: string): URL {
   return url;
 }
 
-function fileExtension(file: FileInput): string {
+function fileExtension(file: FileInput): string | undefined {
   const name = file.file_name?.trim().toLowerCase();
   const extension = name?.match(/\.(fit|tcx|gpx|sml|json)(\.gz)?$/)?.[0].slice(1);
 
-  if (!extension || !isSupportedActivityFileBaseExtension(getToolComparisonBaseExtension(extension))) {
-    throw new McpDataError('invalid_request', 'Each attachment must have a supported FIT, TCX, GPX, SML or JSON filename.');
-  }
-
-  return extension;
+  return extension && isSupportedActivityFileBaseExtension(getToolComparisonBaseExtension(extension)) ? extension : undefined;
 }
 
 export async function downloadBenchmarkFile(file: FileInput, maximumBytes: number, signal: AbortSignal,
@@ -134,7 +130,7 @@ export async function createBenchmarkFromFiles(access: McpContentWriteInput): Pr
     try {
       const result = await createToolComparisonFromPayload(access.uid, Buffer.concat(buffers, total), encodeURIComponent(JSON.stringify(manifest)),
         input.title ? encodeURIComponent(input.title) : undefined, undefined, { maxDecompressedBytes: MAX_DECOMPRESSED_BYTES,
-          maxSelectedSamples: MAX_SELECTED_SAMPLES, maxParseMs: MAX_PARSE_MS, fileLabels: input.deviceLabels, authorize: (_db, tx) => assertConnectionAuthorityInTransaction(authority, tx, access, scopes) });
+          maxSelectedSamples: MAX_SELECTED_SAMPLES, maxParseMs: MAX_PARSE_MS, detectMissingExtension: true, fileLabels: input.deviceLabels, authorize: (_db, tx) => assertConnectionAuthorityInTransaction(authority, tx, access, scopes) });
 
       await authorize();
 

@@ -131,7 +131,10 @@ The owner-private `metaData/benchmarkEvidence` leaf stores one latest result (ma
 IDs, event creation time, source revision, digest of stored original-file metadata, measurement version and prepared
 numeric evidence. The server validates the common-clock domain, selected recordings, persisted totals, window bounds,
 source revision, pending barrier, owner and deletion state before saving. App preparation also pins the source
-manifest when loading the recordings. A source rewrite makes previous evidence historical. The MCP read projection
+manifest when loading the recordings. The owner app requests readiness from the same server-side evidence selector used
+by MCP, including the source manifest and selected-activity freshness checks. During a staggered rollout the app can
+read an existing paid report directly and displays an unverified evidence status. A source rewrite makes previous
+evidence historical. The MCP read projection
 never exposes the digest, activity IDs, original paths or whole Firestore documents. Historical evidence can be viewed
 with explicit historical selection; current sample links are withheld. Reprepare only when requested. Existing event
 metadata cleanup handles the new leaf.
