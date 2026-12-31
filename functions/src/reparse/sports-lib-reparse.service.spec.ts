@@ -869,8 +869,8 @@ describe('sports-lib-reparse.service', () => {
         };
 
         hoisted.fitImporter.getFromArrayBuffer
-            .mockResolvedValueOnce(makeParsedEvent('ab') as any)
-            .mockResolvedValueOnce(makeParsedEvent('ba') as any);
+            .mockResolvedValueOnce(makeParsedEvent('ab'))
+            .mockResolvedValueOnce(makeParsedEvent('ba'));
 
         const firstParse = await parseFromOriginalFilesStrict([{ path: 'users/u1/events/e1/original.fit' }]);
         const secondParse = await parseFromOriginalFilesStrict([{ path: 'users/u1/events/e1/original.fit' }]);
@@ -979,7 +979,7 @@ describe('sports-lib-reparse.service', () => {
             getActivities: vi.fn(() => [buildDuplicateActivity(), buildDuplicateActivity()]),
         };
 
-        hoisted.fitImporter.getFromArrayBuffer.mockResolvedValue(parsedEvent as any);
+        hoisted.fitImporter.getFromArrayBuffer.mockResolvedValue(parsedEvent);
 
         const result = await parseFromOriginalFilesStrict([{ path: 'users/u1/events/e1/original.fit' }]);
         const activities = result.finalEvent.getActivities() as any[];

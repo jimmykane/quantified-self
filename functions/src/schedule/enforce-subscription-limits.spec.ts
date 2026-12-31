@@ -107,7 +107,7 @@ describe('enforceSubscriptionLimits', () => {
             connectionStateUpdate: 'unchanged',
             fallbackTokenRootCleanupPerformed: false,
             retryableDisconnectFailures: [],
-        } as any);
+        });
         vi.spyOn(Claims, 'reconcileClaims').mockResolvedValue({ role: 'free' });
     });
 

@@ -421,7 +421,7 @@ export function buildDashboardTileViewModels(
     if (isDashboardActivityCalendarChartType(chartTile.chartType)) {
       viewModels.push({
         ...chartTile,
-        chartType: DASHBOARD_ACTIVITY_CALENDAR_CHART_TYPE as unknown as ChartTypes,
+        chartType: DASHBOARD_ACTIVITY_CALENDAR_CHART_TYPE,
         timeInterval: TimeIntervals.Daily,
         data: [],
       });
@@ -446,7 +446,7 @@ export function buildDashboardTileViewModels(
     if (isDashboardAcwrKpiChartType(chartTile.chartType)) {
       viewModels.push({
         ...chartTile,
-        chartType: DASHBOARD_ACWR_KPI_CHART_TYPE as unknown as ChartTypes,
+        chartType: DASHBOARD_ACWR_KPI_CHART_TYPE,
         timeInterval: TimeIntervals.Weekly,
         data: [],
         acwr: derivedAcwrContext,
@@ -458,7 +458,7 @@ export function buildDashboardTileViewModels(
     if (isDashboardRampRateKpiChartType(chartTile.chartType)) {
       viewModels.push({
         ...chartTile,
-        chartType: DASHBOARD_RAMP_RATE_KPI_CHART_TYPE as unknown as ChartTypes,
+        chartType: DASHBOARD_RAMP_RATE_KPI_CHART_TYPE,
         timeInterval: TimeIntervals.Weekly,
         data: [],
         rampRate: derivedRampRateContext,
@@ -470,7 +470,7 @@ export function buildDashboardTileViewModels(
     if (isDashboardMonotonyStrainKpiChartType(chartTile.chartType)) {
       viewModels.push({
         ...chartTile,
-        chartType: DASHBOARD_MONOTONY_STRAIN_KPI_CHART_TYPE as unknown as ChartTypes,
+        chartType: DASHBOARD_MONOTONY_STRAIN_KPI_CHART_TYPE,
         timeInterval: TimeIntervals.Weekly,
         data: [],
         monotonyStrain: derivedMonotonyStrainContext,
@@ -482,7 +482,7 @@ export function buildDashboardTileViewModels(
     if (isDashboardLoadStatusKpiChartType(chartTile.chartType)) {
       viewModels.push({
         ...chartTile,
-        chartType: DASHBOARD_LOAD_STATUS_KPI_CHART_TYPE as unknown as ChartTypes,
+        chartType: DASHBOARD_LOAD_STATUS_KPI_CHART_TYPE,
         timeInterval: TimeIntervals.Weekly,
         data: [],
         formNow: derivedFormNowContext,
@@ -497,7 +497,7 @@ export function buildDashboardTileViewModels(
     if (isDashboardFormNowKpiChartType(chartTile.chartType)) {
       viewModels.push({
         ...chartTile,
-        chartType: DASHBOARD_FORM_NOW_KPI_CHART_TYPE as unknown as ChartTypes,
+        chartType: DASHBOARD_FORM_NOW_KPI_CHART_TYPE,
         timeInterval: TimeIntervals.Weekly,
         data: [],
         formNow: derivedFormNowContext,
@@ -509,7 +509,7 @@ export function buildDashboardTileViewModels(
     if (isDashboardFitnessCtlKpiChartType(chartTile.chartType)) {
       viewModels.push({
         ...chartTile,
-        chartType: DASHBOARD_FITNESS_CTL_KPI_CHART_TYPE as unknown as ChartTypes,
+        chartType: DASHBOARD_FITNESS_CTL_KPI_CHART_TYPE,
         timeInterval: TimeIntervals.Weekly,
         data: [],
         fitnessCtl: derivedFitnessCtlContext,
@@ -521,7 +521,7 @@ export function buildDashboardTileViewModels(
     if (isDashboardFatigueAtlKpiChartType(chartTile.chartType)) {
       viewModels.push({
         ...chartTile,
-        chartType: DASHBOARD_FATIGUE_ATL_KPI_CHART_TYPE as unknown as ChartTypes,
+        chartType: DASHBOARD_FATIGUE_ATL_KPI_CHART_TYPE,
         timeInterval: TimeIntervals.Weekly,
         data: [],
         fatigueAtl: derivedFatigueAtlContext,
@@ -533,7 +533,7 @@ export function buildDashboardTileViewModels(
     if (isDashboardFitnessTrendKpiChartType(chartTile.chartType)) {
       viewModels.push({
         ...chartTile,
-        chartType: DASHBOARD_FITNESS_TREND_KPI_CHART_TYPE as unknown as ChartTypes,
+        chartType: DASHBOARD_FITNESS_TREND_KPI_CHART_TYPE,
         timeInterval: TimeIntervals.Weekly,
         data: [],
         fitnessCtl: derivedFitnessCtlContext,
@@ -545,7 +545,7 @@ export function buildDashboardTileViewModels(
     if (isDashboardFatigueTrendKpiChartType(chartTile.chartType)) {
       viewModels.push({
         ...chartTile,
-        chartType: DASHBOARD_FATIGUE_TREND_KPI_CHART_TYPE as unknown as ChartTypes,
+        chartType: DASHBOARD_FATIGUE_TREND_KPI_CHART_TYPE,
         timeInterval: TimeIntervals.Weekly,
         data: [],
         fatigueAtl: derivedFatigueAtlContext,
@@ -557,7 +557,7 @@ export function buildDashboardTileViewModels(
     if (isDashboardRecoveryDebtKpiChartType(chartTile.chartType)) {
       viewModels.push({
         ...chartTile,
-        chartType: DASHBOARD_RECOVERY_DEBT_KPI_CHART_TYPE as unknown as ChartTypes,
+        chartType: DASHBOARD_RECOVERY_DEBT_KPI_CHART_TYPE,
         timeInterval: TimeIntervals.Weekly,
         data: [],
         formNow: derivedFormNowContext,
@@ -571,7 +571,7 @@ export function buildDashboardTileViewModels(
     if (isDashboardFormPlus7dKpiChartType(chartTile.chartType)) {
       viewModels.push({
         ...chartTile,
-        chartType: DASHBOARD_FORM_PLUS_7D_KPI_CHART_TYPE as unknown as ChartTypes,
+        chartType: DASHBOARD_FORM_PLUS_7D_KPI_CHART_TYPE,
         timeInterval: TimeIntervals.Weekly,
         data: [],
         formPlus7d: derivedFormPlus7dContext,
@@ -583,7 +583,7 @@ export function buildDashboardTileViewModels(
     if (isDashboardTrainingBalanceKpiChartType(chartTile.chartType)) {
       viewModels.push({
         ...chartTile,
-        chartType: DASHBOARD_TRAINING_BALANCE_KPI_CHART_TYPE as unknown as ChartTypes,
+        chartType: DASHBOARD_TRAINING_BALANCE_KPI_CHART_TYPE,
         timeInterval: TimeIntervals.Weekly,
         data: [],
         easyPercent: derivedEasyPercentContext,
@@ -597,7 +597,7 @@ export function buildDashboardTileViewModels(
     if (isDashboardEasyPercentKpiChartType(chartTile.chartType)) {
       viewModels.push({
         ...chartTile,
-        chartType: DASHBOARD_EASY_PERCENT_KPI_CHART_TYPE as unknown as ChartTypes,
+        chartType: DASHBOARD_EASY_PERCENT_KPI_CHART_TYPE,
         timeInterval: TimeIntervals.Weekly,
         data: [],
         easyPercent: derivedEasyPercentContext,
@@ -609,7 +609,7 @@ export function buildDashboardTileViewModels(
     if (isDashboardHardPercentKpiChartType(chartTile.chartType)) {
       viewModels.push({
         ...chartTile,
-        chartType: DASHBOARD_HARD_PERCENT_KPI_CHART_TYPE as unknown as ChartTypes,
+        chartType: DASHBOARD_HARD_PERCENT_KPI_CHART_TYPE,
         timeInterval: TimeIntervals.Weekly,
         data: [],
         hardPercent: derivedHardPercentContext,
@@ -621,7 +621,7 @@ export function buildDashboardTileViewModels(
     if (isDashboardEfficiencyDelta4wKpiChartType(chartTile.chartType)) {
       viewModels.push({
         ...chartTile,
-        chartType: DASHBOARD_EFFICIENCY_DELTA_4W_KPI_CHART_TYPE as unknown as ChartTypes,
+        chartType: DASHBOARD_EFFICIENCY_DELTA_4W_KPI_CHART_TYPE,
         timeInterval: TimeIntervals.Weekly,
         data: [],
         efficiencyDelta4w: derivedEfficiencyDelta4wContext,
@@ -633,7 +633,7 @@ export function buildDashboardTileViewModels(
     if (isDashboardAerobicCapacityKpiChartType(chartTile.chartType)) {
       viewModels.push({
         ...chartTile,
-        chartType: DASHBOARD_AEROBIC_CAPACITY_KPI_CHART_TYPE as unknown as ChartTypes,
+        chartType: DASHBOARD_AEROBIC_CAPACITY_KPI_CHART_TYPE,
         timeInterval: TimeIntervals.Auto,
         data: [],
         aerobicCapacity: aerobicCapacityContext,
@@ -645,7 +645,7 @@ export function buildDashboardTileViewModels(
     if (isDashboardAerobicDurabilityKpiChartType(chartTile.chartType)) {
       viewModels.push({
         ...chartTile,
-        chartType: DASHBOARD_AEROBIC_DURABILITY_KPI_CHART_TYPE as unknown as ChartTypes,
+        chartType: DASHBOARD_AEROBIC_DURABILITY_KPI_CHART_TYPE,
         timeInterval: TimeIntervals.Weekly,
         data: [],
         aerobicDurability: aerobicDurabilityContext,
@@ -657,7 +657,7 @@ export function buildDashboardTileViewModels(
     if (isDashboardFreshnessForecastChartType(chartTile.chartType)) {
       viewModels.push({
         ...chartTile,
-        chartType: DASHBOARD_FRESHNESS_FORECAST_CHART_TYPE as unknown as ChartTypes,
+        chartType: DASHBOARD_FRESHNESS_FORECAST_CHART_TYPE,
         timeInterval: TimeIntervals.Daily,
         data: [],
         freshnessForecast: derivedFreshnessForecastContext,
@@ -669,7 +669,7 @@ export function buildDashboardTileViewModels(
     if (isDashboardIntensityDistributionChartType(chartTile.chartType)) {
       viewModels.push({
         ...chartTile,
-        chartType: DASHBOARD_INTENSITY_DISTRIBUTION_CHART_TYPE as unknown as ChartTypes,
+        chartType: DASHBOARD_INTENSITY_DISTRIBUTION_CHART_TYPE,
         timeInterval: TimeIntervals.Weekly,
         data: [],
         intensityDistribution: derivedIntensityDistributionContext,
@@ -681,7 +681,7 @@ export function buildDashboardTileViewModels(
     if (isDashboardEfficiencyTrendChartType(chartTile.chartType)) {
       viewModels.push({
         ...chartTile,
-        chartType: DASHBOARD_EFFICIENCY_TREND_CHART_TYPE as unknown as ChartTypes,
+        chartType: DASHBOARD_EFFICIENCY_TREND_CHART_TYPE,
         timeInterval: TimeIntervals.Weekly,
         data: [],
         efficiencyTrend: derivedEfficiencyTrendContext,
@@ -715,7 +715,7 @@ export function buildDashboardTileViewModels(
 
       viewModels.push({
         ...chartTile,
-        chartType: DASHBOARD_POWER_CURVE_CHART_TYPE as unknown as ChartTypes,
+        chartType: DASHBOARD_POWER_CURVE_CHART_TYPE,
         timeInterval: TimeIntervals.Auto,
         data: [],
         powerCurve: buildDashboardPowerCurveContextFromSnapshot(derivedPowerCurvePayload, {
@@ -748,7 +748,7 @@ export function buildDashboardTileViewModels(
       || isLegacyRecoveryPieTile;
 
     const effectiveChartType = isLegacyRecoveryPieTile
-      ? (DASHBOARD_RECOVERY_NOW_CHART_TYPE as unknown as ChartTypes)
+      ? DASHBOARD_RECOVERY_NOW_CHART_TYPE
       : chartTile.chartType;
 
     if (isCuratedRecoveryTile) {

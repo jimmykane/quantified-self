@@ -2597,7 +2597,7 @@ describe('AppEventService', () => {
                 ]),
             } as any;
 
-            vi.spyOn(service, 'attachStreamsToEventWithActivities').mockReturnValue(of(hydratedEvent) as any);
+            vi.spyOn(service, 'attachStreamsToEventWithActivities').mockReturnValue(of(hydratedEvent));
 
             await expect(service.getEventAsGPXBloB(
                 { uid: 'u1' } as any,

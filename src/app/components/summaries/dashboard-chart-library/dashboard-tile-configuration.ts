@@ -1599,8 +1599,8 @@ export class DashboardTileConfiguration {
     order: number,
     size: { columns: number; rows: number },
     existingTile: TileSettingsInterface | null,
-  ): TileChartSettingsInterface {
-    let tile: TileChartSettingsInterface;
+  ): AppDashboardChartTileSettingsInterface {
+    let tile: AppDashboardChartTileSettingsInterface;
 
     if (chartType === DASHBOARD_ACTIVITY_CALENDAR_CHART_TYPE) {
       tile = buildDashboardActivityCalendarTile(order, size);
@@ -1628,7 +1628,7 @@ export class DashboardTileConfiguration {
     chartType: DashboardKpiChartType,
     order: number,
     size: { columns: number; rows: number },
-  ): TileChartSettingsInterface {
+  ): AppDashboardChartTileSettingsInterface {
     return buildDashboardKpiAutoTile(chartType, order, size);
   }
 

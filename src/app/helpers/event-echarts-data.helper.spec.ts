@@ -2227,7 +2227,7 @@ describe('event-echarts-data.helper', () => {
       getData: () => [100, Number.NaN, 120, Number.NaN, 140, Number.NaN],
     } as any;
 
-    vi.spyOn(ActivityUtilities, 'createUnitStreamsFromStreams').mockReturnValue([convertedPowerStream] as any);
+    vi.spyOn(ActivityUtilities, 'createUnitStreamsFromStreams').mockReturnValue([convertedPowerStream]);
     vi.spyOn(DynamicDataLoader, 'getUnitBasedDataTypesFromDataTypes').mockImplementation((types: any) => types as any);
     vi.spyOn(DynamicDataLoader, 'getUnitBasedDataTypesFromDataType').mockImplementation((type: any) => [type] as any);
     vi.spyOn(DynamicDataLoader, 'getNonUnitBasedDataTypes').mockReturnValue([DataDistance.type]);

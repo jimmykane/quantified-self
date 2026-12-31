@@ -52,7 +52,6 @@ import {
   DataSleepHRVAvg,
   DataRecoveryTime,
   MapThemes,
-  TileChartSettingsInterface,
   TileMapSettingsInterface,
   TileSettingsInterface,
   TileTypes,
@@ -636,7 +635,7 @@ export function getDashboardManagerPresetDefinition(
 
 export function buildDashboardManagerPresetTile(
   input: BuildDashboardManagerPresetTileInput,
-): TileSettingsInterface {
+): AppDashboardChartTileSettingsInterface | AppDashboardMapTileSettingsInterface {
   const definition = getDashboardManagerPresetDefinition(input.presetId);
 
   if (!definition) {
@@ -645,10 +644,10 @@ export function buildDashboardManagerPresetTile(
 
   if (definition.category === 'health') {
     return { name: definition.tileName, type: TileTypes.Chart, order: input.order, size: input.size,
-      chartType: DASHBOARD_HEALTH_METRIC_CHART_TYPE as unknown as ChartTypes, dataType: definition.metricId,
+      chartType: DASHBOARD_HEALTH_METRIC_CHART_TYPE, dataType: definition.metricId,
       dataValueType: ChartDataValueTypes.Average, dataCategoryType: ChartDataCategoryTypes.DateType, dataTimeInterval: TimeIntervals.Daily,
       healthMetric: { metric: definition.metricId, range: '30d' },
-    } as AppDashboardChartTileSettingsInterface;
+    } satisfies AppDashboardChartTileSettingsInterface;
   }
 
   if (definition.category === 'map') {
@@ -686,7 +685,7 @@ export function buildDashboardManagerPresetTile(
         type: TileTypes.Chart,
         order: input.order,
         size: input.size,
-        chartType: DASHBOARD_FORM_CHART_TYPE as unknown as ChartTypes,
+        chartType: DASHBOARD_FORM_CHART_TYPE,
         dataType: DASHBOARD_FORM_TRAINING_STRESS_SCORE_TYPE,
         dataValueType: ChartDataValueTypes.Total,
         dataCategoryType: ChartDataCategoryTypes.DateType,
@@ -698,12 +697,12 @@ export function buildDashboardManagerPresetTile(
     }
 
     if (isDashboardSleepBackedChartType(definition.curatedChartType)) {
-      const sleepTile: TileChartSettingsInterface = {
+      const sleepTile: AppDashboardChartTileSettingsInterface = {
         name: definition.tileName,
         type: TileTypes.Chart,
         order: input.order,
         size: input.size,
-        chartType: definition.curatedChartType as unknown as ChartTypes,
+        chartType: definition.curatedChartType,
         dataType: definition.curatedChartType === DASHBOARD_HRV_TREND_CHART_TYPE ? DataSleepHRVAvg.type : 'SleepDuration',
         dataValueType: ChartDataValueTypes.Total,
         dataCategoryType: ChartDataCategoryTypes.DateType,
@@ -730,7 +729,7 @@ export function buildDashboardManagerPresetTile(
       type: TileTypes.Chart,
       order: input.order,
       size: input.size,
-      chartType: definition.curatedChartType as unknown as ChartTypes,
+      chartType: definition.curatedChartType,
       dataType: definition.curatedChartType === DASHBOARD_RECOVERY_NOW_CHART_TYPE
         ? DataRecoveryTime.type
         : DASHBOARD_FORM_TRAINING_STRESS_SCORE_TYPE,
@@ -746,12 +745,12 @@ export function buildDashboardManagerPresetTile(
   }
 
   if (definition.category === 'kpi') {
-    const kpiTile: TileChartSettingsInterface = {
+    const kpiTile: AppDashboardChartTileSettingsInterface = {
       name: definition.tileName,
       type: TileTypes.Chart,
       order: input.order,
       size: input.size,
-      chartType: definition.kpiChartType as unknown as ChartTypes,
+      chartType: definition.kpiChartType,
       dataType: DASHBOARD_FORM_TRAINING_STRESS_SCORE_TYPE,
       dataValueType: ChartDataValueTypes.Total,
       dataCategoryType: ChartDataCategoryTypes.DateType,

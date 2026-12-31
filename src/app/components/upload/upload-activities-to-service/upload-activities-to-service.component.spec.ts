@@ -400,7 +400,7 @@ describe('UploadActivitiesToServiceComponent', () => {
             uploadId: '9223372036854775806',
             providerUserId: 'coros-user-1',
             message: 'COROS is processing the activity.',
-        } as any);
+        });
         mockFunctionsService.call.mockResolvedValueOnce({
             data: { status: 'success', message: 'Activity uploaded to COROS.' },
         });

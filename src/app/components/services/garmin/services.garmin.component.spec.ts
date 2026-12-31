@@ -1221,7 +1221,7 @@ describe('ServicesGarminComponent', () => {
             };
             mockUserService.getServiceToken.mockReturnValueOnce(of([]));
             mockUserService.getUserMetaForService.mockReturnValueOnce(of({ didLastHistoryImport: 0 }));
-            mockUserService.requestAndSetCurrentUserGarminAPIAccessToken.mockResolvedValueOnce(undefined as any);
+            mockUserService.requestAndSetCurrentUserGarminAPIAccessToken.mockResolvedValueOnce(undefined);
 
             await component.ngOnChanges();
             await new Promise(resolve => setTimeout(resolve, 0));

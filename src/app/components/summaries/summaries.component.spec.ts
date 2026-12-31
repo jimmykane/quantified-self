@@ -3013,7 +3013,7 @@ describe('SummariesComponent', () => {
       size: { columns: 1, rows: 1 },
     }];
 
-    buildDashboardTileViewModelsSpy.mockReturnValue(builtTiles as any);
+    buildDashboardTileViewModelsSpy.mockReturnValue(builtTiles);
 
     component.user = {
       settings: {
@@ -3110,7 +3110,7 @@ describe('SummariesComponent', () => {
       size: { columns: 1, rows: 1 },
     }];
 
-    buildDashboardTileViewModelsSpy.mockReturnValue(builtTiles as any);
+    buildDashboardTileViewModelsSpy.mockReturnValue(builtTiles);
 
     component.user = {
       settings: {
@@ -4487,8 +4487,8 @@ describe('SummariesComponent', () => {
     }];
 
     buildDashboardTileViewModelsSpy
-      .mockReturnValueOnce(initialTiles as any)
-      .mockReturnValueOnce(updatedTiles as any);
+      .mockReturnValueOnce(initialTiles)
+      .mockReturnValueOnce(updatedTiles);
 
     component.user = {
       settings: {
@@ -4533,7 +4533,7 @@ describe('SummariesComponent', () => {
       size: { columns: 1, rows: 1 },
     }];
 
-    buildDashboardTileViewModelsSpy.mockReturnValue(builtTiles as any);
+    buildDashboardTileViewModelsSpy.mockReturnValue(builtTiles);
 
     component.user = {
       settings: {
@@ -4785,8 +4785,8 @@ describe('SummariesComponent', () => {
     const updatedTiles = [initialTiles[0]];
 
     buildDashboardTileViewModelsSpy
-      .mockReturnValueOnce(initialTiles as any)
-      .mockReturnValueOnce(updatedTiles as any);
+      .mockReturnValueOnce(initialTiles)
+      .mockReturnValueOnce(updatedTiles);
 
     component.user = {
       settings: {
@@ -5225,7 +5225,7 @@ describe('SummariesComponent', () => {
 
   it('should mark for check when app theme toggles dark mode', async () => {
     const theme$ = new Subject<any>();
-    mockThemeService.getAppTheme.mockReturnValue(theme$ as any);
+    mockThemeService.getAppTheme.mockReturnValue(theme$);
     const markForCheckSpy = vi.spyOn((component as any).changeDetector, 'markForCheck');
 
     component.user = {

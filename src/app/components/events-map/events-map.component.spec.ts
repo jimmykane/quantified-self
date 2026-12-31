@@ -358,7 +358,7 @@ describe('EventsMapComponent', () => {
       getSquashedPositionData: vi.fn().mockReturnValue([
         { latitudeDegrees: 40.64, longitudeDegrees: 22.94 },
         { latitudeDegrees: 40.66, longitudeDegrees: 22.96 },
-      ] as DataPositionInterface[]),
+      ]),
     };
 
     const populatedEvent = {

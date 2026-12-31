@@ -176,8 +176,8 @@ export class AppUserUtilities extends AppUserAccess {
         }, {})
     }
 
-    static getDefaultUserDashboardChartTile(): TileChartSettingsInterface {
-        return <AppDashboardChartTileSettingsInterface>{
+    static getDefaultUserDashboardChartTile(): AppDashboardChartTileSettingsInterface & TileChartSettingsInterface {
+        return {
             name: 'Distance',
             order: 0,
             type: TileTypes.Chart,
@@ -228,7 +228,7 @@ export class AppUserUtilities extends AppUserAccess {
         ];
     }
 
-    private static getDefaultUserDashboardRecoveryTile(order: number): TileChartSettingsInterface {
+    private static getDefaultUserDashboardRecoveryTile(order: number): AppDashboardChartTileSettingsInterface {
         return buildDashboardCuratedAutoTile(DASHBOARD_RECOVERY_NOW_CHART_TYPE, order);
     }
 
@@ -239,8 +239,8 @@ export class AppUserUtilities extends AppUserAccess {
         );
     }
 
-    private static normalizeRecoveryDashboardChartTile(tile: TileChartSettingsInterface): TileChartSettingsInterface {
-        const tileWithoutEventFilters = { ...(tile as AppDashboardChartTileSettingsInterface) };
+    private static normalizeRecoveryDashboardChartTile(tile: AppDashboardChartTileSettingsInterface): AppDashboardChartTileSettingsInterface {
+        const tileWithoutEventFilters = { ...tile };
         delete tileWithoutEventFilters.eventFilters;
         delete tileWithoutEventFilters.displaySettings;
 
@@ -671,7 +671,7 @@ export class AppUserUtilities extends AppUserAccess {
 
                     hasNormalizedRecoveryDashboardTile = true;
                     const normalizedRecoveryTile = AppUserUtilities.normalizeRecoveryDashboardChartTile(chartTile);
-                    AppUserUtilities.normalizeDashboardChartTileDisplaySettings(normalizedRecoveryTile as AppDashboardChartTileSettingsInterface);
+                    AppUserUtilities.normalizeDashboardChartTileDisplaySettings(normalizedRecoveryTile);
 
                     return normalizedRecoveryTile;
                 }

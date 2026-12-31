@@ -934,7 +934,7 @@ describe('EventCardStatsGridComponent', () => {
             getStats: eventStatsSpy,
         } as any;
 
-        const summarySpy = vi.spyOn(ActivityUtilities, 'getSummaryStatsForActivities').mockReturnValue([durationStat] as any);
+        const summarySpy = vi.spyOn(ActivityUtilities, 'getSummaryStatsForActivities').mockReturnValue([durationStat]);
 
         component.event = mockEvent;
         component.selectedActivities = [activity1, activity2];
@@ -977,7 +977,7 @@ describe('EventCardStatsGridComponent', () => {
             getStats: () => eventStatsMap,
         } as any;
 
-        const summarySpy = vi.spyOn(ActivityUtilities, 'getSummaryStatsForActivities').mockReturnValue([powerStat] as any);
+        const summarySpy = vi.spyOn(ActivityUtilities, 'getSummaryStatsForActivities').mockReturnValue([powerStat]);
 
         component.event = mockEvent;
         component.selectedActivities = [activity1, activity2];

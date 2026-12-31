@@ -882,7 +882,7 @@ describe('compact daily workout in Today', () => {
     'keeps the %s row through tab switches without another API read', async state => {
       const { fixture, request, setVisible } = setup();
       const ready = await request('owner', 'prepare'); request.mockClear();
-      request.mockResolvedValue({ ...ready, state } as any);
+      request.mockResolvedValue({ ...ready, state });
       await vi.advanceTimersByTimeAsync(1600); fixture.detectChanges();
       const status = fixture.componentInstance.status(), summary = fixture.componentInstance.summary();
       const attempts = request.mock.calls.length;

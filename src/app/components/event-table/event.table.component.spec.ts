@@ -1445,7 +1445,7 @@ describe('EventTableComponent', () => {
 
     it('should preserve selected event IDs across live row refreshes and drop removed rows', () => {
         const previousEvents = [...component.events];
-        const selectedRows = component.data.data.slice(0, 2) as any[];
+        const selectedRows = component.data.data.slice(0, 2);
         const refreshedEvent = new MockEvent('event1') as any;
         component.selection.select(...selectedRows);
         component.events = [
@@ -1828,7 +1828,7 @@ describe('EventTableComponent', () => {
     it('should apply bulk add/remove changes and update selected event rows', async () => {
         const changes = vi.fn();
         component.eventsChange.subscribe(changes);
-        const selectedRows = component.data.data.slice(0, 2) as any[];
+        const selectedRows = component.data.data.slice(0, 2);
         component.selection.select(...selectedRows);
         mockEventTagService.applyBulkChanges.mockResolvedValue({
             event1: ['Race'],
@@ -1931,7 +1931,7 @@ describe('EventTableComponent', () => {
     it('should reject oversized bulk tag selections before opening the dialog', async () => {
         const selectedRows = Array.from({ length: 251 }, (_value, index) => ({
             Event: new MockEvent(`event-${index}`),
-        })) as any[];
+        }));
 
         component.selection.select(...selectedRows);
 

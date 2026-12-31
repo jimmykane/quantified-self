@@ -1084,7 +1084,7 @@ describe('OnboardingComponent', () => {
             acceptedTos: true
         } as any;
         component.user = { ...component.user, stripeRole: 'pro' } as any;
-        const finishSpy = vi.spyOn(component as any, 'finishOnboarding').mockResolvedValue(undefined);
+        const finishSpy = vi.spyOn(component, 'finishOnboarding').mockResolvedValue(undefined);
         component.ngOnChanges({ user: { firstChange: false } as any });
         await fixture.whenStable();
 
@@ -1585,7 +1585,7 @@ describe('OnboardingComponent', () => {
             content: ['x'],
             isOptional: false
         }] as any;
-        const finishSpy = vi.spyOn(component as any, 'finishOnboarding').mockResolvedValue(undefined);
+        const finishSpy = vi.spyOn(component, 'finishOnboarding').mockResolvedValue(undefined);
 
         await component['checkAndAdvance']();
 
