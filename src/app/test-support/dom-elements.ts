@@ -22,3 +22,13 @@ export function queryTestElements<T extends Element>(root: Element, selector: st
 
   return Array.from(elements, element => requireTestElement(element, elementType));
 }
+
+/** Dispatch an input event on a detached control so its target is a real input element. */
+export function createTestInputEvent(value: string): Event {
+  const input = document.createElement('input');
+  input.value = value;
+  const event = new Event('input', { bubbles: true });
+  input.dispatchEvent(event);
+
+  return event;
+}

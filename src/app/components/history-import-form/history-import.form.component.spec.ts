@@ -272,7 +272,7 @@ describe('HistoryImportFormComponent', () => {
 
         const expectedStart = dayjs(component.formGroup.get('startDate')!.value).startOf('day').toDate();
         component.formGroup.get('accepted')!.setValue(true);
-        await component.onSubmit({ preventDefault: vi.fn() } as unknown as Event);
+        await component.onSubmit(Object.assign(new Event('submit'), { preventDefault: vi.fn() }));
         expect(mockUserService.importServiceHistoryForCurrentUser).toHaveBeenCalledWith(provider, expectedStart, dayjs().endOf('day').toDate(), '123');
     });
 
@@ -291,7 +291,7 @@ describe('HistoryImportFormComponent', () => {
         expect(haptics.selection).not.toHaveBeenCalled();
         input.dispatchEvent(new Event('change', { bubbles: true }));
         expect(haptics.selection).not.toHaveBeenCalled();
-        await component.onSubmit({ preventDefault: vi.fn() } as unknown as Event);
+        await component.onSubmit(Object.assign(new Event('submit'), { preventDefault: vi.fn() }));
         expect(mockUserService.importServiceHistoryForCurrentUser).not.toHaveBeenCalled();
     });
 
@@ -1688,10 +1688,10 @@ describe('HistoryImportFormComponent', () => {
         expect(pendingButton.disabled).toBe(true);
         expect(pendingButton.textContent).toContain('Checking Health availability');
         expect(pendingSection.getAttribute('aria-label')).toBe('Checking Suunto import scope');
-        await component.onSleepBackfill({
+        await component.onSleepBackfill(Object.assign(new MouseEvent('click'), {
             preventDefault: vi.fn(),
             stopPropagation: vi.fn(),
-        } as any);
+        }));
         expect(mockUserService.backfillSuuntoSleepForCurrentUser).not.toHaveBeenCalled();
 
         resolveAvailability(true);
@@ -1726,10 +1726,10 @@ describe('HistoryImportFormComponent', () => {
             'Could not determine whether this import includes Health metrics',
         );
         expect(fixture.nativeElement.textContent).toContain('Retry availability check');
-        await component.onSleepBackfill({
+        await component.onSleepBackfill(Object.assign(new MouseEvent('click'), {
             preventDefault: vi.fn(),
             stopPropagation: vi.fn(),
-        } as any);
+        }));
         expect(mockUserService.backfillSuuntoSleepForCurrentUser).not.toHaveBeenCalled();
 
         mockUserService.getSuuntoHealthSyncAvailabilityForCurrentUser.mockResolvedValueOnce(false);
@@ -1851,10 +1851,10 @@ describe('HistoryImportFormComponent', () => {
         component['processChanges']();
         await fixture.whenStable();
 
-        await component.onSleepBackfill({
+        await component.onSleepBackfill(Object.assign(new MouseEvent('click'), {
             preventDefault: vi.fn(),
             stopPropagation: vi.fn(),
-        } as any);
+        }));
 
         expect(mockUserService.backfillSuuntoSleepForCurrentUser).toHaveBeenCalled();
         expect(mockAnalyticsService.logEvent).toHaveBeenCalledWith('backfilled_sleep_history', {
@@ -1882,10 +1882,10 @@ describe('HistoryImportFormComponent', () => {
         component['processChanges']();
         await fixture.whenStable();
 
-        await component.onSleepBackfill({
+        await component.onSleepBackfill(Object.assign(new MouseEvent('click'), {
             preventDefault: vi.fn(),
             stopPropagation: vi.fn(),
-        } as any);
+        }));
 
         expect(snackBar.open).toHaveBeenCalledWith(
             'Suunto Sleep & 24/7 Health history import started for 135 date ranges.',
@@ -1903,10 +1903,10 @@ describe('HistoryImportFormComponent', () => {
         component['processChanges']();
         await fixture.whenStable();
 
-        await component.onSleepBackfill({
+        await component.onSleepBackfill(Object.assign(new MouseEvent('click'), {
             preventDefault: vi.fn(),
             stopPropagation: vi.fn(),
-        } as any);
+        }));
 
         expect(mockUserService.backfillCorosSleepForCurrentUser).toHaveBeenCalled();
         expect(mockAnalyticsService.logEvent).toHaveBeenCalledWith('backfilled_sleep_history', {
@@ -1934,10 +1934,10 @@ describe('HistoryImportFormComponent', () => {
         component['processChanges']();
         await fixture.whenStable();
 
-        await component.onSleepBackfill({
+        await component.onSleepBackfill(Object.assign(new MouseEvent('click'), {
             preventDefault: vi.fn(),
             stopPropagation: vi.fn(),
-        } as any);
+        }));
 
         expect(mockUserService.backfillGarminHealthForCurrentUser).toHaveBeenCalled();
         expect(mockAnalyticsService.logEvent).toHaveBeenCalledWith('backfilled_sleep_history', {
@@ -1971,10 +1971,10 @@ describe('HistoryImportFormComponent', () => {
         expect(fixture.nativeElement.textContent).toContain('Import Sleep & available Health history');
         expect(fixture.nativeElement.textContent).toContain('and available Health metrics');
 
-        await component.onSleepBackfill({
+        await component.onSleepBackfill(Object.assign(new MouseEvent('click'), {
             preventDefault: vi.fn(),
             stopPropagation: vi.fn(),
-        } as any);
+        }));
 
         expect(snackBar.open).toHaveBeenCalledWith(
             'Garmin Sleep & available Health history import started for 43 date ranges.',
@@ -2038,10 +2038,10 @@ describe('HistoryImportFormComponent', () => {
         component['processChanges']();
         await fixture.whenStable();
 
-        await component.onSleepBackfill({
+        await component.onSleepBackfill(Object.assign(new MouseEvent('click'), {
             preventDefault: vi.fn(),
             stopPropagation: vi.fn(),
-        } as any);
+        }));
 
         expect(mockLoggerService.error).toHaveBeenCalledWith(expect.any(Error));
         expect(mockUserService.backfillSuuntoSleepForCurrentUser).toHaveBeenCalled();
@@ -2137,7 +2137,7 @@ describe('HistoryImportFormComponent', () => {
                 accepted: true,
             });
 
-            await component.onSubmit({ preventDefault: vi.fn() } as any);
+            await component.onSubmit(Object.assign(new Event('submit'), { preventDefault: vi.fn() }));
             fixture.detectChanges();
 
             expect(fixture.nativeElement.textContent).toContain('Requested range:');
@@ -2463,7 +2463,7 @@ describe('HistoryImportFormComponent', () => {
                 },
             });
 
-            await component.onSubmit({ preventDefault: vi.fn() } as any);
+            await component.onSubmit(Object.assign(new Event('submit'), { preventDefault: vi.fn() }));
             fixture.detectChanges();
 
             expect(component.isHistoryImportPending()).toBe(true);

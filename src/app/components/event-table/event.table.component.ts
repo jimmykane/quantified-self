@@ -1664,6 +1664,7 @@ export class EventTableComponent extends DataTableAbstractDirective implements O
   }
 
   onSearchInput(event: Event) {
+    // SAFETY: the activitySearchInput matInput in the template emits this input event directly.
     const filterValue = (event.target as HTMLInputElement).value;
     this.searchTerm = filterValue;
     this.searchSubject.next(filterValue);

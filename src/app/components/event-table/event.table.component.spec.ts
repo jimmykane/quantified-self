@@ -41,7 +41,7 @@ import { Auth } from 'app/firebase/auth';
 import { NoopAnimationsModule } from '@angular/platform-browser/animations';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { requireTestElement, optionalTestElement, queryTestElements } from '../../test-support/dom-elements';
+import { requireTestElement, optionalTestElement, queryTestElements, createTestInputEvent } from '../../test-support/dom-elements';
 
 // Mock MatTableDataSource without hiding MatTableModule from shared Material imports.
 vi.mock('@angular/material/table', (importOriginal) => importOriginal<typeof import('@angular/material/table')>()
@@ -400,7 +400,7 @@ describe('EventTableComponent', () => {
         const event = { toJSON: () => ({}), getActivities: () => [], benchmarkResults: saved ? { pair: { referenceId: 'ref', testId: 'test' } } : {} } as any;
         const activation = vi.spyOn(BrowserCompatibilityService, 'hasTransientUserActivation').mockReturnValue(true);
         // SAFETY: this test click only uses stopPropagation and preventDefault.
-        const work = component.openBenchmarkFlow({ stopPropagation: vi.fn(), preventDefault: vi.fn() } as any, event);
+        const work = component.openBenchmarkFlow(Object.assign(new MouseEvent('click'), { stopPropagation: vi.fn(), preventDefault: vi.fn() }), event);
         activation.mockReturnValue(false);
         await work;
 
@@ -417,7 +417,7 @@ describe('EventTableComponent', () => {
         const flow = TestBed.inject(AppBenchmarkFlowService);
         const open = vi.spyOn(flow, 'openBenchmarkSelectionDialog');
         const summary = new AppEventSummary({ id: 'event-1', name: 'Run', startDate: 1000, endDate: 2000, stats: {} } as any);
-        const work = component.openBenchmarkFlow({ stopPropagation() {}, preventDefault() {} } as any, summary);
+        const work = component.openBenchmarkFlow(Object.assign(new MouseEvent('click'), { stopPropagation() {}, preventDefault() {} }), summary);
 
         if (changed === 'owner') component.user = { ...component.user, uid: 'another-owner' } as any;
         else (TestBed.inject(Auth) as unknown as { currentUser: { uid: string } }).currentUser = { uid: 'new-account' };
@@ -825,7 +825,7 @@ describe('EventTableComponent', () => {
     });
 
     it('does not restore pending activity search after the user clears it and gives one feedback', async () => {
-        component.onSearchInput({ target: { value: 'old search' } } as unknown as Event);
+        component.onSearchInput(createTestInputEvent('old search'));
         component.clearSearch();
         component.clearSearch();
         await new Promise(resolve => setTimeout(resolve, 300));
@@ -848,7 +848,7 @@ describe('EventTableComponent', () => {
 
     it('does not restore a pending activity search after the parent switches tags', async () => {
         component.paginator.firstPage = vi.fn();
-        component.onSearchInput({ target: { value: 'old search' } } as unknown as Event);
+        component.onSearchInput(createTestInputEvent('old search'));
         component.ngOnChanges({ filterContext: new SimpleChange('endurance', 'recovery', false) });
         await new Promise(resolve => setTimeout(resolve, 300));
         expect(component.searchTerm).toBe('');
@@ -1074,7 +1074,7 @@ describe('EventTableComponent', () => {
 
     it('defers a search queued before refresh until the new results arrive', async () => {
         const previousFilter = component.data.filter;
-        component.onSearchInput({ target: { value: 'new search' } } as unknown as Event);
+        component.onSearchInput(createTestInputEvent('new search'));
         component.isLoading = true;
         component.events = [];
         component.ngOnChanges({ events: new SimpleChange(null, [], false) });
@@ -1769,7 +1769,7 @@ describe('EventTableComponent', () => {
         });
 
         const openPromise = component.openEventTagsDialog(
-            { preventDefault: vi.fn(), stopPropagation: vi.fn() } as any,
+            Object.assign(new MouseEvent('click'), { preventDefault: vi.fn(), stopPropagation: vi.fn() }),
             originalEvent,
         );
 
@@ -1800,7 +1800,7 @@ describe('EventTableComponent', () => {
 
             return { afterClosed: () => closed.asObservable() };
         });
-        const open = component.openEventTagsDialog({ preventDefault: vi.fn(), stopPropagation: vi.fn() } as any, originalEvent);
+        const open = component.openEventTagsDialog(Object.assign(new MouseEvent('click'), { preventDefault: vi.fn(), stopPropagation: vi.fn() }), originalEvent);
         const save = dialogData.save(['Old owner edit']);
         component.events = [otherEvent];
 
@@ -1839,7 +1839,7 @@ describe('EventTableComponent', () => {
             return { afterClosed: () => from(saved.then(() => true)) };
         });
 
-        await component.openBulkEventTagsDialog({ preventDefault: vi.fn(), stopPropagation: vi.fn() } as any);
+        await component.openBulkEventTagsDialog(Object.assign(new MouseEvent('click'), { preventDefault: vi.fn(), stopPropagation: vi.fn() }));
 
         expect(mockEventTagService.applyBulkChanges).toHaveBeenCalledWith(
             mockUser,
@@ -1873,7 +1873,7 @@ describe('EventTableComponent', () => {
         });
 
         const openPromise = component.openBulkEventTagsDialog(
-            { preventDefault: vi.fn(), stopPropagation: vi.fn() } as any,
+            Object.assign(new MouseEvent('click'), { preventDefault: vi.fn(), stopPropagation: vi.fn() }),
         );
 
         await dialogData.save({ add: ['Race'], remove: [] });
@@ -1903,7 +1903,7 @@ describe('EventTableComponent', () => {
 
             return { afterClosed: () => closed.asObservable() };
         });
-        const open = component.openBulkEventTagsDialog({ preventDefault: vi.fn(), stopPropagation: vi.fn() } as any);
+        const open = component.openBulkEventTagsDialog(Object.assign(new MouseEvent('click'), { preventDefault: vi.fn(), stopPropagation: vi.fn() }));
         const save = dialogData.save({ add: ['Old owner edit'], remove: [] });
         component.events = [otherEvent];
 
@@ -1934,7 +1934,7 @@ describe('EventTableComponent', () => {
 
         component.selection.select(...selectedRows);
 
-        await component.openBulkEventTagsDialog({ preventDefault: vi.fn(), stopPropagation: vi.fn() } as any);
+        await component.openBulkEventTagsDialog(Object.assign(new MouseEvent('click'), { preventDefault: vi.fn(), stopPropagation: vi.fn() }));
 
         expect(mockDialog.open).not.toHaveBeenCalled();
         expect(mockEventTagService.applyBulkChanges).not.toHaveBeenCalled();
@@ -2347,7 +2347,7 @@ describe('EventTableComponent', () => {
             await component.deleteSelection();
             await new Promise(resolve => setTimeout(resolve, 0));
 
-            component.onSearchInput({ target: { value: 'test run' } } as unknown as Event);
+            component.onSearchInput(createTestInputEvent('test run'));
             await new Promise(resolve => setTimeout(resolve, 300));
             expect(component.searchTerm).toBe('test run');
             expect(JSON.parse(component.data.filter).text).toBe('test run');
