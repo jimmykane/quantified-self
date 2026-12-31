@@ -482,7 +482,7 @@ describe('HealthWorkspaceComponent', () => {
     loadAvailableMetricIds = availability.healthError
       ? vi.fn().mockRejectedValue(availability.healthError)
       : vi.fn().mockResolvedValue(
-        availability.metricIds || Object.keys(HEALTH_METRIC_CATALOG) as HealthMetricId[],
+        availability.metricIds || Object.keys(HEALTH_METRIC_CATALOG),
       );
     loadActivityHealthRange = vi.fn().mockResolvedValue(activityRangeResult());
     saveManualMeasurement = vi.fn().mockResolvedValue({
@@ -798,7 +798,7 @@ describe('HealthWorkspaceComponent', () => {
 
   it('uses the document scroll owner when rendered outside the app shell', async () => {
     await createComponent();
-    const scroller = (document.scrollingElement || document.documentElement) as HTMLElement;
+    const scroller = (document.scrollingElement || document.documentElement);
     const previous = { top: scroller.scrollTop, left: scroller.scrollLeft };
 
     try {

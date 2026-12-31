@@ -632,8 +632,8 @@ describe('ServicesSuuntoComponent', () => {
     it('shows an enabled Pro plans action while keeping disconnect available without Pro', () => {
         component.hasProAccess = false;
         component.user = { uid: 'user-1' } as any;
-        component.serviceTokens = [] as any;
-        component.serviceMeta = null as any;
+        component.serviceTokens = [];
+        component.serviceMeta = null;
         fixture.detectChanges();
 
         const connectButton = fixture.nativeElement.querySelector('.qs-mat-primary');

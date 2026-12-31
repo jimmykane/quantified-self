@@ -168,12 +168,12 @@ describe('Garmin Backfill', () => {
         runTransactionMock.mockImplementation(runTransactionHandler);
 
         // Default util mocks
-        (utils.getUserIDFromFirebaseToken as any).mockResolvedValue('testUserID');
-        (utils.hasProAccess as any).mockResolvedValue(true);
+        vi.mocked(utils.getUserIDFromFirebaseToken).mockResolvedValue('testUserID');
+        vi.mocked(utils.hasProAccess).mockResolvedValue(true);
 
         // Mock getTokenData to return a valid token
         vi.mocked(tokens.getTokenData).mockResolvedValue(connectedToken);
-        (requestHelper.get as any).mockReset().mockResolvedValue({ success: true });
+        vi.mocked(requestHelper.get).mockReset().mockResolvedValue({ success: true });
 
         // Reset default mock returns
         limitMock.mockReturnValue(queryObj);
@@ -468,7 +468,7 @@ describe('Garmin Backfill', () => {
     });
 
     it('should release its history import lease after a provider failure', async () => {
-        (requestHelper.get as any).mockRejectedValue({ statusCode: 503 });
+        vi.mocked(requestHelper.get).mockRejectedValue({ statusCode: 503 });
 
         await expect((backfillGarminAPIActivities as any)({
             startDate: '2023-01-01',
@@ -512,7 +512,7 @@ describe('Garmin Backfill', () => {
         const error: any = new Error('Duplicate backfill detected');
         error.message = 'Duplicate backfill detected'; // Matches code check
         error.statusCode = 409;
-        (requestHelper.get as any).mockRejectedValue(error);
+        vi.mocked(requestHelper.get).mockRejectedValue(error);
 
         const data = { startDate: '2023-01-01', endDate: '2023-01-10' };
 
@@ -592,7 +592,7 @@ describe('Garmin Backfill', () => {
             }
         };
 
-        (requestHelper.get as any)
+        vi.mocked(requestHelper.get)
             .mockRejectedValueOnce(garminError)
             .mockResolvedValueOnce({ success: true })
             .mockResolvedValueOnce({ success: true });
@@ -611,7 +611,7 @@ describe('Garmin Backfill', () => {
 
     it('should retry at a numeric provider minimum without requiring the word of', async () => {
         const minimumStartMs = new Date('2023-02-01T00:00:00.000Z').getTime();
-        (requestHelper.get as any)
+        vi.mocked(requestHelper.get)
             .mockRejectedValueOnce({
                 statusCode: 400,
                 error: {
@@ -633,7 +633,7 @@ describe('Garmin Backfill', () => {
 
     it('should retry when Garmin returns only a structured minimum start field', async () => {
         const minimumStartMs = new Date('2023-02-01T00:00:00.000Z').getTime();
-        (requestHelper.get as any)
+        vi.mocked(requestHelper.get)
             .mockRejectedValueOnce({
                 statusCode: 400,
                 error: {
@@ -655,7 +655,7 @@ describe('Garmin Backfill', () => {
 
     it('should bound repeated provider minimum adjustments', async () => {
         for (const minimumDate of ['2023-02-01', '2023-02-02', '2023-02-03']) {
-            (requestHelper.get as any).mockRejectedValueOnce({
+            vi.mocked(requestHelper.get).mockRejectedValueOnce({
                 statusCode: 400,
                 error: {
                     errorMessage: `Requested start is before the minimum start time ${new Date(minimumDate).getTime() / 1000}`,
@@ -677,7 +677,7 @@ describe('Garmin Backfill', () => {
 
     it('should advance one second when Garmin echoes the requested start as its minimum', async () => {
         const requestedStartMs = new Date('2023-01-01T00:00:00.000Z').getTime();
-        (requestHelper.get as any)
+        vi.mocked(requestHelper.get)
             .mockRejectedValueOnce({
                 statusCode: 400,
                 error: {
@@ -708,7 +708,7 @@ describe('Garmin Backfill', () => {
             }
         };
 
-        (requestHelper.get as any)
+        vi.mocked(requestHelper.get)
             .mockRejectedValueOnce(garminError)
             .mockResolvedValueOnce({ success: true });
 
@@ -728,7 +728,7 @@ describe('Garmin Backfill', () => {
     });
 
     it('should reject a range when Garmin accepts no batches and preserve the cooldown', async () => {
-        (requestHelper.get as any).mockRejectedValue({
+        vi.mocked(requestHelper.get).mockRejectedValue({
             statusCode: 400,
             error: {
                 error: {
@@ -751,7 +751,7 @@ describe('Garmin Backfill', () => {
     });
 
     it('should continue after an already requested batch so a partial retry reaches later ranges', async () => {
-        (requestHelper.get as any)
+        vi.mocked(requestHelper.get)
             .mockRejectedValueOnce({ statusCode: 409 })
             .mockResolvedValueOnce({ success: true });
 
@@ -771,7 +771,7 @@ describe('Garmin Backfill', () => {
         deletionGuardMocks.getUserDeletionGuardState
             .mockResolvedValueOnce({ shouldSkip: false })
             .mockResolvedValueOnce({ shouldSkip: true });
-        (requestHelper.get as any).mockResolvedValue({ success: true });
+        vi.mocked(requestHelper.get).mockResolvedValue({ success: true });
 
         await expect((backfillGarminAPIActivities as any)({
             startDate: '2023-01-01',

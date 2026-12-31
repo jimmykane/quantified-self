@@ -13,7 +13,7 @@ describe('getSubscriptionHistoryTrend Cloud Function', () => {
         data,
         auth: { uid: 'admin-uid', token: { admin: true } },
         app: { appId: 'mock-app-id' }
-    } as unknown as CallableRequest<any>);
+    });
 
     const setupTrendCollectionMocks = (createdValues: unknown[], periodEndValues: unknown[]) => {
         const newSubscriptionsQuery = {
@@ -224,7 +224,7 @@ describe('getUserGrowthTrend Cloud Function', () => {
         data,
         auth: { uid: 'admin-uid', token: { admin: true } },
         app: { appId: 'mock-app-id' }
-    } as unknown as CallableRequest<any>);
+    });
 
     const setupUserGrowthCollectionMocks = (entries: unknown[]) => {
         const usersQuery = {

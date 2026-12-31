@@ -456,7 +456,7 @@ describe('PlansWorkspaceComponent', () => {
     component.moveEditorNode(originalIds[1], -1, repeat.id);
     component.duplicateEditorNode(repeat.id);
     component.moveEditorNode(first.id, 1);
-    const copied = component.editor()!.value.nodes[2] as ManualWorkoutEditorRepeat;
+    const copied = component.editor()!.value.nodes[2];
     component.updateStep(2, 0, 'endingValue', 2, 120);
     expect((component.editor()!.value.nodes[0] as ManualWorkoutEditorRepeat).steps[0].endingValue).toBe(10);
     expect(mutate).not.toHaveBeenCalled(); expect(libraryMutate).not.toHaveBeenCalled();
@@ -595,7 +595,7 @@ describe('PlansWorkspaceComponent', () => {
       previousContainer: list, container: target, currentIndex: 0, isPointerOverContainer: over } as CdkDragDrop<string | null>);
 
     component.startEditorDrag(repeat.id); drop(false);
-    component.startEditorDrag(repeat.id); drop(true, { data: null } as CdkDropList<string | null>);
+    component.startEditorDrag(repeat.id); drop(true, { data: null });
     component.moveEditorNode(first.id, -1);
     component.startEditorDrag(repeat.id); component.addEditorStep(); drop();
     component.startEditorDrag(repeat.id); component.busyAction.set('save-workout'); drop();

@@ -168,7 +168,7 @@ describe('deleteSelf Cloud Function', () => {
     });
 
     it('should throw "failed-precondition" error if CORS is not allowed', async () => {
-        (isCorsAllowed as any).mockReturnValue(false);
+        vi.mocked(isCorsAllowed).mockReturnValue(false);
 
         try {
             await (deleteSelf as any)({}, { rawRequest: {} });
@@ -177,7 +177,7 @@ describe('deleteSelf Cloud Function', () => {
             expect(e.message).to.equal('The function must be called from an allowed origin.');
         }
 
-        (isCorsAllowed as any).mockReturnValue(true); // Reset
+        vi.mocked(isCorsAllowed).mockReturnValue(true); // Reset
     });
 
     it('should successfully delete the authenticated user', async () => {

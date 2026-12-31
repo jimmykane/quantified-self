@@ -261,7 +261,7 @@ describe('Firebase firestore observables', () => {
       ] });
       TestBed.inject(Firestore);
 
-      return { firestore } as Query & DocumentReference;
+      return { firestore };
     };
 
     it('starts the SDK read outside Angular and preserves the caller continuation zone', async () => {

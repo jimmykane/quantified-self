@@ -194,7 +194,7 @@ describe('compiled event chart worker', () => {
         showAllData: false, dataTypesToUse: [DataHeartRate.type, DataDistance.type],
         lineContinuity: { mode, maxGapSeconds: 2 },
         userUnitSettings: { ...getDefaultUserUnitSettings(), distanceUnits: units },
-        eventColorService: { getActivityColor: () => '#123456' } as BuildEventChartPanelsInput['eventColorService'],
+        eventColorService: { getActivityColor: () => '#123456' },
       };
 
       const expected = buildEventChartPanels(input);

@@ -359,7 +359,7 @@ describe('DashboardTileConfiguration', () => {
 
   it('adds a map tile and persists map settings', async () => {
     component.mode = 'add';
-    component.category = 'map' as any;
+    component.category = 'map';
     component.mapStyle = 'satellite';
     component.mapClusterMarkers = false;
     component.mapEventRange = '1y';
@@ -382,7 +382,7 @@ describe('DashboardTileConfiguration', () => {
 
   it('adds a routes map tile without event filters', async () => {
     component.mode = 'add';
-    component.category = 'map' as any;
+    component.category = 'map';
     component.mapSource = 'routes';
     component.mapStyle = 'default';
     component.mapClusterMarkers = true;
@@ -416,8 +416,8 @@ describe('DashboardTileConfiguration', () => {
       },
     };
     component.mode = 'add';
-    component.category = 'kpi' as any;
-    component.kpiChartType = DASHBOARD_RAMP_RATE_KPI_CHART_TYPE as any;
+    component.category = 'kpi';
+    component.kpiChartType = DASHBOARD_RAMP_RATE_KPI_CHART_TYPE;
 
     await component.save();
 
@@ -440,7 +440,7 @@ describe('DashboardTileConfiguration', () => {
   it('adds freshness forecast curated tile with one-column default size', async () => {
     component.mode = 'add';
     component.category = 'curated';
-    component.curatedChartType = DASHBOARD_FRESHNESS_FORECAST_CHART_TYPE as any;
+    component.curatedChartType = DASHBOARD_FRESHNESS_FORECAST_CHART_TYPE;
 
     await component.save();
 
@@ -456,7 +456,7 @@ describe('DashboardTileConfiguration', () => {
   it('adds regular curated charts with one-column default size', async () => {
     component.mode = 'add';
     component.category = 'curated';
-    component.curatedChartType = DASHBOARD_RECOVERY_NOW_CHART_TYPE as any;
+    component.curatedChartType = DASHBOARD_RECOVERY_NOW_CHART_TYPE;
 
     await component.save();
 
@@ -479,7 +479,7 @@ describe('DashboardTileConfiguration', () => {
     };
     component.mode = 'add';
     component.category = 'curated';
-    component.curatedChartType = DASHBOARD_INTENSITY_DISTRIBUTION_CHART_TYPE as any;
+    component.curatedChartType = DASHBOARD_INTENSITY_DISTRIBUTION_CHART_TYPE;
 
     await component.save();
 
@@ -506,7 +506,7 @@ describe('DashboardTileConfiguration', () => {
     };
     component.mode = 'add';
     component.category = 'curated';
-    component.curatedChartType = DASHBOARD_POWER_CURVE_CHART_TYPE as any;
+    component.curatedChartType = DASHBOARD_POWER_CURVE_CHART_TYPE;
 
     await component.save();
 
@@ -528,7 +528,7 @@ describe('DashboardTileConfiguration', () => {
   it('adds curated Form with a wide one-row default size', async () => {
     component.mode = 'add';
     component.category = 'curated';
-    component.curatedChartType = DASHBOARD_FORM_CHART_TYPE as any;
+    component.curatedChartType = DASHBOARD_FORM_CHART_TYPE;
 
     await component.save();
 
@@ -561,7 +561,7 @@ describe('DashboardTileConfiguration', () => {
     };
     component.mode = 'add';
     component.category = 'curated';
-    component.curatedChartType = DASHBOARD_SLEEP_TREND_CHART_TYPE as any;
+    component.curatedChartType = DASHBOARD_SLEEP_TREND_CHART_TYPE;
 
     await component.save();
 
@@ -588,7 +588,7 @@ describe('DashboardTileConfiguration', () => {
     };
     component.mode = 'add';
     component.category = 'curated';
-    component.curatedChartType = DASHBOARD_ACTIVITY_CALENDAR_CHART_TYPE as any;
+    component.curatedChartType = DASHBOARD_ACTIVITY_CALENDAR_CHART_TYPE;
 
     await component.save();
 
@@ -626,7 +626,7 @@ describe('DashboardTileConfiguration', () => {
     component.mode = 'edit';
     component.editTileOrder = 0;
     component.category = 'curated';
-    component.curatedChartType = DASHBOARD_FORM_CHART_TYPE as any;
+    component.curatedChartType = DASHBOARD_FORM_CHART_TYPE;
 
     await component.save();
 
@@ -777,7 +777,7 @@ describe('DashboardTileConfiguration', () => {
     component.mode = 'edit';
     component.editTileOrder = 0;
     component.category = 'curated';
-    component.curatedChartType = DASHBOARD_POWER_CURVE_CHART_TYPE as any;
+    component.curatedChartType = DASHBOARD_POWER_CURVE_CHART_TYPE;
 
     await component.save();
 
@@ -999,7 +999,7 @@ describe('DashboardTileConfiguration', () => {
   });
 
   it('filters manual KPI options by selected KPI group', () => {
-    component.category = 'kpi' as any;
+    component.category = 'kpi';
     component.onKpiGroupChange('readiness');
 
     expect(component.filteredKpiChartDefinitions.map(definition => definition.chartType)).toEqual([
@@ -1544,7 +1544,7 @@ describe('DashboardTileConfiguration', () => {
     });
 
     component.mode = 'add';
-    component.category = 'map' as any;
+    component.category = 'map';
 
     expect(component.isMapOptionDisabled()).toBe(true);
     expect(component.isSaveDisabled).toBe(true);
@@ -1569,7 +1569,7 @@ describe('DashboardTileConfiguration', () => {
     });
 
     component.mode = 'add';
-    component.category = 'map' as any;
+    component.category = 'map';
     component.mapSource = 'routes';
 
     expect(component.isMapOptionDisabled()).toBe(false);
@@ -1674,7 +1674,7 @@ describe('DashboardTileConfiguration', () => {
 
     component.mode = 'edit';
     component.editTileOrder = 0;
-    component.category = 'map' as any;
+    component.category = 'map';
     component.mapStyle = 'outdoors';
     component.mapClusterMarkers = false;
 
@@ -1704,7 +1704,7 @@ describe('DashboardTileConfiguration', () => {
 
     component.mode = 'edit';
     component.editTileOrder = 0;
-    component.category = 'map' as any;
+    component.category = 'map';
     component.mapSource = 'routes';
     component.mapShowRouteEndpointMarkers = true;
 
@@ -1725,7 +1725,7 @@ describe('DashboardTileConfiguration', () => {
   it('converts a chart tile to map in edit mode', async () => {
     component.mode = 'edit';
     component.editTileOrder = 0;
-    component.category = 'map' as any;
+    component.category = 'map';
     component.mapStyle = 'satellite';
     component.mapClusterMarkers = true;
 

@@ -872,7 +872,7 @@ describe('EventCardComponent', () => {
             benchmarkResults: {
                 'act-a_act-b': savedResult,
             },
-        } as any;
+        };
 
         routeData$.next({
             event: {
@@ -913,7 +913,7 @@ describe('EventCardComponent', () => {
             benchmarkResults: {
                 'act-a_act-b': savedResult,
             },
-        } as any;
+        };
 
         routeUserID = 'ownerUser';
 
@@ -955,7 +955,7 @@ describe('EventCardComponent', () => {
             benchmarkResults: {
                 'act-a_act-b': savedResult,
             },
-        } as any;
+        };
 
         routeUserID = 'testUser';
 

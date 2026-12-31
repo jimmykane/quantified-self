@@ -16,13 +16,13 @@ describe('COROS Token Refresh Scheduler', () => {
     });
 
     it('should delegate to refreshStaleTokens', async () => {
-        await (refreshCOROSAPIRefreshTokens as any)({});
+        await (refreshCOROSAPIRefreshTokens)({});
 
         expect(tokens.refreshStaleTokens).toHaveBeenCalledTimes(1);
 
         const expected20DaysAgo = Date.now() - 20 * 24 * 60 * 60 * 1000;
         // Verify precision
-        const callArgs = (tokens.refreshStaleTokens as any).mock.calls[0];
+        const callArgs = vi.mocked(tokens.refreshStaleTokens).mock.calls[0];
         expect(callArgs[0]).toBe(SERVICE_NAME);
         expect(callArgs[1]).toBeGreaterThan(expected20DaysAgo - 2000);
         expect(callArgs[1]).toBeLessThan(expected20DaysAgo + 2000);

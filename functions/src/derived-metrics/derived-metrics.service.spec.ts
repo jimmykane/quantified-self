@@ -574,11 +574,11 @@ describe('fetchTrainingBuildSleepDocs', () => {
                     type: ActivityTypes.Cycling,
                     stats: {},
                 }),
-            }] as any,
+            }],
             [{
                 id: 'winter-event',
                 data: () => ({ startDate: raceStartMs, name: 'Winter event' }),
-            }] as any,
+            }],
         );
 
         await fetchTrainingBuildSleepDocs(
@@ -931,7 +931,7 @@ describe('buildBodyWeightTrendMetricPayload', () => {
             weightDoc('previous-two', -9, 71.1),
             weightDoc('invalid-weight', -3, -20),
             weightDoc('future-weight', 1, 65),
-        ] as any, nowMs);
+        ], nowMs);
 
         expect(result.sourceEventCount).toBe(6);
         expect(result.payload).toMatchObject({
@@ -1378,7 +1378,7 @@ describe('buildTrainingReadinessMetricPayload', () => {
                     vitals: {},
                 }),
             },
-        ] as any, nowMs);
+        ], nowMs);
 
         expect(result.payload.points.at(-1)).toMatchObject({
             sleepScore: 84,
@@ -1419,7 +1419,7 @@ describe('buildTrainingReadinessMetricPayload', () => {
         const result = buildTrainingReadinessMetricPayload([], 0, [
             buildDoc('invalid', Number.MAX_SAFE_INTEGER, -100, -80, -20),
             buildDoc('valid', 2 * 60 * 60, 60, 55, 44),
-        ] as any, nowMs);
+        ], nowMs);
 
         expect(result.payload.points.at(-1)).toMatchObject({
             sleepScore: 80,
@@ -1508,7 +1508,7 @@ describe('buildTrainingBuildComparisonMetricPayload', () => {
                     vitals: { overnightHrvMs: 100 },
                 }),
             },
-        ] as any;
+        ];
 
         const result = buildTrainingBuildComparisonMetricPayload([], {
             trainingSettings: {
@@ -1667,7 +1667,7 @@ describe('buildTrainingBuildComparisonMetricPayload', () => {
         const sleepDocs = [
             ...buildProviderNights('SuuntoApp', Date.UTC(2026, 2, 11), 42, 'reference'),
             ...buildProviderNights('GarminAPI', Date.UTC(2026, 5, 3), 14, 'current'),
-        ] as any;
+        ];
 
         const result = buildTrainingBuildComparisonMetricPayload(
             [],
@@ -1733,7 +1733,7 @@ describe('buildTrainingBuildComparisonMetricPayload', () => {
             [],
             {},
             Date.UTC(2026, 5, 30, 12),
-            sleepDocs as unknown as FirebaseFirestore.QueryDocumentSnapshot<FirebaseFirestore.DocumentData>[],
+            sleepDocs,
         );
 
         expect(result.payload.recovery.current).toMatchObject({
@@ -1841,7 +1841,7 @@ describe('buildTrainingBuildComparisonMetricPayload', () => {
             [],
             {},
             Date.UTC(2026, 5, 30, 12),
-            sleepDocs as unknown as FirebaseFirestore.QueryDocumentSnapshot<FirebaseFirestore.DocumentData>[],
+            sleepDocs,
         );
 
         expect(result.payload.recovery.current).toMatchObject({
@@ -1972,7 +1972,7 @@ describe('buildTrainingBuildComparisonMetricPayload', () => {
                     stats: { [DataActivityTypes.type]: [ActivityTypes.Running] },
                 }),
             },
-        ] as any;
+        ];
 
         const result = buildTrainingBuildComparisonMetricPayload(buildTrainingActivitySources(docs), {
             trainingSettings: {
@@ -2039,7 +2039,7 @@ describe('buildTrainingBuildComparisonMetricPayload', () => {
                     stats: { [DataActivityTypes.type]: [ActivityTypes.Running] },
                 }),
             },
-        ] as any;
+        ];
 
         const result = buildTrainingBuildComparisonMetricPayload(buildTrainingActivitySources(docs), {
             trainingSettings: {
@@ -2073,7 +2073,7 @@ describe('buildTrainingBuildComparisonMetricPayload', () => {
                 startDate: Date.UTC(2024, index, 1),
                 stats: { [DataActivityTypes.type]: [ActivityTypes.Running] },
             }),
-        })) as any;
+        }));
 
         const result = buildTrainingBuildComparisonMetricPayload(buildTrainingActivitySources(docs), {
             trainingSettings: {
@@ -2100,7 +2100,7 @@ describe('buildTrainingBuildComparisonMetricPayload', () => {
                 startDate: Date.UTC(2024, 0, index + 1),
                 stats: { [DataActivityTypes.type]: [ActivityTypes.Running] },
             }),
-        })) as any;
+        }));
 
         const result = buildTrainingBuildComparisonMetricPayload(buildTrainingActivitySources(docs), {
             trainingSettings: {
@@ -2138,7 +2138,7 @@ describe('buildTrainingBuildComparisonMetricPayload', () => {
                     stats: { [DataActivityTypes.type]: [ActivityTypes.Running] },
                 }),
             },
-        ] as any;
+        ];
 
         const result = buildTrainingBuildComparisonMetricPayload(buildTrainingActivitySources(docs), {
             trainingSettings: {
@@ -2185,7 +2185,7 @@ describe('buildTrainingBuildComparisonMetricPayload', () => {
                     },
                 }),
             },
-        ] as any;
+        ];
 
         const result = buildTrainingBuildComparisonMetricPayload(buildTrainingActivitySources(docs), {
             trainingSettings: {
@@ -4375,7 +4375,7 @@ describe('buildTrainingSummaryMetricPayload', () => {
 
         const result = buildTrainingSummaryMetricPayload(buildTrainingActivitySources([
             createEvent(currentDay, ActivityTypes.Training, 'Suunto'),
-            createEvent(currentDay, 'Chores' as ActivityTypes, 'Garmin'),
+            createEvent(currentDay, 'Chores', 'Garmin'),
             createEvent(currentDay, ActivityTypes.Triathlon, 'Garmin'),
         ]), nowMs);
 
@@ -6680,7 +6680,7 @@ describe('writeDerivedMetricSnapshotsReady', () => {
                     id: `source-${index}`,
                     data: () => ({ ...doc.data(), stats: { ...doc.data().stats, [DataActivityTypes.type]: [ActivityTypes.Running] } }),
                 }))),
-                recoveryNowDocs: [] as any,
+                recoveryNowDocs: [],
             },
             {
                 builtFromEventMutationVersion: 42,
@@ -6803,7 +6803,7 @@ describe('writeDerivedMetricSnapshotsReady', () => {
             ],
             {
                 formDocs: formDocs as any,
-                recoveryNowDocs: [] as any,
+                recoveryNowDocs: [],
             },
         );
 
@@ -6867,7 +6867,7 @@ describe('writeDerivedMetricSnapshotsReady', () => {
             [DERIVED_METRIC_KINDS.EfficiencyDelta4w],
             {
                 formDocs: formDocs as any,
-                recoveryNowDocs: [] as any,
+                recoveryNowDocs: [],
             },
         );
 
@@ -6890,8 +6890,8 @@ describe('writeDerivedMetricSnapshotsReady', () => {
                 DERIVED_METRIC_KINDS.EfficiencyDelta4w,
             ],
             {
-                formDocs: [] as any,
-                recoveryNowDocs: [] as any,
+                formDocs: [],
+                recoveryNowDocs: [],
             },
         );
 

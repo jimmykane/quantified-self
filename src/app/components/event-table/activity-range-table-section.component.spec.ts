@@ -171,5 +171,5 @@ function event(id: string, overrides: Record<string, unknown> = {}) {
   return {
     getID: () => id,
     ...overrides,
-  } as any;
+  };
 }

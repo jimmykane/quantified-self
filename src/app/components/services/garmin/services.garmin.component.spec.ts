@@ -966,8 +966,8 @@ describe('ServicesGarminComponent', () => {
         it('shows an enabled Pro plans action while keeping disconnect available without Pro', () => {
             component.hasProAccess = false;
             component.user = { uid: 'user-1' } as any;
-            component.serviceTokens = [] as any;
-            component.serviceMeta = null as any;
+            component.serviceTokens = [];
+            component.serviceMeta = null;
             fixture.detectChanges();
 
             const connectButton = fixture.nativeElement.querySelector('.qs-mat-primary');
@@ -1499,7 +1499,7 @@ describe('ServicesGarminComponent', () => {
             const snackBarSpy = vi.spyOn(snackBar, 'open');
             component.hasProAccess = true;
             component.user = { uid: ACTIVITY_SYNC_ALLOWLISTED_UID, settings: {} } as any;
-            component.serviceTokens = [] as any;
+            component.serviceTokens = [];
             component.suuntoConnectionView = buildSuuntoServiceConnectionViewModel({ hasToken: true, serviceMeta: null });
 
             await component.onGarminToSuuntoRouteToggle(true);
@@ -1545,7 +1545,7 @@ describe('ServicesGarminComponent', () => {
                     }
                 }
             } as any;
-            component.serviceTokens = [] as any;
+            component.serviceTokens = [];
             component.suuntoConnectionView = buildSuuntoServiceConnectionViewModel({ hasToken: false, serviceMeta: null });
 
             await component.onGarminToSuuntoRouteToggle(false);

@@ -1385,7 +1385,7 @@ export class AppUserService implements OnDestroy {
   }
 
   public getUserMetaForService(
-    user: User,
+    user: Pick<User, 'uid'>,
     serviceName: string,
     options?: { waitForServer: boolean },
   ): Observable<AppUserServiceMetaInterface | undefined> {
@@ -2016,7 +2016,7 @@ export class AppUserService implements OnDestroy {
     });
   }
 
-  public async updateUserProperties(user: AppUserInterface, propertiesToUpdate: any) {
+  public async updateUserProperties(user: Pick<AppUserInterface, 'uid'>, propertiesToUpdate: any) {
     const promises = [];
     const hasIncompleteProfileReads = this.hasIncompleteProfileReads(user?.uid);
 

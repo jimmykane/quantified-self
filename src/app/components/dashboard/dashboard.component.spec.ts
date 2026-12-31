@@ -893,7 +893,7 @@ describe('DashboardComponent', () => {
             [ServiceNames.COROSAPI]: true,
         };
         mockUserService.updateActivitySyncRouteSettings.mockImplementation(async (user: AppUserInterface, routeSettings: Record<string, boolean>) => {
-            user.settings = user.settings || {} as any;
+            user.settings = user.settings || {};
             user.settings.serviceSyncSettings = user.settings.serviceSyncSettings || {};
             user.settings.serviceSyncSettings.activitySyncRoutes = {
                 ...(user.settings.serviceSyncSettings.activitySyncRoutes || {}),
@@ -1704,7 +1704,7 @@ describe('DashboardComponent', () => {
     });
 
     it('should re-run manual search when submitting identical filters twice', async () => {
-        const eventsSubject = new BehaviorSubject([{ id: 'event1' }] as any);
+        const eventsSubject = new BehaviorSubject([{ id: 'event1' }]);
         mockEventService.getEventSummariesBy.mockReturnValue(eventsSubject.asObservable());
 
         fixture.detectChanges();
@@ -1730,7 +1730,7 @@ describe('DashboardComponent', () => {
             startDate: null,
             endDate: null,
             dateRange: DateRanges.thisMonth,
-            activityTypes: [] as any,
+            activityTypes: [],
             includeMergedEvents: true
         };
 

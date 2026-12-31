@@ -465,7 +465,7 @@ describe('EventCardStatsTableComponent', () => {
         const powerCurveStatBad = {
             getType: () => 'PowerCurve',
             getDisplayType: () => 'Power Curve',
-            getDisplayValue: () => ({} as any), // Simulating an object return
+            getDisplayValue: () => ({}), // Simulating an object return
             getDisplayUnit: () => '',
             getValue: () => 0
         };

@@ -4885,7 +4885,7 @@ describe('SummariesComponent', () => {
       '(hover: hover)': true,
     };
 
-    (window.matchMedia as any).mockImplementation((query: string) => ({
+    vi.mocked(window.matchMedia).mockImplementation((query: string) => ({
       matches: !!mediaMatches[query],
       media: query,
       onchange: null,

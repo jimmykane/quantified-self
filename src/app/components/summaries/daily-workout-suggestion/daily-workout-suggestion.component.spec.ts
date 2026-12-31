@@ -839,7 +839,7 @@ describe('compact daily workout in Today', () => {
   it('waits without polling, retries when Sleep syncs after noon, and leaves a ready suggestion unchanged', async () => {
     const { fixture, request, haptics } = setup(); let synced = false;
     const ready = await request('owner', 'prepare'); request.mockClear();
-    request.mockImplementation(async (_uid, action) => synced && action === 'prepare' ? ready : { localDate: '2026-10-30', state: 'waiting-sleep' } as any);
+    request.mockImplementation(async (_uid, action) => synced && action === 'prepare' ? ready : { localDate: '2026-10-30', state: 'waiting-sleep' });
     await vi.advanceTimersByTimeAsync(1600); fixture.detectChanges();
     expect(fixture.nativeElement.textContent).toContain('Waiting for your latest sleep'); exportQa(fixture.nativeElement, 'daily-waiting');
     const attempts = request.mock.calls.length;
@@ -1096,7 +1096,7 @@ describe('compact daily workout in Today', () => {
     const { fixture, request } = setup();
     const ready = await request('owner', 'prepare'); request.mockClear();
     request.mockImplementation(async (_uid, action) => action === 'use-available-data' ? ready
-      : { localDate: '2026-10-30', state: 'waiting-sleep' } as any);
+      : { localDate: '2026-10-30', state: 'waiting-sleep' });
     fixture.componentInstance.status.set({ localDate: '2026-10-30', state: 'waiting-sleep' });
     fixture.detectChanges(); vi.setSystemTime(new Date('2026-10-30T13:00Z'));
     fixture.componentRef.setInput('sleepRevision', 1); fixture.detectChanges();

@@ -97,7 +97,7 @@ describe('EventIntensityZonesComponent', () => {
 
       return 1;
     });
-    globalThis.requestAnimationFrame = requestAnimationFrameMock as unknown as typeof requestAnimationFrame;
+    globalThis.requestAnimationFrame = requestAnimationFrameMock;
     globalThis.cancelAnimationFrame = vi.fn();
 
     class ResizeObserverMock {
@@ -415,7 +415,7 @@ describe('EventIntensityZonesComponent', () => {
 
     component.ngOnChanges({
       unknown: new SimpleChange(undefined, 123, false),
-    } as any);
+    });
 
     expect(mockLoader.setOption).toHaveBeenCalledTimes(callCountBefore);
   });

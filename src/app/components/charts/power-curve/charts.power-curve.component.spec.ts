@@ -341,7 +341,7 @@ describe('ChartsPowerCurveComponent', () => {
       dispatchEvent: vi.fn(),
     }));
 
-    window.matchMedia = matchMediaSpy as unknown as typeof window.matchMedia;
+    window.matchMedia = matchMediaSpy;
 
     try {
       component.powerCurve = makePowerCurveContext();
@@ -378,7 +378,7 @@ describe('ChartsPowerCurveComponent', () => {
       addEventListener: vi.fn(),
       removeEventListener: vi.fn(),
       dispatchEvent: vi.fn(),
-    })) as unknown as typeof window.matchMedia;
+    }));
 
     try {
       component.powerCurve = makePowerCurveContext();

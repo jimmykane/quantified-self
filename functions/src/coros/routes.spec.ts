@@ -136,7 +136,7 @@ function uploadParams(overrides: Record<string, unknown> = {}): COROSRouteUpload
     routeFile: routeFile(),
     stableRouteKey: 'saved-route:route-1',
     ...overrides,
-  } as unknown as COROSRouteUploadParams;
+  };
 }
 
 function callableRequest(overrides: Partial<{

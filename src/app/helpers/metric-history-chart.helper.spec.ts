@@ -47,7 +47,7 @@ describe('metric history columns', () => {
   });
 
   it('keeps thumbnails silent and preserves the unrelated evidence charts', () => {
-    const thumbnail = buildMetricHistoryChartOption([{ time: 0, value: 1 }], { ...options, silent: true }) as any;
+    const thumbnail = buildMetricHistoryChartOption([{ time: 0, value: 1 }], { ...options, silent: true });
     expect(thumbnail.series[0]).toMatchObject({ silent: true, emphasis: { disabled: true } });
     expect(usesDashboardKpiHistoryColumns(DASHBOARD_ACWR_KPI_CHART_TYPE)).toBe(true);
 

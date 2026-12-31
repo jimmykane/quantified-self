@@ -60,7 +60,7 @@ describe('MapboxHeatmapLayerService', () => {
             beforeLayerId: 'tracks-layer'
         };
 
-        service.renderGeoJsonHeatmapLayer(map as any, config);
+        service.renderGeoJsonHeatmapLayer(map, config);
 
         expect(logger.log).toHaveBeenCalledWith(
             '[MapboxHeatmapLayerService] Heatmap render deferred; style not ready.',
@@ -115,8 +115,8 @@ describe('MapboxHeatmapLayerService', () => {
             paint: { 'heatmap-opacity': 0.9 }
         };
 
-        service.renderGeoJsonHeatmapLayer(map as any, oldConfig);
-        service.renderGeoJsonHeatmapLayer(map as any, newConfig);
+        service.renderGeoJsonHeatmapLayer(map, oldConfig);
+        service.renderGeoJsonHeatmapLayer(map, newConfig);
 
         expect(handlers['style.load']).toHaveLength(1);
 
@@ -135,7 +135,7 @@ describe('MapboxHeatmapLayerService', () => {
     it('clearLayerAndSource should cancel a pending deferred render', () => {
         const { map, handlers, setStyleReady } = createMapHarness({ styleReady: false, hasLayer: false, hasSource: false });
 
-        service.renderGeoJsonHeatmapLayer(map as any, {
+        service.renderGeoJsonHeatmapLayer(map, {
             sourceId: 'heat-source',
             layerId: 'heat-layer',
             featureCollection: {
@@ -147,7 +147,7 @@ describe('MapboxHeatmapLayerService', () => {
 
         expect(handlers['style.load']).toHaveLength(1);
 
-        service.clearLayerAndSource(map as any, 'heat-source', 'heat-layer');
+        service.clearLayerAndSource(map, 'heat-source', 'heat-layer');
 
         setStyleReady(true);
         handlers['style.load'][0]?.();
@@ -161,7 +161,7 @@ describe('MapboxHeatmapLayerService', () => {
         const { map } = createMapHarness({ styleReady: false });
         (map as any)._removed = true;
 
-        service.renderGeoJsonHeatmapLayer(map as any, {
+        service.renderGeoJsonHeatmapLayer(map, {
             sourceId: 'heat-source',
             layerId: 'heat-layer',
             featureCollection: {
@@ -193,7 +193,7 @@ describe('MapboxHeatmapLayerService', () => {
             throw new Error('Style is not done loading');
         });
 
-        service.renderGeoJsonHeatmapLayer(map as any, config);
+        service.renderGeoJsonHeatmapLayer(map, config);
 
         expect(map.addSource).toHaveBeenCalledTimes(1);
         expect(map.addLayer).not.toHaveBeenCalled();
@@ -235,10 +235,10 @@ describe('MapboxHeatmapLayerService', () => {
             throw new Error('Style is not done loading');
         });
 
-        service.renderGeoJsonHeatmapLayer(map as any, staleConfig);
+        service.renderGeoJsonHeatmapLayer(map, staleConfig);
         const deferredIdleHandler = handlers['idle'][0];
 
-        service.renderGeoJsonHeatmapLayer(map as any, freshConfig);
+        service.renderGeoJsonHeatmapLayer(map, freshConfig);
         deferredIdleHandler();
 
         expect(map.addSource).toHaveBeenCalledTimes(2);
@@ -257,7 +257,7 @@ describe('MapboxHeatmapLayerService', () => {
     it('setLayerVisibility should defer until style is ready and then apply visibility', () => {
         const { map, handlers, setStyleReady } = createMapHarness({ styleReady: false, hasLayer: true });
 
-        service.setLayerVisibility(map as any, 'heat-layer', false);
+        service.setLayerVisibility(map, 'heat-layer', false);
         expect(map.setLayoutProperty).not.toHaveBeenCalled();
 
         setStyleReady(true);
@@ -269,11 +269,11 @@ describe('MapboxHeatmapLayerService', () => {
     it('setLayerVisibility should cancel a stale deferred visibility update after a newer update succeeds', () => {
         const { map, handlers, setStyleReady } = createMapHarness({ styleReady: false, hasLayer: true });
 
-        service.setLayerVisibility(map as any, 'heat-layer', false);
+        service.setLayerVisibility(map, 'heat-layer', false);
         const deferredIdleHandler = handlers['idle'][0];
 
         setStyleReady(true);
-        service.setLayerVisibility(map as any, 'heat-layer', true);
+        service.setLayerVisibility(map, 'heat-layer', true);
         deferredIdleHandler();
 
         expect(map.setLayoutProperty).toHaveBeenCalledTimes(1);
@@ -284,7 +284,7 @@ describe('MapboxHeatmapLayerService', () => {
     it('clearLayerAndSource should remove only existing layer/source', () => {
         const mapWithLayerAndSource = createMapHarness({ hasLayer: true, hasSource: true }).map;
 
-        service.clearLayerAndSource(mapWithLayerAndSource as any, 'heat-source', 'heat-layer');
+        service.clearLayerAndSource(mapWithLayerAndSource, 'heat-source', 'heat-layer');
 
         expect(mapWithLayerAndSource.removeLayer).toHaveBeenCalledWith('heat-layer');
         expect(mapWithLayerAndSource.removeSource).toHaveBeenCalledWith('heat-source');
@@ -293,7 +293,7 @@ describe('MapboxHeatmapLayerService', () => {
     it('clearLayerAndSource should no-op when layer/source are missing', () => {
         const mapWithoutLayerAndSource = createMapHarness({ hasLayer: false, hasSource: false }).map;
 
-        service.clearLayerAndSource(mapWithoutLayerAndSource as any, 'heat-source', 'heat-layer');
+        service.clearLayerAndSource(mapWithoutLayerAndSource, 'heat-source', 'heat-layer');
 
         expect(mapWithoutLayerAndSource.removeLayer).not.toHaveBeenCalled();
         expect(mapWithoutLayerAndSource.removeSource).not.toHaveBeenCalled();
@@ -308,7 +308,7 @@ describe('MapboxHeatmapLayerService', () => {
             throw new TypeError("Cannot read properties of undefined (reading 'getOwnSource')");
         });
 
-        expect(() => service.clearLayerAndSource(mapDuringStyleTeardown as any, 'heat-source', 'heat-layer')).not.toThrow();
+        expect(() => service.clearLayerAndSource(mapDuringStyleTeardown, 'heat-source', 'heat-layer')).not.toThrow();
 
         expect(mapDuringStyleTeardown.removeLayer).not.toHaveBeenCalled();
         expect(mapDuringStyleTeardown.removeSource).not.toHaveBeenCalled();
@@ -323,7 +323,7 @@ describe('MapboxHeatmapLayerService', () => {
             throw new Error('Style is not done loading');
         });
 
-        expect(() => service.clearLayerAndSource(mapDuringRemoval as any, 'heat-source', 'heat-layer')).not.toThrow();
+        expect(() => service.clearLayerAndSource(mapDuringRemoval, 'heat-source', 'heat-layer')).not.toThrow();
 
         expect(mapDuringRemoval.removeLayer).toHaveBeenCalledWith('heat-layer');
         expect(mapDuringRemoval.removeSource).toHaveBeenCalledWith('heat-source');

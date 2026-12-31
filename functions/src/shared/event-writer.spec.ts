@@ -141,7 +141,7 @@ describe('EventWriter', () => {
         await writer.writeAllEventData('user-1', eventMock);
 
         // Verify calls
-        const setDocFn = adapter.setDoc as any;
+        const setDocFn = adapter.setDoc;
 
         // 1. Activity write
         expect(setDocFn).toHaveBeenCalledWith(
@@ -216,7 +216,7 @@ describe('EventWriter', () => {
             originalFile.data
         );
 
-        const setDocFn = adapter.setDoc as any;
+        const setDocFn = adapter.setDoc;
         expect(setDocFn).toHaveBeenCalledWith(
             ['users', 'user-1', 'events', 'event-1'],
             expect.objectContaining({
@@ -260,7 +260,7 @@ describe('EventWriter', () => {
             'data2'
         );
 
-        const setDocFn = adapter.setDoc as any;
+        const setDocFn = adapter.setDoc;
         expect(setDocFn).toHaveBeenCalledWith(
             expect.any(Array),
             expect.objectContaining({
@@ -302,7 +302,7 @@ describe('EventWriter', () => {
         await writer.writeAllEventData('user-1', eventMock);
         // Important: Pass undefined for originalFiles argument
 
-        const setDocFn = adapter.setDoc as any;
+        const setDocFn = adapter.setDoc;
         expect(setDocFn).toHaveBeenCalledWith(
             ['users', 'user-1', 'events', 'event-1'],
             expect.objectContaining({

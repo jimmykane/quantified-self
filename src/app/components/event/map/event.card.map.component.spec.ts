@@ -615,7 +615,7 @@ describe('EventCardMapComponent', () => {
   });
 
   it('should use middle jump marker bucket when all hang times are identical', () => {
-    const markerFactory = TestBed.inject(MarkerFactoryService) as any;
+    const markerFactory = TestBed.inject(MarkerFactoryService);
 
     const jump = {
       jumpData: {
@@ -637,7 +637,7 @@ describe('EventCardMapComponent', () => {
   });
 
   it('should use largest jump marker bucket for max hang time', () => {
-    const markerFactory = TestBed.inject(MarkerFactoryService) as any;
+    const markerFactory = TestBed.inject(MarkerFactoryService);
 
     const jump = {
       jumpData: {

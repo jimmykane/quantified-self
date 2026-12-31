@@ -54,8 +54,8 @@ function createMockRequest(overrides: Partial<{
 describe('Suunto History to Queue', () => {
     beforeEach(() => {
         vi.clearAllMocks();
-        (utils.hasProAccess as any).mockResolvedValue(true);
-        (history.getNextAllowedHistoryImportDate as any).mockResolvedValue(null);
+        vi.mocked(utils.hasProAccess).mockResolvedValue(true);
+        vi.mocked(history.getNextAllowedHistoryImportDate).mockResolvedValue(null);
         vi.mocked(startManualActivityHistory).mockReset();
     });
 
@@ -153,7 +153,7 @@ describe('Suunto History to Queue', () => {
         });
 
         it('should throw error during queue processing', async () => {
-            (history.addHistoryToQueue as any).mockRejectedValueOnce(new Error('Queue failure'));
+            vi.mocked(history.addHistoryToQueue).mockRejectedValueOnce(new Error('Queue failure'));
             const recentDate = new Date();
             recentDate.setDate(recentDate.getDate() - 7);
             const endDate = new Date();
@@ -255,7 +255,7 @@ describe('Suunto History to Queue', () => {
         });
 
         it('should throw error for non-pro user', async () => {
-            (utils.hasProAccess as any).mockResolvedValue(false);
+            vi.mocked(utils.hasProAccess).mockResolvedValue(false);
 
             const request = createMockRequest({
                 data: {
@@ -275,7 +275,7 @@ describe('Suunto History to Queue', () => {
         });
 
         it('should throw error if history import not allowed', async () => {
-            (history.getNextAllowedHistoryImportDate as any).mockResolvedValue(new Date(Date.now() + 86400000));
+            vi.mocked(history.getNextAllowedHistoryImportDate).mockResolvedValue(new Date(Date.now() + 86400000));
 
             const request = createMockRequest({
                 data: {

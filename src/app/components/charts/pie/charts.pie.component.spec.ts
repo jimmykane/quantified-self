@@ -89,7 +89,7 @@ describe('ChartsPieComponent', () => {
     globalThis.requestAnimationFrame = vi.fn((callback: FrameRequestCallback) => {
       callback(0);
       return 1;
-    }) as unknown as typeof requestAnimationFrame;
+    });
     globalThis.cancelAnimationFrame = vi.fn();
 
     mockLoader = {
@@ -658,7 +658,7 @@ describe('ChartsPieComponent', () => {
     component.chartDataTimeInterval = TimeIntervals.Daily;
     component.data = [];
     component.recoveryNow = null;
-    component.recoveryNowStatus = 'stale' as any;
+    component.recoveryNowStatus = 'stale';
 
     fixture.detectChanges();
     await fixture.whenStable();
@@ -682,7 +682,7 @@ describe('ChartsPieComponent', () => {
       totalSeconds: 3600,
       endTimeMs: nowMs - (2 * 3600 * 1000), // expired
     };
-    component.recoveryNowStatus = 'ready' as any;
+    component.recoveryNowStatus = 'ready';
 
     fixture.detectChanges();
     await fixture.whenStable();
@@ -704,7 +704,7 @@ describe('ChartsPieComponent', () => {
     component.chartDataTimeInterval = TimeIntervals.Daily;
     component.data = [];
     component.recoveryNow = null;
-    component.recoveryNowStatus = 'failed' as any;
+    component.recoveryNowStatus = 'failed';
 
     fixture.detectChanges();
     await fixture.whenStable();

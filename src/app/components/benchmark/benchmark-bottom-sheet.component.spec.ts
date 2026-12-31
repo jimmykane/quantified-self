@@ -225,7 +225,7 @@ describe('BenchmarkBottomSheetComponent', () => {
         component.data.brandText = '  My Brand  ';
         component.shareFrame = {
             nativeElement: document.createElement('div'),
-        } as any;
+        };
 
         await component['buildSharePayload']();
 
@@ -244,7 +244,7 @@ describe('BenchmarkBottomSheetComponent', () => {
         component.data.brandText = '   ';
         component.shareFrame = {
             nativeElement: document.createElement('div'),
-        } as any;
+        };
 
         await component['buildSharePayload']();
 

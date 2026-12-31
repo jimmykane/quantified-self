@@ -303,7 +303,7 @@ describe('DataExportService', () => {
             expect(htmlCall).toBeDefined();
 
             if (htmlCall) {
-                const htmlContent = htmlCall[0]![0] as string;
+                const htmlContent = htmlCall[0]![0];
                 expect(htmlContent).toContain('<caption');
                 expect(htmlContent).toContain('Source: Garmin &lt;Edge 540&gt;');
                 expect(htmlContent).toContain('Series sources: Name: COROS &quot;Apex&quot; &lt;script&gt;alert(1)&lt;/script&gt;');
@@ -331,7 +331,7 @@ describe('DataExportService', () => {
             expect(htmlCall).toBeDefined();
 
             if (htmlCall) {
-                const htmlContent = htmlCall[0]![0] as string;
+                const htmlContent = htmlCall[0]![0];
                 expect(htmlContent).toContain('background-color: #ffffff;');
                 expect(htmlContent).toContain('color: #111827;');
                 expect(htmlContent).not.toContain('color: white;');

@@ -207,14 +207,14 @@ describe('User Not Found Scenarios', () => {
     beforeEach(() => {
         vi.clearAllMocks();
         // Reset admin.auth() mock for basic success by default
-        (admin.auth as any).mockReturnValue({
+        vi.mocked(admin.auth, { partial: true }).mockReturnValue({
             getUser: vi.fn().mockResolvedValue({ uid: 'test-uid' })
         });
     });
 
     describe('getUserRoleAndGracePeriod', () => {
         it('should throw UserNotFoundError when auth/user-not-found error occurs', async () => {
-            (admin.auth as any).mockReturnValue({
+            vi.mocked(admin.auth, { partial: true }).mockReturnValue({
                 getUser: vi.fn().mockRejectedValue({ code: 'auth/user-not-found' })
             });
 
@@ -222,7 +222,7 @@ describe('User Not Found Scenarios', () => {
         });
 
         it('should return unavailable rather than a free role for other errors', async () => {
-            (admin.auth as any).mockReturnValue({
+            vi.mocked(admin.auth, { partial: true }).mockReturnValue({
                 getUser: vi.fn().mockRejectedValue({ code: 'auth/internal-error' })
             });
 
@@ -250,11 +250,11 @@ describe('User Not Found Scenarios', () => {
             };
 
             // Mock getUserRole failure
-            (admin.auth as any).mockReturnValue({
+            vi.mocked(admin.auth, { partial: true }).mockReturnValue({
                 getUser: vi.fn().mockRejectedValue({ code: 'auth/user-not-found' })
             });
 
-            const bulkWriter = (admin.firestore() as any).bulkWriter();
+            const bulkWriter = (admin.firestore()).bulkWriter();
 
             await parseWorkoutQueueItemForServiceName(
                 ServiceNames.SuuntoApp,
@@ -298,7 +298,7 @@ describe('User Not Found Scenarios', () => {
                 requestHelper.getBinaryResponse.mockRejectedValueOnce(new Error('Network Error'));
             }
 
-            const bulkWriter = (admin.firestore() as any).bulkWriter();
+            const bulkWriter = (admin.firestore()).bulkWriter();
 
             await parseWorkoutQueueItemForServiceName(
                 ServiceNames.SuuntoApp,
@@ -355,7 +355,7 @@ describe('User Not Found Scenarios', () => {
 
             // Mock firestore query failure for first one? No, query succeeds.
             // Mock auth lookup failure.
-            (admin.auth as any).mockReturnValue({
+            vi.mocked(admin.auth, { partial: true }).mockReturnValue({
                 getUser: vi.fn().mockRejectedValue({ code: 'auth/user-not-found' })
             });
 
@@ -365,7 +365,7 @@ describe('User Not Found Scenarios', () => {
             firestoreMock.collection().where().get.mockResolvedValue(twoTokensSnapshot);
 
 
-            const bulkWriter = (admin.firestore() as any).bulkWriter();
+            const bulkWriter = (admin.firestore()).bulkWriter();
 
             await parseWorkoutQueueItemForServiceName(
                 ServiceNames.SuuntoApp,
@@ -412,11 +412,11 @@ describe('User Not Found Scenarios', () => {
             };
 
             // Mock getUserRole failure
-            (admin.auth as any).mockReturnValue({
+            vi.mocked(admin.auth, { partial: true }).mockReturnValue({
                 getUser: vi.fn().mockRejectedValue({ code: 'auth/user-not-found' })
             });
 
-            const bulkWriter = (admin.firestore() as any).bulkWriter();
+            const bulkWriter = (admin.firestore()).bulkWriter();
 
             await processGarminAPIActivityQueueItem(
                 queueItem,

@@ -81,7 +81,7 @@ describe('PricingComponent', () => {
     };
 
     const authServiceMock = {
-        user$: of(acceptedPoliciesUser as any),
+        user$: of(acceptedPoliciesUser),
         currentUser: { uid: 'test-uid' }
     };
 
@@ -89,7 +89,7 @@ describe('PricingComponent', () => {
     beforeEach(async () => {
         routeParams = new BehaviorSubject(convertToParamMap({}));
         haptics = { selection: vi.fn(), success: vi.fn(), error: vi.fn() };
-        authServiceMock.user$ = of(acceptedPoliciesUser as any);
+        authServiceMock.user$ = of(acceptedPoliciesUser);
         authServiceMock.currentUser = { uid: 'test-uid' };
 
         await TestBed.configureTestingModule({
@@ -279,7 +279,7 @@ describe('PricingComponent', () => {
 
     it('preserves sync intent if required policies must be completed first', async () => {
         routeParams.next(convertToParamMap({ setup: 'sync' }));
-        authServiceMock.user$ = of({ ...acceptedPoliciesUser, acceptedTos: false } as any);
+        authServiceMock.user$ = of({ ...acceptedPoliciesUser, acceptedTos: false });
         await component.subscribe('price_pro');
         expect(TestBed.inject(Router).navigate).toHaveBeenCalledWith(['/onboarding'], {
             queryParams: { returnUrl: '/services?setup=sync' },
@@ -1132,7 +1132,7 @@ describe('PricingComponent', () => {
             acceptedPrivacyPolicy: true,
             acceptedDataPolicy: false,
             acceptedTos: true
-        } as any);
+        });
 
         await component.subscribe({ id: 'price_123', currency: 'USD', unit_amount: 1000 });
 
@@ -1160,7 +1160,7 @@ describe('PricingComponent', () => {
             acceptedPrivacyPolicy: false,
             acceptedDataPolicy: true,
             acceptedTos: true
-        } as any);
+        });
 
         await component.selectFreeTier();
 
@@ -1201,7 +1201,7 @@ describe('PricingComponent', () => {
             acceptedPrivacyPolicy: false,
             acceptedDataPolicy: true,
             acceptedTos: true
-        } as any);
+        });
 
         await component.selectFreeTier();
 
@@ -1238,7 +1238,7 @@ describe('PricingComponent', () => {
         const logSpy = vi.spyOn(analyticsService, 'logBeginCheckout');
         const price = { id: 'price_123', currency: 'USD', unit_amount: 1000 };
 
-        authServiceMock.user$ = of(acceptedPoliciesUser as any);
+        authServiceMock.user$ = of(acceptedPoliciesUser);
 
         await component.subscribe(price);
 
@@ -1251,7 +1251,7 @@ describe('PricingComponent', () => {
         const userService = TestBed.inject(AppUserService);
         const setFreeTierSpy = vi.spyOn(userService, 'setFreeTier').mockResolvedValue();
 
-        authServiceMock.user$ = of(acceptedPoliciesUser as any);
+        authServiceMock.user$ = of(acceptedPoliciesUser);
 
         await component.selectFreeTier();
 
@@ -1262,7 +1262,7 @@ describe('PricingComponent', () => {
     it('should emit loading state changes while selectFreeTier is running', async () => {
         const userService = TestBed.inject(AppUserService);
         vi.spyOn(userService, 'setFreeTier').mockResolvedValue(undefined);
-        authServiceMock.user$ = of(acceptedPoliciesUser as any);
+        authServiceMock.user$ = of(acceptedPoliciesUser);
         const loadingStateSpy = vi.fn();
         component.loadingStateChange.subscribe(loadingStateSpy);
 
@@ -1280,7 +1280,7 @@ describe('PricingComponent', () => {
         const planSelectedSpy = vi.spyOn(component.planSelected, 'emit');
         const alertSpy = vi.spyOn(window, 'alert').mockImplementation(() => undefined);
 
-        authServiceMock.user$ = of(acceptedPoliciesUser as any);
+        authServiceMock.user$ = of(acceptedPoliciesUser);
 
         await component.selectFreeTier();
 

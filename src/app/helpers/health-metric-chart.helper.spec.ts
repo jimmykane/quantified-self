@@ -220,7 +220,7 @@ describe('Health metric chart helpers', () => {
       calendarDate: day ? '1970-01-31' : '1970-01-01', value: 70 + day / 30, qualityCode: null }));
 
     const model = buildHealthChartModels([series({ metricId: HEALTH_METRIC_IDS.BodyWeight, unit: 'kilogram', points: readings })], 0, 31 * DAY_MS)[0];
-    const option = buildHealthMetricEChartsOption(model, 0, 31 * DAY_MS, buildDashboardEChartsStyleTokens(false, 320), true, null, compact) as { series: Array<{ type: string; data: unknown; showSymbol: boolean }> };
+    const option = buildHealthMetricEChartsOption(model, 0, 31 * DAY_MS, buildDashboardEChartsStyleTokens(false, 320), true, null, compact);
     expect(option.series[0]).toMatchObject({ type: 'scatter', showSymbol: true });
     expect(option.series[0].data).toEqual([[0, 70], [30 * DAY_MS, 71]]);
     expect(model.ariaLabel).toContain('No trend inferred');
@@ -431,7 +431,7 @@ describe('Health metric chart helpers', () => {
       false,
       null,
       true,
-    ) as { series: Array<{ showSymbol: boolean; symbolSize: number }> };
+    );
 
     expect(sparseOption.series[0]).toMatchObject({ showSymbol: true, symbolSize: 4 });
   });
@@ -689,7 +689,7 @@ describe('Health metric chart helpers', () => {
       DAY_MS,
       buildDashboardEChartsStyleTokens(false, 640),
       false,
-    ) as any;
+    );
 
     expect(option.series[0].type).toBe('bar');
     expect(option.series[0].data).toEqual([[0, 100], [DAY_MS, 200]]);
@@ -773,7 +773,7 @@ describe('Health metric chart helpers', () => {
       false,
       null,
       compact,
-    ) as any;
+    );
 
     expect(option.series[0]).toMatchObject({ type: 'line', step: 'end', connectNulls: false });
     expect(option.yAxis).toMatchObject({ show: true, type: 'category', data: ['rest', 'high'] });
@@ -804,7 +804,7 @@ describe('Health metric chart helpers', () => {
         DAY_MS,
         style,
         false,
-      ) as HealthMetricColorOption;
+      );
 
       expect(option.series[0].lineStyle.color).toBe(color);
       expect(option.series[0].lineStyle.width).toBe(1);
@@ -820,7 +820,7 @@ describe('Health metric chart helpers', () => {
         DAY_MS,
         style,
         false,
-      ) as HealthMetricColorOption;
+      );
 
       expect(option.series[0].lineStyle.color).not.toBe(style.trendLineColor);
     }
@@ -914,7 +914,7 @@ describe('Health metric chart helpers', () => {
       DAY_MS * 11,
       buildDashboardEChartsStyleTokens(false, 640),
       false,
-    ) as StressStateColorOption;
+    );
 
     expect(model.data).toEqual([
       [0, 'passive'],
@@ -950,7 +950,7 @@ describe('Health metric chart helpers', () => {
       DAY_MS * 3,
       buildDashboardEChartsStyleTokens(false, 640),
       false,
-    ) as StressStateColorOption;
+    );
 
     expect(option.series[0].data.map(item => item.itemStyle.color)).toEqual([
       AppDataColors.Altitude,
@@ -1008,7 +1008,7 @@ describe('Health metric chart helpers', () => {
       DAY_MS,
       buildDashboardEChartsStyleTokens(false, 640),
       false,
-    ) as RecoveryBalanceColorOption;
+    );
 
     expect(garminOption.series[0].itemStyle.color({ value: [0, 45] }))
       .toBe(AppDataColors['Body Energy Reduced']);

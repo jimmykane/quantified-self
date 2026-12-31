@@ -550,7 +550,7 @@ describe('utils higher-level helpers', () => {
             const metaData = {
                 serviceName: 'GARMINAPI',
                 toJSON: () => ({ meta: true }),
-            } as any;
+            };
 
             const originalFile = {
                 data: Buffer.from('file'),
@@ -606,7 +606,7 @@ describe('utils higher-level helpers', () => {
             const metaData = {
                 serviceName: 'GARMINAPI',
                 toJSON: () => ({ meta: true }),
-            } as any;
+            };
 
             await expect(setEvent('user-1', 'event-1', event as any, metaData, undefined, bulkWriter as any))
                 .rejects.toBeInstanceOf(EventWriteSkippedForDeletedUserError);

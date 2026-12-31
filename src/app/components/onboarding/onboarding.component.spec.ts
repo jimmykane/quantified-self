@@ -1114,7 +1114,7 @@ describe('OnboardingComponent', () => {
 
     it('does not check membership before the user is available', async () => {
         await setupComponent(false);
-        component.user = undefined as any;
+        component.user = undefined;
         await component['checkAndAdvance']();
         expect(mockUserService.isPro).not.toHaveBeenCalled();
         expect(mockUserService.hasPaidAccess).not.toHaveBeenCalled();
@@ -1585,7 +1585,7 @@ describe('OnboardingComponent', () => {
             icon: 'rule',
             content: ['x'],
             isOptional: false
-        }] as any;
+        }];
         const finishSpy = vi.spyOn(component, 'finishOnboarding').mockResolvedValue(undefined);
 
         await component['checkAndAdvance']();
@@ -1603,7 +1603,7 @@ describe('OnboardingComponent', () => {
                 icon: 'rule',
                 content: ['x'],
                 isOptional: true
-            } as any
+            }
         ];
         setRequiredPoliciesAccepted();
 

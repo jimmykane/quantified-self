@@ -112,7 +112,7 @@ describe('ShellNavigationEffectsService', () => {
   });
 
   it('falls back to numeric scrollTo when options object is unsupported', () => {
-    const scrollSpy = vi.spyOn(window, 'scrollTo' as any).mockImplementation((...args: any[]) => {
+    const scrollSpy = vi.spyOn(window, 'scrollTo').mockImplementation((...args: any[]) => {
       if (typeof args[0] === 'object') {
         throw new Error('not supported');
       }
