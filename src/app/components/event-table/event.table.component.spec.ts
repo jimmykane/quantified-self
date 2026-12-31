@@ -888,7 +888,7 @@ describe('EventTableComponent', () => {
 
     it('should render selected-event actions outside the main toolbar row', () => {
         fixture.componentRef.setInput('showActions', true);
-        component.selection.select({ Event: new MockEvent('selected') } as any);
+        component.selection.select({ Event: new MockEvent('selected') });
         fixture.detectChanges();
 
         const mainRow = requireTestElement(fixture.nativeElement.querySelector('.table-toolbar-main'), HTMLElement);
@@ -907,8 +907,8 @@ describe('EventTableComponent', () => {
 
     it('should keep selected-event actions accessible without hover tooltip overlays', () => {
         fixture.componentRef.setInput('showActions', true);
-        component.selection.select({ Event: new MockEvent('selected-1') } as any);
-        component.selection.select({ Event: new MockEvent('selected-2') } as any);
+        component.selection.select({ Event: new MockEvent('selected-1') });
+        component.selection.select({ Event: new MockEvent('selected-2') });
         fixture.detectChanges();
 
         const actionButtons = queryTestElements(fixture.nativeElement, '.table-selection-toolbar .bulk-action-button', HTMLButtonElement);
@@ -999,7 +999,7 @@ describe('EventTableComponent', () => {
     });
 
     it('should clear the contextual table selection', () => {
-        component.selection.select({ Event: new MockEvent('selected') } as any);
+        component.selection.select({ Event: new MockEvent('selected') });
 
         component.clearSelection();
 
@@ -1320,7 +1320,7 @@ describe('EventTableComponent', () => {
 
         (component as any).processChanges('spec_device_names');
 
-        const row = component.data.data[0] as any;
+        const row = component.data.data[0];
         expect(row['Device Names']).toBe('Garmin Edge, Wahoo');
         expect(row['Device Name Items']).toEqual([
             { label: 'Garmin Edge', color: '#123456', trackKey: 'activity1' },
@@ -1363,12 +1363,12 @@ describe('EventTableComponent', () => {
         component.events = [event];
 
         (component as any).processChanges('spec_device_names_initial');
-        const initialRow = component.data.data[0] as any;
+        const initialRow = component.data.data[0];
         activity.creator!.swInfo = 'Fenix';
 
         (component as any).processChanges('spec_device_names_mutated');
 
-        const updatedRow = component.data.data[0] as any;
+        const updatedRow = component.data.data[0];
         expect(updatedRow).not.toBe(initialRow);
         expect(updatedRow['Device Name Items']).toEqual([
             { label: 'Garmin Fenix', color: '#ff0000', trackKey: 'activity1' },
@@ -1508,7 +1508,7 @@ describe('EventTableComponent', () => {
 
     it('should support comma-separated search terms', () => {
         component.ngAfterViewInit();
-        const row = component.data.data[0] as any;
+        const row = component.data.data[0];
 
         expect(component.data.filterPredicate(row, 'test run,missing')).toBe(true);
         expect(component.data.filterPredicate(row, 'missing,test description')).toBe(true);
@@ -1523,8 +1523,8 @@ describe('EventTableComponent', () => {
         (component as any).processChanges('spec_tags');
         component.ngAfterViewInit();
 
-        const raceRow = component.data.data[0] as any;
-        const recoveryRow = component.data.data[1] as any;
+        const raceRow = component.data.data[0];
+        const recoveryRow = component.data.data[1];
         component.updateTagFilters(['tag:race']);
 
         expect(component.tagFilterOptions).toEqual(['Long run', 'Race', 'Recovery']);
@@ -1677,7 +1677,7 @@ describe('EventTableComponent', () => {
     it('should identify tag controls by event and expose every read-only tag', () => {
         (component.events[0] as any).tags = ['Race', 'Long run', '2026'];
         (component as any).processChanges('spec_tag_accessibility');
-        const row = component.data.data[0] as any;
+        const row = component.data.data[0];
 
         expect(row['Tag Action Label']).toBe('Edit activity tags for Test Run');
         expect(row['Tags Accessible Label']).toBe('Activity tags for Test Run: Race, Long run, 2026');
@@ -1856,8 +1856,8 @@ describe('EventTableComponent', () => {
     it('should not overwrite a newer row refresh after a bulk tag save completes', async () => {
         const changes = vi.fn();
         component.eventsChange.subscribe(changes);
-        const selectedRow = component.data.data[0] as any;
-        const selectedEvent = selectedRow.Event as any;
+        const selectedRow = component.data.data[0];
+        const selectedEvent = selectedRow.Event;
         const refreshedEvent = new MockEvent(selectedEvent.getID()) as any;
         refreshedEvent.tags = ['Concurrent'];
         const closed = new Subject<boolean>();
@@ -1890,7 +1890,7 @@ describe('EventTableComponent', () => {
     });
 
     it.each(['account change', 'component teardown'])('ignores completed bulk tag saves and their closing notification after %s', async (contextChange) => {
-        const selectedRow = component.data.data[0] as any;
+        const selectedRow = component.data.data[0];
         const otherEvent = new MockEvent(selectedRow.Event.getID()) as any;
         otherEvent.tags = ['Other owner'];
         const closed = new Subject<boolean>();
@@ -2029,8 +2029,8 @@ describe('EventTableComponent', () => {
     it('should call mergeSelection', async () => {
         const e1 = new MockEvent('event1');
         const e2 = new MockEvent('event2');
-        component.selection.select({ 'Event': e1 } as any);
-        component.selection.select({ 'Event': e2 } as any);
+        component.selection.select({ 'Event': e1 });
+        component.selection.select({ 'Event': e2 });
         fixture.detectChanges();
 
         await component.mergeSelection(new Event('click'));
@@ -2054,8 +2054,8 @@ describe('EventTableComponent', () => {
         const e2 = new MockEvent('event2');
         e1.originalFiles = [{ path: 'users/u1/events/shared/original.fit' }];
         e2.originalFiles = [{ path: 'users/u1/events/shared/original.fit' }];
-        component.selection.select({ Event: e1 } as any);
-        component.selection.select({ Event: e2 } as any);
+        component.selection.select({ Event: e1 });
+        component.selection.select({ Event: e2 });
 
         await component.mergeSelection(new Event('click'));
 
@@ -2071,8 +2071,8 @@ describe('EventTableComponent', () => {
     it('should abort merge when dialog closes without selection', async () => {
         const e1 = new MockEvent('event1');
         const e2 = new MockEvent('event2');
-        component.selection.select({ 'Event': e1 } as any);
-        component.selection.select({ 'Event': e2 } as any);
+        component.selection.select({ 'Event': e1 });
+        component.selection.select({ 'Event': e2 });
         mockDialog.open.mockReturnValueOnce({
             componentInstance: { mergeRequested: of(null), isMerging: false },
             afterClosed: () => of(null),
@@ -2086,8 +2086,8 @@ describe('EventTableComponent', () => {
     });
 
     it('should show snackbar when selected rows do not contain at least two valid event IDs', async () => {
-        component.selection.select({ Event: { getID: () => undefined } } as any);
-        component.selection.select({ Event: { getID: () => 'event2' } } as any);
+        component.selection.select({ Event: { getID: () => undefined } });
+        component.selection.select({ Event: { getID: () => 'event2' } });
 
         await component.mergeSelection(new Event('click'));
 
@@ -2099,8 +2099,8 @@ describe('EventTableComponent', () => {
     it('should pass multi merge mode to backend service', async () => {
         const e1 = new MockEvent('event1');
         const e2 = new MockEvent('event2');
-        component.selection.select({ 'Event': e1 } as any);
-        component.selection.select({ 'Event': e2 } as any);
+        component.selection.select({ 'Event': e1 });
+        component.selection.select({ 'Event': e2 });
         mockDialog.open.mockReturnValueOnce({
             componentInstance: { mergeRequested: of('multi'), isMerging: false },
             afterClosed: () => of(null),
@@ -2114,8 +2114,8 @@ describe('EventTableComponent', () => {
     });
 
     it('reports an expected comparison quota rejection at INFO and preserves the selection and user feedback', async () => {
-        component.selection.select({ Event: new MockEvent('event1') } as any);
-        component.selection.select({ Event: new MockEvent('event2') } as any);
+        component.selection.select({ Event: new MockEvent('event1') });
+        component.selection.select({ Event: new MockEvent('event2') });
         mockEventMergeService.mergeEvents.mockRejectedValueOnce(new EventMergeError('LIMIT_REACHED', 'private account details'));
         mockEventMergeService.getMergeErrorMessage.mockReturnValueOnce('Upload limit reached for your tier.');
 
@@ -2133,8 +2133,8 @@ describe('EventTableComponent', () => {
     });
 
     it('preserves comparison quota feedback when INFO reporting throws', async () => {
-        component.selection.select({ Event: new MockEvent('event1') } as any);
-        component.selection.select({ Event: new MockEvent('event2') } as any);
+        component.selection.select({ Event: new MockEvent('event1') });
+        component.selection.select({ Event: new MockEvent('event2') });
         mockEventMergeService.mergeEvents.mockRejectedValueOnce(new EventMergeError('LIMIT_REACHED', 'limit'));
         mockLogger.captureMessage.mockImplementationOnce(() => { throw Error('diagnostics unavailable'); });
         await component.mergeSelection(new Event('click'));
@@ -2146,8 +2146,8 @@ describe('EventTableComponent', () => {
     it('should show mapped error message when backend merge fails', async () => {
         const e1 = new MockEvent('event1');
         const e2 = new MockEvent('event2');
-        component.selection.select({ 'Event': e1 } as any);
-        component.selection.select({ 'Event': e2 } as any);
+        component.selection.select({ 'Event': e1 });
+        component.selection.select({ 'Event': e2 });
 
         const refreshedRows = [
             { Event: new MockEvent('event1') },
@@ -2177,8 +2177,8 @@ describe('EventTableComponent', () => {
         const e1 = new MockEvent('event1');
         const e2 = new MockEvent('event2');
         const navigationError = new Error('navigation failed');
-        component.selection.select({ 'Event': e1 } as any);
-        component.selection.select({ 'Event': e2 } as any);
+        component.selection.select({ 'Event': e1 });
+        component.selection.select({ 'Event': e2 });
         mockRouter.navigate.mockRejectedValueOnce(navigationError);
 
         await component.mergeSelection(new Event('click'));
@@ -2261,7 +2261,7 @@ describe('EventTableComponent', () => {
             const e1 = new MockEvent('event1');
             const e2 = new MockEvent('event2');
             component.events = [e1 as any, e2 as any];
-            component.selection.select({ Event: e1 } as any);
+            component.selection.select({ Event: e1 });
             const processChangesSpy = vi.spyOn(component as any, 'processChanges');
 
             component.removeDeletedEvent('event1');
@@ -2283,7 +2283,7 @@ describe('EventTableComponent', () => {
 
         it('should abort delete when confirmation dialog is cancelled', async () => {
             const e1 = new MockEvent('event1');
-            component.selection.select({ Event: e1 } as any);
+            component.selection.select({ Event: e1 });
             mockDialog.open.mockReturnValueOnce({
                 afterClosed: () => of(false),
             });
@@ -2298,8 +2298,8 @@ describe('EventTableComponent', () => {
             const e1 = new MockEvent('event1');
             const e2 = new MockEvent('event2');
             component.events = [e1 as any, e2 as any, new MockEvent('event3') as any];
-            component.selection.select({ Event: e1 } as any);
-            component.selection.select({ Event: e2 } as any);
+            component.selection.select({ Event: e1 });
+            component.selection.select({ Event: e2 });
             const processChangesSpy = vi.spyOn(component as any, 'processChanges');
 
             mockDialog.open.mockReturnValueOnce({
@@ -2325,7 +2325,7 @@ describe('EventTableComponent', () => {
             const e1 = new MockEvent('event1');
             const e2 = new MockEvent('event2');
             component.events = [e1 as any, e2 as any, new MockEvent('event3') as any];
-            component.selection.select({ Event: e1 } as any, { Event: e2 } as any);
+            component.selection.select({ Event: e1 }, { Event: e2 });
             mockEventService.deleteAllEventData.mockResolvedValueOnce(true).mockRejectedValueOnce(new Error('failed'));
             mockDialog.open.mockReturnValueOnce({ afterClosed: () => of(true) });
 
@@ -2342,7 +2342,7 @@ describe('EventTableComponent', () => {
 
         it('keeps activity search and sort persistence active after bulk deletion', async () => {
             component.events = [new MockEvent('event1') as any, new MockEvent('event2') as any];
-            component.selection.select({ Event: component.events[0] } as any);
+            component.selection.select({ Event: component.events[0] });
             mockDialog.open.mockReturnValueOnce({ afterClosed: () => of(true) });
             await component.deleteSelection();
             await new Promise(resolve => setTimeout(resolve, 0));
@@ -2360,7 +2360,7 @@ describe('EventTableComponent', () => {
         it('deletes the confirmed IDs when the tag context changes while confirmation is open', async () => {
             const original = new MockEvent('event1');
             component.events = [original as any, new MockEvent('event2') as any];
-            component.selection.select({ Event: original } as any);
+            component.selection.select({ Event: original });
             const closed = new Subject<boolean>();
             mockDialog.open.mockReturnValueOnce({ afterClosed: () => closed.asObservable() });
             const changes = vi.fn();
@@ -2380,7 +2380,7 @@ describe('EventTableComponent', () => {
         });
 
         it('abandons a pending delete confirmation when the account changes', async () => {
-            component.selection.select({ Event: component.events[0] } as any);
+            component.selection.select({ Event: component.events[0] });
             const closed = new Subject<boolean>();
             mockDialog.open.mockReturnValueOnce({ afterClosed: () => closed.asObservable() });
             await component.deleteSelection();
@@ -2395,7 +2395,7 @@ describe('EventTableComponent', () => {
 
         it.each(['account change', 'component teardown'])('keeps completed bulk deletion callbacks silent after %s', async (contextChange) => {
             const originalEvent = component.events[0];
-            component.selection.select({ Event: originalEvent } as any);
+            component.selection.select({ Event: originalEvent });
             let resolveDelete: (value: boolean) => void;
             mockEventService.deleteAllEventData.mockReturnValueOnce(new Promise<boolean>(resolve => { resolveDelete = resolve; }));
             mockDialog.open.mockReturnValueOnce({ afterClosed: () => of(true) });
@@ -2433,7 +2433,7 @@ describe('EventTableComponent', () => {
             const e1 = new MockEvent('event1');
             e1.originalFiles = [];
             e1.originalFile = null;
-            component.selection.select({ 'Event': e1 } as any);
+            component.selection.select({ 'Event': e1 });
 
             await component.downloadOriginals();
 
@@ -2447,7 +2447,7 @@ describe('EventTableComponent', () => {
                 { path: 'users/123/files/activity1.fit' },
                 { path: 'users/123/files/activity2.fit' }
             ];
-            component.selection.select({ 'Event': e1 } as any);
+            component.selection.select({ 'Event': e1 });
 
             await component.downloadOriginals();
 
@@ -2470,7 +2470,7 @@ describe('EventTableComponent', () => {
             e1.startDate = new Date('2024-12-15');
             e1.originalFiles = [];
             e1.originalFile = { path: 'users/123/files/legacy.fit' };
-            component.selection.select({ 'Event': e1 } as any);
+            component.selection.select({ 'Event': e1 });
 
             await component.downloadOriginals();
 
@@ -2493,8 +2493,8 @@ describe('EventTableComponent', () => {
             e2.startDate = new Date('2024-12-25');
             e2.originalFiles = [{ path: 'users/123/files/file2.fit' }];
 
-            component.selection.select({ 'Event': e1 } as any);
-            component.selection.select({ 'Event': e2 } as any);
+            component.selection.select({ 'Event': e1 });
+            component.selection.select({ 'Event': e2 });
 
             await component.downloadOriginals();
 
@@ -2512,7 +2512,7 @@ describe('EventTableComponent', () => {
                 { path: 'users/123/files/act2.fit', originalFilename: 'track.fit', startDate: new Date('2024-12-22T07:30:00') },
                 { path: 'users/123/files/act3.fit', originalFilename: 'track.fit' }
             ];
-            component.selection.select({ 'Event': e1 } as any);
+            component.selection.select({ 'Event': e1 });
 
             await component.downloadOriginals();
 
@@ -2530,7 +2530,7 @@ describe('EventTableComponent', () => {
             const e1 = new MockEvent('event1');
             e1.startDate = new Date('2024-12-15T08:30:00');
             e1.originalFiles = [{ path: 'users/123/files/activity.fit', originalFilename: 'watch.fit' }];
-            component.selection.select({ 'Event': e1 } as any);
+            component.selection.select({ 'Event': e1 });
 
             await component.downloadOriginals();
 
@@ -2550,7 +2550,7 @@ describe('EventTableComponent', () => {
                 toDate: () => new Date('2024-12-20T14:45:00')
             };
             e1.originalFiles = [{ path: 'users/123/files/activity.fit' }];
-            component.selection.select({ 'Event': e1 } as any);
+            component.selection.select({ 'Event': e1 });
 
             await component.downloadOriginals();
 
@@ -2567,7 +2567,7 @@ describe('EventTableComponent', () => {
             const e1 = new MockEvent('test-event-id');
             (e1 as any).startDate = null;
             e1.originalFiles = [{ path: 'users/123/files/activity.fit' }];
-            component.selection.select({ 'Event': e1 } as any);
+            component.selection.select({ 'Event': e1 });
 
             await component.downloadOriginals();
 
@@ -2587,7 +2587,7 @@ describe('EventTableComponent', () => {
                 { path: 'users/123/files/good.fit' },
                 { path: 'users/123/files/bad.fit' }
             ];
-            component.selection.select({ 'Event': e1 } as any);
+            component.selection.select({ 'Event': e1 });
 
             // First call succeeds, second fails
             mockEventService.downloadOriginalFile
@@ -2619,7 +2619,7 @@ describe('EventTableComponent', () => {
 
             for (const id of ['event-1', 'event-2']) {
                 const event = new AppEventSummary({ id, name: 'Run', startDate: 1000, endDate: 2000, stats: {} } as any);
-                component.selection.select({ Event: event } as any);
+                component.selection.select({ Event: event });
             }
 
             const owner = component.user;
@@ -2638,7 +2638,7 @@ describe('EventTableComponent', () => {
         it.each(['owner', 'account'])('drops completed GPX bytes and stops the batch if the %s changes during generation', async changed => {
             let finish!: (blob: Blob) => void;
             mockEventService.getEventAsGPXBloB.mockReturnValueOnce(new Promise<Blob>(resolve => finish = resolve));
-            component.selection.select({ Event: new MockEvent('event-1') } as any, { Event: new MockEvent('event-2') } as any);
+            component.selection.select({ Event: new MockEvent('event-1') }, { Event: new MockEvent('event-2') });
             const work = component.downloadGPXSelection();
             await vi.waitFor(() => expect(mockEventService.getEventAsGPXBloB).toHaveBeenCalledOnce());
 
@@ -2666,7 +2666,7 @@ describe('EventTableComponent', () => {
             e1.startDate = new Date('2024-12-15T08:30:00');
             const gpxBlob = new Blob(['<gpx>one</gpx>'], { type: 'application/gpx+xml' });
             mockEventService.getEventAsGPXBloB.mockResolvedValue(gpxBlob);
-            component.selection.select({ 'Event': e1 } as any);
+            component.selection.select({ 'Event': e1 });
 
             await component.downloadGPXSelection();
 
@@ -2692,8 +2692,8 @@ describe('EventTableComponent', () => {
             mockEventService.getEventAsGPXBloB
                 .mockResolvedValueOnce(gpxBlob1)
                 .mockResolvedValueOnce(gpxBlob2);
-            component.selection.select({ 'Event': e1 } as any);
-            component.selection.select({ 'Event': e2 } as any);
+            component.selection.select({ 'Event': e1 });
+            component.selection.select({ 'Event': e2 });
 
             await component.downloadGPXSelection();
 
@@ -2722,9 +2722,9 @@ describe('EventTableComponent', () => {
                 .mockResolvedValueOnce(gpxBlob1)
                 .mockRejectedValueOnce(new Error('no route'))
                 .mockResolvedValueOnce(gpxBlob3);
-            component.selection.select({ 'Event': e1 } as any);
-            component.selection.select({ 'Event': e2 } as any);
-            component.selection.select({ 'Event': e3 } as any);
+            component.selection.select({ 'Event': e1 });
+            component.selection.select({ 'Event': e2 });
+            component.selection.select({ 'Event': e3 });
 
             await component.downloadGPXSelection();
 
@@ -2752,8 +2752,8 @@ describe('EventTableComponent', () => {
             mockEventService.getEventAsGPXBloB
                 .mockRejectedValueOnce(new Error('no route'))
                 .mockResolvedValueOnce(gpxBlob);
-            component.selection.select({ 'Event': e1 } as any);
-            component.selection.select({ 'Event': e2 } as any);
+            component.selection.select({ 'Event': e1 });
+            component.selection.select({ 'Event': e2 });
 
             await component.downloadGPXSelection();
 
@@ -2776,8 +2776,8 @@ describe('EventTableComponent', () => {
             mockEventService.getEventAsGPXBloB
                 .mockRejectedValueOnce(new Error('no route'))
                 .mockRejectedValueOnce(new Error('no route'));
-            component.selection.select({ 'Event': e1 } as any);
-            component.selection.select({ 'Event': e2 } as any);
+            component.selection.select({ 'Event': e1 });
+            component.selection.select({ 'Event': e2 });
 
             await component.downloadGPXSelection();
 
@@ -2799,7 +2799,7 @@ describe('EventTableComponent', () => {
             e1.originalFiles = [
                 { path: 'users/123/files/activity.json.gz', startDate: new Date('2024-12-15T10:00:00') }
             ];
-            component.selection.select({ 'Event': e1 } as any);
+            component.selection.select({ 'Event': e1 });
 
             // Mock to return base extension
             mockFileService.getExtensionFromPath = vi.fn().mockReturnValue('json');
@@ -2821,7 +2821,7 @@ describe('EventTableComponent', () => {
             e1.originalFiles = [
                 { path: 'users/abc123/events/xyz789/subdir/nested/original.tcx.gz' }
             ];
-            component.selection.select({ 'Event': e1 } as any);
+            component.selection.select({ 'Event': e1 });
 
             mockFileService.getExtensionFromPath = vi.fn().mockReturnValue('tcx');
 
@@ -2838,7 +2838,7 @@ describe('EventTableComponent', () => {
             e1.originalFiles = [
                 { path: 'users/用户/events/活动/original.gpx.gz' }
             ];
-            component.selection.select({ 'Event': e1 } as any);
+            component.selection.select({ 'Event': e1 });
 
             mockFileService.getExtensionFromPath = vi.fn().mockReturnValue('gpx');
 
@@ -2905,7 +2905,7 @@ describe('EventTableComponent', () => {
             const events = Array.from({ length: 21 }, (_, i) => new MockEvent(`event${i}`));
             events.forEach(e => {
                 e.originalFiles = [{ path: `path/to/${e.id}.fit` }];
-                component.selection.select({ 'Event': e } as any);
+                component.selection.select({ 'Event': e });
             });
 
             await component.downloadOriginals();
@@ -2915,7 +2915,7 @@ describe('EventTableComponent', () => {
 
         it('should allow downloadAsCSV when more than 20 events are selected', () => {
             const events = Array.from({ length: 21 }, (_, i) => new MockEvent(`event${i}`));
-            events.forEach(e => component.selection.select({ 'Event': e } as any));
+            events.forEach(e => component.selection.select({ 'Event': e }));
 
             component.downloadAsCSV(new Event('click'));
 
@@ -2924,7 +2924,7 @@ describe('EventTableComponent', () => {
 
         it('should allow downloadGPXSelection when more than 20 events are selected', async () => {
             const events = Array.from({ length: 21 }, (_, i) => new MockEvent(`event${i}`));
-            events.forEach(e => component.selection.select({ 'Event': e } as any));
+            events.forEach(e => component.selection.select({ 'Event': e }));
 
             await component.downloadGPXSelection();
 

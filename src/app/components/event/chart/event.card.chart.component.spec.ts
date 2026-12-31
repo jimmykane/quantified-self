@@ -2302,7 +2302,7 @@ describe('EventCardChartComponent', () => {
     chartSettingsSignal.set({
       ...chartSettingsSignal(),
       useAnimations: !chartSettingsSignal().useAnimations,
-    } as any);
+    });
     await fixture.whenStable();
     await new Promise((resolve) => setTimeout(resolve, 0));
 
@@ -2356,7 +2356,7 @@ describe('EventCardChartComponent', () => {
             points: [{ x: 0, y: 1, time: 0 }],
           }
         ],
-      })) as any;
+      }));
     });
 
     fixture.detectChanges();

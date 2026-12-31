@@ -68,10 +68,10 @@ describe('Suunto History to Queue', () => {
       input.data = { ...input.data, background: kind !== 'legacy', notification: { ...target, ...(kind === 'forged origin' ? { origin: 'https://quantified-self.io' } : {}) } };
 
       if (kind === 'valid' || kind === 'beta') {
-        await addSuuntoAppHistoryToQueue(input as any);
+        await addSuuntoAppHistoryToQueue(input);
         expect(vi.mocked(startManualActivityHistory).mock.calls[0][4]).toEqual({ ...target, origin: kind === 'beta' ? 'https://beta.quantified-self.io' : 'https://quantified-self.io' });
       } else {
-        await expect(addSuuntoAppHistoryToQueue(input as any)).rejects.toMatchObject({ code: ['unsupported site', 'impersonated'].includes(kind) ? 'permission-denied' : 'invalid-argument' });
+        await expect(addSuuntoAppHistoryToQueue(input)).rejects.toMatchObject({ code: ['unsupported site', 'impersonated'].includes(kind) ? 'permission-denied' : 'invalid-argument' });
         expect(startManualActivityHistory).not.toHaveBeenCalled();
       }
     });

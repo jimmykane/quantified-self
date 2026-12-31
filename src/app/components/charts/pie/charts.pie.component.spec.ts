@@ -361,13 +361,13 @@ describe('ChartsPieComponent', () => {
 
     resize(800, 400); fixture.detectChanges(); await fixture.whenStable();
     await vi.waitFor(() => expect(mockLoader.setOption).toHaveBeenCalled());
-    const original = mockLoader.setOption.mock.calls.at(-1)![1] as any;
+    const original = mockLoader.setOption.mock.calls.at(-1)![1];
     expect(original.legend.orient).toBe('vertical');
     frames.shift()!(0);
     const writes = mockLoader.setOption.mock.calls.length;
     resize(280, 260); resizeObserverRecords[0].trigger(); frames.shift()!(16);
     await vi.waitFor(() => expect(mockLoader.setOption).toHaveBeenCalledTimes(writes + 1));
-    const mobile = mockLoader.setOption.mock.calls.at(-1)![1] as any;
+    const mobile = mockLoader.setOption.mock.calls.at(-1)![1];
     expect(mobile.legend).toMatchObject({ orient: 'horizontal', top: 'bottom' });
     expect(mobile.graphic[0].children[1].style.text).toBe(original.graphic[0].children[1].style.text);
     expect(mobile.graphic[0].children[1].style.fontSize).toBeLessThan(original.graphic[0].children[1].style.fontSize);

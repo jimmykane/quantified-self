@@ -3109,7 +3109,7 @@ describe('event-echarts-data.helper', () => {
           type: 'active',
         },
       ],
-    } as any;
+    };
 
     const markers = buildEventSwimLengthMarkers({
       selectedActivities: [activity],

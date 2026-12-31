@@ -2097,7 +2097,7 @@ describe('UserSettingsComponent', () => {
                     },
                 },
             },
-        } as any;
+        };
 
         component.ngOnChanges();
         component.userSettingsFormGroup.get('eventsPerPage').setValue(25);
@@ -2431,7 +2431,7 @@ describe('UserSettingsComponent', () => {
                     tableSettings: {}
                 }
             }
-        } as any;
+        };
 
         component.ngOnChanges();
 

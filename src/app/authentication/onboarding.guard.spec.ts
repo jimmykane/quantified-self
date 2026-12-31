@@ -103,7 +103,7 @@ describe('onboardingGuard', () => {
         // Expect UrlTree
         expect(result).not.toBe(true);
         expect(result).not.toBe(false);
-        expect((result as any).toString()).toContain('/onboarding');
+        expect((result).toString()).toContain('/onboarding');
     });
 
     it('should redirect to onboarding if no paid access and no subscription history', async () => {
@@ -121,7 +121,7 @@ describe('onboardingGuard', () => {
         // Expect UrlTree
         expect(result).not.toBe(true);
         expect(result).not.toBe(false);
-        expect((result as any).toString()).toContain('/onboarding');
+        expect((result).toString()).toContain('/onboarding');
     });
 
     it('should redirect payment cancel route to onboarding if onboarding is incomplete', async () => {
@@ -138,7 +138,7 @@ describe('onboardingGuard', () => {
         const result = await (runGuard(user, [{ path: 'payment' }, { path: 'cancel' }] as any) as any).toPromise();
         expect(result).not.toBe(true);
         expect(result).not.toBe(false);
-        expect((result as any).toString()).toContain('/onboarding');
+        expect((result).toString()).toContain('/onboarding');
     });
 
     it.each(['serviceName=Wahoo%20API', 'serviceName=COROS%20API', 'serviceName=Suunto%20app', 'setup=sync', 'serviceName=Garmin%20API&setup=sync'])('keeps %s setup selected while still requiring onboarding', async query => {
