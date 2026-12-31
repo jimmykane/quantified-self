@@ -7,6 +7,7 @@ describe('resolveThemedActivityColor', () => {
     const colorSource = {
       getColorForActivityTypeByActivityTypeGroup: vi.fn().mockReturnValue('#112233'),
     };
+
     const colorAdjuster = {
       adjustColorForTheme: vi.fn().mockReturnValue('#ddeeff'),
     };
@@ -27,6 +28,7 @@ describe('resolveThemedActivityColor', () => {
     const colorSource = {
       getColorForActivityTypeByActivityTypeGroup: vi.fn().mockReturnValue('not-a-color'),
     };
+
     const colorAdjuster = {
       adjustColorForTheme: vi.fn().mockReturnValue(undefined),
     };

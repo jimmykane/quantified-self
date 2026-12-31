@@ -25,11 +25,14 @@ function recording(name: string, raw = false) {
     name: '', startDate: 0, endDate: 10000, powerMeter: false, trainer: false,
     type: ActivityTypes.Running, creator: { name, devices: [] }, stats: {}, streams: [], laps: [], events: [], intensityZones: [],
   });
+
   activity.setID(name);
+
   if (raw) {
     activity.addStream(new IBIStream([800, 800, 800], [800, 1600, 2400]));
     activity.addStat(new DataRRCoverage(0));
   }
+
   return activity;
 }
 
@@ -37,6 +40,7 @@ function chartStub() {
   const listeners = new Map<string, (event?: unknown) => void>();
   let option: any;
   let disposed = false;
+
   return {
     listeners, getOption: vi.fn(() => option),
     on: vi.fn((name: string, listener: (event?: unknown) => void) => listeners.set(name, listener)),
@@ -60,11 +64,13 @@ describe('benchmark R–R panel', () => {
   function fullscreenBrowser(legacy = false) {
     let current: Element | null = null;
     const eventName = legacy ? 'webkitfullscreenchange' : 'fullscreenchange';
+
     function property(target: object, key: string, descriptor: PropertyDescriptor) {
       const original = Object.getOwnPropertyDescriptor(target, key);
       Object.defineProperty(target, key, { configurable: true, ...descriptor });
       fullscreenRestorers.push(() => original ? Object.defineProperty(target, key, original) : Reflect.deleteProperty(target, key));
     }
+
     const change = (element: Element | null) => { current = element; document.dispatchEvent(new Event(eventName)); };
     const request = vi.fn(async function(this: HTMLElement) { change(this); });
     const exit = vi.fn(async () => { change(null); });
@@ -72,6 +78,7 @@ describe('benchmark R–R panel', () => {
     property(document, legacy ? 'webkitExitFullscreen' : 'exitFullscreen', { value: exit });
     property(document, legacy ? 'webkitFullscreenEnabled' : 'fullscreenEnabled', { value: true });
     property(document, legacy ? 'webkitFullscreenElement' : 'fullscreenElement', { get: () => current });
+
     return { request, exit, change };
   }
 
@@ -81,8 +88,11 @@ describe('benchmark R–R panel', () => {
     const worker = { analyze: vi.fn().mockResolvedValue(analysis), cancel: vi.fn() };
     const charts: ReturnType<typeof chartStub>[] = [];
     const core = { connect: vi.fn(() => 'test-rr-group'), disconnect: vi.fn() };
+
     const loader = {
-      init: vi.fn(() => { const chart = chartStub(); charts.push(chart); return Promise.resolve(chart); }),
+      init: vi.fn(() => { const chart = chartStub(); charts.push(chart);
+
+        return Promise.resolve(chart); }),
       load: vi.fn().mockResolvedValue(core),
       setOption: vi.fn((chart, option) => chart.setOption(option)),
       dispose: vi.fn(chart => chart?.dispose()),
@@ -90,6 +100,7 @@ describe('benchmark R–R panel', () => {
       subscribeToViewportResize: vi.fn(() => vi.fn()),
       attachMobileSeriesTapFeedback: vi.fn(() => vi.fn()),
     };
+
     const logger = { error: vi.fn() };
     await TestBed.configureTestingModule({ imports: [BenchmarkRRComponent, NoopAnimationsModule], providers: [
       { provide: AppEventColorService, useValue: { getActivityColor: (_all, activity) => activity.creator.name === 'Strap' ? '#123456' : '#654321' } },
@@ -108,14 +119,17 @@ describe('benchmark R–R panel', () => {
     fixture.detectChanges(); await fixture.whenStable(); fixture.detectChanges();
     const panel = fixture.componentInstance;
     const host = fixture.nativeElement as HTMLElement;
+
     async function openCharts() {
       if (!panel.expanded()) host.querySelector<HTMLButtonElement>('.rr-disclosure')!.click();
       fixture.detectChanges(); await fixture.whenStable(); fixture.detectChanges();
       await fixture.whenStable();
+
       // Host initialization and setOption run asynchronously after the chart view queries settle.
       if (panel.status() === 'ready') {
         await vi.waitFor(() => {
           fixture.detectChanges();
+
           if (panel.status() === 'error') return;
           const active = charts.filter(chart => !chart.isDisposed());
           expect(active).toHaveLength(2);
@@ -124,6 +138,7 @@ describe('benchmark R–R panel', () => {
         await fixture.whenStable();
       }
     }
+
     return { fixture, panel, host, activities, analysis, worker, haptics, loader, core, charts, logger, openCharts };
   }
 
@@ -135,6 +150,7 @@ describe('benchmark R–R panel', () => {
       const active=charts.filter(chart=>!chart.isDisposed());
       expect(active).toHaveLength(1);expect(active[0].setOption).toHaveBeenCalled();
     });
+
     return charts.filter(chart=>!chart.isDisposed())[0];
   }
 
@@ -143,13 +159,17 @@ describe('benchmark R–R panel', () => {
     source.addStat(new DataRRArtifactPercentage(0)); source.addStat(new DataRRArtifactCount(0));
     const { fixture, host, panel, openCharts } = await render('ordinary', [source]);
     await openCharts();
+
     const artifact = fixture.debugElement.queryAll(By.directive(MatTooltip)).find(element =>
       element.nativeElement.querySelector('dt')?.textContent === 'Artifacts')!;
+
     expect(artifact.injector.get(MatTooltip).message).toBe(`0 flagged intervals. ${RR_STAT_TOOLTIPS[DataRRArtifactPercentage.type]}`);
     expect(artifact.nativeElement.querySelector('dd').textContent).toBe('0.0 %');
     host.querySelector<HTMLButtonElement>('.rr-summary-toggle')!.click(); fixture.detectChanges();
+
     const label = fixture.debugElement.queryAll(By.directive(MatTooltip)).find(element =>
       element.nativeElement.classList.contains('rr-metric-label') && element.nativeElement.textContent.trim() === 'Strap artifacts')!;
+
     expect(label.injector.get(MatTooltip).message).toBe(RR_STAT_TOOLTIPS[DataRRArtifactPercentage.type]);
     source.removeStat(DataRRArtifactCount.type);
     fixture.componentRef.setInput('activities', [source]); fixture.detectChanges(); await fixture.whenStable(); fixture.detectChanges();
@@ -411,15 +431,18 @@ describe('benchmark R–R panel', () => {
     ['benchmark', 'ordinary', 'multi'].map(kind => ({ distanceUnits, kind }))
   ))('keeps all seven canonical metrics in each recording legend ($kind, $distanceUnits)', async ({ distanceUnits, kind }) => {
     const recordings = [recording('Reference chest strap with a long recording name', true), recording('Watch', true)];
+
     for (const source of recordings) {
       [new DataRRArtifactPercentage(1.5), new DataRRSuspectedEctopicPairCount(24), new DataRRRMSSD(8.14),
         new DataRRSDNN(37.2), new DataRRPNN50(.5), new DataRRDFAAlpha1Median(.62)].forEach(stat => source.addStat(stat));
     }
+
     const { fixture, host, openCharts } = await render(kind, recordings);
     fixture.componentRef.setInput('unitSettings', { ...getDefaultUserUnitSettings(), distanceUnits }); fixture.detectChanges();
     await openCharts(); fixture.detectChanges();
     const legends = host.querySelectorAll('.rr-source-legend');
     expect(legends).toHaveLength(2);
+
     for (const legend of legends) {
       expect(Array.from(legend.querySelectorAll('dt'), label => label.textContent)).toEqual([
         'Coverage', 'Artifacts', 'Suspected pairs', 'RMSSD', 'SDNN', 'pNN50', 'DFA α1 · median',
@@ -599,6 +622,7 @@ describe('benchmark R–R panel', () => {
 
   it.each([true, false])('keeps the selected source when an earlier recording is deselected (saved IDs: %s)', async hasIDs => {
     const recordings = [recording('First', true), recording('Second', true), recording('Third', true)];
+
     if (!hasIDs) recordings.forEach(activity => activity.setID(''));
     const { fixture, panel, openCharts, haptics } = await render('benchmark', recordings);
     await openCharts();
@@ -742,6 +766,7 @@ describe('benchmark R–R panel', () => {
 
   it.each([true, false])('omits devices without R–R data while preserving full-event source identities and line styles (saved IDs: %s)', async hasIDs => {
     const recordings = [recording('No HRV device'), recording('Strap', true), recording('Second HRV device', true)];
+
     if (!hasIDs) recordings.forEach(activity => activity.setID(''));
     const { fixture, panel, host, openCharts, worker, charts } = await render('benchmark', recordings);
     await openCharts(); fixture.detectChanges();

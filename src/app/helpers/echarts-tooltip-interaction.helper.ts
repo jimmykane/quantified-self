@@ -3,13 +3,17 @@ import { getOrCreateEChartsTooltipHost } from './echarts-tooltip-host.helper';
 import { buildViewportHostedTooltipPosition, getViewportConstrainedTooltipPosition } from './echarts-tooltip-position.helper';
 
 export type EChartsTooltipTriggerOn = 'none' | 'click' | 'mousemove|click';
+
 export type EChartsAxisPointerHapticFeedback = 'always' | 'afterFirstInteraction' | 'off';
+
 export type EChartsClickHapticFeedback = boolean | 'always' | 'afterFirstInteraction' | 'off';
+
 export interface EChartsTooltipSurfaceConfig {
   appendTo?: typeof getOrCreateEChartsTooltipHost;
   confine: boolean;
   position?: typeof getViewportConstrainedTooltipPosition;
 }
+
 export interface EChartsMobileTapFeedbackOptions {
   legendScrollFeedback?: boolean;
   axisPointerFeedback?: EChartsAxisPointerHapticFeedback;

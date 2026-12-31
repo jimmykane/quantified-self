@@ -165,9 +165,11 @@ export class AssistantQuotaService {
   async loadQuotaStatus(): Promise<AssistantQuotaStatus | null> {
     try {
       const response = await this.functionsService.call<void, AssistantQuotaStatusResponse>('getAssistantQuotaStatus');
+
       return response.data;
     } catch (error) {
       this.logger.warn('[AssistantQuotaService] Failed to load Assistant quota status.', error);
+
       return null;
     }
   }

@@ -76,11 +76,15 @@ describe('fresh parent-only source summaries', () => {
 
     it.each(['stored-merge', 'parsed-merge', 'multiple-sources', 'different-event', 'changed-leg', 'changed-window', 'changed-type'])('refuses preservation outside its source scope: %s', reason => {
             const event = source();
+
             if (reason === 'parsed-merge') event.isMerge = true;
             const parsed = reason === 'multiple-sources' ? [event, source()] : reason === 'different-event' ? [source()] : [event];
             const restore = preserveFreshSourceEventSummary(event, parsed, reason === 'stored-merge');
+
             if (reason === 'changed-leg') event.addActivity(source().getFirstActivity());
+
             if (reason === 'changed-window') event.getFirstActivity().endDate = new Date(5000);
+
             if (reason === 'changed-type') event.getFirstActivity().type = 'Cycling' as any;
             EventUtilities.reGenerateStatsForEvent(event);
             restore();

@@ -9,9 +9,11 @@ import { Firestore, getDocsFromServer, where, orderBy } from 'app/firebase/fires
 
 vi.mock('app/firebase/firestore', () => ({ Firestore: class {}, collection: vi.fn(), query: vi.fn((...args) => args),
   where: vi.fn(), orderBy: vi.fn(), documentId: () => '__name__', limit: vi.fn(), startAfter: vi.fn(), getDocsFromServer: vi.fn() }));
+
 const range = { startDate: '2026-09-01', endDate: '2026-09-30' };
 const data = { category: 'vacation', title: 'Away', startDate: '2026-08-01', endDate: '2026-09-03', timeZone: 'UTC', revision: 1, createdAtMs: 1, updatedAtMs: 1 };
 const row = (i: number) => ({ id: i.toString(16).padStart(64, '0'), data });
+
 describe('bounded timeline pages', () => {
   it('starts both first-page reads before either network request completes', async () => {
     const finish: Array<(page: { rows: ReturnType<typeof row>[]; cursor: null }) => void> = [];
@@ -50,9 +52,12 @@ describe('bounded timeline pages', () => {
   });
   it('rejects cancellation after a page returns', async () => {
     let active = true;
-    await expect(loadTimelineNotePages(range, async () => { active = false; return { rows: [row(1)], cursor: null }; }, () => active)).rejects.toThrow('cancelled');
+    await expect(loadTimelineNotePages(range, async () => { active = false;
+
+      return { rows: [row(1)], cursor: null }; }, () => active)).rejects.toThrow('cancelled');
   });
 });
+
 describe('AppTimelineNotesService', () => {
   let service: AppTimelineNotesService;
   const user$ = new BehaviorSubject({ uid: 'owner', settings: { appSettings: {} } });

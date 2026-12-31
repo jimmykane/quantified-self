@@ -9,6 +9,7 @@ describe('ImpersonationBannerComponent', () => {
     let fixture: ComponentFixture<ImpersonationBannerComponent>;
     const sessionSignal = signal<ImpersonationSessionViewModel | null>(null);
     const isReturningSignal = signal(false);
+
     const impersonationServiceMock = {
         session: sessionSignal,
         isImpersonating: signal(false),

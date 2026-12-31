@@ -11,6 +11,7 @@ import { FirebaseError } from 'firebase/app';
 vi.mock('../helpers/user-settings.loader', () => ({ loadUserSettingsUtilities: vi.fn() }));
 
 const sdk = vi.hoisted(() => ({ getFirestore: vi.fn(), doc: vi.fn(), getDoc: vi.fn() }));
+
 vi.mock('firebase/firestore/lite', () => sdk);
 
 describe('UserProfileVerificationService', () => {
@@ -81,6 +82,7 @@ describe('UserProfileVerificationService', () => {
 
   it('bounds a stalled settings download with the existing verification deadline', async () => {
     vi.useFakeTimers();
+
     try {
       vi.mocked(loadUserSettingsUtilities).mockReturnValueOnce(new Promise(() => {}));
       const result = service.verifyIfIncomplete('u1', null);
@@ -177,6 +179,7 @@ describe('UserProfileVerificationService', () => {
     const fetchMock = vi.spyOn(globalThis, 'fetch').mockRejectedValue(new TypeError(message));
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
     const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+
     try {
       sdk.getFirestore.mockReturnValue(firestore);
       sdk.doc.mockImplementation(lite.doc);
@@ -186,10 +189,12 @@ describe('UserProfileVerificationService', () => {
         cause: { name: 'FirebaseError', code: 'unknown', message: `Request failed with error: ${message}` },
       });
       expect(fetchMock).toHaveBeenCalledTimes(4);
+
       for (const [url, request] of fetchMock.mock.calls) {
         expect(String(url)).toContain('/projects/demo-profile-recovery/databases/(default)/documents:batchGet');
         expect(request?.method).toBe('POST');
       }
+
       expect(loadUserSettingsUtilities).not.toHaveBeenCalled();
     } finally {
       await lite.terminate(firestore);
@@ -301,6 +306,7 @@ describe('UserProfileVerificationService', () => {
 
   it('releases timed-out verification so a later retry can make a new request', async () => {
     vi.useFakeTimers();
+
     try {
       sdk.getDoc.mockReturnValue(new Promise(() => undefined));
       const timedOut = expect(service.verifyIfIncomplete('u1', null)).rejects.toMatchObject({ code: 'deadline-exceeded' });

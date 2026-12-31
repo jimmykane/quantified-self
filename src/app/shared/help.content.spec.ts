@@ -33,6 +33,7 @@ describe('help.content', () => {
   });
   it('explains that a rejected sign-in email needs an explicit reload and is not resent automatically', () => {
     const troubleshooting = HELP_SECTIONS.find(section => section.id === 'troubleshooting')!.content;
+
     for (const phrase of ['after **Send Magic Link**', 'no sign-in email was sent',
       'QS does not automatically resend the email', 'Reloading does not guarantee acceptance']) {
       expect(troubleshooting).toContain(phrase);
@@ -48,11 +49,13 @@ describe('help.content', () => {
   });
   it('explains the searchable, ordered activity-table column dialog and save recovery', () => {
     const content = HELP_SECTIONS.find(section => section.id === 'getting-started')!.content;
+
     for (const phrase of ['**Choose table columns:**', '**Selected columns · table order**', '**Search columns**',
       '**Add columns**', 'failed save restores the previous choices and order', 'share one column layout and order', '**Preset → Default**', '**Preset → Running**']) expect(content).toContain(phrase);
   });
   it('explains unified activity tables, adaptive date labels and inline period totals', () => {
     const content = HELP_SECTIONS.find(section => section.id === 'getting-started')!.content;
+
     for (const phrase of ['**Activity date ranges:**', '**Week**', '**Current period**', '**Previous period**', '**90 days**', '**Totals**', '**Preset → Running**',
       '**GAP** (grade-adjusted pace)', 'saved start-of-week setting', 'across every paginator page',
       'same compact activity table', 'recorded-activity counts for partial coverage',
@@ -64,6 +67,7 @@ describe('help.content', () => {
   });
   it('explains remembered performance chart visibility without hiding other event sections', () => {
     const content = HELP_SECTIONS.find(section => section.id === 'getting-started')!.content;
+
     for (const text of ['**Intensity**, **Power Curve**, **Durability**, and **Cadence vs Power**',
       'on ordinary activities and sequential multisport events', '**Hide performance charts**', 'collapses the plot and its tabs', '**Show performance charts**',
       'beside the chart tabs', 'beside the chart title', 'row appears only while collapsed',
@@ -73,6 +77,7 @@ describe('help.content', () => {
   });
   it('explains explicit recovery for a failed section without promising to preserve unsaved edits', () => {
     const troubleshooting = HELP_SECTIONS.find(section => section.id === 'troubleshooting')!.content;
+
     for (const phrase of ["A section or preview couldn't load", '**Reload page**', 'Save or copy any unsaved edits first',
       'does not reload automatically for this message', 'button becomes available again']) expect(troubleshooting).toContain(phrase);
     expect(troubleshooting).toContain('may reload once automatically in that tab');
@@ -80,6 +85,7 @@ describe('help.content', () => {
   });
   it('explains explicit Garmin averaging and the independent Suunto display limits', () => {
     const help = HELP_SECTIONS.map(section => section.content).join('\n');
+
     for (const phrase of ['**Garmin power averaging:**', '**Default**, **3 seconds**, **10 seconds** or **30 seconds**',
       'select Default before sending that recipe to another service', 'does not configure all of your watch screens',
       'QS cycling Guides show lap-average power', 'Suunto sport-mode screens can separately show 10/30-second power',
@@ -88,6 +94,7 @@ describe('help.content', () => {
 
   it('explains source-aware planning references and immutable generated prescriptions', () => {
     const help = HELP_SECTIONS.map(section => section.content).join('\n');
+
     for (const phrase of ['**Settings → Workout power**', 'one confirmed source per sport', 'manually entered references', 'Enter it once', '**Effective since**',
       'An exact-sport override takes precedence over shared FTP', 'never converts FTP into critical power', 'separate **Training thresholds**',
       'including when daily routine selection changes the sport', 'no inferred power target', 'rather than live zone links',
@@ -95,11 +102,13 @@ describe('help.content', () => {
       '**Imported FTP**', '**Last seen**', 'Imported fallback never saves or changes your FTP settings',
       'Invalid or unreadable saved references are not bypassed with imported data',
       'Turning off **Recent activities** also turns off imported FTP; saved FTP and explicit overrides remain available']) expect(help).toContain(phrase);
+
     for (const phrase of ['**Power (FTP / CP)**', 'outside **More options**', 'opens a separate tab', 'fallback sport only',
       'This check does not generate a workout or use AI allowance', 'changing settings never updates that cached suggestion automatically']) expect(help).toContain(phrase);
   });
   it('explains one dated threshold setting and independent reviewed MCP/Assistant changes', () => {
     const copy = HELP_SECTIONS.map(section => section.content).join('\n');
+
     for (const text of ['Health → Fitness → Manage Training thresholds', 'Running and Cycling FTP are independent',
       'not a duplicate Health measurement', 'no age expiry', 'training-thresholds:read', 'training-thresholds:write',
       'resets off on New chat', 'Later weigh-ins or edits do not recalculate that saved result',
@@ -107,6 +116,7 @@ describe('help.content', () => {
   });
   it('describes imported FTP as an optional draft proposal, not a new test or automatic correction', () => {
     const copy = HELP_SECTIONS.map(section => section.content).join('\n');
+
     for (const text of ['last seen within 90 days', 'not a new FTP test', '**Use** only fills the draft',
       '**Save** confirms it for future workouts', 'missing or stale snapshots show no suggestion']) expect(copy).toContain(text);
   });
@@ -122,6 +132,7 @@ describe('help.content', () => {
 
   it('explains plan setup, optional goals, normal allowance and explicit Assistant review', () => {
     const copy = HELP_SECTIONS.find(section => section.id === 'training-plans')!.content;
+
     for (const text of ['**Generate plan**', '**Create goal**', 'Goals are optional', '**Start plan chat**', '**Open Assistant**', '**Retry goals**',
       '**Suggest from goals & routine**', '**Suggest from recorded routine**',
       'normal Assistant allowance', 'paused plan', 'provider delivery remain explicit']) expect(copy).toContain(text);
@@ -157,8 +168,10 @@ describe('help.content', () => {
   });
   it('explains explicit notification opt-in, self-test limits and origin separation', () => {
     const copy = HELP_SECTIONS.find(section => section.id === 'troubleshooting')!.content;
+
     for (const phrase of ['**Retry category settings**', '**Reload app**', 'Your saved category choices are retained',
       'Reloading does not enable notifications or change your browser permission']) expect(copy).toContain(phrase);
+
     for (const phrase of ['install it from the same site', 'beta and production are separate installations',
       'Your browser decides whether the link opens in that app or a browser tab']) expect(copy).toContain(phrase);
     expect(copy).toContain('Each new grouped activity alert can notify you again even if the previous one is still visible');
@@ -177,13 +190,16 @@ describe('help.content', () => {
     expect(copy).toContain('**Send test** checks this device');
     expect(copy).toContain('Select **Devices** to expand **Notification devices**');
     expect(copy).not.toContain('Updates & notifications');
+
     for (const phrase of ['Morning check-in** is on by default', 'first device you use with notifications enabled saves its time zone',
       '**Good morning** alert', 'between 05:00 and noon', 'one per local date',
       'at least 20 hours', 'Tap the alert to see Readiness in Dashboard Today',
       '**View readiness** opens Today and **View sleep** opens Sleep in Health',
       'Alerts contain no sleep scores, times or other health metrics']) expect(copy).toContain(phrase);
+
     for (const phrase of ['Connection issues', 'Each unresolved connection problem is notified once',
       'shared with Training alerts about that same problem', 'deliberate disconnects']) expect(copy).toContain(phrase);
+
     for (const phrase of ['Settings → Notifications', 'Home Screen', 'one per minute and ten per day',
       'Activity delivery', 'Training send results', 'off independently of Training sync attention alerts', 'Background sync and automatic retries do not create success alerts', 'Training sync', 'Workout sync history', 'at most two alerts per rolling 24 hours', 'Notify me when this send finishes', 'Successful forwarding and temporary retries are silent', 'New activities synced', 'last 48 hours', 'grouped for two minutes', 'four per rolling 24 hours', 'skipped, not saved for later', 'Both production and beta receive notifications', 'Notification devices', 'This browser', 'Refresh list', 'without changing its browser permission', 'Notification categories', 'Standard categories are on by default', 'does not revive earlier alerts', 'Notify me when this import finishes', 'starts unchecked', 'at most two import alerts per rolling 24 hours', 'Garmin has no completion-alert option', 'Delivery is best-effort', 'Already delivered notifications cannot be recalled']) {
       expect(copy).toContain(phrase);
@@ -198,6 +214,7 @@ describe('help.content', () => {
 
   it('separates Suunto, COROS and Wahoo history imports from automatic forwarding', () => {
     const copy = HELP_SECTIONS.find(section => section.id === 'service-connections')!.content;
+
     for (const phrase of ['For **Suunto, COROS and Wahoo**', 'both manual imports and history selected when connecting',
       'without automatically sending them to other providers', '**Send past activities** under the destination',
       'including workouts uploaded late', 'there is no recording-age cutoff',
@@ -208,6 +225,7 @@ describe('help.content', () => {
 
   it('explains Garmin history cutoffs, delayed workouts and preserved queued deliveries', () => {
     const copy = HELP_SECTIONS.find(section => section.id === 'service-connections')!.content;
+
     for (const phrase of ['**Garmin activity history**', "fixed cutoff at the import's start time",
       'recordings at or after it still follow your enabled sending directions', 'A normal workout uploaded late',
       '**Send past activities** to send it explicitly', 'keep their original sending decision',
@@ -223,6 +241,7 @@ describe('help.content', () => {
 
   it('explains bounded bulk uploads and checking uncertain results before resending', () => {
     const copy = HELP_SECTIONS.find(section => section.id === 'uploads-and-imports')!.content;
+
     for (const phrase of ['one file at a time', 'more than five minutes', 'batch continues with the remaining files',
       'Processing may still finish on the server', 'Check your activities before uploading that file again',
       'timed-out files are not automatically resent',
@@ -234,6 +253,7 @@ describe('help.content', () => {
     const help = HELP_SECTIONS.map(section => section.content).join('\n');
     expect(help).toContain('suggestion row sits inside the Today card, below its metrics');
     expect(help).toContain('It stays visible when you collapse Today’s state details');
+
     for (const text of ['**Send after approval**', '**Add & send** saves the reviewed Standalone workout',
       'Provider selection stays in Preferences', '**Skip sending today**',
       'Supported provider adjustments are informational and need no separate approval', 'unsupported mappings require Review sync',
@@ -248,9 +268,11 @@ describe('help.content', () => {
   });
   it('documents Strava file transfers and the separate Garmin import path', () => {
     const content = HELP_SECTIONS.find(section => section.id === 'service-connections')?.content;
+
     for (const provider of ['suunto', 'wahoo', 'coros', 'garmin']) {
       expect(content).toContain(`/guides/strava-to-${provider}`);
     }
+
     expect(content).toContain('Quantified Self has no Strava connection');
     expect(content).toContain('Extract the account ZIP');
     expect(content).toContain('keep the destination tab selected through sign-in and required onboarding');
@@ -289,6 +311,7 @@ describe('help.content', () => {
 
   it('explains shared provider import progress and distinguishes requests from delivery', () => {
     const copy = HELP_SECTIONS.find(section => section.id === 'service-connections')!.content;
+
     for (const phrase of ['**Importing history**', 'update together with the header', '**View details**',
       'does not start, retry or cancel an import', '**24 hours**', '**History requested**',
       '**Status unavailable**', '**Refresh status**', 'not a percentage',
@@ -308,6 +331,7 @@ describe('help.content', () => {
   });
   it('explains durable manual Garmin activity requests without claiming delivery completion', () => {
     const copy = HELP_SECTIONS.find(section => section.id === 'service-connections')!.content;
+
     for (const phrase of ['Manual **Garmin**, **Suunto**, **COROS** and **Wahoo**',
       '**Requesting Garmin history**', 'temporary failures retry from the unfinished batch',
       '**History requested** means submission finished', 'Garmin delivers activities separately',
@@ -318,12 +342,14 @@ describe('help.content', () => {
   });
   it('explains Pro trial payment, cancellation and the unchanged free and existing-trial choices', () => {
     const copy = HELP_SECTIONS.find(section => section.id === 'plans-and-billing')!.content;
+
     for (const phrase of ['New Pro trials require a payment method', 'no subscription charge during the free trial',
       'first payment date', 'before the trial ends to avoid the first payment', 'Existing trials keep the terms',
       'Starter stays free', 'safely replaces an earlier unfinished checkout']) expect(copy).toContain(phrase);
   });
   it('explains optional trial offers and admin controls without changing existing terms', () => {
     const copy = HELP_SECTIONS.find(section => section.id === 'plans-and-billing')!.content;
+
     for (const phrase of ['With no trial, paid billing starts at checkout', '**Admin → Billing policy**',
       '**Off**, **7**, **14**, or **30 days**', '**Use price settings**', 'Changes affect new checkouts',
       'grace periods keep their current terms']) expect(copy).toContain(phrase);
@@ -349,11 +375,13 @@ describe('help.content', () => {
     expect(billing.content).toContain('open [Membership](/subscriptions) and select **Manage & Change Plan**');
     expect(billing.content).toContain('Pro is the only paid plan offered in the app');
     expect(billing.content).toContain('Use the same portal to find invoices for a past Basic membership.');
+
     for (const id of ['getting-started', 'ai-insights', 'plans-and-billing', 'uploads-and-imports', 'service-connections', 'data-and-privacy']) {
       const copy = HELP_SECTIONS.find(section => section.id === id)!.content;
       const currentPlanCopy = copy.replace('Use the same portal to find invoices for a past Basic membership.', '');
       expect(currentPlanCopy).not.toMatch(/\bBasic\b/);
     }
+
     expect(troubleshooting.content).toContain('[billing access without signing in](/help#plans-and-billing)');
     expect(searchHelpSections(HELP_SECTIONS, "billing can't sign in").map(section => section.id)).toContain('plans-and-billing');
   });
@@ -399,16 +427,19 @@ describe('help.content', () => {
 
   it('explains independent ascent/descent correction, reviewed reset and source preservation', () => {
     const copy = HELP_SECTIONS.find(section => section.id === 'uploads-and-imports')!.content;
+
     for (const phrase of ['**Edit ascent / descent**', '**Ascent** or **Descent**', 'corrections are independent', '**Reset to imported value**', '**Edited**',
       'without replacing your correction', 'not the altitude chart, laps, original file']) expect(copy).toContain(phrase);
   });
   it('explains stalled startup recovery without recommending clearing browser storage', () => {
     const copy = HELP_SECTIONS.find(section => section.id === 'troubleshooting')!.content;
     const startupHelp = copy.split('### App stays on the loading screen')[1].split('###')[0];
+
     for (const phrase of ['**Try again**', 'keeps your session and saved account data',
       'the app continues automatically', 'use **Retry** there']) {
       expect(startupHelp).toContain(phrase);
     }
+
     expect(startupHelp).toContain('attempts an independent server check automatically');
     expect(startupHelp).toContain('A browser-verification timeout instead offers **Reload page**');
   });
@@ -416,6 +447,7 @@ describe('help.content', () => {
   it('explains browser verification cooldowns and recovery without resetting account data', () => {
     const copy = HELP_SECTIONS.find(section => section.id === 'troubleshooting')!.content;
     expect(copy).toContain('Temporary verification service errors during account loading retry automatically after short pauses');
+
     for (const text of ["We couldn't verify this browser", '**Reload page**', '**24 hours**',
       'Repeated retries in that page do not clear the pause', 'Reloading does not guarantee acceptance',
       'another trusted network', 'your saved data stays unchanged', 'Never send passwords or verification tokens']) {
@@ -424,6 +456,7 @@ describe('help.content', () => {
   });
   it('explains display-only Power averaging without changing statistics or benchmarks', () => {
     const copy = HELP_SECTIONS.map(section => section.content).join('\n');
+
     for (const phrase of ['**Power** starts in **Raw**', 'including coasting zeros', 'whiskers for recorded peaks and dips',
       'even on a distance axis', 'gaps stay empty', 'Stats and benchmarks use the original data']) {
       expect(copy).toContain(phrase);
@@ -431,6 +464,7 @@ describe('help.content', () => {
   });
   it('explains reconstructed swim intervals, original lap triggers and header meanings', () => {
     const copy = HELP_SECTIONS.map(section => section.content).join('\n');
+
     for (const phrase of ['**Intervals**', '**Original laps**', '**Fitness equipment** is a recorded lap trigger',
       'without reimporting them', '**Total strokes** is the count for an interval',
       '**Average Stroke Count** is a recorded per-length average', 'focus it with the keyboard',
@@ -441,6 +475,7 @@ describe('help.content', () => {
 
   it('explains pool-swimming axis choices and preserves distance preferences for other sports', () => {
     const copy = HELP_SECTIONS.map(section => section.content).join('\n');
+
     for (const phrase of ['**Pool swimming** defaults to **Duration**, with **Time** also available',
       '**Distance** is disabled even when distance is recorded', 'without changing your preference for other sports',
       'Open-water swimming can still use Distance when recorded']) {
@@ -472,6 +507,7 @@ describe('help.content', () => {
   });
   it('explains read-only note comparisons and honest coverage/source boundaries without implying an effect', () => {
     const copy = HELP_SECTIONS.find(section => section.id === 'health')!.content;
+
     for (const phrase of ['**Compare** beside a saved note', '**14 days on each side**', '**5/7**', '**10/14**', '**20/28**',
       "note's **start date**", 'choices stay local', 'observed differences, not cause and effect',
       'Missing days are gaps', 'multiple reported devices', 'previous difference is not shown as a current result']) {
@@ -487,12 +523,14 @@ describe('help.content', () => {
   });
   it('explains ongoing notes, fixed after-windows and missing historical evidence without asking users to end or move notes', () => {
     const content = HELP_SECTIONS.find(section => section.id === 'health')!.content;
+
     for (const phrase of ['**Ongoing notes can be compared without ending them.**', 'Ending a note does not move those dates',
       '**first** 7, 14 or 28 days', '**No eligible readings for these dates**', 'failed checks are shown as unavailable',
       "Keep the note's real start date", 'cannot create history the provider no longer supplies']) expect(content).toContain(phrase);
   });
   it('separates requested import dates, stored first dates and previously reported Sleep-only provider cutoffs', () => {
     const content = HELP_SECTIONS.find(section => section.id === 'service-connections')!.content;
+
     for (const phrase of ['**Requested range** from **Stored history**', 'not complete or gap-free coverage',
       '**Refresh stored dates**', 'without starting an import', '**Last reported Garmin Sleep history cutoff**',
       'never applied to Health']) expect(content).toContain(phrase);
@@ -522,6 +560,7 @@ describe('help.content', () => {
 
   it('explains the activity explorer, full shared table, partial history and saved filters', () => {
     const copy = HELP_SECTIONS.find(section => section.id === 'getting-started')!.content;
+
     for (const phrase of ['[Activities](/activities)', '**Overview** section of the sidenav', 'same full events table as Calendar', '**Search activities**',
       'compact notice below their existing column headings', '**Change dates**',
       'Activity tables default to **Start Date**, newest first', 'your choice is saved',
@@ -684,6 +723,7 @@ describe('help.content', () => {
   });
   it('explains sport-wide threshold HR estimates without changing calculation exclusions or calibration safeguards', () => {
     const copy = HELP_SECTIONS.find(section => section.content.includes('### Form tile (CTL / ATL / TSB)'))!.content;
+
     for (const phrase of ['**HR · Banister**', '**HR · Threshold (estimate)**',
       'When resting or maximum HR is missing but a valid threshold is recorded',
       'This includes walking, hiking, swimming and strength training',
@@ -851,6 +891,7 @@ describe('help.content', () => {
 
   it('explains all 50 approved sport names and the recorded-only analysis policies', () => {
     const training = HELP_SECTIONS.find(section => section.id === 'training-analysis')!.content;
+
     for (const name of [
       'Snowshoeing',
       'Bouldering', 'Climbing', 'Rock Climbing', 'Indoor Climbing', 'Via Ferrata',
@@ -923,6 +964,7 @@ describe('help.content', () => {
   });
   it('explains exact prescription subtotals, bounded estimates and unknown duration without changing delivery or recorded totals', () => {
     const copy = HELP_SECTIONS.find(section => section.id === 'training-plans')!.content;
+
     for (const phrase of ['## Understand workout totals', '**Workout totals** updates', 'before you save',
       'prompt instead of stale totals', 'profile is collapsed', 'repetition duration stays unknown',
       '**AI planning estimate** first in Today and review', '**Timing breakdown** covers timed steps only',
@@ -934,6 +976,7 @@ describe('help.content', () => {
 
   it('explains dated follow-ups, fresh evidence and confirmed Training outcomes without promising cross-chat memory', () => {
     const copy = HELP_SECTIONS.find(section => section.id === 'ai-insights')!.content;
+
     for (const phrase of ['message dates and confirmed Training changes', 'Freshly checked records take precedence',
       'not memory across separate chats', 'requested date clear', "not a prediction of tomorrow's sleep",
       'without changing your actual schedule', '**Training review result**', 'accepted sync request is not proof of delivery']) {
@@ -942,6 +985,7 @@ describe('help.content', () => {
   });
   it('explains accessible interval moves, independent copies, parent boundaries and saving', () => {
     const copy = HELP_SECTIONS.find(section => section.id === 'training-plans')!.content;
+
     for (const phrase of ['**drag handle**', '**Move up**', '**Move down**', '**Duplicate step**',
       '**Duplicate repeat block**', 'move only within that repeat', 'immediately after the original',
       'Plans, Standalone and the Workout library', 'saved only when you save the editor',
@@ -949,12 +993,14 @@ describe('help.content', () => {
   });
   it('explains explicit duration parts and colon pace without changing canonical units or provider capabilities', () => {
     const copy = HELP_SECTIONS.find(section => section.id === 'training-plans')!.content;
+
     for (const phrase of ['**Hours**, **Minutes**, and **Seconds**', '0 / 1 / 15', '0 / 1 / 30',
       'including inside repeats and in the Workout library', '**m:ss**', '**4:30**',
       'decimal minutes such as 4.5 still work', 'provider-specific delivery limits still apply']) expect(copy).toContain(phrase);
   });
   it('explains Rest duration summaries and limits defaults to untouched new steps', () => {
     const copy = HELP_SECTIONS.find(section => section.id === 'training-plans')!.content;
+
     for (const phrase of ['**Rest for 15 seconds**', '**Rest for 15 minutes**', 'untouched new step',
       'preceding timed Rest duration', 'QS does not invent one', 'Existing, duplicated and manually edited durations stay unchanged',
       'you can still save it', 'first pass through repeat blocks', 'Strength uses its separate editor']) expect(copy).toContain(phrase);
@@ -968,6 +1014,7 @@ describe('help.content', () => {
   });
   it('explains the Assistant deletion review and distinguishes authored deletion from service cleanup', () => {
     const copy = HELP_SECTIONS.find(section => section.id === 'ai-insights')!.content;
+
     for (const phrase of ['with both Training change choices on', '**Delete plan**', '**Delete workout**',
       'Workout deletion is recoverable', 'choose whether its workouts stay standalone or are deleted',
       'Older-copy cleanup is optional', 'does not require Pro',
@@ -986,10 +1033,12 @@ describe('help.content', () => {
   });
   it('makes selected-day library discovery and safe placement retry findable in Training Help', () => {
     const copy = HELP_SECTIONS.find(section => section.id === 'training-plans')!.content;
+
     for (const phrase of ['**Add from library**', '**Active**', '**Archived**', '**Show prescription**',
       'exact sport', '**Retry exact placement**', 'keep the review open', 'outside the active plan']) {
       expect(copy).toContain(phrase);
     }
+
     expect(searchHelpSections(HELP_SECTIONS, 'Add from library').map(section => section.id)).toContain('training-plans');
   });
   it('explains uncertain MCP apply replies without authorizing replacement workouts or approval bypass', () => {
@@ -1004,6 +1053,7 @@ describe('help.content', () => {
   });
   it('explains bounded Suunto live screens, native sensors/units and watch-controlled boundary alerts', () => {
     const content = HELP_SECTIONS.find(section => section.id === 'training-plans')!.content;
+
     for (const phrase of ['## Suunto Guide screens and interval alerts', '**block-average pace and current HR**', '**block-average power, current HR, cadence and speed**', '**block-average pace, swimming stroke rate and SWOLF**', '**block-average pace, swimming stroke rate and current HR**',
       '**Avg pwr**', '**Avg strk**', 'Both targets', 'Untargeted steps stay untargeted', 'rowing strokes are not inferred', 'HR stays current',
       'at most five fields', 'Long manual instructions stay text-only', 'Suunto renders native watch units',
@@ -1023,6 +1073,7 @@ describe('help.content', () => {
   });
   it('explains default native timed-Rest countdown alerts without promising a custom sound pattern', () => {
     const content = HELP_SECTIONS.find(section => section.id === 'training-plans')!.content;
+
     for (const phrase of ['**Timed Rest countdown alerts**', 'included by default', 'including swimming and strength set rests',
       'no extra QS toggle', "Suunto's native standard countdown", 'watch controls the beep/vibration pattern',
       'long beep at zero is not guaranteed', 'Quiet/tones-off behavior still needs a watch check',
@@ -1032,6 +1083,7 @@ describe('help.content', () => {
   });
   it('distinguishes authored Suunto targets, measured swimming readings and unsupported ZoneSense', () => {
     const content = HELP_SECTIONS.find(section => section.id === 'training-plans')!.content;
+
     for (const phrase of ['**Guide targets and readings are different.**',
       'heart-rate, power, speed/pace and cadence targets', 'not an authored stroke-rate target',
       'SWOLF targets are not supported yet', '**ZoneSense targets are not supported in SuuntoPlus Guides**',
@@ -1041,6 +1093,7 @@ describe('help.content', () => {
   });
   it('explains manual pool progress and rest screens without promising measurement or fixed-position fixes', () => {
     const content = HELP_SECTIONS.find(section => section.id === 'training-plans')!.content;
+
     for (const phrase of ['**Manual pool-swim work**', '**Swum**', '**Elapsed**', '**Dist rem**', '**Time rem**',
       'previous closed manual lap', 'Active **Recovery** keeps swim readings',
       '**Show swimming Guide screens**', 'cannot guarantee fixed positions', 'do not fix delayed pool-length detection',
@@ -1049,6 +1102,7 @@ describe('help.content', () => {
   });
   it('explains swim manual-step timing and native cumulative Rest distance without promising finished-interval statistics', () => {
     const content = HELP_SECTIONS.find(section => section.id === 'training-plans')!.content;
+
     for (const phrase of ['**pool and open-water swimming**', '**Total**', 'native cumulative distance for the whole recording',
       'not the distance or pace of the last interval', 'Active **Recovery** keeps swim readings',
       '**Swim now. Press Lap to finish this interval.**', '**Rest now. Press Lap to finish this rest.**',
@@ -1056,6 +1110,7 @@ describe('help.content', () => {
   });
   it('clarifies manual Suunto transitions across sports without replacing authored or strength instructions', () => {
     const content = HELP_SECTIONS.find(section => section.id === 'training-plans')!.content;
+
     for (const phrase of ['Manual steps in other supported sports say **Press Lap to finish this interval.**',
       'including warm-up, Work, active Recovery and cool-down', 'manual Rest says **Rest now. Press Lap to finish this rest.**',
       'The step starts immediately', 'persistent **Lap to finish** reminder',
@@ -1064,6 +1119,7 @@ describe('help.content', () => {
   });
   it('explains Rest-first countdown, bounded actual repeats and current versus previous-effort readings', () => {
     const content = HELP_SECTIONS.find(section => section.id === 'training-plans')!.content;
+
     for (const phrase of ['During Work and active Recovery', 'puts its native countdown first', '**Rest rem**',
       'Your exact duration, targets and notes are kept', 'Work and active Recovery keep their existing readings',
       '**Rest 3/10**', '**Next: Work 4/10**', 'not an inferred distance for a manual interval',
@@ -1075,12 +1131,14 @@ describe('help.content', () => {
   });
   it('explains the app-only Suunto Guide preview without promising new watch behavior', () => {
     const content = HELP_SECTIONS.find(section => section.id === 'training-plans')!.content;
+
     for (const phrase of ["a Guide's Description includes a readable workout preview", 'steps in order, grouped repeats',
       'your complete step notes', 'exercises, sets, loads and rests', 'app-only text, not a new watch screen',
       'Extremely large previews keep the short description', 'past and completed copies remain unchanged']) expect(content).toContain(phrase);
   });
   it('explains configurable swim screens, planned context and the limited short-rest popup mitigation', () => {
     const content = HELP_SECTIONS.find(section => section.id === 'training-plans')!.content;
+
     for (const phrase of ['**Save Guide screens**', '**Interval 1/10**', '**Prev plan**/**Next plan**',
       'prescribed, not measured', 'not pool lengths or recorded laps', 'no fake target field',
       'past and completed copies stay unchanged', 'previous closed manual lap', '**m:ss/100m**',
@@ -1089,6 +1147,7 @@ describe('help.content', () => {
   });
   it('explains opt-in previous Work lap readings with truthful lap and phase limits', () => {
     const content = HELP_SECTIONS.find(section => section.id === 'training-plans')!.content;
+
     for (const phrase of ['**Last Work lap: average pace**', '**Last Work lap: elapsed time**', '**Last Work lap: stroke count**',
       'Rest immediately after Work', 'both a Lap-button ending and an automatic Work ending', 'only its final segment',
       'Existing default choices stay unchanged', 'Consecutive Rest or Rest after another phase',
@@ -1100,6 +1159,7 @@ describe('help.content', () => {
   });
   it('explains truthful swim field availability, compact headings and safe completed/hidden Guide reuse', () => {
     const content = HELP_SECTIONS.find(section => section.id === 'training-plans')!.content;
+
     for (const phrase of ['**Rest 1/10**', 'without using a metric slot', 'one compact planned-distance text field', 'at most two numeric readings', 'visibility warning stays beside the choice',
       'saving starts an automatic update check', 'using the existing Guide identity',
       '**Show field availability for this workout**', '**Included**, **Text**, **Heading** or **Omitted**',
@@ -1107,12 +1167,14 @@ describe('help.content', () => {
       'does not unlock its protected completed Guide', 'never automatically recreates hidden Guides', 'without opening the detailed report',
       'leaving two for extras before instructions', 'Move your most important fields earlier',
       'Warnings for unsupported recipes, compact screens and file-size fallback also stay visible']) expect(content).toContain(phrase);
+
     for (const phrase of ['**Duplicate to…** in its sync details or workout actions', '**Create another Guide**', '**same QS workout**',
       'earlier Guide untouched', 'duplicates are possible', 'At most eight fresh copies', 'Stop sync affects the current Guide']) expect(content).toContain(phrase);
     expect(content).not.toContain('Repeat on another date');
   });
   it('distinguishes planned Work distances from measured swimming and the repetition counter', () => {
     const content = HELP_SECTIONS.find(section => section.id === 'training-plans')!.content;
+
     for (const phrase of ['**Last work block: planned distance**', '**Next work block: planned distance**',
       'immediately before this Rest', 'immediately after it', 'Equal-distance repeats show the same value for both',
       'Distances are prescribed, not measured',
@@ -1123,6 +1185,7 @@ describe('help.content', () => {
   });
   it('explains pool-only measured SWOLF without target, pool-length or sensor promises', () => {
     const content = HELP_SECTIONS.find(section => section.id === 'training-plans')!.content;
+
     for (const phrase of ['pool-only **AvgSWOLF**', '**Avg SWOLF** on older Guides', '**SWOLF is a measured reading, not a target.**',
       "your watch's pool-length setting", 'Compare it only within the same pool length and stroke',
       'does not send the selected pool length to Suunto', 'calculate a substitute SWOLF',
@@ -1191,6 +1254,7 @@ describe('help.content', () => {
 
   it('explains the approved Suunto strength/rowing profiles and the scope of unsupported delivery badges', () => {
     const content = HELP_SECTIONS.find(section => section.id === 'training-plans')!.content;
+
     for (const sport of ['Weight Training', 'Core Training', 'LES MILLS CORE', 'LES MILLS GRIT Strength', 'LES MILLS BODYPUMP',
       'Virtual Rowing', 'Kettlebell', 'Calisthenics']) expect(content).toContain(`**${sport}**`);
     expect(content).toContain('Garmin and Wahoo use their existing Strength/Gym workflows after profile review');
@@ -1203,6 +1267,7 @@ describe('help.content', () => {
     expect(content).toContain('use the QS editor to create another strength sport');
     expect(content).toContain('Suunto uses native Kettlebell/Calisthenics recommendations');
     expect(content).toContain('The manual interval editor keeps its current sport choices');
+
     for (const sport of ['Yoga', 'Pilates', 'Stretching', 'Flexibility Training', 'Crossfit', 'Circuit Training', 'Aerobics',
       'Crosstrainer', 'Elliptical Trainer', 'Meditation', 'Breathwork']) expect(content).toContain(`**${sport}**`);
     expect(content).toContain('**Garmin fitness profiles:** **Yoga**, **Pilates** and **Cardio Training**');
@@ -1230,6 +1295,7 @@ describe('help.content', () => {
 
   it('explains plan-wide automatic provider adjustments and the independent initial consent', () => {
     const content = HELP_SECTIONS.find(section => section.id === 'training-plans')!.content;
+
     for (const text of ['across sports and services, with no separate per-workout approval',
       'Later dates sync when they enter the service’s scheduling window',
       'you do not need to return weekly to approve them', 'Unsupported workouts stay blocked',
@@ -1378,6 +1444,7 @@ describe('help.content', () => {
   });
   it('explains manual activity range presets, local dates and confirmation', () => {
     const copy = HELP_SECTIONS.find(section => section.id === 'service-connections')!.content;
+
     for (const phrase of ['**Activity history range**', '**All available history**', '**Custom dates**',
       'your local calendar days', 'confirm again after changing them', 'one day per 500 activities scheduled',
       'not a processing-time estimate']) expect(copy).toContain(phrase);
@@ -1385,6 +1452,7 @@ describe('help.content', () => {
 
   it('explains the category overview, recorded source choices and manual history actions', () => {
     const health = HELP_SECTIONS.find(section => section.id === 'health')!.content;
+
     for (const phrase of ['**Category overview**', 'last 30 days', '**Body**', '**Vitals**', '**Movement & energy**',
       '**Recovery & sleep**', '**Fitness**', '**View history**', '**Back to overview**', 'manual and synced readings separate',
       'only manual rows can be edited or deleted', 'not training targets']) expect(health).toContain(phrase);
@@ -1490,6 +1558,7 @@ describe('help.content', () => {
       expect(content).toContain('ongoing shading stops at today');
       expect(content).toContain('inside the shaded band to inspect your measurements');
     }
+
     expect(searchHelpSections(HELP_SECTIONS, 'Timeline notes').map(section => section.id)).toEqual(expect.arrayContaining(['health', 'training-analysis']));
     const calendar = HELP_SECTIONS.find(section => section.id === 'activity-calendar')?.content;
     expect(calendar).toContain('Activity tags appear beneath each activity name');
@@ -1852,6 +1921,7 @@ describe('help.content', () => {
       if (link.target.startsWith('mailto:')) {
         expect(link.kind).toBe('email');
       }
+
       if (link.kind === 'email') {
         expect(link.target).toMatch(/^mailto:/);
       }
@@ -3369,6 +3439,7 @@ it('explains separately approved activity description access and event semantics
 
 it('documents durable activity sending, explicit review, Pro and retention', () => {
   const content = HELP_SECTIONS.map(section => section.content).join('\n');
+
   for (const text of ['/send-activities', '20 MiB compressed and expanded', '200 MiB', '24 hours', 'seven days', '30 days', 'Unknown acceptance', 'Stop unsent activities', 'preparing and starting a send requires **Pro**', 'temporary storage cleanup continues in the background', 'Start a new send to add a file you removed']) expect(content).toContain(text);
   expect(content).not.toContain('upload rows are not retained across reloads');
   expect(content).toContain('download it to this device and select it again');
@@ -3395,6 +3466,7 @@ it('documents durable activity sending, explicit review, Pro and retention', () 
 
 it('explains explicit family shortcuts and the climbing default display rule', () => {
   const section = HELP_SECTIONS.find(section => section.id === 'supported-activities');
+
   for (const phrase of ['**All Running / Trail**', '**All Cycling / MTB**', '**All Walking / Hiking**', 'Existing saved individual selections stay exact', 'partial check', 'full stats, exports, and explicitly selected metrics', 'unconfigured lap columns', 'saved lap columns', 'Floor Climbing']) {
     expect(section?.content).toContain(phrase);
   }
@@ -3403,6 +3475,7 @@ it('explains explicit family shortcuts and the climbing default display rule', (
 describe('nightly HRV history help', () => {
   it('explains the primary view, secondary measurements and QS attribution', () => {
     const health = HELP_SECTIONS.find(section => section.id === 'health')!.content;
+
     for (const phrase of ['**HRV history** opens one **Overnight HRV** source', '**Latest night**',
       '**60-day personal range**', '**Learning your range**', 'Spot check: overall variation',
       'These are different measurements with separate histories', 'accounts and baselines separate']) expect(health).toContain(phrase);
@@ -3421,6 +3494,7 @@ describe('dashboard performance history guidance', () => {
 
 it('explains Calendar goals, weekly progress, event guidance and explicit goal approval', () => {
   const calendar = HELP_SECTIONS.find(section => section.id === 'activity-calendar')!.content;
+
   for (const text of ['## Calendar goals', '**Add goal**', '**Training days**', '**Event-day guidance**',
     '**Preparation starts**', '**Event date**', '**Achieve by**', '**Starts on**', 'no end date',
     'throughout that period', 'incomplete', 'never regenerates', 'explicit approval']) expect(calendar).toContain(text);

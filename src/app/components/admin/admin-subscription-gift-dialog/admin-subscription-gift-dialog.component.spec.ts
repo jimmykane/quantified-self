@@ -45,10 +45,12 @@ const preview: PreviewAdminSubscriptionGiftResponse = {
 describe('AdminSubscriptionGiftDialogComponent', () => {
     let fixture: ComponentFixture<AdminSubscriptionGiftDialogComponent>;
     let component: AdminSubscriptionGiftDialogComponent;
+
     let adminService: {
         previewSubscriptionGift: ReturnType<typeof vi.fn>;
         grantSubscriptionGift: ReturnType<typeof vi.fn>;
     };
+
     let dialogRef: { close: ReturnType<typeof vi.fn> };
 
     beforeEach(async () => {

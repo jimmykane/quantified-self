@@ -38,6 +38,7 @@ export class EventTagService {
     expectedValue: unknown = this.getTags(event),
   ): Promise<string[]> {
     const eventID = event?.getID?.();
+
     if (!eventID) {
       throw new Error('Cannot save tags for an event without an ID.');
     }
@@ -47,12 +48,14 @@ export class EventTagService {
     const eventRef = doc(this.firestore, 'users', user.uid, 'events', eventID);
     await runTransaction(this.firestore, async (transaction) => {
       const snapshot = await transaction.get(eventRef);
+
       if (!snapshot.exists()) {
         throw new Error('Tags were not changed because the event no longer exists.');
       }
 
       const currentData = snapshot.data() as { tags?: unknown; benchmarkReviewTags?: unknown };
       const currentTags = getEventTags(currentData);
+
       if (!this.areTagsEqual(currentTags, expectedTags)) {
         throw new Error('Tags changed elsewhere. Reopen the editor and try again.');
       }
@@ -67,6 +70,7 @@ export class EventTagService {
     event.tags = tags;
     delete event.benchmarkReviewTags;
     this.catalog.noteSavedTags(user.uid, tags);
+
     return tags;
   }
 
@@ -78,15 +82,18 @@ export class EventTagService {
     const normalizedEventIDs = Array.from(new Set(
       (eventIDs || []).map(eventID => `${eventID || ''}`.trim()).filter(Boolean),
     ));
+
     if (!normalizedEventIDs.length) {
       throw new Error('Select at least one event to update tags.');
     }
+
     if (normalizedEventIDs.length > EVENT_TAG_BULK_LIMIT) {
       throw new Error(`Update tags on up to ${EVENT_TAG_BULK_LIMIT} events at a time.`);
     }
 
     const add = normalizeEventTags(changes?.add);
     const remove = normalizeEventTags(changes?.remove);
+
     if (!add.length && !remove.length) {
       return {};
     }
@@ -103,6 +110,7 @@ export class EventTagService {
 
       snapshots.forEach((snapshot, index) => {
         const { eventID } = eventRefs[index];
+
         if (!snapshot.exists()) {
           throw new Error('Tags were not changed because one or more events no longer exist.');
         }
@@ -110,12 +118,15 @@ export class EventTagService {
         const data = snapshot.data() as { tags?: unknown; benchmarkReviewTags?: unknown };
         const currentTags = Array.isArray(data.tags) ? data.tags : data.benchmarkReviewTags;
         let tags: string[];
+
         try {
           tags = applyEventTagChanges(currentTags, { add, remove });
         } catch {
           throw new Error('Tags were not changed because one or more events would exceed 10 tags.');
         }
+
         results[eventID] = tags;
+
         for (const tag of newlyAssignedEventTags(data, { tags })) {
           additions.set(tag.toLowerCase(), tag);
         }
@@ -131,7 +142,9 @@ export class EventTagService {
 
       return results;
     });
+
     this.catalog.noteSavedTags(user.uid, Object.values(results).flat());
+
     return results;
   }
 
@@ -145,14 +158,17 @@ export class EventTagService {
     tags: string[],
   ): Promise<void> {
     if (!tags.length) return;
+
     if (!this.compatibility.checkWebCryptoSupport()) {
       throw new Error('Secure event tag storage is unavailable in this browser.');
     }
+
     const entries = await Promise.all(tags.map(async name => ({
       name,
       ref: doc(this.firestore, 'users', userID, 'eventTagCatalog',
         await eventTagCatalogKeyFromWebCrypto(name)),
     })));
+
     const snapshots = await Promise.all(entries.map(({ ref }) => transaction.get(ref)));
     snapshots.forEach((snapshot, index) => {
       if (!snapshot.exists()) transaction.set(entries[index].ref, { name: entries[index].name });

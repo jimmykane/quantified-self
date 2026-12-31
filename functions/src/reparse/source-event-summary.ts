@@ -16,19 +16,27 @@ export function preserveFreshSourceEventSummary(
     wasMerged: boolean,
 ): () => void {
     if (wasMerged || event.isMerge || parsedEvents.length !== 1 || parsedEvents[0] !== event) return () => {};
+
     const activities = event.getActivities().map(activity => ({
         activity, start: activity.startDate?.getTime(), end: activity.endDate?.getTime(), type: activity.type,
     }));
+
     if (!activities.length || activities.some(item => !Number.isFinite(item.start) || !Number.isFinite(item.end))) return () => {};
+
     const observations = [DataDistance, DataEnergy].flatMap(DataClass => {
         const value = event.getStat?.(DataClass.type)?.getValue();
+
         if (!finiteNonnegative(value)) return [];
         const childValues = activities.map(({ activity }) => activity.getStat(DataClass.type)?.getValue());
+
         if (childValues.every(finiteNonnegative) && childValues.reduce((sum, child) => sum + child, 0) === value) return [];
+
         return [new DataClass(value)];
     });
+
     return () => {
         const current = event.getActivities();
+
         if (event.isMerge || current.length !== activities.length || activities.some((source, index) =>
             current[index] !== source.activity || current[index].startDate.getTime() !== source.start
             || current[index].endDate.getTime() !== source.end || current[index].type !== source.type)) return;

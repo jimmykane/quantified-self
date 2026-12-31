@@ -42,10 +42,12 @@ export class RouteNameDialogComponent {
   save(): void {
     if (!this.form.valid) {
       this.form.markAllAsTouched();
+
       return;
     }
 
     const routeName = normalizeRouteName(this.routeNameControl.value);
+
     if (!routeName || routeName === this.currentName) {
       return;
     }
@@ -66,6 +68,7 @@ export class RouteNameDialogComponent {
   private trimmedMaxLength(): ValidatorFn {
     return (control: AbstractControl): ValidationErrors | null => {
       const routeNameLength = normalizeRouteName(control.value).length;
+
       return routeNameLength <= this.maxLength
         ? null
         : {

@@ -1,12 +1,20 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+
 const mocks = vi.hoisted(() => ({ read: vi.fn(), appCheck: vi.fn() }));
+
 vi.mock('firebase-functions/v2/https', async () => ({ ...(await vi.importActual<object>('firebase-functions/v2/https')),
   onCall: (_options: unknown, handler: unknown) => handler }));
+
 vi.mock('../utils', () => ({ enforceAppCheck: mocks.appCheck, ALLOWED_CORS_ORIGINS: ['https://localhost:4200'] }));
+
 vi.mock('./read', () => ({ readTrainingGoalsProgress: mocks.read }));
+
 import { getTrainingGoalsProgress } from './callable';
+
 const call = getTrainingGoalsProgress as unknown as (request: unknown) => Promise<unknown>;
+
 beforeEach(() => { vi.clearAllMocks(); mocks.appCheck.mockImplementation(() => undefined); });
+
 describe('goal progress callable', () => {
   it('requires authentication and App Check', async () => {
     await expect(call({ data: {} })).rejects.toMatchObject({ code: 'unauthenticated' });

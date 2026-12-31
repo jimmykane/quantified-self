@@ -12,10 +12,12 @@ describe('PlanScheduleCalendarComponent', () => {
     schemaVersion: 1, id: 'plan', name: 'Build', lifecycle: 'paused', startLocalDate: '2026-09-09', endLocalDate: '2026-10-06',
     revision: 1, lastCheckpointRevision: 1, workoutCount: 1, createdAtMs: 1, updatedAtMs: 1,
   };
+
   const workout: ScheduledWorkoutV1 = {
     schemaVersion: 1, id: 'workout', title: 'A long workout title '.repeat(6), localDate: '2026-09-12', planId: 'plan', lifecycle: 'skipped',
     structure: { version: 1, sport: ActivityTypes.Running, nodes: [] }, revision: 1, createdAtMs: 1, updatedAtMs: 1,
   };
+
   let selection: ReturnType<typeof vi.fn>;
 
   beforeEach(async () => {
@@ -35,6 +37,7 @@ describe('PlanScheduleCalendarComponent', () => {
     fixture.componentInstance.dateSelected.subscribe(date => fixture.componentRef.setInput('selectedDate', date));
     fixture.detectChanges();
     await fixture.whenStable();
+
     return fixture;
   }
 
@@ -138,6 +141,7 @@ describe('PlanScheduleCalendarComponent', () => {
   it('marks the configured first day and actual weekends without changing selection or disabled/today states', async () => {
     const fixture = await render();
     expect(fixture.nativeElement.querySelector('.calendar-weekday--week-start')?.textContent).toBe('Mon');
+
     for (const startOfWeek of [0, 6, 2, 1]) {
       fixture.componentRef.setInput('startOfWeek', startOfWeek);
       fixture.detectChanges();
@@ -156,6 +160,7 @@ describe('PlanScheduleCalendarComponent', () => {
       expect(fixture.nativeElement.querySelector('[aria-current="date"]')?.getAttribute('data-plan-date')).toBe('2026-09-09');
       expect(fixture.componentInstance.selectedDate()).toBe('2026-09-09');
     }
+
     expect(selection).not.toHaveBeenCalled();
     (fixture.nativeElement.querySelector('[data-plan-date="2026-09-12"]') as HTMLButtonElement).click();
     fixture.detectChanges();

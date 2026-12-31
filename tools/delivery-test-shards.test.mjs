@@ -14,6 +14,7 @@ const files = ['src/a.spec.ts', 'src/b.spec.ts', 'src/c.spec.ts', 'src/d.spec.ts
 const emptyHistory = { version: 1, entries: [] };
 const plan = history => createPlan(files, history ?? emptyHistory, revision);
 const copy = value => structuredClone(value);
+
 function reports(value) {
   return value.shards.map(shard => ({ version: 1, revision, shard: shard.index, elapsedMs: 100,
     report: { success: true, numTotalTests: shard.specs.length, numPassedTests: shard.specs.length,
@@ -48,9 +49,11 @@ test('median timings rebalance expensive files and automatically include new pat
 
 test('invalid or missing optional timings fall back without dropping coverage', () => {
   const directory = mkdtempSync(resolve(tmpdir(), 'qs-delivery-history-'));
+
   try {
     const path = resolve(directory, 'history.json');
     assert.deepEqual(readHistory(path), emptyHistory);
+
     for (const value of ['invalid', JSON.stringify({ version: 2, entries: [] }),
       JSON.stringify({ version: 1, entries: [{ file: files[0], samples: [-1] }] })]) {
       writeFileSync(path, value);
@@ -62,6 +65,7 @@ test('invalid or missing optional timings fall back without dropping coverage', 
 
 test('stale, incomplete, duplicate and malformed plans fail closed', () => {
   assert.throws(() => assertPlan(plan(), files, 'b'.repeat(40)), /another commit/);
+
   for (const mutate of [value => value.shards.pop(), value => value.shards[0].specs.pop(),
     value => value.shards[1].specs.push(value.shards[0].specs[0]),
     value => value.shards[0].specs[0].estimatedMs = NaN,
@@ -70,6 +74,7 @@ test('stale, incomplete, duplicate and malformed plans fail closed', () => {
     const value = plan(); mutate(value);
     assert.throws(() => assertPlan(value, files, revision));
   }
+
   assert.throws(() => assertPlan(plan(), [...files, 'src/new.spec.ts'], revision), /exactly once/);
 });
 
@@ -78,8 +83,10 @@ test('reports travel between checkouts and refresh only the last three successfu
   const executed = reports(value);
   const source = copy(executed[0].report);
   source.testResults.forEach(result => result.name = resolve('/other/functions', result.name));
+
   const normalized = executionReport(source, value.shards[0].specs.map(spec => spec.file), '/other/functions',
     { revision, shard: 1, elapsedMs: 100 });
+
   assert.deepEqual(normalized, executed[0]);
   const merged = mergeReports(value, executed, root, revision, files);
   assert.equal(merged.summary.tests, 4);
@@ -92,6 +99,7 @@ test('reports travel between checkouts and refresh only the last three successfu
 test('missing, stale, swapped, skipped, failed or inconsistent reports reject timing publication', () => {
   const value = plan();
   assert.throws(() => mergeReports(value, reports(value).slice(1), root, revision, files), /Missing/);
+
   for (const mutate of [all => all.reverse(), all => all[0].revision = 'b'.repeat(40),
     all => all[0].report.success = false, all => all[0].report.testResults.pop(),
     all => all[0].report.testResults.push(all[0].report.testResults[0]),
@@ -108,13 +116,16 @@ test('missing, stale, swapped, skipped, failed or inconsistent reports reject ti
 test('the actual CLI creates a current-registry plan and refuses invalid selections before starting emulators', () => {
   const repository = resolve(dirname(fileURLToPath(import.meta.url)), '..');
   const directory = mkdtempSync(resolve(tmpdir(), 'qs-delivery-cli-'));
+
   const run = (script, args) => spawnSync(process.execPath, [resolve(repository, 'tools', script), ...args], {
     cwd: repository, encoding: 'utf8', env: emulatorEnvironment(process.env),
   });
+
   try {
     const path = resolve(directory, 'plan.json');
     const current = execFileSync('git', ['rev-parse', 'HEAD'], { cwd: repository, encoding: 'utf8' }).trim();
     assert.equal(run('delivery-test-shard-cli.mjs', ['plan', resolve(directory, 'missing.json'), path]).status, 0);
+
     for (const args of [['delivery', '--shard', '3'], ['delivery', '--plan', path],
       ['lifecycle', '--plan', path, '--shard', '1', '--output', directory],
       ['delivery', '--unknown'], ['all', '--output', directory]]) {
@@ -122,6 +133,7 @@ test('the actual CLI creates a current-registry plan and refuses invalid selecti
       assert.equal(result.status, 1);
       assert.doesNotMatch(result.stdout, /emulators: Starting|run build/);
     }
+
     const validArgs = ['delivery', '--plan', path, '--shard', '1', '--output', directory];
     const selected = run('test-functions-emulators.mjs', [...validArgs, '--inside']);
     assert.equal(selected.status, 1);
@@ -142,16 +154,20 @@ test('the actual CLI creates a current-registry plan and refuses invalid selecti
 test('the required delivery report gate needs no installed dependencies and never publishes incomplete results', () => {
   const repository = resolve(dirname(fileURLToPath(import.meta.url)), '..');
   const directory = mkdtempSync(resolve(tmpdir(), 'qs-delivery-gate-'));
+
   try {
     mkdirSync(resolve(directory, 'tools'));
+
     for (const file of ['delivery-test-shard-cli.mjs', 'delivery-test-shards.mjs', 'functions-emulator-suites.mjs']) {
       copyFileSync(resolve(repository, 'tools', file), resolve(directory, 'tools', file));
     }
+
     for (const file of Object.values(EMULATOR_SUITES).flat()) {
       const path = resolve(directory, 'functions', file);
       mkdirSync(dirname(path), { recursive: true });
       writeFileSync(path, '// FIRESTORE_EMULATOR_HOST discovery fixture, including ordinary filenames.\n');
     }
+
     execFileSync('git', ['init', '-q'], { cwd: directory });
     execFileSync('git', ['-c', 'user.name=Test', '-c', 'user.email=test@example.invalid',
       'commit', '--no-gpg-sign', '--allow-empty', '-qm', 'test: report gate fixture'], { cwd: directory });
@@ -161,14 +177,17 @@ test('the required delivery report gate needs no installed dependencies and neve
     const historyPath = resolve(directory, 'history.json');
     writeFileSync(planPath, JSON.stringify(value));
     const executed = reports(value);
+
     for (const envelope of executed) {
       envelope.revision = current;
       const path = resolve(directory, 'reports', `delivery-report-${envelope.shard}`);
       mkdirSync(path, { recursive: true });
       writeFileSync(resolve(path, 'report.json'), JSON.stringify(envelope));
     }
+
     const run = () => spawnSync(process.execPath, [resolve(directory, 'tools/delivery-test-shard-cli.mjs'),
       'merge', planPath, resolve(directory, 'reports'), historyPath], { cwd: directory, encoding: 'utf8' });
+
     assert.equal(run().status, 0);
     assert.equal(JSON.parse(readFileSync(historyPath, 'utf8')).entries.length, suiteFiles('delivery').length);
     assert.equal(existsSync(resolve(directory, 'node_modules')), false);

@@ -29,6 +29,7 @@ describe('event-dive-source-records.helper', () => {
       tankSummaries: [{ startPressure: 200, endPressure: 75, volumeUsed: 1250 }],
       tankUpdates: [{ pressure: 200 }],
     };
+
     const activities = [
       createActivity('dive-1', ActivityTypes.ScubaDiving, diveRecords),
       createActivity('run-1', ActivityTypes.Running, diveRecords),

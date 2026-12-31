@@ -66,8 +66,10 @@ describe('PublicSeoPageComponent', () => {
       .toBe('/tools/compare');
     expect(hrefs).toContain('/help#uploads-and-imports');
     expect(hrefs).toContain('/features/fit-gpx-route-files');
+
     const workoutPreview = fixture.debugElement.queryAll(By.directive(PublicFeaturePreviewComponent))
       .find(preview => preview.componentInstance.previewKey() === 'workout-analysis');
+
     expect(workoutPreview).toBeTruthy();
   });
 
@@ -119,6 +121,7 @@ describe('PublicSeoPageComponent', () => {
       source.addEventListener('click', event => event.preventDefault());
       source.click();
       expect(selection).toHaveBeenCalledTimes(1);
+
       if (key === 'importStravaToGarmin') {
         expect(root.querySelector('a[href^="/send-activities"]')).toBeNull();
         expect(root.querySelector('a[href^="https://support.garmin.com/"]')).toBeTruthy();
@@ -133,6 +136,7 @@ describe('PublicSeoPageComponent', () => {
         expect(root.textContent).toContain('Preview sends nothing');
         expect(root.textContent).toContain('Check status');
       }
+
       fixture.destroy();
     },
   );
@@ -203,6 +207,7 @@ describe('PublicSeoPageComponent', () => {
 
   it('uses the shared compact-row surface for every public feature-page section', () => {
     let setupLinkCount = 0;
+
     for (const page of Object.values(PUBLIC_SEO_PAGES)) {
       routeStub.snapshot.data.publicSeoPage = page;
       const pageFixture = TestBed.createComponent(PublicSeoPageComponent);
@@ -217,6 +222,7 @@ describe('PublicSeoPageComponent', () => {
       expect(pageFixture.nativeElement.querySelectorAll('.compact-row-stack')).toHaveLength(page.sections.length);
       expect(pageFixture.nativeElement.querySelectorAll('.feature-card')).toHaveLength(0);
       const links = Array.from(pageFixture.nativeElement.querySelectorAll('a')) as HTMLAnchorElement[];
+
       for (const link of links.filter(candidate => candidate.textContent?.includes('Start Setup'))) {
         const setupUrl = page.key === 'syncGarminToSuunto' ? '/services?serviceName=Garmin%20API&setup=sync'
           : page.key === 'importActivitiesToSuunto' ? '/services?serviceName=Suunto%20app' : '/services';
@@ -227,6 +233,7 @@ describe('PublicSeoPageComponent', () => {
 
       pageFixture.destroy();
     }
+
     expect(setupLinkCount).toBe(5);
   });
 
@@ -289,6 +296,7 @@ describe('PublicSeoPageComponent', () => {
     calendarFixture.detectChanges();
 
     const text = calendarFixture.nativeElement.textContent as string;
+
     const hrefs = Array.from(calendarFixture.nativeElement.querySelectorAll('a'))
       .map(link => (link as HTMLAnchorElement).getAttribute('href') ?? '');
 
@@ -359,6 +367,7 @@ describe('PublicSeoPageComponent', () => {
     root.before(shell);
     shell.append(root);
     const previousState = history.state;
+
     try {
       history.replaceState({ navigationId: 3 }, '');
       const heading = root.querySelector<HTMLElement>('#plan-first-run')!;
@@ -396,8 +405,10 @@ describe('PublicSeoPageComponent', () => {
     plansFixture.detectChanges();
 
     const text = plansFixture.nativeElement.textContent as string;
+
     const hrefs = Array.from(plansFixture.nativeElement.querySelectorAll('a'))
       .map(link => (link as HTMLAnchorElement).getAttribute('href') ?? '');
+
     const preview = plansFixture.debugElement.queryAll(By.directive(PublicFeaturePreviewComponent))
       .find(candidate => candidate.componentInstance.previewKey() === 'training-plans');
 

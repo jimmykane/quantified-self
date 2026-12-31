@@ -4,6 +4,7 @@ import { switchMap } from 'rxjs';
 import { trainingGoalMarkerDate } from '@shared/training-goals';
 import { SharedModule } from '../../modules/shared.module';
 import { TrainingGoalsService } from '../../services/training-goals.service';
+
 @Component({ selector: 'app-training-goals-day', standalone: true, imports: [SharedModule],
   templateUrl: './training-goals-day.component.html', styleUrl: './training-goals-day.component.scss', changeDetection: ChangeDetectionStrategy.OnPush })
 export class TrainingGoalsDayComponent {

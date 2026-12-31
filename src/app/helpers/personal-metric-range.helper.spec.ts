@@ -7,6 +7,7 @@ import {
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const END_TIME_MS = Date.parse('2026-08-01T23:59:59.999Z');
+
 const OPTIONS = {
   baselineWindowDays: 60,
   baselineMinimumObservationDays: 14,
@@ -17,6 +18,7 @@ const OPTIONS = {
 function observations(values: ReadonlyArray<{ daysAgo: number; value: number }>): PersonalMetricRangeObservation[] {
   return values.map(({ daysAgo, value }) => {
     const timestampMs = Date.parse('2026-08-01T00:00:00.000Z') - (daysAgo * DAY_MS);
+
     return {
       timestampMs,
       calendarDate: new Date(timestampMs).toISOString().slice(0, 10),
@@ -48,12 +50,14 @@ describe('personal metric range helper', () => {
 
   it('grades both unusually high and unusually low current averages symmetrically', () => {
     const baseline = Array.from({ length: 17 }, (_, index) => ({ daysAgo: index + 7, value: 50 }));
+
     const high = calculatePersonalMetricRange(observations([
       ...baseline,
       { daysAgo: 0, value: 100 },
       { daysAgo: 2, value: 100 },
       { daysAgo: 4, value: 100 },
     ]), END_TIME_MS, OPTIONS);
+
     const low = calculatePersonalMetricRange(observations([
       ...baseline,
       { daysAgo: 0, value: 0 },
@@ -89,11 +93,13 @@ describe('personal metric range helper', () => {
       daysAgo: daysAgo + 1,
       value: daysAgo % 2 === 0 ? 49 : 51,
     })));
+
     const point = {
       timestampMs: END_TIME_MS,
       calendarDate: '2026-08-01',
       value: 100,
     };
+
     baseline[0] = {
       ...baseline[0],
       timestampMs: END_TIME_MS - (23 * 60 * 60 * 1000),

@@ -18,13 +18,16 @@ function recording(name = 'Strap') {
     name: '', startDate: 0, endDate: 10000, powerMeter: false, trainer: false,
     type: ActivityTypes.Running, creator: { name, devices: [] }, stats: {}, streams: [], laps: [], events: [], intensityZones: [],
   });
+
   activity.creator.name = name;
+
   return activity;
 }
 
 describe('benchmark R–R summaries', () => {
   it('includes the seven key report metrics with per-recording quality context', () => {
     const reference = recording(), test = recording('Watch');
+
     for (const activity of [reference, test]) {
       activity.addStat(new DataRRCoverage(100));
       activity.addStat(new DataRRArtifactPercentage(0));
@@ -38,6 +41,7 @@ describe('benchmark R–R summaries', () => {
       activity.addStat(new DataRRDFAAlpha1Min(.09));
       activity.addStat(new DataRRDFAAlpha1Max(1.38));
     }
+
     const rows = buildBenchmarkRRReportRows(reference, test);
     expect(rows.map(row => row.type)).toEqual(BENCHMARK_RR_METRICS.filter(metric => metric.primary).map(metric => metric.type));
     expect(rows.find(row => row.type === DataRRArtifactPercentage.type)?.cells[0].detail).toBe('0 flagged intervals');
@@ -68,11 +72,13 @@ describe('benchmark R–R summaries', () => {
     const readReferenceStreams = vi.spyOn(reference, 'getAllStreams');
     const readTestStreams = vi.spyOn(test, 'getAllStreams');
     const defaults = getDefaultUserUnitSettings();
+
     for (const settings of [defaults, { ...defaults, distanceUnits: DistanceUnits.Miles }]) {
       const [row] = buildBenchmarkRRReportRows(reference, test, settings);
       expect(row.cells.map(cell => cell.display)).toEqual(['20.0 ms', '30.0 ms']);
       expect(row.difference).toEqual({ display: '10.0 ms', percent: 40 });
     }
+
     expect(readReferenceStreams).not.toHaveBeenCalled(); expect(readTestStreams).not.toHaveBeenCalled();
     expect([reference, test].map(activity => JSON.stringify(activity.toJSON()))).toEqual(sourceBefore);
   });
@@ -123,6 +129,7 @@ describe('benchmark R–R summaries', () => {
   it('formats the same canonical R–R values for default and non-default distance preferences', () => {
     const defaults = getDefaultUserUnitSettings();
     const imperial = { ...defaults, distanceUnits: DistanceUnits.Miles };
+
     for (const settings of [defaults, imperial]) {
       expect(formatBenchmarkRRValue(DataRRRMSSD.type, 8.14, settings)?.text).toBe('8.1 ms');
       expect(formatBenchmarkRRValue(DataRRDFAAlpha1Median.type, .624, settings)?.text).toBe('0.62');
@@ -133,6 +140,7 @@ describe('benchmark R–R summaries', () => {
     const a = recording();
     a.addStat(new DataRRDFAAlpha1Median(.62)); a.addStat(new DataRRDFAAlpha1Min(.09)); a.addStat(new DataRRDFAAlpha1Max(1.38));
     expect(buildBenchmarkRRRows([a], [DataRRDFAAlpha1Median.type])[0].cells[0].detail).toBe('Range 0.09–1.38');
+
     for (const value of [null, undefined, NaN, Infinity, '0', -1]) expect(formatBenchmarkRRValue(DataRRRMSSD.type, value)).toBeNull();
     expect(formatBenchmarkRRValue(DataRRCoverage.type, 101)).toBeNull();
     expect(new Set(BENCHMARK_RR_METRICS.map(metric => metric.type)).size).toBe(20);

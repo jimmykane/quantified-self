@@ -30,6 +30,7 @@ export class AppChartSettingsLocalStorageService extends LocalStorageService {
   public getHiddenIntensityZoneMetrics(): string[] {
     try {
       const value: unknown = JSON.parse(this.getItem('hiddenIntensityZoneMetrics') || '[]');
+
       return Array.isArray(value) ? [...new Set(value.filter((type): type is string => typeof type === 'string'))] : [];
     } catch {
       return [];
@@ -77,11 +78,13 @@ export class AppChartSettingsLocalStorageService extends LocalStorageService {
     activityTypeSignature: string,
   ): void {
     const state = this.readVisibilityState(event);
+
     if (!state) {
       return;
     }
 
     delete state.byActivityTypeSignature[activityTypeSignature];
+
     if (Object.keys(state.byActivityTypeSignature).length === 0) {
       this.removeItem(this.getVisibilityStateKey(event));
     } else {
@@ -91,15 +94,18 @@ export class AppChartSettingsLocalStorageService extends LocalStorageService {
 
   private readVisibilityState(event: EventInterface): EventChartVisibilityStateV2 | null {
     const storedValue = this.getItem(this.getVisibilityStateKey(event));
+
     if (!storedValue) {
       return null;
     }
 
     try {
       const value = JSON.parse(storedValue) as Partial<EventChartVisibilityStateV2>;
+
       if (value.version !== 2 || !isPreferenceRecord(value.byActivityTypeSignature)) {
         return null;
       }
+
       return {
         version: 2,
         byActivityTypeSignature: normalizePreferenceRecord(value.byActivityTypeSignature),
@@ -140,6 +146,7 @@ function normalizePreferenceRecord(
     if (!preference || (preference.mode !== 'automatic' && preference.mode !== 'custom')) {
       return [];
     }
+
     return [[signature, preference.mode === 'custom'
       ? {mode: 'custom', selectionKeys: normalizeSelectionKeys(preference.selectionKeys || [])}
       : {mode: 'automatic'}]];

@@ -15,6 +15,7 @@ export class HealthActivityQueryService {
       'queryActivityHealthRange',
       request,
     );
+
     return response.data;
   }
 }

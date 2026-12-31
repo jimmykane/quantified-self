@@ -26,5 +26,6 @@ export function getSentryBuildTags(metadata: BuildMetadata = {
 export function projectSentryBuildTags(tags: Record<string, unknown> | undefined): Record<string, string> {
   const safe = getSentryBuildTags({ commit: tags?.['build_commit'], run: tags?.['build_run'],
     dirty: tags?.['build_dirty'] === 'true' ? true : tags?.['build_dirty'] === 'false' ? false : undefined });
+
   return Object.fromEntries(Object.entries(safe).filter(([, value]) => value !== 'unknown'));
 }

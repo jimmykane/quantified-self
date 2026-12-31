@@ -66,6 +66,7 @@ export class AdminUserAnalyticsStore {
     readonly trendWarning = computed(() => {
         const warnings = [this.userGrowthTrendErrorState(), this.subscriptionHistoryTrendErrorState()]
             .filter((value): value is string => Boolean(value));
+
         return warnings.length > 0 ? warnings.join(' ') : null;
     });
 
@@ -87,7 +88,9 @@ export class AdminUserAnalyticsStore {
         ]).then(() => undefined).finally(() => {
             this.refreshAllPromise = null;
         });
+
         this.refreshAllPromise = request;
+
         return request;
     }
 
@@ -98,6 +101,7 @@ export class AdminUserAnalyticsStore {
 
         const requestSequence = ++this.statsRequestSequence;
         this.refreshingEventCountState.set(true);
+
         const request = firstValueFrom(this.adminService.getTotalUserCount({ refreshEventCount: true }))
             .then(stats => {
                 if (requestSequence === this.statsRequestSequence) {
@@ -113,7 +117,9 @@ export class AdminUserAnalyticsStore {
                 this.refreshingEventCountState.set(false);
                 this.eventCountRefreshPromise = null;
             });
+
         this.eventCountRefreshPromise = request;
+
         return request;
     }
 
@@ -124,6 +130,7 @@ export class AdminUserAnalyticsStore {
 
         const requestSequence = ++this.statsRequestSequence;
         this.refreshingRouteCountState.set(true);
+
         const request = firstValueFrom(this.adminService.getTotalUserCount({ refreshRouteCount: true }))
             .then(stats => {
                 if (requestSequence === this.statsRequestSequence) {
@@ -139,12 +146,15 @@ export class AdminUserAnalyticsStore {
                 this.refreshingRouteCountState.set(false);
                 this.routeCountRefreshPromise = null;
             });
+
         this.routeCountRefreshPromise = request;
+
         return request;
     }
 
     private refreshStats(): Promise<void> {
         const requestSequence = ++this.statsRequestSequence;
+
         return this.loadSource({
             request: this.adminService.getTotalUserCount(),
             data: this.statsState,
@@ -206,13 +216,16 @@ export class AdminUserAnalyticsStore {
         const hadData = options.data() !== null;
         options.loading.set(true);
         options.error.set(null);
+
         try {
             const value = await firstValueFrom(options.request);
+
             if (!options.accept || options.accept()) {
                 options.data.set(value);
             }
         } catch (error) {
             this.logger.error(options.logMessage, error);
+
             if (!options.accept || options.accept()) {
                 options.error.set(hadData ? options.refreshError : options.initialError);
             }

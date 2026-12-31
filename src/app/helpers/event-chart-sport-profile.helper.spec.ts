@@ -105,12 +105,15 @@ describe('event chart sport profiles', () => {
   it('automatically recommends virtual-rowing speed and the library-owned rate stream', () => {
     const rateType = ActivityTypesHelper.usesStrokeRate('Virtual Rowing' as ActivityTypes)
       ? DataStrokeRate.type : DataCadence.type;
+
     const dataTypes = [DataHeartRate.type, DataSpeed.type, rateType];
+
     const recommendations = resolveEventChartRecommendations({
       profile: resolveEventChartSportProfile(['Virtual Rowing']),
       panels: dataTypes.map(dataType => ({ dataType })),
       globallyAllowedDataTypes: dataTypes,
     });
+
     expect(recommendations.automaticDataTypes).toEqual(dataTypes);
   });
 
@@ -166,20 +169,25 @@ describe('event chart sport profiles', () => {
     const oneRun = resolveEventChartSportProfile([ActivityTypes.Running]);
     const repeatedRun = resolveEventChartSportProfile([ActivityTypes.Running, ActivityTypes.Running]);
     const cyclingAliases = resolveEventChartSportProfile([ActivityTypes.Cycling, ActivityTypes.EBiking]);
+
     const crossGroupCyclingAliases = resolveEventChartSportProfile([
       ActivityTypes.Cycling,
       ActivityTypes.Handcycle,
     ]);
+
     const crossCountryAliases = resolveEventChartSportProfile([
       ActivityTypes.CrosscountrySkiing,
       ActivityTypes.NordicSki,
     ]);
+
     const mixedCycling = resolveEventChartSportProfile([ActivityTypes.Cycling, ActivityTypes.IndoorCycling]);
     const mixedRunning = resolveEventChartSportProfile([ActivityTypes.Running, ActivityTypes.Treadmill]);
+
     const mixedMountainBiking = resolveEventChartSportProfile([
       ActivityTypes.MountainBiking,
       ActivityTypes['Enduro MTB'],
     ]);
+
     const mixedSwimming = resolveEventChartSportProfile([ActivityTypes.Swimming, ActivityTypes.OpenWaterSwimming]);
     const heterogeneous = resolveEventChartSportProfile([ActivityTypes.Running, ActivityTypes.Cycling]);
     const sharedProfileAcrossGroups = resolveEventChartSportProfile([ActivityTypes.Crossfit, ActivityTypes.Yoga]);
@@ -238,6 +246,7 @@ describe('event chart sport profiles', () => {
     const individualProfileIDs = activityTypes.map((activityType) => (
       resolveEventChartSportProfile([activityType]).profileID
     ));
+
     const resolution = resolveEventChartSportProfile(activityTypes);
 
     expect(new Set(individualProfileIDs).size).toBeGreaterThan(1);
@@ -279,6 +288,7 @@ describe('event chart sport profiles', () => {
 
   it('selects a recorded Stroke Rate panel for open-water swimming', () => {
     const profile = resolveEventChartSportProfile([ActivityTypes.OpenWaterSwimming]);
+
     const result = resolveEventChartRecommendations({
       profile,
       panels: [
@@ -307,6 +317,7 @@ describe('event chart sport profiles', () => {
 
   it.each(altitudeProfileCases)('keeps primary charts and recorded altitude for $activityType', ({activityType, primaryDataTypes}) => {
     const dataTypes = [...primaryDataTypes, DataAltitude.type, DataCadence.type, DataTemperature.type];
+
     const result = resolveEventChartRecommendations({
       profile: resolveEventChartSportProfile([activityType]),
       panels: dataTypes.map(panel),
@@ -318,6 +329,7 @@ describe('event chart sport profiles', () => {
 
   it('keeps walking cadence when no power is recorded and adds altitude', () => {
     const dataTypes = [DataHeartRate.type, DataPace.type, DataCadence.type, DataAltitude.type];
+
     const result = resolveEventChartRecommendations({
       profile: resolveEventChartSportProfile([ActivityTypes.Walking]),
       panels: dataTypes.map(panel),
@@ -356,6 +368,7 @@ describe('event chart sport profiles', () => {
     [ActivityTypes.TrailRunning, ActivityTypes.Orienteering, 'Vertical Running'],
   ])('keeps pace, power, altitude and recorded heart rate automatic for %j', (...activityTypes) => {
     const dataTypes = [DataPace.type, DataPower.type, DataAltitude.type, DataHeartRate.type, DataCadence.type];
+
     const result = resolveEventChartRecommendations({
       profile: resolveEventChartSportProfile(activityTypes),
       panels: [...dataTypes].reverse().map(panel),
@@ -399,6 +412,7 @@ describe('event chart sport profiles', () => {
     const dataTypes = [DataHeartRate.type, DataPace.type, DataPower.type, DataAltitude.type, DataSpeed.type,
       DataVerticalSpeed.type, DataCadence.type, DataStrokeRate.type, DataSwimPace.type, DataDepth.type,
       DataTemperature.type, DataSeaLevelPressure.type, DataEPOC.type];
+
     const withoutAutomaticHeartRate = ActivityTypesHelper.getActivityTypesAsUniqueArray().filter(activityType => (
       !resolveEventChartRecommendations({
         profile: resolveEventChartSportProfile([activityType]),
@@ -406,6 +420,7 @@ describe('event chart sport profiles', () => {
         globallyAllowedDataTypes: dataTypes,
       }).automaticDataTypes.includes(DataHeartRate.type)
     ));
+
     expect(withoutAutomaticHeartRate.sort()).toEqual([
       ActivityTypes.SkyDiving, ActivityTypes.Jumpmaster, ActivityTypes.Transition,
     ].sort());
@@ -422,11 +437,13 @@ describe('event chart sport profiles', () => {
 
   it.each([ActivityTypes.SkyDiving, ActivityTypes.Jumpmaster])('keeps trajectory charts first and heart rate selectable for %s', activityType => {
     const dataTypes = [DataAltitude.type, DataVerticalSpeed.type, DataSpeed.type, DataHeartRate.type];
+
     const result = resolveEventChartRecommendations({
       profile: resolveEventChartSportProfile([activityType]),
       panels: dataTypes.map(panel),
       globallyAllowedDataTypes: dataTypes,
     });
+
     expect(result.automaticDataTypes).toEqual(dataTypes.slice(0, 3));
     expect(result.recommendedDataTypes).toEqual(dataTypes);
     expect(resolveEventChartRecommendations({
@@ -440,6 +457,7 @@ describe('event chart sport profiles', () => {
     .flatMap(example => ['missing', 'globally disabled', 'excluded'].map(availability => ({...example, availability}))))(
     'preserves three $activityType defaults when altitude is $availability', ({activityType, primaryDataTypes, availability}) => {
     const dataTypes = [...primaryDataTypes, DataAltitude.type, DataCadence.type, DataTemperature.type];
+
     const result = resolveEventChartRecommendations({
       profile: resolveEventChartSportProfile([activityType]),
       panels: dataTypes.filter(type => availability !== 'missing' || type !== DataAltitude.type).map(panel),
@@ -457,6 +475,7 @@ describe('event chart sport profiles', () => {
     [ActivityTypes.CrosscountrySkiing, [DataAltitude.type, DataHeartRate.type, DataPower.type]],
   ])('preserves existing altitude priorities for %s', (activityType, expected) => {
     const dataTypes = [DataHeartRate.type, DataPace.type, DataPower.type, DataAltitude.type, DataSpeed.type, DataCadence.type];
+
     const result = resolveEventChartRecommendations({
       profile: resolveEventChartSportProfile([activityType]),
       panels: dataTypes.map(panel),
@@ -471,6 +490,7 @@ describe('event chart sport profiles', () => {
     'Swimming', 'Open Water Swimming', 'Scuba Diving', 'Rowing', 'Strength Training', 'Soccer',
   ])('keeps altitude optional for %s', activityType => {
     const dataTypes = [DataHeartRate.type, DataPace.type, DataPower.type, DataAltitude.type, DataSpeed.type, DataTemperature.type];
+
     const result = resolveEventChartRecommendations({
       profile: resolveEventChartSportProfile([activityType]),
       panels: dataTypes.map(panel),
@@ -483,6 +503,7 @@ describe('event chart sport profiles', () => {
 
   it('selects available and globally allowed families without padding', () => {
     const profile = resolveEventChartSportProfile([ActivityTypes.Running]);
+
     const result = resolveEventChartRecommendations({
       profile,
       panels: [
@@ -538,6 +559,7 @@ describe('event chart sport profiles', () => {
 
   it('keeps globally disabled recommendations grouped but unchecked', () => {
     const profile = resolveEventChartSportProfile([ActivityTypes.IndoorCycling]);
+
     const result = resolveEventChartRecommendations({
       profile,
       panels: [panel(DataHeartRate.type), panel(DataPower.type), panel(DataCadence.type)],
@@ -550,6 +572,7 @@ describe('event chart sport profiles', () => {
 
   it('uses only one preferred Power panel for an automatic family slot', () => {
     const profile = resolveEventChartSportProfile([ActivityTypes.IndoorCycling]);
+
     const result = resolveEventChartRecommendations({
       profile,
       panels: [
@@ -592,6 +615,7 @@ describe('event chart sport profiles', () => {
 
   it('applies automatic specialized-surface exclusions without removing recommendations', () => {
     const profile = resolveEventChartSportProfile([ActivityTypes.Snorkeling]);
+
     const result = resolveEventChartRecommendations({
       profile,
       panels: [
@@ -623,6 +647,7 @@ describe('event chart sport profiles', () => {
 
   it('uses the non-depth Diving fallback when a generic dive has no depth panel', () => {
     const profile = resolveEventChartSportProfile([ActivityTypes.Diving]);
+
     const result = resolveEventChartRecommendations({
       profile,
       panels: [panel(DataHeartRate.type), panel(DataTemperature.type), panel(DataSpeed.type)],

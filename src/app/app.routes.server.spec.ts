@@ -107,6 +107,7 @@ describe('serverRoutes', () => {
         .filter(route => route.renderMode === RenderMode.Prerender)
         .map(route => route.path)
     );
+
     expect(prerenderedPaths.has('')).toBe(true);
     expect(prerenderedPaths.has('mcp/authorize')).toBe(false);
     expect(prerenderedPaths.has('dashboard')).toBe(false);
@@ -216,6 +217,7 @@ describe('serverRoutes', () => {
 
   it('does not keep stale non-admin routes in the server render config', () => {
     const appRoutePaths = new Set(definedRoutePaths(appRoutes));
+
     const validServerPaths = new Set([
       ...appRoutePaths,
       ...fullAdminRoutePaths(),
@@ -240,9 +242,11 @@ describe('serverRoutes', () => {
       children: publicLayoutRoutes,
     });
     expect(publicLayoutRoutes.some(route => route.path === 'admin')).toBe(false);
+
     for (const prerenderedRoute of PRERENDERED_PUBLIC_ROUTES) {
       expect(publicLayoutPaths.has(prerenderedRoute), prerenderedRoute).toBe(true);
     }
+
     expect(publicLayoutRoutes.some(route => route.path === '**')).toBe(true);
   });
 
@@ -262,6 +266,7 @@ describe('serverRoutes', () => {
     expect(billing?.canActivate).toContain(adminGuard);
     expect(billing?.data?.robots).toBe('noindex, nofollow');
     const expectedAdminRoutes = fullAdminRoutePaths();
+
     const serverAdminRoutes = CLIENT_RENDERED_APP_ROUTES
       .filter(path => path === 'admin' || path.startsWith('admin/'));
 

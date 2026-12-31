@@ -11,9 +11,11 @@ import { NoteComparisonSummaryComponent } from './note-comparison-summary.compon
 describe('shared note comparison summary', () => {
   async function render() {
     const haptics = { selection: vi.fn() }, example = buildHealthNoteComparisonExample();
+
     const rows = buildNoteComparisonRows(example.series, example.window, example.complete).map(row => ({ ...row,
       choices: row.choices.map(healthChartSourceChoice), beforeText: comparisonValueText(row.metricId, row.before),
       afterText: comparisonValueText(row.metricId, row.after), differenceText: comparisonValueText(row.metricId, row.difference, null, true) }));
+
     await TestBed.configureTestingModule({ imports: [NoteComparisonSummaryComponent], providers: [
       { provide: AppHapticsService, useValue: haptics },
     ] }).compileComponents();
@@ -21,19 +23,23 @@ describe('shared note comparison summary', () => {
     fixture.componentRef.setInput('rows', rows); fixture.componentRef.setInput('days', 7);
     fixture.componentRef.setInput('summaryId', 'note-summary'); fixture.componentRef.setInput('scopeKey', 'owner:note');
     fixture.detectChanges();
+
     return { fixture, rows, host: fixture.nativeElement as HTMLElement, haptics };
   }
+
   it('shows three precomputed differences, sources and coverage with a neutral rail and collapsed medians', async () => {
     const { host, rows, haptics } = await render();
     expect(host.querySelector('[role="status"]')?.textContent).toBe('3 of 3 metrics comparable · 7 days on each side');
     expect(host.querySelector('section')?.getAttribute('data-tone')).toBe('neutral');
     expect(host.querySelectorAll('.comparison-change')).toHaveLength(3);
+
     for (const [index, element] of Array.from(host.querySelectorAll('.comparison-change')).entries()) {
       expect(element.textContent).toContain(rows[index].differenceText);
       expect(element.textContent).toContain('Suunto');
       expect(element.textContent).toContain('Before 7/7 · After 7/7');
       expect(element.closest('[hidden]')).toBeNull();
     }
+
     expect(host.querySelector<HTMLElement>('#note-summary-details')?.hidden).toBe(true);
     expect(haptics.selection).not.toHaveBeenCalled();
   });
@@ -42,9 +48,11 @@ describe('shared note comparison summary', () => {
     host.querySelector<HTMLButtonElement>('[aria-controls="note-summary-details"]')!.click(); fixture.detectChanges();
     expect(host.querySelector<HTMLElement>('#note-summary-details')?.hidden).toBe(false);
     expect(host.querySelectorAll('tbody tr')).toHaveLength(3);
+
     for (const [index, element] of Array.from(host.querySelectorAll('tbody tr')).entries()) {
       expect(element.textContent).toContain(rows[index].beforeText); expect(element.textContent).toContain(rows[index].afterText);
     }
+
     expect(fixture.componentInstance.rows()).toBe(rows); expect(haptics.selection).toHaveBeenCalledOnce();
   });
   it('forwards source selections to the owner without duplicate feedback, and disables pickers while loading', async () => {
@@ -62,11 +70,13 @@ describe('shared note comparison summary', () => {
     fixture.detectChanges();
     expect(host.querySelector('[role="status"]')?.textContent).toContain('0 of 3 metrics comparable');
     expect(host.querySelector('.comparison-changes')?.textContent).toContain('Too few same-source days');
+
     for (const state of ['updating', 'failed']) {
       fixture.componentRef.setInput('state', state); fixture.detectChanges();
       expect(host.querySelector('[role="status"]')?.textContent).toContain('Differences withheld');
       expect(host.querySelector('section')?.getAttribute('data-tone')).toBe('neutral');
     }
+
     expect(haptics.selection).not.toHaveBeenCalled();
   });
   it('resets the shared disclosure when the owner/note scope changes', async () => {

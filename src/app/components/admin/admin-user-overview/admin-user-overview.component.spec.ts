@@ -29,6 +29,7 @@ describe('AdminUserOverviewComponent', () => {
         analytics = analyticsStore();
         snackBar = { open: vi.fn() };
         const chart = { isDisposed: vi.fn(() => false), dispatchAction: vi.fn() };
+
         const loader = {
             init: vi.fn(() => Promise.resolve(chart)),
             setOption: vi.fn(),
@@ -95,6 +96,7 @@ describe('AdminUserOverviewComponent', () => {
 
         const growthChart = fixture.debugElement.query(By.directive(AdminUserGrowthChartComponent))
             .componentInstance as AdminUserGrowthChartComponent;
+
         expect(growthChart.loading).toBe(true);
     });
 });
@@ -118,22 +120,26 @@ function analyticsStore() {
         connections: { serviceUsers: 8, mcpUsers: 3, both: 2, providers: {} },
         authActivity: { last24Hours: 2, last7Days: 5, last30Days: 10, computedAt: null, byPlan: null },
     };
+
     const growth: UserGrowthTrendResponse = {
         months: 12,
         buckets: [{ key: '2026-08', label: 'Aug', registeredUsers: 2, onboardedUsers: 1 }],
         totals: { registeredUsers: 2, onboardedUsers: 1 },
     };
+
     const subscriptions: SubscriptionHistoryTrendResponse = {
         months: 12,
         buckets: [{ key: '2026-08', label: 'Aug', basicNet: 1, proNet: 1 }],
         totals: { net: 2 },
     };
+
     const history: AdminDashboardHistoryResponse = {
         days: 365,
         startDate: '2025-08-29',
         endDate: '2026-08-29',
         snapshots: [],
     };
+
     return {
         stats: signal<UserCountStats | null>(stats),
         userGrowthTrend: signal<UserGrowthTrendResponse | null>(growth),

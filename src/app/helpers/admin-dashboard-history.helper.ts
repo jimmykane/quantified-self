@@ -33,15 +33,18 @@ export function buildAdminDashboardHistoryView(
     }
 
     const endDateMs = parseUtcDateKey(history.endDate);
+
     if (endDateMs === null) {
         return emptyHistoryView();
     }
 
     const startDate = toUtcDateKey(endDateMs - ((days - 1) * MILLISECONDS_PER_DAY));
+
     const observed = history.snapshots
         .filter(snapshot => snapshot.date >= startDate && snapshot.date <= history.endDate)
         .slice()
         .sort((left, right) => left.date.localeCompare(right.date));
+
     const latestSnapshot = observed.at(-1) ?? null;
 
     if (!latestSnapshot) {
@@ -50,12 +53,14 @@ export function buildAdminDashboardHistoryView(
 
     const firstDateMs = parseUtcDateKey(observed[0].date);
     const latestDateMs = parseUtcDateKey(latestSnapshot.date);
+
     if (firstDateMs === null || latestDateMs === null) {
         return emptyHistoryView();
     }
 
     const byDate = new Map(observed.map(snapshot => [snapshot.date, snapshot]));
     const timeline: AdminDashboardHistoryTimelinePoint[] = [];
+
     for (let dateMs = firstDateMs; dateMs <= latestDateMs; dateMs += MILLISECONDS_PER_DAY) {
         const date = toUtcDateKey(dateMs);
         timeline.push({ date, snapshot: byDate.get(date) ?? null });
@@ -94,7 +99,9 @@ function parseUtcDateKey(value: string): number | null {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) {
         return null;
     }
+
     const parsed = Date.parse(`${value}T00:00:00.000Z`);
+
     return Number.isFinite(parsed) && toUtcDateKey(parsed) === value ? parsed : null;
 }
 

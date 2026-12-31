@@ -60,6 +60,7 @@ export class TripLocationLabelService {
 
     const cacheKey = this.toCacheKey(latitudeDegrees, longitudeDegrees);
     const cachedLookup = this.cache.get(cacheKey);
+
     if (cachedLookup) {
       return cachedLookup;
     }
@@ -71,10 +72,12 @@ export class TripLocationLabelService {
           longitudeDegrees,
           error,
         });
+
         return null;
       });
 
     this.cache.set(cacheKey, lookup);
+
     return lookup;
   }
 
@@ -82,11 +85,13 @@ export class TripLocationLabelService {
     candidates: TripLocationCoordinateCandidate[],
   ): Promise<ResolvedTripLocationLabel | null> {
     const normalizedCandidates = this.normalizeCoordinateCandidates(candidates);
+
     if (normalizedCandidates.length === 0) {
       return null;
     }
 
     const sampledCandidates = this.selectCoordinateSamples(normalizedCandidates);
+
     const resolvedLocations = (await Promise.all(sampledCandidates.map((candidate) => (
       this.resolveTripLocation(candidate.latitudeDegrees, candidate.longitudeDegrees)
     ))))
@@ -98,13 +103,16 @@ export class TripLocationLabelService {
   private toCacheKey(latitudeDegrees: number, longitudeDegrees: number): string {
     const roundedLat = latitudeDegrees.toFixed(TripLocationLabelService.ROUNDING_PRECISION);
     const roundedLng = longitudeDegrees.toFixed(TripLocationLabelService.ROUNDING_PRECISION);
+
     return `${roundedLat},${roundedLng}`;
   }
 
   private async fetchTripLocation(latitudeDegrees: number, longitudeDegrees: number): Promise<ResolvedTripLocationLabel | null> {
     const token = environment.mapboxAccessToken;
+
     if (!token) {
       this.logger.log('[TripLocationLabelService] Mapbox token missing while resolving trip location.');
+
       return null;
     }
 
@@ -118,6 +126,7 @@ export class TripLocationLabelService {
         longitudeDegrees,
         status: response.status,
       });
+
       return null;
     }
 
@@ -134,10 +143,13 @@ export class TripLocationLabelService {
       || this.normalizeContextLabel(this.findFirstContextByTypeAcrossFeatures(features, ['place']))
       || this.normalizeFeatureLabel(localityFeature)
       || this.normalizeContextLabel(this.findFirstContextByTypeAcrossFeatures(features, ['locality']));
+
     const administrativeArea = this.normalizeFeatureLabel(administrativeFeature)
       || this.normalizeContextLabel(this.findFirstContextByTypeAcrossFeatures(features, ['region', 'district']));
+
     const country = this.normalizeFeatureLabel(countryFeature)
       || this.normalizeContextLabel(this.findFirstContextByTypeAcrossFeatures(features, ['country']));
+
     const label = this.composeLabel(city, administrativeArea, country);
 
     if (!label) return null;
@@ -190,11 +202,13 @@ export class TripLocationLabelService {
       resolvedLocations,
       (location) => !!location.city,
     );
+
     if (cityWinner) {
       return cityWinner;
     }
 
     const sharedSpecificCity = this.resolveSingleUniqueCity(resolvedLocations);
+
     if (sharedSpecificCity) {
       return sharedSpecificCity;
     }
@@ -203,11 +217,13 @@ export class TripLocationLabelService {
       resolvedLocations,
       (location) => !location.city && !!location.label && (!location.country || !this.labelsMatch(location.label, location.country)),
     );
+
     if (administrativeWinner) {
       return administrativeWinner;
     }
 
     const sharedCountry = this.resolveSharedCountry(resolvedLocations);
+
     if (sharedCountry) {
       return {
         city: null,
@@ -232,8 +248,10 @@ export class TripLocationLabelService {
 
       const voteKey = location.label.trim().toLowerCase();
       const currentVote = votes.get(voteKey);
+
       if (currentVote) {
         currentVote.count += 1;
+
         return;
       }
 
@@ -246,6 +264,7 @@ export class TripLocationLabelService {
 
     const rankedVotes = Array.from(votes.values())
       .sort((left, right) => right.count - left.count || left.firstIndex - right.firstIndex);
+
     const topVote = rankedVotes[0];
     const secondVote = rankedVotes[1];
 
@@ -265,6 +284,7 @@ export class TripLocationLabelService {
     resolvedLocations: ResolvedTripLocationLabel[],
   ): ResolvedTripLocationLabel | null {
     const cityBearingLocations = resolvedLocations.filter((location) => !!location.city);
+
     if (cityBearingLocations.length === 0) {
       return null;
     }
@@ -304,6 +324,7 @@ export class TripLocationLabelService {
   private findFirstFeatureByType(features: MapboxFeature[], placeTypes: string[]): MapboxFeature | null {
     for (const placeType of placeTypes) {
       const feature = features.find((candidate) => candidate.place_type?.includes(placeType));
+
       if (feature) return feature;
     }
 
@@ -312,9 +333,11 @@ export class TripLocationLabelService {
 
   private findFirstContextByType(feature: MapboxFeature | null, placeTypes: string[]): MapboxContextFeature | null {
     const contexts = feature?.context || [];
+
     for (const placeType of placeTypes) {
       const prefix = `${placeType}.`;
       const context = contexts.find((candidate) => candidate.id?.startsWith(prefix));
+
       if (context) return context;
     }
 
@@ -324,6 +347,7 @@ export class TripLocationLabelService {
   private findFirstContextByTypeAcrossFeatures(features: MapboxFeature[], placeTypes: string[]): MapboxContextFeature | null {
     for (const feature of features) {
       const context = this.findFirstContextByType(feature, placeTypes);
+
       if (context) {
         return context;
       }
@@ -336,9 +360,11 @@ export class TripLocationLabelService {
     if (!feature) return null;
 
     const rawLabel = feature.text || feature.place_name;
+
     if (!rawLabel) return null;
 
     const normalized = rawLabel.trim();
+
     return normalized.length > 0 ? normalized : null;
   }
 
@@ -346,6 +372,7 @@ export class TripLocationLabelService {
     if (!context?.text) return null;
 
     const normalized = context.text.trim();
+
     return normalized.length > 0 ? normalized : null;
   }
 
@@ -361,7 +388,9 @@ export class TripLocationLabelService {
     }
 
     if (administrativeArea) return administrativeArea;
+
     if (country) return country;
+
     return null;
   }
 

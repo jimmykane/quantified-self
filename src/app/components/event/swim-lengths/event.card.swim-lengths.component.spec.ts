@@ -66,6 +66,7 @@ function createSwimLength(overrides: Record<string, unknown> = {}): Record<strin
 
 function formatExpectedSwimDistance(distance: number): string {
   const swimDistance = new DataSwimDistance(distance);
+
   return `${swimDistance.getDisplayValue()} ${swimDistance.getDisplayUnit()}`;
 }
 
@@ -130,9 +131,11 @@ describe('EventCardSwimLengthsComponent', () => {
 
   it.each([6, 10])('renders each recorded 25-yard length of a %s-length interval inline without duplicating set headers', count => {
     const laps = [{}, {}] as LapInterface[];
+
     const activity = { ...createActivity(Array.from({ length: count }, (_, index) => createSwimLength({
       index: index + 1, lapIndex: 2, timerTime: 30, distance: 22.86, avgSpeed: null, strokes: 10,
     }))), getLaps: () => laps } as ActivityInterface;
+
     component.lap = laps[1];
     component.selectedActivities = [activity];
     component.unitSettings = { swimPaceUnits: [SwimPaceUnits.MinutesPer100Yard] } as UserUnitSettingsInterface;
@@ -245,6 +248,7 @@ describe('EventCardSwimLengthsComponent', () => {
       createSwimLength({ index: 4, type: 'idle', distance: 0 }),
       createSwimLength({ index: 5, distance: example.pool, poolLength: example.pool }),
     ]);
+
     const before = JSON.stringify(source.getSwimLengths());
     component.selectedActivities = [source];
     component.unitSettings = { swimPaceUnits: [example.unit] } as UserUnitSettingsInterface;
@@ -266,6 +270,7 @@ describe('EventCardSwimLengthsComponent', () => {
   it.each([SwimPaceUnits.MinutesPer100Meter, SwimPaceUnits.MinutesPer100Yard])(
     'does not replace an explicitly invalid distance with pool length in %s', unit => {
       component.unitSettings = { swimPaceUnits: [unit] } as UserUnitSettingsInterface;
+
       for (const distance of [Number.NaN, Number.POSITIVE_INFINITY, -1, 'invalid']) {
         const lengths = [createSwimLength(), createSwimLength({ index: 2, distance }), createSwimLength({ index: 3 })];
         component.selectedActivities = [createActivity(lengths)];
@@ -301,6 +306,7 @@ describe('EventCardSwimLengthsComponent', () => {
       createSwimLength({ index: 2, calories: 5 }),
       createSwimLength({ index: 3, type: 'idle', distance: 0, calories: 0 }),
     ];
+
     lengths[example.missingIndex].calories = null;
     component.selectedActivities = [createActivity(lengths)];
     component.ngOnChanges();
@@ -345,6 +351,7 @@ describe('EventCardSwimLengthsComponent', () => {
 
   it('should format swim pace with selected 100-yard units', () => {
     const speedGetValueSpy = vi.spyOn(DataSpeed.prototype, 'getValue');
+
     const activity = createActivity([
       createSwimLength(),
     ]);
@@ -405,6 +412,7 @@ describe('EventCardSwimLengthsComponent', () => {
         createSwimLength({ index: 3, type: 'idle', timerTime: 10, elapsedTime: 12, distance: null }),
         createSwimLength({ index: 4, timerTime: 23, distance: 25 }),
       ];
+
       const originalLengths = structuredClone(lengths);
       component.unitSettings = { swimPaceUnits: [swimPaceUnit] } as UserUnitSettingsInterface;
       component.selectedActivities = [createActivity(lengths)];
@@ -601,10 +609,12 @@ describe('EventCardSwimLengthsComponent', () => {
   it('shows corroborated nominal yard lengths and long totals while preserving all calculation cells', () => {
     const lengths = Array.from({ length: 80 }, (_, index) => createSwimLength({ index: index + 1,
       distance: 22.896576, poolLength: 22.896576, avgSpeed: 0.762, elapsedTime: 30, timerTime: 30 }));
+
     const activity = { ...createActivity(lengths), creator: { name: 'Suunto synthetic' },
       getDistance: () => new DataDistance(1828.8), getStat: (type: string) => type === DataPoolLength.type
         ? new DataPoolLength(22.896576) : type === DataActiveLengths.type ? new DataActiveLengths(80) : undefined,
     } as unknown as ActivityInterface;
+
     component.selectedActivities = [activity];
     component.unitSettings = { swimPaceUnits: [SwimPaceUnits.MinutesPer100Yard] } as UserUnitSettingsInterface;
     // Without complete corroboration, capture the existing canonical calculation cells.

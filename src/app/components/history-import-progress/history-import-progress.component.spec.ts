@@ -22,11 +22,14 @@ import { HistoryImportPanelComponent } from './history-import-panel.component';
 @Component({standalone: true, imports: [HistoryImportIndicatorComponent, HistoryImportCardsComponent],
   template: '<app-history-import-indicator /><app-history-import-cards ownerUid="owner" placement="dashboard" />'})
 class SharedSurfaces {}
+
 @Component({standalone: true, template: ''}) class Destination {}
+
 function projection(status = 'requesting', active = true, count = 7) {
   return {runId: 'run', rangePreset: '30_days', updatedAtMs: Date.now(), active,
     steps: [{id: 'activities', resources: ['activities'], status, count}]};
 }
+
 async function setup(mobile = false) {
   const owner = signal<HistoryImportOwner | null>({uid: 'owner', session: {uid: 'owner'} as FirebaseUserType});
   const sources = signal<HistoryImportSource[]>([{serviceName: ServiceNames.SuuntoApp, projection: projection()}]);
@@ -34,16 +37,22 @@ async function setup(mobile = false) {
   const view = computed(() => buildHistoryImportProgress(owner() ? sources() : [], Date.now(), dismissedResults()));
   const refreshing = signal(false);
   const dashboardHidden = signal(false);
+
   const setDashboardHidden = vi.fn((hidden: boolean, expectedOwner: HistoryImportOwner | null) => {
     if (!owner() || owner() !== expectedOwner || dashboardHidden() === hidden) return false;
-    dashboardHidden.set(hidden); return true;
+    dashboardHidden.set(hidden);
+
+    return true;
   });
+
   const dismissResult = vi.fn((item: HistoryImportProgressItem, expectedOwner: HistoryImportOwner | null) => {
     if (!owner() || owner() !== expectedOwner || !item.canDismiss || !item.runId || item.updatedAtMs === undefined
       || !view().items.includes(item)) return false;
     dismissedResults.update(previous => [...previous, {serviceName: item.serviceName, runId: item.runId!, updatedAtMs: item.updatedAtMs!}]);
+
     return true;
   });
+
   const progress = {owner, view, refreshing, refresh: vi.fn(), dashboardHidden, setDashboardHidden, dismissResult};
   const closed$ = new Subject<void>();
   const dismiss = vi.fn();
@@ -62,8 +71,10 @@ async function setup(mobile = false) {
   ]}});
   await TestBed.compileComponents();
   vi.spyOn(TestBed.inject(MatIconRegistry), 'getNamedSvgIcon').mockImplementation(() => of(document.createElementNS('http://www.w3.org/2000/svg', 'svg')));
+
   return {owner, sources, progress, dialog, sheet, haptics, closed$, dismiss};
 }
+
 describe('shared history import surfaces', () => {
   it('uses a compact icon control while retaining the full status and provider count for accessibility', async () => {
     const state = await setup();
@@ -95,12 +106,14 @@ describe('shared history import surfaces', () => {
 
   it('keeps retry waits quiet across the header and cards, then resumes activity for the next section', async () => {
     const state = await setup();
+
     const steps = [
       {id: 'activities', resources: ['activities'], status: 'retrying', count: 136,
         message: 'History scan finished. Workouts: 1 waiting to retry.'},
       {id: 'sleep', resources: ['sleep'], status: 'queued', count: 0},
       {id: 'health', resources: ['health'], status: 'queued', count: 0},
     ];
+
     state.sources.set([{serviceName: ServiceNames.SuuntoApp, projection: {...projection(), steps}}]);
     const fixture = TestBed.createComponent(SharedSurfaces); fixture.detectChanges();
     const host = fixture.nativeElement as HTMLElement;
@@ -163,6 +176,7 @@ describe('shared history import surfaces', () => {
     expect(host.textContent).toContain('1 request scheduled');
     expect(host.textContent).toContain('delivery completion is not tracked here');
     const bar = host.querySelector('mat-progress-bar');
+
     if (status === 'retrying') expect(bar).toBeNull();
     else expect(bar?.getAttribute('aria-label')).toBe('Garmin history request submission in progress');
     expect(state.progress.refresh).not.toHaveBeenCalled();
@@ -206,6 +220,7 @@ describe('shared history import surfaces', () => {
   });
   it('never offers dismissal for live work, reconnect guidance or unknown status', async () => {
     const state = await setup(); const fixture = TestBed.createComponent(SharedSurfaces);
+
     for (const source of [
       {serviceName: ServiceNames.SuuntoApp, projection: projection()},
       {serviceName: ServiceNames.SuuntoApp, projection: projection('retrying')},
@@ -215,6 +230,7 @@ describe('shared history import surfaces', () => {
       state.sources.set([source]); fixture.detectChanges();
       expect(fixture.nativeElement.querySelector('button[aria-label="Dismiss Suunto history import result"]')).toBeNull();
     }
+
     expect(state.progress.dismissResult).not.toHaveBeenCalled();
     expect(state.haptics.selection).not.toHaveBeenCalled();
   });
@@ -291,6 +307,7 @@ describe('shared history import surfaces', () => {
     expect(opener).toHaveBeenCalledTimes(1);
     expect(opener.mock.calls[0][0]).toBe(HistoryImportPanelComponent);
     expect(opener.mock.calls[0][1].data.owner).toBe(state.owner());
+
     if (mobile) expect(opener.mock.calls[0][1].panelClass).toBe('qs-bottom-sheet-container');
     expect(state.haptics.selection).toHaveBeenCalledTimes(1);
     expect(button.getAttribute('aria-expanded')).toBe('true');

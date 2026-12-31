@@ -3,6 +3,7 @@ import type { FirebasePerformance } from 'firebase/performance';
 import { FirebaseApp } from './app';
 
 export { getPerformance } from 'firebase/performance';
+
 export type { FirebasePerformance as FirebasePerformanceType } from 'firebase/performance';
 
 export const Performance = new InjectionToken<FirebasePerformance>('Performance');

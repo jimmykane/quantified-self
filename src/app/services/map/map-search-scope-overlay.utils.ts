@@ -84,16 +84,19 @@ export function resolveMapSearchScopeFitCoordinates(scope: MapSearchScope | null
       scope.center.longitudeDegrees,
       scope.center.latitudeDegrees,
     ];
+
     const ring = buildGeodesicCircleCoordinates(
       center[0],
       center[1],
       scope.radiusKm,
       Math.max(24, Math.floor(CIRCLE_STEPS / 2))
     );
+
     return [center, ...ring];
   }
 
   const geometry = buildBoundingBoxGeometry(scope.bbox);
+
   if (geometry.type === 'Polygon') {
     return geometry.coordinates[0] as [number, number][];
   }
@@ -151,9 +154,11 @@ function isValidMapSearchScope(scope: MapSearchScope | null | undefined): scope 
 
   if (scope.mode === 'radius') {
     const center = scope.center;
+
     if (!center || !isValidLatitude(center.latitudeDegrees) || !isValidLongitude(center.longitudeDegrees)) {
       return false;
     }
+
     return Number.isFinite(scope.radiusKm) && scope.radiusKm > 0;
   }
 
@@ -227,10 +232,12 @@ function buildGeodesicCircleCoordinates(
 
   for (let step = 0; step <= steps; step += 1) {
     const bearing = (2 * Math.PI * step) / steps;
+
     const latitudeRad = Math.asin(
       Math.sin(centerLatRad) * Math.cos(angularDistance)
       + Math.cos(centerLatRad) * Math.sin(angularDistance) * Math.cos(bearing)
     );
+
     const longitudeRad = centerLngRad + Math.atan2(
       Math.sin(bearing) * Math.sin(angularDistance) * Math.cos(centerLatRad),
       Math.cos(angularDistance) - Math.sin(centerLatRad) * Math.sin(latitudeRad)

@@ -439,6 +439,7 @@ describe('inline chart library state', () => {
     persistence.save.mockReturnValue(new Promise<void>(resolve => finish = resolve));
     const first = state.bulk(user, 'calendar'); const second = state.bulk(user, 'calendar');
     await Promise.resolve();
+
     try { expect(persistence.save).toHaveBeenCalledOnce(); }
     finally { finish(); await Promise.all([first, second]); }
   });

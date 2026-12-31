@@ -16,11 +16,13 @@ class MockMapboxMarker {
 
   setLngLat(lngLat: [number, number]) {
     this.lngLat = lngLat;
+
     return this;
   }
 
   addTo(_map: any) {
     this.added = true;
+
     return this;
   }
 
@@ -38,6 +40,7 @@ class MockLngLatBounds {
 
   extend(point: [number, number]) {
     this.points.push(point);
+
     return this;
   }
 }
@@ -371,6 +374,7 @@ describe('TrackMapManager', () => {
     const routeSourceIds = map.addSource.mock.calls
       .map((call: any[]) => String(call[0]))
       .filter((sourceId: string) => sourceId.startsWith('route-track-source-route-1-'));
+
     expect(routeSourceIds).toHaveLength(2);
     expect(new Set(routeSourceIds).size).toBe(2);
   });
@@ -394,6 +398,7 @@ describe('TrackMapManager', () => {
     const hitLayer = map.addLayer.mock.calls
       .map((call: any[]) => call[0])
       .find((layer: any) => String(layer.id).startsWith('route-track-hit-route-click-'));
+
     expect(hitLayer).toEqual(expect.objectContaining({
       type: 'line',
       paint: expect.objectContaining({
@@ -407,6 +412,7 @@ describe('TrackMapManager', () => {
       call[0] === 'click'
       && String(call[1]).startsWith('route-track-hit-route-click-')
     ));
+
     expect(clickBinding).toBeTruthy();
 
     clickBinding?.[2]({ lngLat: { lng: 22.15, lat: 40.15 } });
@@ -448,6 +454,7 @@ describe('TrackMapManager', () => {
       logPrefix: 'RoutePreviewMapManager',
       combineTrackLayers: true,
     });
+
     combinedManager.setMap(map, { Marker: MockMapboxMarker, LngLatBounds: MockLngLatBounds });
     map.addSource.mockClear();
     map.addLayer.mockClear();
@@ -498,6 +505,7 @@ describe('TrackMapManager', () => {
     const clickBinding = map.on.mock.calls.find((call: any[]) => (
       call[0] === 'click' && call[1] === 'route-preview-combined-hit'
     ));
+
     clickBinding?.[2]({
       features: [{ properties: { trackId: 'route-2' } }],
       lngLat: { lng: 23.15, lat: 41.15 },
@@ -531,6 +539,7 @@ describe('TrackMapManager', () => {
       logPrefix: 'AssistantVisualMapManager',
       combineTrackLayers: true,
     });
+
     combinedManager.setMap(map, { Marker: MockMapboxMarker, LngLatBounds: MockLngLatBounds });
     map.addSource.mockClear();
     map.addLayer.mockClear();

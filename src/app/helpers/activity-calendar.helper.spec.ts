@@ -48,6 +48,7 @@ function createEvent(
     [DataAscent.type]: metrics.ascentMeters,
     [DataDescent.type]: metrics.descentMeters,
   };
+
   return {
     startDate,
     getID: () => id,
@@ -76,11 +77,13 @@ describe('activity-calendar helper', () => {
     const anchorDate = new Date(2026, 9, 1);
     const range = resolveActivityCalendarPrimaryRange(view, anchorDate, DaysOfTheWeek.Monday);
     const before = new Date(range.startMs); before.setDate(before.getDate() - 1);
+
     const model = buildActivityCalendarViewModel([
       createEvent('before', before, [ActivityTypes.Cycling], 3600),
       createEvent('primary', new Date(range.startMs), [ActivityTypes.Running], 1800),
       createEvent('after', new Date(range.endExclusiveMs), [ActivityTypes.Swimming], 3600),
     ], { view, anchorDate, startOfWeek: DaysOfTheWeek.Monday });
+
     expect(model.summary.totalDurationSeconds).toBe(1800);
     expect(model.months[0].days.filter(day => !day.inPrimaryPeriod).some(day => day.eventCount)).toBe(true);
   });
@@ -120,14 +123,17 @@ describe('activity-calendar helper', () => {
       'run', new Date(2026, 7, 3, 8), [ActivityTypes.Running], 3600,
       { distanceMeters: 10_000, ascentMeters: 450 },
     )]);
+
     const metric = formatActivityCalendarSummaryMetrics(summary, null, 'en-US');
     expect(metric.map(({ label, value }) => ({ label, value }))).toEqual([
       { label: 'Distance', value: '10.00 Km' },
       { label: 'Duration', value: '1h' },
       { label: 'Ascent', value: '450 m' },
     ]);
+
     const miles = formatActivityCalendarSummaryMetrics(summary,
       normalizeUserUnitSettings({ distanceUnits: DistanceUnits.Miles }), 'en-US');
+
     expect(miles[0].value).toMatch(/mi/i);
     expect(miles[0].value).not.toBe(metric[0].value);
     expect(miles[1].value).toBe('1h');
@@ -141,6 +147,7 @@ describe('activity-calendar helper', () => {
       createEvent('context', new Date(2026, 8, 30), [ActivityTypes.Cycling], 3600),
       createEvent('primary', new Date(2026, 9, 1), [ActivityTypes.Running], 1800),
     ], { view: 'month', anchorDate: new Date(2026, 9, 1), startOfWeek });
+
     const days = model.months[0].days;
     expect(days.length % 7).toBe(0);
     expect(days.length).toBeLessThanOrEqual(42);
@@ -190,6 +197,7 @@ describe('activity-calendar helper', () => {
   it('uses the configured week start to retain valid adjoining-date links', () => {
     const state = resolveActivityCalendarRouteState({ view: 'month', date: '2026-09-27', anchor: '2026-10-01' },
       new Date(2026, 9, 1), DaysOfTheWeek.Sunday);
+
     expect(formatActivityCalendarDateParam(state.anchorDate)).toBe('2026-10-01');
   });
 
@@ -254,6 +262,7 @@ describe('activity-calendar helper', () => {
       createEvent('run-2', new Date(2026, 7, 3, 18), [ActivityTypes.Running], 1800),
       createEvent('ride-1', new Date(2026, 7, 3, 12), [ActivityTypes.Cycling], 7200),
     ];
+
     const model = buildActivityCalendarViewModel(events, {
       view: 'month',
       anchorDate: new Date(2026, 7, 15),
@@ -261,6 +270,7 @@ describe('activity-calendar helper', () => {
       locale: 'en-US',
       now: new Date(2026, 7, 3),
     });
+
     const day = model.months[0].days.find(candidate => candidate.dateKey === '2026-08-03');
 
     expect(model.months[0].days).toHaveLength(42);
@@ -284,12 +294,14 @@ describe('activity-calendar helper', () => {
       [ActivityTypes.Running, ActivityTypes.Cycling],
       5400,
     );
+
     const model = buildActivityCalendarViewModel([event], {
       view: 'week',
       anchorDate: new Date(2026, 7, 8),
       startOfWeek: DaysOfTheWeek.Monday,
       locale: 'en-US',
     });
+
     const day = model.months[0].days.find(candidate => candidate.eventCount > 0);
 
     expect(day?.families).toHaveLength(1);
@@ -408,12 +420,15 @@ describe('activity-calendar helper', () => {
       startOfWeek: DaysOfTheWeek.Monday,
       locale: 'en-US',
     });
+
     const mountainBiking = model.summary.families.find(family => (
       family.activityTypeGroup === ActivityTypeGroups.MountainBikingGroup
     ));
+
     const winterSports = model.summary.families.find(family => (
       family.activityTypeGroup === ActivityTypeGroups.WinterSportsGroup
     ));
+
     const swimming = model.summary.families.find(family => (
       family.activityTypeGroup === ActivityTypeGroups.SwimmingGroup
     ));
@@ -444,6 +459,7 @@ describe('activity-calendar helper', () => {
       ActivityTypes.Snorkeling,
       ActivityTypes.Mermaiding,
     ];
+
     const model = buildActivityCalendarViewModel([
       ...divingActivityTypes.map((activityType, index) => createEvent(
         `dive-${index}`,
@@ -463,6 +479,7 @@ describe('activity-calendar helper', () => {
       startOfWeek: DaysOfTheWeek.Monday,
       locale: 'en-US',
     });
+
     const diving = model.summary.families.find(family => (
       family.activityTypeGroup === ActivityTypeGroups.DivingGroup
     ));
@@ -495,9 +512,11 @@ describe('activity-calendar helper', () => {
       },
       locale: 'en-US',
     });
+
     const running = model.summary.families.find(family => (
       family.activityTypeGroup === ActivityTypeGroups.RunningGroup
     ));
+
     const cycling = model.summary.families.find(family => (
       family.activityTypeGroup === ActivityTypeGroups.CyclingGroup
     ));
@@ -520,6 +539,7 @@ describe('activity-calendar helper', () => {
       startOfWeek: DaysOfTheWeek.Monday,
       locale: 'en-US',
     });
+
     const families = model.months[0].days.find(day => day.eventCount > 0)?.families || [];
 
     expect(families).toHaveLength(2);
@@ -545,18 +565,21 @@ describe('activity-calendar helper', () => {
       ActivityTypes.Swimming,
       ActivityTypes.Hiking,
     ];
+
     const events = activityTypes.map((activityType, index) => createEvent(
       `event-${index}`,
       new Date(2026, 7, 10, 8 + index),
       [activityType],
       index === 3 ? null : (index + 1) * 600,
     ));
+
     const model = buildActivityCalendarViewModel(events, {
       view: 'month',
       anchorDate: new Date(2026, 7, 1),
       startOfWeek: DaysOfTheWeek.Monday,
       locale: 'en-US',
     });
+
     const day = model.months[0].days.find(candidate => candidate.dateKey === '2026-08-10');
 
     expect(day?.families).toHaveLength(4);
@@ -612,6 +635,7 @@ describe('activity-calendar helper', () => {
       startOfWeek,
       locale: 'en-US',
     });
+
     const weekdays = model.months[0].weekdays;
 
     expect(weekdays.map(weekday => weekday.dayOfWeek)).toEqual(orderedDays);

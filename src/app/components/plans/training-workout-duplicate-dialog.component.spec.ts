@@ -10,6 +10,7 @@ describe('TrainingWorkoutDuplicateDialogComponent', () => {
   const data: TrainingWorkoutDuplicateDialogData = { title: 'Long ride', scopeName: 'Winter',
     localDate: '2026-12-31', startOfWeek: 6,
     planRange: { startLocalDate: '2026-12-01', endLocalDate: '2026-12-31' } };
+
   const close = vi.fn();
 
   beforeEach(async () => {

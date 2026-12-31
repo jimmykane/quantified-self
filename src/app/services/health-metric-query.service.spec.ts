@@ -17,6 +17,7 @@ describe('shared Health request queue', () => {
   const pending: Array<() => void> = [];
   const request = (day:number) => ({metricId:'steps' as const,startDate:`2026-09-${String(day).padStart(2,'0')}`,endDate:'2026-09-30',includeSamples:false});
   const flush = async () => { for(let i=0;i<12;i++) await Promise.resolve(); };
+
   beforeEach(() => {
     vi.clearAllMocks(); pending.length=0; user.set({uid:'owner'});
     health.loadMetricRange.mockImplementation(() => new Promise(resolve => pending.push(() => resolve({} as HealthWorkspaceRangeLoad))));
@@ -30,6 +31,7 @@ describe('shared Health request queue', () => {
       source: { provider: 'COROSAPI', providerUserId: 'account', sourceSessionKey: 'night' },
       sleepDate: '2026-09-01', startTimeMs: 1, endTimeMs: 2, durationSeconds: 1,
       isNap: false, stages: [], stageDurationsSeconds: {}, createdAtMs: 1, updatedAtMs: 2 };
+
     sleep.watchForDashboard.mockReturnValue(of([session, { ...session, id: 'second-night' }]));
     const service = TestBed.inject(HealthMetricQueryService);
     const first = service.loadSleepRange('owner', 1, 2);

@@ -20,12 +20,14 @@ describe('calendar period totals', () => {
     const anchorDate = new Date(2026, 9, 30);
     const range = resolveActivityCalendarPrimaryRange(view, anchorDate, 1);
     const stats = { [DataDuration.type]: 3600, [DataDistance.type]: 10_000, [DataAscent.type]: 100 };
+
     const model = buildActivityCalendarViewModel([
       event('before', new Date(range.startMs - 1), { ...stats, [DASHBOARD_FORM_TRAINING_STRESS_SCORE_TYPE]: 999 }),
       event('first', new Date(range.startMs), { ...stats, [DASHBOARD_FORM_TRAINING_STRESS_SCORE_TYPE]: 0, [DASHBOARD_FORM_LEGACY_TRAINING_STRESS_SCORE_TYPE]: 999 }),
       event('last', new Date(range.endExclusiveMs - 1), { ...stats, [DASHBOARD_FORM_LEGACY_TRAINING_STRESS_SCORE_TYPE]: 80 }),
       event('after', new Date(range.endExclusiveMs), { ...stats, [DASHBOARD_FORM_TRAINING_STRESS_SCORE_TYPE]: 999 }),
     ], { view, anchorDate, startOfWeek: 1 });
+
     const totals = formatActivityCalendarPeriodTotals(model, null, 'en-US');
     expect(totals.map(({ label, value }) => ({ label, value }))).toEqual([
       { label: 'Activities', value: '2' }, { label: 'Time', value: '2h' },
@@ -55,9 +57,11 @@ describe('calendar period totals', () => {
     expect(formatActivityCalendarPeriodTotals(build([])).map(metric => metric.value)).toEqual(['0', '0m', '0.0 m', '0 m', '--']);
     const missing = event('missing', anchorDate);
     expect(formatActivityCalendarPeriodTotals(build([missing])).map(metric => metric.value)).toEqual(['1', '--', '--', '--', '--']);
+
     const zero = event('zero', anchorDate, {
       [DataDuration.type]: 0, [DataDistance.type]: 0, [DataAscent.type]: 0, [DASHBOARD_FORM_TRAINING_STRESS_SCORE_TYPE]: 0,
     });
+
     const partial = formatActivityCalendarPeriodTotals(build([missing, zero]));
     expect(partial.map(metric => metric.value)).toEqual(['2', '0m', '0.0 m', '0 m', '0']);
     expect(partial.slice(1).map(metric => metric.coverage)).toEqual(Array(4).fill('1/2 activities'));

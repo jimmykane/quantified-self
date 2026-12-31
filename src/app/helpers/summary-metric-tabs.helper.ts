@@ -24,6 +24,7 @@ export const buildSummaryMetricTabs = (
   options: BuildSummaryMetricTabsOptions = {},
 ): SummaryMetricTab[] => {
   const includedEmptyGroupIds = new Set(options.includeEmptyGroupIds || []);
+
   if (!resolvedMetricTypes.length && includedEmptyGroupIds.size === 0) {
     return [];
   }
@@ -34,6 +35,7 @@ export const buildSummaryMetricTabs = (
 
   const configuredGroups = EVENT_SUMMARY_METRIC_GROUPS.filter((group) => group.id !== OTHER_GROUP_ID)
     .map(group => ({ ...group, metricTypes: [...new Set(group.metricTypes.flatMap(resolveMetricTypes))] }));
+
   const knownConfiguredMetricTypes = new Set<string>();
   configuredGroups.forEach((group) => {
     group.metricTypes.forEach((metricType) => knownConfiguredMetricTypes.add(metricType));
@@ -52,6 +54,7 @@ export const buildSummaryMetricTabs = (
 
   if (overallGroup) {
     const overallTab = tabsMap.get(overallGroup.id);
+
     if (overallTab) {
       overallGroup.metricTypes.forEach((metricType) => {
         if (uniqueMetricTypeSet.has(metricType)) {
@@ -65,10 +68,13 @@ export const buildSummaryMetricTabs = (
     if (group.id === OVERALL_GROUP_ID) {
       return;
     }
+
     const tab = tabsMap.get(group.id);
+
     if (!tab) {
       return;
     }
+
     group.metricTypes.forEach((metricType) => {
       if (uniqueMetricTypeSet.has(metricType)) {
         tab.metricTypes.push(metricType);
@@ -77,6 +83,7 @@ export const buildSummaryMetricTabs = (
   });
 
   const otherTab = tabsMap.get(OTHER_GROUP_ID);
+
   if (otherTab) {
     uniqueMetricTypes.forEach((metricType) => {
       if (!knownConfiguredMetricTypes.has(metricType)) {

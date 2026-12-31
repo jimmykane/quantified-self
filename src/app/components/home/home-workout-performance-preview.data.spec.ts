@@ -10,6 +10,7 @@ describe('home workout performance preview data', () => {
       heartRateBins: [112, 126, 138, 145, 151, 158, 154, 149],
       powerBins: [180, 205, 225, 240, 218, 260, 235, 210],
     });
+
     const performanceData = new PerformanceCurveDataService();
     const durability = performanceData.buildDurabilitySeries([activity]);
     const cadencePower = performanceData.buildCadencePowerSeries([activity]);

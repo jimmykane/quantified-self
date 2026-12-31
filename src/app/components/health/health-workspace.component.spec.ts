@@ -61,6 +61,7 @@ vi.mock('@shared/nightly-hrv', async importOriginal => ({
   ...await importOriginal<typeof import('@shared/nightly-hrv')>(),
   nightlyHealthAccountKey: (uid: string, provider: string, account: string) => Promise.resolve(JSON.stringify([uid, provider, account])),
 }));
+
 import { AppHapticsService } from '../../services/app.haptics.service';
 import { DASHBOARD_ECHARTS_MOBILE_TAP_FEEDBACK_OPTIONS } from '../../helpers/echarts-tooltip-interaction.helper';
 import { AppHealthWorkspaceMetric, AppHealthWorkspaceRange, AppHealthHighlightSources, AppHealthMetricSources } from '../../models/app-user.interface';
@@ -180,10 +181,12 @@ const todayDate = localCalendarDate(testNowMs);
 
 @Component({ selector: 'app-timeline-notes-workspace', standalone: true, template: '<button>Timeline notes</button>' })
 class TimelineNotesWorkspaceStubComponent { context = () => null; }
+
 const todayStartMs = Date.parse(`${todayDate}T00:00:00.000Z`);
 
 function metricEntry(metricId: HealthMetricId, value: number) {
   const definition = getHealthMetricDefinition(metricId);
+
   return {
     kind: 'value' as const,
     metricId,
@@ -201,6 +204,7 @@ function metricEntry(metricId: HealthMetricId, value: number) {
 
 function sourceRecord(metricId: HealthMetricId, provider: HealthProvider, value: number, suffix: string): HealthSourceRecord {
   const entry = metricEntry(metricId, value);
+
   return {
     schemaVersion: HEALTH_SCHEMA_VERSION,
     id: `record-${suffix}`,
@@ -234,7 +238,9 @@ function manualSourceRecord(
 ): HealthSourceRecord {
   const record = sourceRecord(metricId, HEALTH_PROVIDERS.QuantifiedSelf, value, suffix);
   const metric = record.metrics[0];
+
   if (metric.kind !== 'value') throw new Error('Expected a scalar test metric.');
+
   return {
     ...record,
     kind: HEALTH_SOURCE_RECORD_KINDS.PointMeasurement,
@@ -268,10 +274,12 @@ function rangeLoad(metricId: HealthMetricId, empty = false, allDayHeartRate = tr
     sourceRecord(metricId, metricId === HEALTH_METRIC_IDS.HeartRate && allDayHeartRate ? HEALTH_PROVIDERS.SuuntoApp : HEALTH_PROVIDERS.COROSAPI,
       metricId === HEALTH_METRIC_IDS.HeartRateVariability ? 61 : 58, 'coros'),
   ];
+
   const chunks: HealthSampleChunk[] = metricId === HEALTH_METRIC_IDS.HeartRate && allDayHeartRate ? records.map((record, index) => {
     const id = `chunk-${index}`;
     record.sampleChunkIds = [id];
     const value = index ? 58 : 52;
+
     return {
       schemaVersion: HEALTH_SCHEMA_VERSION, id, userID: 'user-1', parentSourceRecordId: record.id,
       provider: record.source.provider, accountKey: record.source.accountKey, metricId, valueType: 'number',
@@ -287,12 +295,14 @@ function rangeLoad(metricId: HealthMetricId, empty = false, allDayHeartRate = tr
       receivedAtMs: record.source.receivedAtMs, createdAtMs: todayStartMs, updatedAtMs: todayStartMs,
     };
   }) : [];
+
   const result = projectLoadedHealthRange(records, chunks, {
     startDate: new Date(todayStartMs - (29 * 24 * 60 * 60 * 1000)).toISOString().slice(0, 10),
     endDate: todayDate,
     metricIds: [metricId],
     includeSamples: chunks.length > 0,
   }, { sourceRecordsComplete: true, samplesComplete: true });
+
   return {
     result,
     limitReached: null,
@@ -315,6 +325,7 @@ function activityRangeResult(
 ): ActivityHealthRangeResult {
   const metricId = options.metricId || HEALTH_METRIC_IDS.BodyWeight;
   const isWeight = metricId === HEALTH_METRIC_IDS.BodyWeight;
+
   return {
     observations: [{
       id: 'opaque-workout-observation',
@@ -373,6 +384,7 @@ function hrvSleepSessions(): SleepSession[] {
     { daysAgo: 0, value: 58 },
   ].map(({ daysAgo, value }) => {
     const endTimeMs = todayStartMs - (daysAgo * 24 * 60 * 60 * 1000);
+
     return sleepSession({
       id: `sleep-${daysAgo}`,
       sleepDate: localCalendarDate(endTimeMs),
@@ -386,6 +398,7 @@ function hrvSleepSessions(): SleepSession[] {
 function hrvBaselineSleepSessions(): SleepSession[] {
   return Array.from({ length: 20 }, (_, daysAgo) => {
     const endTimeMs = todayStartMs - (daysAgo * 24 * 60 * 60 * 1000);
+
     return sleepSession({
       id: `baseline-sleep-${daysAgo}`,
       sleepDate: localCalendarDate(endTimeMs),
@@ -434,6 +447,7 @@ describe('HealthWorkspaceComponent', () => {
     pageScroller = document.createElement('mat-sidenav-content');
     document.body.append(pageScroller);
     pageScroller.append(fixture.nativeElement);
+
     return pageScroller;
   }
 
@@ -477,18 +491,21 @@ describe('HealthWorkspaceComponent', () => {
     deleteManualMeasurement = vi.fn().mockResolvedValue({ deleted: true });
     loadManualBloodPressure = vi.fn();
     updateHealthWorkspacePreferences = vi.fn().mockResolvedValue(undefined);
+
     const savedHealthWorkspace = {
       ...(highlightSources ? { highlightSources } : {}),
       ...(metricSources ? { metricSources } : {}),
       ...(savedRange ? { range: savedRange } : {}),
       ...(savedMetric ? { metric: savedMetric } : {}),
     };
+
     const user = signal({
       uid: 'user-1',
       settings: Object.keys(savedHealthWorkspace).length > 0
         ? { appSettings: { healthWorkspace: savedHealthWorkspace } }
         : {},
     });
+
     setCurrentUserID = uid => user.update(current => ({ ...current, uid }));
     hydrateHighlightSources = highlightSources => user.update(current => ({
       ...current,
@@ -782,6 +799,7 @@ describe('HealthWorkspaceComponent', () => {
     await createComponent();
     const scroller = (document.scrollingElement || document.documentElement) as HTMLElement;
     const previous = { top: scroller.scrollTop, left: scroller.scrollLeft };
+
     try {
       scroller.scrollTop = 560; scroller.scrollLeft = 8;
       expect(component.metricDetailOpen()).toBe(false);
@@ -1162,11 +1180,16 @@ describe('HealthWorkspaceComponent', () => {
   it.each(['metric', 'window', 'account', 'destroy'] as const)('rejects a late metric choice after a %s change', async change => {
     await createComponent();
     component.openMetricPicker();
+
     if (change === 'metric') component.selectMetric(HEALTH_METRIC_IDS.Steps);
+
     if (change === 'window') component.navigateWindow('older');
+
     if (change === 'account') setCurrentUserID('user-2');
+
     if (change === 'destroy') fixture.destroy();
     else { fixture.detectChanges(); await fixture.whenStable(); }
+
     expect(dismissBottomSheet).toHaveBeenCalledOnce();
     const selected = component.selectedMetric();
     haptics.selection.mockClear(); updateHealthWorkspacePreferences.mockClear();
@@ -1217,9 +1240,11 @@ describe('HealthWorkspaceComponent', () => {
     expect((fixture.nativeElement as HTMLElement).querySelector('.qs-page-header__title-row .health-sources-button')).not.toBeNull();
     expect((fixture.nativeElement as HTMLElement).querySelector('.health-sync-card')).toBeNull();
     expect((fixture.nativeElement as HTMLElement).querySelector('a[href="/dashboard"]')).toBeNull();
+
     const connectivityLinks = (fixture.nativeElement as HTMLElement).querySelectorAll(
       'a[aria-label="Manage Health connections in Connectivity"]',
     );
+
     expect(connectivityLinks).toHaveLength(0);
     expect((fixture.nativeElement as HTMLElement).querySelector(
       'app-page-header a[aria-label="Manage Health connections in Connectivity"]',
@@ -1233,9 +1258,11 @@ describe('HealthWorkspaceComponent', () => {
     expect(fixture.debugElement.queryAll(By.css(
       '.health-priority-card app-service-source-icon',
     ))).toHaveLength(0);
+
     const prioritySourceLabels = Array.from(
       (fixture.nativeElement as HTMLElement).querySelectorAll('.health-priority-source-label'),
     );
+
     expect(prioritySourceLabels.length).toBeGreaterThan(0);
     expect(prioritySourceLabels.some(label => label.textContent?.trim() === 'Garmin')).toBe(true);
     expect((fixture.nativeElement as HTMLElement).querySelectorAll('.health-priority-chart-source')).toHaveLength(1);
@@ -1351,11 +1378,16 @@ describe('HealthWorkspaceComponent', () => {
   it.each(['metric', 'window', 'account', 'destroy'] as const)('rejects a late source draft after a %s change', async change => {
     await createComponent();
     component.openSources();
+
     if (change === 'metric') component.selectMetric(HEALTH_METRIC_IDS.Steps);
+
     if (change === 'window') component.navigateWindow('older');
+
     if (change === 'account') setCurrentUserID('user-2');
+
     if (change === 'destroy') fixture.destroy();
     else { fixture.detectChanges(); await fixture.whenStable(); }
+
     expect(dismissBottomSheet).toHaveBeenCalledOnce();
     haptics.selection.mockClear();
     sourcesDismissed.next({ providers: [HEALTH_PROVIDERS.GarminAPI] });
@@ -1435,9 +1467,11 @@ describe('HealthWorkspaceComponent', () => {
     });
 
     expect(component.visiblePriorityCards().map(card => card.label)).toEqual(['Sleep', 'Today’s heart rate']);
+
     const cards = Array.from(
       (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLElement>('.health-priority-card'),
     );
+
     expect(cards).toHaveLength(2);
     expect(cards.map(card => card.querySelector('h3')?.textContent?.trim())).toEqual(['Sleep', 'Today’s heart rate']);
     expect((fixture.nativeElement as HTMLElement).querySelector('.health-priority-grid')?.classList)
@@ -1563,19 +1597,24 @@ describe('HealthWorkspaceComponent', () => {
     await createComponent(metricId => Promise.resolve(rangeLoad(metricId, true)));
     const accountKey = 'secret-account-nightly';
     const endTimeMs = todayStartMs + 8 * 3_600_000;
+
     const record = { ...sourceRecord(HEALTH_METRIC_IDS.HeartRateVariability, HEALTH_PROVIDERS.GarminAPI, hrvMs, 'nightly'),
       startTimeMs: endTimeMs - 8 * 3_600_000, endTimeMs: component.priorityHrvWindow.endTimeMs + 1,
       metrics: [{ ...metricEntry(HEALTH_METRIC_IDS.HeartRateVariability, hrvMs), semanticVariant: 'overnight_rmssd' }] };
+
     const current = { ...sleepSession({ endTimeMs, startTimeMs: endTimeMs - 8 * 3_600_000, vitals: { overnightHrvMs: hrvMs } }),
       healthAccountKey: accountKey, nightlyHrvSourceKey: JSON.stringify(['health',
         JSON.stringify([SLEEP_PROVIDERS.GarminAPI, sleepSession().source.providerUserId]), 'overnight_rmssd',
         'average', HEALTH_VALUE_ORIGINS.ProviderSummary, HEALTH_RECORDING_METHODS.ProviderCalculated]) };
+
     const previous = Array.from({ length: 23 }, (_, index) => {
       const wakeTime = endTimeMs - (index + 1) * 86_400_000;
+
       return { ...sleepSession({ id: `native-night-${index}`, sleepDate: localCalendarDate(wakeTime),
         startTimeMs: wakeTime - 8 * 3_600_000, endTimeMs: wakeTime, vitals: { overnightHrvMs: 50 + index % 3 } }),
         healthAccountKey: accountKey };
     });
+
     component.prioritySleepSessions.set([...previous, current]);
     component.priorityHrvLoad.set({ ...rangeLoad(HEALTH_METRIC_IDS.HeartRateVariability, true),
       result: projectLoadedHealthRange([record], [], { startDate: component.priorityHrvHistoryStartDate,
@@ -1589,6 +1628,7 @@ describe('HealthWorkspaceComponent', () => {
     expect(status.pointStatuses).toHaveLength(series.points.length);
     const latest = status.pointStatuses.at(-1)!;
     expect(latest).toMatchObject({ timestampMs: endTimeMs, tone, label, normalRange: expect.any(Object) });
+
     if (tone === 'negative') {
       expect(hrvMs).toBeLessThan(latest.normalRange!.min);
     } else if (tone === 'neutral') {
@@ -1610,8 +1650,10 @@ describe('HealthWorkspaceComponent', () => {
 
     const chart = fixture.debugElement.query(By.directive(HealthMetricChartStubComponent))
       .componentInstance as HealthMetricChartStubComponent;
+
     const sleepHrvSeries = component.metricView().series.find(series =>
       series.semanticVariant === 'sleep_session_average_hrv');
+
     expect(sleepHrvSeries).toBeDefined();
     expect(chart.chartStatuses[sleepHrvSeries!.id]).toMatchObject({
       label: 'Within personal range',
@@ -1630,14 +1672,17 @@ describe('HealthWorkspaceComponent', () => {
   it.each(['visible', 'history'])('keeps typed Sleep account identity from the %s range across the explorer baseline', async location => {
     const sessions = Array.from({ length: 74 }, (_, daysAgo) => {
       const endTimeMs = todayStartMs + 8 * 3_600_000 - daysAgo * 86_400_000;
+
       return sleepSession({ id: `reference-night-${daysAgo}`, sleepDate: localCalendarDate(endTimeMs),
         startTimeMs: endTimeMs - 8 * 3_600_000, endTimeMs, vitals: { averageHrvMs: 50 + daysAgo % 3 } });
     });
+
     await createComponent(metricId => Promise.resolve(rangeLoad(metricId, true)), '14d',
       { sleepSessions: sessions }, HEALTH_METRIC_IDS.HeartRateVariability);
     // The query service normally attaches hashes; exercise its native-only fallback after a crypto failure.
     component.selectedSleepSessions.set(sessions);
     const session = sessions[location === 'visible' ? 0 : 14];
+
     const reference = { ...sourceRecord(HEALTH_METRIC_IDS.HeartRateVariability, HEALTH_PROVIDERS.GarminAPI, 50, 'sleep-reference'),
       calendarDate: session.sleepDate, startTimeMs: session.startTimeMs, endTimeMs: session.endTimeMs,
       metrics: [{ kind: 'sleep_reference' as const, metricId: HEALTH_METRIC_IDS.HeartRateVariability,
@@ -1645,11 +1690,13 @@ describe('HealthWorkspaceComponent', () => {
         origin: HEALTH_VALUE_ORIGINS.ProviderSummary, recordingMethod: HEALTH_RECORDING_METHODS.ProviderCalculated,
         quality: { status: HEALTH_QUALITY_STATUSES.Valid },
         reference: { domain: 'sleep' as const, documentId: session.id!, field: 'vitals.averageHrvMs' as const } }] };
+
     const load = (window: { startDate: string; endDate: string }): HealthWorkspaceRangeLoad => ({
       ...rangeLoad(HEALTH_METRIC_IDS.HeartRateVariability, true),
       result: projectLoadedHealthRange([reference], [], { ...window, metricIds: [HEALTH_METRIC_IDS.HeartRateVariability] },
         { sourceRecordsComplete: true, samplesComplete: true }),
     });
+
     component.selectedHealthLoad.set(load(component.selectedWindow()));
     component.selectedHrvContextHealthLoad.set(load(component.selectedHrvContextWindow()));
     fixture.detectChanges();
@@ -1664,8 +1711,10 @@ describe('HealthWorkspaceComponent', () => {
 
   it('passes incomplete nightly HRV reads through to the detail chart', async () => {
     await createComponent(undefined, '30d', {}, HEALTH_METRIC_IDS.HeartRateVariability);
+
     const chart = fixture.debugElement.query(By.directive(HealthMetricChartStubComponent))
       .componentInstance as HealthMetricChartStubComponent;
+
     expect(chart.stabilityWindow?.readComplete).toBe(true);
 
     const load = component.selectedHealthLoad()!;
@@ -1717,11 +1766,13 @@ describe('HealthWorkspaceComponent', () => {
       dayCount: 1,
       includeSamples: true,
     });
+
     const explicitTodayLabel = new Intl.DateTimeFormat(undefined, {
       month: 'short',
       day: 'numeric',
       timeZone: 'UTC',
     }).format(new Date(`${todayDate}T00:00:00.000Z`));
+
     expect(component.selectedWindow().label).toBe(`Today · ${explicitTodayLabel}`);
     expect(component.detailSubtitle()).toBe(component.selectedWindow().label);
     expect(component.ranges[0]).toMatchObject({ range: 'today', label: '1 day', buttonLabel: '1d' });
@@ -1748,10 +1799,13 @@ describe('HealthWorkspaceComponent', () => {
     const yesterdayDate = new Date(
       Date.parse(`${todayDate}T00:00:00.000Z`) - (24 * 60 * 60 * 1000),
     ).toISOString().slice(0, 10);
+
     expect(component.selectedEndDate()).toBe(yesterdayDate);
     expect(component.selectedWindow().label).toMatch(/^Yesterday · /);
+
     const todayButton = (fixture.nativeElement as HTMLElement)
       .querySelector<HTMLButtonElement>('[aria-label="Jump to today"]');
+
     expect(todayButton).not.toBeNull();
     expect(todayButton?.closest('.health-detail-window')).not.toBeNull();
     expect(todayButton?.closest('.health-window-navigation')).toBeNull();
@@ -1804,9 +1858,11 @@ describe('HealthWorkspaceComponent', () => {
     expect(component.showSleepMetric()).toBe(false);
 
     let resolveUnexpectedAvailabilityLoad: (metricIds: HealthMetricId[]) => void;
+
     const unexpectedAvailabilityLoad = new Promise<HealthMetricId[]>(resolve => {
       resolveUnexpectedAvailabilityLoad = resolve;
     });
+
     loadAvailableMetricIds.mockImplementationOnce(() => unexpectedAvailabilityLoad);
 
     component.selectMetric(HEALTH_METRIC_IDS.Steps);
@@ -1930,9 +1986,11 @@ describe('HealthWorkspaceComponent', () => {
 
     expect(component.metricCatalogGroups().flatMap(group => group.metrics))
       .toHaveLength(Object.keys(HEALTH_METRIC_CATALOG).length - 3);
+
     for (const metric of [HEALTH_METRIC_IDS.Distance, HEALTH_METRIC_IDS.ActiveDuration, HEALTH_METRIC_IDS.Altitude]) {
       expect(component.availableMetricSelections()).not.toContain(metric);
     }
+
     expect(component.showSleepMetric()).toBe(true);
     expect(component.routeState().metric).toBe(HEALTH_METRIC_IDS.RestingHeartRate);
     expect((fixture.nativeElement as HTMLElement).textContent)
@@ -2000,8 +2058,10 @@ describe('HealthWorkspaceComponent', () => {
     const host = fixture.nativeElement as HTMLElement;
     const priorityGrid = host.querySelector('.health-priority-grid');
     const sleepSummary = host.querySelector('app-health-sleep-stage-summary');
+
     const priorityCalls = (metricId: HealthMetricId) => loadMetricRange.mock.calls
       .filter(([, request]) => request.metricId === metricId);
+
     expect(priorityCalls(HEALTH_METRIC_IDS.HeartRate)).toHaveLength(1);
     expect(priorityCalls(HEALTH_METRIC_IDS.HeartRateVariability)).toHaveLength(1);
 
@@ -2034,8 +2094,10 @@ describe('HealthWorkspaceComponent', () => {
       endDate: new Date(todayStartMs + 86_400_000).toISOString().slice(0, 10),
     });
     const chart = heart.sources[heart.selectedSourceIndex].chart!;
+
     const latestTime = new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit', timeZoneName: 'short' })
       .format(todayStartMs + 120_000);
+
     expect(chart.latestValueText).toBe('58 bpm');
     expect(chart.contextText).toBe(`Last recorded ${latestTime}`);
     expect(component.priorityWindow.dayCount).toBe(30);
@@ -2046,18 +2108,24 @@ describe('HealthWorkspaceComponent', () => {
     await createComponent();
     const summaryFixture = TestBed.createComponent(HealthPrioritySummaryComponent);
     const heart = component.priorityCards().find(card => card.id === 'heart_rate')!;
+
     const series = heart.chartSeries.map(source => ({ ...source, points: source.points.map(point => ({
       ...point, value: source.provider === HEALTH_PROVIDERS.GarminAPI ? 0 : point.value,
     })) })).sort((left, right) => left.provider.localeCompare(right.provider));
+
     const garmin = series.find(source => source.provider === HEALTH_PROVIDERS.GarminAPI)!;
     garmin.points.push({ ...garmin.points[0], value: 120, timestampMs: component.priorityHeartRateWindow.endTimeMs + 1000 });
     summaryFixture.componentRef.setInput('cards', [{ ...heart, chartSeries: series }]);
     summaryFixture.componentRef.setInput('startTimeMs', component.priorityHeartRateWindow.startTimeMs);
     summaryFixture.componentRef.setInput('endTimeMs', component.priorityHeartRateWindow.endTimeMs);
     summaryFixture.detectChanges();
+
     const selected = () => {
-      const card = summaryFixture.componentInstance.renderedCards()[0]; return card.sources[card.selectedSourceIndex];
+      const card = summaryFixture.componentInstance.renderedCards()[0];
+
+      return card.sources[card.selectedSourceIndex];
     };
+
     expect(selected().label).toBe('Suunto');
     const garminKey = garmin.sourceSelectionKey!;
     summaryFixture.componentRef.setInput('preferredSources', { heart_rate: garminKey }); summaryFixture.detectChanges();
@@ -2112,11 +2180,13 @@ describe('HealthWorkspaceComponent', () => {
     const key = heart()!.sources[1].key;
     hydrateHighlightSources({ heart_rate: key });
     const original = component.priorityHeartRateLoad()!;
+
     const previousDay = (load: HealthWorkspaceRangeLoad, provider?: HealthProvider) => ({ ...load,
       result: { ...load.result, sampleChunks: load.result.sampleChunks.map(chunk => provider && chunk.provider !== provider
         ? chunk : { ...chunk, startTimeMs: component.priorityHeartRateWindow.startTimeMs - 86_400_000,
           endTimeMs: component.priorityHeartRateWindow.startTimeMs - 1 }) },
     });
+
     component.priorityHeartRateLoad.set(previousDay(original, HEALTH_PROVIDERS.GarminAPI));
     fixture.detectChanges();
     await fixture.whenStable();
@@ -2271,6 +2341,7 @@ describe('HealthWorkspaceComponent', () => {
   it('explains only the selected heart-rate measurement rather than unrelated provider summaries', async () => {
     await createComponent(metric => {
       const loaded = rangeLoad(metric);
+
       return Promise.resolve(metric !== HEALTH_METRIC_IDS.HeartRate ? loaded : { ...loaded, result: { ...loaded.result,
         observations: loaded.result.observations.map(item => ({ ...item, entry: { ...item.entry, semanticVariant: 'rolling_7_day_average' } })),
       } });
@@ -2384,6 +2455,7 @@ describe('HealthWorkspaceComponent', () => {
     await fixture.whenStable();
     component.priorityHeartRateLoad.update(load => {
       if (!load) return load;
+
       return { ...load, result: { ...load.result, sampleChunks: load.result.sampleChunks.map(item => ({
         ...item,
         endTimeMs: todayStartMs + (item.provider === HEALTH_PROVIDERS.GarminAPI ? 180_000 : 120_000),
@@ -2467,9 +2539,11 @@ describe('HealthWorkspaceComponent', () => {
   it('serializes rapid metric and range changes without losing either preference', async () => {
     await createComponent();
     let resolveFirstWrite: () => void;
+
     const firstWrite = new Promise<void>(resolve => {
       resolveFirstWrite = resolve;
     });
+
     updateHealthWorkspacePreferences.mockReturnValueOnce(firstWrite);
 
     component.selectMetric(HEALTH_METRIC_IDS.Steps);
@@ -2537,6 +2611,7 @@ describe('HealthWorkspaceComponent', () => {
 
   it('keeps a 1d Sleep view on the selected sleep date without blending same-day providers', async () => {
     const yesterdayDate = new Date(todayStartMs - (24 * 60 * 60 * 1000)).toISOString().slice(0, 10);
+
     const previousSleep = {
       ...sleepSession(),
       id: 'sleep-previous',
@@ -2544,6 +2619,7 @@ describe('HealthWorkspaceComponent', () => {
       startTimeMs: todayStartMs - (26 * 60 * 60 * 1000),
       endTimeMs: todayStartMs,
     };
+
     const sameDaySuuntoSleep = {
       ...sleepSession(),
       id: 'sleep-suunto',
@@ -2553,6 +2629,7 @@ describe('HealthWorkspaceComponent', () => {
         sourceSessionKey: 'opaque-suunto-sleep',
       },
     };
+
     await createComponent(undefined, undefined, {
       sleepSessions: [previousSleep, sleepSession(), sameDaySuuntoSleep],
     });
@@ -2575,9 +2652,11 @@ describe('HealthWorkspaceComponent', () => {
   it('ignores a stale in-flight metric response after local metric navigation changes', async () => {
     await createComponent();
     let resolveSteps: ((value: HealthWorkspaceRangeLoad) => void) | null = null;
+
     const stepsPromise = new Promise<HealthWorkspaceRangeLoad>(resolve => {
       resolveSteps = resolve;
     });
+
     loadMetricRange.mockImplementation((_uid: string, request: { metricId: HealthMetricId }) =>
       request.metricId === HEALTH_METRIC_IDS.Steps
         ? stepsPromise
@@ -2625,6 +2704,7 @@ describe('HealthWorkspaceComponent', () => {
       71,
       'garmin-weight',
     );
+
     const garminOnlyLoad = (): HealthWorkspaceRangeLoad => {
       const result = projectLoadedHealthRange([garminWeight], [], {
         startDate: new Date(todayStartMs - (29 * 24 * 60 * 60 * 1000)).toISOString().slice(0, 10),
@@ -2632,6 +2712,7 @@ describe('HealthWorkspaceComponent', () => {
         metricIds: [HEALTH_METRIC_IDS.BodyWeight],
         includeSamples: false,
       }, { sourceRecordsComplete: true, samplesComplete: true });
+
       return {
         result,
         limitReached: null,
@@ -2645,6 +2726,7 @@ describe('HealthWorkspaceComponent', () => {
         sampleBackedProviders: [],
       };
     };
+
     await createComponent(metricId => Promise.resolve(
       metricId === HEALTH_METRIC_IDS.BodyWeight ? garminOnlyLoad() : rangeLoad(metricId),
     ));
@@ -2678,9 +2760,11 @@ describe('HealthWorkspaceComponent', () => {
   it('keeps a later workout-metric response when an earlier request resolves late', async () => {
     await createComponent(metricId => Promise.resolve(rangeLoad(metricId, true)));
     let resolveWeight: ((value: ActivityHealthRangeResult) => void) | null = null;
+
     const weightPromise = new Promise<ActivityHealthRangeResult>(resolve => {
       resolveWeight = resolve;
     });
+
     loadActivityHealthRange.mockImplementation((request: { metricId: HealthMetricId }) => (
       request.metricId === HEALTH_METRIC_IDS.BodyWeight
         ? weightPromise
@@ -2752,11 +2836,13 @@ describe('HealthWorkspaceComponent', () => {
     vi.spyOn(fixture.debugElement.injector.get(MatDialog), 'open').mockReturnValue({
       afterClosed: () => closed.asObservable(), close,
     } as never);
+
     const measurement: ManualHealthObservationEdit = {
       sourceRecordId: 'manual-record', expectedRevisionOrder: 1,
       metricId: HEALTH_METRIC_IDS.BodyWeight, canonicalValue: 72,
       observedAtMs: todayStartMs, timezoneOffsetSeconds: 0,
     };
+
     if (action === 'create') component.openManualMeasurement();
     else if (action === 'update') component.editManualMeasurement(measurement);
     else component.deleteManualMeasurement(measurement);
@@ -2792,9 +2878,11 @@ describe('HealthWorkspaceComponent', () => {
   ])('opens the general picker from an unsupported metric and reveals a saved %s observation in its date window', async metricId => {
     await createComponent(undefined, '14d', { metricIds: [HEALTH_METRIC_IDS.HeartRate], hasSleep: false });
     const closed = new Subject<unknown>();
+
     const open = vi.spyOn(fixture.debugElement.injector.get(MatDialog), 'open').mockReturnValue({
       afterClosed: () => closed.asObservable(), close: vi.fn(),
     } as never);
+
     const button = (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>('app-page-header .health-add-measurement');
     expect(button?.textContent).toContain('Add measurement');
     expect((fixture.nativeElement as HTMLElement).querySelector('app-page-header .qs-page-header--compact')).toBeNull();
@@ -2816,14 +2904,18 @@ describe('HealthWorkspaceComponent', () => {
   it('preselects blood pressure from a diastolic view and loads the complete pair before editing', async () => {
     await createComponent();
     component.selectMetric(HEALTH_METRIC_IDS.BloodPressureDiastolic);
+
     const open = vi.spyOn(fixture.debugElement.injector.get(MatDialog), 'open').mockReturnValue({
       afterClosed: () => of(undefined), close: vi.fn(),
     } as never);
+
     component.openManualMeasurement();
     expect(open).toHaveBeenLastCalledWith(expect.anything(), expect.objectContaining({ data: expect.objectContaining({ metricId: HEALTH_METRIC_IDS.BloodPressureSystolic }) }));
+
     const measurement: ManualHealthObservationEdit = { metricId: HEALTH_METRIC_IDS.BloodPressureSystolic,
       canonicalValue: 80, observedAtMs: todayStartMs, timezoneOffsetSeconds: 0,
       sourceRecordId: 'a'.repeat(64), expectedRevisionOrder: 3 };
+
     loadManualBloodPressure.mockResolvedValue({ ...measurement, canonicalValue: 120, diastolicValue: 80, pulseValue: 65 });
     await component.editManualMeasurement(measurement);
     expect(loadManualBloodPressure).toHaveBeenCalledWith('user-1', measurement.sourceRecordId, 3);
@@ -2835,9 +2927,11 @@ describe('HealthWorkspaceComponent', () => {
     const open = vi.spyOn(fixture.debugElement.injector.get(MatDialog), 'open');
     let resolveLoad: (value: unknown) => void;
     loadManualBloodPressure.mockReturnValue(new Promise(resolve => { resolveLoad = resolve; }));
+
     const measurement: ManualHealthObservationEdit = { metricId: HEALTH_METRIC_IDS.BloodPressureSystolic,
       canonicalValue: 80, observedAtMs: todayStartMs, timezoneOffsetSeconds: 0,
       sourceRecordId: 'a'.repeat(64), expectedRevisionOrder: 3 };
+
     const pending = component.editManualMeasurement(measurement);
     setCurrentUserID('user-2');
     fixture.detectChanges();
@@ -2853,6 +2947,7 @@ describe('HealthWorkspaceComponent', () => {
     const styles = readFileSync(resolve(
       process.cwd(), 'src/app/components/health/health-workspace.component.scss',
     ), 'utf8');
+
     const contentRule = styles.match(/\.health-add-measurement-content\s*\{([^}]+)\}/)?.[1];
     expect(contentRule).toMatch(/display:\s*flex\s*;/);
     expect(contentRule).toMatch(/align-items:\s*center\s*;/);
@@ -2896,6 +2991,7 @@ describe('HealthWorkspaceComponent', () => {
       observedAtMs: todayStartMs + 10_000,
       timezoneOffsetSeconds: 7_200,
     });
+
     fixture.detectChanges();
     expect(addButton.disabled).toBe(true);
     expect(addButton.querySelector('.health-add-measurement-content')).toBe(contentRow);
@@ -2933,6 +3029,7 @@ describe('HealthWorkspaceComponent', () => {
 
   it('reveals a saved measurement after midnight without changing the remembered range', async () => {
     vi.useFakeTimers({ toFake: ['Date'] });
+
     try {
       vi.setSystemTime(new Date(2026, 8, 6, 23, 59));
       await createComponent(undefined, '14d');
@@ -2961,14 +3058,17 @@ describe('HealthWorkspaceComponent', () => {
   it('reveals an edited measurement whose original timezone is already on the next calendar day', async () => {
     vi.stubEnv('TZ', 'UTC');
     vi.useFakeTimers({ toFake: ['Date'] });
+
     try {
       vi.setSystemTime(Date.UTC(2026, 8, 6, 20));
       await createComponent(undefined, '14d');
+
       const measurement: ManualHealthObservationEdit = {
         sourceRecordId: 'manual-record', expectedRevisionOrder: 1,
         metricId: HEALTH_METRIC_IDS.BodyFat, canonicalValue: 20,
         observedAtMs: Date.now(), timezoneOffsetSeconds: 9 * 3600,
       };
+
       const closed = new Subject<unknown>();
       vi.spyOn(fixture.debugElement.injector.get(MatDialog), 'open').mockReturnValue({
         afterClosed: () => closed.asObservable(), close: vi.fn(),
@@ -2991,9 +3091,11 @@ describe('HealthWorkspaceComponent', () => {
   it.each(['success', 'failure'])('ignores a stale create %s without clearing the new account mutation', async outcome => {
     await createComponent();
     const value = { canonicalValue: 72, observedAtMs: todayStartMs, timezoneOffsetSeconds: 0 };
+
     const mutations = component as unknown as {
       createManualMeasurement(metricId: typeof HEALTH_METRIC_IDS.BodyWeight, measurement: typeof value): Promise<void>;
     };
+
     let finishOld!: () => void;
     let finishNew!: () => void;
     saveManualMeasurement.mockReturnValueOnce(new Promise((resolve, reject) => {
@@ -3031,6 +3133,7 @@ describe('HealthWorkspaceComponent', () => {
       .mockRejectedValueOnce(new Error('ambiguous response'))
       .mockResolvedValueOnce({ sourceRecordId: 'opaque', revisionOrder: 1 });
     const mutationId = '123e4567-e89b-42d3-a456-426614174000';
+
     const value = {
       canonicalValue: 72.4,
       observedAtMs: todayStartMs + 10_000,
@@ -3089,12 +3192,14 @@ describe('HealthWorkspaceComponent', () => {
     const manualRecord = manualSourceRecord(HEALTH_METRIC_IDS.BodyWeight, 72.4, 'manual');
     await createComponent(metricId => {
       const records = metricId === HEALTH_METRIC_IDS.BodyWeight ? [manualRecord] : [];
+
       const result = projectLoadedHealthRange(records, [], {
         startDate: new Date(todayStartMs - (29 * 24 * 60 * 60 * 1000)).toISOString().slice(0, 10),
         endDate: todayDate,
         metricIds: [metricId],
         includeSamples: false,
       }, { sourceRecordsComplete: true, samplesComplete: true });
+
       return Promise.resolve({
         result,
         limitReached: null,
@@ -3130,6 +3235,7 @@ describe('HealthWorkspaceComponent', () => {
     await createComponent(metricId => Promise.resolve(rangeLoad(metricId, true)));
     component.selectMetric(HEALTH_METRIC_IDS.Vo2Max);
     await fixture.whenStable();
+
     const measurement: ManualHealthObservationEdit = {
       sourceRecordId: 'manual-record',
       expectedRevisionOrder: 42,
@@ -3264,6 +3370,7 @@ describe('HealthWorkspaceComponent', () => {
       hour: 'numeric',
       minute: '2-digit',
     }).format(new Date(newestTimestamp));
+
     expect(component.syncStateViews()[0].lastUpdateText).toContain(expectedDate);
   });
 

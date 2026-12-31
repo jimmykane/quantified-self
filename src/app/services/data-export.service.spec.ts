@@ -24,7 +24,9 @@ describe('DataExportService', () => {
         mockAppEventColorService = {
             getDifferenceColor: vi.fn().mockImplementation((p) => {
                 if (p <= 2) return AppColors.Green;
+
                 if (p <= 5) return AppColors.Orange;
+
                 return AppColors.Red;
             })
         };
@@ -250,6 +252,7 @@ describe('DataExportService', () => {
                 { Difference: { display: 'Warn', percent: 3.5 } },   // Orange
                 { Difference: { display: 'Bad', percent: 6.0 } }     // Red
             ];
+
             const columns = ['Difference'];
 
             await service.copyToSheets(data, columns);
@@ -257,6 +260,7 @@ describe('DataExportService', () => {
             // Find the HTML blob call
             const htmlCall = blobSpy.mock.calls.find(call => call[1]?.type === 'text/html');
             expect(htmlCall).toBeDefined();
+
             if (htmlCall) {
                 const htmlContent = htmlCall[0]![0] as string;
                 // Check for color styles
@@ -297,6 +301,7 @@ describe('DataExportService', () => {
 
             const htmlCall = blobSpy.mock.calls.find(call => call[1]?.type === 'text/html');
             expect(htmlCall).toBeDefined();
+
             if (htmlCall) {
                 const htmlContent = htmlCall[0]![0] as string;
                 expect(htmlContent).toContain('<caption');
@@ -324,6 +329,7 @@ describe('DataExportService', () => {
 
             const htmlCall = blobSpy.mock.calls.find(call => call[1]?.type === 'text/html');
             expect(htmlCall).toBeDefined();
+
             if (htmlCall) {
                 const htmlContent = htmlCall[0]![0] as string;
                 expect(htmlContent).toContain('background-color: #ffffff;');

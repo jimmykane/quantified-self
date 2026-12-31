@@ -10,8 +10,10 @@ function setup() {
   TestBed.configureTestingModule({ imports: [SyncCompatibilityComponent, NoopAnimationsModule], providers: [{ provide: AppHapticsService, useValue: haptics }] });
   const fixture = TestBed.createComponent(SyncCompatibilityComponent);
   fixture.componentRef.setInput('expanded', true); fixture.detectChanges();
+
   return { fixture, component: fixture.componentInstance, haptics };
 }
+
 describe('sync compatibility before checkout', () => {
   it('keeps activities, routes and QS-authored workouts separate for Suunto to Garmin', () => {
     const { fixture, component, haptics } = setup();

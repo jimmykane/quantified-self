@@ -14,18 +14,25 @@ import { TimelineNoteComparisonsPageComponent } from './timeline-note-comparison
 
 const note: TimelineNote = { id: 'a'.repeat(64), title: 'Stopped late coffee', details: 'Private detail', category: 'other',
   startDate: '2026-09-30', endDate: null, timeZone: 'Europe/Helsinki', revision: 1, createdAtMs: 1, updatedAtMs: 1 };
+
 describe('Note comparisons landing page', () => {
   const uid = signal<string | null>('owner'), changes$ = new Subject<void>(), closed$ = new Subject<void>();
   const notes = { uid, changes$, isOwner: (id: string) => id === uid(), list: vi.fn() };
   const dialogs = { open: vi.fn(), openDialogs: [] as Array<{ componentInstance: object }> };
   const haptics = { selection: vi.fn(), success: vi.fn(), error: vi.fn() };
+
   const flush = async (fixture: ReturnType<typeof TestBed.createComponent<TimelineNoteComparisonsPageComponent>>) => {
     for (let i = 0; i < 6; i++) { fixture.detectChanges(); TestBed.flushEffects(); await Promise.resolve(); }
+
     fixture.detectChanges();
   };
+
   const render = async () => {
-    const fixture = TestBed.createComponent(TimelineNoteComparisonsPageComponent); await flush(fixture); return fixture;
+    const fixture = TestBed.createComponent(TimelineNoteComparisonsPageComponent); await flush(fixture);
+
+    return fixture;
   };
+
   beforeEach(() => {
     vi.clearAllMocks(); uid.set('owner'); dialogs.openDialogs = [];
     notes.list.mockResolvedValue({ notes: [note], cursor: null });

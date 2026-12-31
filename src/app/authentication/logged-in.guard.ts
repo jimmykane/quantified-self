@@ -19,6 +19,7 @@ export const loggedInGuard: CanMatchFn = (route, segments) => {
                 // Return a UrlTree to cancel current navigation and redirect
                 return router.createUrlTree(['/dashboard']);
             }
+
             // User is not logged in, allow access to the route
             return true;
         })

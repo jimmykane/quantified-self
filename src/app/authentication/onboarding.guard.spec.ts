@@ -36,6 +36,7 @@ describe('onboardingGuard', () => {
     };
 
     const profileReadStateSubject = new BehaviorSubject<any>({ status: 'signed-out' });
+
     const mockUserService = {
         hasPaidAccessSignal: signal(false),
         hasIncompleteProfileReads: vi.fn().mockReturnValue(false),
@@ -70,6 +71,7 @@ describe('onboardingGuard', () => {
         profileReadStateSubject.next(user
             ? { status: 'ready', uid: user.uid, profileExists: true }
             : { status: 'signed-out' });
+
         return TestBed.runInInjectionContext(() => onboardingGuard({} as any, segments));
     };
 
@@ -212,16 +214,19 @@ describe('onboardingGuard', () => {
             acceptedTos: true,
             onboardingCompleted: true,
         };
+
         const users$ = new BehaviorSubject(staleUser);
         mockAuthService.authState$ = of({ uid: staleUser.uid });
         mockAuthService.user$ = users$;
         mockUserService.hasIncompleteProfileReads.mockReturnValue(true);
 
         const results: unknown[] = [];
+
         const guardResult = TestBed.runInInjectionContext(() => onboardingGuard(
             {} as any,
             [{ path: 'dashboard' }] as any
         ));
+
         const subscription = (guardResult as Observable<unknown>)
             .subscribe((result) => results.push(result));
 
@@ -249,14 +254,17 @@ describe('onboardingGuard', () => {
             acceptedDataPolicy: false,
             acceptedTos: false,
         });
+
         mockAuthService.authState$ = of({ uid: 'current-user' });
         mockAuthService.user$ = users$;
 
         const results: unknown[] = [];
+
         const guardResult = TestBed.runInInjectionContext(() => onboardingGuard(
             {} as any,
             [{ path: 'dashboard' }] as any
         ));
+
         const subscription = (guardResult as Observable<unknown>)
             .subscribe((result) => results.push(result));
 
@@ -282,6 +290,7 @@ describe('onboardingGuard', () => {
         { path: 'services', returnUrl: '/services?serviceName=Suunto%20app' },
     ])('routes a profile failure on $path to recovery with its setup context', async ({ path, returnUrl }) => {
         mockRouter.getCurrentNavigation.mockReturnValue({ extractedUrl: { toString: () => returnUrl } });
+
         const users$ = new BehaviorSubject<any>({
             uid: 'current-user',
             acceptedPrivacyPolicy: true,
@@ -289,6 +298,7 @@ describe('onboardingGuard', () => {
             acceptedTos: true,
             onboardingCompleted: true,
         });
+
         mockAuthService.authState$ = of({ uid: 'current-user' });
         mockAuthService.user$ = users$;
         mockUserService.hasIncompleteProfileReads.mockReturnValue(true);
@@ -298,6 +308,7 @@ describe('onboardingGuard', () => {
             {} as any,
             [{ path }] as any
         )) as Observable<unknown>);
+
         profileReadStateSubject.next({
             status: 'recovering',
             uid: 'current-user',

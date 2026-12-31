@@ -84,6 +84,7 @@ describe('EventSummaryComponent', () => {
             endDate: mockEvent.startDate.getTime() + 600_000, privacy: Privacy.Private, isMerge: false, srcFileType: FileType.FIT,
             stats: { 'Activity Types': [ActivityTypes.Running], Duration: 600, Distance: 1609.344 },
         });
+
         fixture.componentRef.setInput('event', null);
         fixture.componentRef.setInput('preview', preview);
         fixture.componentRef.setInput('unitSettings', { distanceUnits: DistanceUnits.Miles });
@@ -128,6 +129,7 @@ describe('EventSummaryComponent', () => {
             getTags: vi.fn((event: any) => event.tags || event.benchmarkReviewTags || []),
             saveTags: vi.fn(async (_user: unknown, event: any, tags: string[]) => {
                 event.tags = tags;
+
                 return tags;
             }),
         };
@@ -354,6 +356,7 @@ describe('EventSummaryComponent', () => {
             resolve(process.cwd(), 'src/app/components/event-summary/event-summary.component.html'),
             'utf8'
         );
+
         const styles = readFileSync(
             resolve(process.cwd(), 'src/app/components/event-summary/event-summary.component.scss'),
             'utf8'
@@ -516,6 +519,7 @@ describe('EventSummaryComponent', () => {
             component.isOwner = true;
             mockDialog.open.mockImplementation((_component: unknown, config: any) => {
                 const saved = config.data.save(['Race', '2026']);
+
                 return { afterClosed: () => from(saved) };
             });
 
@@ -538,6 +542,7 @@ describe('EventSummaryComponent', () => {
             let dialogData: any;
             mockDialog.open.mockImplementation((_component: unknown, config: any) => {
                 dialogData = config.data;
+
                 return { afterClosed: () => closed.asObservable() };
             });
 
@@ -557,12 +562,14 @@ describe('EventSummaryComponent', () => {
         it('keeps an open tag dialog pinned to the event that opened it', async () => {
             component.isOwner = true;
             const originalEvent = { ...mockEvent, getID: () => 'event-a', tags: ['Original'] } as any;
+
             const replacementEvent = {
                 ...mockEvent,
                 getID: () => 'event-b',
                 tags: ['Replacement'],
                 benchmarkReviewTags: ['Replacement legacy'],
             } as any;
+
             component.event = originalEvent;
             fixture.detectChanges();
 
@@ -570,6 +577,7 @@ describe('EventSummaryComponent', () => {
             let dialogData: any;
             mockDialog.open.mockImplementation((_component: unknown, config: any) => {
                 dialogData = config.data;
+
                 return { afterClosed: () => closed.asObservable() };
             });
 
@@ -946,10 +954,12 @@ describe('EventSummaryComponent', () => {
             fixture.detectChanges();
 
             expect(component.deviceSourceSuppressedLabels).toEqual(['Garmin Edge MTB']);
+
             const template = readFileSync(
                 resolve(process.cwd(), 'src/app/components/event-summary/event-summary.component.html'),
                 'utf8',
             );
+
             expect(template).toContain('[suppressedTextLabels]="deviceSourceSuppressedLabels"');
         });
 
@@ -970,6 +980,7 @@ describe('EventSummaryComponent', () => {
                 resolve(process.cwd(), 'src/app/components/event-summary/event-summary.component.html'),
                 'utf8',
             );
+
             expect(template).toContain('[user]="ownerMetadataLookupUser"');
             expect(template).not.toContain('[user]="user" [showIcon]="false"');
         });

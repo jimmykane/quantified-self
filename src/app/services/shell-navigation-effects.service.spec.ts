@@ -142,16 +142,22 @@ describe('ShellNavigationEffectsService', () => {
     Object.defineProperty(scroller, 'scrollHeight', { value: 1000 });
     service.setShellScroller(scroller);
     service.setHistoryAccount('first');
+
     const capture = service.registerHistoryState(() => ({
       eventTable: { search: 'Park', page: 2, tags: [], untagged: false },
     }));
+
     events$.next(new NavigationEnd(1, '/activities', '/activities'));
     scroller.scrollTop = 240;
     events$.next(new NavigationStart(2, '/detail', 'imperative'));
     capture();
     events$.next(new NavigationEnd(2, '/detail', '/detail'));
     events$.next(new NavigationStart(3, '/activities', 'popstate', { navigationId: 1 }));
-    const raf = vi.spyOn(window, 'requestAnimationFrame').mockImplementation(callback => { callback(0); return 1; });
+
+    const raf = vi.spyOn(window, 'requestAnimationFrame').mockImplementation(callback => { callback(0);
+
+      return 1; });
+
     events$.next(new NavigationEnd(3, '/activities', '/activities'));
 
     expect(service.getRestoredListState('eventTable')?.page).toBe(2);
@@ -190,9 +196,11 @@ describe('ShellNavigationEffectsService', () => {
     events$.next(new NavigationEnd(2, '/detail', '/detail'));
 
     events$.next(new NavigationStart(3, '/activities', 'popstate', { navigationId: 1 }));
+
     const detachLoading = service.registerHistoryState(() => ({
       eventTable: { search: '', page: 0, tags: [], untagged: false },
     }));
+
     events$.next(new NavigationEnd(3, '/activities', '/activities'));
     expect(service.getRestoredListState('eventTable')).toEqual(saved);
 
@@ -213,9 +221,11 @@ describe('ShellNavigationEffectsService', () => {
     const serializer = new DefaultUrlSerializer();
     const currentNavigation = vi.fn();
     Object.assign(mockRouter, { parseUrl: (url: string) => serializer.parse(url), currentNavigation });
+
     try {
       const redirect = service.prepareWorkspaceRestore('cold-launcher', 'owner');
       expect(redirect).toBeInstanceOf(RedirectCommand);
+
       if (!(redirect instanceof RedirectCommand)) return;
       currentNavigation.mockReturnValue({ extras: redirect.navigationBehaviorOptions });
       events$.next(new NavigationStart(1, '/routes'));
@@ -246,11 +256,13 @@ describe('ShellNavigationEffectsService', () => {
     location.getState.mockReturnValue({ navigationId: 2 });
     events$.next(new NavigationEnd(2, path, path));
     currentNavigation.mockReturnValue(null);
+
     return { store, path, navigateByUrl };
   }
 
   it('adds Back to the saved Activities list only after the restored detail is readable', () => {
     const native = vi.spyOn(androidWebView, 'isAndroidWebView').mockReturnValue(true);
+
     try {
       const { store, path } = startRestoredDetail();
       expect(service.workspaceStartupPending()).toBe(true);
@@ -270,6 +282,7 @@ describe('ShellNavigationEffectsService', () => {
 
   it('replaces an unavailable restored detail with Dashboard without seeding Back', async () => {
     const native = vi.spyOn(androidWebView, 'isAndroidWebView').mockReturnValue(true);
+
     try {
       const { store, navigateByUrl } = startRestoredDetail();
       service.reportWorkspaceDetail('activities', 'owner', 'item-17', false);
@@ -288,6 +301,7 @@ describe('ShellNavigationEffectsService', () => {
 
   it('unblocks startup when an incoming private detail supersedes the restore', async () => {
     const native = vi.spyOn(androidWebView, 'isAndroidWebView').mockReturnValue(true);
+
     try {
       const { store, navigateByUrl } = startRestoredDetail();
       const link = '/user/owner/route/linked-route';
@@ -305,6 +319,7 @@ describe('ShellNavigationEffectsService', () => {
 
   it('replaces an unresponsive restored detail at the startup deadline', async () => {
     const native = vi.spyOn(androidWebView, 'isAndroidWebView').mockReturnValue(true);
+
     try {
       const { store, navigateByUrl } = startRestoredDetail();
       service.fallbackFromWorkspaceRestore();
@@ -318,6 +333,7 @@ describe('ShellNavigationEffectsService', () => {
 
   it('replaces an unresolved workspace when its launch account changes', async () => {
     const native = vi.spyOn(androidWebView, 'isAndroidWebView').mockReturnValue(true);
+
     try {
       const { store, navigateByUrl } = startRestoredDetail();
       service.setWorkspaceAccount('other-owner');
@@ -332,6 +348,7 @@ describe('ShellNavigationEffectsService', () => {
   it('does not capture the outgoing account’s live list under the new account', () => {
     const native = vi.spyOn(androidWebView, 'isAndroidWebView').mockReturnValue(true);
     const store = new AndroidWorkspaceResume(() => window.localStorage);
+
     try {
       service.setWorkspaceAccount('old-owner');
       service.setHistoryAccount('old-owner');

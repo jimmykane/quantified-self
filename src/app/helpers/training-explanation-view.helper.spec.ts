@@ -3,12 +3,14 @@ import type { DerivedTrainingExplanationMetricPayload } from '@shared/derived-me
 import { buildTrainingExplanationViewModel } from './training-explanation-view.helper';
 
 const coverage = { totalCount: 4, loadedCount: 4, classifiedCount: 4, unclassifiedCount: 0, ratio: 1 };
+
 const currentMetrics = {
   parentEventCount: 4, parentLoadEventCount: 4, parentTrainingStressScore: 300, parentLoadCoverage: coverage,
   childActivityCount: 4, childLoadActivityCount: 4, childTrainingStressScore: 300, childLoadCoverage: coverage,
   sportLoads: [{ sport: 'running' as const, label: 'Running', activityCount: 3, loadActivityCount: 3, trainingStressScore: 240, loadSharePercent: 80 }],
   rhythms: [{ discipline: 'running' as const, sessionCount: 3, activeDayCount: 10, activeWeekCount: 4, longestInactivityGapDays: 3, longestSessionDurationSeconds: 7200 }],
 };
+
 const usualMetrics = {
   ...currentMetrics,
   parentTrainingStressScore: 200,
@@ -16,6 +18,7 @@ const usualMetrics = {
   sportLoads: [{ ...currentMetrics.sportLoads[0], activityCount: 2, trainingStressScore: 140, loadSharePercent: 70 }],
   rhythms: [{ ...currentMetrics.rhythms[0], activeDayCount: 8, longestInactivityGapDays: 5 }],
 };
+
 function payload(): DerivedTrainingExplanationMetricPayload {
   return {
     dayBoundary: 'UTC', asOfDayMs: 2, currentWindowDays: 28, baselineBlockCount: 3,

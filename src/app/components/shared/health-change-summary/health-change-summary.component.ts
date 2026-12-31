@@ -22,6 +22,7 @@ export class HealthChangeSummaryComponent {
   readonly detailsAvailable = computed(() => !this.compact());
   readonly tone = computed<SummaryDisclosureTone>(() => {
     const state = this.glance().state;
+
     return state === 'within-range' || state === 'available' ? 'positive'
       : state === 'outside-range' || state === 'attention' ? 'caution'
       : state === 'unavailable' ? 'error' : 'neutral';

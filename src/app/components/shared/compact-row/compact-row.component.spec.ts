@@ -63,6 +63,7 @@ describe('CompactRowComponent', () => {
     const body = fixture.nativeElement.querySelector(
       '.compact-row__body',
     );
+
     const action = fixture.nativeElement.querySelector(
       '.compact-row__action',
     );

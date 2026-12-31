@@ -90,8 +90,11 @@ import {
 } from './personal-metric-range.helper';
 
 export const HEALTH_WORKSPACE_RANGES = APP_HEALTH_WORKSPACE_RANGES;
+
 export type HealthWorkspaceRange = AppHealthWorkspaceRange;
+
 export type HealthWorkspaceMetricSelection = AppHealthWorkspaceMetric;
+
 export type { HealthWorkspaceSleepSession } from './health-sleep-account.helper';
 
 interface CanonicalHealthSleepRecord {
@@ -106,6 +109,7 @@ export const HEALTH_WORKSPACE_DEFAULT_METRIC = HEALTH_METRIC_IDS.RestingHeartRat
 export const HEALTH_WORKSPACE_DEFAULT_RANGE: HealthWorkspaceRange = '30d';
 export const HEALTH_WORKSPACE_SAMPLE_RANGE = APP_HEALTH_WORKSPACE_SAMPLE_RANGE;
 export const HEALTH_WORKSPACE_SAMPLE_MAX_DAYS = APP_HEALTH_WORKSPACE_SAMPLE_MAX_DAYS;
+
 const HEALTH_WORKSPACE_METRICS = new Set<HealthWorkspaceMetricSelection>([
   ...APP_HEALTH_WORKSPACE_METRICS,
 ].filter(metric => metric !== HEALTH_METRIC_IDS.Distance
@@ -238,6 +242,7 @@ export interface HealthPriorityTrendSelectionOptions {
 type HealthMetricProjectionWindow = Pick<HealthPriorityTrendSelectionOptions, 'startTimeMs' | 'endTimeMs'>;
 
 export const HEALTH_HRV_PERSONAL_RANGE_SEMANTIC_VARIANTS = HRV_PERSONAL_RANGE_VARIANTS;
+
 type HealthHrvPersonalRangeSemanticVariant = typeof HEALTH_HRV_PERSONAL_RANGE_SEMANTIC_VARIANTS[number];
 
 export type HealthHrvPersonalRangeTone = PersonalMetricRangeTone;
@@ -310,11 +315,14 @@ const HRV_PERSONAL_RANGE_DAYS = HRV_PERSONAL_RANGE_OPTIONS.baselineWindowDays;
 const HRV_PERSONAL_RANGE_MINIMUM_OBSERVATION_DAYS = HRV_PERSONAL_RANGE_OPTIONS.baselineMinimumObservationDays;
 const HRV_CURRENT_AVERAGE_DAYS = HRV_PERSONAL_RANGE_OPTIONS.currentWindowDays;
 const HRV_CURRENT_AVERAGE_MINIMUM_OBSERVATION_DAYS = HRV_PERSONAL_RANGE_OPTIONS.currentMinimumObservationDays;
+
 const SLEEP_HRV_SEMANTIC_VARIANTS = new Set([
   'sleep_session_average_hrv',
   'sleep_overnight_hrv',
 ]);
+
 const TABLE_ROW_LIMIT = 250;
+
 const CATEGORY_ORDER: readonly HealthMetricDefinition['category'][] = [
   'cardiovascular',
   'sleep',
@@ -324,6 +332,7 @@ const CATEGORY_ORDER: readonly HealthMetricDefinition['category'][] = [
   'body',
   'fitness',
 ];
+
 const CATEGORY_LABELS: Record<HealthMetricDefinition['category'], string> = {
   cardiovascular: 'Cardiovascular',
   sleep: 'Sleep',
@@ -342,7 +351,9 @@ function parseCalendarDate(value: unknown): number | null {
   if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) {
     return null;
   }
+
   const timestamp = Date.parse(`${value}T00:00:00.000Z`);
+
   return Number.isFinite(timestamp) && new Date(timestamp).toISOString().slice(0, 10) === value
     ? timestamp
     : null;
@@ -350,15 +361,19 @@ function parseCalendarDate(value: unknown): number | null {
 
 function localCalendarDateStartMs(value: string): number | null {
   const utcTimestamp = parseCalendarDate(value);
+
   if (utcTimestamp === null) {
     return null;
   }
+
   const utcDate = new Date(utcTimestamp);
+
   const localDate = new Date(
     utcDate.getUTCFullYear(),
     utcDate.getUTCMonth(),
     utcDate.getUTCDate(),
   );
+
   return Number.isFinite(localDate.getTime()) ? localDate.getTime() : null;
 }
 
@@ -367,6 +382,7 @@ export function localCalendarDate(nowMs = Date.now()): string {
   const year = date.getFullYear();
   const month = `${date.getMonth() + 1}`.padStart(2, '0');
   const day = `${date.getDate()}`.padStart(2, '0');
+
   return `${year}-${month}-${day}`;
 }
 
@@ -407,6 +423,7 @@ export function resolveHealthWorkspaceWindow(
   const startTimeMs = localCalendarDateStartMs(startDate) ?? startDayMs;
   const endTimeMs = (localCalendarDateStartMs(nextEndDate) ?? (endDayMs + DAY_MS)) - 1;
   const explicitWindowLabel = formatWindowLabel(startDayMs, endDayMs);
+
   const oneDayLabel = state.range !== 'today'
     ? null
     : endDate === todayDate
@@ -414,6 +431,7 @@ export function resolveHealthWorkspaceWindow(
       : endDate === yesterdayDate
         ? `Yesterday · ${formatRelativeDayDate(endDayMs)}`
         : null;
+
   return {
     ...state,
     endDate,
@@ -436,6 +454,7 @@ export function navigateHealthWorkspaceWindow(
   const offset = healthWorkspaceRangeDays(state.range) * DAY_MS * (direction === 'older' ? -1 : 1);
   const todayMs = parseCalendarDate(todayDate) ?? Date.now();
   const nextEndMs = Math.min(todayMs, endDayMs + offset);
+
   return { ...state, endDate: new Date(nextEndMs).toISOString().slice(0, 10) };
 }
 
@@ -445,7 +464,9 @@ export function buildHealthMetricCatalogGroups(
   // Keep collection and the shared metric contract intact; this is an explorer display choice.
   const definitions = Object.values(HEALTH_METRIC_CATALOG)
     .filter(definition => HEALTH_WORKSPACE_METRICS.has(definition.id));
+
   const available = availableMetricIds === undefined ? null : new Set(availableMetricIds);
+
   return CATEGORY_ORDER.map(category => ({
     id: category,
     label: CATEGORY_LABELS[category],
@@ -481,6 +502,7 @@ export function buildHealthOverviewCategories(
     { id: 'recovery', label: 'Recovery & sleep', icon: 'bedtime', groups: ['wellness', 'sleep'] },
     { id: 'fitness', label: 'Fitness', icon: 'directions_run', groups: ['fitness'] },
   ];
+
   return definitions.map(category => ({
     id: category.id, label: category.label, icon: category.icon,
     metrics: [
@@ -494,10 +516,12 @@ export function buildHealthOverviewCategories(
 /** Curated landing selection; category filters reveal every available catalog entry. */
 export function selectHealthOverviewMetrics(categories: readonly HealthOverviewCategory[]): HealthOverviewMetric[] {
   const available = new Map(categories.flatMap(category => category.metrics).map(metric => [metric.id, metric]));
+
   const preferred: readonly HealthWorkspaceMetricSelection[] = [
     'sleep', HEALTH_METRIC_IDS.HeartRateVariability, HEALTH_METRIC_IDS.RestingHeartRate,
     HEALTH_METRIC_IDS.Vo2Max, HEALTH_METRIC_IDS.BodyWeight, HEALTH_METRIC_IDS.Steps,
   ];
+
   return preferred.flatMap(id => available.has(id) ? [available.get(id)!] : []);
 }
 
@@ -508,16 +532,20 @@ export function filterHealthRangeResultByProviders(
   if (selectedProviders.length === 0) {
     return result;
   }
+
   const allowed = new Set(selectedProviders);
   const observations = result.observations.filter(item => allowed.has(item.provider));
   const observationIds = new Set(observations.map(item => item.id));
   const sampleChunks = result.sampleChunks.filter(item => allowed.has(item.provider));
+
   const conflicts = result.conflicts.flatMap(conflict => {
     const sources = conflict.sources.filter(source => allowed.has(source.provider));
     const sourceKeys = new Set(sources.map(source => JSON.stringify([source.provider, source.accountKey])));
+
     if (sourceKeys.size < 2) {
       return [];
     }
+
     return [{
       ...conflict,
       observationIds: conflict.observationIds.filter(id => observationIds.has(id)),
@@ -525,17 +553,22 @@ export function filterHealthRangeResultByProviders(
       sources,
     }];
   });
+
   const dailySummaries = result.dailySummaries.flatMap(summary => {
     const summaryObservationIds = summary.observationIds.filter(id => observationIds.has(id));
     const providers = summary.providers.filter(provider => allowed.has(provider));
+
     if (!summaryObservationIds.length && !providers.length) {
       return [];
     }
+
     const sleepReferenceIds = observations
       .filter(item => item.calendarDate === summary.calendarDate && item.entry.kind === 'sleep_reference')
       .map(item => (item.entry as HealthSleepMetricReference).reference.documentId);
+
     return [{ ...summary, observationIds: summaryObservationIds, providers, sleepReferenceIds }];
   });
+
   return {
     ...result,
     observations,
@@ -544,6 +577,7 @@ export function filterHealthRangeResultByProviders(
     dailySummaries,
     discovery: result.discovery.flatMap(item => {
       const providers = item.providers.filter(provider => allowed.has(provider));
+
       return providers.length ? [{ ...item, providers }] : [];
     }),
     coverage: result.coverage.filter(item => allowed.has(item.provider)),
@@ -562,22 +596,30 @@ export function buildHealthMetricWorkspaceView(
   const sleepById = new Map(sleepSessions.flatMap(session => session.id ? [[session.id, session] as const] : []));
   // Visible and baseline projections can share identity evidence without sharing readings.
   const canonicalSleepRecords = buildCanonicalHealthSleepRecords(sleepSessions, sleepAccountObservations);
+
   const canonicalSleepById = new Map(canonicalSleepRecords.flatMap(record => record.sessions.flatMap(session =>
     session.id ? [[session.id, record] as const] : [])));
+
   const datums: MetricDatum[] = [];
+
   for (const observation of result.observations) {
     const datum = observationDatum(observation, sleepById, canonicalSleepById);
+
     if (datum) {
       datums.push(datum);
     }
   }
+
   for (const chunk of result.sampleChunks) {
     datums.push(...chunkDatums(chunk));
   }
+
   if (result.query.metricIds.includes(HEALTH_METRIC_IDS.HeartRateVariability)) {
     datums.push(...sleepHrvDatums(canonicalSleepRecords, result, window));
   }
+
   datums.push(...sleepSummaryDatums(canonicalSleepRecords, result, window));
+
   for (const observation of activityObservations) {
     datums.push(activityObservationDatum(observation));
   }
@@ -587,27 +629,34 @@ export function buildHealthMetricWorkspaceView(
     accountKey: item.accountKey,
     timestampMs: item.timestampMs,
   })));
+
   const mixedVo2SourceLabels = buildMixedVo2SourceLabels(datums);
   const conflictingObservationIds = new Set(result.conflicts.flatMap(conflict => conflict.observationIds));
   const grouped = new Map<string, MetricDatum[]>();
+
   for (const datum of datums) {
     const key = metricDatumSeriesIdentity(datum);
     const items = grouped.get(key);
+
     if (items) items.push(datum);
     else grouped.set(key, [datum]);
   }
 
   const projectionNowMs = resolveProjectionNowMs(result);
   const freshnessStatusByRowId = new Map<string, string>();
+
   const series = [...grouped.entries()].map(([seriesIdentity, items]): HealthWorkspaceSeries => {
     const first = items[0];
+
     const sourceLabel = mixedVo2SourceLabels.get(mixedVo2SourceIdentity(first))
       || accountLabels.get(accountIdentity(first.provider, first.accountKey))
       || providerLabel(first.provider);
+
     const deviceLabels = [...new Set(items.map(item => item.deviceLabel).filter((item): item is string => !!item))];
     const coverageText = exactSeriesCoverageText(items, result.query.startDate, result.query.endDate);
     const freshness = exactSeriesFreshness(items, projectionNowMs);
     items.forEach(item => freshnessStatusByRowId.set(item.rowId, freshness.statusLabel));
+
     const points = items
       .map(item => ({
         timestampMs: item.timestampMs,
@@ -617,6 +666,7 @@ export function buildHealthMetricWorkspaceView(
         qualityCode: item.qualityCode,
       }))
       .sort((left, right) => left.timestampMs - right.timestampMs);
+
     return {
       id: opaqueHealthSeriesId(seriesIdentity),
       sourceSelectionKey: opaqueHealthSeriesId(accountIdentity(first.provider, first.accountKey)),
@@ -651,21 +701,26 @@ export function buildHealthMetricWorkspaceView(
     || compareText(left.unit, right.unit));
 
   const latestByRow = new Map<string, MetricDatum>();
+
   for (const datum of datums) {
     const current = latestByRow.get(datum.rowId);
+
     if (!current || datum.timestampMs > current.timestampMs) {
       latestByRow.set(datum.rowId, datum);
     }
   }
+
   const allRows = [...latestByRow.values()]
     .sort((left, right) => right.timestampMs - left.timestampMs
       || compareText(left.provider, right.provider)
       || compareText(left.rowId, right.rowId));
+
   // Only format the bounded table page. All readings remain available to charts.
   const rows = allRows.slice(0, TABLE_ROW_LIMIT).map((datum): HealthObservationTableRow => {
     const sourceLabel = mixedVo2SourceLabels.get(mixedVo2SourceIdentity(datum))
       || accountLabels.get(accountIdentity(datum.provider, datum.accountKey))
       || providerLabel(datum.provider);
+
     return {
       id: datum.rowId,
       dateText: formatCalendarDate(datum.calendarDate),
@@ -711,6 +766,7 @@ export function selectActivityHealthObservations(
 ): ActivityHealthObservation[] {
   const allowed = selectedProviders.length ? new Set(selectedProviders) : null;
   const filtered = observations.filter(observation => !allowed || allowed.has(observation.provider));
+
   // Workout Weight is profile context, not a weigh-in. It is presented only as
   // a fallback note and never enters the Health chart or observation table.
   return metricId === HEALTH_METRIC_IDS.BodyWeight ? [] : filtered;
@@ -725,14 +781,18 @@ export function selectWorkoutWeightContextFallback(
   const hasActualWeight = result.observations.some(observation =>
     observation.entry.metricId === HEALTH_METRIC_IDS.BodyWeight)
     || result.sampleChunks.some(chunk => chunk.metricId === HEALTH_METRIC_IDS.BodyWeight);
+
   if (hasActualWeight) return null;
   const allowed = selectedProviders.length ? new Set(selectedProviders) : null;
+
   const latest = observations
     .filter(observation => observation.metricId === HEALTH_METRIC_IDS.BodyWeight
       && observation.sourceKind === ACTIVITY_HEALTH_SOURCE_KINDS.WorkoutProfileContext
       && (!allowed || allowed.has(observation.provider)))
     .sort((left, right) => right.observedAtMs - left.observedAtMs)[0];
+
   if (!latest) return null;
+
   return {
     sourceLabel: providerLabel(latest.provider),
     valueText: formatHealthValue(
@@ -768,12 +828,16 @@ export function buildHealthPriorityRows(
   if (!result) {
     return [];
   }
+
   const view = buildHealthMetricWorkspaceView(result, sleepSessions, [], unitSettings);
+
   return view.series.flatMap((series, index) => {
     const latest = series.points.at(-1);
+
     if (!latest) {
       return [];
     }
+
     return [{
       id: `health-priority-${index + 1}`,
       sourceSelectionKey: series.sourceSelectionKey,
@@ -805,9 +869,11 @@ function priorityTrendSeriesRank(series: HealthWorkspaceSeries): number {
   if (series.aggregation === 'sample') {
     return 3;
   }
+
   if (series.aggregation === 'average') {
     return 2;
   }
+
   return 1;
 }
 
@@ -824,36 +890,46 @@ export function selectHealthPriorityTrendSeries(
   if (!result) {
     return [];
   }
+
   const grouped = new Map<string, HealthWorkspaceSeries[]>();
   const minimumPointCount = Math.max(1, Math.floor(options.minimumPointCount || 1));
   const semanticVariantValues = options.semanticVariants;
+
   const semanticVariants = semanticVariantValues === undefined
     ? null
     : new Set(semanticVariantValues);
+
   const semanticVariantPriority = options.semanticVariantPriority || [];
   const semanticVariantCount = semanticVariantPriority.length;
+
   const semanticVariantPriorities = new Map(
     semanticVariantPriority.map((semanticVariant, index) => [
       semanticVariant,
       semanticVariantCount - index,
     ]),
   );
+
   for (const sourceSeries of buildHealthMetricWorkspaceView(result, sleepSessions, [], unitSettings, options).series) {
     if (semanticVariants && !semanticVariants.has(sourceSeries.semanticVariant)) {
       continue;
     }
+
     const points = sourceSeries.points.filter(point =>
       (options.startTimeMs === undefined || point.timestampMs >= options.startTimeMs)
       && (options.endTimeMs === undefined || point.timestampMs <= options.endTimeMs));
+
     if (points.length < minimumPointCount || sourceSeries.valueType !== HEALTH_VALUE_TYPES.Number) {
       continue;
     }
+
     const series = points.length === sourceSeries.points.length
       ? sourceSeries
       : { ...sourceSeries, points };
+
     const key = accountIdentity(series.provider, series.sourceLabel);
     grouped.set(key, [...(grouped.get(key) || []), series]);
   }
+
   return [...grouped.values()]
     .map(seriesValues => [...seriesValues].sort((left, right) =>
       comparePriorityTrendSeries(left, right, semanticVariantPriorities))[0])
@@ -868,6 +944,7 @@ export function selectTodayHeartRateHighlightSeries(
   unitSettings: UserUnitSettingsInterface | null = null,
 ): HealthWorkspaceSeries[] {
   if (!result) return [];
+
   const sampleChunks = result.sampleChunks.filter(chunk =>
     chunk.metricId === HEALTH_METRIC_IDS.HeartRate
     && chunk.normalizationStatus === HEALTH_NORMALIZATION_STATUSES.Canonical
@@ -877,6 +954,7 @@ export function selectTodayHeartRateHighlightSeries(
       && chunk.semanticVariant === 'daily_15_second' && chunk.aggregation === 'representative_sample')
       || (chunk.provider === HEALTH_PROVIDERS.SuuntoApp
         && chunk.semanticVariant === 'activity_interval_average' && chunk.aggregation === 'average')));
+
   return selectHealthPriorityTrendSeries({ ...result, observations: [], sampleChunks }, [], unitSettings, window);
 }
 
@@ -899,27 +977,34 @@ export function buildHealthHrvPersonalRangeStatus(
   if (!isHealthHrvPersonalRangeSemanticVariant(series.semanticVariant)) {
     return null;
   }
+
   // Today's range control ends at local midnight. Evaluate at now, like Readiness,
   // so morning evidence does not fall out of the rolling windows hours too soon.
   endTimeMs = Math.min(endTimeMs, nowMs);
+
   const observations = series.points.flatMap(point =>
     typeof point.value === 'number' && Number.isFinite(point.value)
       ? [{ timestampMs: point.timestampMs, calendarDate: point.calendarDate, value: point.value }]
       : []);
+
   const rangeOptions = {
     baselineWindowDays: HRV_PERSONAL_RANGE_DAYS,
     baselineMinimumObservationDays: HRV_PERSONAL_RANGE_MINIMUM_OBSERVATION_DAYS,
     currentWindowDays: HRV_CURRENT_AVERAGE_DAYS,
     currentMinimumObservationDays: HRV_CURRENT_AVERAGE_MINIMUM_OBSERVATION_DAYS,
   };
+
   const status = calculatePersonalMetricRange(observations, endTimeMs, rangeOptions);
   // The baseline exists independently of a reading on the inspected day.
   // Include actual reading times too, keeping the band and point grades aligned.
   const rangeTimes = new Set(pointTimestampsMs.filter(time => Number.isFinite(time) && time <= endTimeMs));
+
   const firstTime = Math.max(Number.isFinite(startTimeMs) ? startTimeMs!
     : [...rangeTimes].reduce((first, time) => Math.min(first, time), Infinity), endTimeMs - 366 * 86400000);
+
   const rangePoints = calculatePersonalMetricRangeTimeline(observations, firstTime, endTimeMs, rangeOptions, [...rangeTimes]);
   const observationsByTimestamp = new Map(observations.map(observation => [observation.timestampMs, observation]));
+
   const pointStatuses = [...new Set(pointTimestampsMs)]
     .filter(timestampMs => Number.isFinite(timestampMs)
       && timestampMs <= endTimeMs
@@ -927,9 +1012,11 @@ export function buildHealthHrvPersonalRangeStatus(
     .sort((left, right) => left - right)
     .map(timestampMs => {
       const observation = observationsByTimestamp.get(timestampMs);
+
       if (!observation) {
         return null;
       }
+
       const pointStatus = calculatePersonalMetricPointRange(
         observations,
         observation,
@@ -938,6 +1025,7 @@ export function buildHealthHrvPersonalRangeStatus(
           baselineMinimumObservationDays: HRV_PERSONAL_RANGE_MINIMUM_OBSERVATION_DAYS,
         },
       );
+
       return {
         timestampMs,
         tone: resolveHrvPersonalRangeTone(pointStatus.pointValue, pointStatus.normalRange, pointStatus.tone),
@@ -949,6 +1037,7 @@ export function buildHealthHrvPersonalRangeStatus(
       };
     })
     .filter((pointStatus): pointStatus is HealthHrvPersonalRangePointStatus => pointStatus !== null);
+
   if (status.reason === 'building_baseline') {
     return {
       tone: 'neutral',
@@ -962,6 +1051,7 @@ export function buildHealthHrvPersonalRangeStatus(
       rangePoints,
     };
   }
+
   if (status.reason === 'insufficient_current') {
     return {
       tone: 'neutral',
@@ -975,12 +1065,16 @@ export function buildHealthHrvPersonalRangeStatus(
       rangePoints,
     };
   }
+
   const currentAverage = status.currentAverage;
+
   const normalRange = {
     min: Math.max(0, status.normalRange.min),
     max: status.normalRange.max,
   };
+
   const label = currentAverage > normalRange.max ? 'Above personal range' : healthHrvPersonalRangeLabel(status.reason);
+
   return {
     tone: resolveHrvPersonalRangeTone(currentAverage, normalRange, status.tone),
     label,
@@ -1036,21 +1130,27 @@ function buildCanonicalHealthSleepRecords(
 ): CanonicalHealthSleepRecord[] {
   const sessionsById = new Map(sessions.flatMap(session => session.id ? [[session.id, session] as const] : []));
   const referencedAccounts = new Map<string, Set<string>>();
+
   for (const observation of observations) {
     if (observation.entry.kind !== 'sleep_reference' || !observation.accountKey) continue;
     const session = sessionsById.get(observation.entry.reference.documentId);
+
     if (!session || observation.provider !== session.source?.provider) continue;
     const identity = sleepReferenceAccountIdentity(session);
+
     if (!identity) continue;
     const keys = referencedAccounts.get(identity) || new Set<string>();
     keys.add(observation.accountKey);
     referencedAccounts.set(identity, keys);
   }
+
   const candidates = sessions.flatMap(session => {
     const provider = normalizeSleepProvider(session.source?.provider);
     const sleepDate = resolveSleepTrendDate(session);
     const endTimeMs = Number(session.endTimeMs);
+
     if (!provider || !sleepDate || !Number.isFinite(endTimeMs)) return [];
+
     return [{
       session,
       provider,
@@ -1063,19 +1163,27 @@ function buildCanonicalHealthSleepRecords(
       endTimeMs,
     }];
   });
+
   return groupCanonicalSleepNightFragments(candidates).flatMap(group => {
     const groupSessions = group.map(candidate => candidate.session);
     const point = buildDashboardSleepTrendContext(groupSessions).latestPoint;
+
     if (!point || !point.provider) return [];
+
     const latestSession = [...groupSessions].sort((left, right) => right.endTimeMs - left.endTimeMs
       || right.startTimeMs - left.startTimeMs || `${right.id || ''}`.localeCompare(`${left.id || ''}`))[0];
+
     const references = groupSessions.map(session => {
       const identity = sleepReferenceAccountIdentity(session);
+
       return identity ? referencedAccounts.get(identity) : undefined;
     });
+
     const referencedKeys = new Set(references.flatMap(keys => keys ? [...keys] : []));
+
     const referencedAccountKey = references.every(keys => keys?.size === 1) && referencedKeys.size === 1
       ? [...referencedKeys][0] : null;
+
     return [{
       point,
       sessions: groupSessions,
@@ -1090,11 +1198,14 @@ function buildCanonicalHealthSleepRecords(
 /** Only a typed reference proves an alias; unidentified sessions cannot alias other documents. */
 function sleepReferenceAccountIdentity(session: SleepSession): string | null {
   const provider = normalizeSleepProvider(session.source?.provider);
+
   if (!provider) return null;
   const providerAccountId = session.source.providerUserId;
+
   if (typeof providerAccountId === 'string' && providerAccountId.trim()) {
     return JSON.stringify(['account', provider, providerAccountId]);
   }
+
   return session.id ? JSON.stringify(['sleep-document', provider, session.id]) : null;
 }
 
@@ -1106,6 +1217,7 @@ function canonicalSleepHrvValue(
     && record.sessions.some(session => !session.source.providerUserId?.trim()))) {
     return null;
   }
+
   const points = record.sessions.map(session => ({
     averageHrvMs: positiveNumberOrNull(resolveSleepReferenceValue(session, field)),
     hrvSampleCount: field === 'vitals.averageHrvMs'
@@ -1115,6 +1227,7 @@ function canonicalSleepHrvValue(
       ? session.nightlyHrvSourceKey
       : JSON.stringify(['sleep', sleepEvidenceSourceKey(session), field]),
   }));
+
   return aggregateNightlyHrvEvidence(points, {
     requireEveryPoint: record.provider === SLEEP_PROVIDERS.SuuntoApp
       && field === 'vitals.averageHrvMs',
@@ -1144,24 +1257,31 @@ export function buildSleepPriorityRows(
   nowMs = Date.now(),
 ): HealthPriorityRow[] {
   const normalized = buildCanonicalHealthSleepRecords(sessions).filter(record => !record.point.isNap);
+
   const accountLabels = buildAccountLabels(normalized.map(({ latestSession, provider, accountKey }) => ({
     provider,
     accountKey,
     timestampMs: latestSession.endTimeMs,
   })));
+
   const latestBySource = new Map<string, CanonicalHealthSleepRecord>();
+
   for (const item of normalized) {
     const key = accountIdentity(item.provider, item.accountKey);
     const current = latestBySource.get(key);
+
     if (!current || item.point.endTimeMs > current.point.endTimeMs) {
       latestBySource.set(key, item);
     }
   }
+
   return [...latestBySource.entries()].map(([key, { point, provider }], index) => {
     const id = `sleep-priority-${index + 1}`;
+
     const { sourceKey: _sourceKey, hrvSourceKey: _hrvSourceKey, hrvObservations: _hrvObservations,
       averageHeartRateSourceKey: _averageHeartRateSourceKey, minimumHeartRateSourceKey: _minimumHeartRateSourceKey,
       sourceSessionIds: _sourceSessionIds, ...publicPoint } = point;
+
     void _sourceKey;
     void _hrvSourceKey;
     void _hrvObservations;
@@ -1169,26 +1289,31 @@ export function buildSleepPriorityRows(
     void _minimumHeartRateSourceKey;
     void _sourceSessionIds;
     const sleepPoint = { ...publicPoint, id };
+
     const scoreText = formatSleepMetricValue(
       SLEEP_SPORTS_LIB_METRIC_FIELDS.Score,
       point.score,
       unitSettings,
     );
+
     const hrvText = formatSleepMetricValue(
       SLEEP_SPORTS_LIB_METRIC_FIELDS.AverageHrv,
       point.averageHrvMs,
       unitSettings,
     );
+
     const heartRateText = formatSleepMetricValue(
       SLEEP_SPORTS_LIB_METRIC_FIELDS.AverageHeartRate,
       point.averageHeartRateBpm,
       unitSettings,
     );
+
     const details = [
       scoreText !== '—' ? { label: 'Score', valueText: scoreText } : null,
       hrvText !== '—' ? { label: 'Sleep HRV', valueText: hrvText } : null,
       heartRateText !== '—' ? { label: point.averageHeartRateSourceKey ? 'Average sleep HR · Calculated by QS' : 'Average sleep HR', valueText: heartRateText } : null,
     ].filter((detail): detail is HealthPriorityDetail => detail !== null);
+
     return {
       id,
       sourceSelectionKey: opaqueHealthSeriesId(key),
@@ -1215,11 +1340,13 @@ export function buildSleepObservationRows(
   unitSettings: UserUnitSettingsInterface | null = null,
 ): HealthSleepObservationRow[] {
   const normalized = buildCanonicalHealthSleepRecords(sessions);
+
   const accountLabels = buildAccountLabels(normalized.map(({ point, provider, accountKey }) => ({
     provider,
     accountKey,
     timestampMs: point.endTimeMs,
   })));
+
   return normalized
     .sort((left, right) => right.point.endTimeMs - left.point.endTimeMs)
     .map(({ point, provider, accountKey }, index) => ({
@@ -1250,7 +1377,9 @@ export function resolveSleepReferenceValue(
   if (!session) {
     return null;
   }
+
   let value: unknown;
+
   switch (field) {
     case 'durationSeconds': value = session.durationSeconds; break;
     case 'score.value': value = session.score?.value; break;
@@ -1262,6 +1391,7 @@ export function resolveSleepReferenceValue(
     case 'vitals.maxSpo2Percent': value = session.vitals?.maxSpo2Percent; break;
     case 'vitals.averageRespirationBrpm': value = session.vitals?.averageRespirationBrpm; break;
   }
+
   return finiteSleepMetricNumber(value);
 }
 
@@ -1284,8 +1414,10 @@ export function formatHealthValue(
 ): string {
   if (!nativeOnly) {
     const display = formatCanonicalHealthMetricSportsLibValue(metricId, value, unitSettings);
+
     return display ? [display.value, display.unit].filter(Boolean).join(' ') : '—';
   }
+
   return formatNativeHealthValue(value, unit);
 }
 
@@ -1299,6 +1431,7 @@ export function formatHealthUnit(
   if (!nativeOnly) {
     return formatCanonicalHealthMetricSportsLibValue(metricId, value, unitSettings)?.unit || '';
   }
+
   return humanize(unit);
 }
 
@@ -1311,9 +1444,12 @@ export function formatHealthAxisValue(
 ): string {
   if (!nativeOnly) {
     const display = formatCanonicalHealthMetricSportsLibValue(metricId, value, unitSettings);
+
     return display ? (display.unit === '%' ? `${display.value}${display.unit}` : display.value) : '';
   }
+
   const rounded = Math.abs(value) >= 100 ? Math.round(value) : Math.round(value * 10) / 10;
+
   return unit === HEALTH_UNITS.Percent ? `${rounded}%` : getNumberFormatter(undefined, {
     maximumFractionDigits: 1,
   }).format(rounded);
@@ -1323,10 +1459,13 @@ function formatNativeHealthValue(value: number | string | boolean, unit: string)
   if (typeof value === 'boolean') {
     return value ? 'Yes' : 'No';
   }
+
   if (typeof value === 'string') {
     return humanize(value);
   }
+
   const rounded = Math.abs(value) >= 100 ? Math.round(value) : Math.round(value * 10) / 10;
+
   switch (unit) {
     case HEALTH_UNITS.Second: return formatDuration(value);
     case HEALTH_UNITS.Percent: return `${rounded}%`;
@@ -1352,12 +1491,15 @@ function formatSleepMetricValue(
   compactDuration = false,
 ): string {
   const numericValue = finiteSleepMetricNumber(value);
+
   if (numericValue === null) {
     return '—';
   }
+
   const display = formatCanonicalSleepMetricSportsLibValue(field, numericValue, unitSettings, {
     compactDuration,
   });
+
   return display ? [display.value, display.unit].filter(Boolean).join(' ') : '—';
 }
 
@@ -1365,7 +1507,9 @@ function finiteSleepMetricNumber(value: unknown): number | null {
   if (value === null || value === undefined) {
     return null;
   }
+
   const numericValue = Number(value);
+
   return Number.isFinite(numericValue) ? numericValue : null;
 }
 
@@ -1379,28 +1523,35 @@ function observationDatum(
   let unit: string;
   let normalizationStatus: string;
   let nativeOnly: boolean;
+
   if (entry.kind === 'sleep_reference') {
     const canonicalRecord = canonicalSleepById.get(entry.reference.documentId);
+
     const resolved = canonicalRecord
       ? resolveCanonicalSleepReferenceValue(canonicalRecord, entry.reference.field)
       : resolveSleepReferenceValue(sleepById.get(entry.reference.documentId), entry.reference.field);
+
     if (resolved === null) {
       return null;
     }
+
     value = resolved;
     unit = getHealthMetricDefinition(entry.metricId).canonicalUnit;
     normalizationStatus = HEALTH_NORMALIZATION_STATUSES.Canonical;
     nativeOnly = false;
   } else {
     const metricValue = entry as HealthMetricValue;
+
     const canonical = metricValue.normalizationStatus === HEALTH_NORMALIZATION_STATUSES.Canonical
       ? metricValue.canonical
       : null;
+
     value = canonical?.value ?? metricValue.native.value;
     unit = `${canonical?.unit || metricValue.native.unit || metricValue.native.metric || ''}`;
     normalizationStatus = metricValue.normalizationStatus;
     nativeOnly = metricValue.normalizationStatus !== HEALTH_NORMALIZATION_STATUSES.Canonical || !canonical;
   }
+
   return {
     metricId: entry.metricId,
     provider: observation.provider,
@@ -1433,6 +1584,7 @@ function observationDatum(
 
 function activityObservationDatum(observation: ActivityHealthObservation): MetricDatum {
   const isWeightContext = observation.sourceKind === ACTIVITY_HEALTH_SOURCE_KINDS.WorkoutProfileContext;
+
   return {
     metricId: observation.metricId,
     provider: observation.provider,
@@ -1468,12 +1620,15 @@ function chunkDatums(chunk: HealthSampleChunk): MetricDatum[] {
   const useCanonical = chunk.normalizationStatus === HEALTH_NORMALIZATION_STATUSES.Canonical
     && Array.isArray(chunk.canonicalValues)
     && !!chunk.canonicalUnit;
+
   const values = useCanonical ? chunk.canonicalValues || [] : chunk.nativeValues;
   const unit = `${useCanonical ? chunk.canonicalUnit : chunk.nativeUnit || chunk.nativeMetric || ''}`;
+
   return values.flatMap((value, index) => {
     if (typeof value !== 'number' && typeof value !== 'string' && typeof value !== 'boolean') {
       return [];
     }
+
     return [{
       metricId: chunk.metricId,
       provider: chunk.provider,
@@ -1512,6 +1667,7 @@ function sleepHrvDatums(
 ): MetricDatum[] {
   const representedReferences = new Set(result.observations.flatMap(observation => {
     const entry = observation.entry;
+
     return entry.kind === 'sleep_reference'
       && entry.metricId === HEALTH_METRIC_IDS.HeartRateVariability
       && healthObservationInProjectionWindow(observation, window)
@@ -1523,14 +1679,18 @@ function sleepHrvDatums(
     if (record.point.isNap) {
       return [];
     }
+
     const { provider, point, latestSession } = record;
     const timestampMs = point.endTimeMs;
     const calendarDate = point.sleepDate;
+
     if (calendarDate < result.query.startDate
       || calendarDate > result.query.endDate) {
       return [];
     }
+
     const documentId = point.sourceSessionIds.join('|') || `loaded-${recordIndex + 1}`;
+
     const values = [
       {
         field: 'vitals.averageHrvMs' as const,
@@ -1545,14 +1705,17 @@ function sleepHrvDatums(
         semanticLabel: 'Overnight HRV · Sleep session · Provider summary · Provider calculated',
       },
     ].filter((item): item is typeof item & { value: number } => item.value !== null);
+
     return values.flatMap(({ field, value, semanticVariant, semanticLabel }) => {
       if (record.sessions.some(session => session.id
         && representedReferences.has(sleepHrvReferenceIdentity(session.id, field)))) {
         return [];
       }
+
       if (field === 'vitals.overnightHrvMs' && representedNightlyHealthHrv(record, result, value, window)) {
         return [];
       }
+
       return [{
         metricId: HEALTH_METRIC_IDS.HeartRateVariability,
         provider,
@@ -1595,14 +1758,17 @@ function representedNightlyHealthHrv(
   window: HealthMetricProjectionWindow,
 ): boolean {
   if (!record.sessions.some(session => session.nightlyHrvSourceKey)) return false;
+
   return result.observations.some(observation => {
     const entry = observation.entry;
+
     if (observation.provider !== record.provider || observation.accountKey !== record.accountKey
       || !healthObservationInProjectionWindow(observation, window)
       || observation.calendarDate !== record.point.sleepDate || entry.kind !== 'value'
       || entry.metricId !== HEALTH_METRIC_IDS.HeartRateVariability
       || entry.normalizationStatus !== HEALTH_NORMALIZATION_STATUSES.Canonical
       || entry.canonical?.unit !== HEALTH_UNITS.Millisecond || entry.canonical.value !== value) return false;
+
     return record.sessions.some(session => session.nightlyHrvSourceKey === JSON.stringify([
       'health', sleepEvidenceSourceKey(session), entry.semanticVariant,
       entry.aggregation, entry.origin, entry.recordingMethod,
@@ -1641,10 +1807,13 @@ function sleepSummaryValues(session: SleepSession) {
   if (!normalizeSleepProvider(session.source?.provider)
     || !Number.isFinite(session.startTimeMs) || !Number.isFinite(session.endTimeMs)
     || session.endTimeMs <= session.startTimeMs) return [];
+
   return SLEEP_SUMMARY_FIELDS.flatMap(definition => {
     const value = resolveSleepReferenceValue(session, definition.field);
+
     if (value === null || (definition.field === 'score.value' ? value < 0 : value <= 0)
       || (definition.max !== undefined && value > definition.max)) return [];
+
     return [{ ...definition, value }];
   });
 }
@@ -1656,8 +1825,10 @@ export function sleepSummaryMetricIds(session: SleepSession): HealthMetricId[] {
 function canonicalSleepSummaryValues(record: CanonicalHealthSleepRecord) {
   return SLEEP_SUMMARY_FIELDS.flatMap(definition => {
     const value = resolveCanonicalSleepReferenceValue(record, definition.field);
+
     if (value === null || (definition.field === 'score.value' ? value < 0 : value <= 0)
       || (definition.max !== undefined && value > definition.max)) return [];
+
     return [{ ...definition, value }];
   });
 }
@@ -1667,26 +1838,35 @@ function sleepSummaryDatums(
 ): MetricDatum[] {
   const requested = new Set<HealthMetricId>(result.query.metricIds.filter(metric =>
     SLEEP_SUMMARY_FIELDS.some(definition => definition.metricId === metric)));
+
   if (!requested.size) return [];
   const represented = new Set<string>();
+
   for (const observation of result.observations) {
     const entry = observation.entry;
+
     if (entry.kind !== 'sleep_reference' || !requested.has(entry.metricId)
       || !healthObservationInProjectionWindow(observation, window)) continue;
     represented.add(JSON.stringify([entry.reference.documentId, entry.reference.field]));
   }
+
   return records.flatMap((record, index) => {
     const { point, latestSession, provider } = record;
     const values = canonicalSleepSummaryValues(record).filter(value => requested.has(value.metricId));
+
     if (!values.length) return [];
     const calendarDate = point.sleepDate;
+
     if (calendarDate < result.query.startDate || calendarDate > result.query.endDate) return [];
+
     return values.flatMap(({ metricId, field, aggregation, variant, label, value }) => {
       if (record.sessions.some(session => session.id
         && represented.has(JSON.stringify([session.id, field])))) return [];
       const period = point.isNap ? 'nap' : 'session';
+
       const calculated = field === 'vitals.averageHeartRateBpm' ? !!point.averageHeartRateSourceKey
         : field === 'vitals.minimumHeartRateBpm' && !!point.minimumHeartRateSourceKey;
+
       return [{
         metricId,
         provider,
@@ -1724,6 +1904,7 @@ function manualObservationEdit(
   nativeOnly: boolean,
 ): ManualHealthObservationEdit | null {
   const entry = observation.entry;
+
   if (observation.provider !== HEALTH_PROVIDERS.QuantifiedSelf
     || observation.sourceRecordType !== MANUAL_HEALTH_SOURCE_RECORD_TYPE
     || entry.kind !== 'value'
@@ -1736,6 +1917,7 @@ function manualObservationEdit(
     || !Number.isFinite(value)) {
     return null;
   }
+
   const base: ManualHealthObservationEdit = {
     sourceRecordId: observation.sourceRecordId,
     expectedRevisionOrder: observation.sourceRevisionOrder,
@@ -1746,14 +1928,17 @@ function manualObservationEdit(
     observedAtMs: observation.endTimeMs,
     timezoneOffsetSeconds: observation.timezoneOffsetSeconds || 0,
   };
+
   if (entry.metricId !== HEALTH_METRIC_IDS.Vo2Max) return base;
   const qualifiers = entry.native.qualifiers;
   const context = qualifiers?.['context'];
   const method = qualifiers?.['method'];
+
   if (!MANUAL_VO2_CONTEXTS.includes(context as ManualVo2Context)
     || !MANUAL_VO2_METHODS.includes(method as ManualVo2Method)) {
     return null;
   }
+
   return {
     ...base,
     vo2Context: context as ManualVo2Context,
@@ -1769,18 +1954,23 @@ function buildAccountLabels(
   values: readonly { provider: HealthProvider; accountKey: string; timestampMs: number }[],
 ): Map<string, string> {
   const sources = new Map<string, { provider: HealthProvider; accountKey: string; firstMs: number }>();
+
   for (const value of values) {
     const key = accountIdentity(value.provider, value.accountKey);
     const current = sources.get(key);
+
     if (!current || value.timestampMs < current.firstMs) {
       sources.set(key, { provider: value.provider, accountKey: value.accountKey, firstMs: value.timestampMs });
     }
   }
+
   const labels = new Map<string, string>();
+
   for (const provider of [...new Set([...sources.values()].map(item => item.provider))]) {
     const providerSources = [...sources.values()]
       .filter(item => item.provider === provider)
       .sort((left, right) => left.firstMs - right.firstMs || compareText(left.accountKey, right.accountKey));
+
     providerSources.forEach((source, index) => {
       labels.set(
         accountIdentity(source.provider, source.accountKey),
@@ -1788,6 +1978,7 @@ function buildAccountLabels(
       );
     });
   }
+
   return labels;
 }
 
@@ -1816,11 +2007,13 @@ function buildMixedVo2SourceLabels(datums: readonly MetricDatum[]): Map<string, 
     kind: 'health' | 'workout';
     firstMs: number;
   }>();
+
   for (const datum of datums) {
     if (datum.metricId !== HEALTH_METRIC_IDS.Vo2Max) continue;
     const kind = datum.rowKind === 'activity' ? 'workout' : 'health';
     const key = mixedVo2SourceIdentity(datum);
     const current = sources.get(key);
+
     if (!current || datum.timestampMs < current.firstMs) {
       sources.set(key, {
         provider: datum.provider,
@@ -1832,14 +2025,18 @@ function buildMixedVo2SourceLabels(datums: readonly MetricDatum[]): Map<string, 
   }
 
   const labels = new Map<string, string>();
+
   for (const provider of [...new Set([...sources.values()].map(source => source.provider))]) {
     const providerSources = [...sources.values()].filter(source => source.provider === provider);
     const kinds = new Set(providerSources.map(source => source.kind));
+
     if (!kinds.has('health') || !kinds.has('workout')) continue;
+
     for (const kind of ['health', 'workout'] as const) {
       const matching = providerSources
         .filter(source => source.kind === kind)
         .sort((left, right) => left.firstMs - right.firstMs || compareText(left.accountKey, right.accountKey));
+
       const baseLabel = `${providerLabel(provider)} ${kind === 'health' ? 'Health summary' : 'workout VO₂'}`;
       matching.forEach((source, index) => {
         labels.set(
@@ -1849,6 +2046,7 @@ function buildMixedVo2SourceLabels(datums: readonly MetricDatum[]): Map<string, 
       });
     }
   }
+
   return labels;
 }
 
@@ -1856,18 +2054,23 @@ function heartRateAlternateResolutionKey(datum: MetricDatum): string | undefined
   if (datum.metricId !== HEALTH_METRIC_IDS.HeartRate || datum.nativeOnly
     || datum.normalizationStatus !== HEALTH_NORMALIZATION_STATUSES.Canonical
     || datum.unit !== HEALTH_UNITS.BeatsPerMinute || datum.valueType !== HEALTH_VALUE_TYPES.Number) return undefined;
+
   const pairs: Record<string, readonly [string, string]> = {
     activity_interval_average: ['qs_daily_interval_mean', 'average'],
     qs_daily_interval_mean: ['activity_interval_average', 'average'],
     daily_15_second: ['qs_daily_sample_mean', 'average'],
     qs_daily_sample_mean: ['daily_15_second', 'representative_sample'],
   };
+
   const pair = pairs[datum.semanticVariant];
+
   if (!pair) return undefined;
   const derived = datum.semanticVariant.startsWith('qs_');
+
   if (datum.aggregation !== (datum.semanticVariant === 'daily_15_second' ? 'representative_sample' : 'average')
     || datum.origin !== (derived ? HEALTH_VALUE_ORIGINS.QuantifiedSelfDerived : HEALTH_VALUE_ORIGINS.Recorded)
     || datum.recordingMethod !== (derived ? HEALTH_RECORDING_METHODS.QuantifiedSelfCalculated : HEALTH_RECORDING_METHODS.Device)) return undefined;
+
   return opaqueHealthSeriesId(metricDatumSeriesIdentity({ ...datum, semanticVariant: pair[0], aggregation: pair[1],
     origin: derived ? HEALTH_VALUE_ORIGINS.Recorded : HEALTH_VALUE_ORIGINS.QuantifiedSelfDerived,
     recordingMethod: derived ? HEALTH_RECORDING_METHODS.Device : HEALTH_RECORDING_METHODS.QuantifiedSelfCalculated }));
@@ -1895,11 +2098,13 @@ function metricDatumSeriesIdentity(datum: MetricDatum): string {
 export function opaqueHealthSeriesId(identity: string): string {
   let first = 0x811c9dc5;
   let second = 0x9e3779b9;
+
   for (let index = 0; index < identity.length; index += 1) {
     const code = identity.charCodeAt(index);
     first = Math.imul(first ^ code, 0x01000193);
     second = Math.imul(second ^ (code + index), 0x85ebca6b);
   }
+
   return `health-series-${(first >>> 0).toString(16).padStart(8, '0')}${(second >>> 0).toString(16).padStart(8, '0')}`;
 }
 
@@ -1909,20 +2114,26 @@ function exactSeriesCoverageText(
   endDate: string,
 ): string {
   const dates = new Set(items.map(item => item.calendarDate));
+
   if (items.every(item => item.rowKind === 'activity')) {
     return `${getNumberFormatter().format(dates.size)} workout ${dates.size === 1 ? 'date' : 'dates'} · recording completeness does not apply`;
   }
+
   const partialDates = new Set(items
     .filter(item => item.coverageStatus === 'partial')
     .map(item => item.calendarDate));
+
   const unknownDates = new Set(items
     .filter(item => item.coverageStatus === 'unknown' && !partialDates.has(item.calendarDate))
     .map(item => item.calendarDate));
+
   const requestedDays = calendarDayCount(startDate, endDate);
+
   const qualifiers = [
     partialDates.size ? `${partialDates.size} ${partialDates.size === 1 ? 'day' : 'days'} with recording gaps` : null,
     unknownDates.size ? 'Recording completeness not reported' : null,
   ].filter((item): item is string => !!item);
+
   return `${dates.size} of ${requestedDays} days with readings${qualifiers.length ? ` · ${qualifiers.join(' · ')}` : ''}`;
 }
 
@@ -1932,17 +2143,21 @@ function exactSeriesFreshness(
 ): { text: string; statusLabel: string } {
   const lastObservedAtMs = Math.max(...items.map(item => item.timestampMs));
   const latestItems = items.filter(item => item.timestampMs === lastObservedAtMs);
+
   const lastCalendarDate = latestItems
     .map(item => item.calendarDate)
     .sort(compareText)
     .at(-1) || '';
+
   const staleAfterMs = latestItems.reduce<number | null>(
     (current, item) => item.expectedUpdateIntervalMs ?? current,
     null,
   );
+
   const status = staleAfterMs === null
     ? 'unknown'
     : Math.max(0, nowMs - lastObservedAtMs) > staleAfterMs ? 'stale' : 'fresh';
+
   return {
     text: status === 'unknown'
       ? `Last recorded ${formatCalendarDate(lastCalendarDate)}`
@@ -1955,12 +2170,14 @@ function resolveProjectionNowMs(result: HealthRangeResult): number {
   const candidates = result.freshness
     .map(item => item.lastObservedAtMs + item.ageMs)
     .filter(Number.isFinite);
+
   return candidates.length ? Math.max(...candidates) : Date.now();
 }
 
 function calendarDayCount(startDate: string, endDate: string): number {
   const startMs = parseCalendarDate(startDate);
   const endMs = parseCalendarDate(endDate);
+
   return startMs === null || endMs === null
     ? 1
     : Math.max(1, Math.floor((endMs - startMs) / DAY_MS) + 1);
@@ -1968,6 +2185,7 @@ function calendarDayCount(startDate: string, endDate: string): number {
 
 function positiveNumberOrNull(value: unknown): number | null {
   const numeric = Number(value);
+
   return Number.isFinite(numeric) && numeric > 0 ? numeric : null;
 }
 
@@ -1975,12 +2193,15 @@ function resolveChartKind(datum: MetricDatum, pointCount: number): HealthWorkspa
   if (isProviderBodyEnergyDatum(datum)) {
     return 'bar';
   }
+
   if (datum.valueType === 'category' || typeof datum.value === 'string' || typeof datum.value === 'boolean') {
     return 'step';
   }
+
   if (/total/i.test(datum.aggregation)) {
     return 'bar';
   }
+
   return pointCount <= 1 ? 'point' : 'line';
 }
 
@@ -1988,17 +2209,21 @@ function isProviderBodyEnergyDatum(datum: MetricDatum): boolean {
   if (datum.metricId !== HEALTH_METRIC_IDS.BodyEnergy) {
     return false;
   }
+
   return (datum.provider === HEALTH_PROVIDERS.SuuntoApp && datum.semanticVariant === 'recovery_balance')
     || (datum.provider === HEALTH_PROVIDERS.GarminAPI && datum.semanticVariant === 'garmin_body_battery');
 }
 
 function resolveDeviceLabel(device: HealthObservation['device'] | HealthSampleChunk['device']): string | null {
   const displayName = `${device?.displayName || ''}`.trim();
+
   if (displayName) {
     return displayName;
   }
+
   const manufacturer = `${device?.manufacturer || ''}`.trim();
   const model = `${device?.model || ''}`.trim();
+
   return [manufacturer, model].filter(Boolean).join(' ') || null;
 }
 
@@ -2012,6 +2237,7 @@ function coverageStatusLabel(status: HealthCoverageStatus): string {
 
 function humanize(value: string): string {
   const normalized = `${value || ''}`.replace(/[_-]+/g, ' ').replace(/\s+/g, ' ').trim();
+
   return normalized ? normalized.charAt(0).toUpperCase() + normalized.slice(1) : 'Unknown';
 }
 
@@ -2022,11 +2248,14 @@ function formatWindowLabel(startMs: number, endMs: number): string {
     year: 'numeric',
     timeZone: 'UTC',
   });
+
   const startLabel = rangeFormatter.format(new Date(startMs));
   const endLabel = rangeFormatter.format(new Date(endMs));
+
   if (startLabel !== endLabel) {
     return `${startLabel} – ${endLabel}`;
   }
+
   return getDateTimeFormatter(undefined, {
     weekday: 'long',
     month: 'short',
@@ -2046,6 +2275,7 @@ function formatRelativeDayDate(timestampMs: number): string {
 
 function formatCalendarDate(calendarDate: string): string {
   const timestampMs = parseCalendarDate(calendarDate);
+
   return timestampMs === null
     ? 'Unknown date'
     : getDateTimeFormatter(undefined, {
@@ -2070,5 +2300,6 @@ function formatDuration(secondsValue: number): string {
   const totalMinutes = Math.max(0, Math.round(Number(secondsValue) / 60));
   const hours = Math.floor(totalMinutes / 60);
   const minutes = totalMinutes % 60;
+
   return hours > 0 ? `${hours}h ${minutes.toString().padStart(2, '0')}m` : `${minutes}m`;
 }

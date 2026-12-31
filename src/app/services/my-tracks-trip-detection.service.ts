@@ -15,11 +15,15 @@ export function projectTripDetectionInput(document: Record<string, unknown> & { 
   const position = stats?.['Start Position'] as { latitudeDegrees?: number; longitudeDegrees?: number } | null;
   const latitudeDegrees = position?.latitudeDegrees;
   const longitudeDegrees = position?.longitudeDegrees;
+
   if (!Number.isFinite(latitudeDegrees) || !Number.isFinite(longitudeDegrees)
     || Math.abs(latitudeDegrees!) > 90 || Math.abs(longitudeDegrees!) > 180) return null;
   let startDate = document.startDate;
+
   if (startDate && typeof startDate === 'object' && 'toDate' in startDate && typeof startDate.toDate === 'function') startDate = startDate.toDate();
+
   if (!(startDate instanceof Date) && typeof startDate !== 'number' && typeof startDate !== 'string') return null;
+
   return { eventId: document.id, startDate, latitudeDegrees: latitudeDegrees!, longitudeDegrees: longitudeDegrees! };
 }
 
@@ -170,6 +174,7 @@ export class MyTracksTripDetectionService {
   public detectTripsWithContext(inputs: TripDetectionInput[], options: TripDetectionOptions = {}): TripDetectionResult {
     if (!inputs || inputs.length === 0) {
       this.logger.log('[MyTracksTripDetectionService] No inputs provided for trip detection.');
+
       return {
         trips: [],
         homeArea: null,
@@ -189,6 +194,7 @@ export class MyTracksTripDetectionService {
 
     if (normalized.length === 0) {
       this.logger.warn('[MyTracksTripDetectionService] No valid points remain after normalization.');
+
       return {
         trips: [],
         homeArea: null,
@@ -281,11 +287,15 @@ export class MyTracksTripDetectionService {
         if (!clusterMap.has(label)) {
           clusterMap.set(label, []);
         }
+
         const clusterEntries = clusterMap.get(label);
+
         if (!clusterEntries) {
           return;
         }
+
         clusterEntries.push(entries[index]);
+
         return;
       }
 
@@ -373,14 +383,17 @@ export class MyTracksTripDetectionService {
 
     while (queue.length > 0) {
       const currentIndex = queue.shift();
+
       if (currentIndex === undefined) {
         continue;
       }
+
       queued.delete(currentIndex);
 
       if (!visited[currentIndex]) {
         visited[currentIndex] = true;
         const currentNeighbors = this.findNeighbors(entries, currentIndex, MyTracksTripDetectionService.DESTINATION_EPS_KM);
+
         if (currentNeighbors.length >= MyTracksTripDetectionService.DESTINATION_MIN_POINTS) {
           currentNeighbors.forEach((neighborIndex) => {
             if (queued.has(neighborIndex)) return;
@@ -437,17 +450,20 @@ export class MyTracksTripDetectionService {
 
     timelinePoints.forEach((point) => {
       const destinationId = destinationByPoint.get(point);
+
       if (!destinationId) {
         this.logger.warn('[MyTracksTripDetectionService] Missing destination assignment for timeline point.', {
           eventId: point.eventId,
           timestamp: point.timestamp,
         });
+
         return;
       }
 
       if (!currentDestinationId) {
         currentDestinationId = destinationId;
         currentWindowPoints = [point];
+
         return;
       }
 
@@ -460,6 +476,7 @@ export class MyTracksTripDetectionService {
         visitWindows.push(this.createVisitWindow(currentDestinationId, currentWindowPoints));
         currentDestinationId = destinationId;
         currentWindowPoints = [point];
+
         return;
       }
 
@@ -477,6 +494,7 @@ export class MyTracksTripDetectionService {
   private createVisitWindow(destinationId: string, points: NormalizedActivityStart[]): VisitWindow {
     const firstPoint = points[0];
     const lastPoint = points[points.length - 1];
+
     return {
       destinationId,
       points,
@@ -490,34 +508,42 @@ export class MyTracksTripDetectionService {
     timelinePoints: NormalizedActivityStart[],
   ): DestinationCluster | null {
     const nonNoiseClusters = destinationClusters.filter((cluster) => !cluster.isNoise);
+
     if (nonNoiseClusters.length === 0) {
       return null;
     }
 
     const homeCandidates = this.buildHomeClusterCandidates(nonNoiseClusters, timelinePoints);
+
     const sortedCandidates = [...homeCandidates].sort((left, right) => {
       if (right.activeMonthCount !== left.activeMonthCount) {
         return right.activeMonthCount - left.activeMonthCount;
       }
+
       if (right.visitWindowCount !== left.visitWindowCount) {
         return right.visitWindowCount - left.visitWindowCount;
       }
+
       if (right.cluster.pointShare !== left.cluster.pointShare) {
         return right.cluster.pointShare - left.cluster.pointShare;
       }
+
       if (right.cluster.points.length !== left.cluster.points.length) {
         return right.cluster.points.length - left.cluster.points.length;
       }
+
       return left.cluster.destinationId.localeCompare(right.cluster.destinationId);
     });
 
     const strongestCandidate = sortedCandidates[0];
+
     if (!strongestCandidate) {
       return null;
     }
 
     const strongestCluster = strongestCandidate.cluster;
     const qualifiesByShare = strongestCluster.pointShare >= MyTracksTripDetectionService.HOME_CLUSTER_MIN_SHARE;
+
     const qualifiesByRecurrence = strongestCluster.pointShare >= MyTracksTripDetectionService.HOME_CLUSTER_RECURRING_MIN_SHARE
       && strongestCandidate.visitWindowCount >= MyTracksTripDetectionService.HOME_CLUSTER_RECURRING_MIN_VISITS
       && strongestCandidate.activeMonthCount >= MyTracksTripDetectionService.HOME_CLUSTER_RECURRING_MIN_MONTHS;
@@ -541,6 +567,7 @@ export class MyTracksTripDetectionService {
           .filter((cluster) => !cluster.isNoise)
           .map((cluster) => this.summarizeDestinationCluster(cluster)),
       });
+
       return {
         matchedDestinationIds: new Set<string>(),
         homeArea: null,
@@ -549,6 +576,7 @@ export class MyTracksTripDetectionService {
 
     const homeInferenceNormalizationResult = this.normalize(homeInferenceInputs);
     const normalizedHomeInferenceEntries = homeInferenceNormalizationResult.entries;
+
     if (normalizedHomeInferenceEntries.length === 0) {
       this.logger.info('[debug] my_tracks_trip_detection_home_match', {
         reason: 'no_valid_home_inference_inputs',
@@ -560,6 +588,7 @@ export class MyTracksTripDetectionService {
           invalidCoordinates: homeInferenceNormalizationResult.droppedInvalidCoordinates,
         },
       });
+
       return {
         matchedDestinationIds: new Set<string>(),
         homeArea: null,
@@ -567,11 +596,14 @@ export class MyTracksTripDetectionService {
     }
 
     const inferredHomeClusters = this.clusterDestinations(normalizedHomeInferenceEntries);
+
     const inferredHomeCandidates = this.buildHomeClusterCandidates(
       inferredHomeClusters.filter((cluster) => !cluster.isNoise),
       normalizedHomeInferenceEntries,
     );
+
     const inferredHomeCluster = this.identifyHomeCluster(inferredHomeClusters, normalizedHomeInferenceEntries);
+
     if (!inferredHomeCluster) {
       this.logger.info('[debug] my_tracks_trip_detection_home_match', {
         reason: 'no_dominant_home_cluster',
@@ -585,6 +617,7 @@ export class MyTracksTripDetectionService {
         inferredHomeClusters: inferredHomeClusters.map((cluster) => this.summarizeDestinationCluster(cluster)),
         inferredHomeCandidates: inferredHomeCandidates.map((candidate) => this.summarizeHomeClusterCandidate(candidate)),
       });
+
       return {
         matchedDestinationIds: new Set<string>(),
         homeArea: null,
@@ -603,6 +636,7 @@ export class MyTracksTripDetectionService {
         )),
         withinHomeSuppressionRadius: this.isWithinHomeSuppressionDistance(cluster, inferredHomeCluster),
       }));
+
     const matchingCurrentClusters = currentDestinationClusters.filter((cluster) => (
       !cluster.isNoise
       && this.isWithinHomeSuppressionDistance(cluster, inferredHomeCluster)
@@ -618,6 +652,7 @@ export class MyTracksTripDetectionService {
         homeSuppressionRadiusKm: MyTracksTripDetectionService.HOME_SUPPRESSION_RADIUS_KM,
         currentClusters: currentClusterDistances,
       });
+
       return {
         matchedDestinationIds: new Set<string>(),
         homeArea: null,
@@ -636,6 +671,7 @@ export class MyTracksTripDetectionService {
       matchedDestinationIds: matchingCurrentClusters.map((cluster) => cluster.destinationId),
       homeArea: this.summarizeHomeArea(combinedHomeArea),
     });
+
     return {
       matchedDestinationIds: new Set(matchingCurrentClusters.map((cluster) => cluster.destinationId)),
       homeArea: combinedHomeArea,
@@ -651,10 +687,13 @@ export class MyTracksTripDetectionService {
       rejected_by_duration: 0,
       rejected_as_home_noise: 0,
     };
+
     const qualifiedVisitWindows: VisitWindow[] = [];
     const visitWindowEvaluations: QualificationResult['visitWindowEvaluations'] = [];
+
     const visitWindowCountsByDestination = visitWindows.reduce((accumulator, window) => {
       accumulator.set(window.destinationId, (accumulator.get(window.destinationId) || 0) + 1);
+
       return accumulator;
     }, new Map<string, number>());
 
@@ -677,6 +716,7 @@ export class MyTracksTripDetectionService {
           status: 'rejected',
           rejectedReason: 'home_noise',
         });
+
         return;
       }
 
@@ -692,6 +732,7 @@ export class MyTracksTripDetectionService {
           status: 'rejected',
           rejectedReason: 'activity_count',
         });
+
         return;
       }
 
@@ -708,6 +749,7 @@ export class MyTracksTripDetectionService {
           status: 'rejected',
           rejectedReason: 'activity_count',
         });
+
         return;
       }
 
@@ -723,6 +765,7 @@ export class MyTracksTripDetectionService {
           status: 'rejected',
           rejectedReason: 'duration',
         });
+
         return;
       }
 
@@ -762,9 +805,11 @@ export class MyTracksTripDetectionService {
     const sortedClusters = [...clusters].sort((left, right) => (
       right.points.length - left.points.length || left.destinationId.localeCompare(right.destinationId)
     ));
+
     const combinedPoints = sortedClusters
       .flatMap((cluster) => cluster.points)
       .sort((left, right) => left.timestamp - right.timestamp || left.eventId.localeCompare(right.eventId));
+
     const summary = this.summarizePoints(combinedPoints);
 
     return {
@@ -826,10 +871,13 @@ export class MyTracksTripDetectionService {
       if (!groupedByDestination.has(visitWindow.destinationId)) {
         groupedByDestination.set(visitWindow.destinationId, []);
       }
+
       const windowsForDestination = groupedByDestination.get(visitWindow.destinationId);
+
       if (!windowsForDestination) {
         return;
       }
+
       windowsForDestination.push(visitWindow);
     });
 
@@ -837,6 +885,7 @@ export class MyTracksTripDetectionService {
     groupedByDestination.forEach((windowsForDestination) => {
       const sortedWindows = [...windowsForDestination]
         .sort((a, b) => a.startTimestamp - b.startTimestamp || a.endTimestamp - b.endTimestamp);
+
       const destinationVisitCount = sortedWindows.length;
 
       sortedWindows.forEach((visitWindow, index) => {
@@ -997,6 +1046,7 @@ export class MyTracksTripDetectionService {
     const centroid = points.reduce((accumulator, point) => {
       accumulator.lat += point.latitudeDegrees;
       accumulator.lng += point.longitudeDegrees;
+
       return accumulator;
     }, { lat: 0, lng: 0 });
 
@@ -1005,6 +1055,7 @@ export class MyTracksTripDetectionService {
       accumulator.east = Math.max(accumulator.east, point.longitudeDegrees);
       accumulator.south = Math.min(accumulator.south, point.latitudeDegrees);
       accumulator.north = Math.max(accumulator.north, point.latitudeDegrees);
+
       return accumulator;
     }, {
       west: points[0].longitudeDegrees,
@@ -1037,8 +1088,10 @@ export class MyTracksTripDetectionService {
 
     const candidateTimelinePoints = timelinePoints.filter((point) => clusteredPoints.has(point));
     const visitWindows = this.buildVisitWindows(destinationClusters, candidateTimelinePoints);
+
     const visitWindowCountByDestination = visitWindows.reduce((accumulator, visitWindow) => {
       accumulator.set(visitWindow.destinationId, (accumulator.get(visitWindow.destinationId) || 0) + 1);
+
       return accumulator;
     }, new Map<string, number>());
 
@@ -1046,6 +1099,7 @@ export class MyTracksTripDetectionService {
       const activeMonths = new Set(cluster.points.map((point) => this.toUtcMonthKey(point.timestamp)));
       const firstTimestamp = cluster.points[0]?.timestamp ?? 0;
       const lastTimestamp = cluster.points[cluster.points.length - 1]?.timestamp ?? firstTimestamp;
+
       return {
         cluster,
         visitWindowCount: visitWindowCountByDestination.get(cluster.destinationId) || 0,
@@ -1057,12 +1111,14 @@ export class MyTracksTripDetectionService {
 
   private toUtcMonthKey(timestamp: number): string {
     const date = new Date(timestamp);
+
     return `${date.getUTCFullYear()}-${String(date.getUTCMonth() + 1).padStart(2, '0')}`;
   }
 
   private createDestinationId(centroidLat: number, centroidLng: number, clusterIndex: number): string {
     const roundedLat = centroidLat.toFixed(MyTracksTripDetectionService.DESTINATION_ID_ROUNDING_DECIMALS);
     const roundedLng = centroidLng.toFixed(MyTracksTripDetectionService.DESTINATION_ID_ROUNDING_DECIMALS);
+
     return `destination_${roundedLat}_${roundedLng}_${clusterIndex}`;
   }
 
@@ -1076,6 +1132,7 @@ export class MyTracksTripDetectionService {
       const current = normalized[index];
       const previous = normalized[index - 1];
       const gapMs = current.timestamp - previous.timestamp;
+
       const distanceKm = this.haversineDistanceKm(
         previous.latitudeDegrees,
         previous.longitudeDegrees,
@@ -1102,6 +1159,7 @@ export class MyTracksTripDetectionService {
     return segments.filter((segment) => {
       if (segment.length < MyTracksTripDetectionService.LEGACY_MIN_ACTIVITY_COUNT) return false;
       const durationMs = segment[segment.length - 1].timestamp - segment[0].timestamp;
+
       return durationMs >= MyTracksTripDetectionService.LEGACY_MIN_DURATION_MS;
     }).length;
   }
@@ -1114,20 +1172,28 @@ export class MyTracksTripDetectionService {
 
     inputs.forEach((input) => {
       const timestamp = this.toTimestamp(input.startDate);
+
       if (!input.eventId) {
         droppedMissingEventId += 1;
+
         return;
       }
+
       if (timestamp === null) {
         droppedInvalidTimestamp += 1;
+
         return;
       }
+
       if (!Number.isFinite(input.latitudeDegrees) || !Number.isFinite(input.longitudeDegrees)) {
         droppedInvalidCoordinates += 1;
+
         return;
       }
+
       if (Math.abs(input.latitudeDegrees) > 90 || Math.abs(input.longitudeDegrees) > 180) {
         droppedInvalidCoordinates += 1;
+
         return;
       }
 
@@ -1152,6 +1218,7 @@ export class MyTracksTripDetectionService {
   private toTimestamp(value: Date | number | string | undefined): number | null {
     if (value instanceof Date) {
       const dateValue = value.getTime();
+
       return Number.isFinite(dateValue) ? dateValue : null;
     }
 
@@ -1161,6 +1228,7 @@ export class MyTracksTripDetectionService {
 
     if (typeof value === 'string') {
       const parsed = Date.parse(value);
+
       return Number.isFinite(parsed) ? parsed : null;
     }
 
@@ -1179,6 +1247,7 @@ export class MyTracksTripDetectionService {
       * Math.sin(dLon / 2) * Math.sin(dLon / 2);
 
     const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+
     return earthRadiusKm * c;
   }
 }

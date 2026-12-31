@@ -29,20 +29,25 @@ describe('ActivityToggleComponent', () => {
     },
     isActivitySelected: vi.fn((activity: any, selectedActivities: any[] = []) => {
       const activityID = activity?.getID?.();
+
       if (activityID) {
         return selectedActivities.some((selectedActivity) => selectedActivity?.getID?.() === activityID);
       }
+
       return selectedActivities.some((selectedActivity) => selectedActivity === activity);
     }),
     selectActivity: vi.fn((activity: any, selectedActivities: any[] = []) => {
       if (mockSelectionService.isActivitySelected(activity, selectedActivities)) {
         return false;
       }
+
       mockSelectionService.selectedActivities.select(activity);
+
       return true;
     }),
     deselectActivity: vi.fn((activity: any, selectedActivities: any[] = [], keepAtLeastOneSelected = false) => {
       const activityID = activity?.getID?.();
+
       const selectedActivityRef = activityID
         ? selectedActivities.find((selectedActivity) => selectedActivity?.getID?.() === activityID)
         : selectedActivities.find((selectedActivity) => selectedActivity === activity);
@@ -50,10 +55,13 @@ describe('ActivityToggleComponent', () => {
       if (!selectedActivityRef) {
         return false;
       }
+
       if (keepAtLeastOneSelected && selectedActivities.length <= 1) {
         return false;
       }
+
       mockSelectionService.selectedActivities.deselect(selectedActivityRef);
+
       return true;
     }),
   };
@@ -61,6 +69,7 @@ describe('ActivityToggleComponent', () => {
   const mockColorService = {
     getActivityColor: vi.fn(() => '#ff0000'),
   };
+
   const mockUserSettingsQuery = {
     unitSettings: vi.fn(() => ({ distanceUnits: DistanceUnits.Miles })),
   };

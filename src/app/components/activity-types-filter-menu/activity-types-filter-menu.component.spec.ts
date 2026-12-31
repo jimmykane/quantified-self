@@ -23,7 +23,10 @@ async function setup(disabled = false) {
   fixture.componentRef.setInput('disabled', disabled); fixture.componentRef.setInput('ariaLabel', 'Filter tile activities');
   const emit = vi.spyOn(fixture.componentInstance.selectedActivityTypesChange, 'emit');
   const settle = async () => { fixture.detectChanges(); await fixture.whenStable(); fixture.detectChanges(); };
-  await settle(); return { fixture, selection, emit, settle };
+
+  await settle();
+
+  return { fixture, selection, emit, settle };
 }
 
 describe('ActivityTypesFilterMenuComponent', () => {

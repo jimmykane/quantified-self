@@ -126,14 +126,17 @@ export class AdminUserHistoryComponent implements OnDestroy {
                 key, this.metricsForChart(key).map(metric => ({ name: metric.name, color: metric.color })),
             ]),
         ) as Record<HistoryChartKey, Array<{ name: string; color: string }>>;
+
         const control = (key: HistoryChartKey) => {
             const names = choices[key].map(choice => choice.name);
             const requested = this.selectedSeriesState()[key];
             const matching = names.filter(name => !requested || requested.includes(name));
             // A range may no longer contain the only selected unknown-cadence series.
             const selected = matching.length ? matching : names;
+
             return { choices: choices[key], names, selected, allSelected: selected.length === names.length };
         };
+
         return {
             activity: control('activity'),
             activePlans: control('activePlans'),
@@ -180,9 +183,11 @@ export class AdminUserHistoryComponent implements OnDestroy {
 
         appThemeService.getAppTheme().pipe(takeUntil(this.destroy$)).subscribe(theme => {
             const nextIsDark = theme === AppThemes.Dark;
+
             if (this.isDark === nextIsDark) {
                 return;
             }
+
             this.isDark = nextIsDark;
             this.disposeCharts();
             this.scheduleRender();
@@ -193,6 +198,7 @@ export class AdminUserHistoryComponent implements OnDestroy {
         if (!this.ranges.some(range => range.days === days) || this.selectedDays() === days) {
             return;
         }
+
         this.selectedDays.set(days);
         this.haptics.selection();
         this.scheduleRender();
@@ -205,6 +211,7 @@ export class AdminUserHistoryComponent implements OnDestroy {
         ) {
             return;
         }
+
         this.selectedActivePlanWindow.set(window);
         this.haptics.selection();
         this.scheduleRender();
@@ -214,6 +221,7 @@ export class AdminUserHistoryComponent implements OnDestroy {
         if ((mode !== 'count' && mode !== 'percentage') || this.selectedMode() === mode) {
             return;
         }
+
         this.selectedMode.set(mode);
         this.haptics.selection();
         this.scheduleRender();
@@ -224,6 +232,7 @@ export class AdminUserHistoryComponent implements OnDestroy {
             || (basis !== 'withinPlan' && basis !== 'activeShare') || this.selectedActivePlanBasis() === basis) {
             return;
         }
+
         this.selectedActivePlanBasis.set(basis);
         this.haptics.selection();
         this.scheduleRender();
@@ -233,6 +242,7 @@ export class AdminUserHistoryComponent implements OnDestroy {
         if ((scale !== 'auto' && scale !== 'zero') || this.selectedScale() === scale) {
             return;
         }
+
         this.selectedScale.set(scale);
         this.haptics.selection();
         this.scheduleRender();
@@ -241,9 +251,11 @@ export class AdminUserHistoryComponent implements OnDestroy {
     selectSeries(key: HistoryChartKey, names: readonly string[]): void {
         const control = this.seriesControls()[key];
         const selected = control.names.filter(name => names.includes(name));
+
         if (!selected.length || selected.join('|') === control.selected.join('|')) {
             return;
         }
+
         this.selectedSeriesState.update(state => ({ ...state, [key]: selected }));
         this.haptics.selection();
         this.scheduleRender();
@@ -262,8 +274,10 @@ export class AdminUserHistoryComponent implements OnDestroy {
     ): void {
         if (!reference) {
             host.dispose();
+
             return;
         }
+
         this.scheduleRender();
     }
 
@@ -271,11 +285,13 @@ export class AdminUserHistoryComponent implements OnDestroy {
         if (this.destroyed || this.renderQueued) {
             return;
         }
+
         // Inputs and ViewChild setters can all change in the same view update.
         // Render their final state once instead of redrawing every chart for each setter.
         this.renderQueued = true;
         void Promise.resolve().then(() => {
             this.renderQueued = false;
+
             return this.renderCharts();
         });
     }
@@ -285,7 +301,9 @@ export class AdminUserHistoryComponent implements OnDestroy {
         if (this.destroyed) {
             return;
         }
+
         const view = this.historyView();
+
         if (this.loading || this.error || view.availablePoints < this.minimumPoints) {
             return;
         }
@@ -308,18 +326,23 @@ export class AdminUserHistoryComponent implements OnDestroy {
         if (!reference?.nativeElement) {
             return;
         }
+
         const chart = await host.init(reference.nativeElement, resolveEChartsThemeName(this.isDark));
+
         if (!chart || this.destroyed) {
             return;
         }
+
         const option = buildOption();
         const series = option['series'] as Array<{ name: string; data: Array<number | null> }>;
         const selected = this.seriesControls()[key].selected;
+
         const bounds = buildAdminHistoryAxisBounds(
             series.filter(item => selected.includes(item.name)).map(item => item.data),
             this.selectedScale(),
             this.selectedMode(),
         );
+
         host.setOption({
             ...option,
             legend: {
@@ -343,6 +366,7 @@ export class AdminUserHistoryComponent implements OnDestroy {
         const style = this.chartStyle(reference);
         const metrics = this.metricsForChart(key);
         const percentage = this.selectedMode() === 'percentage';
+
         return {
             ...this.buildCartesianBase(style, view.timeline.map(item => item.date)),
             color: metrics.map(metric => metric.color),
@@ -393,6 +417,7 @@ export class AdminUserHistoryComponent implements OnDestroy {
         dates: string[],
     ): Record<string, unknown> {
         const labelStep = Math.max(1, Math.ceil(dates.length / (style.isCompactLayout ? 5 : 9)));
+
         return {
             backgroundColor: 'transparent',
             animationDuration: 250,
@@ -438,6 +463,7 @@ export class AdminUserHistoryComponent implements OnDestroy {
             this.isDark,
             reference?.nativeElement.clientWidth ?? 0,
         );
+
         return {
             ...style,
             tooltipTypography: {
@@ -457,6 +483,7 @@ export class AdminUserHistoryComponent implements OnDestroy {
         rows: DashboardEChartsTooltipMetricRow[],
     ): DashboardEChartsTooltipMetricRow[] {
         const selected = this.seriesControls()[key].selected;
+
         return rows.filter(row => selected.includes(row.label));
     }
 
@@ -464,9 +491,11 @@ export class AdminUserHistoryComponent implements OnDestroy {
         const items = Array.isArray(params) ? params : [params];
         const first = items[0] as { axisValue?: unknown; name?: unknown } | undefined;
         const candidate = first?.axisValue ?? first?.name;
+
         if (typeof candidate !== 'string') {
             return null;
         }
+
         return this.historyView().observed.find(snapshot => snapshot.date === candidate) ?? null;
     }
 
@@ -487,6 +516,7 @@ export class AdminUserHistoryComponent implements OnDestroy {
 
     private formatAxisDate(value: string): string {
         const timestamp = Date.parse(`${value}T00:00:00.000Z`);
+
         return Number.isFinite(timestamp)
             ? getDateTimeFormatter(undefined, { month: 'numeric', day: 'numeric', timeZone: 'UTC' }).format(timestamp)
             : value;

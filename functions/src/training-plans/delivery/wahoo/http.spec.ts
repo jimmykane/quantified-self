@@ -7,9 +7,14 @@ describe('Wahoo Training HTTP boundary', () => {
   const post = { method: 'POST' as const, path: '/v1/plans', body: 'plan[file]=fixture' };
   it('uses exactly one guarded form request to the fixed API host', async () => {
     const events: string[] = [];
-    const fetcher = vi.fn(async () => { events.push('fetch'); return new Response('{"id":9007199254740993,"user_id":123}', { status: 201 }); });
+
+    const fetcher = vi.fn(async () => { events.push('fetch');
+
+      return new Response('{"id":9007199254740993,"user_id":123}', { status: 201 }); });
+
     const client = createWahooTrainingClient(async () => ({ ...authority(), assertCurrent: async () => { events.push('credential'); } }), fetcher,
       Date.now, { reserve: async () => { events.push('quota'); }, defer: vi.fn() });
+
     const response = await client(post, async () => { events.push('journal'); });
     expect(response.body).toEqual({ id: '9007199254740993', user_id: 123 });
     expect(events).toEqual(['quota', 'credential', 'journal', 'fetch']);
@@ -20,6 +25,7 @@ describe('Wahoo Training HTTP boundary', () => {
   it('accepts Wahoo Plan POST 200 responses', async () => {
     const client = createWahooTrainingClient(async () => authority(), vi.fn(async () =>
       new Response('{"id":1,"user_id":123}', { status: 200 })));
+
     await expect(client(post, vi.fn())).resolves.toMatchObject({ status: 200, body: { id: 1, user_id: 123 } });
   });
   it('allows the exact account GET and binds its returned identity to the active credential', async () => {
@@ -79,8 +85,10 @@ describe('Wahoo Training HTTP boundary', () => {
   });
   it('retains the largest server delay and shares it even when a request was rejected', async () => {
     const capacity = { reserve: vi.fn(), defer: vi.fn() };
+
     const fetcher = vi.fn(async () => new Response('private', { status: 429,
       headers: { 'retry-after': '90', 'x-ratelimit-reset': '300', 'x-ratelimit-remaining': '4800,800,0' } }));
+
     await expect(createWahooTrainingClient(async () => authority(), fetcher, () => 1000, capacity)(post, vi.fn()))
       .rejects.toMatchObject({ kind: 'deferred', rejected: true, retryAfterMs: 300000 });
     expect(capacity.defer).toHaveBeenCalledWith(301000);

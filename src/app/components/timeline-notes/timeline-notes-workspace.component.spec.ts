@@ -25,6 +25,7 @@ describe('Timeline notes workspace ownership', () => {
   const haptics = { selection: vi.fn() };
   let component: TimelineNotesWorkspaceComponent;
   const flush = async () => { TestBed.flushEffects(); await Promise.resolve(); await Promise.resolve(); };
+
   beforeEach(() => {
     vi.clearAllMocks(); service.uid.set('owner'); service.showOnCharts.set(true); service.loadRange.mockReset().mockResolvedValue({ notes: [note], incomplete: null });
     service.cachedRange.mockReturnValue(null);
@@ -215,13 +216,16 @@ describe('Timeline notes workspace ownership', () => {
       if (ongoing) return { rows: [], cursor: null };
       const rows = [...historical, current].filter(value => value.startDate <= range.endDate && value.endDate! >= range.startDate);
       const start = typeof cursor === 'number' ? cursor + 1 : 0;
+
       return { rows: rows.slice(start, start + size).map(value => ({ id: value.id, data: value })), cursor: start + size - 2 };
     }, () => true));
     const fixture = TestBed.createComponent(CurrentSicknessWorkspaceHost);
+
     const settle = async () => {
       await flush(); await Promise.all(service.loadRange.mock.results.map(result => result.value));
       fixture.detectChanges(); await flush();
     };
+
     fixture.detectChanges(); await settle(); await settle();
     const workspace = fixture.componentInstance.workspace();
     expect(fixture.componentInstance.sickness().hasActiveSickness()).toBe(true);
@@ -242,6 +246,7 @@ describe('Timeline notes workspace ownership', () => {
     service.loadRange.mockResolvedValueOnce({ notes: [current], incomplete: null });
     component.context().reportCurrentRange!({}, () => ({ startDate: '2026-10-23', endDate: '2026-10-25' })); await flush();
     service.loadRange.mockResolvedValueOnce({ notes: [], incomplete: 'records' });
+
     if (outcome === 'error') service.loadRange.mockRejectedValueOnce(new Error('offline'));
     else service.loadRange.mockResolvedValueOnce({ notes: [], incomplete: outcome === 'partial' ? 'records' : null });
     component.context().reportRange({}, { startDate: '2026-01-01', endDate: '2026-10-25' }); await flush(); await flush();
@@ -256,9 +261,13 @@ describe('Timeline notes workspace ownership', () => {
     service.loadRange.mockResolvedValueOnce({ notes: [], incomplete: 'records' });
     service.loadRange.mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }));
     component.context().reportRange({}, { startDate: '2025-01-01', endDate: '2026-01-10' }); await flush();
+
     if (change === 'mutation') service.changes$.next();
+
     if (change === 'owner') service.uid.set('someone-else');
+
     if (change === 'visibility') service.showOnCharts.set(false);
+
     if (change === 'unregister') component.context().reportCurrentRange!(key, null);
     service.loadRange.mockResolvedValue({ notes: [], incomplete: null }); await flush();
     expect(component.context().currentNotes).toEqual([]);
@@ -348,9 +357,13 @@ describe('Timeline notes workspace ownership', () => {
       service.loadRange.mockImplementationOnce(() => new Promise(resolve => { resolveLoad = resolve; }));
       report(key, { startDate: '2025-12-01', endDate: '2026-01-10' }); await flush();
       expect(workspace.context().notes).toEqual([note]);
+
       if (change === 'account') service.uid.set('another-owner');
+
       if (change === 'profile') fixture.componentRef.setInput('ownerUid', 'someone-else');
+
       if (change === 'hidden') service.showOnCharts.set(false);
+
       if (change === 'no ranges') report(key, null);
       fixture.detectChanges(); await flush();
       expect(workspace.context().notes).toEqual([]);

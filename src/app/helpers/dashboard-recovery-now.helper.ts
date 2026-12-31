@@ -49,27 +49,33 @@ function toFiniteNumber(value: unknown): number | null {
   }
 
   const numericValue = typeof value === 'number' ? value : Number(value);
+
   return Number.isFinite(numericValue) ? numericValue : null;
 }
 
 function toFinitePositiveNumber(value: unknown): number | null {
   const numericValue = toFiniteNumber(value);
+
   if (numericValue === null || numericValue <= 0) {
     return null;
   }
+
   return numericValue;
 }
 
 function toSupportedRecoverySeconds(value: unknown): number | null {
   const numericValue = toFinitePositiveNumber(value);
+
   if (numericValue === null || numericValue > DERIVED_RECOVERY_MAX_SUPPORTED_SECONDS) {
     return null;
   }
+
   return numericValue;
 }
 
 function resolveEventStatNumber(event: EventRead, dataType: string): number | null {
   const stat = event?.getStat?.(dataType) as { getValue?: () => unknown } | null | undefined;
+
   return toFiniteNumber(stat?.getValue?.());
 }
 
@@ -79,24 +85,29 @@ function resolveRecoveryTotalSeconds(event: EventRead): number | null {
 
 function resolveEventStartTimeMs(event: EventRead): number | null {
   const startDate = event?.startDate;
+
   if (!(startDate instanceof Date)) {
     return null;
   }
 
   const startTimeMs = startDate.getTime();
+
   return Number.isFinite(startTimeMs) ? startTimeMs : null;
 }
 
 export function resolveRecoveryEventEndTimeMs(event: EventRead): number | null {
   const endDate = event?.endDate;
+
   if (endDate instanceof Date) {
     const endTimeMs = endDate.getTime();
+
     if (Number.isFinite(endTimeMs)) {
       return endTimeMs;
     }
   }
 
   const startTimeMs = resolveEventStartTimeMs(event);
+
   if (startTimeMs === null) {
     return null;
   }
@@ -104,11 +115,13 @@ export function resolveRecoveryEventEndTimeMs(event: EventRead): number | null {
   const durationFromEvent = toFinitePositiveNumber(
     (event as { getDuration?: () => { getValue?: () => unknown } | null | undefined })?.getDuration?.()?.getValue?.(),
   );
+
   if (durationFromEvent !== null) {
     return startTimeMs + (durationFromEvent * 1000);
   }
 
   const durationFromStat = toFinitePositiveNumber(resolveEventStatNumber(event, DataDuration.type));
+
   if (durationFromStat !== null) {
     return startTimeMs + (durationFromStat * 1000);
   }
@@ -126,11 +139,13 @@ export function resolveAggregatedRecoveryNowContext(
 
   for (const event of safeEvents) {
     const totalSeconds = resolveRecoveryTotalSeconds(event);
+
     if (totalSeconds === null) {
       continue;
     }
 
     const endTimeMs = resolveRecoveryEventEndTimeMs(event);
+
     if (endTimeMs === null) {
       continue;
     }
@@ -169,6 +184,7 @@ export function resolveRemainingRecoverySeconds(
   }
 
   const segments = Array.isArray(context.segments) ? context.segments : [];
+
   if (segments.length > 0) {
     let totalRemainingSeconds = 0;
     let hasValidSegment = false;
@@ -176,6 +192,7 @@ export function resolveRemainingRecoverySeconds(
     for (const segment of segments) {
       const segmentTotalSeconds = toSupportedRecoverySeconds(segment?.totalSeconds);
       const segmentEndTimeMs = toFiniteNumber(segment?.endTimeMs);
+
       if (segmentTotalSeconds === null || segmentEndTimeMs === null) {
         continue;
       }
@@ -183,6 +200,7 @@ export function resolveRemainingRecoverySeconds(
       hasValidSegment = true;
       const elapsedSeconds = Math.max(0, (nowMs - segmentEndTimeMs) / 1000);
       const remainingSeconds = segmentTotalSeconds - elapsedSeconds;
+
       if (!Number.isFinite(remainingSeconds)) {
         continue;
       }
@@ -199,6 +217,7 @@ export function resolveRemainingRecoverySeconds(
 
   const totalSeconds = toSupportedRecoverySeconds(context.totalSeconds);
   const endTimeMs = toFiniteNumber(context.endTimeMs);
+
   if (totalSeconds === null || endTimeMs === null) {
     return null;
   }
@@ -218,11 +237,13 @@ export function resolveRecoveryFinishTimeMs(
   nowMs = Date.now(),
 ): number | null {
   const remainingSeconds = resolveRemainingRecoverySeconds(context, nowMs);
+
   if (remainingSeconds === null || remainingSeconds <= 0) {
     return null;
   }
 
   const finishTimeMs = nowMs + (remainingSeconds * 1000);
+
   return Number.isFinite(finishTimeMs) ? finishTimeMs : null;
 }
 
@@ -234,6 +255,7 @@ export function buildDashboardRecoveryPresentation(
   const activeTotalSeconds = resolveActiveRecoveryTotalSeconds(context, nowMs);
   const remainingSeconds = resolveRemainingRecoverySeconds(context, nowMs);
   const finishTimeMs = resolveRecoveryFinishTimeMs(context, nowMs);
+
   if (
     activeTotalSeconds === null
     || activeTotalSeconds <= 0
@@ -246,17 +268,20 @@ export function buildDashboardRecoveryPresentation(
 
   const dateTimeOptions = options.timeZone ? { timeZone: options.timeZone } : {};
   const finishDate = new Date(finishTimeMs);
+
   const finishDateText = getDateTimeFormatter(options.locale, {
     ...dateTimeOptions,
     weekday: 'short',
     day: 'numeric',
     month: 'short',
   }).format(finishDate);
+
   const finishClockText = getDateTimeFormatter(options.locale, {
     ...dateTimeOptions,
     hour: 'numeric',
     minute: '2-digit',
   }).format(finishDate);
+
   const formatDuration = (seconds: number): string => formatUnitAwareDataValue(
     DataDuration.type,
     seconds,
@@ -286,6 +311,7 @@ export function resolveActiveRecoveryTotalSeconds(
   }
 
   const segments = Array.isArray(context.segments) ? context.segments : [];
+
   if (segments.length > 0) {
     let activeTotalSeconds = 0;
     let hasValidSegment = false;
@@ -293,12 +319,14 @@ export function resolveActiveRecoveryTotalSeconds(
     for (const segment of segments) {
       const segmentTotalSeconds = toSupportedRecoverySeconds(segment?.totalSeconds);
       const segmentEndTimeMs = toFiniteNumber(segment?.endTimeMs);
+
       if (segmentTotalSeconds === null || segmentEndTimeMs === null) {
         continue;
       }
 
       hasValidSegment = true;
       const elapsedSeconds = Math.max(0, (nowMs - segmentEndTimeMs) / 1000);
+
       if ((segmentTotalSeconds - elapsedSeconds) > 0) {
         activeTotalSeconds += segmentTotalSeconds;
       }
@@ -313,14 +341,17 @@ export function resolveActiveRecoveryTotalSeconds(
 
   const totalSeconds = toSupportedRecoverySeconds(context.totalSeconds);
   const endTimeMs = toFiniteNumber(context.endTimeMs);
+
   if (totalSeconds === null || endTimeMs === null) {
     return null;
   }
 
   const elapsedSeconds = Math.max(0, (nowMs - endTimeMs) / 1000);
+
   if ((totalSeconds - elapsedSeconds) <= 0) {
     return 0;
   }
+
   return Math.floor(totalSeconds);
 }
 
@@ -332,11 +363,13 @@ export function resolveLatestWorkoutRecoverySeconds(
   }
 
   const latestFromPayload = toSupportedRecoverySeconds(context.latestWorkoutSeconds);
+
   if (latestFromPayload !== null) {
     return Math.floor(latestFromPayload);
   }
 
   const segments = Array.isArray(context.segments) ? context.segments : [];
+
   if (segments.length > 0) {
     let latestSegmentEndTimeMs = Number.NEGATIVE_INFINITY;
     let latestSegmentTotalSeconds = Number.NaN;
@@ -344,6 +377,7 @@ export function resolveLatestWorkoutRecoverySeconds(
     for (const segment of segments) {
       const segmentTotalSeconds = toSupportedRecoverySeconds(segment?.totalSeconds);
       const segmentEndTimeMs = toFiniteNumber(segment?.endTimeMs);
+
       if (segmentTotalSeconds === null || segmentEndTimeMs === null) {
         continue;
       }
@@ -360,8 +394,10 @@ export function resolveLatestWorkoutRecoverySeconds(
   }
 
   const totalSeconds = toSupportedRecoverySeconds(context.totalSeconds);
+
   if (totalSeconds === null) {
     return null;
   }
+
   return Math.floor(totalSeconds);
 }

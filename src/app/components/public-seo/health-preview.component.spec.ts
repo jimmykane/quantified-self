@@ -22,6 +22,7 @@ describe('HealthPreviewComponent', () => {
       isDisposed: () => false, dispatchAction: vi.fn(), on: vi.fn(), off: vi.fn(),
       getWidth: vi.fn().mockReturnValue(320),
     } satisfies Pick<EChartsType, 'isDisposed' | 'dispatchAction' | 'on' | 'off' | 'getWidth'>;
+
     await TestBed.configureTestingModule({
       imports: [HealthPreviewComponent],
       providers: [
@@ -40,6 +41,7 @@ describe('HealthPreviewComponent', () => {
     await fixture.whenStable();
     // ECharts initialization is asynchronous outside Angular's stability tracking.
     await vi.waitFor(() => expect(TestBed.inject(EChartsLoaderService).setOption).toHaveBeenCalled());
+
     return fixture;
   }
 
@@ -102,10 +104,12 @@ describe('HealthPreviewComponent', () => {
     expect(chart.sleepTrend.points).toHaveLength(14);
     expect(chart.sleepTrend.latestPoint).toBe(fixture.componentInstance.sleepPoint);
     expect(fixture.debugElement.query(By.directive(HealthMetricSeriesChartComponent))).toBeNull();
+
     for (const point of chart.sleepTrend.points) {
       expect(point.deepSeconds + point.lightSeconds + point.remSeconds + point.unknownSeconds).toBe(point.totalSeconds);
       expect(point.endTimeMs - point.startTimeMs).toBe((point.totalSeconds + point.awakeSeconds) * 1000);
     }
+
     expect(HEALTH_PREVIEW_SLEEP.deepSeconds + HEALTH_PREVIEW_SLEEP.lightSeconds + HEALTH_PREVIEW_SLEEP.remSeconds)
       .toBe(HEALTH_PREVIEW_SLEEP.totalSeconds);
     expect(buildHealthPreviewSeries('sleep').points.at(-1)?.value).toBe(HEALTH_PREVIEW_SLEEP.totalSeconds);
@@ -114,6 +118,7 @@ describe('HealthPreviewComponent', () => {
   it('uses Sports Lib weight display with default and non-default unit preferences', async () => {
     const fixture = await render('weight');
     const canonical = Number(buildHealthPreviewSeries('weight').points.at(-1)?.value);
+
     for (const settings of [null, normalizeUserUnitSettings({ weightUnits: WeightUnits.Pounds })]) {
       fixture.componentRef.setInput('unitSettings', settings);
       fixture.detectChanges();

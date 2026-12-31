@@ -33,6 +33,7 @@ describe('HealthNoteComparisonPreviewComponent', () => {
     const fixture = TestBed.createComponent(HealthNoteComparisonPreviewComponent);
     fixture.detectChanges(); await fixture.whenStable();
     await vi.waitFor(() => expect(TestBed.inject(EChartsLoaderService).setOption).toHaveBeenCalled());
+
     return fixture;
   }
 
@@ -94,8 +95,10 @@ describe('HealthNoteComparisonPreviewComponent', () => {
 
   it('uses canonical formatters with default and alternate user units for each metric', async () => {
     const fixture = await render(), component = fixture.componentInstance;
+
     for (const settings of [null, normalizeUserUnitSettings({ weightUnits: WeightUnits.Pounds })]) {
       fixture.componentRef.setInput('unitSettings', settings);
+
       for (const metric of component.metrics) {
         component.chooseMetric(metric.id); fixture.detectChanges();
         const row = component.row();

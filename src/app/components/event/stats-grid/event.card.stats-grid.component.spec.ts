@@ -108,6 +108,7 @@ const createTabGroupElementWithResizableIntrinsicHeights = (intrinsicHeights: nu
                 // Otherwise simulate the "stuck tall" path caused by shared wrapper min-height.
                 const raw = tabGroupElement.style.getPropertyValue('--summary-tabs-body-min-height');
                 const appliedMin = Number.parseInt(raw, 10) || 0;
+
                 return Math.max(intrinsicHeights[index], appliedMin);
             },
         });
@@ -171,6 +172,7 @@ describe('EventCardStatsGridComponent', () => {
             getStat: (type: string) => null,
             getStats: () => [],
         } as any;
+
         component.event = mockEvent;
         component.selectedActivities = [];
     });
@@ -181,17 +183,20 @@ describe('EventCardStatsGridComponent', () => {
         } else {
             delete (globalThis as any).ResizeObserver;
         }
+
         vi.restoreAllMocks();
     });
 
     it.each([false, true])('adds a dedicated R–R category without event aggregates (benchmark: %s)', isMerge => {
         const first = new DataRRRMSSD(8.14), second = new DataRRRMSSD(17.2);
+
         const activities = [first, second].map((stat, index) => ({
             type: index ? ActivityTypes.Cycling : ActivityTypes.Running,
             creator: { name: 'Watch' }, getID: () => `recording-${index}`,
             getStats: () => new Map([[stat.getType(), stat]]),
             getStat: (type: string) => type === stat.getType() ? stat : undefined,
         }));
+
         component.event = { isMerge, getActivities: () => activities, getStats: () => new Map() } as any;
         component.selectedActivities = activities as any;
         component.ngOnChanges({ selectedActivities: new SimpleChange(null, activities, true) });
@@ -218,8 +223,10 @@ describe('EventCardStatsGridComponent', () => {
     it('does not show a benchmark delta for multisport legs, or invent one for a missing/invalid peer stat', () => {
         const valid = new DataRRRMSSD(8.14), invalid = new DataRRRMSSD(17.2);
         vi.spyOn(invalid, 'getValue').mockReturnValue(NaN);
+
         const activities = [valid, invalid].map(stat => ({ type: ActivityTypes.Running,
             getStats: () => new Map([[stat.getType(), stat]]), getStat: () => stat }));
+
         component.event = { isMerge: true, mergeType: 'multi', getActivities: () => activities, getStats: () => new Map() } as any;
         component.selectedActivities = activities as any;
         component.ngOnChanges({ selectedActivities: new SimpleChange(null, activities, true) });
@@ -233,8 +240,10 @@ describe('EventCardStatsGridComponent', () => {
     it('preserves the selected unsaved recording when an earlier recording is filtered out', () => {
         const activities = [8.14, 17.2].map(value => {
             const stat = new DataRRRMSSD(value);
+
             return { type: ActivityTypes.Running, getID: () => '', getStats: () => new Map([[stat.getType(), stat]]) };
         });
+
         component.event = { getActivities: () => activities, getStats: () => new Map() } as any;
         component.selectedActivities = activities as any;
         component.ngOnChanges({ selectedActivities: new SimpleChange(null, activities, true) });
@@ -263,8 +272,10 @@ describe('EventCardStatsGridComponent', () => {
 
     it('groups power in both benchmark tabs and preserves the tab of a family configured by its maximum', () => {
         const readings = [new DataPowerAvg(120), new DataPowerMin(0), new DataPowerMax(200)];
+
         const all = ['A', 'B'].map(name => ({ getID: () => name, type: ActivityTypes.Running,
             getStat: (type: string) => readings.find(stat => stat.getType() === type) }));
+
         component.compareRecordings = true;
         const verticalSpeed = new DataVerticalSpeedMax(2);
         readings.push(verticalSpeed);
@@ -280,8 +291,10 @@ describe('EventCardStatsGridComponent', () => {
 
     it('includes the grouped cadence row when only a maximum cadence was recorded', () => {
         const peak = new DataCadenceMax(185);
+
         const all = ['A', 'B'].map(name => ({ getID: () => name, type: ActivityTypes.Running,
             getStat: (type: string) => type === peak.getType() ? peak : undefined }));
+
         component.compareRecordings = true;
         component.statsToShow = [DataCadenceMax.type];
         component.selectedActivities = all as any;
@@ -308,35 +321,45 @@ describe('EventCardStatsGridComponent', () => {
         }).compileComponents();
         fixture = TestBed.createComponent(EventCardStatsGridComponent);
         component = fixture.componentInstance;
+
         const devices = ['A', 'B', 'C', 'D'].map((name, index) => ({
             type: ActivityTypes.Running, creator: { name }, getID: () => name,
             getStat: (type: string) => {
                 if (type === DataDistance.type) return new DataDistance(1000 + 100 * index);
+
                 if (type === DataHeartRateAvg.type && name !== 'B') return new DataHeartRateAvg(130 + index);
+
                 return undefined;
             },
         }));
+
         const load = async (id: string, all = devices, selected = all) => {
             fixture.componentRef.setInput('event', { getID: () => id, isMerge: true, getActivities: () => all });
             fixture.componentRef.setInput('selectedActivities', selected);
             fixture.detectChanges(); await fixture.whenStable(); fixture.detectChanges();
         };
+
         fixture.componentRef.setInput('compareRecordings', true);
         fixture.componentRef.setInput('statsToShow', [DataDistance.type, DataHeartRateAvg.type]);
         await load('run');
+
         const rows = () => Array.from(fixture.nativeElement.querySelectorAll('table[aria-label="Distance"] .comparison-row'),
             (row: HTMLElement) => row.textContent);
+
         const grid = fixture.nativeElement as HTMLElement;
         expect(grid.querySelectorAll('app-compact-select')).toHaveLength(1);
         expect(grid.querySelector('mat-tab-group app-compact-select')).toBeNull();
         expect(grid.querySelectorAll('table')).toHaveLength(0);
         expect(mockHaptics.selection).not.toHaveBeenCalled();
+
         const openMetric = (label: string) => {
             const header = [...grid.querySelectorAll<HTMLElement>('.comparison-metric-header')]
                 .find(element => element.querySelector('.comparison-metric-label')?.firstChild?.textContent?.trim() === label);
+
             header!.click();
             fixture.detectChanges();
         };
+
         openMetric('Distance');
         expect(grid.querySelectorAll('table[aria-label="Distance"] th[scope="col"]')).toHaveLength(3);
         expect(grid.querySelectorAll('table[aria-label="Distance"] th[scope="row"]')).toHaveLength(4);
@@ -399,6 +422,7 @@ describe('EventCardStatsGridComponent', () => {
             schemas: [NO_ERRORS_SCHEMA],
         }).compileComponents();
         fixture = TestBed.createComponent(EventCardStatsGridComponent);
+
         const devices = [
             { id: 'a', name: 'Coros PACE 4',
                 stats: [new DataDuration(4125), new DataDistance(9270), new DataCadenceMin(112), new DataCadenceAvg(170)] },
@@ -410,6 +434,7 @@ describe('EventCardStatsGridComponent', () => {
             creator: { name: device.name },
             getStat: (type: string) => device.stats.find(stat => stat.getType() === type),
         }));
+
         const event = { getID: () => 'run', isMerge: true, getActivities: () => devices };
         fixture.componentRef.setInput('event', event);
         fixture.componentRef.setInput('selectedActivities', devices);
@@ -508,10 +533,12 @@ describe('EventCardStatsGridComponent', () => {
             ], schemas: [NO_ERRORS_SCHEMA],
         }).compileComponents();
         fixture = TestBed.createComponent(EventCardStatsGridComponent);
+
         const activity = EventImporterJSON.getActivityFromJSON({
             name: '', startDate: 0, endDate: 10000, type: ActivityTypes.Running, creator: { name: 'Strap', devices: [] },
             stats: {}, streams: [], laps: [], events: [], intensityZones: [], powerMeter: false, trainer: false,
         });
+
         activity.addStat(new DataRRRMSSD(8.14)); activity.addStat(new DataRRArtifactCount(0));
         activity.setID('strap');
         const peer = EventImporterJSON.getActivityFromJSON(activity.toJSON());
@@ -545,6 +572,7 @@ describe('EventCardStatsGridComponent', () => {
         expect(summary.querySelector('[summaryDetails] .stat-avatar mat-icon')?.textContent?.trim()).toBe('filter_alt');
         expect(summary.querySelectorAll('.rr-summary-details-action button')).toHaveLength(1);
         expect(fixture.debugElement.queryAll(By.directive(HeaderStatsComponent)).every(node => node.componentInstance.showDiff === benchmark)).toBe(true);
+
         if (benchmark) {
             expect(host.querySelector('.stat-diff-value')?.textContent).toContain('9.1 ms');
             expect(host.querySelector('.stat-diff-percent')?.textContent).toContain('71.5%');
@@ -624,6 +652,7 @@ describe('EventCardStatsGridComponent', () => {
 
     it('should filter out ascent when manually excluded', () => {
         const activityTypes = [ActivityTypes.Cycling];
+
         const mockEvent = {
             getActivities: () => [{ type: ActivityTypes.Cycling }],
             getActivityTypesAsArray: () => activityTypes,
@@ -634,6 +663,7 @@ describe('EventCardStatsGridComponent', () => {
             },
             getStats: () => [],
         } as any;
+
         component.event = mockEvent;
         component.selectedActivities = mockEvent.getActivities();
 
@@ -653,6 +683,7 @@ describe('EventCardStatsGridComponent', () => {
 
     it('should filter out descent when manually excluded', () => {
         const activityTypes = [ActivityTypes.Cycling];
+
         const mockEvent = {
             getActivities: () => [{ type: ActivityTypes.Cycling }],
             getActivityTypesAsArray: () => activityTypes,
@@ -663,6 +694,7 @@ describe('EventCardStatsGridComponent', () => {
             },
             getStats: () => [],
         } as any;
+
         component.event = mockEvent;
         component.selectedActivities = mockEvent.getActivities();
 
@@ -682,12 +714,14 @@ describe('EventCardStatsGridComponent', () => {
 
     it('should include ascent and descent when not excluded', () => {
         const activityTypes = [ActivityTypes.Cycling];
+
         const mockEvent = {
             getActivities: () => [{ type: ActivityTypes.Cycling }],
             getActivityTypesAsArray: () => activityTypes,
             getStat: (type: string) => ({ getDisplayValue: () => 100, getDisplayUnit: () => 'm', getValue: () => 100 }),
             getStats: () => [],
         } as any;
+
         component.event = mockEvent;
         component.selectedActivities = mockEvent.getActivities();
 
@@ -707,12 +741,14 @@ describe('EventCardStatsGridComponent', () => {
 
     it('should auto-exclude ascent for Alpine Skiing', () => {
         const activityTypes = [ActivityTypes.AlpineSki];
+
         const mockEvent = {
             getActivities: () => [{ type: ActivityTypes.AlpineSki }],
             getActivityTypesAsArray: () => activityTypes,
             getStat: (type: string) => ({ getDisplayValue: () => 100, getDisplayUnit: () => 'm', getValue: () => 100 }),
             getStats: () => [],
         } as any;
+
         component.event = mockEvent;
         component.selectedActivities = mockEvent.getActivities();
 
@@ -732,16 +768,19 @@ describe('EventCardStatsGridComponent', () => {
 
     it('should auto-exclude terrain-derived summaries for Diving activities', () => {
         const activityTypes = [ActivityTypes.ScubaDiving];
+
         const activity = {
             type: ActivityTypes.ScubaDiving,
             getDiveSourceRecords: () => ({ gases: [], tankSummaries: [], tankUpdates: [] }),
         };
+
         const mockEvent = {
             getActivities: () => [activity],
             getActivityTypesAsArray: () => activityTypes,
             getStat: (type: string) => ({ getDisplayValue: () => 100, getDisplayUnit: () => 'm', getValue: () => 100 }),
             getStats: () => [],
         } as any;
+
         component.event = mockEvent;
         component.selectedActivities = mockEvent.getActivities();
 
@@ -767,6 +806,7 @@ describe('EventCardStatsGridComponent', () => {
             getDisplayUnit: () => 's',
             getValue: () => 1000
         };
+
         const durationStatB = {
             getType: () => DataDuration.type,
             getDisplayType: () => 'Duration',
@@ -780,6 +820,7 @@ describe('EventCardStatsGridComponent', () => {
             getStat: (type: string) => (type === DataDuration.type ? durationStatA : null),
             getStatsAsArray: () => [durationStatA],
         } as any;
+
         const activity2 = {
             type: ActivityTypes.Cycling,
             getStat: (type: string) => (type === DataDuration.type ? durationStatB : null),
@@ -816,6 +857,7 @@ describe('EventCardStatsGridComponent', () => {
             type: ActivityTypes.Swimming,
             getStat: (type: string) => type === DataDistance.type ? new DataDistance(meters) : null,
         }));
+
         component.event = {
             isMerge: true,
             getActivities: () => activities,
@@ -842,6 +884,7 @@ describe('EventCardStatsGridComponent', () => {
             getStat: () => null,
             getStatsAsArray: () => [],
         } as any;
+
         const mockEvent = {
             isMerge: false,
             getActivities: () => [activity, activity],
@@ -863,22 +906,27 @@ describe('EventCardStatsGridComponent', () => {
 
     it('should use activity summary stats source for partial merge selections without event fallback', () => {
         const durationStat = createStat(DataDuration.type);
+
         const activity1 = {
             type: ActivityTypes.Cycling,
             getStat: () => null,
             getStatsAsArray: () => [durationStat],
         } as any;
+
         const activity2 = {
             type: ActivityTypes.Cycling,
             getStat: () => null,
             getStatsAsArray: () => [durationStat],
         } as any;
+
         const activity3 = {
             type: ActivityTypes.Cycling,
             getStat: () => null,
             getStatsAsArray: () => [durationStat],
         } as any;
+
         const eventStatsSpy = vi.fn(() => new Map());
+
         const mockEvent = {
             isMerge: true,
             getActivities: () => [activity1, activity2, activity3],
@@ -907,17 +955,21 @@ describe('EventCardStatsGridComponent', () => {
     it('should use event stats source for full merge selections', () => {
         const durationStat = createStat(DataDuration.type);
         const powerStat = createStat(DataPowerAvg.type);
+
         const activity1 = {
             type: ActivityTypes.Cycling,
             getStat: () => null,
             getStatsAsArray: () => [powerStat],
         } as any;
+
         const activity2 = {
             type: ActivityTypes.Cycling,
             getStat: () => null,
             getStatsAsArray: () => [powerStat],
         } as any;
+
         const eventStatsMap = new Map<string, any>([[DataDuration.type, durationStat]]);
+
         const mockEvent = {
             isMerge: true,
             getActivities: () => [activity1, activity2],
@@ -945,12 +997,14 @@ describe('EventCardStatsGridComponent', () => {
     it('should use selected activity stats for single-activity events', () => {
         const selectedActivityStat = createStat(DataPowerAvg.type);
         const eventLevelStat = createStat(DataDuration.type);
+
         const activity = {
             type: ActivityTypes.Running,
             getStats: () => new Map([[DataPowerAvg.type, selectedActivityStat]]),
             getStat: () => null,
             getStatsAsArray: () => [selectedActivityStat],
         } as any;
+
         const mockEvent = {
             isMerge: false,
             getActivities: () => [activity],
@@ -978,6 +1032,7 @@ describe('EventCardStatsGridComponent', () => {
             getStat: () => null,
             getStatsAsArray: () => [createStat(DataDuration.type)],
         } as any;
+
         const mockEvent = {
             isMerge: false,
             getActivities: () => [activity],
@@ -1006,6 +1061,7 @@ describe('EventCardStatsGridComponent', () => {
             getDisplayUnit: () => 'W',
             getValue: () => 250
         };
+
         const powerMinStat = {
             getType: () => DataPowerMin.type,
             getDisplayType: () => 'Minimum Power',
@@ -1013,6 +1069,7 @@ describe('EventCardStatsGridComponent', () => {
             getDisplayUnit: () => 'W',
             getValue: () => 120
         };
+
         const powerMaxStat = {
             getType: () => DataPowerMax.type,
             getDisplayType: () => 'Maximum Power',
@@ -1092,6 +1149,7 @@ describe('EventCardStatsGridComponent', () => {
             getDisplayUnit: () => 'ms',
             getValue: () => 250
         };
+
         const gctMinStat = {
             getType: () => gctMinType,
             getDisplayType: () => gctMinType,
@@ -1099,6 +1157,7 @@ describe('EventCardStatsGridComponent', () => {
             getDisplayUnit: () => 'ms',
             getValue: () => 210
         };
+
         const gctMaxStat = {
             getType: () => gctMaxType,
             getDisplayType: () => gctMaxType,
@@ -1169,6 +1228,7 @@ describe('EventCardStatsGridComponent', () => {
     it('should build metric tabs and default to Overall when available', () => {
         const durationStat = createStat(DataDuration.type);
         const powerStat = createStat(DataPowerAvg.type);
+
         const activity = {
             type: ActivityTypes.Cycling,
             getStats: () => new Map([
@@ -1176,6 +1236,7 @@ describe('EventCardStatsGridComponent', () => {
                 [DataPowerAvg.type, powerStat],
             ]),
         } as any;
+
         const mockEvent = {
             isMerge: false,
             getActivities: () => [activity],
@@ -1204,6 +1265,7 @@ describe('EventCardStatsGridComponent', () => {
         const staminaMinStat = createStat(DataStaminaMin.type);
         const potentialAvgStat = createStat(DataPotentialStaminaAvg.type);
         const beginningPotentialStat = createStat(DataBeginningPotentialStamina.type);
+
         const activity = {
             type: ActivityTypes.Running,
             getStats: () => new Map([
@@ -1213,6 +1275,7 @@ describe('EventCardStatsGridComponent', () => {
                 [DataBeginningPotentialStamina.type, beginningPotentialStat],
             ]),
         } as any;
+
         const mockEvent = {
             isMerge: false,
             getActivities: () => [activity],
@@ -1253,11 +1316,14 @@ describe('EventCardStatsGridComponent', () => {
             DataContactTimeToFlightTimeRatioMin.type,
             DataContactTimeToFlightTimeRatioMax.type,
         ];
+
         const runningDynamicsStats = runningDynamicsTypes.map(type => createStat(type));
+
         const activity = {
             type: ActivityTypes.Running,
             getStats: () => new Map(runningDynamicsStats.map(stat => [stat.getType(), stat])),
         } as any;
+
         const mockEvent = {
             isMerge: false,
             getActivities: () => [activity],
@@ -1279,12 +1345,14 @@ describe('EventCardStatsGridComponent', () => {
 
     it('should fallback to first visible tab when Overall is not available', () => {
         const temperatureStat = createStat(DataTemperatureMax.type);
+
         const activity = {
             type: ActivityTypes.Cycling,
             getStats: () => new Map([
                 [DataTemperatureMax.type, temperatureStat],
             ]),
         } as any;
+
         const mockEvent = {
             isMerge: false,
             getActivities: () => [activity],
@@ -1309,11 +1377,13 @@ describe('EventCardStatsGridComponent', () => {
 
     it('places maximum dive depth in the Overall and Environment summary tabs', () => {
         const maximumDepthStat = createStat(DataDepthMax.type);
+
         const activity = {
             type: ActivityTypes.Mermaiding,
             getStats: () => new Map([[DataDepthMax.type, maximumDepthStat]]),
             getDiveSourceRecords: () => ({ gases: [], tankSummaries: [], tankUpdates: [] }),
         } as any;
+
         const mockEvent = {
             isMerge: false,
             getActivities: () => [activity],
@@ -1350,6 +1420,7 @@ describe('EventCardStatsGridComponent', () => {
                 tankUpdates: [],
             }),
         } as any;
+
         const mockEvent = {
             isMerge: false,
             getActivities: () => [activity],
@@ -1375,6 +1446,7 @@ describe('EventCardStatsGridComponent', () => {
 
         const durationStat = createStat(DataDuration.type);
         const powerStat = createStat(DataPowerAvg.type);
+
         const activity = {
             type: ActivityTypes.Cycling,
             getStats: () => new Map([
@@ -1382,6 +1454,7 @@ describe('EventCardStatsGridComponent', () => {
                 [DataPowerAvg.type, powerStat],
             ]),
         } as any;
+
         const mockEvent = {
             isMerge: false,
             getActivities: () => [activity],
@@ -1410,6 +1483,7 @@ describe('EventCardStatsGridComponent', () => {
 
         const durationStat = createStat(DataDuration.type);
         const powerStat = createStat(DataPowerAvg.type);
+
         const activity = {
             type: ActivityTypes.Cycling,
             getStats: () => new Map([
@@ -1417,6 +1491,7 @@ describe('EventCardStatsGridComponent', () => {
                 [DataPowerAvg.type, powerStat],
             ]),
         } as any;
+
         const mockEvent = {
             isMerge: false,
             getActivities: () => [activity],
@@ -1444,12 +1519,14 @@ describe('EventCardStatsGridComponent', () => {
         mockEventSummaryTabsLocalStorageService.getLastSelectedStatsTabId.mockReturnValue('performance');
 
         const temperatureStat = createStat(DataTemperatureMax.type);
+
         const activity = {
             type: ActivityTypes.Cycling,
             getStats: () => new Map([
                 [DataTemperatureMax.type, temperatureStat],
             ]),
         } as any;
+
         const mockEvent = {
             isMerge: false,
             getActivities: () => [activity],
@@ -1475,12 +1552,14 @@ describe('EventCardStatsGridComponent', () => {
 
     it('should hide tabs without matching stat data', () => {
         const durationStat = createStat(DataDuration.type);
+
         const activity = {
             type: ActivityTypes.Cycling,
             getStats: () => new Map([
                 [DataDuration.type, durationStat],
             ]),
         } as any;
+
         const mockEvent = {
             isMerge: false,
             getActivities: () => [activity],
@@ -1508,6 +1587,7 @@ describe('EventCardStatsGridComponent', () => {
             type: ActivityTypes.Cycling,
             getStats: () => new Map(),
         } as any;
+
         const mockEvent = {
             isMerge: false,
             getActivities: () => [activity],
@@ -1701,10 +1781,13 @@ describe('EventCardStatsGridComponent', () => {
         component.summaryTabGroupRef = new ElementRef(tabGroupElement);
 
         let scheduledCallback: FrameRequestCallback | null = null;
+
         const rafSpy = vi.spyOn(globalThis, 'requestAnimationFrame').mockImplementation((callback: FrameRequestCallback) => {
             scheduledCallback = callback;
+
             return 99;
         });
+
         const syncSpy = vi.spyOn(component as any, 'syncTabBodyHeight');
 
         (component as any).scheduleTabBodyHeightSync();

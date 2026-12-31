@@ -20,9 +20,11 @@ import { TrainingPlansService } from '../../services/training-plans.service';
 import { TrainingGoalsService } from '../../services/training-goals.service';
 import type { TrainingGoalV1 } from '@shared/training-goals';
 import { copyFileSync, cpSync, readdirSync, writeFileSync } from 'node:fs';
+
 const goal: TrainingGoalV1 = { schemaVersion: 1, id: 'one', revision: 1, createdAtMs: 1, updatedAtMs: 1, name: 'Athens marathon',
   kind: 'event', lifecycle: 'active', priority: 'high', startLocalDate: '2026-11-01', targetLocalDate: '2026-11-08',
   sportScope: 'all', sport: null, objective: 'Finish comfortably', planId: 'old', weeklyTarget: null };
+
 async function setup(data: Record<string, unknown> = {}, locale = 'en-GB') {
   await registerAppLocale(locale);
   const user = signal<any>({ uid: 'owner', settings: { unitSettings: { distanceUnits: DistanceUnits.Miles, startOfTheWeek: 1 } } });
@@ -40,8 +42,10 @@ async function setup(data: Record<string, unknown> = {}, locale = 'en-GB') {
       watchProgress, save, invalidateProgress: vi.fn() } },
   ] }).compileComponents();
   const fixture = TestBed.createComponent(TrainingGoalsDialogComponent); fixture.detectChanges(); await fixture.whenStable();
+
   return { fixture, component: fixture.componentInstance, save, close, user, haptics, watchProgress, stopProgress };
 }
+
 describe('Calendar goal surfaces', () => {
   it.each([
     ['en-GB', '01/11/2026', '15/12/2026', '1 Nov 2026'],
@@ -51,6 +55,7 @@ describe('Calendar goal surfaces', () => {
     const browser = locale === 'en-US' ? 'en-GB' : 'en-US';
     const browserLocale = vi.spyOn(navigator, 'language', 'get').mockReturnValue(browser);
     const browserLanguages = vi.spyOn(navigator, 'languages', 'get').mockReturnValue([browser]);
+
     try {
       const { fixture, component, save, haptics } = await setup({ goal }, locale);
       const root = fixture.nativeElement as HTMLElement;
@@ -70,12 +75,14 @@ describe('Calendar goal surfaces', () => {
     const input = fixture.nativeElement.querySelectorAll('input.mat-datepicker-input')[1] as HTMLInputElement;
     input.value = '1'; input.dispatchEvent(new Event('input')); fixture.detectChanges(); await fixture.whenStable();
     expect(input.value).toBe('1'); expect(component.parsed()).toBeNull();
+
     for (const value of ['31/02/2027', '', '31/10/2026']) {
       input.value = value; input.dispatchEvent(new Event('input')); input.dispatchEvent(new Event('blur'));
       fixture.detectChanges(); await fixture.whenStable(); fixture.detectChanges();
       expect(component.parsed()).toBeNull(); await component.save();
       expect(fixture.nativeElement.querySelector('mat-error')?.textContent).toBeTruthy();
     }
+
     expect(save).not.toHaveBeenCalled(); expect(haptics.selection).not.toHaveBeenCalled();
     component.busy.set(true); component.setDate('targetLocalDate', dayjs('2027-01-01'), true);
     expect(component.fields().targetLocalDate).toBe('2026-10-31');
@@ -199,32 +206,40 @@ describe('Calendar goal surfaces', () => {
   });
   it('exports the actual Material editor for optional responsive visual verification', async () => {
     const output = process.env.TRAINING_GOALS_QA_DIR;
+
     if (!output) return;
     const { fixture } = await setup();
+
     const dialog = TestBed.inject(MatDialog).open(TrainingGoalsDialogComponent, { data: { uid: 'owner', createDate: '2026-12-20' },
       width: '640px', maxWidth: 'calc(100vw - 16px)', maxHeight: 'calc(100dvh - 16px)', autoFocus: false });
+
     const component = dialog.componentInstance;
     const { compile } = await import('sass');
+
     // The test compiler omits external component styles. Compile their source for this optional browser fixture.
     const componentStyles = [
       ['src/app/components/training-goals/training-goals.scss', 'app-training-goals-dialog'],
       ['src/app/components/shared/compact-select/compact-select.component.scss', 'app-compact-select'],
       ['src/app/components/shared/activity-filter-picker/activity-filter-picker.component.scss', 'app-activity-filter-picker'],
     ].map(([path, host]) => compile(path).css.replace(/:host\(([^)]+)\)/g, `${host}$1`).replace(/:host/g, host)).join('\n');
+
     const css = readdirSync('dist/browser').find(file => /^styles.*\.css$/.test(file))!;
     copyFileSync(`dist/browser/${css}`, `${output}/styles.css`);
     cpSync('dist/browser/media', `${output}/media`, { recursive: true });
+
     for (const kind of ['event', 'milestone', 'ongoing'] as const) {
       component.set('kind', kind); component.targetKind.set('days'); dialog.componentRef!.changeDetectorRef.detectChanges();
       await fixture.whenStable(); dialog.componentRef!.changeDetectorRef.detectChanges();
       const styles = [...document.querySelectorAll('style')].map(style => style.textContent).join('\n');
       const overlay = TestBed.inject(OverlayContainer).getContainerElement();
       overlay.querySelectorAll('input').forEach(input => input.setAttribute('value', input.value));
+
       for (const theme of ['light', 'dark']) {
         const html = `<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="styles.css"><style>${styles}\n${componentStyles}</style></head><body class="app-hydrated ${theme === 'dark' ? 'dark-theme' : ''}">${overlay.outerHTML}</body></html>`;
         writeFileSync(`${output}/goal-${kind}-${theme}.html`, html);
       }
     }
+
     dialog.close();
   });
 });

@@ -60,6 +60,7 @@ describe('AdminService', () => {
             previewVersion: 'pv1_abcdefghijklmnopqrstuvwxyz',
             recentHistory: [],
         };
+
         functionsServiceMock.call.mockResolvedValue({ data: response });
 
         await expect(firstValueFrom(service.previewSubscriptionGift({ uid: 'user-1', months: 2 })))
@@ -79,6 +80,7 @@ describe('AdminService', () => {
             operationId: '123e4567-e89b-42d3-a456-426614174000',
             previewVersion: 'pv1_abcdefghijklmnopqrstuvwxyz',
         };
+
         const response = {
             operationId: request.operationId,
             status: 'succeeded',
@@ -87,6 +89,7 @@ describe('AdminService', () => {
             cancelAtPeriodEnd: false,
             notificationStatus: 'queued',
         };
+
         functionsServiceMock.call.mockResolvedValue({ data: response });
 
         await expect(firstValueFrom(service.grantSubscriptionGift(request))).resolves.toEqual(response);
@@ -123,6 +126,7 @@ describe('AdminService', () => {
                 ],
             },
         };
+
         functionsServiceMock.call.mockResolvedValue({ data: mockStats });
 
         const stats$ = service.getQueueStats();
@@ -144,6 +148,7 @@ describe('AdminService', () => {
                 updatedBy: 'admin-user',
             },
         };
+
         functionsServiceMock.call.mockResolvedValue({ data: mockResponse });
 
         const result = await firstValueFrom(service.setSportsLibReparseSettings(true, 'target-user'));
@@ -200,6 +205,7 @@ describe('AdminService', () => {
             },
             providers: {}
         };
+
         functionsServiceMock.call.mockResolvedValue({ data: mockData });
 
         const stats$ = service.getTotalUserCount();
@@ -416,6 +422,7 @@ describe('AdminService', () => {
             buckets: [{ key: '2026-01', label: 'Jan 2026', newSubscriptions: 3, plannedCancellations: 1, net: 2 }],
             totals: { newSubscriptions: 3, plannedCancellations: 1, net: 2 }
         };
+
         functionsServiceMock.call.mockResolvedValue({ data: mockTrend });
 
         const result = await firstValueFrom(service.getSubscriptionHistoryTrend(99));
@@ -430,6 +437,7 @@ describe('AdminService', () => {
             buckets: [{ key: '2026-01', label: 'Jan 2026', registeredUsers: 8, onboardedUsers: 5 }],
             totals: { registeredUsers: 8, onboardedUsers: 5 }
         };
+
         functionsServiceMock.call.mockResolvedValue({ data: mockTrend });
 
         const result = await firstValueFrom(service.getUserGrowthTrend(99));
@@ -523,6 +531,7 @@ describe('AdminService', () => {
             }],
         } });
         const request = firstValueFrom(service.getAdminDashboardHistory(30));
+
         if (eligibleByPlan == null || (eligibleByPlan.free === 4 && eligibleByPlan.basic === 3 && eligibleByPlan.pro === 2)) {
             const result = await request;
             expect(result.snapshots[0].authActivity.eligibleByPlan).toEqual(eligibleByPlan ?? null);

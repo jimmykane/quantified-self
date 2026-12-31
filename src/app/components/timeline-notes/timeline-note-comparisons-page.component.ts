@@ -43,11 +43,14 @@ export class TimelineNoteComparisonsPageComponent {
   readonly hasOlder = signal(false);
   readonly ownerAvailable = computed(() => {
     const uid = this.notes.uid();
+
     return !!uid && this.notes.isOwner(uid);
   });
   readonly rows = computed(() => {
     const uid = this.notes.uid();
+
     if (!uid || uid !== this.loadedOwner() || !this.notes.isOwner(uid)) return [];
+
     return this.savedNotes().map(note => ({ note, icon: TIMELINE_NOTE_ICONS[note.category], color: timelineNoteColor(note),
       category: TIMELINE_NOTE_LABELS[note.category], hidden: !isTimelineNoteVisible(note),
       dates: `${comparisonDateLabel(note.startDate)}${note.endDate === null ? ' · Ongoing'
@@ -74,20 +77,27 @@ export class TimelineNoteComparisonsPageComponent {
   }
   async manageNotes(): Promise<void> {
     const uid = this.notes.uid();
+
     if (!uid || !this.notes.isOwner(uid) || this.managerOpening() || this.managerOpen()) return;
     const ownerVersion = this.ownerVersion;
     const current = () => !this.destroy.destroyed && ownerVersion === this.ownerVersion && this.notes.isOwner(uid);
     this.managerOpening.set(true); this.managerError.set(null); this.haptics.selection();
+
     try {
       const { TimelineNotesDialogComponent } = await import('./timeline-notes-dialog.component');
+
       if (!current()) return;
+
       if (this.dialogs.openDialogs.some(dialog => dialog.componentInstance instanceof TimelineNotesDialogComponent)) return;
+
       const ref = this.dialogs.open(TimelineNotesDialogComponent, {
         width: '560px', maxWidth: 'calc(100vw - 32px)', data: { uid },
       });
+
       this.managerOpen.set(true);
       ref.afterClosed().pipe(takeUntilDestroyed(this.destroy)).subscribe(() => {
         this.managerOpen.set(false);
+
         if (current()) this.refresh(uid);
       });
     } catch {
@@ -101,16 +111,20 @@ export class TimelineNoteComparisonsPageComponent {
     this.owner = uid; this.version++; this.cursors = [null]; this.requestedPage = 0;
     this.savedNotes.set([]); this.loadedOwner.set(null); this.pageNumber.set(0); this.hasOlder.set(false);
     this.error.set(null); this.managerError.set(null); this.loading.set(false);
+
     if (uid && this.notes.isOwner(uid)) void this.loadPage(0);
   }
   private async loadPage(index: number): Promise<void> {
     const uid = this.owner;
+
     if (!uid || !this.notes.isOwner(uid) || this.destroy.destroyed || index < 0 || index >= this.cursors.length) return;
     const version = ++this.version;
     const current = () => !this.destroy.destroyed && version === this.version && this.notes.isOwner(uid);
     this.requestedPage = index; this.loading.set(true); this.error.set(null); this.savedNotes.set([]);
+
     try {
       const page = await this.notes.list(uid, this.cursors[index]);
+
       if (!current()) return;
       this.savedNotes.set(page.notes); this.loadedOwner.set(uid); this.pageNumber.set(index);
       this.cursors[index + 1] = page.cursor; this.hasOlder.set(!!page.cursor);

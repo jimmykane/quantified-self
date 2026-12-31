@@ -35,19 +35,23 @@ export class ChartViewportQueue {
     if (!BrowserCompatibilityService.checkIntersectionObserverSupport()) {
       return { ready: Promise.resolve(true), cancel: () => undefined };
     }
+
     let resolve: PendingChart['resolve'];
     let reject: PendingChart['reject'];
     const ready = new Promise<boolean>((done, fail) => { resolve = done; reject = fail; });
+
     const job: PendingChart = {
       element, root: null, observed: false,
       resolve: resolve!, reject: reject!, prepare, preparing: false, prepared: !prepare,
     };
+
     this.pending.add(job);
 
     // Static view queries can request a chart before Angular attaches its view.
     // Let that synchronous render finish before choosing the scope/scroll root.
     if (element.isConnected) this.observe(job);
     else void Promise.resolve().then(() => this.observe(job));
+
     return { ready, cancel: () => this.finish(job, false) };
   }
 
@@ -61,15 +65,18 @@ export class ChartViewportQueue {
       this.nearby.add(job);
       this.prepare(job);
       this.schedule();
+
       return;
     }
 
     let observer = this.observers.get(root);
+
     try {
       if (!observer) observer = new IntersectionObserver(entries => {
         for (const entry of entries) {
           for (const job of this.pending) {
             if (job.element !== entry.target) continue;
+
             if (entry.isIntersecting) {
               this.nearby.add(job);
               this.prepare(job);
@@ -77,14 +84,18 @@ export class ChartViewportQueue {
             else this.nearby.delete(job);
           }
         }
+
         this.schedule();
       }, { root, rootMargin });
     } catch {
       this.finish(job, true);
+
       return;
     }
+
     this.observers.set(root, observer);
     job.observed = true;
+
     try { observer.observe(element); } catch { this.finish(job, true); }
   }
 
@@ -106,13 +117,17 @@ export class ChartViewportQueue {
 
   private schedule(): void {
     if (this.frame !== null || ![...this.nearby].some(job => job.prepared)) return;
+
     if (typeof requestAnimationFrame === 'undefined') {
       for (const job of [...this.nearby]) if (job.prepared) this.finish(job, true);
+
       return;
     }
+
     this.frame = requestAnimationFrame(() => {
       this.frame = null;
       const job = [...this.nearby].find(candidate => candidate.prepared);
+
       if (job) this.finish(job, true);
       this.schedule();
     });
@@ -121,18 +136,25 @@ export class ChartViewportQueue {
   private finish(job: PendingChart, render: boolean): void {
     if (!this.pending.delete(job)) return;
     this.nearby.delete(job);
+
     if (job.observed) {
       const observer = this.observers.get(job.root);
+
       if (![...this.pending].some(other => other.observed && other.element === job.element)) {
         try { observer?.unobserve(job.element); } catch { /* An incomplete browser API must not strand ready/cancel promises. */ }
       }
+
       if (![...this.pending].some(other => other.observed && other.root === job.root)) {
         this.observers.delete(job.root);
+
         try { observer?.disconnect(); } catch { /* Release the job even if native cleanup fails. */ }
       }
     }
+
     job.resolve(render);
+
     if (this.pending.size) return;
+
     if (this.frame !== null) cancelAnimationFrame(this.frame);
     this.frame = null;
   }
@@ -147,6 +169,7 @@ function chartScrollRoot(element: HTMLElement): HTMLElement | null {
     if (/(auto|scroll)/.test(getComputedStyle(parent).overflowY)
       && parent.scrollHeight > parent.clientHeight) return parent;
   }
+
   return null;
 }
 

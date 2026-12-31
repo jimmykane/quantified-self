@@ -76,6 +76,7 @@ export class HelpPageComponent implements OnInit, OnDestroy {
   } | null>(null);
   readonly renderedSectionContent = computed(() => {
     const rendered = this.renderedSections();
+
     return rendered?.source === this.sections() ? rendered.html : {};
   });
   readonly isHandset = toSignal(
@@ -89,6 +90,7 @@ export class HelpPageComponent implements OnInit, OnDestroy {
   readonly isArticleOpen = computed(() => this.sections().some(section => section.id === this.selectedSectionId()));
   readonly selectedSection = computed<HelpSection>(() => {
     const sectionId = this.selectedSectionId();
+
     return this.sections().find(section => section.id === sectionId) ?? this.sections()[0];
   });
   readonly popularSections = computed(() =>
@@ -115,7 +117,9 @@ export class HelpPageComponent implements OnInit, OnDestroy {
 
   openSection(sectionId: HelpSectionId, event?: MouseEvent): void {
     if (event && (event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey)) return;
+
     if (!this.isKnownSectionId(sectionId)) return;
+
     if (this.selectedSectionId() !== sectionId) this.haptics.selection();
     this.searchQuery.set('');
     this.selectSection(sectionId, true);
@@ -125,6 +129,7 @@ export class HelpPageComponent implements OnInit, OnDestroy {
   @HostListener('click', ['$event'])
   onArticleLinkClick(event: MouseEvent): void {
     if (event.defaultPrevented || event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+
     if (event.target instanceof Element && event.target.closest('.section-copy a[href]')) this.haptics.selection();
   }
 
@@ -136,6 +141,7 @@ export class HelpPageComponent implements OnInit, OnDestroy {
 
   onSearchQueryChange(query: string): void {
     this.searchQuery.set(query);
+
     if (query.trim()) {
       this.selectedSectionId.set(null);
       this.setHistoryFragment(null);
@@ -154,8 +160,10 @@ export class HelpPageComponent implements OnInit, OnDestroy {
   private selectSectionFromFragment(fragment: string): void {
     // Hosting redirects may forward the original query after the destination fragment.
     const sectionId = fragment.split('?', 1)[0];
+
     if (!this.isKnownSectionId(sectionId)) {
       this.selectedSectionId.set(null);
+
       return;
     }
 
@@ -165,6 +173,7 @@ export class HelpPageComponent implements OnInit, OnDestroy {
   private selectSection(sectionId: HelpSectionId, updateHistory: boolean): void {
     if (!this.isKnownSectionId(sectionId)) return;
     this.selectedSectionId.set(sectionId);
+
     if (updateHistory) {
       this.setHistoryFragment(sectionId);
     }
@@ -173,6 +182,7 @@ export class HelpPageComponent implements OnInit, OnDestroy {
   private setHistoryFragment(sectionId: HelpSectionId | null): void {
     const currentHash = this.document.location.hash.replace('#', '').trim();
     const nextHash = sectionId ?? '';
+
     if (currentHash === nextHash) {
       return;
     }
@@ -192,6 +202,7 @@ export class HelpPageComponent implements OnInit, OnDestroy {
     onCleanup(() => { current = false; });
     untracked(() => {
       const sectionId = this.selectedSectionId();
+
       if (sectionId && !this.isKnownSectionId(sectionId)) this.selectedSectionId.set(null);
     });
     void this.preRenderSectionContent(sections).then(html => {

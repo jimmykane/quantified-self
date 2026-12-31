@@ -8,6 +8,7 @@ import { MyTracksTripsPanelComponent, type MyTracksTripPanelItem } from './my-tr
 
 describe('MyTracksTripsPanelComponent', () => {
   let fixture: ComponentFixture<MyTracksTripsPanelComponent>;
+
   const trip: MyTracksTripPanelItem = {
     tripId: 'trip-epirus',
     destinationId: 'destination-epirus',

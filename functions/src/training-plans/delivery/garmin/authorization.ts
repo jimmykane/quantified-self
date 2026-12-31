@@ -13,14 +13,19 @@ export async function authorizeGarminTrainingRequest(db: Firestore, uid: string,
   const read = () => db.runTransaction(async tx => {
     if ((await getUserDeletionGuardStateInTransaction(db, tx, uid)).shouldSkip) throw new TrainingDeliveryTransportError('auth');
     const authority = await readTrainingDeliveryAuthority(db, tx, uid, 'garmin');
+
     if (authority.connection.issues?.includes(GARMIN_TRAINING_PERMISSION_ISSUE)) throw new TrainingDeliveryTransportError('permission');
+
     if (authority.connection.state !== 'connected' || !authority.token
       || authority.connection.destinationKey !== operation.destinationKey
       || authority.connection.generation !== operation.connectionGeneration) throw new TrainingDeliveryTransportError('auth');
+
     return authority;
   });
+
   const authority = await read();
   let refreshed;
+
   try {
     refreshed = await getTokenData(authority.token!, ServiceNames.GarminAPI, false, {
       opaqueTelemetry: true, expectedActiveOAuthCredentialGeneration: authority.credentialGeneration,
@@ -33,12 +38,16 @@ export async function authorizeGarminTrainingRequest(db: Firestore, uid: string,
     // not manufacture a reconnect requirement or leak provider exception contents here.
     throw new TrainingDeliveryTransportError('retryable');
   }
+
   const current = await read();
+
   if (current.account !== authority.account || current.token!.ref.path !== authority.token!.ref.path
     || current.credentialGeneration !== authority.credentialGeneration
     || !('userID' in refreshed) || refreshed.userID !== current.account) throw new TrainingDeliveryTransportError('auth');
   const accessToken = refreshed.accessToken;
+
   if (typeof accessToken !== 'string' || !accessToken || current.token!.data().accessToken !== accessToken
     || !(refreshed.expiresAt > Date.now())) throw new TrainingDeliveryTransportError('retryable');
+
   return accessToken;
 }

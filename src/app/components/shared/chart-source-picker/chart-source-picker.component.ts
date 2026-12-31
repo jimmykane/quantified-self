@@ -44,6 +44,7 @@ export class ChartSourcePickerComponent {
   constructor() {
     effect(() => {
       if (this.disabled() || !this.canChoose()) this.trigger()?.closeMenu();
+
       if (this.disabled() || !this.measurements().length || this.measurements().length === 1 && this.choice()) this.measurementTrigger()?.closeMenu();
     });
   }
@@ -52,6 +53,7 @@ export class ChartSourcePickerComponent {
     if (this.disabled() || this.choice()?.readingKey === readingKey) return;
     const choices = this.choices().filter(choice => choice.readingKey === readingKey);
     const next = choices.find(choice => choice.sourceLabel === this.choice()?.sourceLabel) || choices[0];
+
     if (next) this.selected.emit(next.key);
   }
   choose(key: string): void {

@@ -11,6 +11,7 @@ import { TrainingImpactRecapComponent } from './training-impact-recap.component'
 describe('TrainingImpactRecapComponent', () => {
   const haptics = { selection: vi.fn() };
   const chart = { isDisposed: vi.fn(() => false), dispatchAction: vi.fn() };
+
   const loader = {
     init: vi.fn().mockResolvedValue(chart),
     load: vi.fn().mockResolvedValue(undefined),
@@ -48,6 +49,7 @@ describe('TrainingImpactRecapComponent', () => {
       { dayMs: Date.UTC(2026, 8, 29), load: 21, activityCount: 1 },
     ]));
     fixture.detectChanges();
+
     return fixture;
   }
 
@@ -80,9 +82,11 @@ describe('TrainingImpactRecapComponent', () => {
     expect(fixture.componentInstance.periodDays()).toBe(28);
     expect(fixture.componentInstance.recap?.bars).toHaveLength(4);
     expect(fixture.nativeElement.textContent).toContain('Four consecutive 7-day blocks');
+
     const option = (fixture.componentInstance as unknown as {
       buildChartOption: () => { xAxis: { data: string[]; axisLabel: { interval: number } } };
     }).buildChartOption();
+
     expect(option.xAxis.axisLabel.interval).toBe(0);
     expect(option.xAxis.data).toHaveLength(4);
     expect(option.xAxis.data.every(label => !label.includes(' – '))).toBe(true);
@@ -115,9 +119,11 @@ describe('TrainingImpactRecapComponent', () => {
 
     expect(fixture.nativeElement.textContent).toContain('Fitness load held');
     expect(fixture.nativeElement.textContent).not.toContain('+0 CTL');
+
     const option = (fixture.componentInstance as unknown as {
       buildChartOption: () => { yAxis: { min: number; max: number } };
     }).buildChartOption();
+
     expect(option.yAxis).toMatchObject({ min: -1, max: 1 });
   });
 

@@ -31,6 +31,7 @@ function destinationGuide(
   destinationNote: string,
 ): PublicSeoPage {
   const setupQueryParams = { suunto: SUUNTO_SETUP_QUERY_PARAMS, wahoo: WAHOO_SETUP_QUERY_PARAMS, coros: COROS_SETUP_QUERY_PARAMS }[provider];
+
   return {
     key,
     path: PUBLIC_GUIDE_PATHS[key],

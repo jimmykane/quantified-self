@@ -154,6 +154,7 @@ describe('assistantGuard', () => {
       {} as any,
       [{ path: 'ai-insights' }] as any
     ));
+
     profileReadStateSubject.next({
       status: 'recovering',
       uid: 'current-user',

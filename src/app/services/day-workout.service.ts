@@ -20,6 +20,7 @@ export interface DayWorkoutEditorDraft {
   draft: DayWorkoutDraft;
   saveRequest: MutateTrainingScheduleRequestV1;
 }
+
 @Injectable({ providedIn: 'root' })
 export class DayWorkoutService {
   private readonly auth = inject(Auth);
@@ -39,8 +40,10 @@ export class DayWorkoutService {
   async openEventGuidance(uid: string, advice: DailyWorkoutEventAdviceV1, current: () => boolean): Promise<void> {
     if (!this.isOwner(uid) || !current() || this.opening) return;
     this.opening = true;
+
     try {
       const { EventDayGuidanceDialogComponent } = await import('../components/plans/event-day-guidance-dialog.component');
+
       if (!this.isOwner(uid) || !current()) return;
       await firstValueFrom(this.dialog.open(EventDayGuidanceDialogComponent, { data: { uid, advice }, width: '640px',
         maxWidth: 'calc(100vw - 16px)', maxHeight: 'calc(100dvh - 16px)' }).afterClosed());
@@ -49,6 +52,7 @@ export class DayWorkoutService {
   canGenerate(date: string, timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone): boolean {
     try {
       const today = dayWorkoutLocalDate(new Date(), timeZone);
+
       return date >= today && date <= dayWorkoutDateOffset(today, 365);
     }
     catch { return false; }
@@ -57,25 +61,35 @@ export class DayWorkoutService {
     options: Partial<Pick<DayWorkoutDialogData, 'initialControls' | 'initialResult' | 'mode' | 'followRoutine' | 'savePreferences' | 'onAdded' | 'dailyDelivery' | 'regenerateSuggestion' | 'replacement'>>
       & { onEditorDraft?: (draft: DayWorkoutEditorDraft) => void; canExecute?: () => boolean } = {}): Promise<void> {
     const { onEditorDraft, canExecute, ...dialogOptions } = options;
+
     if (!this.isOwner(ownerUid) || canExecute?.() === false
       || !this.canGenerate(localDate, options.initialControls?.timeZone) || this.opening) return;
     this.opening = true;
+
     try {
       const { DayWorkoutDialogComponent } = await import('../components/plans/day-workout-dialog.component');
+
       if (!this.isOwner(ownerUid) || canExecute?.() === false
         || !this.canGenerate(localDate, options.initialControls?.timeZone)) return;
       const narrow = typeof window !== 'undefined' && window.matchMedia('(max-width: 600px)').matches;
+
       const result = await firstValueFrom(this.dialog.open(DayWorkoutDialogComponent, {
         data: { ...dialogOptions, ownerUid, localDate, sport: DAY_WORKOUT_SPORTS.find(value => value === sport) ?? ActivityTypes.Running },
         width: narrow ? '100vw' : '720px', maxWidth: '100vw', maxHeight: '100dvh', ...(narrow ? { height: '100dvh' } : {}),
       }).afterClosed());
+
       if (result && this.isOwner(ownerUid) && canExecute?.() !== false && result.ownerUid === ownerUid) {
-        if (onEditorDraft) { this.handoff = null; onEditorDraft(result); return; }
+        if (onEditorDraft) { this.handoff = null; onEditorDraft(result);
+
+          return; }
+
         this.handoff = result;
         const destination = result.controls.destinationPlanId;
+
         try {
           const navigated = await this.router.navigate(trainingPlansCreateRoute(destination, destination === null),
             { queryParams: { date: result.controls.localDate } });
+
           if (!navigated) this.handoff = null;
         } catch (error) { this.handoff = null; throw error; }
       }
@@ -83,9 +97,15 @@ export class DayWorkoutService {
   }
   takeEditorDraft(ownerUid: string, planId: string | null, date: string): DayWorkoutEditorDraft | null {
     const draft = this.handoff;
-    if (!draft || !this.isOwner(ownerUid) || draft.ownerUid !== ownerUid) { this.handoff = null; return null; }
+
+    if (!draft || !this.isOwner(ownerUid) || draft.ownerUid !== ownerUid) { this.handoff = null;
+
+      return null; }
+
     this.handoff = null;
+
     if (draft.controls.destinationPlanId !== planId || draft.controls.localDate !== date) return null;
+
     return draft;
   }
   async generate(ownerUid: string, request: GenerateDayWorkoutRequest, current: () => boolean): Promise<GenerateDayWorkoutResponse> {

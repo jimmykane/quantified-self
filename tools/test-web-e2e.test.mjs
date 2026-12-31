@@ -22,10 +22,13 @@ test('browser smoke requires the exact demo project, emulator hosts and Function
     FIREBASE_STORAGE_EMULATOR_HOST: demoAddress('storage'),
     FIREBASE_EMULATOR_HUB: demoAddress('hub'),
   };
+
   const emulators = Object.fromEntries(['auth', 'firestore', 'storage', 'functions'].map(service => {
     const [host, port] = demoAddress(service).split(':');
+
     return [service, { host, port: Number(port) }];
   }));
+
   assert.doesNotThrow(() => assertDemoSession(environment, emulators));
   assert.throws(() => assertDemoSession({ ...environment, GCLOUD_PROJECT: 'demo-other' }, emulators), /GCLOUD_PROJECT/);
   assert.throws(() => assertDemoSession({ ...environment, FIRESTORE_EMULATOR_HOST: undefined }, emulators), /FIRESTORE_EMULATOR_HOST/);
@@ -37,6 +40,7 @@ test('browser smoke requires the exact demo project, emulator hosts and Function
 
 test('the browser smoke subprocess excludes inherited credentials, project routing and personal configuration', () => {
   const directory = '/tmp/qs-synthetic';
+
   const environment = webDemoEnvironment({
     PATH: '/synthetic/bin',
     JAVA_HOME: '/synthetic/java',
@@ -50,6 +54,7 @@ test('the browser smoke subprocess excludes inherited credentials, project routi
     STRIPE_SECRET_KEY: 'synthetic-canary',
     XDG_CONFIG_HOME: '/private/config',
   }, directory);
+
   assert.deepEqual(environment, {
     PATH: '/synthetic/bin',
     JAVA_HOME: '/synthetic/java',

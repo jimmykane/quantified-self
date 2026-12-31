@@ -16,31 +16,37 @@ describe('public Health sample data', () => {
     expect(example.window).toMatchObject({ days: 7, anchor: '2026-08-21', incomplete: false });
     const rows = buildNoteComparisonRows(example.series, example.window, example.complete);
     expect(rows).toHaveLength(3);
+
     for (const row of rows) {
       expect(row.status).toBe('comparable');
       expect(row.beforeCount).toBe(7); expect(row.afterCount).toBe(7);
       expect(row.difference).toBe(row.after! - row.before!);
       expect(row.dailySeries!.points).toHaveLength(14);
       expect(row.dailySeries!.points.some(point => point.calendarDate === example.window.anchor)).toBe(false);
+
       for (const point of row.series!.points) {
         const offset = Math.round((Date.parse('2026-08-31T12:00:00Z') - point.timestampMs) / 86_400_000);
         expect(point.value).toBe(healthExampleValue(row.metricId, offset));
       }
     }
+
     // Public samples cannot bypass the same minimum-days rule as the private comparison.
     const sparse = example.series.map(series => ({ ...series, points: series.points.slice(0, 3) }));
     expect(buildNoteComparisonRows(sparse, example.window, example.complete).every(row => row.difference === null)).toBe(true);
   });
   it('uses valid fictional notes within the visible window without changing HRV values', () => {
     expect(HEALTH_PREVIEW_NOTES.map(note => note.category)).toEqual(['travel', 'stress', 'sickness']);
+
     for (const note of HEALTH_PREVIEW_NOTES) {
       expect(() => validateTimelineFields({ ...note })).not.toThrow();
       expect(Date.parse(note.startDate)).toBeGreaterThanOrEqual(HEALTH_PREVIEW_START);
       expect(note.endDate).not.toBeNull();
       expect(Date.parse(note.endDate!)).toBeLessThanOrEqual(HEALTH_PREVIEW_END);
     }
+
     const series = { type: 'line' as const, data: buildHealthPreviewSeries('hrv').points
       .filter(point => point.timestampMs >= HEALTH_PREVIEW_START).map(point => [point.timestampMs, Number(point.value)]) };
+
     const originalData = structuredClone(series.data);
     const result = addTimelineNotesToChart({ xAxis: { type: 'time', min: HEALTH_PREVIEW_START, max: HEALTH_PREVIEW_END }, series: [series] }, HEALTH_PREVIEW_NOTES);
     expect(result.groups.size).toBe(3);
@@ -54,6 +60,7 @@ describe('public Health sample data', () => {
     expect(values[0] - values.at(-1)!).toBeGreaterThan(0);
     expect(values[0] - values.at(-1)!).toBeLessThan(0.5);
     expect(values.some((value, index) => index > 0 && value > values[index - 1])).toBe(true);
+
     for (let index = 1; index < values.length; index++) {
       const change = values[index] - values[index - 1];
       expect(Math.abs(change)).toBeLessThanOrEqual(0.3 + 1e-10);
@@ -65,9 +72,11 @@ describe('public Health sample data', () => {
     const overview = buildDashboardHealthExample(settings, resolveHealthWorkspaceWindow({ ...settings, endDate: '2026-08-31' }));
     const sleepSettings = { metric: 'sleep' as const, range: '30d' as const };
     const sleepOverview = buildDashboardHealthExample(sleepSettings, resolveHealthWorkspaceWindow({ ...sleepSettings, endDate: '2026-08-31' }));
+
     for (const point of buildHealthPreviewSeries('hrv').points.filter(point => point.timestampMs >= HEALTH_PREVIEW_START)) {
       expect(point.value).toBe(overview.selected!.model.series.points.find(reading => reading.calendarDate === point.calendarDate)?.value);
     }
+
     for (const night of buildHealthPreviewSleepTrend().points) {
       const overviewNight = sleepOverview.sleep.points.find(point => point.sleepDate === night.sleepDate)!;
       expect(night.startTimeMs).toBe(overviewNight.startTimeMs);
@@ -82,6 +91,7 @@ describe('public Health sample data', () => {
   it('uses the same nightly HRV readings in the sleep and personal-range previews', () => {
     const hrv = buildHealthPreviewSeries('hrv');
     const sleep = buildHealthPreviewSleepTrend();
+
     for (const night of sleep.points) {
       const reading = hrv.points.find(point => point.calendarDate === night.sleepDate);
       expect(reading).toBeDefined();

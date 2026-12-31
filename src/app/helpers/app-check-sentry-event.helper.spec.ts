@@ -32,6 +32,7 @@ describe('appCheckBeforeSend', () => {
         { category: 'custom', message: 'secret-custom' },
       ],
     });
+
     const before = JSON.stringify(event);
     const clean = appCheckBeforeSend(event)!;
     expect(clean.user).toEqual({ id: 'account-fixture', email: 'fixture@example.invalid' });
@@ -52,6 +53,7 @@ describe('appCheckBeforeSend', () => {
       code: 'appCheck/secret-code', authState: 'secret-state', operation: 'secret-operation', outcome: 'secret-outcome',
       elapsedMs: Infinity, failureNotifications: -2, retryAfterSeconds: 999999, httpStatus: 200, token: 'secret-token',
     } } }))!;
+
     expect(clean.contexts?.['appCheck']).toMatchObject({ code: 'appCheck/unknown', httpStatus: null, retryAfterSeconds: null });
     expect(clean.contexts?.['appCheck']?.['elapsedMs']).toBeUndefined();
     expect(clean.contexts?.['appCheck']?.['failureNotifications']).toBeUndefined();
@@ -63,6 +65,7 @@ describe('appCheckBeforeSend', () => {
       code: 'appCheck/unknown', authState: 'signed-out', outcome, operation: 'email-link-send',
       email: 'secret-email', error: { message: 'secret-message', token: 'secret-token' },
     } } }))!;
+
     expect(clean.tags).toMatchObject({ appCheckOutcome: outcome, appCheckOperation: 'email-link-send' });
     expect(clean.fingerprint).toEqual(['app-check-outcome', outcome, 'email-link-send', 'appCheck/unknown']);
     expect(JSON.stringify(clean)).not.toContain('secret-');
@@ -71,10 +74,13 @@ describe('appCheckBeforeSend', () => {
     'preserves only validated public build tags on %s', message => {
       const safe = appCheckBeforeSend(diagnostic({ message, tags: { build_commit: 'a'.repeat(40), build_run: '123.2',
         build_dirty: 'true', privateTag: 'private workout', build_path: 'private path' } }))!;
+
       expect(safe.tags).toMatchObject({ build_commit: 'a'.repeat(40), build_run: '123.2', build_dirty: 'true' });
       expect(JSON.stringify(safe)).not.toContain('private');
+
       const invalid = appCheckBeforeSend(diagnostic({ message, tags: { build_commit: 'a'.repeat(40) + '\n',
         build_run: 'private run', build_dirty: 'private flag' } }))!;
+
       expect(invalid.tags).not.toHaveProperty('build_commit'); expect(invalid.tags).not.toHaveProperty('build_run');
       expect(invalid.tags).not.toHaveProperty('build_dirty');
     });
@@ -83,9 +89,11 @@ describe('appCheckBeforeSend', () => {
     const clean = appCheckBeforeSend(diagnostic())!;
     expect(clean.contexts?.['appCheck']?.['online']).toBeUndefined();
     expect(clean.contexts?.['appCheck']?.['tokenChanged']).toBeUndefined();
+
     const firstToken = diagnostic({ contexts: { appCheck: {
       code: 'appCheck/recaptcha-error', outcome: 'token-available', tokenChanged: null,
     } } });
+
     expect(appCheckBeforeSend(firstToken)?.contexts?.['appCheck']?.['tokenChanged']).toBeNull();
   });
 
@@ -101,6 +109,7 @@ describe('appCheckBeforeSend', () => {
         code: 'appCheck/initial-throttle', httpStatus: 403, retryAfterSeconds: 86400, cooldown: true,
         source: 'console-breadcrumb', authState: 'restoring', visibility: 'visible', online: true,
       } } });
+
     const clean = appCheckBeforeSend(event)!;
     expect(clean.fingerprint).toEqual(['app-check-verification', 'initial-rejection', '403']);
     expect(clean.contexts?.['appCheck']).toMatchObject({ code: 'appCheck/initial-throttle', httpStatus: 403,
@@ -122,11 +131,15 @@ describe('appCheckBeforeSend', () => {
 
   it.each(['App Check verification failed', 'App Check verification outcome'])('scrubs the final SDK envelope for %s without changing the shared scope', async message => {
     const envelopes: Envelope[] = [];
+
     // A private client/scope and in-memory transport exercise SDK enrichment and attachment handling.
     // No global SDK binding, browser globals, credentials or network requests are needed.
     const client = new BrowserClient({ dsn: 'https://public@example.invalid/1', integrations: [],
       stackParser: defaultStackParser, sendClientReports: false, beforeSend: lazyBeforeSend,
-      transport: () => ({ send: async envelope => { envelopes.push(envelope); return { statusCode: 200 }; }, flush: async () => true }) });
+      transport: () => ({ send: async envelope => { envelopes.push(envelope);
+
+        return { statusCode: 200 }; }, flush: async () => true }) });
+
     const scope = new Scope();
     scope.setClient(client);
     scope.setUser({ id: 'account-fixture', email: 'fixture@example.invalid' });
@@ -141,6 +154,7 @@ describe('appCheckBeforeSend', () => {
       url: 'https://quantified-self.io/event/event-fixture?token=secret-token', data: 'secret-body',
     } }));
     client.init();
+
     try {
       scope.captureMessage(message, message === 'App Check verification failed' ? 'warning' : 'info');
       await client.flush(1000);
@@ -172,6 +186,7 @@ describe('appCheckBeforeSend', () => {
 
   it('drops a diagnostic if the lazy scrubber cannot load while leaving unrelated errors untouched', async () => {
     vi.doMock('./app-check-sentry-event.helper', () => { throw new Error('chunk unavailable'); });
+
     try {
       await expect(lazyBeforeSend(diagnostic())).resolves.toBeNull();
       const other: ErrorEvent = { type: undefined, message: 'Unrelated error' };

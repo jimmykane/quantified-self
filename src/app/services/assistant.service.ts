@@ -62,7 +62,9 @@ export class AssistantService {
         'assistantChat',
         request,
       );
+
       const validation = validateAssistantChatResponse(response.data);
+
       if (validation.ok === false) {
         throw new AssistantError(
           'INTERNAL',
@@ -70,6 +72,7 @@ export class AssistantService {
           validation,
         );
       }
+
       if (validation.data.pendingRequestId !== null
         && validation.data.pendingRequestId !== request.requestId) {
         throw new AssistantError(
@@ -78,22 +81,27 @@ export class AssistantService {
           validation.data,
         );
       }
+
       if ((validation.data.trainingPlansEnabled === true) !== (request.trainingPlansEnabled === true)) {
         throw new AssistantError('CONVERSATION_CHANGED', 'The Assistant data-access setting changed.');
       }
+
       if ((validation.data.timelineNotesEnabled === true) !== (request.timelineNotesEnabled === true)) {
         throw new AssistantError('CONVERSATION_CHANGED', 'The Assistant data-access setting changed.');
       }
+
       if ((validation.data.activityTagChangesEnabled === true) !== (request.activityTagChangesEnabled === true)
         || (validation.data.timelineNoteChangesEnabled === true) !== (request.timelineNoteChangesEnabled === true)
         || (validation.data.measurementChangesEnabled === true) !== (request.measurementChangesEnabled === true)
         || (validation.data.trainingThresholdsEnabled === true) !== (request.trainingThresholdsEnabled === true)) {
         throw new AssistantError('CONVERSATION_CHANGED', 'The Assistant content-change access setting changed.');
       }
+
       if ((validation.data.trainingPlanChangesEnabled === true) !== (request.trainingPlanChangesEnabled === true)
         || (validation.data.trainingDeliveryEnabled === true) !== (request.trainingDeliveryEnabled === true)) {
         throw new AssistantError('CONVERSATION_CHANGED', 'The Assistant data-access setting changed.');
       }
+
       return {
         ...validation.data,
         conversation: normalizeAssistantConversationEvidence(validation.data.conversation),
@@ -102,6 +110,7 @@ export class AssistantService {
       if (error instanceof AssistantError) {
         throw error;
       }
+
       throw this.mapFunctionError(error);
     }
   }
@@ -112,9 +121,11 @@ export class AssistantService {
         'cancelAssistantChat',
         request,
       );
+
       if (data?.status !== 'stopped' && data?.status !== 'completed' && data?.status !== 'superseded') {
         throw new AssistantError('INTERNAL', 'The Assistant returned an invalid stop response.');
       }
+
       return data;
     } catch (error) {
       if (error instanceof AssistantError) throw error;
@@ -131,12 +142,15 @@ export class AssistantService {
       const response = await this.callWithAuthenticationRetry<void, GetAssistantConversationResponse>(
         'getAssistantConversation',
       );
+
       const pendingRequestId = (
         response.data as Partial<GetAssistantConversationResponse>
       ).pendingRequestId ?? null;
+
       const rawLocationAccess = (
         response.data as Partial<GetAssistantConversationResponse>
       ).locationAccess;
+
       const locationAccess = rawLocationAccess ?? 'coordinate_free';
       const timelineNotesEnabled = response.data.timelineNotesEnabled ?? false;
       const activityTagChangesEnabled = response.data.activityTagChangesEnabled ?? false;
@@ -148,11 +162,14 @@ export class AssistantService {
       const trainingDeliveryEnabled = response.data.trainingDeliveryEnabled ?? false;
       const pendingTrainingProposal = response.data.pendingTrainingProposal;
       const pendingContentProposal = response.data.pendingContentProposal;
+
       if (typeof trainingPlansEnabled !== 'boolean') throw new AssistantError('INTERNAL', 'The saved Assistant data-access setting is invalid.');
+
       if (typeof trainingPlanChangesEnabled !== 'boolean' || typeof trainingDeliveryEnabled !== 'boolean'
         || ((trainingPlanChangesEnabled || trainingDeliveryEnabled) && !trainingPlansEnabled)) {
         throw new AssistantError('INTERNAL', 'The saved Assistant Training change access is invalid.');
       }
+
       if (typeof timelineNotesEnabled !== 'boolean') {
         throw new AssistantError('INTERNAL', 'The saved Assistant data-access setting is invalid.');
       }
@@ -161,12 +178,15 @@ export class AssistantService {
         || (timelineNoteChangesEnabled && !timelineNotesEnabled)) {
         throw new AssistantError('INTERNAL', 'The saved Assistant content-change access is invalid.');
       }
+
       if (pendingTrainingProposal !== undefined && !isAssistantTrainingProposal(pendingTrainingProposal)) {
         throw new AssistantError('INTERNAL', 'The saved Assistant Training proposal is invalid.');
       }
+
       if (pendingContentProposal !== undefined && !isAssistantContentProposal(pendingContentProposal)) {
         throw new AssistantError('INTERNAL', 'The saved Assistant content proposal is invalid.');
       }
+
       if (pendingRequestId !== null
         && !isValidAssistantRequestId(pendingRequestId)) {
         throw new AssistantError(
@@ -175,6 +195,7 @@ export class AssistantService {
           response.data,
         );
       }
+
       if (!isAssistantLocationAccess(locationAccess)) {
         throw new AssistantError(
           'INTERNAL',
@@ -182,6 +203,7 @@ export class AssistantService {
           response.data,
         );
       }
+
       if (response.data.conversation === null) {
         return { conversation: null, pendingRequestId, locationAccess,
           ...(timelineNotesEnabled ? { timelineNotesEnabled: true } : {}),
@@ -195,7 +217,9 @@ export class AssistantService {
           ...(pendingTrainingProposal ? { pendingTrainingProposal } : {}),
           ...(pendingContentProposal ? { pendingContentProposal } : {}) };
       }
+
       const validation = validateAssistantConversation(response.data.conversation);
+
       if (validation.ok === false) {
         throw new AssistantError(
           'INTERNAL',
@@ -203,6 +227,7 @@ export class AssistantService {
           validation,
         );
       }
+
       return {
         conversation: normalizeAssistantConversationEvidence(validation.data),
         pendingRequestId,
@@ -222,6 +247,7 @@ export class AssistantService {
       if (error instanceof AssistantError) {
         throw error;
       }
+
       throw this.mapFunctionError(error);
     }
   }
@@ -253,23 +279,29 @@ export class AssistantService {
           ...(trainingPlanChangesEnabled ? { trainingPlanChangesEnabled: true } : {}),
           ...(trainingDeliveryEnabled ? { trainingDeliveryEnabled: true } : {}) },
       );
+
       if ((response.data.trainingPlansEnabled ?? false) !== trainingPlansEnabled) {
         throw new AssistantError('CONVERSATION_CHANGED', 'The Assistant data-access setting was not confirmed.');
       }
+
       if ((response.data.timelineNotesEnabled ?? false) !== timelineNotesEnabled) {
         throw new AssistantError('CONVERSATION_CHANGED', 'The Assistant data-access setting was not confirmed.');
       }
+
       if ((response.data.activityTagChangesEnabled ?? false) !== activityTagChangesEnabled
         || (response.data.timelineNoteChangesEnabled ?? false) !== timelineNoteChangesEnabled
         || (response.data.measurementChangesEnabled ?? false) !== measurementChangesEnabled
         || (response.data.trainingThresholdsEnabled ?? false) !== trainingThresholdsEnabled) {
         throw new AssistantError('CONVERSATION_CHANGED', 'The Assistant content-change access was not confirmed.');
       }
+
       if ((response.data.trainingPlanChangesEnabled ?? false) !== trainingPlanChangesEnabled
         || (response.data.trainingDeliveryEnabled ?? false) !== trainingDeliveryEnabled) {
         throw new AssistantError('CONVERSATION_CHANGED', 'The Assistant Training change access was not confirmed.');
       }
+
       const validation = validateAssistantConversation(response.data.conversation);
+
       if (validation.ok === false) {
         throw new AssistantError(
           'INTERNAL',
@@ -277,11 +309,13 @@ export class AssistantService {
           validation,
         );
       }
+
       return normalizeAssistantConversationEvidence(validation.data);
     } catch (error) {
       if (error instanceof AssistantError) {
         throw error;
       }
+
       throw this.mapFunctionError(error);
     }
   }
@@ -290,6 +324,7 @@ export class AssistantService {
     try {
       const response = await this.callWithAuthenticationRetry<ApplyAssistantTrainingProposalRequest,
         ApplyAssistantTrainingProposalResponse>('applyAssistantTrainingProposal', request);
+
       return response.data;
     } catch (error) {
       if (error instanceof AssistantError) throw error;
@@ -301,6 +336,7 @@ export class AssistantService {
     try {
       const response = await this.callWithAuthenticationRetry<ApplyAssistantContentProposalRequest,
         ApplyAssistantContentProposalResponse>('applyAssistantTrainingProposal', request);
+
       return response.data;
     } catch (error) {
       if (error instanceof AssistantError) throw error;
@@ -312,6 +348,7 @@ export class AssistantService {
     if (!(error instanceof AssistantError)) {
       return 'The Assistant could not answer right now. Please try again.';
     }
+
     switch (error.code) {
       case 'INVALID_ARGUMENT':
         return 'Check your message and try again.';
@@ -343,44 +380,58 @@ export class AssistantService {
       && !['INTERNAL', 'UNAVAILABLE'].includes(error.code)) {
       return this.getErrorMessage(error);
     }
+
     return 'The Assistant could not update this chat. Your conversation and data access settings are unchanged. Please try again.';
   }
 
   private mapFunctionError(error: unknown): AssistantError {
     const code = `${(error as { code?: unknown } | null)?.code || ''}`;
     const message = `${(error as { message?: unknown } | null)?.message || ''}`.trim();
+
     if (code.includes('invalid-argument')) {
       return new AssistantError('INVALID_ARGUMENT', message || 'Invalid Assistant request.', error);
     }
+
     if (code.includes('unauthenticated')) {
       return new AssistantError('UNAUTHENTICATED', message || 'Authentication required.', error);
     }
+
     if (code.includes('failed-precondition')) {
       return new AssistantError('APP_CHECK_REQUIRED', message || 'App verification failed.', error);
     }
+
     if (code.includes('permission-denied')) {
       return new AssistantError('PERMISSION_DENIED', message || 'Assistant access denied.', error);
     }
+
     if (code.includes('resource-exhausted')) {
       return new AssistantError('RESOURCE_EXHAUSTED', message || 'Assistant allowance exhausted.', error);
     }
+
     if (code.includes('aborted')) {
       const reason = `${(error as { details?: { reason?: unknown } } | null)?.details?.reason || ''}`;
+
       if (reason === 'turn_in_progress' || /still in progress/i.test(message)) {
         return new AssistantError('TURN_IN_PROGRESS', message || 'Assistant response in progress.', error);
       }
+
       return new AssistantError('CONVERSATION_CHANGED', message || 'Conversation changed.', error);
     }
+
     if (code.includes('cancelled')) {
       return new AssistantError('TURN_CANCELLED', message || 'Response stopped.', error);
     }
+
     if (code.includes('unavailable')) {
       const reason = `${(error as { details?: { reason?: unknown } } | null)?.details?.reason || ''}`;
+
       if (reason === 'training_metrics_preparing') {
         return new AssistantError('TRAINING_METRICS_PREPARING', message, error);
       }
+
       return new AssistantError('UNAVAILABLE', message || 'Assistant unavailable.', error);
     }
+
     return new AssistantError('INTERNAL', message || 'Assistant request failed.', error);
   }
 
@@ -389,17 +440,22 @@ export class AssistantService {
     data?: RequestData,
   ): Promise<{ data: ResponseData }> {
     const originatingUid = this.auth.currentUser?.uid;
+
     const assertAccount = () => {
       if (!originatingUid || this.auth.currentUser?.uid !== originatingUid) {
         throw new AssistantError('UNAUTHENTICATED', 'The signed-in account changed.');
       }
     };
+
     const invoke = async () => {
       assertAccount();
+
       const result = data === undefined
         ? await this.functionsService.call<RequestData, ResponseData>(functionKey)
         : await this.functionsService.call<RequestData, ResponseData>(functionKey, data);
+
       assertAccount();
+
       return result;
     };
 
@@ -411,6 +467,7 @@ export class AssistantService {
       }
 
       const currentUser = this.auth.currentUser;
+
       if (!currentUser || currentUser.uid !== originatingUid) {
         throw error;
       }
@@ -427,6 +484,7 @@ export class AssistantService {
 
   private isUnauthenticatedCallableError(error: unknown): boolean {
     const code = `${(error as { code?: unknown } | null)?.code || ''}`;
+
     return code.includes('unauthenticated');
   }
 }

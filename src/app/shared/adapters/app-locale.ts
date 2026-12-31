@@ -24,10 +24,12 @@ export interface AppFormatLocalePreview {
 }
 
 type LocaleWarningLogger = Pick<Console, 'warn'>;
+
 type LocalePreferenceStorage = Pick<Storage, 'getItem' | 'setItem'>;
 
 const FORMAT_PREVIEW_DATE = new Date(Date.UTC(2026, 8, 21, 13, 45, 6));
 const FORMAT_PREVIEW_NUMBER = 1234.56;
+
 const DEFAULT_LOCALE_BY_LANGUAGE: Record<typeof SUPPORTED_LOCALES[number], Exclude<AppFormatLocalePreference, 'auto'>> = {
     en: DEFAULT_APP_LOCALE,
     de: 'de-DE',
@@ -53,11 +55,15 @@ export function normalizeAppFormatLocalePreference(value: unknown): AppFormatLoc
 
 function localeRegion(locale: string): string | null {
     const subtags = locale.split('-');
+
     for (let index = 1; index < subtags.length; index += 1) {
         const subtag = subtags[index];
+
         if (subtag.length === 1) break;
+
         if (/^[a-z]{2}$/i.test(subtag) || /^\d{3}$/.test(subtag)) return subtag.toUpperCase();
     }
+
     return null;
 }
 
@@ -75,6 +81,7 @@ function canonicalizeLocale(locale: unknown): string | null {
 
 function normalizeSupportedLocale(locale: string): string | null {
     const languageCode = locale.split('-')[0]?.toLowerCase();
+
     if (!SUPPORTED_LOCALES.includes(languageCode as typeof SUPPORTED_LOCALES[number])) {
         return null;
     }
@@ -100,15 +107,18 @@ function browserLocaleCandidates(): string[] {
     }
 
     const browserNavigator = globalThis.navigator;
+
     if (!browserNavigator) {
         // Server and prerender processes must not leak their host locale into output.
         return [];
     }
 
     const candidates: string[] = [];
+
     if (Array.isArray(browserNavigator.languages)) {
         candidates.push(...browserNavigator.languages);
     }
+
     if (browserNavigator.language) {
         candidates.push(browserNavigator.language);
     }
@@ -118,6 +128,7 @@ function browserLocaleCandidates(): string[] {
     if (candidates.length === 0) {
         try {
             const resolvedLocale = Intl.DateTimeFormat().resolvedOptions().locale;
+
             if (resolvedLocale) {
                 candidates.push(resolvedLocale);
             }
@@ -137,9 +148,11 @@ function browserLocaleCandidates(): string[] {
  */
 export function getBrowserLocale(logger?: LocaleWarningLogger): string {
     const candidates = browserLocaleCandidates();
+
     for (const candidate of candidates) {
         const canonicalLocale = canonicalizeLocale(candidate);
         const supportedLocale = canonicalLocale ? normalizeSupportedLocale(canonicalLocale) : null;
+
         if (supportedLocale) {
             return supportedLocale;
         }
@@ -148,6 +161,7 @@ export function getBrowserLocale(logger?: LocaleWarningLogger): string {
     if (logger && candidates.length > 0) {
         logger.warn(`[Locale] Unsupported locale detected: ${candidates[0]}. Falling back to ${DEFAULT_APP_LOCALE}.`);
     }
+
     return DEFAULT_APP_LOCALE;
 }
 
@@ -181,6 +195,7 @@ export function storeAppFormatLocalePreference(
 
     try {
         storage.setItem(APP_FORMAT_LOCALE_STORAGE_KEY, preference);
+
         return storage.getItem(APP_FORMAT_LOCALE_STORAGE_KEY) === preference;
     } catch {
         return false;
@@ -192,6 +207,7 @@ export function resolveAppLocale(
     logger?: LocaleWarningLogger,
 ): string {
     const normalizedPreference = normalizeAppFormatLocalePreference(preference);
+
     return normalizedPreference === AUTOMATIC_APP_FORMAT_LOCALE
         ? getBrowserLocale(logger)
         : normalizedPreference;
@@ -204,6 +220,7 @@ export function getAppLocale(logger?: LocaleWarningLogger): string {
 
 export function buildAppFormatLocalePreview(preference: AppFormatLocalePreference): AppFormatLocalePreview {
     const locale = resolveAppLocale(preference);
+
     return {
         date: new Intl.DateTimeFormat(locale, {
             year: 'numeric',

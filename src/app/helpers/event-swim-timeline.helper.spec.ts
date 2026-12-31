@@ -12,6 +12,7 @@ describe('swim/rest timeline', () => {
   it('preserves boundaries and gaps, separates watches, and does not mutate inputs', () => {
     const source = [marker(30, 40, { swimLengthType: 'idle', isIdle: true }), marker(0, 20),
       marker(0, 25, { activityID: 'watch-2', activityName: 'Watch 2' })];
+
     const copy = structuredClone(source);
     const lanes = buildSwimTimelineLanes(source, false);
     expect(lanes.map(lane => [lane.activityID, lane.lengths.map(length => [length.timelineStartXValue, length.xValue])]))
@@ -24,6 +25,7 @@ describe('swim/rest timeline', () => {
     const source = [marker(0, 20), marker(10, 25), marker(24, 30), marker(30, 40),
       marker(40, 50, { swimLengthType: 'unknown' }), marker(60, 55), marker(NaN, 70), marker(80, 80),
       marker(90, 100, { timelineStartXValue: undefined })];
+
     expect(buildSwimTimelineLanes(source, false)[0].lengths).toEqual([source[3]]);
     expect(buildSwimTimelineLanes(source.slice(4), false)).toEqual([]);
   });

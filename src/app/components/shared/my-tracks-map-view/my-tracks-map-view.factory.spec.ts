@@ -8,19 +8,23 @@ describe('MyTracksMapViewFactory', () => {
       addControl: vi.fn(),
       remove: vi.fn(),
     };
+
     const mapboxgl = {
       FullscreenControl: class {},
       NavigationControl: class {},
       ScaleControl: class {},
     };
+
     const mapboxLoader = {
       createMap: vi.fn().mockResolvedValue(map),
       loadMapbox: vi.fn().mockResolvedValue(mapboxgl),
     };
+
     const autoResize = {
       bind: vi.fn(),
       unbind: vi.fn(),
     };
+
     const factory = new MyTracksMapViewFactory(
       { runOutsideAngular: (callback: () => unknown) => callback() } as NgZone,
       {} as never,

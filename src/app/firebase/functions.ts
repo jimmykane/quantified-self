@@ -8,6 +8,7 @@ export {
   httpsCallable,
   httpsCallableFromURL
 } from 'firebase/functions';
+
 export type { Functions as FirebaseFunctionsType } from 'firebase/functions';
 
 export const Functions = new InjectionToken<FirebaseFunctions>('Functions');

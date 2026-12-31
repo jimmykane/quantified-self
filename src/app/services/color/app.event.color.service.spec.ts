@@ -133,6 +133,7 @@ describe('AppEventColorService', () => {
         { getID: () => '1', creator: { name: 'Garmin Edge', swInfo: '3129' } },
         { getID: () => '2', creator: { name: 'Suunto Race' } },
       ];
+
       mockDeviceColorPreferenceService.getPreferredDeviceColor.mockImplementation((activity: any) =>
         activity.creator.name === 'Garmin Edge' ? '#112233' : null,
       );
@@ -148,6 +149,7 @@ describe('AppEventColorService', () => {
       const activities: any[] = [
         { getID: () => '1', creator: { name: 'Suunto 0', swInfo: '3129' } },
       ];
+
       mockDeviceColorPreferenceService.getPreferredDeviceColor.mockReturnValue('#112233');
 
       expect(service.getActivityColor(activities as any, activities[0] as any)).toBe('#112233');
@@ -159,6 +161,7 @@ describe('AppEventColorService', () => {
         { getID: () => '1', creator: { name: 'Garmin Edge', swInfo: '3129' } },
         { getID: () => '2', creator: { name: '  garmin   edge  ', swInfo: '3130' } },
       ];
+
       mockDeviceColorPreferenceService.getPreferredDeviceColor.mockReturnValue('#445566');
 
       const firstColor = service.getActivityColor(activities as any, activities[0] as any);
@@ -174,6 +177,7 @@ describe('AppEventColorService', () => {
       const activities: any[] = [
         { getID: () => '1', creator: { name: 'Player 1' } },
       ];
+
       const activityNotInArray: any = { getID: () => '99', creator: { name: 'Ghost' } };
 
       const color = service.getActivityColor(activities as any, activityNotInArray as any);

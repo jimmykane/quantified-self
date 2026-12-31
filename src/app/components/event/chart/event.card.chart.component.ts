@@ -180,6 +180,7 @@ export class EventCardChartComponent implements OnInit, OnChanges, OnDestroy {
 
   public get lapTypes(): LapTypes[] {
     const configuredLapTypes = this.userSettingsQuery.chartSettings()?.lapTypes;
+
     return Array.isArray(configuredLapTypes) && configuredLapTypes.length > 0
       ? configuredLapTypes
       : AppUserUtilities.getDefaultChartLapTypes();
@@ -287,9 +288,11 @@ export class EventCardChartComponent implements OnInit, OnChanges, OnDestroy {
   }
   public set fillOpacity(value: number) {
     const normalizedValue = Math.min(1, Math.max(0, Number(value)));
+
     const nextValue = Number.isFinite(normalizedValue)
       ? normalizedValue
       : AppUserUtilities.getDefaultChartFillOpacity();
+
     if (Math.abs(nextValue - this.fillOpacity) < 0.0001) {
       return;
     }
@@ -434,9 +437,11 @@ export class EventCardChartComponent implements OnInit, OnChanges, OnDestroy {
   constructor() {
     this.authService.user$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(user => {
       const userID = user?.uid ?? null;
+
       if (userID === this.chartSettingsUserID()) {
         return;
       }
+
       this.chartSettingsAuthRevision += 1;
       this.chartSettingsUserID.set(userID);
       this.linePatternsOverride.set(null);
@@ -452,21 +457,26 @@ export class EventCardChartComponent implements OnInit, OnChanges, OnDestroy {
       const distinctLinePatterns = this.useDistinctLinePatterns();
       const zoneColors = this.colorIntensityZoneLines();
       const lineContinuity = this.lineContinuity();
+
       if (!this.isSavingLineContinuity() && this.lineContinuityOverride()
         && equalEventLineContinuity(lineContinuity, resolveEventLineContinuity(chartSettings?.eventLineContinuity))) {
         this.lineContinuityOverride.set(null);
       }
+
       if (!this.isSavingZoneColors()
         && this.zoneColorsOverride() !== null
         && zoneColors === (chartSettings?.colorIntensityZoneLines !== false)) {
         this.zoneColorsOverride.set(null);
       }
+
       if (!this.isSavingDistinctLinePatterns()
         && this.linePatternsOverride() !== null
         && distinctLinePatterns === (chartSettings?.useDistinctComparisonLinePatterns === true)) {
         this.linePatternsOverride.set(null);
       }
+
       this.userSettingsQuery.unitSettings();
+
       if (
         this.cursorBehaviourOverride !== null
         && this.cursorBehaviourConfirmedRequestID === this.cursorBehaviourPersistRequestID
@@ -474,6 +484,7 @@ export class EventCardChartComponent implements OnInit, OnChanges, OnDestroy {
       ) {
         this.clearConfirmedCursorBehaviourOverride();
       }
+
       if (
         this.eventChartOverlayDataTypeByPrimaryOverride !== null
         && areEventChartOverlayMapsEqual(
@@ -483,6 +494,7 @@ export class EventCardChartComponent implements OnInit, OnChanges, OnDestroy {
       ) {
         this.eventChartOverlayDataTypeByPrimaryOverride = null;
       }
+
       if (
         this.fillOpacityOverride !== null
         && Math.abs(AppUserUtilities.getResolvedChartFillOpacity(chartSettings) - this.fillOpacityOverride) < 0.0001
@@ -490,6 +502,7 @@ export class EventCardChartComponent implements OnInit, OnChanges, OnDestroy {
         this.fillOpacityOverride = null;
         this.cdr.markForCheck();
       }
+
       if (
         this.colorAltitudeByGradeOverride !== null
         && (chartSettings?.colorAltitudeByGrade !== false) === this.colorAltitudeByGradeOverride
@@ -497,6 +510,7 @@ export class EventCardChartComponent implements OnInit, OnChanges, OnDestroy {
         this.colorAltitudeByGradeOverride = null;
         this.cdr.markForCheck();
       }
+
       this.queueRebuild('settings-effect');
     }, { injector: this.injector });
   }
@@ -544,12 +558,14 @@ export class EventCardChartComponent implements OnInit, OnChanges, OnDestroy {
       || (value === XAxisTypes.Distance && !this.canSelectDistanceXAxis)) {
       return;
     }
+
     this.hapticsService.selection();
     this.xAxisType = value;
   }
 
   async onDistinctLinePatternsChange(enabled: boolean): Promise<void> {
     const userID = this.chartSettingsUserID();
+
     if (!userID || !this.showActivityNamesInTooltip || this.destroyRef.destroyed
       || this.isSavingDistinctLinePatterns() || enabled === this.useDistinctLinePatterns()) {
       return;
@@ -557,21 +573,26 @@ export class EventCardChartComponent implements OnInit, OnChanges, OnDestroy {
 
     const previousValue = this.useDistinctLinePatterns();
     const authRevision = this.chartSettingsAuthRevision;
+
     const isCurrentSave = () => !this.destroyRef.destroyed
       && authRevision === this.chartSettingsAuthRevision
       && this.chartSettingsUserID() === userID;
+
     this.hapticsService.selection();
     this.linePatternsOverride.set(enabled);
     this.isSavingDistinctLinePatterns.set(true);
+
     try {
       await this.userSettingsQuery.updateChartSettings(
         { useDistinctComparisonLinePatterns: enabled }, { force: true, expectedUserID: userID },
       );
+
       if (isCurrentSave()) {
         this.hapticsService.success();
       }
     } catch (error) {
       this.logger.error('[EventCardChart] Failed to save distinct line patterns', error);
+
       if (isCurrentSave()) {
         this.linePatternsOverride.set(previousValue);
         this.hapticsService.error();
@@ -586,6 +607,7 @@ export class EventCardChartComponent implements OnInit, OnChanges, OnDestroy {
 
   async onColorIntensityZoneLinesChange(enabled: boolean): Promise<void> {
     const userID = this.chartSettingsUserID();
+
     if (!userID || !this.showIntensityZoneColorsToggle || this.destroyRef.destroyed
       || this.isSavingZoneColors() || enabled === this.colorIntensityZoneLines()) {
       return;
@@ -593,21 +615,26 @@ export class EventCardChartComponent implements OnInit, OnChanges, OnDestroy {
 
     const previousValue = this.colorIntensityZoneLines();
     const authRevision = this.chartSettingsAuthRevision;
+
     const isCurrentSave = () => !this.destroyRef.destroyed
       && authRevision === this.chartSettingsAuthRevision
       && this.chartSettingsUserID() === userID;
+
     this.hapticsService.selection();
     this.zoneColorsOverride.set(enabled);
     this.isSavingZoneColors.set(true);
+
     try {
       await this.userSettingsQuery.updateChartSettings(
         { colorIntensityZoneLines: enabled }, { force: true, expectedUserID: userID },
       );
+
       if (isCurrentSave()) {
         this.hapticsService.success();
       }
     } catch (error) {
       this.logger.error('[EventCardChart] Failed to save zone colors', error);
+
       if (isCurrentSave()) {
         this.zoneColorsOverride.set(previousValue);
         this.hapticsService.error();
@@ -623,21 +650,27 @@ export class EventCardChartComponent implements OnInit, OnChanges, OnDestroy {
   async onLineContinuityChange(value: EventLineContinuitySettings): Promise<void> {
     const userID = this.chartSettingsUserID();
     const settings = resolveEventLineContinuity(value);
+
     if (!userID || this.destroyRef.destroyed || this.isSavingLineContinuity()
       || equalEventLineContinuity(settings, this.lineContinuity())) return;
     const authRevision = this.chartSettingsAuthRevision;
+
     const isCurrentSave = () => !this.destroyRef.destroyed
       && authRevision === this.chartSettingsAuthRevision && this.chartSettingsUserID() === userID;
+
     this.hapticsService.selection();
     this.lineContinuityOverride.set(settings);
     this.isSavingLineContinuity.set(true);
+
     try {
       await this.userSettingsQuery.updateChartSettings(
         { eventLineContinuity: settings }, { force: true, expectedUserID: userID },
       );
+
       if (isCurrentSave()) this.hapticsService.success();
     } catch (error) {
       this.logger.error('[EventCardChart] Failed to save line continuity', error);
+
       if (isCurrentSave()) {
         // Follow the current settings stream again. Restoring the value captured
         // before this write can mask a newer preference saved in another tab.
@@ -656,6 +689,7 @@ export class EventCardChartComponent implements OnInit, OnChanges, OnDestroy {
     }
 
     const wasVisible = this.visibleDataTypeIDs.has(dataType);
+
     if (wasVisible === visible) {
       return;
     }
@@ -709,6 +743,7 @@ export class EventCardChartComponent implements OnInit, OnChanges, OnDestroy {
   public onPanelOverlayDataTypeChange(primaryDataType: string, overlayDataType: string | null): void {
     const primary = `${primaryDataType || ''}`.trim();
     const overlay = typeof overlayDataType === 'string' ? overlayDataType.trim() : '';
+
     if (!primary || !this.user) {
       return;
     }
@@ -725,6 +760,7 @@ export class EventCardChartComponent implements OnInit, OnChanges, OnDestroy {
         delete nextOverlayMap[key];
       }
     });
+
     if (overlay && overlay !== primary && (getEventChartOverlaySelectionKey(overlay) !== primaryKey || availableTypes.has(overlay))) {
       nextOverlayMap[primary] = overlay;
     } else {
@@ -732,6 +768,7 @@ export class EventCardChartComponent implements OnInit, OnChanges, OnDestroy {
     }
 
     const normalizedOverlayMap = normalizeEventChartOverlayDataTypeByPrimary(nextOverlayMap);
+
     if (areEventChartOverlayMapsEqual(normalizedOverlayMap, this.getEventChartOverlayDataTypeByPrimary())) {
       return;
     }
@@ -745,15 +782,18 @@ export class EventCardChartComponent implements OnInit, OnChanges, OnDestroy {
 
   public onSelectedRangeChange(range: EventChartRange | null): void {
     const domain = this.xDomain;
+
     if (!domain) {
       this.previewSelectedRange = null;
       this.selectedRange = null;
       this.cdr.markForCheck();
+
       return;
     }
 
     const nextRange = range ? clampEventRange(range, domain.start, domain.end) : null;
     const currentRange = this.selectedRange;
+
     if (
       currentRange?.start === nextRange?.start
       && currentRange?.end === nextRange?.end
@@ -768,14 +808,17 @@ export class EventCardChartComponent implements OnInit, OnChanges, OnDestroy {
 
   public onPreviewSelectedRangeChange(range: EventChartRange | null): void {
     const domain = this.xDomain;
+
     if (!domain) {
       this.previewSelectedRange = null;
       this.cdr.markForCheck();
+
       return;
     }
 
     const nextRange = range ? clampEventRange(range, domain.start, domain.end) : null;
     const currentRange = this.previewSelectedRange;
+
     if (
       currentRange?.start === nextRange?.start
       && currentRange?.end === nextRange?.end
@@ -790,6 +833,7 @@ export class EventCardChartComponent implements OnInit, OnChanges, OnDestroy {
   public onZoomRangeChange(range: EventChartRange | null): void {
     const nextRange = this.normalizeZoomRange(range, this.xDomain);
     const currentRange = this.zoomRange;
+
     if (
       currentRange?.start === nextRange?.start
       && currentRange?.end === nextRange?.end
@@ -807,6 +851,7 @@ export class EventCardChartComponent implements OnInit, OnChanges, OnDestroy {
 
     const range = this.normalizeZoomRange(step.range, this.xDomain);
     const previousRange = this.normalizeZoomRange(step.previousRange, this.xDomain);
+
     if (range?.start !== this.zoomRange?.start || range?.end !== this.zoomRange?.end
       || (range?.start === previousRange?.start && range?.end === previousRange?.end)) {
       return;
@@ -856,6 +901,7 @@ export class EventCardChartComponent implements OnInit, OnChanges, OnDestroy {
   private dismissSwimIntervalFocus(focus = this.appliedSwimIntervalFocus): void {
     this.appliedSwimIntervalFocus = null;
     this.swimIntervalFocusLabel.set('');
+
     if (focus && focus !== this.dismissedSwimIntervalFocus) {
       this.dismissedSwimIntervalFocus = focus;
       this.swimIntervalFocusCleared.emit(focus);
@@ -864,19 +910,25 @@ export class EventCardChartComponent implements OnInit, OnChanges, OnDestroy {
 
   private applySwimIntervalFocus(): void {
     const focus = this.swimIntervalFocus;
+
     if (!focus || focus === this.dismissedSwimIntervalFocus) {
       if (this.appliedSwimIntervalFocus) this.zoomRange = null;
       this.appliedSwimIntervalFocus = null;
       this.swimIntervalFocusLabel.set('');
+
       return;
     }
+
     const range = this.selectedActivities.includes(focus.activity)
       ? resolveSwimChartFocusRange(focus, this.renderedXAxisType, this.xDomain) : null;
+
     if (!range) {
       if (this.appliedSwimIntervalFocus) this.zoomRange = null;
       this.dismissSwimIntervalFocus(focus);
+
       return;
     }
+
     this.appliedSwimIntervalFocus = focus;
     this.swimIntervalFocusLabel.set(focus.label);
     this.zoomRange = this.normalizeZoomRange(range, this.xDomain);
@@ -919,12 +971,14 @@ export class EventCardChartComponent implements OnInit, OnChanges, OnDestroy {
     const hasSelectedSwimLengths = hasVisibleSwimLengths(selectedActivities);
     const panelRebuildKey = this.buildPanelRebuildKey(selectedActivities, allActivities, effectiveXAxisType);
     const lapMarkersKey = this.buildLapMarkersRebuildKey(selectedActivities, allActivities, effectiveXAxisType);
+
     const swimLengthMarkersKey = this.buildSwimLengthMarkersRebuildKey(
       selectedActivities,
       allActivities,
       effectiveXAxisType,
       hasSelectedSwimLengths
     );
+
     const shouldRebuildPanels = this.lastPanelRebuildKey !== panelRebuildKey;
     const shouldRebuildLaps = this.lastLapMarkersKey !== lapMarkersKey;
     const shouldRebuildSwimLengths = this.lastSwimLengthMarkersKey !== swimLengthMarkersKey;
@@ -933,6 +987,7 @@ export class EventCardChartComponent implements OnInit, OnChanges, OnDestroy {
       this.clearZoomHistory();
       this.zoomRange = null;
     }
+
     this.hasSelectedSwimLengths = hasSelectedSwimLengths;
     this.hasIntensityZoneColorData = hasEventChartIntensityZoneData(selectedActivities);
     this.renderedXAxisType = effectiveXAxisType;
@@ -950,10 +1005,13 @@ export class EventCardChartComponent implements OnInit, OnChanges, OnDestroy {
 
     if (!shouldRebuildPanels && !shouldRebuildLaps && !shouldRebuildSwimLengths) {
       this.applySwimIntervalFocus();
+
       if (this.isLoading) {
         this.loaded();
       }
+
       this.cdr.markForCheck();
+
       return;
     }
 
@@ -972,12 +1030,14 @@ export class EventCardChartComponent implements OnInit, OnChanges, OnDestroy {
           colorIntensityZoneLines: this.shouldColorIntensityZoneLines(),
           lineContinuity: this.lineContinuity(),
         };
+
         const nextChartPanels = this.eventChartPanelWorkerService.shouldUseWorker()
           ? await this.eventChartPanelWorkerService.buildPanels(
             createEventChartPanelBuildSnapshot(panelBuildInput),
             () => buildEventChartPanels(panelBuildInput)
           )
           : buildEventChartPanels(panelBuildInput);
+
         if (rebuildRequestID !== this.panelBuildRequestID) {
           return;
         }
@@ -1017,9 +1077,11 @@ export class EventCardChartComponent implements OnInit, OnChanges, OnDestroy {
       }
 
       const globalDomain = this.resolveGlobalDomain(this.allChartPanels);
+
       if (this.xDomain?.start !== globalDomain?.start || this.xDomain?.end !== globalDomain?.end) {
         this.clearZoomHistory();
       }
+
       this.xDomain = globalDomain;
       this.zoomRange = this.normalizeZoomRange(this.zoomRange, globalDomain);
       this.applySwimIntervalFocus();
@@ -1067,6 +1129,7 @@ export class EventCardChartComponent implements OnInit, OnChanges, OnDestroy {
 
     const min = Math.min(...panels.map((panel) => panel.minX));
     const max = Math.max(...panels.map((panel) => panel.maxX));
+
     if (!Number.isFinite(min) || !Number.isFinite(max) || max <= min) {
       return null;
     }
@@ -1084,6 +1147,7 @@ export class EventCardChartComponent implements OnInit, OnChanges, OnDestroy {
 
     const startDate = new Date(domain.start);
     const endDate = new Date(domain.end);
+
     if (!Number.isFinite(startDate.getTime()) || !Number.isFinite(endDate.getTime())) {
       return false;
     }
@@ -1099,6 +1163,7 @@ export class EventCardChartComponent implements OnInit, OnChanges, OnDestroy {
     }
 
     const clampedRange = range ? clampEventRange(range, domain.start, domain.end) : null;
+
     if (!clampedRange) {
       return null;
     }
@@ -1115,6 +1180,7 @@ export class EventCardChartComponent implements OnInit, OnChanges, OnDestroy {
     );
     const visibilityOwnerKey = eventID ? `${eventID}|${this.sportProfile.signature}` : null;
     const ownerChanged = this.visibilityOwnerKey !== visibilityOwnerKey;
+
     if (ownerChanged) {
       this.visibilityOwnerKey = visibilityOwnerKey;
       this.visibleDataTypeIDs.clear();
@@ -1133,6 +1199,7 @@ export class EventCardChartComponent implements OnInit, OnChanges, OnDestroy {
       ),
       automaticExcludedDataTypes: this.automaticExcludedDataTypes,
     });
+
     this.automaticDataTypeIDs = recommendations.automaticDataTypes;
     this.recommendedDataTypeOrder = recommendations.recommendedDataTypes;
 
@@ -1141,12 +1208,14 @@ export class EventCardChartComponent implements OnInit, OnChanges, OnDestroy {
         [...this.customSelectionKeys],
         panels,
       ));
+
       return;
     }
 
     const preference = eventID
       ? this.chartSettingsLocalStorageService.getEventChartVisibilityPreference(this.event, this.sportProfile.signature)
       : {mode: 'automatic' as const, selectionKeys: []};
+
     const restoredDataTypeIDs = this.resolveAvailableDataTypeIDs(preference.selectionKeys, panels);
     const canRestorePreference = preference.mode === 'custom';
 
@@ -1156,6 +1225,7 @@ export class EventCardChartComponent implements OnInit, OnChanges, OnDestroy {
         preference.selectionKeys.map(getEventChartSelectionKey),
       );
       this.visibleDataTypeIDs = new Set(restoredDataTypeIDs);
+
       return;
     }
 
@@ -1172,6 +1242,7 @@ export class EventCardChartComponent implements OnInit, OnChanges, OnDestroy {
         .map((dataType) => panelByDataType.get(dataType))
         .filter((panel): panel is EventChartPanelModel => !!panel && visibleDataTypeIDs.has(panel.dataType))
       : this.allChartPanels.filter((panel) => visibleDataTypeIDs.has(panel.dataType));
+
     const legendItems = this.allChartPanels.map((panel) => ({
       dataType: panel.dataType,
       label: panel.displayName,
@@ -1180,6 +1251,7 @@ export class EventCardChartComponent implements OnInit, OnChanges, OnDestroy {
         : LEGEND_MUTED_DOT_COLOR,
       visible: visibleDataTypeIDs.has(panel.dataType),
     }));
+
     const legendItemByDataType = new Map(legendItems.map((item) => [item.dataType, item]));
     this.recommendedDataTypeLegendItems = this.sportProfile.candidateFamilies.length
       ? this.recommendedDataTypeOrder
@@ -1239,12 +1311,14 @@ export class EventCardChartComponent implements OnInit, OnChanges, OnDestroy {
       }, { force: true }))
       .catch((error) => {
         this.logger.error('[EventCardChart] Failed to persist event chart overlay setting', error);
+
         if (
           requestID !== this.eventChartOverlayPersistRequestID
           || !areEventChartOverlayMapsEqual(this.eventChartOverlayDataTypeByPrimaryOverride, overlayMap)
         ) {
           return;
         }
+
         this.eventChartOverlayDataTypeByPrimaryOverride = null;
         this.applyDataTypeVisibility();
         this.cdr.markForCheck();
@@ -1266,12 +1340,14 @@ export class EventCardChartComponent implements OnInit, OnChanges, OnDestroy {
         }
 
         this.cursorBehaviourConfirmedRequestID = requestID;
+
         if (this.userSettingsQuery.chartSettings()?.chartCursorBehaviour === this.cursorBehaviourOverride) {
           this.clearConfirmedCursorBehaviourOverride();
         }
       })
       .catch((error) => {
         this.logger.error('[EventCardChart] Failed to persist chartCursorBehaviour setting', error);
+
         if (
           requestID !== this.cursorBehaviourPersistRequestID
           || this.cursorBehaviourOverride !== value
@@ -1297,12 +1373,16 @@ export class EventCardChartComponent implements OnInit, OnChanges, OnDestroy {
 
   private persistCustomVisibleDataTypes(): void {
     const eventID = this.event?.getID?.();
+
     if (!eventID || !this.sportProfile.signature) {
       return;
     }
+
     const selectionKeys = [...this.customSelectionKeys]
       .sort((left, right) => left.localeCompare(right));
+
     const persistenceKey = `${eventID}|${this.sportProfile.signature}|${selectionKeys.join(',')}`;
+
     if (this.lastPersistedCustomVisibilityKey === persistenceKey) {
       return;
     }
@@ -1320,6 +1400,7 @@ export class EventCardChartComponent implements OnInit, OnChanges, OnDestroy {
     panels: readonly EventChartPanelModel[],
   ): string[] {
     const selectedKeySet = new Set(selectionKeys.map(getEventChartSelectionKey));
+
     return panels
       .filter((panel) => selectedKeySet.has(getEventChartSelectionKey(panel.dataType)))
       .map((panel) => panel.dataType);
@@ -1334,9 +1415,11 @@ export class EventCardChartComponent implements OnInit, OnChanges, OnDestroy {
     const selectedActivityKey = this.buildActivitiesKey(selectedActivities);
     const allActivitiesKey = this.buildActivitiesKey(allActivities);
     const dataTypesKey = [...(this.dataTypesToUse || [])].sort((left, right) => left.localeCompare(right)).join(',');
+
     const automaticExcludedDataTypesKey = [...(this.automaticExcludedDataTypes || [])]
       .sort((left, right) => left.localeCompare(right))
       .join(',');
+
     const unitSettingsKey = this.buildUnitSettingsKey(this.userUnitSettings);
     const intensityZoneColoringKey = this.shouldColorIntensityZoneLines() ? 'intensity-zones:1' : 'intensity-zones:0';
     const intensityZoneBoundariesKey = this.buildIntensityZoneBoundariesKey(selectedActivities);
@@ -1363,16 +1446,19 @@ export class EventCardChartComponent implements OnInit, OnChanges, OnDestroy {
     xAxisType: XAxisTypes
   ): string {
     const eventID = this.event?.getID?.() || '';
+
     if (!this.showLaps) {
       return `${eventID}|hidden`;
     }
 
     const selectedActivityKey = this.buildActivitiesKey(selectedActivities);
     const allActivitiesKey = this.buildActivitiesKey(allActivities);
+
     const lapTypesKey = [...this.lapTypes]
       .map((lapType) => `${lapType}`)
       .sort((left, right) => left.localeCompare(right))
       .join(',');
+
     const unitSettingsKey = this.buildUnitSettingsKey(this.userUnitSettings);
 
     return [
@@ -1392,6 +1478,7 @@ export class EventCardChartComponent implements OnInit, OnChanges, OnDestroy {
     hasSelectedSwimLengths: boolean
   ): string {
     const eventID = this.event?.getID?.() || '';
+
     if (!this.showSwimLengths || !hasSelectedSwimLengths) {
       return `${eventID}|hidden`;
     }
@@ -1430,9 +1517,11 @@ export class EventCardChartComponent implements OnInit, OnChanges, OnDestroy {
     return (activities || [])
       .map((activity) => {
         const activityID = activity?.getID?.() || '';
+
         const zoneBoundaries = EVENT_CHART_INTENSITY_ZONE_LINE_DATA_TYPES.map((dataType) => {
           const intensityZones = activity.intensityZones
             ?.find((zone) => zone?.type === dataType);
+
           if (!intensityZones) {
             return `${dataType}:`;
           }
@@ -1485,11 +1574,13 @@ export class EventCardChartComponent implements OnInit, OnChanges, OnDestroy {
 
     this.selectedActivities.forEach((activity) => {
       const activityID = activity.getID() || '';
+
       if (!activityID) {
         return;
       }
 
       let cursorTime: number | null = null;
+
       switch (effectiveXAxisType) {
         case XAxisTypes.Time:
           cursorTime = axisValue;
@@ -1519,9 +1610,11 @@ export class EventCardChartComponent implements OnInit, OnChanges, OnDestroy {
   private resolveDistanceCursorTime(activity: ActivityInterface, targetDistance: number): number | null {
     const distanceStream = getEventChartDistanceStream(activity);
     const timeStream = this.getActivityStream(activity, XAxisTypes.Time);
+
     const seconds = resolveEventDistanceCursorSeconds(
       distanceStream?.getData(), timeStream?.getData(), targetDistance,
     );
+
     if (seconds === null) {
       return null;
     }
@@ -1537,6 +1630,7 @@ export class EventCardChartComponent implements OnInit, OnChanges, OnDestroy {
     if (typeof activity.getStream === 'function') {
       try {
         const stream = activity.getStream(streamType);
+
         if (stream) {
           return stream;
         }
@@ -1546,6 +1640,7 @@ export class EventCardChartComponent implements OnInit, OnChanges, OnDestroy {
     }
 
     const streams = activity.getAllStreams?.() || [];
+
     return streams.find((stream) => stream?.type === streamType) || null;
   }
 

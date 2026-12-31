@@ -55,13 +55,17 @@ import { EChartsLoaderService } from '../../../services/echarts-loader.service';
 import { LoggerService } from '../../../services/logger.service';
 
 type ChartOption = Parameters<EChartsType['setOption']>[0];
+
 type ChartActionPayload = Parameters<EChartsType['dispatchAction']>[0];
+
 type AxisTooltipParam = { dataIndex?: number; seriesName?: string; value?: number };
+
 type AxisPointerEvent = {
   axesInfo?: Array<{ axisDim?: string; axisIndex?: number; value?: number | string }>;
   dataIndex?: number;
   seriesData?: Array<{ dataIndex?: number }>;
 };
+
 type SleepStackValueKey = 'deepSeconds' | 'lightSeconds' | 'remSeconds' | 'unknownSeconds' | 'awakeSeconds' | 'napSeconds';
 
 
@@ -144,10 +148,13 @@ export class ChartsSleepTrendComponent implements AfterViewInit, OnChanges, OnDe
   private sleepHighlightBoundChart: EChartsType | null = null;
   private readonly sleepAxisPointerHighlightHandler = (event: AxisPointerEvent): void => {
     const dataIndex = this.resolveAxisPointerDataIndex(event);
+
     if (dataIndex === null) {
       this.clearSleepBarHighlight();
+
       return;
     }
+
     this.highlightSleepBar(dataIndex);
   };
   private readonly sleepGlobalOutHandler = (): void => {
@@ -184,12 +191,16 @@ export class ChartsSleepTrendComponent implements AfterViewInit, OnChanges, OnDe
   ngOnChanges(changes: SimpleChanges): void {
     if (changes.timelineNotes && Object.keys(changes).length === 1) {
       this.chartHost.updateTimelineNotes(this.timelineNotes);
+
       return;
     }
+
     if (!this.chartDiv?.nativeElement) {
       this.updateHeaderAndErrorState();
+
       return;
     }
+
     if (changes.darkTheme || changes.isLoading || changes.sleepTrend || changes.unitSettings || changes.timelineNotes || changes.sleepRange) {
       void this.refreshChart();
     }
@@ -208,6 +219,7 @@ export class ChartsSleepTrendComponent implements AfterViewInit, OnChanges, OnDe
       this.chartDiv?.nativeElement,
       resolveEChartsThemeName(this.darkTheme),
     );
+
     if (!chart) {
       return;
     }
@@ -231,10 +243,13 @@ export class ChartsSleepTrendComponent implements AfterViewInit, OnChanges, OnDe
     this.noDataErrorIcon = 'hotel';
     this.vitalAverages = VITAL_AVERAGES.flatMap(definition => {
       const average = this.averageMetric(points.map(point => this.toFiniteMetric(point[definition.key])));
+
       if (average === null) {
         return [];
       }
+
       const display = formatCanonicalSleepMetricSportsLibValue(definition.field, average, this.unitSettings);
+
       return display ? [{ label: definition.label, color: definition.color, display: [display.value, display.unit].filter(Boolean).join(' ') }] : [];
     });
     const latest = this.sleepTrend?.latestPoint || this.getLatestRealPoint(points);
@@ -252,12 +267,14 @@ export class ChartsSleepTrendComponent implements AfterViewInit, OnChanges, OnDe
         return points[index];
       }
     }
+
     return null;
   }
 
   private buildOption(points: DashboardSleepTrendPoint[]): ChartOption {
     this.sleepPointsCount = points.length;
     this.sleepCategoryLabels = points.map(point => point.categoryLabel);
+
     if (!points.length) {
       return {
         animation: false,
@@ -271,6 +288,7 @@ export class ChartsSleepTrendComponent implements AfterViewInit, OnChanges, OnDe
     const chartWidth = this.chartDiv?.nativeElement?.clientWidth || 0;
     const style = buildDashboardEChartsStyleTokens(this.darkTheme, chartWidth);
     const isMobileTooltipViewport = isEChartsMobileTooltipViewport();
+
     const mobileAxisPointerHandle = isMobileTooltipViewport
       ? {
         show: true,
@@ -280,9 +298,11 @@ export class ChartsSleepTrendComponent implements AfterViewInit, OnChanges, OnDe
         color: style.axisColor,
       }
       : { show: false };
+
     const showEveryDayLabel = this.sleepRange === DASHBOARD_SLEEP_TREND_DEFAULT_RANGE
       && !isMobileTooltipViewport
       && !style.isCompactLayout;
+
     const xAxisLabelInterval = showEveryDayLabel ? 0 : this.buildXAxisLabelInterval(points, chartWidth);
     const xAxisLabelFormatter = this.buildXAxisLabelFormatter(points);
     const hrvData = points.map(point => this.toFiniteMetric(point.averageHrvMs));
@@ -303,10 +323,12 @@ export class ChartsSleepTrendComponent implements AfterViewInit, OnChanges, OnDe
       ...STAGE_SERIES.map(stage => stage.name),
       ...(hasNapSeries ? [NAP_SERIES.name] : []),
     ];
+
     const stackKeys: SleepStackValueKey[] = [
       ...STAGE_SERIES.map(stage => stage.key),
       ...(hasNapSeries ? ['napSeconds' as const] : []),
     ];
+
     const sleepDurationAxis = {
       type: 'value',
       min: 0,
@@ -317,6 +339,7 @@ export class ChartsSleepTrendComponent implements AfterViewInit, OnChanges, OnDe
       },
       splitLine: { lineStyle: { color: style.gridColor } },
     };
+
     const vitalsAxis = {
       type: 'value',
       min: 0,
@@ -327,6 +350,7 @@ export class ChartsSleepTrendComponent implements AfterViewInit, OnChanges, OnDe
       },
       splitLine: { show: false },
     };
+
     const stageSeries = STAGE_SERIES.map((stage) => ({
       name: stage.name,
       type: 'bar',
@@ -340,6 +364,7 @@ export class ChartsSleepTrendComponent implements AfterViewInit, OnChanges, OnDe
       emphasis: STACK_BAR_EMPHASIS,
       data: this.buildStackedBarData(points, stage.key, stackKeys),
     }));
+
     const napSeries = hasNapSeries ? [{
       name: NAP_SERIES.name,
       type: 'bar',
@@ -353,6 +378,7 @@ export class ChartsSleepTrendComponent implements AfterViewInit, OnChanges, OnDe
       emphasis: STACK_BAR_EMPHASIS,
       data: this.buildStackedBarData(points, 'napSeconds', stackKeys),
     }] : [];
+
     const hrvSeries = hasHrvSeries ? [this.buildVitalsLineSeries(HRV_SERIES, hrvData, {
       markLine: this.buildAverageVitalsMarkLine({
         color: HRV_SERIES.color,
@@ -360,6 +386,7 @@ export class ChartsSleepTrendComponent implements AfterViewInit, OnChanges, OnDe
         label: 'Avg HRV',
       }),
     })] : [];
+
     const averageHeartRateSeries = hasAverageHeartRateSeries
       ? [this.buildVitalsLineSeries(AVERAGE_HEART_RATE_SERIES, averageHeartRateData, {
         markLine: this.buildAverageVitalsMarkLine({
@@ -369,6 +396,7 @@ export class ChartsSleepTrendComponent implements AfterViewInit, OnChanges, OnDe
         }),
       })]
       : [];
+
     const minimumHeartRateSeries = hasMinimumHeartRateSeries
       ? [this.buildVitalsLineSeries(MINIMUM_HEART_RATE_SERIES, minimumHeartRateData, {
         markLine: this.buildAverageVitalsMarkLine({
@@ -378,6 +406,7 @@ export class ChartsSleepTrendComponent implements AfterViewInit, OnChanges, OnDe
         }),
       })]
       : [];
+
     const spo2Series = hasSpo2Series
       ? [this.buildVitalsLineSeries(SPO2_SERIES, spo2Data)]
       : [];
@@ -460,6 +489,7 @@ export class ChartsSleepTrendComponent implements AfterViewInit, OnChanges, OnDe
         ...spo2Series,
       ],
     };
+
     return option;
   }
 
@@ -472,11 +502,14 @@ export class ChartsSleepTrendComponent implements AfterViewInit, OnChanges, OnDe
     if (!Array.isArray(params) || params.length === 0) {
       return '';
     }
+
     const dataIndex = Number(params[0]?.dataIndex);
     const point = Number.isFinite(dataIndex) ? points[dataIndex] : null;
+
     if (!point) {
       return '';
     }
+
     if (point.isPlaceholder) {
       return renderDashboardEChartsTooltipCard(style, {
         title: point.categoryLabel,
@@ -484,6 +517,7 @@ export class ChartsSleepTrendComponent implements AfterViewInit, OnChanges, OnDe
         rows: [],
       });
     }
+
     const averageHrvMs = this.toFiniteMetric(point.averageHrvMs);
     const averageHeartRateBpm = this.toFiniteMetric(point.averageHeartRateBpm);
     const minimumHeartRateBpm = this.toFiniteMetric(point.minimumHeartRateBpm);
@@ -495,6 +529,7 @@ export class ChartsSleepTrendComponent implements AfterViewInit, OnChanges, OnDe
     const napLabel = point.napCount > 1 ? 'Naps' : 'Nap';
 
     const rows: DashboardEChartsTooltipMetricRow[] = [];
+
     if (hasSeparateNap) {
       rows.push(
         { label: 'Sleep', value: formatSleepDuration(point.totalSeconds) },
@@ -504,6 +539,7 @@ export class ChartsSleepTrendComponent implements AfterViewInit, OnChanges, OnDe
     } else {
       rows.push({ label: 'Total', value: formatSleepDuration(point.totalSeconds) });
     }
+
     for (const stage of STAGE_SERIES) {
       if (point[stage.key] > 0) {
         rows.push({
@@ -513,24 +549,31 @@ export class ChartsSleepTrendComponent implements AfterViewInit, OnChanges, OnDe
         });
       }
     }
+
     if (point.score !== null) {
       rows.push({ label: 'Score', value: `${Math.round(point.score)}` });
     }
+
     if (averageHeartRateBpm !== null) {
       rows.push({ label: 'HR avg', value: `${Math.round(averageHeartRateBpm)} bpm`, markerColor: AVERAGE_HEART_RATE_SERIES.color });
     }
+
     if (minimumHeartRateBpm !== null) {
       rows.push({ label: 'HR min', value: `${Math.round(minimumHeartRateBpm)} bpm`, markerColor: MINIMUM_HEART_RATE_SERIES.color });
     }
+
     if (averageHrvMs !== null) {
       rows.push({ label: 'HRV', value: `${Math.round(averageHrvMs)} ms`, markerColor: HRV_SERIES.color });
     }
+
     if (napAverageHeartRateBpm !== null) {
       rows.push({ label: `${napLabel} HR avg`, value: `${Math.round(napAverageHeartRateBpm)} bpm` });
     }
+
     if (napAverageHrvMs !== null) {
       rows.push({ label: `${napLabel} HRV`, value: `${Math.round(napAverageHrvMs)} ms`, markerColor: HRV_SERIES.color });
     }
+
     if (maxSpo2Percent !== null) {
       rows.push({ label: 'SpO2 max', value: `${Math.round(maxSpo2Percent)}%`, markerColor: SPO2_SERIES.color });
     }
@@ -549,6 +592,7 @@ export class ChartsSleepTrendComponent implements AfterViewInit, OnChanges, OnDe
     if (this.sleepHighlightBoundChart === chart) {
       return;
     }
+
     this.unbindSleepBarHighlight();
     chart.on('updateAxisPointer', this.sleepAxisPointerHighlightHandler);
     chart.on('globalout', this.sleepGlobalOutHandler);
@@ -557,11 +601,14 @@ export class ChartsSleepTrendComponent implements AfterViewInit, OnChanges, OnDe
 
   private unbindSleepBarHighlight(): void {
     const chart = this.sleepHighlightBoundChart;
+
     if (!chart || chart.isDisposed()) {
       this.sleepHighlightBoundChart = null;
       this.highlightedSleepDataIndex = null;
+
       return;
     }
+
     chart.off('updateAxisPointer', this.sleepAxisPointerHighlightHandler);
     chart.off('globalout', this.sleepGlobalOutHandler);
     this.clearSleepBarHighlight();
@@ -578,10 +625,12 @@ export class ChartsSleepTrendComponent implements AfterViewInit, OnChanges, OnDe
 
     for (const candidateValue of candidateValues) {
       const dataIndex = this.resolveAxisPointerCandidateIndex(candidateValue);
+
       if (dataIndex !== null) {
         return dataIndex;
       }
     }
+
     return null;
   }
 
@@ -599,19 +648,23 @@ export class ChartsSleepTrendComponent implements AfterViewInit, OnChanges, OnDe
     }
 
     const trimmedValue = value.trim();
+
     if (/^\d+$/.test(trimmedValue)) {
       const dataIndex = Number(trimmedValue);
+
       if (Number.isInteger(dataIndex) && dataIndex >= 0 && dataIndex < this.sleepPointsCount) {
         return dataIndex;
       }
     }
 
     const categoryIndex = this.sleepCategoryLabels.indexOf(value);
+
     if (categoryIndex >= 0) {
       return categoryIndex;
     }
 
     const trimmedCategoryIndex = this.sleepCategoryLabels.indexOf(trimmedValue);
+
     return trimmedCategoryIndex >= 0 ? trimmedCategoryIndex : null;
   }
 
@@ -619,6 +672,7 @@ export class ChartsSleepTrendComponent implements AfterViewInit, OnChanges, OnDe
     if (this.highlightedSleepDataIndex === dataIndex) {
       return;
     }
+
     this.clearSleepBarHighlight();
     this.highlightedSleepDataIndex = dataIndex;
     this.dispatchSleepStackAction('highlight', dataIndex);
@@ -628,6 +682,7 @@ export class ChartsSleepTrendComponent implements AfterViewInit, OnChanges, OnDe
     if (this.highlightedSleepDataIndex === null) {
       return;
     }
+
     const dataIndex = this.highlightedSleepDataIndex;
     this.highlightedSleepDataIndex = null;
     this.dispatchSleepStackAction('downplay', dataIndex);
@@ -635,15 +690,18 @@ export class ChartsSleepTrendComponent implements AfterViewInit, OnChanges, OnDe
 
   private dispatchSleepStackAction(type: 'highlight' | 'downplay', dataIndex: number): void {
     const chart = this.sleepHighlightBoundChart || this.chartHost.getChart();
+
     if (!chart || chart.isDisposed()) {
       return;
     }
+
     for (const seriesName of this.sleepStackSeriesNames) {
       const payload: ChartActionPayload = {
         type,
         seriesName,
         dataIndex,
       };
+
       chart.dispatchAction(payload);
     }
   }
@@ -659,9 +717,11 @@ export class ChartsSleepTrendComponent implements AfterViewInit, OnChanges, OnDe
   ): Array<number | { value: number; itemStyle: { borderRadius: readonly [number, number, number, number] } }> {
     return points.map(point => {
       const value = this.secondsToHours(point[key]);
+
       if (value <= 0 || this.resolveTopStackKey(point, stackKeys) !== key) {
         return value;
       }
+
       return {
         value,
         itemStyle: {
@@ -674,10 +734,12 @@ export class ChartsSleepTrendComponent implements AfterViewInit, OnChanges, OnDe
   private resolveTopStackKey(point: DashboardSleepTrendPoint, stackKeys: SleepStackValueKey[]): SleepStackValueKey | null {
     for (let index = stackKeys.length - 1; index >= 0; index -= 1) {
       const key = stackKeys[index];
+
       if (this.secondsToHours(point[key]) > 0) {
         return key;
       }
     }
+
     return null;
   }
 
@@ -687,10 +749,13 @@ export class ChartsSleepTrendComponent implements AfterViewInit, OnChanges, OnDe
 
   private averageMetric(values: ReadonlyArray<number | null>): number | null {
     const finiteValues = values.filter((value): value is number => value !== null);
+
     if (!finiteValues.length) {
       return null;
     }
+
     const total = finiteValues.reduce((sum, value) => sum + value, 0);
+
     return total / finiteValues.length;
   }
 
@@ -755,10 +820,13 @@ export class ChartsSleepTrendComponent implements AfterViewInit, OnChanges, OnDe
     }
 
     const hasProviderLine = points.some(point => point.categoryLabel.includes('\n'));
+
     const minimumLabelWidth = hasProviderLine
       ? MIN_MULTI_SOURCE_AXIS_LABEL_WIDTH
       : MIN_SINGLE_SOURCE_AXIS_LABEL_WIDTH;
+
     const availableWidth = Math.max(0, chartWidth - 68);
+
     const maxLabels = availableWidth > 0
       ? Math.max(2, Math.floor(availableWidth / minimumLabelWidth))
       : FALLBACK_MAX_AXIS_LABELS;
@@ -769,6 +837,7 @@ export class ChartsSleepTrendComponent implements AfterViewInit, OnChanges, OnDe
 
     const lastIndex = points.length - 1;
     const visibleIndexes = new Set<number>();
+
     for (let labelIndex = 0; labelIndex < maxLabels; labelIndex += 1) {
       visibleIndexes.add(Math.round((labelIndex * lastIndex) / (maxLabels - 1)));
     }
@@ -779,12 +848,16 @@ export class ChartsSleepTrendComponent implements AfterViewInit, OnChanges, OnDe
   private buildXAxisLabelFormatter(points: DashboardSleepTrendPoint[]): (value: string, index: number) => string {
     const currentWeekIndexes = this.getCurrentWeekPointIndexes(points);
     const weekdayFormatter = getDateTimeFormatter(undefined, { weekday: 'short' });
+
     return (value: string, index: number): string => {
       const point = points[index];
+
       if (!point || !currentWeekIndexes.has(index)) {
         return value;
       }
+
       const weekday = weekdayFormatter.format(new Date(`${point.sleepDate}T12:00:00`));
+
       return point.categoryLabel.includes('\n') ? `${weekday}\n${point.providerLabel}` : weekday;
     };
   }
@@ -792,8 +865,10 @@ export class ChartsSleepTrendComponent implements AfterViewInit, OnChanges, OnDe
   private getCurrentWeekPointIndexes(points: DashboardSleepTrendPoint[]): Set<number> {
     const now = dayjs();
     const weekStart = now.startOf('day').subtract((now.day() + 6) % 7, 'day');
+
     return new Set(points.flatMap((point, index) => {
       const sleepDate = dayjs(point.sleepDate);
+
       return sleepDate.isValid() && !sleepDate.isBefore(weekStart, 'day') && !sleepDate.isAfter(now, 'day')
         ? [index]
         : [];
@@ -811,10 +886,13 @@ export class ChartsSleepTrendComponent implements AfterViewInit, OnChanges, OnDe
 
   private formatTooltipSubtitle(point: DashboardSleepTrendPoint): string {
     const sleepWindow = `${this.formatDateTime(point.startTimeMs)} - ${this.formatDateTime(point.endTimeMs)}`;
+
     if (!Number.isFinite(point.napStartTimeMs) || !Number.isFinite(point.napEndTimeMs)) {
       return sleepWindow;
     }
+
     const napWindow = `${this.formatDateTime(point.napStartTimeMs)} - ${this.formatDateTime(point.napEndTimeMs)}`;
+
     return `Sleep ${sleepWindow} · Nap ${napWindow}`;
   }
 }

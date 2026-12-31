@@ -38,6 +38,7 @@ function createComponent(): TrainingReadinessTrendChartComponent {
 describe('TrainingReadinessTrendChartComponent', () => {
   it('initializes and updates through the shared ECharts host', async () => {
     const chart = { dispatchAction: vi.fn(), isDisposed: vi.fn(() => false) };
+
     const eChartsLoader = {
       attachMobileSeriesTapFeedback: vi.fn(() => () => undefined),
       dispose: vi.fn(),
@@ -46,6 +47,7 @@ describe('TrainingReadinessTrendChartComponent', () => {
       setOption: vi.fn(),
       subscribeToViewportResize: vi.fn(() => () => undefined),
     };
+
     await TestBed.configureTestingModule({
       imports: [TrainingReadinessTrendChartComponent],
       providers: [

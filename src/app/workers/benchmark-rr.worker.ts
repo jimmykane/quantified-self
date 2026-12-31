@@ -8,10 +8,12 @@ import type { BenchmarkRRAnalysisInput, BenchmarkRRWorkerResponse } from '../hel
 
 addEventListener('message', (event: MessageEvent<BenchmarkRRAnalysisInput>) => {
   let response: BenchmarkRRWorkerResponse;
+
   try {
     response = { analysis: analyzeRRIntervals(event.data.samples, event.data.durationMs) };
   } catch {
     response = { error: 'The recorded interval timing could not be analyzed.' };
   }
+
   postMessage(response);
 });

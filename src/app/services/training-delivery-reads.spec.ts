@@ -76,11 +76,14 @@ describe('Training summary read bounds and ownership', () => {
     const observed: unknown[] = [];
     const subscription = TestBed.inject(TrainingDeliveryService).watchScope('owner', 'workout', 'w').subscribe(view => observed.push(view));
     expect(observed).toEqual([]);
+
     for (const [path, stream] of reads) if (!path.endsWith('_garmin')) stream.next(undefined);
     expect(observed).toEqual([]);
+
     const setting = { schemaVersion: 1, scope: 'workout', scopeId: 'w', provider: 'garmin', revision: 134,
       enabled: true, suppressed: false, timeZone: 'UTC', destinationKey: 'safe', connectionEpoch: 1, scopeGeneration: 1,
       associationPlanId: null, approvedDigest: null, updatedAtMs: 10 };
+
     reads.get('users/owner/trainingDeliverySettings/workout_w_garmin')!.next(setting);
     expect(observed).toEqual([{ settings: [setting], statuses: [], verifications: [] }]);
     reads.get('users/owner/trainingDeliverySettings/workout_w_garmin')!.next({ ...setting, enabled: false, revision: 135 });
@@ -99,6 +102,7 @@ describe('Training summary read bounds and ownership', () => {
   });
   it('bounds incomplete server reads rather than leaving sync actions loading indefinitely', async () => {
     vi.useFakeTimers();
+
     try {
       vi.mocked(docData).mockReturnValue(new Subject());
       const pending = firstValueFrom(TestBed.inject(TrainingDeliveryService).watchScope('owner', 'workout', 'w'));
@@ -111,6 +115,7 @@ describe('Training summary read bounds and ownership', () => {
     const override = { schemaVersion: 1, scope: 'workout', scopeId: 'w', provider: 'garmin', revision: 1,
       enabled: false, suppressed: true, timeZone: 'UTC', destinationKey: 'safe', connectionEpoch: 0, scopeGeneration: 1,
       associationPlanId: 'p', approvedDigest: null, updatedAtMs: 10 };
+
     vi.mocked(collectionData).mockImplementation(ref => of((ref as unknown as { path: string }).path.endsWith('trainingDeliverySettings')
       ? Array.from({ length: TRAINING_DELIVERY_SUMMARY_LIMIT }, () => override) : []));
     const view = await firstValueFrom(TestBed.inject(TrainingDeliveryService).watchSummaryScope('owner', 'plan', 'p', null));

@@ -40,16 +40,19 @@ export class WahooRouteAccessReconnectDialogComponent {
 
     this.reconnecting.set(true);
     this.haptics.selection();
+
     try {
       this.analyticsService.logEvent('service_reconnect_start', {
         service_name: ServiceNames.WahooAPI,
         source: this.training ? 'training_access_dialog' : 'route_access_dialog',
       });
       await this.router.navigate(['/services'], { queryParams: { serviceName: ServiceNames.WahooAPI, reconnect: '1' } });
+
       if (this.isActive()) this.dialogRef?.close();
     } catch (error) {
       this.reconnecting.set(false);
       this.logger.error('[WahooRouteAccessReconnectDialogComponent] Failed to start Wahoo reconnect', error);
+
       if (this.isActive()) {
         this.haptics.error();
         this.snackBar.open('Could not start Wahoo reconnect. Please try again.', undefined, { duration: 5000 });

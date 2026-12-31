@@ -19,6 +19,7 @@ export class AppEventUtilities {
         if (streamsToEnrich.includes('Time')) {
             this.enrichTimeStream(activity);
         }
+
         if (streamsToEnrich.includes('Duration')) {
             this.enrichDurationStream(activity);
         }
@@ -33,6 +34,7 @@ export class AppEventUtilities {
             // Use native sports-lib generation
             // Cast to any because the interface might not expose generateTimeStream in all versions or typings
             const actAny = activity as any;
+
             if (actAny.generateTimeStream && actAny.addStream) {
                 const timeStream = actAny.generateTimeStream();
                 actAny.addStream(timeStream);
@@ -51,6 +53,7 @@ export class AppEventUtilities {
 
         try {
             const actAny = activity as any;
+
             if (actAny.generateDurationStream && actAny.addStream) {
                 const durationStream = actAny.generateDurationStream();
                 actAny.addStream(durationStream);
@@ -68,6 +71,7 @@ export class AppEventUtilities {
      */
     static shouldExcludeAscent(activityTypes: ActivityTypes | ActivityTypes[]): boolean {
         const types = Array.isArray(activityTypes) ? activityTypes : [activityTypes];
+
         return types.every(type => ActivityTypesHelper.shouldExcludeAscent(type));
     }
 
@@ -77,6 +81,7 @@ export class AppEventUtilities {
      */
     static shouldExcludeDescent(activityTypes: ActivityTypes | ActivityTypes[]): boolean {
         const types = Array.isArray(activityTypes) ? activityTypes : [activityTypes];
+
         return types.every(type => ActivityTypesHelper.shouldExcludeDescent(type));
     }
 
@@ -87,6 +92,7 @@ export class AppEventUtilities {
      */
     static shouldExcludeTerrainSummary(activityTypes: ActivityTypes | ActivityTypes[]): boolean {
         const types = Array.isArray(activityTypes) ? activityTypes : [activityTypes];
+
         return types.length > 0 && types.every(type => (
             ActivityTypesHelper.shouldExcludeTerrainSummaryMetrics(type)
         ));

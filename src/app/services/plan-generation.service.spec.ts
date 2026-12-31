@@ -6,8 +6,11 @@ import { BehaviorSubject, of } from 'rxjs';
 import { Auth } from 'app/firebase/auth';
 import { AppUserService } from './app.user.service';
 import { PlanGenerationService } from './plan-generation.service';
+
 const sdk = vi.hoisted(() => ({ authState: vi.fn() }));
+
 vi.mock('app/firebase/auth', async original => ({ ...await original<typeof import('app/firebase/auth')>(), authState: sdk.authState }));
+
 function setup() {
   const auth = { currentUser: { uid: 'owner' } }, user = signal({ uid: 'owner' });
   const changes = new BehaviorSubject(auth.currentUser); sdk.authState.mockReturnValue(changes);
@@ -16,8 +19,10 @@ function setup() {
   const navigate = vi.fn().mockResolvedValue(true);
   TestBed.configureTestingModule({ providers: [PlanGenerationService, { provide: Auth, useValue: auth },
     { provide: AppUserService, useValue: { user } }, { provide: MatDialog, useValue: { open } }, { provide: Router, useValue: { navigate } }] });
+
   return { service: TestBed.inject(PlanGenerationService), auth, user, changes, request, open, navigate };
 }
+
 describe('Plan generation handoff', () => {
   it('hands off once without exposing the prompt in navigation', async () => {
     const { service, navigate, request } = setup();
@@ -29,8 +34,11 @@ describe('Plan generation handoff', () => {
   it.each(['owner', 'session', 'view'])('drops stale %s results after lazy loading', async change => {
     const { service, auth, user, open, navigate } = setup(); let current = true;
     const pending = service.open('owner', () => current);
+
     if (change === 'owner') { auth.currentUser = { uid: 'other' }; user.set({ uid: 'other' }); }
+
     if (change === 'session') auth.currentUser = { uid: 'owner' };
+
     if (change === 'view') current = false;
     await pending;
     expect(open).not.toHaveBeenCalled(); expect(navigate).not.toHaveBeenCalled(); expect(service.take('owner')).toBeNull();

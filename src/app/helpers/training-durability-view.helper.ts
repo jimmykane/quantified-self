@@ -20,6 +20,7 @@ const CYCLING_POWER_DURABILITY_CONTEXT: DerivedTrainingDurabilityContext = {
 };
 
 export type TrainingDurabilityDeltaTone = 'positive' | 'negative' | 'neutral';
+
 export interface TrainingDurabilityMetricViewModel {
   label: string;
   currentText: string;
@@ -28,6 +29,7 @@ export interface TrainingDurabilityMetricViewModel {
   deltaTone: TrainingDurabilityDeltaTone;
   detailText: string;
 }
+
 export interface TrainingDurabilityTrajectoryPointViewModel {
   weekStartDayMs: number;
   weekEndDayMs: number;
@@ -39,11 +41,13 @@ export interface TrainingDurabilityTrajectoryPointViewModel {
   exclusionReasons: TrainingDurabilityExclusionViewModel[];
   hasEligibleSamples: boolean;
 }
+
 export interface TrainingDurabilityExclusionViewModel {
   reason: string;
   label: string;
   activityCount: number;
 }
+
 export interface TrainingDurabilityTrajectoryViewModel {
   contextKey: string;
   contextLabel: string;
@@ -60,6 +64,7 @@ export interface TrainingDurabilityTrajectoryViewModel {
   unavailableMetricWeekCount: number;
   points: TrainingDurabilityTrajectoryPointViewModel[];
 }
+
 export interface TrainingDurabilityContextViewModel {
   contextKey: string;
   label: string;
@@ -67,6 +72,7 @@ export interface TrainingDurabilityContextViewModel {
   metrics: TrainingDurabilityMetricViewModel[];
   trajectory: TrainingDurabilityTrajectoryViewModel;
 }
+
 export interface TrainingDurabilityScopeViewModel {
   scope: DerivedTrainingDurabilityScope;
   label: string;
@@ -88,9 +94,11 @@ export function buildTrainingDurabilityScopeViewModels(
 ): TrainingDurabilityScopeViewModel[] {
   if (!payload) return [];
   const visibleScopes = resolveVisibleScopes(visibleDisciplines);
+
   const scopes = payload.scopes
     .filter(item => visibleScopes.has(item.scope))
     .filter(hasRecordedDurabilityEvidence);
+
   return scopes.map((item) => {
     const currentByContext = new Map(item.current.summaries.map(summary => [summary.context.contextKey, summary]));
     const usualByContext = new Map(item.usual.summaries.map(summary => [summary.context.contextKey, summary]));
@@ -100,12 +108,14 @@ export function buildTrainingDurabilityScopeViewModels(
       ...item.usual.summaries,
       ...item.weeks.flatMap(week => week.summaries),
     ].forEach(summary => contextsByKey.set(summary.context.contextKey, summary.context));
+
     if (item.scope === 'cycling' && contextsByKey.size === 0) {
       contextsByKey.set(
         CYCLING_POWER_DURABILITY_CONTEXT.contextKey,
         CYCLING_POWER_DURABILITY_CONTEXT,
       );
     }
+
     const contexts = [...contextsByKey.values()]
       .sort((left, right) => left.contextKey.localeCompare(right.contextKey))
       .map(context => buildContextViewModel(
@@ -114,19 +124,25 @@ export function buildTrainingDurabilityScopeViewModels(
         usualByContext.get(context.contextKey) || null,
         item.weeks,
       ));
+
     const eligibleWeeks = item.weeks.filter(week => week.coverage.eligibleActivityCount > 0).length;
+
     const supportingLabels = item.recentSupportingEvents
       .slice(0, 3)
       .map(event => formatDashboardDateByInterval(event.startMs, TimeIntervals.Hourly, locale));
+
     const exclusions = item.current.coverage.exclusions
       .filter(exclusion => exclusion.activityCount > 0)
       .sort((left, right) => right.activityCount - left.activityCount || left.reason.localeCompare(right.reason));
+
     const currentPowerActivityCount = item.scope === 'cycling'
       ? resolvePowerActivityCount(item.current.coverage)
       : null;
+
     const candidateCount = item.current.coverage.candidateActivityCount;
     const eligibleCount = item.current.coverage.eligibleActivityCount;
     const missingEvidenceCount = item.current.coverage.missingEvidenceActivityCount;
+
     return {
       scope: item.scope,
       label: formatScopeLabel(item.scope),
@@ -173,18 +189,23 @@ function buildScopeConclusion(
   coverage: DerivedTrainingDurabilityMetricPayload['scopes'][number]['current']['coverage'],
 ): string {
   const { candidateActivityCount: candidateCount, eligibleActivityCount: eligibleCount } = coverage;
+
   if (candidateCount === 0) {
     return 'No recent workouts can be checked for durability in this sport yet.';
   }
+
   if (coverage.evidenceActivityCount === 0 && coverage.missingEvidenceActivityCount > 0) {
     return 'Recent workouts are present, but their processed durability evidence is not available yet.';
   }
+
   if (eligibleCount === 0 && coverage.missingEvidenceActivityCount > 0) {
     return `No processed current workout met the steady-effort comparison rules; ${formatMissingEvidenceClause(coverage.missingEvidenceActivityCount)}.`;
   }
+
   if (eligibleCount === 0) {
     return 'No current workout met the steady-effort comparison rules, so durability is not being judged.';
   }
+
   return `Durability is based on ${eligibleCount} comparable current ${eligibleCount === 1 ? 'workout' : 'workouts'}; read it as a directional signal rather than a verdict.`;
 }
 
@@ -197,15 +218,19 @@ function buildScopeNextStepText(
   if (eligibleCount === 0 && hasExclusions && missingEvidenceCount > 0) {
     return 'Review the primary exclusions for processed workouts; workouts without processed durability evidence cannot produce a trend point yet.';
   }
+
   if (eligibleCount === 0 && hasExclusions) {
     return 'Look at the primary exclusions to see which data or comparability condition prevented a reading.';
   }
+
   if (eligibleCount === 0 && missingEvidenceCount > 0) {
     return 'Workouts without processed durability evidence cannot produce a trend point.';
   }
+
   if (eligibleCount > 0 && eligibleWeeks < 2) {
     return 'Use the twelve-week trail to see how often comparable evidence is available.';
   }
+
   return null;
 }
 
@@ -213,17 +238,22 @@ function buildEvidenceQualityText(
   coverage: DerivedTrainingDurabilityMetricPayload['scopes'][number]['current']['coverage'],
 ): string {
   const { candidateActivityCount: candidateCount, eligibleActivityCount: eligibleCount } = coverage;
+
   if (candidateCount === 0) {
     return 'Evidence quality: unavailable — no candidate workouts in the current window.';
   }
+
   if (coverage.evidenceActivityCount === 0 && coverage.missingEvidenceActivityCount > 0) {
     return `Evidence quality: unavailable — processed durability evidence is missing for ${coverage.missingEvidenceActivityCount} candidate ${coverage.missingEvidenceActivityCount === 1 ? 'workout' : 'workouts'}.`;
   }
+
   const ratio = eligibleCount / candidateCount;
   const quality = ratio >= 0.5 ? 'usable' : 'limited';
+
   if (coverage.missingEvidenceActivityCount > 0) {
     return `Evidence quality: ${quality} — ${eligibleCount} of ${coverage.evidenceActivityCount} processed candidate ${coverage.evidenceActivityCount === 1 ? 'workout supplied' : 'workouts supplied'} eligible evidence; ${formatMissingEvidenceClause(coverage.missingEvidenceActivityCount)}.`;
   }
+
   return `Evidence quality: ${quality} — ${eligibleCount} of ${candidateCount} candidate ${candidateCount === 1 ? 'workout met' : 'workouts met'} the comparison rules.`;
 }
 
@@ -239,6 +269,7 @@ function buildContextViewModel(
   addMetric(metrics, 'Heart-rate drift', current?.medianHeartRateDriftBpm ?? null, usual?.medianHeartRateDriftBpm, ' bpm', 'absolute-inverse', 'Smaller absolute drift at comparable output is steadier.');
   addMetric(metrics, 'Pool pace retained', current?.medianPaceRetentionPercent ?? null, usual?.medianPaceRetentionPercent, '%', 'direct', 'Final comparable lengths relative to the first comparable lengths.');
   addMetric(metrics, 'SWOLF change', current?.medianSwolfChange ?? null, usual?.medianSwolfChange, '', 'inverse', 'Final comparable lengths versus the first; lower is steadier.');
+
   return {
     contextKey: context.contextKey,
     label: formatContextLabel(context),
@@ -261,14 +292,17 @@ function addMetric(
 ): void {
   if (current === null && (usual === null || usual === undefined)) return;
   const delta = current !== null && usual !== null && usual !== undefined ? current - usual : null;
+
   const semanticDelta = delta === null
     ? null
     : direction === 'absolute-inverse'
       ? Math.abs(current as number) - Math.abs(usual as number)
       : delta;
+
   const tone = semanticDelta === null || Math.abs(semanticDelta) < 0.05
     ? 'neutral'
     : ((direction === 'direct' ? semanticDelta > 0 : semanticDelta < 0) ? 'positive' : 'negative');
+
   metrics.push({
     label,
     currentText: formatMetric(current, suffix),
@@ -286,10 +320,12 @@ function buildTrajectoryViewModel(
   const isPool = context.scope === 'pool-swimming';
   const isPower = context.outputSource === 'power';
   const sourceActivityLabel = isPower ? 'Power recorded' : 'Candidates';
+
   const points = [...weeks]
     .sort((left, right) => left.windowStartDayMs - right.windowStartDayMs)
     .map((week) => {
       const summary = week.summaries.find(item => item.context.contextKey === context.contextKey) || null;
+
       const exclusionReasons = week.coverage.exclusions
         .filter(exclusion => exclusion.activityCount > 0)
         .map(exclusion => ({
@@ -297,6 +333,7 @@ function buildTrajectoryViewModel(
           label: formatExclusionReason(exclusion.reason, isPower),
           activityCount: exclusion.activityCount,
         }));
+
       return {
         weekStartDayMs: week.windowStartDayMs,
         weekEndDayMs: week.windowEndDayMs,
@@ -313,11 +350,13 @@ function buildTrajectoryViewModel(
         hasEligibleSamples: !!summary && summary.sampleCount > 0,
       };
     });
+
   const totalCandidates = sumPointCount(points, point => point.candidateActivityCount);
   const totalSourceActivities = sumPointCount(points, point => point.sourceActivityCount);
   const totalMissingEvidence = sumPointCount(points, point => point.missingEvidenceActivityCount);
   const totalEligible = sumPointCount(points, point => point.eligibleSampleCount);
   const exclusionSummary = summarizeTrajectoryExclusions(points);
+
   return {
     contextKey: context.contextKey,
     contextLabel: formatContextLabel(context),
@@ -350,6 +389,7 @@ function resolvePowerActivityCount(
   const unconfirmedPowerCount = coverage.exclusions
     .filter(exclusion => exclusion.reason === 'missing-output' || exclusion.reason === 'unsupported-context')
     .reduce((sum, exclusion) => sum + exclusion.activityCount, 0);
+
   return Math.max(0, coverage.evidenceActivityCount - unconfirmedPowerCount);
 }
 
@@ -371,16 +411,21 @@ function summarizeTrajectoryExclusions(
       activityCount: (current?.activityCount || 0) + exclusion.activityCount,
     });
   }));
+
   const exclusions = [...counts.values()]
     .filter(exclusion => exclusion.activityCount > 0)
     .sort((left, right) => right.activityCount - left.activityCount || left.label.localeCompare(right.label));
+
   const exclusionText = exclusions.length
     ? `Primary exclusions: ${exclusions.map(exclusion => `${exclusion.label} ${exclusion.activityCount}`).join(' · ')}`
     : null;
+
   const missingEvidenceCount = sumPointCount(points, point => point.missingEvidenceActivityCount);
+
   const missingEvidenceText = missingEvidenceCount > 0
     ? `Processed evidence missing ${missingEvidenceCount}`
     : null;
+
   return [missingEvidenceText, exclusionText].filter(Boolean).join(' · ') || null;
 }
 
@@ -394,23 +439,34 @@ function formatMissingEvidenceClause(count: number): string {
 
 function resolveVisibleScopes(disciplines: readonly TrainingVisibleDiscipline[]): Set<DerivedTrainingDurabilityScope> {
   const result = new Set<DerivedTrainingDurabilityScope>();
+
   if (disciplines.includes('running')) result.add('running');
+
   if (disciplines.includes('cycling')) result.add('cycling');
+
   if (disciplines.includes('swimming')) { result.add('pool-swimming'); result.add('open-water-swimming'); }
+
   return result;
 }
+
 function formatScopeLabel(scope: DerivedTrainingDurabilityScope): string {
   return ({ running: 'Running', cycling: 'Cycling', 'pool-swimming': 'Pool', 'open-water-swimming': 'Open water' })[scope];
 }
+
 function formatContextLabel(context: DerivedTrainingDurabilityContext): string {
   if (context.scope === 'pool-swimming') {
     return `${context.poolLengthMeters === null ? 'Pool' : `${context.poolLengthMeters} m`} · ${context.stroke || 'mixed stroke'}`;
   }
+
   const source = context.outputSource === 'grade-adjusted-speed' ? 'Grade-adjusted speed' : context.outputSource === 'power' ? 'Power' : 'Speed';
+
   return `${formatScopeLabel(context.scope)} · ${source}`;
 }
+
 function formatMetric(value: number | null, suffix: string): string { return value === null ? '—' : `${getNumberFormatter(undefined, { maximumFractionDigits: 1 }).format(value)}${suffix}`; }
+
 function formatPercent(value: number): string { return `${getNumberFormatter(undefined, { maximumFractionDigits: 0 }).format(value)}%`; }
+
 function formatExclusionReason(reason: string, powerContext = false): string {
   const labels: Record<string, string> = {
     'missing-output': powerContext ? 'No recorded power' : 'Missing required output',
@@ -422,5 +478,6 @@ function formatExclusionReason(reason: string, powerContext = false): string {
     'too-intense': 'Too intense',
     'unsupported-context': 'Unsupported context',
   };
+
   return labels[reason] || reason.split('-').map(part => `${part.charAt(0).toUpperCase()}${part.slice(1)}`).join(' ');
 }

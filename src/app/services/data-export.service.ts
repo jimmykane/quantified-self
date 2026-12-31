@@ -43,6 +43,7 @@ export class DataExportService {
         if (columnHeader === 'Name' || columnHeader === 'Difference') {
             return columnHeader;
         }
+
         // Remove last 7 chars (#xxxxxx)
         return columnHeader.slice(0, -7);
     }
@@ -54,10 +55,12 @@ export class DataExportService {
     private processRowValues(row: any, columns: string[]): string[] {
         return columns.map(col => {
             const val = row[col];
+
             if (col === 'Difference' && val && typeof val === 'object') {
                 // Flatten difference for export: "-5.0 (-2.5%)"
                 return `${val.display} (${val.percent.toFixed(1)}%)`;
             }
+
             return val === null || val === undefined ? '' : String(val);
         });
     }
@@ -69,12 +72,14 @@ export class DataExportService {
 
         return columns.reduce<string[]>((entries, column) => {
             const presentation = options.seriesPresentations?.[column];
+
             if (!presentation) {
                 return entries;
             }
 
             const headerLabel = this.getColumnHeaderName(column).trim() || column;
             entries.push(`${headerLabel}: ${presentation.exportLabel}`);
+
             return entries;
         }, []);
     }
@@ -82,11 +87,13 @@ export class DataExportService {
     private buildMarkdownPrefix(columns: string[], options?: DataExportOptions): string {
         const lines: string[] = [];
         const attributionLabel = this.normalizeNonEmptyString(options?.attributionLabel);
+
         if (attributionLabel) {
             lines.push(`Source: ${attributionLabel}`);
         }
 
         const seriesEntries = this.buildSeriesAttributionEntries(columns, options);
+
         if (seriesEntries.length > 0) {
             lines.push(`Series sources: ${seriesEntries.join(' | ')}`);
         }
@@ -99,11 +106,13 @@ export class DataExportService {
     private buildTableCaption(columns: string[], options?: DataExportOptions): string {
         const lines: string[] = [];
         const attributionLabel = this.normalizeNonEmptyString(options?.attributionLabel);
+
         if (attributionLabel) {
             lines.push(`Source: ${attributionLabel}`);
         }
 
         const seriesEntries = this.buildSeriesAttributionEntries(columns, options);
+
         if (seriesEntries.length > 0) {
             lines.push(`Series sources: ${seriesEntries.join(' | ')}`);
         }
@@ -118,11 +127,13 @@ export class DataExportService {
     private buildTsvPrefix(columns: string[], options?: DataExportOptions): string {
         const rows: string[] = [];
         const attributionLabel = this.normalizeNonEmptyString(options?.attributionLabel);
+
         if (attributionLabel) {
             rows.push(`Source\t${attributionLabel}`);
         }
 
         const seriesEntries = this.buildSeriesAttributionEntries(columns, options);
+
         if (seriesEntries.length > 0) {
             rows.push(`Series sources\t${seriesEntries.join(' | ')}`);
         }
@@ -138,15 +149,19 @@ export class DataExportService {
 
         data.forEach(row => {
             const rowValues = this.processRowValues(row, columns);
+
             const escapedValues = rowValues.map(v => {
                 const s = v === null || v === undefined ? '' : String(v);
+
                 // First escape backslashes, then escape pipes for Markdown tables
                 return s.replace(/\\/g, '\\\\').replace(/\|/g, '\\|');
             });
+
             markdown += '| ' + escapedValues.join(' | ') + ' |\n';
         });
 
         const success = this.clipboard.copy(markdown);
+
         if (success) {
             this.snackBar.open('Copied to clipboard (Markdown)', 'Dismiss', {
                 duration: 3000,
@@ -175,6 +190,7 @@ export class DataExportService {
             if (col === 'Name' || col === 'Difference') {
                 return null;
             }
+
             // Last 7 chars contain the color code (#xxxxxx)
             return col.slice(-7);
         };
@@ -183,10 +199,12 @@ export class DataExportService {
         const headerCells = columns.map(col => {
             const displayName = this.getColumnHeaderName(col);
             const color = getColumnColor(col);
+
             // Use span with inline style for colors
             const coloredContent = color
                 ? `<span style="color: ${color}">${this.escapeHtml(displayName)}</span>`
                 : this.escapeHtml(displayName);
+
             return `<th style="color: #111827; background-color: #f8fafc; border: 1px solid #d1d5db;">${coloredContent}</th>`;
         }).join('');
 
@@ -241,6 +259,7 @@ export class DataExportService {
 
     private fallbackCopy(text: string, formatDescription: string): void {
         const success = this.clipboard.copy(text);
+
         if (success) {
             this.snackBar.open(`Copied to clipboard (${formatDescription})`, 'Dismiss', {
                 duration: 3000,

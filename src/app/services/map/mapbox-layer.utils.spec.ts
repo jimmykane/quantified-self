@@ -16,6 +16,7 @@ describe('mapbox-layer.utils', () => {
       getSource: vi.fn().mockReturnValue(null),
       addSource: vi.fn(),
     };
+
     const feature = { type: 'FeatureCollection', features: [] };
 
     upsertGeoJsonSource(map as any, 's1', feature);
@@ -28,6 +29,7 @@ describe('mapbox-layer.utils', () => {
 
   it('upsertGeoJsonSource updates existing source data via setData', () => {
     const setData = vi.fn();
+
     const map = {
       getSource: vi.fn().mockReturnValue({ setData }),
       addSource: vi.fn(),
@@ -58,6 +60,7 @@ describe('mapbox-layer.utils', () => {
 
   it('upsertGeoJsonSource sets data after creating a missing source when setData becomes available', () => {
     const setData = vi.fn();
+
     const map = {
       getSource: vi
         .fn()
@@ -65,6 +68,7 @@ describe('mapbox-layer.utils', () => {
         .mockReturnValueOnce({ setData }),
       addSource: vi.fn(),
     };
+
     const feature = { type: 'FeatureCollection', features: [] };
 
     upsertGeoJsonSource(map as any, 's1', feature);
@@ -78,6 +82,7 @@ describe('mapbox-layer.utils', () => {
 
   it('ensureLayer only adds when missing', () => {
     const existing = new Set<string>();
+
     const map = {
       getLayer: vi.fn((layerId: string) => existing.has(layerId)),
       addLayer: vi.fn((layer: any) => existing.add(layer.id)),
@@ -110,6 +115,7 @@ describe('mapbox-layer.utils', () => {
       on: vi.fn(),
       off: vi.fn(),
     };
+
     const registry: LayerBindingRegistry = [];
     const handlerA = vi.fn();
     const handlerB = vi.fn();

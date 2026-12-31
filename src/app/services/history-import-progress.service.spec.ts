@@ -9,11 +9,16 @@ import { HistoryImportProgressService } from './history-import-progress.service'
 import { HISTORY_IMPORT_RECENT_MS } from '../helpers/history-import-progress.helper';
 import { APP_STORAGE } from './storage/app.storage.token';
 import { MemoryStorage } from './storage/memory.storage';
+
 const sdk = vi.hoisted(() => ({authState: vi.fn()}));
+
 vi.mock('app/firebase/auth', async original => ({...await original<typeof import('app/firebase/auth')>(), authState: sdk.authState}));
+
 const now = Date.UTC(2026, 9, 26);
+
 const status = (active = true) => ({runId: 'run', rangePreset: '30_days', active, updatedAtMs: now,
   steps: [{id: 'activities', resources: ['activities'], status: active ? 'requesting' : 'processed', count: 7}]});
+
 const failedStatus = () => ({...status(false), steps: [{id: 'activities', resources: ['activities'], status: 'failed', count: 26}]});
 
 describe('HistoryImportProgressService', () => {
@@ -23,11 +28,15 @@ describe('HistoryImportProgressService', () => {
   let reads: Map<string, BehaviorSubject<Record<string, unknown> | undefined>>;
   let getMeta: ReturnType<typeof vi.fn>;
   let storage: MemoryStorage;
+
   function session(uid: string): FirebaseUserType { return {uid} as FirebaseUserType; }
+
   function connect(uid: string) {
     auth.currentUser = session(uid); sessions$.next(auth.currentUser); profiles$.next(new User(uid));
   }
+
   function stream(uid: string, service = ServiceNames.SuuntoApp) { return reads.get(uid + '/' + service)!; }
+
   beforeEach(() => {
     vi.useFakeTimers(); vi.setSystemTime(now);
     sessions$ = new BehaviorSubject<FirebaseUserType | null>(null);
@@ -36,7 +45,9 @@ describe('HistoryImportProgressService', () => {
     sdk.authState.mockReturnValue(sessions$);
     getMeta = vi.fn((user: User, service: ServiceNames) => {
       const key = user.uid + '/' + service;
+
       if (!reads.has(key)) reads.set(key, new BehaviorSubject<Record<string, unknown> | undefined>(undefined));
+
       return reads.get(key)!;
     });
     TestBed.configureTestingModule({providers: [{provide: Auth, useValue: auth}, {provide: APP_STORAGE, useValue: storage},
@@ -212,6 +223,7 @@ describe('HistoryImportProgressService', () => {
     pending.get(ServiceNames.SuuntoApp)!.next({connectionState: 'disconnect_pending', connectionHistoryImport: status()});
     expect(service.view().items).toEqual([]);
     expect(service.refreshing()).toBe(true);
+
     for (const [provider, source] of pending) source.next(provider === ServiceNames.SuuntoApp
       ? {connectionState: 'connected', connectionHistoryImport: {...status(), steps: [{id: 'activities', resources: ['activities'], status: 'requesting', count: 12}]}} : undefined);
     expect(service.refreshing()).toBe(false);
@@ -311,6 +323,7 @@ describe('HistoryImportProgressService', () => {
   });
   it('cannot dismiss active work, reconnect guidance or unavailable status', () => {
     const service = TestBed.inject(HistoryImportProgressService); connect('a');
+
     for (const metadata of [
       {connectionState: 'connected', connectionHistoryImport: status()},
       {connectionState: 'reconnect_required', connectionHistoryImport: status()},
@@ -320,6 +333,7 @@ describe('HistoryImportProgressService', () => {
       expect(service.dismissResult(service.view().items[0], service.owner())).toBe(false);
       expect(service.view().items).toHaveLength(1);
     }
+
     expect(storage.length).toBe(0);
   });
   it('retains a session dismissal when browser storage is blocked', () => {

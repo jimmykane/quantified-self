@@ -10,7 +10,9 @@ import { getLocalDateTimeFormatter } from './date-time-format.helper';
 import { getNumberFormatter } from './number-format.helper';
 
 export type AdminUserKpiProfile = 'dashboard' | 'full';
+
 export type AdminUserKpiSeverity = 'ok' | 'warning' | 'error';
+
 export type AdminUserKpiValueKind = 'number' | 'compact';
 
 export type AdminUserKpiId =
@@ -108,9 +110,11 @@ export function buildAdminUserKpiCards(
     const canceled = safeCount(stats.canceled);
     const cancelScheduled = safeCount(stats.cancelScheduled);
     const connections = stats.connections;
+
     const anyConnectionUsers = connections
         ? distinctConnectedUserCount(connections.serviceUsers, connections.mcpUsers, connections.both)
         : null;
+
     const active24Hours = safeCount(stats.authActivity?.last24Hours);
     const active7Days = safeCount(stats.authActivity?.last7Days);
     const active30Days = safeCount(stats.authActivity?.last30Days);
@@ -223,6 +227,7 @@ export function buildAdminUserKpiCards(
 
     const cardsById = new Map(cards.map(card => [card.id, card]));
     const profileIds = profile === 'dashboard' ? DASHBOARD_CARD_IDS : FULL_CARD_IDS;
+
     return profileIds.map(id => cardsById.get(id)).filter((card): card is AdminUserKpiCard => Boolean(card));
 }
 
@@ -236,6 +241,7 @@ function numberCard(
     breakdown?: readonly AdminUserKpiBreakdownItem[],
 ): AdminUserKpiCard {
     const normalizedValue = safeCount(value);
+
     return normalizedNumberCard(id, label, icon, normalizedValue, severity, subtitle, breakdown);
 }
 
@@ -285,7 +291,9 @@ function countUpdatedSubtitle(computedAt: string | null | undefined): string | u
     if (!computedAt) {
         return undefined;
     }
+
     const parsedDate = new Date(computedAt);
+
     return Number.isNaN(parsedDate.getTime())
         ? undefined
         : `Updated ${getLocalDateTimeFormatter().format(parsedDate)}`;
@@ -301,27 +309,33 @@ function connectedServiceSubtitle(
     }
 
     const share = userShareSubtitle(connectedUsers, totalUsers);
+
     const providerSummary = ['Garmin', 'Suunto', 'COROS', 'Wahoo']
         .map(provider => `${provider} ${normalizeCount(providers[provider])}`)
         .join(' · ');
+
     return [share, providerSummary].filter((value): value is string => Boolean(value)).join(' · ') || undefined;
 }
 
 function userShareSubtitle(users: number | null, totalUsers: number, prefix?: string): string | undefined {
     const normalizedUsers = safeCount(users);
+
     if (normalizedUsers === null) {
         return 'Unavailable';
     }
 
     const normalizedTotalUsers = safeCount(totalUsers);
+
     if (normalizedTotalUsers === null || normalizedTotalUsers <= 0) {
         return prefix;
     }
 
     const share = Math.min(100, (normalizedUsers / normalizedTotalUsers) * 100);
+
     const displayShare = share > 0 && share < 0.1
         ? '<0.1'
         : getNumberFormatter(undefined, { maximumFractionDigits: 1 }).format(share);
+
     return [prefix, `${displayShare}% of users`].filter((value): value is string => Boolean(value)).join(' · ');
 }
 
@@ -329,7 +343,9 @@ function authActivity7DaySubtitle(active7Days: number | null, active30Days: numb
     if (active7Days === null || active30Days === null || active30Days <= 0) {
         return AUTH_ACTIVITY_BASIS;
     }
+
     const share = Math.min(100, Math.max(0, Math.round((active7Days / active30Days) * 100)));
+
     return `${AUTH_ACTIVITY_BASIS} · ${share}% of 30-day active`;
 }
 
@@ -341,12 +357,15 @@ function authActivityBreakdown(
     if (!breakdown || total === null) {
         return undefined;
     }
+
     const free = safeCount(breakdown.free?.[window]);
     const basic = safeCount(breakdown.basic?.[window]);
     const pro = safeCount(breakdown.pro?.[window]);
+
     if (free === null || basic === null || pro === null || free + basic + pro !== total) {
         return undefined;
     }
+
     return [
         { label: 'Free', value: free + basic },
         { label: 'Pro', value: pro },
@@ -361,9 +380,11 @@ function subscriptionCadenceSubtitle(stats: SubscriptionCadenceTierStats | undef
     const count = (value: unknown): number | null => (
         typeof value === 'number' && Number.isSafeInteger(value) && value >= 0 ? value : null
     );
+
     const monthly = count(stats.monthly);
     const yearly = count(stats.yearly);
     const unknown = count(stats.unknown);
+
     if (monthly === null && yearly === null) {
         return 'Cadence unavailable';
     }
@@ -372,9 +393,11 @@ function subscriptionCadenceSubtitle(stats: SubscriptionCadenceTierStats | undef
         monthly === null ? 'Monthly unavailable' : `Monthly ${monthly}`,
         yearly === null ? 'Yearly unavailable' : `Yearly ${yearly}`,
     ];
+
     if (unknown !== null && unknown > 0) {
         details.push(`Unknown ${unknown}`);
     }
+
     return details.join(' · ');
 }
 
@@ -382,10 +405,13 @@ function distinctConnectedUserCount(serviceUsers: number | null, mcpUsers: numbe
     const normalizedServiceUsers = safeCount(serviceUsers);
     const normalizedMcpUsers = safeCount(mcpUsers);
     const normalizedBothUsers = safeCount(both);
+
     if (normalizedServiceUsers === null || normalizedMcpUsers === null || normalizedBothUsers === null) {
         return null;
     }
+
     const normalizedBoth = Math.min(normalizedBothUsers, normalizedServiceUsers, normalizedMcpUsers);
+
     return normalizedServiceUsers + normalizedMcpUsers - normalizedBoth;
 }
 
@@ -395,6 +421,7 @@ function connectionCountSeverity(value: number | null): AdminUserKpiSeverity | u
 
 function normalizeCount(value: unknown): number {
     const numericValue = Number(value);
+
     return Number.isFinite(numericValue) ? Math.max(0, Math.floor(numericValue)) : 0;
 }
 

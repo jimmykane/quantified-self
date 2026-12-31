@@ -96,6 +96,7 @@ describe('Health change summary', () => {
       coverageText: '', freshnessText: '', hasConflict: false,
       points: [{ value, timestampMs: 1000, calendarDate: '2026-10-14', qualityCode: null }],
     });
+
     const card: HealthPriorityCardView = { id: 'heart_rate_variability', label: 'HRV', icon: 'monitor_heart',
       metric: 'heart_rate_variability', rows: [], chartSeries: [series('first', 'Suunto · Account 1', 40), series('second', 'Suunto · Account 2', 70)],
       chartStatuses: {
@@ -104,6 +105,7 @@ describe('Health change summary', () => {
         second: { tone: 'caution', label: 'Outside personal range', detailText: '7-day average 70 ms',
           currentAverage: 70, normalRange: { min: 40, max: 50 }, observationDayCount: 20, requiredObservationDayCount: 14, pointStatuses: [] },
       }, available: true, loading: false, error: false, emptyText: 'No nightly HRV.' };
+
     expect(buildHealthHighlightChangeSignals([card], { heart_rate_variability: 'second' })[0]).toMatchObject({
       sourceLabel: 'Suunto · Account 2 · Overnight HRV', state: 'outside-range', statusText: 'Outside personal range',
     });
@@ -116,17 +118,21 @@ describe('Health change summary', () => {
     expect(buildHealthHighlightChangeSignals([{ ...card, comparisonUnavailable: true }], {})[0].state).toBe('unavailable');
     expect(buildHealthHighlightChangeSignals([{ ...card, loading: true }], {})[0].state).toBe('loading');
     expect(buildHealthHighlightChangeSignals([{ ...card, chartSeries: [] }], {})[0].state).toBe('insufficient');
+
     const invalidStatus = { ...card, chartStatuses: { ...card.chartStatuses,
       first: { ...card.chartStatuses!.first, normalRange: null },
     } };
+
     expect(buildHealthHighlightChangeSignals([invalidStatus], {})[0]).toMatchObject({
       state: 'insufficient', statusText: 'Not enough comparable evidence',
     });
     expect(buildHealthHighlightChangeSignals([invalidStatus], {})[0].detailText).not.toContain('7-day average 40');
+
     const buildingStatus = { ...card, chartStatuses: { ...card.chartStatuses, first: {
       ...card.chartStatuses!.first, tone: 'neutral' as const, currentAverage: null, normalRange: null,
       label: 'Building personal range', detailText: '6/14 nights',
     } } };
+
     expect(buildHealthHighlightChangeSignals([buildingStatus], {})[0]).toMatchObject({
       state: 'insufficient', statusText: 'Building personal range', detailText: expect.stringContaining('6/14 nights'),
     });

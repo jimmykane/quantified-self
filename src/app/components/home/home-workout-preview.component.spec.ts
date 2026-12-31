@@ -27,6 +27,7 @@ describe('HomeWorkoutPreviewComponent', () => {
   let viewportObserverCallback: IntersectionObserverCallback | undefined;
   const observeViewport = vi.fn();
   const disconnectViewport = vi.fn();
+
   const chart = {
     on: vi.fn(),
     off: vi.fn(),
@@ -35,6 +36,7 @@ describe('HomeWorkoutPreviewComponent', () => {
     getOption: vi.fn(() => ({ dataZoom: [] })),
     isDisposed: vi.fn(() => false),
   };
+
   const loader = {
     init: vi.fn().mockResolvedValue(chart),
     setOption: vi.fn(),
@@ -51,6 +53,7 @@ describe('HomeWorkoutPreviewComponent', () => {
       if (options?.threshold === 0.1) {
         viewportObserverCallback = callback;
       }
+
       return {
         observe: observeViewport,
         unobserve: vi.fn(),
@@ -110,7 +113,9 @@ describe('HomeWorkoutPreviewComponent', () => {
     const panels = fixture.debugElement
       .queryAll(By.directive(EventCardChartPanelComponent))
       .map(debugElement => debugElement.componentInstance as EventCardChartPanelComponent);
+
     const text = fixture.nativeElement.textContent as string;
+
     const options = loader.setOption.mock.calls
       .map(call => call[1] as {
         tooltip?: { show: boolean };
@@ -140,9 +145,11 @@ describe('HomeWorkoutPreviewComponent', () => {
           areaStyle?: { color?: string; opacity?: number; origin?: string };
         }>;
       }>;
+
     const optionFor = (dataType: string) => options.find(option =>
       option.series.some(series => series.id.includes(`::${dataType}`))
     );
+
     const heartRateOption = optionFor('Heart Rate');
     const altitudeOption = optionFor('Altitude');
     const powerOption = optionFor('Power');
@@ -150,12 +157,16 @@ describe('HomeWorkoutPreviewComponent', () => {
 
     expect(panels).toHaveLength(4);
     expect(options).toHaveLength(4);
+
     const durability = fixture.debugElement.query(By.directive(EventDurabilityCurveComponent))
       .componentInstance as EventDurabilityCurveComponent;
+
     const intensityZones = fixture.debugElement.query(By.directive(EventIntensityZonesComponent))
       .componentInstance as EventIntensityZonesComponent;
+
     const cadencePower = fixture.debugElement.query(By.directive(EventCadencePowerComponent))
       .componentInstance as EventCadencePowerComponent;
+
     expect(durability.activities).toBe(fixture.componentInstance.performancePreviewActivities);
     expect(durability.previewMode).toBe(true);
     expect(intensityZones.activities).toBe(fixture.componentInstance.performancePreviewActivities);
@@ -290,6 +301,7 @@ describe('HomeWorkoutPreviewComponent', () => {
     const panels = fixture.debugElement
       .queryAll(By.directive(EventCardChartPanelComponent))
       .map(debugElement => debugElement.componentInstance as EventCardChartPanelComponent);
+
     expect(panels.every(panel => panel.previewRange === null)).toBe(true);
     expect(panels.every(panel => panel.sharedZoomRange?.start === activeZoomRange?.start)).toBe(true);
     expect(panels.every(panel => panel.sharedZoomRange?.end === activeZoomRange?.end)).toBe(true);

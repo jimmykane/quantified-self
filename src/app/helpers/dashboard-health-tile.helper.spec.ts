@@ -7,6 +7,7 @@ import { buildHealthMetricCatalogGroups } from './health-workspace.helper';
 import type { AppDashboardChartTileSettingsInterface } from '../models/app-user.interface';
 
 const catalog = getDashboardChartCatalog();
+
 describe('dashboard Health tiles', () => {
   it('covers exactly the selectable Health catalog plus Sleep, without duplicating HRV', () => {
     const metrics = catalog.map(entry => dashboardHealthMetric(entry.tile)).filter(Boolean);

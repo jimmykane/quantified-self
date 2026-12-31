@@ -1,4 +1,5 @@
 export const DASHBOARD_HEALTH_METRIC_CHART_TYPE = 'HealthMetric' as const;
+
 import { ChartTypes } from '@sports-alliance/sports-lib';
 
 export const DASHBOARD_RECOVERY_NOW_CHART_TYPE = 'RecoveryNowPie' as const;
@@ -31,35 +32,61 @@ export const DASHBOARD_HARD_PERCENT_KPI_CHART_TYPE = 'KpiHardPercent' as const;
 export const DASHBOARD_EFFICIENCY_DELTA_4W_KPI_CHART_TYPE = 'KpiEfficiencyDelta4w' as const;
 export const DASHBOARD_AEROBIC_CAPACITY_KPI_CHART_TYPE = 'KpiAerobicCapacity' as const;
 export const DASHBOARD_AEROBIC_DURABILITY_KPI_CHART_TYPE = 'KpiAerobicDurability' as const;
+
 // Retired before release. Keep the raw value narrowly recognizable so local
 // preview settings can be cleaned without treating it as an active KPI type.
 export const RETIRED_DASHBOARD_READINESS_CONFIDENCE_KPI_CHART_TYPE = 'KpiReadinessConfidence' as const;
 
 export type DashboardRecoveryNowChartType = typeof DASHBOARD_RECOVERY_NOW_CHART_TYPE;
+
 export type DashboardActivityCalendarChartType = typeof DASHBOARD_ACTIVITY_CALENDAR_CHART_TYPE;
+
 export type DashboardFormChartType = typeof DASHBOARD_FORM_CHART_TYPE;
+
 export type DashboardFreshnessForecastChartType = typeof DASHBOARD_FRESHNESS_FORECAST_CHART_TYPE;
+
 export type DashboardIntensityDistributionChartType = typeof DASHBOARD_INTENSITY_DISTRIBUTION_CHART_TYPE;
+
 export type DashboardEfficiencyTrendChartType = typeof DASHBOARD_EFFICIENCY_TREND_CHART_TYPE;
+
 export type DashboardSleepTrendChartType = typeof DASHBOARD_SLEEP_TREND_CHART_TYPE;
+
 export type DashboardHrvTrendChartType = typeof DASHBOARD_HRV_TREND_CHART_TYPE;
+
 export type DashboardPowerCurveChartType = typeof DASHBOARD_POWER_CURVE_CHART_TYPE;
+
 export type DashboardKpiAcwrChartType = typeof DASHBOARD_ACWR_KPI_CHART_TYPE;
+
 export type DashboardKpiRampRateChartType = typeof DASHBOARD_RAMP_RATE_KPI_CHART_TYPE;
+
 export type DashboardKpiMonotonyStrainChartType = typeof DASHBOARD_MONOTONY_STRAIN_KPI_CHART_TYPE;
+
 export type DashboardKpiLoadStatusChartType = typeof DASHBOARD_LOAD_STATUS_KPI_CHART_TYPE;
+
 export type DashboardKpiFormNowChartType = typeof DASHBOARD_FORM_NOW_KPI_CHART_TYPE;
+
 export type DashboardKpiFitnessCtlChartType = typeof DASHBOARD_FITNESS_CTL_KPI_CHART_TYPE;
+
 export type DashboardKpiFatigueAtlChartType = typeof DASHBOARD_FATIGUE_ATL_KPI_CHART_TYPE;
+
 export type DashboardKpiFitnessTrendChartType = typeof DASHBOARD_FITNESS_TREND_KPI_CHART_TYPE;
+
 export type DashboardKpiFatigueTrendChartType = typeof DASHBOARD_FATIGUE_TREND_KPI_CHART_TYPE;
+
 export type DashboardKpiRecoveryDebtChartType = typeof DASHBOARD_RECOVERY_DEBT_KPI_CHART_TYPE;
+
 export type DashboardKpiFormPlus7dChartType = typeof DASHBOARD_FORM_PLUS_7D_KPI_CHART_TYPE;
+
 export type DashboardKpiTrainingBalanceChartType = typeof DASHBOARD_TRAINING_BALANCE_KPI_CHART_TYPE;
+
 export type DashboardKpiEasyPercentChartType = typeof DASHBOARD_EASY_PERCENT_KPI_CHART_TYPE;
+
 export type DashboardKpiHardPercentChartType = typeof DASHBOARD_HARD_PERCENT_KPI_CHART_TYPE;
+
 export type DashboardKpiEfficiencyDelta4wChartType = typeof DASHBOARD_EFFICIENCY_DELTA_4W_KPI_CHART_TYPE;
+
 export type DashboardKpiAerobicCapacityChartType = typeof DASHBOARD_AEROBIC_CAPACITY_KPI_CHART_TYPE;
+
 export type DashboardKpiAerobicDurabilityChartType = typeof DASHBOARD_AEROBIC_DURABILITY_KPI_CHART_TYPE;
 
 export type DashboardPerformanceChartType = typeof DASHBOARD_CRITICAL_POWER_CHART_TYPE | typeof DASHBOARD_W_PRIME_CHART_TYPE | typeof DASHBOARD_MAXIMUM_POWER_CHART_TYPE | typeof DASHBOARD_DURABILITY_CHART_TYPE;
@@ -108,8 +135,11 @@ export type DashboardKpiChartType =
   | DashboardKpiAerobicDurabilityChartType;
 
 export type DashboardSpecialChartType = DashboardCuratedChartType | DashboardKpiChartType | typeof DASHBOARD_HEALTH_METRIC_CHART_TYPE;
+
 export type DashboardChartType = ChartTypes | DashboardSpecialChartType;
+
 export type DashboardChartCategory = 'curated' | 'kpi' | 'custom' | 'health';
+
 export type DashboardKpiGroup = 'load' | 'readiness' | 'execution';
 
 export interface DashboardCuratedChartDefinition {
@@ -428,12 +458,15 @@ export function isDashboardSpecialChartType(chartType: unknown): chartType is Da
 
 export function resolveDashboardChartCategory(chartType: unknown): DashboardChartCategory {
   if (chartType === DASHBOARD_HEALTH_METRIC_CHART_TYPE) return 'health';
+
   if (isDashboardCuratedChartType(chartType)) {
     return 'curated';
   }
+
   if (isDashboardKpiChartType(chartType)) {
     return 'kpi';
   }
+
   return 'custom';
 }
 
@@ -444,9 +477,11 @@ export function getDashboardCuratedChartDefinitions(): DashboardCuratedChartDefi
 export function getDefaultDashboardCuratedChartDefinitions(): DashboardRecommendedCuratedChartDefinition[] {
   return DASHBOARD_DEFAULT_CURATED_CHART_TYPES.map((chartType) => {
     const definition = DASHBOARD_CURATED_CHART_DEFINITIONS.find(candidate => candidate.chartType === chartType);
+
     if (!definition) {
       throw new Error(`Missing dashboard curated chart definition for ${chartType}`);
     }
+
     return definition as DashboardRecommendedCuratedChartDefinition;
   });
 }

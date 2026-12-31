@@ -38,6 +38,7 @@ describe('Assistant metric history queries', () => {
   it('splits a long metric query into gap-free public-compatible windows', () => {
     const startTimeMs = Date.parse('2020-01-01T00:00:00.000Z');
     const endTimeMs = startTimeMs + (ASSISTANT_METRIC_QUERY_WINDOW_MS * 2) + 5;
+
     const pages = splitAssistantMetricHistoryQuery('query_metric', {
       metric: 'Distance',
       start: new Date(startTimeMs).toISOString(),
@@ -150,6 +151,7 @@ describe('Assistant metric history queries', () => {
         },
       }),
     ]);
+
     expect(averages).toMatchObject({
       aggregation: {
         buckets: [{
@@ -189,6 +191,7 @@ describe('Assistant metric history queries', () => {
         },
       }),
     ]);
+
     expect(extremes).toMatchObject({
       aggregation: { buckets: [{ aggregateValue: 2 }] },
     });

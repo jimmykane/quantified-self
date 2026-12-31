@@ -29,10 +29,13 @@ function makeEvent(activityTypes: ActivityTypes[]): any {
 describe('dashboard-tile-event-filters.helper', () => {
   it('preserves explicitly saved custom calendar dates across timezone changes', () => {
     const original = process.env.TZ;
+
     try {
       process.env.TZ = 'Europe/Helsinki';
+
       const saved = { dateRange: DateRanges.custom, startDate: +new Date(2026, 9, 30), endDate: +new Date(2026, 10, 2, 23, 59, 59, 999),
         rangeNavigation: { preset: 'custom' as const, anchor: null, customDates: { startDate: '2026-10-30', endDate: '2026-11-02' } } };
+
       process.env.TZ = 'America/New_York';
       expect(resolveDashboardEventTableRange(normalizeDashboardEventTableFilters(saved)))
         .toEqual({ start: new Date(2026, 9, 30), end: new Date(2026, 10, 3) });
@@ -77,6 +80,7 @@ describe('dashboard-tile-event-filters.helper', () => {
 
   it('resolves duration windows for rolling ranges', () => {
     const nowMs = Date.UTC(2026, 3, 30, 12, 0, 0);
+
     const cases: Array<[AppDashboardTileEventFilterRange, number]> = [
       ['7d', 7],
       ['14d', 14],

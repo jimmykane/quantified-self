@@ -52,6 +52,7 @@ describe('event tags helper', () => {
       const expected = createHash('sha256').update(tag.toLowerCase()).digest('hex');
       await expect(eventTagCatalogKeyFromWebCrypto(tag)).resolves.toBe(expected);
     }
+
     await expect(eventTagCatalogKeyFromWebCrypto(' race '))
       .resolves.toBe(await eventTagCatalogKeyFromWebCrypto('RACE'));
   });

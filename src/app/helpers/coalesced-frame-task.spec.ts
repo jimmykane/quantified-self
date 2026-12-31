@@ -6,12 +6,17 @@ describe('CoalescedFrameTask', () => {
 
   it('combines bursts using the latest state and accepts another update next frame', () => {
     let frame!: FrameRequestCallback;
-    const request = vi.fn(callback => { frame = callback; return 1; });
+
+    const request = vi.fn(callback => { frame = callback;
+
+      return 1; });
+
     vi.stubGlobal('requestAnimationFrame', request);
     vi.stubGlobal('cancelAnimationFrame', vi.fn());
     let state = 0;
     const task = vi.fn(() => state);
     const queue = new CoalescedFrameTask(task);
+
     for (state = 0; state < 20; state++) queue.request();
     expect(task).not.toHaveBeenCalled();
     expect(request).toHaveBeenCalledOnce();

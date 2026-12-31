@@ -66,6 +66,7 @@ export class PoliciesComponent implements AfterViewInit, OnDestroy {
   private resolvePageMode(): 'all' | 'privacy' | 'terms' {
     const mode = this.route.snapshot.data['policyPage']
       ?? this.route.parent?.snapshot.data['policyPage'];
+
     return mode === 'privacy' || mode === 'terms' ? mode : 'all';
   }
 
@@ -78,6 +79,7 @@ export class PoliciesComponent implements AfterViewInit, OnDestroy {
 
   private scheduleScrollToFragment(fragment: string | null | undefined): void {
     this.clearPendingScroll();
+
     if (!fragment?.trim()) {
       return;
     }

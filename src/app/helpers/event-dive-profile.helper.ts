@@ -71,7 +71,9 @@ export function hasEventDiveProfileData(activities: ActivityInterface[]): boolea
     if (!isDivingActivity(activity)) {
       return false;
     }
+
     const depthStream = (activity.getAllStreams?.() || []).find((stream) => stream?.type === DataDepth.type);
+
     return (depthStream?.getData?.() || []).some((value) => (
       typeof value === 'number' && Number.isFinite(value) && value >= 0
     ));
@@ -80,6 +82,7 @@ export function hasEventDiveProfileData(activities: ActivityInterface[]): boolea
 
 export function buildEventDiveProfile(input: BuildEventDiveProfileInput): EventDiveProfileModel | null {
   const activities = (input.activities || []).filter(isDivingActivity);
+
   if (!hasEventDiveProfileData(activities)) {
     return null;
   }
@@ -93,8 +96,10 @@ export function buildEventDiveProfile(input: BuildEventDiveProfileInput): EventD
     userUnitSettings: input.userUnitSettings,
     eventColorService: input.eventColorService,
   });
+
   const rawDepthPanel = panels.find((panel) => DIVE_PROFILE_DEPTH_TYPES.has(panel.dataType));
   const depthPanel = rawDepthPanel ? sanitizeDepthPanel(rawDepthPanel) : null;
+
   if (!depthPanel?.series.length) {
     return null;
   }
@@ -110,19 +115,23 @@ function sanitizeDepthPanel(panel: EventChartPanelModel): EventChartPanelModel {
   const series = panel.series
     .map((entry) => sanitizeDepthSeries(entry))
     .filter((entry) => hasNonNegativeSeriesValue(entry));
+
   return { ...panel, series };
 }
 
 function sanitizeDepthSeries(series: EventChartPanelSeries): EventChartPanelSeries {
   if (series.lineValues instanceof Float64Array) {
     const lineValues = series.lineValues.slice();
+
     for (let index = 1; index < lineValues.length; index += 2) {
       if (!Number.isFinite(lineValues[index]) || lineValues[index] < 0) {
         lineValues[index] = Number.NaN;
       }
     }
+
     return { ...series, lineValues };
   }
+
   return {
     ...series,
     points: (series.points || []).map((point) => ({
@@ -134,11 +143,14 @@ function sanitizeDepthSeries(series: EventChartPanelSeries): EventChartPanelSeri
 
 function hasNonNegativeSeriesValue(series: EventChartPanelSeries): boolean {
   const pointCount = getEventChartSeriesPointCount(series);
+
   for (let index = 0; index < pointCount; index += 1) {
     const value = getEventChartSeriesY(series, index);
+
     if (value !== null && value >= 0) {
       return true;
     }
   }
+
   return false;
 }

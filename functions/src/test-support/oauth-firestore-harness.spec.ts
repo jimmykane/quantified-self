@@ -93,7 +93,9 @@ describe('OAuth Firestore fixture', () => {
       transaction.set(connection.root, { activeOAuthCredentialGeneration: 'new-generation' });
       transaction.set(connection.token('account'), { accessToken: 'new', tokenCredentialGeneration: 'new-generation' });
     });
+
     await tokenWriteStarted;
+
     try {
       expect(connection.readRoot()).toEqual({ activeOAuthCredentialGeneration: 'old-generation' });
       expect(connection.readToken('account')).toEqual({ accessToken: 'old', tokenCredentialGeneration: 'old-generation' });
@@ -101,6 +103,7 @@ describe('OAuth Firestore fixture', () => {
       release();
       await commit;
     }
+
     expect(connection.readRoot()).toEqual({ activeOAuthCredentialGeneration: 'new-generation' });
     expect(connection.readToken('account')).toEqual({ accessToken: 'new', tokenCredentialGeneration: 'new-generation' });
   });
@@ -160,10 +163,12 @@ describe('OAuth Firestore fixture', () => {
     const connection = fixture.connection('providerTokens', 'owner');
     connection.seedRoot({ state: 'before' });
     const compete = () => connection.setDisconnectGeneration({ disconnectOperationGeneration: 'winning-disconnect' });
+
     if (phase === 'write hook') fixture.setDocument.mockImplementation(async () => { compete(); });
     await expect(fixture.db.runTransaction(async transaction => {
       await transaction.get(connection.root);
       transaction.set(connection.root, { state: 'losing-state' });
+
       if (phase === 'callback') compete();
     })).rejects.toThrow('transaction conflicted');
     expect(connection.readRoot()).toEqual({ state: 'before', disconnectOperationGeneration: 'winning-disconnect' });
@@ -205,8 +210,10 @@ describe('OAuth Firestore fixture', () => {
     fixture.connection('wahoo', 'owner-a').replaceProviderToken('account', { wahooUserID: 'account', serviceName: 'wahooAPI' });
     fixture.connection('wahoo', 'owner-b').replaceProviderToken('other', { wahooUserID: 'other', serviceName: 'wahooAPI' });
     fixture.connection('otherProvider', 'owner-c').replaceProviderToken('account', { wahooUserID: 'account', serviceName: 'other' });
+
     const result = await fixture.db.collectionGroup('tokens').where('wahooUserID', '==', 'account')
       .where('serviceName', '==', 'wahooAPI').get();
+
     expect(result.docs.map(doc => doc.ref.path)).toEqual(['wahoo/owner-a/tokens/account']);
   });
 });

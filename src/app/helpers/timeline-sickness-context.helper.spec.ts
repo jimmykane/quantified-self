@@ -4,7 +4,9 @@ import { activeSicknessNotes, currentSicknessNoteRange, sicknessNoteLabel } from
 
 const note: TimelineNote = { id: 'a', category: 'sickness', title: 'Sore throat', startDate: '2026-10-21', endDate: null,
   timeZone: 'Europe/Helsinki', revision: 1, createdAtMs: 1, updatedAtMs: 1 };
+
 const now = Date.UTC(2026, 9, 24, 12);
+
 describe('Current sickness context', () => {
   it('includes single-day and ongoing notes, with inclusive end dates', () => {
     expect(activeSicknessNotes([note, { ...note, id: 'b', endDate: '2026-10-24' },
@@ -32,6 +34,7 @@ describe('Current sickness context', () => {
   });
   it('resolves today once per captured timezone at the existing 512-note limit', () => {
     const formatter = vi.spyOn(Intl.DateTimeFormat.prototype, 'formatToParts');
+
     try {
       expect(activeSicknessNotes(Array.from({ length: 512 }, (_, index) => ({ ...note, id: String(index) })), now)).toHaveLength(512);
       expect(formatter).toHaveBeenCalledTimes(1);

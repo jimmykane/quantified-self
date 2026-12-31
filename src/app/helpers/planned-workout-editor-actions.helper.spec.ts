@@ -11,7 +11,10 @@ const draft = (): ManualWorkoutEditorValue => ({ title: 'Intervals', localDate: 
   nodes: [createManualWorkoutEditorStep('warmup'), { kind: 'repeat', id: 'block', count: 4,
     steps: [createManualWorkoutEditorStep('work'), { ...createManualWorkoutEditorStep('recovery'), purpose: 'recovery' }] },
   createManualWorkoutEditorStep('cooldown')] });
-const ids = () => { let sequence = 0; return (kind: 'step' | 'repeat') => `${kind}-copy-${++sequence}`; };
+
+const ids = () => { let sequence = 0;
+
+  return (kind: 'step' | 'repeat') => `${kind}-copy-${++sequence}`; };
 
 describe('manual workout draft ordering and duplication', () => {
   it('moves whole blocks by stable ID, preserving children and the source draft', () => {
@@ -53,16 +56,19 @@ describe('manual workout draft ordering and duplication', () => {
 
   it('preserves exact duration, distance, pace, notes and pool metadata across copies and save/reopen', () => {
     const units = normalizeUserUnitSettings({ distanceUnits: DistanceUnits.Miles, paceUnits: [PaceUnits.MinutesPerMile] });
+
     const editor = workoutStructureToManualEditor('Precise', '2026-10-05', { version: 1, sport: ActivityTypes.Running,
       nodes: [{ kind: 'step', id: 'timed', purpose: 'warmup', ending: { kind: 'time', seconds: 123.456789012345 }, targets: [], note: 'Easy start' },
       { kind: 'repeat', id: 'block', count: 3, steps: [{ kind: 'step', id: 'paced', purpose: 'work',
         ending: { kind: 'distance', meters: 1609.344123 }, targets: [{ kind: 'speed', mode: 'absolute', presentation: 'pace',
           minimumMetersPerSecond: 3.14159265, maximumMetersPerSecond: 4.123456789 }], note: 'Hold form' }] }] }, units);
+
     const copiedTime = duplicateManualWorkoutEditorNode(editor, 'timed', ids());
     const copy = duplicateManualWorkoutEditorNode(copiedTime, 'block', ids());
     const structure = manualWorkoutEditorToStructure(copy, units);
     expect(structure.nodes[1]).toEqual({ ...structure.nodes[0], id: 'step-copy-1' });
     const block = structure.nodes[2];
+
     if (block.kind !== 'repeat') throw new Error('Expected repeat');
     expect(structure.nodes[3]).toEqual({ ...block, id: 'repeat-copy-1', steps: [{ ...block.steps[0], id: 'step-copy-2' }] });
     expect(manualWorkoutEditorToStructure(workoutStructureToManualEditor('Precise', '2026-10-05', structure, units), units)).toEqual(structure);
@@ -93,14 +99,17 @@ describe('manual workout draft ordering and duplication', () => {
       nodes: [{ kind: 'step', id: 'ride', purpose: 'work', ending: { kind: 'time', seconds: 60 },
         targets: [{ kind: 'speed', mode: 'absolute', presentation: 'speed', minimumMetersPerSecond: 5.123456789,
           maximumMetersPerSecond: 9.87654321 }] }] });
+
     const copy = duplicateManualWorkoutEditorNode(editor, 'ride', ids());
     const structure = manualWorkoutEditorToStructure(copy);
     expect(structure.nodes[1]).toEqual({ ...structure.nodes[0], id: 'step-copy-1' });
+
     if (copy.nodes[1].kind !== 'step' || editor.nodes[0].kind !== 'step') throw new Error('Expected steps');
     const copied = copy.nodes[1].targets[0].source!;
     const original = editor.nodes[0].targets[0].source!;
     expect(copied).not.toBe(original);
     expect(copied.target).not.toBe(original.target);
+
     if (copied.target.kind !== 'speed' || copied.target.mode !== 'absolute') throw new Error('Expected absolute speed');
     copied.target.maximumMetersPerSecond = 100;
     expect(original.target).toMatchObject({ maximumMetersPerSecond: 9.87654321 });
@@ -114,6 +123,7 @@ describe('manual workout draft ordering and duplication', () => {
       sourceDuration: { editorValue: 1.25, seconds: 75 } };
     const copy = duplicateManualWorkoutEditorNode(original, 'partial', ids());
     expect(copy.nodes[1]).toEqual({ ...original.nodes[0], id: 'step-copy-1', untouchedDuration: undefined });
+
     if (copy.nodes[1].kind !== 'step' || original.nodes[0].kind !== 'step') throw new Error('Expected steps');
     expect(copy.nodes[1].sourceDuration).not.toBe(original.nodes[0].sourceDuration);
     expect(() => manualWorkoutEditorToStructure(copy)).toThrow();
@@ -153,13 +163,16 @@ describe('Rest duration defaults and context', () => {
   it('does not overwrite saved, typed, duplicated, manual, distance or already selected prescriptions', () => {
     const saved = workoutStructureToManualEditor('Saved', '2026-11-01', { version: 1, sport: ActivityTypes.Swimming,
       nodes: [{ kind: 'step', id: 'saved', purpose: 'work', ending: { kind: 'time', seconds: 600 }, targets: [] }] });
+
     const duplicated = duplicateManualWorkoutEditorNode(draft(), 'warmup', ids()).nodes[1];
+
     const candidates = [saved.nodes[0], duplicated,
       { ...createManualWorkoutEditorStep('typed'), untouchedDuration: undefined },
       { ...createManualWorkoutEditorStep('manual'), endingKind: 'manual' as const },
       { ...createManualWorkoutEditorStep('distance'), endingKind: 'distance' as const },
       { ...createManualWorkoutEditorStep('rest'), purpose: 'rest' as const },
     ];
+
     for (const step of candidates) {
       if (step.kind !== 'step') throw Error('Expected step');
       expect(changeManualWorkoutEditorStepPurpose(step, 'rest', 15).endingValue).toBe(10);
@@ -175,6 +188,7 @@ describe('Rest duration defaults and context', () => {
         ] },
         { kind: 'step', id: 'manual', purpose: 'rest', ending: { kind: 'manual' }, targets: [] },
         { kind: 'step', id: 'last', purpose: 'work', ending: { kind: 'time', seconds: 60 }, targets: [] }] });
+
     const context = manualWorkoutEditorTimeContexts(value);
     expect(context.first.previousRestSeconds).toBeNull();
     expect(context.first.nextStepLabel).toContain('100 m');
@@ -188,9 +202,11 @@ describe('Rest duration defaults and context', () => {
     const value = workoutStructureToManualEditor('Units', '2026-11-01', { version: 1, sport: ActivityTypes.Running,
       nodes: [{ kind: 'step', id: 'rest', purpose: 'rest', ending: { kind: 'time', seconds: 15 }, targets: [] },
         { kind: 'step', id: 'run', purpose: 'work', ending: { kind: 'distance', meters: 1609.344 }, targets: [] }] });
+
     expect(manualWorkoutEditorTimeContexts(value).rest.nextStepLabel).toContain('Km');
     const units = normalizeUserUnitSettings({ distanceUnits: DistanceUnits.Miles });
     expect(manualWorkoutEditorTimeContexts(value, units).rest.nextStepLabel).toContain('mi');
+
     if (value.nodes[1].kind !== 'step') throw Error('Expected step');
     value.nodes[1].endingValue = NaN;
     expect(manualWorkoutEditorTimeContexts(value).rest.nextStepLabel).toBeNull();

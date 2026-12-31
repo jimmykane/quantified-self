@@ -20,8 +20,11 @@ import { AppFunctionsService } from '../../services/app.functions.service';
 import { AppHapticsService } from '../../services/app.haptics.service';
 
 type TrainingBuildReferenceMode = 'event' | 'period';
+
 type TrainingBuildEventDateFilter = 'all' | 'recent' | 'earlier';
+
 type TrainingBuildEventSort = 'latest' | 'longest' | 'highest-load';
+
 export type TrainingBuildEventSuggestionsState = 'ready' | 'loading' | 'unavailable';
 
 interface TrainingBuildEventOption extends DerivedTrainingBuildEventSuggestion {
@@ -105,6 +108,7 @@ export class TrainingBuildBenchmarkDialogComponent {
     if (this.isSaving || mode === this.mode) {
       return;
     }
+
     this.mode = mode;
     this.refreshSaveActionLabel();
     this.errorMessage = null;
@@ -124,28 +128,40 @@ export class TrainingBuildBenchmarkDialogComponent {
     if (this.isSaving || durationWeeks === this.durationWeeks) {
       return;
     }
+
     const previousAutomaticPeriodEndDate = this.formatDateInput(this.defaultPeriodEndDayMs());
+
     const usesAutomaticPeriodEndDate = this.data.selection?.mode !== 'period'
       && this.periodEndDate === previousAutomaticPeriodEndDate;
+
     this.durationWeeks = durationWeeks;
     this.haptics.selection();
+
     if (usesAutomaticPeriodEndDate) {
       this.periodEndDate = this.formatDateInput(this.defaultPeriodEndDayMs());
     }
+
     this.refreshEventOptions();
+
     if (this.selectedEvent && !this.selectedEvent.isEligible) {
       this.eventId = null;
       this.refreshSelectedEvent();
+
       if (this.mode === 'event') {
         this.errorMessage = `That event overlaps your current ${durationWeeks}-week build. Choose an earlier event or a shorter build.`;
+
         return;
       }
     }
+
     const periodEndDayMs = this.parseDateInput(this.periodEndDate);
+
     if (this.mode === 'period' && periodEndDayMs !== null && !this.isPeriodEndDayEligible(periodEndDayMs)) {
       this.errorMessage = this.periodOverlapErrorMessage();
+
       return;
     }
+
     this.errorMessage = null;
   }
 
@@ -153,9 +169,11 @@ export class TrainingBuildBenchmarkDialogComponent {
     if (this.isSaving || eventId === this.eventId) {
       return;
     }
+
     this.eventId = eventId;
     this.refreshSelectedEvent();
     this.errorMessage = null;
+
     if (this.selectedEvent?.isEligible) {
       this.haptics.selection();
     }
@@ -163,9 +181,11 @@ export class TrainingBuildBenchmarkDialogComponent {
 
   public selectEventOption(value: unknown): void {
     const eventId = `${value || ''}`.trim();
+
     if (!eventId) {
       return;
     }
+
     this.selectEvent(eventId);
   }
 
@@ -173,6 +193,7 @@ export class TrainingBuildBenchmarkDialogComponent {
     if (this.isSaving || value === this.eventDateFilter) {
       return;
     }
+
     this.eventDateFilter = value;
     this.refreshEventOptions();
     this.haptics.selection();
@@ -182,6 +203,7 @@ export class TrainingBuildBenchmarkDialogComponent {
     if (this.isSaving || value === this.eventSort) {
       return;
     }
+
     this.eventSort = value;
     this.refreshEventOptions();
     this.haptics.selection();
@@ -191,6 +213,7 @@ export class TrainingBuildBenchmarkDialogComponent {
     if (this.isSaving) {
       return;
     }
+
     this.isRaceListExpanded = !this.isRaceListExpanded;
     this.refreshDisplayedSuggestedRaces();
     this.haptics.selection();
@@ -200,6 +223,7 @@ export class TrainingBuildBenchmarkDialogComponent {
     if (this.isSaving) {
       return;
     }
+
     this.periodEndDate = value;
     this.refreshSaveActionLabel();
     const endDayMs = this.parseDateInput(value);
@@ -212,10 +236,13 @@ export class TrainingBuildBenchmarkDialogComponent {
     if (this.isSaving) {
       return;
     }
+
     const selection = this.buildSelection();
+
     if (!selection) {
       return;
     }
+
     await this.persist(selection);
   }
 
@@ -227,19 +254,27 @@ export class TrainingBuildBenchmarkDialogComponent {
     if (this.mode === 'event') {
       if (!this.selectedEvent || !this.selectedEvent.isEligible) {
         this.errorMessage = 'Choose an eligible historical event.';
+
         return null;
       }
+
       return { mode: 'event', durationWeeks: this.durationWeeks, eventId: this.selectedEvent.eventId };
     }
+
     const endDayMs = this.parseDateInput(this.periodEndDate);
+
     if (endDayMs === null) {
       this.errorMessage = 'Choose the final day of the historical build.';
+
       return null;
     }
+
     if (!this.isPeriodEndDayEligible(endDayMs)) {
       this.errorMessage = this.periodOverlapErrorMessage();
+
       return null;
     }
+
     return { mode: 'period', durationWeeks: this.durationWeeks, endDayMs };
   }
 
@@ -247,13 +282,16 @@ export class TrainingBuildBenchmarkDialogComponent {
     if (this.isSaving) {
       return;
     }
+
     this.isSaving = true;
     this.errorMessage = null;
+
     try {
       const request: SetTrainingBuildBenchmarkRequest = {
         discipline: this.data.discipline,
         selection,
       };
+
       const response = await this.functionsService.call<
         SetTrainingBuildBenchmarkRequest,
         SetTrainingBuildBenchmarkResponse
@@ -288,9 +326,11 @@ export class TrainingBuildBenchmarkDialogComponent {
   private refreshEventOptions(): void {
     this.eventEligibilityCutoffDayMs = this.resolveCurrentBuildStartDayMs();
     this.visibleSuggestedRaces = this.toEventOptions(this.data.suggestedRaces);
+
     const filteredEventOptions = this.toEventOptions(this.data.suggestedEvents || [])
       .filter(event => this.matchesEventPickerDateFilter(event))
       .filter(event => this.hasUsefulEventIdentity(event));
+
     this.hiddenOverlappingEventCount = filteredEventOptions.filter(event => !event.isEligible).length;
     this.visibleSuggestedEvents = filteredEventOptions
       .filter(event => event.isEligible)
@@ -301,6 +341,7 @@ export class TrainingBuildBenchmarkDialogComponent {
 
   private toEventOptions(events: readonly DerivedTrainingBuildEventSuggestion[]): TrainingBuildEventOption[] {
     const currentStartDayMs = this.resolveCurrentBuildStartDayMs();
+
     return [...events]
       .sort((left, right) => right.startDayMs - left.startDayMs || left.eventId.localeCompare(right.eventId))
       .map(event => ({
@@ -313,12 +354,15 @@ export class TrainingBuildBenchmarkDialogComponent {
 
   private matchesEventPickerDateFilter(event: TrainingBuildEventOption): boolean {
     const recentBoundaryDayMs = this.resolveAsOfDayMs() - (365 * DAY_MS);
+
     if (this.eventDateFilter === 'recent') {
       return event.startDayMs >= recentBoundaryDayMs;
     }
+
     if (this.eventDateFilter === 'earlier') {
       return event.startDayMs < recentBoundaryDayMs;
     }
+
     return true;
   }
 
@@ -331,10 +375,12 @@ export class TrainingBuildBenchmarkDialogComponent {
       return this.compareNullableMetricDescending(left.durationSeconds, right.durationSeconds)
         || this.compareByMostRecent(left, right);
     }
+
     if (this.eventSort === 'highest-load') {
       return this.compareNullableMetricDescending(left.trainingStressScore, right.trainingStressScore)
         || this.compareByMostRecent(left, right);
     }
+
     return this.compareByMostRecent(left, right);
   }
 
@@ -342,12 +388,15 @@ export class TrainingBuildBenchmarkDialogComponent {
     if (left === null && right === null) {
       return 0;
     }
+
     if (left === null) {
       return 1;
     }
+
     if (right === null) {
       return -1;
     }
+
     return right - left;
   }
 
@@ -368,6 +417,7 @@ export class TrainingBuildBenchmarkDialogComponent {
         maximumFractionDigits: 0,
       }).format(event.trainingStressScore)} TSS` : null,
     ].filter((detail): detail is string => !!detail && detail !== '--');
+
     return details.join(' · ') || EVENT_DETAILS_UNAVAILABLE;
   }
 
@@ -375,13 +425,17 @@ export class TrainingBuildBenchmarkDialogComponent {
     if (value === null || !Number.isFinite(value) || value < 0.5) {
       return null;
     }
+
     const distance = this.data.discipline === 'swimming' ? new DataSwimDistance(value) : new DataDistance(value);
     const formattedDistance = resolveUnitAwareDisplayStat(distance, this.data.unitSettings, { stripRepeatedUnit: true })?.text;
+
     if (formattedDistance) {
       return formattedDistance;
     }
+
     const fallbackValue = this.data.discipline === 'swimming' ? value : value / 1000;
     const fallbackUnit = this.data.discipline === 'swimming' ? 'm' : 'km';
+
     return `${getNumberFormatter(undefined, {
       maximumFractionDigits: this.data.discipline === 'swimming' ? 0 : 1,
     }).format(fallbackValue)} ${fallbackUnit}`;
@@ -396,6 +450,7 @@ export class TrainingBuildBenchmarkDialogComponent {
   private refreshSelectedEvent(): void {
     const selected = [...this.visibleSuggestedRaces, ...this.toEventOptions(this.data.suggestedEvents || [])]
       .find(event => event.eventId === this.eventId) || null;
+
     this.selectedEvent = selected;
     this.selectedBenchmarkEndDayMs = selected ? selected.startDayMs - DAY_MS : null;
     this.selectedBuildStartDayMs = this.selectedBenchmarkEndDayMs === null
@@ -408,8 +463,10 @@ export class TrainingBuildBenchmarkDialogComponent {
     if (this.mode === 'period') {
       this.saveActionLabel = 'Save benchmark';
       this.canSave = this.isPeriodEndDayEligible(this.parseDateInput(this.periodEndDate));
+
       return;
     }
+
     this.canSave = !!this.selectedEvent?.isEligible;
     this.saveActionLabel = 'Use event';
   }
@@ -428,16 +485,21 @@ export class TrainingBuildBenchmarkDialogComponent {
 
   private resolveAsOfDayMs(): number {
     const asOf = Number(this.data.asOfDayMs);
+
     if (Number.isFinite(asOf)) {
       const date = new Date(asOf);
+
       return Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate());
     }
+
     const now = new Date();
+
     return Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate());
   }
 
   private formatDateInput(dayMs: number): string {
     const date = new Date(dayMs);
+
     return Number.isFinite(date.getTime()) ? date.toISOString().slice(0, 10) : '';
   }
 
@@ -445,16 +507,20 @@ export class TrainingBuildBenchmarkDialogComponent {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) {
       return null;
     }
+
     const date = new Date(`${value}T00:00:00.000Z`);
+
     return Number.isFinite(date.getTime()) ? date.getTime() : null;
   }
 
   private resolveErrorMessage(error: unknown): string {
     const code = `${(error as { code?: unknown } | null)?.code || ''}`.trim();
     const message = `${(error as { message?: unknown } | null)?.message || ''}`.trim();
+
     if (/app[ -]?check/i.test(code) || /app[ -]?check/i.test(message)) {
       return 'Could not verify your secure session. Refresh the app and try again.';
     }
+
     return message || 'Could not save this benchmark. Please try again.';
   }
 }

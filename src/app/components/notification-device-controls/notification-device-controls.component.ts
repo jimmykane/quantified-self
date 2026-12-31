@@ -69,12 +69,14 @@ export class NotificationDeviceControlsComponent {
     const owner = this.auth.currentUser;
     this.pending.set({ action, switchState: this.switchState() });
     this.haptics.selection();
+
     try {
       // Start the permission request in the original click, before asynchronous work.
       const result = await (action === 'refresh' ? this.push.refreshRegistration()
         : action === 'test' ? this.push.sendTest() : this.push[action]());
 
       if (this.destroy.destroyed || this.auth.currentUser !== owner || action === 'refresh') return;
+
       if (result === false) this.haptics.error();
       else this.haptics.success();
     } catch {

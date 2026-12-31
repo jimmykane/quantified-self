@@ -27,6 +27,7 @@ export function buildCalendarActivityRow(
 ): CalendarActivityRow {
   const id = event.getID?.() || '';
   const seconds = resolveActivityCalendarEventDurationSeconds(event);
+
   return {
     id,
     name: resolveActivityCalendarEventLabel(event),

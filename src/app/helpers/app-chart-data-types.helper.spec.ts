@@ -74,6 +74,7 @@ describe('app-chart-data-types.helper', () => {
         } as any;
 
         const canonicalChartDataTypes = getAppCanonicalChartDataTypes();
+
         const enabledDataTypes = [
             DataAltitude.type,
             DataCadence.type,
@@ -86,7 +87,9 @@ describe('app-chart-data-types.helper', () => {
             DataStamina.type,
             'customType'
         ];
+
         const canonicalEnabledDataTypes = canonicalChartDataTypes.filter((dataType) => enabledDataTypes.includes(dataType));
+
         const expectedOrderedDataTypes = [
             DataHeartRate.type,
             DataPace.type,

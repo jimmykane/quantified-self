@@ -73,6 +73,7 @@ describe('AppThemeService', () => {
     afterEach(() => {
         document.body.classList.remove('dark-theme');
         overlayContainerElement.classList.remove('dark-theme');
+
         if (service) {
             service.ngOnDestroy();
         }
@@ -86,6 +87,7 @@ describe('AppThemeService', () => {
         const platform = vi.spyOn(androidWebView, 'isAndroidWebView').mockReturnValue(true);
         const nativePromise = vi.fn().mockResolvedValue(undefined);
         vi.stubGlobal('Capacitor', { nativePromise });
+
         try {
             document.body.style.setProperty('--qs-android-window-background', '#121212');
             service.setAppTheme(AppThemes.Dark, false);
@@ -115,6 +117,7 @@ describe('AppThemeService', () => {
         const nativePromise = vi.fn().mockResolvedValue(undefined);
         vi.stubGlobal('Capacitor', { nativePromise });
         const nightModeCalls = () => nativePromise.mock.calls.filter(([, method]) => method === 'setNightMode');
+
         try {
             service.setAppTheme(AppThemes.Dark);
             service.setAppTheme(AppThemes.Dark);
@@ -131,9 +134,12 @@ describe('AppThemeService', () => {
 
     it('follows the phone reported by Android when switching back to System', async () => {
         const platform = vi.spyOn(androidWebView, 'isAndroidWebView').mockReturnValue(true);
+
         const nativePromise = vi.fn(async (_plugin: string, method: string) =>
             method === 'setNightMode' ? { systemDark: true } : undefined);
+
         vi.stubGlobal('Capacitor', { nativePromise });
+
         try {
             service.setAppTheme(AppThemes.Normal);
             // The WebView still reports the forced light mode.
@@ -151,6 +157,7 @@ describe('AppThemeService', () => {
         const platform = vi.spyOn(androidWebView, 'isAndroidWebView').mockReturnValue(true);
         const nativePromise = vi.fn(async () => ({ systemDark: true }));
         vi.stubGlobal('Capacitor', { nativePromise });
+
         try {
             service.setAppTheme(AppThemes.Normal);
             await new Promise(resolve => setTimeout(resolve));
@@ -164,6 +171,7 @@ describe('AppThemeService', () => {
     it('does not call Android night mode outside the Android app', () => {
         const nativePromise = vi.fn().mockResolvedValue(undefined);
         vi.stubGlobal('Capacitor', { nativePromise });
+
         try {
             service.setAppTheme(AppThemes.Dark);
             expect(nativePromise).not.toHaveBeenCalled();
@@ -316,6 +324,7 @@ describe('AppThemeService', () => {
         const profile = { uid: 'theme-user', settings: { appSettings: {
             theme: AppThemes.Normal, themePreference: AppThemes.Normal,
         } } };
+
         userSubject.next(profile);
         let finish!: () => void;
         mockUserService.updateUserProperties.mockImplementationOnce(() => new Promise<void>(resolve => { finish = resolve; }));

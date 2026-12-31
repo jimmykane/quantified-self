@@ -31,6 +31,7 @@ describe('dashboard-form.helper', () => {
       [DASHBOARD_FORM_TRAINING_STRESS_SCORE_TYPE]: 44.5,
       ['Power Training Stress Score']: 12,
     });
+
     const legacyOnlyEvent = buildEvent(Date.UTC(2024, 0, 1), {
       ['Power Training Stress Score']: 13.7,
     });
@@ -43,6 +44,7 @@ describe('dashboard-form.helper', () => {
     const invalidEvent = buildEvent(Date.UTC(2024, 0, 1), {
       [DASHBOARD_FORM_TRAINING_STRESS_SCORE_TYPE]: NaN,
     });
+
     const emptyEvent = buildEvent(Date.UTC(2024, 0, 1), {});
 
     expect(resolveDashboardFormTrainingStressScore(invalidEvent)).toBeNull();
@@ -97,6 +99,7 @@ describe('dashboard-form.helper', () => {
   it('should bucket training stress by runtime local calendar day boundaries', () => {
     const firstStartTimeMs = Date.parse('2024-01-01T23:30:00.000Z');
     const secondStartTimeMs = Date.parse('2024-01-02T00:30:00.000Z');
+
     const points = buildDashboardFormPoints([
       buildEvent(firstStartTimeMs, {
         [DASHBOARD_FORM_TRAINING_STRESS_SCORE_TYPE]: 10,
@@ -169,6 +172,7 @@ describe('dashboard-form.helper', () => {
         [DASHBOARD_FORM_TRAINING_STRESS_SCORE_TYPE]: 20,
       }),
     ]);
+
     const longSameYearPoints = buildDashboardFormPoints([
       buildEvent(Date.UTC(2024, 0, 1), {
         [DASHBOARD_FORM_TRAINING_STRESS_SCORE_TYPE]: 10,
@@ -177,6 +181,7 @@ describe('dashboard-form.helper', () => {
         [DASHBOARD_FORM_TRAINING_STRESS_SCORE_TYPE]: 20,
       }),
     ]);
+
     const crossYearPoints = buildDashboardFormPoints([
       buildEvent(Date.UTC(2024, 10, 1), {
         [DASHBOARD_FORM_TRAINING_STRESS_SCORE_TYPE]: 10,
@@ -307,6 +312,7 @@ describe('dashboard-form.helper', () => {
       { dayMs: Date.UTC(2024, 0, 1), load: 30 },
       { dayMs: Date.UTC(2024, 0, 2), load: 10 },
     ]);
+
     const nowMs = Date.UTC(2024, 0, 5, 16, 0, 0);
 
     expect(resolveDashboardFormCurrentPoint(points, nowMs)).toEqual(

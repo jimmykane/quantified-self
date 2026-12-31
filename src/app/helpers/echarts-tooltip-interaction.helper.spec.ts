@@ -52,6 +52,7 @@ describe('echarts-tooltip-interaction.helper', () => {
       ownerDocument: { documentElement: { clientWidth: 320, clientHeight: 800 } },
       getBoundingClientRect: () => ({ left: 172, top: 460 }),
     } as unknown as HTMLElement;
+
     const surface = resolveEChartsMiniChartTooltipSurfaceConfig(chart);
     expect(surface.confine).toBe(false);
     expect(surface.appendTo).toBe(getOrCreateEChartsTooltipHost);

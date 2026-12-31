@@ -7,17 +7,21 @@ import { DASHBOARD_FORM_LEGACY_TRAINING_STRESS_SCORE_TYPE, DASHBOARD_FORM_TRAINI
 
 const start = new Date(2026, 9, 5);
 const end = new Date(2026, 9, 12);
+
 const workout = (id: string, overrides: Partial<ScheduledWorkoutV1> = {}): ScheduledWorkoutV1 => ({ schemaVersion: 1, id,
   planId: null, localDate: '2026-10-06', lifecycle: 'planned', title: id, revision: 2, createdAtMs: 1, updatedAtMs: 2,
   structure: { version: 1, sport: ActivityTypes.Running, nodes: [{ kind: 'step', id: 'work', purpose: 'work',
     ending: { kind: 'time', seconds: 1800.25 }, targets: [] }] }, ...overrides });
+
 const link = (id: string, overrides: Partial<TrainingWorkoutCompletionV1> = {}): TrainingWorkoutCompletionV1 => ({ schemaVersion: 1,
   workoutId: id, planId: null, provider: 'garmin', matchMethod: 'provider_marker', eventId: 'outside-week', activityId: null,
   sourceSessionIndex: null, activityStartAtMs: new Date(2026, 9, 13).getTime(), scheduledLocalDate: '2026-10-01',
   workoutRevisionAtLink: 1, timing: 'late', linkedAtMs: 1, updatedAtMs: 1, ...overrides });
+
 const event = (id: string, stats: Record<string, number>, startDate = new Date(2026, 9, 6)): EventInterface => ({ startDate,
   getID: () => id, getStat: (type: string) => stats[type] === undefined ? null : { getValue: () => stats[type] },
 } as EventInterface);
+
 const input = () => ({ window: { startMs: start.getTime(), endExclusiveMs: end.getTime() }, startLocalDate: '2026-10-05', endLocalDate: '2026-10-11',
   events: { status: 'ready' as const, complete: true, data: [] as EventInterface[] },
   schedule: { status: 'ready' as const, complete: true, data: { state: { activePlanId: 'active' }, workouts: [] as ScheduledWorkoutV1[] } },
@@ -39,8 +43,10 @@ describe('Calendar period summaries', () => {
   });
   it('sums unique recorded parents in the closed-open window and keeps missing/zero/legacy load distinct', () => {
     const value = input();
+
     const parent = event('multisport', { [DataDuration.type]: 1200, [DataDistance.type]: 1609.344, [DASHBOARD_FORM_TRAINING_STRESS_SCORE_TYPE]: 0,
       [DASHBOARD_FORM_LEGACY_TRAINING_STRESS_SCORE_TYPE]: 99 });
+
     value.events.data = [parent, parent, event('legacy', { [DASHBOARD_FORM_LEGACY_TRAINING_STRESS_SCORE_TYPE]: 30 }),
       event('missing', {}), event('end', { [DataDuration.type]: 999 }, end), event('before', {}, new Date(start.getTime() - 1))];
     const summary = buildCalendarPeriodSummary(value);
@@ -69,11 +75,13 @@ describe('Calendar period summaries', () => {
   it('withholds remaining/completion counts for loading, failed, or invalid completion evidence', () => {
     const value = input();
     value.schedule.data.workouts = [workout('a')];
+
     for (const status of ['loading', 'error'] as const) {
       const summary = buildCalendarPeriodSummary({ ...value, completions: { ...value.completions, status } });
       expect(summary.remainingCount).toBeNull(); expect(summary.completedCount).toBeNull(); expect(summary.remaining).toBeNull();
       expect(summary.planned?.workoutCount).toBe(1);
     }
+
     value.completions.data = [link('a', { workoutRevisionAtLink: 3 })];
     expect(buildCalendarPeriodSummary(value).remaining).toBeNull();
   });
@@ -93,8 +101,10 @@ describe('Calendar period summaries', () => {
   });
   it('uses one validity boundary for completion counts and calendar markers', () => {
     const workouts = [workout('valid'), workout('future'), workout('conflicting'), workout('ambiguous')];
+
     const data = [link('valid'), link('future', { workoutRevisionAtLink: 3 }),
       link('conflicting', { workoutRevisionAtLink: 2, planId: 'other' }), link('ambiguous'), link('ambiguous')];
+
     expect(resolveCalendarCompletionCoverage(workouts, { status: 'ready', complete: true, data }))
       .toEqual({ complete: false, linkedWorkoutIds: ['valid'], changedSinceCompletionCount: 1 });
     expect(resolveCalendarCompletionCoverage(workouts, { status: 'error', complete: false, data }).linkedWorkoutIds).toEqual([]);

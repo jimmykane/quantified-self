@@ -18,6 +18,7 @@ export function buildPaceAxisConfig(values: readonly number[]): {
   inverse: true; min: number; max: number; interval: number; tickValues: number[];
 } {
   const finiteValues = values.filter(value => Number.isFinite(value) && value > 0);
+
   if (!finiteValues.length) return { inverse: true, min: 60, max: 120, interval: 15, tickValues: [60, 75, 90, 105, 120] };
   const minimum = Math.min(...finiteValues);
   const maximum = Math.max(...finiteValues);
@@ -37,7 +38,9 @@ export function buildPaceAxisConfig(values: readonly number[]): {
   // ECharts anchors an explicit interval at min. Use shared tick/label positions so a positive lower bound
   // does not offset every interior minute mark (e.g. 3, 13, 23 minutes instead of 3, 10, 20).
   const tickValues = [min];
+
   for (let tick = (Math.floor(min / interval) + 1) * interval; tick <= max; tick += interval) tickValues.push(tick);
+
   return { inverse: true, min, max, interval, tickValues };
 }
 
@@ -65,6 +68,7 @@ export function computePaceAxisScaling(values: number[], extraMaxForPace: number
 
   const rawSpan = rawMax - rawMin;
   const clippedSpan = clippedMax - clippedMin;
+
   if (rawSpan <= 0 || clippedSpan <= 0 || (rawSpan / clippedSpan) < PACE_OUTLIER_TRIGGER_RATIO) {
     return resetAutoRange();
   }
@@ -72,6 +76,7 @@ export function computePaceAxisScaling(values: number[], extraMaxForPace: number
   const extraMaxRatio = Number.isFinite(extraMaxForPace) ? Math.max(0, Math.min(0.5, extraMaxForPace)) : 0;
   const paddedMin = Math.max(1, clippedMin - (clippedSpan * 0.05));
   const paddedMax = clippedMax + (clippedSpan * extraMaxRatio);
+
   if (paddedMax <= paddedMin) {
     return resetAutoRange();
   }
@@ -88,12 +93,15 @@ function getQuantile(sortedValues: number[], quantile: number): number {
   if (!sortedValues.length) {
     return NaN;
   }
+
   const boundedQuantile = Math.min(1, Math.max(0, quantile));
   const position = (sortedValues.length - 1) * boundedQuantile;
   const baseIndex = Math.floor(position);
   const remainder = position - baseIndex;
+
   if (baseIndex >= sortedValues.length - 1) {
     return sortedValues[sortedValues.length - 1];
   }
+
   return sortedValues[baseIndex] + (sortedValues[baseIndex + 1] - sortedValues[baseIndex]) * remainder;
 }

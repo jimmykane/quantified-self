@@ -218,6 +218,7 @@ describe('MyTracksPolylineCacheService', () => {
         createCompleteCachedTrackActivity(),
       ],
     };
+
     vi.mocked(idb.get).mockResolvedValue(cachedValue);
 
     await service.setEventPolylines('cache-key', cachedValue);

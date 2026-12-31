@@ -23,12 +23,16 @@ export class TimelineNoteComparisonNavigationService {
     if (!this.notes.isOwner(uid) || !/^[a-f0-9]{64}$/.test(noteId)) return false;
     const context = { uid, url: this.router.url, destination: `/health/compare/${noteId}`, list };
     this.context = context;
+
     try {
       const navigated = await this.router.navigate(['/health/compare', noteId]);
+
       if (!navigated && this.context === context) this.context = null;
+
       return navigated;
     } catch {
       if (this.context === context) this.context = null;
+
       return false;
     }
   }
@@ -36,8 +40,11 @@ export class TimelineNoteComparisonNavigationService {
     if (!this.notes.isOwner(uid)) return null;
     const context = this.context?.uid === uid ? this.context : null;
     const url = context?.url || '/health/compare';
+
     if (!await this.router.navigateByUrl(url) || !this.notes.isOwner(uid) || this.router.url !== url) return null;
+
     if (this.context === context) this.context = null;
+
     return { restoreList: context?.list ?? null };
   }
 }

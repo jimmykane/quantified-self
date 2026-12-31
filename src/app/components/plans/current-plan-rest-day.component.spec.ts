@@ -36,8 +36,10 @@ describe('Current plan rest day', () => {
     fixture.componentRef.setInput('ownerUid', 'other'); fixture.componentRef.setInput('localDate', '2026-10-30'); fixture.detectChanges();
     expect(plans.watchActivePlan).not.toHaveBeenCalled();
     fixture.componentRef.setInput('ownerUid', 'owner'); fixture.detectChanges();
+
     const plan: TrainingPlanV1 = { schemaVersion: 1, id: 'plan', name: 'Autumn', lifecycle: 'active', startLocalDate: '2026-10-01',
       endLocalDate: '2026-10-31', restDays: ['2026-10-30'], revision: 1, lastCheckpointRevision: 1, workoutCount: 0, createdAtMs: 1, updatedAtMs: 1 };
+
     source.next(plan); fixture.detectChanges();
     expect(fixture.nativeElement.textContent).toContain('Rest day · Autumn');
     expect(haptics.selection).not.toHaveBeenCalled();

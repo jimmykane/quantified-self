@@ -14,16 +14,21 @@ describe('CalendarDayHealthService', () => {
     loadSleepRange: vi.fn().mockResolvedValue([]),
     loadMetricRange: vi.fn().mockRejectedValue(new Error('HRV offline')),
   };
+
   const derived = { watch: vi.fn(() => of({ trainingReadinessStatus: 'missing' })), ensureForDashboard: vi.fn() };
+
   const service = () => {
     TestBed.configureTestingModule({ providers: [
       { provide: HealthMetricQueryService, useValue: queries },
       { provide: DashboardDerivedMetricsService, useValue: derived },
     ] });
+
     return TestBed.inject(CalendarDayHealthService);
   };
+
   const read = (instance: CalendarDayHealthService, ...args: Parameters<CalendarDayHealthService['watch']>) =>
     firstValueFrom(instance.watch(...args));
+
   it('reads only the selected historical date and keeps partial source failure separate', async () => {
     vi.clearAllMocks();
     const result = await read(service(), 'owner', '2026-09-10', new Date('2026-09-15T12:00:00').getTime(), new AbortController().signal);
@@ -92,9 +97,11 @@ describe('CalendarDayHealthService', () => {
     derived.watch.mockReturnValueOnce(snapshots.asObservable());
     const controller = new AbortController();
     const subscription = service().watch('owner', '2026-09-10', new Date(2026, 8, 15, 12).getTime(), controller.signal).subscribe();
+
     for (const status of ['stale', 'queued', 'building', 'ready', 'stale'] as const) {
       snapshots.next({ ...createDashboardDerivedMetricsMissingState(), trainingReadinessStatus: status });
     }
+
     expect(derived.ensureForDashboard).toHaveBeenCalledTimes(1);
     expect(derived.ensureForDashboard).toHaveBeenCalledWith({ uid: 'owner' }, expect.objectContaining({ trainingReadinessStatus: 'stale' }), {
       metricKinds: [DERIVED_METRIC_KINDS.TrainingReadiness],
@@ -107,13 +114,16 @@ describe('CalendarDayHealthService', () => {
     vi.clearAllMocks();
     const instance = service();
     const now = new Date(2026, 8, 15, 12).getTime();
+
     for (const dateKey of ['2026-08-01', '2026-09-16']) {
       await read(instance, 'owner', dateKey, now, new AbortController().signal);
     }
+
     for (const status of ['ready', 'queued', 'building', 'failed'] as const) {
       derived.watch.mockReturnValueOnce(of({ trainingReadinessStatus: status }));
       await read(instance, 'owner', '2026-09-10', now, new AbortController().signal);
     }
+
     expect(derived.ensureForDashboard).not.toHaveBeenCalled();
   });
   it('does not refresh after cancellation or an account change', async () => {
@@ -125,8 +135,10 @@ describe('CalendarDayHealthService', () => {
     expect(derived.watch).not.toHaveBeenCalled();
     const snapshots = new Subject<ReturnType<typeof createDashboardDerivedMetricsMissingState>>();
     derived.watch.mockReturnValueOnce(snapshots.asObservable());
+
     const subscription = instance.watch('owner', '2026-09-10', new Date(2026, 8, 15, 12).getTime(), new AbortController().signal)
       .subscribe({ error: () => undefined });
+
     queries.isOwner.mockReturnValueOnce(false);
     snapshots.next(createDashboardDerivedMetricsMissingState());
     expect(derived.ensureForDashboard).not.toHaveBeenCalled();
@@ -162,13 +174,16 @@ describe('CalendarDayHealthService', () => {
     const snapshots = new Subject<ReturnType<typeof createDashboardDerivedMetricsMissingState>>();
     derived.watch.mockReturnValueOnce(snapshots.asObservable());
     const values: string[] = [];
+
     const subscription = service().watch('owner', '2026-09-10', new Date(2026, 8, 15, 12).getTime(), new AbortController().signal)
       .subscribe(value => {
         const readiness = buildCalendarDayHealthSummary('2026-09-10', value, {
           nowMs: new Date(2026, 8, 15, 12).getTime(),
         }).readiness;
+
         values.push(`${readiness.status}:${readiness.value}`);
       });
+
     snapshots.next({ ...createDashboardDerivedMetricsMissingState(), trainingReadinessStatus: 'building' });
     await vi.waitFor(() => expect(values).toEqual(['updating:—']));
     snapshots.next({ ...createDashboardDerivedMetricsMissingState(), trainingReadinessStatus: 'ready',
@@ -191,11 +206,13 @@ describe('CalendarDayHealthService', () => {
       score: { value: 74 }, source: { provider: 'SuuntoApp' },
     }]);
     const values: Array<{ pending: boolean; sleep: string; readiness: string }> = [];
+
     const subscription = service().watch('owner', '2026-09-10', new Date(2026, 8, 15, 12).getTime(), new AbortController().signal)
       .subscribe(evidence => {
         const summary = buildCalendarDayHealthSummary('2026-09-10', evidence, { nowMs: new Date(2026, 8, 15, 12).getTime() });
         values.push({ pending: evidence.derivedPending === true, sleep: summary.sleep.value, readiness: summary.readiness.status });
       });
+
     await vi.waitFor(() => expect(values).toEqual([{ pending: true, sleep: '74/100', readiness: 'updating' }]));
     snapshots.next(createDashboardDerivedMetricsMissingState());
     expect(values).toHaveLength(2);

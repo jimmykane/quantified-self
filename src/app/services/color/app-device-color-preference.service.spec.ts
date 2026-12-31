@@ -165,6 +165,7 @@ describe('AppDeviceColorPreferenceService', () => {
         const payload = transactionSetMock.mock.calls[0][1] as {
             deviceDisplaySettings: { deviceColorByName: Record<string, string> };
         };
+
         expect(Object.keys(payload.deviceDisplaySettings.deviceColorByName)).toHaveLength(100);
         expect(payload.deviceDisplaySettings.deviceColorByName['device 99']).toBe('#654321');
     });

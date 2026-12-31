@@ -62,6 +62,7 @@ describe('stat-label.helper', () => {
       getType: () => DataPowerAvg.type,
       getDisplayType: () => 'Average Power',
     } as any;
+
     expect(normalizeUnitDerivedStatLabel(mockStat)).toBe('Average Power');
   });
 
@@ -70,6 +71,7 @@ describe('stat-label.helper', () => {
       getType: () => DataSpeedAvgKilometersPerHour.type,
       getDisplayType: () => 'Average speed in kilometers per hour',
     } as any;
+
     expect(normalizeUnitDerivedStatLabel(mockStat)).toBe('Average Speed');
   });
 });

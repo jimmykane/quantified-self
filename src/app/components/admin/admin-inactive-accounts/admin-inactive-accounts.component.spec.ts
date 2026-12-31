@@ -16,18 +16,26 @@ function response(): InactivityAdminResponse {
     accounts: [{ uid: 'synthetic', email: 'synthetic@example.invalid', authPresent: true, eventCount: 0,
       queuedAt: Date.UTC(2026, 10, 14), acceptedAt: null, deleteAfter: null, requestedAt: null, detail: 'Awaiting confirmed warning delivery.' }] };
 }
+
 async function setup() {
   let ownerChanged!: (uid: string | null) => void;
   const unwatch = vi.fn();
+
   const entries: InactivityLoginEntry[] = Array.from({ length: 26 }, (_, i) => ({
     uid: i ? 'user-' + String(i).padStart(2, '0') : 'synthetic', lastLoginAt: Date.UTC(2024, 0, i + 1),
   }));
+
   const firstPage = entries.slice(0, 25).map(row => row.uid);
+
   const loadLoginOrder = vi.fn(async (_view: InactivityAdminView) => ({
     entries, snapshot: response(), dryRunId: undefined as string | undefined,
   }));
-  const service = { currentUid: () => 'admin', watchOwner: vi.fn(callback => { ownerChanged = callback; return unwatch; }),
+
+  const service = { currentUid: () => 'admin', watchOwner: vi.fn(callback => { ownerChanged = callback;
+
+    return unwatch; }),
     loadLoginOrder, read: vi.fn(async (_request: InactivityAdminRequest) => response()), save: vi.fn().mockResolvedValue(undefined) };
+
   const haptics = { selection: vi.fn(), success: vi.fn(), error: vi.fn() };
   const dialog = { open: vi.fn().mockReturnValue({ afterClosed: () => of(true), close: vi.fn() }) };
   await TestBed.configureTestingModule({ imports: [AdminInactiveAccountsComponent, NoopAnimationsModule], providers: [provideRouter([]),
@@ -35,15 +43,19 @@ async function setup() {
     .overrideProvider(MatDialog, { useValue: dialog }).compileComponents();
   const fixture = TestBed.createComponent(AdminInactiveAccountsComponent);
   const component = fixture.componentInstance;
+
   return { fixture, component, service, haptics, dialog, unwatch, entries, firstPage, ownerChanged: (uid: string | null) => ownerChanged(uid) };
 }
+
 async function render() {
   const context = await setup();
   context.fixture.detectChanges();
   await vi.waitFor(() => expect(context.component.rows()).toHaveLength(1));
   context.fixture.detectChanges();
+
   return context;
 }
+
 describe('Admin inactive accounts route', () => {
   it('renders the dedicated workspace, account state and safe default without feedback or writes', async () => {
     const { fixture, component, service, haptics } = await render();

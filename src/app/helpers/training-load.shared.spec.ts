@@ -38,6 +38,7 @@ describe('training load impact', () => {
       { dayMs: Date.UTC(2026, 0, 2), load: 80 },
       { dayMs: Date.UTC(2026, 0, 3), load: 0 },
     ]);
+
     const raised = resolveTrainingLoadDayImpact(points, Date.UTC(2026, 0, 2));
     const declined = resolveTrainingLoadDayImpact(points, Date.UTC(2026, 0, 3));
 
@@ -50,10 +51,12 @@ describe('training load impact', () => {
   it('holds CTL when daily TSS exactly matches prior CTL', () => {
     const firstDayMs = Date.UTC(2026, 0, 1);
     const secondDayMs = Date.UTC(2026, 0, 2);
+
     const points = buildTrainingLoadPoints([
       { dayMs: firstDayMs, load: 420 },
       { dayMs: secondDayMs, load: 10 },
     ]);
+
     expect(resolveTrainingLoadDayImpact(points, secondDayMs)).toMatchObject({
       previousCtl: 10,
       trainingStressScore: 10,
@@ -87,6 +90,7 @@ describe('training load impact', () => {
       previousCtl: 10,
       trainingStressScore: 20,
     };
+
     expect(buildTrainingSessionLoadImpact(15, pushedDay)?.role).toBe('pushed-above-maintenance');
     expect(buildTrainingSessionLoadImpact(5, { ...pushedDay, trainingStressScore: 30 })?.role)
       .toBe('added-to-building-day');

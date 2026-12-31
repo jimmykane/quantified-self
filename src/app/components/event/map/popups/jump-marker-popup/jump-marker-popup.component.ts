@@ -32,6 +32,7 @@ export class JumpMarkerPopupComponent implements OnChanges {
                 stat,
                 this.userSettingsQuery.unitSettings()
             );
+
             return convertedStats?.[0] ?? stat;
         } catch {
             return stat;
@@ -40,12 +41,14 @@ export class JumpMarkerPopupComponent implements OnChanges {
 
     private formatStatDisplay(stat: DataInterface | null | undefined): string {
         const preferredStat = this.getUnitAwareStat(stat);
+
         if (!preferredStat) {
             return '-';
         }
 
         const value = preferredStat.getDisplayValue();
         const unit = preferredStat.getDisplayUnit();
+
         return `${value} ${unit}`.trim();
     }
 
@@ -63,6 +66,7 @@ export class JumpMarkerPopupComponent implements OnChanges {
 
     getFormattedHangTime(): string {
         if (!this.jump?.jumpData?.hang_time) return '-';
+
         return this.jump.jumpData.hang_time.getDisplayValue(false, true, true);
     }
 

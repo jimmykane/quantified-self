@@ -96,10 +96,12 @@ describe('SummariesComponent', () => {
   let fixture: ComponentFixture<SummariesComponent>;
   let mockThemeService: { getAppTheme: ReturnType<typeof vi.fn> };
   let mockUserService: { user: WritableSignal<any>; updateUserProperties: ReturnType<typeof vi.fn>; isProSignal: WritableSignal<boolean> };
+
   let mockDashboardDerivedMetricsService: {
     watch: ReturnType<typeof vi.fn>;
     ensureForDashboard: ReturnType<typeof vi.fn>;
   };
+
   let mockSleepService: { watchForDashboard: ReturnType<typeof vi.fn> };
   let mockEventService: { getEventSummariesBy: ReturnType<typeof vi.fn>; getEventSummariesOnceByWithMeta: ReturnType<typeof vi.fn> };
   let mockRouteService: { watchRecentRoutePreviews: ReturnType<typeof vi.fn> };
@@ -321,9 +323,11 @@ describe('SummariesComponent', () => {
     component.user = { uid: 'owner-user', settings: { dashboardSettings: { tiles: [tile] } } } as SummariesComponent['user'];
     component.eventUser = component.user;
     let settle!: () => void;
+
     const save = vi.spyOn(TestBed.inject(DashboardConfigurationService), 'save').mockImplementation(() => new Promise((resolve, reject) => {
       settle = () => fails ? reject(new Error('offline')) : resolve();
     }));
+
     const changing = component.onTilePerformanceContextChange(0, 'Mountain Biking');
     expect(component.performanceSavingOrders.has(0)).toBe(true);
     expect(component.user.settings.dashboardSettings.tiles[0]['displaySettings']).toBeUndefined();
@@ -402,6 +406,7 @@ describe('SummariesComponent', () => {
     const rebuild = vi.spyOn(internals, 'rebuildTilesFromCurrentState').mockImplementation(() => duringRefresh ? pending : Promise.resolve());
     const notice = vi.spyOn(TestBed.inject(MatSnackBar), 'open').mockReturnValue(null);
     const changing = component.onTilePerformanceContextChange(0, 'Mountain Biking');
+
     if (duringRefresh) await vi.waitFor(() => expect(rebuild).toHaveBeenCalledOnce());
     fixture.destroy();
     finish(); await changing;
@@ -504,9 +509,11 @@ describe('SummariesComponent', () => {
   it.each([true, false])('focuses Readiness for this visit with saved Today visibility %s', showTodaySummary => {
     const today = { version: 1, readiness: false, trainingState: false, suggestion: true, metrics: [] };
     const dashboardSettings = { tiles: [], showTodaySummary, today };
+
     const owner = { uid: 'owner-user', settings: {
       dashboardSettings, appSettings: { dailyWorkoutSuggestion: { enabled: true } },
     } } as SummariesComponent['user'];
+
     fixture.componentRef.setInput('user', owner);
     fixture.componentRef.setInput('eventUser', owner);
     fixture.detectChanges();
@@ -534,6 +541,7 @@ describe('SummariesComponent', () => {
     fixture.componentRef.setInput('focusReadiness', false);
     fixture.detectChanges();
     expect(component.todayDetailsExpanded()).toBe(false);
+
     if (showTodaySummary) expect(root.querySelector('#dashboard-today-details')?.hasAttribute('hidden')).toBe(true);
     expect(root.querySelector('[aria-label="Readiness"]')).toBeNull();
     expect(!!root.querySelector('app-daily-workout-suggestion')).toBe(showTodaySummary);
@@ -552,8 +560,10 @@ describe('SummariesComponent', () => {
     fixture.detectChanges();
     const menu = document.body.querySelector('[role="menu"]')!;
     const visibilityAction = showTodaySummary ? 'Hide Today summary by default' : 'Show Today summary by default';
+
     const item = Array.from(menu.querySelectorAll<HTMLButtonElement>('[role="menuitem"]'))
       .find(button => button.querySelector('span')?.textContent?.trim() === visibilityAction);
+
     expect(item).toBeDefined();
     const bulk = vi.spyOn(component.library, 'bulk');
     item!.click();
@@ -580,12 +590,16 @@ describe('SummariesComponent', () => {
   it('reopens the selected Today-sheet day after returning from its full-day page', () => {
     const restoration = { sourceUrl: '/', dateKey: '2026-08-03', surface: 'today-sheet' as const,
       calendarReturn: { view: 'month' as const, anchor: '2026-08-01' } };
+
     const navigation = TestBed.inject(CalendarDayDetailsNavigationService);
     const restorationFor = vi.spyOn(navigation, 'restorationFor').mockReturnValue(restoration);
+
     const consume = vi.spyOn(navigation, 'consumeRestoration').mockImplementation(() => {
       restorationFor.mockReturnValue(null);
+
       return true;
     });
+
     const owner = { uid: 'owner-user', settings: { dashboardSettings: { tiles: [] } } } as SummariesComponent['user'];
     fixture.componentRef.setInput('user', owner);
     fixture.componentRef.setInput('eventUser', owner);
@@ -735,9 +749,12 @@ describe('SummariesComponent', () => {
   it('reveals a saved chart only after the picker closes and the dashboard refresh completes', async () => {
     let refresh!: () => void;
     vi.spyOn(component as any, 'unsubscribeAndCreateCharts').mockReturnValue(new Promise<void>(resolve => refresh = resolve));
-    vi.spyOn(window, 'requestAnimationFrame').mockImplementation(callback => { callback(0); return 0; });
+    vi.spyOn(window, 'requestAnimationFrame').mockImplementation(callback => { callback(0);
+
+      return 0; });
     const tile = document.createElement('button');
     tile.dataset.dashboardTileOrder = '4'; tile.scrollIntoView = vi.fn(); document.body.append(tile);
+
     try {
       component.ngOnInit(); component.library.changed$.next(4);
       expect(document.activeElement).not.toBe(tile);
@@ -765,6 +782,7 @@ describe('SummariesComponent', () => {
       timeInterval: TimeIntervals.Daily,
       size: { columns: 1, rows: 1 },
     } as any;
+
     const mapTile = {
       type: TileTypes.Map,
       order: 1,
@@ -784,9 +802,11 @@ describe('SummariesComponent', () => {
     const calendarSection = component.mainGridSections.find(section => section.id === 'calendar');
     const routesSection = component.mainGridSections.find(section => section.id === 'routesMaps');
     const nativeElement = fixture.nativeElement as HTMLElement;
+
     const calendarBoard = nativeElement.querySelector(
       '[aria-labelledby="dashboard-section-calendar"] app-dashboard-tile-board',
     );
+
     const routesBoard = nativeElement.querySelector(
       '[aria-labelledby="dashboard-section-routesMaps"] app-dashboard-tile-board',
     );
@@ -802,14 +822,17 @@ describe('SummariesComponent', () => {
       type: TileTypes.Chart, order: 2, chartType: DASHBOARD_ACTIVITY_CALENDAR_CHART_TYPE,
       size: { columns: 4, rows: 1 }, data: [],
     } as any;
+
     const kpi = {
       type: TileTypes.Chart, order: 0, chartType: DASHBOARD_ACWR_KPI_CHART_TYPE,
       size: { columns: 1, rows: 1 }, data: [],
     } as any;
+
     const activity = {
       type: TileTypes.Chart, order: 1, chartType: ChartTypes.ColumnsVertical,
       dataType: DataDuration.type, size: { columns: 1, rows: 1 }, data: [],
     } as any;
+
     component.user = { uid: 'owner-user', settings: { dashboardSettings: { tiles: [kpi, activity, calendar] } } } as any;
     component.showActions = true;
     component.tiles = [kpi, activity, calendar];
@@ -851,6 +874,7 @@ describe('SummariesComponent', () => {
   it('migrates an owner calendar once and preserves a later manual resize', async () => {
     const calendar = { type: TileTypes.Chart, order: 1, chartType: DASHBOARD_ACTIVITY_CALENDAR_CHART_TYPE,
       size: { columns: 1, rows: 1 } } as any;
+
     const other = { type: TileTypes.Map, order: 0, size: { columns: 2, rows: 2 } } as any;
     component.user = { uid: 'owner-user', settings: { dashboardSettings: { tiles: [other, calendar] } } } as any;
     component.eventUser = { uid: 'owner-user' } as any;
@@ -872,6 +896,7 @@ describe('SummariesComponent', () => {
   it('restores an unsaved calendar width without changing other settings', async () => {
     const calendar = { type: TileTypes.Chart, order: 0, chartType: DASHBOARD_ACTIVITY_CALENDAR_CHART_TYPE,
       size: { columns: 1, rows: 1 } } as any;
+
     component.user = { uid: 'owner-user', settings: { dashboardSettings: { tiles: [calendar], showTodaySummary: true } } } as any;
     component.eventUser = { uid: 'owner-user' } as any;
     vi.spyOn(TestBed.inject(DashboardConfigurationService), 'save').mockRejectedValueOnce(new Error('offline'));
@@ -984,22 +1009,29 @@ describe('SummariesComponent', () => {
     ] as const) {
       updates$.next({ ...createDashboardDerivedMetricsMissingState(), formStatus, formNowStatus: 'ready', rampRateStatus: 'ready' });
       fixture.detectChanges();
+
       const effectiveBanner = banner?.type === 'pending' && showToday && !component.dashboardTodayReadiness.loading
         ? null
         : banner;
+
       expect(host.querySelector('.dashboard-summary-header')).toBe(header);
       expect(host.querySelector('.dashboard-summary-status')).toBe(status);
       expect(host.querySelector('.qs-page-header__subtitle')?.textContent).toBe(date);
       expect(status?.getAttribute('role')).toBe(effectiveBanner ? (effectiveBanner.type === 'warning' ? 'alert' : 'status') : null);
       expect(!!status?.querySelector('mat-spinner')).toBe(effectiveBanner?.type === 'pending');
+
       if (showToday) {
         expect(host.querySelector('#dashboard-today-title')?.textContent).toBe('Today');
         expect(host.querySelector(`[aria-label="Open this month's activity calendar"]`)).toBe(calendar);
       }
+
       if (effectiveBanner) expect(status?.textContent).toContain(effectiveBanner.title);
+
       if (banner?.type === 'pending' && showToday) (calendar as HTMLButtonElement).click();
+
       if (banner?.showRetry) host.querySelector<HTMLButtonElement>('[aria-label="Retry dashboard update"]')!.click();
     }
+
     expect(calendarOpen).toHaveBeenCalledTimes(showToday ? 2 : 0);
     expect(retry).toHaveBeenCalledOnce();
     expect(TestBed.inject(AppHapticsService).selection).toHaveBeenCalledTimes(showToday ? 3 : 1);
@@ -1009,11 +1041,13 @@ describe('SummariesComponent', () => {
   it('refreshes the greeting when the signed-in user input changes with the same uid', () => {
     vi.useFakeTimers();
     vi.setSystemTime(localDashboardDate(9));
+
     const previousUser = {
       uid: 'owner-user',
       displayName: 'Morgan Lee',
       settings: { dashboardSettings: { tiles: [] } },
     } as any;
+
     fixture.componentRef.setInput('user', previousUser);
     fixture.componentRef.setInput('eventUser', previousUser);
     fixture.componentRef.setInput('showActions', true);
@@ -1024,6 +1058,7 @@ describe('SummariesComponent', () => {
       ...previousUser,
       displayName: 'Taylor Lee',
     } as any;
+
     fixture.componentRef.setInput('user', currentUser);
     fixture.componentRef.setInput('eventUser', currentUser);
     fixture.detectChanges();
@@ -1093,6 +1128,7 @@ describe('SummariesComponent', () => {
 
     vi.setSystemTime(localDashboardDate(19));
     const visibilityDescriptor = Object.getOwnPropertyDescriptor(document, 'visibilityState');
+
     try {
       Object.defineProperty(document, 'visibilityState', { configurable: true, value: 'hidden' });
       document.dispatchEvent(new Event('visibilitychange'));
@@ -1117,6 +1153,7 @@ describe('SummariesComponent', () => {
     vi.useFakeTimers();
     vi.setSystemTime(localDashboardDate(8));
     const visibilityDescriptor = Object.getOwnPropertyDescriptor(document, 'visibilityState');
+
     try {
       Object.defineProperty(document, 'visibilityState', { configurable: true, value: 'hidden' });
       component.user = {
@@ -1218,6 +1255,7 @@ describe('SummariesComponent', () => {
       timeInterval: TimeIntervals.Daily,
       size: { columns: 1, rows: 1 },
     } as any;
+
     const mainGridTile = {
       type: TileTypes.Chart,
       order: 1,
@@ -1229,6 +1267,7 @@ describe('SummariesComponent', () => {
       timeInterval: TimeIntervals.Daily,
       size: { columns: 1, rows: 1 },
     } as any;
+
     const mainMapTile = {
       type: TileTypes.Map,
       order: 2,
@@ -1277,8 +1316,10 @@ describe('SummariesComponent', () => {
     expect(nativeElement.querySelectorAll('.dashboard-section-divider')).toHaveLength(0);
     expect(nativeElement.querySelector('.dashboard-main-sections')).not.toBeNull();
     expect(nativeElement.querySelector('.dashboard-empty-section-guidance')).toBeNull();
+
     const sectionHeadings = Array.from(nativeElement.querySelectorAll('.dashboard-main-section h2'))
       .map(heading => heading.textContent?.trim());
+
     expect(sectionHeadings).toEqual(['Calendar', 'Activity Overview', 'Routes & Maps']);
     const sectionTitleBlocks = nativeElement.querySelectorAll('.dashboard-section-title-block');
     expect(sectionTitleBlocks).toHaveLength(3);
@@ -1332,6 +1373,7 @@ describe('SummariesComponent', () => {
       lastSeenAtMs: Date.UTC(2026, 6, 11),
       trend: [],
     };
+
     const tiles = [
       {
         type: TileTypes.Chart,
@@ -1497,9 +1539,11 @@ describe('SummariesComponent', () => {
 
     const nativeElement = fixture.nativeElement as HTMLElement;
     const board = nativeElement.querySelector('app-dashboard-tile-board') as HTMLElement | null;
+
     const cells = Array.from(
       board?.querySelectorAll('app-dashboard-tile-cell.dashboard-grid-tile:not(.dashboard-grid-placeholder)') || [],
     ) as HTMLElement[];
+
     expect(board?.style.getPropertyValue('--dashboard-tile-board-cols')).toBe('3');
     expect(cells.map(cell => cell.style.gridColumn)).toEqual(['span 1', 'span 2', 'span 3']);
   });
@@ -1746,8 +1790,10 @@ describe('SummariesComponent', () => {
     expect(selection).toHaveBeenCalledOnce();
     const menu = document.body.querySelector('[role="menu"]')!;
     expect(menu.textContent).not.toContain('Today');
+
     const calendarAction = Array.from(menu.querySelectorAll<HTMLButtonElement>('button'))
       .find(button => button.textContent?.includes(visible ? 'Hide Calendar' : 'Show Calendar'))!;
+
     expect(calendarAction).toBeDefined();
     calendarAction.click(); fixture.detectChanges();
     expect(visibility).toHaveBeenCalledWith(component.user, 'section:calendar', !visible);
@@ -1762,8 +1808,10 @@ describe('SummariesComponent', () => {
     ['section:routesMaps', 'Routes & Maps', 'map-routes-preview', '[aria-labelledby="dashboard-section-routesMaps"]', 'app-dashboard-tile-board'],
   ])('keeps a menu and saved tiles when %s is hidden', (lane, label, catalogId, sectionSelector, boardSelector) => {
     const catalog = getDashboardChartCatalog();
+
     const entry = catalog.find(item => item.definition.id === catalogId
       || (catalogId === 'custom' && item.definition.category === 'custom'))!;
+
     expect(entry, catalogId).toBeDefined();
     const tile = { ...structuredClone(entry.tile), order: 0, data: [] } as DashboardChartTileViewModel;
     component.user = { uid: 'owner', settings: { dashboardSettings: { tiles: [tile], showTodaySummary: false } } } as any;
@@ -1777,8 +1825,10 @@ describe('SummariesComponent', () => {
     const options = section.querySelector<HTMLButtonElement>('.dashboard-section-actions > button')!;
     expect(options.getAttribute('aria-label')).toBe(`${label} options`);
     options.click(); fixture.detectChanges();
+
     const hide = Array.from(document.body.querySelectorAll<HTMLButtonElement>('[role="menu"] button'))
       .find(button => button.textContent?.includes(`Hide ${label}`))!;
+
     hide.click(); fixture.detectChanges();
     expect(visibility).toHaveBeenLastCalledWith(component.user, lane, false);
     component.user.settings.dashboardSettings.hiddenSections = [lane as never];
@@ -1787,8 +1837,10 @@ describe('SummariesComponent', () => {
     expect(section.querySelector('h2')?.textContent).toContain(label);
     expect(component.user.settings.dashboardSettings.tiles).toEqual([tile]);
     options.click(); fixture.detectChanges();
+
     const show = Array.from(document.body.querySelectorAll<HTMLButtonElement>('[role="menu"] button'))
       .find(button => button.textContent?.includes(`Show ${label}`))!;
+
     show.click(); fixture.detectChanges();
     expect(visibility).toHaveBeenLastCalledWith(component.user, lane, true);
   });
@@ -1832,8 +1884,10 @@ describe('SummariesComponent', () => {
     fixture.detectChanges();
     fixture.nativeElement.querySelector('[aria-label="Dashboard options"]').click();
     fixture.detectChanges();
+
     const item = [...document.body.querySelectorAll<HTMLButtonElement>('[role="menuitem"]')]
       .find(button => button.textContent?.includes('Refresh Dashboard'));
+
     expect(item).toBeDefined();
     expect(item!.disabled).toBe(false);
     item!.focus();
@@ -2035,12 +2089,14 @@ describe('SummariesComponent', () => {
     component.user = { uid: 'owner', settings: { dashboardSettings: { tiles: [], showTodaySummary: true } } } as any;
     mockUserService.user.set(component.user);
     component.showActions = true; component.isOwnerDashboard = true;
+
     const healthSignals: typeof component.dashboardGlanceSignals = [
       { id: 'hrv', label: 'HRV', sourceLabel: 'Suunto · Overnight average', state: 'within-range',
         statusText: 'Within your usual range', detailText: '7-day average compared with 60 days' },
       { id: 'sleep', label: 'Sleep', sourceLabel: 'Suunto', state: 'recorded',
         statusText: 'Latest night', detailText: 'Recorded sleep' },
     ];
+
     component.dashboardGlanceSignals = buildDashboardGlanceSignals({ ...component.dashboardTodayReadiness,
       loading: false, awaitingSleep: false, warningText: '', label: 'Ready', scoreText: '82/100', sleepText: '87/100',
       sleepContextText: 'Today', overnightHeartRateText: '-4%', overnightHeartRateTone: 'positive', changeSignals: healthSignals,
@@ -2059,10 +2115,12 @@ describe('SummariesComponent', () => {
     component.user = { uid: 'owner', settings: { dashboardSettings: { tiles: [], showTodaySummary: true } } } as SummariesComponent['user'];
     mockUserService.user.set(component.user);
     component.isOwnerDashboard = true;
+
     const healthSignals: typeof component.dashboardGlanceSignals = [
       { id: 'hrv', label: 'HRV', sourceLabel: 'Garmin · Overnight HRV', state: 'within-range', statusText: 'Within range', detailText: '7-day average · 60-day range' },
       { id: 'sleep', label: 'Sleep', sourceLabel: 'Suunto', state: 'recorded', statusText: 'Recorded', detailText: 'Night ended 15 Oct, 08:00' },
     ];
+
     component.dashboardGlanceSignals = buildDashboardGlanceSignals({ ...component.dashboardTodayReadiness,
       loading: false, awaitingSleep: false, warningText: '', label, scoreText: '64/100', sleepText: '62/100',
       confidenceText: 'High confidence', evidenceText: '4/4 signals', sleepContextText: 'Today', overnightHeartRateText: '-4%',
@@ -2152,8 +2210,10 @@ describe('SummariesComponent', () => {
     expect(hrvChange.detailText).toContain('Latest HRV 55 ms');
     expect(hrvRange?.querySelector('.metric-indicator-range-band')).not.toBeNull();
     expect(hrvRange?.querySelector('.metric-indicator-range-marker')?.getAttribute('data-tone')).toBe('positive');
+
     const overnightHeartRate = [...nativeElement.querySelectorAll('.dashboard-current-state-row dl > div')]
       .find(element => element.querySelector('dt')?.textContent?.trim() === 'Overnight HR');
+
     expect(overnightHeartRate?.getAttribute('data-cue-tone')).toBe('positive');
     expect(overnightHeartRate?.querySelector('.dashboard-direction-cue')?.getAttribute('aria-label')).toContain('Below your usual level');
     expect(overnightHeartRate?.querySelector('dd')?.textContent).toContain('-8');
@@ -2166,8 +2226,10 @@ describe('SummariesComponent', () => {
     expect(overnightHeartRate?.querySelectorAll('.dashboard-today-history-bars > span')).toHaveLength(7);
     expect(overnightHeartRate?.querySelector('.dashboard-today-history-bars > span.current')?.getAttribute('data-tone'))
       .toBe('positive');
+
     const sleep = [...nativeElement.querySelectorAll('.dashboard-current-state-row dl > div')]
       .find(element => element.querySelector('dt')?.textContent?.trim() === 'Sleep');
+
     expect(sleep?.querySelector('small')?.textContent?.trim()).toBe('Today');
 
     (component as any).derivedRecoveryNowContext = {
@@ -2212,10 +2274,12 @@ describe('SummariesComponent', () => {
       };
     }) as SleepSession[];
     const host = fixture.nativeElement as HTMLElement;
+
     const renderHrv = () => {
       component.dashboardTodayReadiness = component['buildDashboardTodayReadiness']();
       component['changeDetector'].markForCheck();
       fixture.detectChanges();
+
       return host.querySelector('.dashboard-readiness-hrv')?.textContent;
     };
 
@@ -2238,6 +2302,7 @@ describe('SummariesComponent', () => {
       score: { value: 81 }, source: { provider: 'SuuntoApp', sourceSessionKey: 'latest' },
     }] as SleepSession[];
     const host = fixture.nativeElement as HTMLElement;
+
     for (const unitSettings of [null, normalizeUserUnitSettings({ distanceUnits: DistanceUnits.Miles })]) {
       component.user = { settings: { unitSettings, dashboardSettings: { tiles: [], showTodaySummary: true } } } as SummariesComponent['user'];
       component.dashboardTodayReadiness = component['buildDashboardTodayReadiness']();
@@ -2248,6 +2313,7 @@ describe('SummariesComponent', () => {
       expect(sleep.querySelector('.dashboard-today-sleep-duration')?.textContent).toBe('08h 44m');
       expect(sleep.querySelector('small')?.textContent).toBe(daysAgo ? 'Last available · Nov 8' : 'Today');
     }
+
     component['readinessSleepSessions'] = [];
     component.dashboardTodayReadiness = component['buildDashboardTodayReadiness']();
     component['changeDetector'].markForCheck(); fixture.detectChanges();
@@ -2269,6 +2335,7 @@ describe('SummariesComponent', () => {
       source: { provider: 'SuuntoApp', sourceSessionKey: 'latest' },
     }] as SleepSession[];
     const host = fixture.nativeElement as HTMLElement;
+
     for (const unitSettings of [null, normalizeUserUnitSettings({ distanceUnits: DistanceUnits.Miles })]) {
       component.user = { settings: { unitSettings, dashboardSettings: { tiles: [], showTodaySummary: true } } } as SummariesComponent['user'];
       component.dashboardTodayReadiness = component['buildDashboardTodayReadiness']();
@@ -2280,6 +2347,7 @@ describe('SummariesComponent', () => {
       expect(component.dashboardTodayReadiness.overnightHeartRateContextText).toContain('Last available');
       expect(component.dashboardTodayReadiness.awaitingSleep).toBe(true);
     }
+
     vi.setSystemTime(nowMs + 48 * 3_600_000);
     component.dashboardTodayReadiness = component['buildDashboardTodayReadiness']();
     component['changeDetector'].markForCheck(); fixture.detectChanges();
@@ -2309,6 +2377,7 @@ describe('SummariesComponent', () => {
       vitals: { averageHrvMs: scenario.current + (scenario.trend === 'stable' ? 0 : scenario.trend === 'falling' ? index * 2 : -index * 2) },
       source: { provider: 'SuuntoApp', sourceSessionKey: `night-${index}`, providerUserId: 'direction-test-source' },
     })) as SleepSession[];
+
     const context = {
       score: scenario.score, label: scenario.label, confidence: 'high', availableSignalCount: 4, totalSignalCount: 4,
       form: -1.7, rampRate: scenario.ramp, sleepScore: 79, latestSleepAtMs: nowMs - 3_600_000,
@@ -2316,6 +2385,7 @@ describe('SummariesComponent', () => {
       hrvPersonalRange: { tone: scenario.rangeTone, reason: scenario.reason, currentAverage: scenario.current,
         normalRange: 'normalRange' in scenario ? scenario.normalRange : { min: 28.4, max: 36.9 }, latestMs: scenario.current, latestAtMs: nowMs - 3_600_000 },
     } as readinessInsights.DashboardReadinessSignalsContext;
+
     const spy = vi.spyOn(readinessInsights, 'buildDashboardReadinessSignalsContext').mockReturnValue(context);
     component.dashboardTodayReadiness = component['buildDashboardTodayReadiness']();
     fixture.detectChanges();
@@ -2324,10 +2394,12 @@ describe('SummariesComponent', () => {
     expect(native.querySelector('.dashboard-readiness-hrv')?.getAttribute('data-cue-tone')).toBe(scenario.rangeTone);
     expect(native.querySelector('.dashboard-hrv-status .dashboard-direction-cue')?.textContent).toContain(scenario.trend);
     expect(native.querySelector('.dashboard-hrv-direction')?.getAttribute('data-hrv-trend')).toBe(scenario.trend);
+
     if ('normalRange' in scenario) {
       // Valid assessments need not have drawable range geometry. Do not invent a band.
       expect(native.querySelector('.dashboard-readiness-hrv app-metric-indicator')).toBeNull();
     }
+
     expect(native.querySelector('.dashboard-today-load-value')?.textContent).toContain('-1.7 /');
     expect(native.querySelector('.dashboard-today-load')?.getAttribute('data-cue-tone'))
       .toBe(scenario.label === 'Recover' ? 'negative' : 'positive');
@@ -2360,6 +2432,7 @@ describe('SummariesComponent', () => {
     const render = () => {
       component['changeDetector'].markForCheck();
       fixture.detectChanges();
+
       return fixture.nativeElement as HTMLElement;
     };
 
@@ -2689,16 +2762,20 @@ describe('SummariesComponent', () => {
       const scoreSlot = readiness.querySelector('.dashboard-readiness-score')!;
       const training = host.querySelector<HTMLElement>('.dashboard-training-state-primary')!;
       const drivers = [...host.querySelectorAll<HTMLElement>('.dashboard-current-state-row dl > div')];
+
       const reservedTopAndRecoveryHeight = () => {
         const top = host.querySelector<HTMLElement>('.dashboard-current-state-top')!;
         const recovery = host.querySelector<HTMLElement>('.dashboard-readiness-recovery-band');
+
         return parseFloat(getComputedStyle(top).minBlockSize)
           + (recovery ? parseFloat(getComputedStyle(recovery).minBlockSize) : 0);
       };
+
       const reservations = () => [training, readiness, ...drivers].map(element => ({
         minimum: getComputedStyle(element).minBlockSize,
         sizing: getComputedStyle(element).boxSizing,
       }));
+
       const pendingLayout = reservations();
       const pendingTopAndRecoveryHeight = reservedTopAndRecoveryHeight();
       expect(pendingLayout.every(({ minimum, sizing }) => parseFloat(minimum) > 0 && sizing === 'border-box')).toBe(true);
@@ -2935,6 +3012,7 @@ describe('SummariesComponent', () => {
       timeInterval: TimeIntervals.Daily,
       size: { columns: 1, rows: 1 },
     }] as any[];
+
     buildDashboardTileViewModelsSpy.mockReturnValue(builtTiles as any);
 
     component.user = {
@@ -3031,6 +3109,7 @@ describe('SummariesComponent', () => {
       timeInterval: TimeIntervals.Daily,
       size: { columns: 1, rows: 1 },
     }] as any[];
+
     buildDashboardTileViewModelsSpy.mockReturnValue(builtTiles as any);
 
     component.user = {
@@ -3193,6 +3272,7 @@ describe('SummariesComponent', () => {
       let subscriptions = 0;
       mockEventService.getEventSummariesBy.mockReturnValue(new Observable<EventInterface[]>(subscriber => {
         subscriptions++;
+
         return incoming$.subscribe(subscriber);
       }));
       const nowMs = 1800000000000;
@@ -3261,6 +3341,7 @@ describe('SummariesComponent', () => {
         const now = vi.spyOn(Date, 'now').mockReturnValue(1800000000000);
         component['syncTileEventSubscriptions']();
         now.mockReturnValue(1800000060000);
+
         if (change === 'replaced') {
           component.user.settings.dashboardSettings.tiles = [
             { type: TileTypes.Chart, order: 1, chartType: DASHBOARD_FORM_CHART_TYPE },
@@ -3271,6 +3352,7 @@ describe('SummariesComponent', () => {
             (tile as AppDashboardChartTileSettingsInterface).eventFilters.range = '30d';
           });
         }
+
         component.user.settings.dashboardSettings.tiles.push({
           type: TileTypes.Map, order: newOrder, eventFilters: { range: '1y', activityTypes: [] },
         } as typeof component.user.settings.dashboardSettings.tiles[number]);
@@ -3278,8 +3360,10 @@ describe('SummariesComponent', () => {
 
         const latestCall = mockEventService.getEventSummariesBy.mock.calls.filter(call => {
           const clauses = call[1] as Array<{ value: number }>;
+
           return clauses[1].value - clauses[0].value === 365 * 24 * 60 * 60 * 1000;
         }).at(-1);
+
         expect(latestCall?.[1]).toEqual([
           { fieldPath: 'startDate', opStr: '>=', value: 1800000060000 - 365 * 24 * 60 * 60 * 1000 },
           { fieldPath: 'startDate', opStr: '<=', value: 1800000060000 },
@@ -3308,6 +3392,7 @@ describe('SummariesComponent', () => {
       const teardown = vi.fn();
       mockEventService.getEventSummariesBy.mockReturnValue(new Observable<EventInterface[]>(subscriber => {
         const subscription = incoming$.subscribe(subscriber);
+
         return () => { subscription.unsubscribe(); teardown(); };
       }));
       component['syncTileEventSubscriptions']();
@@ -3517,6 +3602,7 @@ describe('SummariesComponent', () => {
 
   it('should load route preview maps from route previews without event subscriptions', async () => {
     const routePreviewsSubject = new Subject<any[]>();
+
     const previewRoute = {
       id: 'route-1',
       preview: {
@@ -3532,6 +3618,7 @@ describe('SummariesComponent', () => {
         }],
       },
     };
+
     mockRouteService.watchRecentRoutePreviews.mockReturnValueOnce(routePreviewsSubject.asObservable());
     buildDashboardTileViewModelsSpy.mockReturnValue([]);
     component.user = {
@@ -3827,19 +3914,24 @@ describe('SummariesComponent', () => {
     component.showActions = true;
     component.tiles = [{ ...component.user.settings.dashboardSettings.tiles[0], kind: 'chart' }] as any;
     let settle!: () => void;
+
     const save = vi.spyOn(TestBed.inject(DashboardConfigurationService), 'save').mockImplementation(() => new Promise((resolve, reject) => {
       settle = () => fails ? reject(new Error('Conflict')) : resolve();
     }));
+
     const changing = component.onCalendarViewChange(0, '30d');
     expect(component.tiles[0].displaySettings.calendarView).toBe('30d');
     expect(component.calendarSavingOrders.has(0)).toBe(true);
     void component.onCalendarViewChange(0, 'month');
     expect(save).toHaveBeenCalledOnce();
     expect(save.mock.calls[0][2]).toEqual({ tiles: [{ ...component.user.settings.dashboardSettings.tiles[0], displaySettings: { calendarView: '30d' } }] });
+
     if (fails) component.tiles[0] = { ...component.tiles[0], name: 'Updated while saving' };
     settle();
+
     return changing.then(() => {
       expect(component.tiles[0].displaySettings.calendarView).toBe(fails ? 'month' : '30d');
+
       if (fails) expect(component.tiles[0].name).toBe('Updated while saving');
       expect(component.user.settings.dashboardSettings.tiles[0].displaySettings.calendarView).toBe(fails ? 'month' : '30d');
       expect(component.calendarSavingOrders.size).toBe(0);
@@ -3850,6 +3942,7 @@ describe('SummariesComponent', () => {
     const owner = (uid: string) => ({ uid, settings: { dashboardSettings: { calendarDayContextLayoutVersion: 1,
       tiles: [{ type: TileTypes.Chart, order: 0, chartType: DASHBOARD_ACTIVITY_CALENDAR_CHART_TYPE,
         size: { columns: 4, rows: 1 }, displaySettings: { calendarView: 'month' } }] } } }) as any;
+
     component.user = owner('user-1');
     component.showActions = true;
     component.tiles = [{ ...component.user.settings.dashboardSettings.tiles[0], kind: 'chart' }] as any;
@@ -4080,6 +4173,7 @@ describe('SummariesComponent', () => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date(nowMs));
     buildDashboardTileViewModelsSpy.mockReturnValue([]);
+
     const originalUser = {
       uid: 'user-1',
       settings: {
@@ -4089,6 +4183,7 @@ describe('SummariesComponent', () => {
         },
       },
     } as any;
+
     component.user = originalUser;
 
     await component.ngOnChanges({
@@ -4111,6 +4206,7 @@ describe('SummariesComponent', () => {
         },
       },
     } as any;
+
     component.user = refreshedUser;
 
     await component.ngOnChanges({
@@ -4183,6 +4279,7 @@ describe('SummariesComponent', () => {
     mockSleepService.watchForDashboard.mockImplementation(() => {
       const stream = new Subject<any[]>();
       sleepStreams.push(stream);
+
       return stream.asObservable();
     });
     component.user = {
@@ -4238,6 +4335,7 @@ describe('SummariesComponent', () => {
     mockSleepService.watchForDashboard.mockImplementation((_uid, startMs, endMs) => {
       const stream = new Subject<any[]>();
       sleepStreams.push({ startMs, endMs, stream });
+
       return stream.asObservable();
     });
     component.user = {
@@ -4271,6 +4369,7 @@ describe('SummariesComponent', () => {
       endMs === Number.MAX_SAFE_INTEGER
       && startMs === nowMs - (60 * dayMs)
     ));
+
     expect(readinessStream).toBeTruthy();
     readinessStream?.stream.next([{ id: 'current-sleep' }]);
     buildDashboardTileViewModelsSpy.mockClear();
@@ -4377,6 +4476,7 @@ describe('SummariesComponent', () => {
       timeInterval: TimeIntervals.Auto,
       size: { columns: 1, rows: 1 },
     }] as any[];
+
     const updatedTiles = [{
       type: TileTypes.Chart,
       order: 0,
@@ -4432,6 +4532,7 @@ describe('SummariesComponent', () => {
       timeInterval: TimeIntervals.Daily,
       size: { columns: 1, rows: 1 },
     }] as any[];
+
     buildDashboardTileViewModelsSpy.mockReturnValue(builtTiles as any);
 
     component.user = {
@@ -4680,6 +4781,7 @@ describe('SummariesComponent', () => {
       timeInterval: TimeIntervals.Daily,
       size: { columns: 1, rows: 1 },
     }] as any[];
+
     const updatedTiles = [initialTiles[0]];
 
     buildDashboardTileViewModelsSpy
@@ -4742,6 +4844,7 @@ describe('SummariesComponent', () => {
       data: [],
       size: { columns: 1, rows: 1 },
     } as any);
+
     const mapKey = component.trackByTile(1, {
       type: TileTypes.Map,
       order: 3,
@@ -4754,6 +4857,7 @@ describe('SummariesComponent', () => {
       events: [],
       size: { columns: 2, rows: 1 },
     } as any);
+
     const routeMapKey = component.trackByTile(2, {
       type: TileTypes.Map,
       order: 4,
@@ -4779,6 +4883,7 @@ describe('SummariesComponent', () => {
       '(pointer: fine)': true,
       '(hover: hover)': true,
     };
+
     (window.matchMedia as any).mockImplementation((query: string) => ({
       matches: !!mediaMatches[query],
       media: query,

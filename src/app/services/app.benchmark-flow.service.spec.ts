@@ -24,11 +24,13 @@ describe('AppBenchmarkFlowService', () => {
   let dialog: { open: ReturnType<typeof vi.fn> };
   let snackBar: { open: ReturnType<typeof vi.fn> };
   let benchmarkService: { generateBenchmark: ReturnType<typeof vi.fn> };
+
   let eventService: {
     saveBenchmarkResult: ReturnType<typeof vi.fn>;
     getEventAndActivities: ReturnType<typeof vi.fn>;
     getEventActivitiesAndAllStreams: ReturnType<typeof vi.fn>;
   };
+
   let logger: { error: ReturnType<typeof vi.fn>; info: ReturnType<typeof vi.fn> };
   const haptics = { selection: vi.fn() };
   let analyticsService: { logEvent: ReturnType<typeof vi.fn>; logOwnedResultView: ReturnType<typeof vi.fn> };
@@ -214,6 +216,7 @@ describe('AppBenchmarkFlowService', () => {
       getActivities: () => [],
       getID: () => 'event-2',
     } as unknown as AppEventInterface;
+
     const fullEvent = createEvent();
     const result = createResult();
     const user = { uid: 'user-1' } as User;
@@ -259,9 +262,11 @@ describe('AppBenchmarkFlowService', () => {
     const options: BenchmarkOptions = { autoAlignTime: true };
     const afterClosed = new Subject<{ activities: ActivityInterface[]; options: BenchmarkOptions } | undefined>();
     let resolveGeneration: (() => void) | undefined;
+
     const generationPromise = new Promise<void>((resolve) => {
       resolveGeneration = resolve;
     });
+
     let resolved = false;
 
     vi.spyOn(service, 'generateAndOpenReport').mockReturnValueOnce(generationPromise);
@@ -316,6 +321,7 @@ describe('AppBenchmarkFlowService', () => {
 
   it('falls back to the first two event activities when initial selection has more than two activities', async () => {
     const activityC = { getID: () => 'c1' } as ActivityInterface;
+
     const event = {
       benchmarkResults: {},
       getActivities: () => [activityA, activityB, activityC],
@@ -343,6 +349,7 @@ describe('AppBenchmarkFlowService', () => {
       getActivities: () => [],
       getID: () => 'event-2',
     } as unknown as AppEventInterface;
+
     const user = { uid: 'user-1' } as User;
     const fullEvent = createEvent();
 
@@ -395,11 +402,13 @@ describe('AppBenchmarkFlowService', () => {
     const user = { uid: 'user-1' } as User;
     const hydratedActivityA = { getID: () => 'a1' } as ActivityInterface;
     const hydratedActivityB = { getID: () => 'b1' } as ActivityInterface;
+
     const hydratedEvent = {
       benchmarkResults: {},
       getActivities: () => [hydratedActivityA, hydratedActivityB],
       getID: () => 'event-1',
     } as unknown as AppEventInterface;
+
     const result = createResult();
 
     eventService.getEventActivitiesAndAllStreams.mockReturnValueOnce(of(hydratedEvent));
@@ -479,6 +488,7 @@ describe('AppBenchmarkFlowService', () => {
     const result = createResult();
     benchmarkService.generateBenchmark.mockImplementation(async () => {
       event.benchmarkSourceRevision = 5;
+
       return result;
     });
     const complete = vi.fn();
@@ -504,11 +514,13 @@ describe('AppBenchmarkFlowService', () => {
 
   it('opens selection when a benchmark event has more than two activities', async () => {
     const activityC = { getID: () => 'c1' } as ActivityInterface;
+
     const event = {
       benchmarkResults: {},
       getActivities: () => [activityA, activityB, activityC],
       getID: () => 'event-1',
     } as unknown as AppEventInterface;
+
     const selectionSpy = vi.spyOn(service, 'openBenchmarkSelectionDialog').mockResolvedValueOnce(undefined);
 
     await service.openBenchmarkEntry({ event });

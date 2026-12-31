@@ -12,6 +12,7 @@ export interface TrainingSummaryIndicator {
   compact?: boolean;
   showThresholds?: boolean;
 }
+
 export interface TrainingSummaryCard {
   id: string;
   label: string;

@@ -19,6 +19,7 @@ export class GlobalErrorHandler implements ErrorHandler {
     handleError(error: any) {
         const moduleLoadFailedMessage = /Loading chunk .* failed|Failed to fetch dynamically imported module|Importing a module script failed|error loading dynamically imported module/i;
         const errorMessage = error?.message || error?.toString() || '';
+
         const requiresExplicitRecovery = error?.code === 'account/settings-load-failed'
             || explicitlyRecoverableErrors.has(error) || explicitlyRecoverableErrors.has(error?.rejection);
 
@@ -27,6 +28,7 @@ export class GlobalErrorHandler implements ErrorHandler {
                 // Persist the guard before navigating. Without usable session storage,
                 // leave recovery to the user instead of risking a reload loop.
                 const storage = this.windowService.windowRef.sessionStorage;
+
                 if (this.windowService.windowRef.navigator?.onLine !== false && storage && storage.getItem(this.chunkReloadGuardKey) !== '1') {
                     storage.setItem(this.chunkReloadGuardKey, '1');
                     this.windowService.windowRef.location.reload();

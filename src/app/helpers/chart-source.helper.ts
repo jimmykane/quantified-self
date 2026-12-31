@@ -49,6 +49,7 @@ const HRV_READINGS: Readonly<Record<string, readonly [string, string, string]>> 
 export function healthChartMeasurement(series: Parameters<typeof heartRateReading>[0]): { key: string; label: string } | null {
   if (series.metricId !== HEALTH_METRIC_IDS.HeartRateVariability) return heartRateReading(series);
   const known = !series.nativeOnly && HRV_READINGS[series.semanticVariant];
+
   return known ? { key: known[0], label: known[1] }
     : { key: `hrv:${series.nativeOnly ? 'native:' : ''}${series.semanticVariant}:${series.aggregation}`, label: healthChartReadingLabel(series) };
 }
@@ -57,6 +58,7 @@ export function heartRateReading(series: Pick<HealthWorkspaceSeries, 'semanticVa
   if (series.metricId !== HEALTH_METRIC_IDS.HeartRate) return null;
   const variant = series.semanticVariant.replace(/^qs_(?=sleep_|nap_)/, '');
   const known = !series.nativeOnly && HEART_RATE_READINGS[variant];
+
   return known ? { key: known[0], label: known[1] }
     : { key: `${series.nativeOnly ? 'native:' : ''}${series.semanticVariant}:${series.aggregation}`, label: healthChartReadingLabel(series) };
 }
@@ -68,8 +70,11 @@ export function restingHeartRateSupportNote(metric: string): string | null {
 
 export function healthMetricReadingTitle(metric: string, series?: HealthWorkspaceSeries | null): string | null {
   if (!series) return null;
+
   if (metric === HEALTH_METRIC_IDS.HeartRate || metric === HEALTH_METRIC_IDS.HeartRateVariability) return healthChartMeasurement(series)?.label || null;
+
   if (metric === HEALTH_METRIC_IDS.RestingHeartRate || metric === HEALTH_METRIC_IDS.BloodOxygenSaturation) return healthChartReadingLabel(series);
+
   return null;
 }
 
@@ -95,20 +100,26 @@ const SHORT_READINGS: Readonly<Record<string, string>> = {
   qs_daily_interval_minimum_low: 'Daily lowest HR', qs_daily_interval_maximum_high: 'Daily highest HR',
   qs_daily_sample_low: 'Daily lowest HR', qs_daily_sample_high: 'Daily highest HR',
 };
+
 const PROVENANCE = new Set(['provider summary', 'provider calculated', 'provider reported', 'recorded', 'device', 'manual',
   'quantified self derived', 'quantified self calculated', 'calculated by qs']);
 
 /** Shorten presentation only; retain every source/reading identity and full meaning. */
 export function healthChartSourceChoice(series: Pick<HealthWorkspaceSeries, 'id' | 'sourceLabel' | 'semanticLabel' | 'semanticVariant' | 'aggregation' | 'nativeOnly'> & Partial<Pick<HealthWorkspaceSeries, 'metricId' | 'origin' | 'recordingMethod'>>): ChartSourceChoice {
   const reading = healthChartReadingLabel(series);
+
   const calculated = series.origin === 'quantified_self_derived' || series.recordingMethod === 'quantified_self_calculated'
     || series.semanticVariant.startsWith('qs_') || /calculated by qs/i.test(series.semanticLabel);
+
   const detail = [reading, calculated ? 'Calculated by QS' : null,
     series.nativeOnly ? 'Original source format' : null].filter(Boolean).join(' · ');
+
   const measurement = healthChartMeasurement(series);
   const hrv = series.metricId === HEALTH_METRIC_IDS.HeartRateVariability;
+
   const method = calculated ? 'Calculated by QS'
     : ['daily_15_second', 'activity_interval_average'].includes(series.semanticVariant) ? 'Recorded by your watch' : 'Synced reading';
+
   return { key: series.id, sourceLabel: series.sourceLabel, detail,
     ...(measurement ? { readingKey: measurement.key, readingLabel: measurement.label, readingMethod: method,
       secondaryMeasurement: !['daytime', 'sleep-average', 'hrv-overnight'].includes(measurement.key),
@@ -129,7 +140,9 @@ export function healthChartSourceChoice(series: Pick<HealthWorkspaceSeries, 'id'
 export function healthChartReadingLabel(series: Pick<HealthWorkspaceSeries, 'semanticLabel' | 'semanticVariant' | 'aggregation'> & Partial<Pick<HealthWorkspaceSeries, 'metricId'>>): string {
   const parts = series.semanticLabel.split(' · ').filter(part => !PROVENANCE.has(part.toLowerCase()) && !part.toLowerCase().startsWith('calculated by qs'));
   const aggregation = series.aggregation.replace(/_/g, ' ').toLowerCase();
+
   if (parts.length > 1 && parts[0].toLowerCase() === aggregation) parts.shift();
+
   return (series.metricId === HEALTH_METRIC_IDS.HeartRateVariability ? HRV_READINGS[series.semanticVariant]?.[1] : null)
     || SHORT_READINGS[series.semanticVariant.replace(/^qs_(?=sleep_|nap_)/, '')]
     || (series.semanticVariant === 'provider_daily_summary' ? `Daily ${aggregation}` : null)

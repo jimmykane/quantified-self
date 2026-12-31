@@ -9,14 +9,19 @@ import { TrainingGoalsService } from './training-goals.service';
 import { AppUserService } from './app.user.service';
 import { AppFunctionsService } from './app.functions.service';
 import { HistoryImportProgressService } from './history-import-progress.service';
+
 const mocks = vi.hoisted(() => ({ data: vi.fn(), transaction: vi.fn(), authState: vi.fn() }));
+
 vi.mock('app/firebase/auth', async importOriginal => ({ ...await importOriginal<typeof import('app/firebase/auth')>(), authState: mocks.authState }));
+
 vi.mock('app/firebase/firestore', () => ({ Firestore: class {}, collection: (_db: unknown, ...path: string[]) => path.join('/'),
   doc: (_db: unknown, ...path: string[]) => path.join('/'), query: (value: unknown) => value, limit: (value: number) => value,
   collectionData: mocks.data, runTransaction: mocks.transaction }));
+
 const goal: TrainingGoalV1 = { schemaVersion: 1, id: 'goal', name: 'Stay consistent', kind: 'ongoing', lifecycle: 'active', priority: 'normal',
   startLocalDate: '2026-11-01', targetLocalDate: null, sportScope: 'all', sport: null, objective: '', planId: null,
   weeklyTarget: { kind: 'days', value: 3 }, revision: 1, createdAtMs: 1, updatedAtMs: 1 };
+
 function setup() {
   const user = signal<any>({ uid: 'owner' }), auth = { currentUser: { uid: 'owner' } }, dataImportActive = signal(false);
   const authEvents = new BehaviorSubject(auth.currentUser); mocks.authState.mockReturnValue(authEvents);
@@ -29,9 +34,12 @@ function setup() {
     { provide: AppUserService, useValue: { user } }, { provide: AppFunctionsService, useValue: { call } },
     { provide: MatDialog, useValue: { open: vi.fn() } }, { provide: HistoryImportProgressService, useValue: { dataImportActive } }] });
   const service = TestBed.inject(TrainingGoalsService); TestBed.flushEffects();
+
   return { service, user, auth, authEvents, rows, records, set, call, dataImportActive };
 }
+
 afterEach(() => vi.useRealTimers());
+
 describe('TrainingGoalsService', () => {
   it('joins an automatic retry in flight without restarting its listener', async () => {
     vi.useFakeTimers(); const { service, rows } = setup();

@@ -61,6 +61,7 @@ export class EventCardStatsTableComponent implements OnChanges {
     this.activitySeriesColumns = [];
     this.exportOptions = undefined;
     this.selection.clear();
+
     if (!this.selectedActivities.length || !this.userUnitSettings) {
       return;
     }
@@ -69,8 +70,10 @@ export class EventCardStatsTableComponent implements OnChanges {
     const activityColumnKeys = this.selectedActivities.map((activity) => {
       const label = this.getActivityHeaderLabel(activity);
       const color = this.eventColorService.getActivityColor(this.selectedActivities, activity);
+
       return `${label} ${color}`;
     });
+
     this.columns = ['Name'].concat(activityColumnKeys);
     this.activitySeriesColumns = this.selectedActivities.map((activity, index) => ({
       activity,
@@ -85,6 +88,7 @@ export class EventCardStatsTableComponent implements OnChanges {
         // Helper to check if a stat belongs to a base type group by traversing prototypes
         const isOfBaseType = (s: any, baseType: string) => {
           let current = Object.getPrototypeOf(s);
+
           while (current && typeof current.getType === 'function') {
             try {
               if (current.getType() === baseType) {
@@ -93,8 +97,10 @@ export class EventCardStatsTableComponent implements OnChanges {
             } catch (e) {
               // Ignore errors if getType fails on some prototype
             }
+
             current = Object.getPrototypeOf(current);
           }
+
           return false;
         };
 
@@ -118,9 +124,11 @@ export class EventCardStatsTableComponent implements OnChanges {
             if (pref.onlyIfSwimming && !isSwimming) {
               return;
             }
+
             if (pref.derivedTypes.has(statType)) {
               statsMap.set(statType, stat);
             }
+
             return;
           }
         }
@@ -130,6 +138,7 @@ export class EventCardStatsTableComponent implements OnChanges {
           statsMap.set(statType, stat);
         }
       });
+
       return statsMap;
     }, new Map<string, DataInterface>());
 
@@ -139,15 +148,19 @@ export class EventCardStatsTableComponent implements OnChanges {
       const contributingActivities = this.selectedActivities.filter(activity => !!activity.getStat(stat.getType()));
       const manufacturer = getCommonMetricManufacturer(contributingActivities);
       const rowLabel = normalizeUnitDerivedTypeLabel(stat.getType(), stat.getDisplayType(), { manufacturer, surface: 'stat' });
+
       const row = this.selectedActivities.reduce((rowObj: any, activity, index) => {
         const activityStat = activity.getStat(stat.getType());
+
         if (!activityStat) {
           return rowObj;
         }
+
         const unitAwareDisplay = stat.getType() === DataDistance.type
           ? resolvePrimaryUnitAwareDisplayStat(activityStat, this.userUnitSettings, DataDistance.type, [activity.type])
           : activityStat instanceof DataAltitude || [SUSTAINABLE_DISTANCE_TYPE, SUSTAINABLE_DISTANCE_MIN_TYPE].includes(stat.getType())
             ? resolveUnitAwareDisplayStat(activityStat, this.userUnitSettings) : null;
+
         const displayValue = unitAwareDisplay?.value ?? activityStat.getDisplayValue();
         const displayUnit = unitAwareDisplay?.unit ?? activityStat.getDisplayUnit();
 
@@ -160,12 +173,14 @@ export class EventCardStatsTableComponent implements OnChanges {
           (displayValue ?? '') +
           ' ' +
           (displayUnit || '');
+
         return rowObj;
       }, { Name: rowLabel, [this.rowTypeKey]: stat.getType() } as any);
 
       if (!isComplexObject) {
         array.push(row);
       }
+
       return array;
     }, [] as any[]);
 
@@ -175,9 +190,11 @@ export class EventCardStatsTableComponent implements OnChanges {
       this.columns = this.columns.concat(['Difference']);
       Array.from(stats.values()).forEach((stat: DataInterface) => {
         const row = data.find(r => r[this.rowTypeKey] === stat.getType());
+
         if (!row) {
           return;
         }
+
         const diff = computeStatDiff(
           this.selectedActivities[0],
           this.selectedActivities[1],
@@ -185,9 +202,11 @@ export class EventCardStatsTableComponent implements OnChanges {
           stat.getType(),
           this.userUnitSettings
         );
+
         if (!diff) {
           return;
         }
+
         row['Difference'] = {
           display: diff.display,
           percent: diff.percent,
@@ -199,9 +218,11 @@ export class EventCardStatsTableComponent implements OnChanges {
       if (left.Name < right.Name) {
         return -1;
       }
+
       if (left.Name > right.Name) {
         return 1;
       }
+
       return 0;
     });
 
@@ -234,9 +255,11 @@ export class EventCardStatsTableComponent implements OnChanges {
     // Custom filter predicate for multi-term search (comma-separated, OR logic)
     this.data.filterPredicate = (row: any, filter: string) => {
       const terms = filter.split(',').map(t => t.trim()).filter(t => t.length > 0);
+
       if (terms.length === 0) return true;
 
       const rowString = Object.values(row).join(' ').toLowerCase();
+
       return terms.some(term => rowString.includes(term));
     };
 
@@ -255,6 +278,7 @@ export class EventCardStatsTableComponent implements OnChanges {
     if (columnHeader === 'Name' || columnHeader === 'Difference') {
       return 'inherit';
     }
+
     return columnHeader.slice(-7);
   }
 
@@ -262,12 +286,15 @@ export class EventCardStatsTableComponent implements OnChanges {
     if (columnHeader === 'Name') {
       return false;
     }
+
     if (columnHeader === 'Difference') {
       return true;
     }
+
     if (!this.event?.isMerge && (this.selectedActivities?.length ?? 0) === 1) {
       return false;
     }
+
     return true;
   }
 
@@ -293,12 +320,14 @@ export class EventCardStatsTableComponent implements OnChanges {
 
   copyToClipboard(): void {
     const selectedRows = this.selection.selected;
+
     if (selectedRows.length === 0) return;
     this.dataExportService.copyToMarkdown(selectedRows, this.columns, this.exportOptions);
   }
 
   copyToSheets(): void {
     const selectedRows = this.selection.selected;
+
     if (selectedRows.length === 0) return;
     void this.dataExportService.copyToSheets(selectedRows, this.columns, this.exportOptions);
   }
@@ -307,16 +336,21 @@ export class EventCardStatsTableComponent implements OnChanges {
     if (!this.event?.isMerge && this.selectedActivities?.length === 1) {
       return 'Value';
     }
+
     if (this.event?.isMerge) {
       return activity.creator?.name || 'Device';
     }
+
     const activityType = (activity as any)?.type;
+
     if (activityType === null || activityType === undefined) {
       return 'Activity';
     }
+
     if (typeof activityType === 'number') {
       return ActivityTypes[activityType] || String(activityType);
     }
+
     return String(activityType);
   }
 
@@ -332,12 +366,15 @@ export class EventCardStatsTableComponent implements OnChanges {
       const avgType = DynamicDataLoader.dataTypeAvgDataType[unitType];
       const minType = DynamicDataLoader.dataTypeMinDataType[unitType];
       const maxType = DynamicDataLoader.dataTypeMaxDataType[unitType];
+
       if (avgType) {
         preferredTypes.add(avgType);
       }
+
       if (minType) {
         preferredTypes.add(minType);
       }
+
       if (maxType) {
         preferredTypes.add(maxType);
       }
@@ -352,17 +389,20 @@ export class EventCardStatsTableComponent implements OnChanges {
     }
 
     const ambiguousSeriesColumns = this.getAmbiguousActivitySeriesColumns();
+
     if (ambiguousSeriesColumns.length === 0) {
       return undefined;
     }
 
     if (knownSourceServices.length === 1) {
       const attributionLabel = this.buildAttributionLabel(knownSourceServices);
+
       return attributionLabel ? { attributionLabel } : undefined;
     }
 
     const seriesPresentations = this.buildSeriesPresentations(knownSourceServices, ambiguousSeriesColumns);
     const unresolvedAmbiguousColumnCount = ambiguousSeriesColumns.length - Object.keys(seriesPresentations).length;
+
     const attributionLabel = unresolvedAmbiguousColumnCount > 0
       ? this.buildAttributionLabel(knownSourceServices)
       : null;
@@ -372,9 +412,11 @@ export class EventCardStatsTableComponent implements OnChanges {
     }
 
     const options: DataExportOptions = {};
+
     if (attributionLabel) {
       options.attributionLabel = attributionLabel;
     }
+
     if (Object.keys(seriesPresentations).length > 0) {
       options.seriesPresentations = seriesPresentations;
     }
@@ -387,6 +429,7 @@ export class EventCardStatsTableComponent implements OnChanges {
     this.exportOptions = this.buildExportOptions(fallbackServices);
 
     const eventID = this.event?.getID?.();
+
     if (!this.user || !eventID) {
       return;
     }
@@ -405,6 +448,7 @@ export class EventCardStatsTableComponent implements OnChanges {
               .map(serviceName => normalizeProviderServiceName(serviceName))
               .filter((serviceName): serviceName is ServiceNames => !!serviceName),
           ));
+
           if (metadataServices.length === 0) {
             return;
           }
@@ -415,6 +459,7 @@ export class EventCardStatsTableComponent implements OnChanges {
           if (requestId !== this.exportOptionsRequestId) {
             return;
           }
+
           this.exportOptions = this.exportOptions || this.buildExportOptions(fallbackServices);
         },
       });
@@ -436,6 +481,7 @@ export class EventCardStatsTableComponent implements OnChanges {
     const labels = sourceServices
       .map(serviceName => buildSourceProviderPresentation(serviceName)?.exportLabel || null)
       .filter((label): label is string => !!label);
+
     return labels.length > 0 ? labels.join(' | ') : null;
   }
 
@@ -445,6 +491,7 @@ export class EventCardStatsTableComponent implements OnChanges {
     }
 
     const activityColumns = this.columns.filter(column => column !== 'Name' && column !== 'Difference');
+
     return activityColumns
       .map((columnKey, index) => ({
         columnKey,
@@ -464,9 +511,11 @@ export class EventCardStatsTableComponent implements OnChanges {
   ): Record<string, ProviderPresentation> {
     return seriesColumns.reduce<Record<string, ProviderPresentation>>((presentations, entry) => {
       const presentation = this.buildActivitySeriesPresentation(entry.activity, sourceServices);
+
       if (presentation) {
         presentations[entry.columnKey] = presentation;
       }
+
       return presentations;
     }, {});
   }
@@ -477,6 +526,7 @@ export class EventCardStatsTableComponent implements OnChanges {
   ): ProviderPresentation | null {
     const inferredService = this.inferSourceServiceFromActivity(activity, sourceServices);
     const serviceName = inferredService || (sourceServices.length === 1 ? sourceServices[0] : null);
+
     if (!serviceName) {
       return null;
     }
@@ -494,18 +544,23 @@ export class EventCardStatsTableComponent implements OnChanges {
     ],
   ): ServiceNames | null {
     const hints = this.getActivityProviderHints(activity);
+
     if (hints.some(hint => hint.includes('coros')) && allowedSourceServices.includes(ServiceNames.COROSAPI)) {
       return ServiceNames.COROSAPI;
     }
+
     if (hints.some(hint => hint.includes('suunto')) && allowedSourceServices.includes(ServiceNames.SuuntoApp)) {
       return ServiceNames.SuuntoApp;
     }
+
     if (hints.some(hint => hint.includes('garmin')) && allowedSourceServices.includes(ServiceNames.GarminAPI)) {
       return ServiceNames.GarminAPI;
     }
+
     if (hints.some(hint => hint.includes('wahoo')) && allowedSourceServices.includes(ServiceNames.WahooAPI)) {
       return ServiceNames.WahooAPI;
     }
+
     return null;
   }
 
@@ -514,6 +569,7 @@ export class EventCardStatsTableComponent implements OnChanges {
     const creator = (activity as { creator?: { name?: unknown; devices?: Array<{ name?: unknown; manufacturer?: unknown; type?: unknown }> } }).creator;
 
     const creatorName = this.normalizeProviderHint(creator?.name);
+
     if (creatorName) {
       hints.add(creatorName);
     }
@@ -537,6 +593,7 @@ export class EventCardStatsTableComponent implements OnChanges {
 
   private isActivitySeriesHeaderAmbiguous(columnKey: string): boolean {
     const headerLabel = this.getColumnHeaderName(columnKey).trim();
+
     if (!headerLabel) {
       return true;
     }
@@ -550,6 +607,7 @@ export class EventCardStatsTableComponent implements OnChanges {
 
   private isGenericMergeSeriesLabel(label: string): boolean {
     const normalizedLabel = label.trim().toLowerCase();
+
     if (!normalizedLabel) {
       return true;
     }

@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, Component, input } from '@angular/core';
 import { TrainingMetricTextComponent } from '../../training/training-metric-text.component';
+
 export interface TrainingBuildMetricRowViewModel {
   label: string;
   currentText: string;

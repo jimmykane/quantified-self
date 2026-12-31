@@ -10,6 +10,7 @@ function createStartupDocument(): Document {
       </div>
     </app-root>
     <div class="qs-startup-metrics" hidden aria-hidden="true"></div>`;
+
   return page;
 }
 

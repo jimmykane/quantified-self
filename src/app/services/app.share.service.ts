@@ -59,12 +59,15 @@ export class AppShareService {
       const renderTimeoutMs = options.renderTimeoutMs ?? 15000;
       const exportWidth = options.width ?? element.offsetWidth;
       const clone = element.cloneNode(true) as HTMLElement;
+
       if (options.exportClassName) {
         clone.classList.add(options.exportClassName);
       }
+
       if (options.backgroundColor) {
         clone.style.backgroundColor = options.backgroundColor;
       }
+
       clone.style.width = `${exportWidth}px`;
       clone.style.maxWidth = `${exportWidth}px`;
       clone.style.willChange = 'transform';
@@ -102,21 +105,26 @@ export class AppShareService {
       clone.style.willChange = 'transform';
 
       const exportContainer = clone.querySelector('.benchmark-container');
+
       if (exportContainer) {
         exportContainer.classList.add('benchmark-export');
       }
+
       this.copyCanvasContent(sourceNode, clone);
 
       if (options.watermark) {
         let logoUrl: string | undefined;
+
         if (options.watermark.logoUrl) {
           const logoIsUsable = await this.loadImage(options.watermark.logoUrl);
+
           if (logoIsUsable) {
             logoUrl = options.watermark.logoUrl;
           } else {
             console.warn('[AppShareService] Skipping watermark logo: source image cannot be decoded.', options.watermark.logoUrl);
           }
         }
+
         const watermark = document.createElement('div');
         watermark.className = 'benchmark-watermark';
         watermark.innerHTML = `
@@ -141,6 +149,7 @@ export class AppShareService {
           renderTimeoutMs,
           backgroundColor: 'transparent',
         }, exportWidth, () => clone.querySelector('.benchmark-watermark')?.remove());
+
         return this.blobToDataUrl(imageBlob);
       } finally {
         this.removeExportWrapper(wrapper);
@@ -197,6 +206,7 @@ export class AppShareService {
       }
 
       beforeFallback?.();
+
       return this.renderCloneToBlob(clone, {
         ...options,
         scale: 1,
@@ -215,6 +225,7 @@ export class AppShareService {
   private waitForAnimationFrameWithTimeout(timeoutMs: number = 120): Promise<void> {
     return new Promise<void>((resolve) => {
       let settled = false;
+
       const finish = () => {
         if (settled) return;
         settled = true;
@@ -232,11 +243,13 @@ export class AppShareService {
   private waitForIdleWithTimeout(timeoutMs: number = 300): Promise<void> {
     return new Promise<void>((resolve) => {
       let settled = false;
+
       const finish = () => {
         if (settled) return;
         settled = true;
         resolve();
       };
+
       const timeoutId = window.setTimeout(finish, timeoutMs);
 
       if (typeof window.requestIdleCallback === 'function') {
@@ -244,6 +257,7 @@ export class AppShareService {
           window.clearTimeout(timeoutId);
           finish();
         }, { timeout: 250 });
+
         return;
       }
 
@@ -257,18 +271,21 @@ export class AppShareService {
   private withTimeout<T>(promise: Promise<T>, timeoutMs: number, message: string): Promise<T> {
     return new Promise<T>((resolve, reject) => {
       let settled = false;
+
       const finishResolve = (value: T) => {
         if (settled) return;
         settled = true;
         window.clearTimeout(timeoutId);
         resolve(value);
       };
+
       const finishReject = (error: unknown) => {
         if (settled) return;
         settled = true;
         window.clearTimeout(timeoutId);
         reject(error);
       };
+
       const timeoutId = window.setTimeout(() => finishReject(new Error(message)), timeoutMs);
 
       promise.then(finishResolve).catch(finishReject);
@@ -287,11 +304,13 @@ export class AppShareService {
   private async loadImage(src: string): Promise<boolean> {
     return new Promise<boolean>((resolve) => {
       let settled = false;
+
       const finish = (result: boolean) => {
         if (settled) return;
         settled = true;
         resolve(result);
       };
+
       const timeoutId = window.setTimeout(() => finish(false), 4000);
       const img = new Image();
       img.crossOrigin = 'anonymous';
@@ -304,13 +323,16 @@ export class AppShareService {
             // Since onload fired, keep the logo and let render fallback handle failures.
           }
         }
+
         window.clearTimeout(timeoutId);
         finish(true);
       };
+
       img.onerror = () => {
         window.clearTimeout(timeoutId);
         finish(false);
       };
+
       img.src = src;
     });
   }
@@ -325,6 +347,7 @@ export class AppShareService {
     wrapper.style.zIndex = '-1';
     wrapper.appendChild(clone);
     document.body.appendChild(wrapper);
+
     return wrapper;
   }
 
@@ -340,6 +363,7 @@ export class AppShareService {
 
     sourceCanvases.forEach((sourceCanvas, index) => {
       const cloneCanvas = cloneCanvases[index];
+
       if (!cloneCanvas) {
         return;
       }
@@ -350,6 +374,7 @@ export class AppShareService {
       cloneCanvas.style.height = sourceCanvas.style.height || `${sourceCanvas.offsetHeight}px`;
 
       const context = cloneCanvas.getContext('2d');
+
       if (!context) {
         return;
       }
@@ -364,25 +389,31 @@ export class AppShareService {
 
   private collectCanvases(element: HTMLElement): HTMLCanvasElement[] {
     const canvases = Array.from(element.querySelectorAll('canvas'));
+
     if (element instanceof HTMLCanvasElement) {
       return [element, ...canvases];
     }
+
     return canvases;
   }
 
   private applyAngularContentAttr(scopeEl: HTMLElement, targetEl: HTMLElement): void {
     const contentAttr = scopeEl.getAttributeNames().find(name => name.startsWith('_ngcontent'));
+
     if (!contentAttr) return;
     const value = scopeEl.getAttribute(contentAttr) || '';
+
     const apply = (el: Element) => {
       el.setAttribute(contentAttr, value);
       Array.from(el.children).forEach(child => apply(child));
     };
+
     apply(targetEl);
   }
 
   private isRecoverableRenderError(error: unknown): boolean {
     if (!(error instanceof Error)) return false;
+
     return /source image cannot be decoded|image rendering timed out/i.test(error.message);
   }
 }

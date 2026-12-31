@@ -29,6 +29,7 @@ import { HOME_SEO_DESCRIPTION, HOME_SEO_JSON_LD, HOME_SEO_TITLE } from './shared
 import { PUBLIC_ENTRY_REDIRECTS } from './shared/public-entry-redirects';
 
 const SEO_RESOLVED_KEYS = ['title', 'description', 'jsonLd'] as const;
+
 const PUBLIC_SEO_RESOLVED_KEYS = [
   ...SEO_RESOLVED_KEYS,
   'publicSeoPage',
@@ -145,6 +146,7 @@ const topLevelRoutes: Routes = [
       const url = inject(Router).parseUrl(destination);
       url.queryParams = queryParams;
       url.fragment ??= fragment;
+
       return url;
     },
   })),

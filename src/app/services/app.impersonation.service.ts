@@ -45,6 +45,7 @@ export class AppImpersonationService {
     public readonly session = computed<ImpersonationSessionViewModel | null>(() => {
         const user = this.userService.user();
         const impersonatedBy = normalizeNonEmptyString(user?.impersonatedBy);
+
         if (!impersonatedBy) {
             return null;
         }
@@ -120,15 +121,18 @@ export class AppImpersonationService {
         let authUser = this.resolveCurrentAuthUserOrThrow();
 
         const tokenResult = await authUser.getIdTokenResult();
+
         if (tokenResult.claims['admin'] === true) {
             return;
         }
 
         const maxRefreshAttempts = 3;
+
         for (let attempt = 1; attempt <= maxRefreshAttempts; attempt += 1) {
             authUser = this.resolveCurrentAuthUserOrThrow();
             await authUser.getIdToken(true);
             const refreshedTokenResult = await authUser.getIdTokenResult();
+
             if (refreshedTokenResult.claims['admin'] === true) {
                 return;
             }
@@ -143,6 +147,7 @@ export class AppImpersonationService {
 
     private resolveCurrentAuthUserOrThrow() {
         const authUser = this.authService.currentUser;
+
         if (!authUser) {
             throw new Error('Admin session restoration did not complete. Please try again.');
         }
@@ -165,6 +170,7 @@ export class AppImpersonationService {
         };
 
         const message = 'Impersonation failed. ';
+
         if (typeof err?.message === 'string' && err.message.includes('CORS')) {
             return `${message}This usually happens if the backend function is not deployed or accessible.`;
         }
@@ -183,5 +189,6 @@ function normalizeNonEmptyString(value: string | null | undefined): string | nul
     }
 
     const normalized = value.trim();
+
     return normalized.length > 0 ? normalized : null;
 }

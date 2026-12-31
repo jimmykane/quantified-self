@@ -17,6 +17,7 @@ describe('AppEventReprocessService', () => {
     const state = {
       activities: [{ getID: () => 'activity-1' }],
     };
+
     return {
       toJSON: () => ({}),
       getID: vi.fn(() => 'event-1'),
@@ -105,15 +106,18 @@ describe('AppEventReprocessService', () => {
     'allows %s to repair a summary before any full hydration', async method => {
       const summary = new AppEventSummary({ id: 'event-1', name: 'Run', startDate: 1000, endDate: 2000,
         stats: { 'Average Power': 'malformed stored value' } } as any);
+
       summary.originalFiles = [{ path: 'source.fit' } as any];
       const refreshed = makeSourceEvent();
       let repaired = false;
       functionsServiceMock.call.mockImplementation(async () => {
         repaired = true;
+
         return { data: { status: 'completed', sourceFilesCount: 1 } };
       });
       eventServiceMock.getEventAndActivitiesOnce.mockImplementation(() => {
         if (!repaired) throw new Error('Cannot restore malformed source');
+
         return of(refreshed);
       });
 
@@ -216,8 +220,10 @@ describe('AppEventReprocessService', () => {
     const dispatch = vi.fn();
     functionsServiceMock.call.mockImplementation(async (_name, _data, options) => {
       await preparation;
+
       if (!options.canExecute()) throw new Error('Operation cancelled before dispatch');
       dispatch();
+
       return { data: { status: 'completed', sourceFilesCount: 1 } };
     });
     const work = service.regenerateEventStatistics({ uid: 'u1' } as any, makeTargetEvent(), { canExecute: () => current });

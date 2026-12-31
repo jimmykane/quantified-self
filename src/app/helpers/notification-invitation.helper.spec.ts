@@ -4,6 +4,7 @@ import { nextNotificationInvitation, notificationInvitationDue, NOTIFICATION_INV
 describe('notification invitation choices', () => {
   it('offers missing preferences but fails closed for malformed state', () => {
     expect(notificationInvitationDue(undefined, 100)).toBe(true);
+
     for (const value of [null, {}, { version: 1, choice: 'snoozed' }, { version: 2, choice: 'snoozed', until: 1 }]) {
       expect(notificationInvitationDue(value, 100)).toBe(false);
     }

@@ -132,15 +132,19 @@ describe('paidGuard', () => {
             uid: 'previous-user',
             stripeRole: 'pro',
         });
+
         authServiceStub.authState$ = of({ uid: 'current-user' } as any);
         authServiceStub.user$ = users$;
 
         let resolved = false;
+
         const resultPromise = TestBed.runInInjectionContext(() => paidGuard({} as any, [] as any))
             .then((result) => {
                 resolved = true;
+
                 return result;
             });
+
         await Promise.resolve();
         expect(resolved).toBe(false);
 
@@ -165,6 +169,7 @@ describe('paidGuard', () => {
             {} as any,
             [{ path: 'dashboard' }] as any
         ));
+
         profileReadStateSubject.next({
             status: 'recovering',
             uid: 'current-user',

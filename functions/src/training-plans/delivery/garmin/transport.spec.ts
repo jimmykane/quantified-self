@@ -18,36 +18,45 @@ describe('Garmin workout/schedule lifecycle, synthetic HTTP only', () => {
   let checkpoint: DeliveryCheckpoint;
   const guard = vi.fn(async () => {});
   const now = Date.parse('2026-09-14T10:00:00Z');
+
   const nextOperation = (previous: DeliveryOperation, patch: Partial<ScheduledWorkoutV1> = {}): DeliveryOperation => {
     const workout = { ...previous.workout!, ...patch };
+
     return { ...previous, id: `${previous.id}-next`, workout, generation: previous.generation + 1, progress: null,
       digest: transport.assess(workout, previous.destinationKey, previous.timeZone, previous.strength).digest };
   };
+
   beforeEach(() => {
     server = new GarminHttpFixture(); transport = new GarminTrainingTransport(server.request, () => now); journal = [];
+
     const workout: ScheduledWorkoutV1 = { schemaVersion: 1, id: 'fixture-workout', planId: null, title: 'Synthetic intervals', localDate: '2026-09-15',
       lifecycle: 'planned', revision: 1, createdAtMs: 1, updatedAtMs: 1,
       structure: { version: 1, sport: ActivityTypes.Running,
         nodes: [{ kind: 'step', id: 'step', purpose: 'work', ending: { kind: 'time', seconds: 600 }, targets: [] }] } };
+
     operation = { id: 'attempt-1', kind: 'upsert', deliveryId: 'stable-delivery', generation: 1, connectionGeneration: 'connection-1',
       destinationKey: 'opaque-account', timeZone: 'Europe/Helsinki', workout, artifact: null, progress: null, contentDigest: 'content',
       digest: transport.assess(workout, 'opaque-account', 'Europe/Helsinki').digest };
     checkpoint = async (artifact, progress) => { journal.push(structuredClone({ artifact, progress })); };
+
     guard.mockClear();
     vi.mocked(logger.info).mockClear(); vi.mocked(logger.warn).mockClear();
   });
   const execute = () => transport.execute(operation, checkpoint, guard);
   const recover = () => transport.recover(operation, checkpoint, guard);
   const writes = () => server.calls.filter(call => call.method !== 'GET');
+
   const strengthOperation = () => {
     const strength = { version: 1 as const, workoutId: operation.workout!.id, revision: 1, exercises: [
       { id: 'squat', name: 'Barbell back squat', sets: [{ id: 'one', ending: { kind: 'repetitions' as const, repetitions: 5 },
         externalLoadKg: 80, restAfterSeconds: 120 }] },
       { id: 'plank', name: 'Plank', sets: [{ id: 'two', ending: { kind: 'time' as const, seconds: 30 } }] },
     ] };
+
     operation = { ...operation, strength, workout: { ...operation.workout!, structure: projectStrengthWorkoutToV1(strength) } };
     operation.digest = transport.assess(operation.workout!, operation.destinationKey, operation.timeZone, strength).digest;
   };
+
   it('delivers full strength details, updates load-only edits, reschedules and removes retained identities', async () => {
     strengthOperation();
     const first = (await execute())!;
@@ -71,11 +80,17 @@ describe('Garmin workout/schedule lifecycle, synthetic HTTP only', () => {
   it.each(['missing', 'foreign', 'mismatch', 'unknown-name', 'invalid-load', 'old-digest'] as const)(
     'rejects a %s strength prescription before any provider I/O', async failure => {
       strengthOperation();
+
       if (failure === 'missing') operation.strength = null;
+
       if (failure === 'foreign') operation.strength!.workoutId = 'someone-elses-workout';
+
       if (failure === 'mismatch') operation.strength!.exercises[0].sets[0].ending = { kind: 'time', seconds: 10 };
+
       if (failure === 'unknown-name') operation.strength!.exercises[0].name = 'Custom unsupported exercise';
+
       if (failure === 'invalid-load') operation.strength!.exercises[0].sets[0].externalLoadKg = -1;
+
       if (failure === 'old-digest') operation.strength!.exercises[0].sets[0].externalLoadKg = 81;
       await expect(execute()).rejects.toThrow();
       expect(server.calls).toHaveLength(0);
@@ -86,6 +101,7 @@ describe('Garmin workout/schedule lifecycle, synthetic HTTP only', () => {
       if (request.method !== 'POST') return;
       server.afterHandle = null; throw new GarminTrainingHttpError('uncertain', false);
     };
+
     await expect(execute()).rejects.toThrow();
     expect(await recover()).toEqual({ kind: 'uncertain' });
     expect(await recover()).toEqual({ kind: 'uncertain' });
@@ -98,6 +114,7 @@ describe('Garmin workout/schedule lifecycle, synthetic HTTP only', () => {
       const original = (await execute())!;
       operation = nextOperation(operation);
       operation.strength!.exercises[0].sets[0].externalLoadKg = 81;
+
       if (path === 'repair') operation.repair = { policyVersion: GARMIN_INSPECTION_POLICY.version,
         binding: 'synthetic-authority', missing: ['schedule'], original };
       else operation.progress = { version: 1,
@@ -113,11 +130,13 @@ describe('Garmin workout/schedule lifecycle, synthetic HTTP only', () => {
       strengthOperation();
       const original = (await execute())!;
       operation = nextOperation(operation);
+
       if (path === 'repair') operation.repair = { policyVersion: GARMIN_INSPECTION_POLICY.version,
         binding: 'synthetic-authority', missing: ['schedule'], original };
       else operation.progress = { version: 1,
         step: path === 'recovery' ? 'schedule-create' : 'finished', state: path === 'recovery' ? 'started' : 'accepted' };
       server.calls.length = 0;
+
       if (path === 'repair') expect(await execute()).toEqual(original);
       else expect(await recover()).toEqual(path === 'recovery' ? { kind: 'resume' } : { kind: 'accepted', artifact: original });
       expect(writes()).toHaveLength(0);
@@ -131,6 +150,7 @@ describe('Garmin workout/schedule lifecycle, synthetic HTTP only', () => {
         { kind: 'step', id: 'rest', purpose: 'rest', ending: { kind: 'time', seconds: 30 }, targets: [] },
       ] }],
     } };
+
     operation = { ...operation, workout: pool, digest: transport.assess(pool, operation.destinationKey, operation.timeZone).digest };
     expect(transport.assess(pool, operation.destinationKey, operation.timeZone).level).toBe('exact');
     const created = (await execute())!;
@@ -152,6 +172,7 @@ describe('Garmin workout/schedule lifecycle, synthetic HTTP only', () => {
     expect(server.workouts.size).toBe(0);
     expect(server.schedules.size).toBe(0);
   });
+
   const repair = async (missing: string[]) => {
     const original = structuredClone(operation.artifact!);
     transport = new GarminTrainingTransport(server.request, () => now,
@@ -160,6 +181,7 @@ describe('Garmin workout/schedule lifecycle, synthetic HTTP only', () => {
     operation = { ...nextOperation(operation), repair: { policyVersion: GARMIN_INSPECTION_POLICY.version,
       binding: 'synthetic-authority', missing, original } };
   };
+
   it('updates a reappearing original to the reviewed prescription without creating another root', async () => {
     const original = (await execute())!;
     operation = { ...nextOperation(operation, { title: 'Reviewed revised run', localDate: '2026-09-16' }),
@@ -185,12 +207,14 @@ describe('Garmin workout/schedule lifecycle, synthetic HTTP only', () => {
       const createdId = [...server.workouts.keys()][0];
       server.schedules.set('1234', { scheduleId: '1234', workoutId: createdId, date: operation.workout!.localDate });
     };
+
     const result = await execute();
     expect(result?.ids.workout).not.toBe(original.ids.workout);
     expect(result?.ids.schedule).toBe('1234');
     expect(writes()).toHaveLength(1);
     expect(operation.progress).toMatchObject({ step: 'finished', state: 'accepted', repairApplied: true });
   });
+
   const interruptReplacement = async () => {
     const original = (await execute())!;
     const oldWorkout = structuredClone(server.workouts.get(original.ids.workout)!);
@@ -200,11 +224,14 @@ describe('Garmin workout/schedule lifecycle, synthetic HTTP only', () => {
       server.afterHandle = null;
       guard.mockRejectedValueOnce(new Error('interrupted before relinking'));
     };
+
     await expect(execute()).rejects.toThrow('interrupted before relinking');
     expect(operation.artifact!.ids.workout).not.toBe(original.ids.workout);
     expect(operation.artifact!.ids.schedule).toBeUndefined();
+
     return { original, oldWorkout };
   };
+
   it('recovers a lost retired-schedule DELETE without losing either workout identity', async () => {
     const { original, oldWorkout } = await interruptReplacement();
     server.workouts.set(original.ids.workout, oldWorkout); // Original copy also reappeared.
@@ -213,6 +240,7 @@ describe('Garmin workout/schedule lifecycle, synthetic HTTP only', () => {
       if (request.method !== 'DELETE') return;
       server.afterHandle = null; throw new GarminTrainingHttpError('uncertain', false);
     };
+
     await expect(execute()).rejects.toMatchObject({ kind: 'uncertain' });
     expect(operation.progress).toMatchObject({ step: 'retired-schedule-delete', state: 'started' });
     expect(await recover()).toEqual({ kind: 'resume' });
@@ -238,7 +266,9 @@ describe('Garmin workout/schedule lifecycle, synthetic HTTP only', () => {
   it.each([['schedule'], ['workout'], ['workout', 'schedule']])('repairs confirmed missing %j without replacing surviving identities', async (...missing) => {
     const original = (await execute())!;
     const keys = missing.flat();
+
     if (keys.includes('workout')) server.workouts.delete(original.ids.workout);
+
     if (keys.includes('schedule')) server.schedules.delete(original.ids.schedule);
     await repair(keys);
     const result = (await execute())!;
@@ -281,6 +311,7 @@ describe('Garmin workout/schedule lifecycle, synthetic HTTP only', () => {
       server.afterHandle = null;
       guard.mockRejectedValueOnce(new Error('stale intent'));
     };
+
     const before = writes().length;
     await expect(execute()).rejects.toThrow('stale intent');
     expect(operation.artifact?.ids.schedule).toBeUndefined();
@@ -289,9 +320,11 @@ describe('Garmin workout/schedule lifecycle, synthetic HTTP only', () => {
   it('does not create another schedule when more than one matching association exists', async () => {
     const original = (await execute())!;
     server.schedules.delete(original.ids.schedule);
+
     for (const id of ['1234', '1235']) {
       server.schedules.set(id, { scheduleId: id, workoutId: original.ids.workout, date: original.localDate });
     }
+
     operation = { ...nextOperation(operation), repair: { policyVersion: GARMIN_INSPECTION_POLICY.version,
       binding: 'production-schedule-authority', missing: ['schedule'], original: structuredClone(original) } };
     const before = writes().length;
@@ -312,6 +345,7 @@ describe('Garmin workout/schedule lifecycle, synthetic HTTP only', () => {
     const original = (await execute())!; server.workouts.delete(original.ids.workout);
     await repair(['workout']);
     server.afterHandle = async request => { if (request.method === 'POST') throw new GarminTrainingHttpError('uncertain', false); };
+
     await expect(execute()).rejects.toMatchObject({ kind: 'uncertain' });
     expect(await recover()).toEqual({ kind: 'uncertain' }); expect(await recover()).toEqual({ kind: 'uncertain' });
     expect(server.workouts.size).toBe(1);
@@ -329,6 +363,7 @@ describe('Garmin workout/schedule lifecycle, synthetic HTTP only', () => {
     const oldWorkout = server.workouts.get(original.ids.workout)!; server.workouts.delete(original.ids.workout);
     await repair(['workout']);
     server.beforeHandle = async request => { if (request.method === 'POST') throw new GarminTrainingHttpError('retryable', true, 9000); };
+
     await expect(execute()).rejects.toMatchObject({ kind: 'retryable' });
     expect(operation.progress?.state).toBe('rejected');
     server.beforeHandle = null; server.workouts.set(original.ids.workout, oldWorkout);
@@ -339,8 +374,10 @@ describe('Garmin workout/schedule lifecycle, synthetic HTTP only', () => {
   });
   it('authorizes only a production Schedule 404 and reports ownership conflicts separately', async () => {
     const artifact = (await execute())!;
+
     const inspect = () => transport.inspection.inspect({ artifact, destinationKey: 'opaque-account',
       connectionGeneration: 'connection-1', timeZone: 'Europe/Helsinki', cursor: null }, guard);
+
     expect((await inspect()).artifacts.every(item => item.state === 'present')).toBe(true);
     const noOwner = { ...artifact, ids: { workout: artifact.ids.workout, schedule: artifact.ids.schedule } };
     expect((await transport.inspection.inspect({ artifact: noOwner, destinationKey: 'opaque-account',
@@ -360,6 +397,7 @@ describe('Garmin workout/schedule lifecycle, synthetic HTTP only', () => {
     const oldSchedule = server.schedules.get(original.ids.schedule)!;
     server.schedules.delete(original.ids.schedule); await repair(['schedule']);
     server.beforeHandle = async request => { if (request.method === 'POST') throw new GarminTrainingHttpError('retryable', true); };
+
     await expect(execute()).rejects.toMatchObject({ kind: 'retryable' });
     expect(operation.progress).toMatchObject({ step: 'schedule-create', state: 'rejected' });
     server.beforeHandle = null; server.schedules.set(original.ids.schedule, oldSchedule);
@@ -418,6 +456,7 @@ describe('Garmin workout/schedule lifecycle, synthetic HTTP only', () => {
   });
   it('fails closed after a lost first-create response, including repeated recovery', async () => {
     server.afterHandle = async request => { if (request.method === 'POST') throw new GarminTrainingHttpError('uncertain', false); };
+
     await expect(execute()).rejects.toMatchObject({ kind: 'uncertain' });
     expect(operation.progress).toMatchObject({ step: 'workout-create', state: 'started' });
     expect(await recover()).toEqual({ kind: 'uncertain' });
@@ -428,6 +467,7 @@ describe('Garmin workout/schedule lifecycle, synthetic HTTP only', () => {
     const original = checkpoint;
     checkpoint = (artifact, progress) => observeDeliveryCheckpoint('garmin', false, progress, async () => {
       if (progress?.step === 'workout-create' && progress.state === 'accepted') throw new Error('persistence unavailable');
+
       return original(artifact, progress);
     });
     await expect(execute()).rejects.toThrow('persistence unavailable');
@@ -438,6 +478,7 @@ describe('Garmin workout/schedule lifecycle, synthetic HTTP only', () => {
   });
   it('recovers an accepted schedule by exact workout ID and local date without repeating either POST', async () => {
     server.afterHandle = async request => { if (request.method === 'POST' && request.path.includes('schedule')) throw new GarminTrainingHttpError('uncertain', false); };
+
     await expect(execute()).rejects.toMatchObject({ kind: 'uncertain' });
     server.afterHandle = null;
     expect(await recover()).toEqual({ kind: 'resume' });
@@ -448,6 +489,7 @@ describe('Garmin workout/schedule lifecycle, synthetic HTTP only', () => {
   it('finishes a documented empty schedule-create success through immediate exact-ID inspection', async () => {
     transport = new GarminTrainingTransport(async (request, beforeSend) => {
       const result = await server.request(request, beforeSend);
+
       return request.method === 'POST' && request.path === '/training-api/schedule/' ? { status: 204, body: null } : result;
     }, () => now);
     const result = await execute();
@@ -459,17 +501,22 @@ describe('Garmin workout/schedule lifecycle, synthetic HTTP only', () => {
     expect(logger.info).toHaveBeenCalledWith('[TrainingDelivery]', expect.objectContaining({ event: 'garmin_response', resource: 'schedule', httpStatus: 204, responseShape: 'null' }));
     expect(logger.info).toHaveBeenCalledWith('[TrainingDelivery]', { event: 'garmin_schedule_lookup', provider: 'garmin', outcome: 'matched' });
   });
+
   const scalarScheduleResponses = (numeric = false) => {
     if (numeric) server.nextId = 1000n;
     transport = new GarminTrainingTransport(async (request, beforeSend) => {
       const result = await server.request(request, beforeSend);
+
       if (request.path.startsWith('/training-api/schedule/') && ['POST', 'PUT'].includes(request.method)) {
         const id = request.method === 'POST' ? (result.body as { scheduleId: string }).scheduleId : request.path.split('/').pop()!;
+
         return { status: 200, body: numeric ? Number(id) : id };
       }
+
       return result;
     }, () => now);
   };
+
   it.each([true, false])('confirms scalar schedule acknowledgements on create and update (numeric=%s)', async numeric => {
     scalarScheduleResponses(numeric);
     const first = (await execute())!;
@@ -487,6 +534,7 @@ describe('Garmin workout/schedule lifecycle, synthetic HTTP only', () => {
     'rejects an invalid scalar schedule acknowledgement (%s)', async body => {
       transport = new GarminTrainingTransport(async (request, beforeSend) => {
         const result = await server.request(request, beforeSend);
+
         return request.path === '/training-api/schedule/' ? { status: 200, body } : result;
       }, () => now);
       await expect(execute()).rejects.toMatchObject({ kind: 'uncertain', diagnostics: { failurePhase: 'contract' } });
@@ -500,13 +548,18 @@ describe('Garmin workout/schedule lifecycle, synthetic HTTP only', () => {
     server.afterHandle = async request => {
       if (request.method !== 'POST' || request.path !== '/training-api/schedule/') return;
       const [id, row] = [...server.schedules.entries()][0];
+
       if (fault === 'missing') server.schedules.delete(id);
+
       if (fault === 'workout') row.workoutId = '42';
+
       if (fault === 'date') row.date = '2026-09-16';
+
       if (fault === 'identity') row.scheduleId = '42';
       // A different inventory match must not supersede the acknowledged identity.
       server.schedules.set('777', { scheduleId: '777', workoutId: operation.artifact!.ids.workout, date: operation.workout!.localDate });
     };
+
     await expect(execute()).rejects.toMatchObject({ kind: 'uncertain' });
     const retained = operation.artifact!.ids.schedule;
     expect(retained).toBeDefined(); expect(retained).not.toBe('777');
@@ -521,6 +574,7 @@ describe('Garmin workout/schedule lifecycle, synthetic HTTP only', () => {
     server.beforeHandle = async request => {
       if (request.method === 'GET' && request.path.includes('/schedule/')) throw new GarminTrainingHttpError('retryable', false);
     };
+
     await expect(execute()).rejects.toMatchObject({ kind: 'retryable' });
     const retained = operation.artifact!.ids.schedule;
     expect(retained).toBeDefined();
@@ -537,6 +591,7 @@ describe('Garmin workout/schedule lifecycle, synthetic HTTP only', () => {
       if (artifact?.ids.schedule && progress === undefined) throw new Error('persistence unavailable');
       await persist(artifact, progress);
     };
+
     await expect(execute()).rejects.toThrow('persistence unavailable');
     expect(operation.artifact!.ids.schedule).toBeUndefined();
     expect(operation.progress).toMatchObject({ step: 'schedule-create', state: 'started' });
@@ -550,6 +605,7 @@ describe('Garmin workout/schedule lifecycle, synthetic HTTP only', () => {
     const id = operation.artifact!.ids.schedule;
     transport = new GarminTrainingTransport(async (request, beforeSend) => {
       const result = await server.request(request, beforeSend);
+
       return request.method === 'PUT' ? { status: 200, body: 42 } : result;
     }, () => now);
     await expect(execute()).rejects.toMatchObject({ kind: 'uncertain' });
@@ -559,11 +615,14 @@ describe('Garmin workout/schedule lifecycle, synthetic HTTP only', () => {
   it.each(['empty', 'duplicate'] as const)('retains an empty-success POST journal when immediate inspection is %s, never repeating create', async mode => {
     transport = new GarminTrainingTransport(async (request, beforeSend) => {
       const result = await server.request(request, beforeSend);
+
       if (request.method === 'POST' && request.path === '/training-api/schedule/') {
         if (mode === 'empty') server.schedules.clear();
         else server.schedules.set('123', { ...[...server.schedules.values()][0], scheduleId: '123' });
+
         return { status: 204, body: null };
       }
+
       return result;
     }, () => now);
     await expect(execute()).rejects.toMatchObject({ kind: 'uncertain' });
@@ -574,14 +633,17 @@ describe('Garmin workout/schedule lifecycle, synthetic HTTP only', () => {
   });
   it.each(['empty', 'duplicate'] as const)('does not infer schedule POST nonacceptance from an %s lookup', async mode => {
     server.afterHandle = async request => { if (request.path === '/training-api/schedule/') throw new GarminTrainingHttpError('uncertain', false); };
+
     await expect(execute()).rejects.toThrow();
     const row = [...server.schedules.values()][0]; server.afterHandle = null;
+
     if (mode === 'empty') server.schedules.clear(); else server.schedules.set('42', { ...row, scheduleId: '42' });
     expect(await recover()).toEqual({ kind: 'uncertain' });
     expect(writes()).toHaveLength(2);
   });
   it.each([401, 412, 429])('journals definitive rejection %s and can resume the same intent safely', async status => {
     server.beforeHandle = async () => { throw new GarminTrainingHttpError(status === 401 ? 'auth' : status === 412 ? 'permission' : 'retryable', true); };
+
     await expect(execute()).rejects.toThrow();
     expect(operation.progress?.state).toBe('rejected');
     expect(await recover()).toEqual({ kind: 'not-accepted' });
@@ -590,6 +652,7 @@ describe('Garmin workout/schedule lifecycle, synthetic HTTP only', () => {
   });
   it('retains a workout-only checkpoint after schedule rejection and resumes without a replacement workout', async () => {
     server.beforeHandle = async request => { if (request.path === '/training-api/schedule/') throw new GarminTrainingHttpError('retryable', true); };
+
     await expect(execute()).rejects.toThrow();
     expect(operation.artifact?.ids.workout).toBeDefined(); expect(operation.artifact?.ids.schedule).toBeUndefined();
     expect(await recover()).toEqual({ kind: 'resume' });
@@ -600,11 +663,13 @@ describe('Garmin workout/schedule lifecycle, synthetic HTTP only', () => {
   it('recovers lost PUT and DELETE acknowledgements using retained IDs', async () => {
     await execute(); operation = nextOperation(operation, { title: 'Updated' });
     server.afterHandle = async request => { if (request.method === 'PUT') throw new GarminTrainingHttpError('uncertain', false); };
+
     await expect(execute()).rejects.toThrow(); server.afterHandle = null;
     expect(await recover()).toEqual({ kind: 'resume' }); await execute();
     expect(writes().filter(call => call.method === 'PUT')).toHaveLength(1);
     operation = { ...operation, id: 'remove', kind: 'remove', workout: null, progress: null };
     server.afterHandle = async request => { if (request.method === 'DELETE') throw new GarminTrainingHttpError('uncertain', false); };
+
     await expect(execute()).rejects.toThrow(); server.afterHandle = null;
     expect(await recover()).toEqual({ kind: 'resume' }); await execute();
     expect(writes().filter(call => call.method === 'DELETE')).toHaveLength(2);
@@ -616,6 +681,7 @@ describe('Garmin workout/schedule lifecycle, synthetic HTTP only', () => {
   });
   it.each(['schedule', 'workout'] as const)('retains the %s identity when a successful lookup has no record body', async target => {
     await execute();
+
     if (target === 'workout') delete operation.artifact!.ids.schedule;
     operation = { ...operation, kind: 'remove', workout: null, progress: null };
     const artifact = structuredClone(operation.artifact);
@@ -632,7 +698,10 @@ describe('Garmin workout/schedule lifecycle, synthetic HTTP only', () => {
     await execute(); operation = nextOperation(operation, { localDate: '2026-10-25' });
     const artifact = structuredClone(operation.artifact);
     transport = new GarminTrainingTransport(async (request, beforeSend) => {
-      if (request.method === 'PUT') { await beforeSend(); return { status: 200, body: null }; }
+      if (request.method === 'PUT') { await beforeSend();
+
+        return { status: 200, body: null }; }
+
       return server.request(request, beforeSend);
     }, () => now);
     await expect(execute()).rejects.toMatchObject({ kind: 'uncertain' });
@@ -644,6 +713,7 @@ describe('Garmin workout/schedule lifecycle, synthetic HTTP only', () => {
   it.each(['invalid', 'mismatched'] as const)('diagnoses a %s schedule response while retaining the started journal', async mode => {
     transport = new GarminTrainingTransport(async (request, beforeSend) => {
       const response = await server.request(request, beforeSend);
+
       return request.path === '/training-api/schedule/' ? { status: 200, body: mode === 'invalid'
         ? { scheduleId: 'private-invalid-id', workoutId: operation.artifact!.ids.workout, date: operation.workout!.localDate }
         : { scheduleId: '1', workoutId: '2', date: operation.workout!.localDate } } : response;
@@ -664,6 +734,7 @@ describe('Garmin workout/schedule lifecycle, synthetic HTTP only', () => {
   it.each(['past', 'completed'] as const)('does not touch %s copies', async state => {
     await execute(); server.calls = [];
     operation = { ...operation, kind: 'remove', workout: null, progress: null };
+
     if (state === 'past') operation.artifact!.localDate = '2026-09-13'; else operation.artifact!.completed = true;
     await expect(execute()).rejects.toThrow(); expect(server.calls).toHaveLength(0);
   });
@@ -685,6 +756,7 @@ describe('Garmin workout/schedule lifecycle, synthetic HTTP only', () => {
   it('stops between artifact operations when admission changes', async () => {
     let allow = true;
     server.afterHandle = async request => { if (request.path === '/workoutportal/workout/v2') allow = false; };
+
     await expect(transport.execute(operation, checkpoint, async () => { if (!allow) throw new Error('stale intent'); })).rejects.toThrow('stale intent');
     expect(server.workouts.size).toBe(1); expect(server.schedules.size).toBe(0);
     expect(operation.artifact?.ids.workout).toBeDefined();
@@ -700,6 +772,7 @@ describe('Garmin workout/schedule lifecycle, synthetic HTTP only', () => {
   it.each([ActivityTypes.Running, ActivityTypes.Cycling])('sends and updates a symbolic %s zone through guarded transport', async sport => {
     const native = (zone: number) => ({ version: 1 as const, sport, nodes: [{ kind: 'step' as const, id: 'zone', purpose: 'work' as const,
       ending: { kind: 'time' as const, seconds: 600 }, targets: [{ kind: 'power' as const, mode: 'garmin-zone' as const, zone }] }] });
+
     operation = nextOperation(operation, { structure: native(2) });
     const first = (await execute())!;
     expect(server.workouts.get(first.ids.workout)).toMatchObject({ segments: [{ steps: [{ targetType: 'POWER', targetValue: 2,
@@ -714,11 +787,13 @@ describe('Garmin workout/schedule lifecycle, synthetic HTTP only', () => {
   it.each([undefined, 3, 10, 30] as const)('keeps an uncertain native-zone create blocked without another POST (averaging: %s)', async seconds => {
     const native = { ...operation.workout!.structure, nodes: [{ kind: 'step' as const, id: 'zone', purpose: 'work' as const,
       ending: { kind: 'time' as const, seconds: 600 }, targets: [{ kind: 'power' as const, mode: 'garmin-zone' as const, zone: 2, ...(seconds === undefined ? {} : { garminPowerAveragingSeconds: seconds }) }] }] };
+
     operation = nextOperation(operation, { structure: native });
     server.afterHandle = async request => {
       if (request.method !== 'POST') return;
       server.afterHandle = null; throw new GarminTrainingHttpError('uncertain', false);
     };
+
     await expect(execute()).rejects.toThrow();
     expect(await recover()).toEqual({ kind: 'uncertain' });
     expect(await recover()).toEqual({ kind: 'uncertain' });
@@ -730,6 +805,7 @@ describe('Garmin workout/schedule lifecycle, synthetic HTTP only', () => {
     const averaged = (window?: 3 | 10 | 30) => ({ ...operation.workout!.structure, nodes: [{ kind: 'step' as const, id: 'power', purpose: 'work' as const,
       ending: { kind: 'time' as const, seconds: 600 }, targets: [{ kind: 'power' as const, mode: 'absolute' as const, minimumWatts: 150, maximumWatts: 200,
         ...(window === undefined ? {} : { garminPowerAveragingSeconds: window }) }] }] });
+
     operation = nextOperation(operation, { structure: averaged(seconds) });
     const first = (await execute())!; const previousDigest = operation.digest;
     expect(server.workouts.get(first.ids.workout)).toMatchObject({ segments: [{ steps: [{ targetType: `POWER_${seconds}S`, targetValueLow: 150, targetValueHigh: 200 }] }] });

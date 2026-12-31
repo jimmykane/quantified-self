@@ -27,6 +27,7 @@ const CALLABLE_DIAGNOSTIC_CODES = new Set([
 /** Share the bounded SDK-code projection; arbitrary exception fields can contain private data. */
 export function callableDiagnosticErrorCode(error: unknown): string {
     const code = (error as { code?: unknown } | null)?.code;
+
     return typeof code === 'string' && CALLABLE_DIAGNOSTIC_CODES.has(code) ? code : 'unknown';
 }
 
@@ -57,9 +58,11 @@ export class AppFunctionsService {
         // Initialize all functions immediately to bind them to the current injection context.
         Object.entries(FUNCTIONS_MANIFEST).forEach(([key, config]) => {
             const functionsInstance = this.getOrCreateFunctionsForRegion(config.region);
+
             const callable = 'clientTimeoutMs' in config
                 ? httpsCallable(functionsInstance, config.name, { timeout: config.clientTimeoutMs })
                 : httpsCallable(functionsInstance, config.name);
+
             this.callables.set(key as FunctionName, callable);
         });
     }
@@ -70,35 +73,43 @@ export class AppFunctionsService {
         options?: { canExecute: () => boolean; onFailure?: (stage: CallableFailureStage) => void },
     ): Promise<{ data: ResponseData }> {
         const callable = this.callables.get(functionKey);
+
         if (!callable) {
             throw new Error(`Function ${functionKey} not initialized`);
         }
+
         // A local cancellation check, never serialized or used as server authorization.
         let cancelled = false;
         const refreshOwner = functionKey === 'ensureDerivedMetrics' ? this.auth.currentUser : null;
+
         const assertCurrent = () => {
             if ((refreshOwner && this.auth.currentUser !== refreshOwner) || (options && !options.canExecute())) {
                 cancelled = true;
                 throw new Error('Operation cancelled because its account or view changed.');
             }
         };
+
         assertCurrent();
 
         // Only the idempotent freshness check may be replayed after a lost response.
         // Keep one retry budget across transport recovery and the existing App Check retry.
         let transientRetries = 0;
+
         const invoke = async () => {
             while (true) {
                 assertCurrent();
+
                 try {
                     return await callable(data);
                 } catch (error) {
                     const code = (error as { code?: unknown } | null)?.code;
+
                     if (!refreshOwner || transientRetries >= 2 || typeof code !== 'string'
                         || !['internal', 'unavailable', 'deadline-exceeded',
                             'functions/internal', 'functions/unavailable', 'functions/deadline-exceeded'].includes(code)) {
                         throw error;
                     }
+
                     assertCurrent();
                     await this.waitForDerivedMetricsRetry(transientRetries++);
                 }
@@ -106,6 +117,7 @@ export class AppFunctionsService {
         };
 
         let diagnosticAttempt: AppCheckOperationAttempt | undefined;
+
         try { diagnosticAttempt = this.appCheckDiagnostics.beginOperation(); } catch { /* Diagnostics must not gate requests. */ }
 
         const usesFunctionsEmulator = this.shouldUseFunctionsEmulator();
@@ -113,10 +125,13 @@ export class AppFunctionsService {
         // Retain only the existing Sentry identity, captured before asynchronous work.
         // Reports are discarded if that identity changes while the request is pending.
         let diagnosticUser: ReturnType<LoggerService['getUser']> = {};
+
         if (reportFailure) {
             try { diagnosticUser = this.logger.getUser(); } catch { /* Diagnostics must not gate requests. */ }
         }
+
         let stage: CallableFailureStage = 'app_check_readiness';
+
         try {
             // The local worker bypasses App Check; never gate it on a hosted token exchange.
             if (!usesFunctionsEmulator) {
@@ -128,6 +143,7 @@ export class AppFunctionsService {
                 stage = 'callable';
                 const response = await invoke();
                 this.trackAppCheckOutcome('succeeded', diagnosticAttempt, functionKey, undefined, options);
+
                 return response;
             } catch (error) {
                 if (usesFunctionsEmulator || !this.shouldRetryAfterAppCheckFailure(error)) {
@@ -140,13 +156,16 @@ export class AppFunctionsService {
                 stage = 'callable_retry';
                 const response = await invoke();
                 this.trackAppCheckOutcome('succeeded', diagnosticAttempt, functionKey, undefined, options);
+
                 return response;
             }
         } catch (error) {
             try {
                 if (!cancelled && options?.canExecute()) options.onFailure?.(stage);
             } catch { /* Local diagnostics must preserve the original rejection. */ }
+
             if (!cancelled) this.trackAppCheckOutcome('blocked', diagnosticAttempt, functionKey, error, options);
+
             if (reportFailure && !cancelled) this.reportEnsureFailure(error, stage, diagnosticUser);
             throw error;
         }
@@ -162,7 +181,9 @@ export class AppFunctionsService {
     ): void {
         try {
             if (!attempt) return;
+
             if (options && !options.canExecute()) return;
+
             if (outcome === 'blocked') this.appCheckDiagnostics.reportOperationBlocked(error, 'callable', attempt, functionKey);
             else this.appCheckDiagnostics.reportOperationSucceeded('callable', attempt, functionKey);
         } catch { /* Preserve the callable result, original rejection and retry budget. */ }
@@ -179,18 +200,23 @@ export class AppFunctionsService {
             if (this.logger.getUser().id !== user.id) return;
             const errorCode = callableDiagnosticErrorCode(error);
             const now = Date.now();
+
             for (const [key, reportedAt] of this.reportedEnsureFailures) {
                 if (now - reportedAt >= AppFunctionsService.FAILURE_REPORT_COOLDOWN_MS) {
                     this.reportedEnsureFailures.delete(key);
                 }
             }
+
             // Independent of metric subsets: Dashboard and Training share this failure budget.
             // Identity is used only locally for deduplication, never in tags or fingerprints.
             const key = JSON.stringify([user.id ?? null, stage, errorCode]);
+
             if (this.reportedEnsureFailures.has(key)) return;
+
             if (this.reportedEnsureFailures.size >= AppFunctionsService.MAX_FAILURE_REPORT_KEYS) {
                 this.reportedEnsureFailures.delete(this.reportedEnsureFailures.keys().next().value!);
             }
+
             this.reportedEnsureFailures.set(key, now);
             this.logger.captureMessage('ensureDerivedMetrics request failed', {
                 level: 'warning',
@@ -211,11 +237,13 @@ export class AppFunctionsService {
 
     private getOrCreateFunctionsForRegion(region: string): FirebaseFunctions {
         const existing = this.functionsByRegion.get(region);
+
         if (existing) {
             return existing;
         }
 
         const functions = getFunctions(this.app, region);
+
         if (this.shouldUseFunctionsEmulator()) {
             connectFunctionsEmulator(
                 functions,
@@ -225,6 +253,7 @@ export class AppFunctionsService {
         }
 
         this.functionsByRegion.set(region, functions);
+
         return functions;
     }
 

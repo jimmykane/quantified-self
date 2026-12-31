@@ -7,11 +7,16 @@ import { DERIVED_METRIC_SCHEMA_VERSION } from '@shared/derived-metrics';
 import { ActivityTypes } from '@sports-alliance/sports-lib';
 import { WorkoutPowerSettingsService } from './workout-power-settings.service';
 import { AppUserService } from './app.user.service';
+
 vi.mock('app/firebase/firestore', () => ({ Firestore: class {}, doc: vi.fn((_db, ...path: string[]) => ({ path: path.join('/') })), runTransaction: vi.fn() }));
+
 vi.mock('firebase/firestore/lite', () => ({ getFirestore: vi.fn(() => ({})), doc: vi.fn((_db, ...path: string[]) => ({ path: path.join('/') })), getDoc: vi.fn() }));
+
 const profile = { sport: ActivityTypes.Running, provider: 'suunto' as const, source: 'Watch power',
   reference: { kind: 'critical-power' as const, watts: 250 }, referenceDate: '2026-11-01', zoneUpperBoundsWatts: [150, 200] };
+
 const empty = { version: 1 as const, revision: 0, profiles: [] };
+
 describe('private workout power settings persistence', () => {
   let service: WorkoutPowerSettingsService, auth: { currentUser: { uid: string } | null };
   let existing: unknown;
@@ -79,10 +84,12 @@ describe('private workout power settings persistence', () => {
       expect(getDoc).not.toHaveBeenCalledWith({ path: 'users/owner/derivedMetrics/training_capacity' });
       expect(set).not.toHaveBeenCalled();
     });
+
     const capacity = { status: 'ready', schemaVersion: DERIVED_METRIC_SCHEMA_VERSION, metricKind: 'training_capacity',
       payload: { dayBoundary: 'UTC', asOfDayMs: Date.parse('2026-11-01'), disciplines: [{ discipline: 'cycling', ftpSetting: {
         kind: 'ftp-setting', value: 205, sourceKey: 'garmin enduro 3', provenance: 'imported-activity-stat',
         firstSeenAtMs: Date.parse('2026-11-01T10:00Z'), lastSeenAtMs: Date.parse('2026-11-01T10:00Z'), observationCount: 1 } }] } };
+
     it('uses the same imported fallback as generation without saving it or requiring a summary from today', async () => {
       vi.mocked(getDoc).mockResolvedValueOnce({ data: () => ({}) } as never).mockResolvedValueOnce({ data: () => ({}) } as never)
         .mockResolvedValueOnce({ data: () => capacity } as never);
@@ -126,6 +133,7 @@ describe('private workout power settings persistence', () => {
   });
   it('times out a pending shared read without returning a late reference', async () => {
     vi.useFakeTimers();
+
     try {
       let finish!: (value: unknown) => void;
       vi.mocked(getDoc).mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }) as never);
@@ -162,10 +170,12 @@ describe('private workout power settings persistence', () => {
   });
   it('times out an unconfirmed save and prevents a late callback from writing', async () => {
     vi.useFakeTimers();
+
     try {
       let proceed!: () => void;
       vi.mocked(runTransaction).mockImplementationOnce(async (_db, update) => {
         await new Promise<void>(resolve => { proceed = resolve; });
+
         return update({ get: async () => ({ data: () => ({}) }), set } as never);
       });
       const pending = service.save('owner', empty, [profile]);

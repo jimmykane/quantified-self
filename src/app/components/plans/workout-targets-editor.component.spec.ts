@@ -22,12 +22,14 @@ class Host {
 describe('WorkoutTargetsEditorComponent', () => {
   const haptics = { selection: vi.fn(), success: vi.fn(), error: vi.fn() };
   beforeEach(() => { vi.clearAllMocks(); });
+
   async function render() {
     await TestBed.configureTestingModule({ imports: [Host], providers: [{ provide: AppHapticsService, useValue: haptics }] }).compileComponents();
     const fixture = TestBed.createComponent(Host);
     fixture.detectChanges(); await fixture.whenStable(); fixture.detectChanges();
     const child = fixture.debugElement.query(By.directive(WorkoutTargetsEditorComponent)).componentInstance as WorkoutTargetsEditorComponent;
     const settle = async () => { fixture.detectChanges(); await fixture.whenStable(); fixture.detectChanges(); };
+
     return { fixture, child, host: fixture.componentInstance, settle };
   }
 
@@ -113,8 +115,10 @@ describe('WorkoutTargetsEditorComponent', () => {
 
   it('keeps saved references without settings defaults and edits single values consistently', async () => {
     const { child, host, settle } = await render();
+
     const canonical = { kind: 'speed' as const, mode: 'relative' as const, presentation: 'pace' as const,
       minimumPercent: 80, maximumPercent: 120, reference: { kind: 'threshold-speed' as const, metersPerSecond: 3.1234567890123 } };
+
     host.targets.set([workoutTargetToManualEditor(canonical, host.sport, host.units)]); await settle();
     expect(child.rows()[0].savedReference).toBe(true); expect(haptics.selection).not.toHaveBeenCalled();
     child.select(0, 'presentation', 'speed'); await settle();
@@ -126,8 +130,10 @@ describe('WorkoutTargetsEditorComponent', () => {
 
   it('keeps the saved speed reference through a presentation selection while a percentage is cleared', async () => {
     const { fixture, host, settle } = await render();
+
     const canonical = { kind: 'speed' as const, mode: 'relative' as const, presentation: 'pace' as const,
       minimumPercent: 80, maximumPercent: 120, reference: { kind: 'threshold-speed' as const, metersPerSecond: 3.1234567890123 } };
+
     host.targets.set([workoutTargetToManualEditor(canonical, host.sport, host.units)]); await settle();
     const maximum = fixture.nativeElement.querySelector('input[aria-label="Maximum (%)"]') as HTMLInputElement;
     maximum.value = ''; maximum.dispatchEvent(new Event('input', { bubbles: true })); await settle();
@@ -142,8 +148,10 @@ describe('WorkoutTargetsEditorComponent', () => {
 
   it.each([false, true])('does not call an unsaved reference a saved snapshot after conversion (reopened: %s)', async reopened => {
     const { child, host, settle } = await render();
+
     const canonical = { kind: 'speed' as const, mode: 'relative' as const, presentation: 'pace' as const,
       minimumPercent: 80, maximumPercent: 120, reference: { kind: 'threshold-speed' as const, metersPerSecond: 3.1234567890123 } };
+
     host.targets.set([reopened ? workoutTargetToManualEditor(canonical, host.sport, host.units)
       : { ...createManualWorkoutEditorTarget('speed'), mode: 'relative', minimum: 80, maximum: 120 }]); await settle();
     child.number(0, 'referenceValue', 4.123456789); await settle();
@@ -191,8 +199,10 @@ describe('WorkoutTargetsEditorComponent', () => {
     const { child, host, fixture, settle } = await render();
     const target = { kind: 'power', mode: 'absolute', minimumWatts: 150, maximumWatts: 200, garminPowerAveragingSeconds: 10 } as const;
     host.targets.set([workoutTargetToManualEditor(target, host.sport, host.units)]); await settle();
+
     const select = fixture.debugElement.queryAll(By.directive(MatSelect)).map(element => element.componentInstance as MatSelect)
       .find(select => select.options.some(option => option.viewValue === '30 seconds'))!;
+
     expect(select.value).toBe(10); expect(select.options.map(option => option.value)).toEqual([0, 3, 10, 30]);
     expect(haptics.selection).not.toHaveBeenCalled();
     select.selectionChange.emit({ value: 30 }); await settle();

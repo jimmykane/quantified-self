@@ -9,11 +9,14 @@ import { RouteMapComponent } from './route-map.component';
 describe('RouteMapComponent', () => {
   it('passes waypoint icon, color, title, and aria label to the marker factory', () => {
     const markerElement = document.createElement('div');
+
     const markerFactory = {
       createIconPinMarker: vi.fn(() => markerElement),
       createCompactIconMarker: vi.fn(() => document.createElement('div')),
     };
+
     const component = createComponent(markerFactory);
+
     const waypoint = {
       id: 'waypoint-1',
       name: 'Water stop',
@@ -49,11 +52,14 @@ describe('RouteMapComponent', () => {
 
   it('uses compact markers for turn-by-turn waypoint instructions', () => {
     const markerElement = document.createElement('div');
+
     const markerFactory = {
       createIconPinMarker: vi.fn(() => document.createElement('div')),
       createCompactIconMarker: vi.fn(() => markerElement),
     };
+
     const component = createComponent(markerFactory);
+
     const waypoint = {
       id: 'waypoint-1',
       name: 'Sharp right',
@@ -96,7 +102,9 @@ describe('RouteMapComponent', () => {
       createIconPinMarker: vi.fn(() => document.createElement('div')),
       createCompactIconMarker: vi.fn(() => document.createElement('div')),
     };
+
     const component = createComponent(markerFactory);
+
     const waypoint = {
       id: 'waypoint-1',
       name: 'Water stop',

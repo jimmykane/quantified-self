@@ -40,6 +40,7 @@ describe('LoggerService', () => {
         const sdk = await vi.importActual<typeof Sentry>('@sentry/browser');
         const previousUser = { ...sdk.getIsolationScope().getUser() };
         vi.mocked(Sentry.getIsolationScope).mockReturnValue(sdk.getIsolationScope());
+
         try {
             sdk.setUser({ id: 'account-a' });
             expect(service.getUser()).toEqual({ id: 'account-a' });

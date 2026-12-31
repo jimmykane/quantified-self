@@ -59,6 +59,7 @@ function asFiniteNumber(value: unknown): number | null {
 
 function asCount(value: unknown): number | null {
   const number = asFiniteNumber(value);
+
   return number !== null && Number.isSafeInteger(number) && number >= 0
     ? number
     : null;
@@ -66,28 +67,35 @@ function asCount(value: unknown): number | null {
 
 function asNumberRecord(value: unknown, counts = false): Record<string, number> | null {
   const record = asRecord(value);
+
   if (!record) {
     return null;
   }
+
   const entries = Object.entries(record);
+
   if (entries.some(([, entryValue]) => (
     counts ? asCount(entryValue) === null : asFiniteNumber(entryValue) === null
   ))) {
     return null;
   }
+
   return Object.fromEntries(entries) as Record<string, number>;
 }
 
 function asMetricBucket(value: unknown): AssistantMetricBucket | null {
   const record = asRecord(value);
+
   if (!record || (typeof record.bucketKey !== 'string' && asFiniteNumber(record.bucketKey) === null)) {
     return null;
   }
+
   const time = record.time === undefined ? undefined : asFiniteNumber(record.time);
   const totalCount = asCount(record.totalCount);
   const aggregateValue = asFiniteNumber(record.aggregateValue);
   const seriesValues = asNumberRecord(record.seriesValues);
   const seriesCounts = asNumberRecord(record.seriesCounts, true);
+
   if (
     (record.time !== undefined && time === null)
     || totalCount === null
@@ -97,7 +105,9 @@ function asMetricBucket(value: unknown): AssistantMetricBucket | null {
   ) {
     return null;
   }
+
   const normalizedTime = time === null ? undefined : time;
+
   return {
     bucketKey: record.bucketKey as string | number,
     ...(normalizedTime === undefined ? {} : { time: normalizedTime }),
@@ -110,6 +120,7 @@ function asMetricBucket(value: unknown): AssistantMetricBucket | null {
 
 function asAggregation(value: unknown): AssistantMetricAggregation | null {
   const record = asRecord(value);
+
   if (!record
     || typeof record.dataType !== 'string'
     || typeof record.categoryType !== 'string'
@@ -119,10 +130,13 @@ function asAggregation(value: unknown): AssistantMetricAggregation | null {
   ) {
     return null;
   }
+
   const buckets = record.buckets.map(asMetricBucket);
+
   if (buckets.some(bucket => bucket === null)) {
     return null;
   }
+
   return {
     dataType: record.dataType,
     valueType: record.valueType as AssistantMetricValueType,
@@ -137,9 +151,11 @@ function asMetricResult(value: unknown): AssistantMetricResult | null {
   const metric = asRecord(record?.metric);
   const matchedEventCount = asCount(record?.matchedEventCount);
   const aggregation = asAggregation(record?.aggregation);
+
   if (!metric || matchedEventCount === null || !aggregation) {
     return null;
   }
+
   return { metric, matchedEventCount, aggregation };
 }
 
@@ -152,10 +168,12 @@ function mergeValue(
       return values.reduce((sum, item) => sum + item.value, 0);
     case 'Average': {
       const count = values.reduce((sum, item) => sum + item.count, 0);
+
       return count === 0
         ? 0
         : values.reduce((sum, item) => sum + (item.value * item.count), 0) / count;
     }
+
     case 'Minimum':
       return Math.min(...values.map(item => item.value));
     case 'Maximum':
@@ -172,22 +190,28 @@ function mergeBuckets(
   valueType: AssistantMetricValueType,
 ): AssistantMetricBucket {
   const totalCount = buckets.reduce((sum, bucket) => sum + bucket.totalCount, 0);
+
   const seriesKeys = new Set(
     buckets.flatMap(bucket => Object.keys(bucket.seriesCounts)),
   );
+
   const seriesEntries = [...seriesKeys].flatMap((seriesKey) => {
     const values = buckets.flatMap(bucket => {
       const count = bucket.seriesCounts[seriesKey];
       const value = bucket.seriesValues[seriesKey];
+
       return count !== undefined && value !== undefined
         ? [{ value, count }]
         : [];
     });
+
     const count = values.reduce((sum, item) => sum + item.count, 0);
+
     return values.length > 0 && count > 0
       ? [[seriesKey, { count, value: mergeValue(valueType, values) }] as const]
       : [];
   });
+
   return {
     bucketKey: buckets[0].bucketKey,
     ...(buckets[0].time === undefined ? {} : { time: buckets[0].time }),
@@ -207,9 +231,11 @@ function mergeBuckets(
 
 function mergeMetricResults(results: readonly AssistantMetricResult[]): AssistantMetricResult {
   const first = results[0];
+
   const metricType = typeof first?.metric.type === 'string'
     ? first.metric.type
     : null;
+
   if (!first || results.some(result => (
     result.metric.type !== metricType
     || result.aggregation.dataType !== metricType
@@ -220,6 +246,7 @@ function mergeMetricResults(results: readonly AssistantMetricResult[]): Assistan
   ))) {
     throw new Error('The Assistant metric history responses could not be combined.');
   }
+
   const bucketsByKey = new Map<string, AssistantMetricBucket[]>();
   results.flatMap(result => result.aggregation.buckets).forEach((bucket) => {
     const key = bucketKey(bucket);
@@ -227,14 +254,17 @@ function mergeMetricResults(results: readonly AssistantMetricResult[]): Assistan
     existing.push(bucket);
     bucketsByKey.set(key, existing);
   });
+
   const buckets = [...bucketsByKey.values()]
     .map(bucketsForKey => mergeBuckets(bucketsForKey, first.aggregation.valueType))
     .sort((left, right) => {
       if (first.aggregation.categoryType === 'Date') {
         return Number(left.time ?? 0) - Number(right.time ?? 0);
       }
+
       return `${left.bucketKey}`.localeCompare(`${right.bucketKey}`);
     });
+
   return {
     metric: first.metric,
     matchedEventCount: results.reduce((sum, result) => sum + result.matchedEventCount, 0),
@@ -251,18 +281,24 @@ function parseMetricQueryResponse(
 ): AssistantMetricResult[] {
   if (name === 'query_metric') {
     const result = asMetricResult(value);
+
     if (!result) {
       throw new Error('The Assistant metric history response was invalid.');
     }
+
     return [result];
   }
+
   if (!Array.isArray(value.results)) {
     throw new Error('The Assistant metric history response was invalid.');
   }
+
   const results = value.results.map(asMetricResult);
+
   if (results.length === 0 || results.some(result => result === null)) {
     throw new Error('The Assistant metric history response was invalid.');
   }
+
   return results as AssistantMetricResult[];
 }
 
@@ -278,8 +314,10 @@ export function splitAssistantMetricHistoryQuery(
   if (!isMetricQueryTool(name) || typeof args.start !== 'string' || typeof args.end !== 'string') {
     return null;
   }
+
   const startTimeMs = Date.parse(args.start);
   const endTimeMs = Date.parse(args.end);
+
   if (!Number.isSafeInteger(startTimeMs)
     || !Number.isSafeInteger(endTimeMs)
     || startTimeMs >= endTimeMs
@@ -287,24 +325,30 @@ export function splitAssistantMetricHistoryQuery(
   ) {
     return null;
   }
+
   const pageCount = Math.floor(
     (endTimeMs - startTimeMs) / ASSISTANT_METRIC_QUERY_WINDOW_MS,
   ) + 1;
+
   if (pageCount > MAX_ASSISTANT_METRIC_QUERY_WINDOWS) {
     throw new AssistantMetricHistoryQueryError();
   }
+
   // The public tool defaults to daily. That is useful for short requests but
   // would create an unnecessarily large response when the model omits an
   // interval for a multi-year trend. Preserve every explicit resolution.
   const interval = args.interval === 'auto' || args.interval === undefined
     ? 'yearly'
     : args.interval;
+
   const pages: Record<string, unknown>[] = [];
+
   for (let pageStartTimeMs = startTimeMs; pageStartTimeMs <= endTimeMs;) {
     const pageEndTimeMs = Math.min(
       endTimeMs,
       pageStartTimeMs + ASSISTANT_METRIC_QUERY_WINDOW_MS,
     );
+
     pages.push({
       ...args,
       start: new Date(pageStartTimeMs).toISOString(),
@@ -313,6 +357,7 @@ export function splitAssistantMetricHistoryQuery(
     });
     pageStartTimeMs = pageEndTimeMs + 1;
   }
+
   return pages;
 }
 
@@ -324,14 +369,18 @@ export function mergeAssistantMetricHistoryResponses(
   if (!isMetricQueryTool(name) || responses.length === 0) {
     throw new Error('The Assistant metric history responses could not be combined.');
   }
+
   const parsed = responses.map(response => parseMetricQueryResponse(name, response));
   const resultCount = parsed[0]?.length ?? 0;
+
   if (resultCount === 0 || parsed.some(results => results.length !== resultCount)) {
     throw new Error('The Assistant metric history responses could not be combined.');
   }
+
   const results = Array.from({ length: resultCount }, (_, index) => (
     mergeMetricResults(parsed.map(page => page[index]))
   ));
+
   return name === 'query_metric'
     ? results[0] as unknown as Record<string, unknown>
     : { results } as unknown as Record<string, unknown>;

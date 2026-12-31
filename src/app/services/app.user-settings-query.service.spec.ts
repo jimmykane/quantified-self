@@ -94,6 +94,7 @@ describe('AppUserSettingsQueryService', () => {
 
             // Emit NEW user object with DIFFERENT chart settings
             const user3 = createMockUser();
+
             if (!user3.settings) user3.settings = {};
             user3.settings.chartSettings = { strokeWidth: 4, showGrid: false } as any;
 
@@ -225,9 +226,11 @@ describe('AppUserSettingsQueryService', () => {
         it('persists an order-only change as a sparse family write and hydrates the exact order', async () => {
             const initial = [DataDuration.type, DataPaceAvg.type];
             const reordered = [DataPaceAvg.type, DataDuration.type];
+
             const user = createMockUser({ settings: { eventDetailsSettings: {
                 lapTableColumnsBySportFamily: { running: initial, cycling: [] },
             } } });
+
             mockUserSubject.next(user);
             TestBed.flushEffects();
             await service.updateLapTableColumns('running', reordered);
@@ -254,6 +257,7 @@ describe('AppUserSettingsQueryService', () => {
                     },
                 },
             });
+
             mockUserSubject.next(user);
             TestBed.flushEffects();
 
@@ -307,11 +311,13 @@ describe('AppUserSettingsQueryService', () => {
 
         it('rejects malformed metric source patches before persistence', async () => {
             mockUserSubject.next(createMockUser({ uid: 'test-uid' }));
+
             for (const metricSources of [{ sleep: '["suunto","account"]' }, { unknown: 'health-series-0123456789abcdef' }, null]) {
                 await expect(service.updateHealthWorkspacePreferences('test-uid', {
                     metric: 'sleep', range: '30d', metricSources: metricSources as never,
                 })).rejects.toThrow('opaque Health metric');
             }
+
             expect(mockUserService.updateUserProperties).not.toHaveBeenCalled();
         });
 
@@ -332,11 +338,13 @@ describe('AppUserSettingsQueryService', () => {
 
         it('rejects raw or unsupported highlight preferences before persistence', async () => {
             mockUserSubject.next(createMockUser({ uid: 'test-uid' }));
+
             for (const highlightSources of [{ heart_rate: 'raw-account-id' }, { unknown: 'health-series-0123456789abcdef' }, null]) {
                 await expect(service.updateHealthWorkspacePreferences('test-uid', {
                     metric: 'sleep', range: '30d', highlightSources: highlightSources as never,
                 })).rejects.toThrow('opaque Health highlight');
             }
+
             expect(mockUserService.updateUserProperties).not.toHaveBeenCalled();
         });
 
@@ -398,6 +406,7 @@ describe('AppUserSettingsQueryService', () => {
             let failFirst!: (error: Error) => void;
             mockUserService.updateUserProperties.mockImplementationOnce(() => {
                 started();
+
                 return new Promise<void>((_resolve, reject) => { failFirst = reject; });
             });
             const first = service.updateTrainingWorkspacePreferences('test-uid', { plansView: 'standalone' });
@@ -421,6 +430,7 @@ describe('AppUserSettingsQueryService', () => {
             let finishFirst!: () => void;
             mockUserService.updateUserProperties.mockImplementationOnce(() => {
                 started();
+
                 return new Promise<void>(resolve => { finishFirst = resolve; });
             });
             const first = service.updateTrainingWorkspacePreferences('test-uid', { plansView: 'standalone' });

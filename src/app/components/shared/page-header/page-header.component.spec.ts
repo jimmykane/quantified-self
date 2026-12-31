@@ -48,6 +48,7 @@ describe('PageHeaderComponent', () => {
     await TestBed.configureTestingModule({ imports: [PageHeaderHostComponent] }).compileComponents();
     const fixture = TestBed.createComponent(PageHeaderHostComponent);
     fixture.detectChanges();
+
     return fixture;
   }
 

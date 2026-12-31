@@ -4,6 +4,7 @@ import { heartRateSemanticLabel, withDailyHeartRateSummaries } from './health-he
 
 function fixture(values: unknown[] = [60, 80, 100]) {
   const start = Date.UTC(2026, 8, 8);
+
   const record: HealthSourceRecord = {
     schemaVersion: 1, id: 'parent', userID: 'owner', kind: 'daily_summary',
     source: { provider: 'SuuntoApp', accountKey: 'account', sourceRecordType: 'suunto_247_activity',
@@ -12,6 +13,7 @@ function fixture(values: unknown[] = [60, 80, 100]) {
     metrics: [], metricIds: ['heart_rate'], sampleChunkIds: ['chunk'],
     coverage: { status: 'unknown' }, createdAtMs: start, updatedAtMs: start,
   };
+
   const chunk: HealthSampleChunk = {
     schemaVersion: 1, id: 'chunk', userID: 'owner', parentSourceRecordId: record.id,
     provider: 'SuuntoApp', accountKey: 'account', metricId: 'heart_rate', valueType: 'number',
@@ -22,6 +24,7 @@ function fixture(values: unknown[] = [60, 80, 100]) {
     offsetMs: values.map((_, i) => i * 60_000), nativeValues: values as number[], canonicalValues: values as number[],
     coverage: { status: 'unknown' }, revision: record.source.revision, createdAtMs: start, updatedAtMs: start,
   };
+
   return { record, chunk };
 }
 
@@ -40,8 +43,10 @@ describe('daily Heart rate summaries', () => {
 
   it('combines pages by sample count, not by averaging chunk averages', () => {
     const { record, chunk } = fixture([60, 90]);
+
     const second = { ...chunk, id: 'second', chunkIndex: 1, startTimeMs: chunk.endTimeMs + 60_000,
       endTimeMs: chunk.endTimeMs + 60_000, offsetMs: [0], canonicalValues: [120], nativeValues: [120] };
+
     record.sampleChunkIds.push('second');
     const [result] = withDailyHeartRateSummaries([record], [second, chunk]);
     expect(result.metrics[0]).toMatchObject({ canonical: { value: 90 }, coverage: { sampleCount: 3 } });
@@ -50,8 +55,10 @@ describe('daily Heart rate summaries', () => {
   it('never blends accounts, source records or native-only series', () => {
     const { record, chunk } = fixture();
     const other = { ...record, id: 'other', source: { ...record.source, accountKey: 'other' }, sampleChunkIds: ['other-chunk'] };
+
     const otherChunk = { ...chunk, id: 'other-chunk', parentSourceRecordId: other.id, accountKey: 'other',
       canonicalValues: [120, 120, 120] };
+
     const results = withDailyHeartRateSummaries([record, other], [chunk, otherChunk]);
     expect(results.map(r => r.metrics[0])).toMatchObject([{ canonical: { value: 80 } }, { canonical: { value: 120 } }]);
     expect(withDailyHeartRateSummaries([record], [{ ...chunk, normalizationStatus: 'native_only' }])[0].metrics).toEqual([]);
@@ -91,8 +98,10 @@ describe('daily Heart rate summaries', () => {
     const [daily] = withDailyHeartRateSummaries([record], [chunk]);
     record.metrics = daily.metrics.slice(1).map((entry, i) => ({ ...entry, origin: 'provider_summary',
       semanticVariant: i === 0 ? 'daily_minimum' : 'daily_maximum' }));
+
     const [result] = withDailyHeartRateSummaries([record], [{ ...chunk,
       semanticVariant: 'daily_15_second', aggregation: 'representative_sample' }]);
+
     expect(result.metrics.map(m => m.semanticVariant)).toEqual(['daily_minimum', 'daily_maximum', 'qs_daily_sample_mean']);
     expect(result.metrics.slice(0, 2)).toEqual(record.metrics);
   });

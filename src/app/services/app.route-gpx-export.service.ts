@@ -20,6 +20,7 @@ export class AppRouteGPXExportService {
   async getRouteFileAsGPXBlob(routeFile: RouteFileInterface): Promise<Blob> {
     const exporter = new RouteExporterGPX();
     const gpxString = await exporter.getAsString(routeFile);
+
     return new Blob([gpxString], { type: exporter.fileType });
   }
 
@@ -29,6 +30,7 @@ export class AppRouteGPXExportService {
   ): Promise<RouteGPXExportResult> {
     const hydratedRoute = await this.routeHydrationService.hydrateRouteFile(routeDocument, options);
     const blob = await this.getRouteFileAsGPXBlob(hydratedRoute.routeFile);
+
     return {
       blob,
       hydratedRoute,

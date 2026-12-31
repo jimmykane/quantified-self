@@ -35,6 +35,7 @@ import { EChartsLoaderService } from '../../services/echarts-loader.service';
 import { LoggerService } from '../../services/logger.service';
 
 type ChartOption = Parameters<EChartsType['setOption']>[0];
+
 type SleepStageValueKey = 'deepSeconds' | 'lightSeconds' | 'remSeconds' | 'unknownSeconds' | 'awakeSeconds';
 
 interface SleepStageDefinition {
@@ -145,6 +146,7 @@ export class HealthSleepStageSummaryComponent implements AfterViewInit, OnChange
     if (changes.point || changes.sourceLabel || changes.unitSettings) {
       this.updateStageView();
     }
+
     if (this.viewInitialized && (changes.point || changes.sourceLabel || changes.darkTheme || changes.unitSettings)) {
       void this.refresh();
     }
@@ -160,6 +162,7 @@ export class HealthSleepStageSummaryComponent implements AfterViewInit, OnChange
       this.stages = [];
       this.hasStageData = false;
       this.chartAriaLabel = 'Sleep stage data unavailable.';
+
       return;
     }
 
@@ -167,6 +170,7 @@ export class HealthSleepStageSummaryComponent implements AfterViewInit, OnChange
       + this.point.lightSeconds
       + this.point.remSeconds
       + this.point.awakeSeconds;
+
     this.hasStageData = knownStageSeconds > 0;
     this.stages = this.hasStageData
       ? SLEEP_STAGE_DEFINITIONS
@@ -184,20 +188,26 @@ export class HealthSleepStageSummaryComponent implements AfterViewInit, OnChange
 
   private async refresh(): Promise<void> {
     this.updateStageView();
+
     if (!this.viewInitialized || !this.hasStageData) {
       this.chartHost.dispose();
+
       return;
     }
 
     await Promise.resolve();
     const element = this.chartDiv?.nativeElement;
+
     if (!element || !this.viewInitialized) {
       return;
     }
+
     const chart = await this.chartHost.init(element, resolveEChartsThemeName(this.darkTheme));
+
     if (!chart || !this.viewInitialized) {
       return;
     }
+
     this.chartHost.hideTooltip();
     this.chartHost.setOption(this.buildOption(element.clientWidth || 0), ECHARTS_CARTESIAN_IMMEDIATE_UPDATE_SETTINGS);
     this.chartHost.scheduleResize();
@@ -207,6 +217,7 @@ export class HealthSleepStageSummaryComponent implements AfterViewInit, OnChange
     const style = buildDashboardEChartsStyleTokens(this.darkTheme, chartWidth);
     const isMobileTooltipViewport = isEChartsMobileTooltipViewport();
     const totalSeconds = this.stages.reduce((total, stage) => total + stage.seconds, 0);
+
     return {
       animation: false,
       backgroundColor: 'transparent',
@@ -265,11 +276,13 @@ export class HealthSleepStageSummaryComponent implements AfterViewInit, OnChange
     const display = formatCanonicalSleepMetricSportsLibValue(field, this.finiteSeconds(seconds), this.unitSettings, {
       compactDuration: true,
     });
+
     return display ? [display.value, display.unit].filter(Boolean).join(' ') : '—';
   }
 
   private finiteSeconds(value: unknown): number {
     const numeric = Number(value);
+
     return Number.isFinite(numeric) && numeric > 0 ? numeric : 0;
   }
 }

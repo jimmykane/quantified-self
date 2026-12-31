@@ -4,6 +4,7 @@ import { TRAINING_PLAN_COLOR_OPTIONS, trainingPlanAppearance } from './training-
 describe('training plan appearance', () => {
   it('offers every named color with a label and theme-aware marker contrast', () => {
     expect(TRAINING_PLAN_COLOR_OPTIONS.map(option => option.id)).toEqual(TRAINING_PLAN_COLORS);
+
     for (const option of TRAINING_PLAN_COLOR_OPTIONS) {
       expect(option.label).toBeTruthy();
       expect(trainingPlanAppearance({ color: option.id })).toBe(option);

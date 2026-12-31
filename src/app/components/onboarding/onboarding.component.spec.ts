@@ -86,6 +86,7 @@ describe('OnboardingComponent', () => {
                 if (commands.length) {
                     mockRouter.url = commands.join('/') + (options?.queryParams ? '?' + new URLSearchParams(options.queryParams) : '');
                 }
+
                 return true;
             })
         };
@@ -143,6 +144,7 @@ describe('OnboardingComponent', () => {
         fixture = TestBed.createComponent(OnboardingComponent);
         component = fixture.componentInstance;
         component.user = { ...mockUser, ...userOverrides } as any;
+
         if (render) fixture.detectChanges();
         else component.ngOnInit();
         await fixture.whenStable();
@@ -153,6 +155,7 @@ describe('OnboardingComponent', () => {
     const clickButton = (label: string) => {
         const button = Array.from(fixture.nativeElement.querySelectorAll('button')).find((item: HTMLButtonElement) =>
             item.textContent?.includes(label)) as HTMLButtonElement;
+
         expect(button).toBeTruthy();
         button.click();
         fixture.detectChanges();
@@ -200,12 +203,15 @@ describe('OnboardingComponent', () => {
         fixture.detectChanges();
         clickButton('Continue');
         expect(component.stage()).toBe('privacy');
+
         if (choice === 'analyze') {
             expect(fixture.nativeElement.querySelector('button[type="submit"]').textContent).toContain('Choose a plan');
         }
+
         setRequiredPoliciesAccepted();
         await component.onTermsSubmit();
         fixture.detectChanges();
+
         if (choice === 'compare') expect(mockRouter.navigate).toHaveBeenCalledWith([path]);
         else expect(mockRouter.navigate).toHaveBeenCalledWith([path], { queryParams: { setup: choice } });
         expect(mockUserService.setFreeTier).not.toHaveBeenCalled();
@@ -514,6 +520,7 @@ describe('OnboardingComponent', () => {
         mockUserService.user$ = profile$;
         const saving = component.onTermsSubmit();
         await vi.waitFor(() => expect(component.loadingLabel()).toBe('Finishing setup…'));
+
         if (change === 'destroy') fixture.destroy();
         else component.user = { ...mockUser, uid: 'another-account' } as any;
         profile$.next({ ...mockUser, ...savedConsent, onboardingCompleted: true });
@@ -530,8 +537,10 @@ describe('OnboardingComponent', () => {
         mockAnalyticsService.logOnboardingFlow.mockClear();
         setRequiredPoliciesAccepted();
         component.termsFormGroup.get('acceptTrackingPolicy')!.setValue(acceptedTrackingPolicy);
+
         const profile$ = new BehaviorSubject({ ...mockUser, ...savedConsent, onboardingCompleted: true,
             acceptedTrackingPolicy: !acceptedTrackingPolicy });
+
         mockUserService.user$ = profile$;
         const saving = component.onTermsSubmit();
         await vi.waitFor(() => expect(component.loadingLabel()).toBe('Finishing setup…'));
@@ -549,6 +558,7 @@ describe('OnboardingComponent', () => {
         mockUserService.user$ = new BehaviorSubject({ ...mockUser, ...savedConsent, onboardingCompleted: true,
             acceptedTrackingPolicy: true });
         vi.useFakeTimers();
+
         try {
             const saving = component.onTermsSubmit();
             await vi.advanceTimersByTimeAsync(10_001);
@@ -594,6 +604,7 @@ describe('OnboardingComponent', () => {
         setRequiredPoliciesAccepted();
         mockUserService.user$ = new Subject();
         vi.useFakeTimers();
+
         try {
             const saving = component.onTermsSubmit();
             await vi.advanceTimersByTimeAsync(10_001);
@@ -616,10 +627,12 @@ describe('OnboardingComponent', () => {
         localFixture.detectChanges();
         user$.next({ ...mockUser });
         await localFixture.whenStable();
+
         for (const field of ['acceptPrivacyPolicy', 'acceptDataPolicy', 'acceptTos']) {
             local.termsFormGroup.get(field)!.setValue(true);
             local.termsFormGroup.get(field)!.markAsDirty();
         }
+
         let resolveSave!: () => void;
         mockUserService.createOrUpdateUser.mockReturnValue(new Promise<void>(resolve => resolveSave = resolve));
         const saving = local.onTermsSubmit();
@@ -697,6 +710,7 @@ describe('OnboardingComponent', () => {
         let resolveSave!: () => void;
         mockUserService.updateUserProperties.mockReturnValue(new Promise<void>(resolve => resolveSave = resolve));
         const finishing = component.finishOnboarding();
+
         if (change === 'destroy') fixture.destroy();
         else component.user = { ...mockUser, uid: 'another-account' } as any;
         resolveSave();
@@ -714,7 +728,9 @@ describe('OnboardingComponent', () => {
         await setupComponent();
         component.chooseStart('analyze');
         component.continueFromStart();
+
         if (step !== 'privacy') component.back();
+
         if (step === 'intro') component.showIntro();
         mockRouter.navigate.mockClear();
         component.user = { ...component.user, stripeRole: paid ? 'pro' : 'free', acceptedPrivacyPolicy:true, acceptedDataPolicy:true, acceptedTos:true } as any;
@@ -1188,6 +1204,7 @@ describe('OnboardingComponent', () => {
             for (const field of ['acceptPrivacyPolicy', 'acceptDataPolicy', 'acceptTos']) {
                 returningComponent.termsFormGroup.get(field)!.setValue(true);
             }
+
             await returningComponent.onTermsSubmit();
             await returningComponent.finishOnboarding();
 
@@ -1234,15 +1251,19 @@ describe('OnboardingComponent', () => {
         returningComponent.user = { ...mockUser, ...(onboardingCompleted ? savedConsent : {}), onboardingCompleted } as any;
         returnFixture.detectChanges();
         await returnFixture.whenStable();
+
         if (!onboardingCompleted) {
             await returningComponent.onTermsSubmit();
             expect(mockUserService.createOrUpdateUser).not.toHaveBeenCalled();
             expect(mockRouter.navigate).not.toHaveBeenCalled();
+
             for (const field of ['acceptPrivacyPolicy', 'acceptDataPolicy', 'acceptTos']) {
                 returningComponent.termsFormGroup.get(field)!.setValue(true);
             }
+
             await returningComponent.onTermsSubmit();
         }
+
         await returningComponent.finishOnboarding();
         expect(mockRouter.navigate).toHaveBeenCalledWith(['/services'], { queryParams: { serviceName } });
         expect(returningComponent.completionLabel).toBe('Connections');
@@ -1257,10 +1278,12 @@ describe('OnboardingComponent', () => {
         returningComponent.user = { ...mockUser, ...(onboardingCompleted ? savedConsent : {}), onboardingCompleted } as any;
         returnFixture.detectChanges();
         await returnFixture.whenStable();
+
         if (!onboardingCompleted) {
             for (const field of ['acceptPrivacyPolicy', 'acceptDataPolicy', 'acceptTos']) {
                 returningComponent.termsFormGroup.get(field)!.setValue(true);
             }
+
             await returningComponent.onTermsSubmit();
         }
 
@@ -1316,6 +1339,7 @@ describe('OnboardingComponent', () => {
         } else {
             expect(mockRouter.navigate).toHaveBeenCalledWith([path]);
         }
+
         expect(returningComponent.completionLabel).toBe(label);
         expect(mockUserService.updateUserProperties).not.toHaveBeenCalled();
     });
@@ -1388,6 +1412,7 @@ describe('OnboardingComponent', () => {
     it.each(['cancel', 'throw'])('does not label an already completed account redirect failure as a consent-save failure (%s)', async failure => {
         await setupComponent(false, { acceptedTrackingPolicy: true });
         component.user = { ...component.user, ...savedConsent, onboardingCompleted: true } as any;
+
         if (failure === 'cancel') mockRouter.navigate.mockResolvedValueOnce(false);
         else mockRouter.navigate.mockRejectedValueOnce(new Error('Navigation failed'));
         await component.finishOnboarding();
@@ -1458,7 +1483,9 @@ describe('OnboardingComponent', () => {
         await setupComponent();
         component.chooseStart('sync');
         setRequiredPoliciesAccepted();
-        mockRouter.navigate.mockImplementationOnce(async () => { mockRouter.url = '/onboarding'; return true; });
+        mockRouter.navigate.mockImplementationOnce(async () => { mockRouter.url = '/onboarding';
+
+            return true; });
         await component.onTermsSubmit();
         expect(mockAnalyticsService.logOnboardingFlow).toHaveBeenCalledWith('sync', 'failed', {
             destination: 'pro_plans', failureStage: 'navigation',
@@ -1496,7 +1523,9 @@ describe('OnboardingComponent', () => {
         await setupComponent();
         component.chooseStart('sync');
         setRequiredPoliciesAccepted();
-        mockRouter.navigate.mockImplementationOnce(async () => { mockRouter.url = '/subscriptions'; return true; });
+        mockRouter.navigate.mockImplementationOnce(async () => { mockRouter.url = '/subscriptions';
+
+            return true; });
         await component.onTermsSubmit();
         expect(mockAnalyticsService.logOnboardingFlow).toHaveBeenCalledWith('sync', 'failed', {
             destination: 'pro_plans', failureStage: 'navigation',

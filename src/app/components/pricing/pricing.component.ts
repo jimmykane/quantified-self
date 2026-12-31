@@ -105,6 +105,7 @@ export class PricingComponent implements OnInit, OnDestroy {
     private userService = inject(AppUserService);
     get currentRole(): StripeRole | null {
         const profile = this.userService.user?.();
+
         return profile?.complimentaryProUntil ? profile.stripeRole ?? null : this.loadedRole;
     }
 
@@ -114,6 +115,7 @@ export class PricingComponent implements OnInit, OnDestroy {
 
     get complimentaryProUntil(): number | null {
         const profile = this.userService.user?.();
+
         return !this.hasPaidPro() && hasComplimentaryPro(profile) ? profile?.complimentaryProUntil ?? null : null;
     }
 
@@ -167,6 +169,7 @@ export class PricingComponent implements OnInit, OnDestroy {
     readonly setupMode = toSignal(
         (this.route?.queryParamMap ?? of(this.route?.snapshot?.queryParamMap)).pipe(map(params => {
             const setup = params?.get('setup');
+
             return setup === 'analyze' || setup === 'sync' ? setup : null;
         })),
         { initialValue: null },
@@ -194,6 +197,7 @@ export class PricingComponent implements OnInit, OnDestroy {
         if (this.destroyed) {
             return;
         }
+
         const initializationId = ++this.initializationSequence;
         this.renewalSummarySequence++;
         this.subscriptionsListener?.unsubscribe();
@@ -231,11 +235,13 @@ export class PricingComponent implements OnInit, OnDestroy {
             map(([products, params]) => {
                 const requestedPriceId = membershipPriceId(params?.get('priceId'))
                     ?? membershipPriceIdFromReturnUrl(params?.get('returnUrl'));
+
                 const proProducts = products.filter(product => (product.metadata?.role ?? product.role) === 'pro');
                 const offeredProducts = params?.get('setup') === 'sync' ? proProducts : [...proProducts, freeProduct];
                 const selection = prioritizeMembershipSelection(offeredProducts, requestedPriceId);
                 this.selectedPriceId.set(selection.selectedPriceId);
                 this.selectionUnavailable.set(selection.selectionUnavailable);
+
                 return selection.products;
             }),
             shareReplay({ bufferSize: 1, refCount: true }),
@@ -264,9 +270,11 @@ export class PricingComponent implements OnInit, OnDestroy {
             this.userService.getSubscriptionRole(),
             this.paymentService.hasPaidSubscriptionHistory()
         ]);
+
         if (!this.isCurrentInitialization(initializationId)) {
             return;
         }
+
         this.currentRole = role;
         this.hasPaidSubscriptionHistory = hasPaidSubscriptionHistory;
         this.isLoadingRole = false;
@@ -294,6 +302,7 @@ export class PricingComponent implements OnInit, OnDestroy {
                         if (!this.isCurrentInitialization(initializationId)) {
                             return;
                         }
+
                         if (this.currentRole !== newRole) {
                             this.currentRole = newRole;
                         }
@@ -302,8 +311,10 @@ export class PricingComponent implements OnInit, OnDestroy {
                         if (!this.isCurrentInitialization(initializationId)) {
                             return;
                         }
+
                         this.logger.error('Failed to refresh subscription role after subscription update', error);
                     });
+
                 return subs.filter(sub => sub.role !== 'free');
             })
         );
@@ -314,6 +325,7 @@ export class PricingComponent implements OnInit, OnDestroy {
                 if (!this.isCurrentInitialization(initializationId)) {
                     return;
                 }
+
                 this.hasPaidPro.set(subs.some(sub => sub.role === 'pro' && (sub.status === 'active' || sub.status === 'trialing')));
                 void this.refreshSubscriptionSummary(subs);
             },
@@ -321,6 +333,7 @@ export class PricingComponent implements OnInit, OnDestroy {
                 if (!this.isCurrentInitialization(initializationId)) {
                     return;
                 }
+
                 this.renewalSummarySequence++;
                 const code = (error as { code?: unknown } | null)?.code;
                 this.logger.warn('[PricingComponent] Subscription listener unavailable; preserving the claim-derived role.', {
@@ -341,6 +354,7 @@ export class PricingComponent implements OnInit, OnDestroy {
         this.initializationSequence++;
         this.renewalSummarySequence++;
         this.subscriptionsListener?.unsubscribe();
+
         if (isPlatformBrowser(this.platformId)) {
             document.removeEventListener('visibilitychange', this.handleVisibilityChange);
         }
@@ -359,14 +373,17 @@ export class PricingComponent implements OnInit, OnDestroy {
 
     private setLoadingState(isLoading: boolean): void {
         this.isLoading = isLoading;
+
         if (!isLoading) {
             this.loadingPriceId = null;
         }
+
         this.loadingStateChange.emit(isLoading);
     }
 
     private isYearlyRecurringPrice(price: StripePrice): boolean {
         const cadence = this.getRecurringCadence(price);
+
         return cadence?.interval === 'year';
     }
 
@@ -376,6 +393,7 @@ export class PricingComponent implements OnInit, OnDestroy {
         }
 
         const cadence = this.getRecurringCadence(price);
+
         if (!cadence) {
             return 'Choose Plan';
         }
@@ -384,26 +402,32 @@ export class PricingComponent implements OnInit, OnDestroy {
             if (cadence.interval === 'year') {
                 return 'Choose Yearly';
             }
+
             if (cadence.interval === 'month') {
                 return 'Choose Monthly';
             }
+
             if (cadence.interval === 'week') {
                 return 'Choose Weekly';
             }
+
             return 'Choose Daily';
         }
 
         const intervalUnit = this.getIntervalUnit(cadence.interval, cadence.intervalCount);
+
         return `Choose Every ${cadence.intervalCount} ${this.capitalize(intervalUnit)}`;
     }
 
     getPriceIntervalLabel(price: StripePrice): string {
         const recurringInterval = (price.recurring?.interval as string | undefined) ?? null;
+
         if (recurringInterval === 'forever') {
             return 'forever';
         }
 
         const cadence = this.getRecurringCadence(price);
+
         if (!cadence) {
             return 'billing period';
         }
@@ -421,6 +445,7 @@ export class PricingComponent implements OnInit, OnDestroy {
         }
 
         const yearlyAnnualizedAmount = this.getAnnualizedAmount(price);
+
         if (yearlyAnnualizedAmount === null) {
             return null;
         }
@@ -431,6 +456,7 @@ export class PricingComponent implements OnInit, OnDestroy {
             }
 
             const candidateInterval = candidatePrice.recurring?.interval ?? candidatePrice.interval;
+
             if (candidateInterval !== 'month') {
                 return false;
             }
@@ -441,8 +467,10 @@ export class PricingComponent implements OnInit, OnDestroy {
 
             return this.getAnnualizedAmount(candidatePrice) !== null;
         });
+
         const monthlyPrice = monthlyCandidates.find((candidatePrice) => this.getRecurringIntervalCount(candidatePrice) === 1)
             ?? monthlyCandidates[0];
+
         const monthlyAnnualizedAmount = monthlyPrice ? this.getAnnualizedAmount(monthlyPrice) : null;
 
         if (monthlyAnnualizedAmount === null) {
@@ -450,11 +478,13 @@ export class PricingComponent implements OnInit, OnDestroy {
         }
 
         const savingsMinor = monthlyAnnualizedAmount - yearlyAnnualizedAmount;
+
         if (savingsMinor <= 0) {
             return null;
         }
 
         const savingsPercent = Math.round((savingsMinor / monthlyAnnualizedAmount) * 100);
+
         if (savingsPercent <= 0) {
             return null;
         }
@@ -468,6 +498,7 @@ export class PricingComponent implements OnInit, OnDestroy {
         }
 
         const cadence = this.getRecurringCadence(price);
+
         if (!cadence) {
             return null;
         }
@@ -490,6 +521,7 @@ export class PricingComponent implements OnInit, OnDestroy {
 
         const interval = this.normalizeRecurringInterval(price.recurring?.interval) ?? this.normalizeRecurringInterval(price.interval);
         const intervalCount = this.getRecurringIntervalCount(price);
+
         if (!interval || !intervalCount) {
             return null;
         }
@@ -499,14 +531,17 @@ export class PricingComponent implements OnInit, OnDestroy {
 
     private getRecurringIntervalCount(price: StripePrice): number | null {
         const intervalCount = price.recurring?.interval_count ?? price.interval_count ?? 1;
+
         if (!Number.isInteger(intervalCount) || intervalCount <= 0) {
             return null;
         }
+
         return intervalCount;
     }
 
     private getIntervalUnit(interval: 'day' | 'week' | 'month' | 'year', intervalCount: number): string {
         const plural = intervalCount === 1 ? '' : 's';
+
         return `${interval}${plural}`;
     }
 
@@ -518,11 +553,13 @@ export class PricingComponent implements OnInit, OnDestroy {
         if (interval === 'day' || interval === 'week' || interval === 'month' || interval === 'year') {
             return interval;
         }
+
         return null;
     }
 
     shouldShowYearlySwitchHint(product: StripeProduct, price: StripePrice): boolean {
         const role = product.metadata?.['role'];
+
         if (role !== 'pro') {
             return false;
         }
@@ -532,6 +569,7 @@ export class PricingComponent implements OnInit, OnDestroy {
         }
 
         const cadence = this.getRecurringCadence(price);
+
         if (!cadence || cadence.interval !== 'month') {
             return false;
         }
@@ -549,6 +587,7 @@ export class PricingComponent implements OnInit, OnDestroy {
         }
 
         const role = product.metadata?.['role'];
+
         if (role !== 'pro') {
             return null;
         }
@@ -570,6 +609,7 @@ export class PricingComponent implements OnInit, OnDestroy {
         }
 
         const normalizedTrialDays = metadataTrialDays.trim();
+
         if (!/^[1-9]\d*$/.test(normalizedTrialDays)) {
             return null;
         }
@@ -592,8 +632,10 @@ export class PricingComponent implements OnInit, OnDestroy {
         }
 
         const priceId = typeof price === 'string' ? price : price.id;
+
         if (!this.authService.currentUser) {
             this.router.navigate(['/login'], { queryParams: { returnUrl: membershipReturnUrl(priceId) } });
+
             return;
         }
 
@@ -615,9 +657,11 @@ export class PricingComponent implements OnInit, OnDestroy {
         if (this.currentRole === 'pro') {
             this.loadingPriceId = priceId;
             await this.manageSubscription();
+
             if (!this.isLoading) {
                 this.loadingPriceId = null;
             }
+
             return;
         }
 
@@ -646,8 +690,10 @@ export class PricingComponent implements OnInit, OnDestroy {
                 ? `${this.windowService.currentDomain}/payment/success?onboarding=${encodeURIComponent(resume)}`
                 : guided ? `${this.windowService.currentDomain}/payment/success?setup=analyze`
                 : this.syncSetup() ? `${this.windowService.currentDomain}/payment/success?setup=sync` : undefined;
+
             const cancelUrl = resume ? `${this.windowService.currentDomain}${resume}`
                 : this.setupMode() ? `${this.windowService.currentDomain}/subscriptions?setup=${this.setupMode()}` : undefined;
+
             await this.paymentService.appendCheckoutSession(price, successUrl, cancelUrl, () => !this.destroyed, () => {
                 if (!this.destroyed) this.checkoutProgress.set('Updating your checkout…');
             });
@@ -658,6 +704,7 @@ export class PricingComponent implements OnInit, OnDestroy {
 
             if (this.guided()) this.analyzeSetup.update(userWithRequiredPolicies.uid, { stage: 'offer' });
             const errorMessage = (error as Error).message || '';
+
             if (errorMessage === 'User cancelled redirection to portal.') {
                 this.logger.log('User cancelled subscription management.');
             } else if (errorMessage.startsWith('SUBSCRIPTION_RESTORED:')) {
@@ -665,17 +712,21 @@ export class PricingComponent implements OnInit, OnDestroy {
                 this.showSubscriptionRestoredDialog(role);
             } else {
                 this.haptics.error();
+
                 if (!(error instanceof CheckoutStartError)) {
                     this.logger.error('Error starting checkout:', error);
                 }
+
                 alert(error instanceof CheckoutStartError ? error.message : 'Failed to start checkout. Please try again.');
             }
+
             this.setLoadingState(false);
         }
     }
 
     async manageSubscription() {
         if (this.onboardingBusy || this.isLoading || this.destroyed) return;
+
         if (this.complimentaryProUntil) {
             this.haptics.selection();
         } else if (this.currentRole === 'pro') {
@@ -693,6 +744,7 @@ export class PricingComponent implements OnInit, OnDestroy {
                     }
                 }).afterClosed()
             );
+
             if (!confirmed || this.onboardingBusy || this.destroyed) {
                 return;
             }
@@ -700,14 +752,17 @@ export class PricingComponent implements OnInit, OnDestroy {
 
         this.analyticsService.logManageSubscription();
         this.setLoadingState(true);
+
         try {
             if (this.syncSetup()) await this.paymentService.manageSubscriptions(undefined, 'sync');
             else await this.paymentService.manageSubscriptions();
         } catch (error) {
             this.haptics.error();
+
             if (!(error instanceof CheckoutStartError)) {
                 this.logger.error('Error managing subscription:', error);
             }
+
             alert(error instanceof CheckoutStartError ? error.message : 'Failed to redirect to subscription management. Please try again.');
             this.setLoadingState(false);
         }
@@ -720,10 +775,12 @@ export class PricingComponent implements OnInit, OnDestroy {
 
         if (!this.authService.currentUser) {
             this.router.navigate(['/login'], { queryParams: { returnUrl: this.getReturnUrl() } });
+
             return;
         }
 
         const userWithRequiredPolicies = await this.getUserWithRequiredPolicies();
+
         if (!userWithRequiredPolicies || this.onboardingBusy || this.isLoading || this.destroyed) {
             return;
         }
@@ -731,9 +788,11 @@ export class PricingComponent implements OnInit, OnDestroy {
         this.loadingPriceId = priceId;
         this.setLoadingState(true);
         this.haptics.selection();
+
         try {
             this.analyticsService.logSelectFreeTier();
             await this.userService.setFreeTier(userWithRequiredPolicies);
+
             if (this.destroyed) return;
             this.haptics.success();
             this.logger.log('Free tier selected. Waiting for reactive updates to handle navigation.');
@@ -749,13 +808,16 @@ export class PricingComponent implements OnInit, OnDestroy {
 
     async restorePurchases() {
         if (this.onboardingBusy || this.isLoading || this.destroyed) return;
+
         if (!this.auth.currentUser) {
             this.router.navigate(['/login'], { queryParams: { returnUrl: this.getReturnUrl() } });
+
             return;
         }
 
         this.analyticsService.logRestorePurchases('initiated');
         this.setLoadingState(true);
+
         try {
             const role = await this.paymentService.restorePurchases();
             this.analyticsService.logRestorePurchases('success', role);
@@ -791,22 +853,28 @@ export class PricingComponent implements OnInit, OnDestroy {
 
     private getReturnUrl(): string {
         const url = this.router.url;
+
         return url && url.startsWith('/') ? url : '/subscriptions';
     }
 
     private async getUserWithRequiredPolicies(selectedPriceId?: string) {
         const user = await this.getCurrentAppUser();
+
         if (!user) {
             if (this.isOnboarding) {
                 this.logger.log('[PricingComponent] App user is unavailable during onboarding. Staying on onboarding.');
+
                 return null;
             }
+
             this.router.navigate(['/onboarding'], { queryParams: { returnUrl: this.syncSetup() ? '/services?setup=sync' : membershipReturnUrl(selectedPriceId) } });
+
             return null;
         }
 
         const termsAccepted = this.requiredPolicies.every((policy) => {
             const userProperty = this.mapFormControlNameToUserProperty(policy.formControlName || '');
+
             return (user as any)[userProperty] === true;
         });
 
@@ -816,11 +884,13 @@ export class PricingComponent implements OnInit, OnDestroy {
 
         if (this.isOnboarding) {
             this.logger.log('[PricingComponent] Required legal policies are missing during onboarding. Staying on onboarding.');
+
             return null;
         }
 
         this.logger.log('[PricingComponent] Required legal policies are missing. Redirecting to onboarding.');
         this.router.navigate(['/onboarding'], { queryParams: { returnUrl: this.syncSetup() ? '/services?setup=sync' : membershipReturnUrl(selectedPriceId) } });
+
         return null;
     }
 
@@ -830,6 +900,7 @@ export class PricingComponent implements OnInit, OnDestroy {
         }
 
         const user = await firstValueFrom(this.authService.user$.pipe(take(1)));
+
         return user;
     }
 
@@ -837,6 +908,7 @@ export class PricingComponent implements OnInit, OnDestroy {
         if (!formControlName) {
             return '';
         }
+
         return formControlName.replace(/^accept/, 'accepted');
     }
 
@@ -856,12 +928,14 @@ export class PricingComponent implements OnInit, OnDestroy {
         const primary = withSortKeys.sort((a, b) => {
             const aCreated = a.createdAt ? a.createdAt.getTime() : Number.NEGATIVE_INFINITY;
             const bCreated = b.createdAt ? b.createdAt.getTime() : Number.NEGATIVE_INFINITY;
+
             if (aCreated !== bCreated) {
                 return bCreated - aCreated;
             }
 
             const aPeriodEnd = a.periodEnd ? a.periodEnd.getTime() : 0;
             const bPeriodEnd = b.periodEnd ? b.periodEnd.getTime() : 0;
+
             if (aPeriodEnd !== bPeriodEnd) {
                 return bPeriodEnd - aPeriodEnd;
             }
@@ -883,8 +957,10 @@ export class PricingComponent implements OnInit, OnDestroy {
     private async refreshSubscriptionSummary(subscriptions: StripeSubscription[]): Promise<void> {
         const requestId = ++this.renewalSummarySequence;
         const baseSummary = this.buildBaseSubscriptionSummary(subscriptions);
+
         if (!baseSummary) {
             this.subscriptionSummarySubject.next(null);
+
             return;
         }
 
@@ -895,6 +971,7 @@ export class PricingComponent implements OnInit, OnDestroy {
         });
 
         const renewalAmountResult = await this.paymentService.getUpcomingRenewalAmount();
+
         if (requestId !== this.renewalSummarySequence) {
             return;
         }
@@ -921,6 +998,7 @@ export class PricingComponent implements OnInit, OnDestroy {
     private formatCurrencyFromMinor(amountMinor: number, currencyCode: string): string {
         const amountMajor = amountMinor / 100;
         const hasNoCents = amountMinor % 100 === 0;
+
         const formatter = getNumberFormatter(undefined, {
             style: 'currency',
             currency: currencyCode,
@@ -933,6 +1011,7 @@ export class PricingComponent implements OnInit, OnDestroy {
 
     private getSubscriptionBillingCadenceDisplay(subscription: StripeSubscription): string {
         const cadence = this.resolveSubscriptionCadence(subscription);
+
         if (!cadence) {
             return 'Not available';
         }
@@ -941,12 +1020,15 @@ export class PricingComponent implements OnInit, OnDestroy {
             if (cadence.interval === 'month') {
                 return 'Monthly';
             }
+
             if (cadence.interval === 'year') {
                 return 'Yearly';
             }
+
             if (cadence.interval === 'week') {
                 return 'Weekly';
             }
+
             return 'Daily';
         }
 
@@ -955,14 +1037,17 @@ export class PricingComponent implements OnInit, OnDestroy {
 
     private resolveSubscriptionCadence(subscription: StripeSubscription): { interval: 'day' | 'week' | 'month' | 'year'; intervalCount: number } | null {
         const topLevelPriceCadence = this.extractCadenceFromPriceLike((subscription as { price?: unknown }).price);
+
         if (topLevelPriceCadence) {
             return topLevelPriceCadence;
         }
 
         const topLevelPrices = (subscription as { prices?: unknown }).prices;
+
         if (Array.isArray(topLevelPrices)) {
             for (const candidatePrice of topLevelPrices) {
                 const cadence = this.extractCadenceFromPriceLike(candidatePrice);
+
                 if (cadence) {
                     return cadence;
                 }
@@ -970,6 +1055,7 @@ export class PricingComponent implements OnInit, OnDestroy {
         }
 
         const subscriptionItems = this.getSubscriptionItems(subscription);
+
         for (const item of subscriptionItems) {
             if (!item || typeof item !== 'object') {
                 continue;
@@ -977,11 +1063,13 @@ export class PricingComponent implements OnInit, OnDestroy {
 
             const itemObject = item as { price?: unknown; plan?: unknown };
             const priceCadence = this.extractCadenceFromPriceLike(itemObject.price);
+
             if (priceCadence) {
                 return priceCadence;
             }
 
             const legacyPlanCadence = this.extractCadenceFromPriceLike(itemObject.plan);
+
             if (legacyPlanCadence) {
                 return legacyPlanCadence;
             }
@@ -992,6 +1080,7 @@ export class PricingComponent implements OnInit, OnDestroy {
 
     private getSubscriptionItems(subscription: StripeSubscription): unknown[] {
         const rawItems = (subscription as { items?: unknown }).items;
+
         if (!rawItems) {
             return [];
         }
@@ -1002,6 +1091,7 @@ export class PricingComponent implements OnInit, OnDestroy {
 
         if (typeof rawItems === 'object') {
             const listItems = (rawItems as { data?: unknown }).data;
+
             if (Array.isArray(listItems)) {
                 return listItems;
             }
@@ -1018,12 +1108,14 @@ export class PricingComponent implements OnInit, OnDestroy {
         const recurringSource = (priceLike as { recurring?: { interval?: unknown; interval_count?: unknown } }).recurring;
         const rawInterval = recurringSource?.interval ?? (priceLike as { interval?: unknown }).interval;
         const interval = this.normalizeRecurringInterval(typeof rawInterval === 'string' ? rawInterval : null);
+
         if (!interval) {
             return null;
         }
 
         const rawIntervalCount = recurringSource?.interval_count ?? (priceLike as { interval_count?: unknown }).interval_count ?? 1;
         const intervalCount = this.normalizePositiveInteger(rawIntervalCount);
+
         if (!intervalCount) {
             return null;
         }
@@ -1055,11 +1147,13 @@ export class PricingComponent implements OnInit, OnDestroy {
         if (typeof value === 'number') {
             const isMilliseconds = value > 1_000_000_000_000;
             const date = new Date(isMilliseconds ? value : value * 1000);
+
             return Number.isNaN(date.getTime()) ? null : date;
         }
 
         if (typeof value === 'string') {
             const parsed = new Date(value);
+
             return Number.isNaN(parsed.getTime()) ? null : parsed;
         }
 
@@ -1072,6 +1166,7 @@ export class PricingComponent implements OnInit, OnDestroy {
 
             if (typeof maybeTimestamp.toDate === 'function') {
                 const date = maybeTimestamp.toDate();
+
                 return Number.isNaN(date.getTime()) ? null : date;
             }
 
@@ -1081,6 +1176,7 @@ export class PricingComponent implements OnInit, OnDestroy {
 
             if (seconds !== undefined) {
                 const date = new Date(seconds * 1000);
+
                 return Number.isNaN(date.getTime()) ? null : date;
             }
         }

@@ -19,6 +19,7 @@ export {
   PUBLIC_FEATURE_PATHS,
   PUBLIC_GUIDE_PATHS,
 } from './public-seo-pages.paths';
+
 export type { PublicSeoPageKey } from './public-seo-pages.paths';
 
 export interface PublicSeoAction {

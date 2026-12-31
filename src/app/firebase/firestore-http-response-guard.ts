@@ -25,15 +25,19 @@ export function installFirestoreHttpResponseGuard(): void {
       if (!(error instanceof SyntaxError) || this.getLastErrorCode() !== ErrorCode.HTTP_ERROR) {
         throw error;
       }
+
       const status = this.getStatus();
+
       if (status >= 400 && status <= 599) {
         // An absent error object takes the SDK's normal "Server responded with
         // status ..." rejection path. Do not invent a successful response,
         // change retry policy, or log the response body here.
         return {};
       }
+
       throw error;
     }
   };
+
   installed = true;
 }

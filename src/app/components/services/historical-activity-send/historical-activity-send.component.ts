@@ -24,6 +24,7 @@ interface PreviewExclusion {
 }
 
 const SOURCE_MISMATCH_REASONS = new Set(['not_imported_from_source', 'not_manual_upload']);
+
 const PREVIEW_EXCLUSION_GROUPS = [
   { key: 'already_sent', label: 'Already sent', reasons: ['already_sent'] },
   { key: 'already_queued', label: 'Already queued', reasons: ['already_queued'] },
@@ -71,12 +72,15 @@ export class HistoricalActivitySendComponent implements OnChanges, OnDestroy {
   readonly previewEligibleCount = computed(() => Object.values(this.preview()?.eligibleBySource || {}).reduce((total, count) => total + count, 0));
   readonly previewExclusions = computed(() => {
     const summary = this.preview();
+
     const remaining = new Map(Object.entries(summary?.skippedByReason || {})
       .filter(([reason, count]) => count > 0 && !SOURCE_MISMATCH_REASONS.has(reason)));
+
     // Failure counts remain visible even if an older response omits its reason breakdown.
     if (summary?.failedCount) {
       remaining.set('processing_failed', Math.max(summary.failedCount, remaining.get('processing_failed') || 0));
     }
+
     const rows: PreviewExclusion[] = PREVIEW_EXCLUSION_GROUPS.map(group => {
       let count = 0;
       for (const reason of group.reasons) {
@@ -85,8 +89,11 @@ export class HistoricalActivitySendComponent implements OnChanges, OnDestroy {
       }
       return { key: group.key, label: group.label, count };
     }).filter(row => row.count > 0);
+
     const otherCount = [...remaining.values()].reduce((total, count) => total + count, 0);
+
     if (otherCount) rows.push({ key: 'other', label: 'Other exclusions', count: otherCount });
+
     return rows;
   });
 
@@ -101,6 +108,7 @@ export class HistoricalActivitySendComponent implements OnChanges, OnDestroy {
         }));
       this.sourceOptions.push({ id: 'manualUpload', label: 'Manual uploads', selected: false });
     }
+
     if (changes['destinationServiceName'] || changes['user']
       || changes['destinationConnected'] || changes['hasProAccess']) this.invalidate();
   }
@@ -132,26 +140,36 @@ export class HistoricalActivitySendComponent implements OnChanges, OnDestroy {
 
   get sendDisabledReason(): string | null {
     if (this.busy() || !this.user?.uid || !this.hasProAccess || !this.destinationConnected) return null;
+
     if (!this.selectedSourceCount) return 'Choose at least one source, then run Preview to enable Send.';
+
     if (this.dateRangeInvalid) return 'Choose valid dates, then run Preview to enable Send.';
     const summary = this.preview();
+
     if (!summary || this.previewSignature() !== this.signature()) return 'Run Preview to check which activities can be sent.';
+
     if (this.previewEligibleCount()) return null;
     const exclusions = this.previewExclusions();
+
     if (exclusions.some(row => row.key === 'processing_failed')) {
       return 'No activities are confirmed ready to send. Run Preview again to retry the checks that failed.';
     }
+
     if (!summary.scanned) return 'No activities found in these dates. Choose a different date range and run Preview again.';
     const destination = getProviderDisplayName(this.destinationServiceName, 'destination');
+
     if (exclusions.length && exclusions.every(row => row.key === 'already_sent' || row.key === 'already_queued')) {
       const status = exclusions.length > 1 ? `sent to or queued for ${destination}`
         : exclusions[0].key === 'already_sent' ? `sent to ${destination}` : `queued for ${destination}`;
+
       return `Nothing new to send: matching activities are already ${status}.`;
     }
+
     if (!exclusions.length && Object.entries(summary.skippedByReason).some(([reason, count]) =>
       count > 0 && SOURCE_MISMATCH_REASONS.has(reason))) {
       return 'No activities match the selected sources. Choose different sources or dates and run Preview again.';
     }
+
     return 'No activities are ready to send. Choose different sources or dates and run Preview again.';
   }
 
@@ -173,6 +191,7 @@ export class HistoricalActivitySendComponent implements OnChanges, OnDestroy {
   onDatePickerClosed(): void {
     const previous = this.pickerDateSignature;
     this.pickerDateSignature = null;
+
     if (previous !== null && previous !== this.dateSignature() && !this.dateRangeInvalid) {
       this.haptics.selection();
     }
@@ -222,6 +241,7 @@ export class HistoricalActivitySendComponent implements OnChanges, OnDestroy {
   private request(action: 'preview' | 'send'): HistoricalSendRequest {
     const start = this.startDate!.startOf('day');
     const end = this.endDate!.endOf('day');
+
     return {
       version: 2,
       action,
@@ -237,41 +257,55 @@ export class HistoricalActivitySendComponent implements OnChanges, OnDestroy {
     const signature = this.signature();
     let request = this.request(action);
     const summary: SendSummary = { scanned: 0, eligibleBySource: {}, skippedBySource: {}, queued: 0, skippedByReason: {}, failedCount: 0 };
+
     if (action === 'preview') {
       this.preview.set(null);
       this.previewSignature.set(null);
       this.sendResult.set(null);
     }
+
     this.busy.set(action);
     this.error.set(null);
     this.progress.set({ ...summary });
+
     try {
       const seenCursors = new Set<string>();
       let hasNextPage = true;
+
       while (hasNextPage) {
         const page = await this.userService.historicalSendActivityPage(request);
+
         if (this.destroyed || this.revision !== revision) return;
+
         if (page.nextCursor) {
           const cursorKey = JSON.stringify([page.nextCursor.lastStartDate, page.nextCursor.lastEventID]);
+
           if (seenCursors.has(cursorKey)) throw new Error('Historical activity preview did not advance.');
           seenCursors.add(cursorKey);
         }
+
         summary.scanned += page.scanned;
         summary.queued += page.queued;
         summary.failedCount += page.failedCount;
+
         for (const [source, count] of Object.entries(page.eligibleBySource)) {
           summary.eligibleBySource[source] = (summary.eligibleBySource[source] || 0) + count;
         }
+
         for (const [source, count] of Object.entries(page.skippedBySource || {})) {
           summary.skippedBySource[source] = (summary.skippedBySource[source] || 0) + count;
         }
+
         for (const [reason, count] of Object.entries(page.skippedByReason)) {
           summary.skippedByReason[reason] = (summary.skippedByReason[reason] || 0) + count;
         }
+
         hasNextPage = !!page.nextCursor;
         this.progress.set({ ...summary });
+
         if (page.nextCursor) request = { ...request, cursor: page.nextCursor };
       }
+
       if (action === 'preview') {
         this.preview.set(summary);
         this.previewSignature.set(signature);
@@ -279,10 +313,12 @@ export class HistoricalActivitySendComponent implements OnChanges, OnDestroy {
         this.sendResult.set(summary);
         this.snackBar.open(`${summary.queued} activities scheduled for ${getProviderDisplayName(this.destinationServiceName, 'destination')}.`, undefined, { duration: 4500 });
       }
+
       if (summary.failedCount) this.haptics.warning();
       else this.haptics.success();
     } catch {
       if (this.destroyed || this.revision !== revision) return;
+
       if (action === 'send') this.sendResult.set(summary);
       this.error.set(action === 'preview' ? 'Could not preview past activities.'
         : `Scheduling stopped after ${summary.queued} activities. You can retry safely.`);

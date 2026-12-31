@@ -45,6 +45,7 @@ describe('LoginComponent', () => {
     let activatedRouteSnapshot: { queryParamMap: ReturnType<typeof convertToParamMap> };
 
     const profileReadStateSubject = new BehaviorSubject<any>({ status: 'signed-out' });
+
     const mockUserService = {
         getUserByID: vi.fn().mockReturnValue(of({ displayName: 'Test User' })),
         hasIncompleteProfileReads: vi.fn().mockReturnValue(false),
@@ -54,6 +55,7 @@ describe('LoginComponent', () => {
         profileReadState$: profileReadStateSubject.asObservable(),
         retryProfileRead: vi.fn().mockResolvedValue(true),
     };
+
     const haptics = { selection: vi.fn(), success: vi.fn(), error: vi.fn() };
     const appWindow = { windowRef: { location: { reload: vi.fn() } } };
 
@@ -71,6 +73,7 @@ describe('LoginComponent', () => {
     const mockAnalytics = null;
 
     const mockDialog = {};
+
     const mockLogger = {
         log: vi.fn(),
         info: vi.fn(),
@@ -151,8 +154,10 @@ describe('LoginComponent', () => {
         const profile = new BehaviorSubject<{ uid: string } | null>(null);
         const platform = vi.spyOn(androidWebView, 'isAndroidWebView').mockReturnValue(true);
         let releaseHistory!: () => void;
+
         const resetHistory = vi.spyOn(androidWebView, 'resetAndroidWebBackHistory')
             .mockImplementation(() => new Promise(resolve => { releaseHistory = resolve; }));
+
         mockAuthService.authState$ = session;
         mockAuthService.user$ = profile;
         TestBed.configureTestingModule({
@@ -172,6 +177,7 @@ describe('LoginComponent', () => {
         });
         const fixture = TestBed.createComponent(LoginComponent);
         const host = fixture.nativeElement as HTMLElement;
+
         try {
             fixture.detectChanges();
             expect(host.querySelector('.android-sign-in-startup')).not.toBeNull();
@@ -303,6 +309,7 @@ describe('LoginComponent', () => {
 
     it('re-enables a cancelled email-verification reload without resending or clearing storage', async () => {
         vi.useFakeTimers();
+
         try {
             component.emailLinkVerificationFailed.set(true);
             await component.recoverFromProfileReadError();
@@ -384,6 +391,7 @@ describe('LoginComponent', () => {
 
     it('re-enables a cancelled reload without another request or haptic and cancels its timer on destruction', async () => {
         vi.useFakeTimers();
+
         try {
             mockUserService.profileReadState.set({ status: 'error', uid: '123', code: 'appCheck/throttled' });
             await component.recoverFromProfileReadError();
@@ -444,18 +452,23 @@ describe('LoginComponent', () => {
         const panel: HTMLElement = fixture.nativeElement.querySelector('[data-testid="profile-read-error"]');
         const button: HTMLButtonElement = panel.querySelector('button')!;
         const needsReload = code !== 'permission-denied';
+
         if (code === 'account/settings-load-failed') {
             expect(panel.textContent).toContain("We couldn't load the account software");
             expect(panel.textContent).not.toContain('security check failed');
             expect(panel.querySelector('a')).toBeNull();
         }
+
         expect(button.textContent.trim()).toBe(needsReload ? 'Reload page' : 'Retry');
+
         if (code === 'appCheck/throttled') {
             expect(panel.textContent).toContain("Repeated retries in this page won't help");
             expect(panel.textContent).toContain('another trusted network');
             expect(panel.querySelector('a')?.textContent).toContain('Browser verification help');
         }
+
         button.click();
+
         if (needsReload) {
             fixture.detectChanges();
             expect(button.disabled).toBe(true);
@@ -463,6 +476,7 @@ describe('LoginComponent', () => {
         } else {
             await fixture.whenStable();
         }
+
         expect(appWindow.windowRef.location.reload).toHaveBeenCalledTimes(needsReload ? 1 : 0);
         expect(mockUserService.retryProfileRead).toHaveBeenCalledTimes(needsReload ? 0 : 1);
         expect(haptics.selection).toHaveBeenCalledTimes(1);
@@ -477,6 +491,7 @@ describe('LoginComponent', () => {
             user: { uid: '123' },
             credential: { signInMethod: 'google.com' },
         });
+
         await Promise.resolve();
 
         expect(component.isLoading).toBe(true);
@@ -532,6 +547,7 @@ describe('LoginComponent', () => {
         const loginCompletion = (component as any).redirectOrShowDataPrivacyDialog({
             user: { uid: '123' },
         });
+
         firebaseAuthState$.next(null);
 
         await loginCompletion;
@@ -549,6 +565,7 @@ describe('LoginComponent', () => {
         const loginCompletion = (component as any).redirectOrShowDataPrivacyDialog({
             user: { uid: '123' },
         });
+
         firebaseAuthState$.next({ uid: 'different-user' });
 
         await loginCompletion;
@@ -591,6 +608,7 @@ describe('LoginComponent', () => {
         const mockDialogRef = {
             afterClosed: () => of('google.com')
         };
+
         (mockDialog as any).open = vi.fn().mockReturnValue(mockDialogRef);
 
         // 4. Mock secondary signInWithPopup success
@@ -629,6 +647,7 @@ describe('LoginComponent', () => {
         const mockDialogRef = {
             afterClosed: () => of('emailLink')
         };
+
         (mockDialog as any).open = vi.fn().mockReturnValue(mockDialogRef);
 
         component.signInWithProvider(SignInProviders.GitHub);
@@ -646,11 +665,13 @@ describe('LoginComponent', () => {
         });
         mockAuthService.fetchSignInMethods.mockResolvedValueOnce(['password']);
         Object.assign(mockDialog, { open: vi.fn().mockReturnValue({ afterClosed: () => of('emailLink') }) });
+
         if (failure === 'verification') {
             mockAuthService.sendEmailLink.mockRejectedValueOnce({ code: 'auth/firebase-app-check-token-is-invalid.' });
         } else {
             mockAuthService.sendEmailLink.mockResolvedValueOnce(false);
         }
+
         component.signInWithProvider(SignInProviders.GitHub);
         await vi.waitFor(() => expect(component.isLoading).toBe(false));
         expect(mockAuthService.sendEmailLink).toHaveBeenCalledExactlyOnceWith('synthetic@example.invalid', null);
@@ -682,7 +703,9 @@ describe('LoginComponent', () => {
         (mockAuthService as any).isSignInWithEmailLink = vi.fn().mockReturnValue(true);
         (mockAuthService.localStorageService.getItem as any) = vi.fn().mockImplementation((key) => {
             if (key === 'emailForSignIn') return 'test@example.com';
+
             if (key === 'pendingLinkProvider') return 'github.com';
+
             return null;
         });
 
@@ -704,6 +727,7 @@ describe('LoginComponent', () => {
         mockAuthService.isSignInWithEmailLink = vi.fn().mockReturnValue(true);
         mockAuthService.localStorageService.getItem = vi.fn().mockImplementation((key) => {
             if (key === 'emailForSignIn') return 'wrong@example.com';
+
             return null;
         });
         mockAuthService.signInWithEmailLink = vi.fn()
@@ -766,6 +790,7 @@ describe('LoginComponent', () => {
             code: 'auth/account-exists-with-different-credential',
             customData: { email: 'test@example.com' }
         };
+
         (mockAuthService.githubLogin as any).mockRejectedValueOnce(collisionError);
         (mockAuthService as any).fetchSignInMethods = vi.fn().mockRejectedValue(new Error('Network error'));
 
@@ -785,6 +810,7 @@ describe('LoginComponent', () => {
             code: 'auth/account-exists-with-different-credential',
             customData: { email: 'test@example.com' }
         };
+
         (mockAuthService.githubLogin as any).mockRejectedValueOnce(collisionError);
         (mockAuthService as any).fetchSignInMethods = vi.fn().mockResolvedValue(['google.com']);
         (mockAuthService as any).getProviderForId = vi.fn().mockReturnValue({});
@@ -793,6 +819,7 @@ describe('LoginComponent', () => {
         const mockDialogRef = {
             afterClosed: () => of(null)
         };
+
         (mockDialog as any).open = vi.fn().mockReturnValue(mockDialogRef);
 
         component.signInWithProvider(SignInProviders.GitHub);
@@ -807,6 +834,7 @@ describe('LoginComponent', () => {
             code: 'auth/account-exists-with-different-credential',
             customData: { email: 'test@example.com' }
         };
+
         (mockAuthService.githubLogin as any).mockRejectedValueOnce(collisionError);
         (mockAuthService as any).fetchSignInMethods = vi.fn().mockResolvedValue(['google.com']);
         (mockAuthService as any).getProviderForId = vi.fn().mockReturnValue({});
@@ -815,6 +843,7 @@ describe('LoginComponent', () => {
         const mockDialogRef = {
             afterClosed: () => of('google.com')
         };
+
         (mockDialog as any).open = vi.fn().mockReturnValue(mockDialogRef);
 
         // Secondary login fails (e.g. user closed popup)
@@ -837,6 +866,7 @@ describe('LoginComponent', () => {
             code: 'auth/account-exists-with-different-credential',
             customData: { email: 'test@example.com' }
         };
+
         (mockAuthService.githubLogin as any).mockRejectedValueOnce(collisionError);
         (mockAuthService as any).fetchSignInMethods = vi.fn().mockResolvedValue(['google.com']);
         (mockAuthService as any).getProviderForId = vi.fn().mockReturnValue({});
@@ -865,7 +895,9 @@ describe('LoginComponent', () => {
         (mockAuthService as any).isSignInWithEmailLink = vi.fn().mockReturnValue(true);
         (mockAuthService.localStorageService.getItem as any) = vi.fn().mockImplementation((key) => {
             if (key === 'emailForSignIn') return 'test@example.com';
+
             if (key === 'pendingLinkProvider') return 'github.com';
+
             return null;
         });
 
@@ -892,6 +924,7 @@ describe('LoginComponent', () => {
     it('resets Android Back history before replacing the sign-in entry', async () => {
         const platform = vi.spyOn(androidWebView, 'isAndroidWebView').mockReturnValue(true);
         const resetHistory = vi.spyOn(androidWebView, 'resetAndroidWebBackHistory').mockResolvedValue();
+
         try {
             await component.ngOnInit();
             (mockAuthService.user$ as BehaviorSubject<any>).next({ uid: 'returning-user' });
@@ -1054,7 +1087,9 @@ describe('LoginComponent', () => {
         mockAuthService.isSignInWithEmailLink = vi.fn().mockReturnValue(true);
         mockAuthService.localStorageService.getItem = vi.fn().mockImplementation((key) => {
             if (key === 'emailForSignIn') return 'test@example.com';
+
             if (key === EMAIL_LINK_RETURN_URL_STORAGE_KEY) return '/tools/compare';
+
             return null;
         });
         mockAuthService.signInWithEmailLink = vi.fn().mockResolvedValue({ user: { uid: 'email-link-user' } });
@@ -1074,6 +1109,7 @@ describe('LoginComponent', () => {
         mockAuthService.isSignInWithEmailLink = vi.fn().mockReturnValue(true);
         mockAuthService.localStorageService.getItem = vi.fn().mockImplementation((key) => {
             if (key === EMAIL_LINK_RETURN_URL_STORAGE_KEY) return '/tools/compare';
+
             return null;
         });
         const promptSpy = vi.spyOn(window, 'prompt').mockReturnValue('');
@@ -1095,7 +1131,9 @@ describe('LoginComponent', () => {
         mockAuthService.isSignInWithEmailLink = vi.fn().mockReturnValue(true);
         mockAuthService.localStorageService.getItem = vi.fn().mockImplementation((key) => {
             if (key === 'emailForSignIn') return 'test@example.com';
+
             if (key === EMAIL_LINK_RETURN_URL_STORAGE_KEY) return '/tools/compare';
+
             return null;
         });
         mockAuthService.signInWithEmailLink = vi.fn().mockRejectedValue({
@@ -1124,7 +1162,9 @@ describe('LoginComponent', () => {
         mockAuthService.isSignInWithEmailLink = vi.fn().mockReturnValue(true);
         mockAuthService.localStorageService.getItem = vi.fn().mockImplementation((key) => {
             if (key === 'emailForSignIn') return 'test@example.com';
+
             if (key === EMAIL_LINK_RETURN_URL_STORAGE_KEY) return '/tools/compare';
+
             return null;
         });
         mockAuthService.signInWithEmailLink = vi.fn().mockRejectedValue({
@@ -1144,7 +1184,9 @@ describe('LoginComponent', () => {
         mockAuthService.isSignInWithEmailLink = vi.fn().mockReturnValue(true);
         mockAuthService.localStorageService.getItem = vi.fn().mockImplementation((key) => {
             if (key === 'emailForSignIn') return 'test@example.com';
+
             if (key === EMAIL_LINK_RETURN_URL_STORAGE_KEY) return '/tools/compare';
+
             return null;
         });
         mockAuthService.signInWithEmailLink = vi.fn().mockRejectedValue({
@@ -1165,6 +1207,7 @@ describe('LoginComponent', () => {
     it('should ignore a cached email-link return URL when the current login is not an email-link sign-in', async () => {
         mockAuthService.localStorageService.getItem = vi.fn().mockImplementation((key) => {
             if (key === EMAIL_LINK_RETURN_URL_STORAGE_KEY) return '/tools/compare';
+
             return null;
         });
 
@@ -1253,6 +1296,7 @@ describe('LoginComponent', () => {
             code: 'auth/invalid-session-id',
             message: 'Firebase: verification failure: invalid session_id in request (auth/invalid-session-id).'
         };
+
         (mockAuthService.getRedirectResult as any).mockRejectedValue(invalidSessionError);
         (mockDialog as any).open = vi.fn();
 
@@ -1275,12 +1319,14 @@ describe('LoginComponent', () => {
             code: 'auth/account-exists-with-different-credential',
             customData: { email: 'conflict@example.com' }
         };
+
         (mockAuthService.getRedirectResult as any).mockRejectedValue(collisionError);
         (mockAuthService.fetchSignInMethods as any).mockResolvedValue(['google.com']);
 
         const mockDialogRef = {
             afterClosed: () => of(null) // Cancel linking for this test
         };
+
         (mockDialog as any).open = vi.fn().mockReturnValue(mockDialogRef);
 
         await component.ngOnInit();

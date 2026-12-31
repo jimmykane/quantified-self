@@ -23,6 +23,7 @@ export class AssistantMessageBodyComponent {
   onBodyClick(event: MouseEvent): void {
     if (event.defaultPrevented || event.button !== 0 || !(event.target instanceof Element)) return;
     const link = event.target.closest('a[href]');
+
     if (link && this.element.nativeElement.contains(link)) this.haptics.selection();
   }
 }

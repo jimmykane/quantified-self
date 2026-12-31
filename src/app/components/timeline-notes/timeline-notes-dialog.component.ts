@@ -26,6 +26,7 @@ import { TIMELINE_NOTE_ICONS, TIMELINE_NOTE_COLOR_LABELS, timelineNoteColor } fr
 import { TimelineNoteComparisonNavigationService } from '../../services/timeline-note-comparison-navigation.service';
 
 export interface TimelineNotesListState { page: number; cursors: Array<QueryDocumentSnapshot | null> }
+
 export interface TimelineNotesDialogData { uid: string; notes?: readonly TimelineNote[]; restoreList?: TimelineNotesListState; comparisonFailed?: boolean }
 
 @Component({
@@ -78,6 +79,7 @@ export class TimelineNotesDialogComponent {
   get comparisonHasDraft(): boolean {
     const note = this.existing();
     const savedMode = note?.endDate === null ? 'ongoing' : note && note.endDate !== note.startDate ? 'range' : 'single';
+
     return this.form.dirty || this.mode() !== savedMode;
   }
 
@@ -85,17 +87,21 @@ export class TimelineNotesDialogComponent {
     effect(() => { if (this.service.uid() !== this.data.uid) this.ref.close(); });
     effect(() => {
       this.ref.disableClose = this.busy();
+
       if (this.busy()) this.form.disable({ emitEvent: false });
       else {
         this.form.enable({ emitEvent: false });
+
         // Keep an unfinished range draft, but do not let a hidden end field block a single/ongoing note.
         if (this.mode() !== 'range') this.form.controls.endDate.disable({ emitEvent: false });
       }
     });
+
     if (this.data.notes?.length === 1) this.edit(this.data.notes[0]);
     else if (this.data.notes?.length) this.notes.set(this.data.notes);
     else {
       const restored = this.data.restoreList;
+
       if (restored && Number.isSafeInteger(restored.page) && restored.page >= 0 && restored.page < restored.cursors.length) {
         this.cursors = [...restored.cursors];
         void this.loadPage(restored.page);
@@ -110,6 +116,7 @@ export class TimelineNotesDialogComponent {
     const closed = firstValueFrom(this.ref.afterClosed());
     this.ref.close();
     await closed;
+
     if (this.service.isOwner(this.data.uid) && !await navigation.compare(this.data.uid, note.id, list) && this.service.isOwner(this.data.uid)) {
       this.haptics.error();
       this.dialogs.open(TimelineNotesDialogComponent, { width: '560px', maxWidth: 'calc(100vw - 32px)',
@@ -122,8 +129,10 @@ export class TimelineNotesDialogComponent {
     const version = ++this.loadVersion;
     this.requestedPage.set(index);
     this.busy.set(true); this.error.set(null);
+
     try {
       const page = await this.service.list(this.data.uid, this.cursors[index]);
+
       if (version !== this.loadVersion) return;
       this.notes.set(page.notes); this.nextCursor.set(page.cursor); this.pageNumber.set(index);
       this.cursors[index + 1] = page.cursor;
@@ -146,12 +155,14 @@ export class TimelineNotesDialogComponent {
   }
   categoryChanged(category: string): void {
     const current = this.form.controls.title.value;
+
     if (!current || Object.values(TIMELINE_NOTE_LABELS).includes(current)) {
       this.form.controls.title.setValue(this.options.find(option => option.id === category)?.label ?? 'Other');
     }
   }
   dateChanged(field: 'startDate' | 'endDate', value: Dayjs | null): void {
     const label = timelineNoteDateLabel(value);
+
     if (this.busy() || !label || this.form.controls[field].invalid || label === this.committedDates[field]) return;
     this.committedDates[field] = label;
     this.haptics.selection();
@@ -163,18 +174,26 @@ export class TimelineNotesDialogComponent {
   }
   async save(): Promise<void> {
     if (this.busy()) return;
-    if (this.form.invalid) { this.form.markAllAsTouched(); this.haptics.error(); return; }
+
+    if (this.form.invalid) { this.form.markAllAsTouched(); this.haptics.error();
+
+      return; }
+
     this.error.set(null); this.conflict.set(false);
+
     try {
       const value = this.form.getRawValue();
       const startDate = timelineNoteDateLabel(value.startDate);
+
       const fields = validateTimelineFields({ ...value, startDate, timeZone: this.zone,
         endDate: this.mode() === 'single' ? startDate : this.mode() === 'ongoing' ? null : timelineNoteDateLabel(value.endDate) });
+
       this.haptics.selection();
       this.busy.set(true);
       const note = this.existing();
       await this.service.save(this.data.uid, note ? { ...fields, mode: 'update', noteId: note.id, expectedRevision: note.revision }
         : { ...fields, mode: 'create', clientMutationId: this.mutationId! });
+
       if (this.service.isOwner(this.data.uid)) this.haptics.success();
       this.busy.set(false);
       await this.showList();
@@ -188,14 +207,19 @@ export class TimelineNotesDialogComponent {
   }
   async remove(): Promise<void> {
     const note = this.existing();
+
     if (!note || this.busy()) return;
+
     const confirmed = await firstValueFrom(this.dialogs.open(ConfirmationDialogComponent, { data: {
       title: 'Delete note?', message: 'This removes the note from your timeline and charts.', confirmText: 'Delete', confirmColor: 'warn',
     } }).afterClosed());
+
     if (!confirmed || !this.service.isOwner(this.data.uid)) return;
     this.busy.set(true); this.error.set(null);
+
     try {
       await this.service.remove(this.data.uid, { noteId: note.id, expectedRevision: note.revision });
+
       if (this.service.isOwner(this.data.uid)) this.haptics.success();
       this.busy.set(false); await this.showList();
     }
@@ -204,11 +228,14 @@ export class TimelineNotesDialogComponent {
   }
   async reloadNote(): Promise<void> {
     const note = this.existing();
+
     if (!note || this.busy()) return;
     this.busy.set(true);
+
     try {
       const fresh = await this.service.get(this.data.uid, note.id);
       this.busy.set(false);
+
       if (fresh) this.edit(fresh); else { this.error.set('This note no longer exists. Your unsaved text is still here.'); this.conflict.set(false); }
     } catch { this.error.set('Could not reload the note. Your unsaved text is still here.'); }
     finally { this.busy.set(false); }
@@ -217,6 +244,7 @@ export class TimelineNotesDialogComponent {
     if (this.busy()) return;
     this.haptics.selection();
     this.busy.set(true); this.error.set(null);
+
     try { await this.service.setShowOnCharts(this.data.uid, value); }
     catch {
       if (this.service.isOwner(this.data.uid)) this.haptics.error();

@@ -4,18 +4,26 @@ import { ServiceNames } from '@sports-alliance/sports-lib';
 import type { DeliveryConnection } from '../contracts';
 import { WAHOO_TRAINING_PERMISSION_ISSUE } from '../../../../../shared/wahoo-training';
 import { WahooRefreshBackoffError, WahooReconnectRequiredError, WahooCredentialSupersededError } from '../../../wahoo/refresh-recovery';
+
 const mocks = vi.hoisted(() => ({ read: vi.fn(), refresh: vi.fn(), deletion: vi.fn(), capture: vi.fn(), assert: vi.fn() }));
+
 vi.mock('../connection', () => ({ readTrainingDeliveryAuthority: mocks.read }));
+
 vi.mock('../../../tokens', () => ({ getTokenData: mocks.refresh }));
+
 vi.mock('../../../shared/user-deletion-guard', () => ({ getUserDeletionGuardStateInTransaction: mocks.deletion }));
+
 vi.mock('../../../wahoo/account', () => ({ captureWahooActiveAccountGuard: mocks.capture, assertWahooActiveAccountGuardCurrent: mocks.assert }));
+
 import { authorizeWahooTrainingRequest } from './authorization';
 
 describe('Wahoo Training credential lifecycle', () => {
   const operation = { destinationKey: 'destination', connectionGeneration: 'generation' };
   const db = { runTransaction: (callback: (tx: unknown) => unknown) => callback({}) } as unknown as Firestore;
+
   let authority: { connection: DeliveryConnection; account: string; credentialGeneration: string;
     token: { ref: { path: string }; data: () => { accessToken: string } } };
+
   beforeEach(() => {
     vi.resetAllMocks();
     authority = { connection: { state: 'connected', destinationKey: 'destination', generation: 'generation', epoch: 0 },
@@ -39,10 +47,15 @@ describe('Wahoo Training credential lifecycle', () => {
   it.each(['account', 'generation', 'deletion', 'permission', 'token'])('rejects %s changing during refresh', async change => {
     mocks.refresh.mockImplementation(async () => {
       if (change === 'account') authority = { ...authority, account: '456' };
+
       if (change === 'generation') authority = { ...authority, connection: { ...authority.connection, generation: 'new' } };
+
       if (change === 'deletion') mocks.deletion.mockResolvedValue({ shouldSkip: true });
+
       if (change === 'permission') authority.connection.issues = [WAHOO_TRAINING_PERMISSION_ISSUE];
+
       if (change === 'token') authority.token.data = () => ({ accessToken: 'replacement' });
+
       return { accessToken: 'fixture-token', wahooUserID: '123', expiresAt: Date.now() + 60_000 };
     });
     await expect(authorizeWahooTrainingRequest(db, 'uid', operation)).rejects.toThrow();

@@ -31,6 +31,7 @@ function createPayload(): DerivedPowerCurveMetricPayload {
     best90dPoints: [60, 450, 0, 300, 390, 0],
     best90dEventCount: 2,
   };
+
   const ranges = {
     thisMonth: activeRange,
     '14d': activeRange,
@@ -42,7 +43,9 @@ function createPayload(): DerivedPowerCurveMetricPayload {
     '4y': activeRange,
     all: activeRange,
   };
+
   const scope = { ranges, thisWeekByStartDay: Object.fromEntries(Array.from({ length: 7 }, (_, day) => [`${day}`, activeRange])) };
+
   return {
     asOfDayMs: Date.UTC(2026, 0, 31),
     excludesMergedEvents: true,

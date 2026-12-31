@@ -198,59 +198,100 @@ const ACTIVITY_TYPE_PROFILE = new Map<ActivityTypes, EventChartSportProfileID>()
 const ACTIVITY_TYPE_SOURCE = new Map<ActivityTypes, Exclude<EventChartSportProfileSource, 'shared-profile' | 'multisport'>>();
 
 register(PROFILE_IDS.Multisport, ['Triathlon', 'Duathlon', 'Swimrun', 'Aquathlon', 'Multisport', 'Adventure Racing']);
+
 register(PROFILE_IDS.Running, ['Running', 'Road Running']);
+
 register(PROFILE_IDS.Treadmill, ['Treadmill', 'Indoor Running', 'Virtual Running', 'Indoor Track Running'], 'alias');
+
 register(PROFILE_IDS.TrailRunning, ['Trail Running', 'Orienteering', 'Vertical Running']);
+
 register(PROFILE_IDS.TrackAndField, ['Track and Field']);
+
 register(PROFILE_IDS.Walking, ['Walking', 'Nordic Walking', 'Speed Walking']);
+
 register(PROFILE_IDS.IndoorWalking, ['Indoor Walking']);
+
 register(PROFILE_IDS.Hiking, ['Hiking', 'Trekking', 'Horseback Riding']);
+
 register(PROFILE_IDS.SkiTouring, ['Ski Touring', 'Ski Mountaineering', 'Mountaineering', 'Backcountry Skiing']);
+
 register(PROFILE_IDS.Paragliding, ['Paragliding', 'Hang Gliding', 'Flying']);
+
 register(PROFILE_IDS.Fishing, ['Fishing']);
+
 register(PROFILE_IDS.Hunting, ['Hunting']);
+
 register(PROFILE_IDS.Golf, ['Golf', 'Frisbee']);
+
 register(PROFILE_IDS.Climbing, ['Climbing', 'Rock Climbing', 'Canyoning', 'Via Ferrata']);
+
 register(PROFILE_IDS.IndoorClimbing, ['Indoor Climbing', 'Bouldering']);
+
 register(PROFILE_IDS.FloorClimbing, ['Floor Climbing', 'Stair Stepper']);
+
 register(PROFILE_IDS.SkyDiving, ['Sky Diving', 'Jumpmaster']);
+
 register(PROFILE_IDS.Cycling, ['Cycling', 'Road Cycling', 'Gravel Cycling', 'Track Cycling', 'Cyclocross', 'E-Biking', 'Hand Cycle', 'Velomobile', 'Wheel Chair']);
+
 register(PROFILE_IDS.IndoorCycling, ['Indoor Cycling', 'Virtual Cycling', 'Indoor Hand Cycle', 'Indoor Wheelchair Push Walk', 'Indoor Wheelchair Push Run', 'LES MILLS RPM', 'LES MILLS SPRINT', 'LES MILLS THE TRIP']);
+
 register(PROFILE_IDS.MountainBiking, ['Mountain Biking', 'Enduro MTB', 'Downhill Cycling']);
+
 register(PROFILE_IDS.Motor, ['Motorcycling', 'Motorsports', 'Driving']);
+
 register(PROFILE_IDS.CrossCountrySkiing, ['Crosscountry Skiing', 'Roller Skiing', 'Classic Roller Skiing', 'Skate Roller Skiing', 'Nordic Skiing', 'Classic Crosscountry Skiing', 'Skate Skiing']);
+
 register(PROFILE_IDS.Snowshoeing, ['Snowshoeing']);
+
 register(PROFILE_IDS.AlpineSkiing, ['Alpine Skiing', 'Snowboarding', 'Telemark Skiing']);
+
 register(PROFILE_IDS.Snowmobiling, ['Snowmobiling']);
+
 register(PROFILE_IDS.IceSkating, ['Ice Skating', 'Skating', 'Inline Skating']);
+
 register(PROFILE_IDS.PoolSwimming, ['Swimming']);
+
 register(PROFILE_IDS.OpenWaterSwimming, ['Open Water Swimming']);
+
 register(PROFILE_IDS.Sailing, ['Sailing', 'Sail Racing', 'Sailing Expedition', 'Boating']);
+
 register(PROFILE_IDS.PaddledWater, ['Stand Up Paddling', 'Surfing', 'Canoeing', 'Kitesurfing', 'Windsurfing', 'Rowing', 'Kayaking', 'Paddling', 'Rafting']);
+
 register(PROFILE_IDS.IndoorRowing, ['Indoor Rowing', 'Virtual Rowing', 'Crosstrainer', 'Elliptical Trainer']);
+
 register(PROFILE_IDS.WakeWater, ['Wakeboarding', 'Water Skiing']);
+
 register(PROFILE_IDS.Fitness, [
   'Aerobics', 'Yoga', 'Circuit Training', 'Stretching', 'Gym', 'Cheerleading', 'Combat', 'Boxing',
   'Bowling', 'Dancing', 'Gymnastics', 'Kettlebell', 'Crossfit', 'Strength Training', 'Weight Training',
   'Workout', 'Training', 'Indoor Training', 'Fitness Equipment', 'HIIT', 'Cardio Training', 'Pilates',
   'Flexibility Training', 'Tactical', 'AMRAP', 'EMOM', 'Tabata', 'LES MILLS BODYPUMP',
 ]);
+
 register(PROFILE_IDS.TeamRacket, [
   'Softball', 'Floorball', 'Handball', 'Basketball', 'Soccer', 'Ice Hockey', 'Volleyball', 'American Football',
   'Baseball', 'Rugby', 'Football', 'Tennis', 'Badminton', 'Table Tennis', 'Racquet Ball', 'Squash', 'Cricket', 'Match',
 ]);
+
 register(PROFILE_IDS.Diving, ['Scuba Diving', 'Free Diving']);
+
 register(PROFILE_IDS.GenericDiving, ['Diving']);
+
 register(PROFILE_IDS.Snorkeling, ['Snorkeling']);
+
 register(PROFILE_IDS.Mermaiding, ['Mermaiding']);
+
 register(PROFILE_IDS.Unknown, ['Unknown Sport', 'Other', 'Generic']);
+
 register(PROFILE_IDS.GeneralFallback, ['Route'], 'fallback');
+
 register(PROFILE_IDS.Empty, ['Transition'], 'empty');
 
 // Preserve explicit profiles above, and give every future canonical sport a
 // deliberate group-based presentation. This does not assign Training policy.
 ActivityTypesHelper.getActivityTypesAsUniqueArray().forEach((activityType) => {
   const canonicalType = ActivityTypesHelper.resolveActivityType(activityType);
+
   if (canonicalType && !ACTIVITY_TYPE_PROFILE.has(canonicalType)) {
     const group = ActivityTypesHelper.getActivityGroupForActivityType(canonicalType);
     register(group === ActivityTypeGroups.UnspecifiedGroup
@@ -280,6 +321,7 @@ const FAMILY_PRIMARY_TYPES: Record<Exclude<EventChartMetricFamily, 'swolf'>, str
 };
 
 const DATA_TYPE_FAMILY = new Map<string, EventChartMetricFamily>();
+
 Object.entries(FAMILY_PRIMARY_TYPES).forEach(([family, dataTypes]) => {
   dataTypes.forEach((dataType) => DATA_TYPE_FAMILY.set(dataType, family as EventChartMetricFamily));
 });
@@ -288,37 +330,49 @@ export function resolveEventChartSportProfile(activityTypes: readonly unknown[])
   const canonicalActivityTypes = [...new Set((activityTypes || [])
     .map((activityType) => resolveCompatibleActivityType(activityType) || ActivityTypes.unknown))]
     .sort((left, right) => left.localeCompare(right));
+
   const normalizedTypes = canonicalActivityTypes.length > 0
     ? canonicalActivityTypes
     : [ActivityTypes.unknown];
+
   const registeredProfileIDs = normalizedTypes.map((activityType) => (
     ACTIVITY_TYPE_PROFILE.get(activityType) || PROFILE_IDS.GeneralFallback
   ));
+
   const uniqueProfileIDs = [...new Set(registeredProfileIDs)];
   const hasMultipleActivityTypes = normalizedTypes.length > 1;
+
   const sharedRegisteredProfileID = hasMultipleActivityTypes && uniqueProfileIDs.length === 1
     ? uniqueProfileIDs[0]
     : null;
+
   const uniqueActivityGroups = [...new Set(normalizedTypes.map((activityType) => (
     ActivityTypesHelper.getActivityGroupForActivityType(activityType)
   )))];
+
   const sharedActivityGroup = hasMultipleActivityTypes
     && !sharedRegisteredProfileID
     && uniqueActivityGroups.length === 1
     ? uniqueActivityGroups[0]
     : null;
+
   const hasHikingType = normalizedTypes.some(type => type === ActivityTypes.Hiking || type === ActivityTypes.Trekking);
+
   const walkingHikingProfileID = hasMultipleActivityTypes
     && normalizedTypes.every(type => WALKING_HIKING_TYPES.has(type))
     ? (hasHikingType ? PROFILE_IDS.Hiking : PROFILE_IDS.Walking)
     : null;
+
   const sharedGroupProfileID = walkingHikingProfileID || (sharedActivityGroup && sharedActivityGroup !== ActivityTypeGroups.UnspecifiedGroup
     ? ACTIVITY_GROUP_PROFILE[sharedActivityGroup]
     : null);
+
   const isMixedProfile = hasMultipleActivityTypes && !sharedRegisteredProfileID && !sharedGroupProfileID;
+
   const profileID = !hasMultipleActivityTypes
     ? registeredProfileIDs[0]
     : sharedRegisteredProfileID || sharedGroupProfileID || PROFILE_IDS.Multisport;
+
   const profileDefinition = PROFILES[profileID];
   const singleActivityType = normalizedTypes.length === 1 ? normalizedTypes[0] : null;
   const source = resolveProfileSource(singleActivityType, profileID, isMixedProfile, normalizedTypes.length);
@@ -344,9 +398,11 @@ export function resolveEventChartRecommendations(input: {
   const candidateFamilies = resolveAvailableCandidateFamilies(input.profile, panels);
   const additionalAutomaticFamilies = PROFILES[input.profile.profileID].additionalAutomaticFamilies;
   const allowedSelectionKeys = new Set((input.globallyAllowedDataTypes || []).map(getEventChartSelectionKey));
+
   const excludedFamilies = new Set((input.automaticExcludedDataTypes || [])
     .map(getEventChartMetricFamily)
     .filter((family): family is EventChartMetricFamily => !!family));
+
   const recommendedDataTypes: string[] = [];
   const automaticDataTypes: string[] = [];
 
@@ -354,6 +410,7 @@ export function resolveEventChartRecommendations(input: {
     const familyPanels = panels
       .filter((panel) => getEventChartMetricFamily(panel.dataType) === family)
       .sort((left, right) => compareFamilyPanels(family, left.dataType, right.dataType));
+
     familyPanels.forEach((panel) => appendUnique(recommendedDataTypes, panel.dataType));
 
     if ((automaticDataTypes.length >= EVENT_CHART_AUTOMATIC_PANEL_LIMIT && !additionalAutomaticFamilies.includes(family))
@@ -362,12 +419,14 @@ export function resolveEventChartRecommendations(input: {
     }
 
     const automaticPanel = familyPanels.find((panel) => allowedSelectionKeys.has(getEventChartSelectionKey(panel.dataType)));
+
     if (automaticPanel) {
       automaticDataTypes.push(automaticPanel.dataType);
     }
   });
 
   const recommendedSet = new Set(recommendedDataTypes);
+
   return {
     recommendedDataTypes,
     otherDataTypes: panels.map((panel) => panel.dataType).filter((dataType) => !recommendedSet.has(dataType)),
@@ -377,11 +436,13 @@ export function resolveEventChartRecommendations(input: {
 
 export function getEventChartMetricFamily(dataType: string | null | undefined): EventChartMetricFamily | null {
   const selectionKey = getEventChartSelectionKey(dataType);
+
   return DATA_TYPE_FAMILY.get(selectionKey) || DATA_TYPE_FAMILY.get(`${dataType || ''}`) || null;
 }
 
 export function getEventChartSelectionKey(dataType: string | null | undefined): string {
   const normalizedType = `${dataType || ''}`.trim();
+
   if (!normalizedType) {
     return '';
   }
@@ -395,6 +456,7 @@ export function getRegisteredEventChartActivityTypes(): ActivityTypes[] {
 
 export function getUnclassifiedEventChartActivityTypes(): string[] {
   const registeredTypes = new Set(getRegisteredEventChartActivityTypes());
+
   return ActivityTypesHelper.getActivityTypesAsUniqueArray()
     .filter((activityType) => !registeredTypes.has(activityType as ActivityTypes));
 }
@@ -415,9 +477,11 @@ function register(
 ): void {
   activityTypes.forEach((activityType) => {
     const canonicalType = resolveCompatibleActivityType(activityType);
+
     if (!canonicalType) {
       return;
     }
+
     ACTIVITY_TYPE_PROFILE.set(canonicalType, profileID);
     ACTIVITY_TYPE_SOURCE.set(canonicalType, source);
   });
@@ -436,12 +500,15 @@ function resolveProfileSource(
   if (isMixedProfile) {
     return 'multisport';
   }
+
   if (activityTypeCount > 1) {
     return 'shared-profile';
   }
+
   if (profileID === PROFILE_IDS.Empty) {
     return 'empty';
   }
+
   return singleActivityType ? ACTIVITY_TYPE_SOURCE.get(singleActivityType) || 'fallback' : 'fallback';
 }
 
@@ -453,9 +520,11 @@ function resolveProfileLabel(
   if (isMixedProfile) {
     return PROFILES[PROFILE_IDS.Multisport].label;
   }
+
   if (singleActivityType === ActivityTypes.Swimming) {
     return PROFILES[PROFILE_IDS.PoolSwimming].label;
   }
+
   return singleActivityType || profileDefinition.label;
 }
 
@@ -466,7 +535,9 @@ function resolveAvailableCandidateFamilies(
   if (profile.profileID !== PROFILE_IDS.GenericDiving) {
     return profile.candidateFamilies;
   }
+
   const hasDepth = panels.some((panel) => getEventChartMetricFamily(panel.dataType) === 'depth');
+
   return hasDepth ? PROFILES[PROFILE_IDS.GenericDiving].candidates : PROFILES[PROFILE_IDS.Diving].candidates;
 }
 
@@ -474,6 +545,7 @@ function compareFamilyPanels(family: EventChartMetricFamily, leftDataType: strin
   const preferredTypes = family === 'swolf'
     ? []
     : FAMILY_PRIMARY_TYPES[family];
+
   const leftSelectionKey = getEventChartSelectionKey(leftDataType);
   const rightSelectionKey = getEventChartSelectionKey(rightDataType);
   const leftIndex = preferredTypes.indexOf(leftSelectionKey);
@@ -481,9 +553,12 @@ function compareFamilyPanels(family: EventChartMetricFamily, leftDataType: strin
 
   if (leftIndex !== rightIndex) {
     if (leftIndex === -1) return 1;
+
     if (rightIndex === -1) return -1;
+
     return leftIndex - rightIndex;
   }
+
   return leftDataType.localeCompare(rightDataType);
 }
 
@@ -494,6 +569,7 @@ function resolveSportMetricSemantics(
   const strokeRateTypeCount = activityTypes.filter((activityType) => (
     ActivityTypesHelper.usesStrokeRate(activityType)
   )).length;
+
   if (strokeRateTypeCount === 0) {
     return [...candidateFamilies];
   }
@@ -503,17 +579,20 @@ function resolveSportMetricSemantics(
   candidateFamilies.forEach((family) => {
     if (family !== 'cadence' && family !== 'stroke-rate') {
       appendUnique(resolvedFamilies, family);
+
       return;
     }
 
     if (allUseStrokeRate) {
       appendUnique(resolvedFamilies, 'stroke-rate');
+
       return;
     }
 
     appendUnique(resolvedFamilies, family);
     appendUnique(resolvedFamilies, family === 'cadence' ? 'stroke-rate' : 'cadence');
   });
+
   return resolvedFamilies;
 }
 

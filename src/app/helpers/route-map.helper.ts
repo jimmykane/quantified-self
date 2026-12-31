@@ -17,6 +17,7 @@ export function buildRouteMapSegmentRenderData(
   waypoints: RouteWaypointDisplayView[],
 ): RouteMapSegmentRenderData[] {
   const selectedSegments = Array.isArray(segments) ? segments : [];
+
   return selectedSegments
     .map((segment, segmentIndex) => ({
       id: segment.id,
@@ -40,12 +41,14 @@ function getSegmentWaypoints(
 ): RouteMapWaypointRenderData[] {
   const selectedSegmentIds = new Set(allSegments.map(item => item.id));
   const firstSelectedRouteIndex = allSegments[0]?.routeIndex ?? segmentIndex;
+
   return (Array.isArray(waypoints) ? waypoints : [])
     .filter(waypoint => Number.isFinite(waypoint.latitudeDegrees) && Number.isFinite(waypoint.longitudeDegrees))
     .filter((waypoint) => {
       if (waypoint.routeIndex === null) {
         return segment.routeIndex === firstSelectedRouteIndex;
       }
+
       return waypoint.routeIndex === segment.routeIndex;
     })
     .map(waypoint => ({

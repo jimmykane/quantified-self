@@ -18,6 +18,7 @@ export interface PreferencesDraft {
   theme: AppThemePreference;
   formatLocale: AppFormatLocalePreference;
 }
+
 export interface PreferencesSetupPatch {
   appSettings: Partial<AppAppSettingsInterface>;
   unitSettings?: Partial<UserUnitSettingsInterface>;
@@ -32,6 +33,7 @@ export function needsPreferencesSetup(user: AppUserInterface | null | undefined)
 
 export function createPreferencesDraft(user: AppUserInterface): PreferencesDraft {
   const settings = user.settings?.appSettings;
+
   return {
     units: normalizeUserUnitSettings(user.settings?.unitSettings),
     theme: isAppThemePreference(settings?.themePreference) ? settings.themePreference
@@ -55,12 +57,16 @@ export function preferencesSummary(units: UserUnitSettingsInterface): string {
 export function preferencesSetupPatch(initial: PreferencesDraft, draft: PreferencesDraft): PreferencesSetupPatch {
   const patch: PreferencesSetupPatch = { appSettings: { unitSetupCompleted: true } };
   const units = normalizeUserUnitSettings(draft.units);
+
   for (const key of Object.keys(units) as Array<keyof UserUnitSettingsInterface>) {
     if (JSON.stringify(units[key]) !== JSON.stringify(initial.units[key])) {
       Object.assign(patch.unitSettings ??= {}, { [key]: units[key] });
     }
   }
+
   if (draft.theme !== initial.theme) patch.appSettings.themePreference = draft.theme;
+
   if (draft.formatLocale !== initial.formatLocale) patch.appSettings.formatLocale = draft.formatLocale;
+
   return patch;
 }

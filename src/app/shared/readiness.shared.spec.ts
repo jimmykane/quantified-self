@@ -32,6 +32,7 @@ describe('readiness', () => {
   it('keeps account and HRV measurement sources separate in personal baselines', () => {
     const baseline = [1, 2, 3].map(index => ({...sleepPoint(`baseline-${index}`, `2026-01-0${index}`, index * 1000, 60, 50),
       sourceKey: 'account-a', hrvSourceKey: 'health-nightly', averageHrvMs: 50}));
+
     const latest = {...sleepPoint('latest', '2026-01-04', 4000, 54, 48), sourceKey: 'account-a', hrvSourceKey: 'health-nightly', averageHrvMs: 55};
     expect(buildReadinessSignals({sleepPoints: [...baseline, latest], nowMs: 5000})?.hrvRatio).toBe(1.1);
     expect(buildReadinessSignals({sleepPoints: [...baseline, {...latest, hrvSourceKey: 'sleep-average'}], nowMs: 5000})?.hrvRatio).toBeNull();
@@ -47,6 +48,7 @@ describe('readiness', () => {
       60,
       50,
     ));
+
     const context = buildReadinessSignals({
       sleepPoints: [
         ...baseline,
@@ -71,6 +73,7 @@ describe('readiness', () => {
       null,
       50,
     ));
+
     const context = buildReadinessSignals({
       sleepPoints: [
         ...baseline,
@@ -96,6 +99,7 @@ describe('readiness', () => {
       60,
       null,
     ));
+
     const context = buildReadinessSignals({
       sleepPoints: [
         ...baseline,
@@ -103,6 +107,7 @@ describe('readiness', () => {
       ],
       nowMs: 5000,
     });
+
     const score = calculateReadinessScore({
       overnightHeartRateRatio: context?.overnightHeartRateRatio,
     });
@@ -129,11 +134,13 @@ describe('readiness', () => {
       ),
       averageHrvMs: 40 + (index * 10),
     }));
+
     const latest = {
       ...sleepPoint('latest', '2026-01-05', 5000, 55, 48),
       averageHrvMs: 70,
       score: 82,
     };
+
     const input = {
       form: -4,
       rampRate: 1,

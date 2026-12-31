@@ -22,6 +22,7 @@ describe('dashboard-training-insights.helper', () => {
   it('refreshes when future sleep becomes eligible before the latest completed night expires', () => {
     const nowMs = Date.UTC(2026, 6, 16, 12);
     const latestSleepAtMs = nowMs - (2 * 60 * 60 * 1000);
+
     const sleepTrend = {
       points: [
         { id: 'latest', endTimeMs: latestSleepAtMs, isNap: false, isPlaceholder: false },
@@ -307,6 +308,7 @@ describe('dashboard-training-insights.helper', () => {
       isNap: false,
       isPlaceholder: false,
     }));
+
     const latestPoint = {
       id: 'latest',
       sleepDate: '2026-01-07',
@@ -435,11 +437,13 @@ describe('dashboard-training-insights.helper', () => {
     { duration: null, expected: null },
   ])('keeps duration tied to the selected night without substituting other nights or naps: $duration', scenario => {
     const nowMs = Date.UTC(2026, 10, 9, 12);
+
     const point = {
       id: 'latest', sleepDate: '2026-11-09', provider: 'SuuntoApp', sourceKey: 'suunto-account',
       startTimeMs: nowMs - 10 * 3_600_000, endTimeMs: nowMs - 3_600_000,
       totalSeconds: scenario.duration, score: 81, isNap: false, isPlaceholder: false,
     };
+
     const context = buildDashboardReadinessSignalsContext({ nowMs, sleepTrend: {
       latestPoint: null,
       points: [
@@ -449,6 +453,7 @@ describe('dashboard-training-insights.helper', () => {
         { ...point, id: 'future', endTimeMs: nowMs + 86_400_000, totalSeconds: 43_200 },
       ] as never,
     } });
+
     expect(context).toMatchObject({ sleepDurationSeconds: scenario.expected, latestSleepAtMs: point.endTimeMs });
   });
 
@@ -459,12 +464,14 @@ describe('dashboard-training-insights.helper', () => {
     { average: 0, minimum: -1, expectedAverage: null, expectedMinimum: null },
   ])('retains only the selected night’s actual HR readings without needing a baseline: $average / $minimum', scenario => {
     const nowMs = Date.UTC(2026, 10, 9, 12);
+
     const point = {
       id: 'latest', sleepDate: '2026-11-09', provider: 'SuuntoApp', sourceKey: 'suunto-account',
       startTimeMs: nowMs - 9 * 3_600_000, endTimeMs: nowMs - 3_600_000,
       totalSeconds: 28_800, score: 81, isNap: false, isPlaceholder: false,
       averageHeartRateBpm: scenario.average, minimumHeartRateBpm: scenario.minimum,
     };
+
     const context = buildDashboardReadinessSignalsContext({ nowMs, sleepTrend: {
       latestPoint: null,
       points: [
@@ -475,6 +482,7 @@ describe('dashboard-training-insights.helper', () => {
         { ...point, id: 'future', endTimeMs: nowMs + 86_400_000, averageHeartRateBpm: 99 },
       ] as never,
     } });
+
     expect(context).toMatchObject({
       averageHeartRateBpm: scenario.expectedAverage, minimumHeartRateBpm: scenario.expectedMinimum,
       overnightHeartRateRatio: null, latestSleepAtMs: point.endTimeMs,
@@ -483,6 +491,7 @@ describe('dashboard-training-insights.helper', () => {
 
   it('ignores future-dated sleep without suppressing the latest valid night', () => {
     const nowMs = Date.UTC(2026, 0, 10, 12);
+
     const context = buildDashboardReadinessSignalsContext({
       sleepTrend: {
         points: [
@@ -513,6 +522,7 @@ describe('dashboard-training-insights.helper', () => {
 
   it('resolves equal-time cross-provider evidence deterministically', () => {
     const nowMs = Date.UTC(2026, 0, 10, 12);
+
     const buildPoint = (id: string, provider: 'GarminAPI' | 'SuuntoApp', score: number) => ({
       id,
       sleepDate: '2026-01-10',
@@ -526,6 +536,7 @@ describe('dashboard-training-insights.helper', () => {
       isNap: false,
       isPlaceholder: false,
     });
+
     const garmin = buildPoint('garmin', 'GarminAPI', 60);
     const suunto = buildPoint('suunto', 'SuuntoApp', 90);
 
@@ -533,6 +544,7 @@ describe('dashboard-training-insights.helper', () => {
       sleepTrend: { points: [garmin, suunto] as never, latestPoint: null },
       nowMs,
     });
+
     const reverse = buildDashboardReadinessSignalsContext({
       sleepTrend: { points: [suunto, garmin] as never, latestPoint: null },
       nowMs,
@@ -545,6 +557,7 @@ describe('dashboard-training-insights.helper', () => {
   it('does not use sleep outside the canonical 30-day evidence window as baseline', () => {
     const nowMs = Date.UTC(2026, 6, 16, 12);
     const dayMs = 24 * 60 * 60 * 1000;
+
     const buildPoint = (id: string, ageDays: number, hrv: number) => ({
       id,
       sleepDate: new Date(nowMs - (ageDays * dayMs)).toISOString().slice(0, 10),
@@ -558,6 +571,7 @@ describe('dashboard-training-insights.helper', () => {
       isNap: false,
       isPlaceholder: false,
     });
+
     const context = buildDashboardReadinessSignalsContext({
       sleepTrend: {
         points: [
@@ -600,6 +614,7 @@ describe('dashboard-training-insights.helper', () => {
   it('does not count non-positive baseline vitals as confidence evidence', () => {
     const nowMs = Date.UTC(2026, 6, 16, 12);
     const dayMs = 24 * 60 * 60 * 1000;
+
     const buildPoint = (id: string, ageDays: number, averageHrvMs: number) => ({
       id,
       sleepDate: new Date(nowMs - (ageDays * dayMs)).toISOString().slice(0, 10),
@@ -613,6 +628,7 @@ describe('dashboard-training-insights.helper', () => {
       isNap: false,
       isPlaceholder: false,
     });
+
     const context = buildDashboardReadinessSignalsContext({
       formNow: { value: 10 } as never,
       sleepTrend: {
@@ -638,6 +654,7 @@ describe('dashboard-training-insights.helper', () => {
 
   it('uses the oldest available load timestamp and rejects malformed sleep provenance', () => {
     const nowMs = Date.UTC(2026, 6, 16, 12);
+
     const context = buildDashboardReadinessSignalsContext({
       formNow: { value: 10, latestDayMs: nowMs } as never,
       rampRate: { rampRate: 1, latestDayMs: nowMs - (24 * 60 * 60 * 1000) } as never,

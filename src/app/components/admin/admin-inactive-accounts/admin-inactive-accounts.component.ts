@@ -41,13 +41,18 @@ export class AdminInactiveAccountsComponent implements OnInit, OnDestroy {
   readonly direction = signal<'asc' | 'desc'>('asc');
   private readonly ordered = computed(() => {
     const sign = this.direction() === 'asc' ? 1 : -1;
+
     return [...(this.directory()?.entries ?? [])].sort((a, b) => {
       if (a.lastLoginAt !== b.lastLoginAt) {
         if (a.lastLoginAt === null) return 1;
+
         if (b.lastLoginAt === null) return -1;
+
         return sign * (a.lastLoginAt - b.lastLoginAt);
       }
+
       if (a.uid === b.uid) return 0;
+
       return a.uid < b.uid ? -1 : 1;
     });
   });
@@ -138,10 +143,13 @@ export class AdminInactiveAccountsComponent implements OnInit, OnDestroy {
     this.directory.set(null); this.page.set(1); this.rows.set([]);
     this.accountsLoading.set(false); this.accountsError.set(''); this.accountNotice.set('');
     this.overviewLoading.set(true); this.error.set('');
+
     try {
       // An empty account selection returns the control summary without reading the account directory or Auth.
       const result = await this.service.read({ view: 'queued', accountUids: [] });
+
       if (!current()) return;
+
       if (!this.viewSelected)
         this.view.set(result.settings.mode === 'dry-run' ? 'eligible' : 'queued');
       this.syncDraft(result.settings); this.data.set(result);
@@ -150,6 +158,7 @@ export class AdminInactiveAccountsComponent implements OnInit, OnDestroy {
       if (!current()) return;
       this.data.set(null); this.baseline.set(null); this.editing.set(false);
       this.error.set('Unable to load account retention. Refresh to try again.');
+
       if (userAction) this.haptics.error();
     } finally {
       if (current()) this.overviewLoading.set(false);
@@ -159,42 +168,57 @@ export class AdminInactiveAccountsComponent implements OnInit, OnDestroy {
     const sequence = ++this.sequence;
     const current = () => !this.destroyed && sequence === this.sequence;
     this.accountsLoading.set(true); this.rows.set([]); this.accountsError.set(''); this.accountNotice.set('');
+
     try {
       const view = this.view();
+
       for (let attempt = 0; attempt < 2; attempt++) {
         let directory = this.directory();
+
         if (!directory) {
           directory = await this.service.loadLoginOrder(view, current);
+
           if (!current()) return;
           this.directory.set(directory);
         }
+
         const offset = (this.page() - 1) * INACTIVITY_ADMIN_PAGE_SIZE;
         const page = this.ordered().slice(offset, offset + INACTIVITY_ADMIN_PAGE_SIZE);
+
         const result = page.length ? await this.service.read({ view, accountUids: page.map(row => row.uid),
           ...(directory.dryRunId && { dryRunId: directory.dryRunId }) }) : directory.snapshot;
+
         if (!current()) return;
+
         if (view === 'eligible' && directory.dryRunId !== result.lastCompletedDryRun?.id) {
           this.directory.set(null); this.page.set(1);
           continue;
         }
+
         const accounts = new Map(result.accounts.map(row => [row.uid, row]));
         this.rows.set(page.flatMap(entry => {
           const account = accounts.get(entry.uid);
+
           return account ? [{ ...account, ...entry }] : [];
         }));
         this.observe(result);
+
         if (attempt > 0) this.accountNotice.set('A newer dry run finished. Showing its first page.');
         const defaultView = result.settings.mode === 'dry-run' ? 'eligible' : 'queued';
+
         if (!this.viewSelected && view !== defaultView) {
           this.view.set(defaultView); this.directory.set(null); this.page.set(1);
           void this.loadAccounts();
         }
+
         return;
       }
+
       throw new Error('The published report changed again.');
     } catch {
       if (!current()) return;
       this.accountsError.set('Unable to load accounts in this view.');
+
       if (userAction) this.haptics.error();
     } finally { if (current()) this.accountsLoading.set(false); }
   }
@@ -209,6 +233,7 @@ export class AdminInactiveAccountsComponent implements OnInit, OnDestroy {
   feedbackForDetails(): void { this.haptics.selection(); }
   toggleEditing(): void {
     const snapshot = this.data();
+
     if (!snapshot || this.saving() || this.overviewLoading()) return;
     this.haptics.selection(); this.notice.set('');
     this.syncDraft(snapshot.settings); this.editing.update(value => !value);
@@ -248,21 +273,27 @@ export class AdminInactiveAccountsComponent implements OnInit, OnDestroy {
     const transition = settings.mode !== this.baseline()!.mode;
     const enablingDeletion = transition && settings.mode === 'enforce';
     const change = transition ? `Change from ${this.currentModeLabel()} to ${nextMode}.` : `Keep ${nextMode} mode.`;
+
     const confirmation = this.dialog.open<ConfirmationDialogComponent, ConfirmationDialogData, boolean>(ConfirmationDialogComponent, {
       data: { title: enablingDeletion ? 'Enable account deletion?' : transition ? 'Change processing mode?' : 'Save daily limits?',
         message: `${change} ${this.modeDescriptions[settings.mode]} Daily limits are ${settings.warningDailyLimit} warnings and ${settings.deletionDailyLimit} deletion initiations.`,
         confirmText: settings.mode === 'enforce' ? 'Save enforcement settings' : 'Save settings',
         cancelText: 'Cancel', confirmColor: settings.mode === 'enforce' ? 'warn' : 'primary' },
     });
+
     this.confirmation = confirmation;
+
     try {
       const confirmed = await firstValueFrom(confirmation.afterClosed());
+
       if (confirmed !== true || !isCurrent() || this.conflict()) return;
       await this.service.save(settings, owner);
+
       if (!isCurrent()) return;
       this.haptics.success(); this.notice.set('Settings saved. The daily job will use the updated settings.');
       this.editing.set(false);
       this.data.set(null); this.baseline.set(null); // A failed readback must not present the old mode as current.
+
       if (transition) this.viewSelected = false;
       await this.loadOverview();
     } catch {
@@ -271,6 +302,7 @@ export class AdminInactiveAccountsComponent implements OnInit, OnDestroy {
       this.haptics.error();
     } finally {
       if (this.confirmation === confirmation) this.confirmation = null;
+
       if (isCurrent()) this.saving.set(false);
     }
   }

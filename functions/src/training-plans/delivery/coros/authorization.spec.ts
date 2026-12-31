@@ -8,9 +8,11 @@ const mocks = vi.hoisted(() => ({
 }));
 
 vi.mock('../../../tokens', () => ({ getTokenData: mocks.getTokenData }));
+
 vi.mock('../../../shared/user-deletion-guard', () => ({
   getUserDeletionGuardStateInTransaction: mocks.deletion,
 }));
+
 vi.mock('../connection', () => ({ readTrainingDeliveryAuthority: mocks.authority }));
 
 import { authorizeCorosTrainingRequest } from './authorization';
@@ -21,12 +23,14 @@ describe('COROS Training request authority', () => {
     ref: { path: 'COROSAPIAccessTokens/user/tokens/account' },
     data: () => ({ accessToken }),
   });
+
   const connected = (generation = 'connection::', currentToken = token()) => ({
     account: 'account',
     credentialGeneration: '',
     token: currentToken,
     connection: { state: 'connected', destinationKey: 'destination', generation, epoch: 1 },
   });
+
   const db = { runTransaction: async (callback: (tx: unknown) => unknown) => callback({}) } as unknown as Firestore;
   const operation = { destinationKey: 'destination', connectionGeneration: 'connection::' };
 

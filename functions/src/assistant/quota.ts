@@ -118,11 +118,13 @@ function toDate(value: unknown): Date | null {
 
   if (typeof value === 'number' && Number.isFinite(value)) {
     const date = new Date(value);
+
     return Number.isFinite(date.getTime()) ? date : null;
   }
 
   if (typeof value === 'string') {
     const date = new Date(value);
+
     return Number.isFinite(date.getTime()) ? date : null;
   }
 
@@ -135,11 +137,13 @@ function toDate(value: unknown): Date | null {
 
     if (typeof timestampLike.toDate === 'function') {
       const date = timestampLike.toDate();
+
       return Number.isFinite(date.getTime()) ? date : null;
     }
 
     if (typeof timestampLike.seconds === 'number') {
       const date = new Date((timestampLike.seconds * 1000) + Math.floor((timestampLike.nanoseconds || 0) / 1_000_000));
+
       return Number.isFinite(date.getTime()) ? date : null;
     }
   }
@@ -160,6 +164,7 @@ function selectLatestPaidSubscriptionPeriod(
 
   return periods.slice().sort((left, right) => {
     const endDifference = Date.parse(right.endDate) - Date.parse(left.endDate);
+
     if (endDifference !== 0) {
       return endDifference;
     }
@@ -183,14 +188,17 @@ async function getActiveSubscriptionPeriodFromFirestore(userID: string): Promise
     .get();
 
   const periods: SubscriptionPeriod[] = [];
+
   for (const doc of snapshot.docs) {
     const data = doc.data();
+
     if (data.role !== 'pro') {
       continue;
     }
 
     const startDate = toDate(data.current_period_start);
     const endDate = toDate(data.current_period_end);
+
     if (startDate && endDate) {
       periods.push({
         role: 'pro',
@@ -213,15 +221,18 @@ async function getLatestPaidSubscriptionPeriodFromFirestore(userID: string): Pro
     .get();
 
   const periods: SubscriptionPeriod[] = [];
+
   for (const doc of snapshot.docs) {
     const data = doc.data();
     const role = resolvePaidSubscriptionRole(data.role);
+
     if (!role) {
       continue;
     }
 
     const startDate = toDate(data.current_period_start);
     const endDate = toDate(data.current_period_end);
+
     if (startDate && endDate) {
       periods.push({
         role,
@@ -292,6 +303,7 @@ function normalizeReservationMap(
 
   const reservationMap = value as Record<string, unknown>;
   const normalized: Record<string, number> = {};
+
   for (const [reservationID, expiresAt] of Object.entries(reservationMap)) {
     if (typeof expiresAt === 'number' && Number.isFinite(expiresAt) && expiresAt > nowMs) {
       normalized[reservationID] = expiresAt;
@@ -316,6 +328,7 @@ function normalizeUsageDoc(
   nowMs: number,
 ): AssistantQuotaUsageDoc {
   const data = snapshot.data() as Record<string, unknown> | undefined;
+
   const successfulRequestCount = typeof data?.successfulRequestCount === 'number'
     && Number.isFinite(data.successfulRequestCount)
     ? Math.max(0, Math.floor(data.successfulRequestCount))
@@ -402,6 +415,7 @@ async function resolveAssistantQuotaWindow(
 ): Promise<ResolvedAssistantQuotaWindow> {
   const { role, gracePeriodUntil, complimentaryProUntil } = userRoleContext
     ?? await dependencies.getUserRoleAndGracePeriod(userID);
+
   const hasGrace = dependencies.isGracePeriodActive(gracePeriodUntil);
   const currentPaidRole = role === 'pro' ? role : null;
 
@@ -428,6 +442,7 @@ async function resolveAssistantQuotaWindow(
 
     if (monthlyProActive) return buildProMonthlyWindow(month, false, complimentaryProUntil);
     const end = new Date(Math.min(Date.parse(month.endDate), complimentaryProUntil!)).toISOString();
+
     return {
       status: {
         role: 'pro',
@@ -441,6 +456,7 @@ async function resolveAssistantQuotaWindow(
       periodDocId: `complimentary_${buildUsageDocId(month.startDate, end)}`,
     };
   }
+
   if (activePeriod?.role === 'pro') {
     return {
       status: {
@@ -498,6 +514,7 @@ async function resolveAssistantQuotaWindow(
 
   if (!currentPaidRole) {
     const freePeriod = buildCalendarMonthPeriod(now);
+
     return {
       status: {
         role: 'free',
@@ -578,12 +595,14 @@ export async function getAssistantQuotaStatus(
   dependencies: AssistantQuotaDependencies = defaultAssistantQuotaDependencies,
 ): Promise<AssistantQuotaStatus> {
   const resolvedWindow = await resolveAssistantQuotaWindow(userID, dependencies, userRoleContext);
+
   if (!resolvedWindow.status.isEligible || !resolvedWindow.periodDocId) {
     return buildQuotaStatus(resolvedWindow.status, 0, 0);
   }
 
   const db = dependencies.db();
   const snapshot = await getUsageDocRef(db, userID, resolvedWindow.periodDocId).get();
+
   const usageDoc = normalizeUsageDoc(
     snapshot as FirebaseFirestore.DocumentSnapshot,
     dependencies.now().getTime(),
@@ -602,6 +621,7 @@ export async function reserveAssistantQuotaForRequest(
   dependencies: AssistantQuotaDependencies = defaultAssistantQuotaDependencies,
 ): Promise<AssistantQuotaReservation> {
   const resolvedWindow = await resolveAssistantQuotaWindow(userID, dependencies, userRoleContext);
+
   if (!resolvedWindow.status.isEligible) {
     throw new HttpsError('permission-denied', 'Assistant is unavailable for this account.');
   }
@@ -619,6 +639,7 @@ export async function reserveAssistantQuotaForRequest(
     async (transaction, docRef, usageDoc, nowMs) => {
       const reservationMap = { ...usageDoc.reservationMap };
       const activeRequestCount = Object.keys(reservationMap).length;
+
       if (usageDoc.successfulRequestCount + activeRequestCount >= resolvedWindow.status.limit) {
         logger.warn('[assistantQuota] Reservation denied because limit was reached', {
           periodDocId: resolvedWindow.periodDocId,
@@ -683,6 +704,7 @@ export async function finalizeAssistantQuotaReservationInTransaction(
     dependencies,
     async (transaction, docRef, usageDoc, _nowMs, nowIso) => {
       const reservationMap = { ...usageDoc.reservationMap };
+
       if (!Object.prototype.hasOwnProperty.call(
         reservationMap,
         reservation.reservationID,
@@ -692,6 +714,7 @@ export async function finalizeAssistantQuotaReservationInTransaction(
           'The Assistant request quota reservation expired. Please try again.',
         );
       }
+
       delete reservationMap[reservation.reservationID];
       const successfulRequestCount = usageDoc.successfulRequestCount + 1;
 
@@ -732,12 +755,14 @@ export async function releaseAssistantQuotaReservation(
     resetMode: reservation.resetMode,
     isEligible: reservation.isEligible,
   };
+
   const result = await withQuotaDocumentTransaction(
     reservation.userID,
     reservation.periodDocId,
     dependencies,
     async (transaction, docRef, usageDoc) => {
       const reservationMap = { ...usageDoc.reservationMap };
+
       if (!Object.prototype.hasOwnProperty.call(
         reservationMap,
         reservation.reservationID,
@@ -751,6 +776,7 @@ export async function releaseAssistantQuotaReservation(
           released: false,
         };
       }
+
       delete reservationMap[reservation.reservationID];
 
       setUsageDocFields(

@@ -49,6 +49,7 @@ export class AppEventColorService {
   public getActivityColor(activities: ActivityInterface[], activity: ActivityInterface): string {
     const activityID = activity.getID();
     const preferredColor = this.deviceColorPreferenceService.getPreferredDeviceColor(activity);
+
     if (preferredColor && this.isFirstActivityForPreferredDevice(activities, activity, activityID)) {
       return preferredColor;
     }
@@ -63,6 +64,7 @@ export class AppEventColorService {
     // Get the index of the requested activity among all activities
     // Prefer reference matching first to avoid collisions with duplicate IDs.
     let activityIndex = activities.indexOf(activity);
+
     if (activityIndex === -1 && activityID) {
       activityIndex = activities.findIndex((eventActivity) => eventActivity.getID() === activityID);
     }
@@ -74,12 +76,15 @@ export class AppEventColorService {
     }
 
     let eventColorCache = this.colorCache.get(activities);
+
     if (!eventColorCache) {
       eventColorCache = new Map<ActivityInterface, string>();
       this.colorCache.set(activities, eventColorCache);
     }
+
     if (eventColorCache.has(activity)) {
       const cachedColor = eventColorCache.get(activity);
+
       if (cachedColor !== undefined) {
         return cachedColor;
       }
@@ -91,6 +96,7 @@ export class AppEventColorService {
       const color = this.getColorByNumber(activityIndex + 5 /* + 10 = pretty */);
 
       eventColorCache.set(activity, color);
+
       return color;
     }
 
@@ -98,6 +104,7 @@ export class AppEventColorService {
     const sameCreatorActivities = activities.filter(eventActivity => eventActivity.creator?.name === creatorName);
     // Get the index on the same creator activities
     let sameCreatorActivitiesActivityIndex = sameCreatorActivities.indexOf(activity);
+
     if (sameCreatorActivitiesActivityIndex === -1 && activityID) {
       sameCreatorActivitiesActivityIndex = sameCreatorActivities.findIndex((eventActivity) => eventActivity.getID() === activityID);
     }
@@ -109,6 +116,7 @@ export class AppEventColorService {
       const color = deviceColors[creatorName];
 
       eventColorCache.set(activity, color);
+
       return color;
     }
 
@@ -116,6 +124,7 @@ export class AppEventColorService {
     const color = this.getColorByNumber(activityIndex);
 
     eventColorCache.set(activity, color);
+
     return color;
   }
 
@@ -125,6 +134,7 @@ export class AppEventColorService {
     activityID: string,
   ): boolean {
     const deviceKey = normalizeDeviceColorKey(activity.creator?.name);
+
     if (!deviceKey) {
       return false;
     }
@@ -132,7 +142,9 @@ export class AppEventColorService {
     const sameDeviceActivities = activities.filter(eventActivity =>
       normalizeDeviceColorKey(eventActivity.creator?.name) === deviceKey,
     );
+
     let sameDeviceActivityIndex = sameDeviceActivities.indexOf(activity);
+
     if (sameDeviceActivityIndex === -1 && activityID) {
       sameDeviceActivityIndex = sameDeviceActivities.findIndex((eventActivity) => eventActivity.getID() === activityID);
     }
@@ -142,10 +154,12 @@ export class AppEventColorService {
 
   private getColorSeedFromText(text: string): number {
     let hash = 0;
+
     for (let index = 0; index < text.length; index += 1) {
       hash = (hash << 5) - hash + text.charCodeAt(index);
       hash |= 0;
     }
+
     return Math.abs(hash) + 1;
   }
 
@@ -159,11 +173,14 @@ export class AppEventColorService {
   getGradientForActivityTypeGroup(activityType: ActivityTypes): string {
     const group = this.getVisualActivityTypeGroup(activityType);
     const gradient = AppActivityTypeGroupGradients[group];
+
     if (gradient) {
       return `linear-gradient(135deg, ${gradient.start}, ${gradient.end})`;
     }
+
     // Fallback to solid color if gradient not defined
     const solid = AppActivityTypeGroupColors[group] || '#999';
+
     return `linear-gradient(135deg, ${solid}, ${solid})`;
   }
 

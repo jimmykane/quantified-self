@@ -20,6 +20,7 @@ import { WahooTrainingTransport } from './wahoo/transport';
 import { createWahooTrainingClient } from './wahoo/http';
 import { authorizeWahooTrainingRequest } from './wahoo/authorization';
 import { trainingSendConfiguration } from '../../web-push/training-send-admission';
+
 export { DELIVERY_SERVICES } from './connection';
 
 // Bind pure policy methods intact: forwarding a hand-written argument list can
@@ -29,7 +30,9 @@ function garminTransport(db: admin.firestore.Firestore, uid: string): TrainingDe
   const bound = (operation: Pick<DeliveryOperation, 'destinationKey' | 'connectionGeneration'>) => new GarminTrainingTransport(
     createGarminTrainingClient(() => authorizeGarminTrainingRequest(db, uid, operation), fetch, Date.now,
       productionRequestCapacity(db, uid, 'garmin', operation.destinationKey, GARMIN_PRODUCTION_WINDOWS)));
+
   const policy = new GarminTrainingTransport(async () => { throw new Error('Unbound transport'); });
+
   return {
     mappingVersion: policy.mappingVersion, horizonDays: policy.horizonDays,
     inspection: { policy: policy.inspection.policy, inspect: (request, guard) => bound(request).inspection.inspect(request, guard) },
@@ -43,7 +46,9 @@ function garminTransport(db: admin.firestore.Firestore, uid: string): TrainingDe
 function suuntoTransport(db: admin.firestore.Firestore, uid: string, owner: string): TrainingDeliveryTransport {
   const bound = (operation: Pick<DeliveryOperation, 'destinationKey' | 'connectionGeneration'>) => new SuuntoGuideTransport(
     createSuuntoGuideClient(forceRefresh => authorizeSuuntoGuideRequest(db, uid, operation, forceRefresh), () => config.suuntoapp.subscription_key), owner);
+
   const policy = new SuuntoGuideTransport(async () => { throw new Error('Unbound transport'); }, owner);
+
   return {
     mappingVersion: policy.mappingVersion, horizonDays: policy.horizonDays, withdrawOutsideHorizon: true,
     inspection: { policy: policy.inspection.policy, inspect: (request, guard) => bound(request).inspection.inspect(request, guard) },
@@ -58,7 +63,9 @@ function suuntoTransport(db: admin.firestore.Firestore, uid: string, owner: stri
 function corosTransport(db: admin.firestore.Firestore, uid: string): TrainingDeliveryTransport {
   const bound = (operation: Pick<DeliveryOperation, 'destinationKey' | 'connectionGeneration'>) => new CorosTrainingTransport(
     createCorosTrainingClient(() => authorizeCorosTrainingRequest(db, uid, operation)));
+
   const policy = new CorosTrainingTransport(async () => { throw new Error('Unbound transport'); });
+
   return {
     mappingVersion: policy.mappingVersion,
     horizonDays: policy.horizonDays,
@@ -73,11 +80,14 @@ function corosTransport(db: admin.firestore.Firestore, uid: string): TrainingDel
     },
   };
 }
+
 function wahooTransport(db: admin.firestore.Firestore, uid: string): TrainingDeliveryTransport {
   const bound = (operation: Pick<DeliveryOperation, 'destinationKey' | 'connectionGeneration'>) => new WahooTrainingTransport(
     createWahooTrainingClient(() => authorizeWahooTrainingRequest(db, uid, operation), fetch, Date.now,
       productionRequestCapacity(db, uid, 'wahoo', operation.destinationKey, WAHOO_PRODUCTION_WINDOWS)));
+
   const policy = new WahooTrainingTransport(async () => { throw new Error('Unbound transport'); });
+
   return {
     mappingVersion: policy.mappingVersion, horizonDays: policy.horizonDays, withdrawOutsideHorizon: true,
     inspection: { policy: policy.inspection.policy, inspect: (request, guard) => bound(request).inspection.inspect(request, guard) },
@@ -87,16 +97,19 @@ function wahooTransport(db: admin.firestore.Firestore, uid: string): TrainingDel
     recover: (operation, checkpoint, guard) => bound(operation).recover(operation, checkpoint, guard),
   };
 }
+
 /** No environment/browser-selectable fake. Public admission comes from the shared capability decision;
  * provider credentials and configuration still fail closed in their own transport boundaries. */
 export function productionDeliveryRuntime(db = admin.firestore()): DeliveryRuntime {
   let notificationConfig: ReturnType<typeof trainingSendConfiguration> | undefined;
+
   return {
     db, now: Date.now, hasPro: hasProAccess,
     notificationConfiguration: () => notificationConfig ??= trainingSendConfiguration(),
     entitlement: async uid => {
       const { role, gracePeriodUntil } = await getUserRoleAndGracePeriod(uid);
       const graceActive = !!gracePeriodUntil && gracePeriodUntil > Date.now();
+
       return { hasPro: role === 'pro' || graceActive,
         ...(role !== 'pro' && graceActive ? { nextChangeAtMs: gracePeriodUntil } : {}) };
     },
@@ -105,14 +118,21 @@ export function productionDeliveryRuntime(db = admin.firestore()): DeliveryRunti
       : provider === 'wahoo' ? productionRequestCapacity(db, uid, provider, destination, WAHOO_PRODUCTION_WINDOWS).notBefore(tx) : Promise.resolve(0),
     transport: (provider, uid) => {
       if (!isTrainingProviderDeliveryEnabled(provider, uid)) return null;
+
       if (provider === 'garmin') return garminTransport(db, uid);
+
       if (provider === 'coros') return corosTransport(db, uid);
+
       if (provider === 'wahoo') return wahooTransport(db, uid);
+
       if (provider === 'suunto') {
         let owner: string;
+
         try { owner = validateGuideOwner(config.suuntoapp.application_name); } catch { return null; }
+
         return suuntoTransport(db, uid, owner);
       }
+
       return null;
     },
     connection: async (tx, uid, provider) => (await readTrainingDeliveryAuthority(db, tx, uid, provider)).connection,

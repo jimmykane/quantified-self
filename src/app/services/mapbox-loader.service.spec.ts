@@ -136,10 +136,12 @@ describe('MapboxLoaderService', () => {
 
         it('should initialize map with provided options', async () => {
             const mapSpy = vi.fn();
+
             const mockMb = {
                 Map: mapSpy,
                 accessToken: ''
             };
+
             (service as any).mapboxgl = mockMb;
 
             const container = document.createElement('div');
@@ -157,10 +159,12 @@ describe('MapboxLoaderService', () => {
 
         it('should enable cooperative gestures by default', async () => {
             const mapSpy = vi.fn();
+
             const mockMb = {
                 Map: mapSpy,
                 accessToken: ''
             };
+
             (service as any).mapboxgl = mockMb;
 
             const container = document.createElement('div');
@@ -174,10 +178,12 @@ describe('MapboxLoaderService', () => {
 
         it('should allow cooperative gestures override when explicitly provided', async () => {
             const mapSpy = vi.fn();
+
             const mockMb = {
                 Map: mapSpy,
                 accessToken: ''
             };
+
             (service as any).mapboxgl = mockMb;
 
             const container = document.createElement('div');

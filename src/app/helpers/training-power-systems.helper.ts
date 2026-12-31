@@ -30,6 +30,7 @@ import {
 } from '@shared/training-disciplines';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
+
 const OVERALL_STATUSES = new Set<DerivedTrainingPowerSystemsStatus>([
   'ready',
   'partial',
@@ -38,6 +39,7 @@ const OVERALL_STATUSES = new Set<DerivedTrainingPowerSystemsStatus>([
   'unstable',
   'invalid-input',
 ]);
+
 const COMPONENT_STATUSES = new Set<DerivedTrainingPowerSystemsComponentStatus>([
   'ready',
   'insufficient-evidence',
@@ -45,6 +47,7 @@ const COMPONENT_STATUSES = new Set<DerivedTrainingPowerSystemsComponentStatus>([
   'unstable',
   'invalid-input',
 ]);
+
 const REASONS = new Set<DerivedTrainingPowerSystemsReason>([
   'no-evidence',
   'invalid-effective-date',
@@ -118,12 +121,14 @@ export function groupTrainingPowerSystemsActivityTypeViewModels(
   const other: TrainingPowerSystemsActivityTypeViewModel[] = [];
   activityTypes.forEach((activityType) => {
     const sport = resolveTrainingDisciplineFromActivityType(activityType.activityType);
+
     if (sport && hasTrainingSportCapability(sport, 'power-systems')) {
       bySport[sport].push(activityType);
     } else {
       other.push(activityType);
     }
   });
+
   return { bySport, other };
 }
 
@@ -139,6 +144,7 @@ function finiteNumber(value: unknown): number | null {
 
 function nonNegativeInteger(value: unknown): number | null {
   const numeric = finiteNumber(value);
+
   return numeric !== null && numeric >= 0 && Number.isInteger(numeric) ? numeric : null;
 }
 
@@ -146,12 +152,15 @@ function nullableNonNegativeNumber(value: unknown): number | null | undefined {
   if (value === null) {
     return null;
   }
+
   const numeric = finiteNumber(value);
+
   return numeric !== null && numeric >= 0 ? numeric : undefined;
 }
 
 function nullablePositiveNumber(value: unknown): number | null | undefined {
   const numeric = nullableNonNegativeNumber(value);
+
   return numeric === null || numeric === undefined || numeric > 0
     ? numeric
     : undefined;
@@ -161,7 +170,9 @@ function isUtcDayMs(value: number): boolean {
   if (!Number.isInteger(value) || value < 0) {
     return false;
   }
+
   const date = new Date(value);
+
   return value === Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate());
 }
 
@@ -169,6 +180,7 @@ function resolveReason(value: unknown): DerivedTrainingPowerSystemsReason | null
   if (value === null) {
     return null;
   }
+
   return REASONS.has(value as DerivedTrainingPowerSystemsReason)
     ? value as DerivedTrainingPowerSystemsReason
     : undefined;
@@ -192,6 +204,7 @@ function resolveStatusAndReason(
 ): { status: DerivedTrainingPowerSystemsStatus; reason: DerivedTrainingPowerSystemsReason | null } | null {
   const status = resolveOverallStatus(statusValue);
   const reason = resolveReason(reasonValue);
+
   if (
     !status
     || reason === undefined
@@ -199,25 +212,31 @@ function resolveStatusAndReason(
   ) {
     return null;
   }
+
   return { status, reason };
 }
 
 function resolveComponent(value: unknown): DerivedTrainingPowerSystemsComponent | null {
   const raw = asRecord(value);
+
   if (!raw) {
     return null;
   }
+
   const status = resolveComponentStatus(raw.status);
   const reason = resolveReason(raw.reason);
   const numericValue = finiteNumber(raw.value);
+
   if (!status || reason === undefined) {
     return null;
   }
+
   if (status === 'ready') {
     return reason === null && numericValue !== null && numericValue > 0
       ? { status, reason, value: numericValue }
       : null;
   }
+
   return reason !== null && raw.value === null
     ? { status, reason, value: null }
     : null;
@@ -233,12 +252,14 @@ function componentStatusesMatchOverall(
   const criticalPowerStatus = criticalPower.status;
   const wPrimeStatus = wPrime.status;
   const maximumPowerStatus = maximumPower.status;
+
   if (status === 'ready') {
     return reason === null
       && criticalPowerStatus === 'ready'
       && wPrimeStatus === 'ready'
       && maximumPowerStatus === 'ready';
   }
+
   if (status === 'partial') {
     if (reason === 'unstable-w-prime-fit') {
       return criticalPowerStatus === 'ready'
@@ -247,6 +268,7 @@ function componentStatusesMatchOverall(
         && maximumPowerStatus === 'insufficient-evidence'
         && maximumPower.reason === reason;
     }
+
     const expectedMaximumPowerStatus: DerivedTrainingPowerSystemsComponentStatus | null =
       reason === 'insufficient-maximum-power-range'
         ? 'insufficient-evidence'
@@ -255,13 +277,16 @@ function componentStatusesMatchOverall(
           : reason === 'unstable-maximum-power-fit'
             ? 'unstable'
             : null;
+
     return reason !== null
       && criticalPowerStatus === 'ready'
       && wPrimeStatus === 'ready'
       && maximumPowerStatus === expectedMaximumPowerStatus
       && maximumPower.reason === reason;
   }
+
   const expectedComponentStatus: DerivedTrainingPowerSystemsComponentStatus = status;
+
   return reason !== null
     && criticalPowerStatus === expectedComponentStatus
     && wPrimeStatus === expectedComponentStatus
@@ -283,12 +308,14 @@ function historyComponentStatusesMatchOverall(
       && wPrimeStatus === 'ready'
       && maximumPowerStatus === 'ready';
   }
+
   if (status === 'partial') {
     if (reason === 'unstable-w-prime-fit') {
       return criticalPowerStatus === 'ready'
         && wPrimeStatus === 'unstable'
         && maximumPowerStatus === 'insufficient-evidence';
     }
+
     const expectedMaximumPowerStatus: DerivedTrainingPowerSystemsComponentStatus | null =
       reason === 'insufficient-maximum-power-range'
         ? 'insufficient-evidence'
@@ -297,11 +324,14 @@ function historyComponentStatusesMatchOverall(
           : reason === 'unstable-maximum-power-fit'
             ? 'unstable'
             : null;
+
     return criticalPowerStatus === 'ready'
       && wPrimeStatus === 'ready'
       && maximumPowerStatus === expectedMaximumPowerStatus;
   }
+
   const expectedComponentStatus: DerivedTrainingPowerSystemsComponentStatus = status;
+
   return criticalPowerStatus === expectedComponentStatus
     && wPrimeStatus === expectedComponentStatus
     && maximumPowerStatus === expectedComponentStatus;
@@ -309,40 +339,53 @@ function historyComponentStatusesMatchOverall(
 
 function resolveDiagnostics(value: unknown): DerivedTrainingPowerSystemsDiagnostics | null {
   const raw = asRecord(value);
+
   if (!raw) {
     return null;
   }
+
   const sourceCount = nonNegativeInteger(raw.sourceCount);
   const historyStartDayMs = raw.historyStartDayMs === null ? null : finiteNumber(raw.historyStartDayMs);
   const historyEndDayMs = raw.historyEndDayMs === null ? null : finiteNumber(raw.historyEndDayMs);
   const historySpanDays = nonNegativeInteger(raw.historySpanDays);
   const rejectedPointCount = nonNegativeInteger(raw.rejectedPointCount);
+
   const rejectedShortPowerSpikePointCount = nonNegativeInteger(
     raw.rejectedShortPowerSpikePointCount,
   );
+
   const criticalPowerAnchorCount = nonNegativeInteger(raw.criticalPowerAnchorCount);
   const earlyCriticalPowerAnchorCount = nonNegativeInteger(raw.earlyCriticalPowerAnchorCount);
   const longCriticalPowerAnchorCount = nonNegativeInteger(raw.longCriticalPowerAnchorCount);
+
   const criticalPowerContributingSourceCount = nonNegativeInteger(
     raw.criticalPowerContributingSourceCount,
   );
+
   const maximumPowerAnchorCount = nonNegativeInteger(raw.maximumPowerAnchorCount);
+
   const maximumPowerContributingSourceCount = nonNegativeInteger(
     raw.maximumPowerContributingSourceCount,
   );
+
   const criticalPowerSourceRemovalFitCount = nonNegativeInteger(
     raw.criticalPowerSourceRemovalFitCount,
   );
+
   const criticalPowerSourceRemovalFailureCount = nonNegativeInteger(
     raw.criticalPowerSourceRemovalFailureCount,
   );
+
   const wPrimeCandidateCount = nonNegativeInteger(raw.wPrimeCandidateCount);
+
   const wPrimeCandidateMinimumJoules = nullablePositiveNumber(
     raw.wPrimeCandidateMinimumJoules,
   );
+
   const wPrimeCandidateMaximumJoules = nullablePositiveNumber(
     raw.wPrimeCandidateMaximumJoules,
   );
+
   const optionalDiagnostics = [
     nullableNonNegativeNumber(raw.criticalPowerNormalizedRmse),
     nullableNonNegativeNumber(raw.criticalPowerSpreadRatio),
@@ -354,6 +397,7 @@ function resolveDiagnostics(value: unknown): DerivedTrainingPowerSystemsDiagnost
     nullableNonNegativeNumber(raw.maximumPowerNormalizedRmse),
     nullableNonNegativeNumber(raw.maximumPowerLeaveOneOutSpreadRatio),
   ] as const;
+
   if (
     sourceCount === null ||
     historySpanDays === null ||
@@ -429,6 +473,7 @@ function resolveDiagnostics(value: unknown): DerivedTrainingPowerSystemsDiagnost
   ) {
     return null;
   }
+
   return {
     sourceCount,
     historyStartDayMs,
@@ -468,14 +513,17 @@ function resolveSnapshot(
   asOfDayMs: number,
 ): DerivedTrainingPowerSystemsSnapshot | null {
   const raw = asRecord(value);
+
   const statusAndReason = raw
     ? resolveStatusAndReason(raw.status, raw.reason)
     : null;
+
   const effectiveDayMs = raw ? finiteNumber(raw.effectiveDayMs) : null;
   const criticalPower = raw ? resolveComponent(raw.criticalPower) : null;
   const wPrime = raw ? resolveComponent(raw.wPrime) : null;
   const maximumPower = raw ? resolveComponent(raw.maximumPower) : null;
   const diagnostics = raw ? resolveDiagnostics(raw.diagnostics) : null;
+
   const sourceFingerprint =
     raw?.sourceFingerprint === null
       ? null
@@ -485,6 +533,7 @@ function resolveSnapshot(
           )
         ? raw.sourceFingerprint
         : undefined;
+
   if (
     !raw ||
     !statusAndReason ||
@@ -515,6 +564,7 @@ function resolveSnapshot(
   ) {
     return null;
   }
+
   return {
     effectiveDayMs,
     status: statusAndReason.status,
@@ -532,21 +582,25 @@ function resolveHistoryPoint(value: unknown): DerivedTrainingPowerSystemsHistory
   const raw = asRecord(value);
   const statusAndReason = raw ? resolveStatusAndReason(raw.status, raw.reason) : null;
   const effectiveDayMs = raw ? finiteNumber(raw.effectiveDayMs) : null;
+
   const criticalPower = raw ? resolveComponent({
     status: raw.criticalPowerStatus,
     reason: raw.criticalPowerStatus === 'ready' ? null : raw.reason,
     value: raw.criticalPowerWatts,
   }) : null;
+
   const wPrime = raw ? resolveComponent({
     status: raw.wPrimeStatus,
     reason: raw.wPrimeStatus === 'ready' ? null : raw.reason,
     value: raw.wPrimeJoules,
   }) : null;
+
   const maximumPower = raw ? resolveComponent({
     status: raw.maximumPowerStatus,
     reason: raw.maximumPowerStatus === 'ready' ? null : raw.reason,
     value: raw.maximumPowerWatts,
   }) : null;
+
   if (
     !statusAndReason
     || effectiveDayMs === null
@@ -564,6 +618,7 @@ function resolveHistoryPoint(value: unknown): DerivedTrainingPowerSystemsHistory
   ) {
     return null;
   }
+
   return {
     effectiveDayMs,
     status: statusAndReason.status,
@@ -604,9 +659,11 @@ function resolveActivityTypeEntry(
   const candidateActivityCount = nonNegativeInteger(rawCounts?.candidateActivityCount);
   const usableCurveActivityCount = nonNegativeInteger(rawCounts?.usableCurveActivityCount);
   const excludedActivityCount = nonNegativeInteger(rawCounts?.excludedActivityCount);
+
   const history = Array.isArray(raw?.history)
     ? raw.history.map(resolveHistoryPoint)
     : [];
+
   if (
     !raw
     || !activityType
@@ -625,9 +682,12 @@ function resolveActivityTypeEntry(
   ) {
     return null;
   }
+
   const resolvedHistory = history as DerivedTrainingPowerSystemsHistoryPoint[];
+
   for (let index = 0; index < resolvedHistory.length; index += 1) {
     const point = resolvedHistory[index];
+
     if (
       point.effectiveDayMs < asOfDayMs - (DERIVED_TRAINING_POWER_SYSTEMS_HISTORY_DAYS * DAY_MS)
       || point.effectiveDayMs > asOfDayMs
@@ -636,9 +696,11 @@ function resolveActivityTypeEntry(
       return null;
     }
   }
+
   if (!historyEndpointMatchesCurrent(resolvedHistory[resolvedHistory.length - 1], current)) {
     return null;
   }
+
   return {
     activityType,
     current,
@@ -656,6 +718,7 @@ export function resolveTrainingPowerSystemsMetricPayload(
 ): DerivedTrainingPowerSystemsMetricPayload | null {
   const raw = asRecord(value);
   const asOfDayMs = finiteNumber(raw?.asOfDayMs);
+
   if (
     !raw
     || raw.dayBoundary !== 'UTC'
@@ -671,15 +734,20 @@ export function resolveTrainingPowerSystemsMetricPayload(
   ) {
     return null;
   }
+
   const activityTypes = raw.activityTypes.map(entry => resolveActivityTypeEntry(entry, asOfDayMs));
+
   if (activityTypes.some(entry => entry === null)) {
     return null;
   }
+
   const sorted = (activityTypes as DerivedTrainingPowerSystemsActivityType[])
     .sort((left, right) => left.activityType.localeCompare(right.activityType));
+
   if (new Set(sorted.map(entry => entry.activityType)).size !== sorted.length) {
     return null;
   }
+
   return {
     dayBoundary: 'UTC',
     asOfDayMs,
@@ -704,15 +772,19 @@ function formatComponentStatus(status: DerivedTrainingPowerSystemsComponentStatu
   if (status === 'ready') {
     return 'Ready';
   }
+
   if (status === 'insufficient-evidence') {
     return 'Not enough evidence';
   }
+
   if (status === 'poor-fit') {
     return 'Poor fit';
   }
+
   if (status === 'unstable') {
     return 'Unstable';
   }
+
   return 'Invalid input';
 }
 
@@ -720,9 +792,11 @@ function formatOverallStatus(status: DerivedTrainingPowerSystemsStatus): string 
   if (status === 'ready') {
     return 'Ready';
   }
+
   if (status === 'partial') {
     return 'Partial';
   }
+
   return formatComponentStatus(status);
 }
 
@@ -746,6 +820,7 @@ function formatReason(reason: DerivedTrainingPowerSystemsReason | null): string 
     'poor-maximum-power-fit': 'The short-duration curve does not fit the Pmax model closely enough.',
     'unstable-maximum-power-fit': 'Pmax changes too much when short-duration anchors are removed.',
   };
+
   return reason ? messages[reason] : 'All three capacity components passed the Sports-lib evidence gates.';
 }
 
@@ -761,14 +836,17 @@ function buildTrend(
     wPrimeJoules: 'wPrimeStatus',
     maximumPowerWatts: 'maximumPowerStatus',
   }[key] as 'criticalPowerStatus' | 'wPrimeStatus' | 'maximumPowerStatus';
+
   const rangeEndDayMs = entry.current.effectiveDayMs;
   const rangeStartDayMs = rangeEndDayMs - (DERIVED_TRAINING_POWER_SYSTEMS_HISTORY_DAYS * DAY_MS);
+
   const points = entry.history.map(point => ({
     dayMs: point.effectiveDayMs,
     value: point[key] === null ? null : point[key] * valueScale,
     statusText: formatComponentStatus(point[statusKey]),
     isCurrent: point.effectiveDayMs === rangeEndDayMs,
   }));
+
   return {
     key,
     label,
@@ -801,12 +879,15 @@ function formatEvidenceText(evidenceCounts: DerivedTrainingPowerSystemsEvidenceC
   if (evidenceCounts.candidateActivityCount === 0) {
     return 'No workouts fall inside the preceding 42-day window.';
   }
+
   if (evidenceCounts.excludedActivityCount === 0) {
     return evidenceCounts.candidateActivityCount === 1
       ? 'The workout in the preceding 42 days supplied a usable power curve.'
       : `All ${evidenceCounts.candidateActivityCount} workouts in the preceding 42 days supplied usable power curves.`;
   }
+
   const workoutLabel = evidenceCounts.candidateActivityCount === 1 ? 'workout' : 'workouts';
+
   return [
     `${evidenceCounts.usableCurveActivityCount} of ${evidenceCounts.candidateActivityCount} ${workoutLabel}`,
     `in the preceding 42 days supplied usable power curves; ${evidenceCounts.excludedActivityCount} could not supply one.`,
@@ -819,27 +900,34 @@ export function buildTrainingPowerSystemsInterpretation(
   if (snapshot.reason !== 'unstable-w-prime-fit') {
     return null;
   }
+
   const { diagnostics } = snapshot;
+
   const allSustainedAnchorsComeFromOneWorkout =
     diagnostics.criticalPowerContributingSourceCount === 1;
+
   const hasFullSustainedRange =
     diagnostics.criticalPowerAnchorCount ===
     THREE_DIMENSIONAL_CAPACITY_CRITICAL_POWER_ANCHORS_SECONDS.length;
+
   const sustainedEvidence = allSustainedAnchorsComeFromOneWorkout
     ? hasFullSustainedRange
       ? 'All retained 2–20 minute bests came from one workout.'
       : `All ${diagnostics.criticalPowerAnchorCount} retained sustained-power anchors came from one workout.`
     : null;
+
   const sourceRemoval =
     allSustainedAnchorsComeFromOneWorkout &&
     diagnostics.criticalPowerSourceRemovalFailureCount > 0
       ? 'Removing that workout leaves no CP/W′ refit.'
       : null;
+
   const candidateRange =
     diagnostics.wPrimeCandidateMinimumJoules !== null &&
     diagnostics.wPrimeCandidateMaximumJoules !== null
       ? `${diagnostics.wPrimeCandidateCount} fitting methods produced W′ estimates from ${formatNumber(diagnostics.wPrimeCandidateMinimumJoules / 1000, 1)} to ${formatNumber(diagnostics.wPrimeCandidateMaximumJoules / 1000, 1)} kJ, so QS withholds one value.`
       : null;
+
   return {
     summary:
       'Critical power is usable, but this window cannot support one trustworthy W′ or Pmax value.',
@@ -857,17 +945,21 @@ export function buildTrainingPowerSystemsActivityTypeViewModels(
 ): TrainingPowerSystemsActivityTypeViewModel[] {
   return (payload?.activityTypes || []).map((entry) => {
     const { current, evidenceCounts, activityType } = entry;
+
     const fitError = current.diagnostics.criticalPowerNormalizedRmse === null
       ? null
       : `${formatNumber(current.diagnostics.criticalPowerNormalizedRmse * 100, 1)}% CP fit error`;
+
     const stabilityValues = [
       current.diagnostics.criticalPowerLeaveOneOutSpreadRatio,
       current.diagnostics.wPrimeLeaveOneOutSpreadRatio,
       current.diagnostics.maximumPowerLeaveOneOutSpreadRatio,
     ].filter((value): value is number => value !== null);
+
     const stability = stabilityValues.length
       ? `${formatNumber(Math.max(...stabilityValues) * 100, 1)}% worst anchor-removal change`
       : null;
+
     const methodSpread = [
       current.diagnostics.criticalPowerSpreadRatio === null
         ? null
@@ -876,6 +968,7 @@ export function buildTrainingPowerSystemsActivityTypeViewModels(
         ? null
         : `${formatNumber(current.diagnostics.wPrimeSpreadRatio * 100, 1)}% W′ method spread`,
     ];
+
     const sourceRemoval = [
       current.diagnostics.criticalPowerSourceRemovalMaximumChangeRatio === null
         ? null
@@ -887,10 +980,13 @@ export function buildTrainingPowerSystemsActivityTypeViewModels(
         ? `${current.diagnostics.criticalPowerSourceRemovalFailureCount} whole-workout removal ${current.diagnostics.criticalPowerSourceRemovalFailureCount === 1 ? 'refit' : 'refits'} unavailable`
         : null,
     ];
+
     const rejectedShortSpikes = current.diagnostics.rejectedShortPowerSpikePointCount > 0
       ? `${current.diagnostics.rejectedShortPowerSpikePointCount} isolated short-power ${current.diagnostics.rejectedShortPowerSpikePointCount === 1 ? 'point' : 'points'} rejected`
       : null;
+
     const sourceLabel = (count: number): string => `${count} ${count === 1 ? 'workout' : 'workouts'}`;
+
     return {
       activityType,
       status: current.status,
@@ -946,5 +1042,6 @@ export function formatTrainingPowerSystemsTrendValue(trend: TrainingPowerSystems
   units?: UserUnitSettingsInterface | null): UnitAwareStatDisplay {
   const stat = trend.key === 'wPrimeJoules' ? new DataPowerWork(value)
     : trend.key === 'criticalPowerWatts' ? new DataCriticalPower(value) : new DataPowerMax(value);
+
   return resolveUnitAwareDisplayStat(stat, units);
 }

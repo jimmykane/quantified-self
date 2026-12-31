@@ -76,6 +76,7 @@ describe('EventCardStatsTableComponent', () => {
                 if (columnHeader === 'Name' || columnHeader === 'Difference') {
                     return columnHeader;
                 }
+
                 return columnHeader.slice(0, -7);
             }),
             copyToMarkdown: vi.fn(),
@@ -151,6 +152,7 @@ describe('EventCardStatsTableComponent', () => {
         };
         component.selectedActivities = [91.44, 68.58].map((meters, index) => {
             const distance = new DataDistance(meters);
+
             return {
                 ...mockActivity,
                 creator: { name: `Swim ${index + 1}` },
@@ -221,6 +223,7 @@ describe('EventCardStatsTableComponent', () => {
             creator: { name: 'Garmin' },
             getID: () => 'act-garmin',
         } as unknown as ActivityInterface;
+
         mockEventService.getEventMetaDataKeys.mockReturnValue(NEVER);
         component.event = { ...mockEvent, isMerge: false } as EventInterface;
         component.selectedActivities = [garminActivity];
@@ -242,6 +245,7 @@ describe('EventCardStatsTableComponent', () => {
             creator: { name: 'Edge 540' },
             getID: () => 'act-edge-540',
         } as unknown as ActivityInterface;
+
         mockEventService.getEventMetaDataKeys.mockReturnValue(of([ServiceNames.GarminAPI]));
         component.selectedActivities = [explicitDeviceActivity];
         component.ngOnChanges({});
@@ -263,6 +267,7 @@ describe('EventCardStatsTableComponent', () => {
             },
             getID: () => 'act-garmin',
         } as unknown as ActivityInterface;
+
         const suuntoActivity = {
             ...mockActivity,
             creator: {
@@ -271,6 +276,7 @@ describe('EventCardStatsTableComponent', () => {
             },
             getID: () => 'act-suunto',
         } as unknown as ActivityInterface;
+
         const wahooActivity = {
             ...mockActivity,
             creator: {
@@ -294,6 +300,7 @@ describe('EventCardStatsTableComponent', () => {
             'Player 2 #ff0000': '12 km',
             'Player 3 #ff0000': '11 km',
         };
+
         component.selection.select(row1);
 
         component.copyToClipboard();
@@ -368,12 +375,14 @@ describe('EventCardStatsTableComponent', () => {
 
     it('should use value header when event is not a merge and there is one activity', () => {
         component.event = { ...mockEvent, isMerge: false } as EventInterface;
+
         const activity = {
             ...mockActivity,
             type: 'Ride',
             creator: { name: 'Garmin' },
             getID: () => 'act1'
         } as unknown as ActivityInterface;
+
         component.selectedActivities = [activity];
         component.ngOnChanges({});
 
@@ -402,6 +411,7 @@ describe('EventCardStatsTableComponent', () => {
             creator: { name: 'Player 2' },
             getID: () => 'act2'
         } as unknown as ActivityInterface;
+
         component.selectedActivities = [mockActivity, activity2];
         component.ngOnChanges({});
 
@@ -410,6 +420,7 @@ describe('EventCardStatsTableComponent', () => {
 
     it('should NOT add difference column when event is not a merge', () => {
         component.event = { ...mockEvent, isMerge: false } as EventInterface;
+
         const stat = {
             getType: () => 'Power',
             getDisplayType: () => 'Power',
@@ -417,6 +428,7 @@ describe('EventCardStatsTableComponent', () => {
             getDisplayUnit: () => 'W',
             getValue: () => 100
         };
+
         const activity1 = {
             ...mockActivity,
             type: 'Ride',
@@ -425,6 +437,7 @@ describe('EventCardStatsTableComponent', () => {
             getStat: () => stat,
             getID: () => 'act1'
         } as unknown as ActivityInterface;
+
         const activity2 = {
             ...mockActivity,
             type: 'Ride',
@@ -433,6 +446,7 @@ describe('EventCardStatsTableComponent', () => {
             getStat: () => stat,
             getID: () => 'act2'
         } as unknown as ActivityInterface;
+
         component.selectedActivities = [activity1, activity2];
         component.ngOnChanges({});
 
@@ -490,6 +504,7 @@ describe('EventCardStatsTableComponent', () => {
             getDisplayUnit: () => 'km/h',
             getValue: () => 30
         };
+
         const statA2 = {
             getType: () => typeB,
             getDisplayType: () => 'Average speed in miles per hour',
@@ -505,6 +520,7 @@ describe('EventCardStatsTableComponent', () => {
             getDisplayUnit: () => 'km/h',
             getValue: () => 28
         };
+
         const statB2 = {
             getType: () => typeB,
             getDisplayType: () => 'Average speed in miles per hour',
@@ -559,6 +575,7 @@ describe('EventCardStatsTableComponent', () => {
             getDisplayUnit: () => '/km',
             getValue: () => 300
         };
+
         const minStat = {
             getType: () => DataPaceMin.type,
             getDisplayType: () => 'Minimum Pace',
@@ -566,6 +583,7 @@ describe('EventCardStatsTableComponent', () => {
             getDisplayUnit: () => '/km',
             getValue: () => 220
         };
+
         const maxStat = {
             getType: () => DataPaceMax.type,
             getDisplayType: () => 'Maximum Pace',
@@ -599,10 +617,13 @@ describe('EventCardStatsTableComponent', () => {
 
     it('shows one source-aware row per sustainable-distance stat and follows distance preferences', () => {
         let distance;
+
         try { distance = DynamicDataLoader.getDataInstanceFromDataType('Estimated Sustainable Distance', 1609); } catch { return; }
+
         const activity = { ...mockActivity, creator: { name: 'Custom', manufacturer: 'Suunto' },
             getStatsAsArray: () => [distance], getStat: (type: string) => type === distance.getType() ? distance : null,
         } as unknown as ActivityInterface;
+
         component.event = { ...mockEvent, isMerge: false } as EventInterface;
         component.selectedActivities = [activity];
         component.userUnitSettings = { ...mockUserUnitSettings, distanceUnits: DistanceUnits.Miles };
@@ -626,12 +647,15 @@ describe('EventCardStatsTableComponent', () => {
             getStatsAsArray: () => stats,
             getStat: (type: string) => stats.find(stat => stat.getType() === type),
         } as unknown as ActivityInterface];
+
         for (let pass = 0; pass < 2; pass++) {
             component.ngOnChanges({});
             expect(component.data.data).toHaveLength(3);
             expect(component.data.data.map(row => row.__statType).sort()).toEqual(stats.map(stat => stat.getType()).sort());
+
             for (const row of component.data.data) expect(row[component.columns[1]]).toBe('0 %');
         }
+
         const staminaRow = component.data.data.find(row => row.__statType === DataStamina.type);
         expect(staminaRow.Name).toBe(manufacturer === 'Suunto' ? 'EnergySense Endurance' : 'Stamina');
         component.selection.select(staminaRow);

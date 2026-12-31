@@ -24,26 +24,33 @@ export function formatActivityCalendarPeriodTotals(
   const summary = model?.summary ?? null;
   const count = summary?.families.reduce((total, family) => total + family.eventCount, 0) ?? 0;
   const metrics = formatActivityCalendarSummaryMetrics(summary, unitSettings, locale);
+
   const volume = (index: number, label: string, metric: ActivityCalendarVolumeMetric): ActivityCalendarPeriodTotal => {
     const recorded = summary?.families.reduce((total, family) => total + family.metrics[metric].recordedEventCount, 0) ?? 0;
     const eligible = summary?.families.reduce((total, family) => total + family.metrics[metric].eligibleEventCount, 0) ?? 0;
+
     return {
       ...metrics[index], label,
       value: count > 0 && recorded === 0 ? '--' : metrics[index].value,
       coverage: recorded > 0 && recorded < eligible ? `${number.format(recorded)}/${number.format(eligible)} activities` : '',
     };
   };
+
   let tss = 0;
   let tssCount = 0;
+
   for (const month of model?.months ?? []) for (const day of month.days) {
     if (!day.inPrimaryPeriod) continue;
+
     for (const event of day.events) {
       const value = resolveDashboardFormTrainingStressScore(event);
+
       if (value === null) continue;
       tss += value;
       tssCount++;
     }
   }
+
   return [
     { label: 'Activities', icon: 'exercise', value: model ? number.format(count) : '--', coverage: '' },
     volume(1, 'Time', 'duration'),

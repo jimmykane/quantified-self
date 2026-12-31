@@ -34,7 +34,9 @@ describe('read-only chart preview data', () => {
   const ids = ['curated-critical-power', 'curated-w-prime', 'curated-maximum-power', 'curated-durability'];
   const tiles = getDashboardChartCatalog().filter(entry => ids.includes(entry.definition.id)).map(entry => entry.tile);
   const cleanup = vi.fn();
-  derived.watch.mockReturnValue(new Observable(subscriber => { subscriber.next(createDashboardDerivedMetricsMissingState()); return cleanup; }));
+  derived.watch.mockReturnValue(new Observable(subscriber => { subscriber.next(createDashboardDerivedMetricsMissingState());
+
+    return cleanup; }));
   const subscription = service.watchLibraryContexts(user, tiles, { tiles: [] }).subscribe();
   expect(derived.watch).toHaveBeenCalledExactlyOnceWith(user, { metricKinds: ['training_power_systems', 'training_durability'], reportReadErrors: true });
   expect(derived.ensureForDashboard).not.toHaveBeenCalled();
@@ -48,7 +50,9 @@ describe('read-only chart preview data', () => {
   const state = createDashboardDerivedMetricsMissingState();
   state.formPlus7d = { value: 15, latestDayMs: 1, projectedDayMs: 2, trend8Weeks: [] };
   const cleanup = vi.fn();
-  derived.watch.mockReturnValue(new Observable(subscriber => { subscriber.next(state); return cleanup; }));
+  derived.watch.mockReturnValue(new Observable(subscriber => { subscriber.next(state);
+
+    return cleanup; }));
   const seed = { tiles: [], derivedMetrics: { formNow: { value: -20, latestDayMs: 1, trend8Weeks: [] } } };
   let result;
   const subscription = service.watchDerivedContexts(user, tiles, seed).subscribe(value => result = value);
@@ -74,9 +78,11 @@ describe('read-only chart preview data', () => {
   derived.watch.mockReturnValue(source$);
   const values: DashboardChartPreview[] = [];
   const acwr = { ratio: 1.2, acuteLoad7: 120, chronicLoad28: 100, latestDayMs: Date.now(), trend8Weeks: [] };
+
   const subscription = TestBed.inject(DashboardChartPreviewService).watch(user, tile, {
    tiles: [], derivedMetrics: { acwr }, previewMetricStatuses: { acwr: 'stale' },
   }).subscribe(value => values.push(value));
+
   const state = createDashboardDerivedMetricsMissingState();
   state.acwrStatus = 'building';
   source$.next(state);
@@ -93,7 +99,10 @@ describe('read-only chart preview data', () => {
  });
  it('loads all non-KPI sources once, preserves incremental results and releases every read', () => {
   const subjects = [events.getEventSummariesBy, sleep.watchForDashboard, routes.watchRecentRoutePreviews, hrv.watch, derived.watch]
-    .map(mock => { const source$ = new Subject(); mock.mockReturnValue(source$); return source$; });
+    .map(mock => { const source$ = new Subject(); mock.mockReturnValue(source$);
+
+      return source$; });
+
   const service = TestBed.inject(DashboardChartPreviewService);
   const tiles = getDashboardChartCatalog().filter(entry => entry.lane !== 'kpi').map(entry => entry.tile);
   let patch: Partial<DashboardPreviewInput>;
@@ -163,7 +172,9 @@ describe('read-only chart preview data', () => {
   expect(result!.availability?.label).toContain('Could not load'); expect(sleep.watchForDashboard).not.toHaveBeenCalled();
  });
  it('does nothing until subscribed, shares a bounded event query and releases its listener', () => {
-  const cleanup = vi.fn(); events.getEventSummariesBy.mockReturnValue(new Observable(subscriber => { subscriber.next(buildDashboardExampleEvents()); return cleanup; }));
+  const cleanup = vi.fn(); events.getEventSummariesBy.mockReturnValue(new Observable(subscriber => { subscriber.next(buildDashboardExampleEvents());
+
+    return cleanup; }));
   const service = TestBed.inject(DashboardChartPreviewService);
   const tiles = getDashboardChartCatalog().filter(entry => entry.definition.category === 'custom').slice(0,2);
   const first$ = service.watch(user, tiles[0].tile, { tiles: [] });

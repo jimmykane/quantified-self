@@ -25,6 +25,7 @@ import { AppWhatsNewService } from '../../services/app.whats-new.service';
 import { computed, signal } from '@angular/core';
 import { AppThemes, User } from '@sports-alliance/sports-lib';
 import { SYSTEM_THEME_PREFERENCE } from '../../models/app-theme-preference.type';
+
 const TRAINING_PLANNING_NAVIGATION_ALLOWED_UID = 'planning-user';
 
 describe('SideNavComponent', () => {
@@ -441,6 +442,7 @@ describe('SideNavComponent', () => {
         });
 
         fixture.detectChanges();
+
         const trainingItem = fixture.debugElement
             .queryAll(By.css('a[mat-list-item]'))
             .find(item => item.nativeElement.textContent.includes('Training'));
@@ -479,12 +481,14 @@ describe('SideNavComponent', () => {
             ['sidenav-training-health-heading', ['Training', 'Plans', 'Health', 'Timeline notes', 'Assistant']],
             ['sidenav-explore-heading', ['Routes', 'My Tracks']],
         ] as const;
+
         for (const [headingId, expectedLabels] of expectedGroups) {
             const group = fixture.nativeElement.querySelector(`[aria-labelledby="${headingId}"]`) as HTMLElement;
             expect(group.querySelector(`#${headingId}`)?.classList.contains('sidenav-section-header')).toBe(true);
             const rows = Array.from(group.children).filter(row => row.matches('mat-list-item, [mat-list-item]'));
             expect(rows.map(row => row.querySelector('span')?.textContent?.trim())).toEqual(expectedLabels);
         }
+
         expect(fixture.nativeElement.querySelector('.sidenav-subitem-guide, .sidenav-subitem')).toBeNull();
         expect(navigationItems).toHaveLength(12);
         healthItem!.nativeElement.click();
@@ -499,12 +503,14 @@ describe('SideNavComponent', () => {
             displayName: 'Athlete',
             email: 'athlete@example.com'
         });
+
         mockUserService.user = currentUser;
         fixture.detectChanges();
         expect(fixture.debugElement.query(By.css('[routerLink="/health"]'))).toBeTruthy();
         currentUser.set(null);
 
         fixture.detectChanges();
+
         const healthItem = fixture.debugElement
             .queryAll(By.css('a[mat-list-item]'))
             .find(item => item.nativeElement.textContent.includes('Health'));
@@ -586,11 +592,13 @@ describe('SideNavComponent', () => {
         const router = TestBed.inject(Router);
         const health = fixture.nativeElement.querySelector('[routerlink="/health"]') as HTMLElement;
         const notes = fixture.nativeElement.querySelector('.sidenav-notes-item') as HTMLElement;
+
         for (const path of ['/health/compare', '/health/compare/' + 'a'.repeat(64), '/health/compare/' + 'b'.repeat(64) + '?view=history#chart']) {
             await router.navigateByUrl(path); await fixture.whenStable(); fixture.detectChanges();
             expect(notes.classList.contains('active')).toBe(true); expect(notes.getAttribute('aria-current')).toBe('page');
             expect(health.classList.contains('active')).toBe(false);
         }
+
         await router.navigateByUrl('/health?metric=sleep#chart'); await fixture.whenStable(); fixture.detectChanges();
         expect(health.classList.contains('active')).toBe(true); expect(notes.classList.contains('active')).toBe(false);
         await router.navigateByUrl('/dashboard'); await fixture.whenStable(); fixture.detectChanges();
@@ -627,6 +635,7 @@ describe('SideNavComponent', () => {
         });
 
         fixture.detectChanges();
+
         const plansItem = fixture.debugElement
             .queryAll(By.css('a[mat-list-item]'))
             .find(item => item.nativeElement.textContent.includes('Plans'));
@@ -652,6 +661,7 @@ describe('SideNavComponent', () => {
         });
 
         fixture.detectChanges();
+
         const plansItem = fixture.debugElement
             .queryAll(By.css('a[mat-list-item]'))
             .find(item => item.nativeElement.textContent.includes('Plans'));

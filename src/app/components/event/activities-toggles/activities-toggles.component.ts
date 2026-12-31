@@ -53,14 +53,17 @@ export class ActivitiesTogglesComponent {
     acts.forEach(activity => {
       colorMap.set(activity.getID(), this.eventColorService.getActivityColor(acts, activity));
     });
+
     return colorMap;
   });
 
   activityDisplayRows = computed(() => {
     const unitSettings = this.user()?.settings?.unitSettings ?? null;
+
     return this.activities().map((activity, index) => {
       const duration = activity.getDuration?.();
       const distance = activity.getDistance?.();
+
       const fallbackDistance = distance
         ? `${distance.getDisplayValue?.() ?? ''}${distance.getDisplayUnit?.() ?? ''}`.trim()
         : '';
@@ -92,6 +95,7 @@ export class ActivitiesTogglesComponent {
     selectedActivities.forEach((selectedActivity) => {
       selectedRefs.add(selectedActivity);
       const selectedID = selectedActivity?.getID?.();
+
       if (selectedID) {
         selectedIDs.add(selectedID);
       }
@@ -131,11 +135,13 @@ export class ActivitiesTogglesComponent {
   async renameDevice(activity: ActivityInterface): Promise<void> {
     const user = this.user();
     const event = this.event();
+
     if (!user || !event) {
       return;
     }
 
     const currentName = `${activity.creator?.name ?? ''}`.trim();
+
     const dialogRef = this.dialog.open(DeviceNameEditDialogComponent, {
       width: '420px',
       data: {
@@ -146,18 +152,24 @@ export class ActivitiesTogglesComponent {
     });
 
     const newName = await firstValueFrom(dialogRef.afterClosed());
+
     if (!newName) {
       return;
     }
 
     const creator = activity.creator;
+
     if (!creator) {
       this.snackBar.open('Could not update device name', undefined, { duration: 3500 });
+
       return;
     }
+
     const activityID = activity.getID();
+
     if (!activityID) {
       this.snackBar.open('Could not update device name', undefined, { duration: 3500 });
+
       return;
     }
 
@@ -195,6 +207,7 @@ export class ActivitiesTogglesComponent {
     const name = activity.creator?.name || '';
     const swInfo = activity.creator?.swInfo || '';
     const label = swInfo ? `${name} ${swInfo}` : name;
+
     return `${label}`.trim() || activity.type || '';
   }
 
@@ -202,6 +215,7 @@ export class ActivitiesTogglesComponent {
     if (this.shouldShowDeviceNames()) {
       return this.getDeviceName(activity);
     }
+
     return activity.type || '';
   }
 

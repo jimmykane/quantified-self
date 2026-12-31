@@ -27,6 +27,7 @@ export class DashboardChartThumbnailComponent {
       const container = this.container()?.nativeElement;
       const preview = this.preview();
       const darkTheme = this.darkTheme();
+
       if (container) void this.render(container, preview, darkTheme);
     });
     this.destroyRef.onDestroy(() => { this.renderVersion++; this.host.dispose(); });
@@ -35,6 +36,7 @@ export class DashboardChartThumbnailComponent {
   private async render(container: HTMLElement, preview: DashboardChartPreview, darkTheme: boolean): Promise<void> {
     const version = ++this.renderVersion;
     const chart = await this.host.init(container, resolveEChartsThemeName(darkTheme));
+
     if (!chart || this.destroyRef.destroyed || version !== this.renderVersion) return;
     this.host.setOption(buildDashboardChartThumbnailOption(preview, darkTheme), { notMerge: true, lazyUpdate: false });
   }

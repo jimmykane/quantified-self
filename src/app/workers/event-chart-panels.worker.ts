@@ -21,6 +21,7 @@ addEventListener('message', (event: MessageEvent<EventChartPanelWorkerRequest>) 
       requestID,
       error: error instanceof Error ? error.message : `${error}`,
     };
+
     postMessage(response);
   }
 });

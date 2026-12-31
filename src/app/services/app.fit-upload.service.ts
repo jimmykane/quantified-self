@@ -45,6 +45,7 @@ function canUsePlainHeaderValue(value: string): boolean {
     for (const char of value) {
         const codePoint = char.codePointAt(0) ?? 0;
         const isControlCharacter = codePoint <= 0x1f || (codePoint >= 0x7f && codePoint <= 0x9f);
+
         if (isControlCharacter || codePoint > 0xff) {
             return false;
         }
@@ -57,15 +58,19 @@ function mapFallbackUploadErrorMessage(statusCode: number): string {
     if (statusCode >= 500) {
         return 'Upload service is temporarily unavailable. Please try again shortly.';
     }
+
     if (statusCode === 429) {
         return 'Upload limit reached for your current plan.';
     }
+
     if (statusCode === 401) {
         return 'Upload is not authorized. Please sign in again.';
     }
+
     if (statusCode === 400) {
         return 'Could not process uploaded file. Check file format and try again.';
     }
+
     return `Upload failed (${statusCode}).`;
 }
 
@@ -92,13 +97,16 @@ export class AppFitUploadService {
         originalFilename?: string,
     ): Promise<UploadActivityFromFitResponse> {
         const controller = BrowserCompatibilityService.checkAbortControllerSupport() ? new AbortController() : undefined;
+
         const timeoutError = new UploadError(
             'Upload timed out. Processing may still finish. Check your activities before uploading this file again.',
             408,
             'upload_timeout',
         );
+
         let expired = false;
         let timeoutId: ReturnType<typeof setTimeout>;
+
         const deadline = new Promise<never>((_resolve, reject) => {
             timeoutId = setTimeout(() => {
                 expired = true;
@@ -108,7 +116,9 @@ export class AppFitUploadService {
                 controller?.abort();
             }, AppFitUploadService.UPLOAD_TIMEOUT_MS);
         });
+
         const throwIfExpired = () => { if (expired) throw timeoutError; };
+
         try {
             return await Promise.race([
                 this.uploadActivityFileRequest(fileBytes, fileExtension, originalFilename, controller?.signal, throwIfExpired),
@@ -134,17 +144,21 @@ export class AppFitUploadService {
 
         const idToken = await owner.getIdToken();
         throwIfExpired();
+
         const appCheckToken = this.app.options.projectId === mobilePocProject && this.shouldUseFunctionsEmulator()
             ? undefined
             : await this.appCheckReadiness.getToken();
+
         throwIfExpired();
 
         const projectID = this.app.options.projectId;
+
         if (!projectID) {
             throw new Error('Firebase project ID is not configured.');
         }
 
         const normalizedExtension = fileExtension.trim().toLowerCase();
+
         if (!normalizedExtension) {
             throw new UploadError('File extension is required.', 400, 'invalid_extension');
         }
@@ -165,8 +179,10 @@ export class AppFitUploadService {
         if (attemptId) headers.set('X-Upload-Attempt-Id', attemptId);
 
         const trimmedOriginalFilename = originalFilename?.trim();
+
         if (trimmedOriginalFilename) {
             headers.set('X-Original-Filename-Encoded', encodeURIComponent(trimmedOriginalFilename));
+
             if (canUsePlainHeaderValue(trimmedOriginalFilename)) {
                 headers.set('X-Original-Filename', trimmedOriginalFilename);
             }
@@ -271,6 +287,7 @@ export class AppFitUploadService {
             const port = projectID === mobilePocProject
                 ? mobilePocPorts.functions
                 : AppFitUploadService.LOCAL_FUNCTIONS_EMULATOR_PORT;
+
             return `http://${AppFitUploadService.LOCAL_FUNCTIONS_EMULATOR_HOST}:${port}/${projectID}/${region}/${functionName}`;
         }
 

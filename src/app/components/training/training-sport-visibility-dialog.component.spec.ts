@@ -10,12 +10,14 @@ function createComponent(
   const dialogRef = { close: vi.fn() };
   const userSettingsService = { updateTrainingWorkspacePreferences: vi.fn().mockResolvedValue(undefined) };
   const changeDetector = { markForCheck: vi.fn() };
+
   const component = new TrainingSportVisibilityDialogComponent(
     { userUID: 'user-1', isAutomatic, visibleDisciplines, availableDisciplines },
     dialogRef as any,
     userSettingsService as any,
     changeDetector as any,
   );
+
   return { component, dialogRef, userSettingsService };
 }
 

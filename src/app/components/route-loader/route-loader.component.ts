@@ -32,6 +32,7 @@ export class RouteLoaderComponent implements OnDestroy {
 
         // Check if there's an active navigation already (e.g. on initial page load)
         const navigation = this.router.getCurrentNavigation();
+
         if (navigation) {
             this.navigationId = navigation.id;
             this.isLoading = !this.suppressInitialSameDocumentNavigation;
@@ -41,6 +42,7 @@ export class RouteLoaderComponent implements OnDestroy {
             switch (true) {
                 case event instanceof NavigationStart: {
                     this.navigationId = event.id;
+
                     if (this.shouldSuppressNavigation(event.url)) {
                         this.suppressInitialSameDocumentNavigation = false;
                         this.isLoading = false;
@@ -51,6 +53,7 @@ export class RouteLoaderComponent implements OnDestroy {
                     this.isLoading = true;
                     break;
                 }
+
                 case event instanceof NavigationEnd:
                 case event instanceof NavigationCancel:
                 case event instanceof NavigationError:
@@ -61,6 +64,7 @@ export class RouteLoaderComponent implements OnDestroy {
                     this.isLoading = false;
                     break;
                 }
+
                 default: {
                     break;
                 }

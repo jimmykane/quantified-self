@@ -9,6 +9,7 @@ import { RemoteConfig } from 'app/firebase/remote-config';
 import { fetchAndActivate, getString } from 'firebase/remote-config';
 
 const runtime = vi.hoisted(() => ({ androidBeta: false }));
+
 vi.mock('app/firebase/android-beta', () => ({
     get isAndroidBeta() { return runtime.androidBeta; },
 }));
@@ -168,7 +169,9 @@ describe('AppRemoteConfigService', () => {
             // Mock getString to return 'true' for dev_enabled (localhost = dev)
             vi.mocked(getString).mockImplementation((_rc, key) => {
                 if (key === 'dev_enabled') return 'true';
+
                 if (key === 'dev_message') return 'Dev Maintenance';
+
                 return '';
             });
 
@@ -194,7 +197,9 @@ describe('AppRemoteConfigService', () => {
             mockUserService.isAdmin.mockResolvedValue(true);
             vi.mocked(getString).mockImplementation((_rc, key) => {
                 if (key === 'dev_enabled') return 'true';
+
                 if (key === 'dev_message') return 'Maintenance';
+
                 return '';
             });
 
@@ -219,7 +224,9 @@ describe('AppRemoteConfigService', () => {
             vi.mocked(fetchAndActivate).mockRejectedValue(new Error('SDK error'));
             vi.mocked(getString).mockImplementation((_rc, key) => {
                 if (key === 'dev_enabled') return 'true';
+
                 if (key === 'dev_message') return 'Cached maintenance';
+
                 return '';
             });
 
@@ -252,7 +259,9 @@ describe('AppRemoteConfigService', () => {
 
             vi.mocked(getString).mockImplementation((_rc, key) => {
                 if (key === 'dev_enabled') return 'true';
+
                 if (key === 'dev_message') return 'Maintenance';
+
                 return '';
             });
 
@@ -278,7 +287,9 @@ describe('AppRemoteConfigService', () => {
             mockStorage.getItem.mockReturnValue('true');
             vi.mocked(getString).mockImplementation((_rc, key) => {
                 if (key === 'dev_enabled') return 'true';
+
                 if (key === 'dev_message') return 'Maintenance';
+
                 return '';
             });
 

@@ -73,9 +73,11 @@ export class FirebaseAnalyticsTrackingService {
 
   private getLeafRoute(route: ActivatedRouteSnapshot): ActivatedRouteSnapshot {
     let current = route;
+
     while (current.firstChild) {
       current = current.firstChild;
     }
+
     return current;
   }
 

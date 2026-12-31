@@ -10,11 +10,13 @@ export function normalizeUrlOrHost(value: string | undefined): string | null {
   }
 
   const normalized = value.trim().replace(/\/+$/, '');
+
   return normalized.length > 0 ? normalized : null;
 }
 
 export function isFirebaseDefaultHostingDomain(hostname: string): boolean {
   const normalizedHost = hostname.toLowerCase();
+
   return FIREBASE_DEFAULT_HOSTING_DOMAIN_SUFFIXES.some((suffix) => normalizedHost.endsWith(suffix));
 }
 
@@ -24,6 +26,7 @@ export function isFirebaseAuthActionPath(pathname: string): boolean {
 
 export function canUseCustomAuthLinkDomain(domain: string): boolean {
   const normalized = domain.toLowerCase();
+
   return normalized !== LOCALHOST_DOMAIN && !isFirebaseDefaultHostingDomain(normalized);
 }
 

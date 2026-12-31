@@ -111,6 +111,7 @@ describe('CalendarDayDetailsComponent', () => {
       Object.assign(createEvent('Evening run', undefined, 'Running', {}, ''), { benchmarkReviewTags: ['Easy'] }),
       Object.assign(createEvent('Untagged run', undefined, 'Running', {}, 'untagged'), { tags: [], benchmarkReviewTags: ['Hidden legacy'] }),
     ]);
+
     const rows = [...fixture.nativeElement.querySelectorAll('.calendar-day-event-item')] as HTMLElement[];
     expect(rows.map(row => [...row.querySelectorAll('.calendar-activity-tag-label')].map(tag => tag.textContent)))
       .toEqual([['Race', 'Autumn build'], ['Easy'], []]);
@@ -226,12 +227,15 @@ describe('CalendarDayDetailsComponent', () => {
     const event = createEvent('Morning run', undefined, 'Running', {
       'Training Stress Score': 42,
     });
+
     const startDate = event.startDate as Date;
     const dayMs = Date.UTC(startDate.getUTCFullYear(), startDate.getUTCMonth(), startDate.getUTCDate());
+
     const formPoints = buildTrainingLoadPoints([{ dayMs, load: 42 }]).map(point => ({
       time: point.dayMs, trainingStressScore: point.load, ctl: point.ctl, atl: point.atl,
       formSameDay: point.formSameDay, formPriorDay: point.formPriorDay,
     }));
+
     const fixture = await renderDayDetails(event, {
       trainingImpact: signal({ status: 'ready', formPoints }),
     });
@@ -250,11 +254,15 @@ describe('CalendarDayDetailsComponent', () => {
     const fixture = await renderDayDetails(createEvent('Morning run', undefined, 'Running', {
       'Training Stress Score': 42,
     }), { trainingImpact: signal({ status, formPoints: null }) });
+
     const summary = fixture.nativeElement.querySelector('app-training-impact[title="Day training impact"]');
+
     if (status === 'private') {
       expect(fixture.nativeElement.querySelector('app-training-impact')).toBeNull();
+
       return;
     }
+
     const compact = summary.querySelector('.training-impact-compact');
     expect(compact.getAttribute('role')).toBe(status === 'error' ? 'alert' : 'status');
     expect(compact.getAttribute('aria-busy')).toBe(status === 'updating' ? 'true' : 'false');
@@ -266,13 +274,16 @@ describe('CalendarDayDetailsComponent', () => {
   it('retains partial-coverage copy beside the compact total and labels the activity without TSS', async () => {
     const event = createEvent('Morning run', undefined, 'Running', { 'Training Stress Score': 42 });
     const dayMs = Date.UTC(2026, 7, 3);
+
     const formPoints = buildTrainingLoadPoints([{ dayMs, load: 42 }]).map(point => ({
       time: point.dayMs, trainingStressScore: point.load, ctl: point.ctl, atl: point.atl,
       formSameDay: point.formSameDay, formPriorDay: point.formPriorDay,
     }));
+
     const fixture = await renderDayDetails([
       event, createEvent('Evening run', undefined, 'Running', {}, 'event-2'),
     ], { trainingImpact: signal({ status: 'ready', formPoints }) });
+
     const summary = fixture.nativeElement.querySelector('app-training-impact[title="Day training impact"]');
     expect(summary.textContent).toContain('+1 CTL · +6 ATL · −5 Form');
     expect(summary.nextElementSibling?.getAttribute('role')).toBe('status');
@@ -286,6 +297,7 @@ describe('CalendarDayDetailsComponent', () => {
       planName: 'Autumn build',
       color: 'purple',
     }] });
+
     const addButton = fixture.nativeElement.querySelector('.calendar-day-plan-add') as HTMLButtonElement;
 
     expect(fixture.nativeElement.querySelector('.calendar-day-planned-item')?.getAttribute('href'))
@@ -325,6 +337,7 @@ describe('CalendarDayDetailsComponent', () => {
       plannedWorkouts: [{ workout: createPlannedWorkout(), planName: 'Autumn build' }],
       scheduleSource: () => null,
     });
+
     const list = fixture.nativeElement.querySelector('.calendar-day-planned mat-nav-list');
     const link = list.querySelector('a') as HTMLAnchorElement;
     expect(list.querySelector('button')).toBeNull();
@@ -360,6 +373,7 @@ describe('CalendarDayDetailsComponent', () => {
     const fixture = await renderDayDetails(createEvent(), {
       plannedWorkouts: [{ workout: createPlannedWorkout(), planName: 'Autumn build' }],
     });
+
     const metaSlots = [...fixture.nativeElement.querySelectorAll('.calendar-day-item-meta')] as HTMLElement[];
     expect(metaSlots).toHaveLength(2);
     expect(metaSlots.every(slot => slot.getAttribute('aria-hidden') === 'true')).toBe(true);
@@ -376,6 +390,7 @@ describe('CalendarDayDetailsComponent', () => {
   it('updates an already-open day when the planned-workout listener finishes', async () => {
     const status = signal<'loading' | 'ready' | 'error'>('loading');
     const planned = signal<PlannedWorkoutCalendarEntry[]>([]);
+
     const fixture = await renderDayDetails([], {
       plannedWorkoutsSource: () => planned(),
       plannedWorkoutsStatusSource: () => status(),
@@ -397,10 +412,12 @@ describe('CalendarDayDetailsComponent', () => {
       resolve(process.cwd(), 'src/app/components/calendar/calendar-day-details/calendar-day-details.component.scss'),
       'utf8',
     );
+
     const listStyles = readFileSync(
       resolve(process.cwd(), 'src/app/components/calendar/activity-calendar-volume-list/activity-calendar-volume-list.component.scss'),
       'utf8',
     );
+
     const template = readFileSync(
       resolve(process.cwd(), 'src/app/components/calendar/calendar-day-details/calendar-day-details.component.html'),
       'utf8',
@@ -500,12 +517,15 @@ describe('CalendarDayDetailsComponent', () => {
       '[aria-labelledby="calendar-day-family-title"] .calendar-family-volume-stat',
     )]
       .map((stat: HTMLElement) => stat.getAttribute('aria-label'));
+
     expect(groupStats).toEqual([
       'Distance 20.00 Km',
       'Descent 1,200 m',
     ]);
+
     const eventStats = [...fixture.nativeElement.querySelectorAll('.calendar-day-event-metrics .calendar-family-volume-stat')]
       .map((stat: HTMLElement) => stat.getAttribute('aria-label'));
+
     expect(eventStats).toEqual([
       'Distance 20.00 Km',
       'Descent 1,200 m',
@@ -529,6 +549,7 @@ describe('CalendarDayDetailsComponent', () => {
   it('does not call a note day empty while activities load or fail, and updates when they arrive', async () => {
     const day = buildActivityCalendarViewModel([createEvent()], { view: 'month', anchorDate: new Date(2026, 7, 3) })
       .months[0].days.find(day => day.eventCount)!;
+
     const activities = signal({ status: 'loading' as 'loading' | 'ready' | 'error', day });
     const fixture = await renderDayDetails([], { activities });
     expect(fixture.nativeElement.textContent).toContain('Loading activities');
@@ -580,18 +601,21 @@ describe('CalendarDayDetailsComponent', () => {
 
 async function renderDayDetails(eventOrEvents: EventInterface | EventInterface[], overrides: Partial<CalendarDayDetailsData> = {}) {
   const events = Array.isArray(eventOrEvents) ? eventOrEvents : [eventOrEvents];
+
   const model = buildActivityCalendarViewModel(events, {
     view: 'month',
     anchorDate: new Date(2026, 7, 3),
     startOfWeek: DaysOfTheWeek.Monday,
     locale: 'en-US',
   });
+
   const data: CalendarDayDetailsData = {
     day: model.months[0].days.find(day => day.dateKey === '2026-08-03'),
     userId: planningUserUid,
     locale: 'en-US',
     ...overrides,
   } as CalendarDayDetailsData;
+
   await TestBed.configureTestingModule({
     imports: [CalendarDayDetailsComponent],
     providers: [
@@ -618,6 +642,7 @@ async function renderDayDetails(eventOrEvents: EventInterface | EventInterface[]
   }).compileComponents();
   const fixture = TestBed.createComponent(CalendarDayDetailsComponent);
   fixture.detectChanges();
+
   return fixture;
 }
 
@@ -657,6 +682,7 @@ function createEvent(
     [DataDuration.type]: 3600,
     ...metricOverrides,
   };
+
   return {
     name,
     description,

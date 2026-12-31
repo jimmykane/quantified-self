@@ -54,6 +54,7 @@ export class HealthPreviewComponent {
   openNotes(notes: readonly TimelineNote[] = HEALTH_PREVIEW_NOTES): void {
     const rows = HEALTH_PREVIEW_NOTES.filter(note => notes.some(selected => selected.id === note.id))
       .map(note => ({ ...note, categoryLabel: TIMELINE_NOTE_LABELS[note.category], dates: timelineNoteDates(note) }));
+
     if (!rows.length || this.kind() !== 'hrv') return;
     // Shared ECharts callbacks run outside Angular; Material owns dialog/focus lifecycle inside it.
     this.zone.run(() => {

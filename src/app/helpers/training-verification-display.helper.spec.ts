@@ -36,6 +36,7 @@ describe('Training remote check labels', () => {
   it('distinguishes the linked activity source, another sent copy and an unrelated past copy', () => {
     const base = { workoutId: 'workout', status: 'past', hasRemoteCopy: true, differsFromQS: false,
       lastAcceptedAtMs: 1000 } as TrainingDeliveryStatusV1;
+
     expect(trainingVerificationLabel({ ...base, provider: 'suunto' }, undefined,
       { workoutId: 'workout', provider: 'suunto' })).toBe('Completed · activity linked');
     expect(trainingVerificationLabel({ ...base, provider: 'garmin' }, undefined,
@@ -50,6 +51,7 @@ describe('Training remote check labels', () => {
   it('keeps Suunto cloud-record evidence separate from app and watch visibility', () => {
     const status = { provider: 'suunto', status: 'delivered', workoutId: 'workout', hasRemoteCopy: true,
       differsFromQS: false, lastAcceptedAtMs: 1000 } as TrainingDeliveryStatusV1;
+
     expect(trainingVerificationLabel(status)).toBe('Sent to Suunto · app and watch visibility cannot be checked');
     expect(trainingVerificationLabel(status, { state: 'present' } as TrainingVerificationV1))
       .toBe('Sent to Suunto · app and watch visibility cannot be checked');
@@ -57,6 +59,7 @@ describe('Training remote check labels', () => {
       .toBe('Sent to Suunto · app and watch visibility cannot be checked');
     expect(trainingVerificationLabel(status, { state: 'confirmed_missing', missing: true } as TrainingVerificationV1))
       .toBe('Sent to Suunto · app and watch visibility cannot be checked');
+
     for (const label of [
       trainingVerificationLabel(status),
       trainingVerificationLabel(status, { state: 'present' } as TrainingVerificationV1),

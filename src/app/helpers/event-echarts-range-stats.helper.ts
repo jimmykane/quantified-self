@@ -39,6 +39,7 @@ export interface ComputeEventPanelRangeStatsInput {
 
 export function computeEventPanelRangeStats(input: ComputeEventPanelRangeStatsInput): EventPanelRangeStat[] {
   const range = normalizeEventRange(input.range);
+
   if (!range) {
     return [];
   }
@@ -54,6 +55,7 @@ export function computeEventPanelRangeStats(input: ComputeEventPanelRangeStatsIn
 
   return input.panel.series.reduce<EventPanelRangeStat[]>((stats, series) => {
     const aggregates = computeSeriesRangeAggregates(series, boundedRange, supportsGainLoss(series.streamType), input.gainAndLossThreshold);
+
     if (!aggregates) {
       return stats;
     }
@@ -81,6 +83,7 @@ export function computeEventPanelRangeStats(input: ComputeEventPanelRangeStatsIn
 
     if (supportsSlope(series.streamType) && input.xAxisType === XAxisTypes.Distance) {
       const span = boundedRange.end - boundedRange.start;
+
       if (span > 0) {
         const slope = ((aggregates.max - aggregates.min) / span) * 100;
         stat.slope = `${slope.toFixed(2)}%`;
@@ -92,18 +95,23 @@ export function computeEventPanelRangeStats(input: ComputeEventPanelRangeStatsIn
       { label: 'Avg', value: `${stat.avg.value}${stat.avg.unit}` },
       { label: 'Max', value: `${stat.max.value}${stat.max.unit}` },
     ];
+
     if (stat.gain) {
       entries.push({ label: 'Gain', value: `${stat.gain.value}${stat.gain.unit}` });
     }
+
     if (stat.loss) {
       entries.push({ label: 'Loss', value: `${stat.loss.value}${stat.loss.unit}` });
     }
+
     if (stat.slope) {
       entries.push({ label: 'Slope', value: stat.slope });
     }
+
     stat.entries = entries;
 
     stats.push(stat as EventPanelRangeStat);
+
     return stats;
   }, []);
 }
@@ -115,12 +123,14 @@ function computeSeriesRangeAggregates(
   gainAndLossThreshold: number
 ): { min: number; max: number; sum: number; count: number; gain?: number; loss?: number } | null {
   const pointCount = getEventChartSeriesPointCount(series);
+
   if (!pointCount) {
     return null;
   }
 
   const startIndex = findFirstEventChartSeriesPointAtOrAfter(series, range.start);
   const endExclusive = findFirstEventChartSeriesPointAfter(series, range.end);
+
   if (startIndex >= endExclusive) {
     return null;
   }
@@ -135,6 +145,7 @@ function computeSeriesRangeAggregates(
 
   for (let index = startIndex; index < endExclusive; index += 1) {
     const y = getEventChartSeriesY(series, index);
+
     if (typeof y !== 'number' || !Number.isFinite(y)) {
       continue;
     }
@@ -142,14 +153,17 @@ function computeSeriesRangeAggregates(
     if (y < min) {
       min = y;
     }
+
     if (y > max) {
       max = y;
     }
+
     sum += y;
     count += 1;
 
     if (includeGainLoss && previousValue !== null) {
       const delta = y - previousValue;
+
       if (delta >= gainAndLossThreshold) {
         gain += delta;
       } else if (delta <= -gainAndLossThreshold) {
@@ -183,6 +197,7 @@ function supportsSlope(streamType: string): boolean {
 
 function formatDataTypeValue(streamType: string, value: unknown, settings?: UserUnitSettingsInterface | null): { value: string; unit: string } {
   const numericValue = Number(value);
+
   if (!Number.isFinite(numericValue)) {
     return {
       value: '--',
@@ -194,6 +209,7 @@ function formatDataTypeValue(streamType: string, value: unknown, settings?: User
     const dataInstance = DynamicDataLoader.getDataInstanceFromDataType(streamType, numericValue);
     const display = settings ? resolveUnitAwareDisplayStat(dataInstance, settings, { preferredType: streamType }) : null;
     const displayValue = sanitizeDisplayValue(display?.value ?? dataInstance.getDisplayValue?.());
+
     if (!displayValue) {
       return {
         value: `${numericValue.toFixed(2)}`,
@@ -215,6 +231,7 @@ function formatDataTypeValue(streamType: string, value: unknown, settings?: User
 
 function sanitizeDisplayValue(value: unknown): string {
   const displayValue = `${value ?? ''}`.trim();
+
   if (!displayValue) {
     return '';
   }

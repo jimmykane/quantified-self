@@ -18,6 +18,7 @@ describe('SummaryPrimaryInfoComponent layout styles', () => {
       resolve(process.cwd(), 'src/app/components/shared/summary-primary-info/summary-primary-info.component.scss'),
       'utf8',
     );
+
     const metricsStyles = readFileSync(
       resolve(process.cwd(), 'src/app/components/shared/hero-metrics/hero-metrics.component.scss'),
       'utf8',

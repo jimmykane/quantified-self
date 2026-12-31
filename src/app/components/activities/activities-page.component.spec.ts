@@ -74,40 +74,51 @@ class EventTableStub {
 function event(id: string, tags: string[], legacy = false): AppEventInterface {
   return { getID: () => id, startDate: new Date(), getActivityTypesAsArray: () => [id === 'b' ? 'Cycling' : 'Running'], ...(legacy ? { benchmarkReviewTags: tags } : { tags }) } as AppEventInterface;
 }
+
 const records = [event('a', ['endurance']), event('b', ['ENDURANCE'], true), event('c', ['Recovery'])];
+
 async function setup(tag = '', realTable = false) {
   const owner = { uid: 'owner' };
   const user = new User('owner') as AppUserInterface;
+
   if (realTable) user.settings = AppUserUtilities.fillMissingAppSettings(user);
   const user$ = new BehaviorSubject(user);
   const authState$ = new BehaviorSubject(owner);
   const auth = { user$, authState$, currentUser: owner, getUser: () => Promise.resolve(user$.value) };
   const params$ = new BehaviorSubject(convertToParamMap(tag ? { tag } : {}));
+
   const events = {
     getEventSummariesBy: vi.fn().mockImplementation(() => of(records.map(record => ({ ...record })))),
     getEventsPageOnceByWithMeta: vi.fn(), getEventCountBy: vi.fn(), getEventCount: vi.fn().mockResolvedValue(0),
   };
+
   const catalog = { listAllTags: vi.fn().mockResolvedValue(['Endurance', 'Race day', 'Recovery']) };
   const haptics = { selection: vi.fn(), success: vi.fn(), error: vi.fn() };
   const dialogs: { close: ReturnType<typeof vi.fn>; closed$: Subject<boolean | undefined> }[] = [];
+
   const dialog = { open: vi.fn().mockImplementation(() => {
     const closed$ = new Subject<boolean | undefined>();
     const ref = { close: vi.fn((value?: boolean) => { closed$.next(value); closed$.complete(); }), afterClosed: () => closed$ };
     dialogs.push({ close: ref.close, closed$ });
+
     return ref;
   }) };
+
   const userService = {
     updateUserProperties: vi.fn().mockResolvedValue(undefined),
     hasProAccessSignal: vi.fn().mockReturnValue(false),
     getSubscriptionRole: vi.fn().mockResolvedValue('free'),
   };
+
   const uploader = { uploadActivityFile: vi.fn().mockResolvedValue({ eventId: 'new-activity' }) };
   const processing = { addJob: vi.fn().mockReturnValue('job'), updateJob: vi.fn(), completeJob: vi.fn(), failJob: vi.fn() };
   const snacks = { open: vi.fn() };
+
   const router = {
     navigate: vi.fn().mockResolvedValue(true), events: new Subject(),
     createUrlTree: vi.fn(() => new UrlTree()), serializeUrl: () => '/mock-event',
   };
+
   TestBed.configureTestingModule({
     imports: [ActivitiesPageComponent, NoopAnimationsModule, ...(realTable ? [MatIconTestingModule] : [])],
     providers: [
@@ -132,11 +143,14 @@ async function setup(tag = '', realTable = false) {
     ],
   });
   TestBed.overrideComponent(ActivitiesPageComponent, { add: { providers: [{ provide: MatDialog, useValue: dialog }] } });
+
   if (!realTable) TestBed.overrideComponent(ActivitiesPageComponent, { remove: { imports: [EventTableModule] }, add: { imports: [EventTableStub] } });
   await TestBed.compileComponents();
   const fixture = TestBed.createComponent(ActivitiesPageComponent);
+
   return { fixture, component: fixture.componentInstance, auth, user$, authState$, params$, events, catalog, haptics, router, userService, dialog, dialogs, uploader, processing, snacks };
 }
+
 async function render(context: Awaited<ReturnType<typeof setup>>) {
   context.fixture.detectChanges();
   await context.fixture.whenStable();
@@ -160,6 +174,7 @@ describe('ActivitiesPageComponent', () => {
     const history = TestBed.inject(ShellNavigationEffectsService);
     const bridge = vi.spyOn(androidWebView, 'isAndroidWebView').mockReturnValue(true);
     const store = new AndroidWorkspaceResume(() => window.localStorage);
+
     try {
       const owner = c.auth.currentUser.uid;
       store.capture(store.accountChanged(owner), {
@@ -176,6 +191,7 @@ describe('ActivitiesPageComponent', () => {
       const atRead = vi.fn();
       c.events.getEventSummariesBy.mockImplementationOnce(() => {
         atRead(c.component.selectedSports(), c.component.selectedTags(), c.component.includeMergedEvents());
+
         return of([]);
       });
       await render(c);
@@ -199,9 +215,11 @@ describe('ActivitiesPageComponent', () => {
     const scroll = document.createElement('div');
     history.setShellScroller(scroll);
     history.setHistoryAccount(c.user$.value.uid);
+
     const disconnect = history.registerHistoryState(() => ({
       eventTable: { search: 'Demo', page: 1, tags: [], untagged: false },
     }));
+
     c.router.events.next(new NavigationEnd(1, '/activities', '/activities'));
     c.router.events.next(new NavigationStart(2, '/details', 'imperative'));
     disconnect();
@@ -345,16 +363,19 @@ describe('ActivitiesPageComponent', () => {
 
   it('preserves the shared sort order when switching between custom dates and calendar weeks', async () => {
     vi.useFakeTimers({ toFake: ['Date'] }); vi.setSystemTime(new Date(2026, 10, 4, 12));
+
     try {
       const c = await setup('', true);
       c.user$.value.settings.dashboardSettings.tableSettings.eventsPerPage = 25;
       c.params$.next(convertToParamMap({ period: 'custom', start: '2026-11-02', end: '2026-11-08' }));
+
       const data = [
         new AppEventSummary({ id: 'early', name: 'Morning run', startDate: +new Date(2026, 10, 2), endDate: +new Date(2026, 10, 2, 1),
           srcFileType: FileType.FIT, description: null, isMerge: false, privacy: Privacy.Private, stats: { 'Activity Types': [ActivityTypes.Running], Distance: 1000 } }),
         new AppEventSummary({ id: 'late', name: 'Evening run', startDate: +new Date(2026, 10, 4), endDate: +new Date(2026, 10, 4, 1),
           srcFileType: FileType.FIT, description: null, isMerge: false, privacy: Privacy.Private, stats: { 'Activity Types': [ActivityTypes.Running], Distance: 2000 } }),
       ];
+
       c.events.getEventSummariesBy.mockReturnValue(of(data)); await render(c);
       const names = () => [...c.fixture.nativeElement.querySelectorAll('tr.activity-row .activity-custom-name')].map((element: Element) => element.textContent?.trim());
       expect(names()).toEqual(['Evening run', 'Morning run']);
@@ -389,6 +410,7 @@ describe('ActivitiesPageComponent', () => {
     await table.selectedColumnsChange([]); await render(c);
     const saved = c.userService.updateUserProperties.mock.lastCall[1].settings.dashboardSettings.tableSettings.selectedColumns;
     expect(saved).toEqual([]);
+
     const profile = Object.assign(new User('owner'), c.user$.value, { settings: AppUserUtilities.fillMissingAppSettings({
       ...c.user$.value, settings: { ...c.user$.value.settings, dashboardSettings: {
         ...c.user$.value.settings.dashboardSettings, tableSettings: {
@@ -396,6 +418,7 @@ describe('ActivitiesPageComponent', () => {
         },
       } },
     }) });
+
     c.user$.next(profile); await render(c);
     expect(table.selectedColumns).toEqual([]);
     expect(table.displayedColumns).not.toContain('Distance');
@@ -425,6 +448,7 @@ describe('ActivitiesPageComponent', () => {
 
   it('navigates weeks and browser history with one query and one accepted-action haptic', async () => {
     vi.useFakeTimers({ toFake: ['Date'] }); vi.setSystemTime(new Date(2026, 10, 4, 12));
+
     try {
       const c = await setup('Endurance'); await render(c);
       c.component.selectPeriod('calendar-week'); await render(c);
@@ -462,12 +486,14 @@ describe('ActivitiesPageComponent', () => {
     { preset: 'custom', start: '2026-10-26', end: '2026-10-29' },
   ] as const)('navigates $preset ranges once, retains URL history and returns to the current period', async ({ preset, start, end }) => {
     vi.useFakeTimers({ toFake: ['Date'] }); vi.setSystemTime(new Date(2026, 10, 10, 12));
+
     try {
       const c = await setup('Endurance');
       c.params$.next(convertToParamMap({ period: preset, tag: 'Endurance', ...(preset === 'custom' ? { start: '2026-10-30', end: '2026-11-02' } : {}) }));
       await render(c); c.haptics.selection.mockClear();
       const dateFilter = c.fixture.debugElement.query(By.directive(TableDateFilterComponent)).componentInstance as TableDateFilterComponent;
       const dateButton = c.fixture.nativeElement.querySelector('.table-date-filter-button');
+
       if (preset !== 'custom') expect(dateButton.textContent).toContain(c.component.periodLabel());
       c.fixture.nativeElement.querySelector('[aria-label="Previous period"]').click(); await render(c);
       expect(activityRangeDates(c.component.historyRange()!)).toEqual({ startDate: start, endDate: end });
@@ -496,6 +522,7 @@ describe('ActivitiesPageComponent', () => {
 
   it.each(['week', 'custom'] as const)('caps an off-cycle %s range at today and blocks further forward requests', async preset => {
     vi.useFakeTimers({ toFake: ['Date'] }); vi.setSystemTime(new Date(2026, 10, 10, 12));
+
     try {
       const c = await setup();
       c.params$.next(convertToParamMap({ period: preset, ...(preset === 'custom'
@@ -515,6 +542,7 @@ describe('ActivitiesPageComponent', () => {
 
   it('moves the live current week at rollover and reloads a changed start-of-week preference', async () => {
     vi.useFakeTimers({ toFake: ['Date'] }); vi.setSystemTime(new Date(2026, 10, 8, 12));
+
     try {
       const c = await setup();
       c.user$.value.settings = AppUserUtilities.fillMissingAppSettings(c.user$.value);
@@ -524,9 +552,11 @@ describe('ActivitiesPageComponent', () => {
       expect(c.events.getEventSummariesBy).toHaveBeenCalledTimes(2);
       vi.setSystemTime(new Date(2026, 10, 10, 0, 1)); c.component.refreshLocalDay(); await render(c);
       expect(c.events.getEventSummariesBy).toHaveBeenCalledTimes(2);
+
       const profile = Object.assign(new User('owner'), c.user$.value, { settings: {
         ...c.user$.value.settings, unitSettings: { ...c.user$.value.settings.unitSettings, startOfTheWeek: 0 },
       } });
+
       c.user$.next(profile); await render(c);
       expect(activityRangeDates(c.component.historyRange()!).startDate).toBe('2026-11-08');
       expect(c.events.getEventSummariesBy).toHaveBeenCalledTimes(3);
@@ -552,6 +582,7 @@ describe('ActivitiesPageComponent', () => {
     const c = await setup();
     c.params$.next(convertToParamMap({ period: 'calendar-week', week: '2026-10-05' })); await render(c);
     c.events.getEventSummariesBy.mockClear();
+
     if (action === 'clear') c.component.clearFilters();
     else if (action === 'custom') {
       c.component.selectPeriod('custom');
@@ -561,6 +592,7 @@ describe('ActivitiesPageComponent', () => {
       c.component.selectPeriod('all');
       c.dialogs[0].closed$.next(true);
     }
+
     await render(c);
     expect(c.events.getEventSummariesBy).toHaveBeenCalledOnce();
     c.params$.next(convertToParamMap(Object.fromEntries(Object.entries(c.router.navigate.mock.lastCall[1].queryParams)
@@ -592,6 +624,7 @@ describe('ActivitiesPageComponent', () => {
     const originalTimezone = process.env.TZ;
     vi.useFakeTimers({ toFake: ['Date'] });
     vi.setSystemTime(new Date('2026-11-04T12:00:00Z'));
+
     try {
       process.env.TZ = 'Europe/Helsinki';
       const c = await setup();
@@ -619,16 +652,20 @@ describe('ActivitiesPageComponent', () => {
   it.each(['asc', 'desc'] as const)('keeps missing GAP last when sorting %s, including recorded zero', async direction => {
     const c = await setup('', true);
     c.params$.next(convertToParamMap({ view: 'training-log' }));
+
     const records = [undefined, 300, 0].map((gap, index) => new AppEventSummary({ id: `gap-${index}`,
       name: gap === undefined ? 'No GAP' : `GAP ${gap}`, startDate: Date.now(), endDate: Date.now(),
       srcFileType: FileType.FIT, description: null, isMerge: false, privacy: Privacy.Private,
       stats: { 'Activity Types': [ActivityTypes.Running], ...(gap === undefined ? {} : { [DataGradeAdjustedPaceAvg.type]: gap }) },
     }));
+
     c.events.getEventSummariesBy.mockReturnValue(of(records)); await render(c);
     const table = c.fixture.debugElement.query(By.directive(EventTableComponent)).componentInstance as EventTableComponent;
     table.sort.sort({ id: DataGradeAdjustedPaceAvg.type, start: direction, disableClear: true }); await render(c);
+
     const names = [...c.fixture.nativeElement.querySelectorAll('tr.activity-row .activity-custom-name')]
       .map((element: Element) => element.textContent?.trim());
+
     expect(names).toEqual(direction === 'asc' ? ['GAP 0', 'GAP 300', 'No GAP'] : ['GAP 300', 'GAP 0', 'No GAP']);
   });
 
@@ -640,6 +677,7 @@ describe('ActivitiesPageComponent', () => {
     c.user$.value.settings.dashboardSettings.tableSettings.selectedColumns = savedColumns;
     c.user$.value.settings.dashboardSettings.tableSettings.eventsPerPage = 25;
     c.params$.next(convertToParamMap({ view: 'training-log' }));
+
     const records = Array.from({ length: 27 }, (_, index) => new AppEventSummary({ id: `log-${index}`,
       name: index < 26 ? `Run ${index}` : 'Ride', startDate: Date.now(), endDate: Date.now(),
       srcFileType: FileType.FIT, description: null, isMerge: false, privacy: Privacy.Private,
@@ -647,6 +685,7 @@ describe('ActivitiesPageComponent', () => {
         Ascent: 100, 'Average Speed': 3, ...(index < 26 ? { [DataGradeAdjustedPaceAvg.type]: index === 0 ? 280 : 300 } : {}),
         'Average Cadence': 170 },
     }));
+
     const hydrate = vi.spyOn(EventImporterJSON, 'getEventFromJSON');
     c.events.getEventSummariesBy.mockReturnValue(of(records)); await render(c);
     const table = c.fixture.debugElement.query(By.directive(EventTableComponent)).componentInstance as EventTableComponent;
@@ -671,18 +710,23 @@ describe('ActivitiesPageComponent', () => {
     expect(c.haptics.selection).toHaveBeenCalledTimes(selections + 1);
     expect(c.fixture.nativeElement.querySelectorAll('tr.activity-row')).toHaveLength(activityCount);
     expect(table.data.data).toHaveLength(27);
+
     for (const read of metricReads) expect(read).not.toHaveBeenCalled();
+
     for (const id of expandTotals.getAttribute('aria-controls')!.split(' ')) {
       expect(c.fixture.nativeElement.querySelector(`[id="${id}"]`)?.hidden).toBe(false);
     }
+
     expandTotals.click(); await render(c);
     expect(visibleTotalRows()).toHaveLength(1);
     expect(expandTotals.getAttribute('aria-expanded')).toBe('false');
     expandTotals.click(); await render(c);
     expect(c.fixture.nativeElement.querySelectorAll('table[mat-table]')).toHaveLength(1);
     expect(c.fixture.nativeElement.querySelector('tr.activity-total-row').textContent).toContain('Totals');
+
     const totalNames = () => [...c.fixture.nativeElement.querySelectorAll('tr.activity-total-row:not(.activity-period-total-row) .activity-total-name')]
       .map((name: HTMLElement) => name.textContent?.trim());
+
     expect(totalNames()).toEqual(['Cycling', 'Running']);
     expect(c.fixture.nativeElement.querySelectorAll('tr.activity-total-row .mat-column-Activity-Types app-activity-type-icon')).toHaveLength(2);
     expect(c.fixture.nativeElement.querySelector('tr.activity-total-row app-activity-type-icon mat-icon').style.color).toBe('rgb(18, 52, 86)');
@@ -722,6 +766,7 @@ describe('ActivitiesPageComponent', () => {
   it('uses Dashboard’s full-range query with bounded numeric dates by default', async () => {
     vi.useFakeTimers({ toFake: ['Date'] });
     vi.setSystemTime(new Date(2026, 9, 21, 12));
+
     try {
       const c = await setup();
       const data = records.map(record => ({ ...record, startDate: new Date(2026, 9, 21) }));
@@ -761,8 +806,10 @@ describe('ActivitiesPageComponent', () => {
   it('combines searchable tag and sport checkbox selections locally and removes each filter independently', async () => {
     const c = await setup();
     c.events.getEventSummariesBy.mockReturnValue(of([...records, event('no-tag', [])])); await render(c);
+
     const pickers = c.fixture.debugElement.queryAll(By.directive(ActivityFilterPickerComponent))
       .map(element => element.componentInstance as ActivityFilterPickerComponent);
+
     const tags = pickers.find(picker => picker.label() === 'Tags')!;
     const sports = pickers.find(picker => picker.label() === 'Sports')!;
     sports.selectionChange.emit(['Run', 'Ride']); await render(c);
@@ -816,12 +863,14 @@ describe('ActivitiesPageComponent', () => {
     c.component.applyCustomRange(); expect(c.events.getEventSummariesBy).toHaveBeenCalledOnce();
     c.component.customDateForm.setValue({ start: dayjs('2026-09-03'), end: dayjs('2026-09-04') }); await render(c);
     expect(c.events.getEventSummariesBy).toHaveBeenCalledOnce(); expect(c.haptics.selection).not.toHaveBeenCalled();
+
     const data = [
       { ...event('before', []), startDate: new Date(2026, 8, 2, 23, 59, 59, 999) },
       { ...event('first', []), startDate: new Date(2026, 8, 3) },
       { ...event('last', []), startDate: new Date(2026, 8, 4, 23, 59, 59, 999) },
       { ...event('after', []), startDate: new Date(2026, 8, 5) },
     ];
+
     c.events.getEventSummariesBy.mockReturnValue(of(data));
     c.component.applyCustomRange();
     await render(c);
@@ -864,11 +913,13 @@ describe('ActivitiesPageComponent', () => {
     expect(c.haptics.selection).toHaveBeenCalledTimes(2);
     const overlay = TestBed.inject(OverlayContainer).getContainerElement();
     expect(overlay.querySelector('mat-calendar')).not.toBeNull();
+
     const clickDate = (date: string) => {
       const label = adapter.format(dayjs(date), 'LL');
       const cell = Array.from(overlay.querySelectorAll<HTMLElement>('[aria-label]')).find(element => element.getAttribute('aria-label') === label);
       expect(cell, `Calendar date ${label}`).toBeDefined(); cell!.click();
     };
+
     clickDate('2026-09-03'); await render(c);
     expect(c.component.customDateForm.controls.start.value?.format('YYYY-MM-DD')).toBe(previousStart);
     expect(c.events.getEventSummariesBy).toHaveBeenCalledOnce();
@@ -962,6 +1013,7 @@ describe('ActivitiesPageComponent', () => {
 
   it('keeps fixed custom bounds across midnight and does not discard unsubmitted edits on a tag URL update', async () => {
     vi.useFakeTimers({ toFake: ['Date'] }); vi.setSystemTime(new Date(2026, 9, 21, 23, 59));
+
     try {
       const c = await setup();
       const query = { period: 'custom', start: '2026-10-01', end: '2026-10-21' };
@@ -1239,6 +1291,7 @@ describe('ActivitiesPageComponent', () => {
   it('rolls relative date bounds forward at midnight silently and cleans up its listener and clock', async () => {
     vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'] }); vi.setSystemTime(new Date(2026, 9, 21, 23, 59, 30));
     const c = await setup();
+
     try {
       c.params$.next(convertToParamMap({ period: 'week' })); await render(c);
       const clock = vi.spyOn(c.component, 'refreshLocalDay');
@@ -1274,6 +1327,7 @@ describe('ActivitiesPageComponent', () => {
     const stream = new Subject<AppEventInterface[]>();
     c.events.getEventSummariesBy.mockReturnValue(stream);
     const settle = async () => { c.fixture.detectChanges(); await c.fixture.whenStable(); c.fixture.detectChanges(); };
+
     await settle();
     const root = c.fixture.nativeElement as HTMLElement;
     const table = c.fixture.debugElement.query(By.directive(EventTableComponent)).componentInstance as EventTableComponent;
@@ -1281,18 +1335,22 @@ describe('ActivitiesPageComponent', () => {
     const paginator = table.paginator;
     const placeholders = root.querySelectorAll('.activity-table-skeleton-row');
     expect(placeholders).toHaveLength(4);
+
     for (const row of placeholders) expect(row.querySelectorAll('.activity-table-skeleton')).toHaveLength(table.displayedColumns.length);
     expect(root.querySelector('mat-progress-bar')).toBeNull();
     expect(root.querySelector('mat-spinner, app-loading-overlay, app-shade')).toBeNull();
     expect(root.querySelector('table[mat-table]')?.hasAttribute('inert')).toBe(true);
     expect(root.querySelector('.table-wrapper')?.hasAttribute('inert')).toBe(false);
     expect(root.querySelector('.activity-table-loading-status')?.textContent).toContain('Loading activities');
+
     const makeRecord = (id: string, merged = false) => {
       const record = EventImporterJSON.getEventFromJSON({ name: 'Sample ride', startDate: Date.now(), endDate: Date.now(), srcFileType: FileType.FIT, privacy: Privacy.Private, stats: {}, activities: [] }) as AppEventInterface;
       record.setID(id); record.isMerge = merged;
       record.addStat(new DataActivityTypes([ActivityTypes.Cycling])); record.addStat(new DataDeviceNames([])); record.addStat(new DataDistance(1000));
+
       return record;
     };
+
     stream.next([makeRecord('initial'), makeRecord('merged', true)]); await render(c);
     const row = root.querySelector('tr.activity-row');
     const rowActions = c.fixture.debugElement.query(By.directive(EventActionsComponent)).componentInstance as EventActionsComponent;
@@ -1337,6 +1395,7 @@ describe('ActivitiesPageComponent', () => {
     const stream = new Subject<AppEventInterface[]>();
     c.events.getEventSummariesBy.mockReturnValue(stream);
     const settle = async () => { c.fixture.detectChanges(); await c.fixture.whenStable(); c.fixture.detectChanges(); };
+
     await settle();
     const root = c.fixture.nativeElement as HTMLElement;
     expect(c.component.loading()).toBe(true); expect(root.querySelector('.activity-table-empty')).toBeNull();
@@ -1361,8 +1420,10 @@ describe('ActivitiesPageComponent', () => {
     expect(picker.opened).toBe(true); c.component.openDateFilter(); await settle();
     expect(c.haptics.selection).not.toHaveBeenCalled(); expect(c.events.getEventSummariesBy).toHaveBeenCalledOnce();
     picker.close(); await settle(); expect(document.activeElement?.classList.contains('table-date-filter-button')).toBe(true);
+
     const record = EventImporterJSON.getEventFromJSON({ name: 'Sample ride', startDate: Date.now(), endDate: Date.now(),
       srcFileType: FileType.FIT, privacy: Privacy.Private, stats: {}, activities: [] }) as AppEventInterface;
+
     record.setID('empty-notice-example'); record.addStat(new DataActivityTypes([ActivityTypes.Cycling]));
     record.addStat(new DataDeviceNames([])); record.addStat(new DataDistance(1000));
     stream.next([record]); await render(c);
@@ -1406,22 +1467,28 @@ describe('ActivitiesPageComponent', () => {
   it.each([false, true])('defaults to newest-first dates across year boundaries and retains an explicit ascending choice (%s)', async (ascending) => {
     vi.useFakeTimers({ toFake: ['Date'] });
     vi.setSystemTime(new Date(2027, 0, 2, 12));
+
     try {
       const c = await setup('', true);
       const settings = c.user$.value.settings.dashboardSettings.tableSettings;
       delete settings.active; delete settings.direction;
+
       if (ascending) { settings.active = 'Start Date'; settings.direction = 'asc'; }
+
       const summary = (name: string, date: Date) => new AppEventSummary({
         id: name, name, startDate: +date, endDate: +date + 60_000, srcFileType: FileType.FIT,
         privacy: Privacy.Private, description: null, isMerge: false,
         stats: { 'Activity Types': [ActivityTypes.Cycling], 'Device Names': [], Distance: 1000 },
       });
+
       const data = [summary('Oldest ride', new Date(2026, 11, 6)), summary('Newest ride', new Date(2027, 0, 1)), summary('Middle ride', new Date(2026, 11, 31))];
       const updates$ = new BehaviorSubject(data);
       c.events.getEventSummariesBy.mockReturnValue(updates$); await render(c);
       const table = c.fixture.debugElement.query(By.directive(EventTableComponent)).componentInstance as EventTableComponent;
+
       const names = () => [...c.fixture.nativeElement.querySelectorAll('tr.activity-row .activity-custom-name')]
         .map((node: HTMLElement) => node.textContent?.trim());
+
       expect(table.sort.active).toBe('Start Date'); expect(table.sort.direction).toBe(ascending ? 'asc' : 'desc');
       const expected = ['Newest ride', 'Middle ride', 'Oldest ride'];
       expect(names()).toEqual(ascending ? [...expected].reverse() : expected);
@@ -1436,17 +1503,21 @@ describe('ActivitiesPageComponent', () => {
   it('uses the real shared paginator, totals, full search and metric sorting without extra queries', async () => {
     const c = await setup('', true);
     c.user$.value.settings.dashboardSettings.tableSettings.eventsPerPage = 10;
+
     const data = Array.from({ length: 12 }, (_, i) => {
       const record = EventImporterJSON.getEventFromJSON({
         name: 'Workout ' + i, startDate: Date.now(), endDate: Date.now(), srcFileType: FileType.FIT,
         description: null, isMerge: false, privacy: Privacy.Private, stats: {}, activities: [],
       }) as AppEventInterface;
+
       record.setID('activity-' + i);
       record.addStat(new DataActivityTypes([ActivityTypes.Running]));
       record.addStat(new DataDeviceNames([])); record.addStat(new DataDistance(1000 + i * 100));
       record.tags = [i < 6 ? 'Endurance' : 'Recovery'];
+
       return record;
     });
+
     c.events.getEventSummariesBy.mockReturnValue(of(data)); await render(c);
     const table = c.fixture.debugElement.query(By.directive(EventTableComponent)).componentInstance as EventTableComponent;
     expect(c.fixture.nativeElement.querySelectorAll('mat-paginator')).toHaveLength(1);
@@ -1476,6 +1547,7 @@ describe('ActivitiesPageComponent', () => {
 
   it('does not duplicate a date query when a range is changed after midnight or its URL is updated', async () => {
     vi.useFakeTimers({ toFake: ['Date'] }); vi.setSystemTime(new Date(2026, 9, 21, 23, 59));
+
     try {
       const c = await setup(); await render(c);
       vi.setSystemTime(new Date(2026, 9, 22, 0, 1));
@@ -1506,6 +1578,7 @@ describe('Activity filter picker Material integration', () => {
     const selected = vi.fn((values: string[]) => fixture.componentRef.setInput('selectedValues', values));
     fixture.componentInstance.selectionChange.subscribe(selected);
     const settle = async () => { fixture.detectChanges(); await fixture.whenStable(); fixture.detectChanges(); };
+
     await settle();
     const trigger = fixture.nativeElement.querySelector('.activity-picker-text-trigger') as HTMLButtonElement;
     expect(trigger.textContent).toContain('2 sports'); expect(trigger.querySelector('app-activity-type-icon')).toBeTruthy();
@@ -1535,6 +1608,7 @@ describe('Activity filter picker Material integration', () => {
     const selected = vi.fn((values: string[]) => fixture.componentRef.setInput('selectedValues', values));
     fixture.componentInstance.selectionChange.subscribe(selected);
     const settle = async () => { fixture.detectChanges(); await fixture.whenStable(); fixture.detectChanges(); };
+
     await settle();
     expect(haptics.selection).not.toHaveBeenCalled();
     const trigger = fixture.nativeElement.querySelector('input') as HTMLInputElement;
@@ -1573,6 +1647,7 @@ describe('Activity filter picker Material integration', () => {
     const selected = vi.fn((values: string[]) => fixture.componentRef.setInput('selectedValues', values));
     fixture.componentInstance.selectionChange.subscribe(selected);
     const settle = async () => { fixture.detectChanges(); await fixture.whenStable(); fixture.detectChanges(); };
+
     await settle(); fixture.componentInstance.openPicker(); await settle();
     const overlay = TestBed.inject(OverlayContainer).getContainerElement();
     const checkbox = overlay.querySelector<HTMLInputElement>('mat-checkbox input')!;
@@ -1606,6 +1681,7 @@ describe('Activity filter picker Material integration', () => {
     const selected = vi.fn((values: string[]) => fixture.componentRef.setInput('selectedValues', values));
     fixture.componentInstance.selectionChange.subscribe(selected);
     const settle = async () => { fixture.detectChanges(); await fixture.whenStable(); fixture.detectChanges(); };
+
     await settle();
     const trigger = fixture.nativeElement.querySelector('input') as HTMLInputElement;
     trigger.focus(); trigger.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })); await settle();
@@ -1654,6 +1730,7 @@ describe('Activity filter picker Material integration', () => {
     const selected = vi.fn((values: string[]) => fixture.componentRef.setInput('selectedValues', values));
     fixture.componentInstance.selectionChange.subscribe(selected);
     const settle = async () => { fixture.detectChanges(); await fixture.whenStable(); fixture.detectChanges(); };
+
     await settle(); fixture.componentInstance.openPicker(); await settle();
     const overlay = TestBed.inject(OverlayContainer).getContainerElement();
     expect(overlay.querySelector('[aria-label="Cycling"]')?.getAttribute('aria-disabled')).toBe('true');

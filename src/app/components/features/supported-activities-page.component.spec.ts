@@ -64,6 +64,7 @@ describe('SupportedActivitiesPageComponent', () => {
     const catalogSection = fixture.nativeElement.querySelector('#activity-catalog') as HTMLElement;
     const specializedSection = fixture.nativeElement.querySelector('#specialized-surfaces-title')?.closest('section') as HTMLElement;
     const divingDetails = fixture.nativeElement.querySelector('.diving-details-section') as HTMLElement;
+
     const helpLink = Array.from(divingDetails.querySelectorAll('a')).find(
       (link: HTMLAnchorElement) => link.textContent?.includes('Read dive details in Help'),
     ) as HTMLAnchorElement | undefined;

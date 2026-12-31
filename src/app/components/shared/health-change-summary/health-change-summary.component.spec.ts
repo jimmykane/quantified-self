@@ -15,8 +15,10 @@ describe('Health change summary disclosure', () => {
   });
   it('keeps changes visible with details collapsed and resets silently for another owner', () => {
     const fixture = TestBed.createComponent(HealthChangeSummaryComponent);
+
     const signals: HealthChangeSignal[] = [{ id: 'hrv', label: 'HRV', sourceLabel: 'Suunto · Overnight average',
       state: 'outside-range', statusText: 'Outside personal range', detailText: '7-day average compared with 60 days' }];
+
     fixture.componentRef.setInput('signals', signals);
     fixture.componentRef.setInput('scopeKey', 'first-owner');
     fixture.componentRef.setInput('summaryId', 'test-summary');
@@ -88,10 +90,13 @@ describe('Health change summary disclosure', () => {
 
   it('keeps Dashboard attention states sentence-only without mounting a duplicate breakdown', () => {
     const fixture = TestBed.createComponent(HealthChangeSummaryComponent);
+
     const attention: HealthChangeSignal = { id: 'hrv', label: 'HRV', sourceLabel: 'Suunto · Overnight average',
       state: 'outside-range', statusText: 'Below your usual range', detailText: '7-day average compared with 60 days' };
+
     const sleep: HealthChangeSignal = { id: 'sleep', label: 'Sleep', sourceLabel: 'Garmin · Selected source',
       state: 'unavailable', statusText: 'No reading from selected source', detailText: 'No recent Garmin sleep reading' };
+
     fixture.componentRef.setInput('compact', true);
     fixture.componentRef.setInput('scopeKey', 'first-owner');
     fixture.componentRef.setInput('summaryId', 'glance');

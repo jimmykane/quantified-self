@@ -165,6 +165,7 @@ describe('HomeComponent', () => {
 
   it('links only to existing public discovery, membership and onboarding destinations', () => {
     renderHome();
+
     const paths = Array.from(fixture.nativeElement.querySelectorAll('a[href]'))
       .map((link: Element) => link.getAttribute('href')!);
 
@@ -215,6 +216,7 @@ describe('HomeComponent', () => {
     expect(borderTraces).toHaveLength(2);
     expect(borderTraces.every(trace => trace.getAttribute('aria-hidden') === 'true')).toBe(true);
     expect(visual.querySelector('.hero-connection-port')).toBeNull();
+
     for (const svg of visual.querySelectorAll('.hero-provider-wires')) {
       expect(svg.getAttribute('aria-hidden')).toBe('true');
       expect(svg.querySelectorAll('.hero-connection')).toHaveLength(4);
@@ -226,6 +228,7 @@ describe('HomeComponent', () => {
       expect(endpoint).toBeTruthy();
       expect(Array.from(svg.querySelectorAll('.hero-connection-track')).slice(0, 4)
         .every(path => path.getAttribute('d')?.endsWith(endpoint))).toBe(true);
+
       for (const connection of svg.querySelectorAll('.hero-connection')) {
         const branch = connection.querySelector('.hero-connection-track')!.getAttribute('d');
         const pulse = connection.querySelector('.hero-connection-pulse')!;
@@ -234,6 +237,7 @@ describe('HomeComponent', () => {
         expect(pulse.getAttribute('pathLength')).toBe('100');
       }
     }
+
     expect(visual.getAttribute('aria-label')).toContain('flow into Quantified Self');
   });
 
@@ -261,6 +265,7 @@ describe('HomeComponent', () => {
 
   it('suspends offscreen and hidden-page motion without overriding the visitor pause choice', async () => {
     const observers: { callback: IntersectionObserverCallback; targets: Element[]; disconnect: ReturnType<typeof vi.fn> }[] = [];
+
     class ViewportObserver {
       readonly targets: Element[] = [];
       readonly disconnect = vi.fn();
@@ -268,20 +273,24 @@ describe('HomeComponent', () => {
       constructor(readonly callback: IntersectionObserverCallback) { observers.push(this); }
       observe(target: Element): void { this.targets.push(target); }
     }
+
     Object.assign(ViewportObserver.prototype, { disconnect: vi.fn(), unobserve: vi.fn() });
     vi.stubGlobal('IntersectionObserver', ViewportObserver);
     const visibility = vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('visible');
     const removeListener = vi.spyOn(document, 'removeEventListener');
+
     try {
       renderHome();
       await fixture.whenStable();
       const visual = fixture.nativeElement.querySelector('.hero-visual') as HTMLElement;
       const observer = observers.find(item => item.targets.includes(visual))!;
       expect(observer).toBeTruthy();
+
       const intersect = (isIntersecting: boolean) => {
         observer.callback([{ target: visual, isIntersecting } as IntersectionObserverEntry], {} as IntersectionObserver);
         fixture.detectChanges();
       };
+
       expect(fixture.componentInstance.heroMotionSuspended()).toBe(true);
       intersect(true);
       expect(visual.classList.contains('hero-motion-suspended')).toBe(false);
@@ -372,6 +381,7 @@ describe('HomeComponent', () => {
 
   it('retains every shared product visual and detailed feature section', () => {
     renderHome();
+
     const sections = Array.from(fixture.nativeElement.querySelectorAll('.landing-page > section'))
       .map((section: Element) => section.className);
 
@@ -460,11 +470,13 @@ describe('HomeComponent', () => {
     const links = Array.from(fixture.nativeElement.querySelectorAll('.home-navigation a')) as HTMLAnchorElement[];
     expect(links.map(link => link.getAttribute('href')))
       .toEqual(fixture.componentInstance.features.map(feature => '#home-' + feature.id));
+
     for (const feature of fixture.componentInstance.features) {
       const section = fixture.nativeElement.querySelector('#home-' + feature.id) as HTMLElement;
       expect(section.hidden).toBe(false);
       expect(section.hasAttribute('hidden')).toBe(false);
     }
+
     expect(fixture.nativeElement.querySelector('mat-tab-nav-panel')).toBeNull();
     expect(fixture.nativeElement.querySelector('mat-select')).toBeNull();
     expect(selection).not.toHaveBeenCalled();

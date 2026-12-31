@@ -15,22 +15,28 @@ import { resolveHealthWorkspaceWindow, opaqueHealthSeriesId } from './health-wor
 function evidence(metric:HealthMetricId, accounts=['first'], range:AppDashboardHealthMetricSettings['range']='30d'):DashboardHealthEvidence {
   const definition=HEALTH_METRIC_CATALOG[metric]; const value=definition.valueType==='category' ? 'rest' : 54;
   const window=resolveHealthWorkspaceWindow({metric,range,endDate:'2026-09-15'},'2026-09-15');
+
   const records:HealthSourceRecord[]=accounts.map(accountKey=>({schemaVersion:1,id:accountKey,userID:'owner',kind:'daily_summary',calendarDate:'2026-09-14',startTimeMs:Date.parse('2026-09-14'),endTimeMs:Date.parse('2026-09-15')-1,
     source:{provider:'GarminAPI',accountKey,sourceRecordType:'daily',sourceRecordKey:accountKey,revision:{order:1,token:'1',digest:'1'},receivedAtMs:Date.parse('2026-09-15')},
     metricIds:[metric],metrics:[{kind:'value',metricId:metric,valueType:definition.valueType,aggregation:'average',semanticVariant:'recorded',origin:'provider_summary',recordingMethod:'provider_calculated',quality:{status:'valid'},normalizationStatus:'canonical',native:{metric,value,unit:definition.canonicalUnit},canonical:{value,unit:definition.canonicalUnit}}],
     coverage:{status:'complete'},sampleChunkIds:[],createdAtMs:0,updatedAtMs:0}));
+
   const result=projectLoadedHealthRange(records,[],{startDate:window.startDate,endDate:window.endDate,metricIds:[metric],includeSamples:window.includeSamples},{sourceRecordsComplete:true,samplesComplete:true,maximumSampleRangeDays:90});
+
   return {window,health:{result,limitReached:null,sourceRecordCount:records.length,sampleChunkCount:0,samplePointCount:0,serializedBytes:0,hasMatchingSourceRecords:!!records.length,hasSampleBackedMetric:false,providers:['GarminAPI'],sampleBackedProviders:[]},history:null,activities:null,sessions:[],errors:[]};
 }
+
 describe('dashboard Health semantics',()=>{
   it('keeps a pinned Heart rate account across resolutions without substituting another account', () => {
     const data = evidence('heart_rate', ['first', 'second']);
+
     const makeEntries = (variant: string, derived: boolean) => {
       for (const observation of data.health!.result.observations) {
         observation.entry = { ...observation.entry, semanticVariant: variant, aggregation: 'average',
           origin: derived ? 'quantified_self_derived' : 'recorded', recordingMethod: derived ? 'quantified_self_calculated' : 'device' };
       }
     };
+
     makeEntries('activity_interval_average', false);
     const raw = buildDashboardHealthContext(data, { metric: 'heart_rate', range: '30d' });
     const key = raw.sources[1].key;
@@ -53,9 +59,11 @@ describe('dashboard Health semantics',()=>{
   });
   it('restores an opaque Sleep preference and retains it as unavailable instead of switching accounts', () => {
     const data = evidence('sleep_duration', []);
+
     const base = { userID: 'owner', sleepDate: '2026-09-14', startTimeMs: Date.parse('2026-09-13T23:00:00Z'),
       endTimeMs: Date.parse('2026-09-14T07:00:00Z'), durationSeconds: 28800, isNap: false, stages: [],
       stageDurationsSeconds: {}, vitals: {}, createdAtMs: 0, updatedAtMs: 0 };
+
     data.sessions = ['first', 'second'].map(account => ({ ...base, id: account,
       source: { provider: 'SuuntoApp', providerUserId: account, sourceSessionKey: account } }));
     const all = buildDashboardHealthContext(data, { metric: 'sleep', range: '30d' });
@@ -77,15 +85,19 @@ describe('dashboard Health semantics',()=>{
   });
   it.each(['visible', 'history'])('shares typed Sleep account evidence from %s across HRV card and baseline', location => {
     const data = evidence('heart_rate_variability');
+
     const sessions: SleepSession[] = Array.from({ length: 90 }, (_, index) => {
       const endTimeMs = Date.parse('2026-09-15T08:00:00Z') - index * 86_400_000;
+
       return { id: `night-${index}`, userID: 'owner', source: { provider: 'GarminAPI', providerUserId: 'provider-account',
         sourceSessionKey: `night-${index}` }, sleepDate: new Date(endTimeMs).toISOString().slice(0, 10),
         startTimeMs: endTimeMs - 8 * 3_600_000, endTimeMs, durationSeconds: 28_800,
         isNap: false, stages: [], stageDurationsSeconds: {}, vitals: { averageHrvMs: 50 + index % 3 },
         createdAtMs: endTimeMs, updatedAtMs: endTimeMs };
     });
+
     const session = sessions[location === 'visible' ? 0 : 30];
+
     const reference = { ...data.health!.result.observations[0], calendarDate: session.sleepDate,
       startTimeMs: session.startTimeMs, endTimeMs: session.endTimeMs, entry: {
         kind: 'sleep_reference' as const, metricId: 'heart_rate_variability' as const, valueType: 'number' as const,
@@ -93,13 +105,16 @@ describe('dashboard Health semantics',()=>{
         recordingMethod: 'provider_calculated' as const, quality: { status: 'valid' as const },
         reference: { domain: 'sleep' as const, documentId: session.id!, field: 'vitals.averageHrvMs' as const },
       } };
+
     const historyWindow = { startDate: new Date(Date.parse(data.window.startDate) - 60 * 86_400_000).toISOString().slice(0, 10),
       endDate: new Date(Date.parse(data.window.startDate) - 86_400_000).toISOString().slice(0, 10) };
+
     data.history = { ...data.health!, result: projectLoadedHealthRange([], [],
       { ...historyWindow, metricIds: ['heart_rate_variability'] }, { sourceRecordsComplete: true, samplesComplete: true }) };
     data.health!.result.observations = location === 'visible' ? [reference] : [];
     data.history.result.observations = location === 'history' ? [reference] : [];
     data.sessions = sessions;
+
     for (const units of [null, normalizeUserUnitSettings({ distanceUnits: DistanceUnits.Miles })]) {
       const view = buildDashboardHealthContext(data, { metric: 'heart_rate_variability', range: '30d' }, units);
       expect(view.sources).toHaveLength(1);
@@ -163,6 +178,7 @@ describe('dashboard Health semantics',()=>{
     const emptyKey = original.sources[0].key;
     const observations = data.health!.result.observations;
     const empty = observations.find(item => item.accountKey === 'empty')!;
+
     if (empty.entry.kind === 'value') empty.entry.canonical!.value = Number.NaN;
     observations.find(item => item.accountKey === 'outside')!.endTimeMs = data.window.endTimeMs + 1;
     const view = buildDashboardHealthContext(data, { metric: 'resting_heart_rate', range: '30d' });
@@ -179,10 +195,12 @@ describe('dashboard Health semantics',()=>{
     const accountKey = await nightlyHealthAccountKey('owner', 'GarminAPI', 'provider-account');
     const data = evidence('heart_rate_variability', [accountKey]);
     const observation = data.health!.result.observations[0];
+
     if (observation.entry.kind !== 'value') throw new Error('Expected a Health value fixture');
     observation.entry.semanticVariant = 'overnight_rmssd';
     observation.endTimeMs = data.window.endTimeMs + 1;
     const endTimeMs = observation.startTimeMs + 8 * 3_600_000;
+
     const sessions = await enrichSleepWithNightlyHrv('owner', [{ id: 'night', userID: 'owner',
       source: { provider: 'GarminAPI', providerUserId: 'provider-account', sourceSessionKey: 'night' },
       sleepDate: observation.calendarDate, startTimeMs: observation.startTimeMs, endTimeMs,
@@ -192,6 +210,7 @@ describe('dashboard Health semantics',()=>{
       source: { provider: 'GarminAPI', accountKey }, calendarDate: observation.calendarDate,
       startTimeMs: observation.startTimeMs, endTimeMs: observation.endTimeMs, metrics: [observation.entry],
     }]);
+
     data.sessions = await withHealthSleepAccountKeys('owner', sessions);
     const view = buildDashboardHealthContext(data, { metric: 'heart_rate_variability', range: '30d' });
     expect(view.hasData).toBe(true);
@@ -204,6 +223,7 @@ describe('dashboard Health semantics',()=>{
     for (const metric of ['steps', 'stress_state'] as const) {
       const data = evidence(metric);
       const entry = data.health!.result.observations[0].entry;
+
       if (entry.kind === 'value') entry.canonical!.value = metric === 'steps' ? 0 : 'rest';
       const view = buildDashboardHealthContext(data, { metric, range: '30d' });
       expect(view.sources).toHaveLength(1);
@@ -213,10 +233,13 @@ describe('dashboard Health semantics',()=>{
   it.each(['steps', 'resting_heart_rate', 'heart_rate_variability', 'body_weight', 'vo2_max', 'active_energy'] as const)(
     'defaults %s to useful readings while retaining explicit zero-source choices and filters', metric => {
       const data = evidence(metric, ['zero', 'real']);
+
       for (const observation of data.health!.result.observations) {
         observation.provider = observation.accountKey === 'real' ? 'SuuntoApp' : 'GarminAPI';
+
         if (observation.entry.kind === 'value') observation.entry.canonical!.value = observation.accountKey === 'real' ? 54 : 0;
       }
+
       const settings = { metric, range: '30d' as const };
       const automatic = buildDashboardHealthContext(data, settings);
       expect(automatic.selected?.model.series.provider).toBe('SuuntoApp');
@@ -230,12 +253,15 @@ describe('dashboard Health semantics',()=>{
     });
   it('ranks freshness without provider preference for meaningful zero readings', () => {
     const data = evidence('skin_temperature_deviation', ['older', 'recent']);
+
     for (const observation of data.health!.result.observations) {
       observation.provider = observation.accountKey === 'recent' ? 'SuuntoApp' : 'GarminAPI';
       observation.endTimeMs = Date.parse(observation.accountKey === 'recent' ? '2026-09-15T12:00:00Z' : '2026-09-14T12:00:00Z');
       observation.calendarDate = observation.accountKey === 'recent' ? '2026-09-15' : '2026-09-14';
+
       if (observation.entry.kind === 'value') observation.entry.canonical!.value = observation.accountKey === 'recent' ? 0 : 2;
     }
+
     const view = buildDashboardHealthContext(data, { metric: 'skin_temperature_deviation', range: '30d' });
     expect(view.selected?.model.series.provider).toBe('SuuntoApp');
     expect(view.selected?.model.series.points[0].value).toBe(0);
@@ -254,9 +280,11 @@ describe('dashboard Health semantics',()=>{
   });
   it('defaults Sleep to the source with the newest rendered night', () => {
     const data = evidence('sleep_duration', []);
+
     const base = { userID: 'owner', startTimeMs: Date.parse('2026-09-13T22:00:00Z'),
       endTimeMs: Date.parse('2026-09-14T06:00:00Z'), durationSeconds: 28800,
       stages: [], isNap: false, createdAtMs: 0, updatedAtMs: 0 };
+
     data.sessions = [
       { ...base, id: 'older', sleepDate: '2026-09-14', source: { provider: 'GarminAPI', providerUserId: 'garmin', sourceSessionKey: 'older' } },
       { ...base, id: 'recent', sleepDate: '2026-09-15', startTimeMs: base.startTimeMs + 86400000,
@@ -266,10 +294,12 @@ describe('dashboard Health semantics',()=>{
   });
   it('does not offer a Sleep source whose sessions cannot be rendered', () => {
     const data = evidence('sleep_duration', []);
+
     const session = { id: 'night', userID: 'owner', sleepDate: '2026-09-14',
       source: { provider: 'SuuntoApp' as const, accountKey: 'valid', providerUserId: 'provider', sourceSessionKey: 'night' },
       startTimeMs: Date.parse('2026-09-13T22:00:00Z'), endTimeMs: Date.parse('2026-09-14T06:00:00Z'),
       durationSeconds: 28800, stages: [], isNap: false, createdAtMs: 0, updatedAtMs: 0 };
+
     data.sessions = [session, { ...session, id: 'invalid', source: { ...session.source, accountKey: 'empty' }, endTimeMs: session.startTimeMs }];
     const view = buildDashboardHealthContext(data, { metric: 'sleep', range: '30d' });
     expect(view.sources).toHaveLength(1);
@@ -278,9 +308,11 @@ describe('dashboard Health semantics',()=>{
   });
   it('numbers dashboard Sleep accounts within each provider', () => {
     const data = evidence('sleep_duration', []);
+
     const base = { userID: 'owner', sleepDate: '2026-09-14',
       startTimeMs: Date.parse('2026-09-13T22:00:00Z'), endTimeMs: Date.parse('2026-09-14T06:00:00Z'),
       durationSeconds: 28800, stages: [], stageDurationsSeconds: {}, isNap: false, createdAtMs: 0, updatedAtMs: 0 };
+
     data.sessions = [
       { ...base, id: 'garmin', source: { provider: 'GarminAPI', providerUserId: 'garmin', sourceSessionKey: 'garmin' } },
       { ...base, id: 'suunto-one', source: { provider: 'SuuntoApp', providerUserId: 'suunto-one', sourceSessionKey: 'suunto-one' } },
@@ -328,12 +360,14 @@ describe('dashboard Health semantics',()=>{
       const view = buildDashboardHealthContext(data, { metric, range: '30d' });
       expect(view.hasData).toBe(true); expect(view.availability.state).toBe('ready');
       expect(view.sources).toHaveLength(1);
+
       const expectedReading = {
         heart_rate: 'Average sleep HR',
         resting_heart_rate: 'Sleep resting HR',
         blood_oxygen_saturation: 'Maximum sleep SpO₂',
         respiration_rate: 'Average sleep breathing rate',
       }[metric];
+
       expect(view.sources[0].shortLabel).toBe(`Suunto · ${expectedReading}`);
       expect(view.selected?.model.series.provider).toBe('SuuntoApp');
       expect(view.notices).toContain('Health readings could not be loaded. Try again.');

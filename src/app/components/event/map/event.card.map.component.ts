@@ -159,6 +159,7 @@ export class EventCardMapComponent extends MapAbstractDirective implements OnCha
     const types = (this._lapTypes && this._lapTypes.length > 0)
       ? this._lapTypes
       : (this.userSettingsQuery.chartSettings()?.lapTypes ?? AppUserUtilities.getDefaultChartLapTypes());
+
     return types;
   }
   @Input() set lapTypes(value: LapTypes[]) {
@@ -174,6 +175,7 @@ export class EventCardMapComponent extends MapAbstractDirective implements OnCha
     const tracks = this.mapTracks();
     const hidden = this.hiddenMapTrackIds();
     const visible = tracks.filter(track => !hidden.has(track.id));
+
     return visible.length ? visible : tracks.slice(0, 1);
   });
   protected readonly visibleMapTrackIds = computed(() => new Set(this.visibleMapTracks().map(track => track.id)));
@@ -287,6 +289,7 @@ export class EventCardMapComponent extends MapAbstractDirective implements OnCha
           });
           this.requestMapActivities(false, 'settings-sync');
         }
+
         if (hasTerrainDelta) {
           this.logMapSettingsState('settings-sync: apply terrain delta', {
             is3D: normalized.is3D,
@@ -336,6 +339,7 @@ export class EventCardMapComponent extends MapAbstractDirective implements OnCha
       const visibleActivities = this.visibleActivitiesMapData;
       cursors.filter(cursor => cursor.byChart === true).forEach(cursor => {
         const cursorActivityMapData = visibleActivities.find(amd => (amd.activity.getID() || '') === cursor.activityID);
+
         if (cursorActivityMapData && cursorActivityMapData.positions.length > 0) {
           const position = cursorActivityMapData.positions.reduce((prev, curr) =>
             Math.abs(curr.time - cursor.time) < Math.abs(prev.time - cursor.time) ? curr : prev);
@@ -347,6 +351,7 @@ export class EventCardMapComponent extends MapAbstractDirective implements OnCha
             });
 
             const map = this.mapInstance();
+
             if (map?.panTo) {
               map.panTo([position.longitudeDegrees, position.latitudeDegrees], {
                 animate: true,
@@ -374,11 +379,13 @@ export class EventCardMapComponent extends MapAbstractDirective implements OnCha
     const currentEventID = this.event?.getID();
     const mapTracksEvent = currentEventID || this.event;
     const trackScopeChanged = this.mapTracksEvent !== mapTracksEvent || !!simpleChanges['targetUserID'];
+
     if (trackScopeChanged) {
       this.mapTracksEvent = mapTracksEvent;
       this.hiddenMapTrackIds.set(new Set());
       this.mapTracks.set([]);
     }
+
     const mapSettings = this.mapViewSettings();
 
     const currentState: any = {
@@ -403,6 +410,7 @@ export class EventCardMapComponent extends MapAbstractDirective implements OnCha
 
     const previousSelection = simpleChanges['selectedActivities']?.previousValue as ActivityInterface[] | undefined;
     const selectionRebound = previousSelection?.some((activity, index) => activity !== this.selectedActivities?.[index]);
+
     if (trackScopeChanged || selectionRebound || Object.keys(changes).length > 0) {
       const shouldFitBounds = trackScopeChanged || !!changes.selectedActivitiesIDs || !!changes.eventID;
       this.previousState = { ...this.previousState, ...currentState };
@@ -419,13 +427,16 @@ export class EventCardMapComponent extends MapAbstractDirective implements OnCha
   protected toggleMapTrack(id: string): void {
     if (!this.mapTracks().some(track => track.id === id)) return;
     const visible = this.visibleMapTrackIds();
+
     if (visible.has(id) && visible.size === 1) return;
     const hidden = new Set(this.hiddenMapTrackIds());
     // Keep the temporarily shown track when the user adds another from the menu.
     visible.forEach(trackId => hidden.delete(trackId));
+
     if (visible.has(id)) hidden.add(id);
     else hidden.delete(id);
     this.hiddenMapTrackIds.set(hidden);
+
     if (this.openedJumpMarkerInfoWindow) this.closeJumpPopup();
     this.renderPreparedMapData(false);
     this.haptics.selection();
@@ -433,10 +444,13 @@ export class EventCardMapComponent extends MapAbstractDirective implements OnCha
 
   private get visibleActivitiesMapData(): MapData[] {
     const hidden = this.hiddenMapTrackIds();
+
     if (!hidden.size) return this.activitiesMapData;
     const visible = this.visibleMapTrackIds();
+
     return this.activitiesMapData.filter(data => {
       const id = data.activity.getID();
+
       return !hidden.has(id) || visible.has(id);
     });
   }
@@ -446,12 +460,15 @@ export class EventCardMapComponent extends MapAbstractDirective implements OnCha
     const labels = getBenchmarkRRLabels(activities);
     const labelsById = new Map(activities.map((activity, index) => [activity.getID(), labels[index]]));
     const options = new Map<string, MapTrackOption>();
+
     for (const { activity, positions, strokeColor } of this.activitiesMapData) {
       const id = activity.getID?.();
+
       if (id && positions.length >= 2) {
         options.set(id, { id, label: labelsById.get(id) ?? activity.creator?.name ?? activity.type, color: strokeColor });
       }
     }
+
     this.mapTracks.set([...options.values()]);
   }
 
@@ -500,6 +517,7 @@ export class EventCardMapComponent extends MapAbstractDirective implements OnCha
     const scoreDisplay = this.getJumpStatDisplay(data.score);
     const speedDisplay = this.getJumpStatDisplay(data.speed);
     const rotationsDisplay = this.getJumpStatDisplay(data.rotations);
+
     const stats = [
       `Distance: ${distanceDisplay}`,
       `Height: ${heightDisplay}`,
@@ -730,12 +748,14 @@ export class EventCardMapComponent extends MapAbstractDirective implements OnCha
       clearTimeout(this.pendingFitBoundsTimeout);
       this.pendingFitBoundsTimeout = null;
     }
+
     if (this.pendingJumpPopupCorrectionRaf !== null && typeof cancelAnimationFrame === 'function') {
       cancelAnimationFrame(this.pendingJumpPopupCorrectionRaf);
       this.pendingJumpPopupCorrectionRaf = null;
     }
 
     const map = this.mapInstance();
+
     try {
       this.unbindMapPopupListeners();
       this.mapManager.clearAll({ mapWillBeRemoved: true });
@@ -760,10 +780,12 @@ export class EventCardMapComponent extends MapAbstractDirective implements OnCha
     try {
       const resolvedStyle = this.mapStyleService.resolve(this.mapStyle, this.appTheme());
       const initialCamera = this.resolveInitialCamera();
+
       const mapOptions: any = {
         center: initialCamera.center,
         zoom: initialCamera.zoom,
       };
+
       mapOptions.style = resolvedStyle.styleUrl;
 
       this.logMapSettingsState('initialize-map:start', {
@@ -803,7 +825,9 @@ export class EventCardMapComponent extends MapAbstractDirective implements OnCha
       }), 'bottom-left');
 
       type StyleReadySource = 'style.load' | 'style.import.load' | 'styledata' | 'idle' | 'load';
+
       let initialStyleReadyHandled = false;
+
       const applyStyleReadyState = (source: StyleReadySource) => {
         if (this.destroyed || this.mapInstance() !== map || !this.isMapStyleReady(map)) {
           return;
@@ -811,6 +835,7 @@ export class EventCardMapComponent extends MapAbstractDirective implements OnCha
 
         const wasReady = this.mapReady;
         this.mapReady = true;
+
         if (!wasReady) {
           this.logger.log('[EventCardMapPerf] mapStyle:ready', {
             source,
@@ -820,6 +845,7 @@ export class EventCardMapComponent extends MapAbstractDirective implements OnCha
         }
 
         const flushedDeferred = this.flushDeferredMapActivities(`styleReady:${source}`);
+
         if (!initialStyleReadyHandled) {
           initialStyleReadyHandled = true;
           this.logPerformance('initializeMap:styleReady', initializeStartedAt, {
@@ -831,9 +857,11 @@ export class EventCardMapComponent extends MapAbstractDirective implements OnCha
             localSettings: this.mapViewSettings(),
             applyingTerrain: this.is3D,
           });
+
           if (!flushedDeferred) {
             this.renderMapData(true);
           }
+
           this.mapManager.toggleTerrain(this.is3D, false);
           this.apiLoaded.set(true);
           this.changeDetectorRef.markForCheck();
@@ -888,11 +916,13 @@ export class EventCardMapComponent extends MapAbstractDirective implements OnCha
 
   private mapActivities(sequence: number, shouldFitBounds = true) {
     const mapActivitiesStartedAt = this.nowMs();
+
     if (this.processSequence !== sequence) {
       this.logger.log('[EventCardMapPerf] mapActivities:staleSequenceSkipped', {
         expectedSequence: this.processSequence,
         receivedSequence: sequence,
       });
+
       return;
     }
 
@@ -917,6 +947,7 @@ export class EventCardMapComponent extends MapAbstractDirective implements OnCha
       });
       this.loaded();
       this.logPerformance('mapActivities:noSelectedActivities', mapActivitiesStartedAt, { sequence });
+
       return;
     }
 
@@ -928,15 +959,18 @@ export class EventCardMapComponent extends MapAbstractDirective implements OnCha
 
     this.selectedActivities.forEach((activity) => {
       activitiesProcessed++;
+
       if (!activity.hasPositionData()) return;
       activitiesWithPositions++;
 
       const positionData = activity.getSquashedPositionData();
       const indexedPositionData = activity.getPositionData?.() || [];
+
       const positions = activity.generateTimeStream([DataLatitudeDegrees.type, DataLongitudeDegrees.type])
         .getData(true)
         .reduce<PositionWithTime[]>((positionWithTimeArray, time, index) => {
           const pos = positionData[index];
+
           if (isValidTrackMapPosition(pos) && time !== null) {
             positionWithTimeArray.push({
               time: activity.startDate.getTime() + time * 1000,
@@ -944,12 +978,14 @@ export class EventCardMapComponent extends MapAbstractDirective implements OnCha
               longitudeDegrees: pos.longitudeDegrees
             });
           }
+
           return positionWithTimeArray;
         }, []);
 
       const lapCandidates = activity.getLaps().map((lap, lapIndex) => {
         const lapPositionData = activity.getSquashedPositionData(lap.startDate, lap.endDate);
         const indexedLapPosition = this.resolveLapPositionByIndex(indexedPositionData, lap, activity);
+
         return {
           lapIndex,
           lap,
@@ -961,6 +997,7 @@ export class EventCardMapComponent extends MapAbstractDirective implements OnCha
 
       const laps = lapCandidates.reduce<MapData['laps']>((lapsArray, candidate) => {
         if (!candidate.lapPositionData.length || !this.showLaps) return lapsArray;
+
         if (!candidate.allowed) return lapsArray;
         lapsArray.push({
           lap: candidate.lap,
@@ -973,6 +1010,7 @@ export class EventCardMapComponent extends MapAbstractDirective implements OnCha
               || 0
           }
         });
+
         return lapsArray;
       }, []);
 
@@ -986,6 +1024,7 @@ export class EventCardMapComponent extends MapAbstractDirective implements OnCha
             }
           });
         }
+
         return jumpsArray;
       }, []);
 
@@ -1004,6 +1043,7 @@ export class EventCardMapComponent extends MapAbstractDirective implements OnCha
 
     this.updateMapTrackOptions();
     const hasRenderableMapData = this.activitiesMapData.some((data) => data.positions.length > 0);
+
     if (!hasRenderableMapData) {
       this.noMapData = true;
       this.mapManager.renderActivities([], {
@@ -1016,6 +1056,7 @@ export class EventCardMapComponent extends MapAbstractDirective implements OnCha
         activitiesProcessed,
         activitiesWithPositions,
       });
+
       return;
     }
 
@@ -1035,27 +1076,33 @@ export class EventCardMapComponent extends MapAbstractDirective implements OnCha
 
   private renderMapData(shouldFitBounds: boolean) {
     const map = this.mapInstance();
+
     if (!this.mapReady || !map) {
       this.logger.log('[EventCardMapPerf] renderMapData:skipped', {
         mapReady: this.mapReady,
         hasMapInstance: !!map,
         shouldFitBounds,
       });
+
       return;
     }
+
     if (!this.isMapStyleReady(map)) {
       this.mapReady = false;
       this.deferMapActivitiesRequest(shouldFitBounds, 'renderMapData:style-not-ready');
       this.logger.log('[EventCardMapPerf] renderMapData:skippedStyleNotReady', {
         shouldFitBounds,
       });
+
       return;
     }
+
     this.renderPreparedMapData(shouldFitBounds);
   }
 
   private renderPreparedMapData(shouldFitBounds: boolean): void {
     const renderStartedAt = this.nowMs();
+
     const tracks: EventTrackRenderData[] = this.visibleActivitiesMapData.map((activityMapData) => ({
       activityId: activityMapData.activity.getID() || '',
       strokeColor: activityMapData.strokeColor,
@@ -1072,6 +1119,7 @@ export class EventCardMapComponent extends MapAbstractDirective implements OnCha
         markerSize: this.getJumpMarkerSize(jump.event),
       }))
     }));
+
     const tracksBuildDuration = this.nowMs() - renderStartedAt;
 
     const managerRenderStartedAt = this.nowMs();
@@ -1093,6 +1141,7 @@ export class EventCardMapComponent extends MapAbstractDirective implements OnCha
       if (this.pendingFitBoundsTimeout) {
         clearTimeout(this.pendingFitBoundsTimeout);
       }
+
       this.logger.log('[EventCardMapPerf] renderMapData:fitBoundsScheduled', {
         delayMs: 250,
         hasAppliedInitialBounds: this.hasAppliedInitialBounds,
@@ -1106,19 +1155,23 @@ export class EventCardMapComponent extends MapAbstractDirective implements OnCha
 
   private fitBoundsToActivities() {
     const fitBoundsStartedAt = this.nowMs();
+
     if (!this.mapReady || !this.activitiesMapData.length) {
       this.logger.log('[EventCardMapPerf] fitBoundsToActivities:skipped', {
         mapReady: this.mapReady,
         activitiesMapDataLength: this.activitiesMapData.length,
       });
+
       return;
     }
 
     const animate = this.hasAppliedInitialBounds;
     const didFit = this.mapManager.fitBoundsToTracks(animate);
+
     if (didFit) {
       this.hasAppliedInitialBounds = true;
     }
+
     this.logPerformance('fitBoundsToActivities:complete', fitBoundsStartedAt, {
       animate,
       didFit,
@@ -1132,6 +1185,7 @@ export class EventCardMapComponent extends MapAbstractDirective implements OnCha
       .map((data) => {
         const activityId = data.activity.getID() || '';
         const cursor = this.activitiesCursors.get(activityId);
+
         if (!cursor) {
           return null;
         }
@@ -1173,6 +1227,7 @@ export class EventCardMapComponent extends MapAbstractDirective implements OnCha
       if (!this.openedJumpMarkerInfoWindow) {
         return;
       }
+
       this.zone.run(() => this.updateJumpPopupPosition());
     };
 
@@ -1187,6 +1242,7 @@ export class EventCardMapComponent extends MapAbstractDirective implements OnCha
     }
 
     const map = this.mapInstance();
+
     if (!map?.off) {
       return;
     }
@@ -1201,6 +1257,7 @@ export class EventCardMapComponent extends MapAbstractDirective implements OnCha
   private updateJumpPopupPosition(): void {
     if (!this.openedJumpCoordinates || !this.openedJumpMarkerInfoWindow) {
       this.jumpPopupScreenPosition.set(null);
+
       return;
     }
 
@@ -1208,6 +1265,7 @@ export class EventCardMapComponent extends MapAbstractDirective implements OnCha
       this.openedJumpCoordinates.latitudeDegrees,
       this.openedJumpCoordinates.longitudeDegrees
     );
+
     const clamped = resolvePopupAnchorPosition(screen, this.mapDiv?.nativeElement, {
       preferredWidthPx: EventCardMapComponent.JUMP_POPUP_WIDTH_ESTIMATE_PX,
       preferredHeightPx: EventCardMapComponent.JUMP_POPUP_HEIGHT_ESTIMATE_PX,
@@ -1217,10 +1275,13 @@ export class EventCardMapComponent extends MapAbstractDirective implements OnCha
       minHeightPx: 120,
       preferAbove: true,
     });
+
     if (!clamped) {
       this.jumpPopupScreenPosition.set(null);
+
       return;
     }
+
     this.jumpPopupScreenPosition.set(clamped);
     this.scheduleJumpPopupViewportCorrection();
   }
@@ -1240,6 +1301,7 @@ export class EventCardMapComponent extends MapAbstractDirective implements OnCha
     const anchor = this.jumpPopupAnchor?.nativeElement;
     const mapElement = this.mapDiv?.nativeElement;
     const current = this.jumpPopupScreenPosition();
+
     if (!anchor || !mapElement || !current || !this.openedJumpMarkerInfoWindow) {
       return;
     }
@@ -1250,6 +1312,7 @@ export class EventCardMapComponent extends MapAbstractDirective implements OnCha
       anchor,
       EventCardMapComponent.JUMP_POPUP_MARGIN_PX
     );
+
     if (corrected) {
       this.jumpPopupScreenPosition.set(corrected);
     }
@@ -1264,6 +1327,7 @@ export class EventCardMapComponent extends MapAbstractDirective implements OnCha
     if (!hangTimes.length) {
       this.jumpHangTimeMin = null;
       this.jumpHangTimeMax = null;
+
       return;
     }
 
@@ -1273,6 +1337,7 @@ export class EventCardMapComponent extends MapAbstractDirective implements OnCha
 
   private getJumpHangTime(jump: DataJumpEvent): number | null {
     const raw = jump?.jumpData?.hang_time?.getValue();
+
     return typeof raw === 'number' && Number.isFinite(raw) ? raw : null;
   }
 
@@ -1286,6 +1351,7 @@ export class EventCardMapComponent extends MapAbstractDirective implements OnCha
         stat,
         this.userSettingsQuery.unitSettings()
       );
+
       return convertedStats?.[0] ?? stat;
     } catch {
       return stat;
@@ -1294,6 +1360,7 @@ export class EventCardMapComponent extends MapAbstractDirective implements OnCha
 
   private getJumpStatDisplay(stat: DataInterface | null | undefined): string {
     const preferredStat = this.getPreferredUnitStat(stat);
+
     if (!preferredStat) {
       return '-';
     }
@@ -1314,6 +1381,7 @@ export class EventCardMapComponent extends MapAbstractDirective implements OnCha
     }
 
     const normalized = (hangTime - this.jumpHangTimeMin) / (this.jumpHangTimeMax - this.jumpHangTimeMin);
+
     const bucketIndex = Math.min(
       buckets.length - 1,
       Math.max(0, Math.floor(normalized * buckets.length))
@@ -1324,11 +1392,14 @@ export class EventCardMapComponent extends MapAbstractDirective implements OnCha
 
   private resolveActivityStrokeColor(activity: ActivityInterface): string {
     const fallbackColor = '#2ca3ff';
+
     const baseColor = this.sanitizeStrokeColor(
       this.eventColorService.getActivityColor(this.event.getActivities(), activity),
       fallbackColor
     );
+
     const adjustedColor = this.mapStyleService.adjustColorForTheme(baseColor, this.appTheme());
+
     return this.sanitizeStrokeColor(adjustedColor, fallbackColor);
   }
 
@@ -1338,6 +1409,7 @@ export class EventCardMapComponent extends MapAbstractDirective implements OnCha
     }
 
     const trimmed = color.trim();
+
     if (trimmed.length === 0) {
       return fallbackColor;
     }
@@ -1347,9 +1419,11 @@ export class EventCardMapComponent extends MapAbstractDirective implements OnCha
     }
 
     const keyword = trimmed.toLowerCase();
+
     if (keyword === 'black') {
       return '#000000';
     }
+
     if (keyword === 'white') {
       return '#ffffff';
     }
@@ -1371,6 +1445,7 @@ export class EventCardMapComponent extends MapAbstractDirective implements OnCha
     if (typeof performance !== 'undefined' && typeof performance.now === 'function') {
       return performance.now();
     }
+
     return Date.now();
   }
 
@@ -1391,6 +1466,7 @@ export class EventCardMapComponent extends MapAbstractDirective implements OnCha
   private requestMapActivities(shouldFitBounds: boolean, reason: string): void {
     if (!this.mapReady) {
       this.deferMapActivitiesRequest(shouldFitBounds, reason);
+
       return;
     }
 
@@ -1399,6 +1475,7 @@ export class EventCardMapComponent extends MapAbstractDirective implements OnCha
 
   private flushDeferredMapActivities(reason: string): boolean {
     const deferred = this.deferredMapActivities;
+
     if (!deferred) {
       return false;
     }
@@ -1411,6 +1488,7 @@ export class EventCardMapComponent extends MapAbstractDirective implements OnCha
       lastReason: deferred.lastReason,
     });
     this.mapActivities(++this.processSequence, deferred.shouldFitBounds);
+
     return true;
   }
 
@@ -1445,13 +1523,16 @@ export class EventCardMapComponent extends MapAbstractDirective implements OnCha
     }
 
     const endIndex = lap.getEndIndex(activity);
+
     if (!Number.isFinite(endIndex)) {
       return null;
     }
 
     const clampedIndex = Math.min(positionData.length - 1, Math.max(0, Math.trunc(endIndex)));
+
     for (let index = clampedIndex; index >= 0; index -= 1) {
       const position = positionData[index];
+
       if (position?.latitudeDegrees !== undefined && position?.longitudeDegrees !== undefined) {
         return position;
       }
@@ -1459,6 +1540,7 @@ export class EventCardMapComponent extends MapAbstractDirective implements OnCha
 
     for (let index = clampedIndex + 1; index < positionData.length; index += 1) {
       const position = positionData[index];
+
       if (position?.latitudeDegrees !== undefined && position?.longitudeDegrees !== undefined) {
         return position;
       }

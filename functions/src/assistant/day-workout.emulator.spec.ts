@@ -25,8 +25,10 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('Calendar generation priva
   const db = new Firestore({ projectId: 'demo-day-workout' });
   afterAll(() => db.terminate());
   const controls = defaultDayWorkoutControls('2026-10-28', 'Europe/Helsinki');
+
   const response = (requestId: string): GenerateDayWorkoutResponse => ({ requestId, observedAt: '2026-10-28T12:00:00Z',
     kind: 'rest', rationale: 'Rest suggestion.', draft: null, usedContext: [], missingContext: [], previousLoads: [] });
+
   it.each([false, true])('defers pending Training without a charge and admits one concurrent resume (early: %s)', async early => {
     const uid = `training-wait-${randomUUID()}`, user = db.doc(`users/${uid}`), now = new Date('2026-10-28T12:00Z');
     const preferences = { enabled: true, followRoutine: false, controls };
@@ -34,21 +36,28 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('Calendar generation priva
     const store = createDailyWorkoutSuggestionStore(() => db, () => now);
     let ready = false, entered!: () => void, release!: () => void;
     const started = new Promise<void>(resolve => { entered = resolve; }), blocked = new Promise<void>(resolve => { release = resolve; });
-    const generate = vi.fn(async () => { entered(); await blocked; return { kind: 'rest', rationale: 'Keep it easy.' }; });
+
+    const generate = vi.fn(async () => { entered(); await blocked;
+
+      return { kind: 'rest', rationale: 'Keep it easy.' }; });
+
     const deps: DailyTestDependencies = { store, now: () => now, legal: vi.fn(), pro: async () => true,
       prepareContext: async (uid, _preferences, now, useAvailable) => ({ controls,
         evidence: await deps.context(uid, { requestId: `daily-suggestion:${controls.localDate}`, controls }, now,
           { allowEventAdvice: true, deferUntilTrainingReady: !useAvailable }) }), coverage: async () => null, importActive: async () => false, generate,
       regenerate: vi.fn(), log: vi.fn(), context: async () => {
         if (early && !ready) throw new DayWorkoutTrainingNotReadyError();
+
         return { trainingMetricsReady: ready, evidence: { daily: {
         dailyReport: { sleep: { status: 'no_completed_session', latestSession: null } },
         activitiesToday: { scanComplete: true, activities: [] },
         plannedWorkouts: { scanComplete: true, completionChecked: true, workouts: [], restDayContext: { status: 'none' } },
       } }, usedContext: [], missingContext: [], previousStrength: [], references: [] }; } };
+
     const input = { mode: 'daily-suggestion', action: 'prepare' }, identity = { auth: { uid }, app: {} };
     const receipt = user.collection('assistantConversations').doc('daily-workout-suggestion');
     let pending: Promise<unknown> | undefined;
+
     try {
       expect((await runDailyWorkoutSuggestion(input, identity, deps)).state).toBe('waiting-training');
       expect((await receipt.get()).get(`messages.${controls.localDate}`)).toMatchObject({ state: 'waiting-training', charged: false });
@@ -72,6 +81,7 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('Calendar generation priva
     await user.set({});
     await settings.set({ appSettings: { dailyWorkoutSuggestion: legacy, dailyWorkoutDelivery: delivery, otherSetting: 'keep' } });
     const store = createDailyWorkoutSuggestionStore(() => db, () => now);
+
     try {
       const first = (await store.read(uid)).preferences!;
       const token = (await store.begin(uid, first))!;
@@ -86,12 +96,14 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('Calendar generation priva
       expect(auto.status).toMatchObject({ state: 'ready', controls: first.controls, result });
       expect(await store.begin(uid, auto.preferences!)).toBeNull();
       const manual = { ...automatic, controls: { ...controls, durationMode: 'manual' as const, minutes: 45 } };
+
       for (const preferences of [manual, automatic, legacy]) {
         await settings.set({ appSettings: { dailyWorkoutSuggestion: dailyWorkoutSuggestionMergePatch(preferences, FieldValue.delete()) } }, { merge: true });
         const saved = (await settings.get()).get('appSettings.dailyWorkoutSuggestion');
         expect(saved).toEqual(preferences);
         expect((await store.read(uid)).status.result).toEqual(result);
       }
+
       expect((await settings.get()).get('appSettings.dailyWorkoutDelivery')).toEqual(delivery);
       expect((await settings.get()).get('appSettings.otherSetting')).toBe('keep');
       expect((await user.collection('assistantUsage').get()).empty).toBe(true);
@@ -106,11 +118,15 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('Calendar generation priva
     const started = new Promise<void>(resolve => { entered = resolve; });
     const blocked = new Promise<void>(resolve => { release = resolve; });
     let attempts = 0;
+
     const generate = vi.fn(async () => {
       if (++attempts === 1) { entered(); await blocked; throw new DayWorkoutModelError('unavailable'); }
+
       if (!recover) throw new DayWorkoutModelError('unavailable');
+
       return { kind: 'rest', rationale: 'Keep it easy.' };
     });
+
     const deps: DailyTestDependencies = { store, now: () => now, legal: vi.fn(), pro: async () => true,
       prepareContext: async (uid, _preferences, now, useAvailable) => ({ controls,
         evidence: await deps.context(uid, { requestId: `daily-suggestion:${controls.localDate}`, controls }, now,
@@ -120,8 +136,10 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('Calendar generation priva
         activitiesToday: { scanComplete: true, activities: [] },
         plannedWorkouts: { scanComplete: true, completionChecked: true, workouts: [], restDayContext: { status: 'none' } },
       } }, usedContext: [], missingContext: [], previousStrength: [], references: [] }) };
+
     const input = { mode: 'daily-suggestion', action: 'prepare' }, identity = { auth: { uid }, app: {} };
     let pending: Promise<unknown> | undefined;
+
     try {
       pending = runDailyWorkoutSuggestion(input, identity, deps); await started;
       expect((await runDailyWorkoutSuggestion(input, identity, deps)).state).toBe('preparing');
@@ -132,6 +150,7 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('Calendar generation priva
       const receipt = (await user.collection('assistantConversations').doc('daily-workout-suggestion').get()).get(`messages.${controls.localDate}`);
       expect(receipt.charged).toBe(true); expect(receipt.state).toBe(recover ? 'ready' : 'failed');
       expect((await user.collection('assistantUsage').get()).empty).toBe(true);
+
       if (!recover) {
         await user.collection('assistantConversations').doc('daily-workout-suggestion')
           .update({ [`messages.${controls.localDate}.failureReason`]: 'PRIVATE_PROVIDER_REPLY' });
@@ -142,36 +161,47 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('Calendar generation priva
   it.each([ActivityTypes.Running, ActivityTypes.StrengthTraining])('replaces %s in place and reads the new recipe through existing MCP contracts', async sport => {
     const uid = `replacement-mcp-${randomUUID()}`, user = db.doc(`users/${uid}`), nowMs = Date.parse('2026-10-28T12:00Z');
     await user.set({}); await user.collection('mcpConnections').doc('connection').set({ status: 'active', scopes: ['training-plans:read'] });
+
     const strength = sport === ActivityTypes.StrengthTraining ? { version: 1 as const, exercises: [{ id: 'squat', name: 'Squat', sets: [
       { id: 'one', ending: { kind: 'repetitions' as const, repetitions: 8 } }] }] } : undefined;
+
     const structure = strength ? projectStrengthWorkoutToV1({ ...strength, workoutId: 'same-workout', revision: 1 }) : {
       version: 1 as const, sport, nodes: [{ kind: 'step' as const, id: 'easy', purpose: 'work' as const, ending: { kind: 'time' as const, seconds: 1200 }, targets: [] }] };
+
     const workout = { workoutId: 'same-workout', planId: null, localDate: controls.localDate, title: 'Original', structure,
       ...(strength ? { strength } : {}), confirmPlanRangeExtension: false };
+
     try {
       await mutateTrainingScheduleForUser(uid, { mutationId: randomUUID(), expectedRevisions: [{ scope: 'state', id: 'current', revision: 0 }],
         operation: { kind: 'create-workout', ...workout } }, { db, nowMs });
+
       const request = { mutationId: randomUUID(), expectedRevisions: [{ scope: 'state' as const, id: 'current', revision: 1 },
         { scope: 'workout' as const, id: workout.workoutId, revision: 1 }], operation: { kind: 'update-workout' as const, ...workout, title: 'Replacement',
         ...(strength ? { strength: { ...strength, exercises: [{ ...strength.exercises[0], sets: [{ ...strength.exercises[0].sets[0], ending: { kind: 'repetitions' as const, repetitions: 10 } }] }] } }
           : { structure: { ...structure, nodes: [{ kind: 'step' as const, id: 'easy', purpose: 'work' as const, ending: { kind: 'time' as const, seconds: 1800 }, targets: [] }] } }) } };
+
       if (request.operation.strength) request.operation.structure = projectStrengthWorkoutToV1({ ...request.operation.strength, workoutId: workout.workoutId, revision: 2 });
       const replaced = await mutateTrainingScheduleForUser(uid, request, { db, nowMs: nowMs + 1, requireUncompletedWorkout: true });
       expect(await mutateTrainingScheduleForUser(uid, request, { db, nowMs: nowMs + 2, requireUncompletedWorkout: true })).toEqual(replaced);
       expect((await user.collection('scheduledWorkouts').get()).size).toBe(1);
       await expect(mutateTrainingScheduleForUser(uid, { ...request, mutationId: randomUUID() }, { db, nowMs: nowMs + 3 })).rejects.toThrow();
       const workoutRef = JSON.stringify({ kind: 'workout', id: workout.workoutId, createdAtMs: nowMs });
+
       const run = (tool: TrainingReadTool) => readTrainingPlans({ tool, arguments: { workoutRef }, uid, connectionId: 'connection', scopes: ['training-plans:read'] },
         createFirestoreTrainingReads(() => db), { encode: JSON.stringify, decode: JSON.parse });
+
       const detail = TRAINING_READ_OUTPUTS.get_planned_workout_v3.parse(await run('get_planned_workout_v3'));
       expect(detail.workout.title).toBe('Replacement'); expect(detail.workout.structure).toEqual(replaced.workouts[0].structure);
+
       if (strength) expect(TRAINING_READ_OUTPUTS.get_strength_workout_details.parse(await run('get_strength_workout_details')).details.exercises[0].sets[0].ending)
         .toEqual({ kind: 'repetitions', repetitions: 10 });
       // Completion does not advance the authored schedule/workout revision. Guard approval in the same transaction.
       await user.collection('trainingWorkoutCompletions').doc(workout.workoutId).set({ workoutId: workout.workoutId });
+
       const next = { ...request, mutationId: randomUUID(), expectedRevisions: [
         { scope: 'state' as const, id: 'current', revision: 2 }, { scope: 'workout' as const, id: workout.workoutId, revision: 2 }],
         operation: { ...request.operation, title: 'Must not replace completed workout' } };
+
       const stateRef = user.collection('trainingPlanState').doc('current');
       const beforeState = (await stateRef.get()).data(), beforeWorkout = (await user.collection('scheduledWorkouts').doc(workout.workoutId).get()).data();
       await expect(mutateTrainingScheduleForUser(uid, next, { db, nowMs: nowMs + 4, requireUncompletedWorkout: true }))
@@ -190,11 +220,13 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('Calendar generation priva
     const uid = `regeneration-quota-${randomUUID()}`, user = db.doc(`users/${uid}`), now = new Date('2026-10-28T12:00Z');
     const preferences = { enabled: true, followRoutine: true, controls };
     await user.set({}); await user.collection('config').doc('settings').set({ appSettings: { dailyWorkoutSuggestion: preferences } });
+
     try {
       const store = createDailyWorkoutSuggestionStore(() => db, () => now), token = await store.begin(uid, preferences);
       const original = response('daily-suggestion:2026-10-28');
       await store.charge(uid, controls.localDate, token!); await store.finish(uid, controls.localDate, token!, 'ready', controls, original);
       const finalize = vi.fn(), generate = vi.fn(async () => ({ kind: 'rest', rationale: 'Recovery remains appropriate.' }));
+
       const deps: DailyTestDependencies = { store, now: () => now, legal: vi.fn(), pro: async () => true,
         coverage: async () => null, importActive: async () => false, prepareContext: async (uid, _preferences, now, useAvailable) => ({ controls,
         evidence: await deps.context(uid, { requestId: `daily-suggestion:${controls.localDate}`, controls }, now,
@@ -202,8 +234,10 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('Calendar generation priva
         regenerate: (request, identity, defaults) => runGenerateDayWorkout(request, identity, { ...defaults!, now: () => now,
           store: createDayWorkoutStore(() => db, () => now.getTime()), legal: vi.fn(), reserve: vi.fn(async () => ({ reservationID: 'test' } as never)),
           finalize, release: vi.fn(), context: async () => ({ evidence: {}, usedContext: [], missingContext: [], previousStrength: [], references: [] }), generate }) };
+
       const request = { mode: 'daily-suggestion', action: 'regenerate', expectedRequestId: original.requestId,
         request: { requestId: 'explicit-regeneration', controls } };
+
       const first = await runDailyWorkoutSuggestion(request, { auth: { uid }, app: {} }, deps);
       expect(await runDailyWorkoutSuggestion(request, { auth: { uid }, app: {} }, deps)).toEqual(first);
       expect(generate).toHaveBeenCalledOnce(); expect(finalize).toHaveBeenCalledOnce();
@@ -214,6 +248,7 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('Calendar generation priva
     const uid = `daily-replace-${randomUUID()}`, user = db.doc(`users/${uid}`);
     const now = new Date('2026-10-28T12:00Z'), preferences = { enabled: true, followRoutine: true, controls };
     await user.set({}); await user.collection('config').doc('settings').set({ appSettings: { dailyWorkoutSuggestion: preferences } });
+
     try {
       const store = createDailyWorkoutSuggestionStore(() => db, () => now), token = await store.begin(uid, preferences);
       const original = response('daily-suggestion:2026-10-28'), next = response('replacement-request');
@@ -235,9 +270,12 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('Calendar generation priva
     const uid = `replace-context-${randomUUID()}`, user = db.doc(`users/${uid}`);
     await user.set({}); await user.collection('trainingPlanState').doc('current').set({ revision: 1, activePlanId: null });
     const structure = { version: 1, sport: ActivityTypes.Running, nodes: [{ kind: 'step', id: 'easy', purpose: 'work', ending: { kind: 'time', seconds: 1200 }, targets: [] }] };
+
     const target = { schemaVersion: 1, planId: null, localDate: controls.localDate, title: 'Original run', lifecycle: 'planned',
       revision: 2, createdAtMs: 1, updatedAtMs: 1, structure };
+
     const ref = user.collection('scheduledWorkouts').doc('original'); await ref.set(target);
+
     try {
       const read = (replacement = { id: 'original', revision: 2 }) => readDayWorkoutTrainingContext(uid, controls, new Date('2026-10-28T12:00Z'), db, replacement);
       expect((await read()).replacement).toEqual({ title: target.title, localDate: controls.localDate, sport: controls.sport });
@@ -247,7 +285,9 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('Calendar generation priva
       await ref.set(target); await user.collection('trainingWorkoutCompletions').doc('original').set({ workoutId: 'original' });
       await expect(read()).rejects.toThrow('completed');
       const store = createDayWorkoutStore(() => db), request = { requestId: 'replacement-replay', controls, replaceWorkout: { id: 'original', revision: 2 } };
-      const started = await store.begin(uid, request); if (!('token' in started)) throw Error('Expected lease');
+      const started = await store.begin(uid, request);
+
+      if (!('token' in started)) throw Error('Expected lease');
       await store.finish(uid, request.requestId, started.token, response(request.requestId));
       expect(await store.begin(uid, request)).toHaveProperty('response');
       await expect(store.begin(uid, { ...request, replaceWorkout: { id: 'another', revision: 2 } })).rejects.toMatchObject({ code: 'invalid-argument' });
@@ -279,11 +319,15 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('Calendar generation priva
     await user.collection('mcpConnections').doc('calendar-reader').set({ scopes: ['training-plans:read'], status: 'active', grantId: 'grant', createdAtMs: 1 });
     const marker = user.collection('trainingRestDays').doc(selected.localDate);
     const reads = createFirestoreTrainingReads(() => db);
+
     const read = (tool: TrainingReadTool, args: Record<string, unknown>) => readTrainingPlans({ uid, connectionId: 'calendar-reader',
       scopes: ['training-plans:read'], tool, arguments: args }, reads, { encode: () => 'unused-ref', decode: () => ({}) }, now.getTime());
+
     const callTool: Pick<AssistantMcpSession, 'callTool'>['callTool'] = async (name, args = {}) => ({ structuredContent: name === 'query_activities'
       ? { scanComplete: true, activities: [] } : await read(name as TrainingReadTool, args) });
+
     const generate = vi.fn(async () => ({ kind: 'rest' as const, rationale: 'A recovery day.' }));
+
     const deps: DailyTestDependencies = { regenerate: vi.fn(), store: createDailyWorkoutSuggestionStore(() => db, () => now), now: () => now,
       importActive: id => readDailyWorkoutHistoryImportActive(id, db), legal: async () => undefined, pro: async () => true, prepareContext: async (uid, _preferences, now, useAvailable) => ({ controls: selected,
         evidence: await deps.context(uid, { requestId: `daily-suggestion:${selected.localDate}`, controls: selected }, now,
@@ -292,7 +336,9 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('Calendar generation priva
       context: async () => ({ evidence: { daily: { activitiesToday: { scanComplete: true, activities: [] },
         plannedWorkouts: { scanComplete: true, completionChecked: true, workouts: [], restDayContext: { status: 'none' } } } },
       usedContext: [], missingContext: [], previousStrength: [], references: [] }), generate, log: () => undefined };
+
     const input = { mode: 'daily-suggestion', action: 'prepare' }, identity = { auth: { uid }, app: {} };
+
     try {
       await marker.set({ schemaVersion: 1, localDate: selected.localDate, isRestDay: true, revision: 1, privateCanary: 'DO-NOT-EXPOSE' });
       expect(await read('get_training_calendar_rest_days', { startDate: selected.localDate, endDate: selected.localDate }))
@@ -316,20 +362,25 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('Calendar generation priva
     const attempts = await Promise.allSettled([store.begin(uid, request), store.begin(uid, request)]);
     expect(attempts.filter(item => item.status === 'fulfilled')).toHaveLength(1);
     const started = attempts.find(item => item.status === 'fulfilled')!;
+
     if (started.status !== 'fulfilled' || !('token' in started.value)) throw Error('Missing generation lease');
     await store.finish(uid, request.requestId, started.value.token, response(request.requestId));
     expect(await store.begin(uid, request)).toEqual({ response: response(request.requestId) });
     await expect(store.begin(uid, { ...request, controls: { ...controls, minutes: 60 } })).rejects.toMatchObject({ code: 'invalid-argument' });
+
     for (let index = 0; index < 4; index++) {
       const next = { ...request, requestId: `next-request-${index}` }; const begin = await store.begin(uid, next);
+
       if (!('token' in begin)) throw Error('Missing generation lease');
       await store.finish(uid, next.requestId, begin.token, response(next.requestId));
     }
+
     await expect(store.begin(uid, request)).rejects.toMatchObject({ code: 'failed-precondition' });
     const state = (await db.doc(`users/${uid}/assistantConversations/day-workout`).get()).data()!;
     expect(state.messages).toHaveLength(4); expect(state.replayReceipts).toHaveLength(5);
     expect(state.expireAt.toMillis()).toBe(now + 7 * 86_400_000);
     const expired = await store.begin(uid, { ...request, requestId: 'expired-request' });
+
     if (!('token' in expired)) throw Error('Missing lease');
     now += 4 * 60_000;
     await expect(store.finish(uid, 'expired-request', expired.token, response('expired-request'))).rejects.toMatchObject({ code: 'aborted' });
@@ -341,10 +392,12 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('Calendar generation priva
     const uid = `day-context-${randomUUID()}`, user = db.doc(`users/${uid}`);
     await user.set({}); await user.collection('trainingPlanState').doc('current').set({ revision: 1, activePlanId: null });
     await user.collection('mcpConnections').doc('connection').set({ status: 'active', scopes: ['training-plans:read'] });
+
     const strength = { version: 1 as const, exercises: [{ id: 'squat', name: 'Dumbbell squat', sets: [
       { id: 'one', ending: { kind: 'repetitions' as const, repetitions: 8 }, restAfterSeconds: 90, externalLoadKg: 0 },
       { id: 'two', ending: { kind: 'repetitions' as const, repetitions: 8 }, restAfterSeconds: 90, externalLoadKg: 12.5 },
     ] }] };
+
     for (let index = 0; index < 7; index++) {
       const id = `prior-${index}`, details = { ...strength, workoutId: id, revision: 1 };
       await user.collection('scheduledWorkouts').doc(id).set({ schemaVersion: 1, planId: null, localDate: `2026-10-${21 + index}`,
@@ -352,54 +405,67 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('Calendar generation priva
         structure: projectStrengthWorkoutToV1(details) });
       await user.collection('scheduledWorkouts').doc(id).collection('strengthDetails').doc('current').set(details);
     }
+
     const selected = { ...controls, sport: ActivityTypes.StrengthTraining, target: 'none' as const, trainingContext: true, equipment: ['dumbbells' as const] };
     const context = await readDayWorkoutTrainingContext(uid, selected, new Date('2026-10-28T12:00Z'), db);
     expect(context.previousStrength.map(item => item.localDate)).toEqual(['2026-10-27', '2026-10-26', '2026-10-25', '2026-10-24', '2026-10-23']);
     const generatedStrength = validateDayWorkoutSuggestion({ kind: 'workout', title: 'Generated strength', rationale: 'Familiar prescription.', strength, estimatedMinutes: { minimum: 20, maximum: 40 } }, selected, context.previousStrength);
     expect(generatedStrength.draft!.strength!.exercises[0].sets.map(set => set.externalLoadKg)).toEqual([0, 12.5]);
     expect(generatedStrength.previousLoads).toEqual([{ exerciseId: 'squat', localDate: '2026-10-27' }]);
+
     const generatedRun = validateDayWorkoutSuggestion({ kind: 'workout', title: 'Generated run', rationale: 'Easy session.', structure: {
       version: 1, sport: ActivityTypes.Running, nodes: [{ kind: 'repeat', id: 'intervals', count: 3, steps: [
         { kind: 'step', id: 'work', purpose: 'work', ending: { kind: 'time', seconds: 120 }, targets: [], note: 'Comfortable effort' },
         { kind: 'step', id: 'recovery', purpose: 'recovery', ending: { kind: 'time', seconds: 60 }, targets: [] },
       ] }],
     } }, controls);
+
     const reads = createFirestoreTrainingReads(() => db);
+
     const run = (tool: TrainingReadTool, args: unknown) => readTrainingPlans({ tool, arguments: args, uid,
       connectionId: 'connection', scopes: ['training-plans:read'] }, reads, { encode: JSON.stringify, decode: JSON.parse });
+
     for (const [id, suggestion] of [['generated-strength', generatedStrength], ['generated-run', generatedRun]] as const) {
       const draft = suggestion.draft!;
       await user.collection('scheduledWorkouts').doc(id).set({ schemaVersion: 1, planId: null, localDate: '2026-10-28', title: draft.title,
         lifecycle: 'planned', revision: 1, createdAtMs: 1, updatedAtMs: 1, structure: draft.structure, privateCanary: 'PRIVATE' });
+
       if (draft.strength) await user.collection('scheduledWorkouts').doc(id).collection('strengthDetails').doc('current')
         .set({ ...draft.strength, workoutId: id, revision: 1 });
       const workoutRef = JSON.stringify({ kind: 'workout', id, createdAtMs: 1 });
       const detail = TRAINING_READ_OUTPUTS.get_planned_workout_v3.parse(await run('get_planned_workout_v3', { workoutRef }));
       expect(detail.workout.structure).toEqual(draft.structure);
       expect(JSON.stringify(detail)).not.toContain('PRIVATE');
+
       if (draft.strength) {
         const companion = TRAINING_READ_OUTPUTS.get_strength_workout_details.parse(await run('get_strength_workout_details', { workoutRef }));
         expect(companion.details.exercises).toEqual(draft.strength.exercises);
       }
     }
+
     await user.collection('trainingPlanState').doc('current').collection('planDeletionLocks').doc('plan').set({});
     await expect(readDayWorkoutTrainingContext(uid, selected, new Date('2026-10-28T12:00Z'), db)).rejects.toThrow();
   }, 30_000);
   it('retains the latest large UTF-8 response by evicting older replies while preserving replay receipts', async () => {
     const uid = `day-large-${randomUUID()}`; await db.doc(`users/${uid}`).set({});
     const store = createDayWorkoutStore(() => db);
+
     const suggestion = validateDayWorkoutSuggestion({ kind: 'workout', title: 'Detailed intervals', rationale: 'Review each effort.',
       structure: { version: 1, sport: ActivityTypes.Running, nodes: Array.from({ length: 100 }, (_, index) => ({
         kind: 'step', id: `step-${index}`, purpose: 'work', ending: { kind: 'time', seconds: 10 }, targets: [], note: '漢'.repeat(400),
       })) } }, controls);
+
     let latest!: GenerateDayWorkoutResponse;
+
     for (let index = 0; index < 4; index++) {
       const requestId = `large-request-${index}`;
       const begun = await store.begin(uid, { requestId, controls });
+
       if (!('token' in begun)) throw Error('Missing generation lease');
       latest = { ...response(requestId), ...suggestion };
       await store.finish(uid, requestId, begun.token, latest);
     }
+
     const persisted = (await db.doc(`users/${uid}/assistantConversations/day-workout`).get()).data()!;
     expect(Buffer.byteLength(JSON.stringify(persisted), 'utf8')).toBeLessThanOrEqual(400_000);
     expect(persisted.replayReceipts).toHaveLength(4);
@@ -421,8 +487,10 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('Calendar generation priva
     await store.finish(uid, '2026-11-03', token, 'failed');
     const current = (await store.begin(uid, saved))!;
     await store.charge(uid, '2026-11-03', current, false, 2);
+
     const advice = { version: 1 as const, kind: 'event-advice' as const, requestId: 'daily-suggestion:2026-11-03', observedAt: now.toISOString(),
       rationale: 'Follow the event plan.', events: [{ name: 'Race', localDate: '2026-11-03' }], usedContext: [], missingContext: [], draft: null, previousLoads: [] as [] };
+
     await state.update({ revision: 3 });
     await store.finish(uid, '2026-11-03', current, 'ready', saved.controls, advice);
     expect((await store.read(uid)).status.result).toEqual(advice);
@@ -432,7 +500,9 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('Calendar generation priva
     const uid = `daily-suggestion-${randomUUID()}`;
     let now = new Date('2026-10-30T13:00Z');
     const initialControls = defaultDayWorkoutControls('2026-10-30', 'Europe/Helsinki');
+
     if (durationMode === 'manual') { delete initialControls.durationMode; initialControls.minutes = 30; }
+
     const saved = { enabled: true, followRoutine: true, controls: parseGenerateDayWorkoutRequest({ requestId: 'daily-options', controls: initialControls }, now).controls };
     const user = db.doc(`users/${uid}`); await user.set({});
     await user.collection('config').doc('settings').set({ appSettings: { dailyWorkoutSuggestion: saved } });
@@ -475,15 +545,19 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('Calendar generation priva
     const meta = user.collection('meta').doc('Garmin API');
     await meta.set({ connectionHistoryImport: { active: true, steps: [{ status: 'requesting', resources: ['activities'] }] } });
     const generate = vi.fn(async () => ({ kind: 'rest' as const, rationale: 'Recovery day.' }));
+
     const context = vi.fn(async () => ({ evidence: { daily: { activitiesToday: { scanComplete: true, activities: [] },
       plannedWorkouts: { scanComplete: true, completionChecked: true, workouts: [], restDayContext: { status: 'none' } } } },
       usedContext: [], missingContext: [], previousStrength: [], references: [] }));
+
     const deps: DailyTestDependencies = { regenerate: vi.fn(), store: createDailyWorkoutSuggestionStore(() => db, () => now), now: () => now,
       legal: async () => undefined, pro: async () => true, prepareContext: async (uid, _preferences, now, useAvailable) => ({ controls: selected,
         evidence: await deps.context(uid, { requestId: `daily-suggestion:${selected.localDate}`, controls: selected }, now,
           { allowEventAdvice: true, deferUntilTrainingReady: !useAvailable }) }), coverage: async () => null,
       importActive: id => readDailyWorkoutHistoryImportActive(id, db), context, generate, log: () => undefined };
+
     const input = { mode: 'daily-suggestion', action: 'prepare' }, identity = { auth: { uid }, app: {} };
+
     try {
       expect((await runDailyWorkoutSuggestion(input, identity, deps)).state).toBe('waiting-import');
       expect(context).not.toHaveBeenCalled(); expect(generate).not.toHaveBeenCalled();
@@ -496,17 +570,23 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('Calendar generation priva
           startImportAtCharge = false;
           await meta.set({ connectionHistoryImport: { active: true, steps: [{ status: 'requesting', resources: ['activities'] }] } });
         }
+
         return charge(...args);
       };
+
       // The preflight saw no import, but one begins immediately before the allowance transaction.
       expect((await runDailyWorkoutSuggestion(input, identity, deps)).state).toBe('waiting-import');
       expect(generate).not.toHaveBeenCalled();
       expect((await user.collection('assistantConversations').doc('daily-workout-suggestion').get()).get('messages.2026-11-02.charged')).toBe(false);
+
       // Disconnect can retain the old active projection; it must not keep blocking this user.
       if (!useAvailableData) await meta.set({ connectionState: null, connectionHistoryImport: { active: true, steps: [{ status: 'requesting', resources: ['activities'] }] } });
+
       const ready = await runDailyWorkoutSuggestion(useAvailableData
         ? { mode: 'daily-suggestion', action: 'use-available-data', localDate: selected.localDate } : input, identity, deps);
+
       expect(ready.state).toBe('ready');
+
       if (useAvailableData) expect(ready.result?.missingContext.join(' ')).toContain('History may still be importing');
       await meta.set({ connectionHistoryImport: { active: true, steps: [{ status: 'retrying', resources: ['activities'] }] } });
       expect(await runDailyWorkoutSuggestion(input, identity, deps)).toEqual(ready);
@@ -577,12 +657,14 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('Calendar generation priva
     const deferred = await store.begin(uid, preferences); expect(deferred).toBeTruthy(); expect(deferred).not.toBe(first);
     await store.finish(uid, '2026-10-30', deferred!, 'waiting-sleep');
     expect((await store.read(uid)).status).toEqual({ localDate: '2026-10-30', state: 'waiting-sleep' });
+
     // Temporary day coverage must not erase an earlier unspent sleep deferral.
     for (const covered of ['planned', 'completed', 'rest-day'] as const) {
       const paused = await store.begin(uid, preferences);
       await store.finish(uid, '2026-10-30', paused!, covered);
       expect((await store.read(uid)).status).toEqual({ localDate: '2026-10-30', state: 'waiting-sleep' });
     }
+
     const retry = await store.begin(uid, preferences);
     await store.finish(uid, '2026-10-30', retry!, 'failed');
     expect((await store.read(uid)).status.state).toBe('waiting-sleep');

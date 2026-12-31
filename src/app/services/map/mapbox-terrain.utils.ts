@@ -41,6 +41,7 @@ export function applyTerrain(
   if (!map) return;
 
   const resolved = { ...DEFAULT_OPTIONS, ...options };
+
   if (enable) {
     if (!map.getSource?.(resolved.sourceId)) {
       map.addSource?.(resolved.sourceId, {
@@ -50,16 +51,20 @@ export function applyTerrain(
         maxzoom: resolved.maxzoom,
       });
     }
+
     map.setTerrain?.({ source: resolved.sourceId, exaggeration: resolved.exaggeration });
+
     if (animate) {
       map.easeTo?.({ pitch: resolved.pitchOnEnable });
     } else {
       map.setPitch?.(resolved.pitchOnEnable);
     }
+
     return;
   }
 
   map.setTerrain?.(null);
+
   if (animate) {
     map.easeTo?.({ pitch: resolved.pitchOnDisable });
   } else {
@@ -74,14 +79,17 @@ export function deferTerrainToggleUntilReady(
   applyPending: (request: TerrainToggleRequest) => void
 ): void {
   state.pendingRequest = request;
+
   if (!map) return;
 
   if (isStyleReady(map)) {
     const pending = state.pendingRequest;
     clearDeferredTerrainToggleState(state);
+
     if (pending) {
       applyPending(pending);
     }
+
     return;
   }
 
@@ -92,6 +100,7 @@ export function deferTerrainToggleUntilReady(
   state.cleanup = runWhenStyleReady(map, () => {
     const pending = state.pendingRequest;
     clearDeferredTerrainToggleState(state);
+
     if (pending) {
       applyPending(pending);
     }
@@ -103,8 +112,10 @@ export function deferTerrainToggleUntilReady(
 
 export function clearDeferredTerrainToggleState(state: DeferredTerrainToggleState): void {
   state.pendingRequest = null;
+
   if (state.cleanup) {
     state.cleanup();
   }
+
   state.cleanup = undefined;
 }

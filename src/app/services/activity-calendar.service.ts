@@ -34,6 +34,7 @@ export class ActivityCalendarService {
   watchSummaryEvents(user: User, window: ActivityCalendarQueryWindow): Observable<{ events: EventInterface[]; complete: boolean }> {
     if (!user?.uid || !Number.isFinite(window?.startMs) || !Number.isFinite(window?.endExclusiveMs)
       || window.endExclusiveMs <= window.startMs) throw new Error('A valid owner and calendar range are required.');
+
     return this.eventService.watchEventDocumentsBy(user, [
       { fieldPath: 'startDate', opStr: '>=', value: window.startMs },
       { fieldPath: 'startDate', opStr: '<', value: window.endExclusiveMs },
@@ -42,6 +43,7 @@ export class ActivityCalendarService {
       map(documents => {
         const normal = documents.slice(0, ActivityCalendarService.SUMMARY_EVENT_LIMIT).filter(isNormalActivityEvent);
         const events = normal.map(toActivityCalendarEvent).filter((event): event is EventInterface => !!event);
+
         return { events, complete: documents.length <= ActivityCalendarService.SUMMARY_EVENT_LIMIT && events.length === normal.length };
       }),
     );
@@ -64,6 +66,7 @@ export class ActivityCalendarService {
 
     const cacheKey = `${user.uid}:${window.startMs}:${window.endExclusiveMs}`;
     const cachedEvents = options?.waitForServer ? null : this.readCachedEvents(cacheKey);
+
     const events$ = this.eventService.watchEventDocumentsBy(user, [{
       fieldPath: 'startDate',
       opStr: '>=',
@@ -86,15 +89,20 @@ export class ActivityCalendarService {
 
   private readCachedEvents(cacheKey: string): EventInterface[] | null {
     const cached = this.eventCache.get(cacheKey);
+
     if (!cached) {
       return null;
     }
+
     if (cached.expiresAt <= Date.now()) {
       this.eventCache.delete(cacheKey);
+
       return null;
     }
+
     this.eventCache.delete(cacheKey);
     this.eventCache.set(cacheKey, cached);
+
     return cached.events;
   }
 
@@ -104,11 +112,14 @@ export class ActivityCalendarService {
       events,
       expiresAt: Date.now() + ActivityCalendarService.CACHE_TTL_MS,
     });
+
     while (this.eventCache.size > ActivityCalendarService.CACHE_MAX_ENTRIES) {
       const oldestKey = this.eventCache.keys().next().value;
+
       if (!oldestKey) {
         break;
       }
+
       this.eventCache.delete(oldestKey);
     }
   }
@@ -117,11 +128,13 @@ export class ActivityCalendarService {
 function toActivityCalendarEvent(document: EventDocumentData): EventInterface | null {
   const id = `${document.id || ''}`.trim();
   const startDate = resolveDate(document.startDate);
+
   if (!id || !startDate) {
     return null;
   }
 
   const stats = isRecord(document.stats) ? document.stats : {};
+
   const statValues: Record<string, number | null> = {
     [DataDuration.type]: resolveNonNegativeStatValue(stats[DataDuration.type]),
     [DataDistance.type]: resolveNonNegativeStatValue(stats[DataDistance.type]),
@@ -134,6 +147,7 @@ function toActivityCalendarEvent(document: EventDocumentData): EventInterface | 
       stats[DASHBOARD_FORM_LEGACY_TRAINING_STRESS_SCORE_TYPE],
     ),
   };
+
   const activityTypes = resolveActivityTypes(stats[DataActivityTypes.type]);
   const name = typeof document.name === 'string' ? document.name : '';
   const description = typeof document.description === 'string' ? document.description : null;
@@ -163,14 +177,19 @@ function resolveDate(value: unknown): Date | null {
   if (value instanceof Date) {
     return Number.isFinite(value.getTime()) ? value : null;
   }
+
   if (typeof value === 'number' || typeof value === 'string') {
     const parsed = new Date(value);
+
     return Number.isFinite(parsed.getTime()) ? parsed : null;
   }
+
   if (value && typeof (value as { toDate?: () => unknown }).toDate === 'function') {
     const parsed = (value as { toDate: () => unknown }).toDate();
+
     return parsed instanceof Date && Number.isFinite(parsed.getTime()) ? parsed : null;
   }
+
   return null;
 }
 
@@ -180,18 +199,23 @@ function resolveNonNegativeStatValue(value: unknown): number | null {
       ?? (value as Record<string, unknown>).rawValue
       ?? (value as Record<string, unknown>)._value
     : value;
+
   if (candidate === null || candidate === undefined || candidate === '') {
     return null;
   }
+
   const numericValue = Number(candidate);
+
   return Number.isFinite(numericValue) && numericValue >= 0 ? numericValue : null;
 }
 
 function resolveActivityTypes(value: unknown): ActivityTypes[] {
   const values = Array.isArray(value) ? value : value === null || value === undefined ? [] : [value];
+
   const activityTypes = values
     .map(activityType => ActivityTypesHelper.resolveActivityType(activityType))
     .filter((activityType): activityType is ActivityTypes => !!activityType);
+
   return [...new Set(activityTypes)];
 }
 
@@ -201,12 +225,16 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 
 function resolveStartTime(event: EventInterface): number {
   const value = (event as { startDate?: unknown } | null)?.startDate;
+
   if (value instanceof Date) {
     return Number.isFinite(value.getTime()) ? value.getTime() : Number.POSITIVE_INFINITY;
   }
+
   if (typeof value === 'number' || typeof value === 'string') {
     const parsed = new Date(value).getTime();
+
     return Number.isFinite(parsed) ? parsed : Number.POSITIVE_INFINITY;
   }
+
   return Number.POSITIVE_INFINITY;
 }

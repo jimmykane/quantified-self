@@ -78,16 +78,20 @@ export class AdminUserGrowthChartComponent implements AfterViewInit, OnDestroy {
 
     private async renderChart(): Promise<void> {
         const element = this.chartRef?.nativeElement;
+
         if (!element) {
             return;
         }
+
         const chart = await this.chartHost.init(element, resolveEChartsThemeName(this.isDark));
+
         if (!chart) {
             return;
         }
 
         const stats = this.statsState();
         const hasData = this.hasData();
+
         const option = hasData
             ? buildAdminUserGrowthChartOption(
                 this.growthState(),
@@ -111,6 +115,7 @@ export class AdminUserGrowthChartComponent implements AfterViewInit, OnDestroy {
                 series: [],
                 graphic: [],
             };
+
         this.chartHost.setOption(option, hasData ? ECHARTS_CARTESIAN_MERGE_UPDATE_SETTINGS : { notMerge: true });
         this.chartHost.scheduleResize();
     }
@@ -120,8 +125,10 @@ export class AdminUserGrowthChartComponent implements AfterViewInit, OnDestroy {
             if (typeof getComputedStyle !== 'function') {
                 return fallback;
             }
+
             return getComputedStyle(element).getPropertyValue(token).trim() || fallback;
         };
+
         return {
             primary: color('--mat-sys-primary', '#1f8fff'),
             tertiary: color('--mat-sys-tertiary', '#00a16a'),

@@ -15,13 +15,16 @@ vi.mock('app/firebase/firestore', () => ({ Firestore: class {},
   limit: vi.fn(value => ({ limit: value })), orderBy: vi.fn((field, direction) => ({ field, direction })),
   query: vi.fn((ref, ...constraints) => ({ ref, constraints })), where: vi.fn((field, op, value) => ({ field, op, value })),
 }));
+
 vi.mock('firebase/firestore/lite', () => ({
   getFirestore: vi.fn(() => ({ transport: 'uncached' })),
   doc: vi.fn((_db, ...path: string[]) => ({ path: path.join('/') })), getDoc: vi.fn(),
 }));
+
 const row = (id: string) => ({ schemaVersion: 1, id, planId: null, localDate: '2026-10-06', lifecycle: 'planned', title: id,
   revision: 1, createdAtMs: 1, updatedAtMs: 1, structure: { version: 1, sport: ActivityTypes.Running,
     nodes: [{ kind: 'step', id: 'step', purpose: 'work', ending: { kind: 'time', seconds: 60 }, targets: [] }] } });
+
 describe('bounded Calendar Training reads', () => {
   const app = {};
   const currentState = { schemaVersion: 1, activePlanId: null, revision: 253, currentWorkoutCount: 1, updatedAtMs: 1 };
@@ -39,6 +42,7 @@ describe('bounded Calendar Training reads', () => {
   it('reads plan selector metadata without scanning workouts or loading schedule state', async () => {
     const plan: TrainingPlanV1 = { schemaVersion: 1, id: 'plan', name: 'Autumn', lifecycle: 'active', startLocalDate: '2026-10-05',
       endLocalDate: '2026-10-11', revision: 1, lastCheckpointRevision: 1, workoutCount: 0, createdAtMs: 1, updatedAtMs: 1 };
+
     vi.mocked(collectionData).mockReturnValue(of([{ ...plan, id: 'z' }, { ...plan, id: 'a' }]));
     expect((await firstValueFrom(service.watchPlans('owner'))).map(item => item.id)).toEqual(['a', 'z']);
     expect(collectionData).toHaveBeenCalledExactlyOnceWith({ path: 'users/owner/trainingPlans' }, { idField: 'id' });
@@ -47,8 +51,10 @@ describe('bounded Calendar Training reads', () => {
   });
   it('shares an active-plan-only rest context without scanning workouts or plan collections', async () => {
     serverState = { ...currentState, activePlanId: 'active-plan' };
+
     const plan = { schemaVersion: 1, id: 'active-plan', name: 'Autumn', lifecycle: 'active', startLocalDate: '2026-10-05',
       endLocalDate: '2026-10-11', restDays: ['2026-10-06'], revision: 1, lastCheckpointRevision: 1, workoutCount: 0, createdAtMs: 1, updatedAtMs: 1 };
+
     vi.mocked(docData).mockImplementation(ref => of(ref.path.endsWith('/trainingPlans/active-plan') ? plan : undefined));
     const shared = service.watchActivePlan('owner');
     expect(service.watchActivePlan('owner')).toBe(shared);
@@ -79,9 +85,11 @@ describe('bounded Calendar Training reads', () => {
   });
   it.each(['paused', 'archived', 'missing'] as const)('keeps rest context live when the old plan becomes %s before the state changes', async lifecycle => {
     const stateSignals = new Subject<unknown>(), oldPlan = new Subject<unknown>(), nextPlan = new Subject<unknown>();
+
     const plan: TrainingPlanV1 = { schemaVersion: 1, id: 'old', name: 'Autumn', lifecycle: 'active',
       startLocalDate: '2026-10-05', endLocalDate: '2026-10-11', restDays: ['2026-10-06'],
       revision: 1, lastCheckpointRevision: 1, workoutCount: 0, createdAtMs: 1, updatedAtMs: 1 };
+
     vi.mocked(docData).mockImplementation(ref => ref.path.endsWith('/availability/restore') ? of(undefined)
       : ref.path.endsWith('/trainingPlanState/current') ? stateSignals
         : ref.path.endsWith('/trainingPlans/old') ? oldPlan : nextPlan);
@@ -92,8 +100,10 @@ describe('bounded Calendar Training reads', () => {
     oldPlan.next(plan); expect(observed.at(-1)).toEqual(plan);
     oldPlan.next(lifecycle === 'missing' ? undefined : { ...plan, lifecycle });
     expect(observed.at(-1)).toBeNull(); expect(error).not.toHaveBeenCalled(); expect(complete).not.toHaveBeenCalled();
+
     // A missing document can reappear before the state pointer catches up, too.
     if (lifecycle === 'missing') { oldPlan.next(plan); expect(observed.at(-1)).toEqual(plan); }
+
     serverState = { ...currentState, activePlanId: 'next', revision: 254 };
     stateSignals.next(undefined); await vi.waitFor(() => expect(nextPlan.observed).toBe(true));
     expect(oldPlan.observed).toBe(false); expect(observed.at(-1)).toBeNull();
@@ -104,9 +114,11 @@ describe('bounded Calendar Training reads', () => {
   });
   it('clears the previous plan while its replacement loads and shares the live listener until the last subscriber leaves', async () => {
     const stateSignals = new Subject<unknown>(), oldPlan = new Subject<unknown>(), nextPlan = new Subject<unknown>();
+
     const plan: TrainingPlanV1 = { schemaVersion: 1, id: 'old', name: 'Autumn', lifecycle: 'active',
       startLocalDate: '2026-10-05', endLocalDate: '2026-10-11', restDays: ['2026-10-06'],
       revision: 1, lastCheckpointRevision: 1, workoutCount: 0, createdAtMs: 1, updatedAtMs: 1 };
+
     vi.mocked(docData).mockImplementation(ref => ref.path.endsWith('/availability/restore') ? of(undefined)
       : ref.path.endsWith('/trainingPlanState/current') ? stateSignals
         : ref.path.endsWith('/trainingPlans/old') ? oldPlan : nextPlan);
@@ -127,9 +139,11 @@ describe('bounded Calendar Training reads', () => {
   });
   it.each(['identity', 'listener'] as const)('withholds invalid rest context after a plan %s failure and recovers on fresh state', async failure => {
     const stateSignals = new Subject<unknown>(), planSignals = new Subject<unknown>();
+
     const plan: TrainingPlanV1 = { schemaVersion: 1, id: 'active', name: 'Autumn', lifecycle: 'active',
       startLocalDate: '2026-10-05', endLocalDate: '2026-10-11', revision: 1,
       lastCheckpointRevision: 1, workoutCount: 0, createdAtMs: 1, updatedAtMs: 1 };
+
     let recovering = false;
     vi.mocked(docData).mockImplementation(ref => ref.path.endsWith('/availability/restore') ? of(undefined)
       : ref.path.endsWith('/trainingPlanState/current') ? stateSignals : recovering ? of(plan) : planSignals);
@@ -138,6 +152,7 @@ describe('bounded Calendar Training reads', () => {
     const subscription = service.watchActivePlan('owner').subscribe({ next: value => observed.push(value), error });
     stateSignals.next(undefined); await vi.waitFor(() => expect(planSignals.observed).toBe(true));
     planSignals.next(plan); expect(observed.at(-1)).toEqual(plan);
+
     if (failure === 'identity') planSignals.next({ ...plan, id: 'wrong' }); else planSignals.error(new Error('Unavailable'));
     expect(observed.at(-1)).toBeNull(); expect(error).not.toHaveBeenCalled();
     recovering = true; stateSignals.next(undefined); await vi.waitFor(() => expect(observed.at(-1)).toEqual(plan));
@@ -147,9 +162,11 @@ describe('bounded Calendar Training reads', () => {
   });
   it('keeps verified rest context visible while the same active plan reloads after a routine schedule revision', async () => {
     const stateSignals = new Subject<unknown>(), planSignals = new Subject<unknown>();
+
     const plan: TrainingPlanV1 = { schemaVersion: 1, id: 'active', name: 'Autumn', lifecycle: 'active',
       startLocalDate: '2026-10-05', endLocalDate: '2026-10-11', restDays: ['2026-10-06'],
       revision: 1, lastCheckpointRevision: 1, workoutCount: 0, createdAtMs: 1, updatedAtMs: 1 };
+
     vi.mocked(docData).mockImplementation(ref => ref.path.endsWith('/availability/restore') ? of(undefined)
       : ref.path.endsWith('/trainingPlanState/current') ? stateSignals : planSignals);
     serverState = { ...currentState, activePlanId: plan.id };
@@ -166,9 +183,11 @@ describe('bounded Calendar Training reads', () => {
   });
   it.each(['read', 'schema'] as const)('recovers rest context on a later state update after a state %s failure', async failure => {
     const stateSignals = new Subject<unknown>(), planSignals = new Subject<unknown>();
+
     const plan: TrainingPlanV1 = { schemaVersion: 1, id: 'active', name: 'Autumn', lifecycle: 'active',
       startLocalDate: '2026-10-05', endLocalDate: '2026-10-11', restDays: ['2026-10-06'],
       revision: 1, lastCheckpointRevision: 1, workoutCount: 0, createdAtMs: 1, updatedAtMs: 1 };
+
     vi.mocked(docData).mockImplementation(ref => ref.path.endsWith('/availability/restore') ? of(undefined)
       : ref.path.endsWith('/trainingPlanState/current') ? stateSignals : planSignals);
     serverState = { ...currentState, activePlanId: plan.id };
@@ -176,6 +195,7 @@ describe('bounded Calendar Training reads', () => {
     const subscription = service.watchActivePlan('owner').subscribe({ next: value => observed.push(value), error });
     stateSignals.next(undefined); await vi.waitFor(() => expect(planSignals.observed).toBe(true));
     planSignals.next(plan); expect(observed.at(-1)).toEqual(plan);
+
     if (failure === 'read') vi.mocked(getDoc).mockRejectedValueOnce(new Error('Temporarily unavailable'));
     else serverState = { revision: 254 };
     const beforeFailure = observed.length;
@@ -205,7 +225,9 @@ describe('bounded Calendar Training reads', () => {
     serverState = { ...currentState, activePlanId: 'verified-plan' };
     vi.mocked(docData).mockImplementation(ref => {
       if (ref.path.endsWith('/availability/restore')) return of(undefined);
+
       if (ref.path.endsWith('/trainingPlanState/current')) return of(source === 'missing' ? undefined : { ...currentState, revision: 1, activePlanId: 'old-plan' });
+
       return of({ schemaVersion: 1, id: 'verified-plan', name: 'Current plan', lifecycle: 'active',
         startLocalDate: '2026-10-05', endLocalDate: '2026-10-11', revision: 1, lastCheckpointRevision: 1,
         workoutCount: 1, createdAtMs: 1, updatedAtMs: 1 });
@@ -246,10 +268,12 @@ describe('bounded Calendar Training reads', () => {
   });
   it.each(['watch', 'verification', 'restore lookup'] as const)('bounds a stalled %s instead of publishing an empty schedule', async source => {
     vi.useFakeTimers();
+
     try {
       const stateSignals = new Subject<Record<string, unknown> | undefined>();
       vi.mocked(docData).mockImplementation(ref => ref.path.endsWith('/availability/restore') ? of(undefined)
         : source === 'watch' ? stateSignals : of(undefined));
+
       if (source === 'restore lookup') {
         vi.mocked(getDoc).mockRejectedValue(new Error('Unavailable'));
         vi.mocked(getCachedDoc).mockReturnValue(new Promise(() => {}));
@@ -262,12 +286,15 @@ describe('bounded Calendar Training reads', () => {
   });
   it.each(['availability', 'plan', 'workouts'] as const)('bounds an unacknowledged Calendar %s listener', async source => {
     vi.useFakeTimers();
+
     try {
       const pendingRead = new Subject<Record<string, unknown> | undefined>();
       serverState = source === 'plan' ? { ...currentState, activePlanId: 'plan' } : currentState;
       vi.mocked(docData).mockImplementation(ref => {
         if (ref.path.endsWith('/availability/restore')) return source === 'availability' ? pendingRead : of(undefined);
+
         if (ref.path.endsWith('/trainingPlanState/current')) return of(undefined);
+
         return pendingRead;
       });
       vi.mocked(collectionData).mockReturnValue(source === 'workouts' ? new Subject() : of([]));
@@ -279,6 +306,7 @@ describe('bounded Calendar Training reads', () => {
   });
   it('bounds an incomplete completion batch and keeps an acknowledged idle stream live', async () => {
     vi.useFakeTimers();
+
     try {
       const pendingBatch = new Subject<Record<string, unknown>[]>();
       vi.mocked(collectionData).mockReturnValueOnce(of([])).mockReturnValueOnce(pendingBatch);

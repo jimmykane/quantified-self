@@ -47,6 +47,7 @@ describe('ActivityCalendarVolumeListComponent', () => {
       providers: [provideRouter([])],
     }).compileComponents();
     const fixture = TestBed.createComponent(ActivityCalendarVolumeListComponent);
+
     const row = {
       id: 'running',
       label: 'Running',
@@ -64,6 +65,7 @@ describe('ActivityCalendarVolumeListComponent', () => {
       ariaLabel: 'Running, 1 activity, Duration 1h',
       stats: [],
     };
+
     const selected = vi.fn();
     fixture.componentRef.setInput('rows', [row]);
     fixture.componentInstance.rowSelected.subscribe(selected);

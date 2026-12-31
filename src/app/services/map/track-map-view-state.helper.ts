@@ -37,6 +37,7 @@ export function normalizeTrackMapViewSettings(
 ): TrackMapViewSettingsState {
   const source = asRecord(settings);
   const fallback = { ...DEFAULT_TRACK_MAP_VIEW_SETTINGS, ...defaults };
+
   return {
     showArrows: normalizeBoolean(source.showArrows, fallback.showArrows),
     strokeWidth: normalizeStrokeWidth(source.strokeWidth, fallback.strokeWidth),
@@ -51,6 +52,7 @@ export function normalizeEventTrackMapViewSettings(
 ): EventTrackMapViewSettingsState {
   const source = asRecord(settings);
   const fallback = { ...DEFAULT_EVENT_TRACK_MAP_VIEW_SETTINGS, ...defaults };
+
   return {
     ...normalizeTrackMapViewSettings(source, fallback),
     showLaps: normalizeBoolean(source.showLaps, fallback.showLaps),
@@ -102,6 +104,7 @@ function normalizeBoolean(value: unknown, fallback: boolean): boolean {
 
 function normalizeStrokeWidth(value: unknown, fallback: number): number {
   const numeric = typeof value === 'number' ? value : Number(value);
+
   return Number.isFinite(numeric) && numeric > 0 ? numeric : fallback;
 }
 
@@ -111,5 +114,6 @@ function normalizeMapStyle(value: unknown, fallback: MapStyleName): MapStyleName
   }
 
   const normalized = value.trim().toLowerCase() as MapStyleName;
+
   return SUPPORTED_MAP_STYLE_SET.has(normalized) ? normalized : fallback;
 }

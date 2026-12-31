@@ -11,10 +11,13 @@ import { PUBLIC_PRICING_SNAPSHOT_URL, PUBLIC_PRICING_TRANSFER_STATE_KEY } from '
 
 
 const { renderCallbacks, loadCatalog } = vi.hoisted(() => ({ renderCallbacks: [] as Array<() => void>, loadCatalog: vi.fn() }));
+
 vi.mock('@angular/core', async original => ({ ...await original<typeof import('@angular/core')>(),
   afterNextRender: (callback: () => void) => { renderCallbacks.push(callback); return { destroy() {} }; },
 }));
+
 vi.mock('./public-pricing-catalog.store', () => ({ getPublicPricingProductsFromFirestore: loadCatalog }));
+
 const TRANSFERRED_PRODUCTS: StripeProduct[] = [{
   id: 'membership_basic',
   active: true,
@@ -68,6 +71,7 @@ describe('PublicPricingCatalogService', () => {
       get: vi.fn().mockReturnValue(TRANSFERRED_PRODUCTS),
       remove: vi.fn(),
     };
+
     TestBed.configureTestingModule({
       providers: [
         PublicPricingCatalogService,

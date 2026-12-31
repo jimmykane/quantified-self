@@ -21,6 +21,7 @@ class AssistantPermissionsService {
   async canMatch(segments: UrlSegment[]): Promise<boolean | import('@angular/router').UrlTree> {
     try {
       this.logger.log('[AssistantGuard] Checking access...');
+
       const [firebaseUser, user, profileReadState] = await firstValueFrom(
         combineLatest([
           this.authService.authState$,
@@ -35,6 +36,7 @@ class AssistantPermissionsService {
             const hasActionableProfileFailure = 'uid' in currentProfileReadState
               && currentProfileReadState.uid === currentFirebaseUser.uid
               && isActionableProfileReadState(currentProfileReadState);
+
             return hasActionableProfileFailure
               || (!!currentAppUser
                 && currentAppUser.uid === currentFirebaseUser.uid
@@ -48,9 +50,11 @@ class AssistantPermissionsService {
         && 'uid' in profileReadState
         && profileReadState.uid === firebaseUser.uid
         && isActionableProfileReadState(profileReadState);
+
       if (hasActionableProfileFailure) {
         const url = '/' + segments.map(segment => segment.path).join('/');
         this.authService.redirectUrl = url;
+
         return this.router.createUrlTree(['/login'], {
           queryParams: { returnUrl: url },
         });
@@ -58,12 +62,14 @@ class AssistantPermissionsService {
 
       if (!firebaseUser || !user) {
         this.logger.log('[AssistantGuard] No user found, allowing (authGuard will handle)');
+
         return true;
       }
 
       const termsAccepted = user.acceptedPrivacyPolicy === true
         && user.acceptedDataPolicy === true
         && (user as any).acceptedTos === true;
+
       const hasSubscribedOnce = (user as any).hasSubscribedOnce === true;
       const explicitlyCompleted = (user as any).onboardingCompleted === true;
       const onboardingCompleted = termsAccepted && (hasSubscribedOnce || explicitlyCompleted);
@@ -71,6 +77,7 @@ class AssistantPermissionsService {
       const hasPaidAssistantAccess = AppUserAccess.hasPaidAccessUser(user, isAdmin);
       const stripeRole = `${(user as any).stripeRole || 'free'}`;
       let hasConfiguredAssistantAccess = false;
+
       try {
         hasConfiguredAssistantAccess = getAssistantRequestLimitForRole(withoutRetiredBasicRole(stripeRole)) > 0;
       } catch (error) {
@@ -90,23 +97,28 @@ class AssistantPermissionsService {
 
       if (hasPaidAssistantAccess) {
         this.logger.log('[AssistantGuard] Access GRANTED (Paid/Admin/Grace)');
+
         return true;
       }
 
       if (hasConfiguredAssistantAccess && onboardingCompleted) {
         this.logger.log('[AssistantGuard] Access GRANTED (Configured quota)');
+
         return true;
       }
 
       if (!onboardingCompleted) {
         this.logger.log('[AssistantGuard] Access DENIED but deferring to OnboardingGuard (Not fully onboarded)');
+
         return false;
       }
 
       this.logger.log('[AssistantGuard] Access DENIED. Redirecting to /subscriptions');
+
       return this.router.createUrlTree(['/subscriptions']);
     } catch (error) {
       this.logger.error('[AssistantGuard] Error', error);
+
       return this.router.createUrlTree(['/subscriptions']);
     }
   }

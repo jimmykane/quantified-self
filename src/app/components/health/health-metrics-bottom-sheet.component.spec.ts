@@ -20,6 +20,7 @@ describe('HealthMetricsBottomSheetComponent', () => {
     ] }).compileComponents();
     const fixture = TestBed.createComponent(HealthMetricsBottomSheetComponent);
     fixture.detectChanges();
+
     return { fixture, groups, showSleep, dismiss, haptics, component: fixture.componentInstance };
   }
 

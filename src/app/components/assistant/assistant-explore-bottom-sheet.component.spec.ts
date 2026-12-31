@@ -24,9 +24,11 @@ import { compile } from 'sass';
 describe('AssistantExploreBottomSheetComponent', () => {
   let fixture: ComponentFixture<AssistantExploreBottomSheetComponent>;
   let component: AssistantExploreBottomSheetComponent;
+
   const bottomSheetRef = {
     dismiss: vi.fn(),
   };
+
   const haptics = { selection: vi.fn() };
 
   beforeEach(async () => {
@@ -95,11 +97,14 @@ describe('AssistantExploreBottomSheetComponent', () => {
     expect(fixture.nativeElement.textContent).toContain('valid service access and provider support');
     expect(fixture.nativeElement.textContent).toContain('Turn on Training plans before allowing changes');
     expect(fixture.nativeElement.querySelectorAll('.assistant-training-access app-compact-row')).toHaveLength(3);
+
     const changeToggles = Array.from(fixture.nativeElement.querySelectorAll(
       '[aria-label^="Training plan changes"], [aria-label^="Training delivery changes"]',
     )) as HTMLButtonElement[];
+
     expect(changeToggles).toHaveLength(2);
     expect(changeToggles.every(changeToggle => changeToggle.disabled)).toBe(true);
+
     for (const trainingToggle of Array.from(fixture.nativeElement.querySelectorAll(
       '[aria-label^="Training"]',
     )) as HTMLElement[]) {
@@ -107,11 +112,14 @@ describe('AssistantExploreBottomSheetComponent', () => {
       expect(descriptionId).toBeTruthy();
       expect(fixture.nativeElement.querySelector(`#${descriptionId}`)).not.toBeNull();
     }
+
     component.setTrainingPlans(false); expect(bottomSheetRef.dismiss).not.toHaveBeenCalled();
     component.setTrainingPlans(true); expect(bottomSheetRef.dismiss).toHaveBeenCalledWith({ kind: 'training_plans', enabled: true });
+
     // Optional rendered-component artifact for phone/desktop light/dark layout QA. No account/API data.
     if (process.env.QS_TRAINING_CONSENT_QA_HTML) {
       const styleFile = readdirSync('dist/browser').find(name => /^styles(?:-[A-Z0-9]+)?\.css$/i.test(name));
+
       if (!styleFile) throw new Error('Build the frontend before rendered consent QA.');
       const styles = readFileSync(`dist/browser/${styleFile}`, 'utf8');
       const sheet = TestBed.inject(MatBottomSheet);
@@ -119,11 +127,14 @@ describe('AssistantExploreBottomSheetComponent', () => {
         data: { locationAccess: 'coordinate_free', trainingPlansEnabled: true, measurementChangesEnabled: true },
       });
       await fixture.whenStable();
+
       // This component stylesheet is plain CSS. TestBed omits styleUrl processing; include it for visual QA.
       const componentStyles = readFileSync('src/app/components/assistant/assistant-explore-bottom-sheet.component.scss', 'utf8')
         .replace(':host', 'app-assistant-explore-bottom-sheet');
+
       const rowStyles = compile('src/app/components/shared/compact-row/compact-row.component.scss').css
         .replace(/:host\(([^)]+)\)/g, 'app-compact-row$1').replaceAll(':host', 'app-compact-row');
+
       writeFileSync(process.env.QS_TRAINING_CONSENT_QA_HTML, `<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"><style>${styles}\n${componentStyles}\n${rowStyles}</style>${document.head.innerHTML}</head><body>${document.querySelector('.cdk-overlay-container')!.outerHTML}<script>if(location.hash==='#dark'){document.body.classList.add('dark-theme');document.querySelector('.cdk-overlay-container').classList.add('dark-theme')}</script></body></html>`);
       sheet.dismiss();
     }
@@ -160,6 +171,7 @@ describe('AssistantExploreBottomSheetComponent', () => {
   it('advertises plan creation and inserts its goal-setting prompt without granting access', () => {
     const button = [...fixture.nativeElement.querySelectorAll('.assistant-explore-prompts button')]
       .find((candidate: HTMLButtonElement) => candidate.textContent.includes('Create a plan')) as HTMLButtonElement;
+
     expect(button).toBeTruthy();
     expect(haptics.selection).not.toHaveBeenCalled();
     button.click();

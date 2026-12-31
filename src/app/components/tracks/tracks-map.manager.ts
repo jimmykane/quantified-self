@@ -38,6 +38,7 @@ import {
 import type { DetectedHomeArea, TripBounds } from '../../services/my-tracks-trip-detection.service';
 
 type TrackStyleMode = 'dark-glow' | 'light-contrast';
+
 type TrackLayerRole = 'glow' | 'casing' | 'main';
 
 interface TrackRenderRecord {
@@ -154,21 +155,25 @@ export class TracksMapManager {
         this.map = map;
         this.mapboxgl = mapboxgl;
         this.attachStyleReloadHandler();
+
         if (this.jumpHeatPoints.length > 0) {
             this.renderJumpHeatmap();
         } else {
             this.updateJumpHeatmapVisibility();
         }
+
         if (this.homeArea) {
             this.renderHomeArea();
         } else {
             this.removeHomeAreaLayerAndSource();
         }
+
         if (this.tripArea) {
             this.renderTripArea();
         } else {
             this.removeTripAreaLayerAndSource();
         }
+
         if (this.trackStartPoints.length > 0) {
             this.renderTrackStartPoints();
         } else {
@@ -178,12 +183,15 @@ export class TracksMapManager {
 
     public setIsDarkTheme(isDark: boolean) {
         this.isDarkTheme = isDark;
+
         if (this.map && this.homeArea) {
             this.renderHomeArea();
         }
+
         if (this.map && this.tripArea) {
             this.renderTripArea();
         }
+
         if (this.map && this.trackStartPoints.length > 0) {
             this.renderTrackStartPoints();
         }
@@ -191,12 +199,15 @@ export class TracksMapManager {
 
     public setMapStyle(mapStyle: MapStyleName) {
         this.mapStyle = mapStyle ?? 'default';
+
         if (this.map && this.homeArea) {
             this.renderHomeArea();
         }
+
         if (this.map && this.tripArea) {
             this.renderTripArea();
         }
+
         if (this.map && this.trackStartPoints.length > 0) {
             this.renderTrackStartPoints();
         }
@@ -234,6 +245,7 @@ export class TracksMapManager {
 
         if (!this.jumpHeatPoints.length) {
             this.removeJumpHeatmapLayerAndSource();
+
             return;
         }
 
@@ -255,6 +267,7 @@ export class TracksMapManager {
 
         if (!this.homeArea) {
             this.removeHomeAreaLayerAndSource();
+
             return;
         }
 
@@ -276,6 +289,7 @@ export class TracksMapManager {
 
         if (!this.tripArea) {
             this.removeTripAreaLayerAndSource();
+
             return;
         }
 
@@ -331,7 +345,9 @@ export class TracksMapManager {
                     lng: point.lng,
                     lat: point.lat
                 };
+
                 const pointId = this.buildTrackStartPointId(normalizedPoint, duplicateCounter);
+
                 return {
                     ...normalizedPoint,
                     pointId
@@ -339,9 +355,11 @@ export class TracksMapManager {
             });
 
         this.trackStartPointsById = new Map(this.trackStartPoints.map((point) => [point.pointId, point]));
+
         if (this.selectedTrackStartPointId && !this.trackStartPointsById.has(this.selectedTrackStartPointId)) {
             this.selectedTrackStartPointId = null;
         }
+
         if (this.hoveredTrackStartPointId && !this.trackStartPointsById.has(this.hoveredTrackStartPointId)) {
             this.hoveredTrackStartPointId = null;
         }
@@ -353,6 +371,7 @@ export class TracksMapManager {
 
         if (!this.trackStartPoints.length) {
             this.clearActivityStartPoints();
+
             return;
         }
 
@@ -400,6 +419,7 @@ export class TracksMapManager {
             this.logger.warn('[TracksMapManager] Skipping track with insufficient valid coordinates.', {
                 activityId: activity?.getID?.()
             });
+
             return;
         }
 
@@ -427,6 +447,7 @@ export class TracksMapManager {
                         coordinates: validCoordinates
                     }
                 };
+
                 upsertGeoJsonSource(this.map, sourceId, sourceData);
 
                 const glowPaint = this.buildLayerPaint('glow', colorInfo.baseColor);
@@ -474,6 +495,7 @@ export class TracksMapManager {
                         if (this.trackRenderEpoch !== renderEpoch) {
                             return;
                         }
+
                         this.addTrackFromActivity(activity, coordinates);
                     });
                 } else {
@@ -493,7 +515,9 @@ export class TracksMapManager {
         (tracks || []).forEach((track) => {
             const activity = track?.activity;
             const coordinates = track?.coordinates;
+
             if (!coordinates || coordinates.length <= 1) return;
+
             const validCoordinates = coordinates
                 .filter((coordinate) =>
                     Array.isArray(coordinate)
@@ -504,6 +528,7 @@ export class TracksMapManager {
                     && Math.abs(coordinate[1]) <= 90
                 )
                 .map((coordinate) => [coordinate[0], coordinate[1]]);
+
             if (validCoordinates.length <= 1) return;
 
             const rawActivityId = activity?.getID?.() ? String(activity.getID()) : `temp-${Date.now()}-${Math.random()}`;
@@ -535,6 +560,7 @@ export class TracksMapManager {
                     type: 'FeatureCollection',
                     features
                 };
+
                 upsertGeoJsonSource(this.map, TracksMapManager.TRACK_BATCH_SOURCE_ID, sourceData);
                 const layerLayout = { 'line-join': 'round', 'line-cap': 'round' };
                 ensureLayer(this.map, {
@@ -573,6 +599,7 @@ export class TracksMapManager {
                         if (this.trackRenderEpoch !== renderEpoch) {
                             return;
                         }
+
                         this.setTracksFromPrepared(tracks);
                     });
                 } else {
@@ -604,6 +631,7 @@ export class TracksMapManager {
         } else {
             this.activeLayerIds = [];
         }
+
         this.trackLayerBaseColors.clear();
         this.tracksByActivityId.clear();
     }
@@ -622,20 +650,25 @@ export class TracksMapManager {
     public refreshTrackColors() {
         if (this.batchRenderingEnabled) {
             this.applyTrackHighlightState();
+
             return;
         }
+
         if (!this.map || !this.trackLayerBaseColors.size) return;
+
         if (!isStyleReady(this.map)) {
             runWhenStyleReady(this.map, () => this.refreshTrackColors(), {
                 events: ['style.load'],
                 runImmediately: false
             });
+
             return;
         }
 
         this.zone.runOutsideAngular(() => {
             this.trackLayerBaseColors.forEach((baseColor, layerId) => {
                 if (!this.hasMapLayer(layerId) || !this.map.setPaintProperty) return;
+
                 try {
                     const role = this.resolveLayerRole(layerId);
                     const paint = this.buildLayerPaint(role, baseColor);
@@ -671,6 +704,7 @@ export class TracksMapManager {
     public toggleTerrain(enable: boolean, animate: boolean = true) {
         if (!this.map) {
             this.logger.warn('[TracksMapManager] toggleTerrain called but map is not set.');
+
             return;
         }
 
@@ -686,6 +720,7 @@ export class TracksMapManager {
                         this.terrainToggleState,
                         (pending) => this.toggleTerrain(pending.enable, pending.animate)
                     );
+
                     return;
                 }
 
@@ -698,6 +733,7 @@ export class TracksMapManager {
 
             } catch (error: any) {
                 this.logger.error('[TracksMapManager] Error toggling terrain:', error);
+
                 if (error?.message?.includes('Style is not done loading') || !isStyleReady(this.map)) {
                     this.logger.log('[TracksMapManager] Style/Map state not ready, deferring terrain toggle.');
                     deferTerrainToggleUntilReady(
@@ -723,6 +759,7 @@ export class TracksMapManager {
 
     private hasMapLayer(layerId: string): boolean {
         if (!this.map?.getLayer || !layerId) return false;
+
         try {
             return !!this.map.getLayer(layerId);
         } catch {
@@ -737,17 +774,20 @@ export class TracksMapManager {
             this.renderJumpHeatmap();
             this.renderHomeArea();
             this.renderTripArea();
+
             if (this.batchRenderingEnabled) {
                 const preparedTracks = Array.from(this.tracksByActivityId.values()).map(({ activity, coordinates }) => ({
                     activity,
                     coordinates
                 }));
+
                 this.setTracksFromPrepared(preparedTracks);
             } else {
                 this.tracksByActivityId.forEach(({ activity, coordinates }) => {
                     this.addTrackFromActivity(activity, coordinates);
                 });
             }
+
             this.refreshTrackColors();
             this.updateJumpHeatmapVisibility();
             this.renderTrackStartPoints();
@@ -758,11 +798,13 @@ export class TracksMapManager {
     private renderJumpHeatmap(): void {
         if (!this.map) return;
         const sourceData = this.jumpHeatmapWeightingService.buildWeightedFeatureCollection(this.jumpHeatPoints);
+
         if (!sourceData.features.length) {
             this.logger.log('[TracksMapManager] No renderable jump heat features after weighting.', {
                 inputPoints: this.jumpHeatPoints.length
             });
             this.removeJumpHeatmapLayerAndSource();
+
             return;
         }
 
@@ -813,17 +855,22 @@ export class TracksMapManager {
 
     private updateJumpHeatmapVisibility(): void {
         if (!this.map) return;
+
         if (!this.jumpHeatPoints.length) {
             this.removeJumpHeatmapLayerAndSource();
+
             return;
         }
 
         this.zone.runOutsideAngular(() => {
             const layerId = TracksMapManager.JUMP_HEAT_LAYER_ID;
+
             if (!this.hasMapLayer(layerId)) {
                 this.renderJumpHeatmap();
+
                 return;
             }
+
             this.mapboxHeatmapLayerService.setLayerVisibility(this.map, layerId, this.jumpHeatmapVisible);
         });
     }
@@ -856,15 +903,21 @@ export class TracksMapManager {
             pointCount: this.homeArea.pointCount,
             pointShare: this.homeArea.pointShare,
         });
+
         if (!sourceData) {
             this.removeHomeAreaLayerAndSource();
+
             return;
         }
+
         this.clearDeferredHomeAreaRemoval();
+
         if (!isStyleReady(this.map)) {
             this.deferHomeAreaRenderUntilStyleReady();
+
             return;
         }
+
         this.clearDeferredHomeAreaRender();
 
         this.zone.runOutsideAngular(() => {
@@ -885,8 +938,10 @@ export class TracksMapManager {
             } catch (error) {
                 if (shouldDeferForMapboxStyle(this.map, error)) {
                     this.deferHomeAreaRenderUntilStyleReady();
+
                     return;
                 }
+
                 throw error;
             }
         });
@@ -894,12 +949,16 @@ export class TracksMapManager {
 
     private removeHomeAreaLayerAndSource(): void {
         this.clearDeferredHomeAreaRender();
+
         if (!this.map) {
             this.clearDeferredHomeAreaRemoval();
+
             return;
         }
+
         if (!isStyleReady(this.map)) {
             this.deferHomeAreaRemovalUntilStyleReady();
+
             return;
         }
 
@@ -915,8 +974,10 @@ export class TracksMapManager {
             } catch (error) {
                 if (shouldDeferForMapboxStyle(this.map, error)) {
                     this.deferHomeAreaRemovalUntilStyleReady();
+
                     return;
                 }
+
                 throw error;
             }
         });
@@ -937,15 +998,21 @@ export class TracksMapManager {
             centroidLat: this.tripArea.centroidLat,
             centroidLng: this.tripArea.centroidLng,
         });
+
         if (!sourceData) {
             this.removeTripAreaLayerAndSource();
+
             return;
         }
+
         this.clearDeferredTripAreaRemoval();
+
         if (!isStyleReady(this.map)) {
             this.deferTripAreaRenderUntilStyleReady();
+
             return;
         }
+
         this.clearDeferredTripAreaRender();
 
         this.zone.runOutsideAngular(() => {
@@ -966,8 +1033,10 @@ export class TracksMapManager {
             } catch (error) {
                 if (shouldDeferForMapboxStyle(this.map, error)) {
                     this.deferTripAreaRenderUntilStyleReady();
+
                     return;
                 }
+
                 throw error;
             }
         });
@@ -975,12 +1044,16 @@ export class TracksMapManager {
 
     private removeTripAreaLayerAndSource(): void {
         this.clearDeferredTripAreaRender();
+
         if (!this.map) {
             this.clearDeferredTripAreaRemoval();
+
             return;
         }
+
         if (!isStyleReady(this.map)) {
             this.deferTripAreaRemovalUntilStyleReady();
+
             return;
         }
 
@@ -996,8 +1069,10 @@ export class TracksMapManager {
             } catch (error) {
                 if (shouldDeferForMapboxStyle(this.map, error)) {
                     this.deferTripAreaRemovalUntilStyleReady();
+
                     return;
                 }
+
                 throw error;
             }
         });
@@ -1077,7 +1152,9 @@ export class TracksMapManager {
 
     private getFirstTrackLayerId(): string | undefined {
         const layers = this.map?.getStyle?.()?.layers;
+
         if (!Array.isArray(layers)) return undefined;
+
         return layers.find((layer: any) => typeof layer?.id === 'string' && layer.id.startsWith('track-layer-'))?.id;
     }
 
@@ -1126,10 +1203,13 @@ export class TracksMapManager {
 
     private renderTrackStartPoints(): void {
         if (!this.map) return;
+
         if (!this.trackStartPoints.length) {
             this.clearTrackStartPointsLayerAndInteraction();
+
             return;
         }
+
         const sizeWeightsByPointId = this.buildTrackStartMarkerSizeWeights(this.trackStartPoints);
         this.zone.runOutsideAngular(() => {
             this.mapboxStartPointLayerService.renderStartPoints(this.map, {
@@ -1186,11 +1266,13 @@ export class TracksMapManager {
         if (this.selectedTrackStartPointId === point.pointId) {
             return TracksMapManager.TRACK_START_MARKER_SELECTED_COLOR;
         }
+
         return this.resolveTrackColors(point.activityTypeValue ?? undefined).adjustedColor;
     }
 
     private handleTrackStartPointHover(pointId: string | null): void {
         const normalizedPointId = pointId && this.trackStartPointsById.has(pointId) ? pointId : null;
+
         if (this.hoveredTrackStartPointId === normalizedPointId) return;
         this.hoveredTrackStartPointId = normalizedPointId;
         this.applyTrackHighlightState();
@@ -1202,15 +1284,18 @@ export class TracksMapManager {
             this.refreshTrackStartPointsForSelectionState();
             this.applyTrackHighlightState();
             this.emitTrackStartSelection(null);
+
             return;
         }
 
         const point = this.trackStartPointsById.get(selection.pointId);
+
         if (!point) {
             this.selectedTrackStartPointId = null;
             this.refreshTrackStartPointsForSelectionState();
             this.applyTrackHighlightState();
             this.emitTrackStartSelection(null);
+
             return;
         }
 
@@ -1230,9 +1315,11 @@ export class TracksMapManager {
         const highlightedActivityIds = new Set<string>();
         const selectedPoint = this.selectedTrackStartPointId ? this.trackStartPointsById.get(this.selectedTrackStartPointId) : null;
         const hoveredPoint = this.hoveredTrackStartPointId ? this.trackStartPointsById.get(this.hoveredTrackStartPointId) : null;
+
         if (selectedPoint?.activityId) {
             highlightedActivityIds.add(this.sanitizeLayerId(String(selectedPoint.activityId)));
         }
+
         if (hoveredPoint?.activityId) {
             highlightedActivityIds.add(this.sanitizeLayerId(String(hoveredPoint.activityId)));
         }
@@ -1251,16 +1338,19 @@ export class TracksMapManager {
                 TracksMapManager.TRACK_BATCH_LAYER_ID,
                 this.buildBatchLayerPaint('main', new Set<string>(highlightedIds))
             );
+
             return;
         }
 
         this.tracksByActivityId.forEach(({ baseColor }, activityId) => {
             const isHighlighted = highlightedActivityIds.has(activityId);
+
             const layerIds = [
                 `track-layer-glow-${activityId}`,
                 `track-layer-casing-${activityId}`,
                 `track-layer-${activityId}`
             ];
+
             layerIds.forEach((layerId) => {
                 if (!this.hasMapLayer(layerId) || !this.map.setPaintProperty) return;
                 const role = this.resolveLayerRole(layerId);
@@ -1279,9 +1369,11 @@ export class TracksMapManager {
         const defaultRegularOpacity = role === 'main' ? 0.95 : role === 'casing' ? (isBusy ? 0.85 : 0.75) : 0;
         const defaultHighlightedWidth = role === 'main' ? (isBusy ? 4.5 : 4.2) : role === 'casing' ? (isBusy ? 8.2 : 7.2) : 3.8;
         const defaultRegularWidth = role === 'main' ? (isBusy ? 3.2 : 3.0) : role === 'casing' ? (isBusy ? 6.5 : 5.5) : 0;
+
         const opacityExpression = hasHighlights
             ? ['case', ['match', ['get', 'activityId'], highlightedList, true, false], defaultHighlightedOpacity, role === 'main' ? 0.55 : 0]
             : defaultRegularOpacity;
+
         const widthExpression = hasHighlights
             ? ['case', ['match', ['get', 'activityId'], highlightedList, true, false], defaultHighlightedWidth, role === 'main' ? defaultRegularWidth : 0]
             : defaultRegularWidth;
@@ -1296,6 +1388,7 @@ export class TracksMapManager {
                     'line-emissive-strength': 1.0
                 };
             }
+
             if (role === 'casing') {
                 return {
                     'line-color': ['coalesce', ['get', 'baseColor'], '#2ca3ff'],
@@ -1305,6 +1398,7 @@ export class TracksMapManager {
                     'line-emissive-strength': 0
                 };
             }
+
             return {
                 'line-color': ['coalesce', ['get', 'baseColor'], '#2ca3ff'],
                 'line-width': hasHighlights ? widthExpression : 3,
@@ -1323,6 +1417,7 @@ export class TracksMapManager {
                 'line-emissive-strength': hasHighlights ? 0.45 : 0
             };
         }
+
         if (role === 'casing') {
             return {
                 'line-color': ['coalesce', ['get', 'baseColor'], '#2ca3ff'],
@@ -1332,6 +1427,7 @@ export class TracksMapManager {
                 'line-emissive-strength': 0
             };
         }
+
         return {
             'line-color': ['coalesce', ['get', 'baseColor'], '#2ca3ff'],
             'line-width': hasHighlights ? widthExpression : defaultRegularWidth,
@@ -1347,13 +1443,17 @@ export class TracksMapManager {
 
     private normalizeActivityTypeValue(value: unknown): ActivityTypes | string | number | null {
         if (typeof value === 'number' && Number.isFinite(value)) return value;
+
         if (typeof value === 'string' && value.trim().length > 0) return value.trim();
+
         return null;
     }
 
     private normalizeMetricValue(value: unknown): number | null {
         if (typeof value !== 'number' || !Number.isFinite(value)) return null;
+
         if (value < 0) return null;
+
         return value;
     }
 
@@ -1361,6 +1461,7 @@ export class TracksMapManager {
         const durationValues = points
             .map((point) => point.durationValue)
             .filter((value): value is number => typeof value === 'number' && Number.isFinite(value));
+
         const distanceValues = points
             .map((point) => point.distanceValue)
             .filter((value): value is number => typeof value === 'number' && Number.isFinite(value));
@@ -1375,11 +1476,13 @@ export class TracksMapManager {
             const durationWeight = durationMin === null || durationMax === null
                 ? null
                 : this.normalizeValue(point.durationValue, durationMin, durationMax);
+
             const distanceWeight = distanceMin === null || distanceMax === null
                 ? null
                 : this.normalizeValue(point.distanceValue, distanceMin, distanceMax);
 
             let finalWeight = 0;
+
             if (durationWeight !== null && distanceWeight !== null) {
                 // 50/50 weighting as requested.
                 finalWeight = 0.5 * durationWeight + 0.5 * distanceWeight;
@@ -1388,6 +1491,7 @@ export class TracksMapManager {
             } else if (distanceWeight !== null) {
                 finalWeight = distanceWeight;
             }
+
             weights.set(point.pointId, finalWeight);
         });
 
@@ -1396,13 +1500,16 @@ export class TracksMapManager {
 
     private normalizeValue(value: number | null | undefined, min: number, max: number): number | null {
         if (value === null || value === undefined || !Number.isFinite(value)) return null;
+
         if (min === max) return 1;
+
         return (value - min) / (max - min);
     }
 
     private resolveTrackStartMarkerRadius(weight: number): number {
         const safeWeight = Number.isFinite(weight) ? Math.min(Math.max(weight, 0), 1) : 0;
         const range = TracksMapManager.TRACK_START_MARKER_RADIUS_MAX - TracksMapManager.TRACK_START_MARKER_RADIUS_MIN;
+
         return TracksMapManager.TRACK_START_MARKER_RADIUS_MIN + (range * safeWeight);
     }
 
@@ -1410,25 +1517,31 @@ export class TracksMapManager {
         const baseId = this.sanitizeLayerId(`${point.eventId}_${point.activityId}`);
         const count = duplicateCounter.get(baseId) || 0;
         duplicateCounter.set(baseId, count + 1);
+
         return count === 0 ? baseId : `${baseId}-${count}`;
     }
 
     private sanitizeLayerId(activityId: string): string {
         const sanitized = activityId.replace(/[^a-zA-Z0-9_-]/g, '-');
+
         if (sanitized.length > 0) return sanitized;
+
         return `track-${Date.now()}`;
     }
 
     private isHexColor(value: string | undefined): value is string {
         if (!value) return false;
+
         return /^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/.test(value.trim());
     }
 
     private resolveTrackColors(activityType: ActivityTypes | string | number | undefined | null): { baseColor: string; adjustedColor: string } {
         const fallbackColor = '#2ca3ff';
+
         const normalizedActivityType = activityType !== undefined && activityType !== null
             ? activityType as ActivityTypes
             : ActivityTypes.unknown;
+
         return resolveThemedActivityColor(
             normalizedActivityType,
             this.isDarkTheme ? AppThemes.Dark : AppThemes.Normal,
@@ -1442,6 +1555,7 @@ export class TracksMapManager {
         if (this.mapStyle === 'default' && this.isDarkTheme) {
             return 'dark-glow';
         }
+
         return 'light-contrast';
     }
 
@@ -1473,9 +1587,12 @@ export class TracksMapManager {
         const dLon = this.toRadians(lon2 - lon1);
         const startLat = this.toRadians(lat1);
         const endLat = this.toRadians(lat2);
+
         const a = Math.sin(dLat / 2) * Math.sin(dLat / 2)
             + Math.sin(dLon / 2) * Math.sin(dLon / 2) * Math.cos(startLat) * Math.cos(endLat);
+
         const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+
         return earthRadiusKm * c;
     }
 
@@ -1485,17 +1602,21 @@ export class TracksMapManager {
 
     private resolveMaterialColor(cssVariable: string, fallback: string): string {
         const body = globalThis?.document?.body;
+
         if (!body || typeof globalThis.getComputedStyle !== 'function') {
             return fallback;
         }
 
         const value = globalThis.getComputedStyle(body).getPropertyValue(cssVariable).trim();
+
         return value.length > 0 ? value : fallback;
     }
 
     private resolveLayerRole(layerId: string): TrackLayerRole {
         if (layerId.includes('track-layer-glow-')) return 'glow';
+
         if (layerId.includes('track-layer-casing-')) return 'casing';
+
         return 'main';
     }
 
@@ -1503,10 +1624,12 @@ export class TracksMapManager {
         const theme = this.isDarkTheme ? AppThemes.Dark : AppThemes.Normal;
         const styleMode = this.resolveStyleMode();
         const isBusy = this.isBusyMapStyle();
+
         const mainColor = this.getSafeColor(
             this.mapStyleService.adjustColorForTheme(baseColor, theme),
             baseColor
         );
+
         const casingColor = this.deriveCasingColor(baseColor, isBusy);
 
         if (styleMode === 'dark-glow') {
@@ -1578,10 +1701,14 @@ export class TracksMapManager {
 
     private deriveCasingColor(baseColor: string, isBusy: boolean): string {
         const fallback = isBusy ? '#111111' : '#1a1a1a';
+
         if (!this.isHexColor(baseColor)) return fallback;
         let hex = baseColor.trim().toLowerCase();
+
         if (hex.startsWith('#')) hex = hex.slice(1);
+
         if (hex.length === 3) hex = `${hex[0]}${hex[0]}${hex[1]}${hex[1]}${hex[2]}${hex[2]}`;
+
         if (!/^[0-9a-f]{6}$/.test(hex)) return fallback;
 
         const r = parseInt(hex.slice(0, 2), 16) / 255;
@@ -1597,11 +1724,13 @@ export class TracksMapManager {
         if (max !== min) {
             const d = max - min;
             s = l > 0.5 ? d / (2 - max - min) : d / (max + min);
+
             switch (max) {
                 case r: h = (g - b) / d + (g < b ? 6 : 0); break;
                 case g: h = (b - r) / d + 2; break;
                 case b: h = (r - g) / d + 4; break;
             }
+
             h /= 6;
         }
 
@@ -1612,14 +1741,20 @@ export class TracksMapManager {
 
         const hue2rgb = (p: number, q: number, t: number) => {
             if (t < 0) t += 1;
+
             if (t > 1) t -= 1;
+
             if (t < 1 / 6) return p + (q - p) * 6 * t;
+
             if (t < 1 / 2) return q;
+
             if (t < 2 / 3) return p + (q - p) * (2 / 3 - t) * 6;
+
             return p;
         };
 
         let nr: number, ng: number, nb: number;
+
         if (s === 0) {
             nr = ng = nb = l;
         } else {
@@ -1631,6 +1766,7 @@ export class TracksMapManager {
         }
 
         const toHex = (v: number) => Math.round(v * 255).toString(16).padStart(2, '0');
+
         return `#${toHex(nr)}${toHex(ng)}${toHex(nb)}`;
     }
 

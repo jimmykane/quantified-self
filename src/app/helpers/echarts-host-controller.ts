@@ -5,10 +5,15 @@ import type { EChartsMobileTapFeedbackOptions } from './echarts-tooltip-interact
 import { chartViewportQueue } from './chart-viewport-queue';
 
 type ChartOption = Parameters<EChartsType['setOption']>[0];
+
 type ChartSetOptionSettings = Parameters<EChartsType['setOption']>[1];
+
 type ChartActionPayload = Parameters<EChartsType['dispatchAction']>[0];
+
 type ChartInitSettings = NonNullable<Parameters<EChartsLoaderService['init']>[2]>;
+
 type ChartMainType = 'series' | 'xAxis' | 'yAxis' | 'dataZoom';
+
 type MobileTapFeedbackOptionsResolver =
   | EChartsMobileTapFeedbackOptions
   | (() => EChartsMobileTapFeedbackOptions | null | undefined);
@@ -28,6 +33,7 @@ export const ECHARTS_SERIES_MERGE_UPDATE_SETTINGS = buildMergeUpdateSettings(['s
 export const ECHARTS_CARTESIAN_MERGE_UPDATE_SETTINGS = buildMergeUpdateSettings(['series', 'xAxis', 'yAxis']);
 export const ECHARTS_SERIES_IMMEDIATE_UPDATE_SETTINGS = buildMergeUpdateSettings(['series'], false);
 export const ECHARTS_CARTESIAN_IMMEDIATE_UPDATE_SETTINGS = buildMergeUpdateSettings(['series', 'xAxis', 'yAxis'], false);
+
 export const ECHARTS_INTERACTIVE_CARTESIAN_MERGE_UPDATE_SETTINGS = buildMergeUpdateSettings([
   'series',
   'xAxis',
@@ -60,8 +66,10 @@ export class EChartsHostController {
     // ECharts may emit during setOption; defer the overlay patch until it leaves its render pass.
     void Promise.resolve().then(() => {
       this.noteLayoutPending = false;
+
       if (!chart || chart !== this.chart || chart.isDisposed()) return;
       const layout = this.timelineNotes.updateLayout(chart, this.currentTheme === 'dark');
+
       if (layout) this.config.eChartsLoader.setOption(chart, layout, { notMerge: false, lazyUpdate: false, silent: true });
     }).catch(error => this.config.logger?.error?.('[EChartsHostController] Failed to lay out Timeline note labels', error));
   };
@@ -71,8 +79,10 @@ export class EChartsHostController {
   /** A note-only input change must not rebuild or resize the underlying chart. */
   public updateTimelineNotes(context: TimelineNoteChartContext | null): void {
     this.timelineNotes.set(context);
+
     if (!this.chart || this.chart.isDisposed()) return;
     const option = this.timelineNotes.update(this.chart, this.currentTheme === 'dark');
+
     if (!option) return;
     // Click-triggered tooltips stay open across setOption. Dismiss stale note content,
     // including edits, visibility changes and an owner switch, before updating overlays.
@@ -124,34 +134,45 @@ export class EChartsHostController {
       const lifecycleVersion = this.lifecycleVersion;
       const pendingInitialization = this.initPromise;
       await pendingInitialization;
+
       if (this.config.deferUntilNearViewport && requestID !== this.initRequestID) return null;
+
       if (this.initPromise === pendingInitialization) {
         this.initPromise = null;
       }
+
       if (lifecycleVersion !== this.lifecycleVersion) {
         return null;
       }
+
       return this.init(container, requestedTheme);
     }
 
     const lifecycleVersion = this.lifecycleVersion;
     this.pendingContainer = container;
     this.pendingTheme = requestedTheme;
+
     const initialization = (async () => {
       try {
         if (this.config.deferUntilNearViewport) {
           const gate = chartViewportQueue.wait(container, () => this.config.eChartsLoader.load());
           this.cancelViewportWait = gate.cancel;
           const ready = await gate.ready;
+
           if (this.cancelViewportWait === gate.cancel) this.cancelViewportWait = null;
+
           if (!ready || lifecycleVersion !== this.lifecycleVersion) return null;
         }
+
         const chart = await this.config.eChartsLoader.init(container, requestedTheme, this.config.initOptions);
+
         if (!chart) {
           return null;
         }
+
         if (lifecycleVersion !== this.lifecycleVersion) {
           this.config.eChartsLoader.dispose(chart);
+
           return null;
         }
 
@@ -161,6 +182,7 @@ export class EChartsHostController {
         this.observeContainer(container);
         this.subscribeToViewportResize();
         this.subscribeToTapFeedback();
+
         return this.chart;
       } catch (error) {
         this.chart = null;
@@ -169,12 +191,16 @@ export class EChartsHostController {
           `${this.config.logPrefix || '[EChartsHostController]'} Failed to initialize ECharts`,
           error
         );
+
         return null;
       }
     })();
+
     this.initPromise = initialization;
+
     try {
       const chart = await initialization;
+
       // Only the newest waiting refresh may apply its captured data after scrolling into view.
       return this.config.deferUntilNearViewport && requestID !== this.initRequestID ? null : chart;
     } finally {
@@ -194,7 +220,9 @@ export class EChartsHostController {
     if (!this.chart) {
       return false;
     }
+
     this.config.eChartsLoader.setOption(this.chart, this.timelineNotes.apply(this.chart, option, this.currentTheme === 'dark'), settings);
+
     return true;
   }
 
@@ -209,6 +237,7 @@ export class EChartsHostController {
 
     if (typeof requestAnimationFrame === 'undefined') {
       this.resizeToContainer();
+
       return;
     }
 
@@ -218,9 +247,11 @@ export class EChartsHostController {
 
     this.resizeFrameId = requestAnimationFrame(() => {
       this.resizeFrameId = null;
+
       if (!this.chart || !this.observedContainer) {
         return;
       }
+
       this.resizeToContainer();
     });
   }
@@ -257,6 +288,7 @@ export class EChartsHostController {
   private observeContainer(container: HTMLElement): void {
     // Retain the host even when only the shared viewport-resize fallback is available.
     this.observedContainer = container;
+
     if (typeof ResizeObserver === 'undefined') {
       return;
     }
@@ -264,6 +296,7 @@ export class EChartsHostController {
     if (this.resizeObserver) {
       this.resizeObserver.disconnect();
     }
+
     this.resizeObserver = new ResizeObserver(() => {
       if (this.config.resizeBeforePaint) {
         // The chart can still have landscape dimensions when its portrait container first paints.
@@ -281,12 +314,15 @@ export class EChartsHostController {
     }
 
     const { width, height } = this.getContainerSize(this.observedContainer);
+
     if (!Number.isFinite(width) || !Number.isFinite(height) || width <= 0 || height <= 0) {
       this.lastResizeSize = null;
+
       return;
     }
 
     const pixelRatio = typeof window === 'undefined' ? 1 : window.devicePixelRatio || 1;
+
     if (this.lastResizeSize?.width === width && this.lastResizeSize.height === height
       && this.lastResizeSize.pixelRatio === pixelRatio) return;
 
@@ -300,10 +336,13 @@ export class EChartsHostController {
     });
     this.lastResizeSize = { width, height, pixelRatio };
     const noteLayout = this.timelineNotes.update(this.chart, this.currentTheme === 'dark');
+
     if (noteLayout) {
       this.config.eChartsLoader.setOption(this.chart, noteLayout, { notMerge: false, lazyUpdate: false, silent: true });
     }
+
     this.config.onContainerResize?.({ width, height });
+
     // Dashboard alignment can change the flex allocation later in this frame,
     // returning to the observer's previously reported size without a new event.
     // Recheck next frame; the unchanged-size guard ends the work once settled.
@@ -325,6 +364,7 @@ export class EChartsHostController {
     }
 
     const rect = container.getBoundingClientRect();
+
     return {
       width: rect.width - paddingX,
       height: rect.height - paddingY,
@@ -355,6 +395,7 @@ export class EChartsHostController {
   private resolveMobileTapFeedbackOptions(): EChartsMobileTapFeedbackOptions | undefined {
     const options = this.config.mobileTapFeedbackOptions;
     const resolvedOptions = typeof options === 'function' ? options() : options;
+
     return resolvedOptions || undefined;
   }
 
@@ -364,6 +405,7 @@ export class EChartsHostController {
     }
 
     this.chart.dispatchAction(payload);
+
     return true;
   }
 }

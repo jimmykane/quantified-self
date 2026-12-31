@@ -12,8 +12,10 @@ import { defaultDashboardTodaySettings } from '../../../helpers/dashboard-today-
 import type { AppUserInterface } from '../../../models/app-user.interface';
 
 const owner = { uid: 'owner' } as AppUserInterface;
+
 const row = { id: 'ride', name: 'Morning mountain bike ride', tags: ['Race'], activityType: 'Mountain Biking',
   duration: '1h 36m', route: ['/user', 'owner', 'event', 'ride'] };
+
 const ready = (): TodayRecordedActivities => ({ ownerUid: 'owner', date: '2026-11-11', status: 'ready', rows: [row], complete: true });
 
 describe('Today recorded activities', () => {
@@ -21,8 +23,10 @@ describe('Today recorded activities', () => {
   const data = { connect: vi.fn(), metrics: signal({}), activities: signal(ready()), retryActivities: vi.fn() };
   const haptics = { selection: vi.fn() };
   const navigation = { prepareReturn: vi.fn() };
+
   const config = (enabled: boolean) => ({ ...defaultDashboardTodaySettings(), trainingState: false,
     readiness: false, metrics: [], recordedActivities: enabled });
+
   beforeEach(() => {
     vi.clearAllMocks(); users.user.set(owner); data.activities.set(ready()); data.retryActivities.mockReturnValue(true);
     TestBed.configureTestingModule({ imports: [DashboardTodayComponent], providers: [provideRouter([]),
@@ -32,12 +36,17 @@ describe('Today recorded activities', () => {
     ] });
     TestBed.overrideComponent(DashboardTodayComponent, { set: { providers: [{ provide: DashboardTodayDataService, useValue: data }] } });
   });
+
   const render = (enabled = true) => {
     const fixture = TestBed.createComponent(DashboardTodayComponent);
+
     for (const [key, value] of Object.entries({ account: owner, owner: true, localDate: '2026-11-11',
       settings: config(enabled), readiness: {}, trainingState: {} })) fixture.componentRef.setInput(key, value);
-    fixture.detectChanges(); return fixture;
+    fixture.detectChanges();
+
+    return fixture;
   };
+
   it('renders the reused calendar row only when selected, with tags, duration and event navigation', () => {
     const fixture = render(false), host = fixture.nativeElement as HTMLElement;
     expect(host.querySelector('app-calendar-activity-row')).toBeNull();

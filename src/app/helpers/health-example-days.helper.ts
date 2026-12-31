@@ -5,15 +5,19 @@ import type { HealthMetricId } from '@shared/health';
 const STEPS = [6240, 7580, 4910, 8630, 7100, 12480, 16320, 3780, 6890, 9320,
   5740, 8060, 11890, 14620, 4270, 6820, 9570, 7380, 5160, 13240,
   10870, 5940, 3420, 6670, 8210, 4580, 9720, 2860, 3190, 7140];
+
 const WEIGHT = [73.8, null, null, 73.7, null, null, 73.9, null, 73.6, null,
   null, 73.6, null, 73.5, null, null, 73.7, null, null, 73.6,
   null, null, 73.5, null, 73.4, null, null, 73.5, null, 73.4];
+
 const HRV = [45, 43, 47, 49, 46, 42, 40, 44, 48, 51,
   47, 46, 44, 41, 45, 48, 50, 46, 43, 38,
   34, 32, 37, 42, 44, 36, 40, 30, 33, 38];
+
 const RESTING_HR = [61, 62, 60, 59, 60, 62, 63, 61, 59, 58,
   60, 61, 60, 63, 61, 59, 58, 60, 62, 64,
   66, 65, 63, 61, 60, 64, 62, 68, 67, 64];
+
 const VO2 = [null, null, 52.2, null, null, null, null, null, null, null,
   null, 52, null, null, null, null, null, null, null, null,
   52.1, null, null, null, null, null, null, null, null, 52.1];
@@ -41,24 +45,30 @@ const NIGHTS: readonly (readonly [number, number, number, number, number, number
 function noise(day: number, salt: number): number {
   let hash = Math.imul(day + 1009, 374761393) ^ Math.imul(salt + 17, 668265263);
   hash = Math.imul(hash ^ (hash >>> 13), 1274126177);
+
   return ((hash ^ (hash >>> 16)) >>> 0) / 4294967295 * 2 - 1;
 }
+
 function settledNoise(day: number, salt: number): number {
   return noise(day, salt) * 0.5 + noise(day + 1, salt) * 0.3 + noise(day + 2, salt) * 0.2;
 }
+
 function rounded(value: number, digits = 0): number { return Number(value.toFixed(digits)); }
 
 export function healthExampleDay(daysBeforeEnd: number) {
   const offset = Math.max(0, Math.round(daysBeforeEnd));
   const index = 29 - offset;
+
   const night = NIGHTS[index] ?? [
     rounded(480 + settledNoise(offset, 7) * 100), rounded(72 + noise(offset, 8) * 26),
     rounded(98 + noise(offset, 9) * 25), rounded(24 + noise(offset, 10) * 16),
     rounded(79 + settledNoise(offset, 11) * 12), rounded(425 + noise(offset, 12) * 35),
   ];
+
   const [sleepMinutes, deepMinutes, remMinutes, awakeMinutes, sleepScore, wakeMinutes] = night;
   const hrvMs = HRV[index] ?? rounded(45 + settledNoise(offset, 3) * 11);
   const restingHeartRateBpm = RESTING_HR[index] ?? rounded(61 + settledNoise(offset, 4) * 5);
+
   return {
     steps: STEPS[index] ?? rounded(7400 + noise(offset, 1) * 4700),
     weightKg: index >= 0 ? WEIGHT[index] : offset % 3 === 0 ? rounded(74 + settledNoise(offset, 2) * 0.2, 1) : null,
@@ -76,6 +86,7 @@ export function healthExampleValue(metric: HealthMetricId, offset: number): numb
   const vigorousMinutes = day.steps > 9000 ? rounded(20 + noise(offset, 21) * 12) : 0;
   const activeEnergy = rounded(activeMinutes * 7 + vigorousMinutes * 4);
   const basalEnergy = rounded(1680 + noise(offset, 22) * 16);
+
   switch (metric) {
     case 'steps': return day.steps;
     case 'heart_rate_variability': return day.hrvMs;

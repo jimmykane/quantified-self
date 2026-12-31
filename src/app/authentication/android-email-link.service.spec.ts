@@ -18,6 +18,7 @@ function emailLink(mode = 'signIn', apiKey = 'test-project-key'): string {
   action.search = new URLSearchParams({ mode, apiKey, oobCode: 'test-one-time-code' }).toString();
   const link = new URL('/__/auth/links', origin);
   link.searchParams.set('link', action.href);
+
   return link.href;
 }
 
@@ -27,8 +28,10 @@ function setup(firstLink: string | null, currentUser: { uid: string } | null = n
   const auth = { currentUser, app: { options: { apiKey: 'test-project-key' } }, authStateReady: vi.fn().mockResolvedValue(undefined) };
   const remove = vi.fn().mockResolvedValue(undefined);
   let onLink = () => {};
+
   vi.mocked(listenForAndroidAppLink).mockImplementation(async (_event, listener) => {
     onLink = listener;
+
     return { remove };
   });
   vi.mocked(takeAndroidAppLink).mockReset().mockResolvedValueOnce(firstLink).mockResolvedValue(null);
@@ -37,6 +40,7 @@ function setup(firstLink: string | null, currentUser: { uid: string } | null = n
     { provide: Router, useValue: router },
     { provide: MatSnackBar, useValue: snackBar },
   ] });
+
   return { service: TestBed.inject(AndroidEmailLinkService), router, snackBar, auth, remove, notifyLink: () => onLink() };
 }
 

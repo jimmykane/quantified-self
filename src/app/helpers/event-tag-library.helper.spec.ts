@@ -7,6 +7,7 @@ describe('Event tag library', () => {
     { getID: () => 'b', benchmarkReviewTags: ['ENDURANCE'] },
     { getID: () => 'c', tags: [], benchmarkReviewTags: ['Endurance'] },
   ];
+
   it('counts each event once per case-insensitive tag and preserves catalog spelling and empty saved tags', () => {
     expect(buildEventTagLibrary(events, ['Endurance', 'Race day'])).toEqual([
       { key: 'endurance', name: 'Endurance', count: 2 },

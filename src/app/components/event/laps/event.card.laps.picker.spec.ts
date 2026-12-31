@@ -38,28 +38,34 @@ async function setupPicker(order = [DataDuration.type, DataDistance.type, DataPa
     schemas: [NO_ERRORS_SCHEMA],
   }).compileComponents();
   const fixture = TestBed.createComponent(EventCardLapsComponent);
+
   const laps = [{ type: LapTypes.Manual, getDuration: () => new DataDuration(60),
     getDistance: () => new DataDistance(250), getStat: (type: string) => family === 'swimming' && type === DataPowerAvg.type ? new DataPowerAvg(0) : undefined } as unknown as LapInterface];
+
   const activity = {
     type: family === 'swimming' ? 'Swimming' : 'Running', getID: () => family,
     getLaps: () => laps,
   } as ActivityInterface;
+
   fixture.componentRef.setInput('selectedActivities', multisport
     ? [activity, ...['Cycling', 'Swimming', 'Hiking'].map(type => ({ ...activity, type, getID: () => type } as ActivityInterface))]
     : [activity]);
   fixture.componentRef.setInput('canCustomize', true);
   fixture.detectChanges();
+
   const settle = async () => {
     fixture.detectChanges();
     await fixture.whenStable();
     fixture.detectChanges();
   };
+
   const trigger = fixture.nativeElement.querySelector('button[aria-label="Choose lap columns"]') as HTMLButtonElement;
   trigger.focus();
   trigger.click();
   await settle();
   const dialog = document.querySelector<HTMLElement>('[role="dialog"]')!;
   const selected = () => Array.from(dialog.querySelectorAll<HTMLElement>('[data-lap-column]')).map(row => row.dataset.lapColumn);
+
   return { fixture, component: fixture.componentInstance, dialog, trigger, save, settings, haptics, selected, settle };
 }
 
@@ -69,8 +75,10 @@ describe('lap column picker Material interactions', () => {
     const select = picker.dialog.querySelector<HTMLElement>('mat-select[aria-label="Lap sport family"]')!;
     select.click();
     await picker.settle();
+
     const other = Array.from(document.querySelectorAll<HTMLElement>('mat-option'))
       .find(option => option.textContent?.trim() === 'Other activities')!;
+
     other.click();
     await picker.settle();
     expect(select.textContent).toContain('Other activities');
@@ -166,8 +174,10 @@ describe('lap column picker Material interactions', () => {
     search.dispatchEvent(new Event('input', { bubbles: true }));
     await picker.settle();
     expect(picker.haptics.selection).toHaveBeenCalledTimes(1);
+
     const option = Array.from(picker.dialog.querySelectorAll<HTMLElement>('mat-list-option'))
       .find(element => element.textContent?.trim() === 'Minimum')!;
+
     expect(option.getAttribute('aria-label')).toBe(DataSpeedMin.type);
     option.focus();
     option.dispatchEvent(new KeyboardEvent('keydown', { key: ' ', code: 'Space', keyCode: 32, bubbles: true }));

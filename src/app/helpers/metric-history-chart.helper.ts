@@ -21,10 +21,14 @@ export function normalizeMetricHistoryPoints(points: readonly MetricHistoryPoint
   const ordered = points.filter(point => Number.isFinite(point.time))
     .map(point => ({ time: point.time, value: typeof point.value === 'number' && Number.isFinite(point.value) ? point.value : null }))
     .sort((left, right) => left.time - right.time);
+
   const first = ordered.findIndex(point => point.value !== null);
+
   if (first < 0) return [];
   let last = ordered.length - 1;
+
   while (ordered[last].value === null) last--;
+
   return ordered.slice(first, last + 1);
 }
 
@@ -38,6 +42,7 @@ export function buildMetricHistoryChartOption(points: readonly MetricHistoryPoin
   barMaxWidth?: number;
 }): EChartsOption {
   const trend = normalizeMetricHistoryPoints(points);
+
   if (!trend.length) return { animation: false, tooltip: { show: false }, xAxis: [], yAxis: [], series: [] };
   const values = trend.flatMap(point => point.value === null ? [] : [point.value]);
   const minimum = Math.min(0, ...values);
@@ -47,6 +52,7 @@ export function buildMetricHistoryChartOption(points: readonly MetricHistoryPoin
   const halfInterval = (intervals.length ? Math.min(...intervals) : 7 * 86400000) / 2;
   const forecast = options.mode === 'forecast';
   const data = trend.map(point => [point.time, point.value] as [number, number | null]);
+
   return {
     animation: false,
     backgroundColor: 'transparent',

@@ -29,20 +29,25 @@ export class PreferencesSetupService {
         this.busy.set(false);
         this.error.set('');
       }
+
       this.user.set(user);
     });
   }
 
   async complete(uid: string, patch: PreferencesSetupPatch = { appSettings: { unitSetupCompleted: true } }, expectedRevision = this.ownerRevision()): Promise<boolean> {
     const user = this.user(), epoch = this.epoch;
+
     if (!user || user.uid !== uid || expectedRevision !== this.ownerRevision() || !this.due() || this.busy()) return false;
     this.busy.set(true);
     this.error.set('');
+
     try {
       await this.users.updateUserProperties(user, { settings: patch });
+
       if (!this.current(uid, epoch)) return false;
       this.completed.update(previous => new Set([...previous, uid]));
       this.haptics.success();
+
       return true;
     } catch (error) {
       if (this.current(uid, epoch)) {
@@ -50,6 +55,7 @@ export class PreferencesSetupService {
         this.logger.error('[PreferencesSetup] Could not save preferences', error);
         this.haptics.error();
       }
+
       return false;
     } finally {
       if (this.current(uid, epoch)) this.busy.set(false);

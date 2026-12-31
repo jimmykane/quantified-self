@@ -81,6 +81,7 @@ export class TrainingImpactRecapComponent implements AfterViewInit, OnChanges, O
   @Input() nowMs = Date.now();
   @ViewChild('chartDiv') set chartElement(element: ElementRef<HTMLDivElement> | undefined) {
     this.chartDiv = element;
+
     if (element && this.viewInitialized) {
       void this.refreshChart();
     }
@@ -125,6 +126,7 @@ export class TrainingImpactRecapComponent implements AfterViewInit, OnChanges, O
     if (periodDays === this.periodDays()) {
       return;
     }
+
     this.periodDays.set(periodDays);
     this.haptics.selection();
     this.refreshModel();
@@ -145,6 +147,7 @@ export class TrainingImpactRecapComponent implements AfterViewInit, OnChanges, O
         : this.formStatus === 'ready' && Array.isArray(this.points) && this.points.length === 0
           ? 'history'
           : 'preparing';
+
     if (this.viewInitialized) {
       void this.refreshChart();
     }
@@ -156,6 +159,7 @@ export class TrainingImpactRecapComponent implements AfterViewInit, OnChanges, O
       : recap.outcome === 'declined'
         ? 'Fitness load declined'
         : 'Fitness load held';
+
     return {
       headline: outcomeLabel,
       periodLabel: `${this.formatUtcDate(recap.startDayMs)} – ${this.formatUtcDate(recap.endDayMs)}`,
@@ -175,13 +179,16 @@ export class TrainingImpactRecapComponent implements AfterViewInit, OnChanges, O
     if (!this.chartDiv?.nativeElement) {
       return;
     }
+
     const chart = await this.chartHost.init(
       this.chartDiv.nativeElement,
       resolveEChartsThemeName(this.darkTheme),
     );
+
     if (!chart) {
       return;
     }
+
     this.chartHost.hideTooltip();
     this.chartHost.setOption(this.buildChartOption(), ECHARTS_CARTESIAN_IMMEDIATE_UPDATE_SETTINGS);
     this.chartHost.scheduleResize();
@@ -189,18 +196,22 @@ export class TrainingImpactRecapComponent implements AfterViewInit, OnChanges, O
 
   private buildChartOption(): ChartOption {
     const recap = this.recap;
+
     if (!recap?.bars.length) {
       return { animation: false, tooltip: { show: false }, xAxis: [], yAxis: [], series: [] };
     }
+
     const style = buildDashboardEChartsStyleTokens(
       this.darkTheme,
       this.chartDiv?.nativeElement.clientWidth || 0,
     );
+
     const mobileTooltip = isEChartsMobileTooltipViewport();
     const positiveColor = style.trendLineColor;
     const negativeColor = style.errorColor;
     const bars = recap.bars;
     const hasNonZeroBar = bars.some(bar => Math.abs(bar.ctlChange) > Number.EPSILON);
+
     return {
       animation: false,
       backgroundColor: 'transparent',
@@ -216,9 +227,11 @@ export class TrainingImpactRecapComponent implements AfterViewInit, OnChanges, O
           const entries = Array.isArray(params) ? params : [params];
           const dataIndex = entries.find(entry => Number.isInteger(entry.dataIndex))?.dataIndex;
           const bar = Number.isInteger(dataIndex) ? bars[dataIndex as number] : null;
+
           if (!bar) {
             return '';
           }
+
           return renderDashboardEChartsTooltipCard(style, {
             title: this.formatBarLabel(bar, true),
             rows: [{
@@ -278,11 +291,15 @@ export class TrainingImpactRecapComponent implements AfterViewInit, OnChanges, O
     const options: Intl.DateTimeFormatOptions = full
       ? { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' }
       : { month: 'short', day: 'numeric', timeZone: 'UTC' };
+
     const start = getDateTimeFormatter(this.locale || undefined, options).format(new Date(bar.startDayMs));
+
     if (bar.startDayMs === bar.endDayMs) {
       return start;
     }
+
     const end = getDateTimeFormatter(this.locale || undefined, options).format(new Date(bar.endDayMs));
+
     return `${start} – ${end}`;
   }
 
@@ -293,18 +310,23 @@ export class TrainingImpactRecapComponent implements AfterViewInit, OnChanges, O
     if (periodDays === 7 || bar.startDayMs === bar.endDayMs) {
       return this.formatBarLabel(bar, false);
     }
+
     const startDate = new Date(bar.startDayMs);
     const endDate = new Date(bar.endDayMs);
+
     const sameUtcMonth = startDate.getUTCFullYear() === endDate.getUTCFullYear()
       && startDate.getUTCMonth() === endDate.getUTCMonth();
+
     const start = getDateTimeFormatter(this.locale || undefined, sameUtcMonth
       ? { day: 'numeric', timeZone: 'UTC' }
       : { month: 'short', day: 'numeric', timeZone: 'UTC' }).format(startDate);
+
     const end = getDateTimeFormatter(this.locale || undefined, {
       month: 'short',
       day: 'numeric',
       timeZone: 'UTC',
     }).format(endDate);
+
     return `${start}–${end}`;
   }
 

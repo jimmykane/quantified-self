@@ -59,8 +59,11 @@ describe('membership selection', () => {
   it.each(['missing', 'inactive-product', 'inactive-price', 'one-time', 'free'])('does not select unavailable or ineligible catalog entries: %s', reason => {
     const products = [product(reason === 'free' ? 'free' : 'pro')];
     const requested = reason === 'free' ? 'price_free_month' : 'price_pro_month';
+
     if (reason === 'inactive-product') products[0].active = false;
+
     if (reason === 'inactive-price') products[0].prices[0].active = false;
+
     if (reason === 'one-time') products[0].prices[0].type = 'one_time';
     const selected = prioritizeMembershipSelection(products, reason === 'missing' ? 'price_missing' : requested);
     expect(selected).toEqual({ products, selectedPriceId: null, selectionUnavailable: true });
@@ -74,6 +77,7 @@ describe('contextual Pro membership offers', () => {
     pro.prices[1].recurring = { interval: 'year', interval_count: 1 };
     pro.prices[0].metadata = { trial_days: '30' };
     pro.prices[1].metadata = { trial_days: '14' };
+
     return [product('basic'), pro];
   }
 
@@ -94,6 +98,7 @@ describe('contextual Pro membership offers', () => {
 
   it.each(['', '0', '-2', '1.5', 'thirty', 'Infinity', '9007199254740992'])('rejects malformed trial metadata: %s', value => {
     const products = catalog();
+
     for (const price of products[1].prices) price.metadata = { trial_days: value };
     expect(resolveProMembershipOffer(products, 'free', false).trialDays).toBeNull();
   });
@@ -108,11 +113,17 @@ describe('contextual Pro membership offers', () => {
     const products = catalog();
     const pro = products[1];
     pro.prices = [pro.prices[0]];
+
     if (reason === 'inactive-product') pro.active = false;
+
     if (reason === 'inactive-price') pro.prices[0].active = false;
+
     if (reason === 'free-price') pro.prices[0].unit_amount = 0;
+
     if (reason === 'one-time') pro.prices[0].type = 'one_time';
+
     if (reason === 'missing-recurring') pro.prices[0].recurring = null;
+
     if (reason === 'invalid-id') pro.prices[0].id = 'price_<unsafe>';
     expect(resolveProMembershipOffer(products, 'free', false)).toEqual({ priceId: null, trialDays: null });
   });

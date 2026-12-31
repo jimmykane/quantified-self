@@ -34,12 +34,15 @@ export class PlanPhasesDialogComponent {
       validateTrainingPlanDateRange(this.start(), this.end());
       const phases = parseTrainingPlanPhasesV1({ version: 1, items: this.items() });
       validateTrainingPlanPhaseRange(phases, this.start(), this.end());
+
       if (this.data.plan.restDays?.some(date => date < this.start() || date > this.end())) {
         return { error: 'The plan range must contain every rest day. Remove excluded rest days first.', phases: null };
       }
+
       if (this.data.currentWorkoutDates.some(date => date < this.start() || date > this.end())) {
         return { error: 'The plan range must contain every current workout. Move or remove excluded workouts first.', phases: null };
       }
+
       return { error: null, phases };
     } catch (error) { return { error: error instanceof Error ? error.message : 'Check phase names and dates.', phases: null }; }
   });
@@ -57,7 +60,9 @@ export class PlanPhasesDialogComponent {
     this.items.update(items => items.map(item => {
       if (item.id !== id) return item;
       const updated = { ...item, [field]: value };
+
       if ((field === 'description' || field === 'color') && !value.trim()) delete updated[field];
+
       return updated as TrainingPlanPhaseV1;
     }));
   }
@@ -68,6 +73,7 @@ export class PlanPhasesDialogComponent {
   }
   selectColor(id: string, value: string): void {
     const item = this.items().find(item => item.id === id);
+
     if (this.saving() || !item || (item.color ?? '') === value) return;
     this.update(id, 'color', value);
     this.haptics.selection();
@@ -83,12 +89,19 @@ export class PlanPhasesDialogComponent {
   }
   async save(): Promise<void> {
     const phases = this.validation().phases;
+
     if (this.saving() || !phases || this.unchanged() || (this.extending() && !this.confirmExtension())) return;
     this.haptics.selection();
+
     const operation: SetTrainingPlanPhasesMutationV1 = { kind: 'set-plan-phases', planId: this.data.plan.id, phases,
       startLocalDate: this.start(), endLocalDate: this.end(), confirmPlanRangeExtension: this.extending() && this.confirmExtension() };
-    if (!this.data.onSave) { this.dialog.close(operation); return; }
+
+    if (!this.data.onSave) { this.dialog.close(operation);
+
+      return; }
+
     this.saving.set(true); this.dialog.disableClose = true;
+
     try { if (await this.data.onSave(operation)) this.dialog.close(operation); }
     finally { this.saving.set(false); this.dialog.disableClose = false; }
   }

@@ -8,6 +8,7 @@ import { RecordedHistoryStartService } from './recorded-history-start.service';
 const sdk = vi.hoisted(() => ({ getDocs: vi.fn(), getDoc: vi.fn(), query: vi.fn((...parts) => parts),
   collection: vi.fn((...parts) => parts), doc: vi.fn((...parts) => parts), where: vi.fn((...parts) => parts),
   orderBy: vi.fn((...parts) => parts), limit: vi.fn(value => ['limit', value]) }));
+
 vi.mock('app/firebase/firestore', async importOriginal => ({ ...await importOriginal<typeof import('app/firebase/firestore')>(),
   collection: sdk.collection, doc: sdk.doc, query: sdk.query, where: sdk.where, orderBy: sdk.orderBy,
   limit: sdk.limit, documentId: () => '__name__', getDocsFromServer: sdk.getDocs, getDocFromServer: sdk.getDoc }));

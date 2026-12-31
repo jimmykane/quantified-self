@@ -7,6 +7,7 @@ import type { AppUserInterface } from '../../../models/app-user.interface';
 import type { HealthChangeSignal } from '../../../helpers/health-change-summary.helper';
 
 const owner = { uid: 'owner' } as AppUserInterface;
+
 const evidence: HealthChangeSignal[] = [{ id: 'readiness', label: 'Readiness', sourceLabel: '', state: 'attention',
   statusText: 'Mixed', summaryText: 'Readiness is Mixed', detailText: '' }];
 
@@ -20,8 +21,10 @@ describe('Dashboard daily briefing', () => {
     ] });
     const fixture = TestBed.createComponent(DashboardDailyBriefingComponent);
     fixture.componentRef.setInput('user', user); fixture.componentRef.setInput('signals', evidence); fixture.detectChanges();
+
     return { fixture, authenticated, haptics, host: fixture.nativeElement as HTMLElement };
   }
+
   it('renders one colored sentence as an accessible Today details control without duplicate metrics', () => {
     const { host, haptics } = render();
     expect(host.querySelector('[role=status]')?.textContent).toBe('Readiness is Mixed.');
@@ -52,8 +55,10 @@ describe('Dashboard daily briefing', () => {
       evidence[0],
       { ...evidence[0], id: 'hrv', state: 'within-range' },
     ]); fixture.detectChanges();
+
     const phrases = () => [...host.querySelectorAll<HTMLElement>('.dashboard-briefing-phrase')]
       .filter(phrase => phrase.dataset.tone !== 'neutral');
+
     expect(phrases().map(phrase => phrase.dataset.tone)).toEqual(['positive', 'caution', 'positive']);
     expect(host.querySelector('[role=status]')?.textContent).toBe('training state is Balanced, readiness is Mixed, and 7-day HRV is within your usual range.');
     fixture.componentRef.setInput('signals', [

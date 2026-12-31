@@ -40,10 +40,12 @@ export class EventChartPanelWorkerService {
       return this.buildPanelsInWorker(input)
         .catch((error) => {
           this.disableWorker(error);
+
           return fallbackBuilder();
         });
     } catch (error) {
       this.disableWorker(error);
+
       return Promise.resolve(fallbackBuilder());
     }
   }
@@ -57,6 +59,7 @@ export class EventChartPanelWorkerService {
       this.pendingRequests.set(requestID, { resolve, reject });
 
       const request: EventChartPanelWorkerRequest = { requestID, input };
+
       try {
         worker.postMessage(request, collectEventChartPanelBuildSnapshotTransferables(input));
       } catch (error) {
@@ -76,23 +79,28 @@ export class EventChartPanelWorkerService {
     worker.onerror = (event) => this.disableWorker(event.error || event.message || 'Event chart worker error');
     worker.onmessageerror = (event) => this.disableWorker(event.data || 'Event chart worker message error');
     this.worker = worker;
+
     return worker;
   }
 
   private handleWorkerMessage(response: EventChartPanelWorkerResponse | null | undefined): void {
     const requestID = Number(response?.requestID);
+
     if (!Number.isFinite(requestID)) {
       return;
     }
 
     const pending = this.pendingRequests.get(requestID);
+
     if (!pending) {
       return;
     }
 
     this.pendingRequests.delete(requestID);
+
     if ('error' in response) {
       pending.reject(new Error(response.error || 'Event chart worker failed to build panels'));
+
       return;
     }
 

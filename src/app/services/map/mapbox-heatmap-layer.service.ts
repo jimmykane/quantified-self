@@ -31,6 +31,7 @@ export class MapboxHeatmapLayerService {
 
     if (!config.featureCollection?.features?.length) {
       this.clearLayerAndSource(map, config.sourceId, config.layerId);
+
       return;
     }
 
@@ -44,6 +45,7 @@ export class MapboxHeatmapLayerService {
         pendingRenderKey,
         () => this.renderGeoJsonHeatmapLayer(map, config)
       );
+
       return;
     }
 
@@ -83,10 +85,12 @@ export class MapboxHeatmapLayerService {
         if (config.beforeLayerId && typeof map.moveLayer === 'function') {
           map.moveLayer(config.layerId, config.beforeLayerId);
         }
+
         if (typeof map.setLayoutProperty === 'function') {
           map.setLayoutProperty(config.layerId, 'visibility', visibility);
         }
       }
+
       this.cancelDeferredRender(map, pendingRenderKey);
     } catch (error) {
       if (this.shouldDeferAfterMapboxError(map, error)) {
@@ -96,8 +100,10 @@ export class MapboxHeatmapLayerService {
           () => this.renderGeoJsonHeatmapLayer(map, config),
           { runImmediately: false }
         );
+
         return;
       }
+
       this.logger.warn?.('[MapboxHeatmapLayerService] Failed to render heatmap layer.', {
         layerId: config.layerId,
         error
@@ -108,6 +114,7 @@ export class MapboxHeatmapLayerService {
   public setLayerVisibility(map: any, layerId: string, visible: boolean): void {
     if (!map || !layerId) return;
     const pendingVisibilityKey = this.buildPendingVisibilityKey(layerId);
+
     if (!this.isStyleReady(map)) {
       if (this.isMapRemoved(map)) return;
       this.deferRender(
@@ -115,13 +122,17 @@ export class MapboxHeatmapLayerService {
         pendingVisibilityKey,
         () => this.setLayerVisibility(map, layerId, visible)
       );
+
       return;
     }
+
     try {
       if (!this.getLayerSafely(map, layerId)) return;
+
       if (typeof map.setLayoutProperty === 'function') {
         map.setLayoutProperty(layerId, 'visibility', visible ? 'visible' : 'none');
       }
+
       this.cancelDeferredRender(map, pendingVisibilityKey);
     } catch (error) {
       if (this.shouldDeferAfterMapboxError(map, error)) {
@@ -131,8 +142,10 @@ export class MapboxHeatmapLayerService {
           () => this.setLayerVisibility(map, layerId, visible),
           { runImmediately: false }
         );
+
         return;
       }
+
       this.logger.warn?.('[MapboxHeatmapLayerService] Failed to set heatmap visibility.', {
         layerId,
         error
@@ -150,6 +163,7 @@ export class MapboxHeatmapLayerService {
 
   private isStyleReady(map: any): boolean {
     if (this.isMapRemoved(map)) return false;
+
     return isStyleReady(map);
   }
 
@@ -159,6 +173,7 @@ export class MapboxHeatmapLayerService {
 
   private getLayerSafely(map: any, layerId: string): any {
     if (!map?.getLayer || !layerId) return null;
+
     try {
       return map.getLayer(layerId);
     } catch {
@@ -169,6 +184,7 @@ export class MapboxHeatmapLayerService {
 
   private getSourceSafely(map: any, sourceId: string): any {
     if (!map?.getSource || !sourceId) return null;
+
     try {
       return map.getSource(sourceId);
     } catch {
@@ -179,7 +195,9 @@ export class MapboxHeatmapLayerService {
 
   private removeLayerIfPresent(map: any, layerId: string): void {
     if (!map?.removeLayer || !layerId) return;
+
     if (!this.getLayerSafely(map, layerId)) return;
+
     try {
       map.removeLayer(layerId);
     } catch {
@@ -189,7 +207,9 @@ export class MapboxHeatmapLayerService {
 
   private removeSourceIfPresent(map: any, sourceId: string): void {
     if (!map?.removeSource || !sourceId) return;
+
     if (!this.getSourceSafely(map, sourceId)) return;
+
     try {
       map.removeSource(sourceId);
     } catch {
@@ -211,8 +231,10 @@ export class MapboxHeatmapLayerService {
 
     const pendingRenders = this.getPendingRenderMap(map);
     const existingRegistration = pendingRenders.get(key);
+
     if (existingRegistration) {
       existingRegistration.callback = callback;
+
       return;
     }
 
@@ -221,11 +243,14 @@ export class MapboxHeatmapLayerService {
       tryRun: () => {
         if (this.isMapRemoved(map)) {
           this.cancelDeferredRender(map, key);
+
           return;
         }
+
         if (!this.isStyleReady(map)) return;
 
         const activeRegistration = this.getPendingRenderMap(map).get(key);
+
         if (activeRegistration !== registration) return;
 
         this.detachDeferredRenderListeners(map, registration.tryRun);
@@ -233,12 +258,14 @@ export class MapboxHeatmapLayerService {
         registration.callback();
       }
     };
+
     pendingRenders.set(key, registration);
 
     map.on('style.load', registration.tryRun);
     map.on('styledata', registration.tryRun);
     map.on('load', registration.tryRun);
     map.on('idle', registration.tryRun);
+
     if (options.runImmediately !== false) {
       registration.tryRun();
     }
@@ -248,6 +275,7 @@ export class MapboxHeatmapLayerService {
     if (!map || !key) return;
     const pendingRenders = this.pendingRendersByMap.get(map);
     const registration = pendingRenders?.get(key);
+
     if (!registration) return;
 
     this.detachDeferredRenderListeners(map, registration.tryRun);
@@ -264,10 +292,12 @@ export class MapboxHeatmapLayerService {
 
   private getPendingRenderMap(map: any): Map<string, DeferredHeatmapRenderRegistration> {
     let renderMap = this.pendingRendersByMap.get(map);
+
     if (!renderMap) {
       renderMap = new Map<string, DeferredHeatmapRenderRegistration>();
       this.pendingRendersByMap.set(map, renderMap);
     }
+
     return renderMap;
   }
 

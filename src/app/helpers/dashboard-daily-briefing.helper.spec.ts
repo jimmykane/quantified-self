@@ -6,6 +6,7 @@ const health: HealthChangeSignal[] = [
   { id: 'hrv', label: 'HRV', sourceLabel: 'Garmin', state: 'within-range', statusText: 'Within range', detailText: '' },
   { id: 'sleep', label: 'Sleep', sourceLabel: 'Garmin', state: 'recorded', statusText: 'Recorded', detailText: '' },
 ];
+
 function signals(overrides: Partial<DashboardGlanceReadiness> = {}, load: 'available' | 'loading' | 'unavailable' | 'insufficient' = 'available') {
   return buildDashboardGlanceSignals({ loading: false, awaitingSleep: false, warningText: '', label: 'Ready', scoreText: '82/100',
     confidenceText: 'High', evidenceText: '4/4', sleepText: '87/100', sleepContextText: 'Today', loadText: '+5',
@@ -18,6 +19,7 @@ describe('Dashboard daily briefing', () => {
     const result = buildDashboardDailyBriefing(signals({ changeSignals: [
       { ...health[0], state: 'above-range', statusText: 'Above personal range' }, health[1],
     ] }));
+
     expect(result.headline).toContain('7-day HRV is above your usual range');
     expect(result.parts).toContainEqual({ text: '7-day HRV is above your usual range', tone: 'neutral' });
     expect(result.tone).toBe('positive');

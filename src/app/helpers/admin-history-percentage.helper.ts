@@ -1,6 +1,7 @@
 import { getNumberFormatter } from './number-format.helper';
 
 export type AdminHistoryDisplayMode = 'count' | 'percentage';
+
 export type AdminHistoryPlanBasis = 'withinPlan' | 'activeShare';
 
 /** Undefined denominators are unavailable, including an empty population. */
@@ -9,6 +10,7 @@ export function adminHistoryPercentage(count: number | null | undefined, total: 
         || !Number.isFinite(count) || !Number.isFinite(total) || count < 0 || total <= 0 || count > total) {
         return null;
     }
+
     return count / total * 100;
 }
 
@@ -28,16 +30,21 @@ export function formatAdminHistoryTooltipValue(
     if (count === undefined) {
         return { value: 'Unavailable' };
     }
+
     const users = `${countFormat.format(count)} ${count === 1 ? 'user' : 'users'}`;
     const percentage = adminHistoryPercentage(count, total);
+
     if (percentage === null) {
         const reason = total === 0 ? `0 ${population}` : `${population} unavailable`;
+
         return {
             value: mode === 'count' ? users : 'Unavailable',
             detail: `${mode === 'percentage' ? `${users} · ` : ''}Percentage unavailable (${reason})`,
         };
     }
+
     const formattedPercentage = formatAdminHistoryPercentage(percentage);
+
     return {
         value: mode === 'percentage' ? formattedPercentage : users,
         detail: `${mode === 'percentage' ? countFormat.format(count) : formattedPercentage} of ${countFormat.format(total!)} ${population}`,

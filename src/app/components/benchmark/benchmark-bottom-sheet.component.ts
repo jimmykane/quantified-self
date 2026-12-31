@@ -156,6 +156,7 @@ export class BenchmarkBottomSheetComponent {
     if (reference) {
       this.referenceColor = this.eventColorService.getActivityColor(activities, reference);
     }
+
     if (test) {
       this.testColor = this.eventColorService.getActivityColor(activities, test);
     }
@@ -191,10 +192,13 @@ export class BenchmarkBottomSheetComponent {
   openReviewTagsDialog(): void {
     const user = this.data.user;
     const event = this.data.persistEvent;
+
     if (!user || !event?.getID?.()) {
       this.snackBar.open('Sign in to edit review tags.', undefined, { duration: 3000 });
+
       return;
     }
+
     const originalTags = [...this.benchmarkReviewTags];
 
     const dialogRef = this.dialog.open(BenchmarkReviewTagsDialogComponent, {
@@ -211,6 +215,7 @@ export class BenchmarkBottomSheetComponent {
           const savedTags = await this.benchmarkReviewService.saveEventTags(user, event, tags, originalTags);
           this.benchmarkReviewTags = savedTags;
           this.data.onEventTagsSaved?.(savedTags);
+
           return savedTags;
         },
       },
@@ -220,6 +225,7 @@ export class BenchmarkBottomSheetComponent {
       if (!Array.isArray(savedTags)) {
         return;
       }
+
       this.benchmarkReviewTags = savedTags;
       this.snackBar.open('Review tags saved.', undefined, { duration: 2000 });
     });
@@ -229,25 +235,32 @@ export class BenchmarkBottomSheetComponent {
     if (this.isSharing || !this.shareFrame?.nativeElement) {
       return;
     }
+
     this.isSharing = true;
 
     try {
       const payload = await this.buildSharePayload();
+
       if (!payload) {
         return;
       }
 
       const nativeShareStatus = await this.tryNativeShare(payload.imageBlob, payload.filename);
+
       if (nativeShareStatus === 'shared') {
         return;
       }
+
       if (nativeShareStatus === 'cancelled') {
         this.notifyShareIssue('Share canceled.');
+
         return;
       }
+
       if (nativeShareStatus === 'failed') {
         this.notifyShareIssue('Native share failed. Downloading image instead.');
       }
+
       if (nativeShareStatus === 'unsupported') {
         this.notifyShareIssue('Native share is not available. Downloading image instead.');
       }
@@ -266,10 +279,12 @@ export class BenchmarkBottomSheetComponent {
     if (this.isSharing || !this.shareFrame?.nativeElement) {
       return;
     }
+
     this.isSharing = true;
 
     try {
       const payload = await this.buildSharePayload();
+
       if (!payload) {
         return;
       }
@@ -288,9 +303,11 @@ export class BenchmarkBottomSheetComponent {
   private formatShareDate(date: Date): string {
     const datePart = this.datePipe.transform(date, 'mediumDate');
     const timePart = this.datePipe.transform(date, 'shortTime');
+
     if (datePart && timePart) {
       return `${datePart}, ${timePart}`;
     }
+
     return date.toISOString();
   }
 
@@ -334,8 +351,10 @@ export class BenchmarkBottomSheetComponent {
     });
 
     const imageBlob = this.dataUrlToBlob(dataUrl);
+
     if (!imageBlob) {
       this.notifyShareIssue('Share failed while preparing the image file.');
+
       return null;
     }
 
@@ -348,9 +367,11 @@ export class BenchmarkBottomSheetComponent {
 
   private async tryNativeShare(imageBlob: Blob, filename: string): Promise<NativeShareStatus> {
     if (!('share' in navigator)) return 'unsupported';
+
     if (typeof File === 'undefined') return 'unsupported';
 
     const file = new File([imageBlob], filename, { type: imageBlob.type || 'image/png' });
+
     const shareData: ShareData = {
       files: [file],
       title: 'Benchmark Report',
@@ -362,12 +383,15 @@ export class BenchmarkBottomSheetComponent {
 
     try {
       await navigator.share(shareData);
+
       return 'shared';
     } catch (error) {
       if (this.isShareCanceled(error)) {
         return 'cancelled';
       }
+
       console.error('Native share failed', error);
+
       return 'failed';
     }
   }
@@ -380,19 +404,23 @@ export class BenchmarkBottomSheetComponent {
     if (error instanceof Error && error.message) {
       return error.message;
     }
+
     if (typeof error === 'string') {
       return error;
     }
+
     return 'Unknown error';
   }
 
   private isShareCanceled(error: unknown): boolean {
     if (!(error instanceof DOMException)) return false;
+
     return error.name === 'AbortError';
   }
 
   private dataUrlToBlob(dataUrl: string): Blob | null {
     const parts = dataUrl.split(',');
+
     if (parts.length !== 2) return null;
 
     const meta = parts[0];
@@ -402,6 +430,7 @@ export class BenchmarkBottomSheetComponent {
 
     const binary = atob(base64);
     const bytes = new Uint8Array(binary.length);
+
     for (let i = 0; i < binary.length; i += 1) {
       bytes[i] = binary.charCodeAt(i);
     }

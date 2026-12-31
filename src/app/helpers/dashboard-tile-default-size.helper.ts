@@ -18,6 +18,7 @@ export function getDefaultDashboardChartTileSizeForChartType(
   chartType: ChartTypes | string | null | undefined,
 ): DashboardTileDefaultSize {
   const normalizedChartType = `${chartType || ''}`;
+
   if (
     normalizedChartType === DASHBOARD_ACTIVITY_CALENDAR_CHART_TYPE
     || normalizedChartType === DASHBOARD_FORM_CHART_TYPE

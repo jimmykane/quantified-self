@@ -99,6 +99,7 @@ test('reports the process signal and a bounded tail of Chrome stderr on startup 
     assert.match(error.message, /latest Chrome launch diagnostic$/);
     assert.doesNotMatch(error.message, /older startup output/);
     assert.ok(error.message.split('Chrome stderr (tail):\n')[1].length <= 4096);
+
     return true;
   });
 });
@@ -108,14 +109,17 @@ function chromeFixture() {
   let exit;
   const stopped = new Promise(resolve => { exit = () => { events.push('exit'); resolve(); }; });
   const browser = { kill: signal => { events.push(signal); exit(); } };
+
   const page = {
     send: async method => { events.push(method); exit(); },
     close: () => events.push('page closed'),
   };
+
   const server = {
     close: () => events.push('server closed'),
     closeAllConnections: () => events.push('connections closed'),
   };
+
   const remove = async (profile, options) => {
     events.push('profile removed');
     assert.equal(profile, '/synthetic-chrome-profile');
@@ -125,6 +129,7 @@ function chromeFixture() {
     assert.ok(options.maxRetries > 0 && options.maxRetries <= 5);
     assert.ok(options.retryDelay > 0 && options.retryDelay <= 100);
   };
+
   return { browser, page, server, stopped, profile: '/synthetic-chrome-profile',
     exit, events, options: { shutdownTimeout: 5, remove } };
 }
@@ -139,6 +144,7 @@ test('gracefully closes Chrome before removing its profile with bounded filesyst
 test('waits for process exit even when DevTools disconnects before acknowledging Browser.close', async () => {
   const fixture = chromeFixture();
   fixture.page.send = async () => { throw new Error('Chrome DevTools disconnected'); };
+
   const cleanup = cleanupChrome(fixture, { ...fixture.options, shutdownTimeout: 1000 });
   await Promise.resolve();
   assert.deepEqual(fixture.events, []);
@@ -150,6 +156,7 @@ test('waits for process exit even when DevTools disconnects before acknowledging
 test('terminates Chrome when graceful shutdown does not exit', async () => {
   const fixture = chromeFixture();
   fixture.page.send = async method => { fixture.events.push(method); };
+
   await cleanupChrome(fixture, fixture.options);
   assert.deepEqual(fixture.events, ['Browser.close', 'SIGTERM', 'exit', 'page closed',
     'server closed', 'connections closed', 'profile removed']);
@@ -160,8 +167,10 @@ test('escalates to SIGKILL when Chrome ignores SIGTERM, including failures befor
   fixture.page = undefined;
   fixture.browser.kill = signal => {
     fixture.events.push(signal);
+
     if (signal === 'SIGKILL') fixture.exit();
   };
+
   await cleanupChrome(fixture, fixture.options);
   assert.deepEqual(fixture.events, ['SIGTERM', 'SIGKILL', 'exit',
     'server closed', 'connections closed', 'profile removed']);
@@ -171,7 +180,10 @@ test('cleans up after Chrome fails to spawn without leaving an unhandled exit re
   const fixture = chromeFixture();
   fixture.page = undefined;
   fixture.stopped = Promise.reject(new Error('Could not launch Chrome'));
-  fixture.browser.kill = signal => { fixture.events.push(signal); return false; };
+  fixture.browser.kill = signal => { fixture.events.push(signal);
+
+    return false; };
+
   await cleanupChrome(fixture, fixture.options);
   assert.deepEqual(fixture.events, ['SIGTERM', 'server closed', 'connections closed', 'profile removed']);
 });
@@ -179,7 +191,9 @@ test('cleans up after Chrome fails to spawn without leaving an unhandled exit re
 test('fails and retains the profile if Chrome never exits, while releasing the page and server', async () => {
   const fixture = chromeFixture();
   fixture.page.send = async () => {};
+
   fixture.browser.kill = signal => { fixture.events.push(signal); };
+
   await assert.rejects(cleanupChrome(fixture, fixture.options), /Chrome did not exit/);
   assert.deepEqual(fixture.events, ['SIGTERM', 'SIGKILL', 'page closed', 'server closed', 'connections closed']);
 });

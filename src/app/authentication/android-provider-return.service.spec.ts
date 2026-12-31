@@ -22,8 +22,10 @@ function setup(incomingLink: string, currentUser: { uid: string } | null = { uid
   const navigate = vi.fn().mockResolvedValue(true);
   const remove = vi.fn().mockResolvedValue(undefined);
   let onReturn = () => {};
+
   vi.mocked(listenForAndroidAppLink).mockImplementation(async (_event, listener) => {
     onReturn = listener;
+
     return { remove };
   });
   vi.mocked(takeAndroidAppLink).mockReset().mockResolvedValueOnce(incomingLink).mockResolvedValue(null);
@@ -33,6 +35,7 @@ function setup(incomingLink: string, currentUser: { uid: string } | null = { uid
     { provide: Router, useValue: { navigate } },
     { provide: MatSnackBar, useValue: { open } },
   ] });
+
   return { service: TestBed.inject(AndroidProviderReturnService), finish, navigate, open, onReturn: () => onReturn(), remove };
 }
 

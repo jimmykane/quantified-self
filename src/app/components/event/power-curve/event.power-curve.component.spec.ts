@@ -192,6 +192,7 @@ describe('EventPowerCurveComponent', () => {
       duration: index + 1,
       power: 500 - index,
     }));
+
     mockPerformanceCurveDataService.buildPowerCurveSeries.mockReturnValue([
       {
         activity: { getID: () => 'a1' } as any,

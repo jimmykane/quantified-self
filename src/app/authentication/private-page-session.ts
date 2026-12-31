@@ -13,11 +13,13 @@ export function watchPrivatePageSession(onSignOut?: () => void): void {
   const users = inject(AppUserService);
   const router = inject(Router);
   const logger = inject(LoggerService);
+
   const protectedTarget$ = router.events.pipe(
     filter((event): event is RoutesRecognized => event instanceof RoutesRecognized
       && event.state.root.firstChild?.routeConfig?.canMatch?.includes(authGuard) === true),
     startWith(null),
   );
+
   const settledNavigation$ = router.events.pipe(
     filter(event => event instanceof NavigationEnd || event instanceof NavigationCancel
       || event instanceof NavigationError || event instanceof NavigationSkipped),
@@ -35,16 +37,19 @@ export function watchPrivatePageSession(onSignOut?: () => void): void {
   ]).pipe(
     filter(([, , , , protectedTarget]) => {
       const active = router.currentNavigation();
+
       // Let public destinations finish. A recognized private destination may
       // have already passed its guard and still be waiting on a resolver.
       return !active || active.id === protectedTarget?.id;
     }),
     map(([session, profile, readState]) => {
       if (!session) return 'signed-out';
+
       if (profile?.uid !== session.uid && 'uid' in readState && readState.uid === session.uid
         && isActionableProfileReadState(readState)) {
         return 'profile-recovery';
       }
+
       return null;
     }),
     distinctUntilChanged(),

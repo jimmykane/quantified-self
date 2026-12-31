@@ -44,12 +44,14 @@ export function buildHomeSignalChartsPreviewData(timestampMs: number): HomeSigna
 
 function startOfUtcDay(timestampMs: number): number {
   const date = new Date(timestampMs);
+
   return Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate());
 }
 
 function startOfUtcWeek(dayMs: number): number {
   const dayOfWeek = new Date(dayMs).getUTCDay();
   const daysSinceMonday = (dayOfWeek + 6) % 7;
+
   return dayMs - (daysSinceMonday * DAY_MS);
 }
 
@@ -61,6 +63,7 @@ function buildFormTimeline(previewDayMs: number): DashboardFormPoint[] {
     Array.from({ length: dayCount }, (_, index) => {
       const progression = 0.84 + ((index / (dayCount - 1)) * 0.18);
       const trainingStressScore = weeklyLoadPattern[index % weeklyLoadPattern.length];
+
       return {
         dayMs: previewDayMs - ((dayCount - 1 - index) * DAY_MS),
         load: Math.round(trainingStressScore * progression),
@@ -76,6 +79,7 @@ function buildFreshnessForecast(previewDayMs: number): DashboardFreshnessForecas
   const forecastCtl = [58, 57, 56, 55, 54, 53, 52];
   const forecastAtl = [53, 46, 40, 35, 31, 27, 24];
   const currentForm = actualCtl[actualCtl.length - 1] - actualAtl[actualAtl.length - 1];
+
   const points = [
     ...actualCtl.map((ctl, index) => ({
       dayMs: previewDayMs - ((actualCtl.length - 1 - index) * DAY_MS),
@@ -106,6 +110,7 @@ function buildIntensityDistribution(previewWeekMs: number): DashboardIntensityDi
   const easyPercent = [82, 78, 85, 74, 88, 86, 84, 87];
   const moderatePercent = [15, 18, 12, 23, 10, 12, 14, 11];
   const hardPercent = [3, 4, 3, 3, 2, 2, 2, 2];
+
   const weeks = easyPercent.map((easy, index) => ({
     weekStartMs: previewWeekMs - ((easyPercent.length - 1 - index) * WEEK_MS),
     easySeconds: easy * 600,
@@ -133,6 +138,7 @@ function buildIntensityDistribution(previewWeekMs: number): DashboardIntensityDi
 
 function buildEfficiencyTrend(previewWeekMs: number): DashboardEfficiencyTrendContext {
   const values = [1.82, 1.85, 1.83, 1.88, 1.91, 1.94, 1.92, 1.96];
+
   const points = values.map((value, index) => ({
     weekStartMs: previewWeekMs - ((values.length - 1 - index) * WEEK_MS),
     value,
@@ -180,6 +186,7 @@ function buildPowerCurve(previewDayMs: number): DashboardPowerCurveContext {
     ],
     summaryPoints: [60, 300, 1200].map(duration => {
       const index = durations.indexOf(duration);
+
       return { duration, power: bestPower[index] };
     }),
   };

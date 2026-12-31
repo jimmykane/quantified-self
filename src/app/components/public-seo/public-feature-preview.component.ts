@@ -63,14 +63,17 @@ export class PublicFeaturePreviewComponent {
   constructor() {
     afterNextRender(() => {
       if (!this.isBrowser) return;
+
       if (this.previewKey() === 'training-hero') {
         // Start the hero component and chart library together, without waiting
         // for the below-fold preparation queue. SSR keeps its reserved layout.
         this.previewReady.set(true);
         // Best-effort warming: the shared loader retries on the chart's real init.
         void this.charts.load().catch(() => undefined);
+
         return;
       }
+
       if (!this.prepareAhead()) return;
       // Share the plots' scroll root, 600px lookahead and one-per-frame scheduling.
       const pending = chartViewportQueue.wait(this.host.nativeElement);

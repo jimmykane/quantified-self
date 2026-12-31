@@ -78,6 +78,7 @@ describe('dashboard-action-prompt.helper', () => {
         source: 'unit-setup',
       },
     };
+
     const appSettings = {
       dashboardActionPrompts: previousPromptMap,
     } as AppAppSettingsInterface;
@@ -312,6 +313,7 @@ describe('dashboard-action-prompt.helper', () => {
       [ACTIVITY_SYNC_ROUTE_IDS.GarminAPI_to_SuuntoApp]: { enabled: false },
       [ACTIVITY_SYNC_ROUTE_IDS.COROSAPI_to_SuuntoApp]: { enabled: false },
     };
+
     const userID = 'user-1';
 
     expect(resolveDashboardActivityAutoSyncRouteIds({

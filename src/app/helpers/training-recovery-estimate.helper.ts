@@ -24,6 +24,7 @@ export function buildTrainingRecoveryEstimateViewModel(
     nowMs,
     unitSettings: options.unitSettings,
   });
+
   if (!recovery) {
     return null;
   }

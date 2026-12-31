@@ -22,6 +22,7 @@ export class AndroidEmailLinkService {
         this.snackBar.open('Could not open the sign-in link. Tap it again from your email.', 'Close', { duration: 5000 });
       });
     };
+
     const handle = await listenForAndroidAppLink('emailSignInLinkAvailable', check);
     this.destroy.onDestroy(() => { void handle.remove().catch(() => undefined); });
     check();
@@ -30,22 +31,28 @@ export class AndroidEmailLinkService {
   take(): string | null {
     const link = this.link();
     this.link.set(null);
+
     return link;
   }
 
   private async receive(): Promise<void> {
     const link = await takeAndroidAppLink('takeEmailSignInLink');
+
     if (!link) return;
     const action = parseActionCodeURL(link);
+
     if (action?.operation !== 'EMAIL_SIGNIN' || action.apiKey !== this.auth.app.options.apiKey) return;
     await this.auth.authStateReady();
+
     if (this.auth.currentUser) {
       this.snackBar.open('Sign out before using another sign-in link.', 'Close', { duration: 5000 });
+
       return;
     }
 
     // Keep the one-time code in memory and leave it out of the router URL.
     this.link.set(link);
+
     if (this.router.url.split(/[?#]/)[0] !== APP_LOGIN_PATH) await this.router.navigateByUrl(APP_LOGIN_PATH);
   }
 }

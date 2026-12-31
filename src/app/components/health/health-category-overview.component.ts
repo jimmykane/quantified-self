@@ -65,6 +65,7 @@ export class HealthCategoryOverviewComponent {
   ]));
   readonly categories = computed(() => {
     const categories = buildHealthOverviewCategories(this.groups(), this.showSleep());
+
     return !this.exampleOnly() && !categories.some(category => category.id === 'fitness')
       ? [...categories, { id: 'fitness' as const, label: 'Fitness', icon: 'fitness_center', metrics: [] }] : categories;
   });
@@ -72,6 +73,7 @@ export class HealthCategoryOverviewComponent {
     if (this.exampleOnly()) return;
     const uid = this.owner();
     const { TrainingThresholdsDialogComponent } = await import('../training-load/training-thresholds-dialog.component');
+
     if (uid !== this.owner()) return;
     this.haptics.selection();
     this.dialog.open(TrainingThresholdsDialogComponent, { data: { uid, unitSettings: this.user().settings?.unitSettings }, width: '640px', maxWidth: '96vw' });
@@ -85,16 +87,19 @@ export class HealthCategoryOverviewComponent {
     // Each visible highlight owns its metric's presentation and history action.
     // Other categories retain their full catalog, including historical readings.
     const highlighted = new Set(this.highlightedMetrics());
+
     const metrics = this.selectedCategory() === 'all' ? selectHealthOverviewMetrics(categories.map(category => ({
       ...category, metrics: category.metrics.filter(metric => !highlighted.has(metric.id)),
     })))
       : categories.find(category => category.id === this.selectedCategory())!.metrics
         .filter(metric => !this.hasVitalsHighlights() || !this.vitalsHighlightedMetrics().includes(metric.id));
+
     const settings = this.sourceSettings();
     const preferred = normalizeHealthMetricSources(this.preferredSources() ?? this.user().settings?.appSettings?.healthWorkspace?.metricSources);
     const availability = this.observedAvailability();
     const scope = this.availabilityScope();
     const readings = this.observedReadings();
+
     return metrics.map(metric => ({ ...metric,
       label: readings[metric.id]?.scope === scope ? readings[metric.id].title || metric.label : metric.label,
       icon: healthMetricIcon(metric.id),
@@ -128,8 +133,10 @@ export class HealthCategoryOverviewComponent {
     if (settings.range !== '30d' || !this.cards().some(card => card.id === settings.metric)) return;
     const previous = this.cards().find(card => card.id === settings.metric)?.settings.sourceKey;
     this.sourceSettings.update(current => ({ ...current, [settings.metric]: settings }));
+
     if (initial || this.exampleOnly() || !settings.sourceKey || settings.sourceKey === previous) return;
     const sourceKey = settings.metric === 'sleep' ? opaqueHealthSeriesId(settings.sourceKey) : settings.sourceKey;
+
     if (normalizeHealthMetricSources({ [settings.metric]: sourceKey })[settings.metric] === sourceKey) {
       this.sourceSelected.emit({ uid: this.owner(), metric: settings.metric, sourceKey });
     }
@@ -143,15 +150,18 @@ export class HealthCategoryOverviewComponent {
 
   openHistory(metric: HealthWorkspaceMetricSelection): void {
     const reading = this.observedReadings()[metric];
+
     if (!this.exampleOnly() && reading?.scope === this.availabilityScope() && reading.key) {
       const sourceKey = metric === 'sleep' ? opaqueHealthSeriesId(reading.key) : reading.key;
       this.readingOpened.emit({ uid: this.owner(), metric, sourceKey });
     }
+
     this.metricSelected.emit(metric);
   }
 
   observeSources(context: DashboardHealthContext): void {
     this.providersObserved.emit({ uid: this.owner(), providers: [...new Set(context.sources.map(source => source.provider))] });
+
     if (context.window.range !== '30d' || this.referenceDate() && context.window.endDate !== this.referenceDate()) return;
     this.observedReadings.update(current => ({ ...current, [context.window.metric]: {
       scope: this.availabilityScope(), key: context.selectedKey,

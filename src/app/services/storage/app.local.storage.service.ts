@@ -35,19 +35,24 @@ export abstract class LocalStorageService implements StorageServiceInterface {
     const items: string[] = [];
     this.getAllKeys().map((localStorageKey) => {
       const item = this.storage.getItem(this.nameSpace + localStorageKey);
+
       if (item) items.push(item);
     });
+
     return items;
   }
 
   getAllKeys(): string[] {
     const keys: string[] = [];
+
     for (let i = 0; i < this.storage.length; i++) {
       const key = this.storage.key(i);
+
       if (key && key.startsWith(this.nameSpace)) {
         keys.push(key.slice(this.nameSpace.length));
       }
     }
+
     return keys;
   }
 

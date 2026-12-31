@@ -163,6 +163,7 @@ describe('AppUpdateService', () => {
 
     it('does not retry when no update is returned', async () => {
         vi.useFakeTimers();
+
         const retryUpdatesMock = {
             ...swUpdateMock,
             checkForUpdate: vi.fn().mockResolvedValue(false),
@@ -276,11 +277,13 @@ describe('AppUpdateService', () => {
 
     it('should allow the same version to be offered again after activation fails', async () => {
         const activationError = new Error('Activation failed');
+
         const event = {
             type: 'VERSION_READY',
             currentVersion: { hash: 'v1-current', appData: {} },
             latestVersion: { hash: 'v1-latest', appData: {} }
         } as VersionReadyEvent;
+
         swUpdateMock.activateUpdate.mockRejectedValueOnce(activationError);
 
         versionUpdatesSubject.next(event);

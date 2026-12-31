@@ -43,22 +43,29 @@ export function buildCalendarDaySleepFacts(
   options: { locale?: string; unitSettings?: UserUnitSettingsInterface | null } = {},
 ): CalendarDaySleepFacts | null {
   if (!point || point.isPlaceholder || point.isNap || point.sleepDate !== dateKey) return null;
+
   const durationDisplay = Number.isFinite(point.totalSeconds) && point.totalSeconds > 0
     ? formatCanonicalSleepMetricSportsLibValue(SLEEP_SPORTS_LIB_METRIC_FIELDS.Duration,
       point.totalSeconds, options.unitSettings, { compactDuration: true }) : null;
+
   const heartRateDisplay = point.averageHeartRateBpm !== null
     && Number.isFinite(point.averageHeartRateBpm) && point.averageHeartRateBpm > 0
     ? formatCanonicalSleepMetricSportsLibValue(SLEEP_SPORTS_LIB_METRIC_FIELDS.AverageHeartRate,
       point.averageHeartRateBpm, options.unitSettings) : null;
+
   const window = Number.isFinite(point.startTimeMs) && Number.isFinite(point.endTimeMs)
     && point.endTimeMs > point.startTimeMs
     ? (() => {
       const clock = getDateTimeFormatter(options.locale, { hour: 'numeric', minute: '2-digit' });
+
       return `${clock.format(point.startTimeMs)}–${clock.format(point.endTimeMs)}`;
     })() : null;
+
   const display = (value: { value: string; unit: string } | null): string | null =>
     value ? [value.value, value.unit].filter(Boolean).join(' ') : null;
+
   const facts = { duration: display(durationDisplay), window, averageHeartRate: display(heartRateDisplay) };
+
   return facts.duration || facts.window || facts.averageHeartRate ? facts : null;
 }
 
@@ -83,6 +90,7 @@ export function isCalendarDayInReadinessHistory(dateKey: string, nowMs: number):
   const dayMs = Date.parse(`${dateKey}T00:00:00Z`);
   const now = new Date(nowMs);
   const todayUtcMs = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate());
+
   return Number.isFinite(dayMs) && dateKey <= localDateKey(nowMs)
     && dayMs <= todayUtcMs && dayMs >= todayUtcMs - 13 * 24 * 60 * 60 * 1000;
 }
@@ -100,7 +108,9 @@ export function resolveCalendarDaySleepPoint(
   dateKey: string, evidence: CalendarDayHealthEvidence,
 ): DashboardSleepTrendPoint | null {
   const point = evidence.sleepPoint;
+
   if (point === null) return null;
+
   return point && !point.isPlaceholder && !point.isNap && point.sleepDate === dateKey
     ? point : selectCalendarDaySleepPoint(dateKey, evidence.sessions);
 }
@@ -114,6 +124,7 @@ export function buildCalendarDayHealthSummary(
   const todayKey = localDateKey(options.nowMs);
   const isToday = dateKey === todayKey;
   const night = resolveCalendarDaySleepPoint(dateKey, evidence);
+
   const sleep: CalendarDayMetric = evidence.sleepError
     ? error('Sleep could not be loaded')
     : night?.score != null
@@ -128,7 +139,9 @@ export function buildCalendarDayHealthSummary(
       .filter(point => point.calendarDate === dateKey && typeof point.value === 'number' && Number.isFinite(point.value))
       .map(point => ({ series, point })))
     .sort((a, b) => b.point.timestampMs - a.point.timestampMs || a.series.id.localeCompare(b.series.id));
+
   const hrvReading = hrvReadings[0];
+
   const hrv: CalendarDayMetric = hrvReading
       ? {
         status: 'ready',
@@ -140,16 +153,20 @@ export function buildCalendarDayHealthSummary(
       : evidence.hrvError ? error('HRV could not be loaded') : empty('No HRV reading for this day');
 
   let readiness = empty(isToday ? 'No readiness score yet today' : 'No readiness score for this day');
+
   if (isToday && evidence.derived) {
     const formNow = resolveDashboardFormNowContextFromPoints(evidence.derived.formPoints, options.nowMs)
       || evidence.derived.formNow;
+
     const rampRate = resolveDashboardRampRateContextFromPoints(evidence.derived.formPoints, options.nowMs)
       || evidence.derived.rampRate;
+
     const current = buildDashboardReadinessSignalsContext({
       formNow, rampRate,
       sleepTrend: buildDashboardSleepTrendContext(evidence.sessions, { nowMs: options.nowMs }),
       nowMs: options.nowMs,
     });
+
     if (current) readiness = { status: 'ready', value: `${current.label} ${current.score}/100`,
       detail: evidence.readinessError ? "Today's score · some signals could not be refreshed" : "Today's score" };
   } else if (!isToday && evidence.derived?.trainingReadiness) {
@@ -157,15 +174,20 @@ export function buildCalendarDayHealthSummary(
     // must not hide an exact recorded day while its replacement is being prepared.
     const point = evidence.derived.trainingReadiness?.points.find(item =>
       new Date(item.dayMs).toISOString().slice(0, 10) === dateKey);
+
     if (point?.score != null && point.label) {
       const status = evidence.derived.trainingReadinessStatus;
+
       const refreshDetail = evidence.readinessError ? ' · could not refresh'
         : status === 'stale' ? ' · refresh needed'
         : isDerivedMetricPendingStatus(status) ? ' · updating' : '';
+
       readiness = { status: 'ready', value: `${point.label} ${point.score}/100`, detail: `Recorded for this day${refreshDetail}` };
     }
   }
+
   const canRefreshReadiness = isToday || isCalendarDayInReadinessHistory(dateKey, options.nowMs);
+
   if (readiness.status === 'empty' && evidence.derivedPending && canRefreshReadiness) {
     readiness = updating('Loading readiness for this day');
   } else if (readiness.status === 'empty' && evidence.readinessError) {
@@ -177,14 +199,17 @@ export function buildCalendarDayHealthSummary(
     const stale = isToday
       ? [evidence.derived.formStatus, evidence.derived.formNowStatus, evidence.derived.rampRateStatus].includes('stale')
       : evidence.derived.trainingReadinessStatus === 'stale';
+
     readiness = updating(stale ? 'Readiness needs a refresh' : 'Readiness is being updated');
   }
 
   let recovery: CalendarDayMetric | null = null;
+
   if (isToday) {
     const presentation = buildDashboardRecoveryPresentation(evidence.derived?.recoveryNow, {
       nowMs: options.nowMs, locale: options.locale, unitSettings: options.unitSettings,
     });
+
     recovery = presentation
       ? { status: 'ready', value: presentation.remainingText,
         detail: evidence.recoveryError ? `Until ${presentation.finishText} · could not refresh estimate` : `Until ${presentation.finishText}` }
@@ -196,16 +221,20 @@ export function buildCalendarDayHealthSummary(
           ? updating('Recovery is being updated')
           : empty('No active recovery estimate');
   }
+
   return { readiness, sleep, hrv, recovery };
 }
 
 function compactHrvReadingLabel(semanticLabel: string): string {
   const reading = semanticLabel.split(' · ')[0]?.trim() || '';
+
   if (semanticLabel.includes('Sleep session') && reading === 'Average HRV') return 'Sleep average';
+
   return reading;
 }
 
 function localDateKey(value: number): string {
   const date = new Date(value);
+
   return `${date.getFullYear()}-${`${date.getMonth() + 1}`.padStart(2, '0')}-${`${date.getDate()}`.padStart(2, '0')}`;
 }

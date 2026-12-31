@@ -86,6 +86,7 @@ export class AdminMaintenanceComponent implements OnInit, OnDestroy {
 
     hasMessageChanged(env: 'prod' | 'beta' | 'dev'): boolean {
         const m = env === 'prod' ? this.prodMaintenance : (env === 'beta' ? this.betaMaintenance : this.devMaintenance);
+
         return m.message !== m.originalMessage;
     }
 
@@ -101,6 +102,7 @@ export class AdminMaintenanceComponent implements OnInit, OnDestroy {
                     message: result.message,
                     originalMessage: result.message
                 };
+
                 if (env === 'prod') this.prodMaintenance = updated;
                 else if (env === 'beta') this.betaMaintenance = updated;
                 else this.devMaintenance = updated;
@@ -117,6 +119,7 @@ export class AdminMaintenanceComponent implements OnInit, OnDestroy {
         const isEnable = event.checked;
         const envLabels = { prod: 'PRODUCTION', beta: 'BETA', dev: 'DEV' };
         const envLabel = envLabels[env];
+
         const confirmMessage = isEnable
             ? `Are you sure you want to ENABLE maintenance mode for ${envLabel}? This will prevent all non-admin users in that environment from accessing the app.`
             : `Are you sure you want to DISABLE maintenance mode for ${envLabel}? All users in that environment will regain access immediately.`;
@@ -135,9 +138,11 @@ export class AdminMaintenanceComponent implements OnInit, OnDestroy {
             if (!result) {
                 // Revert the toggle UI if cancelled
                 event.source.checked = !isEnable;
+
                 if (env === 'prod') this.prodMaintenance.enabled = !isEnable;
                 else if (env === 'beta') this.betaMaintenance.enabled = !isEnable;
                 else this.devMaintenance.enabled = !isEnable;
+
                 return;
             }
 
@@ -151,6 +156,7 @@ export class AdminMaintenanceComponent implements OnInit, OnDestroy {
                         message: result.message,
                         originalMessage: result.message
                     };
+
                     if (env === 'prod') this.prodMaintenance = updated;
                     else if (env === 'beta') this.betaMaintenance = updated;
                     else this.devMaintenance = updated;
@@ -160,6 +166,7 @@ export class AdminMaintenanceComponent implements OnInit, OnDestroy {
                 error: (err) => {
                     this.logger.error(`Failed to update ${env} maintenance mode:`, err);
                     this.isUpdatingMaintenance = false;
+
                     // Revert the toggle
                     if (env === 'prod') this.prodMaintenance.enabled = !isEnable;
                     else if (env === 'beta') this.betaMaintenance.enabled = !isEnable;

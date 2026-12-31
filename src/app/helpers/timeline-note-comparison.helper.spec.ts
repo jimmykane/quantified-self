@@ -8,6 +8,7 @@ import { addComparisonDays, buildNoteComparisonRows, comparisonValueText, noteCo
 const note = { startDate: '2026-09-30', timeZone: 'Europe/Helsinki' };
 const now = Date.parse('2026-10-15T10:00:00Z');
 const complete = { sleep_duration: true, heart_rate_variability: true, resting_heart_rate: true };
+
 function series(id = 'a', variant = 'daily_resting', metricId = 'resting_heart_rate'): HealthWorkspaceSeries {
   return { id, sourceSelectionKey: id, metricId, provider: 'GarminAPI', providerLabel: 'Garmin', sourceLabel: 'Garmin',
     accountLabel: null, semanticLabel: variant, aggregation: 'average', semanticVariant: variant, origin: 'provider_summary',
@@ -16,8 +17,10 @@ function series(id = 'a', variant = 'daily_resting', metricId = 'resting_heart_r
     points: Array.from({ length: 29 }, (_, i) => { const date = addComparisonDays(note.startDate, i - 14);
       return { timestampMs: Date.parse(`${date}T08:00:00Z`), calendarDate: date, value: i < 14 ? 60 : 64, qualityCode: null }; }) } as HealthWorkspaceSeries;
 }
+
 const row = (values: HealthWorkspaceSeries[], days: 7 | 14 | 28 = 14, selected = {}) =>
   buildNoteComparisonRows(values, noteComparisonWindow(note, days, now), complete, selected)[2];
+
 describe('Timeline note comparisons', () => {
   it('excludes the change day and requires complete calendar days in the captured zone', () => {
     const w = noteComparisonWindow(note, 14, now);
@@ -33,6 +36,7 @@ describe('Timeline note comparisons', () => {
       expect(addComparisonDays(w.before.startDate, 7)).toBe(startDate);
       expect(addComparisonDays(startDate, 7)).toBe(w.after.endDate);
     }
+
     expect(() => noteComparisonWindow({ ...note, startDate: '2026-02-30' }, 7, now)).toThrow();
     expect(() => noteComparisonWindow({ ...note, startDate: '0001-01-01' }, 7, now)).toThrow('supported calendar');
   });
@@ -89,6 +93,7 @@ describe('Timeline note comparisons', () => {
     const rows = buildNoteComparisonRows([series('nap', 'nap_duration', 'sleep_duration'),
       series('day', 'activity_interval_rmssd', 'heart_rate_variability'), series('hr', 'sleep_session_average_heart_rate', 'heart_rate')],
     noteComparisonWindow(note, 14, now), complete);
+
     expect(rows.every(r => r.status === 'no-source')).toBe(true);
   });
   it('withholds differences for mixed devices or known timezone calendar ambiguity instead of shifting days', () => {
@@ -104,10 +109,12 @@ describe('Timeline note comparisons', () => {
       for (const metric of ['sleep_duration', 'heart_rate_variability', 'resting_heart_rate'] as const) {
         const d = metric === 'sleep_duration' ? formatCanonicalSleepMetricSportsLibValue('duration', 60, units, { compactDuration: true })!
           : formatCanonicalHealthMetricSportsLibValue(metric, 60, units)!;
+
         expect(comparisonValueText(metric, 60, units)).toBe(`${d.value} ${d.unit}`.trim());
         expect(comparisonValueText(metric, -60, units, true)).toBe(`−${d.value} ${d.unit}`.trim());
       }
     }
+
     expect(comparisonValueText('heart_rate_variability', null)).toBe('—');
   });
 });

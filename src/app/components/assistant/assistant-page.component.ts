@@ -96,12 +96,19 @@ interface AssistantContentProposalReview {
 
 function contentProposalTitle(kind: AssistantContentProposalKind): string {
   if (kind === 'create_manual_measurement') return 'Review new manual measurement';
+
   if (kind === 'update_manual_measurement') return 'Review manual measurement changes';
+
   if (kind === 'delete_manual_measurement') return 'Review permanent measurement deletion';
+
   if (kind === 'apply_training_threshold_change') return 'Review Training thresholds';
+
   if (kind === 'update_event_tags') return 'Review event tag change';
+
   if (kind === 'delete_timeline_note') return 'Review permanent note deletion';
+
   if (kind === 'create_timeline_note') return 'Review new Timeline note';
+
   return 'Review Timeline note changes';
 }
 
@@ -115,41 +122,54 @@ function isSavedWorkoutProposal(proposal: AssistantTrainingProposalPreview): boo
 function contentProposalDetails(proposal: AssistantContentProposalPreview): string[] {
   if (proposal.kind === 'apply_training_threshold_change') {
     const review = proposal.thresholdReview;
+
     if (!review) return [];
+
     const labels = { functionalThresholdPower: 'FTP', lactateThresholdHR: 'Threshold HR', swimThresholdSpeed: 'CSS',
       runningThresholdSpeed: 'Running threshold pace', restingHeartRate: 'Resting HR', maxHeartRate: 'Maximum HR' } as const;
+
     const text = (value: import('@shared/training-thresholds').TrainingThresholdValue | null | undefined) => value ? `${value.displayValue} ${value.displayUnit}` : 'Not set';
+
     const formula = (value: typeof review.before.hrAlgorithm) => value === 'BANISTER' ? 'Banister'
       : value === 'THRESHOLD' ? 'Threshold HR (estimate)' : 'Automatic (existing behavior)';
+
     return [review.familyLabel, ...Object.entries(labels).filter(([key]) =>
       key in review.before || key in review.after).map(([key, label]) => {
       const metric = key as keyof typeof labels;
+
       return `${label}: ${text(review.before[metric])} → ${text(review.after[metric])}`;
     }), ...('hrAlgorithm' in review.before || 'hrAlgorithm' in review.after
       ? [`HR formula: ${formula(review.before.hrAlgorithm)} → ${formula(review.after.hrAlgorithm)}`] : []),
       'Applies to future workouts only. Imported TSS and valid file calibration keep priority.'];
   }
+
   const args = proposal.arguments as Record<string, unknown>;
+
   if (proposal.kind === 'update_event_tags') {
     const before = Array.isArray(args['expectedTags']) ? args['expectedTags'].join(', ') || 'No tags' : 'No tags';
     const after = Array.isArray(args['tags']) ? args['tags'].join(', ') || 'No tags' : 'No tags';
+
     return [
       `Current: ${before}`,
       `New: ${after}`,
       'All workouts in the same event share these tags.',
     ];
   }
+
   if (proposal.kind === 'delete_timeline_note') {
     return ['The selected Timeline note and its text will be permanently deleted.'];
   }
+
   const dates = args['endDate'] === null
     ? `${formatAssistantCalendarDate(String(args['startDate']))} – ongoing`
     : args['startDate'] === args['endDate']
       ? formatAssistantCalendarDate(String(args['startDate']))
       : formatAssistantCalendarRange(String(args['startDate']), String(args['endDate']));
+
   const readableChoice = (value: unknown): string => String(value)
     .replaceAll('_', ' ')
     .replace(/^./, firstCharacter => firstCharacter.toUpperCase());
+
   return [
     `Title: ${args['title']}`,
     `Dates: ${dates}`,
@@ -245,6 +265,7 @@ export class AssistantPageComponent implements OnInit, OnDestroy {
     this.pendingTrainingProposal()?.changes[0]?.kind === 'garmin-workout-replacement');
   readonly pendingSavedWorkoutProposal = computed(() => {
     const proposal = this.pendingTrainingProposal();
+
     return proposal !== null && isSavedWorkoutProposal(proposal);
   });
   readonly pendingContentProposal = signal<AssistantContentProposalPreview | null>(null);
@@ -257,6 +278,7 @@ export class AssistantPageComponent implements OnInit, OnDestroy {
   );
   readonly contentProposalReview = computed<AssistantContentProposalReview | null>(() => {
     const proposal = this.pendingContentProposal();
+
     return proposal === null ? null : {
       proposal,
       title: contentProposalTitle(proposal.kind),
@@ -270,8 +292,10 @@ export class AssistantPageComponent implements OnInit, OnDestroy {
   );
   readonly trainingAccessStatus = computed(() => {
     if (!this.trainingPlansEnabled()) return null;
+
     const changeCount = Number(this.trainingPlanChangesEnabled())
       + Number(this.trainingDeliveryEnabled());
+
     return changeCount === 0
       ? 'Training read on'
       : `Training read + ${changeCount} change${changeCount === 1 ? '' : 's'}`;
@@ -285,6 +309,7 @@ export class AssistantPageComponent implements OnInit, OnDestroy {
         ? [this.timelineNoteChangesEnabled() ? 'Notes read/change' : 'Notes read']
         : []),
     ];
+
     return labels.length > 0 ? labels.join(' · ') : null;
   });
   readonly pendingUserMessage = signal<AssistantMessage | null>(null);
@@ -307,6 +332,7 @@ export class AssistantPageComponent implements OnInit, OnDestroy {
   readonly messages = computed(() => {
     const storedMessages = this.conversation()?.messages || [];
     const pendingMessage = this.pendingUserMessage();
+
     return pendingMessage
       ? [...storedMessages, pendingMessage]
       : storedMessages;
@@ -314,26 +340,31 @@ export class AssistantPageComponent implements OnInit, OnDestroy {
   readonly isEmpty = computed(() => this.messages().length === 0);
   readonly quotaBlocked = computed(() => {
     const status = this.quota();
+
     return status !== null
       && (!status.isEligible || status.remainingCount <= 0);
   });
   readonly quotaPreventsSend = computed(() => {
     const retryRequest = this.retryRequest();
     const currentUid = this.auth.currentUser?.uid;
+
     const isCurrentAccountRetry = !!retryRequest
       && !!currentUid
       && retryRequest.uid === currentUid
       && retryRequest.message === this.promptValue().trim();
+
     return this.quotaBlocked()
       && !isCurrentAccountRetry;
   });
   readonly quotaText = computed(() => {
     const status = this.quota();
+
     if (!status) {
       return this.loadingConversation()
         ? 'Loading allowance'
         : 'Allowance checked when you send';
     }
+
     return `${status.remainingCount} of ${status.limit} remaining`;
   });
 
@@ -388,6 +419,7 @@ export class AssistantPageComponent implements OnInit, OnDestroy {
     if (this.loadingConversation()) {
       return;
     }
+
     await this.loadConversation();
   }
 
@@ -395,11 +427,13 @@ export class AssistantPageComponent implements OnInit, OnDestroy {
     this.loadingConversation.set(true);
     this.conversationLoadError.set(null);
     const initializingUid = this.auth.currentUser?.uid;
+
     if (this.viewOwnerUid !== (initializingUid ?? null)) this.clearAccountView();
     this.viewOwnerUid = initializingUid ?? null;
     const rememberedRequest = this.readRememberedPendingRequest();
     let requestToResume: AssistantPendingRequest | null = null;
     let requestToStop: RememberedAssistantRequestId | null = null;
+
     const rememberedStop = rememberedRequest && 'cancelRequestedAtMs' in rememberedRequest
       && rememberedRequest.cancelRequestedAtMs !== undefined ? rememberedRequest : null;
 
@@ -409,13 +443,17 @@ export class AssistantPageComponent implements OnInit, OnDestroy {
       this.assistantService.getConversationState(),
       this.quotaService.loadQuotaStatus(),
     ]);
+
     if (this.destroyed || this.viewOwnerUid !== (initializingUid ?? null)) return;
+
     if (!initializingUid || this.auth.currentUser?.uid !== initializingUid) {
       this.clearRememberedPendingRequest(rememberedRequest?.requestId);
       this.clearAccountView();
       this.loadingConversation.set(false);
+
       return;
     }
+
     if (conversationResult.status === 'fulfilled') {
       const state = conversationResult.value;
       this.conversation.set(state.conversation);
@@ -431,6 +469,7 @@ export class AssistantPageComponent implements OnInit, OnDestroy {
       this.trainingDeliveryEnabled.set(state.trainingDeliveryEnabled === true);
       this.pendingTrainingProposal.set(state.pendingTrainingProposal ?? null);
       this.pendingContentProposal.set(state.pendingContentProposal ?? null);
+
       if (rememberedRequest
         && this.hasCompletedRequest(state.conversation, rememberedRequest.requestId)) {
         this.clearRememberedPendingRequest(rememberedRequest.requestId);
@@ -441,9 +480,11 @@ export class AssistantPageComponent implements OnInit, OnDestroy {
           requestToStop = rememberedStop;
         } else {
           this.clearRememberedPendingRequest(rememberedStop.requestId);
+
           if (this.isResumablePendingRequest(rememberedStop)) {
             this.promptControl.setValue(rememberedStop.message);
           }
+
           if (state.pendingRequestId) this.startPendingResponseRecovery(state.pendingRequestId);
         }
       } else if (state.pendingRequestId) {
@@ -455,6 +496,7 @@ export class AssistantPageComponent implements OnInit, OnDestroy {
           this.promptControl.setValue(rememberedRequest.message);
           this.clearRememberedPendingRequest(rememberedRequest.requestId);
         }
+
         this.startPendingResponseRecovery(state.pendingRequestId);
       } else if (rememberedRequest
         && this.isResumablePendingRequest(rememberedRequest)) {
@@ -492,21 +534,25 @@ export class AssistantPageComponent implements OnInit, OnDestroy {
 
     this.applyQuotaRead(quotaSequence, quotaResult.status === 'fulfilled' ? quotaResult.value : null);
     this.loadingConversation.set(false);
+
     if (!this.planRequest() && !this.conversationLoadError()) {
       this.planRequest.set(this.planGeneration.take(initializingUid));
       this.planRequestSession = this.planRequest() ? this.auth.currentUser : null;
     }
+
     if (requestToResume) {
       this.retryRequest.set(requestToResume);
       this.promptControl.setValue(requestToResume.message);
       void this.sendMessage();
     }
+
     if (requestToStop) {
       this.pendingStopRequest.set(requestToStop);
       this.pendingRequestId.set(requestToStop.requestId);
       this.sending.set(true);
       void this.stopResponse(false);
     }
+
     if (!this.isEmpty()) {
       this.scrollToConversationEnd();
     }
@@ -525,8 +571,13 @@ export class AssistantPageComponent implements OnInit, OnDestroy {
 
   async startPlanChat(): Promise<void> {
     const request = this.planRequest(), session = this.planRequestSession;
+
     if (!request || this.planRequestBusy() || !this.canApplyAccountResult(session?.uid ?? null)) return;
-    if (this.auth.currentUser !== session) { this.planRequest.set(null); return; }
+
+    if (this.auth.currentUser !== session) { this.planRequest.set(null);
+
+      return; }
+
     const replaced = await this.replaceConversation('coordinate_free', false, request.timelineNotesEnabled,
       true, true, false, false, false, false, false);
 
@@ -558,7 +609,9 @@ export class AssistantPageComponent implements OnInit, OnDestroy {
       || this.proposalActionInProgress()) {
       return;
     }
+
     const openingUid = this.viewOwnerUid;
+
     if (!this.canApplyAccountResult(openingUid)) return;
     const openingConversationId = this.conversation()?.conversationId ?? null;
     this.bottomSheet.open(AssistantExploreBottomSheetComponent, {
@@ -573,7 +626,9 @@ export class AssistantPageComponent implements OnInit, OnDestroy {
       .afterDismissed()
       .subscribe((result: AssistantExploreBottomSheetResult | undefined) => {
         if (!this.canApplyAccountResult(openingUid)) return;
+
         if ((this.conversation()?.conversationId ?? null) !== openingConversationId) return;
+
         if (result?.kind === 'prompt') {
           this.useStarterPrompt(result.prompt);
         } else if (result?.kind === 'location_access') {
@@ -626,12 +681,16 @@ export class AssistantPageComponent implements OnInit, OnDestroy {
     if (this.visualDetailOpen()) {
       return;
     }
+
     const data: AssistantVisualDetailData = { visual };
     this.visualDetailOpen.set(true);
+
     if (visual.kind === 'map') {
       this.expandedMap.set(true);
     }
+
     let closed;
+
     try {
       closed = this.breakpointObserver.isMatched('(max-width: 720px)')
         ? this.bottomSheet.open(AssistantVisualDetailComponent, {
@@ -645,13 +704,17 @@ export class AssistantPageComponent implements OnInit, OnDestroy {
           }).afterClosed();
     } catch (error) {
       this.visualDetailOpen.set(false);
+
       if (visual.kind === 'map') {
         this.expandedMap.set(false);
       }
+
       throw error;
     }
+
     closed.subscribe(() => {
       this.visualDetailOpen.set(false);
+
       if (visual.kind === 'map') {
         this.expandedMap.set(false);
       }
@@ -667,13 +730,18 @@ export class AssistantPageComponent implements OnInit, OnDestroy {
       || this.quotaPreventsSend()
       || this.promptControl.invalid) {
       this.promptControl.markAsTouched();
+
       return;
     }
+
     const text = this.promptControl.value.trim();
+
     if (!text) {
       return;
     }
+
     const currentUid = this.viewOwnerUid ?? '';
+
     if (!this.canApplyAccountResult(currentUid)) return;
     const sendAttempt = ++this.sendAttempt;
     const quotaSequence = ++this.quotaSequence;
@@ -687,6 +755,7 @@ export class AssistantPageComponent implements OnInit, OnDestroy {
     const activeConversation = this.conversation();
     const hadConversationMessages = this.messages().length > 0;
     const retryRequest = this.retryRequest();
+
     const request: AssistantPendingRequest = retryRequest?.message === text
       && retryRequest.uid === currentUid
       && (retryRequest.timelineNotesEnabled === true) === this.timelineNotesEnabled()
@@ -724,6 +793,7 @@ export class AssistantPageComponent implements OnInit, OnDestroy {
           ? { conversationId: activeConversation.conversationId }
           : {}),
       };
+
     this.retryRequest.set(request);
     this.pendingRequestId.set(request.requestId);
     this.rememberPendingRequest(request);
@@ -734,9 +804,11 @@ export class AssistantPageComponent implements OnInit, OnDestroy {
       createdAt: new Date(request.submittedAtMs).toISOString(),
     });
     this.promptControl.setValue('');
+
     if (hadConversationMessages) {
       this.scrollToConversationEnd();
     }
+
     try {
       const response = await this.assistantService.sendMessage({
         requestId: request.requestId,
@@ -755,6 +827,7 @@ export class AssistantPageComponent implements OnInit, OnDestroy {
           ? { conversationId: request.conversationId }
           : {}),
       });
+
       if (!current()) return;
       this.conversation.set(response.conversation);
       this.pendingTrainingProposal.set(response.pendingTrainingProposal ?? null);
@@ -779,15 +852,20 @@ export class AssistantPageComponent implements OnInit, OnDestroy {
       }
     } catch (error) {
       if (!current()) return;
+
       if (error instanceof AssistantError && error.code === 'TURN_CANCELLED') {
         this.finishStoppedResponse(request.requestId, 'stopped');
         await this.refreshQuotaAfterStop(currentUid);
+
         return;
       }
+
       let refreshedConversation: AssistantConversation | null | undefined;
       let refreshedPendingRequestId: string | null | undefined;
+
       try {
         const refreshedState = await this.assistantService.getConversationState();
+
         if (!current()) return;
         refreshedConversation = refreshedState.conversation;
         refreshedPendingRequestId = refreshedState.pendingRequestId;
@@ -805,7 +883,9 @@ export class AssistantPageComponent implements OnInit, OnDestroy {
       } catch {
         // Preserve the original send failure when reconciliation is unavailable.
       }
+
       if (!current()) return;
+
       if (refreshedConversation && this.isCompletedTurnRecovery(
         activeConversation,
         refreshedConversation,
@@ -822,24 +902,30 @@ export class AssistantPageComponent implements OnInit, OnDestroy {
         if (refreshedConversation !== undefined) {
           this.conversation.set(refreshedConversation);
         }
+
         this.errorMessage.set(null);
         this.startPendingResponseRecovery(request.requestId);
       } else {
         this.pendingRequestId.set(null);
+
         if (refreshedConversation !== undefined) {
           this.clearRememberedPendingRequest(request.requestId);
         }
+
         if (activeConversation !== null
           && refreshedConversation !== undefined
           && refreshedConversation?.conversationId
             !== activeConversation.conversationId) {
           this.retryRequest.set(null);
         }
+
         if (refreshedConversation !== undefined) {
           this.conversation.set(refreshedConversation);
         }
+
         this.errorMessage.set(this.assistantService.getErrorMessage(error));
         this.promptControl.setValue(text);
+
         if (error instanceof AssistantError
           && error.code === 'CONVERSATION_CHANGED'
           && refreshedConversation !== undefined) {
@@ -847,6 +933,7 @@ export class AssistantPageComponent implements OnInit, OnDestroy {
             'The conversation changed in another tab. It has been refreshed; try again.',
           );
         }
+
         this.hapticsService.error();
       }
 
@@ -855,6 +942,7 @@ export class AssistantPageComponent implements OnInit, OnDestroy {
       if (current() && this.pendingRequestId() !== request.requestId) {
         this.pendingUserMessage.set(null);
         this.sending.set(false);
+
         if (this.isEmpty()) {
           this.scrollToPageStart();
         } else {
@@ -870,10 +958,12 @@ export class AssistantPageComponent implements OnInit, OnDestroy {
   async stopResponse(withFeedback = true): Promise<void> {
     const requestId = this.pendingRequestId();
     const uid = this.viewOwnerUid;
+
     if (!requestId || !uid || !this.stopResponseAvailable() || this.stopping() || !this.canApplyAccountResult(uid)) return;
     const stored = this.readRememberedPendingRequest();
     const previousStop = this.pendingStopRequest();
     const conversationId = previousStop?.conversationId ?? this.conversation()?.conversationId;
+
     const stopRequest: RememberedAssistantRequestId = previousStop ?? {
       ...(stored?.requestId === requestId ? stored : {}),
       storageVersion: ASSISTANT_PENDING_REQUEST_STORAGE_VERSION,
@@ -882,9 +972,12 @@ export class AssistantPageComponent implements OnInit, OnDestroy {
       ...(conversationId ? { conversationId } : {}),
       cancelRequestedAtMs: Date.now(),
     };
+
     const sendAttempt = ++this.sendAttempt;
+
     const current = () => this.sendAttempt === sendAttempt && this.pendingRequestId() === requestId
       && this.canApplyAccountResult(uid);
+
     this.cancelStopQuotaRefresh();
     this.rememberPendingRequest(stopRequest);
     this.pendingStopRequest.set(stopRequest);
@@ -892,6 +985,7 @@ export class AssistantPageComponent implements OnInit, OnDestroy {
     this.errorMessage.set(null);
     this.responseStatus.set('Stopping response…');
     this.stopping.set(true);
+
     if (withFeedback) this.hapticsService.selection();
 
     try {
@@ -899,22 +993,28 @@ export class AssistantPageComponent implements OnInit, OnDestroy {
         requestId,
         ...(stopRequest.conversationId ? { conversationId: stopRequest.conversationId } : {}),
       });
+
       if (!current()) return;
+
       if (result.status !== 'stopped') {
         const state = await this.assistantService.getConversationState();
+
         if (!current()) return;
         this.applyRecoveredConversationState(state);
         this.finishStoppedResponse(requestId, result.status, state.pendingRequestId);
       } else {
         this.finishStoppedResponse(requestId, 'stopped');
+
         if (withFeedback) this.hapticsService.success();
       }
+
       await this.refreshQuotaAfterStop(uid);
     } catch {
       if (!current()) return;
       this.responseStatus.set(null);
       this.errorMessage.set('The stop could not be confirmed. Choose Retry Stop.');
       this.startPendingResponseRecovery(requestId, true);
+
       if (withFeedback) this.hapticsService.error();
     } finally {
       if (this.sendAttempt === sendAttempt && this.canApplyAccountResult(uid)) this.stopping.set(false);
@@ -966,15 +1066,20 @@ export class AssistantPageComponent implements OnInit, OnDestroy {
     this.sending.set(false);
     this.stopping.set(false);
     this.errorMessage.set(null);
+
     const messages = {
       stopped: 'Response stopped.',
       completed: 'The response already finished.',
       superseded: 'The conversation changed.',
       unconfirmed: 'The stop could not be confirmed.',
     };
+
     this.responseStatus.set(messages[status]);
+
     if (status !== 'completed' && pendingText && !this.promptControl.value) this.promptControl.setValue(pendingText);
+
     if (status === 'completed') this.scrollToConversationEnd();
+
     if (nextRequestId && nextRequestId !== requestId) this.startPendingResponseRecovery(nextRequestId);
   }
 
@@ -985,9 +1090,11 @@ export class AssistantPageComponent implements OnInit, OnDestroy {
   async applyPendingTrainingProposal(): Promise<void> {
     const proposal = this.pendingTrainingProposal();
     const conversationId = this.conversation()?.conversationId;
+
     if (!proposal || !conversationId || this.proposalActionInProgress()) return;
     this.applyingTrainingProposal.set(true);
     this.errorMessage.set(null);
+
     try {
       const result = await this.assistantService.applyTrainingProposal({
         proposalRef: proposal.proposalRef,
@@ -995,27 +1102,37 @@ export class AssistantPageComponent implements OnInit, OnDestroy {
         conversationId,
         confirm: true,
       });
+
       this.pendingTrainingProposal.set(null);
+
       if (proposal.changes[0]?.kind === 'garmin-workout-replacement') {
         const provider = result.providers.length === 1 && result.providers[0].index === 0
           && result.providers[0].provider === 'garmin' ? result.providers[0] : null;
+
         const accepted = result.status === 'applied' && !result.changes.length && provider
           && ['applied', 'already_applied', 'queued'].includes(provider.status);
+
         this.trainingProposalResult.set(provider?.message
           ?? 'No Garmin replacement result was returned. Read the current sync status before trying again.');
+
         if (accepted) this.hapticsService.success(); else this.hapticsService.error();
+
         return;
       }
+
       if (assistantTrainingDeletionReview(proposal)) {
         this.trainingProposalResult.set(result.changes.map(change => change.message).join(' ')
           || 'No deletion result was returned. Check the current Training schedule before trying again.');
+
         if (!result.changes.length || result.changes.some(change => change.status === 'failed')) {
           this.hapticsService.error();
         } else {
           this.hapticsService.success();
         }
+
         return;
       }
+
       if (result.status === 'applied') {
         this.trainingProposalResult.set(proposal.goalReview ? 'Goal saved.' : isSavedWorkoutProposal(proposal)
           ? (result.changes[0]?.message ?? 'Saved workout change applied.')
@@ -1024,11 +1141,14 @@ export class AssistantPageComponent implements OnInit, OnDestroy {
         const affectedProviders = [...new Set(result.providers
           .filter(item => item.status === 'blocked' || item.status === 'failed')
           .map(item => item.provider[0].toUpperCase() + item.provider.slice(1)))];
+
         const providerDetail = affectedProviders.length
           ? ` ${affectedProviders.join(', ')} sync needs attention.`
           : '';
+
         this.trainingProposalResult.set(`Some Training changes were applied.${providerDetail} Ask the Assistant to read the current status before trying again.`);
       }
+
       this.hapticsService.success();
     } catch (error) {
       this.errorMessage.set(this.assistantService.getErrorMessage(error));
@@ -1042,8 +1162,10 @@ export class AssistantPageComponent implements OnInit, OnDestroy {
     if (this.proposalActionInProgress()) return;
     const proposal = this.pendingTrainingProposal();
     const conversationId = this.conversation()?.conversationId;
+
     if (!proposal || !conversationId) return;
     this.applyingTrainingProposal.set(true);
+
     try {
       await this.assistantService.applyTrainingProposal({ proposalRef: proposal.proposalRef,
         permissionMode: proposal.permissionMode, conversationId, confirm: false });
@@ -1061,15 +1183,18 @@ export class AssistantPageComponent implements OnInit, OnDestroy {
   async applyPendingContentProposal(): Promise<void> {
     const proposal = this.pendingContentProposal();
     const conversationId = this.conversation()?.conversationId;
+
     if (!proposal || !conversationId || this.proposalActionInProgress()) return;
     this.applyingContentProposal.set(true);
     this.errorMessage.set(null);
+
     try {
       const result = await this.assistantService.applyContentProposal({
         proposalRef: proposal.proposalRef,
         conversationId,
         confirm: true,
       });
+
       this.pendingContentProposal.set(null);
       this.contentProposalResult.set(result.message);
       this.hapticsService.success();
@@ -1084,8 +1209,10 @@ export class AssistantPageComponent implements OnInit, OnDestroy {
   async dismissPendingContentProposal(): Promise<void> {
     const proposal = this.pendingContentProposal();
     const conversationId = this.conversation()?.conversationId;
+
     if (!proposal || !conversationId || this.proposalActionInProgress()) return;
     this.applyingContentProposal.set(true);
+
     try {
       await this.assistantService.applyContentProposal({
         proposalRef: proposal.proposalRef,
@@ -1109,6 +1236,7 @@ export class AssistantPageComponent implements OnInit, OnDestroy {
     if (locationAccess === this.locationAccess()) {
       return;
     }
+
     await this.replaceConversation(locationAccess, true, this.timelineNotesEnabled(), this.trainingPlansEnabled(),
       this.trainingPlanChangesEnabled(), this.trainingDeliveryEnabled(), this.activityTagChangesEnabled(),
       this.timelineNoteChangesEnabled());
@@ -1133,21 +1261,25 @@ export class AssistantPageComponent implements OnInit, OnDestroy {
       || this.proposalActionInProgress()) {
       return false;
     }
+
     const prompt = preservePrompt ? this.promptControl.value : '';
     const currentUid = this.viewOwnerUid ?? '';
     const session = this.auth.currentUser;
     const current = () => this.auth.currentUser === session && this.canApplyAccountResult(currentUid);
+
     if (!current()) return false;
     this.hapticsService.selection();
     this.resetting.set(true);
     this.errorMessage.set(null);
     this.responseStatus.set(null);
     this.lastStoppedRequestId = null;
+
     try {
       const conversation = await this.assistantService.resetConversation(
         locationAccess, timelineNotesEnabled, this.conversation()?.conversationId ?? null, trainingPlansEnabled,
         trainingPlanChangesEnabled, trainingDeliveryEnabled, activityTagChangesEnabled, timelineNoteChangesEnabled, measurementChangesEnabled, trainingThresholdsEnabled,
       );
+
       if (!current()) return false;
       this.conversation.set(conversation);
       this.locationAccess.set(locationAccess);
@@ -1170,12 +1302,15 @@ export class AssistantPageComponent implements OnInit, OnDestroy {
       this.expandedMap.set(false);
       this.promptControl.setValue(prompt);
       this.scrollToPageStart();
+
       return true;
     } catch (error) {
       if (!current()) return false;
+
       if (error instanceof AssistantError && error.code === 'CONVERSATION_CHANGED') {
         try {
           const state = await this.assistantService.getConversationState();
+
           if (!current()) return false;
           this.conversation.set(state.conversation);
           this.locationAccess.set(state.locationAccess ?? 'coordinate_free');
@@ -1190,14 +1325,17 @@ export class AssistantPageComponent implements OnInit, OnDestroy {
           this.pendingTrainingProposal.set(state.pendingTrainingProposal ?? null);
           this.pendingContentProposal.set(state.pendingContentProposal ?? null);
           this.retryRequest.set(null);
+
           if (state.pendingRequestId) this.startPendingResponseRecovery(state.pendingRequestId);
         } catch (refreshError) {
           if (!current()) return false;
           this.conversationLoadError.set(this.assistantService.getErrorMessage(refreshError));
         }
       }
+
       this.errorMessage.set(this.assistantService.getConversationUpdateErrorMessage(error));
       this.hapticsService.error();
+
       return false;
     } finally {
       if (this.canApplyAccountResult(currentUid)) this.resetting.set(false);
@@ -1208,6 +1346,7 @@ export class AssistantPageComponent implements OnInit, OnDestroy {
     if (event.key !== 'Enter' || event.shiftKey || event.isComposing) {
       return;
     }
+
     event.preventDefault();
     void this.sendMessage();
   }
@@ -1220,9 +1359,11 @@ export class AssistantPageComponent implements OnInit, OnDestroy {
   private scrollToConversationEnd(): void {
     setTimeout(() => {
       const element = this.conversationEnd()?.nativeElement;
+
       if (!element || typeof element.scrollIntoView !== 'function') {
         return;
       }
+
       element.scrollIntoView({
         behavior: 'smooth',
         block: 'end',
@@ -1233,9 +1374,11 @@ export class AssistantPageComponent implements OnInit, OnDestroy {
   private scrollToPageStart(): void {
     setTimeout(() => {
       const element = this.assistantPage()?.nativeElement;
+
       if (!element || typeof element.scrollIntoView !== 'function') {
         return;
       }
+
       element.scrollIntoView({
         behavior: 'smooth',
         block: 'start',
@@ -1264,25 +1407,34 @@ export class AssistantPageComponent implements OnInit, OnDestroy {
     const currentUid = this.pendingOwnerUid;
     const sendAttempt = this.sendAttempt;
     const recoveringStop = this.pendingStopRequest()?.requestId === requestId;
+
     const current = () => this.sendAttempt === sendAttempt && this.pendingRequestId() === requestId && !this.stopping()
       && this.canApplyAccountResult(currentUid);
+
     if (!currentUid || !current()) return;
+
     try {
       const state = await this.assistantService.getConversationState();
+
       if (!current()) return;
       this.applyRecoveredConversationState(state);
+
       if (this.hasCompletedRequest(state.conversation, requestId)) {
         if (recoveringStop) {
           this.finishStoppedResponse(requestId, 'completed', state.pendingRequestId);
           await this.refreshQuotaAfterStop(currentUid);
+
           return;
         }
+
         this.retryRequest.set(null);
         this.errorMessage.set(null);
         this.hapticsService.success();
         await this.finishPendingResponseRecovery(requestId);
+
         return;
       }
+
       if (state.pendingRequestId === requestId) {
         this.pendingRegistrationDeadlineMs = 0;
       } else if (state.pendingRequestId !== null
@@ -1290,8 +1442,10 @@ export class AssistantPageComponent implements OnInit, OnDestroy {
         if (recoveringStop) {
           this.finishStoppedResponse(requestId, 'unconfirmed', state.pendingRequestId);
           await this.refreshQuotaAfterStop(currentUid);
+
           return;
         }
+
         this.errorMessage.set(
           this.pendingUserMessage()
             ? 'The Assistant could not answer this question. It is ready below to send again.'
@@ -1299,38 +1453,49 @@ export class AssistantPageComponent implements OnInit, OnDestroy {
         );
         this.hapticsService.error();
         await this.finishPendingResponseRecovery(requestId);
+
         return;
       }
     } catch (error) {
       if (!current()) return;
+
       if (!this.isRetryablePendingStateError(error)) {
         if (recoveringStop) {
           this.finishStoppedResponse(requestId, 'unconfirmed');
           this.errorMessage.set(this.assistantService.getErrorMessage(error));
           await this.refreshQuotaAfterStop(currentUid);
+
           return;
         }
+
         this.errorMessage.set(this.assistantService.getErrorMessage(error));
         this.hapticsService.error();
         await this.finishPendingResponseRecovery(requestId);
+
         return;
       }
       // A transient status-read failure is retried within the bounded turn lease.
     }
+
     if (!current()) return;
+
     if (Date.now() >= this.pendingRecoveryDeadlineMs) {
       if (recoveringStop) {
         this.finishStoppedResponse(requestId, 'unconfirmed');
         await this.refreshQuotaAfterStop(currentUid);
+
         return;
       }
+
       this.errorMessage.set(
         'The Assistant response is taking too long. Please try again.',
       );
       this.hapticsService.error();
       await this.finishPendingResponseRecovery(requestId);
+
       return;
     }
+
     this.schedulePendingResponsePoll(requestId);
   }
 
@@ -1353,9 +1518,11 @@ export class AssistantPageComponent implements OnInit, OnDestroy {
     if (this.pendingRequestId() !== requestId) {
       return;
     }
+
     const currentUid = this.pendingOwnerUid;
     const sendAttempt = this.sendAttempt;
     const current = () => this.sendAttempt === sendAttempt && this.canApplyAccountResult(currentUid);
+
     if (!this.canApplyAccountResult(currentUid)) return;
     const pendingText = this.pendingUserMessage()?.text;
     this.cancelPendingResponsePoll();
@@ -1363,6 +1530,7 @@ export class AssistantPageComponent implements OnInit, OnDestroy {
     this.clearRememberedPendingRequest(requestId);
     this.pendingUserMessage.set(null);
     this.sending.set(false);
+
     if (this.errorMessage() && pendingText) {
       this.promptControl.setValue(pendingText);
     }
@@ -1387,10 +1555,13 @@ export class AssistantPageComponent implements OnInit, OnDestroy {
 
   private canApplyAccountResult(uid: string | null): boolean {
     if (this.destroyed) return false;
+
     // A later account load owns the view; an older completion must not clear it.
     if (this.viewOwnerUid !== uid) return false;
+
     if (uid && this.auth.currentUser?.uid === uid) return true;
     this.clearAccountView();
+
     return false;
   }
 
@@ -1400,6 +1571,7 @@ export class AssistantPageComponent implements OnInit, OnDestroy {
     this.planRequestSession = null;
     this.cancelPendingResponsePoll();
     const requestId = this.pendingRequestId() ?? this.retryRequest()?.requestId;
+
     if (requestId) this.clearRememberedPendingRequest(requestId);
     this.conversation.set(null);
     this.locationAccess.set('coordinate_free');
@@ -1452,6 +1624,7 @@ export class AssistantPageComponent implements OnInit, OnDestroy {
     if (!request.uid) {
       return;
     }
+
     try {
       globalThis.sessionStorage?.setItem(
         ASSISTANT_PENDING_REQUEST_STORAGE_KEY,
@@ -1464,10 +1637,13 @@ export class AssistantPageComponent implements OnInit, OnDestroy {
 
   private rememberPendingRequestIdIfMissing(requestId: string): void {
     const rememberedRequest = this.readRememberedPendingRequest();
+
     if (rememberedRequest?.requestId === requestId) {
       return;
     }
+
     const uid = this.auth.currentUser?.uid;
+
     try {
       globalThis.sessionStorage?.setItem(
         ASSISTANT_PENDING_REQUEST_STORAGE_KEY,
@@ -1489,19 +1665,26 @@ export class AssistantPageComponent implements OnInit, OnDestroy {
       const storedRequest = globalThis.sessionStorage?.getItem(
         ASSISTANT_PENDING_REQUEST_STORAGE_KEY,
       );
+
       if (isValidAssistantRequestId(storedRequest)) {
         return { requestId: storedRequest };
       }
+
       if (!storedRequest) {
         return null;
       }
+
       const parsed = JSON.parse(storedRequest) as unknown;
+
       if (!parsed || typeof parsed !== 'object') {
         this.clearRememberedPendingRequest();
+
         return null;
       }
+
       const data = parsed as Partial<AssistantPendingRequest>;
       const currentUid = this.auth.currentUser?.uid;
+
       if (data.storageVersion !== ASSISTANT_PENDING_REQUEST_STORAGE_VERSION
         || typeof data.uid !== 'string'
         || !data.uid
@@ -1510,67 +1693,94 @@ export class AssistantPageComponent implements OnInit, OnDestroy {
         || data.uid !== currentUid
         || !isValidAssistantRequestId(data.requestId)) {
         this.clearRememberedPendingRequest();
+
         return null;
       }
+
       const rememberedRequestId: RememberedAssistantRequestId = {
         storageVersion: ASSISTANT_PENDING_REQUEST_STORAGE_VERSION,
         uid: data.uid,
         requestId: data.requestId,
       };
+
       const conversationId = typeof data.conversationId === 'string' ? data.conversationId.trim() : data.conversationId;
+
       if (conversationId !== undefined
         && (typeof conversationId !== 'string' || !conversationId || conversationId.length > 120)) {
         this.clearRememberedPendingRequest();
+
         return null;
       }
+
       if (conversationId) rememberedRequestId.conversationId = conversationId;
+
       if (data.cancelRequestedAtMs !== undefined) {
         if (!Number.isSafeInteger(data.cancelRequestedAtMs) || data.cancelRequestedAtMs <= 0
           || data.cancelRequestedAtMs > Date.now() + ASSISTANT_PENDING_REQUEST_FUTURE_SKEW_MS) {
           this.clearRememberedPendingRequest();
+
           return null;
         }
+
         rememberedRequestId.cancelRequestedAtMs = data.cancelRequestedAtMs;
       }
+
       if (!('message' in data)) {
         return rememberedRequestId;
       }
+
       const message = typeof data.message === 'string'
         ? data.message.trim()
         : '';
+
       const timeZone = typeof data.timeZone === 'string'
         ? data.timeZone.trim()
         : '';
+
       const locationAccess = isAssistantLocationAccess(data.locationAccess)
         ? data.locationAccess
         : 'coordinate_free';
+
       if (data.trainingPlansEnabled !== undefined && typeof data.trainingPlansEnabled !== 'boolean') {
         this.clearRememberedPendingRequest();
+
         return null;
       }
+
       if (data.trainingPlanChangesEnabled !== undefined && typeof data.trainingPlanChangesEnabled !== 'boolean') {
         this.clearRememberedPendingRequest();
+
         return null;
       }
+
       if (data.trainingDeliveryEnabled !== undefined && typeof data.trainingDeliveryEnabled !== 'boolean') {
         this.clearRememberedPendingRequest();
+
         return null;
       }
+
       if ((data.trainingPlanChangesEnabled === true || data.trainingDeliveryEnabled === true)
         && data.trainingPlansEnabled !== true) {
         this.clearRememberedPendingRequest();
+
         return null;
       }
+
       if (data.timelineNotesEnabled !== undefined && typeof data.timelineNotesEnabled !== 'boolean') {
         this.clearRememberedPendingRequest();
+
         return null;
       }
+
       if (data.activityTagChangesEnabled !== undefined && typeof data.activityTagChangesEnabled !== 'boolean') {
         this.clearRememberedPendingRequest();
+
         return null;
       }
+
       if (data.timelineNoteChangesEnabled !== undefined && typeof data.timelineNoteChangesEnabled !== 'boolean') {
         this.clearRememberedPendingRequest();
+
         return null;
       }
 
@@ -1579,22 +1789,29 @@ export class AssistantPageComponent implements OnInit, OnDestroy {
 
         return null;
       }
+
       if (data.measurementChangesEnabled !== undefined && typeof data.measurementChangesEnabled !== 'boolean') {
         this.clearRememberedPendingRequest();
+
         return null;
       }
+
       if (data.timelineNoteChangesEnabled === true && data.timelineNotesEnabled !== true) {
         this.clearRememberedPendingRequest();
+
         return null;
       }
+
       if (!message
         || message.length > ASSISTANT_MAX_MESSAGE_CHARS
         || !this.isValidTimeZone(timeZone)
         || !Number.isFinite(data.submittedAtMs)
         || Number(data.submittedAtMs) <= 0) {
         this.clearRememberedPendingRequest();
+
         return null;
       }
+
       return {
         ...rememberedRequestId,
         message,
@@ -1614,6 +1831,7 @@ export class AssistantPageComponent implements OnInit, OnDestroy {
       // Treat unavailable browser storage as no locally pending request.
       this.clearRememberedPendingRequest();
     }
+
     return null;
   }
 
@@ -1621,10 +1839,12 @@ export class AssistantPageComponent implements OnInit, OnDestroy {
     try {
       if (expectedRequestId) {
         const rememberedRequest = this.readRememberedPendingRequest();
+
         if (rememberedRequest?.requestId !== expectedRequestId) {
           return;
         }
       }
+
       globalThis.sessionStorage?.removeItem(ASSISTANT_PENDING_REQUEST_STORAGE_KEY);
     } catch {
       // Browser privacy settings can make tab-scoped storage unavailable.
@@ -1639,6 +1859,7 @@ export class AssistantPageComponent implements OnInit, OnDestroy {
 
   private isFreshPendingRequest(request: AssistantPendingRequest): boolean {
     const ageMs = Date.now() - request.submittedAtMs;
+
     return ageMs >= -ASSISTANT_PENDING_REQUEST_FUTURE_SKEW_MS
       && ageMs <= ASSISTANT_PENDING_RECOVERY_TIMEOUT_MS;
   }
@@ -1650,6 +1871,7 @@ export class AssistantPageComponent implements OnInit, OnDestroy {
     if (!this.isFreshPendingRequest(request)) {
       return false;
     }
+
     if ((request.timelineNotesEnabled === true) !== this.timelineNotesEnabled()
       || (request.activityTagChangesEnabled === true) !== this.activityTagChangesEnabled()
       || (request.timelineNoteChangesEnabled === true) !== this.timelineNoteChangesEnabled()
@@ -1659,9 +1881,11 @@ export class AssistantPageComponent implements OnInit, OnDestroy {
       || (request.trainingPlanChangesEnabled === true) !== this.trainingPlanChangesEnabled()
       || (request.trainingDeliveryEnabled === true) !== this.trainingDeliveryEnabled()
       || request.locationAccess !== this.locationAccess()) return false;
+
     if (request.conversationId) {
       return request.conversationId === conversation?.conversationId;
     }
+
     return conversation === null || conversation.messages.length === 0;
   }
 
@@ -1689,8 +1913,10 @@ export class AssistantPageComponent implements OnInit, OnDestroy {
     if (!timeZone || timeZone.length > 80) {
       return false;
     }
+
     try {
       new Intl.DateTimeFormat('en-US', { timeZone }).format(0);
+
       return true;
     } catch {
       return false;
@@ -1704,9 +1930,11 @@ export class AssistantPageComponent implements OnInit, OnDestroy {
     if (!conversation) {
       return false;
     }
+
     const userMessageIndex = conversation.messages.findIndex(
       message => message.role === 'user' && message.id === requestId,
     );
+
     return userMessageIndex >= 0
       && conversation.messages[userMessageIndex + 1]?.role === 'assistant';
   }
@@ -1721,13 +1949,17 @@ export class AssistantPageComponent implements OnInit, OnDestroy {
       && refreshedConversation.conversationId !== previousConversation.conversationId) {
       return false;
     }
+
     const previousMessages = previousConversation?.messages ?? [];
     const previousMessageIds = new Set(previousMessages.map(message => message.id));
+
     const userMessageIndex = refreshedConversation.messages.findIndex(
       message => message.id === requestId,
     );
+
     const userMessage = refreshedConversation.messages[userMessageIndex];
     const assistantMessage = refreshedConversation.messages[userMessageIndex + 1];
+
     return userMessageIndex >= 0
       && userMessage?.role === 'user'
       && userMessage.id === requestId

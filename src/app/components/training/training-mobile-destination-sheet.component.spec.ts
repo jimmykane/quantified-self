@@ -12,6 +12,7 @@ import {
 describe('TrainingMobileDestinationSheetComponent', () => {
   let fixture: ComponentFixture<TrainingMobileDestinationSheetComponent>;
   const bottomSheetRef = { dismiss: vi.fn() };
+
   const data: TrainingMobileDestinationSheetData = {
     selectedDestination: 'rowing',
     shortcutIds: ['cycling', 'swimming'],
@@ -48,9 +49,11 @@ describe('TrainingMobileDestinationSheetComponent', () => {
 
   it('puts automatic shortcuts first and sorts the remaining sports', () => {
     const element = fixture.nativeElement as HTMLElement;
+
     const shortcuts = Array.from(
       element.querySelectorAll<HTMLElement>('.training-mobile-destination-shortcuts [data-destination]'),
     ).map(item => item.querySelector('span')?.textContent?.trim());
+
     const remaining = Array.from(
       element.querySelectorAll<HTMLElement>('.training-mobile-destination-more [data-destination]'),
     ).map(item => item.querySelector('span')?.textContent?.trim());

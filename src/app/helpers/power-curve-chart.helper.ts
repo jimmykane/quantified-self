@@ -26,6 +26,7 @@ function resolveMobileMaxLabelCount(
 ): number {
   const effectiveWidth = chartWidth > 0 ? chartWidth : 360;
   const config = mobileMaxLabelConfig.find((entry) => effectiveWidth <= entry.width);
+
   return config?.count ?? 8;
 }
 
@@ -40,6 +41,7 @@ function findNearestDurationIndex(durations: number[], target: number): number |
   for (let index = 0; index < durations.length; index += 1) {
     const candidate = durations[index];
     const logDistance = Math.abs(Math.log10(Math.max(1, candidate)) - Math.log10(Math.max(1, target)));
+
     if (logDistance < nearestLogDistance) {
       nearestLogDistance = logDistance;
       nearestIndex = index;
@@ -48,11 +50,13 @@ function findNearestDurationIndex(durations: number[], target: number): number |
 
   const nearestDuration = durations[nearestIndex];
   const ratio = Math.abs(nearestDuration - target) / Math.max(target, 1);
+
   return ratio > 0.45 ? null : nearestIndex;
 }
 
 function findLargestGapMidpointIndex(durations: number[], selectedIndexes: Set<number>): number | null {
   const sorted = [...selectedIndexes].sort((left, right) => left - right);
+
   if (sorted.length < 2) {
     return null;
   }
@@ -64,11 +68,13 @@ function findLargestGapMidpointIndex(durations: number[], selectedIndexes: Set<n
   for (let index = 0; index < sorted.length - 1; index += 1) {
     const start = sorted[index];
     const end = sorted[index + 1];
+
     if (end - start <= 1) {
       continue;
     }
 
     const gap = Math.log10(Math.max(1, durations[end])) - Math.log10(Math.max(1, durations[start]));
+
     if (gap > bestGap) {
       bestGap = gap;
       bestStart = start;
@@ -87,8 +93,10 @@ function findLargestGapMidpointIndex(durations: number[], selectedIndexes: Set<n
 
   let midpointIndex = bestStart + 1;
   let midpointDistance = Number.POSITIVE_INFINITY;
+
   for (let index = bestStart + 1; index < bestEnd; index += 1) {
     const distance = Math.abs(Math.log10(Math.max(1, durations[index])) - targetLog);
+
     if (distance < midpointDistance) {
       midpointDistance = distance;
       midpointIndex = index;
@@ -113,11 +121,13 @@ export function formatPowerCurvePowerLabel(power: number, includeUnit = false): 
 
   const dataPower = new DataPower(power);
   const value = `${dataPower.getDisplayValue()}`.trim();
+
   if (!includeUnit) {
     return value;
   }
 
   const unit = `${dataPower.getDisplayUnit()}`.trim();
+
   return unit.length > 0 ? `${value} ${unit}` : value;
 }
 
@@ -134,12 +144,15 @@ export function buildPowerCurveVisibleDurationLabelSet(
 
   anchorDurations.forEach((anchorDuration) => {
     const directIndex = durations.indexOf(anchorDuration);
+
     if (directIndex >= 0) {
       mandatoryIndexes.add(directIndex);
+
       return;
     }
 
     const nearestIndex = findNearestDurationIndex(durations, anchorDuration);
+
     if (nearestIndex !== null) {
       mandatoryIndexes.add(nearestIndex);
     }
@@ -155,11 +168,14 @@ export function buildPowerCurveVisibleDurationLabelSet(
   }
 
   const selectedIndexes = new Set<number>(mandatoryIndexes);
+
   while (selectedIndexes.size < maxLabels) {
     const nextIndex = findLargestGapMidpointIndex(durations, selectedIndexes);
+
     if (nextIndex === null) {
       break;
     }
+
     selectedIndexes.add(nextIndex);
   }
 

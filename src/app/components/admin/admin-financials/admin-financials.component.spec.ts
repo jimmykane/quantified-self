@@ -65,6 +65,7 @@ describe('AdminFinancialsComponent', () => {
                     budget: { amount: 2000, currency: 'usd' }
                 }
             };
+
             component.stats = mockStats;
             fixture.detectChanges();
 

@@ -17,6 +17,7 @@ import {
 
 export const SPORTS_LIB_ROUTE_REPARSE_CHECKPOINT_PATH = 'systemJobs/sportsLibRouteReparse';
 export const SPORTS_LIB_ROUTE_REPARSE_JOBS_COLLECTION = 'sportsLibRouteReparseJobs';
+
 export { SPORTS_LIB_ROUTE_REPARSE_RUNTIME_DEFAULTS } from './sports-lib-reparse.config';
 
 export type SportsLibRouteReparseJobStatus = 'pending' | 'processing' | 'completed' | 'failed' | 'skipped';
@@ -104,19 +105,24 @@ export function buildSportsLibRouteReparseJobId(uid: string, routeId: string, ta
 
 export function parseUidAndRouteIdFromRoutePath(path: string): { uid: string; routeId: string } | null {
     const parts = path.split('/');
+
     if (parts.length !== 4) {
         return null;
     }
+
     if (parts[0] !== 'users' || parts[2] !== 'routes') {
         return null;
     }
+
     return { uid: parts[1], routeId: parts[3] };
 }
 
 export function extractPrimaryRouteSourceFile(routeDoc: FirestoreRouteJSON | Record<string, unknown>): OriginalRouteFileMetaData | null {
     const routeAny = routeDoc as FirestoreRouteJSON;
+
     if (Array.isArray(routeAny.originalFiles)) {
         const sourceFile = routeAny.originalFiles.find(file => !!file?.path);
+
         if (sourceFile) {
             return sourceFile;
         }
@@ -130,21 +136,25 @@ export async function shouldRouteBeReparsed(
     targetSportsLibVersion: string,
 ): Promise<boolean> {
     const validatedTargetVersion = semver.valid(targetSportsLibVersion);
+
     if (!validatedTargetVersion) {
         throw new Error(`[sports-lib-route-reparse] Invalid target sports-lib version "${targetSportsLibVersion}"`);
     }
 
     const processingDoc = await routeRef.collection('metaData').doc('processing').get();
+
     if (!processingDoc.exists) {
         return true;
     }
 
     const rawVersion = processingDoc.data()?.sportsLibVersion;
+
     if (!rawVersion) {
         return true;
     }
 
     const storedVersion = semver.valid(`${rawVersion}`);
+
     if (!storedVersion) {
         return true;
     }
@@ -159,6 +169,7 @@ async function assertRouteReparsePersistenceUserActiveInTransaction(
     phase: string,
 ): Promise<void> {
     let deletionGuard;
+
     try {
         deletionGuard = await getUserDeletionGuardStateInTransaction(db, transaction, uid);
     } catch (error) {

@@ -12,6 +12,7 @@ describe('ToolsHubPageComponent', () => {
     const analyticsServiceMock = {
       logToolCompareEntry: vi.fn(),
     };
+
     const haptics = { selection: vi.fn() };
 
     TestBed.configureTestingModule({

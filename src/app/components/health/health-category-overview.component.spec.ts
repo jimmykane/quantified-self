@@ -44,29 +44,36 @@ describe('Health category overview', () => {
       remove: { imports: [DashboardHealthChartComponent] }, add: { imports: [HealthChartStubComponent] },
     }).compileComponents();
   });
+
   function create() {
     const fixture = TestBed.createComponent(HealthCategoryOverviewComponent);
     fixture.componentRef.setInput('user', { uid: 'owner', settings: { unitSettings: {} } });
     fixture.componentRef.setInput('groups', buildHealthMetricCatalogGroups());
     fixture.componentRef.setInput('showSleep', true);
     fixture.detectChanges();
+
     return fixture;
   }
+
   function emptyContext(metric: HealthWorkspaceMetricSelection, endDate = '2026-10-11'): DashboardHealthContext {
     const settings = { metric, range: '30d' as const };
+
     return buildDashboardHealthContext({
       window: resolveHealthWorkspaceWindow({ ...settings, endDate }),
       health: null, history: null, activities: null, sessions: [], errors: [],
     }, settings);
   }
+
   it('offers the shared threshold editor in Fitness even without recorded Health data', async () => {
     const fixture = create();
     const unitSettings = normalizeUserUnitSettings({ paceUnits: [PaceUnits.MinutesPerMile], swimPaceUnits: [SwimPaceUnits.MinutesPer100Yard] });
     fixture.componentRef.setInput('user', { ...fixture.componentInstance.user(), settings: { unitSettings } });
     fixture.componentRef.setInput('groups', []); fixture.componentRef.setInput('showSleep', false); fixture.detectChanges();
     fixture.componentInstance.selectCategory('fitness'); fixture.detectChanges();
+
     const button = [...fixture.nativeElement.querySelectorAll('button')].find((item: HTMLButtonElement) =>
       item.textContent?.includes('Manage Training thresholds')) as HTMLButtonElement;
+
     const open = vi.spyOn(fixture.componentInstance, 'openTrainingThresholds');
     expect(button).toBeDefined(); button.click();
     expect(open).toHaveBeenCalledOnce(); await open.mock.results[0].value;
@@ -79,8 +86,10 @@ describe('Health category overview', () => {
   it('names the actual HR measurement and hands the default reading to history without requiring a source change', () => {
     const fixture = create(), component = fixture.componentInstance;
     component.selectCategory('vitals'); fixture.detectChanges();
+
     const context = buildDashboardHealthExample({ metric: 'heart_rate', range: '30d' },
       resolveHealthWorkspaceWindow({ metric: 'heart_rate', range: '30d', endDate: '2026-10-11' }), null);
+
     context.selectedKey = opaqueHealthSeriesId('selected-daytime');
     context.selected!.model.series.semanticVariant = 'activity_interval_average';
     component.observeSources(context); fixture.detectChanges();
@@ -118,11 +127,14 @@ describe('Health category overview', () => {
     fixture.componentRef.setInput('showSleep', false); fixture.detectChanges();
     const host = fixture.nativeElement as HTMLElement;
     const weight = host.querySelector<HTMLElement>('[aria-labelledby="health-overview-body_weight"]')!;
+
     const chart = fixture.debugElement.queryAll(By.directive(HealthChartStubComponent))
       .find(item => item.componentInstance.settings().metric === 'body_weight')!.componentInstance as HealthChartStubComponent;
+
     for (const item of fixture.debugElement.queryAll(By.directive(HealthChartStubComponent))) {
       item.componentInstance.contextChange.emit(emptyContext(item.componentInstance.settings().metric));
     }
+
     fixture.detectChanges();
     expect(weight.hidden).toBe(true);
     expect(host.querySelector<HTMLElement>('[aria-labelledby="health-overview-vo2_max"]')!.hidden).toBe(true);
@@ -150,9 +162,12 @@ describe('Health category overview', () => {
     fixture.componentRef.setInput('referenceDate', '2026-10-11'); fixture.detectChanges();
     const host = fixture.nativeElement as HTMLElement;
     const weight = host.querySelector<HTMLElement>('[aria-labelledby="health-overview-body_weight"]')!;
+
     const chart = fixture.debugElement.queryAll(By.directive(HealthChartStubComponent))
       .find(item => item.componentInstance.settings().metric === 'body_weight')!.componentInstance as HealthChartStubComponent;
+
     const empty = emptyContext('body_weight');
+
     for (const context of [
       { ...empty, missingSource: true },
       { ...empty, sampleOnly: true },
@@ -161,6 +176,7 @@ describe('Health category overview', () => {
       chart.contextChange.emit(context); fixture.detectChanges();
       expect(weight.hidden).toBe(false);
     }
+
     chart.contextChange.emit(empty); fixture.detectChanges(); expect(weight.hidden).toBe(true);
     fixture.componentRef.setInput('providerFilter', ['GarminAPI']); fixture.detectChanges(); expect(weight.hidden).toBe(false);
     chart.contextChange.emit(empty); fixture.detectChanges(); expect(weight.hidden).toBe(true);
@@ -374,10 +390,14 @@ describe('Health overview reader lifecycle', () => {
       return { observe: vi.fn(), disconnect: vi.fn() };
     }));
     const streams: { metric: string; stream: Subject<DashboardHealthEvidence> }[] = [];
+
     const watch = vi.fn((_uid: string, settings: AppDashboardHealthMetricSettings) => {
       const stream = new Subject<DashboardHealthEvidence>();
-      streams.push({ metric: settings.metric, stream }); return stream;
+      streams.push({ metric: settings.metric, stream });
+
+      return stream;
     });
+
     const haptics = { selection: vi.fn() };
     await TestBed.configureTestingModule({ imports: [HealthCategoryOverviewComponent, NoopAnimationsModule], providers: [
       { provide: AppHapticsService, useValue: haptics },
@@ -387,13 +407,17 @@ describe('Health overview reader lifecycle', () => {
     fixture.componentRef.setInput('user', { uid: 'owner', settings: { unitSettings: {}, appSettings: {} } });
     fixture.componentRef.setInput('groups', buildHealthMetricCatalogGroups(['body_weight', 'vo2_max']));
     fixture.componentRef.setInput('referenceDate', '2026-10-11'); fixture.detectChanges();
+
     const chartForWeight = () => fixture.debugElement.queryAll(By.directive(DashboardHealthChartComponent))
       .find(item => item.componentInstance.settings().metric === 'body_weight')!.componentInstance as DashboardHealthChartComponent;
+
     chartForWeight()['visible'].set(true); fixture.detectChanges();
+
     const empty: DashboardHealthEvidence = {
       window: resolveHealthWorkspaceWindow({ metric: 'body_weight', range: '30d', endDate: '2026-10-11' }),
       health: null, history: null, activities: null, sessions: [], errors: [],
     };
+
     streams[0].stream.next(empty); fixture.detectChanges();
     const weightCard = () => fixture.nativeElement.querySelector('[aria-labelledby="health-overview-body_weight"]') as HTMLElement;
     expect(weightCard().hidden).toBe(true);

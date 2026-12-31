@@ -77,6 +77,7 @@ export class EventCardMapManager {
       longitudeDegrees: cursor.longitudeDegrees,
       color: cursor.color,
     }));
+
     this.trackManager.setCursorMarkers(trackCursors);
   }
 
@@ -128,6 +129,7 @@ export class EventCardMapManager {
         event.stopPropagation();
         this.jumpClickHandler?.(jump.event, jump.latitudeDegrees, jump.longitudeDegrees);
       });
+
       return {
         id: `${track.activityId}-jump-${index}`,
         latitudeDegrees: jump.latitudeDegrees,

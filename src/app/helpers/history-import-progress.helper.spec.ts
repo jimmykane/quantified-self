@@ -1,14 +1,18 @@
 import { describe, expect, it } from 'vitest';
 import { ServiceNames } from '@sports-alliance/sports-lib';
 import { HISTORY_IMPORT_PROVIDERS, HISTORY_IMPORT_RECENT_MS, buildHistoryImportItems, buildHistoryImportProgress } from './history-import-progress.helper';
+
 const now = Date.UTC(2026, 9, 26);
+
 function projection(status = 'requesting', active = true) {
   return {runId: 'run', rangePreset: '30_days', active, updatedAtMs: now,
     steps: [{id: 'activities', resources: ['activities'], status, count: 128}]};
 }
+
 function view(value: unknown, serviceName = ServiceNames.SuuntoApp, at = now) {
   return buildHistoryImportProgress([{serviceName, projection: value}], at);
 }
+
 describe('history import progress presentation', () => {
   it('keeps provider counts separate and active work ahead of completed results', () => {
     const result = buildHistoryImportProgress([
@@ -17,6 +21,7 @@ describe('history import progress presentation', () => {
       {serviceName: ServiceNames.COROSAPI, projection: projection('retrying')},
       {serviceName: ServiceNames.WahooAPI, projection: projection('failed', false)},
     ], now);
+
     expect(result.items.map(item => item.name)).toEqual(['Suunto', 'COROS', 'Wahoo', 'Garmin']);
     expect(result.label).toBe('Importing history');
     expect(result.items[0].steps[0].count).toBe(128);
@@ -43,14 +48,17 @@ describe('history import progress presentation', () => {
       {id: 'sleep', resources: ['sleep'], status: 'requested', count: 2},
       {id: 'health', resources: ['health'], status: 'requested', count: 30},
     ]};
+
     const result = view(garmin, ServiceNames.GarminAPI);
     expect(result.items[0].steps.map(step => [step.count, step.countLabel])).toEqual([
       [1, 'request scheduled'], [2, 'requests scheduled'], [30, 'requests scheduled'],
     ]);
+
     const mixed = buildHistoryImportProgress([
       {serviceName: ServiceNames.GarminAPI, projection: projection()},
       {serviceName: ServiceNames.SuuntoApp, projection: projection('processed', false)},
     ], now);
+
     expect(mixed.label).toBe('Importing history');
     expect(mixed.items.find(item => item.serviceName === ServiceNames.SuuntoApp)?.steps[0].countLabel).toBe('items or requests');
   });
@@ -81,6 +89,7 @@ describe('history import progress presentation', () => {
       {id: 'sleep', resources: ['sleep'], status: 'queued', count: 0},
       {id: 'health', resources: ['health'], status: 'queued', count: 0},
     ]};
+
     const result = view(value);
     expect(result).toMatchObject({active: true, busy: false, label: 'Waiting for history retries'});
     expect(result.items[0]).toMatchObject({kind: 'retrying', canDismiss: false});
@@ -94,6 +103,7 @@ describe('history import progress presentation', () => {
       {serviceName: ServiceNames.SuuntoApp, projection: projection('retrying')},
       {serviceName: ServiceNames.WahooAPI, projection: projection('queued')},
     ], now);
+
     expect(result).toMatchObject({active: true, busy: true, label: 'Importing history'});
     expect(result.items.map(item => item.kind)).toEqual(['active', 'retrying']);
   });
@@ -108,11 +118,14 @@ describe('history import progress presentation', () => {
   });
   it.each(['failed', 'skipped', 'processed', 'requested'])('dismisses only the exact finished %s result and keeps other providers and resumed work visible', status => {
     const dismissed = [{serviceName: ServiceNames.SuuntoApp, runId: 'run', updatedAtMs: now}];
+
     const result = buildHistoryImportProgress([
       {serviceName: ServiceNames.SuuntoApp, projection: projection(status, false)},
       {serviceName: ServiceNames.COROSAPI, projection: projection('failed', false)},
     ], now, dismissed);
+
     expect(result.items.map(item => item.serviceName)).toEqual([ServiceNames.COROSAPI]);
+
     for (const next of [projection(), {...projection('failed', false), updatedAtMs: now + 1},
       {...projection('failed', false), runId: 'new-run'}]) {
       expect(buildHistoryImportProgress([{serviceName: ServiceNames.SuuntoApp, projection: next}], now, dismissed).items).toHaveLength(1);
@@ -120,6 +133,7 @@ describe('history import progress presentation', () => {
   });
   it.each(['processed', 'requested', 'failed', 'skipped'])('expires recent %s context at exactly 24 hours for every provider', status => {
     const value = projection(status, false);
+
     for (const serviceName of HISTORY_IMPORT_PROVIDERS) {
       expect(view(value, serviceName, now + HISTORY_IMPORT_RECENT_MS - 1).items).toHaveLength(1);
       expect(view(value, serviceName, now + HISTORY_IMPORT_RECENT_MS).items).toEqual([]);
@@ -141,6 +155,7 @@ describe('history import progress presentation', () => {
       {serviceName: ServiceNames.SuuntoApp, projection: projection('failed', false)},
       {serviceName: ServiceNames.WahooAPI, unavailable: true},
     ], now);
+
     expect(result.label).toBe('Import status unavailable');
     expect(result.items[0].label).toBe('Finished with issues');
     expect(result.items[0].canDismiss).toBe(true);
@@ -172,6 +187,7 @@ describe('history import progress presentation', () => {
     const result = buildHistoryImportProgress([
       {serviceName: ServiceNames.SuuntoApp, projection: projection(), connectionState},
     ], now);
+
     expect(result.items).toEqual([]);
     expect(result.active).toBe(false);
   });
@@ -179,6 +195,7 @@ describe('history import progress presentation', () => {
     const result = buildHistoryImportProgress([
       {serviceName: ServiceNames.COROSAPI, projection: projection('retrying'), connectionState: 'reconnect_required'},
     ], now + 10 * HISTORY_IMPORT_RECENT_MS);
+
     expect(result.active).toBe(false);
     expect(result.label).toBe('History needs attention');
     expect(result.nextExpiryAtMs).toBeNull();

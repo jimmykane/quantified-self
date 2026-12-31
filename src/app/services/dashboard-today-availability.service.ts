@@ -30,6 +30,7 @@ export class DashboardTodayAvailabilityService {
   private readonly allMetrics = { ...defaultDashboardTodaySettings(), metrics: DASHBOARD_TODAY_METRICS.map(row => row.id) };
   private readonly ownerUid = computed(() => {
     const uid = this.requestedUid();
+
     return uid && uid === this.users.user()?.uid ? uid : null;
   });
   // Health source pins and units can change in another view while the editor is open.
@@ -44,6 +45,7 @@ export class DashboardTodayAvailabilityService {
     effect(onCleanup => {
       const uid = this.ownerUid();
       this.snapshot.set(null); this.nights.set([]); this.sleepStatus.set('loading');
+
       if (!uid) return;
       const subscriptions = new Subscription();
       subscriptions.add(defer(() => this.derived.watch({ uid }, {
