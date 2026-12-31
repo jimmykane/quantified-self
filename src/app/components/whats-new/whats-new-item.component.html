@@ -17,21 +17,19 @@
 </ng-template>
 
 <!-- COMPACT MODE: Cards -->
-<mat-card *ngIf="displayMode() === 'compact'" class="changelog-card qs-overlay-flat" (click)="onCardClick()">
-    <mat-card-header>
-        <div class="header-line">
-            <div class="header-left">
-                <ng-container *ngTemplateOutlet="statusDot"></ng-container>
-                <span class="post-title">{{ post().title }}</span>
-                <span class="header-separator">-</span>
-                <span class="header-date">{{ displayDate() | date:'mediumDate' }}</span>
-            </div>
-            <div class="header-right">
-                <ng-container *ngTemplateOutlet="metadata; context: { includeDate: false }"></ng-container>
-            </div>
-        </div>
-    </mat-card-header>
-</mat-card>
+<button mat-button type="button" *ngIf="displayMode() === 'compact'" class="changelog-card" (click)="onCardClick()">
+    <span class="header-line">
+        <span class="header-left">
+            <ng-container *ngTemplateOutlet="statusDot"></ng-container>
+            <span class="post-title">{{ post().title }}</span>
+            <span class="header-separator">-</span>
+            <span class="header-date">{{ displayDate() | date:'mediumDate' }}</span>
+        </span>
+        <span class="header-right">
+            <ng-container *ngTemplateOutlet="metadata; context: { includeDate: false }"></ng-container>
+        </span>
+    </span>
+</button>
 
 <!-- The single-release popup has one reading gutter, without panel padding. -->
 <article *ngIf="displayMode() === 'full' && notificationLayout()" class="changelog-notification">

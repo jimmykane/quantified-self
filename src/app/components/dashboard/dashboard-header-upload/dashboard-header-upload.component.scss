@@ -1,9 +1,11 @@
+@use '../../../../styles/breakpoints' as bp;
+
 :host {
   display: flex;
   align-items: center;
   margin-left: var(--space-3);
 }
 
-@media (max-width: 480px) {
+@media (max-width: bp.$bp-max-480) {
   :host { margin-left: var(--space-1); }
 }

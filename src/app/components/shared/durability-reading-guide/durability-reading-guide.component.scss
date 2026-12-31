@@ -28,10 +28,10 @@
 .durability-reading-guide-content {
   box-sizing: border-box;
   display: grid;
-  gap: 10px;
+  gap: var(--space-3);
   max-width: min(360px, calc(100vw - 32px));
   min-width: min(280px, calc(100vw - 32px));
-  padding: 12px 14px;
+  padding: var(--space-3) var(--space-4);
 }
 
 .durability-reading-guide-dialog-content .durability-reading-guide-content {
@@ -56,8 +56,8 @@
 
 .durability-reading-guide-item {
   display: grid;
-  gap: 3px;
-  padding-top: 9px;
+  gap: var(--space-1);
+  padding-top: var(--space-2);
   border-top: 1px solid var(--mat-sys-outline-variant);
 }
 

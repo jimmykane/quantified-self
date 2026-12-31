@@ -865,6 +865,7 @@ describe('EventTableComponent', () => {
         fixture.detectChanges();
 
         expect(fixture.nativeElement.querySelector('.table-toolbar')).toBeNull();
+        expect(fixture.nativeElement.querySelector('.activity-totals')).toBeNull();
         expect(component.displayedColumns).not.toContain('Checkbox');
         expect(component.displayedColumns).toContain('Actions');
         expect(component.displayedColumns).not.toContain('Shared');
@@ -966,6 +967,7 @@ describe('EventTableComponent', () => {
         await settle();
         expect(fixture.nativeElement.querySelector('.activity-table-empty-copy').textContent).toContain('No activities to show');
         expect(fixture.nativeElement.querySelector('.activity-table-empty-copy p')).toBeNull();
+        expect(fixture.nativeElement.querySelector('.activity-totals')).toBeNull();
         expect(fixture.nativeElement.querySelector('mat-paginator').hidden).toBe(true);
         expect(fixture.nativeElement.querySelector('app-loading-overlay')).toBeNull();
         expect(mockHapticsService.selection).not.toHaveBeenCalled();
@@ -1165,6 +1167,16 @@ describe('EventTableComponent', () => {
             'Tags',
             'Duration',
         ]);
+    });
+
+    it('renders the merged activity benchmark action as a named native Material button', () => {
+        const template = readFileSync(join(process.cwd(), 'src/app/components/event-table/event.table.component.html'), 'utf8');
+        const button = template.match(/<button mat-icon-button type="button" class="benchmark-icon"[\s\S]*?<\/button>/)?.[0];
+
+        expect(button).toBeTruthy();
+        expect(button).toContain('[attr.aria-label]="row[\'Has Benchmark\'] ? \'View Benchmark Analysis\' : \'Generate Benchmark Analysis\'"');
+        expect(button).toContain('[disabled]="tableIsLoading"');
+        expect(button).toContain('(click)="openBenchmarkFlow($event, row.Event)"');
     });
 
     it('should derive shared row display and sorting state from event privacy', () => {
@@ -1699,7 +1711,7 @@ describe('EventTableComponent', () => {
         expect(template).toContain("[attr.aria-label]=\"row['Tags Accessible Label']\"");
         expect(styles).toMatch(/\.table-toolbar-filters\s*{[^}]*flex-wrap:\s*wrap;/);
         expect(styles).toMatch(/@include bp\.handset-or-tablet-portrait[\s\S]*?\.table-toolbar-main \.qs-search-field\s*{\s*flex-basis:\s*100%;/);
-        expect(styles).toMatch(/@include bp\.xsmall[\s\S]*\.mat-column-Tags[\s\S]*width:\s*72px !important;/);
+        expect(styles).toMatch(/@include bp\.xsmall[\s\S]*\.mat-column-Tags[\s\S]*width:\s*72px;/);
     });
 
     it('should save tags from a row dialog without navigating the row', async () => {

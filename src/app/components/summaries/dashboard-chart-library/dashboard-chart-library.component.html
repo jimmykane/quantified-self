@@ -15,11 +15,8 @@
     <div #browser class="chart-library-browser" tabindex="-1">
       @if (allSections()) {
       <button mat-button type="button" [disabled]="state.busy()" (click)="customizeToday()"><mat-icon>tune</mat-icon>Customize Today</button>
-        <mat-form-field appearance="outline" subscriptSizing="dynamic"><mat-label>Dashboard section</mat-label>
-          <mat-select [value]="browseLane()" [disabled]="state.busy()" (selectionChange)="openSection($event.value, true)">
-            @for (section of sections(); track section.lane) { <mat-option [value]="section.lane">{{ section.label }}{{ section.unseen.length ? ' · New' : '' }}</mat-option> }
-          </mat-select>
-        </mat-form-field>
+        <app-compact-select label="Dashboard section" [options]="sectionOptions()" [value]="browseLane()"
+          [disabled]="state.busy()" (selectionChange)="openSection($event, true)" />
       }
       <mat-form-field appearance="outline" subscriptSizing="dynamic"><mat-label>Search this section</mat-label><mat-icon matPrefix>search</mat-icon><input matInput [disabled]="state.busy()" [value]="search()" (input)="filter($any($event.target).value)"></mat-form-field>
       @if (browseLane() === 'kpi') {

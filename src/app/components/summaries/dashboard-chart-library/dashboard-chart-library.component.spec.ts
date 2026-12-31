@@ -1,6 +1,7 @@
 import { DashboardTodayEditorService } from '../../../services/dashboard-today-editor.service';
 import { ActivityTypes } from '@sports-alliance/sports-lib';
 import { ActivityTypesMultiSelectComponent } from '../../activity-types-multi-select/activity-types-multi-select.component';
+import { CompactSelectComponent } from '../../shared/compact-select/compact-select.component';
 import { ActivityFilterPickerComponent } from '../../shared/activity-filter-picker/activity-filter-picker.component';
 import { AppEventColorService } from '../../../services/color/app.event.color.service';
 import { DashboardHealthService } from '../../../services/dashboard-health.service';
@@ -62,7 +63,7 @@ describe('responsive chart picker interactions', () => {
     discovery.acknowledge.mockResolvedValue(undefined);
     derived.watch.mockReturnValue(of(createDashboardDerivedMetricsMissingState()));
     events.getEventSummariesBy.mockReturnValue(of([]));
-    await TestBed.configureTestingModule({ declarations: [DashboardChartLibraryComponent, DashboardTileEditorComponent, ActivityTypesMultiSelectComponent], imports: [ActivityFilterPickerComponent, CommonModule, MaterialModule, NoopAnimationsModule], schemas: [NO_ERRORS_SCHEMA], providers: [
+    await TestBed.configureTestingModule({ declarations: [DashboardChartLibraryComponent, DashboardTileEditorComponent, ActivityTypesMultiSelectComponent], imports: [ActivityFilterPickerComponent, CompactSelectComponent, CommonModule, MaterialModule, NoopAnimationsModule], schemas: [NO_ERRORS_SCHEMA], providers: [
       { provide: DashboardTodayEditorService, useValue: { open: vi.fn().mockResolvedValue(false) } },
       { provide: AppEventColorService, useValue: { getColorForActivityTypeByActivityTypeGroup: () => '#123456' } },
       {provide:DashboardHealthService,useValue:{watch:()=>EMPTY}}, DashboardChartLibraryState, { provide: DashboardChartDiscoveryService, useValue: discovery }, { provide: DashboardConfigurationService, useValue: { save } }, { provide: AppHapticsService, useValue: haptics },
@@ -87,7 +88,7 @@ describe('responsive chart picker interactions', () => {
     expect(discovery.acknowledge).not.toHaveBeenCalled(); expect(haptics.selection).not.toHaveBeenCalled();
     await component.toggle(); await settle();
     expect(component.browseLane()).toBe('section:health');
-    await vi.waitFor(() => expect(document.activeElement).toBe(document.querySelector('mat-select[aria-labelledby]')));
+    await vi.waitFor(() => expect(document.activeElement).toBe(document.querySelector('app-compact-select button')));
     const overlay = document.querySelector('[role="dialog"]');
     expect(discovery.acknowledge).toHaveBeenCalledWith(user, 'section:health', 2);
     await component.openSection('kpi', true); await settle();

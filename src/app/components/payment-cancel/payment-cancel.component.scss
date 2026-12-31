@@ -3,14 +3,14 @@
   justify-content: center;
   align-items: center;
   min-height: 80vh;
-  padding: 20px;
+  padding: var(--space-5);
 }
 
 .cancel-card {
   max-width: 420px;
   width: 100%;
   text-align: center;
-  padding: 20px;
+  padding: var(--space-5);
 }
 
 .cancel-card-actions {

@@ -1,3 +1,5 @@
+@use '../../../styles/breakpoints' as bp;
+
 @use '../../../styles/surface-primitives' as surfaces;
 
 :host {
@@ -89,7 +91,7 @@
   justify-self: end;
 }
 
-@media (max-width: 480px) {
+@media (max-width: bp.$bp-max-480) {
   .activity-range-table-state--error {
     grid-template-columns: auto minmax(0, 1fr);
   }

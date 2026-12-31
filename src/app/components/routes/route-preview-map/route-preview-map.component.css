@@ -36,10 +36,10 @@ app-loading-overlay {
 .route-preview-popup {
   position: relative;
   display: grid;
-  gap: 10px;
+  gap: var(--space-3);
   width: min(280px, calc(100vw - 24px));
   box-sizing: border-box;
-  padding: 14px 12px 10px;
+  padding: var(--space-4) var(--space-3) var(--space-3);
   color: var(--mat-sys-on-surface);
   --qs-glass-panel-bg: var(--mat-sys-surface);
   --qs-glass-panel-border: var(--mat-sys-outline-variant);
@@ -56,8 +56,8 @@ app-loading-overlay {
   display: grid;
   grid-template-columns: 40px minmax(0, 1fr);
   align-items: center;
-  gap: 10px;
-  padding-right: 32px;
+  gap: var(--space-3);
+  padding-right: var(--space-8);
 }
 
 .route-preview-popup-icon {
@@ -66,14 +66,14 @@ app-loading-overlay {
   justify-content: center;
   width: 40px;
   height: 40px;
-  border-radius: 12px;
+  border-radius: var(--radius-md);
   background: var(--mat-sys-surface-container-high);
   color: var(--mat-sys-primary);
 }
 
 .route-preview-popup-title-stack {
   display: grid;
-  gap: 3px;
+  gap: var(--space-1);
   min-width: 0;
 }
 
@@ -89,7 +89,7 @@ app-loading-overlay {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: 6px;
+  gap: var(--space-2);
   color: var(--mat-sys-on-surface-variant);
   font: var(--mat-sys-body-small);
 }
@@ -100,8 +100,8 @@ app-loading-overlay {
   justify-content: center;
   min-height: 20px;
   max-width: 100%;
-  padding: 1px 8px;
-  border-radius: 999px;
+  padding: 1px var(--space-2);
+  border-radius: var(--radius-pill);
   background: var(--mat-sys-primary-container);
   color: var(--mat-sys-on-primary-container);
   font: var(--mat-sys-label-small);
@@ -110,12 +110,12 @@ app-loading-overlay {
 .route-preview-popup-metrics {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 8px;
+  gap: var(--space-2);
 }
 
 .route-preview-popup-metric {
   display: grid;
-  gap: 2px;
+  gap: var(--space-0-5);
   min-width: 0;
 }
 

@@ -30,6 +30,13 @@ describe('shared panel elevation styles', () => {
     expect(publicPricing).toMatch(/\.pro-card\s*\{[^}]*border-color: var\(--mat-sys-primary\);/);
   });
 
+  it('lets shared statistic cards retain their semantic accent under both panel themes', () => {
+    const cards = readFileSync(resolve(process.cwd(), 'src/styles/_cards.scss'), 'utf8');
+
+    expect(cards).toContain('--qs-card-bottom-border: var(--space-1) solid var(--app-stat-status-color);');
+    expect(panelStyles.match(/&\.app-stat-card\s*\{[^}]*border-bottom:\s*var\(--qs-card-bottom-border,/g)).toHaveLength(2);
+  });
+
   it('reserves the stronger token for floating overlay surfaces', () => {
     for (const selector of [
       '.mat-bottom-sheet-container',

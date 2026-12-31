@@ -1,6 +1,20 @@
 :host { display: block; min-width: 0; }
 .power-fields { border: 0; margin: 0; padding: 0; display: grid; gap: var(--space-4); min-width: 0; }
-.power-fields legend { margin-block: var(--space-4); }
+.power-fields legend, h3 { font: var(--mat-sys-title-medium); font-weight: 600; margin-block: var(--space-4); }
 mat-form-field { width: 100%; min-width: 0; }
-.power-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); margin-top: var(--space-6); }
-p, li { overflow-wrap: anywhere; }
+.power-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--space-3);
+  margin-top: var(--space-4);
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--mat-sys-outline-variant);
+}
+p, li {
+  overflow-wrap: anywhere;
+  color: var(--mat-sys-on-surface-variant);
+  font: var(--mat-sys-body-small);
+}
+p { margin: 0 0 var(--space-3); }
+p[role="alert"] { color: var(--mat-sys-error); }

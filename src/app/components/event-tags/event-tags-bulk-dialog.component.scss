@@ -1,10 +1,10 @@
 .event-tags-bulk-dialog-content {
   display: grid;
-  gap: 1rem;
+  gap: var(--space-4);
   min-width: 0;
-  padding-top: 0.5rem;
+  padding-top: var(--space-2);
 }
 
 .selection-description { margin: 0; color: var(--mat-sys-on-surface-variant); }
 mat-form-field { width: 100%; min-width: 0; }
-.bulk-dialog-action-content { display: inline-flex; align-items: center; justify-content: center; gap: 0.4rem; }
+.bulk-dialog-action-content { display: flex; align-items: center; justify-content: center; gap: var(--space-2); }

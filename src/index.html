@@ -45,6 +45,11 @@
   <meta name="theme-color" content="#03a9f4">
 
   <style>
+    /* Prevent a flash before the startup stylesheet can reveal the decorative metrics. */
+    .qs-startup-metrics {
+      display: none;
+    }
+
     body.dark-theme:not(.app-hydrated) {
       background-color: #121212;
       color-scheme: dark;
@@ -70,7 +75,7 @@
     </div>
     <!-- Up to here -->
   </app-root>
-  <div class="qs-startup-metrics" hidden aria-hidden="true">
+  <div class="qs-startup-metrics" aria-hidden="true">
     <div class="qs-startup-metric">
       <span class="qs-startup-metric-label">Distance</span>
       <span class="qs-startup-metric-value">8.<span class="qs-startup-digit">

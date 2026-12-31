@@ -1,4 +1,5 @@
 @use '../../../../styles/breakpoints' as bp;
+@use '@angular/material' as mat;
 
 :host {
   display: block;
@@ -6,167 +7,79 @@
 }
 
 .activity-chips {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  gap: var(--space-2);
+  display: block;
   width: 100%;
+  @include mat.chips-overrides((
+    container-height: 56px,
+    outline-width: 1px,
+    outline-color: var(--mat-sys-outline),
+    flat-selected-outline-width: 2px,
+  ));
 }
 
 .activity-chip {
-  --mdc-chip-elevated-container-color: transparent;
-  --mdc-chip-elevated-selected-container-color: transparent;
-  --mdc-chip-container-color: transparent;
-  --mdc-chip-selected-container-color: transparent;
-  --mat-mdc-chip-state-layer-color: transparent;
-  --mat-mdc-chip-selected-state-layer-color: transparent;
-  --mat-mdc-chip-disabled-state-layer-color: transparent;
-  --mat-mdc-chip-state-layer-opacity: 0;
-  --mat-mdc-chip-selected-state-layer-opacity: 0;
-  --mdc-chip-label-text-color: currentColor;
-  --mdc-chip-with-icon-icon-size: 0;
-  --mdc-chip-graphic-selected-width: 0;
-  color: var(--mat-sys-on-surface);
-  border-radius: 10px !important;
-  height: auto !important;
-  padding: var(--space-1) var(--space-3) !important;
   min-width: 140px;
-  flex: 0 0 auto;
-}
+  max-width: 100%;
 
-.activity-chip.mat-mdc-chip-selected {
-  --mdc-chip-elevated-container-color: transparent;
-  border: 2px solid var(--chip-accent-color, var(--mat-sys-primary)) !important;
-}
-
-/* Remove checkmark graphic completely */
-::ng-deep .activity-chip .mat-mdc-chip-graphic {
-  display: none !important;
-  width: 0 !important;
-  min-width: 0 !important;
-  margin: 0 !important;
-  padding: 0 !important;
-  overflow: hidden !important;
-}
-
-::ng-deep .activity-chip .mdc-evolution-chip__graphic {
-  display: none !important;
-  width: 0 !important;
-}
-
-::ng-deep .activity-chip .mat-mdc-chip-action-label {
-  padding-left: 0 !important;
-  width: 100%;
-  display: flex;
-}
-
-::ng-deep .activity-chip .mat-mdc-chip-action,
-::ng-deep .activity-chip .mdc-evolution-chip__action,
-::ng-deep .activity-chip .mdc-evolution-chip__action--primary,
-::ng-deep .activity-chip .mdc-evolution-chip__cell {
-  width: 100%;
-}
-
-/* Force transparent chip background across MDC internal elements */
-::ng-deep .activity-chip,
-::ng-deep .activity-chip .mdc-evolution-chip__action,
-::ng-deep .activity-chip .mdc-evolution-chip__action--primary,
-::ng-deep .activity-chip .mdc-evolution-chip__cell {
-  background-color: transparent !important;
-}
-
-/* Remove pressed/hover/selected state layer visuals */
-::ng-deep .activity-chip .mdc-evolution-chip__action::before,
-::ng-deep .activity-chip .mdc-evolution-chip__action::after,
-::ng-deep .activity-chip .mdc-evolution-chip__ripple::before,
-::ng-deep .activity-chip .mdc-evolution-chip__ripple::after,
-::ng-deep .activity-chip .mat-mdc-chip-focus-overlay {
-  background-color: transparent !important;
-  opacity: 0 !important;
-}
-
-.activity-chip:not(.mat-mdc-chip-selected) {
-  border: 1px solid var(--mat-sys-outline-variant) !important;
-  opacity: 1;
-}
-
-.activity-chip:not(.mat-mdc-chip-disabled) {
-  cursor: pointer;
-}
-
-.activity-chip.mat-mdc-chip-disabled {
-  opacity: 0.6;
-  cursor: not-allowed;
+  &.activity-chip--selected {
+    @include mat.chips-overrides((
+      outline-color: var(--chip-accent-color, var(--mat-sys-primary)),
+      disabled-outline-color: var(--chip-accent-color, var(--mat-sys-primary)),
+    ));
+  }
 }
 
 .chip-content {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  align-self: stretch;
   gap: var(--space-0-5);
-  padding: var(--space-1) 0;
-  width: 100%;
+  min-width: 0;
+}
+
+.chip-title-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.chip-swatch {
+  width: var(--space-2);
+  height: var(--space-2);
+  flex: 0 0 auto;
+  border-radius: var(--radius-circle);
+  background: var(--chip-accent-color, var(--mat-sys-primary));
 }
 
 .chip-type {
-  font-weight: 400;
-  font-size: 0.95rem;
-  line-height: 1.2;
-  color: var(--mat-sys-on-surface);
+  font: var(--mat-sys-body-medium);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .chip-stats {
-  font-size: 0.8rem;
+  font: var(--mat-sys-body-small);
   color: var(--mat-sys-on-surface-variant);
-  font-weight: 400;
 }
 
-.chip-device {
-  font-size: 0.7rem;
-  color: var(--mat-sys-on-surface-variant);
-  opacity: 0.8;
-  font-style: italic;
-  margin-top: var(--space-0-5);
-}
-
-.chip-device-row {
+.device-edit-actions {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  width: 100%;
-  gap: var(--space-0-5);
-  overflow: visible;
+  gap: var(--space-1);
+  margin-top: var(--space-1);
 }
 
 .chip-device-edit-button {
-  margin-left: auto;
-  width: 20px;
-  height: 20px !important;
-  min-width: 20px;
-  padding: 0 !important;
-  line-height: 20px;
-  --mdc-icon-button-state-layer-size: 20px !important;
-  --mat-icon-button-state-layer-size: 20px !important;
-  --mat-icon-button-touch-target-display: none;
-  overflow: visible;
-  color: var(--mat-sys-on-surface-variant);
+  min-height: var(--qs-tap-min);
+  max-width: 100%;
+  white-space: normal;
 }
 
-.chip-device-edit-button mat-icon {
-  font-size: var(--qs-icon-size-xs);
-  width: var(--qs-icon-size-xs);
-  height: var(--qs-icon-size-xs);
-}
-
-/* Responsive: on handheld widths, let each chip stretch across the row */
 @include bp.xsmall {
-  .activity-chips {
-    gap: 10px;
-  }
-
   .activity-chip {
-    flex: 1 1 100%;
-    min-width: auto;
+    min-width: 0;
     width: 100%;
   }
 }

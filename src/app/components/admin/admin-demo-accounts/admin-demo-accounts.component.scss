@@ -1,3 +1,5 @@
+@use '../../../../styles/breakpoints' as bp;
+
 :host {
   display: block;
   padding-top: var(--space-6);
@@ -116,7 +118,7 @@ small {
   display: none;
 }
 
-@media (max-width: 900px) {
+@media (max-width: bp.$bp-max-900) {
   .summary {
     grid-template-columns: repeat(2, minmax(0, 1fr));
 

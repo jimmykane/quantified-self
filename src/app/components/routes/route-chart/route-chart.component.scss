@@ -14,13 +14,13 @@
 
 .route-chart-panels {
   display: grid;
-  gap: 16px;
+  gap: var(--space-4);
 }
 
 .route-chart-empty {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--space-2);
   min-height: 120px;
   color: var(--mat-sys-on-surface-variant);
 }

@@ -9,6 +9,8 @@ import { EventTableModule } from '../../modules/event-table.module';
 import { BenchmarkModule } from '../../modules/benchmark.module';
 import { AppEventService } from '../../services/app.event.service';
 import { AppEventMergeService } from '../../services/app.event-merge.service';
+import { AppEventReprocessService } from '../../services/app.event-reprocess.service';
+import { AppEventSharingService } from '../../services/app.event-sharing.service';
 import { AppUserService } from '../../services/app.user.service';
 import { AppEventColorService } from '../../services/color/app.event.color.service';
 import { AppFileService } from '../../services/app.file.service';
@@ -18,6 +20,7 @@ import { AppProcessingService } from '../../services/app.processing.service';
 import { AppBenchmarkFlowService } from '../../services/app.benchmark-flow.service';
 import { AppAnalyticsService } from '../../services/app.analytics.service';
 import { AppHapticsService } from '../../services/app.haptics.service';
+import { CalendarDayDetailsNavigationService } from '../../services/calendar-day-details-navigation.service';
 import { EventTagService } from '../../services/event-tag.service';
 import { EventTagCatalogService } from '../../services/event-tag-catalog.service';
 
@@ -25,18 +28,28 @@ import { EventTagCatalogService } from '../../services/event-tag-catalog.service
   selector: 'app-event-table-browser-fixture',
   standalone: false,
   template: `
-    <app-event-table [user]="user" [targetUser]="user" [events]="events" [showActions]="false" [hideGeneratedNames]="true" presentation="browse"></app-event-table>
+    <app-event-table [user]="user" [targetUser]="interactive ? null : user" [events]="events"
+      [showActions]="interactive" [hideGeneratedNames]="true" [pageLayout]="layout === 'page'"
+      [presentation]="interactive ? 'dashboard' : 'browse'"></app-event-table>
   `,
 })
 class EventTableBrowserFixture {
   readonly user = new User('synthetic');
-  readonly events = [1000, 100000].map((distance, index) => {
-    const startDate = Date.UTC(2026, 8, 16 + index, 12);
-    const activityType = index === 0 ? ActivityTypes.Running : ActivityTypes.Cycling;
+  readonly layout = new URLSearchParams(location.search).get('layout');
+  readonly interactive = this.layout === 'page' || this.layout === 'dashboard';
+  readonly longList = new URLSearchParams(location.search).has('long');
+  readonly sports = [
+    ActivityTypes['Circuit Training'], ActivityTypes.Cycling, ActivityTypes.Hiking, ActivityTypes.IndoorCycling,
+    ActivityTypes.IndoorRowing, ActivityTypes.MountainBiking, ActivityTypes.Running, ActivityTypes.StrengthTraining,
+    ActivityTypes.TrailRunning, ActivityTypes.Walking,
+  ];
+  readonly events = (this.longList ? Array.from({ length: 36 }, (_, index) => 6000 + index * 1000) : [1000, 100000]).map((distance, index) => {
+    const startDate = Date.UTC(2026, 8, this.longList ? 30 - index : 16 + index, 12);
+    const activityType = this.longList ? this.sports[index % this.sports.length] : index === 0 ? ActivityTypes.Running : ActivityTypes.Cycling;
 
     return new AppEventSummary({
       id: 'activity-' + index,
-      name: index === 0 ? 'New Event' : 'Afternoon ride',
+      name: this.longList || index === 0 ? 'New Event' : 'Afternoon ride',
       startDate,
       endDate: startDate + 3_600_000,
       srcFileType: FileType.FIT,
@@ -61,14 +74,27 @@ class EventTableBrowserFixture {
 
     settings.dashboardSettings.tableSettings = {
       selectedColumns: ['Activity Types', 'Distance', 'Duration', 'Ascent'],
-      active: 'Distance',
+      active: this.longList ? 'Start Date' : 'Distance',
       direction: 'desc',
-      eventsPerPage: 10,
+      eventsPerPage: this.longList ? 50 : 10,
     };
     settings.summariesSettings.removeAscentForEventTypes = [ActivityTypes.Running];
     this.user.settings = settings;
   }
 }
+
+const activityColors = new Map<string, string>([
+  [ActivityTypes['Circuit Training'], '#f63a80'],
+  [ActivityTypes.Cycling, '#ff7842'],
+  [ActivityTypes.Hiking, '#4dcc85'],
+  [ActivityTypes.IndoorCycling, '#ff7842'],
+  [ActivityTypes.IndoorRowing, '#f63a80'],
+  [ActivityTypes.MountainBiking, '#c7dd27'],
+  [ActivityTypes.Running, '#fdd300'],
+  [ActivityTypes.StrengthTraining, '#f63a80'],
+  [ActivityTypes.TrailRunning, '#c7dd27'],
+  [ActivityTypes.Walking, '#4dcc85'],
+]);
 
 @NgModule({
   imports: [BrowserModule, RouterModule.forRoot([], { initialNavigation: 'disabled' }), EventTableModule, BenchmarkModule],
@@ -77,9 +103,12 @@ class EventTableBrowserFixture {
     { provide: MAT_ICON_DEFAULT_OPTIONS, useValue: { fontSet: 'material-symbols-rounded' } },
     { provide: AppEventService, useValue: {} },
     { provide: AppEventMergeService, useValue: {} },
+    { provide: AppEventReprocessService, useValue: {} },
+    { provide: AppEventSharingService, useValue: {} },
+    { provide: CalendarDayDetailsNavigationService, useValue: {} },
     { provide: AppUserService, useValue: {} },
     { provide: AppEventColorService, useValue: {
-      getColorForActivityTypeByActivityTypeGroup: () => '#fdd300',
+      getColorForActivityTypeByActivityTypeGroup: (sport: string) => activityColors.get(sport) || '#f63a80',
       getGradientForActivityTypeGroup: () => '',
     } },
     { provide: AppFileService, useValue: {} },
@@ -89,8 +118,8 @@ class EventTableBrowserFixture {
     { provide: AppBenchmarkFlowService, useValue: {} },
     { provide: AppAnalyticsService, useValue: { logEvent: () => undefined } },
     { provide: AppHapticsService, useValue: { selection: () => undefined } },
-    { provide: EventTagService, useValue: {} },
-    { provide: EventTagCatalogService, useValue: {} },
+    { provide: EventTagService, useValue: { getTags: () => [] } },
+    { provide: EventTagCatalogService, useValue: { listAllTags: async () => [] } },
   ],
 })
 class EventTableBrowserModule implements DoBootstrap {

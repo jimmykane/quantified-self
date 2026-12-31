@@ -48,8 +48,17 @@ app-activity-calendar-tile {
   flex: 0 0 auto;
 }
 
+.tile-chart-calendar {
+  --calendar-tile-header-reserve: calc(var(--qs-filter-hit-size) + var(--space-1));
+}
+
+.tile-chart-calendar:has(.drag-handle-indicator) {
+  --calendar-tile-header-reserve: calc(2 * (var(--qs-filter-hit-size) + var(--space-1)));
+}
+
 .tile-chart-calendar > .tile-header-controls {
-  top: 20px;
+  top: var(--space-3);
+  right: var(--space-3);
 }
 
 .pie {
@@ -71,5 +80,5 @@ app-activity-calendar-tile {
 }
 
 .tile-chart-kpi-row .tile-header-controls .actions {
-  gap: 2px;
+  gap: var(--space-0-5);
 }

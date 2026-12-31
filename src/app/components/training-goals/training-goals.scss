@@ -1,18 +1,18 @@
 :host { display: block; min-width: 0; }
-.goal-title { font: var(--mat-sys-title-small); margin: 0 0 4px; overflow-wrap: anywhere; }
-.goal-meta { font: var(--mat-sys-body-small); color: var(--mat-sys-on-surface-variant); margin: 4px 0; overflow-wrap: anywhere; }
-.goal-progress { font: var(--mat-sys-body-medium); color: var(--mat-sys-primary); margin: 6px 0; overflow-wrap: anywhere; }
-.goal-objective { font: var(--mat-sys-body-small); white-space: pre-wrap; overflow-wrap: anywhere; margin: 8px 0 0; }
-.goal-row { display: flex; align-items: start; gap: 8px; padding: 12px 0; border-bottom: 1px solid var(--mat-sys-outline-variant); }
+.goal-title { font: var(--mat-sys-title-small); margin: 0 0 var(--space-1); overflow-wrap: anywhere; }
+.goal-meta { font: var(--mat-sys-body-small); color: var(--mat-sys-on-surface-variant); margin: var(--space-1) 0; overflow-wrap: anywhere; }
+.goal-progress { font: var(--mat-sys-body-medium); color: var(--mat-sys-primary); margin: var(--space-2) 0; overflow-wrap: anywhere; }
+.goal-objective { font: var(--mat-sys-body-small); white-space: pre-wrap; overflow-wrap: anywhere; margin: var(--space-2) 0 0; }
+.goal-row { display: flex; align-items: start; gap: var(--space-2); padding: var(--space-3) 0; border-bottom: 1px solid var(--mat-sys-outline-variant); }
 .goal-row app-training-goal-details { flex: 1; min-width: 0; }
-.goal-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; gap: 16px; padding-top: 8px; }
+.goal-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; gap: var(--space-4); padding-top: var(--space-2); }
 .goal-fields > * { min-width: 0; }
 .goal-fields .wide { grid-column: 1 / -1; }
-.goal-period { margin-top: 4px; }
-.goal-choices, .goal-extra-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; gap: 16px; }
-.goal-extra-fields { margin-top: 8px; }
+.goal-period { margin-top: var(--space-1); }
+.goal-choices, .goal-extra-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; gap: var(--space-4); }
+.goal-extra-fields { margin-top: var(--space-2); }
 .goal-extra-fields[hidden] { display: none; }
-.goal-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.goal-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
 .goal-error { color: var(--mat-sys-error); font: var(--mat-sys-body-small); }
 mat-dialog-content { overflow: auto; }
 @media (max-width: 420px) { .goal-fields, .goal-extra-fields { grid-template-columns: minmax(0, 1fr); } }

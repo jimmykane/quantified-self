@@ -13,6 +13,6 @@
 .compact-select-button.is-open { background: color-mix(in srgb, var(--mat-sys-primary) 9%, transparent); }
 .compact-select-option { min-height: 44px; }
 .compact-select-option.is-selected { background: color-mix(in srgb, var(--mat-sys-primary) 12%, transparent); }
-.compact-select-option-content { display: flex; align-items: center; justify-content: space-between; gap: 24px; width: 100%; }
+.compact-select-option-content { display: flex; align-items: center; justify-content: space-between; gap: var(--space-6); width: 100%; }
 .compact-select-option-content > span { white-space: normal; overflow-wrap: anywhere; line-height: 1.4; }
 .compact-select-option-content > mat-icon { flex: 0 0 auto; margin: 0; }

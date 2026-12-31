@@ -18,6 +18,7 @@ export class ActivityTypesMultiSelectComponent implements OnChanges {
   @Input() lockedActivityTypes: ActivityTypes[] = [];
   @Input() disabled = false;
   @Input() @HostBinding('class.is-compact') compact = false;
+  @Input() compactField = true;
   @Input() label = 'Sports';
   @Input() ariaLabel?: string;
   @Input() emptyLabel = 'All sports';

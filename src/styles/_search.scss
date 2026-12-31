@@ -2,10 +2,10 @@
 
 /* Global Search & Filter Styles */
 .qs-filter-container {
-    padding: 1rem 1.5rem;
+    padding: var(--space-4) var(--space-6);
     display: flex;
     align-items: center;
-    margin-bottom: 1.5rem;
+    margin-bottom: var(--space-6);
     border-radius: var(--radius-md);
 }
 
@@ -17,12 +17,6 @@
     transition: all 0.3s ease-in-out;
 
     .mat-mdc-text-field-wrapper {
-        background-color: rgba(255, 255, 255, 0.5);
-    }
-}
-
-.dark-theme {
-    .qs-search-field .mat-mdc-text-field-wrapper {
-        background-color: rgba(0, 0, 0, 0.2) !important;
+        background-color: var(--mat-sys-surface-container-lowest);
     }
 }

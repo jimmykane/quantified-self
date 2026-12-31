@@ -18,14 +18,18 @@ it('keeps map shortcuts, recorded readings, sheet titles and recovery actions us
 
       const layout = await evaluate(`(() => {
         const sheet = document.querySelector('.bottom-sheet-title h2');
-        const buttons = [...document.querySelectorAll('app-event-search mat-button-toggle button')];
-        const selected = document.querySelector('app-event-search mat-button-toggle.mat-button-toggle-checked');
+        const selected = document.querySelector('app-event-search .table-date-filter-button');
+        const target = selected.querySelector('.mat-mdc-button-touch-target');
+        const surface = document.createElement('span');
+        surface.style.backgroundColor = 'var(--mat-sys-surface)';
+        document.body.append(surface);
         const luminance = color => {
           const channels = color.match(/[\\d.]+/g).slice(0, 3).map(Number).map(value => value / 255).map(value => value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4);
           return channels[0] * 0.2126 + channels[1] * 0.7152 + channels[2] * 0.0722;
         };
-        const foreground = luminance(getComputedStyle(selected.querySelector('button')).color);
-        const background = luminance(getComputedStyle(selected).backgroundColor);
+        const foreground = luminance(getComputedStyle(selected).color);
+        const background = luminance(getComputedStyle(surface).backgroundColor);
+        surface.remove();
         const captions = [...document.querySelectorAll('app-health-source-observation-table caption')];
         const readingCells = [...document.querySelectorAll('app-health-source-observation-table table td:nth-child(4)')];
         const header = document.querySelector('app-connections-directory h1');
@@ -33,7 +37,8 @@ it('keeps map shortcuts, recorded readings, sheet titles and recovery actions us
           viewport: innerWidth,
           pageWidth: document.documentElement.scrollWidth,
           clippedSheetTitle: sheet.scrollWidth > sheet.clientWidth + 1,
-          minShortcutHeight: Math.min(...buttons.map(button => button.getBoundingClientRect().height)),
+          minShortcutHeight: Math.max(selected.getBoundingClientRect().height, target?.getBoundingClientRect().height ?? 0),
+          selectedLabel: selected.textContent.trim(),
           selectedContrast: (Math.max(foreground, background) + 0.05) / (Math.min(foreground, background) + 0.05),
           readingAlignment: readingCells.map(cell => getComputedStyle(cell).textAlign),
           captionsFit: captions.every(caption => caption.getBoundingClientRect().width <= caption.closest('.health-source-table-scroll').clientWidth + 1),
@@ -61,6 +66,7 @@ it('keeps map shortcuts, recorded readings, sheet titles and recovery actions us
       assert.equal(layout.clippedSheetTitle, false, `Full sheet title remains readable at ${width}px`);
       assert.ok(layout.minShortcutHeight >= (touch ? 48 : 40) - 1, `Date shortcuts remain tappable at ${width}px`);
       assert.ok(layout.selectedContrast >= 4.5, 'The selected date shortcut has readable contrast');
+      assert.ok(layout.selectedLabel.includes('30 days'), 'The current date range is displayed');
       assert.deepEqual(layout.readingAlignment, ['end', 'end', 'end', 'end']);
       assert.equal(layout.captionsFit, true, 'Table captions wrap within their own scroll viewport');
       assert.equal(layout.headerFits, true, 'Connection title fits beside the status count');
@@ -71,19 +77,27 @@ it('keeps map shortcuts, recorded readings, sheet titles and recovery actions us
       if (touch) {
         assert.ok(layout.sheetCloseHeight >= 47, 'Sheet close action has a full touch target');
 
-        const tap = async (selector: string) => {
-          const point = await evaluate(`(() => {
-            const element = document.querySelector(${JSON.stringify(selector)});
+        const tap = async (selector: string, text?: string) => {
+          const point = await waitFor(() => evaluate(`(async () => {
+            const element = [...document.querySelectorAll(${JSON.stringify(selector)})].find(candidate => !${JSON.stringify(text ?? '')} || candidate.textContent.includes(${JSON.stringify(text ?? '')}));
+            if (!element) return false;
             element.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'instant' });
+            await new Promise(resolve => requestAnimationFrame(resolve));
             const rect = element.getBoundingClientRect();
-            return { x: rect.x + rect.width / 2, y: rect.y + rect.height / 2 };
-          })()`);
+            const x = rect.x + rect.width / 2, y = rect.y + rect.height / 2;
+            return element.contains(document.elementFromPoint(x, y)) ? { x, y } : false;
+          })()`), `touch target ${selector}`);
 
           await send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [point] });
           await send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
         };
 
-        await tap('app-event-search mat-button-toggle button[aria-label="7 days"]');
+        await tap('app-event-search .table-date-filter-button');
+        await waitFor(() => evaluate(`!!document.querySelector('.table-date-menu-item[aria-checked="true"]')`), 'date presets open');
+        await waitFor(() => evaluate(`document.querySelector('.mat-mdc-menu-panel')?.getAnimations({ subtree: true }).every(animation => animation.playState !== 'running')`), 'date menu animation settled');
+        assert.ok(await evaluate(`document.querySelector('.table-date-menu-item[aria-checked="true"]').textContent.includes('30 days')`));
+        assert.equal(await evaluate(`document.querySelectorAll('.table-date-menu-item').length`), 10, 'All legacy date choices remain available');
+        await tap('.table-date-menu-item', '7 days');
         await waitFor(() => evaluate(`document.querySelector('#search-count').textContent.trim() === '1'`), 'date selection still applies');
         await tap('.bottom-sheet-actions button');
         await waitFor(() => evaluate(`document.querySelector('#close-count').textContent.trim() === '1'`), 'sheet action still works');

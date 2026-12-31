@@ -74,11 +74,11 @@
         [class.directory-group]="group.id !== 'media' && group.id !== 'field'" [attr.aria-labelledby]="'coverage-' + group.id">
         <h3 [id]="'coverage-' + group.id">{{ group.label }}</h3>
         <ul class="publisher-list">
-          @for (entries of group.publications; track entries[0].publication) {
+          @for (entries of group.publications; track entries[0].publication; let publisherIndex = $index) {
             <li class="publisher-row">
               <app-press-publication-mark [reference]="entries[0]" />
               <ul class="publication-entries">
-                @for (entry of entries; track entry.url) {
+                @for (entry of entries; track entry.url; let entryIndex = $index) {
                   <li class="reference-row">
                     <div class="reference-copy">
                       <a class="article-title" [href]="entry.url" target="_blank" rel="noopener noreferrer" appHapticTap>
@@ -87,14 +87,16 @@
                       @if (group.id === 'media') { <p>{{ entry.description }}</p> }
                       @if (group.id !== 'media' && group.id !== 'field') { <p class="press-meta">{{ entry.kind }}</p> }
                       @if (entry.additionalLinks; as additionalLinks) {
-                        <details>
-                          <summary appHapticTap>{{ group.id === 'field' ? additionalLinks.length + ' more recommendations' : 'Also listed in' }}</summary>
-                          <ul>
+                        <app-summary-disclosure class="reference-disclosure"
+                          [title]="group.id === 'field' ? additionalLinks.length + ' more recommendations' : 'Also listed in'"
+                          [headingLevel]="4" [summaryId]="'press-links-' + group.id + '-' + publisherIndex + '-' + entryIndex"
+                          [scopeKey]="entry.url" [detailsAvailable]="true">
+                          <ul summaryDetails>
                             @for (link of additionalLinks; track link.url) {
                               <li><a [href]="link.url" target="_blank" rel="noopener noreferrer" appHapticTap>{{ link.title }} <mat-icon aria-hidden="true">open_in_new</mat-icon></a></li>
                             }
                           </ul>
-                        </details>
+                        </app-summary-disclosure>
                       }
                     </div>
                     @if (group.id === 'media' || group.id === 'field') {

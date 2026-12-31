@@ -294,8 +294,8 @@ describe('TrainingDurabilityTrajectoryChartComponent', () => {
 
     expect(styles).toContain('.durability-trajectory-scroll { width: 100%; overflow-x: auto;');
     expect(styles).toContain('.durability-trajectory-chart { width: 100%; min-width: 720px; height: 270px; }');
-    expect(styles).toContain('@media (max-width: 640px)');
-    expect(styles).toContain('@media (max-width: 599.98px) { .durability-trajectory-week-note { display: block; } }');
+    expect(styles).toContain('@media (max-width: bp.$bp-max-640)');
+    expect(styles).toContain('@media (max-width: bp.$bp-xsmall-max) { .durability-trajectory-week-note { display: block; } }');
   });
 
   it('keeps mobile tooltips tap-triggered and visible outside the horizontal chart scroller', () => {

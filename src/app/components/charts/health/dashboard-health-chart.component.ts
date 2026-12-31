@@ -28,7 +28,8 @@ import { healthMetricReadingTitle, restingHeartRateSupportNote } from '../../../
 @Component({ selector: 'app-dashboard-health-chart', standalone: true,
     host: { '[class.health-dashboard-tile]': '!preview() && !thumbnail() && !overview()' },
     imports: [DashboardChartThumbnailComponent, ChartSourcePickerComponent, MatButtonModule, MatIconModule, MatMenuModule, MatProgressBarModule, HealthMetricSeriesChartComponent, ChartsSleepTrendComponent],
-    templateUrl: './dashboard-health-chart.component.html', styleUrls: ['./dashboard-health-chart.component.css'], changeDetection: ChangeDetectionStrategy.OnPush })
+    templateUrl: './dashboard-health-chart.component.html', styleUrls: ['./dashboard-health-chart.component.scss'], changeDetection: ChangeDetectionStrategy.OnPush })
+
 export class DashboardHealthChartComponent {
     readonly user = input.required<AppUserInterface>();
     readonly settings = input.required<AppDashboardHealthMetricSettings>();

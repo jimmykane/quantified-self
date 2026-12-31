@@ -10,6 +10,7 @@ import { SharedModule } from '../../modules/shared.module';
 import { AppIconService } from '../../services/app.icon.service';
 import { AppEventService } from '../../services/app.event.service';
 import { AppHapticsService } from '../../services/app.haptics.service';
+import { AppEventColorService } from '../../services/color/app.event.color.service';
 import { AppWindowService } from '../../services/app.window.service';
 import { DeferredLoadDiagnosticsService } from '../../services/deferred-load-diagnostics.service';
 import { LoggerService } from '../../services/logger.service';
@@ -115,6 +116,7 @@ class WorkspaceConsistencyBrowserFixture {
     provideHttpClient(),
     { provide: MAT_ICON_DEFAULT_OPTIONS, useValue: { fontSet: 'material-symbols-rounded' } },
     { provide: AppHapticsService, useValue: { selection: () => undefined, error: () => undefined } },
+    { provide: AppEventColorService, useValue: { getColorForActivityTypeByActivityTypeGroup: () => '#16B4EA' } },
     { provide: AppEventService, useValue: {} },
     { provide: AppWindowService, useValue: { windowRef: { location: { reload: () => undefined } } } },
     { provide: DeferredLoadDiagnosticsService, useValue: { report: () => undefined } },
