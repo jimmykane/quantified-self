@@ -32,6 +32,7 @@ import { CommonModule, formatDate } from '@angular/common'; // Added CommonModul
 import { HISTORY_IMPORT_ACTIVITIES_PER_DAY_LIMIT } from '@shared/history-import.constants';
 import dayjs from 'dayjs';
 import { SleepSyncState } from '@shared/sleep';
+import type { SleepBackfillQueueResponse } from '@shared/sleep-backfill';
 import type { ConnectionHistoryStatusProjection } from '@shared/connection-history';
 import { requireTestElement, queryTestElements } from '../../test-support/dom-elements';
 
@@ -690,6 +691,24 @@ describe('HistoryImportFormComponent', () => {
             expect(fixture.nativeElement.textContent).toContain(domain === 'activity' ? '11 activities scheduled' : 'import started for 4 date ranges');
             await submit(domain);
             expect(call).toHaveBeenCalledTimes(1);
+        });
+
+        it('retains a selected Suunto range while its manual request is pending across reopen', async () => {
+            await reopen(ServiceNames.SuuntoApp);
+            const startDate = component.sleepHistoryToday.subtract(12, 'day');
+            const endDate = component.sleepHistoryToday.subtract(9, 'day');
+            component.sleepHistoryDates.patchValue({ startDate, endDate });
+            const selected = component.sleepHistoryDateRange;
+            let resolve!: (value: SleepBackfillQueueResponse) => void;
+            mockUserService.backfillSuuntoSleepForCurrentUser.mockReturnValueOnce(new Promise(value => resolve = value));
+            const submission = submit('sleep');
+            await vi.waitFor(() => expect(mockUserService.backfillSuuntoSleepForCurrentUser).toHaveBeenCalledOnce());
+            await reopen(ServiceNames.SuuntoApp);
+            expect(component.sleepHistoryDisplayRange).toEqual(selected);
+            expect(component.isSleepBackfillSubmitting()).toBe(true);
+            expect(fixture.nativeElement.querySelector('.sleep-history-range-toggle')).toBeNull();
+            resolve({ queued: 1, startDate: startDate.toISOString(), endDate: endDate.toISOString(), nextAllowedAtMs: Date.now() + 60_000 });
+            await submission;
         });
 
         it.each(['activity', 'sleep'] as const)('retains a late %s failure on reopen and reports it without stale UI feedback', async domain => {
@@ -1611,6 +1630,78 @@ describe('HistoryImportFormComponent', () => {
         } finally {
             clock.mockRestore();
         }
+    });
+
+    it.each([ServiceNames.SuuntoApp, ServiceNames.GarminAPI])('defaults %s Sleep/Health history to one year with dates collapsed', async provider => {
+        await fixture.whenStable();
+        component.serviceName = provider;
+        component.userMetaForService = { didLastHistoryImport: 0, processedActivitiesFromLastHistoryImportCount: 0 };
+        component.providerConnected = true;
+        component['processChanges']();
+        await fixture.whenStable();
+        fixture.detectChanges();
+
+        const today = component.sleepHistoryToday;
+        const toggle = requireTestElement(fixture.nativeElement.querySelector('.sleep-history-range-toggle'), HTMLButtonElement);
+        const editor = requireTestElement(fixture.nativeElement.querySelector('#sleep-history-dates'), HTMLElement);
+        expect(component.sleepHistoryDateRange).toEqual({
+            startDate: today.subtract(1, 'year').format('YYYY-MM-DD'), endDate: today.format('YYYY-MM-DD'),
+        });
+        expect(toggle.getAttribute('aria-expanded')).toBe('false');
+        expect(editor.hidden).toBe(true);
+        expect(fixture.nativeElement.textContent).toContain('Selected range:');
+        haptics.selection.mockClear();
+        toggle.click();
+        fixture.detectChanges();
+        expect(toggle.getAttribute('aria-expanded')).toBe('true');
+        expect(editor.hidden).toBe(false);
+        expect(haptics.selection).toHaveBeenCalledOnce();
+
+        const start = today.subtract(10, 'day');
+        const end = today.subtract(8, 'day');
+        component.sleepHistoryDates.patchValue({ startDate: start, endDate: end });
+        fixture.detectChanges();
+        toggle.click();
+        fixture.detectChanges();
+        expect(editor.hidden).toBe(true);
+
+        await component.onSleepBackfill(new MouseEvent('click'));
+
+        const request = provider === ServiceNames.SuuntoApp ? mockUserService.backfillSuuntoSleepForCurrentUser
+            : mockUserService.backfillGarminHealthForCurrentUser;
+
+        expect(request).toHaveBeenCalledWith('123', { startDate: start.format('YYYY-MM-DD'), endDate: end.format('YYYY-MM-DD') });
+    });
+
+    it('blocks invalid Sleep/Health dates even when the editor is collapsed', async () => {
+        await fixture.whenStable();
+        component.serviceName = ServiceNames.SuuntoApp;
+        component.userMetaForService = { didLastHistoryImport: 0, processedActivitiesFromLastHistoryImportCount: 0 };
+        component.providerConnected = true;
+        component['processChanges']();
+        await fixture.whenStable();
+        component.sleepHistoryDates.patchValue({ startDate: component.sleepHistoryToday, endDate: component.sleepHistoryToday.subtract(1, 'day') });
+        fixture.detectChanges();
+
+        const button = requireTestElement(fixture.nativeElement.querySelector('.sleep-backfill-button'), HTMLButtonElement);
+        expect(button.disabled).toBe(true);
+        expect(fixture.nativeElement.textContent).toContain('Select valid dates within the available range.');
+        await component.onSleepBackfill(new MouseEvent('click'));
+        expect(mockUserService.backfillSuuntoSleepForCurrentUser).not.toHaveBeenCalled();
+    });
+
+    it('keeps the existing full-range COROS import without a date selector', async () => {
+        await fixture.whenStable();
+        component.serviceName = ServiceNames.COROSAPI;
+        component.userMetaForService = { didLastHistoryImport: 0, processedActivitiesFromLastHistoryImportCount: 0 };
+        component.providerConnected = true;
+        component['processChanges']();
+        await fixture.whenStable();
+        fixture.detectChanges();
+        expect(fixture.nativeElement.querySelector('.sleep-history-range-toggle')).toBeNull();
+        expect(fixture.nativeElement.textContent).toContain('COROS retains daily data for up to three months.');
+        await component.onSleepBackfill(new MouseEvent('click'));
+        expect(mockUserService.backfillCorosSleepForCurrentUser).toHaveBeenCalledWith('123');
     });
 
     it('should render Suunto sleep backfill button for connected Pro users', async () => {

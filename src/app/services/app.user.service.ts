@@ -33,6 +33,7 @@ import { isAndroidBeta } from '../../environments/android-beta-profile';
 import {
   GarminHealthSyncAvailabilityResponse,
   SleepBackfillQueueResponse,
+  SleepBackfillDateRange,
   SuuntoHealthSyncAvailabilityResponse,
 } from '@shared/sleep-backfill';
 import { ActivitySyncRouteId } from '@shared/activity-sync-routes';
@@ -1634,17 +1635,21 @@ export class AppUserService implements OnDestroy {
     return request;
   }
 
-  async backfillSuuntoSleepForCurrentUser(expectedUserID?: string): Promise<SleepBackfillQueueResponse> {
+  async backfillSuuntoSleepForCurrentUser(expectedUserID?: string, range?: SleepBackfillDateRange): Promise<SleepBackfillQueueResponse> {
     const canExecute = this.captureHistoryImportAccount(expectedUserID);
-    const result = await this.functionsService.call<undefined, SleepBackfillQueueResponse>('backfillSuuntoAppSleep', undefined, { canExecute });
+    const result = await this.functionsService.call<SleepBackfillDateRange | undefined, SleepBackfillQueueResponse>('backfillSuuntoAppSleep', range, { canExecute });
 
     return result.data;
   }
 
-  async getSuuntoHealthSyncAvailabilityForCurrentUser(): Promise<boolean> {
+  async getSuuntoHealthSyncAvailabilityForCurrentUser(requireDateRange = false): Promise<boolean> {
     const result = await this.functionsService.call<undefined, SuuntoHealthSyncAvailabilityResponse>(
       'getSuuntoHealthSyncAvailability',
     );
+
+    if (requireDateRange && result.data.dateRangeSupported !== true) {
+      throw new Error('Sleep and Health date selection is temporarily unavailable.');
+    }
 
     return result.data.available === true;
   }
@@ -1656,10 +1661,14 @@ export class AppUserService implements OnDestroy {
     return result.data;
   }
 
-  async getGarminHealthSyncAvailabilityForCurrentUser(): Promise<boolean> {
+  async getGarminHealthSyncAvailabilityForCurrentUser(requireDateRange = false): Promise<boolean> {
     const result = await this.functionsService.call<undefined, GarminHealthSyncAvailabilityResponse>(
       'getGarminHealthSyncAvailability',
     );
+
+    if (requireDateRange && result.data.dateRangeSupported !== true) {
+      throw new Error('Sleep and Health date selection is temporarily unavailable.');
+    }
 
     return result.data.available === true;
   }
@@ -1670,9 +1679,9 @@ export class AppUserService implements OnDestroy {
     return result.data;
   }
 
-  async backfillGarminHealthForCurrentUser(expectedUserID?: string): Promise<SleepBackfillQueueResponse> {
+  async backfillGarminHealthForCurrentUser(expectedUserID?: string, range?: SleepBackfillDateRange): Promise<SleepBackfillQueueResponse> {
     const canExecute = this.captureHistoryImportAccount(expectedUserID);
-    const result = await this.functionsService.call<undefined, SleepBackfillQueueResponse>('backfillGarminAPIHealth', undefined, { canExecute });
+    const result = await this.functionsService.call<SleepBackfillDateRange | undefined, SleepBackfillQueueResponse>('backfillGarminAPIHealth', range, { canExecute });
 
     return result.data;
   }

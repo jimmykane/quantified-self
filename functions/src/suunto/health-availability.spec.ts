@@ -44,7 +44,7 @@ describe('getSuuntoHealthSyncAvailability', () => {
       auth: { uid: 'health-user' },
       app: { appId: 'test-app' },
       data: {},
-    })).resolves.toEqual({ available: true });
+    })).resolves.toEqual({ available: true, dateRangeSupported: true });
     expect(hoisted.enforceAppCheck).toHaveBeenCalledOnce();
   });
 
@@ -55,6 +55,6 @@ describe('getSuuntoHealthSyncAvailability', () => {
       auth: { uid: 'health-user' },
       app: { appId: 'test-app' },
       data: {},
-    })).resolves.toEqual({ available: false });
+    })).resolves.toEqual({ available: false, dateRangeSupported: true });
   });
 });

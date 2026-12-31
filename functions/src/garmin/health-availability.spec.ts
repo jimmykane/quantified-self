@@ -53,10 +53,10 @@ describe('getGarminHealthSyncAvailability', () => {
     const request = { auth: { uid: 'health-user' }, app: { appId: 'test-app' }, data: {} };
 
     await expect((getGarminHealthSyncAvailability as never as AvailabilityHandler)(request))
-      .resolves.toEqual({ available: true });
+      .resolves.toEqual({ available: true, dateRangeSupported: true });
 
     hoisted.isEnabled.mockReturnValue(false);
     await expect((getGarminHealthSyncAvailability as never as AvailabilityHandler)(request))
-      .resolves.toEqual({ available: false });
+      .resolves.toEqual({ available: false, dateRangeSupported: true });
   });
 });

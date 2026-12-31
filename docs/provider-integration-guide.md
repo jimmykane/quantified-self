@@ -1679,7 +1679,7 @@ its documented rolling three calendar months. Calendar subtraction clamps month-
 and leap-day boundaries in UTC; Garmin admission rounds the start upward to whole
 seconds. These policies do not guarantee historical coverage. Preserve stricter
 provider-returned minima, per-request windows, pacing, cooldowns, and lifecycle/deletion
-guards. UI and operator scripts must use the same helper, not a shared fixed year.
+guards. UI and operator scripts must use the same helper. The manual Garmin and Suunto Connections action starts at a one-year selection with expandable dates bounded by this policy. See [manual Sleep/Health date selection](sleep-sync-operations.md#manual-garmin-and-suunto-date-selection) for admission and release order.
 The Suunto callable caps admission at 512 windows and four concurrent queue writes,
 waits for started writes before reporting failure, and leaves provider requests to
 the existing workers. The operator CLI retains its smaller job/user/backpressure caps.

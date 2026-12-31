@@ -30,7 +30,7 @@ export class HistoryImportStateService {
     return this.entry(key).state$.asObservable() as Observable<HistoryImportRequestState<T>>;
   }
 
-  begin(key: string): symbol | null {
+  begin(key: string, range?: HistoryImportRequestState<unknown>['range']): symbol | null {
     const entry = this.entry(key);
     const state = entry.state$.value;
 
@@ -39,7 +39,7 @@ export class HistoryImportStateService {
       || (state.status === 'success' && state.nextAllowedAtMs === undefined)) return null;
     const operation = Symbol('history import');
     entry.operation = operation;
-    entry.state$.next({ status: 'pending' });
+    entry.state$.next(range ? { status: 'pending', range } : { status: 'pending' });
 
     return operation;
   }
