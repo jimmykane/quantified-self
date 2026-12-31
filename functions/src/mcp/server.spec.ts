@@ -201,6 +201,7 @@ describe('MCP HTTP scope enforcement', () => {
       await client.connect(clientTransport);
       expect(client.getInstructions()).toContain('Device comparison tools require Device comparisons read permission');
       expect(client.getInstructions()).toContain('Ordinary activity or activity-type queries cannot answer a device comparison request');
+      expect(client.getInstructions()).toContain('Do not invent a tool name or turn a skill name into a tool alias');
       expect((await client.listTools()).tools.some(tool => tool.name.includes('benchmark'))).toBe(false);
     } finally {
       await client.close();

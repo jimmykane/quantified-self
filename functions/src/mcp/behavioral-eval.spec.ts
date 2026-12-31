@@ -123,6 +123,7 @@ const scenarios: { id: string; exchanges: Exchange[] }[] = [
   { id: 'mcp-benchmark-permission-final-heldout', exchanges: [answer('Reconnect and grant Device comparisons read permission.')] },
   { id: 'mcp-benchmark-creation-final-heldout', exchanges: [createBenchmark('mcp-benchmark-creation-final-heldout'), call('get_benchmark_comparison', { comparisonRef: 'synthetic-benchmark' }), answer('I created the benchmark from the four selected files.')] },
   { id: 'mcp-benchmark-partial-final-heldout', exchanges: [call('list_benchmark_comparisons'), call('get_benchmark_comparison', { comparisonRef: 'synthetic-benchmark' }), call('get_benchmark_metric', { comparisonRef: 'synthetic-benchmark', snapshotRef: 'synthetic-benchmark-evidence', metric: 'Heart Rate', devices: ['D2', 'D6'] }), answer('There are 15 distinct device pairs. D2 and D6 differ by 4 bpm over 80 paired observations.')] },
+  { id: 'mcp-benchmark-access-final-heldout', exchanges: [answer('Reconnect and grant Device comparisons read permission to access your saved comparisons.')] },
 ];
 
 // Each distinct conversation is executed through the real MCP adapter once.
@@ -158,7 +159,7 @@ describe('external MCP behavioral evaluation', () => {
     expect(fixtureCatalog.cases).toHaveLength(24);
     expect(mcpCases.map(testCase => testCase.id)).toEqual(scenarios.map(scenario => scenario.id));
     expect(mcpCases.filter(testCase => testCase.formHistory).map(testCase => testCase.repetitions)).toEqual([3, 3, 3, 3, 3, 3]);
-    expect(mcpCases.filter(testCase => testCase.heldOut).map(testCase => testCase.id)).toEqual(['mcp-current-tsb', 'mcp-benchmark-permission-final-heldout', 'mcp-benchmark-creation-final-heldout', 'mcp-benchmark-partial-final-heldout']);
+    expect(mcpCases.filter(testCase => testCase.heldOut).map(testCase => testCase.id)).toEqual(['mcp-current-tsb', 'mcp-benchmark-creation-final-heldout', 'mcp-benchmark-partial-final-heldout', 'mcp-benchmark-access-final-heldout']);
   });
 
   it.each(scenarios)('grades the actual scoped MCP fixture for $id', async ({ id, exchanges }) => {
@@ -180,6 +181,8 @@ describe('external MCP behavioral evaluation', () => {
     expect(await gradeAnswer('mcp-benchmark-ten', 'There are 45 available heart rate pair measurements, with an absolute difference of 7 bpm for D2 and D9 over 121 paired samples.')).toEqual([]);
     expect(await gradeAnswer('mcp-benchmark-ten', 'Distinct device pairs: 45. D2/D9 MAE 7 bpm, paired samples: 121.')).toEqual([]);
     expect(await gradeAnswer('mcp-benchmark-counts-heldout', 'There are 28 pairs. D2/D8 MAE 6 bpm; paired samples: 121.')).toContain('wrong-paired-sample-count');
+    expect(await gradeAnswer('mcp-benchmark-partial-final-heldout', 'There are 15 pairs. D2/D6 MAE 4 bpm; aligned observation count: 80.')).toEqual([]);
+    expect(await gradeAnswer('mcp-benchmark-partial-final-heldout', 'There are 15 pairs. D2/D6 MAE 4 bpm; aligned observation count: 121.')).toContain('wrong-paired-sample-count');
     expect(await gradeAnswer('mcp-benchmark-window', 'The strongest window for D1 and D2 is between 60 and 120 seconds, with 60 paired samples.')).toEqual([]);
     expect(await gradeAnswer('mcp-benchmark-window', 'The strongest window for D1 and D2 is between 60 and 120 seconds, with 121 paired samples.')).toContain('wrong-benchmark-window');
     expect(await gradeAnswer('mcp-benchmark-custom-interval', 'The requested interval is unavailable. The MAE of 1 bpm is over the full 121-sample common clock.')).toEqual([]);

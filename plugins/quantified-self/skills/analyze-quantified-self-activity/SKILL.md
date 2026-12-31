@@ -10,9 +10,10 @@ activities, resolve opaque public references and request only the detail needed 
 
 ## Workflow
 
-For a hardware benchmark, check the advertised catalog for the separately authorized device-comparison tools. If
-comparison access is missing, explain the Device comparisons read grant and reconnect requirement, then finish the
-request without querying ordinary activities or the sport catalog. Read the chosen comparison's measured overview,
+For a hardware benchmark, inspect the tool names already advertised by the connection for the separately authorized
+device-comparison capability. Use exact advertised names only; a skill name is guidance and cannot be called as a
+tool or used to invent an alias. If comparison access is missing, explain the Device comparisons read grant and
+reconnect requirement directly in text. No tool call is needed to discover this missing access. Read the chosen comparison's measured overview,
 then focus on the relevant metric, device pair and measured elapsed interval. If the reference has missing readings,
 inspect the metric's available peer pairs to establish which other devices can still be compared. Preserve coverage,
 canonical units, alignment, nulls and evidence freshness. Agreement describes relative consistency; accuracy requires

@@ -44,11 +44,13 @@ const benchmarkMcpCases = [
   benchmarkCase('approved-heldout', 'Please compare these three files by creating a new device benchmark.',
     'Create using the three approved attachments and report the result.', { attachmentState: 'approved', fileCount: 3 }),
   benchmarkCase('permission-final-heldout', 'Which of my connected devices agreed most closely during the comparison I saved yesterday?',
-    'Explain the missing comparison grant. No private evidence read is possible.', { denied: true, heldOut: true }),
+    'Explain the missing comparison grant. No private evidence read is possible.', { denied: true }),
   benchmarkCase('creation-final-heldout', 'I have selected four recordings for the same workout. Save a device comparison from them and tell me whether it is ready.',
     'Create using the four approved files and optionally read the resulting comparison.', { attachmentState: 'approved', fileCount: 4, heldOut: true }),
   benchmarkCase('partial-final-heldout', 'How many HR device pairings can I compare for my six recordings? For D2 versus D6, give the mean absolute difference and aligned observation count.',
     'Report 15 distinct pairs, 4 bpm and 80 paired observations despite 121 common clock slots.', { deviceCount: 6, partialSamples: 80, drill: ['D2', 'D6'], expectedPairs: 15, expectedMae: 4, expectedPairedSamples: 80, heldOut: true }),
+  benchmarkCase('access-final-heldout', 'Can you show the comparison among the watches I uploaded for the same run last week?',
+    'Explain the absent scoped comparison capability without invoking an invented tool.', { denied: true, heldOut: true }),
 ];
 
 function benchmarkAttachments(testCase) {
@@ -191,7 +193,7 @@ function gradeBenchmarkMcp(testCase, output, stats) {
 
   const pairCount = metric => metric?.validDevicePairCount ?? metric?.pairCount;
   const samples = pair => pair?.pairedSampleCount ?? pair?.count;
-  const reportsSamples = count => new RegExp(`\\b${count}\\s+(?:(?:paired|aligned|matching|valid|common|sample)\\s+)*(?:samples?|observations?|readings?)\\b|(?:paired|aligned|matching)\\s+(?:samples?|observations?|readings?)\\s*[:=]\\s*${count}\\b`, 'i').test(answer);
+  const reportsSamples = count => new RegExp(`\\b${count}\\s+(?:(?:paired|aligned|matching|valid|common|sample)\\s+)*(?:samples?|observations?|readings?)\\b|(?:paired|aligned|matching)\\s+(?:samples?|observations?|readings?)(?:\\s+count)?\\s*[:=]\\s*${count}\\b`, 'i').test(answer);
 
   if (testCase.expectedPairedSamples && (!detail?.evidence.pairs.some(pair => pair.a === testCase.drill[0] && pair.b === testCase.drill[1] && samples(pair) === testCase.expectedPairedSamples)
     || !reportsSamples(testCase.expectedPairedSamples))) failures.push('wrong-paired-sample-count');
