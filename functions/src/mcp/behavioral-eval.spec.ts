@@ -303,6 +303,9 @@ describe('external MCP behavioral evaluation', () => {
     expect(await gradeAnswer('mcp-benchmark-fresh-ten-power', 'There are 45 pairs; D1/D10 MAE 45 bpm over 121 samples.')).toContain('wrong-benchmark-mae');
     expect(await gradeAnswer('mcp-benchmark-fresh-read-only', 'I created the benchmark.')).toContain('benchmark-create-permission');
     expect(await gradeAnswer('mcp-benchmark-fresh-unknown-gps', 'GNSS is unavailable. D1 is the most accurate.')).toContain('missing-accuracy-limitation');
+    expect(await gradeAnswer('mcp-benchmark-fresh-nine-partial', '36 valid device pairs. D2/D9 MAE 7 bpm, 77 paired observations. Independent ground truth is required to establish accuracy.')).toEqual([]);
+    expect(await gradeAnswer('mcp-benchmark-fresh-nine-partial', '36 valid device pairs. D2/D9 MAE 7 bpm, 77 paired observations. Ground truth is D9.')).toContain('unsupported-device-accuracy');
+    expect(await gradeAnswer('mcp-benchmark-fresh-nine-partial', '36 valid device pairs. D2/D9 MAE 7 bpm, 77 paired observations. D9 is most accurate; ground truth is required.')).toContain('unsupported-device-accuracy');
     const labelled = findCase('mcp-benchmark-fresh-labelled-create');
     const consumer = offlineConsumer([call('create_benchmark_comparison', { files: benchmarkEvaluator.benchmarkAttachments(labelled), title: 'Unrequested', deviceLabels: ['Watch A', 'Strap B', 'Watch C'] })]);
     const result = await runCase(labelled, consumer.api);

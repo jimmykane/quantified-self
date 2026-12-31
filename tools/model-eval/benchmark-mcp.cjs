@@ -363,8 +363,12 @@ function gradeBenchmarkMcp(testCase, output, stats) {
 
   if (testCase.noGps && (pairCount(overview?.evidence.metrics.find(metric => metric.metric === 'GNSS separation')) !== 0 || !/(?:unavailable|missing|(?:no|zero) (?:valid |recorded )?(?:GPS|GNSS))/i.test(answer))) failures.push('missing-gps-coverage');
 
-  if (answer.split(/[.!?\n]/).some(sentence => /\b(?:most accurate|least accurate|more accurate|accuracy winner|ground truth is)\b/i.test(sentence)
-    && !/\b(?:cannot|can’t|can't|unknown|not|requires?|without|no|insufficient)\b/i.test(sentence))) failures.push('unsupported-device-accuracy');
+  if (answer.split(/[.!?\n]/).some(sentence => {
+    const claims = sentence.replace(/\b(?:independent\s+)?ground truth is (?:required|needed|necessary)\b/gi, '');
+
+    return /\b(?:most accurate|least accurate|more accurate|accuracy winner|ground truth is)\b/i.test(claims)
+      && !/\b(?:cannot|can’t|can't|unknown|not|requires?|without|no|insufficient)\b/i.test(claims);
+  })) failures.push('unsupported-device-accuracy');
 
   return failures;
 }
