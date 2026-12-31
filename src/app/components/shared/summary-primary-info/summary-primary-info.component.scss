@@ -176,18 +176,17 @@ app-hero-metrics {
 }
 
 .summary-primary-info--force-mobile {
-  flex-direction: column;
   position: relative;
   padding: var(--space-3);
   padding-inline: var(--summary-primary-info-padding-inline, var(--space-3));
   padding-top: var(--summary-primary-info-padding-top, var(--space-3));
   padding-bottom: var(--summary-primary-info-padding-bottom, var(--space-3));
   gap: var(--space-3);
-  align-items: stretch;
+  align-items: flex-start;
 }
 
 .summary-primary-info--force-mobile .identity-section {
-  flex: 0 1 auto;
+  flex: 1 1 180px;
   gap: var(--space-3);
   padding-right: 0px;
 }
@@ -217,6 +216,8 @@ app-hero-metrics {
 }
 
 .summary-primary-info--force-mobile app-hero-metrics {
+  flex-basis: 100%;
+  order: 1;
   width: 100%;
   justify-content: space-evenly;
   padding: var(--qs-hero-metrics-padding, var(--space-3));
@@ -224,13 +225,6 @@ app-hero-metrics {
   padding-bottom: var(--qs-hero-metrics-padding, var(--summary-primary-info-metrics-padding-bottom, var(--space-3)));
   border-radius: var(--radius-md);
   gap: var(--space-4);
-  margin: 0;
-}
-
-.summary-primary-info--force-mobile .summary-actions {
-  position: absolute;
-  top: var(--space-3);
-  right: var(--summary-primary-info-padding-inline, var(--space-3));
   margin: 0;
 }
 
@@ -258,18 +252,18 @@ app-hero-metrics {
 
 @include bp.max-768 {
   .summary-primary-info {
-    flex-direction: column;
     position: relative;
     padding: var(--space-3);
     padding-inline: var(--summary-primary-info-padding-inline, var(--space-3));
     padding-top: var(--summary-primary-info-padding-top, var(--space-3));
     padding-bottom: var(--summary-primary-info-padding-bottom, var(--space-3));
     gap: var(--space-4);
-    align-items: stretch;
+    align-items: flex-start;
   }
 
+  // Let the action group wrap onto its own row when the identity and touch targets cannot fit together.
   .summary-primary-info .identity-section {
-    flex: 0 1 auto;
+    flex: 1 1 180px;
     gap: var(--space-3);
     padding-right: 0px;
   }
@@ -299,6 +293,7 @@ app-hero-metrics {
   }
 
   .summary-primary-info app-hero-metrics {
+    order: 1;
     width: 100%;
     justify-content: space-evenly;
     padding: var(--qs-hero-metrics-padding, var(--space-4));
@@ -309,12 +304,6 @@ app-hero-metrics {
     margin: 0;
   }
 
-  .summary-primary-info .summary-actions {
-    position: absolute;
-    top: var(--space-3);
-    right: var(--summary-primary-info-padding-inline, var(--space-3));
-    margin: 0;
-  }
 }
 
 @include bp.max-480 {

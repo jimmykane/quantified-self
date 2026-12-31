@@ -24,7 +24,7 @@ import { EChartsLoaderService } from '../../services/echarts-loader.service';
 import { EChartsHostController, ECHARTS_CARTESIAN_IMMEDIATE_UPDATE_SETTINGS } from '../../helpers/echarts-host-controller';
 import { RenderedThemeService } from '../../services/rendered-theme.service';
 import { resolveEChartsThemeName } from '../../helpers/echarts-theme.helper';
-import { buildDashboardEChartsStyleTokens } from '../../helpers/dashboard-echarts-style.helper';
+import { buildDashboardEChartsStyleTokens, buildDashboardEChartsTooltipChrome, renderDashboardEChartsTooltipCard } from '../../helpers/dashboard-echarts-style.helper';
 import { LoggerService } from '../../services/logger.service';
 import { Auth } from 'app/firebase/auth';
 import { AppFunctionsService } from '../../services/app.functions.service';
@@ -176,7 +176,18 @@ export class PlanCatalogComponent {
             axisLabel: { color: style.secondaryTextColor }, axisTick: { show: false } },
           yAxis: { type: 'value', min: 0, splitLine: { lineStyle: { color: style.gridColor } },
             axisLabel: { color: style.secondaryTextColor, formatter: '{value} h' } },
-          tooltip: { show: false },
+          tooltip: {
+            ...buildDashboardEChartsTooltipChrome(style),
+            trigger: 'axis', axisPointer: { type: 'shadow' }, confine: true,
+            formatter: params => {
+              const entry = Array.isArray(params) ? params[0] : params;
+              const workload = entry && workloads[entry.dataIndex];
+
+              return workload ? renderDashboardEChartsTooltipCard(style, {
+                title: `Week ${entry.dataIndex + 1}`, subtitle: workload.text,
+              }) : '';
+            },
+          },
           series: [{ type: 'bar', barMaxWidth: 42, data: workloads.map((load, index) => ({
             value: load.seconds / 3600,
             itemStyle: { color: index === selectedWeek ? primary : secondary,

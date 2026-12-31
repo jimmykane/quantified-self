@@ -131,6 +131,15 @@ app-summary-primary-info:has(+ .summary-primary-extension:not(:empty)) {
   }
 }
 
+@media (max-width: 360px) {
+  .event-summary-actions {
+    flex-direction: row;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: var(--space-0-5);
+  }
+}
+
 .summary-stats-area {
   display: flex;
   flex-direction: column;
