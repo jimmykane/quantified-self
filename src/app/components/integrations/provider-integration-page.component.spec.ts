@@ -8,7 +8,7 @@ import { ProviderIntegrationPageComponent } from './provider-integration-page.co
 import { AppEventService } from '../../services/app.event.service';
 import { IntegrationProviderKey } from './integration-pages.content';
 import { AppHapticsService } from '../../services/app.haptics.service';
-import { optionalTestElement } from '../../test-support/dom-elements';
+import { optionalTestElement, queryTestElements } from '../../test-support/dom-elements';
 
 describe('ProviderIntegrationPageComponent', () => {
   let routeStub: { snapshot: { data: { integrationProvider: IntegrationProviderKey } } };
@@ -138,7 +138,7 @@ describe('ProviderIntegrationPageComponent', () => {
 
   it('should expose public CTAs, support links, and the integrations hub link', () => {
     const fixture = renderProvider('garmin');
-    const links = Array.from(fixture.nativeElement.querySelectorAll('a')) as HTMLAnchorElement[];
+    const links = queryTestElements(fixture.nativeElement, 'a', HTMLAnchorElement);
     const hrefs = links.map(link => link.getAttribute('href') ?? '');
 
     expect(hrefs).toContain('/login');

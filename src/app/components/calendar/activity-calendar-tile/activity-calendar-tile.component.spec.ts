@@ -26,7 +26,7 @@ import { TrainingWorkoutDuplicateService } from '../../../services/training-work
 import { ActivityCalendarTileComponent } from './activity-calendar-tile.component';
 import { STANDALONE_WORKOUT_COLOR, trainingPlanAppearance } from '../../../helpers/training-plan-appearance.helper';
 import { TrainingImpactService } from '../../../services/training-impact.service';
-import { requireTestElement } from '../../../test-support/dom-elements';
+import { requireTestElement, queryTestElements } from '../../../test-support/dom-elements';
 
 describe('ActivityCalendarTileComponent', () => {
   const planningUserUid = 'planning-user';
@@ -277,7 +277,7 @@ describe('ActivityCalendarTileComponent', () => {
     fixture.componentRef.setInput('dayContextEnabled', true);
     fixture.detectChanges(); await fixture.whenStable(); fixture.detectChanges();
     const emitted = vi.spyOn(fixture.componentInstance.viewChange, 'emit');
-    const buttons = Array.from(fixture.nativeElement.querySelectorAll('mat-button-toggle button')) as HTMLButtonElement[];
+    const buttons = queryTestElements(fixture.nativeElement, 'mat-button-toggle button', HTMLButtonElement);
     expect(buttons.map(button => button.textContent?.trim())).toEqual(['Month', '30 days']);
     expect(buttons.map(button => button.getAttribute('aria-checked'))).toEqual(['true', 'false']);
     expect(haptics.selection).not.toHaveBeenCalled();

@@ -178,7 +178,7 @@ vi.mock('../shared/user-deletion-guard', () => {
   };
 });
 
-import { reprocessRoute } from './reprocess-route';
+import { handleReprocessRoute as reprocessRoute } from './reprocess-route';
 
 function makeSnapshot(exists: boolean, data: Record<string, unknown> = {}) {
   return {
@@ -313,13 +313,13 @@ describe('reprocessRoute', () => {
       auth: null,
       app: { appId: 'app-id' },
       data: { routeId: 'route-1' },
-    } as any)).rejects.toMatchObject({ code: 'unauthenticated' });
+    })).rejects.toMatchObject({ code: 'unauthenticated' });
 
     await expect(reprocessRoute({
       auth: { uid: 'user-1' },
       app: { appId: 'app-id' },
       data: { routeId: '' },
-    } as any)).rejects.toMatchObject({ code: 'invalid-argument' });
+    })).rejects.toMatchObject({ code: 'invalid-argument' });
   });
 
   it('returns not-found for a missing route document', async () => {
@@ -329,7 +329,7 @@ describe('reprocessRoute', () => {
       auth: { uid: 'user-1' },
       app: { appId: 'app-id' },
       data: { routeId: 'route-1' },
-    } as any)).rejects.toMatchObject({ code: 'not-found' });
+    })).rejects.toMatchObject({ code: 'not-found' });
   });
 
   it('skips routes without original source files', async () => {
@@ -342,7 +342,7 @@ describe('reprocessRoute', () => {
       auth: { uid: 'user-1' },
       app: { appId: 'app-id' },
       data: { routeId: 'route-1' },
-    } as any);
+    });
 
     expect(result).toEqual({
       routeId: 'route-1',
@@ -368,7 +368,7 @@ describe('reprocessRoute', () => {
       auth: { uid: 'user-1' },
       app: { appId: 'app-id' },
       data: { routeId: 'route-1' },
-    } as any)).rejects.toMatchObject({
+    })).rejects.toMatchObject({
       code: 'failed-precondition',
       message: 'Account is being deleted or no longer exists.',
     });
@@ -389,7 +389,7 @@ describe('reprocessRoute', () => {
       auth: { uid: 'user-1' },
       app: { appId: 'app-id' },
       data: { routeId: 'route-1' },
-    } as any)).rejects.toMatchObject({
+    })).rejects.toMatchObject({
       code: 'failed-precondition',
       message: 'Account is being deleted or no longer exists.',
     });
@@ -406,7 +406,7 @@ describe('reprocessRoute', () => {
       auth: { uid: 'user-1' },
       app: { appId: 'app-id' },
       data: { routeId: 'route-1' },
-    } as any)).rejects.toMatchObject({
+    })).rejects.toMatchObject({
       code: 'unavailable',
       message: 'Could not verify account state. Please retry.',
     });
@@ -420,7 +420,7 @@ describe('reprocessRoute', () => {
       auth: { uid: 'user-1' },
       app: { appId: 'app-id' },
       data: { routeId: 'route-1' },
-    } as any);
+    });
 
     expect(hoisted.mockStorageBucket).toHaveBeenCalledWith('route-bucket');
     expect(hoisted.mockStorageFile).toHaveBeenCalledWith('users/user-1/routes/route-1/uploads/source/original.gpx');
@@ -493,7 +493,7 @@ describe('reprocessRoute', () => {
       auth: { uid: 'user-1' },
       app: { appId: 'app-id' },
       data: { routeId: 'route-1' },
-    } as any);
+    });
 
     const routeSetCall = transactionSetCallForPath('users/user-1/routes/route-1');
     const payload = routeSetCall?.[1] as Record<string, unknown>;
@@ -522,7 +522,7 @@ describe('reprocessRoute', () => {
       auth: { uid: 'user-1' },
       app: { appId: 'app-id' },
       data: { routeId: 'route-1' },
-    } as any);
+    });
 
     expect(hoisted.mockSportsLib.importRoutesFromGPX).toHaveBeenCalledWith(
       gpxPayload.toString(),

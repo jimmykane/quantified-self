@@ -56,7 +56,7 @@ describe('BenchmarkReviewTagsDialogComponent', () => {
     component.addTagFromInput({
       value: ' route ',
       chipInput: { clear: vi.fn() },
-    } as never);
+    });
     component.removeTag('firmware');
 
     expect(component.stagedTags()).toEqual(['route']);
@@ -92,7 +92,7 @@ describe('BenchmarkReviewTagsDialogComponent', () => {
     component.addTagFromInput({
       value: ' route ',
       chipInput: { clear: vi.fn() },
-    } as never);
+    });
 
     await component.apply();
 
@@ -105,7 +105,7 @@ describe('BenchmarkReviewTagsDialogComponent', () => {
     component.addTagFromInput({
       value: ' route ',
       chipInput: { clear: vi.fn() },
-    } as never);
+    });
 
     await component.apply();
 
@@ -121,7 +121,7 @@ describe('BenchmarkReviewTagsDialogComponent', () => {
     dialogData.save = vi.fn(() => new Promise<string[]>(resolve => {
       resolveSave = resolve;
     }));
-    component.addTagFromInput({ value: 'route', chipInput: { clear: vi.fn() } } as never);
+    component.addTagFromInput({ value: 'route', chipInput: { clear: vi.fn() } });
 
     const applyPromise = component.apply();
     expect(component.isSaving()).toBe(true);

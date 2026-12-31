@@ -1,3 +1,4 @@
+import { queryTestElements } from '../../../test-support/dom-elements';
 import { of } from 'rxjs';
 import { CUSTOM_ELEMENTS_SCHEMA } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
@@ -192,7 +193,7 @@ describe('ServicesWahooComponent', () => {
 
     fixture.detectChanges();
 
-    const buttons = Array.from(fixture.nativeElement.querySelectorAll('button')) as HTMLButtonElement[];
+    const buttons = queryTestElements(fixture.nativeElement, 'button', HTMLButtonElement);
     const connectUpsell = buttons.find(button => button.textContent?.includes('View Pro plans'));
     const historyUpsell = buttons.find(button => button.textContent?.includes('Wahoo history import is a Pro feature'));
     expect(connectUpsell?.disabled).toBe(false);

@@ -93,7 +93,7 @@ describe('dashboard-recovery-now.helper', () => {
       startDate: startTime,
       durationSeconds: 1800,
       recoverySeconds: 2400,
-    }) as any);
+    }));
 
     expect(endTimeMs).toBe(startTime + (1800 * 1000));
   });
@@ -105,7 +105,7 @@ describe('dashboard-recovery-now.helper', () => {
       startDate: startTime,
       durationStatSeconds: 2700,
       recoverySeconds: 2400,
-    }) as any);
+    }));
 
     expect(endTimeMs).toBe(startTime + (2700 * 1000));
   });

@@ -216,7 +216,7 @@ describe('generateDayWorkout callable', () => {
     expect(deps.context).toHaveBeenCalledTimes(1);
   });
   it.each([ActivityTypes.Running, ActivityTypes.StrengthTraining])('constrains model output to the %s prescription schema', async sport => {
-    vi.mocked(assistantGenkit.generate).mockResolvedValueOnce({ output: { kind: 'rest', rationale: 'Rest.' } } as never);
+    vi.mocked(assistantGenkit.generate, { partial: true }).mockResolvedValueOnce({ output: { kind: 'rest', rationale: 'Rest.' } });
     const evidence = await dependencies().context('owner', request, new Date());
     await expect(generateDayWorkoutSuggestion({ ...request, controls: { ...request.controls, sport } }, evidence))
       .resolves.toEqual({ kind: 'rest', rationale: 'Rest.' });
@@ -451,7 +451,7 @@ describe('generateDayWorkout callable', () => {
     } finally { info.mockRestore(); }
   });
   it.each([false, true])('passes neutral HRV guidance to the actual model request (event advice=%s)', async adviceOnly => {
-    vi.mocked(assistantGenkit.generate).mockResolvedValueOnce({ output: { kind: 'rest', rationale: 'Rest.' } } as never);
+    vi.mocked(assistantGenkit.generate, { partial: true }).mockResolvedValueOnce({ output: { kind: 'rest', rationale: 'Rest.' } });
     const context = await dependencies().context('owner', request, new Date());
     await generateDayWorkoutSuggestion(request, { ...context, adviceOnly });
     const options = vi.mocked(assistantGenkit.generate).mock.calls.at(-1)![0] as { system: string };

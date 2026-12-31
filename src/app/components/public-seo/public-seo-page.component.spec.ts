@@ -12,7 +12,7 @@ import { PublicFeaturePreviewComponent } from './public-feature-preview.componen
 import { CompactRowComponent } from '../shared/compact-row/compact-row.component';
 import { AppHapticsService } from '../../services/app.haptics.service';
 import { ServiceNames } from '@sports-alliance/sports-lib';
-import { requireTestElement } from '../../test-support/dom-elements';
+import { requireTestElement, queryTestElements } from '../../test-support/dom-elements';
 
 describe('PublicSeoPageComponent', () => {
   let routeStub: { snapshot: { data: { publicSeoPage: PublicSeoPage } } };
@@ -49,7 +49,7 @@ describe('PublicSeoPageComponent', () => {
     const text = fixture.nativeElement.textContent as string;
     const featureRows = fixture.debugElement.queryAll(By.directive(CompactRowComponent));
     const faqItems = fixture.nativeElement.querySelectorAll('.faq-item');
-    const links = Array.from(fixture.nativeElement.querySelectorAll('a')) as HTMLAnchorElement[];
+    const links = queryTestElements(fixture.nativeElement, 'a', HTMLAnchorElement);
     const hrefs = links.map(link => link.getAttribute('href') ?? '');
 
     expect(featureRows).toHaveLength(6);
@@ -87,7 +87,7 @@ describe('PublicSeoPageComponent', () => {
     expect(steps.length).toBe(PUBLIC_SEO_PAGES.syncGarminToSuunto.howToSteps?.length);
     expect(text).toContain('connections and cross-service sync require Pro');
     expect(text).toContain('Preview sends nothing');
-    const proLinks = Array.from(guideFixture.nativeElement.querySelectorAll('a')) as HTMLAnchorElement[];
+    const proLinks = queryTestElements(guideFixture.nativeElement, 'a', HTMLAnchorElement);
     expect(proLinks.filter(link => link.textContent?.includes('See Pro Options')).map(link => link.getAttribute('href')))
       .toEqual(['/pricing', '/pricing']);
     const setupLink = proLinks.find(link => link.textContent?.includes('Start Setup'))!;
@@ -222,7 +222,7 @@ describe('PublicSeoPageComponent', () => {
       expect(pageFixture.debugElement.queryAll(By.directive(CompactRowComponent))).toHaveLength(expectedItemCount);
       expect(pageFixture.nativeElement.querySelectorAll('.compact-row-stack')).toHaveLength(page.sections.length);
       expect(pageFixture.nativeElement.querySelectorAll('.feature-card')).toHaveLength(0);
-      const links = Array.from(pageFixture.nativeElement.querySelectorAll('a')) as HTMLAnchorElement[];
+      const links = queryTestElements(pageFixture.nativeElement, 'a', HTMLAnchorElement);
 
       for (const link of links.filter(candidate => candidate.textContent?.includes('Start Setup'))) {
         const setupUrl = page.key === 'syncGarminToSuunto' ? '/services?serviceName=Garmin%20API&setup=sync'
@@ -245,7 +245,7 @@ describe('PublicSeoPageComponent', () => {
     mcpFixture.detectChanges();
 
     const text = mcpFixture.nativeElement.textContent as string;
-    const links = Array.from(mcpFixture.nativeElement.querySelectorAll('a')) as HTMLAnchorElement[];
+    const links = queryTestElements(mcpFixture.nativeElement, 'a', HTMLAnchorElement);
     const hrefs = links.map(link => link.getAttribute('href') ?? '');
 
     expect(text).toContain('Connect ChatGPT or Claude to your training data');

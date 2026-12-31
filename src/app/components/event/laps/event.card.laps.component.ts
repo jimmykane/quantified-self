@@ -675,7 +675,7 @@ export class EventCardLapsComponent extends DataTableAbstractDirective implement
 
   public async onLapColumnSelectionChange(
     sportFamily: AppEventLapSportFamily,
-    event: MatSelectionListChange,
+    event: { options: readonly Pick<MatSelectionListChange['options'][number], 'value' | 'selected'>[] },
   ): Promise<void> {
     if (!this.canCustomize || this.savingLapColumnSportFamilies().has(sportFamily)) {
       return;
@@ -835,6 +835,7 @@ export class EventCardLapsComponent extends DataTableAbstractDirective implement
   }
 
   public onLapColumnMetricSearchInput(group: LapColumnMenuGroup, event: Event): void {
+    // SAFETY: the template binds this handler to the input event of data-lap-column-search.
     const searchTerm = (event.target as HTMLInputElement | null)?.value || '';
     this.setLapColumnMetricSearchTerm(group, searchTerm);
   }
