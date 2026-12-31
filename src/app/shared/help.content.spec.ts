@@ -134,7 +134,7 @@ describe('help.content', () => {
     const copy = HELP_SECTIONS.find(section => section.id === 'data-and-privacy')!.content;
     expect(copy).toContain('stored encrypted in Google Cloud\'s EU region');
     expect(copy).toContain('Frankfurt, Germany');
-    expect(copy).toContain('The current app routes requests to our primary backend');
+    expect(copy).toContain('Our Firestore database is hosted in Frankfurt, Germany.');
     expect(copy).toContain('We never sell your data.');
     expect(copy).toContain('may be processed by their providers under their respective policies');
     expect(copy).toContain('[Privacy Policy](/privacy)');

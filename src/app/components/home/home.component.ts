@@ -127,7 +127,7 @@ export class HomeComponent implements OnInit {
     { id: 'exports', question: 'Can I export my original activity files?',
       answer: 'Yes. Download your original activity files for a backup, a change of service, or analysis elsewhere.' },
     { id: 'privacy', question: 'Where is my data stored?',
-      answer: 'Your activity and health data is stored encrypted in the European Union. The current app routes requests to our primary backend in Frankfurt, Germany. We never sell your data. Connected services and AI features may process data you choose to share under their own privacy policies.' },
+      answer: 'Your activity and health data is stored encrypted in the European Union. Our activity database is in Frankfurt, Germany. We never sell your data. Connected services and AI features may process data you choose to share under their own privacy policies.' },
   ];
 
   constructor() {

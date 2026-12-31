@@ -190,7 +190,7 @@ describe('HomeComponent', () => {
 
     expect(section.textContent).toContain('We never sell your data.');
     expect(section.textContent).toContain('Frankfurt, Germany');
-    expect(section.textContent).toContain('Primary app backend');
+    expect(section.textContent).toContain('Activity database');
     expect(section.textContent).toContain('activity and health data is stored encrypted in the European Union');
     const helpLink = section.querySelector<HTMLAnchorElement>('a[href="/help#data-and-privacy"]')!;
     const sourceLink = section.querySelector<HTMLAnchorElement>('a[href="https://github.com/jimmykane/quantified-self"]')!;
