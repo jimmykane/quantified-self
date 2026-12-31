@@ -4,31 +4,12 @@
 
 button.upload-cta,
 a.upload-cta[mat-flat-button] {
-  border-radius: 20px;
-  padding: 0 24px;
+  border-radius: var(--radius-pill);
+  padding: 0 var(--space-6);
   height: 40px;
   line-height: 40px;
   font-weight: 400;
-  box-shadow: none !important;
-  -webkit-transition: -webkit-transform .8s ease-in-out;
-  transition: transform .8s ease-in-out;
   box-sizing: border-box;
-}
-
-button.upload-cta,
-a.upload-cta[mat-flat-button] {
-  --mat-button-filled-container-color: #f4c84a;
-  --mat-button-filled-label-text-color: #1f1f1f;
-  --mat-button-filled-state-layer-color: #1f1f1f;
-  --mat-button-filled-ripple-color: rgba(31, 31, 31, 0.14);
-}
-
-:host-context(.dark-theme) button.upload-cta,
-:host-context(.dark-theme) a.upload-cta[mat-flat-button] {
-  --mat-button-filled-container-color: #d9ab1f;
-  --mat-button-filled-label-text-color: #101010;
-  --mat-button-filled-state-layer-color: #101010;
-  --mat-button-filled-ripple-color: rgba(16, 16, 16, 0.18);
 }
 
 button.prompt-action,
@@ -43,8 +24,8 @@ a.full-width-action[mat-flat-button] {
 
 .upload-button-content {
   align-items: center;
-  display: inline-flex;
-  gap: 0.5rem;
+  display: flex;
+  gap: var(--space-2);
   justify-content: center;
   line-height: 1;
   min-height: 1.125rem;
@@ -79,15 +60,3 @@ button.icon-only mat-icon,
 a.icon-only mat-icon {
   margin: 0;
 }
-
-/*button:hover {*/
-/*  -webkit-transform: rotate(180deg);*/
-/*  transform: rotate(180deg);*/
-/*}*/
-/*mat-icon{*/
-/*  line-height: 22px !important;*/
-/*  !*line-height: 18px!important;*!*/
-/*  width: 28px;*/
-/*  height: 28px;*/
-/*  font-size: 28px;*/
-/*}*/

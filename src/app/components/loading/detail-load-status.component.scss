@@ -1,3 +1,5 @@
+@use '../../../styles/breakpoints' as bp;
+
 @use '../../../styles/surface-primitives' as surfaces;
 
 :host {
@@ -49,7 +51,7 @@ h2 {
   justify-self: end;
 }
 
-@media (max-width: 480px) {
+@media (max-width: bp.$bp-max-480) {
   .detail-load-panel--failed {
     grid-template-columns: auto minmax(0, 1fr);
   }

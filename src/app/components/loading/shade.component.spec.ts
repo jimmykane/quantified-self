@@ -50,12 +50,12 @@ describe('ShadeComponent', () => {
 
     expect(styles).toContain('.loading-shade.pass-through {');
     expect(styles).toContain('background: transparent;');
-    expect(styles).toContain('padding: 16px;');
+    expect(styles).toContain('padding: var(--space-4);');
     expect(styles).toContain('.loading-shade.pass-through .error {');
     expect(styles).toContain('width: min(320px, 100%);');
     expect(styles).toContain('background: var(--loading-shade-error-background, var(--qs-overlay-surface));');
     expect(styles).toContain('border: var(--loading-shade-error-border, 1px solid var(--qs-overlay-surface-border));');
-    expect(styles).toContain('border-radius: var(--loading-shade-error-radius, 8px);');
+    expect(styles).toContain('border-radius: var(--loading-shade-error-radius, var(--radius-sm));');
     expect(styles).toContain('color: var(--mat-sys-on-surface);');
     expect(styles).toContain('backdrop-filter: blur(var(--loading-shade-error-blur, 0px));');
     expect(styles).toContain('-webkit-backdrop-filter: blur(var(--loading-shade-error-blur, 0px));');

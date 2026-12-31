@@ -2,38 +2,13 @@
 
 :host {
     display: block;
-    width: 100%;
-}
-
-.admin-container {
-    padding: 2rem;
-    max-width: 1600px;
-    margin: 0 auto;
-
-    @include bp.xsmall {
-        padding: 1rem;
-    }
-}
-
-.header-container {
-    text-align: center;
-    margin-bottom: 2rem;
-
-    h1 {
-        margin: 0 0 0.5rem 0;
-    }
-
-    .premium-subtitle {
-        margin: 0;
-        opacity: 0.8;
-    }
 }
 
 .navigation-actions {
     display: flex;
-    gap: 12px;
+    gap: var(--space-3);
     flex-wrap: wrap;
-    margin-bottom: 1.5rem;
+    margin-block: var(--space-4) var(--space-6);
 
     @include bp.xsmall {
         flex-direction: column;

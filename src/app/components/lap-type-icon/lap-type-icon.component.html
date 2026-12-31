@@ -1,11 +1,11 @@
 @if (getColumnHeaderIcon(lapType)) {
 <mat-icon matTooltip="{{lapType}}"
-  [ngStyle]="{'font-size': size ? size : '24px', 'width':  size ? size : '24px', 'height':  size ? size : '24px', 'vertical-align': vAlign? vAlign : 'middle'}">
+  [ngStyle]="{'font-size': size ? size : 'var(--qs-icon-size-xl)', 'width':  size ? size : 'var(--qs-icon-size-xl)', 'height':  size ? size : 'var(--qs-icon-size-xl)', 'vertical-align': vAlign? vAlign : 'middle'}">
   {{ getColumnHeaderIcon(lapType) }}
 </mat-icon>
 }
 @if (!getColumnHeaderIcon(lapType)) {
 <section matTooltip="{{lapType}}" [attr.data-letters]="getColumnHeaderTextInitials(lapType)"
-  [ngStyle]="{'font-size': size ? size : '24px', 'width':  size ? size : '24px', 'height':  size ? size : '24px', 'vertical-align': vAlign? vAlign : 'middle'}">
+  [ngStyle]="{'font-size': size ? size : 'var(--qs-icon-size-xl)', 'width':  size ? size : 'var(--qs-icon-size-xl)', 'height':  size ? size : 'var(--qs-icon-size-xl)', 'vertical-align': vAlign? vAlign : 'middle'}">
 </section>
 }

@@ -1,18 +1,13 @@
 @use '../../../../../../styles/breakpoints' as bp;
+@use '@angular/material' as mat;
 
 :host {
     display: block;
 }
 
-/* Use app's global font-family for text, but EXCLUDE icons */
-:host *:not(mat-icon) {
-    font-family: 'Inter', sans-serif !important;
-}
-
-/* Override the broad host selector for value cells only */
-:host .value {
-    font-family: var(--qs-font-numeric-face), 'Inter', sans-serif !important;
-}
+/* Override the vendor's inherited popup typography at this component boundary. */
+:host { font: var(--mat-sys-body-medium); }
+.value { font-family: var(--qs-font-numeric); }
 
 .popup-container {
     padding: var(--space-4);
@@ -37,32 +32,17 @@
 
 .card-title {
     margin: 0;
-    font-size: 1rem !important;
-    font-weight: 500;
-    color: var(--mat-sys-on-surface) !important;
-    display: block;
-    /* Removed flex */
-    line-height: 30px !important;
-    /* Force match close-btn height */
+    font: var(--mat-sys-title-medium);
+    color: var(--mat-sys-on-surface);
 }
 
 .close-btn {
-    width: 32px !important;
-    height: 32px !important;
-    min-width: 32px !important;
-    max-width: 32px !important;
-    min-height: 32px !important;
-    max-height: 32px !important;
-    padding: 0 !important;
-    /* Strict enforcement against theme math */
-    color: var(--mat-sys-on-surface-variant);
-    display: flex !important;
-    align-items: center;
-    justify-content: center;
-    /* Constrain ripple to button size - Target ALL specificity levels */
-    --mdc-icon-button-state-layer-size: 32px;
-    --mat-icon-button-state-layer-size: 32px;
-    /* Some versions use one or the other, or both in transition */
+    @include mat.icon-button-overrides((state-layer-size: var(--qs-control-height), icon-size: var(--qs-icon-size-lg)));
+    flex-shrink: 0;
+}
+
+@media (pointer: coarse) {
+    .close-btn { @include mat.icon-button-overrides((state-layer-size: var(--qs-tap-min), touch-target-size: var(--qs-tap-min))); }
 }
 
 .close-btn mat-icon {
@@ -109,6 +89,6 @@
     }
 
     .stats-grid {
-        gap: 6px 10px;
+        gap: var(--space-2) var(--space-3);
     }
 }

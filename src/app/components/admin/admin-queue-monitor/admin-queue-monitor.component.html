@@ -1,8 +1,6 @@
-<div class="admin-container">
-    <div class="header-container">
-        <h1 class="app-text-gradient">{{ pageTitle }}</h1>
-        <p class="premium-subtitle">{{ pageSubtitle }}</p>
-    </div>
+<main class="qs-workspace-page" aria-labelledby="queue-monitor-title">
+    <app-page-header [title]="pageTitle" [subtitle]="pageSubtitle" titleId="queue-monitor-title"
+        eyebrow="Administration" leadingIcon="dns" />
 
     <div class="navigation-actions">
         <button mat-stroked-button class="qs-mat-primary" routerLink="/admin">
@@ -55,4 +53,4 @@
         (retryHeavyCompleted)="fetchQueueStats()"
         (reparseSettingsChanged)="fetchQueueStats()">
     </app-admin-queue-stats>
-</div>
+</main>

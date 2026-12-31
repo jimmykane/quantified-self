@@ -8,17 +8,17 @@
 }
 
 .hero-prompt-rotator {
-  --qs-glass-panel-radius: 16px;
+  --qs-glass-panel-radius: var(--radius-lg);
   --qs-glass-panel-blur: 10px;
   --qs-glass-panel-bg: color-mix(in srgb, var(--mat-sys-surface-container-low) 72%, transparent);
   --qs-card-shadow: none;
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: var(--space-3);
   min-width: 0;
   width: 100%;
   max-width: min(100%, 48rem);
-  padding: 12px 14px;
+  padding: var(--space-3) var(--space-4);
   color: inherit;
   cursor: pointer;
   text-align: left;
@@ -58,7 +58,7 @@
 .hero-prompt-track {
   display: inline-flex;
   align-items: center;
-  gap: 3px;
+  gap: var(--space-1);
   min-width: max-content;
   will-change: transform;
 }
@@ -89,7 +89,7 @@
   display: inline-block;
   width: 2px;
   height: 1.05rem;
-  border-radius: 999px;
+  border-radius: var(--radius-pill);
   background: var(--mat-sys-primary);
   flex: 0 0 auto;
   animation: hero-prompt-caret 1.05s steps(1, end) infinite;
@@ -127,7 +127,7 @@
     width: 100%;
     max-width: 100%;
     align-items: flex-start;
-    gap: 8px;
+    gap: var(--space-2);
   }
 
   .hero-prompt-display {

@@ -1,0 +1,35 @@
+@use 'breakpoints' as bp;
+
+@mixin panel {
+  position: fixed;
+  top: var(--qs-visible-top-offset, var(--qs-layout-top-offset, 0px));
+  box-sizing: border-box;
+  width: min(100%, 38rem);
+  background: var(--mat-sidenav-container-background-color);
+  --mat-sidenav-container-shape: 0;
+
+  @include bp.max-768 { width: 100%; }
+}
+
+@mixin header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  box-sizing: border-box;
+  height: calc(var(--space-8) * 2);
+  padding-inline: var(--space-2);
+}
+
+@mixin body {
+  box-sizing: border-box;
+  height: calc(100% - 2 * var(--space-8));
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: var(--space-6) var(--space-6) calc(var(--space-6) + var(--qs-safe-bottom, 0px));
+  scroll-padding-bottom: calc(2 * var(--space-8));
+
+  @include bp.max-768 {
+    padding: var(--space-4) var(--space-4) calc(var(--space-4) + var(--qs-safe-bottom, 0px));
+  }
+}

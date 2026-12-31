@@ -12,7 +12,7 @@
 .progress-container {
   display: flex;
   flex-direction: column;
-  padding: 16px 24px 24px;
+  padding: var(--space-4) var(--space-6) var(--space-6);
   /* Comfortable padding */
   box-sizing: border-box;
   min-width: min(300px, 100%);
@@ -23,7 +23,7 @@
   display: flex;
   justify-content: space-between;
   align-items: center;
-  margin-bottom: 12px;
+  margin-bottom: var(--space-3);
 }
 
 .status-text {
@@ -35,12 +35,11 @@
   color: var(--mat-sys-primary);
   font-feature-settings: "tnum";
   /* Monospaced numbers prevent jumping */
-  margin-left: 16px;
+  margin-left: var(--space-4);
 }
 
 .custom-progress-bar {
-  border-radius: 4px;
-  /* Soften edges */
-  height: 6px !important;
-  /* Slightly thicker */
+  --mat-progress-bar-track-height: var(--space-1);
+  --mat-progress-bar-active-indicator-height: var(--space-1);
+  border-radius: var(--radius-xs);
 }

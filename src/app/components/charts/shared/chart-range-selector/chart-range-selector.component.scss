@@ -1,0 +1,57 @@
+@use '../../../../../styles/breakpoints' as bp;
+@use '../../../../../styles/table-filters' as filters;
+
+:host {
+  display: inline-flex;
+  flex: 0 0 auto;
+  min-width: 0;
+}
+
+.chart-range-selector-button {
+  @include filters.text-button;
+  & {
+    border: var(--chart-range-selector-border, 1px solid var(--mat-sys-outline));
+    min-width: 58px;
+    padding-inline: var(--space-2);
+  }
+}
+
+.chart-range-selector-label {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+  line-height: 1;
+  text-align: center;
+  white-space: nowrap;
+}
+
+.chart-range-selector-label-compact {
+  display: none;
+}
+
+.chart-range-selector-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--qs-icon-size-md);
+  height: var(--qs-icon-size-md);
+  font-size: var(--qs-icon-size-md);
+  line-height: var(--qs-icon-size-md);
+  margin: 0;
+}
+
+@media (max-width: bp.$bp-max-640) {
+  .chart-range-selector-button {
+    min-width: 54px;
+    padding-inline: var(--space-1);
+  }
+
+  .chart-range-selector-label-full.chart-range-selector-label-mobile-hidden {
+    display: none;
+  }
+
+  .chart-range-selector-label-compact.chart-range-selector-label-mobile-visible {
+    display: inline-flex;
+  }
+}

@@ -1,8 +1,10 @@
+@use '../../../../styles/breakpoints' as bp;
+
 @use '../../../../styles/icon-primitives' as icons;
 
 :host {
     display: block;
-    margin-top: 1.5rem;
+    margin-top: var(--space-6);
 }
 
 .history-header,
@@ -15,8 +17,8 @@
 
 .history-header {
     justify-content: space-between;
-    gap: 1rem;
-    margin-bottom: 1rem;
+    gap: var(--space-4);
+    margin-bottom: var(--space-4);
 }
 
 .history-header h3,
@@ -40,12 +42,12 @@
 }
 
 .history-header p {
-    margin-top: 0.25rem;
+    margin-top: var(--space-1);
 }
 
 .history-state {
     justify-content: center;
-    gap: 0.75rem;
+    gap: var(--space-3);
     min-height: 112px;
     color: var(--mat-sys-on-surface-variant);
 }
@@ -54,9 +56,9 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    gap: 0.55rem;
+    gap: var(--space-2);
     min-height: 300px;
-    padding: 1rem;
+    padding: var(--space-4);
     color: var(--mat-sys-on-surface-variant);
     font-size: 0.82rem;
     text-align: center;
@@ -69,24 +71,24 @@
 .history-error {
     justify-content: flex-start;
     min-height: auto;
-    padding: 1rem;
+    padding: var(--space-4);
     color: var(--mat-sys-error);
 }
 
 .history-collecting {
     justify-content: flex-start;
-    padding: 1rem;
+    padding: var(--space-4);
 }
 
 .history-collecting div {
     display: flex;
     flex-direction: column;
-    gap: 0.2rem;
+    gap: var(--space-1);
 }
 
 .history-status {
-    gap: 0.4rem;
-    margin-bottom: 0.75rem;
+    gap: var(--space-2);
+    margin-bottom: var(--space-3);
     color: var(--mat-sys-primary);
     font-size: 0.78rem;
 }
@@ -102,7 +104,7 @@
 .history-chart-grid {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 1rem;
+    gap: var(--space-4);
 }
 
 .history-chart-wide {
@@ -111,13 +113,13 @@
 
 .history-chart-card {
     min-width: 0;
-    padding: 1rem;
+    padding: var(--space-4);
 }
 
 .chart-heading {
     min-height: 48px;
     justify-content: space-between;
-    gap: 1rem;
+    gap: var(--space-4);
 }
 
 .chart-heading h4 {
@@ -127,7 +129,7 @@
 }
 
 .chart-heading p {
-    margin-top: 0.2rem;
+    margin-top: var(--space-1);
 }
 
 .history-chart {
@@ -145,7 +147,7 @@
     .chart-heading-with-controls {
         align-items: flex-start;
         flex-direction: column;
-        margin-bottom: 0.5rem;
+        margin-bottom: var(--space-2);
     }
 
     .history-chart-grid {
@@ -163,7 +165,7 @@
 }
 
 .history-display-controls {
-    margin-bottom: 1rem;
+    margin-bottom: var(--space-4);
 }
 
 .history-scale-control,
@@ -171,7 +173,7 @@
 .series-label {
     display: flex;
     align-items: center;
-    gap: 0.5rem;
+    gap: var(--space-2);
 }
 
 .history-scale-control,
@@ -180,13 +182,13 @@
 }
 
 .history-display-controls p {
-    margin: 0.5rem 0 0;
+    margin: var(--space-2) 0 0;
     color: var(--mat-sys-on-surface-variant);
     font-size: 0.82rem;
 }
 
 .series-controls {
-    margin-top: 0.5rem;
+    margin-top: var(--space-2);
 }
 
 .series-controls mat-chip-listbox {
@@ -197,15 +199,15 @@
 .series-marker {
     flex: 0 0 0.5rem;
     height: 0.5rem;
-    border-radius: 50%;
+    border-radius: var(--radius-circle);
 }
 
 .history-display-controls > .history-scale-control + .history-scale-control,
 .plan-basis-control {
-    margin-top: 0.75rem;
+    margin-top: var(--space-3);
 }
 
-@media (max-width: 480px) {
+@media (max-width: bp.$bp-max-480) {
     .plan-basis-control mat-button-toggle-group {
         display: flex;
         flex-direction: column;

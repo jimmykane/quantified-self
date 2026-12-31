@@ -1,20 +1,28 @@
 @use '../../../../styles/surface-primitives' as surfaces;
+@use '../../../../styles/breakpoints' as bp;
 
 :host {
   display: inline-flex;
   flex: 0 0 auto;
+  vertical-align: middle;
+  line-height: 0;
 }
 
 .route-preview-thumbnail {
   align-items: center;
   background: var(--mat-sys-surface-container-low);
-  @include surfaces.panel-frame(6px);
+  @include surfaces.panel-frame(var(--radius-sm));
   box-sizing: border-box;
   display: inline-flex;
   height: 44px;
   justify-content: center;
   overflow: hidden;
   width: 76px;
+
+  @include bp.medium-and-up {
+    height: 36px;
+    width: 62px;
+  }
 }
 
 .route-preview-thumbnail-svg {

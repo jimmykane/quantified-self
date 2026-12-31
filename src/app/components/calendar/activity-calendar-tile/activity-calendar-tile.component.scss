@@ -1,3 +1,8 @@
+@use '../../../../styles/breakpoints' as bp;
+@use '../../../../styles/table-filters' as filters;
+@use '../calendar-day-presentation' as day;
+@use '@angular/material' as mat;
+
 :host {
   display: block;
   width: 100%;
@@ -12,7 +17,7 @@
   height: 100%;
   min-width: 0;
   flex-direction: column;
-  padding: var(--space-3) 14px 10px;
+  padding: var(--space-3) var(--space-4) var(--space-3);
   color: var(--mat-sys-on-surface);
 }
 
@@ -21,7 +26,7 @@
   min-height: 40px;
   align-items: flex-start;
   justify-content: space-between;
-  padding-right: 40px;
+  padding-inline-end: var(--qs-filter-hit-size);
 }
 
 .activity-calendar-tile-header h2 {
@@ -37,12 +42,12 @@
 }
 
 .activity-calendar-tile-navigation {
-  display: grid;
-  min-height: 40px;
-  grid-template-columns: 40px minmax(0, 1fr) 40px;
-  align-items: center;
-  margin-bottom: 3px;
+  @include day.centered-period-navigation;
+  min-height: var(--qs-filter-hit-size);
+  margin-bottom: var(--space-1);
 }
+
+.activity-calendar-tile-navigation button[mat-icon-button] { @include filters.icon-control; }
 
 .activity-calendar-tile-navigation > span {
   overflow: hidden;
@@ -56,7 +61,7 @@
 
 .activity-calendar-tile-progress {
   height: 3px;
-  margin-bottom: 3px;
+  margin-bottom: var(--space-1);
 }
 
 .activity-calendar-tile-progress mat-progress-bar {
@@ -82,7 +87,7 @@ app-activity-calendar-grid {
   min-height: 30px;
   align-items: center;
   justify-content: center;
-  gap: 6px;
+  gap: var(--space-2);
   color: var(--mat-sys-on-surface-variant);
   font: var(--mat-sys-body-small);
   letter-spacing: 0;
@@ -94,10 +99,10 @@ app-activity-calendar-grid {
   color: var(--mat-sys-error);
 }
 
-@media (max-width: 480px) {
+@media (max-width: bp.$bp-max-480) {
   .activity-calendar-tile {
-    padding-right: 10px;
-    padding-left: 10px;
+    padding-right: var(--space-3);
+    padding-left: var(--space-3);
   }
 }
 
@@ -129,34 +134,44 @@ app-activity-calendar-grid {
   .activity-calendar-month-pane { min-width: 0; height: auto; flex: none; }
   app-activity-calendar-grid { min-height: 0; flex: none; overflow: visible; }
   app-calendar-day-context { box-sizing: border-box; position: absolute; grid-column: 2; grid-row: 1; inset: 0; min-width: 0; min-height: 0; padding-left: var(--space-4); border-left: 1px solid var(--mat-sys-outline-variant); }
-  .activity-calendar-tile-navigation { grid-template-columns: 40px minmax(0, 1fr) 40px 40px; }
   .activity-calendar-tile-navigation > span { white-space: normal; }
 }
 @container (max-width: 900px) {
   :host(.activity-calendar-tile--day-context) {
-    .activity-calendar-day-layout { grid-template-columns: minmax(0, 1fr); gap: 13px; }
-    app-calendar-day-context { position: static; grid-column: 1; grid-row: 2; height: auto; padding: 13px 0 0; border-top: 1px solid var(--mat-sys-outline-variant); border-left: 0; }
+    .activity-calendar-day-layout { grid-template-columns: minmax(0, 1fr); gap: var(--space-3); }
+    app-calendar-day-context { position: static; grid-column: 1; grid-row: 2; height: auto; padding: var(--space-3) 0 0; border-top: 1px solid var(--mat-sys-outline-variant); border-left: 0; }
   }
 }
 
 .activity-calendar-view-controls {
   display: flex;
   flex-wrap: wrap;
-  min-height: 40px;
+  min-height: var(--qs-filter-hit-size);
   align-items: center;
   gap: var(--space-2);
-  padding-inline-end: 40px;
+  padding-inline-end: var(--calendar-tile-header-reserve, 0px);
   margin-bottom: var(--space-1);
+
+  mat-button-toggle-group {
+    @include mat.button-toggle-overrides((label-text-size: var(--qs-text-caption)));
+  }
 }
 
-.activity-calendar-view-controls app-training-goals-button { margin-inline-start: auto; }
+.activity-calendar-view-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  margin-inline-start: auto;
+
+  button[mat-icon-button] { @include filters.icon-control; }
+}
 
 .calendar-period-totals-strip {
   display: grid;
   grid-template-columns: repeat(5, minmax(0, 1fr));
   gap: var(--space-2);
-  margin: 5px 0 var(--space-3);
-  padding: 10px 0;
+  margin: var(--space-1) 0 var(--space-3);
+  padding: var(--space-3) 0;
   border-block: 1px solid var(--mat-sys-outline-variant);
   color: var(--mat-sys-on-surface);
 }
@@ -170,7 +185,7 @@ app-activity-calendar-grid {
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 5px;
+  gap: var(--space-1);
   color: var(--mat-sys-on-surface-variant);
   font: var(--mat-sys-label-small);
   letter-spacing: 0;
@@ -184,7 +199,7 @@ app-activity-calendar-grid {
 }
 
 .calendar-period-totals-strip dd {
-  margin: 3px 0 0;
+  margin: var(--space-1) 0 0;
   font: 600 20px/23px var(--qs-font-numeric);
   letter-spacing: 0;
   overflow-wrap: anywhere;
@@ -204,7 +219,7 @@ app-activity-calendar-grid {
   }
 
   .calendar-period-totals-strip dt {
-    gap: 3px;
+    gap: var(--space-1);
     font-size: 10px;
   }
 

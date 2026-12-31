@@ -73,7 +73,7 @@
     }
 
     @if (authState === true && isAdminUser && !isAdminRoute && !isHandset) {
-    <button mat-icon-button type="button" class="right admin-button" matTooltip="Admin Dashboard" aria-label="Admin Dashboard"
+    <button mat-icon-button type="button" class="right admin-button qs-mat-primary" matTooltip="Admin Dashboard" aria-label="Admin Dashboard"
       (click)="adminClick.emit()">
       <mat-icon aria-hidden="true">admin_panel_settings</mat-icon>
     </button>

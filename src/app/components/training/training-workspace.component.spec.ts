@@ -465,7 +465,7 @@ describe('TrainingWorkspaceComponent', () => {
 
     expect(styles).toMatch(/\.training-mobile-shortcut-scroller\s*\{[^}]*overflow-x:\s*auto/s);
     expect(styles).toMatch(/\.training-mobile-shortcuts\s*\{[^}]*display:\s*inline-flex[^}]*width:\s*max-content[^}]*min-height:\s*48px/s);
-    expect(styles).toMatch(/\.training-mobile-shortcut\s*\{[^}]*min-width:\s*48px[^}]*height:\s*40px[^}]*padding-inline:\s*6px/s);
+    expect(styles).toMatch(/\.training-mobile-shortcut\s*\{[^}]*min-width:\s*48px[^}]*height:\s*40px[^}]*padding-inline:\s*var\(--space-2\)/s);
     expect(styles).toContain('border-radius: var(--radius-pill);');
     expect(styles).toMatch(/\.training-mobile-shortcut-selected\s*\{[^}]*background:\s*var\(--mat-sys-secondary-container\)/s);
     expect(styles).toMatch(/\.training-mobile-shortcut-label\s*\{[^}]*display:\s*inline-flex[^}]*gap:\s*var\(--space-1\)/s);

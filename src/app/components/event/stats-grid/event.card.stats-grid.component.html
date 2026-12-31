@@ -12,7 +12,7 @@
     </span>
 </div>
 }
-<mat-tab-group #summaryTabGroup class="summary-metric-tabs" [selectedIndex]="selectedTabIndex" [disablePagination]="true"
+<mat-tab-group #summaryTabGroup class="summary-metric-tabs" [selectedIndex]="selectedTabIndex"
     [dynamicHeight]="false" [preserveContent]="true" [animationDuration]="tabAnimationDuration"
     (selectedIndexChange)="onSelectedTabIndexChange($event)">
     @for (tab of metricTabs; track tab.id) {
@@ -34,7 +34,7 @@
                     <mat-expansion-panel-header class="comparison-metric-header" collapsedHeight="auto" expandedHeight="auto"
                       appHapticTap (keydown)="onMetricHeaderKeydown($event)">
                       <span class="comparison-metric-title" [class.family-title]="card.kind === 'family'">
-                        <app-data-type-icon [dataType]="type" size="18px" />
+                        <app-data-type-icon [dataType]="type" size="var(--qs-icon-size-md)" />
                         <span class="comparison-metric-label">
                           {{ card.label }}
                           @if (card.kind === 'family') {

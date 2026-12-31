@@ -4,39 +4,34 @@
 }
 
 .activity-devices-section {
-  padding-bottom: 16px;
+  padding-bottom: var(--space-4);
 }
 
 /* Accordion styling */
 .device-accordion {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: var(--space-2);
 }
 
 .device-accordion mat-expansion-panel {
   background: var(--mat-sys-surface-container);
-  border-radius: 12px;
+  border-radius: var(--radius-md);
   box-shadow: none;
 }
 
 .device-accordion mat-expansion-panel-header {
   font: var(--mat-sys-body-large);
   height: auto;
-  height: auto;
   min-height: 48px;
-  padding: 8px 16px;
-}
-
-.device-accordion ::ng-deep .mat-content {
-  align-items: center;
+  padding: var(--space-2) var(--space-4);
 }
 
 /* Panel header content */
 mat-panel-title {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: var(--space-3);
   flex: 1;
   line-height: 1.2;
 }
@@ -61,15 +56,15 @@ mat-panel-title {
 .occurrence-badge {
   background: var(--mat-sys-secondary-container);
   color: var(--mat-sys-on-secondary-container);
-  padding: 2px 8px;
-  border-radius: 12px;
+  padding: var(--space-0-5) var(--space-2);
+  border-radius: var(--radius-md);
   font: var(--mat-sys-label-small);
 }
 
 mat-panel-description {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: var(--space-3);
   justify-content: flex-end;
   line-height: 1.2;
 }
@@ -78,7 +73,7 @@ mat-panel-description {
 .battery-indicator {
   display: flex;
   align-items: center;
-  gap: 4px;
+  gap: var(--space-1);
   font: var(--mat-sys-label-medium);
 }
 
@@ -111,8 +106,8 @@ mat-panel-description {
 .manufacturer-chip {
   background: var(--mat-sys-secondary-container);
   color: var(--mat-sys-on-secondary-container);
-  padding: 4px 10px;
-  border-radius: 16px;
+  padding: var(--space-1) var(--space-3);
+  border-radius: var(--radius-lg);
   font: var(--mat-sys-label-small);
   text-transform: capitalize;
 }
@@ -121,17 +116,17 @@ mat-panel-description {
 .device-details {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
-  gap: 16px;
-  padding: 12px 16px;
+  gap: var(--space-4);
+  padding: var(--space-3) var(--space-4);
   background: var(--mat-sys-surface-container-low);
-  border-radius: 8px;
-  margin: 8px 0;
+  border-radius: var(--radius-sm);
+  margin: var(--space-2) 0;
 }
 
 .detail-item {
   display: flex;
   align-items: flex-start;
-  gap: 12px;
+  gap: var(--space-3);
 }
 
 .detail-icon {
@@ -139,7 +134,7 @@ mat-panel-description {
   font-size: var(--qs-icon-size-lg);
   width: var(--qs-icon-size-lg);
   height: var(--qs-icon-size-lg);
-  margin-top: 2px;
+  margin-top: var(--space-0-5);
 }
 
 .detail-content {
@@ -164,8 +159,8 @@ mat-panel-description {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 8px;
-  padding: 24px;
+  gap: var(--space-2);
+  padding: var(--space-6);
   color: var(--mat-sys-on-surface-variant);
 }
 
@@ -185,8 +180,8 @@ mat-panel-description {
   font: var(--mat-sys-body-medium);
   color: var(--mat-sys-on-surface-variant);
   text-align: center;
-  padding: 32px;
+  padding: var(--space-8);
   background: var(--mat-sys-surface-container-lowest);
-  border-radius: 12px;
-  margin: 16px 0;
+  border-radius: var(--radius-md);
+  margin: var(--space-4) 0;
 }

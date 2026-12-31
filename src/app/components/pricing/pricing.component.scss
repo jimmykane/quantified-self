@@ -11,7 +11,7 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 6px;
+  gap: var(--space-2);
   color: var(--mat-sys-primary);
   font-weight: 600;
 }
@@ -29,7 +29,7 @@
 
 .pricing-container {
   container: pricing / inline-size;
-  padding: 28px var(--space-5);
+  padding: var(--space-6) var(--space-5);
   min-height: 80vh;
   display: flex;
   flex-direction: column;
@@ -38,7 +38,7 @@
   background: radial-gradient(circle at center, color-mix(in srgb, var(--mat-sys-primary) 5%, transparent) 0%, transparent 70%);
 
   h1 {
-    margin-bottom: 28px;
+    margin-bottom: var(--space-6);
     font-size: 2.2rem;
     font-weight: 300;
     text-align: center;
@@ -73,7 +73,7 @@
     display: flex;
     flex-wrap: wrap;
     justify-content: center;
-    gap: 18px;
+    gap: var(--space-5);
     width: 100%;
     max-width: 1080px;
   }
@@ -84,14 +84,13 @@
     /* Grid responsive: min 251px, max 334px cards (decreased by 5%) */
     grid-template-columns: repeat(auto-fit, minmax(242px, 300px));
     justify-content: center;
-    gap: 22px;
+    gap: var(--space-6);
   }
 
   .product-card {
     display: flex;
     flex-direction: column;
     height: 100%;
-    transition: all 0.3s cubic-bezier(0.25, 0.8, 0.25, 1);
     border-radius: var(--radius-lg);
     overflow: hidden;
     position: relative;
@@ -101,37 +100,19 @@
     background: var(--mat-sys-surface, inherit);
     /* Ensure it's not transparent if we need card bg */
 
-    /* Hover effect */
-    &:hover {
-      transform: translateY(-5px);
-      box-shadow: 0 12px 24px rgba(0, 0, 0, 0.12);
-      z-index: 2;
-    }
-
     /* Free Card - Neutral */
     &.free-card {
-      border-top: 6px solid #9e9e9e;
+      border-top: 6px solid var(--mat-sys-outline);
       /* Grey for Free */
     }
 
     /* Pro Card - Primary Highlight */
     &.pro-card {
-      border-top: 6px solid #3f51b5;
-      /* Primary */
-      /* Primary color usually */
-      box-shadow: 0 8px 24px rgba(63, 81, 181, 0.15);
-
-      /* Make it pop slightly more */
-      transform: scale(1.01);
-
-      &:hover {
-        transform: scale(1.01) translateY(-5px);
-        box-shadow: 0 16px 28px rgba(63, 81, 181, 0.2);
-      }
+      border-top: 6px solid var(--mat-sys-primary);
     }
 
     mat-card-header {
-      padding: 22px var(--space-5) var(--space-3);
+      padding: var(--space-6) var(--space-5) var(--space-3);
       flex-direction: column;
       align-items: center;
       text-align: center;
@@ -139,7 +120,7 @@
       mat-card-title {
         font-size: 1.5rem;
         font-weight: 400;
-        margin-bottom: 6px;
+        margin-bottom: var(--space-2);
         letter-spacing: -0.5px;
       }
 
@@ -172,14 +153,14 @@
         li {
           display: flex;
           align-items: center;
-          margin-bottom: 10px;
+          margin-bottom: var(--space-3);
           font-size: 0.9rem;
           // color: rgba(0, 0, 0, 0.87); /* REMOVED */
           line-height: 1.4;
 
           mat-icon {
-            margin-right: 10px;
-            font-size: 18px;
+            margin-right: var(--space-3);
+            font-size: var(--qs-icon-size-md);
             width: 20px;
             min-width: 20px;
             height: 20px;
@@ -199,7 +180,7 @@
       margin-top: auto;
       width: 100%;
       text-align: center;
-      padding-top: 14px;
+      padding-top: var(--space-4);
       border-top: 1px solid var(--mat-sys-outline-variant);
 
       .price {
@@ -222,8 +203,8 @@
 
       .trial-offer-copy {
         margin: 0 0 var(--space-3);
-        padding: var(--space-2) 10px;
-        border-radius: 10px;
+        padding: var(--space-2) var(--space-3);
+        border-radius: var(--radius-md);
         background: color-mix(in srgb, var(--mat-sys-primary) 10%, transparent);
         border: 1px solid color-mix(in srgb, var(--mat-sys-primary) 25%, transparent);
         font-size: 0.82rem;
@@ -236,7 +217,7 @@
         align-items: center;
         justify-content: center;
         margin: 0 0 var(--space-3);
-        padding: 7px var(--space-3);
+        padding: var(--space-2) var(--space-3);
         border-radius: var(--radius-pill);
         font-size: 0.8rem;
         line-height: 1;
@@ -254,7 +235,7 @@
       button {
         width: 100%;
         min-height: 44px;
-        padding: 10px 0;
+        padding: var(--space-3) 0;
         /* Taller buttons */
         border-radius: var(--radius-sm);
         font-size: 1rem;
@@ -264,8 +245,8 @@
 
       .trial-cta-note {
         margin: var(--space-2) 0 0;
-        padding: var(--space-2) 10px;
-        border-radius: 10px;
+        padding: var(--space-2) var(--space-3);
+        border-radius: var(--radius-md);
         background: color-mix(in srgb, var(--mat-sys-secondary) 10%, transparent);
         border: 1px solid color-mix(in srgb, var(--mat-sys-secondary) 24%, transparent);
         font-size: 0.78rem;
@@ -277,18 +258,18 @@
 
     .plan-price-section {
       margin-top: 0;
-      padding: 10px 0 0;
+      padding: var(--space-3) 0 0;
       border-top: 0;
       border-radius: 0;
       background: transparent;
       border: 0;
 
       .price {
-        margin: 0 0 10px;
+        margin: 0 0 var(--space-3);
       }
 
       .trial-offer-copy {
-        margin: 0 0 10px;
+        margin: 0 0 var(--space-3);
         padding: 0;
         border-radius: 0;
         background: transparent;
@@ -300,8 +281,8 @@
       }
 
       .yearly-savings-label {
-        margin: 0 0 10px;
-        padding: 6px 11px;
+        margin: 0 0 var(--space-3);
+        padding: var(--space-2) var(--space-3);
         font-size: 0.79rem;
       }
 
@@ -318,7 +299,7 @@
     }
 
     .plan-price-section + .plan-price-section {
-      margin-top: 14px;
+      margin-top: var(--space-4);
       padding-top: var(--space-4);
       border-top: 1px solid color-mix(in srgb, var(--mat-sys-outline) 28%, transparent);
     }
@@ -334,7 +315,7 @@
 
   :host-context(.dark-theme) .manage-subscription-container .manage-header {
     border-bottom-color: var(--mat-sys-outline-variant);
-    background: rgba(255, 255, 255, 0.02);
+    background: var(--mat-sys-surface-container-low);
   }
 
   /* Current plan highlight styling - theme aware */
@@ -347,8 +328,8 @@
     }
 
     &.free-card {
-      border-color: #9e9e9e;
-      border-top: 6px solid #9e9e9e;
+      border-color: var(--mat-sys-outline);
+      border-top: 6px solid var(--mat-sys-outline);
     }
   }
 
@@ -384,12 +365,7 @@
   .manage-subscription-container .subscription-card {
     max-width: 780px;
     width: 100%;
-    transform: none !important;
     overflow: hidden;
-
-    &:hover {
-      transform: none !important;
-    }
   }
 
   .manage-subscription-container .manage-header {
@@ -397,7 +373,7 @@
     align-items: flex-start;
     justify-content: space-between;
     gap: var(--space-4);
-    padding: var(--space-5) var(--space-6) 14px;
+    padding: var(--space-5) var(--space-6) var(--space-4);
     border-bottom: 1px solid var(--mat-sys-outline-variant);
   }
 
@@ -484,8 +460,8 @@
       "description meta"
       "actions actions";
     column-gap: var(--space-4);
-    row-gap: 14px;
-    padding: 18px var(--space-6) 22px;
+    row-gap: var(--space-4);
+    padding: var(--space-5) var(--space-6) var(--space-6);
     min-width: 0;
 
     .manage-description {
@@ -495,8 +471,8 @@
       flex-direction: column;
       gap: var(--space-2);
       max-width: 60ch;
-      padding: 14px var(--space-4);
-      border-radius: 14px;
+      padding: var(--space-4) var(--space-4);
+      border-radius: var(--radius-lg);
       @include surfaces.panel-outline($color: color-mix(in srgb, var(--mat-sys-outline) 26%, transparent));
       background: color-mix(in srgb, var(--mat-sys-surface-container) 70%, transparent);
       min-width: 0;
@@ -519,7 +495,7 @@
       grid-area: meta;
       display: grid;
       grid-template-columns: repeat(2, minmax(0, 1fr));
-      gap: 10px;
+      gap: var(--space-3);
       margin-top: 0;
       min-width: 0;
     }
@@ -529,7 +505,7 @@
       display: flex;
       flex-direction: column;
       gap: var(--space-1);
-      padding: 10px 11px;
+      padding: var(--space-3) var(--space-3);
       @include surfaces.panel-surface(var(--radius-md), color-mix(in srgb, var(--mat-sys-surface-container-high) 70%, transparent), $color: color-mix(in srgb, var(--mat-sys-outline) 24%, transparent));
     }
 
@@ -542,7 +518,7 @@
     .meta-label {
       display: inline-flex;
       align-items: center;
-      gap: 5px;
+      gap: var(--space-1);
       font-size: 0.82rem;
       opacity: 0.84;
       line-height: 1.2;
@@ -608,7 +584,7 @@
       display: flex;
       flex-direction: column;
       align-items: stretch;
-      gap: 10px;
+      gap: var(--space-3);
       min-width: 0;
     }
 
@@ -633,7 +609,7 @@
       min-width: min(214px, 100%);
       flex: 0 0 auto;
       min-height: 42px;
-      padding: 0 18px;
+      padding: 0 var(--space-5);
     }
 
     .manage-actions>button {
@@ -670,8 +646,8 @@
         "description"
         "meta"
         "actions";
-      row-gap: 10px;
-      padding: 14px 18px 18px;
+      row-gap: var(--space-3);
+      padding: var(--space-4) var(--space-5) var(--space-5);
     }
 
     .manage-subscription-container .manage-content .manage-actions {
@@ -709,10 +685,10 @@
     }
 
     .product-card {
-      border-radius: 14px;
+      border-radius: var(--radius-lg);
 
       mat-card-header {
-        padding: 18px var(--space-4) 10px;
+        padding: var(--space-5) var(--space-4) var(--space-3);
 
         mat-card-title {
           font-size: 1.35rem;
@@ -739,8 +715,8 @@
     .manage-subscription-container .manage-header {
       flex-direction: column;
       align-items: flex-start;
-      gap: 10px;
-      padding: 14px var(--space-4) var(--space-3);
+      gap: var(--space-3);
+      padding: var(--space-4) var(--space-4) var(--space-3);
     }
 
     .manage-subscription-container .manage-kicker {
@@ -766,8 +742,8 @@
         "description"
         "meta"
         "actions";
-      gap: 10px;
-      padding: var(--space-3) 14px var(--space-4);
+      gap: var(--space-3);
+      padding: var(--space-3) var(--space-4) var(--space-4);
     }
 
     .manage-subscription-container .manage-content .subscription-meta-grid {
@@ -776,13 +752,13 @@
     }
 
     .manage-subscription-container .manage-content .meta-item {
-      padding: 10px var(--space-3);
+      padding: var(--space-3) var(--space-3);
       min-height: 0;
-      gap: 3px;
+      gap: var(--space-1);
     }
 
     .manage-subscription-container .manage-content .manage-description {
-      padding: var(--space-3) 14px;
+      padding: var(--space-3) var(--space-4);
     }
 
     .manage-subscription-container .manage-content .meta-label {
@@ -849,7 +825,7 @@
     z-index: 3;
     display: inline-flex;
     transform: translate(-50%, -50%);
-    padding: 3px 10px;
+    padding: var(--space-1) var(--space-3);
     border: 1px solid var(--mat-sys-outline-variant);
     border-radius: var(--radius-pill);
     background: var(--mat-sys-surface-container-lowest);
@@ -892,13 +868,13 @@
     }
 
     mat-card-header {
-      padding: 22px var(--space-5) var(--space-3);
+      padding: var(--space-6) var(--space-5) var(--space-3);
       flex-direction: column;
       align-items: center;
       text-align: center;
 
       mat-card-title {
-        margin-bottom: 6px;
+        margin-bottom: var(--space-2);
         font-size: 1.5rem;
         font-weight: 400;
         letter-spacing: -0.5px;
@@ -942,7 +918,7 @@
       min-width: 0;
       height: 16.625rem;
       margin: 0;
-      padding: 14px var(--space-4);
+      padding: var(--space-4) var(--space-4);
       border: 0;
       border-radius: 0;
       background: transparent;
@@ -1012,7 +988,7 @@
       button, a.continue-free-button {
         width: 100%;
         min-height: 44px;
-        padding: 10px 0;
+        padding: var(--space-3) 0;
         border-radius: var(--radius-sm);
         font-size: 0.9rem;
         font-weight: 400;
@@ -1042,12 +1018,12 @@
       display: flex;
       flex-direction: column;
       align-items: stretch;
-      gap: 10px;
+      gap: var(--space-3);
     }
 
     .plan-price-section + .plan-price-section {
       margin: 0;
-      padding-top: 14px;
+      padding-top: var(--space-4);
       border-top: 0;
       border-left: 1px solid var(--mat-sys-outline-variant);
     }
@@ -1113,10 +1089,10 @@
     }
 
     .products-grid .product-card {
-      border-radius: 14px;
+      border-radius: var(--radius-lg);
 
       mat-card-header {
-        padding: 18px var(--space-4) 10px;
+        padding: var(--space-5) var(--space-4) var(--space-3);
 
         mat-card-title {
           font-size: 1.35rem;
@@ -1173,7 +1149,7 @@
     flex-direction: column;
     align-items: stretch;
     height: auto;
-    gap: 10px;
+    gap: var(--space-3);
 
     .selected-price-note { margin: 0; }
     button, a.continue-free-button { margin-top: auto; }

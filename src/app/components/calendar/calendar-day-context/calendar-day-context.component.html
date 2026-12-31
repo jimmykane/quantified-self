@@ -49,7 +49,7 @@
       <span class="calendar-day-context-loading-title">Loading day details…</span>
       @if (!hideDayHealth()) {
         <div class="calendar-day-context-loading-metrics" aria-hidden="true">
-          @for (metric of ['Readiness', 'Sleep', 'HRV', 'Recovery left']; track metric) {
+          @for (metric of loadingHealthMetricLabels(); track metric) {
             <div><span>{{ metric }}</span><i></i><i></i></div>
           }
         </div>
@@ -172,7 +172,7 @@
               } @else {
                 @if (item.activityType) {
                   <app-activity-type-icon class="calendar-day-timeline-icon" [activityType]="item.activityType"
-                    size="20px" aria-hidden="true"></app-activity-type-icon>
+                    size="var(--qs-icon-size-lg)" aria-hidden="true"></app-activity-type-icon>
                 } @else {
                   <mat-icon class="calendar-day-timeline-icon" [style.color]="item.color || null" aria-hidden="true">{{ item.icon }}</mat-icon>
                 }
@@ -277,7 +277,7 @@
                 <a class="calendar-day-context-preview-entry" appHapticTap
                   [routerLink]="['/training/plans/workout', entry.workout.id]" (click)="prepareNavigation()">
                   <app-activity-type-icon class="calendar-day-context-preview-icon" [activityType]="entry.workout.structure.sport"
-                    size="20px" aria-hidden="true"></app-activity-type-icon>
+                    size="var(--qs-icon-size-lg)" aria-hidden="true"></app-activity-type-icon>
                   <div class="calendar-day-context-preview-copy">
                     <span class="calendar-day-context-preview-title">{{ entry.workout.title }}</span>
                     <small>{{ entry.planName || 'Standalone' }} · {{ entry.lifecycle }}</small>

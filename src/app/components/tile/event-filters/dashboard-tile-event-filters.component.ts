@@ -16,7 +16,7 @@ import type {
 @Component({
   selector: 'app-dashboard-tile-event-filters',
   templateUrl: './dashboard-tile-event-filters.component.html',
-  styleUrls: ['./dashboard-tile-event-filters.component.css'],
+  styleUrls: ['./dashboard-tile-event-filters.component.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
   standalone: false,
 })

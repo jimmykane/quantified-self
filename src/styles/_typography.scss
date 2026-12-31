@@ -34,44 +34,44 @@
   }
 
   .help-page .section-copy p {
-    margin: 0 0 1rem;
+    margin: 0 0 var(--space-4);
   }
 
   .help-page .section-copy :is(h2, h3) {
-    margin-top: 1.25rem;
-    margin-bottom: 0.75rem;
+    margin-top: var(--space-5);
+    margin-bottom: var(--space-3);
     line-height: 1.25;
   }
 
   .help-page .section-copy :is(ul, ol) {
-    margin: 0.75rem 0 1rem;
-    padding-left: 1.25rem;
+    margin: var(--space-3) 0 var(--space-4);
+    padding-left: var(--space-5);
   }
 
   .help-page .section-copy li {
-    padding-left: 0.25rem;
+    padding-left: var(--space-1);
   }
 
   .help-page .section-copy li + li {
-    margin-top: 0.875rem;
+    margin-top: var(--space-4);
   }
 
   .help-page .section-copy li :is(ul, ol) {
-    margin: 0.5rem 0 0;
+    margin: var(--space-2) 0 0;
   }
 
   @media (max-width: 48rem) {
     .help-page .section-copy :is(h2, h3) {
-      margin-top: 1rem;
-      margin-bottom: 0.5rem;
+      margin-top: var(--space-4);
+      margin-bottom: var(--space-2);
     }
 
     .help-page .section-copy :is(ul, ol) {
-      margin: 0.5rem 0 0.75rem;
+      margin: var(--space-2) 0 var(--space-3);
     }
 
     .help-page .section-copy li + li {
-      margin-top: 1rem;
+      margin-top: var(--space-4);
     }
   }
 }

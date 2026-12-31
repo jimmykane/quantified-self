@@ -1,3 +1,7 @@
-mat-icon{
+mat-icon {
   vertical-align: middle;
+  font-size: var(--qs-privacy-icon-size, var(--qs-icon-size-xl));
+  width: var(--qs-privacy-icon-size, var(--qs-icon-size-xl));
+  height: var(--qs-privacy-icon-size, var(--qs-icon-size-xl));
+  line-height: var(--qs-privacy-icon-size, var(--qs-icon-size-xl));
 }

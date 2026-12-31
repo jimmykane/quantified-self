@@ -3,7 +3,7 @@
 }
 
 .hint {
-  margin: 0 0 8px;
+  margin: 0 0 var(--space-2);
   color: var(--mat-sys-on-surface-variant);
   font-size: 0.85rem;
 }

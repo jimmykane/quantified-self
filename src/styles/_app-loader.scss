@@ -132,7 +132,7 @@
 }
 
 .qs-android-startup-message {
-  margin: 16px 0 0;
+  margin: var(--space-4) 0 0;
   color: var(--mat-sys-on-surface-variant, currentColor);
   font: var(--mat-sys-body-small, 400 12px/16px system-ui);
   visibility: hidden;
@@ -147,7 +147,7 @@
   display: grid;
   justify-items: center;
   align-content: start;
-  gap: 10px;
+  gap: var(--space-3);
   min-block-size: 124px;
 
   p { margin: 0; }
@@ -188,7 +188,7 @@ body > .qs-app-boot-screen--pending ~ .qs-startup-metrics {
 .qs-startup-metric {
   display: grid;
   justify-items: center;
-  gap: 6px;
+  gap: var(--space-2);
 }
 
 .qs-startup-metric-label,

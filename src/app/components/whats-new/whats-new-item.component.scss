@@ -1,65 +1,35 @@
+@use '../../../styles/breakpoints' as bp;
+
+@use '@angular/material' as mat;
+
 :host {
     display: block;
     width: 100%;
 }
 
-// Full Mode (Expansion Panels)
+// The shared flat release surface is also used inside the release feed overlay.
 .changelog-panel {
-    margin-bottom: var(--space-3);
+    --mat-expansion-container-background-color: transparent;
+    --mat-expansion-container-elevation-shadow: none;
+    margin: 0;
     overflow: hidden;
-    box-shadow: none !important;
-
-    &.mat-expanded {
-        border-color: var(--mat-sys-outline);
-    }
-
-    ::ng-deep .mat-expansion-panel-body {
-        padding: 0 var(--space-6) var(--space-6) var(--space-6);
-    }
+    border: 0;
+    border-radius: 0;
 }
 
-.changelog-panel.qs-overlay-flat {
-    background: transparent !important;
-    border: 0 !important;
-    border-radius: 0 !important;
-    margin-bottom: 0;
+.changelog-panel .panel-content {
+    // Material owns its body inset; the content adds only the remaining reading gutter.
+    padding-bottom: var(--space-2);
 }
 
-.changelog-panel.qs-overlay-flat.mat-expanded {
-    background: transparent !important;
-    border-color: transparent !important;
-}
-
-.changelog-panel.qs-overlay-flat.mat-expansion-panel-spacing {
-    margin: 0 !important;
-}
-
-.mat-expansion-panel-header {
-    padding: 0 var(--space-6);
+.changelog-panel mat-expansion-panel-header {
+    padding-inline: var(--space-6);
     width: 100%;
 }
 
-::ng-deep .changelog-panel .mat-expansion-panel-header {
-    width: 100%;
-}
-
-::ng-deep .changelog-panel .mat-expansion-panel-header .mat-content {
-    width: 100%;
-    flex: 1 1 100%;
-    max-width: 100%;
-    margin-right: 0 !important;
-}
-
-.mat-panel-title {
-    flex-grow: 1;
-    margin-right: var(--space-4);
-    min-width: 0;
-}
-
-.mat-panel-description {
-    flex-grow: 0;
-    justify-content: flex-end;
-    align-items: center;
+.changelog-panel mat-panel-title {
+    flex: 1 1 auto;
+    margin-inline-end: var(--space-4);
     min-width: 0;
 }
 
@@ -71,26 +41,17 @@
     border: 1px solid var(--mat-sys-outline-variant);
 }
 
-// Compact Mode (Cards)
+// Compact release previews are standard flat Material actions.
 .changelog-card {
-    cursor: pointer;
-    transition: transform var(--motion-duration-medium) var(--motion-easing-standard), box-shadow var(--motion-duration-medium) var(--motion-easing-standard);
-    border-radius: var(--radius-md);
-    overflow: hidden;
+    @include mat.button-overrides((text-container-shape: var(--radius-md), text-horizontal-padding: var(--space-4)));
+    width: 100%;
+    min-height: var(--qs-tap-min);
+    height: auto;
+    padding-block: var(--space-3);
+    text-align: start;
+    white-space: normal;
 
-    &:hover {
-        transform: translateY(-2px);
-        box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
-        border-color: var(--mat-sys-primary);
-
-        :host-context(.dark-theme) & {
-            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4);
-        }
-    }
-
-    mat-card-header {
-        padding: var(--space-3) var(--space-4);
-    }
+    .header-line { width: 100%; }
 }
 
 // Shared Header Elements
@@ -115,7 +76,7 @@
     display: flex;
     flex-direction: column;
     width: 100%;
-    gap: 6px;
+    gap: var(--space-2);
     align-items: flex-start;
     text-align: left;
 }
@@ -128,8 +89,8 @@
 }
 
 /* Full-mode metadata should read as plain left-aligned text, not padded pills. */
-::ng-deep .changelog-panel .mat-expansion-panel-header .header-bottom .version-tag,
-::ng-deep .changelog-panel .mat-expansion-panel-header .header-bottom .unpublished-tag {
+.changelog-panel .header-bottom .version-tag,
+.changelog-panel .header-bottom .unpublished-tag {
     padding: 0;
     border-radius: 0;
     background: transparent;
@@ -168,7 +129,7 @@
 .version-tag,
 .unpublished-tag {
     font: var(--mat-sys-label-small);
-    padding: var(--space-0-5) 10px;
+    padding: var(--space-0-5) var(--space-3);
     border-radius: var(--radius-lg);
     text-transform: uppercase;
     letter-spacing: 0.5px;
@@ -185,52 +146,26 @@
     color: var(--mat-sys-on-error-container);
 }
 
-@media (max-width: 599.98px) {
-    .mat-expansion-panel-header {
-        padding: var(--space-3) var(--space-12) var(--space-3) var(--space-4);
+@media (max-width: bp.$bp-xsmall-max) {
+    .changelog-panel mat-expansion-panel-header {
+        padding: var(--space-3) var(--space-4);
         align-items: flex-start;
     }
 
-    .mat-panel-title,
-    .mat-panel-description {
-        margin-top: 0;
-        margin-bottom: 0;
+    .changelog-panel mat-panel-title {
+        margin: 0 var(--space-2) 0 0;
+        min-width: 0;
         width: 100%;
-        max-width: 100%;
-        flex: 0 0 100%;
-    }
-
-    .mat-panel-title {
-        margin-right: 0;
-    }
-
-    .mat-panel-description {
-        justify-content: flex-start;
     }
 
     .header-left,
     .header-right {
-        width: 100%;
         flex-wrap: wrap;
         gap: var(--space-2);
         min-width: 0;
     }
 
-    ::ng-deep .mat-content {
-        display: flex;
-        flex-direction: column;
-        align-items: flex-start;
-        width: 100%;
-        flex: 1 1 100%;
-        gap: 6px;
-        overflow: visible;
-        margin-right: 0;
-        min-width: 0;
-    }
-
-    .header-date {
-        white-space: normal;
-    }
+    .header-date { white-space: normal; }
 }
 
 // Popup-only reading layout; the release page keeps its expandable panels.
@@ -268,13 +203,13 @@
             }
 
             li {
-                margin-bottom: 10px;
+                margin-bottom: var(--space-3);
             }
         }
     }
 }
 
-// Content Elements
+// Markdown is generated through innerHTML and has no Angular style scope on its descendants.
 .description {
     font: var(--mat-sys-body-medium);
     color: var(--mat-sys-on-surface-variant);
@@ -295,12 +230,12 @@
         }
 
         li {
-            margin-bottom: 6px;
+            margin-bottom: var(--space-2);
         }
 
         code {
             background: var(--mat-sys-surface-container-highest);
-            padding: var(--space-0-5) 6px;
+            padding: var(--space-0-5) var(--space-2);
             border-radius: var(--radius-xs);
             font-family: 'Roboto Mono', monospace;
             font-size: 0.9em;

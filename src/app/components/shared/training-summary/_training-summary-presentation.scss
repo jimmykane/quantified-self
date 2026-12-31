@@ -1,0 +1,9 @@
+@use '../../../../styles/breakpoints' as bp;
+
+@mixin preview-metric-columns {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+
+  @container (max-width: #{bp.$bp-max-640}) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}

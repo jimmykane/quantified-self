@@ -15,7 +15,6 @@ import { MatListModule } from '@angular/material/list';
 import { MatMenuModule } from '@angular/material/menu';
 import { MatPaginatorModule, PageEvent } from '@angular/material/paginator';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
-import { MatSelectModule } from '@angular/material/select';
 import { MatSortModule, Sort, SortDirection } from '@angular/material/sort';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { MatTableModule } from '@angular/material/table';
@@ -79,6 +78,7 @@ import { AppBreakpoints } from '../../constants/breakpoints';
 import { DeferredLoadErrorComponent } from '../shared/deferred-load-error/deferred-load-error.component';
 import { ReviewerBenchmarkPreviewComponent } from '../shared/reviewer-benchmark-preview/reviewer-benchmark-preview.component';
 import { AppChartSharedModule } from '../../modules/app-chart-shared.module';
+import { ActivityFilterPickerComponent } from '../shared/activity-filter-picker/activity-filter-picker.component';
 import { AppHapticsService } from '../../services/app.haptics.service';
 import { AppProcessingService } from '../../services/app.processing.service';
 import { BenchmarkReviewService } from '../../services/benchmark-review.service';
@@ -248,7 +248,6 @@ const PASSIVE_TABLE_TOOLTIP_MEDIA_QUERIES = ['(pointer: coarse)', '(hover: none)
     MatMenuModule,
     MatPaginatorModule,
     MatProgressSpinnerModule,
-    MatSelectModule,
     MatSortModule,
     MatTableModule,
     MatTabsModule,
@@ -257,6 +256,7 @@ const PASSIVE_TABLE_TOOLTIP_MEDIA_QUERIES = ['(pointer: coarse)', '(hover: none)
     DataTypeIconComponent,
     PageHeaderComponent,
     AppChartSharedModule,
+    ActivityFilterPickerComponent,
     DeferredLoadErrorComponent,
     ReviewerBenchmarkPreviewComponent,
   ],
@@ -502,14 +502,17 @@ export class ToolsComparePageComponent implements OnInit {
   readonly comparisonDeviceFilterOptions = computed<ComparisonFilterOption[]>(() =>
     this.buildComparisonFilterOptions(this.comparisonItems().flatMap(item => item.deviceFilterValues)),
   );
+  readonly comparisonDeviceFilterChoices = computed(() => [{ value: '', label: 'All devices' }, ...this.comparisonDeviceFilterOptions()]);
 
   readonly comparisonActivityTypeFilterOptions = computed<ComparisonFilterOption[]>(() =>
     this.buildComparisonFilterOptions(this.comparisonItems().flatMap(item => item.activityTypeFilterValues)),
   );
+  readonly comparisonActivityTypeFilterChoices = computed(() => [{ value: '', label: 'All types' }, ...this.comparisonActivityTypeFilterOptions()]);
 
   readonly comparisonTagFilterOptions = computed<ComparisonFilterOption[]>(() =>
     this.buildComparisonFilterOptions(this.comparisonItems().flatMap(item => item.tagFilterValues)),
   );
+  readonly comparisonTagFilterChoices = computed(() => [{ value: '', label: 'All tags' }, ...this.comparisonTagFilterOptions()]);
 
   readonly selectedComparisonCount = computed(() => this.selectedComparisonIDs().length);
   readonly selectedComparisonIDSet = computed(() => new Set(this.selectedComparisonIDs()));

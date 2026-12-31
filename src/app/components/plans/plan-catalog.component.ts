@@ -1,4 +1,4 @@
-import { afterNextRender, ChangeDetectionStrategy, Component, DestroyRef, ElementRef, Injector, LOCALE_ID, computed, effect, inject, signal, untracked, viewChild } from '@angular/core';
+import { afterNextRender, afterRenderEffect, ChangeDetectionStrategy, Component, DestroyRef, ElementRef, Injector, LOCALE_ID, computed, effect, inject, signal, untracked, viewChild } from '@angular/core';
 import { distinctUntilChanged, map, skip } from 'rxjs';
 import { DatePipe } from '@angular/common';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
@@ -15,6 +15,17 @@ import { AppHapticsService } from '../../services/app.haptics.service';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink, ActivatedRoute } from '@angular/router';
 import { MatButtonModule } from '@angular/material/button';
+import { MatButtonToggleModule } from '@angular/material/button-toggle';
+import { MatListModule } from '@angular/material/list';
+import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
+import { MatIconModule } from '@angular/material/icon';
+import { SummaryDisclosureComponent } from '../shared/summary-disclosure/summary-disclosure.component';
+import { EChartsLoaderService } from '../../services/echarts-loader.service';
+import { EChartsHostController, ECHARTS_CARTESIAN_IMMEDIATE_UPDATE_SETTINGS } from '../../helpers/echarts-host-controller';
+import { RenderedThemeService } from '../../services/rendered-theme.service';
+import { resolveEChartsThemeName } from '../../helpers/echarts-theme.helper';
+import { buildDashboardEChartsStyleTokens, buildDashboardEChartsTooltipChrome, renderDashboardEChartsTooltipCard } from '../../helpers/dashboard-echarts-style.helper';
+import { LoggerService } from '../../services/logger.service';
 import { Auth } from 'app/firebase/auth';
 import { AppFunctionsService } from '../../services/app.functions.service';
 import { AppUserService } from '../../services/app.user.service';
@@ -40,6 +51,7 @@ const today = () => {
   selector: 'app-plan-catalog', standalone: true, imports: [
     FormsModule, RouterLink, MatButtonModule, MatFormFieldModule, MatInputModule, MatDatepickerModule,
     DatePipe, CompactSelectComponent, PageHeaderComponent, WorkoutProfileComponent, PlanAttributionComponent,
+    MatButtonToggleModule, MatListModule, MatProgressSpinnerModule, MatIconModule, SummaryDisclosureComponent,
   ],
   providers: [
     { provide: DateAdapter, useFactory: (locale: string, users: AppUserService) => new TrainingCalendarDateAdapter(locale, users),
@@ -60,9 +72,31 @@ export class PlanCatalogComponent {
   private readonly reviewHeading = viewChild<ElementRef<HTMLElement>>('reviewHeading');
   private readonly errorMessage = viewChild<ElementRef<HTMLElement>>('errorMessage');
   private generation = 0;
+  private chartGeneration = 0;
+  private readonly chartElement = viewChild<ElementRef<HTMLElement>>('workloadChart');
+  private readonly theme = inject(RenderedThemeService);
+  private readonly chartHost = new EChartsHostController({
+    eChartsLoader: inject(EChartsLoaderService), logger: inject(LoggerService), logPrefix: '[PlanCatalog]',
+    deferUntilNearViewport: true, enableMobileTapFeedback: false,
+  });
+  private readonly onWeekChartClick = (event: { dataIndex?: number }) => {
+    if (event.dataIndex !== undefined && Number.isInteger(event.dataIndex)) this.selectWeek(String(event.dataIndex));
+  };
   readonly source = signal<PlanTemplate['source']>('catalog');
   readonly items = signal<Summary[]>([]);
   readonly planOptions = computed(() => this.items().map(item => ({ value: item.id, label: item.name })));
+  readonly weekKey = computed(() => String(this.week()));
+  readonly weekOptions = computed(() => this.weeks().map(index => ({ value: String(index), label: `Week ${index + 1}` })));
+  readonly anchorOptions = computed(() => [
+    { value: 'start' as const, label: this.flexibleDays() ? 'Start on or after' : 'Start on' },
+    { value: 'finish' as const, label: 'Finish on' },
+  ]);
+  readonly longDayOptions = PLAN_WEEKDAYS.map(day => ({ value: String(day.value), label: day.label }));
+  readonly longDayKey = computed(() => String(this.options().longDay));
+  readonly patternOptions = computed(() => [
+    { value: 'standard' as const, label: this.patternLabel('standard') },
+    { value: 'early' as const, label: this.patternLabel('early') },
+  ]);
   readonly selected = signal<PlanTemplate | null>(null);
   readonly flexibleDays = computed(() => {
     const plan = this.selected();
@@ -100,10 +134,9 @@ export class PlanCatalogComponent {
       } catch { return { seconds: 0, partial: true, text: 'Weekly totals unavailable' }; }
     });
 
-    const peak = Math.max(1, ...weeks.map(w => w.seconds));
-
-    return weeks.map(w => ({ ...w, percent: w.seconds / peak * 100 }));
+    return weeks;
   });
+  readonly hasPartialWorkloads = computed(() => this.workloads().some(load => load.partial));
   patternLabel(pattern: TemplateScheduleOptions['pattern']): string {
     const plan = this.selected();
 
@@ -126,6 +159,57 @@ export class PlanCatalogComponent {
     return this.selected()?.phases.filter(phase => phase.start < firstDay + 7 && phase.end >= firstDay) ?? [];
   });
   constructor() {
+    afterRenderEffect(() => {
+      const host = this.chartElement()?.nativeElement;
+      const workloads = this.workloads();
+      const selectedWeek = this.week();
+      const dark = this.theme.darkTheme();
+      const generation = ++this.chartGeneration;
+
+      if (!host || !workloads.length) {
+        this.chartHost.dispose();
+
+        return;
+      }
+
+      void this.chartHost.init(host, resolveEChartsThemeName(dark)).then(chart => {
+        if (!chart || generation !== this.chartGeneration) return;
+
+        chart.off('click', this.onWeekChartClick);
+        chart.on('click', this.onWeekChartClick);
+        const style = buildDashboardEChartsStyleTokens(dark, host.clientWidth);
+        const colors = getComputedStyle(host);
+        const primary = colors.getPropertyValue('--mat-sys-primary').trim() || style.textColor;
+        const secondary = colors.getPropertyValue('--mat-sys-secondary').trim() || style.secondaryTextColor;
+        this.chartHost.setOption({
+          animation: false, backgroundColor: 'transparent',
+          grid: { top: 8, right: 12, bottom: 32, left: 44 },
+          xAxis: { type: 'category', data: workloads.map((_, index) => String(index + 1)),
+            axisLabel: { color: style.secondaryTextColor }, axisTick: { show: false } },
+          yAxis: { type: 'value', min: 0, splitLine: { lineStyle: { color: style.gridColor } },
+            axisLabel: { color: style.secondaryTextColor, formatter: '{value} h' } },
+          tooltip: {
+            ...buildDashboardEChartsTooltipChrome(style),
+            trigger: 'axis', axisPointer: { type: 'shadow' }, confine: true,
+            formatter: params => {
+              const entry = Array.isArray(params) ? params[0] : params;
+              const workload = entry && workloads[entry.dataIndex];
+
+              return workload ? renderDashboardEChartsTooltipCard(style, {
+                title: `Week ${entry.dataIndex + 1}`, subtitle: workload.text,
+              }) : '';
+            },
+          },
+          series: [{ type: 'bar', barMaxWidth: 42, data: workloads.map((load, index) => ({
+            value: load.seconds / 3600,
+            itemStyle: { color: index === selectedWeek ? primary : secondary,
+              opacity: load.partial ? 0.5 : 1, borderRadius: [4, 4, 0, 0] },
+          })) }],
+        }, ECHARTS_CARTESIAN_IMMEDIATE_UPDATE_SETTINGS);
+        this.chartHost.scheduleResize();
+      });
+    });
+    this.destroy.onDestroy(() => { this.chartGeneration++; this.chartHost.dispose(); });
     this.route.queryParamMap.pipe(
       map(params => params.get('template')), distinctUntilChanged(), skip(1), takeUntilDestroyed(),
     ).subscribe(() => { void this.openSource('catalog'); });
@@ -133,6 +217,32 @@ export class PlanCatalogComponent {
       const uid = this.ownerUid();
       untracked(() => { void this.openSource('catalog', uid); });
     });
+  }
+  selectSource(source: PlanTemplate['source']): void {
+    if (source === this.source() || this.busy()) return;
+    this.haptics.selection();
+    void this.openSource(source);
+  }
+  selectWeek(value: string | null): void {
+    const index = Number(value);
+
+    if (value === null || !this.weeks().includes(index) || this.week() === index || this.busy()) return;
+    this.week.set(index);
+    this.haptics.selection();
+  }
+  selectAnchor(anchor: TemplateScheduleOptions['anchor']): void {
+    if (this.busy() || anchor === this.options().anchor) return;
+    this.haptics.selection(); this.change({ anchor });
+  }
+  selectLongDay(value: string | null): void {
+    const longDay = Number(value);
+
+    if (value === null || this.busy() || this.options().anchor === 'finish' || !this.weekdays.some(day => day.value === longDay) || this.options().longDay === longDay) return;
+    this.haptics.selection(); this.change({ longDay });
+  }
+  selectPattern(pattern: TemplateScheduleOptions['pattern']): void {
+    if (this.busy() || pattern === this.options().pattern) return;
+    this.haptics.selection(); this.change({ pattern });
   }
   setDate(value: Dayjs | null) {
     const date = value?.isValid() ? value.format('YYYY-MM-DD') : '';
@@ -168,6 +278,7 @@ export class PlanCatalogComponent {
         afterNextRender(() => { if (current()) this.errorMessage()?.nativeElement.focus(); }, { injector: this.injector });
       } else {
         this.error.set(error instanceof Error ? error.message : 'Could not load the plan. Try again.');
+        this.haptics.error();
       }
     }
     finally { if (current()) this.busy.set(false); }
@@ -250,7 +361,10 @@ export class PlanCatalogComponent {
     await this.run(async current => {
       const result = await this.request<{planId: string}>({ action: 'apply', proposalId: review.id }, current);
 
-      if (current()) await this.router.navigate(['/training/plans/plan', result.planId]);
+      if (current()) {
+        this.haptics.success();
+        await this.router.navigate(['/training/plans/plan', result.planId]);
+      }
     });
   }
 }
