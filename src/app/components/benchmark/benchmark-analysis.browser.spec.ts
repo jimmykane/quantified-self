@@ -73,6 +73,8 @@ it('navigates and reopens both benchmark routes, then exercises every four-devic
               await new Promise(resolve => requestAnimationFrame(resolve));
               const bounds = button.getBoundingClientRect();
               if (!button.isConnected || button.disabled || Math.abs(before.x - bounds.x) > 0.5 || Math.abs(before.y - bounds.y) > 0.5) return null;
+              const menu = button.closest('[role="menu"]');
+              if (menu?.getAnimations({ subtree: true }).some(animation => animation.pending || animation.playState === 'running')) return null;
               return visiblePoint(button);
             }`,
           });
@@ -85,6 +87,23 @@ it('navigates and reopens both benchmark routes, then exercises every four-devic
 
       await send('Input.dispatchMouseEvent', { type: 'mousePressed', ...target, button: 'left', clickCount: 1 });
       await send('Input.dispatchMouseEvent', { type: 'mouseReleased', ...target, button: 'left', clickCount: 1 });
+    }
+
+    async function selectFindingFilter(label: string, option: string) {
+      const trigger = '.mat-mdc-tab-body-active .filters app-compact-select button[aria-label^=' + JSON.stringify(label + ': ') + ']';
+      await click('', trigger);
+
+      const menuId = await waitFor(() => evaluate(`(() => {
+        const button = document.querySelector(${JSON.stringify(trigger)});
+        return button?.getAttribute('aria-expanded') === 'true' ? button.getAttribute('aria-controls') : null;
+      })()`), `${label} menu opened`);
+
+      await click(option, '[id=' + JSON.stringify(menuId) + '] [role="menuitemradio"]');
+      await waitFor(() => evaluate(`(() => {
+        const button = document.querySelector(${JSON.stringify(trigger)});
+        return button?.getAttribute('aria-label') === ${JSON.stringify(label + ': ' + option)}
+          && button.getAttribute('aria-expanded') === 'false' && !document.getElementById(${JSON.stringify(menuId)});
+      })()`), `${label}: ${option} selected and menu closed`);
     }
 
     async function expectSettledTab(label: string) {
@@ -297,12 +316,26 @@ it('navigates and reopens both benchmark routes, then exercises every four-devic
     await expectCompactLayout();
     await screenshot('07-findings-phone');
     await expectSettledTab('Findings');
-    await click('All metrics', '.mat-mdc-tab-body-active .filters app-compact-select button');
-    await click('Heart Rate', '[role="menuitemradio"]');
-    await waitFor(() => evaluate(`!!document.querySelector('.mat-mdc-tab-body-active .filters button[aria-label="Metric: Heart Rate"]') && !document.querySelector('[role="menuitemradio"]')`), 'metric selection applied and menu closed');
-    await click('All findings', '.mat-mdc-tab-body-active .filters app-compact-select button');
-    await click('Agreement', '[role="menuitemradio"]');
-    await waitFor(() => evaluate(`!!document.querySelector('.mat-mdc-tab-body-active .filters button[aria-label="Metric: Heart Rate"]') && !!document.querySelector('.mat-mdc-tab-body-active .filters button[aria-label="Finding type: Agreement"]') && !document.querySelector('[role="menuitemradio"]')`), 'both restrictive filters applied');
+
+    for (let selection = 0; selection < 3; selection++) {
+      try {
+        if (selection > 0) {
+          await selectFindingFilter('Metric', 'All metrics');
+          await selectFindingFilter('Finding type', 'All findings');
+        }
+
+        await selectFindingFilter('Metric', 'Heart Rate');
+        await waitFor(() => evaluate(`!!document.querySelector('.mat-mdc-tab-body-active .filters button[aria-label="Metric: Heart Rate"]') && !document.querySelector('[role="menuitemradio"]')`), 'metric selection applied and menu closed');
+        await selectFindingFilter('Finding type', 'Agreement');
+        await waitFor(() => evaluate(`!!document.querySelector('.mat-mdc-tab-body-active .filters button[aria-label="Metric: Heart Rate"]') && !!document.querySelector('.mat-mdc-tab-body-active .filters button[aria-label="Finding type: Agreement"]') && !document.querySelector('[role="menuitemradio"]')`), 'both restrictive filters applied');
+      } catch (error) {
+        const state = await evaluate(`({ filters: [...document.querySelectorAll('.mat-mdc-tab-body-active .filters app-compact-select button')].map(button => ({ label: button.getAttribute('aria-label'), expanded: button.getAttribute('aria-expanded') })), options: [...document.querySelectorAll('[role="menuitemradio"]')].map(button => ({ label: button.textContent.trim(), selected: button.getAttribute('aria-checked') })) })`)
+          .catch(diagnosticError => ({ unavailable: String(diagnosticError) }));
+
+        throw new Error('Finding filter state: ' + JSON.stringify(state), { cause: error });
+      }
+    }
+
     const filteredCount = await evaluate(`document.querySelectorAll('.mat-mdc-tab-body-active .library-scroll .finding-row').length`);
     await expectSettledTab('Findings');
     await click('Overview', '[role="tab"]');
