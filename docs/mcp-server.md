@@ -3453,7 +3453,8 @@ omit `regenerate` or set it false. Use `regenerate: true` only for an explicitly
 Every successful new generation costs one QS Assistant credit, atomically charged with the saved private report. A repeated
 operation UUID with a retained receipt cannot charge again during the seven-day receipt retention period. The owner and original OAuth grant are checked at admission and finalization. Generation is
 bounded to a 90-second deadline within the existing MCP request runtime; an uncertain reply is reconciled with
-`get_benchmark_analysis_status` and the same comparison reference and operation UUID. Only a confirmed `saved` operation
+`get_benchmark_analysis_status` and the same comparison reference and operation UUID. If host approval is still pending,
+execution has not started and no operation status check is needed. Only a confirmed `saved` operation
 establishes that a credit was charged; `reused` is free. Pending, expired, failed or unknown operations never imply a saved result.
 If the comparison evidence is historical, pending or unprepared, direct the user to the existing free preparation workflow.
 External AI inference is managed by the client. A normal new upload reuses its already parsed recordings to store bounded deterministic

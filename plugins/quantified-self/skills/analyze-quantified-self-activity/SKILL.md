@@ -26,9 +26,9 @@ request to run the Quantified Self AI analysis, with the existing Create device 
 successful new report uses one Assistant credit. Omit regenerate or set it false when savedInterpretation is null. Set it
 true only for an explicit replacement of an existing current report. Never trigger paid analysis merely because files were attached, evidence needs preparation, or a finer measurement is requested. Use the actual
 advertised paid generation tool with the exact current evidence reference and a durable operation ID to present the native
-approval. If execution is pending or uncertain,
-read the operation's status using the same ID before any retry. Report the actual status and confirmed credit cost. An approval
-request is not a saved report. Ordinary follow-ups remain free.
+approval. If host approval is pending or declined, stop and report that execution has not started. Check the operation status
+only after an executed generation returns running or its execution outcome is uncertain, using the same ID before any retry.
+Report the actual status and confirmed credit cost. Ordinary follow-ups remain free.
 
 1. Find the target activity and retain its opaque activity reference. Discover canonical activity types when the user
    names a sport, then apply the server-side activity-type filter. For “latest” or “last,” omit date selectors and
