@@ -13,6 +13,7 @@ export interface SwimRestBlockMetric {
 
 function value(stat: DataInterface | void): number | null {
   const number = stat ? stat.getValue?.() : null;
+
   return typeof number === 'number' && Number.isFinite(number) && number >= 0 ? number : null;
 }
 
@@ -31,9 +32,11 @@ export function groupSwimRestLaps(
   laps: readonly LapInterface[], lengthsByLap: ReadonlyMap<LapInterface, readonly AppSwimLength[]>,
 ): LapInterface[][] {
   const groups: LapInterface[][] = [];
+
   for (const lap of laps) {
     const previous = groups[groups.length - 1];
     const last = previous?.[previous.length - 1];
+
     if (last && lap.type === last.type && last.endDate?.getTime() === lap.startDate?.getTime()
       && canGroup(last, lengthsByLap.get(last) || []) && canGroup(lap, lengthsByLap.get(lap) || [])) {
       previous.push(lap);
@@ -41,6 +44,7 @@ export function groupSwimRestLaps(
       groups.push([lap]);
     }
   }
+
   return groups;
 }
 
@@ -49,28 +53,37 @@ export function groupSwimRestLaps(
  */
 export function getSwimRestBlockMetric(laps: readonly LapInterface[], type: string): SwimRestBlockMetric | null {
   if (!laps.length) return null;
+
   if (type === DataDistance.type) return { stat: new DataDistance(0), availableCount: laps.length };
   const values = laps.map(lap => value(type === DataDuration.type ? lap.getDuration?.() : lap.getStat?.(type)));
   const totals = [DataDuration.type, DataTimerTime.type, DataElapsedTime.type, DataMovingTime.type, DataEnergy.type];
+
   if (totals.includes(type)) {
     return values.every(number => number !== null)
       ? { stat: DynamicDataLoader.getDataInstanceFromDataType(type, sumSwimValues(values)), availableCount: laps.length }
       : null;
   }
+
   if ([DataCadenceAvg.type, DataStrokeRateAvg.type].includes(type)) {
     return values.every(number => number === 0)
       ? { stat: DynamicDataLoader.getDataInstanceFromDataType(type, 0), availableCount: laps.length } : null;
   }
+
   if (![DataHeartRateAvg.type, DataHeartRateMin.type, DataHeartRateMax.type].includes(type)) return null;
+
   const available = values.flatMap((number, index) => {
     const duration = value(laps[index].getDuration?.());
+
     return number !== null && number > 0 && (type !== DataHeartRateAvg.type || duration > 0)
       ? [{ number, duration }] : [];
   });
+
   if (!available.length) return null;
+
   const result = type === DataHeartRateAvg.type
     ? sumSwimValues(available.map(item => item.number * item.duration)) / sumSwimValues(available.map(item => item.duration))
     : type === DataHeartRateMax.type ? Math.max(...available.map(item => item.number))
       : Math.min(...available.map(item => item.number));
+
   return { stat: DynamicDataLoader.getDataInstanceFromDataType(type, result), availableCount: available.length };
 }

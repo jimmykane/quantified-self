@@ -18,7 +18,7 @@ describe('request-helper', () => {
     });
 
     it('should perform GET request with default options', async () => {
-        (global.fetch as any).mockResolvedValue({
+        vi.mocked(global.fetch, { partial: true }).mockResolvedValue({
             ok: true,
             text: () => Promise.resolve('ok text')
         });
@@ -99,7 +99,7 @@ describe('request-helper', () => {
     });
 
     it('should correctly handle JSON response if json: true is set', async () => {
-        (global.fetch as any).mockResolvedValue({
+        vi.mocked(global.fetch, { partial: true }).mockResolvedValue({
             ok: true,
             json: () => Promise.resolve({ success: true })
         });
@@ -115,7 +115,7 @@ describe('request-helper', () => {
     });
 
     it('should throw StatusCodeError on non-ok response', async () => {
-        (global.fetch as any).mockResolvedValue({
+        vi.mocked(global.fetch, { partial: true }).mockResolvedValue({
             ok: false,
             status: 404,
             statusText: 'Not Found',
@@ -191,7 +191,7 @@ describe('request-helper', () => {
     });
 
     it('should handle bearer auth shortcut', async () => {
-        (global.fetch as any).mockResolvedValue({
+        vi.mocked(global.fetch, { partial: true }).mockResolvedValue({
             ok: true,
             text: () => Promise.resolve('')
         });
@@ -209,7 +209,7 @@ describe('request-helper', () => {
     });
 
     it('should handle form data', async () => {
-        (global.fetch as any).mockResolvedValue({
+        vi.mocked(global.fetch, { partial: true }).mockResolvedValue({
             ok: true,
             text: () => Promise.resolve('')
         });

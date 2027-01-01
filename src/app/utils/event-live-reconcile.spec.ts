@@ -9,6 +9,7 @@ const createActivity = (
 ): any => {
   let currentStreams = [...streams];
   let currentSourceRecords = sourceRecords;
+
   return {
     getID: () => id,
     getAllStreams: () => currentStreams,
@@ -33,17 +34,21 @@ describe('event-live-reconcile', () => {
   it('keeps GPS and chart streams across repeated metadata updates that reuse live activities', () => {
     const startDate = new Date('2026-01-01T10:00:00Z');
     const endDate = new Date('2026-01-01T10:00:02Z');
+
     const activityJSON = {
       startDate: +startDate, endDate: +endDate, type: ActivityTypes.Running,
       name: '', powerMeter: false, trainer: false, creator: { name: 'Watch', devices: [] },
       stats: {}, laps: [], streams: [], intensityZones: [], events: [],
     };
+
     const hydratedActivity = EventImporterJSON.getActivityFromJSON(activityJSON).setID('a1');
+
     const streams = [
       new Stream(DataLatitudeDegrees.type, [60, 60.001, 60.002]),
       new Stream(DataLongitudeDegrees.type, [24, 24.001, 24.002]),
       new Stream(DataSpeed.type, [2, 3, 4]),
     ];
+
     hydratedActivity.addStreams(streams);
     const liveActivity = EventImporterJSON.getActivityFromJSON(activityJSON).setID('a1');
     const initialLiveEvent = createEvent([liveActivity]);
@@ -68,6 +73,7 @@ describe('event-live-reconcile', () => {
       tankSummaries: [{ startPressure: 200, endPressure: 75, volumeUsed: 1250 }],
       tankUpdates: [{ pressure: 200 }],
     };
+
     const currentActivity = createActivity('a1', [{ type: 'Speed', values: [1, 2, 3] }], sourceRecords);
     const incomingActivity = createActivity('a1');
     const currentEvent = createEvent([currentActivity]);
@@ -103,6 +109,7 @@ describe('event-live-reconcile', () => {
       };
       const originalFile = { path: 'original.fit', bucket: 'bucket', generation: '1' };
       const currentEvent = { ...createEvent([currentActivity]), originalFile, benchmarkSourceRevision: 1 };
+
       const incomingEvent = { ...createEvent([incomingActivity]),
         originalFiles: [{ ...originalFile, ...(['path', 'bucket', 'generation'].includes(change) ? { [change]: 'updated' } : {}) }],
         benchmarkSourceRevision: change === 'reparse' ? 2 : 1,
@@ -126,6 +133,7 @@ describe('event-live-reconcile', () => {
     incomingActivity.type = 'Walking';
     const originalFile = { path: 'original.fit', bucket: 'bucket', generation: '1' };
     const currentEvent = { ...createEvent([currentActivity]), originalFile };
+
     const incomingEvent = { ...createEvent([incomingActivity]), originalFiles: [{ ...originalFile,
       originalFilename: 'renamed.fit', startDate: new Date(0) }], privacy: 'private', benchmarkSourceRevision: 0 };
 
@@ -168,11 +176,13 @@ describe('event-live-reconcile', () => {
       tankSummaries: [],
       tankUpdates: [],
     };
+
     const persistedRecords = {
       gases: [{ oxygenContent: 50, status: 'enabled' }],
       tankSummaries: [{ startPressure: 200, endPressure: 75, volumeUsed: 1250 }],
       tankUpdates: [{ pressure: 198.4 }],
     };
+
     const currentActivity = createActivity('a1', [{ type: 'LatitudeDegrees', values: [1] }], sourceHydratedRecords);
     const incomingActivity = createActivity('a1', [], persistedRecords);
     const currentEvent = createEvent([currentActivity]);

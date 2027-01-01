@@ -19,6 +19,7 @@ describe('notification device display hints', () => {
   });
   it('accepts only known hints without arbitrary metadata', () => {
     expect(isPushDeviceInfo({ browser: 'Chrome', platform: 'macOS' })).toBe(true);
+
     for (const value of [null, {}, { browser: 'Secret device name', platform: 'macOS' },
       { browser: 'Chrome', platform: 'macOS', userAgent: 'raw' }]) expect(isPushDeviceInfo(value)).toBe(false);
   });

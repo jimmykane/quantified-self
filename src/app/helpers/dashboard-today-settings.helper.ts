@@ -60,6 +60,7 @@ export const DASHBOARD_TODAY_METRICS: readonly {
     detail: 'Today’s step count from your selected Health source',
   },
 ];
+
 const ids = new Set(DASHBOARD_TODAY_METRICS.map((item) => item.id));
 
 export function defaultDashboardTodaySettings(): AppDashboardTodaySettings {
@@ -87,10 +88,13 @@ export function normalizeDashboardTodaySettings(
     recordedActivities: false,
     metrics: ['load', 'sleep', 'hrv', 'overnight-hr'],
   };
+
   if (!value || typeof value !== 'object' || Array.isArray(value))
     return legacy;
   const source = value as Record<string, unknown>;
+
   if (source.version !== 1) return legacy;
+
   for (const key of [
     'trainingState',
     'readiness',
@@ -100,6 +104,7 @@ export function normalizeDashboardTodaySettings(
   ] as const) {
     if (typeof source[key] === 'boolean') legacy[key] = source[key];
   }
+
   if (Array.isArray(source.metrics))
     legacy.metrics = [
       ...new Set(
@@ -109,6 +114,7 @@ export function normalizeDashboardTodaySettings(
         )
       ),
     ];
+
   return legacy;
 }
 
@@ -116,6 +122,7 @@ export function dashboardTodayDependencies(
   settings: AppDashboardTodaySettings
 ) {
   const has = (id: DashboardTodayMetricId) => settings.metrics.includes(id);
+
   return {
     load:
       settings.trainingState ||

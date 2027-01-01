@@ -63,6 +63,7 @@ export class AdminUserWorkspaceComponent implements OnInit, OnDestroy {
         const normalizedIndex = this.tabs[index] ? index : 0;
         const queryTab = this.tabs[normalizedIndex];
         this.selectedTabIndex.set(normalizedIndex);
+
         if (queryTab === this.activeQueryTab) {
             return;
         }

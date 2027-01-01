@@ -10,7 +10,9 @@ export interface GarminTrainingRequest {
   path: string;
   body?: string;
 }
+
 export interface GarminTrainingResponse { status: number; body: unknown; }
+
 export type GarminTrainingClient = (request: GarminTrainingRequest,
   beforeSend: () => Promise<void>) => Promise<GarminTrainingResponse>;
 
@@ -22,8 +24,10 @@ export class GarminTrainingHttpError extends TrainingDeliveryTransportError {
 
 export function garminId(value: unknown): string {
   if (typeof value === 'number' && (!Number.isSafeInteger(value) || value <= 0)) throw new TrainingDeliveryTransportError('uncertain');
+
   if ((typeof value !== 'string' && typeof value !== 'number') || !/^[1-9]\d{0,18}$/.test(String(value))
     || BigInt(value) > INT64_MAX) throw new TrainingDeliveryTransportError('uncertain');
+
   return String(value);
 }
 
@@ -33,8 +37,10 @@ export function garminId(value: unknown): string {
 export function parseGarminTrainingJSON(raw: string): unknown {
   // Validate syntax first; quoting must not accidentally repair invalid leading zeroes.
   JSON.parse(raw);
+
   const protectedJSON = raw.replace(/"(?:[^"\\]|\\.)*"|-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?/g, token =>
     /^-?\d{16,}$/.test(token) ? JSON.stringify(token) : token);
+
   return JSON.parse(protectedJSON);
 }
 
@@ -43,33 +49,43 @@ export function garminBody(payload: Record<string, unknown>, ids: Record<string,
   if (Object.keys(ids).some(key => !['workoutId', 'ownerId', 'scheduleId'].includes(key)
     || Object.prototype.hasOwnProperty.call(payload, key))) throw new TrainingDeliveryTransportError('terminal');
   const encoded = JSON.stringify(payload);
+
   return `${encoded.slice(0, -1)}${Object.keys(payload).length && Object.keys(ids).length ? ',' : ''}${Object.entries(ids)
     .map(([key, value]) => `${JSON.stringify(key)}:${garminId(value)}`).join(',')}}`;
 }
 
 function validRequest(request: GarminTrainingRequest): boolean {
   const { path, method } = request;
+
   if (method === 'POST') return path === '/workoutportal/workout/v2' || path === '/training-api/schedule/';
+
   if (method === 'GET' && /^\/training-api\/schedule\?startDate=\d{4}-\d{2}-\d{2}&endDate=\d{4}-\d{2}-\d{2}$/.test(path)) return true;
+
   return /^\/training-api\/(workout\/v2|schedule)\/[1-9]\d{0,18}$/.test(path);
 }
 
 async function readBounded(response: Response): Promise<string> {
   const reader = response.body?.getReader();
+
   if (!reader) return '';
   const chunks: Uint8Array[] = [];
   let size = 0;
+
   try {
     while (true) {
       const { value, done } = await reader.read();
+
       if (done) break;
       size += value.byteLength;
+
       if (size > GARMIN_TRAINING_RESPONSE_BYTES) {
         await reader.cancel();
         throw new Error('response-limit');
       }
+
       chunks.push(value);
     }
+
     return Buffer.concat(chunks).toString('utf8');
   } finally { reader.releaseLock(); }
 }
@@ -87,40 +103,53 @@ export function createGarminTrainingClient(authorize: () => Promise<string>,
     const mutating = request.method !== 'GET';
     let httpStatus: number | undefined;
     let failurePhase: 'request' | 'response' | 'decode' = 'request';
+
     try {
       const response = await fetcher(`${BASE}${request.path}`, {
         method: request.method, redirect: 'error', signal: AbortSignal.timeout(GARMIN_TRAINING_TIMEOUT_MS),
         headers: { Authorization: `Bearer ${token}`, Accept: 'application/json', 'Content-Type': 'application/json' },
         ...(request.body === undefined ? {} : { body: request.body }),
       });
+
       httpStatus = response.status;
       failurePhase = 'response';
       const retry = response.headers.get('retry-after');
       const delay = retry && /^\d+$/.test(retry) ? Number(retry) * 1000 : retry ? Date.parse(retry) - now() : NaN;
+
       if (response.status === 429) {
         const invalidDelay = Number.isFinite(delay) && delay > Number.MAX_SAFE_INTEGER - now();
         const retryAfterMs = Number.isFinite(delay) && delay > 0 ? delay : 86_400_000;
+
         try {
           await response.body?.cancel().catch(() => undefined);
+
           if (!invalidDelay) await capacity?.defer(now() + retryAfterMs);
         } catch {
           // A failed local quota write cannot erase Garmin's explicit rejection and
           // turn this POST into an uncertain create. The worker also retains this delay.
         }
+
         throw new GarminTrainingHttpError(invalidDelay ? 'terminal' : 'deferred', true, invalidDelay ? 0 : retryAfterMs);
       }
+
       if (response.status === 404 && ['GET', 'DELETE'].includes(request.method)) {
         await response.body?.cancel();
+
         return { status: 404, body: null };
       }
+
       if (!response.ok) {
         await response.body?.cancel();
         const status = response.status;
+
         if (status === 401) throw new GarminTrainingHttpError('auth', true);
+
         if (status === 403 || status === 412) throw new GarminTrainingHttpError('permission', true);
+
         if (status === 408 || status >= 500) throw new GarminTrainingHttpError(mutating ? 'uncertain' : 'retryable', false);
         throw new GarminTrainingHttpError('terminal', status >= 400 && status < 500);
       }
+
       // Only documented synchronous success confirms completion. In particular, 202
       // is not proof a DELETE finished, and an empty GET is not evidence of absence.
       // The schedule contract also permits POST 204. The adapter must inspect by
@@ -129,10 +158,13 @@ export function createGarminTrainingClient(authorize: () => Promise<string>,
         await response.body?.cancel();
         throw new GarminTrainingHttpError(mutating ? 'uncertain' : 'retryable', false);
       }
+
       failurePhase = 'decode';
       const raw = await readBounded(response);
       const body = raw.trim() ? parseGarminTrainingJSON(raw) : null;
+
       if (request.method === 'GET' && body === null) throw new GarminTrainingHttpError('retryable', false);
+
       return { status: response.status, body };
     } catch (error) {
       if (error instanceof GarminTrainingHttpError) throw new GarminTrainingHttpError(error.kind, error.rejected,

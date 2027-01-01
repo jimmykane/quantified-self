@@ -26,12 +26,16 @@ export class HistoryImportCardsComponent {
     && (this.placement() !== 'dashboard' || !this.progress.dashboardHidden()));
   hideDashboard(): void {
     const owner = this.progress.owner();
+
     if (this.placement() !== 'dashboard' || owner?.uid !== this.ownerUid()) return;
+
     if (this.progress.setDashboardHidden(true, owner)) this.haptics.selection();
   }
   dismissResult(item: HistoryImportProgressItem): void {
     const owner = this.progress.owner();
+
     if (owner?.uid !== this.ownerUid()) return;
+
     if (this.progress.dismissResult(item, owner)) this.haptics.selection();
   }
   refresh(): void {

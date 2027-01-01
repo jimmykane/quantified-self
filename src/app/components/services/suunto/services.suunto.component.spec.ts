@@ -33,6 +33,7 @@ import { ServiceNames, User } from '@sports-alliance/sports-lib';
 import { ACTIVITY_SYNC_ROUTE_IDS } from '@shared/activity-sync-routes';
 import { ROUTE_DELIVERY_SYNC_ROUTE_IDS } from '@shared/route-delivery-sync-routes';
 import { ServiceConnectionStatusComponent } from '../service-connection-status/service-connection-status.component';
+import { optionalTestElement } from '../../../test-support/dom-elements';
 
 describe('ServicesSuuntoComponent', () => {
     let component: ServicesSuuntoComponent;
@@ -191,6 +192,7 @@ describe('ServicesSuuntoComponent', () => {
     it.each(['denied', 'incomplete'])('settles a %s callback in the main view without claiming a connection', async kind => {
         const values: Record<string, string> = {serviceName: component.serviceName, state: 'synthetic-state',
             ...(kind === 'denied' ? {error: 'access_denied'} : {})};
+
         vi.spyOn(TestBed.inject(ActivatedRoute).snapshot.queryParamMap, 'get').mockImplementation(key => values[key] ?? null);
         const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
         const notice = vi.spyOn(TestBed.inject(MatSnackBar), 'open').mockReturnValue(undefined);
@@ -210,6 +212,7 @@ describe('ServicesSuuntoComponent', () => {
     it.each(['callback', 'connect link'])('keeps a tools-only history dialog from consuming an OAuth %s', async kind => {
         const values: Record<string, string> = {serviceName: component.serviceName, tool: 'history',
             ...(kind === 'callback' ? {code: 'synthetic-code', state: 'synthetic-state'} : {connect: '1'})};
+
         vi.spyOn(TestBed.inject(ActivatedRoute).snapshot.queryParamMap, 'get').mockImplementation(key => values[key] ?? null);
         vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
         Object.assign(TestBed.inject(AppUserService), {getServiceToken: vi.fn(() => of([])),
@@ -239,15 +242,18 @@ describe('ServicesSuuntoComponent', () => {
         vi.spyOn(TestBed.inject(ActivatedRoute).snapshot.queryParamMap, 'get')
             .mockImplementation(key => params[key] ?? null);
         const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+
         const error = Object.assign(new Error('Suunto could not complete sign-in. Start the connection again using your Suunto email and password instead of Facebook.'), {
             code, details: { reason },
         });
+
         vi.spyOn(component, 'requestAndSetToken').mockRejectedValueOnce(error);
 
         await component.ngOnChanges();
         await vi.waitFor(() => expect(component.isConnecting).toBe(false));
 
         const logger = TestBed.inject(LoggerService);
+
         if (warning) {
             expect(logger.captureException).toHaveBeenCalledExactlyOnceWith(error, { level: 'warning' });
             expect(logger.error).not.toHaveBeenCalled();
@@ -255,6 +261,7 @@ describe('ServicesSuuntoComponent', () => {
             expect(logger.error).toHaveBeenCalledExactlyOnceWith(error);
             expect(logger.captureException).not.toHaveBeenCalled();
         }
+
         expect(mockSnackBar.open).toHaveBeenCalledWith(`Could not connect due to ${error.message}`, undefined, { duration: 10000 });
         expect(navigate).toHaveBeenCalledWith(['services'], { queryParams: { serviceName: service }, queryParamsHandling: '' });
         expect(component.forceConnected).toBe(false);
@@ -274,8 +281,9 @@ describe('ServicesSuuntoComponent', () => {
         component.showAdvancedTools = false;
         fixture.detectChanges();
 
-        const hint = fixture.nativeElement.querySelector('#suunto-sign-in-hint') as HTMLElement | null;
+        const hint = optionalTestElement(fixture.nativeElement.querySelector('#suunto-sign-in-hint'), HTMLElement);
         expect(!!hint).toBe(visible);
+
         if (hint) {
             expect(hint.textContent.replace(/\s+/g, ' ').trim()).toBe(
                 'Sign in to Suunto with email and password. Avoid Facebook sign-in, which can cause connection errors.',
@@ -398,9 +406,11 @@ describe('ServicesSuuntoComponent', () => {
     it('starts only one OAuth flow while the authorization URL request is pending', async () => {
         component.hasProAccess = true;
         let resolveAuthorization!: (value: { redirect_uri: string }) => void;
+
         const authorizationRequest = new Promise<{ redirect_uri: string }>(resolve => {
             resolveAuthorization = resolve;
         });
+
         mockUserService.getCurrentUserServiceTokenAndRedirectURI.mockReturnValue(authorizationRequest);
 
         const firstAttempt = component.connectWithService(new MouseEvent('click'));
@@ -622,14 +632,14 @@ describe('ServicesSuuntoComponent', () => {
     it('shows an enabled Pro plans action while keeping disconnect available without Pro', () => {
         component.hasProAccess = false;
         component.user = { uid: 'user-1' } as any;
-        component.serviceTokens = [] as any;
-        component.serviceMeta = null as any;
+        component.serviceTokens = [];
+        component.serviceMeta = null;
         fixture.detectChanges();
 
         const connectButton = fixture.nativeElement.querySelector('.qs-mat-primary');
 
         expect(component.canConnectServiceWithCurrentAccess).toBe(false);
-        expect((component as any).canDisconnectWithoutProAccess).toBe(true);
+        expect(component['canDisconnectWithoutProAccess']).toBe(true);
         expect(connectButton?.textContent).toContain('View Pro plans');
         expect(connectButton?.disabled).toBe(false);
     });

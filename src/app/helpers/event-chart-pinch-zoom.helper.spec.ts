@@ -5,6 +5,7 @@ describe('resolveEventChartPinchRange', () => {
   const domain = { start: 0, end: 100 };
   const initialRange = { start: 20, end: 80 };
   const axisPixels = { start: 0, end: 300 };
+
   const initial = {
     first: { clientX: 100, clientY: 100 },
     second: { clientX: 200, clientY: 100 },

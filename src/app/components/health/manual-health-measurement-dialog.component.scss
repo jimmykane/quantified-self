@@ -4,15 +4,15 @@
 
 .manual-health-form {
   display: grid;
-  gap: 12px;
+  gap: var(--space-3);
   min-width: 0;
   // Keep the first outlined field's floating label inside the dialog scroll area.
-  padding-block-start: 6px;
+  padding-block-start: var(--space-2);
 }
 
 .manual-health-readings {
   display: grid;
-  gap: 12px;
+  gap: var(--space-3);
 }
 
 // Suppress only the browser's number steppers; keep MatInput's appearance,
@@ -47,13 +47,13 @@ mat-form-field {
 .manual-health-vo2-fields {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 12px;
+  gap: var(--space-3);
 }
 
 .manual-health-error {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--space-2);
   margin: 0;
   color: var(--mat-sys-error);
 }

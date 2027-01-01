@@ -91,7 +91,7 @@ test('root guidance requires all decision and applicable execution cases; scoped
   const root = repository(t);
   root.write('AGENTS.md', '# Project rules\nNew verification requirement.\n');
   const shared = planGate(root.path, root.base, root.commit());
-  assert.equal(shared.required.decision.length, 11);
+  assert.equal(shared.required.decision.length, 12);
   assert.equal(shared.required.execution.length, 4);
   const scoped = changedSkill(t).plan;
   assert.deepEqual(scoped.clients, ['codex']);
@@ -99,7 +99,7 @@ test('root guidance requires all decision and applicable execution cases; scoped
   assert.deepEqual(scoped.uncovered, []);
 });
 
-test('bundled activity and Training guidance selects the retired workout reflection case', t => {
+test('bundled activity and Training guidance selects the applicable read and benchmark cases', t => {
   const repo = repository(t);
 
   for (const [name, heading] of [
@@ -112,7 +112,7 @@ test('bundled activity and Training guidance selects the retired workout reflect
 
   const plan = planGate(repo.path, repo.base, repo.commit());
   assert.deepEqual(plan.uncovered, []);
-  assert.deepEqual(plan.required, { decision: ['retired-workout-reflection'], execution: [] });
+  assert.deepEqual(plan.required, { decision: ['device-benchmark-analysis', 'retired-workout-reflection'], execution: [] });
 });
 
 test('documentation changes require evidence when they change a case packet', t => {
@@ -128,7 +128,7 @@ test('documentation changes require evidence when they change a case packet', t 
   repo.write(doc, content.replace('Verify the feature.', 'Verify the feature and record any gaps.'));
   const prose = planGate(repo.path, repo.base, repo.commit());
   assert.deepEqual(prose.changes.map(change => change.path), [doc]);
-  assert.equal(prose.required.decision.length, 11);
+  assert.equal(prose.required.decision.length, 12);
   assert.equal(prose.required.execution.length, 4);
   assert.deepEqual(prose.uncovered, []);
   assert.throws(() => checkGate(repo.path, prose), /evidence/i);

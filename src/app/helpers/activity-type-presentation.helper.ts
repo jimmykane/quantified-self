@@ -86,6 +86,7 @@ export function resolvePrimaryActivityType(activityType: unknown): string {
 
   if (typeof activityType === 'object') {
     const withType = activityType as { type?: unknown };
+
     if (withType.type !== undefined && withType.type !== null) {
       return String(withType.type).trim();
     }
@@ -96,6 +97,7 @@ export function resolvePrimaryActivityType(activityType: unknown): string {
 
 export function resolveActivityTypeMaterialIcon(activityType: unknown): string {
   const activity = resolvePrimaryActivityType(activityType);
+
   if (!activity) {
     return 'category';
   }
@@ -106,14 +108,19 @@ export function resolveActivityTypeMaterialIcon(activityType: unknown): string {
     .replace(/\s+/g, ' ')
     .trim()
     .replace(/\s/g, '');
+
   const overrideIcon = ACTIVITY_TYPE_ICON_OVERRIDES[normalizedActivityType];
+
   if (overrideIcon) {
     return overrideIcon;
   }
 
   if (isRunningFamilyActivityType(activity)) return 'directions_run';
+
   if (['indoorwalking', 'speedwalking'].includes(normalizedActivityType)) return 'directions_walk';
+
   if (normalizedActivityType === 'mountainbikeorienteering') return 'terrain';
+
   if (isActivityTypeInFilterFamily(activity, 'cycling')
     && ActivityTypesHelper.getActivityGroupForActivityType(ActivityTypesHelper.resolveActivityType(activity) || ActivityTypes.Other) !== ActivityTypeGroups.MountainBikingGroup) {
     return 'directions_bike';
@@ -121,18 +128,22 @@ export function resolveActivityTypeMaterialIcon(activityType: unknown): string {
 
   const activityTypeEnum = ActivityTypesHelper.resolveActivityType(activity) || ActivityTypes.Other;
   const group = ActivityTypesHelper.getActivityGroupForActivityType(activityTypeEnum);
+
   return AppActivityTypeGroupIcons[group] || 'category';
 }
 
 export function resolveActivityTypeIconColor(activityType: unknown): string {
   const activity = resolvePrimaryActivityType(activityType);
+
   if (!activity) {
     return '';
   }
 
   const activityTypeEnum = ActivityTypesHelper.resolveActivityType(activity) || ActivityTypes.Other;
+
   const group: ActivityTypeGroup = activityTypeEnum === ActivityTypes.Trekking
     ? ActivityTypeGroups.OutdoorAdventuresGroup
     : ActivityTypesHelper.getActivityGroupForActivityType(activityTypeEnum);
+
   return AppActivityTypeGroupColors[group] || '';
 }

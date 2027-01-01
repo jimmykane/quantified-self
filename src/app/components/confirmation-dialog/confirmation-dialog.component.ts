@@ -72,6 +72,7 @@ export class ConfirmationDialogComponent {
     if (this._dialogData?.showCancel === false) {
       return false;
     }
+
     return true;
   }
 
@@ -86,6 +87,7 @@ export class ConfirmationDialogComponent {
     } else {
       this._hapticsService.selection();
     }
+
     this.respond(this.pastProviderCleanupOption
       ? { confirmed: true, removePastProviderCopies: this.removePastProviderCopies } : true);
   }
@@ -94,6 +96,7 @@ export class ConfirmationDialogComponent {
     if (this._bottomSheetRef) {
       this._bottomSheetRef.dismiss(confirmed);
     }
+
     if (this._dialogRef) {
       this._dialogRef.close(confirmed);
     }

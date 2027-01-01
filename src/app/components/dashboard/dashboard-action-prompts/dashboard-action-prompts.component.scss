@@ -6,11 +6,11 @@
 
 .dashboard-action-prompts {
   display: grid;
-  --qs-glass-panel-radius: 16px;
+  --qs-glass-panel-radius: var(--radius-lg);
   grid-template-columns: minmax(0, 1fr);
   align-items: stretch;
   gap: 0;
-  margin: 1rem 0;
+  margin: var(--space-4) 0;
 }
 
 .dashboard-action-prompts app-dashboard-action-prompt {

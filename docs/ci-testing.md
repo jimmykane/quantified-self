@@ -349,7 +349,9 @@ missing. This recovers a first deployment that failed before tagging, even when 
 version. An existing tag for an unchanged version is preserved; tags are never moved. Remote lookup failures block
 tagging. This workflow does not publish a GitHub release.
 Functions deployment remains available through the separate `Deploy Functions (manual)` workflow,
-which tests a commit contained in `main` before deploying Functions. Firestore rules/indexes and Storage rules require
+which tests a commit contained in `main` before deploying Functions. For a selective deployment,
+supply the [deployed baseline and reviewed targets](firebase-tooling.md#selective-functions-deployments).
+Firestore rules/indexes and Storage rules require
 a separately approved manual deployment.
 
 The [developer portal](developer-portal.md#hosting) has its own workflow. Pushing changes to
@@ -528,6 +530,10 @@ Stop any running [Android demo backend](android-development.md#start-the-demo-ba
 first because the browser smoke uses the same `demo-qs-mobile` ports. Each run builds the Angular demo and Functions,
 starts fresh Auth, Firestore, Storage, and Functions emulators, and creates synthetic accounts. The baseline journey
 checks a rejected login, signs in, uploads a generated GPX, opens the activity, and reads back a saved tag after a full reload.
+It also removes the homepage presentation hint in the disposable browser and delays the Auth emulator account
+lookup on a direct visit to saved comparisons. Check that the account status stays visible past three seconds
+and that both Compare routes restore the signed-in workspace. The production build separately checks the
+prerendered HTML for premature sign-in and pricing actions.
 
 Two new accounts exercise the real Analyze assignment, one for each order of provider choice and checkout. The browser
 accepts the required policies, selects a plan, and writes the checkout request through the normal Firestore rules.

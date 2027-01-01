@@ -15,10 +15,12 @@ describe('Wahoo Plan + dated Workout lifecycle', () => {
   const guard = vi.fn(async () => {});
   const execute = () => transport.execute(op, checkpoint, guard);
   const recover = () => transport.recover(op, checkpoint, guard);
+
   const next = (patch: Partial<ScheduledWorkoutV1> = {}) => {
     op = { ...op, id: `${op.id}-next`, progress: null, generation: op.generation + 1, workout: { ...op.workout!, ...patch } };
     op.digest = transport.assess(op.workout!, op.destinationKey, op.timeZone, op.strength).digest;
   };
+
   beforeEach(() => {
     guard.mockReset(); guard.mockResolvedValue(undefined); checkpoint = vi.fn(async () => {});
     server = new WahooHttpFixture(); transport = new WahooTrainingTransport(server.request, () => now);
@@ -26,10 +28,12 @@ describe('Wahoo Plan + dated Workout lifecycle', () => {
     op = { id: 'attempt', deliveryId: 'delivery', generation: 1, kind: 'upsert', destinationKey: 'destination', connectionGeneration: 'generation',
       timeZone: 'Europe/Helsinki', workout, artifact: null, progress: null, contentDigest: 'content', digest: transport.assess(workout, 'destination', 'Europe/Helsinki').digest };
   });
+
   const timedStrength = () => {
     op.strength = wahooFixtureStrengthDetails();
     next({ title: 'Timed strength', structure: projectStrengthWorkoutToV1(op.strength) });
   };
+
   it('recovers a retained fractional-minute Plan without permitting a new provider write', async () => {
     op.workout!.structure.nodes = [{ kind: 'step', id: 'work', purpose: 'work', ending: { kind: 'time', seconds: 90 }, targets: [] }];
     op.digest = transport.assess(op.workout!, op.destinationKey, op.timeZone).digest;
@@ -75,6 +79,7 @@ describe('Wahoo Plan + dated Workout lifecycle', () => {
       kind: 'step', id: `work-${index}`, purpose: 'work', ending: { kind: 'time', seconds }, targets: [],
     })) } });
   };
+
   it('delivers an exact decimal minute as integer minutes and verifies its readback', async () => {
     decimalMinuteWorkout();
     const artifact = (await execute())!;
@@ -91,6 +96,7 @@ describe('Wahoo Plan + dated Workout lifecycle', () => {
         throw new WahooTrainingHttpError('uncertain', false);
       }
     };
+
     await expect(execute()).rejects.toMatchObject({ kind: 'uncertain' });
     server.afterHandle = null;
     const writes = server.calls.filter(call => call.method !== 'GET').length;
@@ -107,6 +113,7 @@ describe('Wahoo Plan + dated Workout lifecycle', () => {
         [...server.workouts.values()][0].minutes = wahooDurationSeconds(op.workout!.structure)! / 60;
       }
     };
+
     await expect(execute()).rejects.toMatchObject({ kind: 'uncertain' });
   });
   it.each([1e-12, 1e-20])('refuses new writes when a genuine %s-second fraction follows a minute', async fraction => {
@@ -150,8 +157,10 @@ describe('Wahoo Plan + dated Workout lifecycle', () => {
   it.each([false, true])('confirms an owned deleted Plan and absent Workout without another DELETE (recovery=%s)', async recovery => {
     const artifact = (await execute())!; server.plans.get(artifact.ids.plan)!.deleted = true; server.workouts.clear(); server.calls.length = 0;
     op = { ...op, kind: 'remove', workout: null, progress: recovery ? { version: 1, step: 'plan-remove', state: 'started' } : null };
+
     // A partial Plan-delete journal must already have retired the Workout.
     if (recovery) { delete artifact.ids.workout; delete artifact.ids.association; }
+
     if (recovery) expect(await recover()).toEqual({ kind: 'accepted', artifact: null });
     else expect(await execute()).toBeNull();
     expect(op.progress).toMatchObject({ step: 'finished', state: 'accepted', removalOutcome: 'already_absent' });
@@ -161,12 +170,19 @@ describe('Wahoo Plan + dated Workout lifecycle', () => {
     'does not treat a deleted Plan as safe withdrawal with %s', async reason => {
       const artifact = (await execute())!; const plan = server.plans.get(artifact.ids.plan)!;
       plan.deleted = true;
+
       if (!['surviving-workout', 'unknown-summary', 'completed'].includes(reason)) server.workouts.clear();
+
       if (reason === 'unknown-summary') delete server.workouts.get(artifact.ids.workout)!.workout_summary;
+
       if (reason === 'completed') server.workouts.get(artifact.ids.workout)!.workout_summary = { id: 999 };
+
       if (reason === 'wrong-id') plan.id = '999';
+
       if (reason === 'wrong-external-id') plan.external_id = 'foreign';
+
       if (reason === 'unknown-deletion') plan.deleted = 'true';
+
       if (reason === 'duplicate-catalog') server.plans.set('999', { ...plan, id: '999' });
       server.calls.length = 0; op = { ...op, kind: 'remove', workout: null, progress: null };
       await expect(execute()).rejects.toThrow();
@@ -177,6 +193,7 @@ describe('Wahoo Plan + dated Workout lifecycle', () => {
     const artifact = (await execute())!;
     server.plans.clear(); server.workouts.clear(); server.calls.length = 0;
     op = { ...op, kind: 'remove', workout: null, progress: null };
+
     if (existing) expect(await recover()).toEqual({ kind: 'resume' });
     expect(await execute()).toBeNull();
     expect(server.calls.map(request => [request.method, request.path])).toEqual([
@@ -214,11 +231,14 @@ describe('Wahoo Plan + dated Workout lifecycle', () => {
   ] as const)('does not accept missing copies when the catalog probe returns %s / %s', async (status, body) => {
     const artifact = (await execute())!; server.plans.clear(); server.workouts.clear(); server.calls.length = 0;
     op = { ...op, kind: 'remove', workout: null, progress: null }; vi.mocked(checkpoint).mockClear();
+
     const fetcher = vi.fn<typeof fetch>(async input => {
       const path = new URL(String(input)).pathname;
+
       return path === '/v1/user' ? new Response('{"id":123}', { status: 200 })
         : new URL(String(input)).search ? new Response(body, { status }) : new Response(null, { status: 404 });
     });
+
     transport = new WahooTrainingTransport(createWahooTrainingClient(async () => ({
       account: '123', accessToken: 'synthetic', assertCurrent: async () => {},
     }), fetcher), () => now);
@@ -229,13 +249,17 @@ describe('Wahoo Plan + dated Workout lifecycle', () => {
   it.each(['different-account', 'network', 'credential-rotated'] as const)('rejects absence after %s without changing retained evidence', async failure => {
     const artifact = (await execute())!; server.plans.clear(); server.workouts.clear();
     op = { ...op, kind: 'remove', workout: null, progress: null }; vi.mocked(checkpoint).mockClear();
+
     const fetcher = vi.fn<typeof fetch>(async input => {
       if (new URL(String(input)).pathname === '/v1/user') {
         if (failure === 'network') throw new Error('Synthetic connection failure');
+
         return new Response('{"id":321}', { status: 200 });
       }
+
       return new Response(null, { status: 404 });
     });
+
     transport = new WahooTrainingTransport(createWahooTrainingClient(async () => ({
       account: '123', accessToken: 'synthetic', assertCurrent: async () => {
         if (failure === 'credential-rotated') throw new WahooTrainingHttpError('retryable', true);
@@ -254,25 +278,36 @@ describe('Wahoo Plan + dated Workout lifecycle', () => {
     'keeps a surviving Workout protected or unresolved with %s even when its Plan is missing', async condition => {
       const artifact = (await execute())!; const workout = server.workouts.get(artifact.ids.workout)!;
       server.plans.clear(); server.calls.length = 0;
+
       if (condition === 'completed') workout.workout_summary = { id: 999 };
+
       if (condition === 'unknown-summary') delete workout.workout_summary;
+
       if (condition === 'moved-date') workout.starts = '2026-10-26T10:00:00Z';
+
       if (condition === 'wrong-token') workout.workout_token = 'unowned';
+
       if (condition === 'wrong-plan') workout.plan_id = '999';
       op = { ...op, kind: 'remove', workout: null, progress: null };
       await expect(execute()).rejects.toThrow();
       expect(server.calls.every(request => request.method === 'GET')).toBe(true);
       expect(op.artifact?.ids).toEqual(artifact.ids);
+
       if (condition === 'completed') expect(op.artifact?.completed).toBe(true);
     });
   it.each(['cached-completion', 'past', 'unknown-journal', 'upload-journal', 'quarantined'] as const)(
     'cannot turn %s into already-absent success', async condition => {
       const artifact = (await execute())!; server.plans.clear(); server.workouts.clear(); server.calls.length = 0;
       op = { ...op, kind: 'remove', workout: null, progress: null }; vi.mocked(checkpoint).mockClear();
+
       if (condition === 'cached-completion') artifact.completed = true;
+
       if (condition === 'past') artifact.localDate = '2026-10-24';
+
       if (condition === 'unknown-journal') op.progress = undefined;
+
       if (condition === 'upload-journal') op.progress = { version: 1, step: 'workout-create', state: 'started' };
+
       if (condition === 'quarantined') op.recoveryBlocked = true;
       await expect(execute()).rejects.toThrow();
       expect(checkpoint).not.toHaveBeenCalled(); expect(server.calls).toHaveLength(0);
@@ -291,6 +326,7 @@ describe('Wahoo Plan + dated Workout lifecycle', () => {
         server.beforeHandle = null; throw new WahooTrainingHttpError('uncertain', false);
       }
     };
+
     await expect(execute()).rejects.toThrow();
     expect(op.progress).toMatchObject({ step: `${resource}-remove`, state: 'started' });
     expect(await recover()).toEqual({ kind: 'resume' });
@@ -315,6 +351,7 @@ describe('Wahoo Plan + dated Workout lifecycle', () => {
     server.afterHandle = async request => { if (request.method === 'POST' && request.path === '/v1/plans') {
       server.afterHandle = null; [...server.plans.values()][0].workout_type_family_id = family === 6 ? 1 : 6;
     } };
+
     await expect(execute()).rejects.toMatchObject({ kind: 'uncertain' });
     expect(op.artifact?.ids.plan).toBeTruthy();
     expect(server.workouts.size).toBe(0);
@@ -324,6 +361,7 @@ describe('Wahoo Plan + dated Workout lifecycle', () => {
     server.afterHandle = async request => { if (request.method === 'POST' && request.path === '/v1/plans') {
       server.afterHandle = null; [...server.plans.values()][0].workout_type_location_id = location === 0 ? 1 : 0;
     } };
+
     await expect(execute()).rejects.toMatchObject({ kind: 'uncertain' });
     expect(server.workouts.size).toBe(0);
   });
@@ -332,7 +370,9 @@ describe('Wahoo Plan + dated Workout lifecycle', () => {
     server.afterHandle = async request => { if (request.method === 'POST' && request.path === path) {
       server.afterHandle = null; throw new WahooTrainingHttpError('uncertain', false);
     } };
+
     await expect(execute()).rejects.toThrow();
+
     if ((await recover()).kind === 'resume') await execute();
     expect(server.plans.size).toBe(1); expect(server.workouts.size).toBe(1);
     expect(server.plans.values().next().value).toMatchObject({ workout_type_family_id: family, workout_type_location_id: location });
@@ -357,7 +397,9 @@ describe('Wahoo Plan + dated Workout lifecycle', () => {
     server.afterHandle = async request => { if (request.method === 'POST' && request.path === path) {
       server.afterHandle = null; throw new WahooTrainingHttpError('uncertain', false);
     } };
+
     await expect(execute()).rejects.toThrow();
+
     if ((await recover()).kind === 'resume') await execute();
     expect(server.plans.size).toBe(1); expect(server.workouts.size).toBe(1);
     expect(server.calls.filter(call => call.method === 'POST')).toHaveLength(2);
@@ -381,6 +423,7 @@ describe('Wahoo Plan + dated Workout lifecycle', () => {
     server.afterHandle = async request => { if (request.method === 'POST' && request.path === '/v1/plans') {
       server.afterHandle = null; [...server.plans.values()][0].workout_type_family_id = 1;
     } };
+
     await expect(execute()).rejects.toMatchObject({ kind: 'uncertain' });
     expect(server.workouts.size).toBe(0);
     expect(op.artifact?.ids.plan).toBeTruthy();
@@ -408,6 +451,7 @@ describe('Wahoo Plan + dated Workout lifecycle', () => {
       plan.provider_updated_at = new Date(Math.trunc(op.workout!.updatedAtMs / 1000) * 1000).toISOString();
       server.afterHandle = null;
     };
+
     const accepted = await execute();
     expect(accepted?.ids.association).toBe(`${accepted?.ids.workout}:${accepted?.ids.plan}`);
     expect(server.calls.filter(call => call.method === 'POST')).toHaveLength(2);
@@ -435,6 +479,7 @@ describe('Wahoo Plan + dated Workout lifecycle', () => {
     server.afterHandle = async request => { if (request.method === 'PUT' && request.path.includes('/workouts/')) {
       server.afterHandle = null; server.workouts.get(first.ids.workout)!.starts = starts;
     } };
+
     await expect(execute()).rejects.toMatchObject({ kind: 'uncertain' });
     expect(op.artifact?.timeZone).toBe('Europe/Helsinki');
     expect(await recover()).toEqual({ kind: 'resume' });
@@ -449,6 +494,7 @@ describe('Wahoo Plan + dated Workout lifecycle', () => {
     server[hook] = async request => { if (request.method === 'PUT' && request.path.includes('/workouts/')) {
       server[hook] = null; throw new WahooTrainingHttpError('uncertain', false);
     } };
+
     await expect(execute()).rejects.toThrow();
     expect(await recover()).toEqual({ kind: 'resume' });
     expect((await execute())!.ids).toEqual(first.ids);
@@ -458,8 +504,10 @@ describe('Wahoo Plan + dated Workout lifecycle', () => {
   it('inspects and removes the retained copy in its own zone after settings change', async () => {
     op.timeZone = 'Pacific/Pago_Pago'; next({ localDate: '2026-10-29' });
     const artifact = (await execute())!;
+
     const result = await transport.inspection.inspect({ artifact, destinationKey: op.destinationKey,
       connectionGeneration: op.connectionGeneration, timeZone: 'Pacific/Kiritimati', cursor: null }, guard);
+
     expect(result).toMatchObject({ conflict: false, artifacts: ['plan', 'workout', 'association'].map(key => ({ key, state: 'present', authoritative: true })) });
     op = { ...op, timeZone: 'Pacific/Kiritimati', kind: 'remove', workout: null, progress: null };
     expect(await execute()).toBeNull();
@@ -468,6 +516,7 @@ describe('Wahoo Plan + dated Workout lifecycle', () => {
     server.afterHandle = async request => { if (request.method === 'POST' && request.path === '/v1/workouts') {
       server.afterHandle = null; throw new WahooTrainingHttpError('uncertain', false);
     } };
+
     await expect(execute()).rejects.toThrow();
     [...server.workouts.values()][0].workout_summary = { id: 42 };
     expect(await recover()).toEqual({ kind: 'resume' });
@@ -490,8 +539,10 @@ describe('Wahoo Plan + dated Workout lifecycle', () => {
     server.afterHandle = async request => { if (request.method === 'POST' && request.path === path) {
       server.afterHandle = null; throw new WahooTrainingHttpError('uncertain', false);
     } };
+
     await expect(execute()).rejects.toMatchObject({ kind: 'uncertain' });
     const recovery = await recover();
+
     if (recovery.kind === 'resume') await execute();
     else expect(recovery.kind).toBe('accepted');
     expect(server.plans.size).toBe(1); expect(server.workouts.size).toBe(1);
@@ -499,7 +550,9 @@ describe('Wahoo Plan + dated Workout lifecycle', () => {
   });
   it.each(['plan-create', 'finished'])('recovers %s acceptance when checkpoint persistence fails', async step => {
     checkpoint = async (_artifact, progress) => { if (progress?.step === step && progress.state === 'accepted') throw new Error('persistence'); };
+
     await expect(execute()).rejects.toThrow('persistence'); checkpoint = vi.fn();
+
     if ((await recover()).kind === 'resume') await execute();
     expect(server.plans.size).toBe(1); expect(server.workouts.size).toBe(1);
     expect(server.calls.filter(call => call.method === 'POST')).toHaveLength(2);
@@ -513,20 +566,29 @@ describe('Wahoo Plan + dated Workout lifecycle', () => {
     server.afterHandle = async request => { if (request.method === 'POST' && request.path === '/v1/workouts') {
       server.afterHandle = null; throw new WahooTrainingHttpError('uncertain', false);
     } };
+
     await expect(execute()).rejects.toThrow();
     const created = [...server.workouts.values()][0];
+
     if (scenario === 'empty') server.workouts.clear();
+
     if (scenario === 'duplicate') server.workouts.set('99', { ...created, id: '99' });
+
     if (scenario === 'oversized') for (let i = 1000; i < 1501; i++) server.workouts.set(String(i), { ...created, id: String(i), workout_token: `unrelated-${i}` });
+
     if (scenario === 'unstable') server.afterHandle = async request => { if (request.path.includes('page=')) {
       server.afterHandle = null; server.workouts.set('99', { ...created, id: '99', workout_token: 'other' });
     } };
+
     try { expect(await recover()).toEqual({ kind: 'uncertain' }); } catch (error) { expect(error).toMatchObject({ kind: 'uncertain' }); }
+
     await expect(execute()).rejects.toThrow(); expect(server.calls.filter(call => call.method === 'POST')).toHaveLength(2);
   });
   it('traverses complete inventory pages and checks the candidate by retained ID', async () => {
     server.afterHandle = async request => { if (request.method === 'POST' && request.path === '/v1/workouts') { server.afterHandle = null; throw new WahooTrainingHttpError('uncertain', false); } };
+
     await expect(execute()).rejects.toThrow();
+
     for (let i = 1000; i < 1150; i++) server.workouts.set(String(i), { id: String(i), starts: '2026-12-01T00:00:00Z', workout_token: `unrelated-${i}` });
     expect(await recover()).toMatchObject({ kind: 'accepted' });
     expect(server.calls.filter(call => call.path.includes('page='))).toHaveLength(4);
@@ -536,6 +598,7 @@ describe('Wahoo Plan + dated Workout lifecycle', () => {
     server.afterHandle = async request => { if (request.method === 'PUT' && request.path.includes(`/${resource}s/`)) {
       server.afterHandle = null; throw new WahooTrainingHttpError('uncertain', false);
     } };
+
     await expect(execute()).rejects.toThrow(); expect(await recover()).toEqual({ kind: 'resume' }); await execute();
     expect(server.calls.filter(call => call.method === 'POST')).toHaveLength(2);
     expect(op.artifact?.localDate).toBe('2026-10-26');
@@ -545,7 +608,9 @@ describe('Wahoo Plan + dated Workout lifecycle', () => {
     server.afterHandle = async request => { if (request.method === 'DELETE' && request.path.includes(`/${resource}s/`)) {
       server.afterHandle = null; throw new WahooTrainingHttpError('uncertain', false);
     } };
+
     await expect(execute()).rejects.toThrow();
+
     if (resource === 'workout') {
       expect(await recover()).toEqual({ kind: 'resume' });
       expect(op.progress).toMatchObject({ step: 'workout-remove', state: 'accepted', removalOutcome: 'already_absent' });
@@ -555,21 +620,29 @@ describe('Wahoo Plan + dated Workout lifecycle', () => {
       expect(await recover()).toEqual({ kind: 'accepted', artifact: null });
       expect(op.progress).toMatchObject({ step: 'finished', state: 'accepted', removalOutcome: 'already_absent' });
     }
+
     expect(server.calls.filter(request => request.method === 'DELETE')).toHaveLength(2);
     expect(server.plans.size).toBe(0); expect(server.workouts.size).toBe(0);
   });
   it.each(['completed', 'past', 'moved', 'token', 'association', 'plan-owner'])('protects %s provider records before any update or delete', async scenario => {
     const artifact = (await execute())!; const workout = server.workouts.get(artifact.ids.workout)!;
+
     if (scenario === 'completed') workout.workout_summary = { id: 42 };
+
     if (scenario === 'past') workout.starts = '2026-10-24T10:00:00Z';
+
     if (scenario === 'moved') workout.starts = '2026-10-30T10:00:00Z';
+
     if (scenario === 'token') workout.workout_token = 'another-app';
+
     if (scenario === 'association') workout.plan_id = '999';
+
     if (scenario === 'plan-owner') server.plans.get(artifact.ids.plan)!.external_id = 'another-app';
     const count = server.calls.filter(call => call.method !== 'GET').length;
     next({ title: 'Edit' }); await expect(execute()).rejects.toThrow();
     op = { ...op, kind: 'remove', workout: null, progress: null }; await expect(execute()).rejects.toThrow();
     expect(server.calls.filter(call => call.method !== 'GET')).toHaveLength(count);
+
     if (scenario === 'completed') expect(op.artifact?.completed).toBe(true);
   });
   it.each([
@@ -582,33 +655,57 @@ describe('Wahoo Plan + dated Workout lifecycle', () => {
   ])('labels the %s removal guard without changing uncertainty or making a destructive request', async (scenario, reason) => {
     const artifact = (await execute())!;
     const plan = server.plans.get(artifact.ids.plan)!; const workout = server.workouts.get(artifact.ids.workout)!;
+
     if (scenario === 'plan-missing') server.plans.delete(artifact.ids.plan);
+
     if (scenario === 'plan-id') plan.id = '999';
+
     if (scenario === 'plan-id-invalid') plan.id = 'private-id';
+
     if (scenario === 'plan-owner') plan.external_id = 'private-owner';
+
     if (scenario === 'plan-deleted') plan.deleted = true;
+
     if (scenario === 'plan-state-unknown') delete plan.deleted;
+
     if (scenario === 'workout-id') workout.id = '999';
+
     if (scenario === 'workout-id-invalid') workout.id = 'private-id';
+
     if (scenario === 'token') workout.workout_token = 'private-token';
+
     if (scenario === 'summary-missing') delete workout.workout_summary;
+
     if (scenario === 'summary-invalid') workout.workout_summary = { id: 'private-summary' };
+
     if (scenario === 'completed') workout.workout_summary = { id: 42 };
+
     if (scenario === 'past') workout.starts = '2026-10-24T10:00:00Z';
+
     if (scenario === 'date-invalid') workout.starts = 'private-date';
+
     if (scenario === 'moved') workout.starts = '2026-10-30T10:00:00Z';
+
     if (scenario === 'association') workout.plan_id = '999';
+
     if (scenario === 'association-invalid') workout.plan_ids = ['private-plan'];
+
     const client: typeof server.request = scenario === 'association-missing'
       ? async (request, beforeSend) => {
-        if (request.path.endsWith('/plans')) { await beforeSend(); return { status: 200, body: [] }; }
+        if (request.path.endsWith('/plans')) { await beforeSend();
+
+          return { status: 200, body: [] }; }
+
         return server.request(request, beforeSend);
       } : server.request;
+
     transport = new WahooTrainingTransport(client, () => now);
     const writes = server.calls.filter(call => call.method !== 'GET').length;
     op = { ...op, kind: 'remove', workout: null, progress: null };
     let failure: unknown;
+
     try { await execute(); } catch (error) { failure = error; }
+
     expect(failure).toMatchObject({ kind: 'uncertain', diagnostics: { failurePhase: 'contract', wahooContractCheck: reason } });
     expect(JSON.stringify(failure)).not.toContain('private');
     expect(server.calls.filter(call => call.method !== 'GET')).toHaveLength(writes);
@@ -622,11 +719,13 @@ describe('Wahoo Plan + dated Workout lifecycle', () => {
         (resource === 'workout' ? server.workouts : server.plans).delete(artifact.ids[resource]);
       }
     };
+
     op = { ...op, kind: 'remove', workout: null, progress: null };
     await expect(execute()).rejects.toMatchObject({ kind: 'uncertain', diagnostics: {
       failurePhase: 'contract', wahooContractCheck: `${resource}_delete_not_found`,
     } });
     expect(op.artifact?.ids[resource]).toBe(artifact.ids[resource]);
+
     if (resource === 'workout') {
       expect(await recover()).toEqual({ kind: 'resume' });
       expect(server.plans.size).toBe(1);
@@ -652,8 +751,10 @@ describe('Wahoo Plan + dated Workout lifecycle', () => {
   });
   it('checks three independent presence keys and never reports absence/repair from 404', async () => {
     const artifact = (await execute())!;
+
     const inspect = () => transport.inspection.inspect({ artifact, destinationKey: op.destinationKey, connectionGeneration: op.connectionGeneration,
       timeZone: op.timeZone, cursor: null }, guard);
+
     expect(await inspect()).toMatchObject({ conflict: false, artifacts: ['plan', 'workout', 'association'].map(key => ({ key, state: 'present', authoritative: true })) });
     server.plans.delete(artifact.ids.plan);
     const result = await inspect();

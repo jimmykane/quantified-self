@@ -62,6 +62,7 @@ describe.each(['original.fit', `sources/${'a'.repeat(64)}/original.fit`])('Stora
     async function seedFile(path: string, privacy: 'public' | 'private' | null = null): Promise<void> {
         const boundary = `storage-rules-test-${Date.now()}`;
         const metadata = privacy ? { name: path, metadata: { privacy } } : { name: path };
+
         const body = [
             `--${boundary}`,
             'Content-Type: application/json; charset=UTF-8',
@@ -74,6 +75,7 @@ describe.each(['original.fit', `sources/${'a'.repeat(64)}/original.fit`])('Stora
             `--${boundary}--`,
             '',
         ].join('\r\n');
+
         const response = await fetch(`${storageEmulatorOrigin}/upload/storage/v1/b/${testBucketName}/o?uploadType=multipart&name=${encodeURIComponent(path)}`, {
             method: 'POST',
             headers: {

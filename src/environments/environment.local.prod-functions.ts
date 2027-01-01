@@ -1,5 +1,7 @@
 import { mapboxAccessToken } from './mapbox-token';
+
 declare function require(moduleName: string): any;
+
 const appVersion = require('../../package.json').version;
 
 export const environment = {

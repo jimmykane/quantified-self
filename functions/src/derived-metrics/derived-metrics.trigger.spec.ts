@@ -575,7 +575,7 @@ describe('onDashboardDerivedMetricsEventWrite', () => {
         await (onTrainingLoadMetadataWrite as unknown as (event: unknown) => Promise<void>)({ params: { uid: 'user-1', eventId: 'e' }, data: {
             before: { exists: true, data: () => before }, after: { exists: true, data: () => after },
         } });
-        expect(hoisted.enqueueDerivedMetricsIngressTask).toHaveBeenCalledTimes(count as number);
+        expect(hoisted.enqueueDerivedMetricsIngressTask).toHaveBeenCalledTimes(count);
         expect(hoisted.enqueueDerivedMetricsIngressTask.mock.calls[0]?.[3]?.immediate).not.toBe(true);
     });
 

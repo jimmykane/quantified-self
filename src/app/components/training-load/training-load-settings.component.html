@@ -2,7 +2,7 @@
 <p>{{ thresholdsOnly ? 'Enter independently measured thresholds for each sport.' : 'Choose training load preferences and optional thresholds for each sport.' }} Changes apply to future workouts; existing workouts keep their saved settings.</p>
 <p>File-supplied TSS and valid file thresholds take priority.</p>
 @if (thresholdsOnly) {
-  <mat-form-field appearance="outline"><mat-label>Sport family</mat-label>
+  <mat-form-field appearance="outline" subscriptSizing="dynamic"><mat-label>Sport family</mat-label>
     <mat-select [value]="selectedFamily()" [disabled]="!!busy()" (selectionChange)="selectFamily($event.value)">
       @for (row of rows; track row.id) { <mat-option [value]="row.id">{{ row.label }}</mat-option> }
     </mat-select>
@@ -104,7 +104,7 @@
         }
         @if (!validThresholds(row) && validCss(row)) { <p role="alert">Enter positive values. A complete HR set must have resting HR &lt; threshold HR &lt; maximum HR. Pace must use mm:ss or hh:mm:ss. Leave a field blank to remove that fallback for future workouts.</p> }
         @if (!thresholdsOnly) { <mat-slide-toggle formControlName="included" (change)="selection()">Include in modeled load</mat-slide-toggle> }
-        <button mat-stroked-button type="button" [disabled]="!!busy() || !row.form.dirty || !validThresholds(row)" (click)="save(row)">{{ busy() === row.id ? 'Saving ' + row.label + '…' : 'Save ' + row.label + (thresholdsOnly ? ' thresholds' : ' preferences') }}</button>
+        <button mat-flat-button type="button" class="qs-mat-primary" [disabled]="!!busy() || !row.form.dirty || !validThresholds(row)" (click)="save(row)">{{ busy() === row.id ? 'Saving ' + row.label + '…' : 'Save ' + row.label + (thresholdsOnly ? ' thresholds' : ' preferences') }}</button>
       </section>
     }
   </div>

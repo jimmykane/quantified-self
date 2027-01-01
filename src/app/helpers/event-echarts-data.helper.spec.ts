@@ -64,17 +64,21 @@ import { computeEventPanelRangeStats } from './event-echarts-range-stats.helper'
 import { AppDataColors } from '../services/color/app.data.colors';
 
 describe('swim chart tooltip consistency', () => {
-  const colorService = { getActivityColor: () => '#00aaff' } as Parameters<typeof buildEventLapMarkers>[0]['eventColorService'];
+  const colorService = { getActivityColor: () => '#00aaff' };
+
   const makeActivity = (lengths: unknown[], laps: LapInterface[] = [], type = ActivityTypes.Swimming): ActivityInterface => ({
     type, startDate: new Date(0), endDate: new Date(120000), creator: { name: 'Synthetic swim' },
     getID: () => 'swim', getSwimLengths: () => lengths, getLaps: () => laps,
   }) as unknown as ActivityInterface;
+
   const length = (overrides: Record<string, unknown> = {}) => ({
     index: 1, lapIndex: 1, startDate: 0, endDate: 30000, type: 'active',
     timerTime: 30, elapsedTime: 30, distance: null, poolLength: 25, avgSpeed: null, ...overrides,
   });
+
   const lengthDetails = (source: Record<string, unknown>, units = getDefaultUserUnitSettings()) => {
     const activity = makeActivity([source]);
+
     return buildEventSwimLengthMarkers({ selectedActivities: [activity], allActivities: [activity],
       xAxisType: XAxisTypes.Duration, eventColorService: colorService, userUnitSettings: units })[0].tooltipDetails;
   };
@@ -101,9 +105,11 @@ describe('swim chart tooltip consistency', () => {
   ])('does not infer length pace from unusable inputs or rest: %j', overrides => {
     const details = lengthDetails(length(overrides));
     expect(details.some(row => row.label === 'Swim Pace')).toBe(false);
+
     if ('distance' in overrides && overrides.distance === 0) {
       expect(details.find(row => row.label === 'Distance')?.value).toBe('0 m');
     }
+
     if (overrides.type === 'idle' || Number.isNaN(overrides.distance) || overrides.distance === -1) {
       expect(details.some(row => row.label === 'Distance')).toBe(false);
     }
@@ -111,8 +117,10 @@ describe('swim chart tooltip consistency', () => {
 
   it.each([XAxisTypes.Duration, XAxisTypes.Time])('retains recorded swim/rest bounds on %s axes', axis => {
     const activity = makeActivity([length({ startDate: 10000, endDate: 40000, type: 'idle' })]);
+
     const marker = buildEventSwimLengthMarkers({ selectedActivities: [activity], allActivities: [activity],
       xAxisType: axis, eventColorService: colorService })[0];
+
     expect(marker.timelineStartXValue).toBe(axis === XAxisTypes.Time ? 10000 : 10);
     expect(marker.xValue).toBe(axis === XAxisTypes.Time ? 40000 : 40);
   });
@@ -122,8 +130,10 @@ describe('swim chart tooltip consistency', () => {
     { timingValidity: { version: 1, reason: 'exceeds-workout-envelope', timerTime: 4000000 } },
   ])('omits timeline blocks with unreliable recorded bounds: %j', overrides => {
     const activity = makeActivity([length(overrides)]);
+
     const marker = buildEventSwimLengthMarkers({ selectedActivities: [activity], allActivities: [activity],
       xAxisType: XAxisTypes.Duration, eventColorService: colorService })[0];
+
     expect(marker.timelineStartXValue).toBeUndefined();
   });
 
@@ -139,9 +149,11 @@ describe('swim chart tooltip consistency', () => {
     getStat: (type: string) => type === DataSwimPaceAvg.type ? new DataSwimPaceAvg(100)
       : type === DataPaceAvg.type ? new DataPaceAvg(300) : undefined, ...overrides,
   }) as LapInterface;
+
   const lapDetails = (lap: LapInterface, lengths: unknown[] = [], type = ActivityTypes.Swimming,
     units = getDefaultUserUnitSettings()) => {
     const activity = makeActivity(lengths, [lap, makeLap({ endDate: new Date(120000) })], type);
+
     return buildEventLapMarkers({ selectedActivities: [activity], allActivities: [activity],
       xAxisType: XAxisTypes.Duration, lapTypes: [], eventColorService: colorService, userUnitSettings: units })[0].tooltipDetails;
   };
@@ -158,16 +170,20 @@ describe('swim chart tooltip consistency', () => {
   it('uses the same active-length lap pace as the table, excluding rest', () => {
     const details = lapDetails(makeLap(), [length(), length({ index: 2, startDate: 30000, endDate: 60000,
       type: 'idle', distance: 0, timerTime: 30 })]);
+
     expect(details.find(row => row.label === 'Avg Swim Pace')?.value.replace(/\s/g, '')).toBe('02:00min/100m');
   });
 
   it('does not substitute generic lap pace for rest or rejected swimming timing', () => {
     const rest = makeLap({ getStat: type => type === DataActiveLap.type ? new DataActiveLap(false)
       : type === DataPaceAvg.type ? new DataPaceAvg(300) : type === DataSwimPaceAvg.type ? new DataSwimPaceAvg(100) : undefined });
+
     const rejected = Object.assign(makeLap(), { timingValidity: { version: 1, reason: 'exceeds-workout-envelope', timerTime: 4000000 } });
+
     for (const lap of [rest, rejected]) {
       expect(lapDetails(lap).some(row => ['Avg Swim Pace', 'Avg Pace', 'Avg Speed'].includes(row.label))).toBe(false);
     }
+
     expect(lapDetails(makeLap(), [], ActivityTypes.Running).some(row => row.label === 'Avg Pace')).toBe(true);
   });
 
@@ -175,8 +191,10 @@ describe('swim chart tooltip consistency', () => {
     const sharedLap = makeLap({ startDate: new Date(-30000) });
     const swim = makeActivity([], [sharedLap, makeLap({ endDate: new Date(120000) })]);
     const run = Object.assign(makeActivity([], [], ActivityTypes.Running), { startDate: new Date(-60000), endDate: new Date(0) });
+
     const markers = buildEventLapMarkers({ selectedActivities: [swim], allActivities: [run, swim],
       xAxisType: XAxisTypes.Duration, lapTypes: [], eventColorService: colorService, userUnitSettings: getDefaultUserUnitSettings() });
+
     expect(markers[0].tooltipTitle).toBe('Multisport lap 1');
     expect(markers[0].tooltipDetails.some(row => row.label === 'Avg Pace')).toBe(true);
     expect(markers[0].tooltipDetails.some(row => row.label === 'Avg Swim Pace')).toBe(false);
@@ -186,15 +204,19 @@ describe('swim chart tooltip consistency', () => {
 it('places a shared multisport lap at its actual ending leg even when it is that leg\'s sole lap', () => {
   const lap = { lapId: 1, startDate: 0, endDate: 450_000, startIndex: null, endIndex: null,
     type: LapTypes.Manual, stats: { [DataDuration.type]: 450, [DataDistance.type]: 1000 } };
+
   const make = (start: number, end: number, type: ActivityTypes) => EventImporterJSON.getActivityFromJSON({
     name: '', startDate: start, endDate: end, type, powerMeter: false, trainer: false,
     creator: { name: 'Test', devices: [] }, stats: {}, laps: [lap], streams: [], events: [], intensityZones: [],
   });
+
   const first = make(0, 300_000, ActivityTypes.Swimming);
   const last = make(300_000, 600_000, ActivityTypes.Running);
   first.setID('first'); last.setID('last');
+
   const markers = buildEventLapMarkers({ selectedActivities: [first, last], allActivities: [first, last],
-    xAxisType: XAxisTypes.Time, lapTypes: [], eventColorService: { getActivityColor: () => '#123456' } as any });
+    xAxisType: XAxisTypes.Time, lapTypes: [], eventColorService: { getActivityColor: () => '#123456' } });
+
   expect(markers).toHaveLength(1);
   expect(markers[0]).toMatchObject({ xValue: 450_000, activityID: 'last', tooltipTitle: 'Multisport lap 1' });
 });
@@ -220,6 +242,7 @@ describe('event-echarts-data.helper', () => {
     it.each(['legacy', 'packed'] as const)('connects 1/2-second readings but preserves longer gaps without changing %s data', format => {
       const points = [null, 118, 119, null, 117, null, 116, null, null, 115, 114, null]
         .map((y, x) => ({ x, y, time: x * 1000 }));
+
       const series = hrSeries(points, format);
       const before = structuredClone(series);
       expect(Array.from(buildEventRecordedLineValues(series)))
@@ -233,6 +256,7 @@ describe('event-echarts-data.helper', () => {
         { x: 5, y: 102, time: 5000 }, { x: 6, y: 103, time: 6000 },
         { x: 40, y: 104, time: 40000 }, { x: 42, y: 105, time: 42000 },
       ], format);
+
       expect(Array.from(buildEventRecordedLineValues(series)))
         .toEqual([0, 100, 2, 101, 5, NaN, 5, 102, 6, 103, 40, NaN, 40, 104, 42, 105]);
     });
@@ -243,6 +267,7 @@ describe('event-echarts-data.helper', () => {
         { x: 500, y: 102, time: 4000 }, { x: 501, y: 103, time: 10000 },
         { x: 501, y: 0, time: 11000 },
       ], format);
+
       expect(Array.from(buildEventRecordedLineValues(series)))
         .toEqual([0, 100, 500, 101, 500, 102, 501, NaN, 501, 103, 501, 0]);
     });
@@ -252,8 +277,10 @@ describe('event-echarts-data.helper', () => {
         { x: 0, y: 100, time: 0 }, { x: 1, y: 101, time },
         { x: 2, y: 102, time: 1000 },
       ], 'legacy');
+
       const line = Array.from(buildEventRecordedLineValues(series));
       expect(line.slice(0, 6)).toEqual([0, 100, 1, NaN, 1, 101]);
+
       if (!Number.isFinite(time) || time >= 1000) expect(line.slice(6)).toEqual([2, NaN, 2, 102]);
     });
 
@@ -266,9 +293,9 @@ describe('event-echarts-data.helper', () => {
   });
 
   function mockEventChartStreamDependencies(displayType = 'Heart Rate', unit = 'bpm'): void {
-    vi.spyOn(ActivityUtilities, 'createUnitStreamsFromStreams').mockReturnValue([] as any);
-    vi.spyOn(DynamicDataLoader, 'getUnitBasedDataTypesFromDataTypes').mockImplementation((types: any) => types as any);
-    vi.spyOn(DynamicDataLoader, 'getUnitBasedDataTypesFromDataType').mockImplementation((type: any) => [type] as any);
+    vi.spyOn(ActivityUtilities, 'createUnitStreamsFromStreams').mockReturnValue([]);
+    vi.spyOn(DynamicDataLoader, 'getUnitBasedDataTypesFromDataTypes').mockImplementation((types) => types);
+    vi.spyOn(DynamicDataLoader, 'getUnitBasedDataTypesFromDataType').mockImplementation((type) => [type]);
     vi.spyOn(DynamicDataLoader, 'getNonUnitBasedDataTypes').mockReturnValue([DataDistance.type]);
     vi.spyOn(DynamicDataLoader, 'getDataClassFromDataType').mockImplementation((type: string) => ({
       displayType,
@@ -283,24 +310,30 @@ describe('event-echarts-data.helper', () => {
       const times = Array.from({ length: 60 }, (_, i) => i * 5);
       const values = times.map((_, i) => i >= 25 && i < 29 ? null : 100 + i);
       const distance = times.map(time => time * 3);
+
       const streams = [
         { type: DataHeartRate.type, getData: () => values },
         { type: XAxisTypes.Time, getData: () => times },
         { type: DataDistance.type, getData: () => distance },
       ];
+
       const activity = {
         startDate: new Date('2024-01-01T00:00:00Z'), creator: { name: 'Test' }, type: ActivityTypes.Cycling,
         getID: () => 'a', getAllStreams: () => streams,
         getStream: (type: string) => streams.find(stream => stream.type === type),
       } as any;
+
       const before = structuredClone({ times, values, distance });
+
       const base = {
         selectedActivities: [activity], allActivities: [activity], xAxisType,
         showAllData: false, dataTypesToUse: [DataHeartRate.type], userUnitSettings: {} as any,
-        eventColorService: { getActivityColor: () => '#ff0000' } as any,
+        eventColorService: { getActivityColor: () => '#ff0000' },
       };
+
       const defaultSeries = buildEventChartPanels(base)[0].series[0];
       expect(canConnectEventChartPoints(defaultSeries, 24, 29)).toBe(true);
+
       for (const mode of ['continuous', 'detect', 'custom'] as const) {
         const input = { ...base, lineContinuity: { mode, maxGapSeconds: 10 } };
         const panels = buildEventChartPanels(input);
@@ -314,6 +347,7 @@ describe('event-echarts-data.helper', () => {
         expect(worker.timeValues).toEqual(defaultSeries.timeValues);
         expect(collectEventChartPanelTransferables(panels)).toContain(synchronous.lineSegmentIds.buffer);
       }
+
       expect({ times, values, distance }).toEqual(before);
     },
   );
@@ -324,29 +358,37 @@ describe('event-echarts-data.helper', () => {
       const times = Array.from({ length: 80 }, (_, index) => index);
       const inGap = (second: number) => second >= 40 && second < 52;
       const values = times.map(second => missing === 'metric' && inGap(second) ? null : 100 + second);
+
       const distance = times.map(second => second % 2 || (missing === 'distance' && inGap(second))
         ? null : Math.max(0, second - 2) * 3);
+
       const streams = [
         { type: DataHeartRate.type, getData: () => values },
         { type: XAxisTypes.Time, getData: () => times },
         { type: DataDistance.type, getData: () => distance },
       ];
+
       const start = Date.parse('2026-01-01T00:00:00Z');
+
       const activity = {
         startDate: new Date(start), creator: { name: 'Test' }, type: ActivityTypes.Cycling,
         getID: () => 'a', getAllStreams: () => streams,
         getStream: (type: string) => streams.find(stream => stream.type === type),
       } as any;
+
       const before = structuredClone({ times, values, distance });
+
       for (const mode of ['continuous', 'detect', 'custom'] as const) {
         const input = { selectedActivities: [activity], allActivities: [activity],
           xAxisType: XAxisTypes.Distance, showAllData: false, dataTypesToUse: [DataHeartRate.type],
           userUnitSettings: {} as any, eventColorService: { getActivityColor: () => '#ff0000' } as any,
           lineContinuity: { mode, maxGapSeconds: 2 } };
+
         const synchronous = buildEventChartPanels(input)[0].series[0];
         const worker = buildEventChartPanelsFromSnapshot(createEventChartPanelBuildSnapshot(input))[0].series[0];
         expect(worker.lineSegmentIds).toEqual(synchronous.lineSegmentIds);
         expect(worker.lineValues).toEqual(synchronous.lineValues);
+
         for (const series of [synchronous, worker]) {
           const points = eventChartSeriesToPoints(series);
           const at = (second: number) => points.findIndex(point => point.time === start + second * 1000);
@@ -359,6 +401,7 @@ describe('event-echarts-data.helper', () => {
           expect(canConnectEventChartPoints(series, at(52), at(54))).toBe(true);
         }
       }
+
       expect({ times, values, distance }).toEqual(before);
     },
   );
@@ -368,25 +411,30 @@ describe('event-echarts-data.helper', () => {
       [false, true].map(showAllData => ({ axis, units, showAllData })))))(
     'plots recorded Distance on $axis with $units (all metrics=$showAllData) without filling holes or losing zero', ({ axis, units, showAllData }) => {
       const start = Date.UTC(2026, 0, 1);
+
       const distance = Array.from({ length: 80 }, (_, second) =>
         second % 2 || (second >= 40 && second < 52) ? null : Math.max(0, second - 2) * 100);
+
       const activity = EventImporterJSON.getActivityFromJSON({
         name: '', startDate: start, endDate: start + 79_000, type: ActivityTypes.Running,
         powerMeter: false, trainer: false, creator: { name: 'Synthetic', devices: [] },
         stats: {}, laps: [], events: [], intensityZones: [],
         streams: { [DataDistance.type]: distance, [DataHeartRate.type]: distance.map(() => 120) },
       });
+
       activity.setID('sparse-distance');
       activity.addStream(activity.generateTimeStream());
       const before = structuredClone(activity.toJSON());
+
       for (const mode of ['continuous', 'detect', 'custom'] as const) {
         const input = {
           selectedActivities: [activity], allActivities: [activity], xAxisType: axis,
           showAllData, dataTypesToUse: [DataDistance.type],
           userUnitSettings: { ...getDefaultUserUnitSettings(), distanceUnits: units },
-          eventColorService: { getActivityColor: () => '#ff0000' } as any,
+          eventColorService: { getActivityColor: () => '#ff0000' },
           lineContinuity: { mode, maxGapSeconds: 2 },
         };
+
         const panels = buildEventChartPanels(input);
         const workerPanels = buildEventChartPanelsFromSnapshot(createEventChartPanelBuildSnapshot(input));
         expect(workerPanels).toEqual(panels);
@@ -402,6 +450,7 @@ describe('event-echarts-data.helper', () => {
         expect(points[at(0)].y).toBe(0);
         expect(points[at(2)].y).toBe(0);
         expect(points[at(4)].y).toBeCloseTo(units === DistanceUnits.Miles ? 200 / 1609 : 200);
+
         if (axis === XAxisTypes.Distance) {
           expect(at(1)).toBe(-1);
           expect(at(42)).toBe(-1);
@@ -410,22 +459,27 @@ describe('event-echarts-data.helper', () => {
           expect(points[at(1)].y).toBeNull();
           expect(points[at(42)].y).toBeNull();
         }
+
         expect(canConnectEventChartPoints(series, at(0), at(2))).toBe(true);
         expect(canConnectEventChartPoints(series, at(36), at(38))).toBe(true);
         expect(canConnectEventChartPoints(series, at(38), at(52))).toBe(mode === 'continuous');
         expect(canConnectEventChartPoints(series, at(52), at(54))).toBe(true);
         const line = Array.from(buildEventRecordedLineValues(series));
         expect(line.filter((value, index) => index % 2 && !Number.isFinite(value))).toHaveLength(mode === 'continuous' ? 0 : 1);
+
         const x = (second: number) => axis === XAxisTypes.Time ? start + second * 1000
           : axis === XAxisTypes.Distance ? (second - 2) * 100 : second;
+
         const stats = computeEventPanelRangeStats({ panel, range: { start: x(0), end: x(4) },
           xAxisType: axis, gainAndLossThreshold: 1 });
+
         expect(stats).toHaveLength(1);
         const stat = units === DistanceUnits.Miles ? new DataDistanceMiles(200 / 3 / 1609) : new DataDistance(200 / 3);
         expect(stats[0].avg).toEqual({ value: stat.getDisplayValue(), unit: stat.getDisplayUnit() });
         expect(computeEventPanelRangeStats({ panel, range: { start: x(40), end: x(50) },
           xAxisType: axis, gainAndLossThreshold: 1 })).toEqual([]);
       }
+
       expect(activity.toJSON()).toEqual(before);
     },
   );
@@ -435,6 +489,7 @@ describe('event-echarts-data.helper', () => {
       [false, true].map(showAllData => ({ axis, units, showAllData })))))(
     'renders one GNSS Distance panel on $axis with $units (all metrics=$showAllData)', ({ axis, units, showAllData }) => {
       const start = Date.UTC(2026, 0, 1);
+
       const activity = EventImporterJSON.getActivityFromJSON({
         name: '', startDate: start, endDate: start + 8000, type: ActivityTypes.Running,
         powerMeter: false, trainer: false, creator: { name: 'Synthetic', devices: [] },
@@ -445,15 +500,18 @@ describe('event-echarts-data.helper', () => {
           [DataHeartRate.type]: Array(9).fill(120),
         },
       });
+
       activity.setID('sparse-gnss'); activity.addStream(activity.generateTimeStream());
       const before = structuredClone(activity.toJSON());
+
       const input = {
         selectedActivities: [activity], allActivities: [activity], xAxisType: axis,
         showAllData, dataTypesToUse: [DataGNSSDistance.type],
         userUnitSettings: { ...getDefaultUserUnitSettings(), distanceUnits: units },
-        eventColorService: { getActivityColor: () => '#ff0000' } as any,
+        eventColorService: { getActivityColor: () => '#ff0000' },
         lineContinuity: { mode: 'custom' as const, maxGapSeconds: 2 },
       };
+
       const panels = buildEventChartPanels(input);
       expect(buildEventChartPanelsFromSnapshot(createEventChartPanelBuildSnapshot(input))).toEqual(panels);
       expect(panels).toHaveLength(showAllData ? 3 : 1);
@@ -467,14 +525,17 @@ describe('event-echarts-data.helper', () => {
       const at = (second: number) => points.findIndex(point => point.time === start + second * 1000);
       expect(points[at(0)].y).toBe(0);
       expect(points[at(2)].y).toBeCloseTo(imperial ? 1000 / 1609 : 1000);
+
       if (axis === XAxisTypes.Distance) {
         expect(points[at(2)].x).toBe(900); // GNSS must not replace the recorded distance coordinate.
         expect(at(1)).toBe(-1);
       } else expect(points[at(1)].y).toBeNull();
       expect(canConnectEventChartPoints(panel.series[0], at(0), at(2))).toBe(true);
       expect(canConnectEventChartPoints(panel.series[0], at(2), at(8))).toBe(false);
+
       const stats = computeEventPanelRangeStats({ panel, range: { start: points[at(0)].x, end: points[at(2)].x },
         xAxisType: axis, gainAndLossThreshold: 1 });
+
       const average = imperial ? new DataGNSSDistanceMiles(500 / 1609) : new DataGNSSDistance(500);
       expect(stats[0].avg).toEqual({ value: average.getDisplayValue(), unit: average.getDisplayUnit() });
       expect(activity.toJSON()).toEqual(before);
@@ -489,23 +550,30 @@ describe('event-echarts-data.helper', () => {
       powerMeter: false, trainer: false, creator: { name: 'Synthetic', devices: [] },
       stats: {}, laps: [], events: [], intensityZones: [], streams: { [type]: [1, null, 2] },
     });
+
     activity.setID('unit-family'); activity.addStream(new Stream(XAxisTypes.Time, [0, 1, 2]));
+
     const settings = normalizeUserUnitSettings(imperial ? {
       distanceUnits: DistanceUnits.Miles, speedUnits: [SpeedUnits.MilesPerHour],
       paceUnits: [PaceUnits.MinutesPerMile], swimPaceUnits: [SwimPaceUnits.MinutesPer100Yard],
       verticalSpeedUnits: [VerticalSpeedUnits.FeetPerMinute],
     } : getDefaultUserUnitSettings());
+
     // These different sources share generic miles/feet IDs in Sports Lib. They must retain their identity.
     const retainedSources = ['Jump Distance', 'Minimum Jump Distance', 'Maximum Jump Distance', 'Average Jump Distance',
       'Wheelchair Push Distance', 'Auto Lap Distance', 'Average Stroke Distance', 'Average Stride Length',
       'Step Length', 'Distance Target', 'Distance (Stryd)'];
+
     const expectedTypes = retainedSources.includes(type) ? [type]
       : DynamicDataLoader.getUnitBasedDataTypesFromDataType(type, settings);
+
     const input = { selectedActivities: [activity], allActivities: [activity], xAxisType: XAxisTypes.Duration,
       showAllData, dataTypesToUse: [type], userUnitSettings: settings,
-      eventColorService: { getActivityColor: () => '#ff0000' } as any };
+      eventColorService: { getActivityColor: () => '#ff0000' } };
+
     const before = structuredClone(activity.toJSON());
     const panels = buildEventChartPanels(input);
+
     for (const expectedType of expectedTypes) {
       const matches = panels.filter(panel => panel.dataType === expectedType);
       expect(matches).toHaveLength(1);
@@ -513,7 +581,9 @@ describe('event-echarts-data.helper', () => {
       const values = [1, null, 2].map(value => value === null ? null : convert ? convert(value) : value);
       expect(eventChartSeriesToPoints(matches[0].series[0]).map(point => point.y)).toEqual(values);
     }
+
     if (!expectedTypes.includes(type)) expect(panels.some(panel => panel.dataType === type)).toBe(false);
+
     if (retainedSources.includes(type)) expect(panels.map(panel => panel.dataType)).toEqual([type]);
     expect(buildEventChartPanelsFromSnapshot(createEventChartPanelBuildSnapshot(input))).toEqual(panels);
     expect(activity.toJSON()).toEqual(before);
@@ -529,10 +599,13 @@ describe('event-echarts-data.helper', () => {
         powerMeter: false, trainer: false, creator: { name: 'Synthetic', devices: [] },
         stats: {}, laps: [], events: [], intensityZones: [], streams: { [type]: [1, null, 2], [variant]: [3, null, 4] },
       });
+
       activity.setID('existing-variants'); activity.addStream(new Stream(XAxisTypes.Time, [0, 1, 2]));
+
       const input = { selectedActivities: [activity], allActivities: [activity], xAxisType: XAxisTypes.Duration,
         showAllData, dataTypesToUse: [type], userUnitSettings: getDefaultUserUnitSettings(),
-        eventColorService: { getActivityColor: () => '#ff0000' } as any };
+        eventColorService: { getActivityColor: () => '#ff0000' } };
+
       const before = structuredClone(activity.toJSON());
       const panels = buildEventChartPanels(input);
       expect(panels.some(panel => panel.dataType === variant)).toBe(false);
@@ -548,22 +621,27 @@ describe('event-echarts-data.helper', () => {
       const complete = new Stream(type, [0, 1, null, 3]);
       const sparse = new Stream(type, tied ? [0, 10, null, 30] : [0, null, null, 30]);
       const streams = [new Stream(XAxisTypes.Time, [0, 1, 2, 3]), ...(reverse ? [complete, sparse] : [sparse, complete])];
+
       const activity = { startDate: new Date(0), creator: { name: 'Synthetic' }, type: ActivityTypes.Running,
         getID: () => 'duplicate-source', getAllStreams: () => streams,
         getStream: (type: string) => streams.find(stream => stream.type === type),
       } as any;
+
       const before = streams.map(stream => [...stream.getData()]);
       const settings = normalizeUserUnitSettings({ distanceUnits: DistanceUnits.Miles, speedUnits: [SpeedUnits.MilesPerHour] });
       const selectedType = DynamicDataLoader.getUnitBasedDataTypesFromDataType(type, settings)[0];
       const convert = DynamicDataLoader.dataTypeUnitGroups[type][selectedType];
       const expected = (tied && reverse ? sparse : complete).getData().map(value => value === null ? null : convert(value));
+
       const input = { selectedActivities: [activity], allActivities: [activity], xAxisType: XAxisTypes.Duration,
         showAllData: false, dataTypesToUse: [type], userUnitSettings: settings,
-        eventColorService: { getActivityColor: () => '#ff0000' } as any };
+        eventColorService: { getActivityColor: () => '#ff0000' } };
+
       for (const panels of [buildEventChartPanels(input), buildEventChartPanelsFromSnapshot(createEventChartPanelBuildSnapshot(input))]) {
         const panel = panels.find(panel => panel.dataType === selectedType)!;
         expect(eventChartSeriesToPoints(panel.series[0]).map(point => point.y)).toEqual(expected);
       }
+
       expect(streams.map(stream => stream.getData())).toEqual(before);
     },
   );
@@ -575,15 +653,19 @@ describe('event-echarts-data.helper', () => {
       stats: {}, laps: [], events: [], intensityZones: [],
       streams: { Distance: [0, 1609, null, 3218], 'Distance in miles': [null, null, null, null] },
     });
+
     activity.setID('empty-unit'); activity.addStream(new Stream(XAxisTypes.Time, [0, 1, 2, 3]));
     const before = structuredClone(activity.toJSON());
+
     const input = { selectedActivities: [activity], allActivities: [activity], xAxisType: XAxisTypes.Duration,
       showAllData, dataTypesToUse: [DataDistance.type], userUnitSettings: normalizeUserUnitSettings({ distanceUnits: DistanceUnits.Miles }),
-      eventColorService: { getActivityColor: () => '#ff0000' } as any };
+      eventColorService: { getActivityColor: () => '#ff0000' } };
+
     for (const panels of [buildEventChartPanels(input), buildEventChartPanelsFromSnapshot(createEventChartPanelBuildSnapshot(input))]) {
       expect(panels).toHaveLength(1);
       expect(eventChartSeriesToPoints(panels[0].series[0]).map(point => point.y)).toEqual([0, 1, null, 2]);
     }
+
     expect(activity.toJSON()).toEqual(before);
   });
 
@@ -595,15 +677,19 @@ describe('event-echarts-data.helper', () => {
       stats: {}, laps: [], events: [], intensityZones: [],
       streams: { Distance: [0, 1609, null, 3218], 'Distance in miles': values },
     });
+
     activity.setID('valid-unit'); activity.addStream(new Stream(XAxisTypes.Time, [0, 1, 2, 3]));
     const before = structuredClone(activity.toJSON());
+
     const input = { selectedActivities: [activity], allActivities: [activity], xAxisType: XAxisTypes.Duration,
       showAllData: true, dataTypesToUse: [DataDistance.type], userUnitSettings: normalizeUserUnitSettings({ distanceUnits: DistanceUnits.Miles }),
-      eventColorService: { getActivityColor: () => '#ff0000' } as any };
+      eventColorService: { getActivityColor: () => '#ff0000' } };
+
     for (const panels of [buildEventChartPanels(input), buildEventChartPanelsFromSnapshot(createEventChartPanelBuildSnapshot(input))]) {
       expect(panels).toHaveLength(1);
       expect(eventChartSeriesToPoints(panels[0].series[0]).map(point => point.y)).toEqual(values);
     }
+
     expect(activity.toJSON()).toEqual(before);
   });
 
@@ -613,11 +699,14 @@ describe('event-echarts-data.helper', () => {
       powerMeter: false, trainer: false, creator: { name: 'Synthetic', devices: [] },
       stats: {}, laps: [], events: [], intensityZones: [], streams: { Speed: [1, null, 2] },
     });
+
     activity.setID('multiple-units'); activity.addStream(new Stream(XAxisTypes.Time, [0, 1, 2]));
     const settings = normalizeUserUnitSettings({ speedUnits: [SpeedUnits.MilesPerHour, SpeedUnits.MetersPerSecond] });
+
     const panels = buildEventChartPanels({ selectedActivities: [activity], allActivities: [activity],
       xAxisType: XAxisTypes.Duration, showAllData: true, dataTypesToUse: [], userUnitSettings: settings,
-      eventColorService: { getActivityColor: () => '#ff0000' } as any });
+      eventColorService: { getActivityColor: () => '#ff0000' } });
+
     expect(panels.map(panel => panel.dataType).sort()).toEqual([...settings.speedUnits].sort());
     const canonical = panels.find(panel => panel.dataType === DataSpeed.type)!;
     const display = new DataSpeed(2);
@@ -636,13 +725,17 @@ describe('event-echarts-data.helper', () => {
       powerMeter: false, trainer: false, creator: { name: 'Synthetic', devices: [] },
       stats: {}, laps: [], events: [], intensityZones: [], streams: { [type]: [1, null, 2] },
     });
+
     activity.setID('units'); activity.addStream(new Stream(XAxisTypes.Time, [0, 1, 2]));
+
     const settings = { ...getDefaultUserUnitSettings(), paceUnits: [PaceUnits.MinutesPerMile],
       gradeAdjustedPaceUnits: ['Grade Adjusted Pace in minutes per mile'],
       swimPaceUnits: [SwimPaceUnits.MinutesPer100Yard], verticalSpeedUnits: ['Vertical speed in feet per minute'] } as any;
+
     const input = { selectedActivities: [activity], allActivities: [activity], xAxisType: XAxisTypes.Duration,
       showAllData, dataTypesToUse: [type], userUnitSettings: settings,
-      eventColorService: { getActivityColor: () => '#ff0000' } as any };
+      eventColorService: { getActivityColor: () => '#ff0000' } };
+
     const before = structuredClone(activity.toJSON());
     const panels = buildEventChartPanels(input);
     expect(panels.map(panel => panel.dataType)).toEqual(DynamicDataLoader.getUnitBasedDataTypesFromDataType(type, settings));
@@ -660,8 +753,10 @@ describe('event-echarts-data.helper', () => {
     'preserves the $source $type source and missing-only derivation (all=$showAllData)', ({ type, speedType, sport, source, showAllData }) => {
       const settings = normalizeUserUnitSettings({ paceUnits: [PaceUnits.MinutesPerMile],
         swimPaceUnits: [SwimPaceUnits.MinutesPer100Yard] });
+
       const variant = DynamicDataLoader.getUnitBasedDataTypesFromDataType(type, settings)[0];
       const convert = DynamicDataLoader.dataTypeUnitGroups[type][variant];
+
       const activity = EventImporterJSON.getActivityFromJSON({
         name: '', startDate: 0, endDate: 2000, type: sport,
         powerMeter: false, trainer: false, creator: { name: 'Synthetic', devices: [] },
@@ -671,18 +766,23 @@ describe('event-echarts-data.helper', () => {
           ...(source === 'converted' ? { [variant]: [5, null, 6] } : {}),
         },
       });
+
       activity.setID('recorded-pace'); activity.addStream(new Stream(XAxisTypes.Time, [0, 1, 2]));
       const before = structuredClone(activity.toJSON());
       const derived = type === 'Swim Pace' ? [100, 100, 50] : [1000, 1000, 500];
+
       const expected = source === 'converted' ? [5, null, 6] : source === 'recorded'
         ? [convert(120), null, convert(150)] : derived.map(convert);
+
       const input = { selectedActivities: [activity], allActivities: [activity], xAxisType: XAxisTypes.Duration,
         showAllData, dataTypesToUse: [type], userUnitSettings: settings,
-        eventColorService: { getActivityColor: () => '#ff0000' } as any };
+        eventColorService: { getActivityColor: () => '#ff0000' } };
+
       for (const panels of [buildEventChartPanels(input), buildEventChartPanelsFromSnapshot(createEventChartPanelBuildSnapshot(input))]) {
         const panel = panels.find(panel => panel.dataType === variant)!;
         expect(eventChartSeriesToPoints(panel.series[0]).map(point => point.y)).toEqual(expected);
       }
+
       expect(activity.toJSON()).toEqual(before);
     },
   );
@@ -690,31 +790,40 @@ describe('event-echarts-data.helper', () => {
   it.each([false, true])('keeps distance sources distinct in miles (all=%s)', showAllData => {
     const sources = { Distance: [0, null, 1609], 'Distance (Stryd)': [0, null, 3218],
       'Step Length': [1, null, 2], 'Jump Distance': [10, null, 20] };
+
     const activity = EventImporterJSON.getActivityFromJSON({
       name: '', startDate: 0, endDate: 2000, type: ActivityTypes.Running,
       powerMeter: false, trainer: false, creator: { name: 'Synthetic', devices: [] },
       stats: {}, laps: [], events: [], intensityZones: [], streams: { ...sources },
     });
+
     activity.setID('distinct-units'); activity.addStream(new Stream(XAxisTypes.Time, [0, 1, 2]));
     const before = structuredClone(activity.toJSON());
     const settings = { ...getDefaultUserUnitSettings(), distanceUnits: DistanceUnits.Miles };
+
     const input = { selectedActivities: [activity], allActivities: [activity], xAxisType: XAxisTypes.Duration,
       showAllData, dataTypesToUse: Object.keys(sources), userUnitSettings: settings,
-      eventColorService: { getActivityColor: () => '#ff0000' } as any };
+      eventColorService: { getActivityColor: () => '#ff0000' } };
+
     const panels = buildEventChartPanels(input);
     expect(panels).toHaveLength(4);
     expect(panels.find(panel => panel.dataType === DataDistanceMiles.type)?.series[0].lineValues[5]).toBe(1);
+
     for (const type of ['Distance (Stryd)', 'Step Length', 'Jump Distance']) {
       const panel = panels.find(panel => panel.dataType === type)!;
       expect(panel).toBeDefined();
       expect(eventChartSeriesToPoints(panel.series[0]).map(point => point.y)).toEqual(sources[type]);
       expect(panel.unit).toBe('');
+
       const stats = computeEventPanelRangeStats({ panel, range: { start: 0, end: 2 },
         xAxisType: XAxisTypes.Duration, gainAndLossThreshold: 1, userUnitSettings: settings });
+
       const display = DynamicDataLoader.getUnitBasedDataFromDataInstance(
         DynamicDataLoader.getDataInstanceFromDataType(type, sources[type][2]), settings)[0];
+
       expect(stats[0].max).toEqual({ value: String(display.getDisplayValue()), unit: display.getDisplayUnit() });
     }
+
     expect(buildEventChartPanelsFromSnapshot(createEventChartPanelBuildSnapshot(input))).toEqual(panels);
     expect(activity.toJSON()).toEqual(before);
   });
@@ -725,15 +834,20 @@ describe('event-echarts-data.helper', () => {
       powerMeter: false, trainer: false, creator: { name: 'Synthetic', devices: [] },
       stats: {}, laps: [], events: [], intensityZones: [], streams: { Weight: [70, null, 80] },
     });
+
     activity.setID('weight'); activity.addStream(new Stream(XAxisTypes.Time, [0, 1, 2]));
     const settings = { ...getDefaultUserUnitSettings(), weightUnits: 'lb' } as any;
+
     const panel = buildEventChartPanels({ selectedActivities: [activity], allActivities: [activity],
       xAxisType: XAxisTypes.Duration, showAllData: false, dataTypesToUse: ['Weight'], userUnitSettings: settings,
-      eventColorService: { getActivityColor: () => '#ff0000' } as any })[0];
+      eventColorService: { getActivityColor: () => '#ff0000' } })[0];
+
     expect(panel.unit).toBe('lb');
     expect(eventChartSeriesToPoints(panel.series[0]).map(point => point.y)).toEqual([70, null, 80]);
+
     const stats = computeEventPanelRangeStats({ panel, range: { start: 0, end: 2 },
       xAxisType: XAxisTypes.Duration, gainAndLossThreshold: 1, userUnitSettings: settings });
+
     expect(stats[0].avg).toEqual({ value: '165.3', unit: 'lb' });
   });
 
@@ -744,10 +858,13 @@ describe('event-echarts-data.helper', () => {
       stats: {}, laps: [], events: [], intensityZones: [],
       streams: { [DataStrydDistance.type]: [0, null, 1000] },
     });
+
     activity.setID('stryd'); activity.addStream(activity.generateTimeStream());
+
     const input = { selectedActivities: [activity], allActivities: [activity], xAxisType: XAxisTypes.Duration,
       showAllData: false, dataTypesToUse: [DataStrydDistance.type], userUnitSettings: getDefaultUserUnitSettings(),
-      eventColorService: { getActivityColor: () => '#ff0000' } as any };
+      eventColorService: { getActivityColor: () => '#ff0000' } };
+
     for (const panels of [buildEventChartPanels(input), buildEventChartPanelsFromSnapshot(createEventChartPanelBuildSnapshot(input))]) {
       expect(panels[0].unit).toBe('');
       expect(eventChartSeriesToPoints(panels[0].series[0]).filter(point => point.y !== null).map(point => point.y)).toEqual([0, 1000]);
@@ -771,17 +888,21 @@ describe('event-echarts-data.helper', () => {
       streams: { [DataDistance.type]: primary, [DataStrydDistance.type]: [0, 50, 100],
         [DataHeartRate.type]: [100, 110, 120] },
     });
+
     activity.setID('distance-source'); activity.addStream(activity.generateTimeStream());
     const before = structuredClone(activity.toJSON());
     expect(canSelectEventChartDistanceXAxis([activity])).toBe(true);
     expect(hasEventChartableData([activity], XAxisTypes.Distance)).toBe(true);
+
     const input = { selectedActivities: [activity], allActivities: [activity], xAxisType: XAxisTypes.Distance,
       showAllData: false, dataTypesToUse: [DataHeartRate.type], userUnitSettings: getDefaultUserUnitSettings(),
-      eventColorService: { getActivityColor: () => '#ff0000' } as any };
+      eventColorService: { getActivityColor: () => '#ff0000' } };
+
     for (const panels of [buildEventChartPanels(input), buildEventChartPanelsFromSnapshot(createEventChartPanelBuildSnapshot(input))]) {
       expect(panels).toHaveLength(1);
       expect(eventChartSeriesToPoints(panels[0].series[0]).map(point => point.x)).toEqual(expected);
     }
+
     const markers = buildEventLapMarkers({ ...input, lapTypes: [LapTypes.Manual] });
     expect(markers.map(marker => marker.xValue)).toEqual([lapDistance]);
     expect(activity.toJSON()).toEqual(before);
@@ -789,10 +910,12 @@ describe('event-echarts-data.helper', () => {
 
   it('defaults legacy rendering to continuous and changes policy without mutating the readings', () => {
     const points = [100, null, null, 120, null, 130].map((y, x) => ({ x, y, time: x * 10_000 }));
+
     const series = {
       id: 'hr', activityID: 'a', activityName: 'Test', color: '#ff0000', streamType: DataHeartRate.type,
       displayName: 'HR', unit: 'bpm', points,
     };
+
     const before = structuredClone(points);
     expect(Array.from(buildEventRecordedLineValues(series))).toEqual([0, 100, 3, 120, 5, 130]);
     const custom = { ...series, lineContinuity: { mode: 'custom' as const, maxGapSeconds: 20 } };
@@ -815,10 +938,12 @@ describe('event-echarts-data.helper', () => {
       type: input.streamType,
       getData: () => [110, 125, 145, 165],
     } as any;
+
     const timeStream = {
       type: XAxisTypes.Time,
       getData: () => [0, 1, 2, 3],
     } as any;
+
     const activity = {
       startDate: new Date('2024-01-01T00:00:00.000Z'),
       creator: { name: 'Garmin' },
@@ -828,6 +953,7 @@ describe('event-echarts-data.helper', () => {
       getAllStreams: () => [stream],
       getStream: (type: string) => (type === XAxisTypes.Time ? timeStream : null),
     } as any;
+
     const eventColorService = input.eventColorService ?? {
       getActivityColor: vi.fn(() => '#ff0000'),
       getColorForZoneHex: vi.fn((zone: string) => `color-${zone}`),
@@ -840,15 +966,15 @@ describe('event-echarts-data.helper', () => {
       showAllData: false,
       dataTypesToUse: [input.streamType],
       userUnitSettings: {} as any,
-      eventColorService: eventColorService as any,
+      eventColorService: eventColorService,
       colorIntensityZoneLines: input.colorIntensityZoneLines ?? true,
     });
   }
 
   it('builds full-resolution points for selected data types', () => {
-    vi.spyOn(ActivityUtilities, 'createUnitStreamsFromStreams').mockReturnValue([] as any);
-    vi.spyOn(DynamicDataLoader, 'getUnitBasedDataTypesFromDataTypes').mockImplementation((types: any) => types as any);
-    vi.spyOn(DynamicDataLoader, 'getUnitBasedDataTypesFromDataType').mockImplementation((type: any) => [type] as any);
+    vi.spyOn(ActivityUtilities, 'createUnitStreamsFromStreams').mockReturnValue([]);
+    vi.spyOn(DynamicDataLoader, 'getUnitBasedDataTypesFromDataTypes').mockImplementation((types) => types);
+    vi.spyOn(DynamicDataLoader, 'getUnitBasedDataTypesFromDataType').mockImplementation((type) => [type]);
     vi.spyOn(DynamicDataLoader, 'getNonUnitBasedDataTypes').mockReturnValue([DataDistance.type]);
     vi.spyOn(DynamicDataLoader, 'getDataClassFromDataType').mockReturnValue({
       displayType: 'Power',
@@ -860,6 +986,7 @@ describe('event-echarts-data.helper', () => {
       type: DataPower.type,
       getData: () => [100, 101, 102, 103, 104],
     } as any;
+
     const timeStream = {
       type: XAxisTypes.Time,
       getData: () => [0, 1, 2, 3, 4],
@@ -883,7 +1010,7 @@ describe('event-echarts-data.helper', () => {
       userUnitSettings: {} as any,
       eventColorService: {
         getActivityColor: () => '#ff0000'
-      } as any,
+      },
     });
 
     expect(panels).toHaveLength(1);
@@ -894,13 +1021,13 @@ describe('event-echarts-data.helper', () => {
     expect(panels[0].series[0].pointCount).toBe(5);
     expect(eventChartSeriesToPoints(panels[0].series[0])).toHaveLength(5);
     expect(eventChartSeriesToPoints(panels[0].series[0]).map((point) => point.x)).toEqual([0, 1, 2, 3, 4]);
-    expect(panels[0].series[0].color).toBe((AppDataColors as any).Power);
+    expect(panels[0].series[0].color).toBe(AppDataColors.Power);
   });
 
   function mockAltitudeGradePanelDependencies(): void {
-    vi.spyOn(ActivityUtilities, 'createUnitStreamsFromStreams').mockReturnValue([] as any);
-    vi.spyOn(DynamicDataLoader, 'getUnitBasedDataTypesFromDataTypes').mockImplementation((types: any) => types as any);
-    vi.spyOn(DynamicDataLoader, 'getUnitBasedDataTypesFromDataType').mockImplementation((type: any) => [type] as any);
+    vi.spyOn(ActivityUtilities, 'createUnitStreamsFromStreams').mockReturnValue([]);
+    vi.spyOn(DynamicDataLoader, 'getUnitBasedDataTypesFromDataTypes').mockImplementation((types) => types);
+    vi.spyOn(DynamicDataLoader, 'getUnitBasedDataTypesFromDataType').mockImplementation((type) => [type]);
     vi.spyOn(DynamicDataLoader, 'getNonUnitBasedDataTypes').mockReturnValue([DataAltitude.type]);
     vi.spyOn(DynamicDataLoader, 'getDataClassFromDataType').mockImplementation((type: string) => ({
       displayType: type,
@@ -920,22 +1047,27 @@ describe('event-echarts-data.helper', () => {
       type: DataAltitude.type,
       getData: () => input.altitudeValues ?? [100, 110, 120],
     } as any;
+
     const gradeSmoothStream = {
       type: DataGradeSmooth.type,
       getData: () => input.gradeSmoothValues ?? [1, 2, 3],
     } as any;
+
     const gradeStream = {
       type: DataGrade.type,
       getData: () => input.gradeValues ?? [8, 9, 10],
     } as any;
+
     const timeStream = {
       type: XAxisTypes.Time,
       getData: () => input.timeValues ?? [0, 1, 2],
     } as any;
+
     const distanceStream = {
       type: DataDistance.type,
       getData: () => input.distanceValues ?? [0, 10, 20],
     } as any;
+
     const streams = [altitudeStream, gradeSmoothStream, gradeStream, timeStream, distanceStream];
 
     return {
@@ -950,6 +1082,7 @@ describe('event-echarts-data.helper', () => {
 
   it('adds grade smooth values to altitude series for grade coloring', () => {
     mockAltitudeGradePanelDependencies();
+
     const activity = buildAltitudeGradeActivity({
       gradeSmoothValues: [1.1, 2.2, 3.3],
       gradeValues: [8, 9, 10],
@@ -962,7 +1095,7 @@ describe('event-echarts-data.helper', () => {
       showAllData: false,
       dataTypesToUse: [DataAltitude.type],
       userUnitSettings: {} as any,
-      eventColorService: { getActivityColor: () => '#ff0000' } as any,
+      eventColorService: { getActivityColor: () => '#ff0000' },
     });
 
     expect(panels).toHaveLength(1);
@@ -973,6 +1106,7 @@ describe('event-echarts-data.helper', () => {
 
   it('falls back to raw grade when grade smooth is unavailable', () => {
     mockAltitudeGradePanelDependencies();
+
     const activity = buildAltitudeGradeActivity({
       gradeSmoothValues: [],
       gradeValues: [-2, 4, 9],
@@ -985,7 +1119,7 @@ describe('event-echarts-data.helper', () => {
       showAllData: false,
       dataTypesToUse: [DataAltitude.type],
       userUnitSettings: {} as any,
-      eventColorService: { getActivityColor: () => '#ff0000' } as any,
+      eventColorService: { getActivityColor: () => '#ff0000' },
     });
 
     expect(panels[0].series[0].gradeColorSourceType).toBe(DataGrade.type);
@@ -994,6 +1128,7 @@ describe('event-echarts-data.helper', () => {
 
   it('aligns altitude grade color values to filtered distance-axis points', () => {
     mockAltitudeGradePanelDependencies();
+
     const activity = buildAltitudeGradeActivity({
       altitudeValues: [100, 110, 120, 130],
       gradeSmoothValues: [1, 2, 3, 4],
@@ -1008,7 +1143,7 @@ describe('event-echarts-data.helper', () => {
       showAllData: false,
       dataTypesToUse: [DataAltitude.type],
       userUnitSettings: {} as any,
-      eventColorService: { getActivityColor: () => '#ff0000' } as any,
+      eventColorService: { getActivityColor: () => '#ff0000' },
     });
 
     expect(eventChartSeriesToPoints(panels[0].series[0]).map((point) => point.x)).toEqual([0, 10, 30]);
@@ -1017,11 +1152,13 @@ describe('event-echarts-data.helper', () => {
 
   it('aligns altitude grade color values to filtered absolute time-axis points', () => {
     mockAltitudeGradePanelDependencies();
+
     const activity = buildAltitudeGradeActivity({
       altitudeValues: [100, 110, 120, 130],
       gradeSmoothValues: [1, 2, 3, 4],
       timeValues: [0, 10, Number.NaN, 30],
     });
+
     const startTime = activity.startDate.getTime();
 
     const panels = buildEventChartPanels({
@@ -1031,7 +1168,7 @@ describe('event-echarts-data.helper', () => {
       showAllData: false,
       dataTypesToUse: [DataAltitude.type],
       userUnitSettings: {} as any,
-      eventColorService: { getActivityColor: () => '#ff0000' } as any,
+      eventColorService: { getActivityColor: () => '#ff0000' },
     });
 
     expect(eventChartSeriesToPoints(panels[0].series[0]).map((point) => point.x)).toEqual([
@@ -1044,6 +1181,7 @@ describe('event-echarts-data.helper', () => {
 
   it('omits altitude grade coloring when grade streams have no finite values', () => {
     mockAltitudeGradePanelDependencies();
+
     const activity = buildAltitudeGradeActivity({
       gradeSmoothValues: [Number.NaN, Number.NaN, Number.NaN],
       gradeValues: [Number.NaN, Number.NaN, Number.NaN],
@@ -1056,7 +1194,7 @@ describe('event-echarts-data.helper', () => {
       showAllData: false,
       dataTypesToUse: [DataAltitude.type],
       userUnitSettings: {} as any,
-      eventColorService: { getActivityColor: () => '#ff0000' } as any,
+      eventColorService: { getActivityColor: () => '#ff0000' },
     });
 
     expect(panels[0].series[0].gradeColorValues).toBeUndefined();
@@ -1070,15 +1208,22 @@ describe('event-echarts-data.helper', () => {
         creator: { name: 'private-device', manufacturer, serialNumber: 'private-serial', devices: [] },
         stats: {}, laps: [], events: [], intensityZones: [], streams: [{ type: 'Stamina', data: [80, 0, null, 90] }],
       } as any);
-      activity.setID(id); activity.addStream(activity.generateTimeStream()); return activity;
+
+      activity.setID(id); activity.addStream(activity.generateTimeStream());
+
+      return activity;
     };
+
     const activities = [create('Suunto', 'one'), create('Garmin', 'two')];
+
     const input = { selectedActivities: activities, allActivities: activities, xAxisType: XAxisTypes.Duration,
       showAllData: false, dataTypesToUse: ['Stamina'], userUnitSettings: getDefaultUserUnitSettings(),
-      eventColorService: { getActivityColor: () => '#ff0000' } as any };
+      eventColorService: { getActivityColor: () => '#ff0000' } };
+
     const snapshot = createEventChartPanelBuildSnapshot(input);
     expect(snapshot.selectedActivities.map(activity => activity.metricManufacturer)).toEqual(['Suunto', 'Garmin']);
     expect(JSON.stringify(snapshot)).not.toContain('private-serial');
+
     for (const panels of [buildEventChartPanels(input), buildEventChartPanelsFromSnapshot(snapshot)]) {
       expect(panels[0].displayName).toBe('Stamina / Suunto EnergySense Endurance');
       expect(panels[0].series.map(series => series.displayName)).toEqual(['EnergySense Endurance', 'Stamina']);
@@ -1088,17 +1233,21 @@ describe('event-echarts-data.helper', () => {
 
   it('builds sustainable-distance worker charts using the shared metric and imperial conversions', () => {
     try { DynamicDataLoader.getDataClassFromDataType('Estimated Sustainable Distance'); } catch { return; }
+
     const activity = EventImporterJSON.getActivityFromJSON({
       name: '', startDate: 0, endDate: 3000, type: ActivityTypes.Running, powerMeter: false, trainer: false,
       creator: { name: 'Synthetic', manufacturer: 'Suunto', devices: [] }, stats: {}, laps: [], events: [], intensityZones: [],
       streams: { 'Estimated Sustainable Distance': [1609, null, 0, 3218] },
     });
+
     activity.setID('distance'); activity.addStream(activity.generateTimeStream());
+
     for (const distanceUnits of [DistanceUnits.Kilometers, DistanceUnits.Miles]) {
       const input = { selectedActivities: [activity], allActivities: [activity], xAxisType: XAxisTypes.Duration,
         showAllData: false, dataTypesToUse: ['Estimated Sustainable Distance'],
         userUnitSettings: { ...getDefaultUserUnitSettings(), distanceUnits },
-        eventColorService: { getActivityColor: () => '#ff0000' } as any };
+        eventColorService: { getActivityColor: () => '#ff0000' } };
+
       for (const panels of [buildEventChartPanels(input), buildEventChartPanelsFromSnapshot(createEventChartPanelBuildSnapshot(input))]) {
         expect(panels).toHaveLength(1);
         expect(panels[0].displayName).toBe('EnergySense Sustainable Distance');
@@ -1110,9 +1259,9 @@ describe('event-echarts-data.helper', () => {
   });
 
   it('builds stamina panels when stamina streams are selected', () => {
-    vi.spyOn(ActivityUtilities, 'createUnitStreamsFromStreams').mockReturnValue([] as any);
-    vi.spyOn(DynamicDataLoader, 'getUnitBasedDataTypesFromDataTypes').mockImplementation((types: any) => types as any);
-    vi.spyOn(DynamicDataLoader, 'getUnitBasedDataTypesFromDataType').mockImplementation((type: any) => [type] as any);
+    vi.spyOn(ActivityUtilities, 'createUnitStreamsFromStreams').mockReturnValue([]);
+    vi.spyOn(DynamicDataLoader, 'getUnitBasedDataTypesFromDataTypes').mockImplementation((types) => types);
+    vi.spyOn(DynamicDataLoader, 'getUnitBasedDataTypesFromDataType').mockImplementation((type) => [type]);
     vi.spyOn(DynamicDataLoader, 'getNonUnitBasedDataTypes').mockReturnValue([DataDistance.type]);
     vi.spyOn(DynamicDataLoader, 'getDataClassFromDataType').mockImplementation((type: string) => ({
       displayType: type,
@@ -1124,14 +1273,17 @@ describe('event-echarts-data.helper', () => {
       type: DataStamina.type,
       getData: () => [95, 80, 66],
     } as any;
+
     const potentialStaminaStream = {
       type: DataPotentialStamina.type,
       getData: () => [95, 92, 66],
     } as any;
+
     const timeStream = {
       type: XAxisTypes.Time,
       getData: () => [0, 1, 2],
     } as any;
+
     const activity = {
       startDate: new Date('2024-01-01T00:00:00.000Z'),
       creator: { name: 'Garmin' },
@@ -1150,7 +1302,7 @@ describe('event-echarts-data.helper', () => {
       userUnitSettings: {} as any,
       eventColorService: {
         getActivityColor: () => '#ff0000'
-      } as any,
+      },
     });
 
     expect(panels.map((panel) => panel.dataType)).toEqual([
@@ -1165,10 +1317,12 @@ describe('event-echarts-data.helper', () => {
     mockEventChartStreamDependencies('Power', 'W');
 
     const pointCount = 160_000;
+
     const stream = {
       type: DataPower.type,
       getData: () => Array.from({ length: pointCount }, (_, index) => 100 + (index % 200)),
     } as any;
+
     const timeStream = {
       type: XAxisTypes.Time,
       getData: () => Array.from({ length: pointCount }, (_, index) => index),
@@ -1192,7 +1346,7 @@ describe('event-echarts-data.helper', () => {
       userUnitSettings: {} as any,
       eventColorService: {
         getActivityColor: () => '#ff0000'
-      } as any,
+      },
     });
 
     expect(panels[0].minX).toBe(0);
@@ -1204,6 +1358,7 @@ describe('event-echarts-data.helper', () => {
       intensityZones: [{ type, zone2LowerLimit: 120, zone3LowerLimit: 140 }],
       getAllStreams: () => [{ type }],
     } as unknown as Parameters<typeof hasEventChartIntensityZoneData>[0][number];
+
     expect(hasEventChartIntensityZoneData([activity])).toBe(true);
     expect(hasEventChartIntensityZoneData([{ ...activity, getAllStreams: () => [] }])).toBe(false);
     expect(hasEventChartIntensityZoneData([{ ...activity, intensityZones: [] }])).toBe(false);
@@ -1220,6 +1375,7 @@ describe('event-echarts-data.helper', () => {
       intensityZones: [zones],
       getAllStreams: () => [{ type: zones.type }],
     } as unknown as Parameters<typeof hasEventChartIntensityZoneData>[0][number];
+
     expect(hasEventChartIntensityZoneData([activity])).toBe(false);
     expect(hasEventChartIntensityZoneData([])).toBe(false);
   });
@@ -1482,9 +1638,9 @@ describe('event-echarts-data.helper', () => {
   });
 
   it('orders event panels with the canonical priority override', () => {
-    vi.spyOn(ActivityUtilities, 'createUnitStreamsFromStreams').mockReturnValue([] as any);
-    vi.spyOn(DynamicDataLoader, 'getUnitBasedDataTypesFromDataTypes').mockImplementation((types: any) => types as any);
-    vi.spyOn(DynamicDataLoader, 'getUnitBasedDataTypesFromDataType').mockImplementation((type: any) => [type] as any);
+    vi.spyOn(ActivityUtilities, 'createUnitStreamsFromStreams').mockReturnValue([]);
+    vi.spyOn(DynamicDataLoader, 'getUnitBasedDataTypesFromDataTypes').mockImplementation((types) => types);
+    vi.spyOn(DynamicDataLoader, 'getUnitBasedDataTypesFromDataType').mockImplementation((type) => [type]);
     vi.spyOn(DynamicDataLoader, 'getNonUnitBasedDataTypes').mockReturnValue([DataDistance.type]);
     vi.spyOn(DynamicDataLoader, 'getDataClassFromDataType').mockImplementation((type: string) => ({
       displayType: type,
@@ -1537,7 +1693,7 @@ describe('event-echarts-data.helper', () => {
       userUnitSettings: {} as any,
       eventColorService: {
         getActivityColor: () => '#ff0000'
-      } as any,
+      },
     });
 
     expect(panels.map((panel) => panel.dataType)).toEqual([
@@ -1552,9 +1708,9 @@ describe('event-echarts-data.helper', () => {
   });
 
   it('keeps showAllData semantics and includes streams when enabled', () => {
-    vi.spyOn(ActivityUtilities, 'createUnitStreamsFromStreams').mockReturnValue([] as any);
-    vi.spyOn(DynamicDataLoader, 'getUnitBasedDataTypesFromDataTypes').mockImplementation(() => [] as any);
-    vi.spyOn(DynamicDataLoader, 'getUnitBasedDataTypesFromDataType').mockImplementation((type: any) => [type] as any);
+    vi.spyOn(ActivityUtilities, 'createUnitStreamsFromStreams').mockReturnValue([]);
+    vi.spyOn(DynamicDataLoader, 'getUnitBasedDataTypesFromDataTypes').mockImplementation(() => []);
+    vi.spyOn(DynamicDataLoader, 'getUnitBasedDataTypesFromDataType').mockImplementation((type) => [type]);
     vi.spyOn(DynamicDataLoader, 'getNonUnitBasedDataTypes').mockReturnValue([DataDistance.type]);
     vi.spyOn(DynamicDataLoader, 'getDataClassFromDataType').mockReturnValue({
       displayType: 'Power',
@@ -1566,6 +1722,7 @@ describe('event-echarts-data.helper', () => {
       type: DataPower.type,
       getData: () => [1, 2, 3],
     } as any;
+
     const timeStream = {
       type: XAxisTypes.Time,
       getData: () => [0, 5, 10],
@@ -1589,7 +1746,7 @@ describe('event-echarts-data.helper', () => {
       userUnitSettings: {} as any,
       eventColorService: {
         getActivityColor: () => '#00ff00'
-      } as any,
+      },
     });
 
     expect(withShowAllData).toHaveLength(1);
@@ -1603,14 +1760,17 @@ describe('event-echarts-data.helper', () => {
       type: DataSpeed.type,
       getData: () => [3, 3.2, 3.4],
     } as any;
+
     const temperatureStream = {
       type: DataTemperature.type,
       getData: () => [18, 19, 20],
     } as any;
+
     const timeStream = {
       type: XAxisTypes.Time,
       getData: () => [0, 1, 2],
     } as any;
+
     const activity = {
       startDate: new Date('2024-01-01T00:00:00.000Z'),
       creator: { name: 'Garmin' },
@@ -1636,7 +1796,7 @@ describe('event-echarts-data.helper', () => {
       } as any,
       eventColorService: {
         getActivityColor: () => '#00ff00'
-      } as any,
+      },
     });
 
     expect(panels.map((panel) => panel.dataType)).toEqual(expect.arrayContaining([
@@ -1650,10 +1810,12 @@ describe('event-echarts-data.helper', () => {
       type: DataSpeed.type,
       getData: () => [1, 1.1, 1.2],
     } as any;
+
     const timeStream = {
       type: XAxisTypes.Time,
       getData: () => [0, 1, 2],
     } as any;
+
     const activity = {
       startDate: new Date('2024-01-01T00:00:00.000Z'),
       creator: {name: 'Garmin'},
@@ -1662,6 +1824,7 @@ describe('event-echarts-data.helper', () => {
       getAllStreams: () => [speedStream, timeStream],
       getStream: (type: string) => type === XAxisTypes.Time ? timeStream : null,
     } as any;
+
     const userUnitSettings = {
       speedUnits: [SpeedUnits.KilometersPerHour],
       paceUnits: [PaceUnits.MinutesPerKilometer],
@@ -1670,6 +1833,7 @@ describe('event-echarts-data.helper', () => {
       gradeAdjustedPaceUnits: [],
       verticalSpeedUnits: [],
     } as any;
+
     const input = {
       selectedActivities: [activity],
       allActivities: [activity],
@@ -1679,7 +1843,7 @@ describe('event-echarts-data.helper', () => {
       userUnitSettings,
       eventColorService: {
         getActivityColor: () => '#00aaff',
-      } as any,
+      },
     };
 
     expect(resolveEventChartConfiguredDataTypes([DataPace.type], userUnitSettings)).toEqual([
@@ -1698,9 +1862,9 @@ describe('event-echarts-data.helper', () => {
   });
 
   it('skips distance-axis chart building when missing distance streams throw from provider', () => {
-    vi.spyOn(ActivityUtilities, 'createUnitStreamsFromStreams').mockReturnValue([] as any);
-    vi.spyOn(DynamicDataLoader, 'getUnitBasedDataTypesFromDataTypes').mockImplementation((types: any) => types as any);
-    vi.spyOn(DynamicDataLoader, 'getUnitBasedDataTypesFromDataType').mockImplementation((type: any) => [type] as any);
+    vi.spyOn(ActivityUtilities, 'createUnitStreamsFromStreams').mockReturnValue([]);
+    vi.spyOn(DynamicDataLoader, 'getUnitBasedDataTypesFromDataTypes').mockImplementation((types) => types);
+    vi.spyOn(DynamicDataLoader, 'getUnitBasedDataTypesFromDataType').mockImplementation((type) => [type]);
     vi.spyOn(DynamicDataLoader, 'getNonUnitBasedDataTypes').mockReturnValue([DataDistance.type]);
     vi.spyOn(DynamicDataLoader, 'getDataClassFromDataType').mockReturnValue({
       displayType: 'Power',
@@ -1712,14 +1876,17 @@ describe('event-echarts-data.helper', () => {
       type: DataPower.type,
       getData: () => [100, 101, 102],
     } as any;
+
     const timeStream = {
       type: XAxisTypes.Time,
       getData: () => [0, 1, 2],
     } as any;
+
     const getStream = vi.fn((type: string) => {
       if (type === XAxisTypes.Time) {
         return timeStream;
       }
+
       throw new Error(`No stream found with type ${type}`);
     });
 
@@ -1741,7 +1908,7 @@ describe('event-echarts-data.helper', () => {
       userUnitSettings: {} as any,
       eventColorService: {
         getActivityColor: () => '#ffaa00'
-      } as any,
+      },
     });
 
     expect(panels).toEqual([]);
@@ -1754,17 +1921,21 @@ describe('event-echarts-data.helper', () => {
       type: DataPower.type,
       getData: () => [220, 225, 230],
     } as any;
+
     const timeStream = {
       type: XAxisTypes.Time,
       getData: () => [0, 1, 2],
     } as any;
+
     const getStream = vi.fn((type: string) => {
       if (type === XAxisTypes.Time) {
         return timeStream;
       }
+
       if (type === DataPower.type) {
         return powerStream;
       }
+
       throw new Error(`No stream found with type ${type}`);
     });
 
@@ -1786,14 +1957,15 @@ describe('event-echarts-data.helper', () => {
       creator: { name: 'Garmin' },
       getID: () => 'a',
     } as any;
+
     const activityB = {
       creator: { name: 'Coros' },
       getID: () => 'b',
     } as any;
 
     const legendItems = buildEventLegendItems([activityA, activityB], {
-      getActivityColor: (_activities: any[], activity: any) => (activity.getID() === 'a' ? '#111111' : '#222222')
-    } as any);
+      getActivityColor: (_activities, activity) => (activity.getID() === 'a' ? '#111111' : '#222222')
+    });
 
     expect(legendItems).toEqual([
       { activityID: 'a', label: 'Garmin', color: '#111111' },
@@ -1836,9 +2008,9 @@ describe('event-echarts-data.helper', () => {
   });
 
   it('applies deterministic multi-activity color variants per datatype panel', () => {
-    vi.spyOn(ActivityUtilities, 'createUnitStreamsFromStreams').mockReturnValue([] as any);
-    vi.spyOn(DynamicDataLoader, 'getUnitBasedDataTypesFromDataTypes').mockImplementation((types: any) => types as any);
-    vi.spyOn(DynamicDataLoader, 'getUnitBasedDataTypesFromDataType').mockImplementation((type: any) => [type] as any);
+    vi.spyOn(ActivityUtilities, 'createUnitStreamsFromStreams').mockReturnValue([]);
+    vi.spyOn(DynamicDataLoader, 'getUnitBasedDataTypesFromDataTypes').mockImplementation((types) => types);
+    vi.spyOn(DynamicDataLoader, 'getUnitBasedDataTypesFromDataType').mockImplementation((type) => [type]);
     vi.spyOn(DynamicDataLoader, 'getNonUnitBasedDataTypes').mockReturnValue([DataDistance.type]);
     vi.spyOn(DynamicDataLoader, 'getDataClassFromDataType').mockReturnValue({
       displayType: 'Power',
@@ -1850,6 +2022,7 @@ describe('event-echarts-data.helper', () => {
       type: XAxisTypes.Time,
       getData: () => [0, 1, 2],
     } as any;
+
     const stream = {
       type: DataPower.type,
       getData: () => [100, 120, 140],
@@ -1863,6 +2036,7 @@ describe('event-echarts-data.helper', () => {
       getAllStreams: () => [stream],
       getStream: (type: string) => (type === XAxisTypes.Time ? timeStream : null),
     } as any;
+
     const activityB = {
       startDate: new Date('2024-01-01T00:00:00.000Z'),
       creator: { name: 'Coros' },
@@ -1881,19 +2055,19 @@ describe('event-echarts-data.helper', () => {
       userUnitSettings: {} as any,
       eventColorService: {
         getActivityColor: () => '#ff0000'
-      } as any,
+      },
     });
 
     expect(panels).toHaveLength(1);
     expect(panels[0].series).toHaveLength(2);
-    expect(panels[0].series[0].color).toBe((AppDataColors as any).Power_0);
-    expect(panels[0].series[1].color).toBe((AppDataColors as any).Power_1);
+    expect(panels[0].series[0].color).toBe(AppDataColors.Power_0);
+    expect(panels[0].series[1].color).toBe(AppDataColors.Power_1);
   });
 
   it('never renders blacklisted duration/time streams', () => {
-    vi.spyOn(ActivityUtilities, 'createUnitStreamsFromStreams').mockReturnValue([] as any);
-    vi.spyOn(DynamicDataLoader, 'getUnitBasedDataTypesFromDataTypes').mockImplementation((types: any) => types as any);
-    vi.spyOn(DynamicDataLoader, 'getUnitBasedDataTypesFromDataType').mockImplementation((type: any) => [type] as any);
+    vi.spyOn(ActivityUtilities, 'createUnitStreamsFromStreams').mockReturnValue([]);
+    vi.spyOn(DynamicDataLoader, 'getUnitBasedDataTypesFromDataTypes').mockImplementation((types) => types);
+    vi.spyOn(DynamicDataLoader, 'getUnitBasedDataTypesFromDataType').mockImplementation((type) => [type]);
     vi.spyOn(DynamicDataLoader, 'getNonUnitBasedDataTypes').mockReturnValue([DataDistance.type]);
     vi.spyOn(DynamicDataLoader, 'getDataClassFromDataType').mockImplementation((type: string) => ({
       displayType: type,
@@ -1905,10 +2079,12 @@ describe('event-echarts-data.helper', () => {
       type: DataDuration.type,
       getData: () => [1, 2, 3],
     } as any;
+
     const powerStream = {
       type: DataPower.type,
       getData: () => [100, 101, 102],
     } as any;
+
     const timeStream = {
       type: XAxisTypes.Time,
       getData: () => [0, 1, 2],
@@ -1932,16 +2108,16 @@ describe('event-echarts-data.helper', () => {
       userUnitSettings: {} as any,
       eventColorService: {
         getActivityColor: () => '#ff0000'
-      } as any,
+      },
     });
 
     expect(panels.map((panel) => panel.dataType)).toEqual([DataPower.type]);
   });
 
   it('does not coerce null time values to zero during point mapping', () => {
-    vi.spyOn(ActivityUtilities, 'createUnitStreamsFromStreams').mockReturnValue([] as any);
-    vi.spyOn(DynamicDataLoader, 'getUnitBasedDataTypesFromDataTypes').mockImplementation((types: any) => types as any);
-    vi.spyOn(DynamicDataLoader, 'getUnitBasedDataTypesFromDataType').mockImplementation((type: any) => [type] as any);
+    vi.spyOn(ActivityUtilities, 'createUnitStreamsFromStreams').mockReturnValue([]);
+    vi.spyOn(DynamicDataLoader, 'getUnitBasedDataTypesFromDataTypes').mockImplementation((types) => types);
+    vi.spyOn(DynamicDataLoader, 'getUnitBasedDataTypesFromDataType').mockImplementation((type) => [type]);
     vi.spyOn(DynamicDataLoader, 'getNonUnitBasedDataTypes').mockReturnValue([DataDistance.type]);
     vi.spyOn(DynamicDataLoader, 'getDataClassFromDataType').mockReturnValue({
       displayType: 'Power',
@@ -1953,6 +2129,7 @@ describe('event-echarts-data.helper', () => {
       type: DataPower.type,
       getData: () => [100, 101, 102, 103, 104, 105],
     } as any;
+
     const timeStream = {
       type: XAxisTypes.Time,
       getData: () => [0, 1, 2, null, null, 5],
@@ -1976,7 +2153,7 @@ describe('event-echarts-data.helper', () => {
       userUnitSettings: {} as any,
       eventColorService: {
         getActivityColor: () => '#ff0000'
-      } as any,
+      },
     });
 
     expect(panels).toHaveLength(1);
@@ -1986,9 +2163,9 @@ describe('event-echarts-data.helper', () => {
   });
 
   it('introduces gaps for pace points when movement is effectively stopped', () => {
-    vi.spyOn(ActivityUtilities, 'createUnitStreamsFromStreams').mockReturnValue([] as any);
-    vi.spyOn(DynamicDataLoader, 'getUnitBasedDataTypesFromDataTypes').mockImplementation((types: any) => types as any);
-    vi.spyOn(DynamicDataLoader, 'getUnitBasedDataTypesFromDataType').mockImplementation((type: any) => [type] as any);
+    vi.spyOn(ActivityUtilities, 'createUnitStreamsFromStreams').mockReturnValue([]);
+    vi.spyOn(DynamicDataLoader, 'getUnitBasedDataTypesFromDataTypes').mockImplementation((types) => types);
+    vi.spyOn(DynamicDataLoader, 'getUnitBasedDataTypesFromDataType').mockImplementation((type) => [type]);
     vi.spyOn(DynamicDataLoader, 'getNonUnitBasedDataTypes').mockReturnValue([DataDistance.type]);
     vi.spyOn(DynamicDataLoader, 'getDataClassFromDataType').mockImplementation((type: string) => ({
       displayType: type,
@@ -2000,10 +2177,12 @@ describe('event-echarts-data.helper', () => {
       type: DataPace.type,
       getData: () => [300, 320, 340, 360],
     } as any;
+
     const speedStream = {
       type: DataSpeed.type,
       getData: () => [3.1, 0.2, 2.8, 0],
     } as any;
+
     const timeStream = {
       type: XAxisTypes.Time,
       getData: () => [0, 1, 2, 3],
@@ -2035,7 +2214,7 @@ describe('event-echarts-data.helper', () => {
       userUnitSettings: {} as any,
       eventColorService: {
         getActivityColor: () => '#ff0000'
-      } as any,
+      },
     });
 
     expect(panels).toHaveLength(1);
@@ -2047,9 +2226,10 @@ describe('event-echarts-data.helper', () => {
       type: DataPower.type,
       getData: () => [100, Number.NaN, 120, Number.NaN, 140, Number.NaN],
     } as any;
-    vi.spyOn(ActivityUtilities, 'createUnitStreamsFromStreams').mockReturnValue([convertedPowerStream] as any);
-    vi.spyOn(DynamicDataLoader, 'getUnitBasedDataTypesFromDataTypes').mockImplementation((types: any) => types as any);
-    vi.spyOn(DynamicDataLoader, 'getUnitBasedDataTypesFromDataType').mockImplementation((type: any) => [type] as any);
+
+    vi.spyOn(ActivityUtilities, 'createUnitStreamsFromStreams').mockReturnValue([convertedPowerStream]);
+    vi.spyOn(DynamicDataLoader, 'getUnitBasedDataTypesFromDataTypes').mockImplementation((types) => types);
+    vi.spyOn(DynamicDataLoader, 'getUnitBasedDataTypesFromDataType').mockImplementation((type) => [type]);
     vi.spyOn(DynamicDataLoader, 'getNonUnitBasedDataTypes').mockReturnValue([DataDistance.type]);
     vi.spyOn(DynamicDataLoader, 'getDataClassFromDataType').mockReturnValue({
       displayType: 'Power',
@@ -2061,6 +2241,7 @@ describe('event-echarts-data.helper', () => {
       type: DataPower.type,
       getData: () => [100, 110, 120, 130, 140, 150],
     } as any;
+
     const timeStream = {
       type: XAxisTypes.Time,
       getData: () => [0, 1, 2, 3, 4, 5],
@@ -2084,7 +2265,7 @@ describe('event-echarts-data.helper', () => {
       userUnitSettings: {} as any,
       eventColorService: {
         getActivityColor: () => '#ff0000'
-      } as any,
+      },
     });
 
     expect(panels).toHaveLength(1);
@@ -2093,9 +2274,9 @@ describe('event-echarts-data.helper', () => {
   });
 
   it('preserves duplicate raw streams in worker snapshots for quality dedupe', () => {
-    vi.spyOn(ActivityUtilities, 'createUnitStreamsFromStreams').mockReturnValue([] as any);
-    vi.spyOn(DynamicDataLoader, 'getUnitBasedDataTypesFromDataTypes').mockImplementation((types: any) => types as any);
-    vi.spyOn(DynamicDataLoader, 'getUnitBasedDataTypesFromDataType').mockImplementation((type: any) => [type] as any);
+    vi.spyOn(ActivityUtilities, 'createUnitStreamsFromStreams').mockReturnValue([]);
+    vi.spyOn(DynamicDataLoader, 'getUnitBasedDataTypesFromDataTypes').mockImplementation((types) => types);
+    vi.spyOn(DynamicDataLoader, 'getUnitBasedDataTypesFromDataType').mockImplementation((type) => [type]);
     vi.spyOn(DynamicDataLoader, 'getNonUnitBasedDataTypes').mockReturnValue([DataDistance.type]);
     vi.spyOn(DynamicDataLoader, 'getDataClassFromDataType').mockReturnValue({
       displayType: 'Power',
@@ -2107,10 +2288,12 @@ describe('event-echarts-data.helper', () => {
       type: DataPower.type,
       getData: () => [100, Number.NaN, 120, Number.NaN, 140, Number.NaN],
     } as any;
+
     const completePowerStream = {
       type: DataPower.type,
       getData: () => [100, 110, 120, 130, 140, 150],
     } as any;
+
     const timeStream = {
       type: XAxisTypes.Time,
       getData: () => [0, 1, 2, 3, 4, 5],
@@ -2134,7 +2317,7 @@ describe('event-echarts-data.helper', () => {
       userUnitSettings: {} as any,
       eventColorService: {
         getActivityColor: () => '#ff0000'
-      } as any,
+      },
     });
 
     expect(snapshot.selectedActivities[0].streams.filter((stream) => stream.type === DataPower.type)).toHaveLength(2);
@@ -2151,18 +2334,22 @@ describe('event-echarts-data.helper', () => {
       type: DataPower.type,
       getData: () => [100, 110],
     } as any;
+
     const heartRateStream = {
       type: DataHeartRate.type,
       getData: () => [140, 142],
     } as any;
+
     const cadenceStream = {
       type: DataCadence.type,
       getData: () => [80, 82],
     } as any;
+
     const timeStream = {
       type: XAxisTypes.Time,
       getData: () => [0, 1],
     } as any;
+
     const activity = {
       startDate: new Date('2024-01-01T00:00:00.000Z'),
       creator: { name: 'Garmin' },
@@ -2181,7 +2368,7 @@ describe('event-echarts-data.helper', () => {
       userUnitSettings: {} as any,
       eventColorService: {
         getActivityColor: () => '#ff0000'
-      } as any,
+      },
     });
 
     expect(snapshot.selectedActivities[0].streams.map((stream) => stream.type)).toEqual([
@@ -2195,18 +2382,22 @@ describe('event-echarts-data.helper', () => {
       type: DataPower.type,
       getData: () => [100, 110],
     } as any;
+
     const heartRateStream = {
       type: DataHeartRate.type,
       getData: () => [140, 142],
     } as any;
+
     const cadenceStream = {
       type: DataCadence.type,
       getData: () => [80, 82],
     } as any;
+
     const timeStream = {
       type: XAxisTypes.Time,
       getData: () => [0, 1],
     } as any;
+
     const activity = {
       startDate: new Date('2024-01-01T00:00:00.000Z'),
       creator: { name: 'Garmin' },
@@ -2225,7 +2416,7 @@ describe('event-echarts-data.helper', () => {
       userUnitSettings: {} as any,
       eventColorService: {
         getActivityColor: () => '#ff0000'
-      } as any,
+      },
     });
 
     expect(snapshot.selectedActivities[0].streams.map((stream) => stream.type)).toEqual([
@@ -2241,14 +2432,17 @@ describe('event-echarts-data.helper', () => {
       type: DataSpeed.type,
       getData: () => [3, 4],
     } as any;
+
     const heartRateStream = {
       type: DataHeartRate.type,
       getData: () => [140, 142],
     } as any;
+
     const timeStream = {
       type: XAxisTypes.Time,
       getData: () => [0, 1],
     } as any;
+
     const activity = {
       startDate: new Date('2024-01-01T00:00:00.000Z'),
       creator: { name: 'Garmin' },
@@ -2267,7 +2461,7 @@ describe('event-echarts-data.helper', () => {
       userUnitSettings: {} as any,
       eventColorService: {
         getActivityColor: () => '#ff0000'
-      } as any,
+      },
     });
 
     expect(snapshot.selectedActivities[0].streams.map((stream) => stream.type)).toEqual([
@@ -2281,18 +2475,22 @@ describe('event-echarts-data.helper', () => {
       type: DataGradeAdjustedSpeed.type,
       getData: () => [3, 4],
     } as any;
+
     const speedStream = {
       type: DataSpeed.type,
       getData: () => [3, 4],
     } as any;
+
     const heartRateStream = {
       type: DataHeartRate.type,
       getData: () => [140, 142],
     } as any;
+
     const timeStream = {
       type: XAxisTypes.Time,
       getData: () => [0, 1],
     } as any;
+
     const activity = {
       startDate: new Date('2024-01-01T00:00:00.000Z'),
       creator: { name: 'Garmin' },
@@ -2311,7 +2509,7 @@ describe('event-echarts-data.helper', () => {
       userUnitSettings: {} as any,
       eventColorService: {
         getActivityColor: () => '#ff0000'
-      } as any,
+      },
     });
 
     expect(snapshot.selectedActivities[0].streams.map((stream) => stream.type)).toEqual([
@@ -2326,18 +2524,22 @@ describe('event-echarts-data.helper', () => {
       type: DataAltitude.type,
       getData: () => [100, 110],
     } as any;
+
     const gradeSmoothStream = {
       type: DataGradeSmooth.type,
       getData: () => [1, 2],
     } as any;
+
     const gradeStream = {
       type: DataGrade.type,
       getData: () => [3, 4],
     } as any;
+
     const timeStream = {
       type: XAxisTypes.Time,
       getData: () => [0, 1],
     } as any;
+
     const activity = {
       startDate: new Date('2024-01-01T00:00:00.000Z'),
       creator: { name: 'Garmin' },
@@ -2356,7 +2558,7 @@ describe('event-echarts-data.helper', () => {
       userUnitSettings: {} as any,
       eventColorService: {
         getActivityColor: () => '#ff0000'
-      } as any,
+      },
     });
 
     expect(snapshot.selectedActivities[0].streams.map((stream) => stream.type)).toEqual([
@@ -2373,6 +2575,7 @@ describe('event-echarts-data.helper', () => {
     vi.spyOn(ActivityUtilities, 'createUnitStreamsFromStreams').mockImplementation((streams: any[]) => {
       const rawStream = streams.find((stream) => stream.type === rawType);
       const rawValues = rawStream?.getData?.() || [];
+
       return [
         {
           type: convertedType,
@@ -2387,7 +2590,7 @@ describe('event-echarts-data.helper', () => {
     vi.spyOn(DynamicDataLoader, 'getUnitBasedDataTypesFromDataTypes').mockImplementation((types: string[]) => {
       return types.includes(rawType) ? [convertedType] : types as any;
     });
-    vi.spyOn(DynamicDataLoader, 'getUnitBasedDataTypesFromDataType').mockImplementation((type: any) => [type] as any);
+    vi.spyOn(DynamicDataLoader, 'getUnitBasedDataTypesFromDataType').mockImplementation((type) => [type]);
     vi.spyOn(DynamicDataLoader, 'getNonUnitBasedDataTypes').mockReturnValue([DataDistance.type]);
     vi.spyOn(DynamicDataLoader, 'getDataClassFromDataType').mockImplementation((type: string) => ({
       displayType: type,
@@ -2399,10 +2602,12 @@ describe('event-echarts-data.helper', () => {
       type: rawType,
       getData: () => [1, null, 3],
     } as any;
+
     const timeStream = {
       type: XAxisTypes.Time,
       getData: () => [0, 1, 2],
     } as any;
+
     const activity = {
       startDate: new Date('2024-01-01T00:00:00.000Z'),
       creator: { name: 'Garmin' },
@@ -2421,7 +2626,7 @@ describe('event-echarts-data.helper', () => {
       userUnitSettings: {} as any,
       eventColorService: {
         getActivityColor: () => '#ff0000'
-      } as any,
+      },
     });
 
     const panels = buildEventChartPanelsFromSnapshot(snapshot);
@@ -2432,17 +2637,19 @@ describe('event-echarts-data.helper', () => {
   });
 
   it('orders panels by canonical datatype order with event priority overrides', () => {
-    vi.spyOn(ActivityUtilities, 'createUnitStreamsFromStreams').mockReturnValue([] as any);
-    vi.spyOn(DynamicDataLoader, 'getUnitBasedDataTypesFromDataTypes').mockImplementation((types: any) => types as any);
-    vi.spyOn(DynamicDataLoader, 'getUnitBasedDataTypesFromDataType').mockImplementation((type: any) => [type] as any);
+    vi.spyOn(ActivityUtilities, 'createUnitStreamsFromStreams').mockReturnValue([]);
+    vi.spyOn(DynamicDataLoader, 'getUnitBasedDataTypesFromDataTypes').mockImplementation((types) => types);
+    vi.spyOn(DynamicDataLoader, 'getUnitBasedDataTypesFromDataType').mockImplementation((type) => [type]);
     vi.spyOn(DynamicDataLoader, 'getNonUnitBasedDataTypes').mockReturnValue([DataDistance.type]);
     vi.spyOn(DynamicDataLoader, 'getDataClassFromDataType').mockImplementation((type: string) => {
       if (type === DataDistance.type) {
         return { displayType: 'Distance', type: 'Distance', unit: 'km' } as any;
       }
+
       if (type === DataPower.type) {
         return { displayType: 'Power', type: 'Power', unit: 'W' } as any;
       }
+
       return { displayType: 'Speed', type: 'Speed', unit: 'km/h' } as any;
     });
 
@@ -2450,10 +2657,12 @@ describe('event-echarts-data.helper', () => {
       type: DataPower.type,
       getData: () => [100, 101, 102],
     } as any;
+
     const speedStream = {
       type: DataSpeed.type,
       getData: () => [10, 11, 12],
     } as any;
+
     const timeStream = {
       type: XAxisTypes.Time,
       getData: () => [0, 1, 2],
@@ -2477,7 +2686,7 @@ describe('event-echarts-data.helper', () => {
       userUnitSettings: {} as any,
       eventColorService: {
         getActivityColor: () => '#ff0000'
-      } as any,
+      },
     });
 
     expect(panels.map((panel) => panel.dataType)).toEqual([
@@ -2498,6 +2707,7 @@ describe('event-echarts-data.helper', () => {
       getDisplayValue: () => displayValue,
       getDisplayUnit: () => displayUnit,
     });
+
     const createDurationData = (seconds: number, compactValue: string) => ({
       getType: () => DataDuration.type,
       getValue: () => seconds,
@@ -2506,9 +2716,11 @@ describe('event-echarts-data.helper', () => {
       ),
       getDisplayUnit: () => '',
     });
+
     const distanceStream = {
       getData: () => [0, 100, 250, 400],
     } as any;
+
     const timeStream = {
       getData: () => [0, 10, 20, 30],
     } as any;
@@ -2572,10 +2784,10 @@ describe('event-echarts-data.helper', () => {
       selectedActivities: [activity],
       allActivities: [activity],
       xAxisType: XAxisTypes.Distance,
-      lapTypes: [] as any,
+      lapTypes: [],
       eventColorService: {
         getActivityColor: () => '#ff0000'
-      } as any,
+      },
     });
 
     expect(markers).toHaveLength(2);
@@ -2602,10 +2814,10 @@ describe('event-echarts-data.helper', () => {
       selectedActivities: [activity],
       allActivities: [activity],
       xAxisType: XAxisTypes.Distance,
-      lapTypes: [] as any,
+      lapTypes: [],
       eventColorService: {
         getActivityColor: () => '#ff0000'
-      } as any,
+      },
       userUnitSettings: { distanceUnits: DistanceUnits.Miles } as any,
     });
 
@@ -2619,6 +2831,7 @@ describe('event-echarts-data.helper', () => {
     const distanceStream = {
       getData: () => [0, 100, 250, 400],
     } as any;
+
     const timeStream = {
       getData: () => [0, 10, 20, 30],
     } as any;
@@ -2671,7 +2884,7 @@ describe('event-echarts-data.helper', () => {
       lapTypes: ['Autolap'] as any,
       eventColorService: {
         getActivityColor: () => '#ff0000'
-      } as any,
+      },
     });
 
     expect(markers).toHaveLength(1);
@@ -2714,10 +2927,10 @@ describe('event-echarts-data.helper', () => {
       selectedActivities: [activity],
       allActivities: [activity],
       xAxisType: XAxisTypes.Time,
-      lapTypes: [LapTypes.session_end] as any,
+      lapTypes: [LapTypes.session_end],
       eventColorService: {
         getActivityColor: () => '#ff0000'
-      } as any,
+      },
     });
 
     expect(markers).toEqual([]);
@@ -2727,6 +2940,7 @@ describe('event-echarts-data.helper', () => {
     const distanceStream = {
       getData: () => [0, 100, 250, 400],
     } as any;
+
     const timeStream = {
       getData: () => [0, 10, 20, 30],
     } as any;
@@ -2778,10 +2992,10 @@ describe('event-echarts-data.helper', () => {
       selectedActivities: [activity],
       allActivities: [activity],
       xAxisType: XAxisTypes.Distance,
-      lapTypes: [LapTypes.Manual] as any,
+      lapTypes: [LapTypes.Manual],
       eventColorService: {
         getActivityColor: () => '#ff0000'
-      } as any,
+      },
     });
 
     expect(markers).toHaveLength(1);
@@ -2791,12 +3005,14 @@ describe('event-echarts-data.helper', () => {
 
   it('uses swim units in lap tooltips without changing marker positions or canonical distance', () => {
     const distance = new DataDistance(91.44);
+
     const lap = {
       type: LapTypes.Manual,
       endDate: new Date('2024-01-01T00:00:25.000Z'),
       getDistance: () => distance,
       getStat: () => null,
     };
+
     const activity = {
       startDate: new Date('2024-01-01T00:00:00.000Z'),
       type: 'Swimming',
@@ -2806,12 +3022,14 @@ describe('event-echarts-data.helper', () => {
       getStream: () => null,
       getLaps: () => [lap, { ...lap, endDate: new Date('2024-01-01T00:00:50.000Z') }],
     } as any;
+
     const markers = buildEventLapMarkers({
       selectedActivities: [activity], allActivities: [activity],
       xAxisType: XAxisTypes.Duration, lapTypes: [LapTypes.Manual],
       userUnitSettings: { swimPaceUnits: [SwimPaceUnits.MinutesPer100Yard] } as any,
-      eventColorService: { getActivityColor: () => '#00aaff' } as any,
+      eventColorService: { getActivityColor: () => '#00aaff' },
     });
+
     expect(markers).toHaveLength(1);
     expect(markers[0].xValue).toBe(25);
     expect(markers[0].tooltipDetails).toContainEqual({ label: 'Distance', value: '100 yd' });
@@ -2821,9 +3039,11 @@ describe('event-echarts-data.helper', () => {
   it('cleans corroborated length and lap tooltip distances without moving markers or changing pace', () => {
     const { activity, lap } = createNominalYardPoolFixture();
     activity.getLaps = () => [lap, { ...lap, type: LapTypes.session_end, getDistance: () => new DataDistance(0) }];
+
     const baseInput = { selectedActivities: [activity], allActivities: [activity], xAxisType: XAxisTypes.Duration,
       userUnitSettings: { swimPaceUnits: [SwimPaceUnits.MinutesPer100Yard] } as any,
-      eventColorService: { getActivityColor: () => '#00aaff' } as any };
+      eventColorService: { getActivityColor: () => '#00aaff' } };
+
     const getStat = activity.getStat;
     activity.getStat = () => undefined;
     const before = buildEventSwimLengthMarkers(baseInput);
@@ -2837,8 +3057,10 @@ describe('event-echarts-data.helper', () => {
     expect(laps[0].tooltipDetails).toContainEqual({ label: 'Distance', value: '100 yd' });
     expect(laps[0].xValue).toBe(120);
     expect(lap.getDistance().getValue()).toBe(91.4);
+
     const metricMarkers = buildEventSwimLengthMarkers({ ...baseInput,
       userUnitSettings: { swimPaceUnits: [SwimPaceUnits.MinutesPer100Meter] } as any });
+
     expect(metricMarkers[0].tooltipDetails).toContainEqual({ label: 'Distance', value: '22.9 m' });
   });
 
@@ -2875,6 +3097,7 @@ describe('event-echarts-data.helper', () => {
         },
       ],
     } as any;
+
     const unselectedActivity = {
       ...activity,
       getID: () => 'swim-2',
@@ -2886,7 +3109,7 @@ describe('event-echarts-data.helper', () => {
           type: 'active',
         },
       ],
-    } as any;
+    };
 
     const markers = buildEventSwimLengthMarkers({
       selectedActivities: [activity],
@@ -2894,7 +3117,7 @@ describe('event-echarts-data.helper', () => {
       xAxisType: XAxisTypes.Duration,
       eventColorService: {
         getActivityColor: () => '#00aaff',
-      } as any,
+      },
     });
 
     expect(markers).toHaveLength(2);
@@ -2936,8 +3159,10 @@ describe('event-echarts-data.helper', () => {
       creator: { name: 'Test' }, getSwimLengths: () => [{ index: 1, lapIndex: 1, startDate: 0, endDate: 30000,
         type: 'active', elapsedTime: 30, timerTime: null, distance: 25, avgSpeed: 1, strokes: 9,
         timingValidity: { version: 1, reason: 'exceeds-workout-envelope', timerTime: 4000000 } }] } as any;
+
     const markers = buildEventSwimLengthMarkers({ selectedActivities: [activity], allActivities: [activity],
-      xAxisType: XAxisTypes.Duration, eventColorService: { getActivityColor: () => '#00aaff' } as any });
+      xAxisType: XAxisTypes.Duration, eventColorService: { getActivityColor: () => '#00aaff' } });
+
     expect(markers).toHaveLength(1);
     expect(markers[0].tooltipDetails).toEqual(expect.arrayContaining([{ label: 'Distance', value: '25m' }, { label: 'Strokes', value: '9' }]));
     expect(markers[0].tooltipDetails.some(detail => detail.label === 'Duration' || detail.label === 'Swim Pace')).toBe(false);
@@ -2948,9 +3173,11 @@ describe('event-echarts-data.helper', () => {
     const timeStream = {
       getData: () => [0, 10, 20, 30, 40],
     } as any;
+
     const distanceStream = {
       getData: () => [0, 25, 50, 75, 100],
     } as any;
+
     const activity = {
       startDate: new Date('2024-01-01T00:00:00.000Z'),
       creator: { name: 'Garmin' },
@@ -2986,7 +3213,7 @@ describe('event-echarts-data.helper', () => {
       xAxisType: XAxisTypes.Distance,
       eventColorService: {
         getActivityColor: () => '#00aaff',
-      } as any,
+      },
     });
 
     expect(markers).toHaveLength(1);
@@ -3016,7 +3243,7 @@ describe('event-echarts-data.helper', () => {
       xAxisType: XAxisTypes.Duration,
       eventColorService: {
         getActivityColor: () => '#00aaff',
-      } as any,
+      },
       userUnitSettings: {
         distanceUnits: DistanceUnits.Miles,
       } as any,
@@ -3029,6 +3256,7 @@ describe('event-echarts-data.helper', () => {
 
   it('formats swim length distance and pace with preferred 100-yard units', () => {
     const speedGetValueSpy = vi.spyOn(DataSpeed.prototype, 'getValue');
+
     const activity = {
       startDate: new Date('2024-01-01T00:00:00.000Z'),
       creator: { name: 'Garmin' },
@@ -3051,7 +3279,7 @@ describe('event-echarts-data.helper', () => {
       xAxisType: XAxisTypes.Duration,
       eventColorService: {
         getActivityColor: () => '#00aaff',
-      } as any,
+      },
       userUnitSettings: {
         swimPaceUnits: [SwimPaceUnits.MinutesPer100Yard],
       } as any,

@@ -253,10 +253,10 @@ function makeRequest(overrides?: {
 function makeResponse(): MockUploadResponse {
   const json = vi.fn();
 
-  const response = {
+  const response: MockUploadResponse = {
     json,
     status: vi.fn(),
-  } as MockUploadResponse;
+  };
 
   response.status.mockImplementation(() => response);
 
@@ -895,7 +895,7 @@ describe('uploadActivity', () => {
     const sportsLib = await vi.importActual<typeof import('@sports-alliance/sports-lib')>('@sports-alliance/sports-lib');
 
     const parserError: unknown = await sportsLib.EventImporterFIT.getFromArrayBuffer(
-      payload.buffer.slice(payload.byteOffset, payload.byteOffset + payload.byteLength) as ArrayBuffer,
+      payload.buffer.slice(payload.byteOffset, payload.byteOffset + payload.byteLength),
     ).catch((error: unknown) => error);
 
     expect(parserError).toMatchObject({ code: 'PARSING_LIB_ERROR', message: 'FIT file is not an activity file' });

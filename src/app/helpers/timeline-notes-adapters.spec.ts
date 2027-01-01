@@ -23,8 +23,10 @@ describe('explicit Timeline note chart adapters', () => {
     [HealthMetricSeriesChartComponent, 'refresh', false],
   ] as const)('%s updates only overlays for notes and retains full refresh for other inputs', async (Type, method, weekly) => {
     const chart = { isDisposed: () => false, on: vi.fn(), off: vi.fn(), dispatchAction: vi.fn(), getWidth: () => 320 };
+
     const loader = { init: vi.fn().mockResolvedValue(chart), setOption: vi.fn(), resize: vi.fn(), dispose: vi.fn(),
       subscribeToViewportResize: () => () => {}, attachMobileSeriesTapFeedback: () => () => {} };
+
     const component = new Type(loader as never, { error: vi.fn() } as never) as any;
     expect(component.timelineNotes).toBeNull();
     component.chartDiv = new ElementRef(document.createElement('div'));
@@ -32,9 +34,12 @@ describe('explicit Timeline note chart adapters', () => {
     const reportRange = vi.fn(); component.timelineNotes = { notes: [], select: vi.fn(), reportRange };
     component.model = { displayedPoints: [] };
     const axis = { xAxis: { type: 'time', min: Date.UTC(2026, 8, 1), max: Date.UTC(2026, 8, 7) }, series: [{ data: [] }] };
+
     // Rendering each adapter's lifecycle is separate from the existing domain option/formula tests.
     if (component.buildChartOption) vi.spyOn(component, 'buildChartOption').mockReturnValue({ option: axis });
+
     if (component.buildOption) vi.spyOn(component, 'buildOption').mockReturnValue(axis);
+
     if (Type === HealthMetricSeriesChartComponent) {
       component.model = { displayedPoints: [], series: { chartKind: 'line', metricId: 'body_weight' }, displayUnit: '', data: [], ariaLabel: '' };
     } else {
@@ -43,6 +48,7 @@ describe('explicit Timeline note chart adapters', () => {
         startDate: '2026-09-01', endDate: weekly ? '2026-09-13' : '2026-09-07',
       });
     }
+
     const refresh = vi.spyOn(component, method).mockResolvedValue(undefined);
     const updateNotes = vi.spyOn(component.chartHost, 'updateTimelineNotes');
     component.ngOnChanges({ timelineNotes: new SimpleChange(null, component.timelineNotes, false) });
@@ -58,17 +64,21 @@ describe('explicit Timeline note chart adapters', () => {
   });
   it('opts in through explicit workspace inputs and keeps public/library defaults private-data-free', () => {
     const source = (path: string) => readFileSync(resolve(process.cwd(), path), 'utf8');
+
     const expectNoteBindings = (path: string, selectors: string[], expression: string) => {
       const template = document.createElement('template');
       template.innerHTML = source(path);
+
       for (const selector of selectors) {
         const elements = template.content.querySelectorAll(selector);
         expect(elements.length, `${path}: missing ${selector}`).toBeGreaterThan(0);
+
         for (const element of elements) {
           expect(element.getAttribute('[timelineNotes]'), `${path}: ${selector}`).toBe(expression);
         }
       }
     };
+
     // Check each consumer's opt-in, rather than the number of charts in a workspace.
     expectNoteBindings('src/app/components/health/health-workspace.component.html', [
       'app-dashboard-chart-library', 'app-health-priority-summary', 'app-sleep-trend-chart', 'app-health-metric-chart',

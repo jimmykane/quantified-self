@@ -79,12 +79,14 @@ describe('TracksMapManager', () => {
         mapEventHandlers = {};
         mockMap.on.mockImplementation((event: string, layerOrHandler: any, maybeHandler?: (...args: any[]) => void) => {
             const handler = typeof layerOrHandler === 'function' ? layerOrHandler : maybeHandler;
+
             if (typeof handler !== 'function') return;
             mapEventHandlers[event] = mapEventHandlers[event] || [];
             mapEventHandlers[event].push(handler);
         });
         mockMap.off.mockImplementation((event: string, layerOrHandler: any, maybeHandler?: (...args: any[]) => void) => {
             const handler = typeof layerOrHandler === 'function' ? layerOrHandler : maybeHandler;
+
             if (typeof handler !== 'function') return;
             mapEventHandlers[event] = (mapEventHandlers[event] || []).filter(h => h !== handler);
         });
@@ -136,6 +138,7 @@ describe('TracksMapManager', () => {
                 getID: () => '123',
                 type: 'running'
             };
+
             const coordinates = [[0, 0], [1, 1]];
 
             manager.addTrackFromActivity(mockActivity, coordinates);
@@ -154,6 +157,7 @@ describe('TracksMapManager', () => {
                 getID: () => '1234',
                 type: 'cycling'
             };
+
             const coordinates = [[0, 0], [1, 1]];
 
             manager.setIsDarkTheme(true);
@@ -186,6 +190,7 @@ describe('TracksMapManager', () => {
                 getID: () => '123',
                 type: 'running'
             };
+
             const coordinates = [[0, 0], [1, 1]];
             mockMap.getSource.mockReturnValue(null);
             mockMap.getLayer.mockReturnValue(null);
@@ -205,6 +210,7 @@ describe('TracksMapManager', () => {
                 getID: () => '123',
                 type: 'running'
             };
+
             const coordinates = [[0, 0], [1, 1]];
 
             mockMap.addSource.mockImplementationOnce(() => {
@@ -1151,14 +1157,17 @@ describe('TracksMapManager', () => {
             const latestSelectedSourceCall = mockMap.addSource.mock.calls
                 .filter((call) => call[0] === 'track-start-source')
                 .at(-1);
+
             const selectedMarkerColor = latestSelectedSourceCall?.[1]?.data?.features?.[0]?.properties?.markerColor;
             expect(selectedMarkerColor).toBe('#22c55e');
             expect(mockMap.setPaintProperty).toHaveBeenCalledWith('track-layer-activity-1', 'line-width', 4.2);
 
             manager.clearStartPointSelection();
+
             const latestClearedSourceCall = mockMap.addSource.mock.calls
                 .filter((call) => call[0] === 'track-start-source')
                 .at(-1);
+
             const clearedMarkerColor = latestClearedSourceCall?.[1]?.data?.features?.[0]?.properties?.markerColor;
             expect(clearedMarkerColor).toBe('#2ca3ff');
             expect(mockMap.setPaintProperty).toHaveBeenCalledWith('track-layer-activity-1', 'line-width', 3);
@@ -1194,10 +1203,11 @@ describe('TracksMapManager', () => {
                 getID: () => '123',
                 type: 'running'
             };
+
             const coordinates = [[0, 0], [1, 1]];
 
             manager.setIsDarkTheme(true);
-            manager.setMapStyle('satellite' as any);
+            manager.setMapStyle('satellite');
             manager.addTrackFromActivity(mockActivity, coordinates);
 
             const glowCall = mockMap.addLayer.mock.calls.find(call => call[0]?.id === 'track-layer-glow-123');
@@ -1212,10 +1222,11 @@ describe('TracksMapManager', () => {
                 getID: () => '123',
                 type: 'running'
             };
+
             const coordinates = [[0, 0], [1, 1]];
 
             manager.setIsDarkTheme(true);
-            manager.setMapStyle('default' as any);
+            manager.setMapStyle('default');
             manager.addTrackFromActivity(mockActivity, coordinates);
 
             const glowCall = mockMap.addLayer.mock.calls.find(call => call[0]?.id === 'track-layer-glow-123');

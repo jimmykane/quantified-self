@@ -19,8 +19,10 @@ describe('DailyWorkoutPreviewComponent', () => {
     ] }).compileComponents();
     const fixture = TestBed.createComponent(DailyWorkoutPreviewComponent);
     fixture.detectChanges(); await fixture.whenStable();
+
     return { fixture, selection };
   }
+
   it('uses only sample context and opens the shared workout profile on explicit review', async () => {
     const { fixture, selection } = await setup();
     expect(selection).not.toHaveBeenCalled();

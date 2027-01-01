@@ -249,10 +249,12 @@ describe('getDefaultSummaryStatTypes', () => {
     expect(stats).not.toContain(DataEffortPace.type);
     expect(stats).not.toContain(DataGradeAdjustedPaceAvg.type);
     expect(stats).not.toContain(DataGradeAdjustedSpeedAvg.type);
+
     const raw = EventImporterJSON.getActivityFromJSON({
       type, startDate: 0, endDate: 1000, creator: { name: 'test' },
       stats: { [DataSpeedAvg.type]: 2 }, streams: [], laps: [], intensityZones: [], events: [],
     } as any);
+
     expect(raw.getStat(DataSpeedAvg.type)?.getValue()).toBe(2);
   });
 

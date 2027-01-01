@@ -52,6 +52,7 @@ export class HomeMyTracksPreviewComponent implements AfterViewInit, OnDestroy {
   readonly hoveredPreviewTripId = signal<string | null>(null);
   readonly displayedPreviewTrips = computed(() => {
     const multiplier = this.tripSortDirection() === 'desc' ? -1 : 1;
+
     return [...HOME_MY_TRACKS_PREVIEW_TRIPS].sort((left, right) => (
       (left.startDate.getTime() - right.startDate.getTime()) * multiplier
       || (left.endDate.getTime() - right.endDate.getTime()) * multiplier
@@ -86,6 +87,7 @@ export class HomeMyTracksPreviewComponent implements AfterViewInit, OnDestroy {
 
     const theme = this.themeService.appTheme();
     const resolvedStyle = this.mapStyleService.resolve('default', theme);
+
     const mapOptions: Omit<MapOptions, 'container'> = {
       center: [20.82, 39.42],
       zoom: 8.5,
@@ -93,6 +95,7 @@ export class HomeMyTracksPreviewComponent implements AfterViewInit, OnDestroy {
       cooperativeGestures: true,
       attributionControl: true,
     };
+
     if (this.mapStyleService.isStandard(resolvedStyle.styleUrl) && resolvedStyle.preset) {
       mapOptions.config = { basemap: { lightPreset: resolvedStyle.preset } };
     }
@@ -104,8 +107,10 @@ export class HomeMyTracksPreviewComponent implements AfterViewInit, OnDestroy {
         mapOptions,
         { controlMode: 'preview' },
       );
+
       if (this.destroyed) {
         mapViewHandle.destroy();
+
         return;
       }
 
@@ -135,6 +140,7 @@ export class HomeMyTracksPreviewComponent implements AfterViewInit, OnDestroy {
   selectPreviewTrip(trip: MyTracksTripPanelItem): void {
     this.selectedPreviewTripId.set(trip.tripId);
     this.hapticsService.selection();
+
     if (this.mapViewHandle) {
       this.applyActiveTripArea();
       this.fitTrip(trip);
@@ -144,6 +150,7 @@ export class HomeMyTracksPreviewComponent implements AfterViewInit, OnDestroy {
   selectPreviewHome(): void {
     this.selectedPreviewTripId.set(HomeMyTracksPreviewComponent.HOME_PANEL_ENTRY_ID);
     this.hapticsService.selection();
+
     if (!this.mapViewHandle) return;
 
     this.applyActiveTripArea();
@@ -152,6 +159,7 @@ export class HomeMyTracksPreviewComponent implements AfterViewInit, OnDestroy {
 
   hoverPreviewTrip(trip: MyTracksTripPanelItem): void {
     this.hoveredPreviewTripId.set(trip.tripId);
+
     if (this.mapViewHandle) this.applyActiveTripArea();
   }
 
@@ -159,11 +167,13 @@ export class HomeMyTracksPreviewComponent implements AfterViewInit, OnDestroy {
     if (this.hoveredPreviewTripId() !== trip.tripId) return;
 
     this.hoveredPreviewTripId.set(null);
+
     if (this.mapViewHandle) this.applyActiveTripArea();
   }
 
   hoverPreviewHome(): void {
     this.hoveredPreviewTripId.set(HomeMyTracksPreviewComponent.HOME_PANEL_ENTRY_ID);
+
     if (this.mapViewHandle) this.applyActiveTripArea();
   }
 
@@ -171,6 +181,7 @@ export class HomeMyTracksPreviewComponent implements AfterViewInit, OnDestroy {
     if (this.hoveredPreviewTripId() !== HomeMyTracksPreviewComponent.HOME_PANEL_ENTRY_ID) return;
 
     this.hoveredPreviewTripId.set(null);
+
     if (this.mapViewHandle) this.applyActiveTripArea();
   }
 
@@ -189,17 +200,20 @@ export class HomeMyTracksPreviewComponent implements AfterViewInit, OnDestroy {
   private fitSelectedPreview(): void {
     if (this.homeSelected()) {
       this.fitPreviewHome(false);
+
       return;
     }
 
     const selectedTrip = HOME_MY_TRACKS_PREVIEW_TRIPS.find(
       (trip) => trip.tripId === this.selectedPreviewTripId(),
     );
+
     if (selectedTrip) this.fitTrip(selectedTrip, false);
   }
 
   private fitTrip(trip: MyTracksTripPanelItem, animate = true): void {
     const eventIds = new Set(trip.eventIds);
+
     const coordinates = HOME_MY_TRACKS_PREVIEW_TRACKS
       .filter((track) => eventIds.has(String(track.activity.getID?.())))
       .flatMap((track) => track.coordinates);
@@ -237,6 +251,7 @@ export class HomeMyTracksPreviewComponent implements AfterViewInit, OnDestroy {
     }
 
     const mediaQuery = window.matchMedia?.('(min-width: 641px)');
+
     return mediaQuery ? mediaQuery.matches : window.innerWidth >= 641;
   }
 }

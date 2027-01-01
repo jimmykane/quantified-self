@@ -33,9 +33,11 @@ export class AppHapticsService {
     }
 
     const now = Date.now();
+
     if (now - this.lastTriggerAtMs < this.minTriggerIntervalMs) {
       return false;
     }
+
     this.lastTriggerAtMs = now;
 
     try {
@@ -51,11 +53,13 @@ export class AppHapticsService {
     }
 
     const reducedMotionQuery = this.windowService.windowRef.matchMedia?.('(prefers-reduced-motion: reduce)');
+
     if (reducedMotionQuery?.matches) {
       return false;
     }
 
     const coarsePointerQuery = this.windowService.windowRef.matchMedia?.('(pointer: coarse)');
+
     if (coarsePointerQuery && !coarsePointerQuery.matches) {
       return false;
     }

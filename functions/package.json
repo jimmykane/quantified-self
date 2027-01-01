@@ -43,7 +43,7 @@
     "serve": "npm run build && node ../tools/local-functions.mjs emulators:start --only functions",
     "shell": "npm run build && node ../tools/local-functions.mjs functions:shell",
     "start": "npm run shell",
-    "deploy": "npm run build && node ../tools/firebase-cli.mjs deploy --only functions",
+    "deploy": "node ../tools/firebase-cli.mjs deploy --only functions",
     "logs": "node ../tools/firebase-cli.mjs functions:log",
     "test": "vitest run -c ./vitest.config.ts",
     "test:watch": "vitest -c ./vitest.config.ts",

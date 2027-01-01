@@ -14,6 +14,7 @@ import { LoggerService } from '../../../services/logger.service';
 describe('ChartsIntensityDistributionComponent', () => {
   let fixture: ComponentFixture<ChartsIntensityDistributionComponent>;
   let component: ChartsIntensityDistributionComponent;
+
   let mockLoader: {
     init: ReturnType<typeof vi.fn>;
     setOption: ReturnType<typeof vi.fn>;
@@ -22,14 +23,17 @@ describe('ChartsIntensityDistributionComponent', () => {
     subscribeToViewportResize: ReturnType<typeof vi.fn>;
     attachMobileSeriesTapFeedback: ReturnType<typeof vi.fn>;
   };
+
   let originalResizeObserver: typeof ResizeObserver | undefined;
 
   beforeEach(async () => {
     originalResizeObserver = globalThis.ResizeObserver;
+
     class ResizeObserverMock {
       observe = vi.fn();
       disconnect = vi.fn();
     }
+
     globalThis.ResizeObserver = ResizeObserverMock as unknown as typeof ResizeObserver;
 
     const mockChart = {
@@ -66,7 +70,7 @@ describe('ChartsIntensityDistributionComponent', () => {
     if (originalResizeObserver) {
       globalThis.ResizeObserver = originalResizeObserver;
     } else {
-      delete (globalThis as { ResizeObserver?: typeof ResizeObserver }).ResizeObserver;
+      delete (globalThis).ResizeObserver;
     }
   });
 
@@ -187,6 +191,7 @@ describe('ChartsIntensityDistributionComponent', () => {
         source: 'power' as const,
       },
     ];
+
     component.distribution = {
       latestWeekStartMs: Date.UTC(2026, 0, 5),
       latestEasyPercent: 50,
@@ -226,6 +231,7 @@ describe('ChartsIntensityDistributionComponent', () => {
       hardSeconds: 120,
       source: 'power' as const,
     }];
+
     component.distribution = {
       latestWeekStartMs: Date.UTC(2026, 0, 5),
       latestEasyPercent: 0,
@@ -253,6 +259,7 @@ describe('ChartsIntensityDistributionComponent', () => {
 
   it('keeps tooltip week headings specific when x-axis labels collapse to month-year', () => {
     const weekMs = 7 * 24 * 60 * 60 * 1000;
+
     const weeks = Array.from({ length: 30 }, (_, index) => ({
       weekStartMs: Date.UTC(2026, 0, 5) + (index * weekMs),
       easySeconds: 7200,
@@ -263,6 +270,7 @@ describe('ChartsIntensityDistributionComponent', () => {
 
     const option = (component as any).buildOption(weeks) as Record<string, any>;
     const formatter = option?.tooltip?.formatter as ((params: Array<{ axisValue?: string | number; seriesName?: string; value?: number }>) => string);
+
     const tooltipHtml = formatter([
       { axisValue: Date.UTC(2026, 3, 6), seriesName: 'Easy', value: 7200 },
     ]);
@@ -293,6 +301,7 @@ describe('ChartsIntensityDistributionComponent', () => {
 
   it('thins weekly labels in compact tiles while retaining the first and last week', () => {
     Object.defineProperty(component.chartDiv.nativeElement, 'clientWidth', { configurable: true, value: 440 });
+
     const weeks = Array.from({ length: 12 }, (_, index) => ({
       weekStartMs: Date.UTC(2026, 5, 22) + (index * 7 * 24 * 60 * 60 * 1000),
       easySeconds: 7200,
@@ -312,6 +321,7 @@ describe('ChartsIntensityDistributionComponent', () => {
 
   it('uses tap-only tooltip triggering on mobile viewport', () => {
     const originalMatchMedia = window.matchMedia;
+
     const matchMediaSpy = vi.fn().mockImplementation(() => ({
       matches: true,
       media: '',
@@ -322,7 +332,8 @@ describe('ChartsIntensityDistributionComponent', () => {
       removeEventListener: vi.fn(),
       dispatchEvent: vi.fn(),
     }));
-    window.matchMedia = matchMediaSpy as unknown as typeof window.matchMedia;
+
+    window.matchMedia = matchMediaSpy;
 
     try {
       const weeks = [
@@ -334,6 +345,7 @@ describe('ChartsIntensityDistributionComponent', () => {
           source: 'power' as const,
         },
       ];
+
       const option = (component as any).buildOption(weeks) as Record<string, any>;
 
       expect(option?.tooltip?.triggerOn).toBe('click');
@@ -394,12 +406,12 @@ describe('ChartsIntensityDistributionComponent', () => {
     await fixture.whenStable();
 
     expect(fixture.nativeElement.querySelector('.chart-range-selector-button')).toBeNull();
-    expect((component as any).getVisibleWeeks()).toHaveLength(52);
+    expect(component['getVisibleWeeks']()).toHaveLength(52);
 
     component.range = '8w';
 
     expect(component.selectedRange).toBe('8w');
-    expect((component as any).getVisibleWeeks()).toHaveLength(8);
+    expect(component['getVisibleWeeks']()).toHaveLength(8);
   });
 
   it('allows the chart to fill a constrained parent card', () => {

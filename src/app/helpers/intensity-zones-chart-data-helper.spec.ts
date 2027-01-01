@@ -180,7 +180,7 @@ describe('convertIntensityZonesStatsToEchartsData', () => {
     });
 
     it('should handle nullish input safely', () => {
-        vi.mocked(ActivityUtilities.getIntensityZonesStatsAggregated).mockReturnValue([] as any);
+        vi.mocked(ActivityUtilities.getIntensityZonesStatsAggregated).mockReturnValue([]);
 
         const result = convertIntensityZonesStatsToEchartsData(undefined);
 
@@ -199,6 +199,7 @@ describe('getActiveDataTypes', () => {
             { type: 'Speed', 'Speed': 0 },
             { type: 'Power', 'Power': 50 }
         ];
+
         const result = getActiveDataTypes(data);
         expect(result.has('Heart Rate')).toBe(true);
         expect(result.has('Power')).toBe(true);
@@ -210,6 +211,7 @@ describe('getActiveDataTypes', () => {
             { type: 'Heart Rate', 'Heart Rate': 0 },
             { type: 'Speed', 'Speed': 0 }
         ];
+
         const result = getActiveDataTypes(data);
         expect(result.size).toBe(0);
     });
@@ -263,7 +265,7 @@ describe('shouldRenderIntensityZonesChart', () => {
     });
 
     it('should return false for nullish input', () => {
-        vi.mocked(ActivityUtilities.getIntensityZonesStatsAggregated).mockReturnValue([] as any);
+        vi.mocked(ActivityUtilities.getIntensityZonesStatsAggregated).mockReturnValue([]);
 
         expect(shouldRenderIntensityZonesChart(undefined)).toBe(false);
     });

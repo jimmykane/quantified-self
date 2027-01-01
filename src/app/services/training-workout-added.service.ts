@@ -18,8 +18,10 @@ export class TrainingWorkoutAddedService {
 
   show(message: string, workout: { id: string; title: string } | null): void {
     const uid = this.users.user()?.uid;
+
     if (!uid) return;
     const notice = this.snackBar.open(message, workout ? 'Send / sync' : 'Dismiss', { duration: 8000 });
+
     if (!workout) return;
     notice.onAction().pipe(take(1), takeUntil(this.users.user$.pipe(
       filter(user => user?.uid !== uid), tap(() => notice.dismiss()),

@@ -17,6 +17,7 @@ describe('TrainingWorkoutDuplicateService', () => {
       ending: { kind: 'time', seconds: 3600 }, targets: [] }] },
     revision: 3, createdAtMs: 1, updatedAtMs: 2,
   };
+
   let schedule: CurrentTrainingScheduleV1;
   let viewer: ReturnType<typeof signal<{ uid: string; settings: { unitSettings: { startOfTheWeek: number } } } | null>>;
   let dialogOpen: ReturnType<typeof vi.fn>;
@@ -96,6 +97,7 @@ describe('TrainingWorkoutDuplicateService', () => {
     dialogOpen.mockReturnValueOnce({ afterClosed: () => of('2027-01-02') })
       .mockReturnValueOnce({ afterClosed: () => {
         schedule = { ...schedule, workouts: [{ ...source, revision: source.revision + 1 }] };
+
         return of(true);
       } });
     expect(await service.duplicate('owner', source, () => schedule)).toBeNull();
@@ -107,6 +109,7 @@ describe('TrainingWorkoutDuplicateService', () => {
     dialogOpen.mockReturnValueOnce({ afterClosed: () => of('2027-01-02') })
       .mockReturnValueOnce({ afterClosed: () => {
         schedule = { ...schedule, plans: [{ ...schedule.plans[0], revision: 5, startLocalDate: '2026-11-01' }] };
+
         return of(true);
       } });
     expect(await service.duplicate('owner', source, () => schedule)).toBeNull();

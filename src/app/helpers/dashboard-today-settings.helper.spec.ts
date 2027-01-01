@@ -27,6 +27,7 @@ describe('Today configuration', () => {
     for (const value of [undefined, { version: 1 }, { version: 1, recordedActivities: 'true' }]) {
       expect(normalizeDashboardTodaySettings(value).recordedActivities).toBe(false);
     }
+
     const settings = normalizeDashboardTodaySettings({ version: 1, recordedActivities: true, metrics: [] });
     expect(settings.recordedActivities).toBe(true);
     expect(dashboardTodayDependencies(settings).activities).toBe(true);

@@ -104,6 +104,7 @@ export class CalendarDayDetailsComponent {
   private readonly users = inject(AppUserService);
   readonly hasTrainingPlanningUIAccess = computed(() => {
     const viewerUid = this.users.user()?.uid;
+
     return this.data.planningEnabled !== false && !!viewerUid && viewerUid === this.data.userId;
   });
   readonly canOpenFullDay = computed(() => this.data.privateHealthEnabled !== false
@@ -161,6 +162,7 @@ export class CalendarDayDetailsComponent {
     if (!route) {
       return;
     }
+
     this.navigation.prepareReturn(this.router.url, this.data.day.dateKey,
       this.data.returnToDashboard ? 'today-sheet' : undefined, this.data.calendarReturn);
     this.dismiss();
@@ -184,8 +186,10 @@ export class CalendarDayDetailsComponent {
       this.data.unitSettings,
       this.data.locale,
     );
+
     return rows.map((row) => {
       const familyEvents = this.eventRows().filter(event => event.familyId === row.id);
+
       return {
         ...row,
         route: familyEvents.length === 1 ? familyEvents[0].route : null,
@@ -199,14 +203,18 @@ export class CalendarDayDetailsComponent {
     const durationSeconds = resolveActivityCalendarEventDurationSeconds(event);
     const label = resolveActivityCalendarEventLabel(event);
     const activityTypeLabel = `${event?.getActivityTypesAsString?.() || 'Activity'}`.trim() || 'Activity';
+
     const timeLabel = startDate
       ? getDateTimeFormatter(this.data.locale, { hour: 'numeric', minute: '2-digit' }).format(startDate)
       : 'Time unavailable';
+
     const durationLabel = durationSeconds === null
       ? 'Duration unavailable'
       : formatActivityCalendarDuration(durationSeconds);
+
     const eventSummary = buildActivityCalendarPeriodSummary([event], this.data.summariesSettings);
     const eventFamily = eventSummary.families[0];
+
     const metricStats = eventFamily
       ? buildActivityCalendarVolumeStats(
         eventFamily.metrics,
@@ -215,6 +223,7 @@ export class CalendarDayDetailsComponent {
         { includeDuration: false },
       )
       : [];
+
     const detailParts = [
       ...(activityTypeLabel.toLocaleLowerCase() === label.toLocaleLowerCase()
         ? []
@@ -222,11 +231,12 @@ export class CalendarDayDetailsComponent {
       { text: timeLabel, isNumeric: !!startDate },
       { text: durationLabel, isNumeric: durationSeconds !== null },
     ];
+
     return {
       id: eventId || `${startDate?.getTime() || 'activity'}`,
       familyId: eventFamily?.id || null,
       label,
-      tags: getEventTags(event as EventRead),
+      tags: getEventTags(event),
       activityType: activityTypeLabel,
       detailLabel: detailParts.map(part => part.text).join(' - '),
       detailParts,
@@ -241,8 +251,10 @@ export class CalendarDayDetailsComponent {
 
 function resolveEventStartDate(event: EventRead): Date | null {
   const value = (event as { startDate?: unknown } | null)?.startDate;
+
   if (value instanceof Date && Number.isFinite(value.getTime())) {
     return value;
   }
+
   return null;
 }

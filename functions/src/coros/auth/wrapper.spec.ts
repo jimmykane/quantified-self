@@ -74,8 +74,8 @@ describe('COROS Auth Wrapper', () => {
 
     beforeEach(() => {
         vi.clearAllMocks();
-        (utils.hasProAccess as any).mockResolvedValue(true);
-        (serviceOAuthAccess.hasServiceOAuthConnectAccess as any).mockResolvedValue(true);
+        vi.mocked(utils.hasProAccess).mockResolvedValue(true);
+        vi.mocked(serviceOAuthAccess.hasServiceOAuthConnectAccess).mockResolvedValue(true);
 
         context = {
             app: { appId: 'test-app' },
@@ -104,7 +104,7 @@ describe('COROS Auth Wrapper', () => {
         });
 
         it('should throw error when OAuth connect access is denied', async () => {
-            (serviceOAuthAccess.hasServiceOAuthConnectAccess as any).mockResolvedValue(false);
+            vi.mocked(serviceOAuthAccess.hasServiceOAuthConnectAccess).mockResolvedValue(false);
 
             await expect(getCOROSAPIAuthRequestTokenRedirectURI(data, context))
                 .rejects.toThrow('Service sync is a Pro feature.');
@@ -179,7 +179,7 @@ describe('COROS Auth Wrapper', () => {
         });
 
         it('should throw error if state is invalid', async () => {
-            (oauth2.validateOAuth2State as any).mockResolvedValue(false);
+            vi.mocked(oauth2.validateOAuth2State).mockResolvedValue(false);
 
             await expect(requestAndSetCOROSAPIAccessToken(data, context))
                 .rejects.toThrow('Invalid OAuth state');
@@ -209,7 +209,7 @@ describe('COROS Auth Wrapper', () => {
         });
 
         it('should throw error on deauthorization failure', async () => {
-            (oauth2.disconnectServiceForUser as any).mockRejectedValue(new Error('API Error'));
+            vi.mocked(oauth2.disconnectServiceForUser).mockRejectedValue(new Error('API Error'));
 
             await expect(deauthorizeCOROSAPI({}, context))
                 .rejects.toThrow('Deauthorization Error');
@@ -223,7 +223,7 @@ describe('COROS Auth Wrapper', () => {
                 retryDeadlineAt: Date.now() + 90_000,
             };
 
-            (oauth2.disconnectServiceForUser as any).mockRejectedValue(
+            vi.mocked(oauth2.disconnectServiceForUser).mockRejectedValue(
                 Object.assign(new Error('COROS credentials are being refreshed.'), {
                     name: 'ServiceDisconnectInProgressError',
                     details,

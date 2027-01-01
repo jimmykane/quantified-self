@@ -13,7 +13,6 @@ import {
 } from '@angular/core';
 import type { EChartsType } from 'echarts/core';
 import {
-  ActivityTypes,
   ChartDataCategoryTypes,
   ChartDataValueTypes,
   TimeIntervals,
@@ -62,6 +61,7 @@ import {
 import { normalizeUnitDerivedTypeLabel } from '../../../helpers/stat-label.helper';
 
 type ChartOption = Parameters<EChartsType['setOption']>[0];
+
 type ChartSetOptionSettings = Parameters<EChartsType['setOption']>[1];
 
 @Component({
@@ -141,6 +141,7 @@ export class ChartsXYComponent implements AfterViewInit, OnChanges, OnDestroy {
       this.chartDiv?.nativeElement,
       resolveEChartsThemeName(this.darkTheme)
     );
+
     if (!chart) {
       return;
     }
@@ -151,12 +152,14 @@ export class ChartsXYComponent implements AfterViewInit, OnChanges, OnDestroy {
       chartDataCategoryType: this.chartDataCategoryType,
       chartDataTimeInterval: this.chartDataTimeInterval
     });
+
     const aggregate = getDashboardAggregateData(
       Array.isArray(this.data) ? this.data : [],
       this.chartDataValueType,
       this.chartDataType,
       this.logger
     );
+
     const option = this.buildChartOption(points, aggregate);
     this.chartHost.hideTooltip();
     this.chartHost.setOption(
@@ -180,9 +183,11 @@ export class ChartsXYComponent implements AfterViewInit, OnChanges, OnDestroy {
     const isCompactLayout = chartStyle.isCompactLayout;
     const axisFontSize = chartStyle.axisFontSize;
     const isMobileTooltipViewport = isEChartsMobileTooltipViewport();
+
     const showMobileAxisHandle = this.vertical
       && this.chartDataCategoryType === ChartDataCategoryTypes.DateType
       && isMobileTooltipViewport;
+
     const mobileAxisPointerHandle = showMobileAxisHandle
       ? {
         show: true,
@@ -192,6 +197,7 @@ export class ChartsXYComponent implements AfterViewInit, OnChanges, OnDestroy {
         color: axisColor,
       }
       : { show: false };
+
     const showValueLabels = points.length > 0 && points.length <= 200
       && (!isCompactLayout || points.length <= 6);
 
@@ -210,6 +216,7 @@ export class ChartsXYComponent implements AfterViewInit, OnChanges, OnDestroy {
     const values = points
       .map(point => point.value)
       .filter((value): value is number => Number.isFinite(value));
+
     const valueAxisConfig = buildDashboardValueAxisConfig(values);
 
     const categories = points.map((point) => (
@@ -221,8 +228,10 @@ export class ChartsXYComponent implements AfterViewInit, OnChanges, OnDestroy {
         )
         : point.label
     ));
+
     const lineData = points.map((point) => {
       const pointColor = this.getPointColor(point, point.index);
+
       return {
         value: point.value,
         itemStyle: {
@@ -234,6 +243,7 @@ export class ChartsXYComponent implements AfterViewInit, OnChanges, OnDestroy {
 
     const shouldRenderTrend = this.vertical
       && this.chartDataCategoryType === ChartDataCategoryTypes.DateType;
+
     const trendSeries = shouldRenderTrend
       ? this.buildTrendSeries(points, chartStyle.trendLineColor)
       : null;
@@ -241,7 +251,9 @@ export class ChartsXYComponent implements AfterViewInit, OnChanges, OnDestroy {
     const summaryLabel = (aggregate
       ? normalizeUnitDerivedTypeLabel(aggregate.getType(), aggregate.getDisplayType())
       : (this.chartDataValueType || 'Value'));
+
     const summaryValue = formatDashboardDataDisplay(aggregate, this.getNormalizedUnitSettings());
+
     const summaryMeta = getDashboardSummaryMetaLabel(
       this.chartDataCategoryType,
       this.chartDataValueType,
@@ -255,6 +267,7 @@ export class ChartsXYComponent implements AfterViewInit, OnChanges, OnDestroy {
       ) {
         return '';
       }
+
       return value;
     };
 
@@ -361,9 +374,11 @@ export class ChartsXYComponent implements AfterViewInit, OnChanges, OnDestroy {
             fontSize: isCompactLayout ? 11 : 12,
             formatter: (params: { dataIndex: number }) => {
               const point = points[params.dataIndex];
+
               if (!point || !Number.isFinite(point.value)) {
                 return '';
               }
+
               return this.formatValue(point.value);
             }
           },
@@ -426,6 +441,7 @@ export class ChartsXYComponent implements AfterViewInit, OnChanges, OnDestroy {
 
   private buildTrendSeries(points: DashboardCartesianPoint[], trendLineColor: string): Record<string, unknown> | null {
     const regressionLine = buildDashboardDateRegressionLine(points);
+
     if (regressionLine.length < 2) {
       return null;
     }
@@ -451,10 +467,12 @@ export class ChartsXYComponent implements AfterViewInit, OnChanges, OnDestroy {
   private getPointColor(point: DashboardCartesianPoint, index: number): string {
     if (this.chartDataCategoryType === ChartDataCategoryTypes.ActivityType) {
       if (point.activityType) {
-        return this.eventColorService.getColorForActivityTypeByActivityTypeGroup(point.activityType as ActivityTypes);
+        return this.eventColorService.getColorForActivityTypeByActivityTypeGroup(point.activityType);
       }
+
       return this.dateTypePalette[index % this.dateTypePalette.length];
     }
+
     return this.dateTypePalette[index % this.dateTypePalette.length];
   }
 
@@ -483,12 +501,14 @@ export class ChartsXYComponent implements AfterViewInit, OnChanges, OnDestroy {
     chartStyle: ReturnType<typeof buildDashboardEChartsStyleTokens>,
   ): string {
     const point = points[dataIndex];
+
     if (!point || !Number.isFinite(point.value)) {
       return '';
     }
 
     const valueText = this.formatValue(point.value);
     const valueTypeLabel = this.chartDataValueType || 'Value';
+
     return renderDashboardEChartsTooltipCard(chartStyle, {
       title: point.label,
       rows: [
@@ -501,6 +521,7 @@ export class ChartsXYComponent implements AfterViewInit, OnChanges, OnDestroy {
   private resolveTooltipDataIndex(params: unknown): number {
     const entry = Array.isArray(params) ? params[0] : params;
     const dataIndex = Number((entry as { dataIndex?: unknown } | null | undefined)?.dataIndex);
+
     return Number.isFinite(dataIndex) ? dataIndex : -1;
   }
 

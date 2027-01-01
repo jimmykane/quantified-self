@@ -90,11 +90,13 @@ export function buildDashboardKpiExplanation(
   const missingHint = resolveMissingHint(inputs.chartType);
 
   const statusLabel = formatStatus(inputs.status);
+
   if (statusLabel) {
     rows.push({ label: 'Metric state', value: statusLabel });
   }
 
   const asOfLabel = resolveAsOfLabel(inputs, locale);
+
   if (asOfLabel) {
     rows.push({ label: 'As of', value: asOfLabel });
   }
@@ -112,6 +114,7 @@ function resolveDescription(inputs: DashboardKpiExplanationInputs): string {
   if (inputs.chartType === DASHBOARD_AEROBIC_DURABILITY_KPI_CHART_TYPE && inputs.aerobicDurability?.metric === 'pace-retention') {
     return 'Shows how well you maintain your pace during longer pool swims; higher pace retention is steadier. Only workouts with enough suitable recorded data contribute.';
   }
+
   return resolveDashboardChartInfoTooltip(inputs.chartType) || '';
 }
 
@@ -275,16 +278,19 @@ function resolveAsOfLabel(
   locale: string,
 ): string {
   const weekStartMs = resolveLatestWeekStartMs(inputs);
+
   if (weekStartMs !== null) {
     return formatDashboardWeekRangeLabel(weekStartMs, locale, 'UTC');
   }
 
   const dayMs = resolveLatestDayMs(inputs);
+
   if (dayMs !== null) {
     return formatDay(dayMs, locale);
   }
 
   const generatedAtMs = toFiniteNumber(inputs.freshnessForecast?.generatedAtMs);
+
   return generatedAtMs !== null ? formatDay(generatedAtMs, locale) : '';
 }
 
@@ -341,29 +347,37 @@ function resolveLatestDayMs(inputs: DashboardKpiExplanationInputs): number | nul
 function resolveIntensitySourceLabel(context: DashboardIntensityDistributionContext | null | undefined): string {
   const latestWeekStartMs = toFiniteNumber(context?.latestWeekStartMs);
   const coverage = context?.coverageWeeks?.find(week => week.weekStartMs === latestWeekStartMs);
+
   if (coverage && coverage.powerActivityCount > 0 && coverage.heartRateActivityCount > 0) {
     return 'Power and heart-rate zones';
   }
+
   const latestWeek = latestWeekStartMs === null
     ? null
     : (context?.weeks || []).find(week => toFiniteNumber(week.weekStartMs) === latestWeekStartMs);
+
   const source = latestWeek?.source;
+
   if (source === 'power') {
     return 'Power zones';
   }
+
   if (source === 'heart-rate') {
     return 'Heart-rate zones';
   }
+
   return '';
 }
 
 function textRow(label: string, value: unknown): DashboardKpiExplanationRow | null {
   const text = `${value ?? ''}`.trim();
+
   return text && text !== '--' ? { label, value: text } : null;
 }
 
 function dateRow(label: string, value: unknown, locale = getAppLocale()): DashboardKpiExplanationRow | null {
   const timestamp = toFiniteNumber(value);
+
   return timestamp === null ? null : { label, value: formatDay(timestamp, locale) };
 }
 
@@ -374,9 +388,11 @@ function metricRow(
   options?: { suffix?: string; signed?: boolean },
 ): DashboardKpiExplanationRow | null {
   const numericValue = toFiniteNumber(value);
+
   if (numericValue === null) {
     return null;
   }
+
   return { label, value: formatMetricValue(numericValue, options) };
 }
 
@@ -391,11 +407,14 @@ function trendDelta(
   const numericValues = (trend || [])
     .map(point => toFiniteNumber(point.value))
     .filter((value): value is number => value !== null);
+
   if (numericValues.length < 2) {
     return null;
   }
+
   const latest = numericValues[numericValues.length - 1];
   const comparisonIndex = Math.max(0, numericValues.length - 1 - preferredPointsAgo);
+
   return latest - numericValues[comparisonIndex];
 }
 
@@ -419,9 +438,11 @@ function formatStatus(status: DashboardDerivedMetricStatus | null | undefined): 
 
 function formatBaselineWeeks(value: unknown): string {
   const weekCount = toFiniteNumber(value);
+
   if (weekCount === null || weekCount <= 0) {
     return '';
   }
+
   return weekCount === 1 ? '1 week' : `${Math.round(weekCount)} weeks`;
 }
 
@@ -438,6 +459,7 @@ function maxFiniteNumber(values: ReadonlyArray<unknown>): number | null {
   const finiteValues = values
     .map(value => toFiniteNumber(value))
     .filter((value): value is number => value !== null);
+
   return finiteValues.length ? Math.max(...finiteValues) : null;
 }
 
@@ -445,18 +467,24 @@ function toFiniteNumber(value: unknown): number | null {
   if (value === null || value === undefined || value === '') {
     return null;
   }
+
   const numericValue = typeof value === 'number' ? value : Number(value);
+
   return Number.isFinite(numericValue) ? numericValue : null;
 }
 
 function dedupeRows(rows: DashboardKpiExplanationRow[]): DashboardKpiExplanationRow[] {
   const seen = new Set<string>();
+
   return rows.filter((row) => {
     const key = `${row.label}\u0000${row.value}`;
+
     if (seen.has(key)) {
       return false;
     }
+
     seen.add(key);
+
     return true;
   });
 }
@@ -466,16 +494,21 @@ function defaultFormatMetricValue(
   options?: { suffix?: string; signed?: boolean },
 ): string {
   const numericValue = toFiniteNumber(value);
+
   if (numericValue === null) {
     return '--';
   }
+
   const suffix = `${options?.suffix || ''}`;
   const prefix = options?.signed === true && numericValue > 0 ? '+' : '';
+
   if (Math.abs(numericValue) >= 100) {
     return `${prefix}${Math.round(numericValue)}${suffix}`;
   }
+
   if (Math.abs(numericValue) >= 10) {
     return `${prefix}${Math.round(numericValue * 10) / 10}${suffix}`;
   }
+
   return `${prefix}${Math.round(numericValue * 100) / 100}${suffix}`;
 }

@@ -71,7 +71,7 @@
                   [attr.aria-label]="'Manage ' + row.email" (menuOpened)="haptics.selection()">
                   <mat-icon>more_vert</mat-icon>
                 </button>
-                <mat-menu #menu="matMenu">
+                <mat-menu #menu="matMenu" class="qs-menu-panel">
                   @for (action of row.actions; track action) {
                     <button mat-menu-item (click)="open(row, action)">
                       <mat-icon>{{ icons[action] }}</mat-icon>{{ labels[action] }}

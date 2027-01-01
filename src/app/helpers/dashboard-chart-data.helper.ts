@@ -52,15 +52,19 @@ function toFiniteNumber(value: unknown): number | null {
   if (value === null || value === undefined || value === '') {
     return null;
   }
+
   const numericValue = typeof value === 'number' ? value : Number(value);
+
   return Number.isFinite(numericValue) ? numericValue : null;
 }
 
 function toValidDate(value: number | Date | string): Date | null {
   const date = value instanceof Date ? value : new Date(value);
+
   if (!Number.isFinite(date.getTime())) {
     return null;
   }
+
   return date;
 }
 
@@ -71,6 +75,7 @@ function formatCompactAxisNumber(value: number): string {
 
   const absoluteValue = Math.abs(value);
   const maximumFractionDigits = absoluteValue >= 100 ? 0 : absoluteValue >= 10 ? 1 : 2;
+
   return getNumberFormatter(undefined, {
     maximumFractionDigits,
     minimumFractionDigits: 0,
@@ -87,12 +92,14 @@ function formatCompactAxisDisplay(display: UnitAwareStatDisplay | null): string 
   }
 
   const numericDisplayValue = Number(display.value.replace(/,/g, ''));
+
   if (!Number.isFinite(numericDisplayValue)) {
     return display.text;
   }
 
   const valueText = formatCompactAxisNumber(numericDisplayValue);
   const unitText = normalizeDashboardAxisUnit(display.unit);
+
   return unitText ? `${valueText} ${unitText}` : valueText;
 }
 
@@ -140,6 +147,7 @@ function formatDashboardDateByIntervalWithOptions(
   options: DashboardDateFormatOptions,
 ): string {
   const date = toValidDate(value);
+
   if (!date) {
     return '';
   }
@@ -151,13 +159,16 @@ function formatDashboardDateByIntervalWithOptions(
       return formatDashboardDate(date, options.locale, withOptionalTimeZone({ month: 'short', year: 'numeric' }, options.timeZone));
     case TimeIntervals.Weekly: {
       const week = weeknumber.weekNumber(getZonedCalendarDate(date, options.timeZone));
+
       const dateLabel = formatDashboardDate(
         date,
         options.locale,
         withOptionalTimeZone({ day: '2-digit', month: 'short', year: 'numeric' }, options.timeZone),
       );
+
       return `Week ${week} ${dateLabel}`;
     }
+
     case TimeIntervals.Daily:
       return formatDashboardDate(
         date,
@@ -170,13 +181,16 @@ function formatDashboardDateByIntervalWithOptions(
         options.locale,
         withOptionalTimeZone({ hour: '2-digit', minute: '2-digit', hour12: false }, options.timeZone),
       );
+
       const dateLabel = formatDashboardDate(
         date,
         options.locale,
         withOptionalTimeZone({ day: '2-digit', month: 'short', year: 'numeric' }, options.timeZone),
       );
+
       return `${timeLabel} ${dateLabel}`;
     }
+
     default:
       throw new Error(`Not implemented for ${timeInterval}`);
   }
@@ -241,6 +255,7 @@ export function formatDashboardAxisDateByInterval(
   timeZone?: string,
 ): string {
   const date = toValidDate(value);
+
   if (!date) {
     return '';
   }
@@ -250,6 +265,7 @@ export function formatDashboardAxisDateByInterval(
   }
 
   const week = weeknumber.weekNumber(getZonedCalendarDate(date, timeZone));
+
   if (!Number.isFinite(week)) {
     return formatDashboardDateByIntervalWithOptions(date, timeInterval, { locale, timeZone });
   }
@@ -263,6 +279,7 @@ export function formatDashboardAxisDateByInterval(
     locale,
     withOptionalTimeZone({ day: '2-digit', month: 'short' }, timeZone),
   );
+
   return `W${week} · ${dateLabel}`;
 }
 
@@ -278,6 +295,7 @@ export function formatDashboardWeeklyAxisLabel(
   timeZone?: string,
 ): string {
   const date = toValidDate(value);
+
   if (!date) {
     return '';
   }
@@ -299,6 +317,7 @@ export function formatDashboardWeekRangeLabel(
   timeZone?: string,
 ): string {
   const startDate = toValidDate(value);
+
   if (!startDate) {
     return '';
   }
@@ -322,6 +341,7 @@ export function formatDashboardDateRange(
 ): string {
   const startDate = toValidDate(startValue);
   const endDate = toValidDate(endValue);
+
   if (!startDate || !endDate) {
     return '';
   }
@@ -348,6 +368,7 @@ export function getDashboardDataInstanceOrNull(
   }
 
   const numericValue = toFiniteNumber(value);
+
   if (numericValue === null) {
     return null;
   }
@@ -360,6 +381,7 @@ export function getDashboardDataInstanceOrNull(
       numericValue,
       error
     });
+
     return null;
   }
 }
@@ -413,6 +435,7 @@ export function formatDashboardDataDisplay(
   }
 
   const rawValue = toFiniteNumber(typeof data.getValue === 'function' ? data.getValue() : null);
+
   if (data instanceof DataDuration && rawValue !== null && rawValue >= SECONDS_PER_DAY) {
     return data.getDisplayValue(true, false).trim();
   }
@@ -428,6 +451,7 @@ export function formatDashboardNumericValue(
   unitSettings?: UserUnitSettingsInterface | null,
 ): string {
   const numericValue = toFiniteNumber(value);
+
   if (numericValue === null) {
     return '--';
   }
@@ -435,12 +459,15 @@ export function formatDashboardNumericValue(
   const display = resolveUnitAwareDisplayFromValue(chartDataType, numericValue, unitSettings, {
     stripRepeatedUnit: true,
   });
+
   if (display) {
     const unit = normalizeDashboardAxisUnit(display.unit);
+
     return `${display.value}${unit ? ` ${unit}` : ''}`;
   }
 
   const data = getDashboardDataInstanceOrNull(chartDataType, numericValue, logger);
+
   if (!data) {
     return getNumberFormatter(undefined, { maximumFractionDigits: 2 }).format(Number(numericValue));
   }
@@ -455,9 +482,11 @@ export function formatDashboardNumericValue(
  */
 export function formatDashboardDurationLabel(value: unknown): string {
   const seconds = toFiniteNumber(value);
+
   if (seconds === null || seconds < 0) {
     return '--';
   }
+
   if (seconds < 60) {
     return seconds === 0 ? '0m' : '<1m';
   }
@@ -465,9 +494,11 @@ export function formatDashboardDurationLabel(value: unknown): string {
   const totalMinutes = Math.round(seconds / 60);
   const hours = Math.floor(totalMinutes / 60);
   const minutes = totalMinutes % 60;
+
   if (hours <= 0) {
     return `${minutes}m`;
   }
+
   return minutes ? `${hours}h ${minutes}m` : `${hours}h`;
 }
 
@@ -479,21 +510,25 @@ export function formatDashboardAxisNumericValue(
   axisMax?: number,
 ): string {
   const numericValue = toFiniteNumber(value);
+
   if (numericValue === null) {
     return '--';
   }
 
   if (chartDataType && [DataDistance.type, SUSTAINABLE_DISTANCE_TYPE, SUSTAINABLE_DISTANCE_MIN_TYPE].includes(chartDataType)) {
     const normalizedUnitSettings = normalizeUserUnitSettings(unitSettings);
+
     if (normalizedUnitSettings.distanceUnits === DistanceUnits.Miles) {
       const display = resolveUnitAwareDisplayFromValue(chartDataType, numericValue, normalizedUnitSettings, {
         stripRepeatedUnit: true,
       });
+
       return formatCompactAxisDisplay(display) || formatCompactAxisNumber(numericValue);
     }
 
     const providedAxisMax = toFiniteNumber(axisMax);
     const distanceAxisMax = Math.abs(providedAxisMax ?? numericValue);
+
     if (distanceAxisMax >= 1000) {
       return `${formatCompactAxisNumber(numericValue / 1000)} km`;
     }
@@ -506,13 +541,16 @@ export function formatDashboardAxisNumericValue(
       compactAscentDescent: true,
       stripRepeatedUnit: true,
     });
+
     return formatCompactAxisDisplay(display) || formatDashboardNumericValue(chartDataType, numericValue, logger, unitSettings);
   }
 
   const display = resolveUnitAwareDisplayFromValue(chartDataType, numericValue, unitSettings, {
     stripRepeatedUnit: true,
   });
+
   const compactDisplay = formatCompactAxisDisplay(display);
+
   if (compactDisplay) {
     return compactDisplay;
   }
@@ -527,8 +565,10 @@ export function resolveDashboardAxisDisplayUnit(
   fallbackUnit = '',
 ): string {
   const numericAxisMax = Math.abs(toFiniteNumber(axisMax) ?? 0);
+
   if (chartDataType && [DataDistance.type, SUSTAINABLE_DISTANCE_TYPE, SUSTAINABLE_DISTANCE_MIN_TYPE].includes(chartDataType)) {
     const normalizedUnitSettings = normalizeUserUnitSettings(unitSettings);
+
     if (normalizedUnitSettings.distanceUnits === DistanceUnits.Miles) {
       const display = resolveUnitAwareDisplayFromValue(
         chartDataType,
@@ -536,8 +576,10 @@ export function resolveDashboardAxisDisplayUnit(
         normalizedUnitSettings,
         { stripRepeatedUnit: true },
       );
+
       return normalizeDashboardAxisUnit(display?.unit || fallbackUnit);
     }
+
     return numericAxisMax >= 1000 ? 'km' : 'm';
   }
 
@@ -546,6 +588,7 @@ export function resolveDashboardAxisDisplayUnit(
         stripRepeatedUnit: true,
       })
     : null;
+
   return normalizeDashboardAxisUnit(display?.unit || fallbackUnit);
 }
 
@@ -559,6 +602,7 @@ export function formatDashboardAxisNumericValueWithoutUnit(
   const effectiveAxisMax = Math.abs(
     toFiniteNumber(axisMax) ?? toFiniteNumber(value) ?? 0,
   );
+
   const formatted = formatDashboardAxisNumericValue(
     chartDataType,
     value,
@@ -566,11 +610,13 @@ export function formatDashboardAxisNumericValueWithoutUnit(
     unitSettings,
     axisMax,
   );
+
   const displayUnit = resolveDashboardAxisDisplayUnit(
     chartDataType,
     effectiveAxisMax,
     unitSettings,
   );
+
   return displayUnit
     ? stripTrailingDisplayUnit(formatted, displayUnit)
     : formatted;
@@ -585,6 +631,7 @@ export function getDashboardChartSortComparator(
       if (!chartDataValueType) {
         return 0;
       }
+
       return Number(itemA?.[chartDataValueType] || 0) - Number(itemB?.[chartDataValueType] || 0);
     }
 

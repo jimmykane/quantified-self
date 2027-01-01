@@ -7,6 +7,7 @@ describe('resolveThemedActivityColor', () => {
     const colorSource = {
       getColorForActivityTypeByActivityTypeGroup: vi.fn().mockReturnValue('#112233'),
     };
+
     const colorAdjuster = {
       adjustColorForTheme: vi.fn().mockReturnValue('#ddeeff'),
     };
@@ -14,8 +15,8 @@ describe('resolveThemedActivityColor', () => {
     const result = resolveThemedActivityColor(
       ActivityTypes.Running,
       AppThemes.Dark,
-      colorSource as any,
-      colorAdjuster as any,
+      colorSource,
+      colorAdjuster,
     );
 
     expect(colorSource.getColorForActivityTypeByActivityTypeGroup).toHaveBeenCalledWith(ActivityTypes.Running);
@@ -27,6 +28,7 @@ describe('resolveThemedActivityColor', () => {
     const colorSource = {
       getColorForActivityTypeByActivityTypeGroup: vi.fn().mockReturnValue('not-a-color'),
     };
+
     const colorAdjuster = {
       adjustColorForTheme: vi.fn().mockReturnValue(undefined),
     };
@@ -34,8 +36,8 @@ describe('resolveThemedActivityColor', () => {
     const result = resolveThemedActivityColor(
       ActivityTypes.Cycling,
       AppThemes.Normal,
-      colorSource as any,
-      colorAdjuster as any,
+      colorSource,
+      colorAdjuster,
       '#2ca3ff',
     );
 

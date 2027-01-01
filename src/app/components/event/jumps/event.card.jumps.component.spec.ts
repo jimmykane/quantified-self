@@ -8,7 +8,7 @@ import {
   EventInterface,
   UserUnitSettingsInterface,
 } from '@sports-alliance/sports-lib';
-import { MatSortModule, Sort } from '@angular/material/sort';
+import { MatSortModule } from '@angular/material/sort';
 import { MatTableModule } from '@angular/material/table';
 import { MatTabsModule } from '@angular/material/tabs';
 import { describe, expect, it, vi, beforeEach, afterEach } from 'vitest';
@@ -95,7 +95,7 @@ describe('EventCardJumpsComponent', () => {
     fixture.detectChanges();
 
     expect(component.activitiesWithJumps).toEqual([running, cycling]);
-    const tabs = [...fixture.nativeElement.querySelectorAll('[role="tab"]')] as HTMLElement[];
+    const tabs = [...fixture.nativeElement.querySelectorAll('[role="tab"]')];
     expect(tabs.map(tab => tab.textContent?.trim())).toEqual(['Running 1', 'Cycling 2']);
 
     component.selectedActivities = [cycling];
@@ -194,11 +194,11 @@ describe('EventCardJumpsComponent', () => {
     component.ngOnChanges();
 
     const dataSource = component.getDataSource(jumpActivity)!;
-    component.sortRows(dataSource, { active: 'Jump Distance', direction: 'asc' } as Sort);
+    component.sortRows(dataSource, { active: 'Jump Distance', direction: 'asc' });
 
     expect(dataSource.data.map(row => row['Jump Distance'])).toEqual(['3.4 m', '9.8 m', '12.1 m']);
 
-    component.sortRows(dataSource, { active: 'At', direction: 'desc' } as Sort);
+    component.sortRows(dataSource, { active: 'At', direction: 'desc' });
 
     expect(dataSource.data.map(row => row.sortValues.At)).toEqual([180, 120, 60]);
 
@@ -230,7 +230,7 @@ describe('EventCardJumpsComponent', () => {
     component.ngOnChanges();
 
     const dataSource = component.getDataSource(jumpActivity)!;
-    component.sortRows(dataSource, { active: 'Jump Height', direction: 'desc' } as Sort);
+    component.sortRows(dataSource, { active: 'Jump Height', direction: 'desc' });
 
     expect(dataSource.data.map(row => row['Jump Height'])).toEqual(['2.2 m', '1.4 m', '']);
   });
@@ -266,12 +266,15 @@ describe('EventCardJumpsComponent', () => {
       if (stat === distanceStat) {
         return [createStat('32.8', 'ft', 32.8)];
       }
+
       if (stat === heightStat) {
         return [createStat('6.6', 'ft', 6.6)];
       }
+
       if (stat === speedStat) {
         return [createStat('22.4', 'mph', 22.4)];
       }
+
       return [stat];
     });
 
@@ -286,6 +289,7 @@ describe('EventCardJumpsComponent', () => {
 
   it('falls back to raw jump stat display values when conversion fails', () => {
     const distanceStat = createStat('10', 'm', 10);
+
     const jumpActivity = createActivity('activity-1', 'Skiing', [createJumpEvent(50, {
       distance: distanceStat,
     })]);

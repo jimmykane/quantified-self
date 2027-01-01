@@ -90,11 +90,13 @@ const robotsTxt = readFileSync(resolve(__dirname, 'robots.txt'), 'utf8');
 const sitemapXml = readFileSync(resolve(__dirname, 'sitemap.xml'), 'utf8');
 
 const expectedCsrRewriteSources = CLIENT_RENDERED_APP_ROUTES.map(routePathToHostingSource);
+
 const expectedComparisonRedirects = LEGACY_WORKOUT_DATA_COMPARISON_PATHS.map(path => ({
   source: routePathToHostingSource(path),
   destination: '/features/workout-data-comparison',
   type: 301,
 }));
+
 const expectedMcpFunctionRewriteSources = [
   '/mcp',
   '/.well-known/oauth-protected-resource',
@@ -104,17 +106,22 @@ const expectedMcpFunctionRewriteSources = [
   '/oauth/token',
   '/oauth/revoke',
 ];
+
 const unsubscribeFunctionRewrite = {
   source: '/email/unsubscribe',
   function: { functionId: 'marketingUnsubscribe', region: 'europe-west3' },
 };
+
 const siteOrigin = 'https://quantified-self.io';
+
 const betaNoIndexHeader = {
   key: 'X-Robots-Tag',
   value: 'noindex, nofollow',
 };
+
 const networkOnlyAuthSources = ['/mcp/authorize', '/login'];
 const mcpAuthorizeEnforcedCsp = "base-uri 'self'; frame-ancestors 'none'; object-src 'none'; form-action 'self'";
+
 const mcpAuthorizeSecurityHeaders = {
   'Content-Security-Policy': mcpAuthorizeEnforcedCsp,
   'Referrer-Policy': 'strict-origin-when-cross-origin',
@@ -183,12 +190,15 @@ function headerSourceMatchesPath(source: string, path: string): boolean {
 
   for (let sourceIndex = 0; sourceIndex < sourceSegments.length; sourceIndex += 1) {
     const sourceSegment = sourceSegments[sourceIndex];
+
     if (sourceSegment === '**') {
       return true;
     }
+
     if (pathIndex >= pathSegments.length || (sourceSegment !== '*' && sourceSegment !== pathSegments[pathIndex])) {
       return false;
     }
+
     pathIndex += 1;
   }
 
@@ -277,6 +287,7 @@ describe('Firebase Hosting configuration', () => {
 
   it.each(['production', 'beta'])('caches only fingerprinted media immutably on %s', configuration => {
     const target = firebaseConfig.hosting.find(hosting => hosting.target === configuration);
+
     const immutableHeaders = target.headers.filter(entry => entry.headers.some(header =>
       header.key.toLowerCase() === 'cache-control' && header.value.includes('immutable')));
 
@@ -289,6 +300,7 @@ describe('Firebase Hosting configuration', () => {
     ]);
 
     const pattern = new RegExp(immutableHeaders[0].regex);
+
     for (const path of [
       '/media/inter-latin-400-normal-55WT6UWF.woff2',
       '/media/material-symbols-rounded-latin-400-normal-FQYDMJ5A.woff2',
@@ -298,6 +310,7 @@ describe('Firebase Hosting configuration', () => {
     ]) {
       expect(pattern.test(path), path).toBe(true);
     }
+
     for (const path of [
       '/media/inter.woff2', '/media/icon.svg', '/assets/favicons/favicon-32x32.png',
       '/index.html', '/index.csr.html', '/help/index.html', '/manifest.json',
@@ -313,31 +326,37 @@ describe('Firebase Hosting configuration', () => {
       '/media/inter-latin-400-normal-55WT6UWF.woff2',
       '/media/material-symbols-rounded-latin-400-normal-FQYDMJ5A.woff2',
     ];
+
     const files: Record<string, string> = {
       '/index.csr.html': 'first release',
       [fontPaths[0]]: 'font bytes',
       [fontPaths[1]]: 'icon font bytes',
       '/media/icon-1234ABCD.svg': '<svg/>',
     };
+
     const generator = new Generator({
       async list() { return Object.keys(files); },
       async read(path) { return files[path]; },
       async hash(path) { return createHash('sha1').update(files[path]).digest('hex'); },
       async write() { throw new Error('Unexpected fixture write'); },
     }, '/');
+
     type Manifest = {
       hashTable: Record<string, string>;
       assetGroups: Array<{ name: string; installMode: string; updateMode: string; urls: string[] }>;
     };
+
     const first = await generator.process(serviceWorkerConfig) as Manifest;
     files['/index.csr.html'] = 'second release';
     const second = await generator.process(serviceWorkerConfig) as Manifest;
 
     expect(first.hashTable['/index.csr.html']).not.toBe(second.hashTable['/index.csr.html']);
+
     for (const manifest of [first, second]) {
       const assets = manifest.assetGroups.find(group => group.name === 'assets');
       expect(assets).toMatchObject({ installMode: 'lazy', updateMode: 'prefetch' });
       expect(assets.urls).toEqual(expect.arrayContaining([...fontPaths, '/media/icon-1234ABCD.svg']));
+
       for (const path of fontPaths) {
         expect(manifest.assetGroups.find(group => group.name === 'app').urls).not.toContain(path);
         expect(manifest.hashTable[path]).toBe(createHash('sha1').update(files[path]).digest('hex'));
@@ -354,6 +373,7 @@ describe('Firebase Hosting configuration', () => {
       expect(matchesAnyHostingSource(rewriteSources, '/plans')).toBe(false);
       expect(matchesAnyHostingSource(redirectSources, '/plans')).toBe(false);
     }
+
     expect(serviceWorkerConfig.navigationUrls).toContain('/training/plans');
     expect(serviceWorkerConfig.navigationUrls).not.toContain('/plans');
   });
@@ -364,6 +384,7 @@ describe('Firebase Hosting configuration', () => {
       expect(target.redirects?.every(redirect => redirect.type === 301)).toBe(true);
 
       const rewriteSources = new Set((target.rewrites ?? []).map(rewrite => rewrite.source));
+
       for (const redirect of expectedComparisonRedirects) {
         expect(rewriteSources.has(redirect.source)).toBe(false);
       }
@@ -374,16 +395,19 @@ describe('Firebase Hosting configuration', () => {
     const entryRedirects = PUBLIC_ENTRY_REDIRECTS.map(({ path, destination }) => ({
       source: `/${path}`, destination, type: 301,
     }));
+
     for (const target of firebaseConfig.hosting) {
       expect(target.redirects).toEqual([...entryRedirects, ...expectedComparisonRedirects]);
       const sources = (target.redirects ?? []).map(redirect => redirect.source);
       expect(matchesAnyHostingSource(sources, '/help/unknown-topic')).toBe(false);
       expect(matchesAnyHostingSource(sources, '/membership/unknown')).toBe(false);
+
       for (const { source } of entryRedirects) {
         expect(sitemapUrls()).not.toContain(`${siteOrigin}${source}`);
         expect(serviceWorkerConfig.navigationUrls).not.toContain(source);
       }
     }
+
     expect(PUBLIC_REDIRECT_ROUTES).toEqual([
       ...LEGACY_WORKOUT_DATA_COMPARISON_PATHS,
       ...PUBLIC_ENTRY_REDIRECTS.map(redirect => redirect.path),
@@ -459,7 +483,7 @@ describe('Firebase Hosting configuration', () => {
     // Help describes Android workspace navigation and Activity sharing.
     // Getting Started covers guided Connections and Compare.
     // Getting Started puts Send activities in Overview and the installed version in Help & support.
-    expect(sitemapLastmodForUrl(`${siteOrigin}/help`)).toBe('2026-12-30');
+    expect(sitemapLastmodForUrl(`${siteOrigin}/help`)).toBe('2026-12-31');
   });
 
   it('rewrites only known CSR app routes so unknown URLs can fall through to 404.html', () => {
@@ -468,9 +492,11 @@ describe('Firebase Hosting configuration', () => {
       const csrRewrites = rewrites.filter(rewrite => rewrite.destination !== undefined);
       const functionRewrites = rewrites.filter(rewrite => rewrite.function !== undefined);
       const sources = csrRewrites.map(rewrite => rewrite.source);
+
       const expectedCsrSources = target.target === 'beta'
         ? ['/android/provider-return', ...expectedCsrRewriteSources]
         : expectedCsrRewriteSources;
+
       const expectedFunctionRewrites = [
         ...expectedMcpFunctionRewriteSources.map(source => ({
           source,
@@ -478,6 +504,7 @@ describe('Firebase Hosting configuration', () => {
         })),
         unsubscribeFunctionRewrite,
       ];
+
       if (target.target === 'beta') {
         expectedFunctionRewrites.unshift({
           source: '/android/provider-callback',
@@ -548,6 +575,7 @@ describe('Firebase Hosting configuration', () => {
     const hostingSources = firebaseConfig.hosting[0]?.rewrites
       ?.filter(rewrite => rewrite.destination !== undefined)
       .map(rewrite => rewrite.source) ?? [];
+
     const positiveNavigationUrls = serviceWorkerConfig.navigationUrls.filter(url => !url.startsWith('!'));
     const prerenderedPublicSources = PRERENDERED_PUBLIC_ROUTES.map(routePathToHostingSource);
 
@@ -592,7 +620,7 @@ describe('Firebase Hosting configuration', () => {
   });
 
   it('records the GPX comparison copy update in sitemap', () => {
-    expect(sitemapLastmodForUrl(`${siteOrigin}/tools/compare`)).toBe('2026-12-17');
+    expect(sitemapLastmodForUrl(`${siteOrigin}/tools/compare`)).toBe('2027-01-01');
   });
 
   it('records the route-delivery feature launch and the newer guide setup fix in sitemap', () => {
@@ -632,24 +660,24 @@ describe('Firebase Hosting configuration', () => {
     // Help describes Android workspace navigation and Activity sharing.
     // Getting Started covers guided Connections and Compare.
     // Getting Started puts Send activities in Overview and the installed version in Help & support.
-    expect(sitemapLastmodForUrl(`${siteOrigin}/help`)).toBe('2026-12-30');
+    expect(sitemapLastmodForUrl(`${siteOrigin}/help`)).toBe('2026-12-31');
     // Inactivity policy extends the cutoff for new warnings and preserves existing notice deadlines.
-    expect(sitemapLastmodForUrl(`${siteOrigin}/policies`)).toBe('2026-12-29');
-    expect(sitemapLastmodForUrl(`${siteOrigin}/tools`)).toBe('2026-11-20');
+    expect(sitemapLastmodForUrl(`${siteOrigin}/policies`)).toBe('2026-12-31');
+    expect(sitemapLastmodForUrl(`${siteOrigin}/tools`)).toBe('2027-01-01');
     // Homepage uses fictional build/recovery blocks and arriving data pulses that travel around the card border.
     // The same-day homepage update adds the connected Connect / Understand / Improve journey and repairs release flow animation.
     // The hero preview now names the charts: Training load and recovery (2026-11-10).
-    expect(sitemapLastmodForUrl(`${siteOrigin}/`)).toBe('2026-12-29');
+    expect(sitemapLastmodForUrl(`${siteOrigin}/`)).toBe('2026-12-31');
     expect(sitemapLastmodForUrl(`${siteOrigin}/press`)).toBe('2026-12-29');
     expect(sitemapLastmodForUrl(`${siteOrigin}/features/health`)).toBe('2026-10-15');
     expect(sitemapLastmodForUrl(`${siteOrigin}/features`)).toBe('2026-12-06');
     expect(sitemapLastmodForUrl(`${siteOrigin}/features/activity-calendar`)).toBe('2026-11-12');
     // Pricing now explicitly names plans and pricing in its title and heading.
-    expect(sitemapLastmodForUrl(`${siteOrigin}/pricing`)).toBe('2026-12-22');
+    expect(sitemapLastmodForUrl(`${siteOrigin}/pricing`)).toBe('2026-12-31');
     // Published 10.23.0 was created and updated on Nov 11; see docs/public-pricing-prerender.md.
     expect(sitemapLastmodForUrl(`${siteOrigin}/releases`)).toBe('2026-11-11');
     expect(sitemapLastmodForUrl(`${siteOrigin}/features/ai-insights`)).toBe('2026-12-22');
-    expect(sitemapLastmodForUrl(`${siteOrigin}/features/mcp-server`)).toBe('2026-12-24');
+    expect(sitemapLastmodForUrl(`${siteOrigin}/features/mcp-server`)).toBe('2026-12-31');
     expect(sitemapLastmodForUrl(`${siteOrigin}/integrations`)).toBe('2026-09-02');
     expect(sitemapLastmodForUrl(`${siteOrigin}/integrations/garmin`)).toBe('2026-12-17');
     expect(sitemapLastmodForUrl(`${siteOrigin}/integrations/suunto`)).toBe('2026-12-17');
@@ -660,7 +688,7 @@ describe('Firebase Hosting configuration', () => {
     expect(sitemapLastmodForUrl(`${siteOrigin}/features/workout-data-comparison`)).toBe('2026-12-06');
     expect(sitemapLastmodForUrl(`${siteOrigin}/features/supported-activities`)).toBe('2026-10-17');
     expect(sitemapLastmodForUrl(`${siteOrigin}/guides`)).toBe('2026-12-17');
-    expect(sitemapLastmodForUrl(`${siteOrigin}/guides/compare-garmin-suunto-gps`)).toBe('2026-12-17');
+    expect(sitemapLastmodForUrl(`${siteOrigin}/guides/compare-garmin-suunto-gps`)).toBe('2027-01-01');
     expect(sitemapLastmodForUrl(`${siteOrigin}/guides/garmin-data-chatgpt`)).toBe('2026-11-26');
     // Strava guide review clarifies destination-specific setup, local/saved sends and Garmin’s individual-export guidance.
     expect(sitemapLastmodForUrl(`${siteOrigin}/guides/strava-to-suunto`)).toBe('2026-11-01');
@@ -735,10 +763,10 @@ describe('Firebase Hosting configuration', () => {
     // Help describes Android workspace navigation and Activity sharing.
     // Getting Started covers guided Connections and Compare.
     // Getting Started puts Send activities in Overview and the installed version in Help & support.
-    expect(sitemapLastmodForUrl(`${siteOrigin}/help`)).toBe('2026-12-30');
-    expect(sitemapLastmodForUrl(`${siteOrigin}/policies`)).toBe('2026-12-29');
-    expect(sitemapLastmodForUrl(`${siteOrigin}/privacy`)).toBe('2026-12-29');
-    expect(sitemapLastmodForUrl(`${siteOrigin}/terms`)).toBe('2026-12-29');
+    expect(sitemapLastmodForUrl(`${siteOrigin}/help`)).toBe('2026-12-31');
+    expect(sitemapLastmodForUrl(`${siteOrigin}/policies`)).toBe('2026-12-31');
+    expect(sitemapLastmodForUrl(`${siteOrigin}/privacy`)).toBe('2026-12-31');
+    expect(sitemapLastmodForUrl(`${siteOrigin}/terms`)).toBe('2026-12-31');
   });
 
   it('keeps client-rendered routes out of the sitemap and noindexed at the hosting layer', () => {
@@ -762,6 +790,7 @@ describe('Firebase Hosting configuration', () => {
     expect(robotsTxt).toContain('Disallow: /.well-known/oauth-authorization-server');
 
     const productionTarget = firebaseConfig.hosting.find(target => target.target === 'production');
+
     const noIndexHeaders = productionTarget?.headers?.filter(header => (
       header.headers.some(headerValue => (
         headerValue.key === betaNoIndexHeader.key && headerValue.value === betaNoIndexHeader.value
@@ -834,6 +863,7 @@ describe('Firebase Hosting configuration', () => {
   it('keeps executable scripts and event handlers compatible with a strict script policy', () => {
     const indexHtml = readFileSync(resolve(__dirname, 'index.html'), 'utf8');
     const appHtmlFiles = findHtmlFiles(resolve(__dirname, 'app'));
+
     const filesWithInlineHandlers = appHtmlFiles.filter(filePath => (
       /\son[a-z]+\s*=/i.test(readFileSync(filePath, 'utf8'))
     ));
@@ -858,7 +888,8 @@ describe('Firebase Hosting configuration', () => {
   it('keeps startup metrics hidden by default and outside the app root across bootstrap', () => {
     const indexHtml = readFileSync(resolve(__dirname, 'index.html'), 'utf8');
 
-    expect(indexHtml).toMatch(/<app-root>[\s\S]*?class="qs-app-boot-screen qs-app-boot-screen--pending"[\s\S]*?<\/app-root>\s*<div class="qs-startup-metrics" hidden aria-hidden="true">/);
+    expect(indexHtml).toMatch(/<style>[^<]*\.qs-startup-metrics\s*\{\s*display:\s*none;\s*\}[^<]*<\/style>/);
+    expect(indexHtml).toMatch(/<app-root>[\s\S]*?class="qs-app-boot-screen qs-app-boot-screen--pending"[\s\S]*?<\/app-root>\s*<div class="qs-startup-metrics" aria-hidden="true">/);
     expect(indexHtml.match(/class="qs-startup-metric"/g)).toHaveLength(4);
   });
 
@@ -873,9 +904,11 @@ describe('Firebase Hosting configuration', () => {
     const builds = angularConfig.projects['track-tools'].architect.build.configurations;
     const nativeModule = 'src/app/firebase/android-native-shell.ts';
     const replacement = { replace: nativeModule, with: 'src/app/firebase/android-native-shell.hosting.ts' };
+
     for (const configuration of ['production', 'beta']) {
       expect(builds[configuration].fileReplacements).toContainEqual(replacement);
     }
+
     expect(builds['android-beta'].browser).toBe('src/main.android.ts');
     expect(builds['android-beta'].fileReplacements?.some(file => file.replace === nativeModule)).toBe(false);
   });
@@ -951,6 +984,7 @@ describe('Firebase Hosting configuration', () => {
   it('keeps service-worker navigation fallback scoped to known CSR routes', () => {
     const navigationUrls = serviceWorkerConfig.navigationUrls;
     const positiveNavigationUrls = navigationUrls.filter(url => !url.startsWith('!'));
+
     const cacheableCsrRewriteSources = expectedCsrRewriteSources
       .filter(source => !networkOnlyAuthSources.includes(source));
 

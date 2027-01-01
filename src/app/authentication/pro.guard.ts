@@ -21,6 +21,7 @@ class PermissionsService {
     async canMatch(segments: UrlSegment[]): Promise<boolean | import('@angular/router').UrlTree> {
         try {
             this.logger.log('[PaidGuard] Checking access...');
+
             const [firebaseUser, user, profileReadState] = await firstValueFrom(
                 combineLatest([
                     this.authService.authState$,
@@ -35,6 +36,7 @@ class PermissionsService {
                         const hasActionableProfileFailure = 'uid' in currentProfileReadState
                             && currentProfileReadState.uid === currentFirebaseUser.uid
                             && isActionableProfileReadState(currentProfileReadState);
+
                         return hasActionableProfileFailure
                             || (!!currentAppUser
                                 && currentAppUser.uid === currentFirebaseUser.uid
@@ -48,9 +50,11 @@ class PermissionsService {
                 && 'uid' in profileReadState
                 && profileReadState.uid === firebaseUser.uid
                 && isActionableProfileReadState(profileReadState);
+
             if (hasActionableProfileFailure) {
                 const url = '/' + segments.map(segment => segment.path).join('/');
                 this.authService.redirectUrl = url;
+
                 return this.router.createUrlTree(['/login'], {
                     queryParams: { returnUrl: url },
                 });
@@ -58,6 +62,7 @@ class PermissionsService {
 
             if (!firebaseUser || !user) {
                 this.logger.log('[PaidGuard] No user found, allowing (authGuard will handle)');
+
                 return true;
             }
 
@@ -81,6 +86,7 @@ class PermissionsService {
             // If they have any level of paid access, they are always allowed
             if (hasPaidAccess) {
                 this.logger.log('[PaidGuard] Access GRANTED (Pro/Grace)');
+
                 return true;
             }
 
@@ -89,6 +95,7 @@ class PermissionsService {
             // OnboardingGuard will catch them and send them to /onboarding.
             if (!termsAccepted || !hasSubscribedOnce) {
                 this.logger.log('[PaidGuard] Access DENIED but deferring to OnboardingGuard (Not fully onboarded)');
+
                 // We return false but do NOT navigate to /subscriptions, so OnboardingGuard can win.
                 return false;
             }
@@ -96,9 +103,11 @@ class PermissionsService {
             // If we are here, it means they HAVE accepted terms and HAVE subscribed once before,
             // but they are currently NOT paid. Land them on /subscriptions.
             this.logger.log('[PaidGuard] Access DENIED. User is a lapsed paid member. Redirecting to /subscriptions');
+
             return this.router.createUrlTree(['/subscriptions']);
         } catch (error) {
             this.logger.error('[PaidGuard] Error', error);
+
             return this.router.createUrlTree(['/subscriptions']);
         }
     }

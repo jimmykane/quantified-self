@@ -15,6 +15,7 @@ export async function getPublicPricingProductsFromFirestore(firestore: FirebaseF
   const productsRef = collection(firestore, 'products');
   const activeProductsQuery = query(productsRef, where('active', '==', true));
   const productsSnapshot = await getDocsFromServer(activeProductsQuery);
+
   const products = productsSnapshot.docs.map(productDoc => ({
     id: productDoc.id,
     ...(productDoc.data() as Omit<StripeProduct, 'id'>),
@@ -24,6 +25,7 @@ export async function getPublicPricingProductsFromFirestore(firestore: FirebaseF
     const pricesRef = collection(firestore, `products/${product.id}/prices`);
     const activePricesQuery = query(pricesRef, where('active', '==', true));
     const pricesSnapshot = await getDocsFromServer(activePricesQuery);
+
     const prices = pricesSnapshot.docs.map(priceDoc => ({
       id: priceDoc.id,
       ...(priceDoc.data() as Omit<StripePrice, 'id'>),

@@ -41,9 +41,11 @@ function stagedPaths() {
 
 function main() {
   const forbiddenPaths = findForbiddenCredentialPaths(stagedPaths());
+
   if (forbiddenPaths.length === 0) return;
 
   console.error('Refusing to commit credential-like files:');
+
   for (const path of forbiddenPaths) console.error(`- ${path}`);
   console.error('Keep local values outside Git and use the documented value-free templates.');
   process.exitCode = 1;

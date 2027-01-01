@@ -28,19 +28,25 @@ export const DASHBOARD_TILE_PRESENTATIONS = {
 } as const;
 
 export type DashboardTilePresentation = typeof DASHBOARD_TILE_PRESENTATIONS[DashboardTileKind];
+
 type TilePresentationInput = { type?: TileTypes; chartType?: string };
 
 export function resolveDashboardTilePresentation(tile: TilePresentationInput | null | undefined): DashboardTilePresentation {
   if (tile?.type === TileTypes.Map) return DASHBOARD_TILE_PRESENTATIONS.map;
+
   if (tile?.type !== TileTypes.Chart) return DASHBOARD_TILE_PRESENTATIONS.tile;
+
   if (isDashboardKpiChartType(tile.chartType)) return DASHBOARD_TILE_PRESENTATIONS.kpi;
+
   if (tile.chartType === DASHBOARD_ACTIVITY_CALENDAR_CHART_TYPE) return DASHBOARD_TILE_PRESENTATIONS.calendar;
+
   return DASHBOARD_TILE_PRESENTATIONS.chart;
 }
 
 /** Use the full section catalog so availability and search never change the section's terminology. */
 export function resolveDashboardTileCollectionPresentation(tiles: readonly TilePresentationInput[]): DashboardTilePresentation {
   const kinds = new Set(tiles.map(tile => resolveDashboardTilePresentation(tile).kind));
+
   return kinds.size === 1 ? DASHBOARD_TILE_PRESENTATIONS[kinds.values().next().value!] : DASHBOARD_TILE_PRESENTATIONS.tile;
 }
 

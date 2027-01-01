@@ -65,6 +65,8 @@ import {
 import { AppAuthService } from '../../authentication/app.auth.service';
 import { ConfirmationDialogComponent, ConfirmationDialogData } from '../confirmation-dialog/confirmation-dialog.component';
 import { SharedModule } from '../../modules/shared.module';
+import { CompactSelectComponent } from '../shared/compact-select/compact-select.component';
+import { ActivityFilterPickerComponent } from '../shared/activity-filter-picker/activity-filter-picker.component';
 import { AppAnalyticsService } from '../../services/app.analytics.service';
 import { AppFileService } from '../../services/app.file.service';
 import { AppHapticsService } from '../../services/app.haptics.service';
@@ -195,7 +197,7 @@ const PASSIVE_ROUTE_TABLE_TOOLTIP_MEDIA_QUERIES = ['(pointer: coarse)', '(hover:
 @Component({
     selector: 'app-routes-page',
     standalone: true,
-    imports: [SharedModule, UploadRoutesComponent, RoutePreviewThumbnailComponent, RoutePreviewMapComponent],
+    imports: [SharedModule, CompactSelectComponent, ActivityFilterPickerComponent, UploadRoutesComponent, RoutePreviewThumbnailComponent, RoutePreviewMapComponent],
     templateUrl: './routes-page.component.html',
     styleUrls: ['./routes-page.component.scss'],
 })
@@ -256,7 +258,9 @@ export class RoutesPageComponent implements OnInit {
     readonly routeFileTypeFilter = signal('');
     readonly routeActivityTypeFilter = signal('');
     readonly routeFileTypeFilterOptions = signal<RouteFilterOption[]>([]);
+  readonly routeFileTypeFilterChoices = computed(() => [{ value: '', label: 'All sources' }, ...this.routeFileTypeFilterOptions()]);
     readonly routeActivityTypeFilterOptions = signal<RouteFilterOption[]>([]);
+  readonly routeActivityTypeFilterChoices = computed(() => [{ value: '', label: 'All types' }, ...this.routeActivityTypeFilterOptions()]);
     readonly routeSortActive = signal<RouteSortColumn>('date');
     readonly routeSortDirection = signal<SortDirection>('desc');
     readonly selectedRouteIDs = signal<string[]>([]);
@@ -290,12 +294,14 @@ export class RoutesPageComponent implements OnInit {
     }));
     readonly canSendRoutesToSuunto = computed(() => {
         const connectionView = this.suuntoConnectionView();
+
         return this.userService.hasProAccessSignal()
             && connectionView.connected
             && !connectionView.reconnectRequired;
     });
     readonly canSendRoutesToGarmin = computed(() => {
         const connectionView = this.garminRouteSendContext();
+
         return this.userService.hasProAccessSignal()
             && connectionView.connected
             && !connectionView.reconnectRequired
@@ -407,6 +413,7 @@ export class RoutesPageComponent implements OnInit {
     });
     readonly selectedSendableRouteCount = computed(() => {
         const selectedIDs = this.selectedRouteIDSet();
+
         return this.visibleRouteViewModels().filter(item => (
             !!item.route.id
             && selectedIDs.has(item.route.id)
@@ -415,6 +422,7 @@ export class RoutesPageComponent implements OnInit {
     });
     readonly selectedSuuntoDeliveredRouteCount = computed(() => {
         const selectedIDs = this.selectedRouteIDSet();
+
         return this.visibleRouteViewModels().filter(item => (
             !!item.route.id
             && selectedIDs.has(item.route.id)
@@ -431,6 +439,7 @@ export class RoutesPageComponent implements OnInit {
         }
 
         const selectedIDs = this.selectedRouteIDSet();
+
         return this.visibleRouteViewModels().filter(item => (
             !!item.route.id
             && selectedIDs.has(item.route.id)
@@ -443,6 +452,7 @@ export class RoutesPageComponent implements OnInit {
         }
 
         const selectedIDs = this.selectedRouteIDSet();
+
         return this.visibleRouteViewModels().filter(item => (
             !!item.route.id
             && selectedIDs.has(item.route.id)
@@ -455,6 +465,7 @@ export class RoutesPageComponent implements OnInit {
         }
 
         const selectedIDs = this.selectedRouteIDSet();
+
         return this.visibleRouteViewModels().filter(item => (
             !!item.route.id
             && selectedIDs.has(item.route.id)
@@ -464,6 +475,7 @@ export class RoutesPageComponent implements OnInit {
     readonly allVisibleRoutesSelected = computed(() => {
         const visibleRoutes = this.visibleRouteViewModels();
         const selectedIDs = this.selectedRouteIDSet();
+
         return visibleRoutes.length > 0
             && visibleRoutes.every(item => !!item.route.id && selectedIDs.has(item.route.id));
     });
@@ -473,12 +485,15 @@ export class RoutesPageComponent implements OnInit {
     readonly routeResultSummary = computed(() => {
         const loaded = this.loadedRouteCount();
         const filtered = this.filteredRouteCount();
+
         if (loaded === 0) {
             return 'No routes';
         }
+
         if (this.isRouteFilterActive()) {
             return `${filtered} of ${loaded} loaded route${loaded === 1 ? '' : 's'}`;
         }
+
         return `${loaded} route${loaded === 1 ? '' : 's'}`;
     });
     readonly routeColumns = [
@@ -516,13 +531,16 @@ export class RoutesPageComponent implements OnInit {
                 if (result.matches === this.passiveRouteTableTooltipsDisabled()) {
                     return;
                 }
+
                 this.passiveRouteTableTooltipsDisabled.set(result.matches);
             });
 
         const user = await this.authService.getUser() as AppUserInterface | null;
         this.user.set(user);
+
         if (user) {
             const saved = this.navigationHistory.getRestoredListState('routes', user.uid);
+
             if (saved && this.isRouteSortColumn(saved.sort)) {
                 this.routeFilter.set(saved.text);
                 this.routeFileTypeFilter.set(saved.fileType);
@@ -532,6 +550,7 @@ export class RoutesPageComponent implements OnInit {
                 this.emitRouteFilterState();
                 this.routeSortSubject.next({ active: saved.sort, direction: saved.direction });
             }
+
             const detachHistory = this.navigationHistory.registerHistoryState(() => ({
                 routes: {
                     text: this.routeFilter(),
@@ -541,6 +560,7 @@ export class RoutesPageComponent implements OnInit {
                     direction: this.routeSortDirection() === 'asc' ? 'asc' : 'desc',
                 },
             }));
+
             this.destroyRef.onDestroy(detachHistory);
             this.userService.watchSuuntoRouteCatchUpPromptContext(user).pipe(
                 takeUntilDestroyed(this.destroyRef),
@@ -566,9 +586,11 @@ export class RoutesPageComponent implements OnInit {
             });
 
             const options = this.navigationHistory.workspaceListReadOptions(user.uid);
+
             const routeDocuments$ = (options ? this.routeService.getAllRoutes(user, options) : this.routeService.getAllRoutes(user)).pipe(
                 shareReplay({ bufferSize: 1, refCount: true }),
             );
+
             const routeViewModels$ = combineLatest([
                 routeDocuments$,
                 this.connectedSuuntoProviderUserIdsSubject,
@@ -580,10 +602,12 @@ export class RoutesPageComponent implements OnInit {
                     this.loadedRouteCount.set(routeViewModels.length);
                     this.routeFileTypeFilterOptions.set(this.buildRouteFileTypeFilterOptions(routeViewModels));
                     this.routeActivityTypeFilterOptions.set(this.buildRouteActivityTypeFilterOptions(routeViewModels));
+
                     return routeViewModels;
                 }),
                 shareReplay({ bufferSize: 1, refCount: true }),
             );
+
             this.routes$ = combineLatest([
                 routeViewModels$,
                 this.routeSortSubject,
@@ -596,6 +620,7 @@ export class RoutesPageComponent implements OnInit {
                     const sortedRouteViewModels = this.sortRouteViewModels(filteredRouteViewModels, routeSort);
                     this.visibleRouteViewModels.set(sortedRouteViewModels);
                     this.navigationHistory.markListReady();
+
                     return sortedRouteViewModels;
                 }),
             );
@@ -611,14 +636,17 @@ export class RoutesPageComponent implements OnInit {
 
     toggleRouteSelection(item: RoutePageRouteViewModel, checked: boolean): void {
         const routeID = item.route.id;
+
         if (!routeID) {
             return;
         }
+
         if (checked) {
             this.routeSelection.select(routeID);
         } else {
             this.routeSelection.deselect(routeID);
         }
+
         this.syncSelectedRouteIDs();
         this.hapticsService.selection();
     }
@@ -628,10 +656,12 @@ export class RoutesPageComponent implements OnInit {
             const visibleRouteIDs = this.visibleRouteViewModels()
                 .map(item => item.route.id)
                 .filter((routeID): routeID is string => !!routeID);
+
             this.routeSelection.select(...visibleRouteIDs);
         } else {
             this.routeSelection.clear();
         }
+
         this.syncSelectedRouteIDs();
         this.hapticsService.selection();
     }
@@ -663,6 +693,7 @@ export class RoutesPageComponent implements OnInit {
         const wasFilterActive = this.isRouteFilterActive();
         this.routeFilter.set(value);
         this.emitRouteFilterState();
+
         if (this.isRouteFilterActive() !== wasFilterActive) {
             this.hapticsService.selection();
             this.analyticsService.logSavedRouteAction('filter', {
@@ -677,6 +708,7 @@ export class RoutesPageComponent implements OnInit {
         if (this.routeFileTypeFilter() === value) {
             return;
         }
+
         this.routeFileTypeFilter.set(value);
         this.applyRouteFacetFilterChange();
     }
@@ -685,19 +717,23 @@ export class RoutesPageComponent implements OnInit {
         if (this.routeActivityTypeFilter() === value) {
             return;
         }
+
         this.routeActivityTypeFilter.set(value);
         this.applyRouteFacetFilterChange();
     }
 
     async refreshRouteCount(): Promise<number | null> {
         const user = this.user();
+
         if (!user) {
             this.routeCount.set(null);
+
             return null;
         }
 
         const count = await this.routeService.getRouteCount(user);
         this.routeCount.set(count);
+
         return count;
     }
 
@@ -705,12 +741,15 @@ export class RoutesPageComponent implements OnInit {
         switch (event.action.id) {
             case 'queueSuuntoRouteCatchUp':
                 void this.queueSuuntoRouteCatchUpPrompt();
+
                 return;
             case 'reconnectSuuntoService':
                 void this.reconnectSuuntoRouteCatchUpPrompt();
+
                 return;
             case 'upgradeToPro':
                 void this.openSubscriptions();
+
                 return;
         }
     }
@@ -761,9 +800,11 @@ export class RoutesPageComponent implements OnInit {
         try {
             const summary = await this.userService.addSuuntoRoutesToQueueForCurrentUser();
             const feedback = buildSuuntoRouteCatchUpSnackbarMessage(summary);
+
             if ((summary.failedProviderCount || 0) === 0 && summary.failureCount === 0) {
                 this.didLastSuuntoRouteCatchUp.set(new Date());
             }
+
             this.snackBar.open(feedback.message, undefined, { duration: feedback.duration });
         } catch (error: any) {
             this.suuntoRouteCatchUpPromptError.set('Could not queue Suunto routes.');
@@ -799,6 +840,7 @@ export class RoutesPageComponent implements OnInit {
     async dismissSuuntoRouteCatchUpPrompt(): Promise<void> {
         const user = this.user();
         const promptSource = this.suuntoRouteCatchUpPromptSource();
+
         if (
             !user
             || !promptSource
@@ -815,9 +857,11 @@ export class RoutesPageComponent implements OnInit {
 
         try {
             user.settings = user.settings || {} as any;
+
             const nextAppSettings = {
                 ...(user.settings.appSettings || {}),
             } as AppAppSettingsInterface;
+
             const dismissedState = markDashboardActionPromptDismissed(
                 nextAppSettings,
                 DASHBOARD_ACTION_PROMPT_SUUNTO_ROUTE_CATCH_UP_ID,
@@ -874,6 +918,7 @@ export class RoutesPageComponent implements OnInit {
     async dismissGarminRoutePermissionPrompt(): Promise<void> {
         const user = this.user();
         const promptSource = this.garminRouteSendContext().permissionPromptSource;
+
         if (
             !user
             || !promptSource
@@ -889,9 +934,11 @@ export class RoutesPageComponent implements OnInit {
 
         try {
             user.settings = user.settings || {} as any;
+
             const nextAppSettings = {
                 ...(user.settings.appSettings || {}),
             } as AppAppSettingsInterface;
+
             const dismissedState = markDashboardActionPromptDismissed(
                 nextAppSettings,
                 DASHBOARD_ACTION_PROMPT_GARMIN_ROUTE_PERMISSION_ID,
@@ -927,6 +974,7 @@ export class RoutesPageComponent implements OnInit {
     async enableRouteDeliveryAutoSyncPrompt(): Promise<void> {
         const user = this.user();
         const routeID = ROUTE_DELIVERY_SYNC_ROUTE_IDS.SuuntoApp_to_GarminAPI;
+
         if (
             !user
             || this.suuntoToGarminRouteDeliveryPrompt() === null
@@ -960,6 +1008,7 @@ export class RoutesPageComponent implements OnInit {
 
     async dismissRouteDeliveryAutoSyncPrompt(): Promise<void> {
         const user = this.user();
+
         if (
             !user
             || this.suuntoToGarminRouteDeliveryPrompt() === null
@@ -974,9 +1023,11 @@ export class RoutesPageComponent implements OnInit {
 
         try {
             user.settings = user.settings || {} as any;
+
             const nextAppSettings = {
                 ...(user.settings.appSettings || {}),
             } as AppAppSettingsInterface;
+
             const dismissedState = markDashboardActionPromptDismissed(
                 nextAppSettings,
                 DASHBOARD_ACTION_PROMPT_ROUTE_DELIVERY_AUTO_SYNC_ID,
@@ -1008,6 +1059,7 @@ export class RoutesPageComponent implements OnInit {
 
     routeHistoryPath(item: RoutePageRouteViewModel): string | null {
         const owner = item.route.userID || this.user()?.uid;
+
         return owner && item.route.id
             ? '/user/' + encodeURIComponent(owner) + '/route/' + encodeURIComponent(item.route.id)
             : null;
@@ -1016,6 +1068,7 @@ export class RoutesPageComponent implements OnInit {
     openRouteDetails(item: RoutePageRouteViewModel): void {
         const routeID = item.route.id;
         const userID = item.route.userID || this.user()?.uid;
+
         if (!routeID || !userID) {
             return;
         }
@@ -1062,12 +1115,14 @@ export class RoutesPageComponent implements OnInit {
         if (event.key === ' ') {
             event.preventDefault();
         }
+
         this.openRouteDetails(item);
     }
 
     async confirmDeleteRoute(route: FirestoreRouteJSON): Promise<void> {
         const user = this.user();
         const routeID = route.id;
+
         if (
             !user
             || !routeID
@@ -1092,11 +1147,13 @@ export class RoutesPageComponent implements OnInit {
         });
 
         const confirmed = await firstValueFrom(dialogRef.afterClosed());
+
         if (!confirmed) {
             return;
         }
 
         this.deletingRouteID.set(routeID);
+
         try {
             await this.routeService.deleteRoute(user, routeID);
             const routeCount = await this.refreshRouteCount();
@@ -1122,6 +1179,7 @@ export class RoutesPageComponent implements OnInit {
 
     async downloadRouteOriginals(route: FirestoreRouteJSON): Promise<void> {
         const routeID = route.id;
+
         if (
             !routeID
             || this.bulkActionInProgress()
@@ -1136,17 +1194,20 @@ export class RoutesPageComponent implements OnInit {
         }
 
         const originalFiles = this.routeService.getOriginalRouteFiles(route);
+
         if (originalFiles.length === 0) {
             this.analyticsService.logSavedRouteAction('download', {
                 status: 'missing_file',
                 fileCount: 0,
             });
             this.snackBar.open('No original route file found.', undefined, { duration: 3000 });
+
             return;
         }
 
         this.downloadingRouteID.set(routeID);
         this.snackBar.open('Preparing route download...', undefined, { duration: 2000 });
+
         try {
             const result = await this.originalFileDownloadService.downloadOriginalFiles({
                 sources: originalFiles.map(file => ({
@@ -1157,6 +1218,7 @@ export class RoutesPageComponent implements OnInit {
                 zipSuffix: 'route_originals',
                 fallbackFileName: 'original-route-file',
             });
+
             this.analyticsService.logSavedRouteAction('download', {
                 status: 'success',
                 fileCount: result.downloadedCount,
@@ -1179,6 +1241,7 @@ export class RoutesPageComponent implements OnInit {
 
     async exportRouteAsGPX(route: FirestoreRouteJSON, source: 'routes_list_row' | 'routes_list_bulk' = 'routes_list_row'): Promise<void> {
         const routeID = route.id;
+
         if (
             !routeID
             || this.exportingRouteID() !== null
@@ -1193,6 +1256,7 @@ export class RoutesPageComponent implements OnInit {
         }
 
         const originalFiles = this.routeService.getOriginalRouteFiles(route);
+
         if (originalFiles.length === 0) {
             this.analyticsService.logSavedRouteAction('export_gpx', {
                 status: 'missing_file',
@@ -1201,11 +1265,13 @@ export class RoutesPageComponent implements OnInit {
                 source,
             });
             this.snackBar.open('No original route file found.', undefined, { duration: 3000 });
+
             return;
         }
 
         this.exportingRouteID.set(routeID);
         this.snackBar.open('Generating route GPX...', undefined, { duration: 2000 });
+
         try {
             const result = await this.routeGPXExportService.getRouteDocumentAsGPXBlob(route);
             const baseName = this.sanitizeFilenameBase(result.hydratedRoute.routeDocument.name || route.name || routeID || 'route');
@@ -1260,16 +1326,19 @@ export class RoutesPageComponent implements OnInit {
         }
 
         this.dialog.open(WahooRouteAccessReconnectDialogComponent);
+
         return true;
     }
 
     private async confirmSuuntoCopySendIfNeeded(routes: FirestoreRouteJSON[]): Promise<boolean> {
         const deliveredRouteCount = routes.filter(route => hasRouteDeliveryForService(route, ServiceNames.SuuntoApp)).length;
+
         if (deliveredRouteCount === 0) {
             return true;
         }
 
         const multipleRoutes = deliveredRouteCount > 1;
+
         const dialogRef = this.dialog.open(ConfirmationDialogComponent, {
             data: {
                 title: multipleRoutes ? 'Send updated copies to Suunto?' : 'Send updated copy to Suunto?',
@@ -1307,6 +1376,7 @@ export class RoutesPageComponent implements OnInit {
     ): Promise<void> {
         const routeID = route.id;
         const destinationLabel = this.getRouteSendDestinationLabel(destinationServiceName);
+
         if (
             !routeID
             || this.bulkActionInProgress()
@@ -1327,15 +1397,18 @@ export class RoutesPageComponent implements OnInit {
         ) {
             return;
         }
+
         const forceSuuntoCopy = destinationServiceName === ServiceNames.SuuntoApp
             && hasRouteDeliveryForService(route, ServiceNames.SuuntoApp);
 
         this.sendingToServiceRouteID.set(routeID);
         this.snackBar.open(`Sending route to ${destinationLabel}...`, undefined, { duration: 2000 });
+
         try {
             const result = forceSuuntoCopy
                 ? await this.routeSendService.sendRoutesToService([routeID], destinationServiceName, { forceCopy: true })
                 : await this.routeSendService.sendRoutesToService([routeID], destinationServiceName);
+
             const status = result.successCount > 0 ? 'success' : 'failure';
             this.analyticsService.logSavedRouteAction('send_service_route', {
                 status,
@@ -1348,9 +1421,11 @@ export class RoutesPageComponent implements OnInit {
             });
 
             const responseMessage = getRouteSendResponseMessage(result);
+
             if (result.successCount === 0 && this.openWahooRouteAccessReconnectDialogIfNeeded(destinationServiceName, responseMessage)) {
                 return;
             }
+
             this.snackBar.open(
                 result.successCount > 0 ? this.getRouteSendSuccessMessage(route, destinationServiceName) : responseMessage,
                 undefined,
@@ -1369,6 +1444,7 @@ export class RoutesPageComponent implements OnInit {
                 destinationServiceName,
             }, error);
             const errorMessage = getRouteSendErrorMessage(error, destinationServiceName);
+
             if (!this.openWahooRouteAccessReconnectDialogIfNeeded(destinationServiceName, errorMessage)) {
                 this.snackBar.open(errorMessage, undefined, { duration: 4000 });
             }
@@ -1379,6 +1455,7 @@ export class RoutesPageComponent implements OnInit {
 
     async exportSelectedRoutesAsGPX(): Promise<void> {
         const selectedRoutes = this.getSelectedVisibleRouteItems();
+
         if (selectedRoutes.length === 0 || this.bulkActionInProgress() || this.sendingToServiceRouteID() !== null) {
             return;
         }
@@ -1403,6 +1480,7 @@ export class RoutesPageComponent implements OnInit {
                 const routeID = item.route.id;
                 const routeDate = item.routeDate;
                 const originalFiles = this.routeService.getOriginalRouteFiles(item.route);
+
                 if (!routeID || originalFiles.length === 0) {
                     skippedCount++;
                     continue;
@@ -1422,8 +1500,10 @@ export class RoutesPageComponent implements OnInit {
                         ),
                         routeDate,
                     });
+
                     if (routeDate) {
                         if (!minDate || routeDate < minDate) minDate = routeDate;
+
                         if (!maxDate || routeDate > maxDate) maxDate = routeDate;
                     }
                 } catch (error) {
@@ -1449,6 +1529,7 @@ export class RoutesPageComponent implements OnInit {
                 });
                 this.snackBar.open('Could not export GPX for selected routes.', undefined, { duration: 3000 });
                 this.hapticsService.error();
+
                 return;
             }
 
@@ -1485,6 +1566,7 @@ export class RoutesPageComponent implements OnInit {
                 undefined,
                 { duration: status === 'partial_success' ? 4000 : 2000 },
             );
+
             if (status === 'partial_success') {
                 this.hapticsService.warning();
             } else {
@@ -1528,6 +1610,7 @@ export class RoutesPageComponent implements OnInit {
         const selectedRoutes = this.getSelectedVisibleRouteItems();
         const sendableRoutes = selectedRoutes.filter(item => this.canSendRouteItemToDestination(item, destinationServiceName));
         const destinationLabel = this.getRouteSendDestinationLabel(destinationServiceName);
+
         if (
             sendableRoutes.length === 0
             || this.bulkActionInProgress()
@@ -1543,6 +1626,7 @@ export class RoutesPageComponent implements OnInit {
         ) {
             return;
         }
+
         const forceSuuntoCopy = destinationServiceName === ServiceNames.SuuntoApp
             && sendableRoutes.some(item => hasRouteDeliveryForService(item.route, ServiceNames.SuuntoApp));
 
@@ -1556,9 +1640,11 @@ export class RoutesPageComponent implements OnInit {
 
         try {
             const skippedBeforeSendCount = selectedRoutes.length - sendableRoutes.length;
+
             const routeIDs = sendableRoutes
                 .map(item => item.route.id)
                 .filter((routeID): routeID is string => !!routeID);
+
             const result = await this.routeSendService.sendRoutesToService(routeIDs, destinationServiceName, {
                 ...(forceSuuntoCopy ? { forceCopy: true } : {}),
                 onProgress: progress => {
@@ -1573,10 +1659,12 @@ export class RoutesPageComponent implements OnInit {
             const successfulRouteIDs = result.results
                 .filter(item => item.status === 'success')
                 .map(item => item.routeId);
+
             this.routeSelection.deselect(...successfulRouteIDs);
             this.syncSelectedRouteIDs();
 
             const totalSkippedCount = result.skippedCount + skippedBeforeSendCount;
+
             if (result.successCount === 0) {
                 this.processingService.failJob(jobId, `No routes sent to ${destinationLabel}`);
                 this.analyticsService.logSavedRouteAction('send_service_route', {
@@ -1588,21 +1676,27 @@ export class RoutesPageComponent implements OnInit {
                     destinationService: destinationServiceName,
                 });
                 const responseMessage = getRouteSendResponseMessage(result);
+
                 if (!this.openWahooRouteAccessReconnectDialogIfNeeded(destinationServiceName, responseMessage)) {
                     this.snackBar.open(responseMessage, undefined, { duration: 4000 });
                 }
+
                 this.hapticsService.error();
+
                 return;
             }
 
             const status = result.status === 'success' && totalSkippedCount === 0 ? 'success' : 'partial_success';
+
             const guidanceMessage = status === 'partial_success'
                 ? getActionableRouteSendResponseMessage(result)
                 : null;
+
             const openedWahooReconnectDialog = this.openWahooRouteAccessReconnectDialogIfNeeded(
                 destinationServiceName,
                 guidanceMessage,
             );
+
             this.processingService.completeJob(
                 jobId,
                 `Sent ${result.successCount} ${result.successCount === 1 ? 'route' : 'routes'} to ${destinationLabel}`,
@@ -1628,6 +1722,7 @@ export class RoutesPageComponent implements OnInit {
                 undefined,
                 { duration: status === 'partial_success' ? 4000 : 2500 },
             );
+
             if (status === 'partial_success') {
                 this.hapticsService.warning();
             } else {
@@ -1645,9 +1740,11 @@ export class RoutesPageComponent implements OnInit {
                 destinationServiceName,
             }, error);
             const errorMessage = getRouteSendErrorMessage(error, destinationServiceName);
+
             if (!this.openWahooRouteAccessReconnectDialogIfNeeded(destinationServiceName, errorMessage)) {
                 this.snackBar.open(errorMessage, undefined, { duration: 4000 });
             }
+
             this.hapticsService.error();
         } finally {
             this.bulkActionInProgress.set(false);
@@ -1656,16 +1753,20 @@ export class RoutesPageComponent implements OnInit {
 
     async downloadSelectedRouteOriginals(): Promise<void> {
         const selectedRoutes = this.getSelectedVisibleRouteItems();
+
         if (selectedRoutes.length === 0 || this.bulkActionInProgress() || this.sendingToServiceRouteID() !== null) {
             return;
         }
 
         let skippedCount = 0;
+
         const originalFileEntries = selectedRoutes.flatMap(item => {
             const originalFiles = this.routeService.getOriginalRouteFiles(item.route);
+
             if (originalFiles.length === 0) {
                 skippedCount++;
             }
+
             return originalFiles.map(file => ({
                 item,
                 file,
@@ -1682,6 +1783,7 @@ export class RoutesPageComponent implements OnInit {
             });
             this.snackBar.open('No original route files found for the selected routes.', undefined, { duration: 3000 });
             this.hapticsService.error();
+
             return;
         }
 
@@ -1728,6 +1830,7 @@ export class RoutesPageComponent implements OnInit {
                 });
                 this.snackBar.open('Could not download original files for selected routes.', undefined, { duration: 3000 });
                 this.hapticsService.error();
+
                 return;
             }
 
@@ -1756,6 +1859,7 @@ export class RoutesPageComponent implements OnInit {
                 undefined,
                 { duration: status === 'partial_success' ? 4000 : 2000 },
             );
+
             if (status === 'partial_success') {
                 this.hapticsService.warning();
             } else {
@@ -1783,6 +1887,7 @@ export class RoutesPageComponent implements OnInit {
     async confirmDeleteSelectedRoutes(): Promise<void> {
         const selectedRoutes = this.getSelectedVisibleRouteItems();
         const user = this.user();
+
         if (!user || selectedRoutes.length === 0 || this.bulkActionInProgress() || this.sendingToServiceRouteID() !== null) {
             return;
         }
@@ -1797,6 +1902,7 @@ export class RoutesPageComponent implements OnInit {
         });
 
         const confirmed = await firstValueFrom(dialogRef.afterClosed());
+
         if (!confirmed) {
             return;
         }
@@ -1811,6 +1917,7 @@ export class RoutesPageComponent implements OnInit {
             for (let index = 0; index < selectedRoutes.length; index++) {
                 const item = selectedRoutes[index];
                 const routeID = item.route.id;
+
                 if (!routeID) {
                     failedRouteIDs.push('');
                     continue;
@@ -1845,6 +1952,7 @@ export class RoutesPageComponent implements OnInit {
                 });
                 this.snackBar.open('Failed to delete selected routes.', undefined, { duration: 3000 });
                 this.hapticsService.error();
+
                 return;
             }
 
@@ -1863,6 +1971,7 @@ export class RoutesPageComponent implements OnInit {
                 undefined,
                 { duration: status === 'partial_success' ? 4000 : 2500 },
             );
+
             if (status === 'partial_success') {
                 this.hapticsService.warning();
             } else {
@@ -1886,6 +1995,7 @@ export class RoutesPageComponent implements OnInit {
     async reprocessRouteFromOriginalFile(route: FirestoreRouteJSON): Promise<void> {
         const user = this.user();
         const routeID = route.id;
+
         if (
             !user
             || !routeID
@@ -1901,6 +2011,7 @@ export class RoutesPageComponent implements OnInit {
         }
 
         const originalFiles = this.routeService.getOriginalRouteFiles(route);
+
         if (originalFiles.length === 0) {
             this.analyticsService.logSavedRouteAction('reprocess', {
                 status: 'missing_file',
@@ -1908,6 +2019,7 @@ export class RoutesPageComponent implements OnInit {
                 fileType: this.getPrimaryRouteFileType(route),
             });
             this.snackBar.open('No original route file found.', undefined, { duration: 3000 });
+
             return;
         }
 
@@ -1921,6 +2033,7 @@ export class RoutesPageComponent implements OnInit {
         });
 
         const confirmed = await firstValueFrom(dialogRef.afterClosed());
+
         if (!confirmed) {
             return;
         }
@@ -1934,6 +2047,7 @@ export class RoutesPageComponent implements OnInit {
             const reprocessedRoute = await this.routeReprocessService.reprocessRouteDocumentFromOriginalFile(user, route, {
                 onProgress: (progress) => this.updateReprocessJob(jobId, progress),
             });
+
             this.processingService.completeJob(jobId, 'Route reprocess completed');
             this.analyticsService.logSavedRouteAction('reprocess', {
                 status: 'success',
@@ -1958,27 +2072,36 @@ export class RoutesPageComponent implements OnInit {
 
     private toDate(rawDate: unknown): Date | null {
         if (!rawDate) return null;
+
         if (rawDate instanceof Date) return rawDate;
+
         if (typeof (rawDate as { toDate?: unknown }).toDate === 'function') {
             return (rawDate as { toDate: () => Date }).toDate();
         }
+
         if (
             typeof (rawDate as { seconds?: unknown }).seconds === 'number'
             && typeof (rawDate as { nanoseconds?: unknown }).nanoseconds === 'number'
         ) {
             const timestamp = rawDate as { seconds: number; nanoseconds: number };
+
             return new Date(timestamp.seconds * 1000 + timestamp.nanoseconds / 1000000);
         }
+
         if (typeof rawDate === 'number') return new Date(rawDate);
+
         if (typeof rawDate === 'string') {
             const date = new Date(rawDate);
+
             return Number.isNaN(date.getTime()) ? null : date;
         }
+
         return null;
     }
 
     private canManageRoute(route: FirestoreRouteJSON): boolean {
         const user = this.user();
+
         return !!user?.uid && !!route.userID && user.uid === route.userID;
     }
 
@@ -2066,6 +2189,7 @@ export class RoutesPageComponent implements OnInit {
 
     private getSelectedVisibleRouteItems(): RoutePageRouteViewModel[] {
         const selectedIDs = new Set(this.selectedRouteIDs());
+
         return this.visibleRouteViewModels().filter(item => (
             !!item.route.id
             && selectedIDs.has(item.route.id)
@@ -2083,15 +2207,19 @@ export class RoutesPageComponent implements OnInit {
         const destinationLabel = this.getRouteSendDestinationLabel(destinationServiceName);
         const routeLabel = successCount === 1 ? 'route' : 'routes';
         const messageParts = [`Sent ${successCount} ${routeLabel} to ${destinationLabel}.`];
+
         if (failureCount > 0) {
             messageParts.push(`Failed ${failureCount}.`);
         }
+
         if (skippedCount > 0) {
             messageParts.push(`Skipped ${skippedCount}.`);
         }
+
         if (guidanceMessage) {
             messageParts.push(guidanceMessage);
         }
+
         return messageParts.join(' ');
     }
 
@@ -2101,12 +2229,15 @@ export class RoutesPageComponent implements OnInit {
         skippedCount: number,
     ): string {
         const messageParts = [`Downloaded ${downloadedCount} original ${downloadedCount === 1 ? 'file' : 'files'}.`];
+
         if (failedCount > 0) {
             messageParts.push(`Failed ${failedCount}.`);
         }
+
         if (skippedCount > 0) {
             messageParts.push(`Skipped ${skippedCount}.`);
         }
+
         return messageParts.join(' ');
     }
 
@@ -2116,6 +2247,7 @@ export class RoutesPageComponent implements OnInit {
                 .map(item => item.route.id)
                 .filter((routeID): routeID is string => !!routeID),
         );
+
         const selectedIDs = [...this.routeSelection.selected];
         let changed = false;
         selectedIDs.forEach((routeID) => {
@@ -2124,6 +2256,7 @@ export class RoutesPageComponent implements OnInit {
                 changed = true;
             }
         });
+
         if (changed || this.selectedRouteIDs().length !== this.routeSelection.selected.length) {
             this.syncSelectedRouteIDs();
         }
@@ -2151,41 +2284,49 @@ export class RoutesPageComponent implements OnInit {
         const waypointCount = this.toFiniteNumber(route.waypointCount) ?? 0;
         const activityTypeSummaries = this.buildRouteActivityTypeSummaries(route);
         const activityTypes = activityTypeSummaries.map(summary => summary.activityTypeLabel).join(', ') || 'Route';
+
         const originalFilename = file
             ? this.fileService.resolveOriginalSourceFileName(file, file.extension || route.srcFileType || 'route', 'Original file')
             : 'Original file';
+
         const fileType = route.srcFileType || file?.extension || 'route';
         const fileTypeFilterValue = this.normalizeFilterValue(fileType);
         const activityTypeFilterValues = this.getDistinctLabels(activityTypeSummaries.map(summary => summary.activityTypeLabel));
         const distance = this.buildRouteMetricCell(route, [DataDistance.type, 'Distance', 'distance'], 'Distance', DataDistance.type);
         const ascent = this.buildRouteMetricCell(route, [DataAscent.type, 'Ascent', 'ascent'], 'Ascent', DataAscent.type);
         const descent = this.buildRouteMetricCell(route, [DataDescent.type, 'Descent', 'descent'], 'Descent', DataDescent.type);
+
         const minGrade = this.buildRouteMetricCell(
             route,
             [DataGradeMin.type, 'minGrade', 'gradeMin', 'minimumGrade'],
             'Minimum grade',
             DataGradeMin.type,
         );
+
         const maxGrade = this.buildRouteMetricCell(
             route,
             [DataGradeMax.type, 'maxGrade', 'gradeMax', 'maximumGrade'],
             'Maximum grade',
             DataGradeMax.type,
         );
+
         const routeName = route.name || 'Untitled route';
         const routeCountLabel = `${routeCount} route${routeCount === 1 ? '' : 's'}`;
         const pointCountLabel = `${pointCount} point${pointCount === 1 ? '' : 's'}`;
         const waypointCountLabel = waypointCount > 0 ? `${waypointCount} waypoint${waypointCount === 1 ? '' : 's'}` : null;
         const sourceSummary = getRouteSourceSummary(route);
         const sourcePresentation = sourceSummary.presentation;
+
         const sourceServiceLabel = sourcePresentation?.displayLabel
             || (sourceSummary.serviceName ? getRouteServiceDisplayName(sourceSummary.serviceName) : sourceSummary.label);
+
         const provenanceItems = this.buildRouteProvenanceItems(route);
         const provenanceSummary = provenanceItems.map(item => item.label).join(' · ');
         const garminSendDisabledReason = this.getGarminSendDisabledReason(route);
         const garminSendMenuLabel = getGarminRouteSendMenuLabel(garminSendDisabledReason);
         const hasSuuntoDelivery = hasRouteDeliveryForService(route, ServiceNames.SuuntoApp);
         const suuntoSendMenuLabel = getSuuntoRouteSendMenuLabel(route);
+
         return {
             route,
             routePreview: route.preview || null,
@@ -2270,6 +2411,7 @@ export class RoutesPageComponent implements OnInit {
     private buildRouteActivityTypeSummaries(route: FirestoreRouteJSON): RouteActivityTypeSummary[] {
         const labels = this.getDistinctActivityTypeLabels(route.activityTypes || []);
         const activityTypeLabels = labels.length > 0 ? labels : ['Route'];
+
         return activityTypeLabels.map((activityTypeLabel, index) => ({
             id: `${this.normalizeActivityTypeSummaryID(activityTypeLabel) || 'route'}-${index}`,
             activityTypeLabel,
@@ -2283,18 +2425,22 @@ export class RoutesPageComponent implements OnInit {
         activityTypes.forEach((activityType) => {
             const label = this.formatActivityTypeName(activityType);
             const labelKey = label.toLowerCase();
+
             if (!label || seenLabels.has(labelKey)) {
                 return;
             }
+
             seenLabels.add(labelKey);
             labels.push(label);
         });
+
         return labels;
     }
 
     private formatActivityTypeName(type: unknown): string {
         if (typeof type === 'number') {
             const numericActivityType = (ActivityTypes as Record<string, string>)[String(type)];
+
             return numericActivityType || `${type}`;
         }
 
@@ -2303,16 +2449,19 @@ export class RoutesPageComponent implements OnInit {
         }
 
         const raw = type.trim();
+
         if (!raw) {
             return '';
         }
 
         const resolvedActivityType = ActivityTypesHelper.resolveActivityType(raw);
+
         if (resolvedActivityType) {
             return resolvedActivityType;
         }
 
         const enumActivityType = (ActivityTypes as Record<string, string>)[raw];
+
         if (enumActivityType) {
             return enumActivityType;
         }
@@ -2325,6 +2474,7 @@ export class RoutesPageComponent implements OnInit {
             .replace(/[_-]+/g, ' ')
             .replace(/([a-z])([A-Z])/g, '$1 $2')
             .replace(/\s+/g, ' ');
+
         return normalized ? normalized.charAt(0).toUpperCase() + normalized.slice(1) : '';
     }
 
@@ -2338,12 +2488,15 @@ export class RoutesPageComponent implements OnInit {
         labels.forEach((label) => {
             const normalizedLabel = `${label || ''}`.trim();
             const key = normalizedLabel.toLowerCase();
+
             if (!normalizedLabel || seenLabels.has(key)) {
                 return;
             }
+
             seenLabels.add(key);
             distinctLabels.push(normalizedLabel);
         });
+
         return distinctLabels;
     }
 
@@ -2358,6 +2511,7 @@ export class RoutesPageComponent implements OnInit {
         dataType: string,
     ): RouteMetricCell {
         const value = this.readRouteStatValue(route.stats, statAliases);
+
         const label = value === null
             ? '-'
             : this.formatRouteMetricValue(dataType, value);
@@ -2380,19 +2534,23 @@ export class RoutesPageComponent implements OnInit {
             }
 
             const value = this.toFiniteNumber(stats[alias]);
+
             if (value !== null) {
                 return value;
             }
 
             const rawStat = stats[alias];
+
             if (!rawStat || typeof rawStat !== 'object' || Array.isArray(rawStat)) {
                 continue;
             }
 
             const statObject = rawStat as Record<string, unknown>;
+
             const objectValue = this.toFiniteNumber(statObject.value)
                 ?? this.toFiniteNumber(statObject.rawValue)
                 ?? this.toFiniteNumber(statObject._value);
+
             if (objectValue !== null) {
                 return objectValue;
             }
@@ -2405,14 +2563,19 @@ export class RoutesPageComponent implements OnInit {
         if (typeof value === 'number') {
             return Number.isFinite(value) ? value : null;
         }
+
         if (typeof value === 'string') {
             const normalizedValue = value.trim();
+
             if (!normalizedValue) {
                 return null;
             }
+
             const numericValue = Number(normalizedValue);
+
             return Number.isFinite(numericValue) ? numericValue : null;
         }
+
         return null;
     }
 
@@ -2428,8 +2591,10 @@ export class RoutesPageComponent implements OnInit {
         routeSort: RouteSortState,
     ): RoutePageRouteViewModel[] {
         const direction = routeSort.direction || 'asc';
+
         return [...routes].sort((first, second) => {
             const result = this.compareRouteViewModels(first, second, routeSort.active, direction);
+
             return result !== 0 ? result : first.name.localeCompare(second.name, undefined, { sensitivity: 'base' });
         });
     }
@@ -2477,6 +2642,7 @@ export class RoutesPageComponent implements OnInit {
         const text = routeFilter.text.trim().toLowerCase();
         const fileType = this.normalizeFilterValue(routeFilter.fileType);
         const activityType = this.normalizeFilterValue(routeFilter.activityType);
+
         if (!text && !fileType && !activityType) {
             return routes;
         }
@@ -2485,12 +2651,15 @@ export class RoutesPageComponent implements OnInit {
             if (text && !route.filterText.includes(text)) {
                 return false;
             }
+
             if (fileType && route.fileTypeFilterValue !== fileType) {
                 return false;
             }
+
             if (activityType && !route.activityTypeFilterValues.some(value => this.normalizeFilterValue(value) === activityType)) {
                 return false;
             }
+
             return true;
         });
     }
@@ -2511,11 +2680,14 @@ export class RoutesPageComponent implements OnInit {
         values.forEach((value) => {
             const label = `${value || ''}`.trim();
             const normalizedValue = this.normalizeFilterValue(label);
+
             if (!label || !normalizedValue || labelByValue.has(normalizedValue)) {
                 return;
             }
+
             labelByValue.set(normalizedValue, formatLabel(label));
         });
+
         return Array.from(labelByValue.entries())
             .map(([value, label]) => ({ value, label }))
             .sort((first, second) => first.label.localeCompare(second.label, undefined, { sensitivity: 'base' }));
@@ -2559,14 +2731,18 @@ export class RoutesPageComponent implements OnInit {
 
     private compareText(first: string, second: string, direction: SortDirection): number {
         const result = first.localeCompare(second, undefined, { sensitivity: 'base' });
+
         return direction === 'desc' ? -result : result;
     }
 
     private compareNullableNumbers(first: number | null, second: number | null, direction: SortDirection): number {
         if (first === null && second === null) return 0;
+
         if (first === null) return 1;
+
         if (second === null) return -1;
         const result = first - second;
+
         return direction === 'desc' ? -result : result;
     }
 
@@ -2606,11 +2782,13 @@ export class RoutesPageComponent implements OnInit {
             .replace(/\s+/g, '_')
             .replace(/_+/g, '_')
             .replace(/^[-_.]+|[-_.]+$/g, '');
+
         return sanitized || 'route';
     }
 
     private getPrimaryRouteFileType(route: FirestoreRouteJSON): string {
         const file = this.routeService.getOriginalRouteFiles(route)[0];
+
         return this.fileService.getExtensionFromPath(file?.path || '', file?.extension || route.srcFileType || 'route');
     }
 }

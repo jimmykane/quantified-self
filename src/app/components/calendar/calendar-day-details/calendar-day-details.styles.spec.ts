@@ -5,18 +5,23 @@ import { describe, expect, it } from 'vitest';
 
 describe('compact day-sheet styles', () => {
   const sass = createRequire(createRequire(import.meta.url).resolve('@angular/build/package.json'))('sass') as typeof import('sass');
+
   const compile = (file: string) => parse(sass.compile(resolve(process.cwd(), file), {
     loadPaths: [resolve(process.cwd(), 'node_modules')],
   }).css);
+
   const sheet = compile('src/app/components/calendar/calendar-day-details/calendar-day-details.component.scss');
   const rules: Rule[] = [];
   sheet.walkRules(rule => { rules.push(rule); });
+
   const declarations = (element: Element, property: string) => rules.flatMap(rule => {
     if (!element.matches(rule.selector)) return [];
     const values: string[] = [];
     rule.walkDecls(property, declaration => { values.push(declaration.value); });
+
     return values;
   });
+
   const document = new DOMParser().parseFromString(`<section>
     <div class="calendar-day-details"></div>
     <div class="calendar-day-details-content">
@@ -81,10 +86,12 @@ describe('compact day-sheet styles', () => {
         && /calendar-day-context-metric (span|small|strong)/.test(rule.selector)) compactRules.push(rule);
     });
     expect(compactRules).toHaveLength(2);
+
     for (const rule of compactRules) {
       expect(rule.selector).toContain(':host(.calendar-day-context--compact)');
       expect(rule.selector).toContain(':host(.calendar-day-context--calm-month)');
     }
+
     const labels: string[] = [];
     const values: string[] = [];
     compactRules.forEach(rule => {
@@ -126,6 +133,7 @@ describe('compact day-sheet styles', () => {
     expect(rules.some(rule => rule.selector.includes('calendar-day-planned-accent'))).toBe(false);
     expect(rules.some(rule => /calendar-day-(planned-row|duplicate-icon)/.test(rule.selector))).toBe(false);
     const row = document.querySelector('.calendar-day-planned-item')!;
+
     for (const property of ['margin-inline-start', 'padding-inline-start', 'border-left', 'border-inline-start']) {
       expect(declarations(row, property)).toEqual([]);
     }
@@ -133,20 +141,24 @@ describe('compact day-sheet styles', () => {
 
   it('shares sheet typography and icon layout with previews without smaller month/mobile overrides', () => {
     const context = compile('src/app/components/calendar/calendar-day-context/calendar-day-context.component.scss');
+
     const contextValues = (selector: string, property: string) => {
       const values: string[] = [];
       context.walkRules(rule => {
         if (rule.selector === selector) rule.walkDecls(property, declaration => { values.push(declaration.value); });
       });
+
       return values;
     };
+
     for (const [property, expected] of [['font', 'var(--mat-sys-body-medium)'], ['color', 'var(--mat-sys-on-surface)']]) {
       expect(contextValues('.calendar-day-context-preview-title', property).at(-1)).toBe(expected);
     }
+
     expect(contextValues('.calendar-day-context-preview-copy small', 'font')).toEqual(['var(--mat-sys-body-small)']);
     expect(contextValues('.calendar-day-context-preview-entry', 'grid-template-columns')).toEqual(['24px minmax(0, 1fr) auto']);
     expect(contextValues('.calendar-day-context-preview-entry', 'min-height')).toEqual(['44px']);
-    expect(contextValues('.calendar-day-context-preview-icon', 'height')).toEqual(['20px']);
+    expect(contextValues('.calendar-day-context-preview-icon', 'height')).toEqual(['var(--qs-icon-size-lg)']);
     expect(contextValues('.calendar-day-context-preview-note-entry', 'grid-template-columns')).toEqual(['24px minmax(0, 1fr) auto']);
     expect(contextValues('.calendar-day-context-preview-note-button', 'min-height')).toEqual(['44px']);
     expect(contextValues('.calendar-day-context-preview-note-button', '--mat-button-text-with-icon-horizontal-padding')).toEqual(['0']);

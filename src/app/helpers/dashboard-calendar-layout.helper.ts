@@ -11,8 +11,10 @@ export function migrateDashboardCalendarDayContextLayout(
 ): { tiles: TileSettingsInterface[]; calendarDayContextLayoutVersion: number } | null {
   if (!settings || (settings.calendarDayContextLayoutVersion ?? 0) >= DASHBOARD_CALENDAR_DAY_CONTEXT_LAYOUT_VERSION) return null;
   const tiles = settings.tiles || [];
+
   if (!tiles.some(tile => tile.type === TileTypes.Chart
     && `${(tile as TileChartSettingsInterface).chartType}` === DASHBOARD_ACTIVITY_CALENDAR_CHART_TYPE)) return null;
+
   return {
     calendarDayContextLayoutVersion: DASHBOARD_CALENDAR_DAY_CONTEXT_LAYOUT_VERSION,
     tiles: tiles.map(tile => tile.type === TileTypes.Chart

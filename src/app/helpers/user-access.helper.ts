@@ -7,6 +7,7 @@ export class AppUserAccess {
     public static getGracePeriodExpiryMs(user: AppUserInterface | User | null): number | null {
         const gracePeriodUntil: unknown = (user as AppUserInterface | null)?.gracePeriodUntil;
         let expiryMillis: unknown = gracePeriodUntil;
+
         if (gracePeriodUntil && typeof gracePeriodUntil === 'object') {
             if ('toMillis' in gracePeriodUntil && typeof gracePeriodUntil.toMillis === 'function') {
                 expiryMillis = gracePeriodUntil.toMillis();
@@ -16,12 +17,14 @@ export class AppUserAccess {
                 expiryMillis = gracePeriodUntil.seconds * 1000;
             }
         }
+
         return typeof expiryMillis === 'number' && Number.isFinite(expiryMillis) ? expiryMillis : null;
     }
 
     /** Supports Firestore Timestamp, Date object, or Unix milliseconds. */
     public static isGracePeriodActive(user: AppUserInterface | User | null): boolean {
         const expiryMillis = AppUserAccess.getGracePeriodExpiryMs(user);
+
         return expiryMillis !== null && expiryMillis > Date.now();
     }
 
@@ -39,6 +42,7 @@ export class AppUserAccess {
     public static isProUser(user: AppUserInterface | User | null, isAdmin: boolean = false): boolean {
         if (!user) return false;
         const stripeRole = (user as any).stripeRole;
+
         return stripeRole === 'pro' || isAdmin || (user as any).isPro === true;
     }
 
@@ -48,9 +52,11 @@ export class AppUserAccess {
      */
     public static hasPaidAccessUser(user: AppUserInterface | User | null, isAdmin: boolean = false): boolean {
         if (!user) return false;
+
         if (isAdmin) return true;
         const stripeRole = (user as any).stripeRole;
         const isProFlag = (user as any).isPro === true;
+
         return stripeRole === 'pro' || isProFlag || AppUserAccess.isGracePeriodActive(user);
     }
 

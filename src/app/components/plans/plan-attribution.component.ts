@@ -8,12 +8,12 @@ import type { PlanAttribution } from '@shared/training-plan-templates';
   styles: [`
     :host(.catalog-credit) {
       display: block;
-      padding-block-start: 0.5rem;
+      padding-block-start: var(--space-2);
       border-top: 1px solid var(--mat-sys-outline-variant);
       color: var(--mat-sys-on-surface-variant);
       font: var(--mat-sys-body-small);
     }
-    :host(.catalog-credit) p { max-width: 80ch; margin-block: 0.5rem; }
+    :host(.catalog-credit) p { max-width: 80ch; margin-block: var(--space-2); }
     :host(.catalog-credit) a { color: var(--mat-sys-on-surface); }
   `],
   template: `

@@ -4,11 +4,13 @@ import { NoopAnimationsModule } from '@angular/platform-browser/animations';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { AppImpersonationService, ImpersonationSessionViewModel } from '../../services/app.impersonation.service';
 import { ImpersonationBannerComponent } from './impersonation-banner.component';
+import { optionalTestElement } from '../../test-support/dom-elements';
 
 describe('ImpersonationBannerComponent', () => {
     let fixture: ComponentFixture<ImpersonationBannerComponent>;
     const sessionSignal = signal<ImpersonationSessionViewModel | null>(null);
     const isReturningSignal = signal(false);
+
     const impersonationServiceMock = {
         session: sessionSignal,
         isImpersonating: signal(false),
@@ -44,7 +46,7 @@ describe('ImpersonationBannerComponent', () => {
         });
         fixture.detectChanges();
 
-        const banner = fixture.nativeElement.querySelector('.impersonation-banner') as HTMLElement | null;
+        const banner = optionalTestElement(fixture.nativeElement.querySelector('.impersonation-banner'), HTMLElement);
         expect(banner?.textContent).toContain('Impersonating user@example.com.');
     });
 
@@ -56,7 +58,7 @@ describe('ImpersonationBannerComponent', () => {
         isReturningSignal.set(true);
         fixture.detectChanges();
 
-        const button = fixture.nativeElement.querySelector('button') as HTMLButtonElement | null;
+        const button = optionalTestElement(fixture.nativeElement.querySelector('button'), HTMLButtonElement);
         expect(button?.disabled).toBe(true);
         expect(button?.textContent).toContain('Returning...');
     });
@@ -68,7 +70,7 @@ describe('ImpersonationBannerComponent', () => {
         });
         fixture.detectChanges();
 
-        const button = fixture.nativeElement.querySelector('button') as HTMLButtonElement | null;
+        const button = optionalTestElement(fixture.nativeElement.querySelector('button'), HTMLButtonElement);
         button?.click();
 
         expect(impersonationServiceMock.returnToAdmin).toHaveBeenCalled();

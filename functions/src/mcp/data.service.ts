@@ -431,6 +431,9 @@ type ActivityDetailKind = 'laps' | 'jumps' | 'swim_lengths';
 type RouteDocumentKind = 'geometry' | 'source';
 
 type OpaqueValueKind =
+  | 'benchmark_ref'
+  | 'benchmark_snapshot'
+  | 'benchmark_cursor'
   | 'manual_measurement_ref'
   | 'manual_measurement_cursor'
   | 'training_read'
@@ -1029,10 +1032,10 @@ const defaultDependencies: McpDataServiceDependencies = {
     cursor,
     includeLocation,
   ) => {
-    let query = admin.firestore()
+    let query: admin.firestore.Query = admin.firestore()
       .collection('users')
       .doc(uid)
-      .collection('activities') as admin.firestore.Query;
+      .collection('activities');
 
     if (startTimeMs !== undefined && endTimeMs !== undefined) {
       query = query
@@ -1075,10 +1078,10 @@ const defaultDependencies: McpDataServiceDependencies = {
     limit,
     cursor,
   ) => {
-    let query = admin.firestore()
+    let query: admin.firestore.Query = admin.firestore()
       .collection('users')
       .doc(uid)
-      .collection('activities') as admin.firestore.Query;
+      .collection('activities');
 
     if (startTimeMs !== undefined && endTimeMs !== undefined) {
       query = query
@@ -1219,10 +1222,10 @@ const defaultDependencies: McpDataServiceDependencies = {
   ) => {
     const persistedMetricTypes = getPersistedSportsLibMetricReadTypes([metricType]);
 
-    let query = admin.firestore()
+    let query: admin.firestore.Query = admin.firestore()
       .collection('users')
       .doc(uid)
-      .collection('activities') as admin.firestore.Query;
+      .collection('activities');
 
     if (startTimeMs !== undefined && endTimeMs !== undefined) {
       query = query
@@ -7098,6 +7101,16 @@ export function createMcpDataService(
   };
 
   return {
+    async readBenchmark(tool: typeof import('./benchmark.schemas').BENCHMARK_READ_TOOLS[number], input: import('./content-write.service').McpContentWriteInput) {
+      const { readBenchmarkTool } = await import('./benchmark.service');
+
+      return readBenchmarkTool(tool, input);
+    },
+    async createBenchmark(input: import('./content-write.service').McpContentWriteInput) {
+      const { createBenchmarkFromFiles } = await import('./benchmark-create.service');
+
+      return createBenchmarkFromFiles(input);
+    },
     listActivityTypes() {
       const activityTypes = ActivityTypesHelper
         .getActivityTypesAsUniqueArray()

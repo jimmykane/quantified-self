@@ -69,13 +69,13 @@ h3 {
 
 .section-heading {
   max-width: 46rem;
-  margin-bottom: 1.25rem;
+  margin-bottom: var(--space-5);
 }
 
 .comparison-panel-section {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: 2rem;
+  gap: var(--space-8);
   align-items: start;
 }
 
@@ -83,17 +83,17 @@ h3 {
 .fit-section {
   display: grid;
   grid-template-columns: minmax(0, 0.8fr) minmax(0, 1fr);
-  gap: 2rem;
+  gap: var(--space-8);
   align-items: start;
 }
 
 .faq-list {
   display: grid;
-  gap: 0.75rem;
+  gap: var(--space-3);
 }
 
 .faq-item {
-  padding: 1rem;
+  padding: var(--space-4);
   @include surfaces.panel-surface(var(--radius-sm), var(--mat-sys-surface-container-low));
 }
 
@@ -107,7 +107,7 @@ h3 {
 }
 
 .file-format-list span {
-  padding: 0.35rem 0.7rem;
+  padding: var(--space-1) var(--space-3);
   border: 1px solid var(--mat-sys-outline-variant);
   border-radius: var(--radius-sm);
   color: var(--mat-sys-on-surface-variant);
@@ -117,14 +117,14 @@ h3 {
 .closing-section {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
-  gap: 1.25rem;
+  gap: var(--space-5);
   align-items: center;
   border-top: 1px solid var(--mat-sys-outline-variant);
 }
 
 @media (max-width: 48rem) {
   .workout-comparison-page {
-    padding: 1.25rem 0.875rem 2.5rem;
+    padding: var(--space-5) var(--space-4) var(--space-8);
   }
 
   h1 {
@@ -137,7 +137,7 @@ h3 {
 
   .hero-section,
   .content-section {
-    padding: 1.5rem 0;
+    padding: var(--space-6) 0;
   }
 
   .comparison-panel-section,

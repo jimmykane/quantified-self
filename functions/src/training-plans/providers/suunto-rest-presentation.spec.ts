@@ -91,7 +91,7 @@ describe.each([ActivityTypes.Running, ActivityTypes.TrailRunning, ActivityTypes.
   });
 
   const cases = ([{ kind: 'manual' }, { kind: 'time', seconds: 15.5 }, { kind: 'distance', meters: 100 }] as const)
-    .flatMap(ending => ([[], [hr], [pace], [hr, pace], [pace, hr]] as WorkoutStepV1['targets'][])
+    .flatMap(ending => ([[], [hr], [pace], [hr, pace], [pace, hr]])
       .flatMap(targets => [undefined, 'Easy breathing', 'A'.repeat(40)].map(note => ({ ending, targets, note }))));
 
   it.each(cases)('preserves authored fields before optional context: $ending $targets $note', changes => {

@@ -41,5 +41,5 @@
     <span>{{ upgradeLabel || 'Upgrade to Pro' }}</span>
   </span>
 </a>
-<input #inputFile type="file" accept=".fit,.fit.gz,.gpx,.gpx.gz" multiple style="display: none;"
+<input #inputFile type="file" accept=".fit,.fit.gz,.gpx,.gpx.gz" multiple hidden
   (change)="getFiles($event)" />

@@ -1,3 +1,5 @@
+@use '../../../../styles/breakpoints' as bp;
+
 @use '../../../../styles/chart-chrome' as chrome;
 
 :host {
@@ -22,19 +24,19 @@ app-loading-overlay {
   min-height: 0;
   min-width: 0;
   box-sizing: border-box;
-  padding: 8px 0 8px;
+  padding: var(--space-2) 0 var(--space-2);
   overflow: hidden;
 }
 
 .intensity-header {
   display: grid;
-  gap: 4px;
+  gap: var(--space-1);
   min-width: 0;
-  padding: 0 var(--qs-dashboard-chart-content-inset, 10px);
+  padding: 0 var(--qs-dashboard-chart-content-inset, var(--space-3));
 }
 
 .intensity-header.intensity-header-reserve-actions {
-  padding-right: 132px;
+  padding-right: var(--qs-chart-header-action-reserve, 132px);
 }
 
 .title-row {
@@ -55,9 +57,9 @@ app-loading-overlay {
   flex: 0 0 auto;
 }
 
-@media (max-width: 640px) {
+@media (max-width: bp.$bp-max-640) {
   .intensity-header.intensity-header-reserve-actions {
-    padding-right: 104px;
+    padding-right: var(--qs-chart-header-action-reserve, 104px);
   }
 }
 
@@ -68,7 +70,7 @@ app-loading-overlay {
 .intensity-stats {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 8px;
+  gap: var(--space-2);
   min-width: 0;
 }
 
@@ -81,7 +83,7 @@ app-loading-overlay {
 }
 
 .intensity-stat-label {
-  margin-top: 2px;
+  margin-top: var(--space-0-5);
   font-size: 0.66rem;
   color: var(--mat-sys-on-surface-variant);
 }

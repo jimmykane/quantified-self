@@ -25,6 +25,7 @@ export function resolvePopupAnchorPosition(
   }
 
   const mapRect = mapElement?.getBoundingClientRect?.();
+
   if (!mapRect || mapRect.width <= 0 || mapRect.height <= 0) {
     return {
       x: Math.round(anchor.x),
@@ -42,6 +43,7 @@ export function resolvePopupAnchorPosition(
     options.preferredWidthPx,
     Math.max(minWidthPx, mapRect.width - (marginPx * 2))
   );
+
   const popupHeight = Math.min(
     options.preferredHeightPx,
     Math.max(minHeightPx, mapRect.height - (marginPx * 2))
@@ -56,6 +58,7 @@ export function resolvePopupAnchorPosition(
   const aboveTop = anchor.y - popupHeight - offsetPx;
   const belowTop = anchor.y + offsetPx;
   let top = preferAbove ? aboveTop : belowTop;
+
   if (preferAbove && top < marginPx) {
     top = belowTop;
   } else if (!preferAbove && (top + popupHeight) > (mapRect.height - marginPx)) {
@@ -86,6 +89,7 @@ export function correctPopupPositionToViewport(
 
   const popupRect = popupElement.getBoundingClientRect();
   const mapRect = mapElement.getBoundingClientRect();
+
   if (popupRect.width <= 0 || popupRect.height <= 0 || mapRect.width <= 0 || mapRect.height <= 0) {
     return null;
   }
@@ -95,6 +99,7 @@ export function correctPopupPositionToViewport(
 
   const minLeft = mapRect.left + marginPx;
   const maxRight = mapRect.right - marginPx;
+
   if (popupRect.left < minLeft) {
     dx = minLeft - popupRect.left;
   } else if (popupRect.right > maxRight) {
@@ -103,6 +108,7 @@ export function correctPopupPositionToViewport(
 
   const minTop = mapRect.top + marginPx;
   const maxBottom = mapRect.bottom - marginPx;
+
   if (popupRect.top < minTop) {
     dy = minTop - popupRect.top;
   } else if (popupRect.bottom > maxBottom) {

@@ -10,7 +10,7 @@ export interface ChartRangeSelectorOption {
 @Component({
   selector: 'app-chart-range-selector',
   templateUrl: './chart-range-selector.component.html',
-  styleUrls: ['./chart-range-selector.component.css'],
+  styleUrls: ['./chart-range-selector.component.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
   standalone: false,
 })
@@ -35,6 +35,7 @@ export class ChartRangeSelectorComponent {
 
   get selectedAriaLabel(): string {
     const selectedMenuLabel = this.selectedOption?.menuLabel || this.selectedOption?.label || '';
+
     return selectedMenuLabel ? `${this.ariaLabel}: ${selectedMenuLabel}` : this.ariaLabel;
   }
 
@@ -50,6 +51,7 @@ export class ChartRangeSelectorComponent {
     if (this.disabled || nextValue === this.selectedValue) {
       return;
     }
+
     this.valueChange.emit(nextValue);
   }
 }

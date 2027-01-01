@@ -8,24 +8,29 @@ const note: TimelineNote = {
   id: 'note-1', title: 'Travel', category: 'travel', startDate: '2026-09-15', endDate: '2026-09-16',
   timeZone: 'UTC', revision: 1, createdAtMs: 1, updatedAtMs: 1,
 };
+
 const plan = {
   workout: { id: 'plan-1', title: 'Easy run', lifecycle: 'planned', structure: { sport: 'Running' } },
   planName: 'Autumn plan', completed: false,
 } as PlannedWorkoutCalendarEntry;
+
 const sleepPoint = {
   id: 'sleep-1', sleepDate: '2026-09-15', providerLabel: 'Suunto',
   endTimeMs: new Date(2026, 8, 15, 7).getTime(),
 } as DashboardSleepTrendPoint;
+
 const activity = {
   startDate: new Date(2026, 8, 15, 10), name: 'Morning run', getID: () => 'activity-1',
   getStat: (type: string) => type === DataDuration.type ? { getValue: () => 3600 } : null,
   getActivityTypesAsString: () => 'Running',
 } as EventInterface;
+
 const health = {
   sleep: { status: 'ready' as const, value: '74/100', detail: 'Suunto · overnight score' },
   readiness: { status: 'empty' as const, value: '—', detail: 'No stored score' },
   hrv: { status: 'empty' as const, value: '—', detail: 'No HRV' }, recovery: null,
 };
+
 const base = {
   dateKey: '2026-09-15', locale: 'en-US', nowMs: new Date(2026, 8, 16, 12).getTime(),
   activityStatus: 'ready' as const, events: [activity], notes: [note],
@@ -56,6 +61,7 @@ describe('buildCalendarDayStory', () => {
   it('shows factual activity context only after a successful read and does not flag future plans', () => {
     const pending = buildCalendarDayStory({ ...base, dateKey: '2026-09-17', activityStatus: 'loading',
       events: [], notes: [], sleepPoint: null, health: null });
+
     expect(pending.items.map(item => item.kind)).toEqual(['plan']);
     expect(pending.highlights).toEqual([]);
     const completed = buildCalendarDayStory({ ...base, notes: [], plans: [], sleepPoint: null, health: null });
@@ -66,6 +72,7 @@ describe('buildCalendarDayStory', () => {
     const story = buildCalendarDayStory({ ...base, notes: [], plans: [], events: [],
       health: { ...health, sleep: { status: 'error', value: '—', detail: 'Could not load sleep' } },
     });
+
     expect(story.items).toEqual([]);
     expect(story.highlights).toEqual([]);
   });

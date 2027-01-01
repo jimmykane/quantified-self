@@ -70,7 +70,7 @@ describe.each([ActivityTypes.Swimming, ActivityTypes.OpenWaterSwimming])('frozen
   const pace = { kind: 'speed', mode: 'absolute', presentation: 'pace', minimumMetersPerSecond: 1, maximumMetersPerSecond: 1.2 } as const;
 
   const cases = ([{ kind: 'manual' }, { kind: 'time', seconds: 15 }, { kind: 'distance', meters: 100 }] as const)
-    .flatMap(ending => ([[], [hr], [pace], [hr, pace], [pace, hr]] as WorkoutStepV1['targets'][])
+    .flatMap(ending => ([[], [hr], [pace], [hr, pace], [pace, hr]])
       .flatMap(targets => [undefined, 'Easy breathing', 'A'.repeat(40)].map(note => ({ ending, targets, note }))));
 
   it.each(cases)('reserves the ending, target ranges and notes before optional Total: $ending $targets $note', changes => {

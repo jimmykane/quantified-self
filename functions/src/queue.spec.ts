@@ -601,7 +601,7 @@ describe('queue', () => {
             // Should verify batch delete and set (DLQ logic)
             expect(batch.delete).toHaveBeenCalledWith(mockRef);
             expect(batch.set).toHaveBeenCalled();
-            expect((batch.set as any).mock.calls[0][1]).not.toHaveProperty('destinationUploadContinuation');
+            expect(vi.mocked(batch.set).mock.calls[0][1]).not.toHaveProperty('destinationUploadContinuation');
             expect(batch.commit).toHaveBeenCalled();
         });
 
@@ -769,7 +769,7 @@ describe('queue', () => {
 
 
             // Verify explicit expiration date calculation
-            const calledArg = (batch.set as any).mock.calls[0][1];
+            const calledArg = vi.mocked(batch.set).mock.calls[0][1];
             expect(calledArg).not.toHaveProperty('destinationUploadContinuation');
             // Allow small delta for execution time difference if not mocking system time
             const expectedExpiry = Date.now() + TTL_CONFIG.QUEUE_ITEM_IN_DAYS * 24 * 60 * 60 * 1000;
@@ -1135,12 +1135,12 @@ describe('queue', () => {
             const firestore = admin.firestore();
             const delayPerItem = Math.floor(DISPATCH_SPREAD_SECONDS / mockDocs.length);
 
-            vi.mocked(firestore.collection('any').get).mockResolvedValue({
+            vi.mocked(firestore.collection('any').get, { partial: true }).mockResolvedValue({
                 docs: mockDocs as any,
                 size: 3,
                 empty: false,
                 isEqual: vi.fn(), // Fix TS error
-            } as any);
+            });
 
             await dispatchQueueItemTasks(serviceName);
 
@@ -1179,12 +1179,12 @@ describe('queue', () => {
                 }),
             };
 
-            vi.mocked(admin.firestore().collection('any').get).mockResolvedValue({
+            vi.mocked(admin.firestore().collection('any').get, { partial: true }).mockResolvedValue({
                 docs: [mockDoc] as any,
                 size: 1,
                 empty: false,
                 isEqual: vi.fn(),
-            } as any);
+            });
 
             await dispatchQueueItemTasks(ServiceNames.SuuntoApp);
 
@@ -1212,12 +1212,12 @@ describe('queue', () => {
                 }),
             };
 
-            vi.mocked(admin.firestore().collection('any').get).mockResolvedValue({
+            vi.mocked(admin.firestore().collection('any').get, { partial: true }).mockResolvedValue({
                 docs: [mockDoc] as any,
                 size: 1,
                 empty: false,
                 isEqual: vi.fn(),
-            } as any);
+            });
 
             await dispatchQueueItemTasks(ServiceNames.SuuntoApp);
 
@@ -1261,17 +1261,17 @@ describe('queue', () => {
 
             mockCollection.get
                 .mockResolvedValueOnce({
-                    docs: [legacyDoc] as any,
+                    docs: [legacyDoc],
                     size: 1,
                     empty: false,
                     isEqual: vi.fn(),
-                } as any)
+                })
                 .mockResolvedValueOnce({
-                    docs: [resolvedTokenDoc] as any,
+                    docs: [resolvedTokenDoc],
                     size: 1,
                     empty: false,
                     isEqual: vi.fn(),
-                } as any);
+                });
 
             await dispatchQueueItemTasks(ServiceNames.SuuntoApp);
 
@@ -1301,17 +1301,17 @@ describe('queue', () => {
 
             mockCollection.get
                 .mockResolvedValueOnce({
-                    docs: [orphanDoc] as any,
+                    docs: [orphanDoc],
                     size: 1,
                     empty: false,
                     isEqual: vi.fn(),
-                } as any)
+                })
                 .mockResolvedValueOnce({
                     docs: [],
                     size: 0,
                     empty: true,
                     isEqual: vi.fn(),
-                } as any);
+                });
 
             await dispatchQueueItemTasks(ServiceNames.SuuntoApp);
 
@@ -1358,12 +1358,12 @@ describe('queue', () => {
                 },
             ];
 
-            vi.mocked(admin.firestore().collection('any').get).mockResolvedValue({
+            vi.mocked(admin.firestore().collection('any').get, { partial: true }).mockResolvedValue({
                 docs: mockDocs as any,
                 size: 2,
                 empty: false,
                 isEqual: vi.fn(),
-            } as any);
+            });
 
             await dispatchQueueItemTasks(ServiceNames.SuuntoApp);
 
@@ -1391,7 +1391,7 @@ describe('queue', () => {
                 parent: { id: 'suuntoAppWorkoutQueue' },
             };
 
-            vi.mocked(admin.firestore().collection('any').get).mockResolvedValue({
+            vi.mocked(admin.firestore().collection('any').get, { partial: true }).mockResolvedValue({
                 docs: [{
                     id: 'contended-doc',
                     ref: contendedRef,
@@ -1404,7 +1404,7 @@ describe('queue', () => {
                 size: 1,
                 empty: false,
                 isEqual: vi.fn(),
-            } as any);
+            });
 
             await dispatchQueueItemTasks(ServiceNames.SuuntoApp);
 
@@ -1434,7 +1434,7 @@ describe('queue', () => {
 
             const updateRaced = vi.fn().mockResolvedValue(undefined);
             const racedRef = { update: updateRaced, path: 'suuntoAppWorkoutQueue/raced-doc', parent: { id: 'suuntoAppWorkoutQueue' } };
-            vi.mocked(admin.firestore().collection('any').get).mockResolvedValue({
+            vi.mocked(admin.firestore().collection('any').get, { partial: true }).mockResolvedValue({
                 docs: [{
                     id: 'raced-doc',
                     ref: racedRef,
@@ -1447,7 +1447,7 @@ describe('queue', () => {
                 size: 1,
                 empty: false,
                 isEqual: vi.fn(),
-            } as any);
+            });
 
             await dispatchQueueItemTasks(ServiceNames.SuuntoApp);
 
@@ -1491,12 +1491,12 @@ describe('queue', () => {
                 parent: { id: 'wahooAPIWorkoutQueue' },
             };
 
-            vi.mocked(admin.firestore().collection('any').get).mockResolvedValue({
+            vi.mocked(admin.firestore().collection('any').get, { partial: true }).mockResolvedValue({
                 docs: [{ id: 'wahoo-queue-1', ref: wahooRef, data: () => staleRevision }] as any,
                 size: 1,
                 empty: false,
                 isEqual: vi.fn(),
-            } as any);
+            });
 
             await dispatchQueueItemTasks(ServiceNames.WahooAPI);
 
@@ -1526,12 +1526,12 @@ describe('queue', () => {
             };
 
             const firestore = admin.firestore();
-            vi.mocked(firestore.collection('any').get).mockResolvedValue({
+            vi.mocked(firestore.collection('any').get, { partial: true }).mockResolvedValue({
                 docs: [mockDoc] as any,
                 size: 1,
                 empty: false,
                 isEqual: vi.fn(),
-            } as any);
+            });
             mockDocRef.get.mockResolvedValueOnce({
                 exists: true,
                 data: () => ({
@@ -1553,12 +1553,12 @@ describe('queue', () => {
             const admin = await import('firebase-admin');
 
             const firestore = admin.firestore();
-            vi.mocked(firestore.collection('any').get).mockResolvedValue({
+            vi.mocked(firestore.collection('any').get, { partial: true }).mockResolvedValue({
                 docs: [],
                 size: 0,
                 empty: true,
                 isEqual: vi.fn(), // Fix TS error
-            } as any);
+            });
 
             await dispatchQueueItemTasks(ServiceNames.GarminAPI);
 
@@ -1608,13 +1608,13 @@ describe('queue', () => {
             };
 
             const firestore = admin.firestore();
-            vi.mocked(firestore.collection('any').get).mockImplementation(async () => {
+            vi.mocked(firestore.collection('any').get, { partial: true }).mockImplementation(async () => {
                 return {
                     docs: [mockDoc] as any,
                     size: 1,
                     empty: false,
                     isEqual: vi.fn(),
-                } as any;
+                };
             });
 
             await dispatchQueueItemTasks(ServiceNames.GarminAPI);
@@ -1684,12 +1684,12 @@ describe('queue', () => {
             };
 
             const firestore = admin.firestore();
-            vi.mocked(firestore.collection('any').get).mockResolvedValue({
+            vi.mocked(firestore.collection('any').get, { partial: true }).mockResolvedValue({
                 docs: [mockDoc] as any,
                 size: 1,
                 empty: false,
                 isEqual: vi.fn(),
-            } as any);
+            });
 
             await dispatchQueueItemTasks(ServiceNames.GarminAPI);
 
@@ -1746,12 +1746,12 @@ describe('queue', () => {
             };
 
             const firestore = admin.firestore();
-            vi.mocked(firestore.collection('any').get).mockResolvedValue({
+            vi.mocked(firestore.collection('any').get, { partial: true }).mockResolvedValue({
                 docs: [mockDoc] as any,
                 size: 1,
                 empty: false,
                 isEqual: vi.fn(),
-            } as any);
+            });
 
             await dispatchQueueItemTasks(ServiceNames.GarminAPI);
 
@@ -1800,12 +1800,12 @@ describe('queue', () => {
             };
 
             const firestore = admin.firestore();
-            vi.mocked(firestore.collection('any').get).mockResolvedValue({
+            vi.mocked(firestore.collection('any').get, { partial: true }).mockResolvedValue({
                 docs: [mockDoc] as any,
                 size: 1,
                 empty: false,
                 isEqual: vi.fn(),
-            } as any);
+            });
 
             await dispatchQueueItemTasks(ServiceNames.COROSAPI);
 
@@ -1862,12 +1862,12 @@ describe('queue', () => {
             };
 
             const firestore = admin.firestore();
-            vi.mocked(firestore.collection('any').get).mockResolvedValue({
+            vi.mocked(firestore.collection('any').get, { partial: true }).mockResolvedValue({
                 docs: [mockDoc] as any,
                 size: 1,
                 empty: false,
                 isEqual: vi.fn(),
-            } as any);
+            });
 
             await dispatchQueueItemTasks(serviceName);
 
@@ -1915,12 +1915,12 @@ describe('queue', () => {
             };
 
             const firestore = admin.firestore();
-            vi.mocked(firestore.collection('any').get).mockResolvedValue({
+            vi.mocked(firestore.collection('any').get, { partial: true }).mockResolvedValue({
                 docs: [mockDoc] as any,
                 size: 1,
                 empty: false,
                 isEqual: vi.fn(),
-            } as any);
+            });
 
             await dispatchQueueItemTasks(serviceName);
 
@@ -3128,10 +3128,10 @@ describe('queue', () => {
                 dispatchedToCloudTask: null,
             };
 
-            vi.mocked(getTokenData).mockResolvedValue({
+            vi.mocked(getTokenData, { partial: true }).mockResolvedValue({
                 accessToken: 'fresh-token',
                 userName: 'suuntoUser'
-            } as any);
+            });
 
             vi.mocked(getBinaryResponse).mockResolvedValue(createBinaryResponse(createSyntheticFitPayload()));
         });
@@ -3190,7 +3190,7 @@ describe('queue', () => {
                 let live = { ...corosItem } as Record<string, unknown>;
                 mockRef.get.mockImplementation(async () => ({ exists: true, data: () => ({ ...live }) }));
                 mockRef.update.mockImplementation(async update => { live = { ...live, ...update }; });
-                vi.mocked(getTokenData).mockResolvedValue({ accessToken: 'token', openId: 'corosOpenId' } as any);
+                vi.mocked(getTokenData, { partial: true }).mockResolvedValue({ accessToken: 'token', openId: 'corosOpenId' });
                 vi.mocked(resolveProviderImportEventID).mockResolvedValueOnce('saved-event');
                 vi.mocked(utils.setEvent).mockImplementationOnce(async () => {
                     if (scenario === 'replaced') live.queueRevision = 'revision-2';
@@ -3569,7 +3569,7 @@ describe('queue', () => {
             vi.mocked(utils.setEvent).mockResolvedValueOnce({
                 eventID: 'standardized-event-id',
                 savedOriginalFiles: [],
-            } as any);
+            });
 
             const result = await parseWorkoutQueueItemForServiceName(ServiceNames.SuuntoApp, suuntoQueueItem);
 
@@ -3704,7 +3704,7 @@ describe('queue', () => {
                 size: 0,
                 docs: [],
                 empty: true,
-            } as any);
+            });
 
             const result = await parseWorkoutQueueItemForServiceName(ServiceNames.SuuntoApp, suuntoQueueItem);
 
@@ -3721,7 +3721,7 @@ describe('queue', () => {
                 size: 0,
                 docs: [],
                 empty: true,
-            } as any);
+            });
 
             const corosItem: COROSAPIWorkoutQueueItemInterface = {
                 id: 'test-coros-item',
@@ -4001,10 +4001,10 @@ describe('queue', () => {
                 }),
             });
 
-            vi.mocked(getTokenData).mockResolvedValue({
+            vi.mocked(getTokenData, { partial: true }).mockResolvedValue({
                 accessToken: 'fresh-token',
                 openId: 'corosOpenId'
-            } as any);
+            });
 
             const result = await parseWorkoutQueueItemForServiceName(ServiceNames.COROSAPI, corosItem);
             expect(result).toBe(QueueResult.Processed);
@@ -4074,10 +4074,10 @@ describe('queue', () => {
                 dispatchedToCloudTask: null,
             };
 
-            vi.mocked(getTokenData).mockResolvedValue({
+            vi.mocked(getTokenData, { partial: true }).mockResolvedValue({
                 accessToken: 'fresh-token',
                 openId: 'corosOpenId',
-            } as any);
+            });
 
             await expect(parseWorkoutQueueItemForServiceName(ServiceNames.COROSAPI, corosItem))
                 .resolves.toBe(QueueResult.Processed);
@@ -4181,10 +4181,10 @@ describe('queue', () => {
                     processingLeaseExpiresAt: Date.now() + 60_000,
                 }),
             });
-            vi.mocked(getTokenData).mockResolvedValue({
+            vi.mocked(getTokenData, { partial: true }).mockResolvedValue({
                 accessToken: 'fresh-token',
                 openId: 'corosOpenId',
-            } as any);
+            });
 
             await expect(parseWorkoutQueueItemForServiceName(ServiceNames.COROSAPI, corosItem))
                 .resolves.toBe(QueueResult.Failed);
@@ -4292,10 +4292,10 @@ describe('queue', () => {
                     }
                 },
             }));
-            vi.mocked(getTokenData).mockResolvedValue({
+            vi.mocked(getTokenData, { partial: true }).mockResolvedValue({
                 accessToken: 'fresh-token',
                 openId: 'corosOpenId',
-            } as any);
+            });
 
             vi.mocked(resolveProviderImportEventID).mockImplementationOnce(async () => {
                 // History wins after R1's transactional claim and preserves its
@@ -4487,8 +4487,8 @@ describe('queue', () => {
                 }),
             });
             mockRecoverCOROSFITFileURL.mockRejectedValueOnce(new COROSFITDetailAuthError('5006'));
-            vi.mocked(getTokenData)
-                .mockResolvedValueOnce({ accessToken: 'stale-token', openId: 'corosOpenId' } as any)
+            vi.mocked(getTokenData, { partial: true })
+                .mockResolvedValueOnce({ accessToken: 'stale-token', openId: 'corosOpenId' })
                 .mockRejectedValueOnce(new TokenRefreshInProgressError(ServiceNames.COROSAPI, 'token-1'));
 
             const corosItem: COROSAPIWorkoutQueueItemInterface = {
@@ -4800,11 +4800,11 @@ describe('queue', () => {
 
         it.each([401, 403])('defers a Suunto HTTP %s retry when another worker owns token refresh', async statusCode => {
             vi.mocked(getBinaryResponse).mockRejectedValueOnce({ statusCode });
-            vi.mocked(getTokenData)
+            vi.mocked(getTokenData, { partial: true })
                 .mockResolvedValueOnce({
                     accessToken: 'stale-token',
                     userName: 'suuntoUser',
-                } as any)
+                })
                 .mockRejectedValueOnce(new TokenRefreshInProgressError(ServiceNames.SuuntoApp, 'token-1'));
 
             const result = await parseWorkoutQueueItemForServiceName(ServiceNames.SuuntoApp, suuntoQueueItem);
@@ -4823,11 +4823,11 @@ describe('queue', () => {
 
         it.each([401, 403])('retains terminal invalid_grant handling after download HTTP %s', async statusCode => {
             vi.mocked(getBinaryResponse).mockRejectedValueOnce({ statusCode });
-            vi.mocked(getTokenData)
+            vi.mocked(getTokenData, { partial: true })
                 .mockResolvedValueOnce({
                     accessToken: 'stale-token',
                     userName: 'suuntoUser',
-                } as any)
+                })
                 .mockRejectedValueOnce(new TerminalServiceAuthError(
                     ServiceNames.SuuntoApp,
                     'mock-user-id',
@@ -4869,9 +4869,9 @@ describe('queue', () => {
 
         it('does not download with a different account returned during 403 recovery', async () => {
             vi.mocked(getBinaryResponse).mockRejectedValueOnce({ statusCode: 403 });
-            vi.mocked(getTokenData)
-                .mockResolvedValueOnce({ accessToken: 'old-account-token', userName: 'suuntoUser' } as any)
-                .mockResolvedValueOnce({ accessToken: 'new-account-token', userName: 'different-account' } as any);
+            vi.mocked(getTokenData, { partial: true })
+                .mockResolvedValueOnce({ accessToken: 'old-account-token', userName: 'suuntoUser' })
+                .mockResolvedValueOnce({ accessToken: 'new-account-token', userName: 'different-account' });
 
             await parseWorkoutQueueItemForServiceName(ServiceNames.SuuntoApp, suuntoQueueItem);
 
@@ -4882,8 +4882,8 @@ describe('queue', () => {
 
         it('skips the refreshed download if account deletion starts during 403 recovery', async () => {
             vi.mocked(getBinaryResponse).mockRejectedValueOnce({ statusCode: 403 });
-            vi.mocked(getTokenData)
-                .mockResolvedValueOnce({ accessToken: 'old-token', userName: 'suuntoUser' } as any)
+            vi.mocked(getTokenData, { partial: true })
+                .mockResolvedValueOnce({ accessToken: 'old-token', userName: 'suuntoUser' })
                 .mockRejectedValueOnce(new TokenRefreshSkippedForDeletedUserError());
 
             await parseWorkoutQueueItemForServiceName(ServiceNames.SuuntoApp, suuntoQueueItem);
@@ -4899,8 +4899,8 @@ describe('queue', () => {
         it('defers instead of downloading if disconnect starts during 403 recovery', async () => {
             const error = Object.assign(new Error('disconnect pending'), { name: 'TokenUseSkippedForPendingDisconnectError' });
             vi.mocked(getBinaryResponse).mockRejectedValueOnce({ statusCode: 403 });
-            vi.mocked(getTokenData)
-                .mockResolvedValueOnce({ accessToken: 'old-token', userName: 'suuntoUser' } as any)
+            vi.mocked(getTokenData, { partial: true })
+                .mockResolvedValueOnce({ accessToken: 'old-token', userName: 'suuntoUser' })
                 .mockRejectedValueOnce(error);
             mockRef.get.mockResolvedValue({ exists: true, data: () => ({ ...suuntoQueueItem, ref: undefined }) });
             mockDocRef.get.mockResolvedValue({ exists: true, data: () => ({
@@ -4917,8 +4917,8 @@ describe('queue', () => {
 
         it.each([403, 503])('keeps a refresh HTTP %s failure retryable without claiming workout access denied', async refreshStatusCode => {
             vi.mocked(getBinaryResponse).mockRejectedValueOnce({ statusCode: 403 });
-            vi.mocked(getTokenData)
-                .mockResolvedValueOnce({ accessToken: 'old-token', userName: 'suuntoUser' } as any)
+            vi.mocked(getTokenData, { partial: true })
+                .mockResolvedValueOnce({ accessToken: 'old-token', userName: 'suuntoUser' })
                 .mockRejectedValueOnce(Object.assign(new Error('refresh unavailable'), { statusCode: refreshStatusCode }));
 
             await expect(parseWorkoutQueueItemForServiceName(ServiceNames.SuuntoApp, suuntoQueueItem))
@@ -5001,10 +5001,10 @@ describe('queue', () => {
                 }],
                 empty: false,
             } as any);
-            vi.mocked(getTokenData)
-                .mockResolvedValueOnce({ accessToken: 'forbidden', userName: 'suuntoUser' } as any)
-                .mockResolvedValueOnce({ accessToken: 'refreshed-forbidden', userName: 'suuntoUser' } as any)
-                .mockResolvedValueOnce({ accessToken: 'provider-ready', userName: 'suuntoUser' } as any);
+            vi.mocked(getTokenData, { partial: true })
+                .mockResolvedValueOnce({ accessToken: 'forbidden', userName: 'suuntoUser' })
+                .mockResolvedValueOnce({ accessToken: 'refreshed-forbidden', userName: 'suuntoUser' })
+                .mockResolvedValueOnce({ accessToken: 'provider-ready', userName: 'suuntoUser' });
             vi.mocked(getBinaryResponse)
                 .mockRejectedValueOnce({ statusCode: 403 })
                 .mockRejectedValueOnce({ statusCode: 403 })

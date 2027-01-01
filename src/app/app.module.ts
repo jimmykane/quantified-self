@@ -65,13 +65,16 @@ export const QS_MENU_DEFAULT_OPTIONS: MatMenuDefaultOptions = {
 
 const isolatedEmulators = isolatedEmulatorsFor(environment.firebase.projectId);
 const enableAppCheck = !isolatedEmulators && (environment.production || environment.beta || environment.localhost);
+
 // `useFetchStreams` is an internal/unsupported Firestore Web SDK option.
 // We scope it behind this local type instead of `@ts-ignore` so usage is explicit and searchable.
 // If Firebase drops or changes this flag in a future release, remove it and re-validate Firestore-heavy flows.
 type FirestoreInitSettings = Parameters<typeof initializeFirestore>[1] & {
   useFetchStreams?: boolean;
 };
+
 const appDocument = typeof document === 'undefined' ? undefined : document;
+
 const hydrationProviders = shouldProvideClientHydrationForRuntime(appDocument, typeof window !== 'undefined')
   ? [provideClientHydration(withNoHttpTransferCache())]
   : [];
@@ -112,6 +115,7 @@ const hydrationProviders = shouldProvideClientHydrationForRuntime(appDocument, t
     provideAppInitializer(() => {
       if (!isolatedEmulators) return;
       const app = getApp();
+
       // Profile verification and payment recovery share a separate Lite client.
       // Connect it before authenticated services start reading during bootstrap.
       return import('firebase/firestore/lite').then(({ getFirestore, connectFirestoreEmulator }) => {
@@ -126,15 +130,19 @@ const hydrationProviders = shouldProvideClientHydrationForRuntime(appDocument, t
       if (!isAndroidBeta) (window as any).FIREBASE_APPCHECK_DEBUG_TOKEN = !environment.production && !environment.beta;
       const diagnostics = inject(AppCheckDiagnosticsService);
       diagnostics.observeInitialRejections();
+
       const appCheck = isAndroidBeta ? getAndroidBetaAppCheck() : initializeAppCheck(getApp(), {
         provider: new ReCaptchaV3Provider(environment.firebase.recaptchaSiteKey),
         isTokenAutoRefreshEnabled: true,
       });
+
       diagnostics.monitor(appCheck);
+
       return appCheck;
     })] : []),
     provideAuth(() => {
       const auth = getAuth();
+
       return maybeConnectAuthEmulator(auth);
     }),
     // Use initializeFirestore with ignoreUndefinedProperties to handle undefined values
@@ -155,12 +163,16 @@ const hydrationProviders = shouldProvideClientHydrationForRuntime(appDocument, t
       }
 
       const firestore = initializeFirestore(getApp(), firestoreSettings);
+
       if (isolatedEmulators) connectFirestoreEmulator(firestore, '127.0.0.1', isolatedEmulators.firestore);
+
       return firestore;
     }),
     provideStorage(() => {
       const storage = getStorage();
+
       if (isolatedEmulators) connectStorageEmulator(storage, '127.0.0.1', isolatedEmulators.storage);
+
       return storage;
     }),
     provideFunctions(() => {
@@ -169,6 +181,7 @@ const hydrationProviders = shouldProvideClientHydrationForRuntime(appDocument, t
       if (environment.localhost) {
         // connectFunctionsEmulator(functions, 'localhost', 5001); // Temp disable for now
       }
+
       return functions;
     }),
     providePerformance(() => {
@@ -181,11 +194,12 @@ const hydrationProviders = shouldProvideClientHydrationForRuntime(appDocument, t
     provideAnalytics(() => {
       const browser = isPlatformBrowser(inject(PLATFORM_ID));
       const document = inject(DOCUMENT);
+
       return initializeProductionAnalytics(environment, {
         isBrowser: browser && !isolatedEmulators && !isAndroidBeta,
         href: browser ? document.location?.href ?? '' : '',
         referrer: browser ? document.referrer : '',
-      }, settings => initializeAnalytics(getApp(), settings)) as ReturnType<typeof initializeAnalytics>;
+      }, settings => initializeAnalytics(getApp(), settings));
     }),
     provideRemoteConfig(() => {
       if (isolatedEmulators || !isPlatformBrowser(inject(PLATFORM_ID))) {
@@ -194,6 +208,7 @@ const hydrationProviders = shouldProvideClientHydrationForRuntime(appDocument, t
 
       const config = getRemoteConfig();
       config.defaultConfig = { ...config.defaultConfig, web_push_enabled: false, web_push_vapid_public_key: '' };
+
       return config;
     }),
     { provide: OverlayContainer, useClass: FullscreenOverlayContainer },

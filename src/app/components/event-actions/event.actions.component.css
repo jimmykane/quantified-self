@@ -11,17 +11,17 @@ mat-icon.toolTip{
 }
 
 .regenerate-stat-item {
-  margin-top: 6px;
+  margin-top: var(--space-2);
 }
 
 .reimport-stat-item {
-  margin-top: 2px;
+  margin-top: var(--space-0-5);
 }
 
 .menu-item-with-tooltip {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: var(--space-2);
   line-height: 1.2;
 }
 

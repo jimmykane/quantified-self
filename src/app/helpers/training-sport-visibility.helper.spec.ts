@@ -28,6 +28,7 @@ function summary(
     moderateSeconds: 0,
     hardSeconds: 0,
   });
+
   return {
     asOfDayMs: 2,
     currentWindowDays: 28,

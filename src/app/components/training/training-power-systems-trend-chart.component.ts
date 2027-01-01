@@ -58,19 +58,24 @@ export class TrainingPowerSystemsTrendChartComponent implements AfterViewInit, O
     this.trendValue = value;
     const readyPoints = value?.points.filter(point => point.value !== null) || [];
     this.hasReadyValues = readyPoints.length > 0;
+
     if (!value) {
       this.chartAriaLabel = 'Twelve-week power-system capacity history';
       this.rangeStartLabel = '';
       this.rangeEndLabel = '';
+
       return;
     }
+
     this.rangeStartLabel = formatTrendDate(value.rangeStartDayMs);
     this.rangeEndLabel = formatTrendDate(value.rangeEndDayMs);
     const currentPoint = value.points.find(point => point.isCurrent) || null;
     const readyPointText = `${readyPoints.length} ready ${readyPoints.length === 1 ? 'value' : 'values'}`;
+
     const currentText = currentPoint?.value === null || !currentPoint
       ? 'current value unavailable'
       : `current value ${this.dashboardMode ? formatTrainingPowerSystemsTrendValue(value, currentPoint.value, this.unitSettings).text : `${formatTrendValue(currentPoint.value, value.unit)} ${value.unit}`}`;
+
     this.chartAriaLabel = `${value.label} from ${this.rangeStartLabel} to ${this.rangeEndLabel}; ${
       this.hasReadyValues ? readyPointText : '0 ready values'
     }; ${currentText}`;
@@ -112,8 +117,10 @@ export class TrainingPowerSystemsTrendChartComponent implements AfterViewInit, O
   ngOnChanges(changes: SimpleChanges): void {
     if (changes.timelineNotes && Object.keys(changes).length === 1) {
       this.chartHost.updateTimelineNotes(this.timelineNotes);
+
       return;
     }
+
     if (this.viewInitialized && (changes.trend || changes.darkTheme || changes.timelineNotes || changes.dashboardMode || changes.unitSettings)) {
       void this.refresh();
     }
@@ -128,13 +135,16 @@ export class TrainingPowerSystemsTrendChartComponent implements AfterViewInit, O
     if (!this.chartDiv?.nativeElement) {
       return;
     }
+
     const chart = await this.chartHost.init(
       this.chartDiv.nativeElement,
       resolveEChartsThemeName(this.darkTheme),
     );
+
     if (!chart) {
       return;
     }
+
     this.chartHost.hideTooltip();
     this.chartHost.setTimelineNotes(this.timelineNotes);
     this.chartHost.setOption(this.buildOption(), ECHARTS_CARTESIAN_IMMEDIATE_UPDATE_SETTINGS);
@@ -143,21 +153,26 @@ export class TrainingPowerSystemsTrendChartComponent implements AfterViewInit, O
 
   private buildOption(): ChartOption {
     const trend = this.trend;
+
     if (!trend) {
       return { animation: false, tooltip: { show: false }, xAxis: [], yAxis: [], series: [] };
     }
+
     const style = buildDashboardEChartsStyleTokens(
       this.darkTheme,
       this.chartDiv?.nativeElement.clientWidth || 0,
     );
+
     const isMobileTooltipViewport = isEChartsMobileTooltipViewport();
     const pointsByTime = new Map(trend.points.map(point => [point.dayMs, point]));
+
     const dateFormatter = getDateTimeFormatter(undefined, {
       month: 'short',
       day: 'numeric',
       year: 'numeric',
       timeZone: 'UTC',
     });
+
     return {
       animation: false,
       backgroundColor: 'transparent',
@@ -180,10 +195,12 @@ export class TrainingPowerSystemsTrendChartComponent implements AfterViewInit, O
         formatter: (params: TrendTooltipParam | TrendTooltipParam[]) => {
           const entries = Array.isArray(params) ? params : [params];
           const time = entries.find(entry => Number.isFinite(entry?.data?.[0]))?.data?.[0];
-          const point = Number.isFinite(time) ? pointsByTime.get(time as number) : null;
+          const point = Number.isFinite(time) ? pointsByTime.get(time) : null;
+
           if (!point) {
             return '';
           }
+
           return renderDashboardEChartsTooltipCard(style, {
             title: `${dateFormatter.format(new Date(point.dayMs))}${point.isCurrent ? ' · Current' : ''}`,
             rows: [{
@@ -228,6 +245,7 @@ export class TrainingPowerSystemsTrendChartComponent implements AfterViewInit, O
         symbol: 'circle',
         symbolSize: (_value: unknown, params: { dataIndex?: number }) => {
           const point = resolvePointAtIndex(trend.points, params.dataIndex);
+
           return point?.isCurrent ? 9 : 6;
         },
         data: trend.points.map(point => [point.dayMs, point.value]),
@@ -243,7 +261,7 @@ function resolvePointAtIndex(
   points: TrainingPowerSystemsTrendPointViewModel[],
   index: number | undefined,
 ): TrainingPowerSystemsTrendPointViewModel | null {
-  return Number.isInteger(index) ? points[index as number] || null : null;
+  return Number.isInteger(index) ? points[index] || null : null;
 }
 
 function formatTrendValue(value: number, unit: TrainingPowerSystemsTrendViewModel['unit']): string {

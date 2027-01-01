@@ -1,6 +1,8 @@
 import { Component, Input, OnChanges, OnDestroy, OnInit, SimpleChanges, inject, Output, EventEmitter, ChangeDetectorRef, signal, NgZone } from '@angular/core';
 import {
   AbstractControl,
+  FormControl,
+  FormGroup,
   UntypedFormControl,
   UntypedFormGroup,
   Validators,
@@ -21,6 +23,8 @@ import { ServiceNames } from '@sports-alliance/sports-lib';
 import { COROS_HISTORY_IMPORT_LIMIT_MONTHS, GARMIN_HISTORY_IMPORT_COOLDOWN_DAYS, GARMIN_HISTORY_IMPORT_LIMIT_YEARS, HISTORY_IMPORT_ACTIVITIES_PER_DAY_LIMIT, HISTORY_IMPORT_DEFAULT_RANGE_YEARS } from '@shared/history-import.constants';
 import {
   getHealthBackfillStartMs,
+  normalizeSleepBackfillDateRange,
+  SleepBackfillDateRange,
   GARMIN_SLEEP_BACKFILL_REQUIRED_PERMISSIONS,
   getSleepBackfillCooldownDays,
   SLEEP_BACKFILL_COOLDOWN_DAYS,
@@ -33,7 +37,7 @@ import { AppSleepService } from '../../services/app.sleep.service';
 import { AppHapticsService } from '../../services/app.haptics.service';
 import { HistoryImportStateService, HistoryImportRequestState, historyImportCooldownAt } from '../../services/history-import-state.service';
 import { GOOGLE_HEALTH_HISTORY_DAYS } from '@shared/google-health';
-import { historyRangeOptions, type ConnectionHistoryStatusProjection, type ConnectionHistoryRangeOption, type HistoryImportRange } from '@shared/connection-history';
+import { connectionHistoryRange, historyRangeOptions, type ConnectionHistoryRangePreset, type ConnectionHistoryStatusProjection, type ConnectionHistoryRangeOption, type HistoryImportRange } from '@shared/connection-history';
 import { activityHistoryRange } from '../../helpers/activity-history-range.helper';
 import { AppPushService } from '../../services/app.push.service';
 import { supportsHistoryNotification } from '@shared/history-import-notifications';
@@ -46,6 +50,7 @@ export interface HistoryImportResult {
   processedBatches: number;
   failedBatches: number;
 }
+
 interface ActivityHistoryResponse {
   stats?: HistoryImportResult;
   historyImport?: ConnectionHistoryStatusProjection;
@@ -137,6 +142,13 @@ export class HistoryImportFormComponent implements OnInit, OnDestroy, OnChanges 
   public historyBackfillAriaLabel = 'Sleep history import';
   public historyBackfillIcon = 'bedtime';
   public historyBackfillResultText = '';
+  public showSleepHistoryDates = false;
+  public selectedSleepHistoryRange: HistoryImportRange = '1_year';
+  public readonly sleepHistoryDates = new FormGroup({
+    startDate: new FormControl<dayjs.Dayjs | null>(null, Validators.required),
+    endDate: new FormControl<dayjs.Dayjs | null>(null, Validators.required),
+  });
+  private sleepHistoryDateKey = '';
   /** Max date for any import is today (using dayjs for datepicker compatibility) */
   public today = dayjs().endOf('day');
   /** Expose Math for template calculations */
@@ -191,6 +203,7 @@ export class HistoryImportFormComponent implements OnInit, OnDestroy, OnChanges 
     this.formGroup.disable();
 
     const user = await this.authService.getUser();
+
     if (this.isDestroyed) return;
     this.currentUser = user;
     this.currentUserID = this.coerceUserID(user);
@@ -211,6 +224,7 @@ export class HistoryImportFormComponent implements OnInit, OnDestroy, OnChanges 
     const requestedStart = this.serviceName === ServiceNames.COROSAPI
       ? dayjs().startOf('day').subtract(this.corosHistoryLimitMonths, 'month')
       : dayjs().startOf('day').subtract(this.historyImportDefaultRangeYears, 'year');
+
     const providerMinimum = this.minDate ? dayjs(this.minDate).startOf('day') : null;
 
     return providerMinimum?.isAfter(requestedStart) ? providerMinimum : requestedStart;
@@ -223,14 +237,17 @@ export class HistoryImportFormComponent implements OnInit, OnDestroy, OnChanges 
 
   get selectedHistoryRangeLabel(): string {
     if (this.selectedHistoryRange === 'custom') return 'Custom dates';
+
     if (this.selectedHistoryRange === 'maximum'
       && (this.serviceName === ServiceNames.GarminAPI || this.serviceName === ServiceNames.COROSAPI)) return 'Maximum available';
+
     return this.historyRangeOptions.find(option => option.value === this.selectedHistoryRange)?.label ?? 'Custom dates';
   }
 
   onHistoryRangeChange(preset: HistoryImportRange): void {
     if (this.formGroup.disabled || preset === this.selectedHistoryRange
       || (preset !== 'custom' && !this.historyRangeOptions.some(option => option.value === preset))) return;
+
     if (preset !== 'custom') {
       const range = activityHistoryRange(this.serviceName, preset, new Date(), this.minDate);
       this.formGroup.patchValue({ startDate: dayjs(range.startDate), endDate: dayjs(range.endDate), accepted: false });
@@ -242,10 +259,12 @@ export class HistoryImportFormComponent implements OnInit, OnDestroy, OnChanges 
 
   onHistoryDatesChange(fromCalendar = false): void {
     const dates = this.historyDatesKey();
+
     if (this.formGroup.disabled || dates === this.selectedHistoryDates) return;
     this.selectedHistoryDates = dates;
     this.selectedHistoryRange = 'custom';
     this.formGroup.get('accepted')?.setValue(false);
+
     if (fromCalendar && this.formGroup.get('startDate')?.valid && this.formGroup.get('endDate')?.valid) {
       this.hapticsService.selection();
     }
@@ -264,8 +283,10 @@ export class HistoryImportFormComponent implements OnInit, OnDestroy, OnChanges 
     if (!this.push.canEnable() || this.formGroup.disabled) return;
     const uid = this.currentUserID, service = this.serviceName, generation = this.contextGeneration;
     this.hapticsService.selection(); this.notificationError.set('');
+
     try {
       await this.push.enable();
+
       if (uid && this.isCurrentView(uid, service, generation)) this.hapticsService.success();
     } catch {
       if (uid && this.isCurrentView(uid, service, generation)) {
@@ -278,6 +299,7 @@ export class HistoryImportFormComponent implements OnInit, OnDestroy, OnChanges 
   private historyDatesKey(): string {
     return ['startDate', 'endDate'].map(name => {
       const value = this.formGroup.get(name)?.value;
+
       return value && dayjs(value).isValid() ? dayjs(value).format('YYYY-MM-DD') : '';
     }).join('/');
   }
@@ -290,6 +312,7 @@ export class HistoryImportFormComponent implements OnInit, OnDestroy, OnChanges 
 
     if (start && end && dayjs(start).isAfter(dayjs(end))) {
       endControl?.setErrors({ dateRangeInvalid: true });
+
       return { dateRangeInvalid: true };
     }
 
@@ -313,8 +336,11 @@ export class HistoryImportFormComponent implements OnInit, OnDestroy, OnChanges 
   private dateBoundsValidator: ValidatorFn = (control: AbstractControl): ValidationErrors | null => {
     if (!control.value) return null;
     const date = dayjs(control.value);
+
     if (!date.isValid()) return null; // Required/datepicker parsing handles missing or malformed values.
+
     if (this.minDate && date.isBefore(dayjs(this.minDate), 'day')) return { historyDateMin: true };
+
     return date.isAfter(this.today, 'day') ? { historyDateMax: true } : null;
   };
 
@@ -327,6 +353,7 @@ export class HistoryImportFormComponent implements OnInit, OnDestroy, OnChanges 
     if (!this.serviceName) {
       throw new Error('Component needs serviceName')
     }
+
     if (this.formGroup) {
       this.processChanges()
     }
@@ -341,8 +368,10 @@ export class HistoryImportFormComponent implements OnInit, OnDestroy, OnChanges 
     this.syncSharedImportState();
     this.isSubmitting = this.activityState.status === 'pending';
     const receipt = this.activityState.result;
+
     const accepted = receipt?.connectionGeneration === (this.userMetaForService?.connectionStateGeneration ?? null)
       ? receipt?.historyImport : undefined;
+
     const live = this.userMetaForService?.connectionHistoryImport;
     const latest = live && (!accepted || live.runId === accepted.runId || live.updatedAtMs > accepted.updatedAtMs) ? live : accepted;
     const background = latest?.rangePreset === 'custom' ? latest : null;
@@ -358,6 +387,7 @@ export class HistoryImportFormComponent implements OnInit, OnDestroy, OnChanges 
     this.updateSleepAndHealthBackfillAvailability();
     this.syncSleepBackfillStateSubscription();
     this.updateProviderHistoryMinimumDate();
+
     if (this.historyRangeService !== this.serviceName) {
       this.historyRangeService = this.serviceName;
       this.selectedHistoryRange = 'custom';
@@ -369,6 +399,7 @@ export class HistoryImportFormComponent implements OnInit, OnDestroy, OnChanges 
       this.isAllowedToDoHistoryImport = true;
       this.applyActivityCooldown();
       this.updateActivityHistoryFormState();
+
       return;
     }
 
@@ -381,6 +412,7 @@ export class HistoryImportFormComponent implements OnInit, OnDestroy, OnChanges 
           this.isAllowedToDoHistoryImport = true;
           break;
         }
+
         this.nextImportAvailableDate = new Date(this.userMetaForService.didLastHistoryImport + ((this.userMetaForService.processedActivitiesFromLastHistoryImportCount / HISTORY_IMPORT_ACTIVITIES_PER_DAY_LIMIT) * 24 * 60 * 60 * 1000)) // 7 days for  285,7142857143 per day
         this.isAllowedToDoHistoryImport =
           this.nextImportAvailableDate.getTime() <= Date.now()
@@ -389,9 +421,11 @@ export class HistoryImportFormComponent implements OnInit, OnDestroy, OnChanges 
       case ServiceNames.GarminAPI:
         this.nextImportAvailableDate = new Date(this.userMetaForService.didLastHistoryImport + (GARMIN_HISTORY_IMPORT_COOLDOWN_DAYS * 24 * 60 * 60 * 1000));
         this.isAllowedToDoHistoryImport = this.nextImportAvailableDate.getTime() <= Date.now()
+
         if (this.isMissingGarminPermissions) {
           this.isAllowedToDoHistoryImport = true; // Still allow showing the form
         }
+
         break;
       default:
         this.logger.error(new Error(`Service name is not available ${this.serviceName} for history import`));
@@ -399,26 +433,31 @@ export class HistoryImportFormComponent implements OnInit, OnDestroy, OnChanges 
         // this.isAllowedToDoHistoryImport = false;
         break;
     }
+
     this.applyActivityCooldown();
     this.updateActivityHistoryFormState();
   }
 
   private applyActivityCooldown(): void {
     const nextAllowed = this.activityState.nextAllowedAtMs;
+
     if (nextAllowed !== undefined && nextAllowed > Date.now()) {
       this.isAllowedToDoHistoryImport = false;
       this.nextImportAvailableDate = new Date(Math.max(nextAllowed, this.nextImportAvailableDate?.getTime() || 0));
     }
+
     this.scheduleCooldownRefresh();
   }
 
   private syncSharedImportState(): void {
     const key = this.currentUserID ? JSON.stringify([this.currentUserID, this.serviceName]) : null;
+
     if (this.sharedStateKey === key) return;
     this.sharedStateSubscriptions.unsubscribe();
     this.sharedStateSubscriptions = new Subscription();
     this.sharedStateKey = key;
     this.contextGeneration += 1;
+    this.resetSleepHistoryDates();
     this.notifyHistory.set(false);
     this.notificationError.set('');
     this.activityState = { status: 'idle' };
@@ -431,6 +470,7 @@ export class HistoryImportFormComponent implements OnInit, OnDestroy, OnChanges 
     this.hasAcceptedActivityImport.set(false);
     this.sleepImportFailed.set(false);
     this.activityRequestRange = null;
+
     if (!this.currentUserID) return;
     const activityKey = this.importState.key(this.currentUserID, this.serviceName, 'activity');
     const sleepKey = this.importState.key(this.currentUserID, this.serviceName, 'sleep');
@@ -458,15 +498,19 @@ export class HistoryImportFormComponent implements OnInit, OnDestroy, OnChanges 
   private scheduleCooldownRefresh(): void {
     if (this.cooldownTimer !== null) globalThis.clearTimeout(this.cooldownTimer);
     this.cooldownTimer = null;
+
     // Refresh date limits and expiring grace access even without an import deadline.
     const graceExpiryMs = AppUserUtilities.isProUser(this.currentUser)
       ? null : AppUserUtilities.getGracePeriodExpiryMs(this.currentUser);
+
     const futureDates = [this.activityState.nextAllowedAtMs, this.nextImportAvailableDate?.getTime(), this.sleepBackfillNextAllowedAtMs,
       graceExpiryMs, dayjs().add(1, 'day').startOf('day').valueOf()]
       .filter((value): value is number => typeof value === 'number' && value > Date.now());
+
     if (!futureDates.length || this.isDestroyed) return;
     this.cooldownTimer = this.ngZone.runOutsideAngular(() => globalThis.setTimeout(() => {
       this.cooldownTimer = null;
+
       if (this.isDestroyed) return;
       this.ngZone.run(() => {
         this.processChanges();
@@ -492,31 +536,40 @@ export class HistoryImportFormComponent implements OnInit, OnDestroy, OnChanges 
 
   private syncActivityHistoryImportRunning(): void {
     this.clearActivityHistoryLeaseTimer();
+
     const providerName = this.serviceName === ServiceNames.GarminAPI ? 'Garmin'
       : this.serviceName === ServiceNames.GoogleHealthAPI ? 'Google Health'
       : this.serviceName === ServiceNames.WahooAPI ? 'Wahoo'
         : this.serviceName === ServiceNames.SuuntoApp ? 'Suunto'
           : this.serviceName === ServiceNames.COROSAPI ? 'COROS' : null;
+
     this.historyImportRunningMessage = providerName
       ? `A ${providerName} history import is already running. Please wait for it to finish.`
       : '';
+
     const expiresAt = providerName
       ? this.userMetaForService?.historyImportLeaseExpiresAt
       : undefined;
+
     const retryAllowedAtMs = providerName && this.activityState.status === 'running'
       ? this.activityState.retryAllowedAtMs ?? 0
       : 0;
+
     const leaseExpiry = typeof expiresAt === 'number' && Number.isFinite(expiresAt) ? expiresAt : 0;
     const remainingMs = Math.max(leaseExpiry, retryAllowedAtMs) - Date.now();
+
     const usesBackgroundActivityHistory = this.serviceName === ServiceNames.SuuntoApp
       || this.serviceName === ServiceNames.GoogleHealthAPI || this.serviceName === ServiceNames.COROSAPI || this.serviceName === ServiceNames.WahooAPI
       || this.serviceName === ServiceNames.GarminAPI;
+
     this.isActivityHistoryImportRunning.set((usesBackgroundActivityHistory
       && (!!this.userMetaForService?.connectionHistoryImport?.active || !!this.backgroundActivityImport()?.active))
       || remainingMs > 0);
+
     if (remainingMs <= 0 || this.isDestroyed) return;
     this.activityHistoryLeaseTimer = this.ngZone.runOutsideAngular(() => globalThis.setTimeout(() => {
       this.activityHistoryLeaseTimer = null;
+
       if (!this.isDestroyed) this.ngZone.run(() => this.processChanges());
     }, Math.min(remainingMs, 2_147_483_647)));
   }
@@ -534,6 +587,7 @@ export class HistoryImportFormComponent implements OnInit, OnDestroy, OnChanges 
 
     if (this.serviceName === ServiceNames.COROSAPI) {
       this.minDate = dayjs(limitDate).subtract(this.corosHistoryLimitMonths, 'month').toDate();
+
       return;
     }
 
@@ -545,11 +599,15 @@ export class HistoryImportFormComponent implements OnInit, OnDestroy, OnChanges 
 
   async onSubmit(event: Event) {
     event.preventDefault();
+
     if (this.isDestroyed || !this.formGroup) return;
     this.processChanges();
+
     if (!this.isPro || !this.currentUserID || this.isLoadingParent || this.isSubmitting || this.formGroup.disabled || this.isHistoryImportPending() || this.isActivityHistoryImportRunning()) return;
+
     if (!this.formGroup.valid) {
       this.validateAllFormFields(this.formGroup);
+
       return;
     }
 
@@ -559,6 +617,7 @@ export class HistoryImportFormComponent implements OnInit, OnDestroy, OnChanges 
     const connectionGeneration = this.userMetaForService?.connectionStateGeneration ?? null;
     const key = this.importState.key(userID, serviceName, 'activity');
     const operation = this.importState.begin(key);
+
     if (!operation) return;
     const startDate = dayjs(this.formGroup.get('startDate')?.value).startOf('day').toDate();
     const endDate = dayjs(this.formGroup.get('endDate')?.value).endOf('day').toDate();
@@ -578,17 +637,22 @@ export class HistoryImportFormComponent implements OnInit, OnDestroy, OnChanges 
     try {
       if (!this.isCurrentView(userID, serviceName, generation)) return;
       this.syncActivityHistoryImportRunning();
+
       if (this.isActivityHistoryImportRunning()) return;
 
       const notification = this.notifyHistory() && this.historyNotificationSupported
         ? await this.push.historyNotificationTarget(userID) : undefined;
+
       // Device lookup can outlive this form or its owner; do not start an import in that case.
       if (!this.isCurrentView(userID, serviceName, generation)) return;
+
       if (connectionGeneration !== (this.userMetaForService?.connectionStateGeneration ?? null)) {
         this.notifyHistory.set(false);
         throw new Error('Connection changed. Review the import and try again.');
       }
+
       dispatched = true;
+
       const result = await this.userService.importServiceHistoryForCurrentUser(
         serviceName,
         startDate,
@@ -596,19 +660,23 @@ export class HistoryImportFormComponent implements OnInit, OnDestroy, OnChanges 
         userID,
         ...(notification ? [notification] as const : [] as const)
       );
+
       const cooldownMs = result?.historyImport ? 0 : serviceName === ServiceNames.GarminAPI
         ? GARMIN_HISTORY_IMPORT_COOLDOWN_DAYS * 86_400_000
         : typeof result?.stats?.successCount === 'number'
           ? result.stats.successCount / HISTORY_IMPORT_ACTIVITIES_PER_DAY_LIMIT * 86_400_000
           : null;
+
       this.importState.finish(key, operation, {
         status: 'success', result: result?.historyImport ? { ...result, connectionGeneration } : result,
         range: { startDate, endDate }, acceptedAtMs: Date.now(),
         ...(cooldownMs !== null ? { nextAllowedAtMs: Date.now() + cooldownMs } : {}),
       });
+
       if (!this.isCurrentView(userID, serviceName, generation)) return;
       // Consent belongs to the admitted run; another import starts with a fresh choice.
       this.notifyHistory.set(false);
+
       // The parent treats this event as a legacy scan result and resets import counts.
       // Background acceptance must retain server-owned progress and cooldown metadata.
       if (!result?.historyImport) this.importInitiated.emit(result);
@@ -631,18 +699,24 @@ export class HistoryImportFormComponent implements OnInit, OnDestroy, OnChanges 
           duration: 2000,
         });
       }
+
       this.hapticsService.success();
     } catch (e: any) {
       if (this.isCancelledHistoryRequest(e)) {
         this.importState.finish(key, operation, { status: 'idle' });
+
         return;
       }
+
       const nextAllowedAtMs = historyImportCooldownAt(e, 'activity');
+
       if (nextAllowedAtMs !== null) {
         this.importState.finish(key, operation, { status: 'cooldown', nextAllowedAtMs });
+
         if (this.isCurrentView(userID, serviceName, generation)) {
           this.snackBar.open(`Next history import available ${new Date(nextAllowedAtMs).toLocaleString()}.`, undefined, { duration: 4000 });
         }
+
         return;
       }
 
@@ -652,14 +726,18 @@ export class HistoryImportFormComponent implements OnInit, OnDestroy, OnChanges 
         this.importState.finish(key, operation, {
           status: 'running', retryAllowedAtMs: Date.now() + HISTORY_IMPORT_BUSY_RETRY_DELAY_MS,
         });
+
         if (!this.isCurrentView(userID, serviceName, generation)) return;
         this.snackBar.open(this.historyImportRunningMessage, undefined, {
           duration: 4000,
         });
+
         return;
       }
+
       this.importState.finish(key, operation, { status: 'error' });
       this.logger.error(e);
+
       if (!this.isCurrentView(userID, serviceName, generation)) return;
 
       this.snackBar.open(`Could not import history for ${this.serviceName} due to ${e.message}`, undefined, {
@@ -668,6 +746,7 @@ export class HistoryImportFormComponent implements OnInit, OnDestroy, OnChanges 
       this.hapticsService.error();
     } finally {
       if (!dispatched) this.importState.finish(key, operation, { status: 'idle' });
+
       if (this.isCurrentView(userID, serviceName, generation)) {
         this.isSubmitting = false;
         // Re-evaluate form state
@@ -680,6 +759,7 @@ export class HistoryImportFormComponent implements OnInit, OnDestroy, OnChanges 
   validateAllFormFields(formGroup: UntypedFormGroup) {
     Object.keys(formGroup.controls).forEach(field => {
       const control = formGroup.get(field);
+
       if (control instanceof UntypedFormControl) {
         control.markAsTouched({ onlySelf: true });
       } else if (control instanceof UntypedFormGroup) {
@@ -694,6 +774,7 @@ export class HistoryImportFormComponent implements OnInit, OnDestroy, OnChanges 
     this.sleepSyncStateSubscription?.unsubscribe();
     this.sharedStateSubscriptions.unsubscribe();
     this.authSubscription?.unsubscribe();
+
     if (this.cooldownTimer !== null) globalThis.clearTimeout(this.cooldownTimer);
     this.healthAvailabilityRequestGeneration += 1;
   }
@@ -702,6 +783,7 @@ export class HistoryImportFormComponent implements OnInit, OnDestroy, OnChanges 
     if (!this.userMetaForService?.processedActivitiesFromLastHistoryImportCount) {
       return 0;
     }
+
     return Math.ceil(this.userMetaForService.processedActivitiesFromLastHistoryImportCount / this.activitiesPerDayLimit);
   }
 
@@ -714,12 +796,15 @@ export class HistoryImportFormComponent implements OnInit, OnDestroy, OnChanges 
     if (this.serviceName === ServiceNames.SuuntoApp) {
       return SLEEP_PROVIDERS.SuuntoApp;
     }
+
     if (this.serviceName === ServiceNames.GarminAPI) {
       return SLEEP_PROVIDERS.GarminAPI;
     }
+
     if (this.serviceName === ServiceNames.COROSAPI) {
       return SLEEP_PROVIDERS.COROSAPI;
     }
+
     return null;
   }
 
@@ -736,11 +821,115 @@ export class HistoryImportFormComponent implements OnInit, OnDestroy, OnChanges 
 
   get sleepBackfillStartDate(): Date | null {
     const provider = this.sleepBackfillProvider;
+
     return provider ? new Date(getHealthBackfillStartMs(provider)) : null;
+  }
+
+  get supportsSleepHistoryDates(): boolean {
+    return this.serviceName === ServiceNames.SuuntoApp || this.serviceName === ServiceNames.GarminAPI;
+  }
+
+  get sleepHistoryToday(): dayjs.Dayjs {
+    return dayjs(new Date(Date.now()).toISOString().slice(0, 10));
+  }
+
+  get sleepHistoryMinimum(): dayjs.Dayjs | null {
+    const minimum = this.sleepBackfillStartDate;
+
+    return minimum ? dayjs(minimum.toISOString().slice(0, 10)) : null;
+  }
+
+  get sleepHistoryDateRange(): SleepBackfillDateRange | null {
+    const { startDate, endDate } = this.sleepHistoryDates.getRawValue();
+
+    // The datepicker updates cross-field min/max validators during rendering.
+    // Admission must use the current calendar values and shared range policy.
+    if (!startDate?.isValid() || !endDate?.isValid()) return null;
+    const range = { startDate: startDate.format('YYYY-MM-DD'), endDate: endDate.format('YYYY-MM-DD') };
+    const provider = this.sleepBackfillProvider;
+
+    if (!provider) return null;
+
+    try {
+      normalizeSleepBackfillDateRange(provider, range);
+
+      return range;
+    } catch {
+      return null;
+    }
+  }
+
+  get sleepHistoryDisplayRange(): SleepBackfillDateRange | null {
+    const pending = this.sleepState.status === 'pending' ? this.sleepState.range : undefined;
+
+    return pending ? {
+      startDate: pending.startDate.toISOString().slice(0, 10),
+      endDate: pending.endDate.toISOString().slice(0, 10),
+    } : this.sleepHistoryDateRange;
+  }
+
+  get selectedSleepHistoryRangeLabel(): string {
+    if (this.selectedSleepHistoryRange === 'maximum' && this.serviceName === ServiceNames.GarminAPI) return 'Maximum available';
+
+    return this.historyRangeOptions.find(option => option.value === this.selectedSleepHistoryRange)?.label ?? 'Custom dates';
+  }
+
+  private resetSleepHistoryDates(): void {
+    this.showSleepHistoryDates = false;
+    this.selectedSleepHistoryRange = '1_year';
+
+    if (!this.supportsSleepHistoryDates) {
+      this.sleepHistoryDates.reset();
+      this.sleepHistoryDateKey = '';
+
+      return;
+    }
+
+    this.applySleepHistoryPreset('1_year');
+  }
+
+  private applySleepHistoryPreset(preset: ConnectionHistoryRangePreset): void {
+    const range = connectionHistoryRange(Date.now(), this.serviceName, preset);
+    this.sleepHistoryDates.reset({
+      startDate: dayjs(new Date(range.startMs).toISOString().slice(0, 10)),
+      endDate: dayjs(new Date(range.endMs).toISOString().slice(0, 10)),
+    });
+    this.sleepHistoryDateKey = this.sleepHistoryDateRangeKey();
+  }
+
+  onSleepHistoryRangeChange(preset: HistoryImportRange): void {
+    if (this.isSleepBackfillSubmitting() || preset === this.selectedSleepHistoryRange
+      || (preset !== 'custom' && !this.historyRangeOptions.some(option => option.value === preset))) return;
+
+    if (preset !== 'custom') this.applySleepHistoryPreset(preset);
+    this.selectedSleepHistoryRange = preset;
+    this.hapticsService.selection();
+  }
+
+  toggleSleepHistoryDates(): void {
+    this.showSleepHistoryDates = !this.showSleepHistoryDates;
+    this.hapticsService.selection();
+  }
+
+  onSleepHistoryDatesChange(fromCalendar: boolean): void {
+    const key = this.sleepHistoryDateRangeKey();
+
+    if (key === this.sleepHistoryDateKey) return;
+    this.sleepHistoryDateKey = key;
+    this.selectedSleepHistoryRange = 'custom';
+
+    if (fromCalendar && this.sleepHistoryDateRange) this.hapticsService.selection();
+  }
+
+  private sleepHistoryDateRangeKey(): string {
+    const { startDate, endDate } = this.sleepHistoryDates.getRawValue();
+
+    return [startDate, endDate].map(date => date?.isValid() ? date.format('YYYY-MM-DD') : '').join('/');
   }
 
   get sleepBackfillCooldownDays(): number {
     const provider = this.sleepBackfillProvider;
+
     return provider ? getSleepBackfillCooldownDays(provider) || SLEEP_BACKFILL_COOLDOWN_DAYS : SLEEP_BACKFILL_COOLDOWN_DAYS;
   }
 
@@ -757,6 +946,7 @@ export class HistoryImportFormComponent implements OnInit, OnDestroy, OnChanges 
   private updateHistoryBackfillPresentation(): void {
     const healthAvailabilityState = this.healthAvailabilityState();
     const providerLabel = this.sleepBackfillProviderLabel;
+
     if (this.checksHealthBackfillAvailability && healthAvailabilityState === 'loading') {
       this.historyBackfillScopeTitle = `Checking ${providerLabel} import scope`;
     } else if (this.checksHealthBackfillAvailability && healthAvailabilityState === 'error') {
@@ -785,13 +975,23 @@ export class HistoryImportFormComponent implements OnInit, OnDestroy, OnChanges 
           : `Import ${this.historyBackfillScopeTitle}`;
 
     const result = this.pendingSleepBackfillResult();
+
     if (!result) {
       this.historyBackfillResultText = '';
+
       return;
     }
+
     const sleepQueued = result.sleepQueued ?? result.queued;
     const healthQueued = result.healthQueued;
     const acceptedScope = this.getCombinedHistoryBackfillScopeTitle();
+
+    if (sleepQueued === 0 && (healthQueued ?? 0) > 0) {
+      this.historyBackfillResultText = `Health history import started for ${healthQueued} Health ${healthQueued === 1 ? 'request' : 'requests'}`;
+
+      return;
+    }
+
     this.historyBackfillResultText = typeof healthQueued === 'number' && healthQueued > 0
       ? healthQueued === sleepQueued
         ? `${acceptedScope} import started for ${sleepQueued} date ranges`
@@ -817,11 +1017,13 @@ export class HistoryImportFormComponent implements OnInit, OnDestroy, OnChanges 
     const candidates = [this.sleepState.nextAllowedAtMs, this.pendingSleepBackfillResult()?.nextAllowedAtMs,
       this.sleepBackfillSyncState()?.nextBackfillAllowedAtMs]
       .filter((value): value is number => typeof value === 'number' && Number.isFinite(value));
+
     return candidates.length ? Math.max(...candidates) : null;
   }
 
   get isSleepBackfillCooldownActive(): boolean {
     const nextAllowedAtMs = this.sleepBackfillNextAllowedAtMs;
+
     return nextAllowedAtMs !== null && nextAllowedAtMs > Date.now();
   }
 
@@ -829,6 +1031,7 @@ export class HistoryImportFormComponent implements OnInit, OnDestroy, OnChanges 
     const healthAvailabilityResolved = !this.checksHealthBackfillAvailability
       || this.healthAvailabilityState() === 'available'
       || this.healthAvailabilityState() === 'unavailable';
+
     return this.isSleepBackfillVisible
       && !!this.currentUserID
       && this.sleepSyncStatus() === 'ready'
@@ -837,24 +1040,36 @@ export class HistoryImportFormComponent implements OnInit, OnDestroy, OnChanges 
       && !this.isSleepBackfillSubmitting()
       && !this.isSleepBackfillCooldownActive
       && !this.isMissingGarminSleepBackfillPermissions
+      && (!this.supportsSleepHistoryDates || !!this.sleepHistoryDateRange)
       && healthAvailabilityResolved;
   }
 
   async onSleepBackfill(event: Event) {
     event.preventDefault();
     event.stopPropagation();
+
     if (this.isDestroyed || !this.formGroup) return;
     this.processChanges();
     const provider = this.sleepBackfillProvider;
+
     if (!this.currentUserID || !provider || !this.canSubmitSleepBackfill) {
       return;
     }
+
+    const range = this.sleepHistoryDateRange;
+
+    if (this.supportsSleepHistoryDates && !range) return;
+
     const historyName = this.historyBackfillScopeTitle;
     const userID = this.currentUserID;
     const serviceName = this.serviceName;
     const generation = this.contextGeneration;
     const key = this.importState.key(userID, serviceName, 'sleep');
-    const operation = this.importState.begin(key);
+
+    const operation = this.importState.begin(key, range ? {
+      startDate: new Date(range.startDate), endDate: new Date(range.endDate),
+    } : undefined);
+
     if (!operation) return;
     this.hapticsService.selection();
     this.updateHistoryBackfillPresentation();
@@ -871,36 +1086,51 @@ export class HistoryImportFormComponent implements OnInit, OnDestroy, OnChanges 
 
     try {
       const result = provider === SLEEP_PROVIDERS.GarminAPI
-        ? await this.userService.backfillGarminHealthForCurrentUser(userID)
+        ? await this.userService.backfillGarminHealthForCurrentUser(userID, range ?? undefined)
         : provider === SLEEP_PROVIDERS.COROSAPI
           ? await this.userService.backfillCorosSleepForCurrentUser(userID)
-          : await this.userService.backfillSuuntoSleepForCurrentUser(userID);
+          : await this.userService.backfillSuuntoSleepForCurrentUser(userID, range ?? undefined);
+
       this.importState.finish(key, operation, { status: 'success', result, nextAllowedAtMs: result.nextAllowedAtMs });
+
       if (!this.isCurrentView(userID, serviceName, generation)) return;
       this.updateHistoryBackfillPresentation();
+
       const startedHistoryName = typeof result.healthQueued === 'number'
         ? (result.healthQueued > 0 ? this.getCombinedHistoryBackfillScopeTitle() : 'Sleep history')
         : historyName;
+
       const sleepQueued = result.sleepQueued ?? result.queued;
-      this.snackBar.open(`${this.sleepBackfillProviderLabel} ${startedHistoryName} import started for ${sleepQueued} date ranges.`, undefined, {
+
+      const confirmation = sleepQueued === 0 && (result.healthQueued ?? 0) > 0
+        ? this.historyBackfillResultText : `${startedHistoryName} import started for ${sleepQueued} date ranges`;
+
+      this.snackBar.open(`${this.sleepBackfillProviderLabel} ${confirmation}.`, undefined, {
         duration: 3000,
       });
       this.hapticsService.success();
     } catch (e: any) {
       if (this.isCancelledHistoryRequest(e)) {
         this.importState.finish(key, operation, { status: 'idle' });
+
         return;
       }
+
       const nextAllowedAtMs = historyImportCooldownAt(e, 'sleep');
+
       if (nextAllowedAtMs !== null) {
         this.importState.finish(key, operation, { status: 'cooldown', nextAllowedAtMs });
+
         if (this.isCurrentView(userID, serviceName, generation)) {
           this.snackBar.open(`Next ${historyName} import available ${new Date(nextAllowedAtMs).toLocaleString()}.`, undefined, { duration: 4000 });
         }
+
         return;
       }
+
       this.importState.finish(key, operation, { status: 'error' });
       this.logger.error(e);
+
       if (!this.isCurrentView(userID, serviceName, generation)) return;
       this.snackBar.open(`Could not start the ${historyName} import: ${e.message}`, undefined, {
         duration: 3000,
@@ -916,15 +1146,18 @@ export class HistoryImportFormComponent implements OnInit, OnDestroy, OnChanges 
 
   private isCancelledHistoryRequest(error: unknown): boolean {
     const candidate = error as { code?: unknown; message?: unknown } | null;
+
     return candidate?.code === undefined
       && candidate?.message === 'Operation cancelled because its account or view changed.';
   }
 
   private syncSleepBackfillStateSubscription(retainKnownState = false): void {
     const provider = this.sleepBackfillProvider;
+
     const key = provider && this.currentUserID
       ? `${this.currentUserID}:${provider}`
       : null;
+
     if (this.sleepSyncStateKey === key) {
       return;
     }
@@ -932,6 +1165,7 @@ export class HistoryImportFormComponent implements OnInit, OnDestroy, OnChanges 
     this.sleepSyncStateSubscription?.unsubscribe();
     this.sleepSyncStateSubscription = null;
     this.sleepSyncStateKey = key;
+
     if (!retainKnownState) this.sleepBackfillSyncState.set(null);
     this.sleepSyncStatus.set(key ? 'loading' : 'idle');
     this.updateHistoryBackfillPresentation();
@@ -974,6 +1208,7 @@ export class HistoryImportFormComponent implements OnInit, OnDestroy, OnChanges 
     const key = this.checksHealthBackfillAvailability && this.currentUserID
       ? `${this.currentUserID}:${this.serviceName}`
       : null;
+
     if (this.healthAvailabilityRequestKey === key) {
       return;
     }
@@ -988,8 +1223,9 @@ export class HistoryImportFormComponent implements OnInit, OnDestroy, OnChanges 
     }
 
     const availabilityRequest = this.serviceName === ServiceNames.GarminAPI
-      ? this.userService.getGarminHealthSyncAvailabilityForCurrentUser()
-      : this.userService.getSuuntoHealthSyncAvailabilityForCurrentUser();
+      ? this.userService.getGarminHealthSyncAvailabilityForCurrentUser(true)
+      : this.userService.getSuuntoHealthSyncAvailabilityForCurrentUser(true);
+
     void availabilityRequest
       .then((available) => {
         if (this.healthAvailabilityRequestGeneration !== requestGeneration
@@ -1026,6 +1262,7 @@ export class HistoryImportFormComponent implements OnInit, OnDestroy, OnChanges 
 
   private coerceUserID(user: User | null | undefined): string | null {
     const uid = `${(user as { uid?: unknown } | null | undefined)?.uid || ''}`.trim();
+
     return uid || null;
   }
 }

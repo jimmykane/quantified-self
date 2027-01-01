@@ -29,8 +29,8 @@ describe('event tags helper', () => {
   });
 
   it('prefers an explicitly empty tags array over legacy comparison tags', () => {
-    expect(getEventTags({ tags: [], benchmarkReviewTags: ['legacy'] } as never)).toEqual([]);
-    expect(getEventTags({ benchmarkReviewTags: [' legacy '] } as never)).toEqual(['legacy']);
+    expect(getEventTags({ tags: [], benchmarkReviewTags: ['legacy'] })).toEqual([]);
+    expect(getEventTags({ benchmarkReviewTags: [' legacy '] })).toEqual(['legacy']);
   });
 
   it('removes before adding and preserves unrelated tag order', () => {
@@ -52,6 +52,7 @@ describe('event tags helper', () => {
       const expected = createHash('sha256').update(tag.toLowerCase()).digest('hex');
       await expect(eventTagCatalogKeyFromWebCrypto(tag)).resolves.toBe(expected);
     }
+
     await expect(eventTagCatalogKeyFromWebCrypto(' race '))
       .resolves.toBe(await eventTagCatalogKeyFromWebCrypto('RACE'));
   });

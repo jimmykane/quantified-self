@@ -155,6 +155,7 @@ const WORKOUT_TEMPLATES: readonly PreviewWorkoutTemplate[] = [
 export function buildTrainingPlansPreviewFixture(referenceDate = new Date()): TrainingPlansPreviewFixture {
   const today = formatLocalDate(referenceDate);
   const timestampMs = Date.UTC(referenceDate.getFullYear(), referenceDate.getMonth(), referenceDate.getDate(), 12);
+
   const plan = parseTrainingPlanV1({
     schemaVersion: 1,
     id: PLAN_ID,
@@ -179,6 +180,7 @@ export function buildTrainingPlansPreviewFixture(referenceDate = new Date()): Tr
     createdAtMs: timestampMs,
     updatedAtMs: timestampMs,
   });
+
   const workouts = WORKOUT_TEMPLATES.map(template => parseScheduledWorkoutV1({
     schemaVersion: 1,
     id: template.id,
@@ -191,6 +193,7 @@ export function buildTrainingPlansPreviewFixture(referenceDate = new Date()): Tr
     createdAtMs: timestampMs,
     updatedAtMs: timestampMs,
   }));
+
   return {
     plan,
     workouts,
@@ -202,6 +205,7 @@ export function buildTrainingPlansPreviewFixture(referenceDate = new Date()): Tr
 
 function formatLocalDate(value: Date): string {
   if (!Number.isFinite(value.getTime())) throw new TypeError('Expected a valid preview reference date.');
+
   return [
     `${value.getFullYear()}`.padStart(4, '0'),
     `${value.getMonth() + 1}`.padStart(2, '0'),

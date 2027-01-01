@@ -1,3 +1,4 @@
+import { SessionPresentationService } from '../../services/session-presentation.service';
 import { Component, OnInit, DestroyRef, ElementRef, PLATFORM_ID, afterEveryRender, afterNextRender, inject, signal } from '@angular/core';
 import { DOCUMENT, Location, NgTemplateOutlet, isPlatformBrowser } from '@angular/common';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
@@ -12,6 +13,7 @@ import { AppAuthService } from '../../authentication/app.auth.service';
 import { AppAnalyticsService } from '../../services/app.analytics.service';
 import { AppHapticsService } from '../../services/app.haptics.service';
 import { QUANTIFIED_SELF_OPERATOR } from '../../shared/company-contact';
+import { QUANTIFIED_SELF_SOURCE_URL } from '../../shared/open-source-license';
 import { getNumberFormatter } from '../../helpers/number-format.helper';
 import { CompactRowComponent } from '../shared/compact-row/compact-row.component';
 import { PublicFeaturePreviewComponent } from '../public-seo/public-feature-preview.component';
@@ -59,6 +61,7 @@ interface HomeFeatureHistory {
   } }],
 })
 export class HomeComponent implements OnInit {
+  readonly session = inject(SessionPresentationService);
   private readonly authService = inject(AppAuthService);
   private readonly router = inject(Router);
   private readonly destroyRef = inject(DestroyRef);
@@ -77,6 +80,7 @@ export class HomeComponent implements OnInit {
   private currentFeatureFragment = '';
   private readonly featureScroll = afterEveryRender(() => this.flushFeatureScroll());
   readonly brandName = QUANTIFIED_SELF_OPERATOR.brandName;
+  readonly sourceCodeUrl = QUANTIFIED_SELF_SOURCE_URL;
   readonly features = HOME_FEATURES;
   readonly featuredPress = FEATURED_PRESS_PUBLICATIONS;
   readonly additionalPress = HOME_ADDITIONAL_PRESS_PUBLICATIONS;
@@ -124,6 +128,8 @@ export class HomeComponent implements OnInit {
       answer: 'With Pro, send compatible planned workouts to Garmin, Suunto, COROS, or Wahoo. Check the Training Plans overview for workout compatibility and watch sync details.' },
     { id: 'exports', question: 'Can I export my original activity files?',
       answer: 'Yes. Download your original activity files for a backup, a change of service, or analysis elsewhere.' },
+    { id: 'privacy', question: 'Where is my data stored?',
+      answer: 'Your activity and health data is stored encrypted in the European Union. Our activity database is in Frankfurt, Germany. We never sell your data. Connected services and AI features may process data you choose to share under their own privacy policies.' },
   ];
 
   constructor() {
@@ -133,25 +139,32 @@ export class HomeComponent implements OnInit {
   private observeHeroMotion(): void {
     if (!this.isBrowser) return;
     const visual = this.host.nativeElement.querySelector('.hero-visual');
+
     if (!visual) return;
     const canObserve = BrowserCompatibilityService.checkIntersectionObserverSupport();
     let inViewport = !canObserve;
+
     const update = () => {
       if (!this.destroyRef.destroyed) {
         this.heroMotionSuspended.set(!inViewport || this.document.visibilityState === 'hidden');
       }
     };
+
     update();
+
     if (canObserve) {
       const observer = new IntersectionObserver(entries => {
         const entry = entries.find(candidate => candidate.target === visual);
+
         if (!entry) return;
         inViewport = entry.isIntersecting;
         update();
       });
+
       observer.observe(visual);
       this.destroyRef.onDestroy(() => observer.disconnect());
     }
+
     this.document.addEventListener('visibilitychange', update);
     this.destroyRef.onDestroy(() => this.document.removeEventListener('visibilitychange', update));
   }
@@ -175,21 +188,27 @@ export class HomeComponent implements OnInit {
     if (event && (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey || event.button !== 0)) return;
     event?.preventDefault();
     const feature = this.features.find(candidate => candidate.id === id);
+
     if (!feature) return;
     const fragment = `home-${feature.id}`;
+
     if (fragment === this.currentFeatureFragment) {
       this.featureScrollTarget = fragment;
       this.featureFocusTarget = fragment;
+
       return;
     }
+
     this.haptics.selection();
     const currentUrl = this.location.path(true);
     const state = this.location.getState();
     const historyState = state && typeof state === 'object' ? state : {};
+
     const entry: HomeFeatureHistory = {
       id: this.currentHistoryEntry ?? this.nextHistoryEntry++,
       position: this.readScrollPosition(),
     };
+
     // Preserve the exact outgoing view, including entries without a section fragment.
     this.location.replaceState(currentUrl, '', { ...historyState, qsHomeFeature: entry });
     const path = currentUrl.split('#')[0];
@@ -200,21 +219,28 @@ export class HomeComponent implements OnInit {
   private syncFeatureAnchorFromUrl(url: string, state: unknown): void {
     const entry = (state as { qsHomeFeature?: HomeFeatureHistory } | null)?.qsHomeFeature;
     const entryId = entry && Number.isSafeInteger(entry.id) && entry.id >= 0 ? entry.id : null;
+
     if (this.currentHistoryEntry !== null && this.currentHistoryEntry !== entryId) {
       // Popstate runs before our scroll: cache the view being left for Forward/Back.
       this.featureHistoryPositions.set(this.currentHistoryEntry, this.readScrollPosition());
     }
+
     this.cancelFeatureScrollFrame();
     this.featureFocusTarget = null;
     this.currentHistoryEntry = entryId;
+
     if (entryId !== null) this.nextHistoryEntry = Math.max(this.nextHistoryEntry, entryId + 1);
     this.currentFeatureFragment = url.split('#')[1] ?? '';
+
     const savedPosition = entryId === null ? null
       : this.featureHistoryPositions.get(entryId) ?? entry?.position;
+
     if (this.isScrollPosition(savedPosition)) {
       this.featureScrollTarget = savedPosition;
+
       return;
     }
+
     this.featureScrollTarget = this.features.some(feature => `home-${feature.id}` === this.currentFeatureFragment)
       ? this.currentFeatureFragment : null;
   }
@@ -223,28 +249,38 @@ export class HomeComponent implements OnInit {
     if (!this.featureScrollTarget) return;
     const destination = this.featureScrollTarget;
     const target = typeof destination === 'string' ? this.document.getElementById(destination) : null;
+
     if (typeof destination === 'string' && !target) return;
     this.featureScrollTarget = null;
     this.cancelFeatureScrollFrame();
+
     if (target && this.featureFocusTarget === destination) {
       const headingId = target.getAttribute('aria-labelledby');
+
       if (headingId) this.document.getElementById(headingId)?.focus({ preventScroll: true });
     }
+
     this.featureFocusTarget = null;
+
     const scroll = () => {
       if (target) {
         target.scrollIntoView?.({ block: 'start', behavior: 'instant' });
+
         return;
       }
+
       if (typeof destination === 'string') return;
       const shell = this.host.nativeElement.closest<HTMLElement>('mat-sidenav-content');
+
       if (shell && destination.shell) {
         [shell.scrollLeft, shell.scrollTop] = destination.shell;
       }
+
       this.document.defaultView?.scrollTo({
         left: destination.viewport[0], top: destination.viewport[1], behavior: 'instant',
       });
     };
+
     scroll();
     // Align again once the shell has rendered its visible header offset after scrolling.
     this.featureScrollFrame = this.document.defaultView?.requestAnimationFrame(() => {
@@ -258,6 +294,7 @@ export class HomeComponent implements OnInit {
   private readScrollPosition(): HomeScrollPosition {
     const shell = this.host.nativeElement.closest<HTMLElement>('mat-sidenav-content');
     const viewport = this.document.defaultView;
+
     return {
       shell: shell ? [shell.scrollLeft, shell.scrollTop] : null,
       viewport: [viewport?.scrollX ?? 0, viewport?.scrollY ?? 0],
@@ -267,8 +304,10 @@ export class HomeComponent implements OnInit {
   private isScrollPosition(position: unknown): position is HomeScrollPosition {
     if (!position || typeof position !== 'object') return false;
     const { shell, viewport } = position as Partial<HomeScrollPosition>;
+
     const isPair = (value: unknown) => Array.isArray(value) && value.length === 2
       && value.every(coordinate => typeof coordinate === 'number' && Number.isFinite(coordinate) && coordinate >= 0);
+
     return isPair(viewport) && (shell === null || isPair(shell));
   }
 

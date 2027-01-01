@@ -28,9 +28,11 @@ describe('Assistant error diagnostics', () => {
 
   it('does not invoke error getters or follow private nested causes', () => {
     const get = vi.fn(() => { throw new Error('private-secret'); });
+
     const error = Object.defineProperties(new Error(), {
       name: { get }, code: { get }, message: { get }, stack: { get }, cause: { get },
     });
+
     expect(getAssistantErrorDiagnostic(error)).toEqual({ causeErrorType: 'Error', causeErrorCode: 'unknown' });
     expect(get).not.toHaveBeenCalled();
   });
@@ -49,6 +51,7 @@ describe('Assistant error diagnostics', () => {
   it('identifies real schema failures without rejected values or unknown keys', () => {
     const result = z.object({ title: z.string().min(2), timeZone: z.string() }).strict()
       .safeParse({ title: '', timeZone: { token: 'private-token' }, 'private-user-id': 'private-prompt' });
+
     expect(result.success).toBe(false);
     expect(getAssistantErrorDiagnostic(result.error)).toEqual({
       causeErrorType: 'ZodError', causeErrorCode: 'unknown',
@@ -65,6 +68,7 @@ describe('Assistant error diagnostics', () => {
       code: 'custom', message: 'private-prompt', params: { token: 'private-token' },
       path: ['changes', 123, 'structure', 'nodes', 456, 'private-user-id', Symbol('private-email'), 'title', 'private-extra'],
     })));
+
     const diagnostic = getAssistantErrorDiagnostic(error);
     expect(diagnostic.causeSchemaIssues).toEqual(Array.from({ length: 5 }, () => ({
       code: 'custom', path: '$.changes.*.structure.nodes.*.<field>.<field>.title.…',
@@ -77,6 +81,7 @@ describe('Assistant error diagnostics', () => {
       code: 'private-code', message: 'private-message', path: ['private-path'],
       errors: [[{ message: 'private-union' }]], input: 'private-input',
     } as never]);
+
     expect(getAssistantErrorDiagnostic(error).causeSchemaIssues).toEqual([{ code: 'unknown', path: '$.<field>' }]);
   });
 });

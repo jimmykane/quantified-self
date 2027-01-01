@@ -67,14 +67,19 @@ export class TrainingDurabilityTrajectoryChartComponent implements AfterViewInit
   @ViewChild('chartDiv')
   private set chartDivQuery(value: ElementRef<HTMLDivElement> | undefined) {
     const nextChartDiv = value || null;
+
     if (this.chartDiv?.nativeElement === nextChartDiv?.nativeElement) {
       return;
     }
+
     this.chartDiv = nextChartDiv;
+
     if (!nextChartDiv) {
       this.chartHost.dispose();
+
       return;
     }
+
     if (this.viewInitialized) {
       void this.refresh();
     }
@@ -106,8 +111,10 @@ export class TrainingDurabilityTrajectoryChartComponent implements AfterViewInit
   ngOnChanges(changes: SimpleChanges): void {
     if (changes.timelineNotes && Object.keys(changes).length === 1) {
       this.chartHost.updateTimelineNotes(this.timelineNotes);
+
       return;
     }
+
     if (changes.trajectory || changes.status || changes.darkTheme || changes.timelineNotes || changes.dashboardMode) {
       void this.refresh();
     }
@@ -124,16 +131,20 @@ export class TrainingDurabilityTrajectoryChartComponent implements AfterViewInit
 
   private async refresh(): Promise<void> {
     this.refreshLabels();
+
     if (!this.chartDiv?.nativeElement) {
       return;
     }
+
     const chart = await this.chartHost.init(
       this.chartDiv.nativeElement,
       resolveEChartsThemeName(this.darkTheme),
     );
+
     if (!chart) {
       return;
     }
+
     this.chartHost.hideTooltip();
     this.chartHost.setTimelineNotes(this.timelineNotes, { bucketDays: 7 });
     this.chartHost.setOption(this.buildOption(), ECHARTS_CARTESIAN_IMMEDIATE_UPDATE_SETTINGS);
@@ -143,36 +154,46 @@ export class TrainingDurabilityTrajectoryChartComponent implements AfterViewInit
   private refreshLabels(): void {
     this.isUpdating = this.status === 'missing' || isDerivedMetricPendingStatus(this.status);
     const trajectory = this.trajectory;
+
     if (!trajectory) {
       this.availabilityText = 'Preparing weekly durability evidence.';
       this.chartAriaLabel = 'Twelve-week durability trajectory';
       this.leadingNoActivityText = null;
+
       return;
     }
+
     const leadingNoActivityWeekCount = this.getLeadingNoActivityWeekCount(trajectory);
     const evidenceWeekCount = trajectory.points.length - trajectory.noEligibleWeekCount;
+
     const unavailableMetricText = trajectory.unavailableMetricWeekCount
       ? ` · ${trajectory.unavailableMetricWeekCount} with eligible samples but no ${trajectory.metricLabel.toLowerCase()}`
       : '';
+
     this.availabilityText = `${evidenceWeekCount} of ${trajectory.points.length} weeks produced comparable evidence · ${trajectory.noEligibleWeekCount} without an eligible sample${unavailableMetricText}`;
     this.leadingNoActivityText = leadingNoActivityWeekCount
       ? `No workouts in the first ${leadingNoActivityWeekCount} ${leadingNoActivityWeekCount === 1 ? 'week' : 'weeks'}.`
       : null;
+
     const summarizedLeadingWeeks = leadingNoActivityWeekCount
       ? ` The first ${leadingNoActivityWeekCount} zero-activity ${leadingNoActivityWeekCount === 1 ? 'week is' : 'weeks are'} summarized outside the chart.`
       : '';
+
     this.chartAriaLabel = `${trajectory.contextLabel} twelve-week durability trend with weekly markers starting Monday in UTC, candidate, ${trajectory.sourceActivityLabel.toLowerCase()}, eligible workout counts, and ${trajectory.metricLabel.toLowerCase()}.${summarizedLeadingWeeks}`;
   }
 
   private buildOption(): ChartOption {
     const trajectory = this.trajectory;
+
     if (!trajectory?.points.length) {
       return { animation: false, tooltip: { show: false }, xAxis: [], yAxis: [], series: [] };
     }
+
     const points = this.getDisplayedPoints(trajectory);
     const style = buildDashboardEChartsStyleTokens(this.darkTheme, this.chartDiv.nativeElement.clientWidth || 0);
     const isMobileTooltipViewport = isEChartsMobileTooltipViewport();
     const maximumSampleCount = Math.max(0, ...points.map(point => point.sourceActivityCount));
+
     return {
       animation: false,
       backgroundColor: 'transparent',
@@ -199,13 +220,16 @@ export class TrainingDurabilityTrajectoryChartComponent implements AfterViewInit
         formatter: (params: TrajectoryTooltipParam | TrajectoryTooltipParam[]) => {
           const entries = Array.isArray(params) ? params : [params];
           const dataIndex = entries.find(entry => Number.isInteger(entry?.dataIndex))?.dataIndex;
-          const point = Number.isInteger(dataIndex) ? points[dataIndex as number] : null;
+          const point = Number.isInteger(dataIndex) ? points[dataIndex] : null;
+
           if (!point) {
             return '';
           }
+
           const metricValue = point.value === null
             ? point.hasEligibleSamples ? 'Unavailable' : 'No comparable sample'
             : `${formatNumber(point.value)}${trajectory.unitLabel}`;
+
           const activityRows = [
             { label: 'Candidates', value: formatActivityCount(point.candidateActivityCount) },
             ...(trajectory.sourceActivityLabel === 'Candidates'
@@ -223,6 +247,7 @@ export class TrainingDurabilityTrajectoryChartComponent implements AfterViewInit
               : []),
             { label: 'Eligible', value: formatActivityCount(point.eligibleSampleCount) },
           ];
+
           return renderDashboardEChartsTooltipCard(style, {
             title: formatDashboardWeekRangeLabel(point.weekStartDayMs, undefined, 'UTC'),
             rows: [
@@ -288,14 +313,17 @@ export class TrainingDurabilityTrajectoryChartComponent implements AfterViewInit
           fontSize: 10,
           formatter: (params: { dataIndex?: number }) => {
             const point = Number.isInteger(params.dataIndex)
-              ? points[params.dataIndex as number]
+              ? points[params.dataIndex]
               : null;
+
             if (!point) {
               return '';
             }
+
             if (point.sourceActivityCount > 0) {
               return `${point.eligibleSampleCount}/${point.sourceActivityCount}`;
             }
+
             if (point.candidateActivityCount > 0) {
               if (
                 trajectory.sourceActivityLabel === 'Power recorded'
@@ -303,14 +331,17 @@ export class TrainingDurabilityTrajectoryChartComponent implements AfterViewInit
               ) {
                 return 'Power unknown';
               }
+
               if (
                 trajectory.sourceActivityLabel === 'Power recorded'
                 && point.exclusionReasons.some(exclusion => exclusion.reason === 'unsupported-context')
               ) {
                 return 'Unsupported';
               }
+
               return trajectory.sourceActivityLabel === 'Power recorded' ? 'No power' : '0 eligible';
             }
+
             return 'No activity';
           },
         },
@@ -334,11 +365,13 @@ export class TrainingDurabilityTrajectoryChartComponent implements AfterViewInit
     trajectory: TrainingDurabilityTrajectoryViewModel,
   ): readonly TrainingDurabilityTrajectoryViewModel['points'][number][] {
     const leadingNoActivityWeekCount = this.getLeadingNoActivityWeekCount(trajectory);
+
     return leadingNoActivityWeekCount ? trajectory.points.slice(leadingNoActivityWeekCount) : trajectory.points;
   }
 
   private getLeadingNoActivityWeekCount(trajectory: TrainingDurabilityTrajectoryViewModel): number {
     const firstCandidateWeekIndex = trajectory.points.findIndex(point => point.candidateActivityCount > 0);
+
     return firstCandidateWeekIndex > 0 ? firstCandidateWeekIndex : 0;
   }
 }

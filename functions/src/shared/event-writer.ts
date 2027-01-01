@@ -77,7 +77,7 @@ function collectUndefinedPaths(
             return;
         }
 
-        const nodeObject = node as object;
+        const nodeObject: object = node;
 
         if (visited.has(nodeObject)) {
             return;

@@ -36,11 +36,15 @@ export class AccountLinkingDialogComponent {
 
     getProviderName(providerId: string): string {
         if (providerId === 'emailLink') return 'email link';
+
         if (providerId === 'github.com') return 'GitHub';
+
         if (!providerId) return 'email';
+
         if (providerId === 'password') return 'Email & Password';
         // Simplified provider name (e.g.,google.com -> Google)
         const name = providerId.split('.')[0];
+
         return name.charAt(0).toUpperCase() + name.slice(1);
     }
 
@@ -61,7 +65,9 @@ export class AccountLinkingDialogComponent {
     // Helper to show specific icon or label
     getProviderIcon(providerId: string): string {
         if (providerId.includes('google')) return 'google_logo_light'; // mapped in mat-icon registry usually
+
         if (providerId.includes('github')) return 'github_logo';
+
         return 'email';
     }
 }

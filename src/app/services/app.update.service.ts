@@ -23,6 +23,7 @@ export class AppUpdateService {
     if (!updates.isEnabled) {
       return;
     }
+
     // Allow the app to stabilize first, before starting polling for updates with `interval()`.
     const appIsStable = appRef.isStable.pipe(first(isStable => isStable === true));
     const everyTenMinutes = interval(10 * 60 * 1000);
@@ -44,9 +45,11 @@ export class AppUpdateService {
       .subscribe((event) => {
         this.isUpdateAvailable.set(true);
         const versionHash = this.getVersionHash(event);
+
         if (this.promptedVersionHashes.has(versionHash)) {
           return;
         }
+
         this.promptedVersionHashes.add(versionHash);
 
         const snack = this.snackbar.open('There is a new version available', 'Reload', {
@@ -69,9 +72,11 @@ export class AppUpdateService {
       .pipe(filter((evt): evt is VersionInstallationFailedEvent => evt.type === 'VERSION_INSTALLATION_FAILED'))
       .subscribe((event) => {
         const versionHash = event.version.hash || 'unknown-version-hash';
+
         if (this.failedVersionHashes.has(versionHash)) {
           return;
         }
+
         this.failedVersionHashes.add(versionHash);
 
         this.logger.error('[AppUpdateService] Failed to install app update', {
@@ -86,8 +91,10 @@ export class AppUpdateService {
       // Only the tab importing an obsolete feature needs its normal chunk-load recovery.
       if (event.reason.includes('(AssetGroup: feature-js |')) {
         if (!this.isUpdateAvailable()) checkForUpdates();
+
         return;
       }
+
       this.logger.error('[AppUpdateService] Unrecoverable state', event.reason);
       this.activateUpdate();
     });

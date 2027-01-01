@@ -79,6 +79,7 @@ export class EventCardJumpsComponent implements OnChanges {
 
   getActivityTabLabel(activity: ActivityInterface, index: number): string {
     const baseLabel = this.resolveActivityLabel(activity);
+
     if (this.activitiesWithJumps.length <= 1) {
       return baseLabel;
     }
@@ -92,6 +93,7 @@ export class EventCardJumpsComponent implements OnChanges {
 
   public sortRows(dataSource: MatTableDataSource<JumpTableRow>, sort: Sort): void {
     const column = sort.active as JumpTableColumn;
+
     if (!sort.direction || !this.isJumpTableColumn(column)) {
       return;
     }
@@ -110,12 +112,14 @@ export class EventCardJumpsComponent implements OnChanges {
 
     if (!Array.isArray(this.selectedActivities) || this.selectedActivities.length === 0) {
       this.changeDetectorRef.markForCheck();
+
       return;
     }
 
     const views: JumpActivityView[] = [];
     this.selectedActivities.forEach((activity, index) => {
       const rows = this.generateJumpData(activity);
+
       if (!rows.length) {
         return;
       }
@@ -146,6 +150,7 @@ export class EventCardJumpsComponent implements OnChanges {
 
   private buildActivityKey(activity: ActivityInterface, index: number): string {
     const activityID = `${activity?.getID?.() || ''}`.trim() || `activity-${index + 1}`;
+
     return `${activityID}-${index}`;
   }
 
@@ -159,6 +164,7 @@ export class EventCardJumpsComponent implements OnChanges {
 
     return jumpEvents.reduce<JumpTableRow[]>((rows, event, index) => {
       const jumpData = this.resolveJumpData(event);
+
       if (!jumpData) {
         return rows;
       }
@@ -196,6 +202,7 @@ export class EventCardJumpsComponent implements OnChanges {
     const name = `${activity?.creator?.name || ''}`.trim();
     const swInfo = `${activity?.creator?.swInfo || ''}`.trim();
     const label = swInfo ? `${name} ${swInfo}` : name;
+
     return label || `${activity?.type || 'Activity'}`.trim();
   }
 
@@ -209,6 +216,7 @@ export class EventCardJumpsComponent implements OnChanges {
     }
 
     const jumpData = (event as { jumpData?: unknown }).jumpData;
+
     return !!(jumpData && typeof jumpData === 'object');
   }
 
@@ -222,11 +230,13 @@ export class EventCardJumpsComponent implements OnChanges {
     }
 
     const jumpData = (event as { jumpData?: unknown }).jumpData;
+
     return jumpData && typeof jumpData === 'object' ? jumpData : null;
   }
 
   private formatJumpAt(event: unknown): string {
     const timestamp = this.resolveNumericTimestamp(event);
+
     if (!Number.isFinite(timestamp)) {
       return '';
     }
@@ -256,12 +266,14 @@ export class EventCardJumpsComponent implements OnChanges {
     }
 
     const rawTimestamp = (event as { timestamp?: unknown }).timestamp;
+
     if (typeof rawTimestamp === 'number') {
       return rawTimestamp;
     }
 
     if (typeof rawTimestamp === 'string' && rawTimestamp.trim() !== '') {
       const parsed = Number(rawTimestamp);
+
       return Number.isFinite(parsed) ? parsed : Number.NaN;
     }
 
@@ -270,6 +282,7 @@ export class EventCardJumpsComponent implements OnChanges {
 
   private toSortableTimestamp(event: unknown): number | null {
     const timestamp = this.resolveNumericTimestamp(event);
+
     return Number.isFinite(timestamp) ? timestamp : null;
   }
 
@@ -292,17 +305,20 @@ export class EventCardJumpsComponent implements OnChanges {
 
     const preferredStat = this.getUnitAwareStat(stat);
     const value = this.getDisplayValueSafe(preferredStat);
+
     if (!value || value === '[object Object]') {
       return '';
     }
 
     const unit = this.getDisplayUnitSafe(preferredStat);
+
     return `${value}${unit ? ` ${unit}` : ''}`.trim();
   }
 
   private getUnitAwareStat(stat: DataInterface): DataInterface {
     try {
       const convertedStats = DynamicDataLoader.getUnitBasedDataFromDataInstance(stat, this.unitSettings);
+
       return convertedStats?.[0] ?? stat;
     } catch {
       return stat;
@@ -312,6 +328,7 @@ export class EventCardJumpsComponent implements OnChanges {
   private getDisplayValueSafe(stat: DataInterface): string {
     try {
       const displayValue = stat.getDisplayValue();
+
       return displayValue === null || displayValue === undefined
         ? ''
         : `${displayValue}`.trim();
@@ -323,6 +340,7 @@ export class EventCardJumpsComponent implements OnChanges {
   private getDisplayUnitSafe(stat: DataInterface): string {
     try {
       const displayUnit = stat.getDisplayUnit();
+
       return displayUnit === null || displayUnit === undefined
         ? ''
         : `${displayUnit}`.trim();
@@ -337,11 +355,14 @@ export class EventCardJumpsComponent implements OnChanges {
     }
 
     const preferredStat = this.getUnitAwareStat(stat);
+
     try {
       const rawValue: unknown = preferredStat.getValue();
+
       const numericValue = typeof rawValue === 'number'
         ? rawValue
         : typeof rawValue === 'string' ? Number(rawValue) : Number.NaN;
+
       if (Number.isFinite(numericValue)) {
         return numericValue;
       }
@@ -351,6 +372,7 @@ export class EventCardJumpsComponent implements OnChanges {
 
     const displayValue = this.getDisplayValueSafe(preferredStat).replace(',', '.');
     const parsedValue = Number.parseFloat(displayValue);
+
     return Number.isFinite(parsedValue) ? parsedValue : null;
   }
 
@@ -362,17 +384,21 @@ export class EventCardJumpsComponent implements OnChanges {
   ): number {
     const leftValue = left.sortValues[column];
     const rightValue = right.sortValues[column];
+
     if (leftValue === null && rightValue === null) {
       return left['#'] - right['#'];
     }
+
     if (leftValue === null) {
       return 1;
     }
+
     if (rightValue === null) {
       return -1;
     }
 
     const valueComparison = leftValue - rightValue;
+
     if (valueComparison === 0) {
       return left['#'] - right['#'];
     }
@@ -382,6 +408,7 @@ export class EventCardJumpsComponent implements OnChanges {
 
   private calculateColumns(rows: JumpTableRow[]): string[] {
     const columns = this.getColumnsToDisplay();
+
     return columns.filter((column) => {
       if (column === '#') {
         return true;

@@ -27,6 +27,7 @@ export function resolveActivityTypeVisualGroup(activityType: ActivityTypes): Act
     ? ActivityTypeGroups.OutdoorAdventuresGroup
     : ActivityTypesHelper.getActivityGroupForActivityType(activityType);
 }
+
 export function resolveActivityTypeColor(activityType: ActivityTypes): string {
   return AppActivityTypeGroupColors[resolveActivityTypeVisualGroup(activityType)];
 }

@@ -36,9 +36,11 @@ function toObservable<T>(value: MaybeAsync<T>): Observable<T> {
   if (isObservable(value)) {
     return value;
   }
+
   if (isPromiseLike(value)) {
     return from(value);
   }
+
   return of(value);
 }
 

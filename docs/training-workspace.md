@@ -6935,6 +6935,11 @@ Thumbnail examples and preview fallback data never enter Training calculations o
 Ingress is debounced by UID and a short time bucket. Deterministic task names coalesce bursts of event/activity writes.
 Health task scopes also include their ordered affected-kind set. Weight-only, VO2-only, and combined changes cannot
 suppress each other's invalidation payloads in the same bucket; repeats of the same set still coalesce.
+Within a warm dispatcher instance, identical ingress names, payloads and schedule times share one enqueue result until
+scheduled execution. All concurrent callers await that result, failed enqueues remain retryable, and explicit scheduling
+overrides or expired windows use the regular Cloud Tasks call. The bounded in-memory cache adds no database reads or
+writes. Cross-instance deduplication remains the existing Cloud Tasks responsibility. Monitoring retains the existing
+ingress worker, committed failure and backlog signals, and the MCP/Assistant snapshot contract is unchanged.
 The ingress worker marks the relevant kinds dirty and queues one derived worker generation.
 
 Admin queue observability treats these as two separate Cloud Tasks queues: derived ingress shows invalidations waiting to

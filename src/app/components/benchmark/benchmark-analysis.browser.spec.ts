@@ -4,6 +4,40 @@ import { join } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import { waitFor, withAngularBrowser } from '../../../../tools/angular-browser-test.mjs';
 
+it('keeps owner activity-summary actions separate from the activity identity and metrics', async () => {
+  await withAngularBrowser(new URL('./benchmark-analysis.browser.ts', import.meta.url), 'app-benchmark-browser', async ({ send, evaluate, url }) => {
+    for (const width of [320, 390, 768, 1280]) {
+      const touch = width < 1000;
+      await send('Emulation.setDeviceMetricsOverride', { width, height: 900, deviceScaleFactor: 1, mobile: touch });
+      await send('Emulation.setTouchEmulationEnabled', { enabled: touch, maxTouchPoints: 1 });
+      await send('Page.navigate', { url: new URL('user/synthetic-owner/event/synthetic-comparison', url).href });
+      await waitFor(() => evaluate('!!document.querySelector(".event-summary-actions-primary")'), 'activity owner actions');
+      await evaluate('document.fonts.ready.then(() => true)');
+
+      const layout = await evaluate(`(() => {
+        const summary = document.querySelector('app-event-summary app-summary-primary-info');
+        const parts = [...summary.querySelectorAll('.activity-icon-container,.top-meta .date,.top-meta .time,.chips-row .chip,app-hero-metrics .metric-item')];
+        const actions = [...summary.querySelectorAll('.event-summary-actions button')]
+          .filter(button => button.getBoundingClientRect().width > 0);
+        const collisions = actions.flatMap(button => parts.filter(part => {
+          const a = button.getBoundingClientRect(), b = part.getBoundingClientRect();
+          return Math.min(a.right, b.right) - Math.max(a.left, b.left) > 1
+            && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 1;
+        }).map(part => ({ action: button.getAttribute('aria-label'), text: part.textContent.trim() })));
+        return { collisions, count: actions.length,
+          touchTargets: actions.filter(button => button.hasAttribute('mat-icon-button')).every(button => button.getBoundingClientRect().height >= 48),
+          pageFits: document.documentElement.scrollWidth <= innerWidth + 1 };
+      })()`);
+
+      expect(layout.count).toBeGreaterThanOrEqual(4);
+      expect(layout.collisions, `Activity summary at ${width}px`).toEqual([]);
+      expect(layout.pageFits).toBe(true);
+
+      if (touch) expect(layout.touchTargets).toBe(true);
+    }
+  }, { spaRoutes: true });
+}, 90_000);
+
 it('navigates and reopens both benchmark routes, then exercises every four-device analysis tab on phones', async () => {
   await withAngularBrowser(new URL('./benchmark-analysis.browser.ts', import.meta.url), 'app-benchmark-browser', async ({ send, evaluate, url }) => {
     async function click(text: string, selector = 'button') {
@@ -39,6 +73,8 @@ it('navigates and reopens both benchmark routes, then exercises every four-devic
               await new Promise(resolve => requestAnimationFrame(resolve));
               const bounds = button.getBoundingClientRect();
               if (!button.isConnected || button.disabled || Math.abs(before.x - bounds.x) > 0.5 || Math.abs(before.y - bounds.y) > 0.5) return null;
+              const menu = button.closest('[role="menu"]');
+              if (menu?.getAnimations({ subtree: true }).some(animation => animation.pending || animation.playState === 'running')) return null;
               return visiblePoint(button);
             }`,
           });
@@ -51,6 +87,23 @@ it('navigates and reopens both benchmark routes, then exercises every four-devic
 
       await send('Input.dispatchMouseEvent', { type: 'mousePressed', ...target, button: 'left', clickCount: 1 });
       await send('Input.dispatchMouseEvent', { type: 'mouseReleased', ...target, button: 'left', clickCount: 1 });
+    }
+
+    async function selectFindingFilter(label: string, option: string) {
+      const trigger = '.mat-mdc-tab-body-active .filters app-compact-select button[aria-label^=' + JSON.stringify(label + ': ') + ']';
+      await click('', trigger);
+
+      const menuId = await waitFor(() => evaluate(`(() => {
+        const button = document.querySelector(${JSON.stringify(trigger)});
+        return button?.getAttribute('aria-expanded') === 'true' ? button.getAttribute('aria-controls') : null;
+      })()`), `${label} menu opened`);
+
+      await click(option, '[id=' + JSON.stringify(menuId) + '] [role="menuitemradio"]');
+      await waitFor(() => evaluate(`(() => {
+        const button = document.querySelector(${JSON.stringify(trigger)});
+        return button?.getAttribute('aria-label') === ${JSON.stringify(label + ': ' + option)}
+          && button.getAttribute('aria-expanded') === 'false' && !document.getElementById(${JSON.stringify(menuId)});
+      })()`), `${label}: ${option} selected and menu closed`);
     }
 
     async function expectSettledTab(label: string) {
@@ -222,6 +275,23 @@ it('navigates and reopens both benchmark routes, then exercises every four-devic
     await waitFor(() => evaluate(`document.body.innerText.includes('4 recordings')`), 'four default recordings');
     await expectCompactLayout();
     await screenshot('05-configuration-phone');
+    const priorGenerationCount = await evaluate('document.body.dataset.modelGenerations');
+    await click('Prepare comparison evidence');
+    await finishStage('free-prepare', 'Preparing comparison evidence…');
+    await waitFor(() => evaluate("document.body.innerText.includes('Evidence available through MCP')"), 'saved free comparison evidence');
+    expect(await evaluate('document.body.dataset.modelGenerations')).toBe(priorGenerationCount);
+    await screenshot('05a-free-evidence-phone');
+    await evaluate("document.body.dataset.benchmarkEvidenceSourceChanged = 'true'");
+    await click('Event details', 'a');
+    await waitFor(() => evaluate(`location.pathname.endsWith('/event/synthetic-comparison')`), 'return to comparison details');
+    await click('AI analysis', '.event-ai-analysis-mobile button');
+    await finishStage('load', 'Loading saved analysis…');
+    await waitFor(() => evaluate("document.body.innerText.includes('Historical evidence; refresh to compare current recordings')"), 'same-revision source change is historical');
+    expect(await evaluate("document.body.innerText.includes('Evidence available through MCP')")).toBe(false);
+    await click('Prepare comparison evidence');
+    await finishStage('free-prepare', 'Preparing comparison evidence…');
+    await waitFor(() => evaluate("document.body.innerText.includes('Evidence available through MCP')"), 'refreshed source evidence is current');
+    expect(await evaluate('document.body.dataset.modelGenerations')).toBe(priorGenerationCount);
     await click('', '.analysis-controls mat-select');
     await click('Device Delta', 'mat-option');
     await waitFor(() => evaluate(`document.body.innerText.includes('3 recordings')`), 'phone recording deselection');
@@ -246,12 +316,26 @@ it('navigates and reopens both benchmark routes, then exercises every four-devic
     await expectCompactLayout();
     await screenshot('07-findings-phone');
     await expectSettledTab('Findings');
-    await click('All metrics', '.mat-mdc-tab-body-active .filters app-compact-select button');
-    await click('Heart Rate', '[role="menuitemradio"]');
-    await waitFor(() => evaluate(`!!document.querySelector('.mat-mdc-tab-body-active .filters button[aria-label="Metric: Heart Rate"]') && !document.querySelector('[role="menuitemradio"]')`), 'metric selection applied and menu closed');
-    await click('All findings', '.mat-mdc-tab-body-active .filters app-compact-select button');
-    await click('Agreement', '[role="menuitemradio"]');
-    await waitFor(() => evaluate(`!!document.querySelector('.mat-mdc-tab-body-active .filters button[aria-label="Metric: Heart Rate"]') && !!document.querySelector('.mat-mdc-tab-body-active .filters button[aria-label="Finding type: Agreement"]') && !document.querySelector('[role="menuitemradio"]')`), 'both restrictive filters applied');
+
+    for (let selection = 0; selection < 3; selection++) {
+      try {
+        if (selection > 0) {
+          await selectFindingFilter('Metric', 'All metrics');
+          await selectFindingFilter('Finding type', 'All findings');
+        }
+
+        await selectFindingFilter('Metric', 'Heart Rate');
+        await waitFor(() => evaluate(`!!document.querySelector('.mat-mdc-tab-body-active .filters button[aria-label="Metric: Heart Rate"]') && !document.querySelector('[role="menuitemradio"]')`), 'metric selection applied and menu closed');
+        await selectFindingFilter('Finding type', 'Agreement');
+        await waitFor(() => evaluate(`!!document.querySelector('.mat-mdc-tab-body-active .filters button[aria-label="Metric: Heart Rate"]') && !!document.querySelector('.mat-mdc-tab-body-active .filters button[aria-label="Finding type: Agreement"]') && !document.querySelector('[role="menuitemradio"]')`), 'both restrictive filters applied');
+      } catch (error) {
+        const state = await evaluate(`({ filters: [...document.querySelectorAll('.mat-mdc-tab-body-active .filters app-compact-select button')].map(button => ({ label: button.getAttribute('aria-label'), expanded: button.getAttribute('aria-expanded') })), options: [...document.querySelectorAll('[role="menuitemradio"]')].map(button => ({ label: button.textContent.trim(), selected: button.getAttribute('aria-checked') })) })`)
+          .catch(diagnosticError => ({ unavailable: String(diagnosticError) }));
+
+        throw new Error('Finding filter state: ' + JSON.stringify(state), { cause: error });
+      }
+    }
+
     const filteredCount = await evaluate(`document.querySelectorAll('.mat-mdc-tab-body-active .library-scroll .finding-row').length`);
     await expectSettledTab('Findings');
     await click('Overview', '[role="tab"]');
@@ -279,7 +363,7 @@ it('navigates and reopens both benchmark routes, then exercises every four-devic
     await click('Report', '[role="tab"]');
     await expectCompactLayout();
     await click('Copy report');
-    expect(await evaluate(`document.body.dataset.copied.includes('Measurement') || document.body.dataset.copied.includes('Measurements')`)).toBe(true);
+    await waitFor(() => evaluate(`document.body.dataset.copied?.includes('Measurement') || document.body.dataset.copied?.includes('Measurements')`), 'verified report copied');
     expect(await evaluate(`document.body.dataset.generations`)).toBe('1');
     await screenshot('09-report-phone');
     await click('Event details', 'a');
@@ -574,3 +658,99 @@ it('returns from analysis and benchmark routes to their comparison before the li
     expect(await evaluate('document.body.dataset.generations')).toBe('0');
   }, { spaRoutes: true });
 }, 90_000);
+
+it.each([false, true])('keeps a saved analysis historical and readable after a same-revision source replacement (bound report: %s)', async manifestBound => {
+  await withAngularBrowser(new URL('./benchmark-analysis.browser.ts', import.meta.url), 'app-benchmark-browser', async ({ send, evaluate, url }) => {
+    async function continueStage(stage: string) {
+      await waitFor(() => evaluate(`document.body.dataset.analysisStage === ${JSON.stringify(stage)}`), stage);
+      await evaluate(`document.dispatchEvent(new CustomEvent('benchmark-fixture-continue', { detail: 'ok' }))`);
+    }
+
+    async function clickText(text: string, selector: string) {
+      await waitFor(() => evaluate(`(() => {
+        const control = [...document.querySelectorAll(${JSON.stringify(selector)})].find(item => item.textContent?.includes(${JSON.stringify(text)}) && !item.disabled);
+        if (!control) return false;
+        control.click();
+        return true;
+      })()`), text);
+    }
+
+    async function openTab(label: string) {
+      await clickText(label, 'app-benchmark-analysis [role="tab"]');
+      await waitFor(() => evaluate(`(() => {
+        const group = document.querySelector('app-benchmark-analysis mat-tab-group');
+        return group?.querySelector('[role="tab"][aria-selected="true"]')?.textContent?.trim() === ${JSON.stringify(label)}
+          && !group.getAnimations({ subtree: true }).some(animation => animation.pending || animation.playState === 'running');
+      })()`), `${label} tab`);
+    }
+
+    await send('Page.navigate', { url: new URL('user/synthetic-owner/event/synthetic-comparison/benchmark/analysis', url).href });
+    await continueStage('load');
+    await clickText('Generate AI analysis', 'app-benchmark-analysis button');
+    await continueStage('prepare');
+    await continueStage('generate');
+    await waitFor(() => evaluate(`document.querySelector('app-benchmark-analysis')?.innerText.includes('Summary')`), 'saved synthetic report');
+
+    const before = await evaluate(`(() => {
+      const report = JSON.parse(sessionStorage.getItem('benchmark-fixture-analysis'));
+      const original = { requestId: report.requestId, revision: report.sourceRevision, findings: report.evidence.findings.length, sourceDigest: report.sourceDigest };
+      if (!${manifestBound}) delete report.sourceDigest;
+      sessionStorage.setItem('benchmark-fixture-analysis', JSON.stringify(report));
+      sessionStorage.setItem('benchmark-fixture-source-generation', '2');
+      sessionStorage.setItem('benchmark-fixture-prepared-generation', '2');
+      return original;
+    })()`);
+
+    expect(before.sourceDigest).toMatch(/^[a-f0-9]{64}$/);
+
+    if (manifestBound) {
+      // The persisted source has changed, but the open workspace has its original one-shot snapshot.
+      expect(await evaluate(`(() => {
+        const component = ng.getComponent(document.querySelector('app-benchmark-analysis'));
+        return !component.stale() && component.data().event.originalFiles[0].generation === '1' && component.result().sourceRevision === ${before.revision};
+      })()`)).toBe(true);
+      await openTab('Report');
+      await clickText('Copy report', 'app-benchmark-analysis button');
+      await waitFor(() => evaluate(`document.body.dataset.copied?.startsWith('Historical AI benchmark analysis')`), 'open report revalidated before copy');
+      expect(await evaluate(`document.body.dataset.reportCopyChecks`)).toBe('1');
+      expect(await evaluate(`document.body.innerText.includes('The recordings have changed.')`)).toBe(true);
+      expect(await evaluate(`document.body.dataset.analysisStage ?? null`)).toBeNull();
+      expect(await evaluate(`document.querySelector('app-benchmark-analysis app-event-card-chart-panel') === null`)).toBe(true);
+    }
+
+    await send('Page.reload');
+    await continueStage('load');
+    const warning = manifestBound ? 'The recordings have changed.' : 'The source recordings for this saved analysis cannot be verified.';
+    await waitFor(() => evaluate(`document.body.innerText.includes(${JSON.stringify(warning)})`), 'historical report source status');
+
+    const reopened = await evaluate(`(() => {
+      const component = ng.getComponent(document.querySelector('app-benchmark-analysis'));
+      return { requestId: component.result().requestId, reportRevision: component.result().sourceRevision,
+        eventRevision: component.data().event.benchmarkSourceRevision, generation: component.data().event.originalFiles[0].generation,
+        findings: component.findings().length, stale: component.stale(), evidenceStatus: component.evidenceReadiness().status, sourceDigest: component.result().sourceDigest ?? null };
+    })()`);
+
+    expect(reopened).toEqual({ requestId: before.requestId, reportRevision: before.revision, eventRevision: before.revision,
+      generation: '2', findings: before.findings, stale: true, evidenceStatus: 'current', sourceDigest: manifestBound ? before.sourceDigest : null });
+
+    await openTab('Report');
+    await clickText('Copy report', 'app-benchmark-analysis button');
+    expect(await evaluate(`document.body.dataset.copied.startsWith('Historical AI benchmark analysis')`)).toBe(true);
+
+    await openTab('Findings');
+    expect(await evaluate(`document.querySelectorAll('.mat-mdc-tab-body-active .library-scroll .finding-row').length`)).toBe(before.findings);
+    expect(await evaluate(`document.body.innerText.includes('Inspect the measured differences and relevant coverage.')`)).toBe(true);
+    expect(await evaluate(`document.body.dataset.analysisStage ?? null`)).toBeNull();
+    expect(await evaluate(`document.querySelector('app-benchmark-analysis app-event-card-chart-panel') === null`)).toBe(true);
+    await openTab('Metrics');
+    expect(await evaluate(`document.querySelectorAll('.mat-mdc-tab-body-active .device-table tbody tr').length`)).toBe(4);
+    await clickText('', '.mat-mdc-tab-body-active app-compact-select button');
+    await clickText('Heart Rate', '[role="menuitemradio"]');
+    await waitFor(() => evaluate(`!!document.querySelector('.mat-mdc-tab-body-active .matrix-scroll')`), 'saved difference matrix');
+    expect(await evaluate(`document.body.dataset.analysisStage ?? null`)).toBeNull();
+    expect(await evaluate(`document.querySelector('app-benchmark-analysis app-event-card-chart-panel') === null`)).toBe(true);
+    await openTab('Report');
+    expect(await evaluate(`document.body.dataset.copied.startsWith('Historical AI benchmark analysis')`)).toBe(true);
+    expect(await evaluate(`document.body.dataset.modelGenerations`)).toBe('1');
+  }, { spaRoutes: true });
+}, 120_000);

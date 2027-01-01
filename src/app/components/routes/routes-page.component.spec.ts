@@ -19,6 +19,7 @@ vi.mock('@shared/coros-rollout', () => ({
     COROS_ROUTE_UPLOAD_ALLOWED_UIDS: [],
     isCOROSRouteUploadUIDAllowlisted: (uid: string) => uid.length > 0,
 }));
+
 import { AppFileService } from '../../services/app.file.service';
 import { AppHapticsService } from '../../services/app.haptics.service';
 import { ShellNavigationEffectsService } from '../../services/shell-navigation-effects.service';
@@ -51,10 +52,12 @@ describe('RoutesPageComponent', () => {
             resolve(process.cwd(), 'src/app/components/routes/routes-page.component.html'),
             'utf8',
         );
+
         const styles = readFileSync(
             resolve(process.cwd(), 'src/app/components/routes/routes-page.component.scss'),
             'utf8',
         );
+
         const sharedTableControls = readFileSync(
             resolve(process.cwd(), 'src/styles/_table-controls.scss'),
             'utf8',
@@ -64,8 +67,8 @@ describe('RoutesPageComponent', () => {
         expect(template).toContain('class="comparison-table-controls"');
         expect(template).toContain('Filter loaded routes');
         expect(template).toContain('(input)="updateRouteFilter($any($event.target).value)"');
-        expect(template).toContain('(selectionChange)="updateRouteFileTypeFilter($event.value)"');
-        expect(template).toContain('(selectionChange)="updateRouteActivityTypeFilter($event.value)"');
+        expect(template).toContain("(selectionChange)=\"updateRouteFileTypeFilter($event ?? '')\"");
+        expect(template).toContain("(selectionChange)=\"updateRouteActivityTypeFilter($event[0] ?? '')\"");
         expect(template).toContain('{{ routeResultSummary() }}');
         expect(template).toContain('{{ loadedRouteCount() }}');
         expect(template).toContain('class="routes-map-panel"');
@@ -102,6 +105,7 @@ describe('RoutesPageComponent', () => {
             resolve(process.cwd(), 'src/app/components/routes/routes-page.component.html'),
             'utf8',
         );
+
         const styles = readFileSync(
             resolve(process.cwd(), 'src/app/components/routes/routes-page.component.scss'),
             'utf8',
@@ -122,6 +126,7 @@ describe('RoutesPageComponent', () => {
             resolve(process.cwd(), 'src/app/components/routes/routes-page.component.html'),
             'utf8',
         );
+
         const styles = readFileSync(
             resolve(process.cwd(), 'src/app/components/routes/routes-page.component.scss'),
             'utf8',
@@ -185,7 +190,7 @@ describe('RoutesPageComponent', () => {
         expect(styles).toContain('min-width: 12rem;');
         expect(styles).toContain('max-width: 16rem;');
         expect(styles).toContain('.route-table .mat-column-preview');
-        expect(styles).toContain('width: 6.25rem;');
+        expect(styles).toMatch(/\.route-table \.mat-column-preview\s*\{[^}]*width: 80px;/);
         expect(styles).toContain('.route-table .mat-column-sourceService');
         expect(styles).toContain('.route-source-service-cell');
         expect(styles).toContain('.route-original-file-cell');
@@ -199,7 +204,7 @@ describe('RoutesPageComponent', () => {
             'utf8',
         );
 
-        const styles = compile('src/app/components/routes/routes-page.component.scss').css;
+        const styles = compile('src/app/components/routes/routes-page.component.scss', { loadPaths: ['node_modules'] }).css;
 
         expect(template).toContain('class="route-table-shell" tabindex="0"');
         expect(template).not.toContain('class="route-table-scroll"');
@@ -315,6 +320,7 @@ describe('RoutesPageComponent', () => {
     function withoutTopLevelStats(sourceRoute: FirestoreRouteJSON): FirestoreRouteJSON {
         const routeClone = { ...sourceRoute };
         delete routeClone.stats;
+
         return routeClone;
     }
 
@@ -325,6 +331,7 @@ describe('RoutesPageComponent', () => {
                 appSettings: {},
             },
         };
+
         suuntoRouteCatchUpPromptContext$ = new BehaviorSubject({
             connectionView: {
                 connected: true,
@@ -542,17 +549,21 @@ describe('RoutesPageComponent', () => {
 
     it('applies saved Routes filters and sort before subscribing to the first restored list read', async () => {
         const history = TestBed.inject(ShellNavigationEffectsService);
+
         const getSaved = vi.spyOn(history, 'getRestoredListState').mockReturnValue({
             text: 'loop', fileType: 'gpx', activityType: '', sort: 'name', direction: 'asc',
         });
+
         const getOptions = vi.spyOn(history, 'workspaceListReadOptions').mockReturnValue({ preferFirstServerSnapshotMs: 2000 });
         routeServiceMock.getAllRoutes.mockImplementationOnce(() => {
             expect(component.routeFilter()).toBe('loop');
             expect(component.routeFileTypeFilter()).toBe('gpx');
             expect(component.routeSortActive()).toBe('name');
             expect(component.routeSortDirection()).toBe('asc');
+
             return of([]);
         });
+
         try {
             await component.ngOnInit();
             await firstValueFrom(component.routes$!);
@@ -1224,6 +1235,7 @@ describe('RoutesPageComponent', () => {
                 'Maximum Grade': 11,
             },
         };
+
         routeServiceMock.getAllRoutes.mockReturnValue(of([routeWithAggregateStats]));
         await component.ngOnInit();
 
@@ -1292,6 +1304,7 @@ describe('RoutesPageComponent', () => {
                 extension: 'fit',
             }],
         };
+
         routeServiceMock.getAllRoutes.mockReturnValue(of([route, cyclingRoute]));
         routeServiceMock.getRouteCount.mockResolvedValueOnce(2);
         await component.ngOnInit();
@@ -1385,6 +1398,7 @@ describe('RoutesPageComponent', () => {
                 extension: 'fit',
             }],
         };
+
         routeServiceMock.getAllRoutes.mockReturnValue(of([route, cyclingRoute]));
         await component.ngOnInit();
         await firstValueFrom(component.routes$!);
@@ -1446,6 +1460,7 @@ describe('RoutesPageComponent', () => {
                 extension: 'gpx',
             }],
         };
+
         routeServiceMock.getAllRoutes.mockReturnValue(of([route, shorterRoute]));
         await component.ngOnInit();
         await firstValueFrom(component.routes$!);
@@ -1485,6 +1500,7 @@ describe('RoutesPageComponent', () => {
                 extension: 'gpx',
             }],
         };
+
         const syncedRoute: FirestoreRouteJSON = {
             ...route,
             id: 'route-3',
@@ -1500,6 +1516,7 @@ describe('RoutesPageComponent', () => {
                 extension: 'gpx',
             }],
         };
+
         routeServiceMock.getAllRoutes.mockReturnValue(of([syncedRoute, manualUploadRoute]));
         await component.ngOnInit();
         await firstValueFrom(component.routes$!);
@@ -1525,6 +1542,7 @@ describe('RoutesPageComponent', () => {
                 extension: 'gpx',
             }],
         });
+
         routeServiceMock.getAllRoutes.mockReturnValue(of([routeWithoutTopLevelStats, route]));
         await component.ngOnInit();
         await firstValueFrom(component.routes$!);
@@ -1573,6 +1591,7 @@ describe('RoutesPageComponent', () => {
                 extension: 'gpx',
             }],
         };
+
         routeServiceMock.getAllRoutes.mockReturnValue(of([route, steeperRoute]));
         await component.ngOnInit();
 
@@ -1602,6 +1621,7 @@ describe('RoutesPageComponent', () => {
                 extension: 'gpx',
             }],
         };
+
         routeServiceMock.getAllRoutes.mockReturnValue(of([route, emptyRoute]));
         await component.ngOnInit();
 
@@ -1658,6 +1678,7 @@ describe('RoutesPageComponent', () => {
                 extension: 'fit',
             }],
         };
+
         routeServiceMock.getAllRoutes.mockReturnValue(of([route, secondRoute]));
         routeGPXExportServiceMock.getRouteDocumentAsGPXBlob.mockImplementation(async (routeDocument: FirestoreRouteJSON) => ({
             blob: new Blob([`<gpx>${routeDocument.id}</gpx>`], { type: 'application/gpx+xml' }),
@@ -1725,6 +1746,7 @@ describe('RoutesPageComponent', () => {
                 latestProviderUserId: 'suunto-user-1',
             }],
         };
+
         routeServiceMock.getAllRoutes.mockReturnValueOnce(of([suuntoDeliveredRoute]));
         await component.ngOnInit();
         const routes = await firstValueFrom(component.routes$!);
@@ -1741,6 +1763,7 @@ describe('RoutesPageComponent', () => {
             ...route,
             syncedDestinationServiceNames: [ServiceNames.SuuntoApp],
         };
+
         dialogMock.open.mockReturnValueOnce({ afterClosed: () => of(false) });
         await component.ngOnInit();
 
@@ -1765,6 +1788,7 @@ describe('RoutesPageComponent', () => {
                 latestProviderUserId: 'suunto-user-1',
             }],
         };
+
         await component.ngOnInit();
 
         await component.sendRouteToSuunto(suuntoDeliveredRoute);
@@ -1979,6 +2003,7 @@ describe('RoutesPageComponent', () => {
                 latestProviderUserId: 'garmin-user-1',
             }],
         };
+
         routeServiceMock.getAllRoutes.mockReturnValueOnce(of([garminDeliveredRoute]));
         garminRouteSendContext$.next({
             connected: true,
@@ -2036,6 +2061,7 @@ describe('RoutesPageComponent', () => {
                 extension: 'gpx',
             }],
         };
+
         garminRouteSendContext$.next({
             connected: true,
             reconnectRequired: false,
@@ -2097,6 +2123,7 @@ describe('RoutesPageComponent', () => {
                 extension: 'gpx',
             }],
         };
+
         activityServiceConnectionState$.next({
             ...activityServiceConnectionState$.value,
             [ServiceNames.COROSAPI]: true,
@@ -2153,6 +2180,7 @@ describe('RoutesPageComponent', () => {
                 extension: 'gpx',
             }],
         };
+
         routeServiceMock.getAllRoutes.mockReturnValue(of([route, secondRoute]));
         routeSendServiceMock.sendRoutesToService.mockResolvedValueOnce({
             destinationServiceName: ServiceNames.SuuntoApp,
@@ -2196,6 +2224,7 @@ describe('RoutesPageComponent', () => {
             ...route,
             syncedDestinationServiceNames: [ServiceNames.SuuntoApp],
         };
+
         routeServiceMock.getAllRoutes.mockReturnValue(of([suuntoDeliveredRoute]));
         dialogMock.open.mockReturnValueOnce({ afterClosed: () => of(false) });
         await component.ngOnInit();
@@ -2223,6 +2252,7 @@ describe('RoutesPageComponent', () => {
                 latestProviderUserId: 'suunto-user-1',
             }],
         };
+
         routeServiceMock.getAllRoutes.mockReturnValue(of([suuntoDeliveredRoute]));
         await component.ngOnInit();
         await firstValueFrom(component.routes$!);
@@ -2247,6 +2277,7 @@ describe('RoutesPageComponent', () => {
             name: 'No Source Route',
             originalFiles: [],
         };
+
         routeServiceMock.getAllRoutes.mockReturnValue(of([route, routeWithoutOriginals]));
         routeSendServiceMock.sendRoutesToService.mockResolvedValueOnce({
             destinationServiceName: ServiceNames.SuuntoApp,
@@ -2290,6 +2321,7 @@ describe('RoutesPageComponent', () => {
                 extension: 'gpx',
             }],
         };
+
         routeServiceMock.getAllRoutes.mockReturnValue(of([route, secondRoute]));
         routeSendServiceMock.sendRoutesToService.mockResolvedValueOnce({
             destinationServiceName: ServiceNames.SuuntoApp,
@@ -2330,6 +2362,7 @@ describe('RoutesPageComponent', () => {
             name: 'No Source Route',
             originalFiles: [],
         };
+
         routeServiceMock.getAllRoutes.mockReturnValue(of([route, routeWithoutOriginals]));
         await component.ngOnInit();
         await firstValueFrom(component.routes$!);
@@ -2372,12 +2405,14 @@ describe('RoutesPageComponent', () => {
                 extension: 'fit',
             }],
         };
+
         const routeWithoutOriginals: FirestoreRouteJSON = {
             ...route,
             id: 'route-3',
             name: 'No Source Route',
             originalFiles: [],
         };
+
         routeServiceMock.getAllRoutes.mockReturnValue(of([route, secondRoute, routeWithoutOriginals]));
         routeServiceMock.downloadOriginalFile
             .mockResolvedValueOnce(new Uint8Array([1, 2, 3]).buffer)
@@ -2417,6 +2452,7 @@ describe('RoutesPageComponent', () => {
                 extension: 'gpx',
             }],
         };
+
         routeServiceMock.getAllRoutes.mockReturnValue(of([route, secondRoute]));
         routeServiceMock.deleteRoute.mockImplementation(async (_user: unknown, routeID: string) => {
             if (routeID === 'route-2') {
@@ -2449,6 +2485,7 @@ describe('RoutesPageComponent', () => {
             options: { onProgress?: (progress: unknown) => void },
         ) => {
             options.onProgress?.({ phase: 'parsing', progress: 45, details: 'Parsing route' });
+
             return {
                 routeDocument: {
                     ...route,
@@ -2502,6 +2539,7 @@ describe('RoutesPageComponent', () => {
 
     it('reports missing original files for table reprocesses', async () => {
         await component.ngOnInit();
+
         const routeWithoutOriginalFile: FirestoreRouteJSON = {
             ...route,
             originalFiles: [],
@@ -2543,6 +2581,7 @@ describe('RoutesPageComponent', () => {
 
     it('deletes owner route documents after confirmation and refreshes count', async () => {
         await component.ngOnInit();
+
         const routeWithMarkupName = {
             ...route,
             name: '<strong>Morning Route</strong>',
@@ -2622,6 +2661,7 @@ describe('RoutesPageComponent', () => {
                 extension: 'fit',
             }],
         };
+
         routeServiceMock.getAllRoutes.mockReturnValue(of([gzRoute]));
         routeServiceMock.getOriginalRouteFiles.mockReturnValue(gzRoute.originalFiles || []);
         fileServiceMock.getExtensionFromPath.mockReturnValue('fit');

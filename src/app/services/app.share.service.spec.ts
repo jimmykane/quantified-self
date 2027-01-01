@@ -6,6 +6,7 @@ import { BrowserCompatibilityService } from './browser.compatibility.service';
 const mocks = vi.hoisted(() => {
   const toBlob = vi.fn();
   const mockSnapdom = Object.assign(vi.fn(), { toBlob });
+
   return { toBlob, mockSnapdom };
 });
 
@@ -19,6 +20,7 @@ describe('AppShareService', () => {
   let originalRic: ((callback: IdleRequestCallback, options?: IdleRequestOptions) => number) | undefined;
   let originalClipboardItem: typeof ClipboardItem | undefined;
   let originalClipboardDescriptor: PropertyDescriptor | undefined;
+
   const compatibilityServiceMock = {
     checkClipboardImageWriteSupport: vi.fn(() => true),
   };
@@ -34,16 +36,19 @@ describe('AppShareService', () => {
     vi.clearAllMocks();
 
     originalRaf = globalThis.requestAnimationFrame;
-    originalRic = (window as any).requestIdleCallback;
+    originalRic = window.requestIdleCallback;
     originalClipboardItem = globalThis.ClipboardItem;
     originalClipboardDescriptor = Object.getOwnPropertyDescriptor(Navigator.prototype, 'clipboard')
       ?? Object.getOwnPropertyDescriptor(navigator, 'clipboard');
     globalThis.requestAnimationFrame = (cb: FrameRequestCallback) => {
       cb(0);
+
       return 0;
     };
-    (window as any).requestIdleCallback = (cb: IdleRequestCallback) => {
-      cb({ didTimeout: false, timeRemaining: () => 0 } as IdleDeadline);
+
+    window.requestIdleCallback = (cb: IdleRequestCallback) => {
+      cb({ didTimeout: false, timeRemaining: () => 0 });
+
       return 0;
     };
   });
@@ -52,21 +57,25 @@ describe('AppShareService', () => {
     if (originalRaf) {
       globalThis.requestAnimationFrame = originalRaf;
     }
+
     if (originalRic) {
-      (window as any).requestIdleCallback = originalRic;
+      window.requestIdleCallback = originalRic;
     } else {
-      delete (window as any).requestIdleCallback;
+      delete window.requestIdleCallback;
     }
+
     if (originalClipboardItem) {
       globalThis.ClipboardItem = originalClipboardItem;
     } else {
-      delete (globalThis as { ClipboardItem?: unknown }).ClipboardItem;
+      delete (globalThis).ClipboardItem;
     }
+
     if (originalClipboardDescriptor) {
       Object.defineProperty(navigator, 'clipboard', originalClipboardDescriptor);
     } else {
       delete (navigator as { clipboard?: unknown }).clipboard;
     }
+
     vi.restoreAllMocks();
   });
 
@@ -90,6 +99,7 @@ describe('AppShareService', () => {
     let capturedElement: HTMLElement | null = null;
     mocks.toBlob.mockImplementation(async (el: Element) => {
       capturedElement = el as HTMLElement;
+
       return new Blob(['abc'], { type: 'image/png' });
     });
 
@@ -168,9 +178,11 @@ describe('AppShareService', () => {
     const source = document.createElement('div');
     source.style.width = '400px';
     mocks.toBlob.mockResolvedValue(new Blob(['abc'], { type: 'image/png' }));
+
     const clipboardWrite = vi.fn(async (items: Array<{ items: Record<string, Promise<Blob>> }>) => {
       await items[0].items['image/png'];
     });
+
     Object.defineProperty(navigator, 'clipboard', {
       configurable: true,
       value: { write: clipboardWrite },

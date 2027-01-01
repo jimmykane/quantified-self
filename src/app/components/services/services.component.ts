@@ -103,6 +103,7 @@ function buildAutomaticSyncSummaryBySection(
       id: route.id,
       label: buildAutomaticSyncRouteLabel(route.sourceServiceName, route.destinationServiceName),
     };
+
     summaries[PROVIDER_SECTION_BY_SERVICE[route.sourceServiceName]].activities = [
       ...summaries[PROVIDER_SECTION_BY_SERVICE[route.sourceServiceName]].activities,
       summaryRoute,
@@ -123,6 +124,7 @@ function buildAutomaticSyncSummaryBySection(
       id: route.id,
       label: buildAutomaticSyncRouteLabel(route.sourceServiceName, route.destinationServiceName),
     };
+
     summaries[PROVIDER_SECTION_BY_SERVICE[route.sourceServiceName]].routes = [
       ...summaries[PROVIDER_SECTION_BY_SERVICE[route.sourceServiceName]].routes,
       summaryRoute,
@@ -452,6 +454,7 @@ export class ServicesComponent implements OnInit, OnDestroy {
 
     // Use resolver data if available
     const resolvedData = this.route.snapshot.data['userData'];
+
     if (resolvedData) {
       this.isAdmin = resolvedData.user?.admin === true;
       this.processUser(resolvedData.user, resolvedData.isPro);
@@ -462,6 +465,7 @@ export class ServicesComponent implements OnInit, OnDestroy {
       // user$ already contains verified claims. A separate async access check can
       // finish for an older account or after teardown and restart billing reads.
       this.isAdmin = user?.admin === true;
+
       if (!this.user || user?.uid !== this.user.uid) {
         this.processUser(user, AppUserUtilities.hasProAccess(user, this.isAdmin));
       } else if (user) {
@@ -533,9 +537,11 @@ export class ServicesComponent implements OnInit, OnDestroy {
     this.historyDetailsRender?.destroy();
     this.historyDetailsRender = null;
     const provider = this.requestedHistoryProvider, uid = this.user?.uid;
+
     if (!provider || !uid || !this.hasProAccess) return;
     this.historyDetailsRender = afterNextRender(() => {
       this.historyDetailsRender = null;
+
       if (this.requestedHistoryProvider !== provider || this.user?.uid !== uid || !this.hasProAccess
         || !this.serviceToolsDialog || this.serviceToolsDialogRef) return;
       this.requestedHistoryProvider = null;
@@ -857,11 +863,13 @@ export class ServicesComponent implements OnInit, OnDestroy {
   public openServiceTools(section: ProviderServiceSectionId, toolLaunch: ServiceToolLaunch): void {
     if (section !== 'garmin' && (toolLaunch.tool === 'send-activities' || toolLaunch.tool === 'historical-send')) {
       void this.router.navigate(['/send-activities', section], { queryParams: { source: toolLaunch.tool === 'historical-send' ? 'saved' : 'files' } });
+
       return;
     }
 
     if (toolLaunch.tool !== 'account' && !this.hasProAccess) {
       this.openProPlans(section, 'capability_card', toolLaunch.tool);
+
       return;
     }
 
@@ -879,6 +887,7 @@ export class ServicesComponent implements OnInit, OnDestroy {
     this.managedTool = toolLaunch.tool;
     this.managedToolTitle = toolLaunch.title;
     this.managedActivitySyncDestination = toolLaunch.activitySyncDestination ?? null;
+
     const dialogRef = this.dialog.open(this.serviceToolsDialog, {
       ariaLabel: `${this.serviceLabelBySection[section]} ${toolLaunch.title} tools`,
       autoFocus: 'dialog',
@@ -887,11 +896,13 @@ export class ServicesComponent implements OnInit, OnDestroy {
       restoreFocus: true,
       width: 'min(56rem, calc(100vw - 32px))',
     });
+
     this.serviceToolsDialogRef = dialogRef;
     dialogRef.afterClosed().subscribe(() => {
       if (this.serviceToolsDialogRef !== dialogRef) {
         return;
       }
+
       this.serviceToolsDialogRef = null;
       this.managedService = null;
       this.managedTool = 'history';
@@ -923,6 +934,7 @@ export class ServicesComponent implements OnInit, OnDestroy {
 
       return;
     }
+
     this.openProPlans(this.activeSection, 'data_flow', 'provider_data_flow');
   }
 
@@ -934,12 +946,14 @@ export class ServicesComponent implements OnInit, OnDestroy {
 
   private refreshProOffer(): void {
     const key = this.user && !this.hasProAccess ? `${this.user.uid}:${this.user.stripeRole ?? ''}` : null;
+
     if (!key || key !== this.offerReadKey) {
       this.offerReadSubscription?.unsubscribe();
       this.offerReadSubscription = null;
       this.offerReadKey = null;
       this.proOffer.set(key ? { priceId: null, trialDays: null } : null);
     }
+
     if (!key || this.activeSection === 'mcp' || key === this.offerReadKey) return;
 
     this.offerReadKey = key;
@@ -1004,6 +1018,7 @@ export class ServicesComponent implements OnInit, OnDestroy {
 
       for (const provider of Object.keys(this.serviceConnectionState) as ProviderServiceSectionId[]) this.serviceConnectionState[provider] = false;
     }
+
     if (!user) {
       this.user = user;
       this.hasProAccess = false;
@@ -1016,8 +1031,10 @@ export class ServicesComponent implements OnInit, OnDestroy {
       this.snackBar.open('You must login if you want to use the service features', 'OK', {
         duration: undefined,
       });
+
       return;
     }
+
     this.user = user;
     this.hasProAccess = isPro;
     this.automaticSyncSummaryBySection = buildAutomaticSyncSummaryBySection(user);
@@ -1037,9 +1054,11 @@ export class ServicesComponent implements OnInit, OnDestroy {
     this.historyDetailsRender?.destroy();
     this.offerReadSubscription?.unsubscribe();
     this.serviceToolsDialogRef?.close();
+
     if (this.userSubscription) {
       this.userSubscription.unsubscribe();
     }
+
     if (this.routeSubscription) {
       this.routeSubscription.unsubscribe();
     }
@@ -1049,12 +1068,15 @@ export class ServicesComponent implements OnInit, OnDestroy {
     if (serviceName === 'mcp') {
       return 'mcp';
     }
+
     if (serviceName === ServiceNames.GarminAPI) {
       return 'garmin';
     }
+
     if (serviceName === ServiceNames.SuuntoApp) {
       return 'suunto';
     }
+
     if (serviceName === ServiceNames.COROSAPI) {
       return 'coros';
     }
@@ -1066,6 +1088,7 @@ export class ServicesComponent implements OnInit, OnDestroy {
     if (serviceName === ServiceNames.WahooAPI) {
       return 'wahoo';
     }
+
     return this.hasProAccess || this.isSyncSetup ? 'garmin' : 'mcp';
   }
 

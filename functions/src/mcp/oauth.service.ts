@@ -39,6 +39,8 @@ export const MCP_OAUTH_SCOPES = {
   ActivityLocationRead: 'activity-location:read',
   RoutesRead: 'routes:read',
   RouteLocationRead: 'route-location:read',
+  BenchmarksRead: 'benchmarks:read',
+  BenchmarksWrite: 'benchmarks:write',
 } as const;
 
 export type McpOAuthScope = typeof MCP_OAUTH_SCOPES[keyof typeof MCP_OAUTH_SCOPES];
@@ -55,6 +57,8 @@ export function hasValidMcpScopeDependencies(
   const selected = new Set(scopes);
 
   return !(
+    selected.has(MCP_OAUTH_SCOPES.BenchmarksWrite) && !selected.has(MCP_OAUTH_SCOPES.BenchmarksRead)
+  ) && !(
     selected.has(MCP_OAUTH_SCOPES.TrainingThresholdsWrite) && !selected.has(MCP_OAUTH_SCOPES.TrainingThresholdsRead)
   ) && !(
     (selected.has(MCP_OAUTH_SCOPES.ActivityLocationRead)
@@ -2551,7 +2555,9 @@ export function createMcpOAuthService(
           && scope !== MCP_OAUTH_SCOPES.TrainingPlansWrite
           && scope !== MCP_OAUTH_SCOPES.TrainingDeliveryWrite
           && scope !== MCP_OAUTH_SCOPES.ActivityDescriptionsRead
-          && scope !== MCP_OAUTH_SCOPES.EventsWrite));
+          && scope !== MCP_OAUTH_SCOPES.EventsWrite
+          && scope !== MCP_OAUTH_SCOPES.BenchmarksRead
+          && scope !== MCP_OAUTH_SCOPES.BenchmarksWrite));
 
       if (grantedScopes.some(scope => !request.scopes.includes(scope))) {
         throw new McpOAuthError('invalid_scope', 'A scope was not included in the original request.');

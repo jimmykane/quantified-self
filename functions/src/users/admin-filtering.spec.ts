@@ -1,6 +1,5 @@
 
 import { vi, describe, it, expect, beforeEach, afterEach } from 'vitest';
-import { CallableRequest } from 'firebase-functions/v2/https';
 
 const {
     mockListUsers,
@@ -15,7 +14,7 @@ const {
     const mockOnCall = vi.fn((_options: unknown, handler: unknown) => handler);
 
     // Mock Collection
-    const mockCollection = vi.fn() as any;
+    const mockCollection = vi.fn();
     const mockGetAll = vi.fn();
 
     const mockFirestore = vi.fn(() => ({
@@ -73,6 +72,7 @@ vi.mock('firebase-functions/v2/https', () => ({
 
 
 import { listUsers } from '../admin';
+import { createTestCallableRequest } from '../test-support/callable-request';
 
 describe('listUsers Cloud Function - Service Filtering', () => {
     beforeEach(() => {
@@ -116,11 +116,11 @@ describe('listUsers Cloud Function - Service Filtering', () => {
             return {};
         });
 
-        const request = {
+        const request = createTestCallableRequest({
             data: { filterService: 'garmin' },
             auth: { uid: 'admin', token: { admin: true } },
             app: { appId: 'mock-app-id' }
-        } as unknown as CallableRequest<any>;
+        });
 
         const result: any = await (listUsers as any)(request);
 
@@ -143,11 +143,11 @@ describe('listUsers Cloud Function - Service Filtering', () => {
             return {};
         });
 
-        const request = {
+        const request = createTestCallableRequest({
             data: { filterService: 'suunto' },
             auth: { uid: 'admin', token: { admin: true } },
             app: { appId: 'mock-app-id' }
-        } as unknown as CallableRequest<any>;
+        });
 
         const result: any = await (listUsers as any)(request);
 
@@ -169,11 +169,11 @@ describe('listUsers Cloud Function - Service Filtering', () => {
             return {};
         });
 
-        const request = {
+        const request = createTestCallableRequest({
             data: { filterService: 'coros' },
             auth: { uid: 'admin', token: { admin: true } },
             app: { appId: 'mock-app-id' }
-        } as unknown as CallableRequest<any>;
+        });
 
         const result: any = await (listUsers as any)(request);
 
@@ -195,11 +195,11 @@ describe('listUsers Cloud Function - Service Filtering', () => {
             return {};
         });
 
-        const request = {
+        const request = createTestCallableRequest({
             data: { filterService: 'wahoo' },
             auth: { uid: 'admin', token: { admin: true } },
             app: { appId: 'mock-app-id' }
-        } as unknown as CallableRequest<any>;
+        });
 
         const result: any = await (listUsers as any)(request);
 
@@ -223,11 +223,11 @@ describe('listUsers Cloud Function - Service Filtering', () => {
             return {};
         });
 
-        const request = {
+        const request = createTestCallableRequest({
             data: { filterService: 'garmin' },
             auth: { uid: 'admin', token: { admin: true } },
             app: { appId: 'mock-app-id' }
-        } as unknown as CallableRequest<any>;
+        });
 
         const result: any = await (listUsers as any)(request);
 

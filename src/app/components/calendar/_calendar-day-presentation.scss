@@ -1,5 +1,13 @@
+@use '../../../styles/breakpoints' as bp;
+
 // Shared by the full day, Dashboard/Calendar day previews, and day sheet.
 // Keep surface-specific layout and density in their components.
+@mixin centered-period-navigation {
+  display: grid;
+  grid-template-columns: var(--qs-filter-hit-size) minmax(0, 1fr) var(--qs-filter-hit-size);
+  align-items: center;
+}
+
 @mixin supporting-text {
   display: block;
   color: var(--mat-sys-on-surface-variant);
@@ -14,6 +22,16 @@
 
 @mixin compact-metric-value {
   font-size: 19px;
+}
+
+@mixin full-day-metric-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-3);
+
+  @container (min-width: #{bp.$bp-min-768}) {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
 }
 
 @mixin navigation-link($color: var(--mat-sys-primary)) {
@@ -47,12 +65,12 @@
 @mixin entry-icon {
   display: flex;
   width: 24px;
-  height: 20px;
+  height: var(--qs-icon-size-lg);
   align-items: center;
   justify-content: center;
   margin: 0;
-  font-size: 20px;
-  line-height: 20px;
+  font-size: var(--qs-icon-size-lg);
+  line-height: var(--qs-icon-size-lg);
 }
 
 @mixin entry-title {

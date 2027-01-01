@@ -2,10 +2,13 @@ import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
 import { Auth } from 'app/firebase/auth';
+import { ActivityTypes, DataDuration } from '@sports-alliance/sports-lib';
+import { resolveUnitAwareDisplayFromValue } from '@shared/unit-aware-display';
 import { describe, expect, it, vi } from 'vitest';
 import { AppUserService } from '../../services/app.user.service';
 import { AppFunctionsService } from '../../services/app.functions.service';
 import { AppHapticsService } from '../../services/app.haptics.service';
+import { EChartsLoaderService } from '../../services/echarts-loader.service';
 import { PlanCatalogComponent } from './plan-catalog.component';
 
 describe('whole-plan library', () => {
@@ -13,15 +16,18 @@ describe('whole-plan library', () => {
     const owner = { uid: 'athlete' }, user = signal(owner);
     const auth = { currentUser: owner };
     const request = vi.fn();
-    const haptics = { selection: vi.fn(), error: vi.fn() };
+    const haptics = { selection: vi.fn(), success: vi.fn(), error: vi.fn() };
     TestBed.configureTestingModule({ imports: [PlanCatalogComponent], providers: [
       provideRouter([]), { provide: AppHapticsService, useValue: haptics }, { provide: Auth, useValue: auth }, { provide: AppUserService, useValue: { user } },
       { provide: AppFunctionsService, useValue: { call: request } },
+      { provide: EChartsLoaderService, useValue: { init: vi.fn().mockResolvedValue(null), dispose: vi.fn() } },
     ] });
     const fixture = TestBed.createComponent(PlanCatalogComponent);
     fixture.detectChanges(); await fixture.whenStable();
+
     return { component: fixture.componentInstance, fixture, request, user, auth, haptics };
   }
+
   const preview = { id: 'review', name: '10K Race', start: '2026-11-30', end: '2027-02-07', dates: ['2027-02-07'], restDays: [], conflicts: [] };
   it('opens with eight free programs, reads weeks, and requires a new review when a date changes', async () => {
     const { component, fixture, request } = await setup();
@@ -47,6 +53,32 @@ describe('whole-plan library', () => {
     expect(request.mock.calls.at(-1)?.[1]).toEqual({ action: 'apply', proposalId: 'review' });
     expect(navigate).toHaveBeenCalledWith(['/training/plans/plan', 'new-plan']);
   });
+  it('exposes every weekly workload total and incomplete durations without selecting a different week', async () => {
+    const { component, fixture } = await setup();
+    const plan = component.selected()!;
+    component.selected.set({ ...plan, days: 14, rest: [], phases: [], sessions: [
+      { day: 0, title: 'Run', structure: { version: 1, sport: ActivityTypes.Running, nodes: [
+        { kind: 'step', id: 'run', purpose: 'work', ending: { kind: 'time', seconds: 1800 }, targets: [] },
+      ] } },
+      { day: 7, title: 'Run with untimed recovery', structure: { version: 1, sport: ActivityTypes.Running, nodes: [
+        { kind: 'step', id: 'run', purpose: 'work', ending: { kind: 'time', seconds: 2700 }, targets: [] },
+        { kind: 'step', id: 'recovery', purpose: 'recovery', ending: { kind: 'manual' }, targets: [] },
+      ] } },
+    ] });
+    fixture.detectChanges();
+    const host: HTMLElement = fixture.nativeElement;
+    const totals = host.querySelector('[role="list"][aria-label="Weekly training time totals"]')!;
+    const entries = Array.from(totals.querySelectorAll('li'), entry => entry.textContent?.trim());
+    const first = resolveUnitAwareDisplayFromValue(DataDuration.type, 1800)!.text;
+    const second = resolveUnitAwareDisplayFromValue(DataDuration.type, 2700)!.text;
+    expect(entries).toEqual([
+      `Week 1: ${first}`,
+      `Week 2: ${second} timed subtotal + 1 step with unknown duration · incomplete duration total`,
+    ]);
+    expect(totals.closest('[aria-hidden="true"]')).toBeNull();
+    expect(component.week()).toBe(0);
+    expect(host.querySelector('button[aria-label="Week: Week 1"]')).not.toBeNull();
+  });
   it('keeps the selected public plan in the URL and resets its preview on history navigation', async () => {
     const { component, fixture, request, haptics } = await setup();
     const router = TestBed.inject(Router);
@@ -70,6 +102,7 @@ describe('whole-plan library', () => {
   it('disables preview for cleared or invalid dates without scheduling the previous value', async () => {
     const { component, fixture, request } = await setup();
     const date: HTMLInputElement = fixture.nativeElement.querySelector('input[matInput]');
+
     for (const text of ['not a date', '']) {
       date.value = text;
       date.dispatchEvent(new Event('input'));
@@ -91,7 +124,7 @@ describe('whole-plan library', () => {
     fixture.detectChanges(); await fixture.whenStable();
     expect(component.preview()).toBeNull();
     expect(document.activeElement).toBe(fixture.nativeElement.querySelector('[role=alert]'));
-    expect(haptics.error).toHaveBeenCalledTimes(1);
+    expect(haptics.error).toHaveBeenCalledTimes(2);
     await component.confirm();
     expect(request).toHaveBeenCalledTimes(3);
   });
@@ -116,8 +149,10 @@ describe('whole-plan library', () => {
     const { component, request, fixture } = await setup();
     await component.selectById('tredict-running-base');
     const original = component.selected()!;
+
     const copy = { ...original, source: 'private', id: 'saved', version: 4, name: 'My spring block',
       attribution: { ...original.attribution, privateCopy: true } };
+
     request.mockResolvedValueOnce({ data: [{ ...copy, workoutCount: copy.sessions.length }] }).mockResolvedValueOnce({ data: copy });
     await component.openSource('private'); fixture.detectChanges();
     expect(fixture.nativeElement.querySelector('article > small').textContent).toContain('Personal template · Saved revision 4');

@@ -118,8 +118,8 @@ describe('UploadRoutesComponent', () => {
   function mockFileReaderResult(result: ArrayBuffer): void {
     const mockFileReader = {
       result,
-      onload: null as any,
-      onerror: null as any,
+      onload: null,
+      onerror: null,
       readAsArrayBuffer: vi.fn().mockImplementation(function () {
         this.onload?.();
       }),
@@ -135,7 +135,7 @@ describe('UploadRoutesComponent', () => {
       extension,
       filename: name.replace(/\.[^/.]+$/, ''),
       status: UPLOAD_STATUS.PROCESSING,
-    } as any;
+    };
   }
 
   it('initializes user and route upload limits on init', async () => {

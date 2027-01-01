@@ -9,6 +9,7 @@ export { DEFAULT_APP_LOCALE, SUPPORTED_LOCALES, getAppLocale, getBrowserLocale }
 type LocaleModule = { default: unknown };
 
 const localeRegistrationPromises = new Map<string, Promise<void>>();
+
 const localeLoaders: Readonly<Record<string, () => Promise<[LocaleModule, unknown]>>> = {
     'en-GB': () => Promise.all([import('@angular/common/locales/en-GB'), import('dayjs/locale/en-gb')]),
     'de-DE': () => Promise.all([import('@angular/common/locales/de'), import('dayjs/locale/de')]),
@@ -26,13 +27,17 @@ export function registerAppLocale(locale: string = getAppLocale()): Promise<void
     if (locale === 'en-US') return Promise.resolve();
 
     const cachedRegistration = localeRegistrationPromises.get(locale);
+
     if (cachedRegistration) return cachedRegistration;
 
     const loadLocale = localeLoaders[locale] ?? localeLoaders['en-GB'];
+
     const registration = loadLocale().then(([angularLocale]) => {
         registerLocaleData(angularLocale.default);
     });
+
     localeRegistrationPromises.set(locale, registration);
+
     return registration;
 }
 

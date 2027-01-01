@@ -15,9 +15,13 @@ import { environment } from '../../environments/environment';
 export type ToolCompareEntrySource = 'side_nav' | 'tools_hub_hero' | 'tools_hub_card' | 'home_comparison';
 
 export type ToolCompareDestination = 'compare' | 'saved';
+
 export type ToolCompareView = 'new' | 'saved';
+
 export type ToolCompareSignInSource = 'guest_cta' | 'guest_create' | 'saved_action';
+
 export type ToolCompareCreateStatus = 'validation_failure' | 'start' | 'success' | 'failure';
+
 export type ToolCompareErrorCategory =
     | 'app_check'
     | 'auth'
@@ -30,7 +34,9 @@ export type ToolCompareErrorCategory =
     | 'too_many_files'
     | 'unknown'
     | 'unsupported_format';
+
 export type ToolCompareFileType = ActivityFileBaseExtension;
+
 export type ToolCompareSavedAction =
     | 'filter'
     | 'sort'
@@ -44,7 +50,9 @@ export type ToolCompareSavedAction =
     | 'tags_edit'
     | 'tags_save'
     | 'delete';
+
 export type ToolCompareSavedActionStatus = 'applied' | 'cleared' | 'confirmed' | 'failure' | 'partial_success' | 'success';
+
 export type ToolCompareSavedSortColumn =
     | 'activityType'
     | 'altitude'
@@ -61,8 +69,11 @@ export type ToolCompareSavedSortColumn =
     | 'status'
     | 'tags'
     | 'title';
+
 export type RouteFileType = 'fit' | 'gpx';
+
 export type RouteUploadStatus = 'start' | 'success' | 'duplicate' | 'failure' | 'validation_failure';
+
 export type RouteUploadErrorCategory =
     | 'auth'
     | 'compression'
@@ -72,23 +83,33 @@ export type RouteUploadErrorCategory =
     | 'server'
     | 'unknown'
     | 'unsupported_format';
+
 export type SavedRouteAction = 'view' | 'filter' | 'sort' | 'open_details' | 'rename' | 'download' | 'export_gpx' | 'send_service_route' | 'delete' | 'reprocess';
+
 export type SavedRouteActionStatus = 'applied' | 'cleared' | 'success' | 'partial_success' | 'failure' | 'missing_file';
+
 export type SavedRouteActionSource =
     | 'route_detail'
     | 'routes_list_row'
     | 'routes_list_bulk'
     | 'dashboard_route_map'
     | 'routes_page_map';
+
 export type SubscriptionPlan = 'basic' | 'pro';
+
 export type SubscriptionStartStatus = 'active' | 'trialing';
+
 export type OnboardingFlow = 'analyze' | 'sync' | 'compare' | 'explore' | 'other';
+
 export type OnboardingFlowStep = 'selected' | 'consent_saved' | 'destination_reached' | 'failed';
+
 export type OnboardingDestination = 'dashboard' | 'compare' | 'saved_comparisons' | 'pro_plans' | 'connections' | 'membership' | 'assistant';
+
 export interface OnboardingFlowContext {
     destination?: OnboardingDestination;
     failureStage?: 'save' | 'profile' | 'navigation';
 }
+
 export type SavedRouteSortColumn =
     | 'activityTypes'
     | 'ascent'
@@ -189,6 +210,7 @@ export class AppAnalyticsService {
             }
 
             this.consentingOwner = user?.acceptedTrackingPolicy === true ? user.uid : null;
+
             if (environment.forceAnalyticsCollection) {
                 this.hasConsent = true;
                 this.setCollectionEnabled(true);
@@ -220,15 +242,18 @@ export class AppAnalyticsService {
         try {
             // Defer to the Firebase SDK
             logEvent(this.analytics, eventName, analyticsEventParameters(params));
+
             return true;
         } catch (error) {
             this.logger.warn('Analytics logEvent error:', error);
+
             return false;
         }
     }
 
     logMcpGuideAction(event: 'mcp_guide_setup_clicked' | 'mcp_question_copied', question?: McpStarterQuestionId): boolean {
         if (!this.consentingOwner || this.consentingOwner !== this.authService.currentUser?.uid) return false;
+
         return this.logEvent(event, question ? { question_id: question } : undefined);
     }
 
@@ -248,6 +273,7 @@ export class AppAnalyticsService {
     logOnboardingFlow(flow: OnboardingFlow, step: OnboardingFlowStep, context: OnboardingFlowContext = {}): boolean {
         if (!['analyze', 'sync', 'compare', 'explore', 'other'].includes(flow)
             || !['selected', 'consent_saved', 'destination_reached', 'failed'].includes(step)) return false;
+
         return this.logEvent(`onboarding_${flow}_${step}`, {
             onboarding_goal: flow,
             ...(context.destination ? { destination: context.destination } : {}),
@@ -282,10 +308,12 @@ export class AppAnalyticsService {
     ): void {
         if (!subscriptionId) {
             this.logger.warn('Analytics subscription_started skipped because the subscription ID is missing.');
+
             return;
         }
 
         const storageKey = `${this.subscriptionStartedStoragePrefix}${subscriptionId}`;
+
         if (this.hasStoredValue(storageKey)) {
             return;
         }
@@ -327,6 +355,7 @@ export class AppAnalyticsService {
             return this.storage.getItem(key) !== null;
         } catch (error) {
             this.logger.warn('Analytics storage read error:', error);
+
             return false;
         }
     }
@@ -361,6 +390,7 @@ export class AppAnalyticsService {
 
     private getActivitySyncRouteParams(routeId: ActivitySyncRouteId): Record<string, string> {
         const route = ACTIVITY_SYNC_ROUTES[routeId];
+
         return {
             route_id: route.id,
             source_service: `${route.sourceServiceName}`,
@@ -514,6 +544,7 @@ export class AppAnalyticsService {
         const normalizedValues = values
             .map(value => value.trim().toLowerCase())
             .filter(Boolean);
+
         return normalizedValues.length > 0 ? [...new Set(normalizedValues)].sort().join('|') : 'none';
     }
 
@@ -524,6 +555,7 @@ export class AppAnalyticsService {
                 compactedParams[key] = value;
             }
         });
+
         return compactedParams;
     }
 }

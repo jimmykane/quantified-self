@@ -317,13 +317,16 @@ export function resolveRouteWaypointPresentation(
 ): RouteWaypointPresentation {
   const typeLabel = toDisplayLabel(waypoint?.type);
   const symbolLabel = toDisplayLabel(waypoint?.symbol);
+
   const descriptionLabel = toDisplayLabel(waypoint?.description)
     || toDisplayLabel(waypoint?.desc)
     || toDisplayLabel(waypoint?.comment)
     || toDisplayLabel(waypoint?.cmt);
+
   const nameLabel = toDisplayLabel(waypoint?.name);
 
   const typeShapingPoint = resolveTypeValue(typeLabel);
+
   if (typeShapingPoint?.category === 'shaping_point') {
     return buildPresentation(typeShapingPoint);
   }
@@ -333,9 +336,11 @@ export function resolveRouteWaypointPresentation(
   }
 
   const symbolResolution = resolveTextValue(symbolLabel);
+
   if (symbolResolution) {
     return buildPresentation(symbolResolution);
   }
+
   if (symbolLabel && !isGenericSourceLabel(symbolLabel)) {
     return buildPresentation({
       category: 'generic',
@@ -344,9 +349,11 @@ export function resolveRouteWaypointPresentation(
   }
 
   const typeResolution = typeShapingPoint || resolveTextValue(typeLabel);
+
   if (typeResolution) {
     return buildPresentation(typeResolution);
   }
+
   if (typeLabel && !isGenericSourceLabel(typeLabel)) {
     return buildPresentation({
       category: 'generic',
@@ -355,6 +362,7 @@ export function resolveRouteWaypointPresentation(
   }
 
   const keywordResolution = resolveKeywordValue(nameLabel) || resolveKeywordValue(descriptionLabel);
+
   if (keywordResolution) {
     return buildPresentation(keywordResolution);
   }
@@ -378,6 +386,7 @@ export function toRouteWaypointSourceLabel(value: unknown): string | null {
 function buildPresentation(resolution: RouteWaypointResolution): RouteWaypointPresentation {
   const definition = CATEGORY_DEFINITIONS[resolution.category];
   const isRouteTurnInstruction = ROUTE_TURN_INSTRUCTION_CATEGORIES.has(resolution.category);
+
   return {
     category: resolution.category,
     icon: definition.icon,
@@ -397,12 +406,15 @@ function resolveTypeValue(sourceLabel: string | null): RouteWaypointResolution |
   }
 
   const numericValue = toNumericCoursePoint(sourceLabel);
+
   if (numericValue !== null) {
     const category = COURSE_POINT_TYPE_BY_NUMBER[numericValue];
+
     return category ? { category, sourceLabel } : null;
   }
 
   const category = COURSE_POINT_TYPE_BY_KEY[normalizeLookupKey(sourceLabel)];
+
   return category ? { category, sourceLabel } : null;
 }
 
@@ -412,6 +424,7 @@ function resolveTextValue(sourceLabel: string | null): RouteWaypointResolution |
   }
 
   const category = COURSE_POINT_TYPE_BY_KEY[normalizeLookupKey(sourceLabel)];
+
   if (category) {
     return { category, sourceLabel };
   }
@@ -426,6 +439,7 @@ function resolveKeywordValue(sourceLabel: string | null): RouteWaypointResolutio
 
   const lookupKey = normalizeLookupKey(sourceLabel);
   const rule = KEYWORD_CATEGORY_RULES.find(item => item.keys.some(key => hasLookupKeyPart(lookupKey, key)));
+
   return rule ? { category: rule.category, sourceLabel } : null;
 }
 
@@ -435,6 +449,7 @@ function toDisplayLabel(value: unknown): string | null {
   }
 
   const text = `${value}`.trim();
+
   return text.length > 0 ? text : null;
 }
 
@@ -452,6 +467,7 @@ function toNumericCoursePoint(value: string | null): number | null {
   }
 
   const numericValue = Number(value);
+
   return Number.isInteger(numericValue) ? numericValue : null;
 }
 

@@ -15,10 +15,12 @@ describe('WahooRouteAccessReconnectDialogComponent', () => {
   let fixture: ComponentFixture<WahooRouteAccessReconnectDialogComponent>;
 
   const routerMock = { navigate: vi.fn().mockResolvedValue(true) };
+
   const userServiceMock = {
     user: vi.fn(() => ({ uid: 'fixture-owner' })),
     getCurrentUserServiceTokenAndRedirectURI: vi.fn(),
   };
+
   const analyticsServiceMock = { logEvent: vi.fn() };
   const snackBarMock = { open: vi.fn() };
   const loggerMock = { error: vi.fn() };
@@ -134,16 +136,19 @@ describe('WahooRouteAccessReconnectDialogComponent', () => {
     let fail!: (reason: unknown) => void;
     routerMock.navigate.mockReturnValueOnce(new Promise((resolve, reject) => { finish = resolve; fail = reject; }));
     const reconnecting = component.reconnect();
+
     if (state === 'destroyed') {
       fixture.destroy();
     } else {
       dialogRefMock.getState.mockReturnValue(MatDialogState.CLOSING);
     }
+
     if (outcome === 'success') {
       finish(true);
     } else {
       fail(new Error('Network unavailable'));
     }
+
     await reconnecting;
     expect(dialogRefMock.close).not.toHaveBeenCalled();
     expect(snackBarMock.open).not.toHaveBeenCalled();

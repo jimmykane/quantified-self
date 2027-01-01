@@ -9,6 +9,7 @@ import { ActivityTypes } from '@sports-alliance/sports-lib';
 import { DeferredLoadErrorComponent } from '../../shared/deferred-load-error/deferred-load-error.component';
 import { LoggerService } from '../../../services/logger.service';
 import { AppHapticsService } from '../../../services/app.haptics.service';
+import { requireTestElement } from '../../../test-support/dom-elements';
 
 @Component({
   selector: 'app-tile-map-actions',
@@ -115,13 +116,14 @@ describe('TileMapComponent', () => {
 
     fixture.detectChanges();
 
-    const headerControls = fixture.nativeElement.querySelector('.tile-header-controls') as HTMLElement;
+    const headerControls = requireTestElement(fixture.nativeElement.querySelector('.tile-header-controls'), HTMLElement);
     expect(headerControls).toBeTruthy();
     expect(headerControls.querySelector('.tile-event-filter-controls')).toBeTruthy();
     expect(headerControls.querySelector('.actions')).toBeTruthy();
 
     const filters = fixture.debugElement.query(By.directive(MockDashboardTileEventFiltersComponent))
       .componentInstance as MockDashboardTileEventFiltersComponent;
+
     expect(filters.eventFilters).toEqual(eventFilters);
     expect(filters.canNavigateNewer).toBe(true);
 
@@ -137,9 +139,9 @@ describe('TileMapComponent', () => {
   it('should render map controls in a header and keep the map inside the body', async () => {
     await renderMap();
     await (await fixture.getDeferBlocks())[0].render(DeferBlockState.Complete);
-    const section = fixture.nativeElement.querySelector('section') as HTMLElement;
-    const header = fixture.nativeElement.querySelector('.tile-map-header') as HTMLElement;
-    const body = fixture.nativeElement.querySelector('.tile-map-body') as HTMLElement;
+    const section = requireTestElement(fixture.nativeElement.querySelector('section'), HTMLElement);
+    const header = requireTestElement(fixture.nativeElement.querySelector('.tile-map-header'), HTMLElement);
+    const body = requireTestElement(fixture.nativeElement.querySelector('.tile-map-body'), HTMLElement);
 
     expect(section.classList.contains('tile-map-layout')).toBe(true);
     expect(section.classList.contains('tile-has-header-controls')).toBe(false);
@@ -158,15 +160,17 @@ describe('TileMapComponent', () => {
     fixture.detectChanges();
     await (await fixture.getDeferBlocks())[0].render(DeferBlockState.Complete);
 
-    const header = fixture.nativeElement.querySelector('.tile-map-header') as HTMLElement;
-    const body = fixture.nativeElement.querySelector('.tile-map-body') as HTMLElement;
+    const header = requireTestElement(fixture.nativeElement.querySelector('.tile-map-header'), HTMLElement);
+    const body = requireTestElement(fixture.nativeElement.querySelector('.tile-map-body'), HTMLElement);
     expect(header.querySelector('.tile-map-title')?.textContent?.trim()).toBe('Routes');
     expect(header.querySelector('.tile-event-filter-controls')).toBeNull();
     expect(fixture.debugElement.query(By.directive(MockDashboardTileEventFiltersComponent))).toBeNull();
     expect(body.querySelector('app-events-map')).toBeNull();
     expect(body.querySelector('app-route-preview-map')).toBeTruthy();
+
     const routeMap = fixture.debugElement.query(By.directive(MockRoutePreviewMapComponent))
       .componentInstance as MockRoutePreviewMapComponent;
+
     expect(routeMap.routes).toEqual([{ id: 'route-1' }]);
     expect(routeMap.showEndpointMarkers).toBe(false);
   });
@@ -183,6 +187,7 @@ describe('TileMapComponent', () => {
     await (await fixture.getDeferBlocks())[0].render(DeferBlockState.Complete);
     expect(fixture.nativeElement.querySelector('.tile-map-placeholder')).toBeNull();
     expect(fixture.nativeElement.querySelector(mapSource === 'routes' ? 'app-route-preview-map' : 'app-events-map')).toBeTruthy();
+
     if (mapSource === 'routes') {
       const map = fixture.debugElement.query(By.directive(MockRoutePreviewMapComponent)).componentInstance;
       expect(map.routes).toEqual([{ id: 'latest-route' }]);
@@ -197,7 +202,7 @@ describe('TileMapComponent', () => {
     const stylePath = resolve(process.cwd(), 'src/app/components/tile/map/tile.map.component.css');
     const styles = readFileSync(stylePath, 'utf8');
 
-    expect(styles).toContain('grid-template-rows: var(--tile-header-controls-height, 48px) minmax(0, 1fr);');
+    expect(styles).toContain('grid-template-rows: minmax(var(--tile-header-controls-height, 48px), auto) minmax(0, 1fr);');
     expect(styles).toContain('min-height: var(--tile-header-controls-height, 48px);');
   });
 

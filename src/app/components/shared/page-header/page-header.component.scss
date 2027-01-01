@@ -1,3 +1,5 @@
+@use '../../../../styles/breakpoints' as bp;
+
 :host {
   display: block;
 }
@@ -107,7 +109,7 @@
 }
 
 .qs-page-header--status .qs-page-header__subtitle {
-  margin-top: 2px;
+  margin-top: var(--space-0-5);
 }
 
 .qs-page-header--status.qs-page-header--compact .qs-page-header__content {
@@ -154,7 +156,7 @@
   }
 }
 
-@media (max-width: 640px) {
+@media (max-width: bp.$bp-max-640) {
   .qs-page-header__subtitle {
     font: var(--mat-sys-body-small);
   }

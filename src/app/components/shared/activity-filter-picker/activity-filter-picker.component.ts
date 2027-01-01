@@ -44,10 +44,13 @@ export class ActivityFilterPickerComponent {
   readonly options = input.required<readonly ActivityFilterPickerOption[]>();
   readonly multiple = input(true);
   readonly selectedValues = input<readonly string[]>([]);
+  readonly unfilteredValue = input('');
+  readonly hasActiveSelection = computed(() => this.selectedValues().some(value => this.multiple() || value !== this.unfilteredValue()));
   readonly shortcuts = input<readonly ActivityFilterPickerShortcut[]>([]);
   readonly loading = input(false);
   readonly disabled = input(false);
   readonly compact = input(false);
+  readonly compactField = input(true);
   readonly textButton = input(false);
   readonly triggerIcon = input('filter_list');
   readonly triggerLabel = input<string>();
@@ -69,14 +72,17 @@ export class ActivityFilterPickerComponent {
   readonly visibleOptions = computed(() => {
     const search = this.search().trim().toLowerCase();
     const selected = new Set(this.selectedValues());
+
     return this.options().filter(option => option.label.toLowerCase().includes(search))
       .map(option => ({ ...option, selected: selected.has(option.value) }));
   });
   readonly visibleShortcuts = computed(() => {
     const search = this.search().trim().toLowerCase();
     const selected = new Set(this.selectedValues());
+
     return this.shortcuts().filter(shortcut => shortcut.label.toLowerCase().includes(search)).map(shortcut => {
       const count = shortcut.values.filter(value => selected.has(value)).length;
+
       return { ...shortcut, selected: count === shortcut.values.length, partial: count > 0 && count < shortcut.values.length,
         disabled: !shortcut.values.some(value => !this.options().find(option => option.value === value)?.disabled) };
     });
@@ -94,6 +100,7 @@ export class ActivityFilterPickerComponent {
 
   openPicker(event?: Event): void {
     event?.preventDefault();
+
     if (this.disabled() || this.dialogRef) return;
     this.search.set('');
     this.dialogRef = this.dialog.open(this.picker(), {
@@ -112,26 +119,34 @@ export class ActivityFilterPickerComponent {
   changeSelection(event: MatSelectionListChange): void {
     if (!this.multiple()) {
       const option = event.options.find(item => item.selected && !item.disabled);
+
       if (this.disabled() || !option || !this.options().some(choice => choice.value === option.value && !choice.disabled)) return;
+
       if (this.selectedValues().length !== 1 || this.selectedValues()[0] !== option.value) this.selectionChange.emit([option.value]);
       this.dialogRef?.close();
+
       return;
     }
+
     const selected = new Set(this.selectedValues());
+
     for (const option of event.options) {
       if (option.selected) selected.add(option.value);
       else selected.delete(option.value);
     }
+
     this.emitSelection([...selected]);
   }
 
   toggleShortcut(shortcut: ActivityFilterPickerShortcut, checked: boolean): void {
     if (!this.multiple()) return;
     const selected = new Set(this.selectedValues());
+
     for (const value of shortcut.values) {
       if (checked) selected.add(value);
       else selected.delete(value);
     }
+
     this.emitSelection([...selected]);
   }
 
@@ -143,11 +158,14 @@ export class ActivityFilterPickerComponent {
     if (this.disabled()) return;
     const current = new Set(this.selectedValues());
     const next = new Set(values);
+
     for (const option of this.options()) {
       if (!option.disabled) continue;
+
       if (current.has(option.value)) next.add(option.value);
       else next.delete(option.value);
     }
+
     if (next.size === current.size && [...next].every(value => current.has(value))) return;
     this.selectionChange.emit([...next]);
   }

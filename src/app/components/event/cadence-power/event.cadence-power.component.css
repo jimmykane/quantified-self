@@ -1,6 +1,6 @@
 .chart-intro {
   flex: 0 0 auto;
-  padding: 0 2px 2px 0;
+  padding: 0 var(--space-0-5) var(--space-0-5) 0;
   text-align: right;
 }
 

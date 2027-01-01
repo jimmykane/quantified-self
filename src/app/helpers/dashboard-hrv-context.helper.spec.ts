@@ -11,8 +11,10 @@ import { normalizeUserUnitSettings } from '@shared/unit-aware-display';
 const end = new Date(2026, 8, 10, 12).getTime();
 const windows = dashboardHrvWindows('14d', end);
 const result = (startDate: string, endDate: string) => projectHealthRange([], [], { startDate, endDate, metricIds: [HEALTH_METRIC_IDS.HeartRateVariability], includeSamples: false });
+
 export const exampleHrvSessions = (days = 74): SleepSession[] => Array.from({ length: days }, (_, i) => {
   const endTimeMs = end - i * 86400000;
+
   return { id: `example-${i}`, userID: 'example-owner', source: { provider: SLEEP_PROVIDERS.SuuntoApp, providerUserId: 'example', sourceSessionKey: `night-${i}` },
     sleepDate: new Date(endTimeMs).toISOString().slice(0, 10), startTimeMs: endTimeMs - 8 * 3600000, endTimeMs,
     durationSeconds: 8 * 3600, isNap: false, stages: [], stageDurationsSeconds: {}, vitals: { averageHrvMs: 40 + i % 11 }, createdAtMs: endTimeMs, updatedAtMs: endTimeMs };
@@ -24,9 +26,11 @@ describe('dashboard Health HRV context', () => {
       const { visible, history } = dashboardHrvWindows(range, end);
       const sleep = exampleHrvSessions(14).map(session => ({ ...session, vitals: { averageHrvMs: 40 } }));
       const other = { ...sleep[1], id: 'other-night', source: { ...sleep[1].source, provider: SLEEP_PROVIDERS.COROSAPI } };
+
       const context = buildDashboardHrvContext(
         result(visible.startDate, visible.endDate), result(history.startDate, history.endDate), [...sleep, other], visible,
       );
+
       const byProvider = new Map(context.charts.map(chart => [chart.model.series.provider, chart.hrvStabilityText]));
       expect(byProvider.get(SLEEP_PROVIDERS.SuuntoApp)).toBe(`${days}-day stability 0.0% · ${nights} of ${days} nights`);
       expect(byProvider.get(SLEEP_PROVIDERS.COROSAPI)).toBe(`${days}-day stability · Not enough nights · 1 of ${days} recorded`);
@@ -37,6 +41,7 @@ describe('dashboard Health HRV context', () => {
     'shares a typed Sleep reference account from the %s window with the entire personal-range history', location => {
       const sessions = exampleHrvSessions();
       const session = sessions[location === 'visible' ? 0 : 14];
+
       const reference: HealthSourceRecord = { schemaVersion: 1, id: 'sleep-reference', userID: session.userID,
         kind: 'daily_summary', calendarDate: session.sleepDate, startTimeMs: session.startTimeMs, endTimeMs: session.endTimeMs,
         source: { provider: session.source.provider, accountKey: 'opaque-health-account', sourceRecordType: 'sleep',
@@ -46,13 +51,18 @@ describe('dashboard Health HRV context', () => {
           semanticVariant: 'sleep_session_average_hrv', origin: 'provider_summary', recordingMethod: 'provider_calculated',
           quality: { status: 'valid' }, reference: { domain: 'sleep', documentId: session.id!, field: 'vitals.averageHrvMs' } }],
         coverage: { status: 'complete' }, sampleChunkIds: [], createdAtMs: session.endTimeMs, updatedAtMs: session.endTimeMs };
+
       const query = (startDate: string, endDate: string) => projectHealthRange([reference], [],
         { startDate, endDate, metricIds: [HEALTH_METRIC_IDS.HeartRateVariability], includeSamples: false });
+
       const context = buildDashboardHrvContext(query(windows.visible.startDate, windows.visible.endDate),
         query(windows.history.startDate, windows.history.endDate), sessions, windows.visible);
+
       const full = buildHealthMetricWorkspaceView(query(windows.history.startDate, windows.visible.endDate), sessions).series[0];
+
       const expected = buildHealthHrvPersonalRangeStatus(full, windows.visible.endTimeMs, null,
         context.charts[0].model.series.points.map(point => point.timestampMs), windows.visible.startTimeMs);
+
       expect(context.charts).toHaveLength(1);
       expect(context.charts[0].status).toEqual(expected);
       expect(context.charts[0].status?.normalRange).not.toBeNull();

@@ -15,12 +15,15 @@ const PRIORITY: Record<DashboardTileLaneKey, readonly DashboardManagerPresetId[]
   'section:routesMaps': [P.MAP_ROUTES_PREVIEW, P.MAP_DEFAULT_CLUSTERED],
   kpi: [P.KPI_ACWR, P.KPI_TRAINING_BALANCE],
 };
+
 const stateKey = (entry: DashboardChartCatalogEntry) => `preset:${entry.definition.id}`;
 
 export function isDashboardChartSuggestionDismissed(entry: DashboardChartCatalogEntry, settings: AppDashboardSettingsInterface): boolean {
   const state = settings.autoTiles?.[stateKey(entry)];
+
   if (state) return state.state === 'dismissed';
   const legacy = getDashboardAutoTileDescriptorForTile(entry.tile);
+
   return !!legacy && settings.autoTiles?.[legacy.id]?.state === 'dismissed';
 }
 
@@ -31,6 +34,7 @@ export function dashboardChartSuggestions<T extends DashboardChartCatalogEntry>(
 ): T[] {
   return PRIORITY[lane].flatMap(id => {
     const entry = entries.find(candidate => candidate.definition.id === id);
+
     return entry && ready(entry) && !isDashboardChartSuggestionDismissed(entry, settings)
       && !settings.tiles?.some(tile => matchesDashboardPreset(tile, entry.tile)) ? [entry] : [];
   }).slice(0, 2);
@@ -45,6 +49,7 @@ export function syncDashboardChartSuggestionStates(settings: AppDashboardSetting
   for (const entry of getDashboardChartCatalog()) {
     const had = before.some(tile => matchesDashboardPreset(tile, entry.tile));
     const has = after.some(tile => matchesDashboardPreset(tile, entry.tile));
+
     if (has && (!had || isDashboardChartSuggestionDismissed(entry, settings))) {
       markDashboardAutoTileAdded(settings, stateKey(entry), 'chart-library', nowMs);
     } else if (had && !has) {

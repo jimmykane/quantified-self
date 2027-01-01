@@ -29,7 +29,7 @@ export class PublicFooterComponent {
   public readonly licenseUrl = QUANTIFIED_SELF_LICENSE_URL;
   public readonly statusPageUrl = QUANTIFIED_SELF_STATUS_PAGE_URL;
 
-  protected onDevelopersClick(): void {
+  protected onLinkClick(): void {
     this.haptics.selection();
   }
 }

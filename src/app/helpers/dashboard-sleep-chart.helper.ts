@@ -91,6 +91,7 @@ function providerLabel(provider: SleepProvider): string {
 
 function finiteSeconds(value: unknown): number {
   const numberValue = Number(value);
+
   return Number.isFinite(numberValue) && numberValue > 0 ? Math.floor(numberValue) : 0;
 }
 
@@ -102,20 +103,25 @@ function toMetric(value: unknown): number | null {
   if (value === null || value === undefined || value === '') {
     return null;
   }
+
   const numberValue = Number(value);
+
   return Number.isFinite(numberValue) ? numberValue : null;
 }
 
 function toPositiveMetric(value: unknown): number | null {
   const metric = toMetric(value);
+
   return metric !== null && metric > 0 ? metric : null;
 }
 
 function toSpo2Percent(value: unknown): number | null {
   const metric = toMetric(value);
+
   if (metric === null) {
     return null;
   }
+
   return metric <= 1 ? metric * 100 : metric;
 }
 
@@ -123,6 +129,7 @@ function maxSpo2SamplePercent(values: ReadonlyArray<unknown>): number | null {
   const finiteValues = values
     .map(toSpo2Percent)
     .filter((value): value is number => Number.isFinite(value));
+
   return finiteValues.length ? Math.max(...finiteValues) : null;
 }
 
@@ -133,9 +140,11 @@ function resolveMaxSpo2Percent(session: SleepSession): number | null {
 
 function dateLabel(sleepDate: string): string {
   const parsed = Date.parse(`${sleepDate}T00:00:00.000Z`);
+
   if (!Number.isFinite(parsed)) {
     return sleepDate || 'Sleep';
   }
+
   return getDateTimeFormatter(undefined, {
     weekday: 'short',
     month: 'short',
@@ -146,9 +155,11 @@ function dateLabel(sleepDate: string): string {
 export function resolveSleepTrendDate(session: SleepSession): string | null {
   const startTimeMs = Number(session.startTimeMs);
   const endTimeMs = Number(session.endTimeMs);
+
   if (!Number.isFinite(startTimeMs) || !Number.isFinite(endTimeMs) || endTimeMs <= startTimeMs) {
     return null;
   }
+
   return resolveSleepDisplayDate(session);
 }
 
@@ -156,22 +167,27 @@ function toLocalDateKey(timestampMs: number): string | null {
   if (!Number.isFinite(timestampMs)) {
     return null;
   }
+
   const date = new Date(timestampMs);
   const year = date.getFullYear();
   const month = `${date.getMonth() + 1}`.padStart(2, '0');
   const day = `${date.getDate()}`.padStart(2, '0');
+
   return `${year}-${month}-${day}`;
 }
 
 function dateKeyToUtcDayMs(dateKey: string): number | null {
   const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(dateKey);
+
   if (!match) {
     return null;
   }
+
   const year = Number(match[1]);
   const monthIndex = Number(match[2]) - 1;
   const day = Number(match[3]);
   const timestampMs = Date.UTC(year, monthIndex, day);
+
   return Number.isFinite(timestampMs) ? timestampMs : null;
 }
 
@@ -185,11 +201,13 @@ function buildSleepWindowDateKeys(window: DashboardSleepTrendWindow | null | und
   }
 
   const endDateKey = toLocalDateKey(Number(window.endMs));
+
   if (!endDateKey) {
     return [];
   }
 
   const endDayMs = dateKeyToUtcDayMs(endDateKey);
+
   if (endDayMs === null) {
     return [];
   }
@@ -197,17 +215,21 @@ function buildSleepWindowDateKeys(window: DashboardSleepTrendWindow | null | und
   const rangeDays = window.range ? dashboardSleepTrendRangeDays(window.range) : null;
   const startDateKey = toLocalDateKey(Number(window.startMs));
   const fallbackStartDayMs = startDateKey ? dateKeyToUtcDayMs(startDateKey) : null;
+
   const startDayMs = rangeDays
     ? endDayMs - ((rangeDays - 1) * DAY_MS)
     : fallbackStartDayMs;
+
   if (startDayMs === null || startDayMs > endDayMs) {
     return [];
   }
 
   const dates: string[] = [];
+
   for (let dayMs = startDayMs; dayMs <= endDayMs; dayMs += DAY_MS) {
     dates.push(utcDayMsToDateKey(dayMs));
   }
+
   return dates;
 }
 
@@ -247,11 +269,14 @@ function buildPlaceholderPoint(sleepDate: string): DashboardSleepTrendPoint {
 
 function buildPoint(session: SleepSession): DashboardSleepTrendPoint | null {
   const provider = normalizeSleepProvider(session.source?.provider);
+
   if (!provider) {
     return null;
   }
+
   const storedStartTimeMs = Number(session.startTimeMs);
   const endTimeMs = Number(session.endTimeMs);
+
   if (
     !Number.isFinite(storedStartTimeMs)
     || !Number.isFinite(endTimeMs)
@@ -264,29 +289,38 @@ function buildPoint(session: SleepSession): DashboardSleepTrendPoint | null {
 
   const totalSeconds = finiteSeconds(session.durationSeconds)
     || Math.max(0, Math.round((endTimeMs - storedStartTimeMs) / 1000));
+
   const deepSeconds = stageSeconds(session.stageDurationsSeconds, SLEEP_STAGES.Deep);
   const lightSeconds = stageSeconds(session.stageDurationsSeconds, SLEEP_STAGES.Light);
   const remSeconds = stageSeconds(session.stageDurationsSeconds, SLEEP_STAGES.Rem);
   const awakeSeconds = stageSeconds(session.stageDurationsSeconds, SLEEP_STAGES.Awake);
+
   const explicitUnknownSeconds = stageSeconds(session.stageDurationsSeconds, SLEEP_STAGES.Unknown)
     + stageSeconds(session.stageDurationsSeconds, SLEEP_STAGES.Unmeasurable);
+
   const displayedStageSeconds = deepSeconds + lightSeconds + remSeconds + awakeSeconds;
   const unknownSeconds = explicitUnknownSeconds || Math.max(0, totalSeconds - displayedStageSeconds);
   const label = providerLabel(provider);
   const resolvedSleepDate = resolveSleepTrendDate(session);
+
   if (!resolvedSleepDate) {
     return null;
   }
+
   const startTimeMs = resolveSleepEffectiveStartTimeMs(session);
   const sourceKey = sleepEvidenceSourceKey(session);
+
   const hasCanonicalNightIdentity = provider !== SLEEP_PROVIDERS.SuuntoApp
     || isIdentifiedSleepEvidenceSourceKey(provider, sourceKey);
+
   const hrvSourceKey = hasCanonicalNightIdentity ? sleepHrvSourceKey(session) : undefined;
+
   const averageHrvMs = hasCanonicalNightIdentity
     ? toPositiveMetric(session.vitals?.averageHrvMs ?? session.vitals?.overnightHrvMs)
     : null;
 
   const id = session.id || `${provider}:${session.source?.sourceSessionKey || startTimeMs}`;
+
   return {
     id,
     sourceSessionIds: [id],
@@ -332,6 +366,7 @@ function resolveCategoryLabels(points: DashboardSleepTrendPoint[]): DashboardSle
 
   return points.map(point => {
     const baseLabel = dateLabel(point.sleepDate);
+
     if (point.isPlaceholder) {
       return { ...point, categoryLabel: baseLabel };
     }
@@ -349,19 +384,23 @@ function resolveCategoryLabels(points: DashboardSleepTrendPoint[]): DashboardSle
 
 function aggregateFiniteMetrics(values: ReadonlyArray<number | null>): number | null {
   const finiteValues = values.filter((value): value is number => Number.isFinite(value) && (value as number) > 0);
+
   if (!finiteValues.length) {
     return null;
   }
+
   return finiteValues.reduce((sum, value) => sum + value, 0) / finiteValues.length;
 }
 
 function minFiniteMetric(values: ReadonlyArray<number | null>): number | null {
   const finiteValues = values.filter((value): value is number => Number.isFinite(value) && (value as number) > 0);
+
   return finiteValues.length ? Math.min(...finiteValues) : null;
 }
 
 function maxFiniteMetric(values: ReadonlyArray<number | null>): number | null {
   const finiteValues = values.filter((value): value is number => Number.isFinite(value));
+
   return finiteValues.length ? Math.max(...finiteValues) : null;
 }
 
@@ -376,6 +415,7 @@ function compareSleepRecency(left: DashboardSleepTrendPoint, right: DashboardSle
   if (left.endTimeMs !== right.endTimeMs) {
     return left.endTimeMs - right.endTimeMs;
   }
+
   return left.startTimeMs - right.startTimeMs || left.id.localeCompare(right.id);
 }
 
@@ -390,6 +430,7 @@ function aggregatePointGroup(points: readonly DashboardSleepTrendPoint[]): Dashb
   const latestPrimaryPoint = primaryPoints.reduce((latest, point) => compareSleepRecency(latest, point) < 0 ? point : latest);
   const sortedPrimaryPoints = [...primaryPoints].sort((left, right) => left.startTimeMs - right.startTimeMs);
   const napSeconds = sumPointSeconds(napPoints, 'totalSeconds');
+
   const interruptionSeconds = latestPrimaryPoint.provider === SLEEP_PROVIDERS.SuuntoApp
     ? sumSleepFragmentInterruptionSeconds(sortedPrimaryPoints)
     : 0;
@@ -424,7 +465,9 @@ function aggregatePointGroup(points: readonly DashboardSleepTrendPoint[]): Dashb
     napStartTimeMs: sleepPoints.length && napPoints.length ? Math.min(...napPoints.map(point => point.startTimeMs)) : null,
     napEndTimeMs: sleepPoints.length && napPoints.length ? Math.max(...napPoints.map(point => point.endTimeMs)) : null,
   };
+
   result.hrvObservations = readinessHrvObservations(result);
+
   return result;
 }
 
@@ -435,13 +478,17 @@ interface DashboardSleepTrendEntry {
 
 function aggregateSameProviderDatePoints(entries: readonly DashboardSleepTrendEntry[]): DashboardSleepTrendPoint[] {
   const groupedPoints = new Map<string, DashboardSleepTrendEntry[]>();
+
   for (const entry of entries) {
     const { point } = entry;
+
     const lacksSuuntoAccountIdentity = point.provider === SLEEP_PROVIDERS.SuuntoApp
       && !entry.providerUserId;
+
     const key = point.isPlaceholder || lacksSuuntoAccountIdentity
       ? point.id
       : JSON.stringify([point.sleepDate, point.provider, entry.providerUserId || point.sourceKey]);
+
     const group = groupedPoints.get(key) || [];
     group.push(entry);
     groupedPoints.set(key, group);
@@ -450,7 +497,9 @@ function aggregateSameProviderDatePoints(entries: readonly DashboardSleepTrendEn
   return [...groupedPoints.values()].flatMap(group => {
     const mainSleep = group.filter(entry => !entry.point.isNap);
     const naps = group.filter(entry => entry.point.isNap);
+
     if (!mainSleep.length) return [aggregatePointGroup(group.map(entry => entry.point))];
+
     const canonicalGroups = mainSleep[0].point.provider === SLEEP_PROVIDERS.SuuntoApp
       ? groupCanonicalSleepNightFragments(mainSleep.map(entry => ({
         ...entry,
@@ -461,6 +510,7 @@ function aggregateSameProviderDatePoints(entries: readonly DashboardSleepTrendEn
         endTimeMs: entry.point.endTimeMs,
       })))
       : [mainSleep];
+
     return canonicalGroups.map((cluster, index) => aggregatePointGroup([
       ...cluster.map(entry => entry.point),
       ...(index === 0 ? naps.map(entry => entry.point) : []),
@@ -474,15 +524,20 @@ export function buildDashboardSleepTrendContext(
 ): DashboardSleepTrendContext {
   const realEntries = [...(sessions || [])].flatMap((session): DashboardSleepTrendEntry[] => {
     const point = buildPoint(session);
+
     if (!point) return [];
+
     const providerUserId = typeof session.source?.providerUserId === 'string'
       ? session.source.providerUserId.trim() || null
       : null;
+
     return [{ point: { ...point, isPlaceholder: false }, providerUserId }];
   });
+
   const realPoints = realEntries.map(entry => entry.point);
   const realSleepDates = new Set(realPoints.map(point => point.sleepDate));
   const todayDateKey = toLocalDateKey(Number(options.nowMs ?? Date.now()));
+
   const placeholderPoints = buildSleepWindowDateKeys(options.sleepWindow)
     .filter(sleepDate => !realSleepDates.has(sleepDate) && sleepDate !== todayDateKey)
     .map(buildPlaceholderPoint);
@@ -495,19 +550,25 @@ export function buildDashboardSleepTrendContext(
       if (left.sleepDate !== right.sleepDate) {
         return left.sleepDate.localeCompare(right.sleepDate);
       }
+
       if (left.isPlaceholder !== right.isPlaceholder) {
         return left.isPlaceholder ? -1 : 1;
       }
+
       if (left.providerLabel !== right.providerLabel) {
         return left.providerLabel.localeCompare(right.providerLabel);
       }
+
       return left.startTimeMs - right.startTimeMs;
     }));
+
   const canonicalRealPoints = points.filter(point => point.isPlaceholder !== true);
+
   const latestPoint = canonicalRealPoints.reduce<DashboardSleepTrendPoint | null>((latest, point) => {
     if (!latest || compareSleepRecency(latest, point) < 0) {
       return point;
     }
+
     return latest;
   }, null);
 
@@ -520,14 +581,18 @@ export function buildDashboardSleepTrendContext(
 
 export function formatSleepDuration(seconds: number | null | undefined): string {
   const totalSeconds = finiteSeconds(seconds);
+
   if (totalSeconds <= 0) {
     return '--';
   }
+
   const totalMinutes = Math.round(totalSeconds / 60);
   const hours = Math.floor(totalMinutes / 60);
   const minutes = totalMinutes % 60;
+
   if (hours <= 0) {
     return `${minutes}m`;
   }
+
   return `${hours}h ${minutes.toString().padStart(2, '0')}m`;
 }

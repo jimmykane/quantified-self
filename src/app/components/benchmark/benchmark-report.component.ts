@@ -25,6 +25,7 @@ const CORRELATION_THRESHOLDS = {
     good: 0.95,
     fair: 0.90
 };
+
 const RR_METRIC_TYPES = new Set<string>(RR_METRICS.map(metric => metric.type));
 
 type Grade = BenchmarkGrade;
@@ -356,6 +357,7 @@ export class BenchmarkReportComponent implements OnChanges {
             this.updateRRRows();
             this.updateQualityIssueGroups();
         }
+
         if (changes['result'] || changes['unitSettings']) {
             this.altitudeErrors = Object.fromEntries(Object.entries(this.result?.metrics?.streamMetrics ?? {})
                 .filter(([stream]) => isBenchmarkAltitudeStream(stream))
@@ -364,6 +366,7 @@ export class BenchmarkReportComponent implements OnChanges {
                     mae: formatBenchmarkAltitudeError(metrics.meanAbsoluteError, this.unitSettings),
                 }]));
         }
+
         if (changes['result'] || changes['benchmarkReviewTags'] || changes['unitSettings']) {
             this.updateReviewerSummary();
         }
@@ -383,9 +386,13 @@ export class BenchmarkReportComponent implements OnChanges {
     getStatGapGrade(): Grade | null {
         if (!this.diffChips.length) return null;
         const maxAbs = Math.max(...this.diffChips.map(c => c.absPercent ?? Math.abs(c.percent ?? 0)));
+
         if (maxAbs <= 5) return 'excellent';
+
         if (maxAbs <= 10) return 'good';
+
         if (maxAbs <= 20) return 'fair';
+
         return 'poor';
     }
 
@@ -447,6 +454,7 @@ export class BenchmarkReportComponent implements OnChanges {
         for (const [name, metrics] of Object.entries(this.result.metrics.streamMetrics)) {
             const correlation = metrics.pearsonCorrelation;
             const streamGrade = this.getCorrelationGrade(correlation);
+
             if (streamGrade === 'unavailable') continue;
 
             if (streamGrade === 'excellent') {
@@ -461,6 +469,7 @@ export class BenchmarkReportComponent implements OnChanges {
         }
 
         const statInsight = this.getStatDiffInsight();
+
         if (statInsight) {
             insights.unshift(statInsight);
         }
@@ -476,12 +485,14 @@ export class BenchmarkReportComponent implements OnChanges {
         const parts = top.map(c => `${c.label} ${c.display || ''}`.trim());
         const joined = parts.join(' • ');
         let qualifier = '';
+
         switch (statGrade) {
             case 'excellent': qualifier = 'Stat differences are negligible'; break;
             case 'good': qualifier = 'Stat differences are small'; break;
             case 'fair': qualifier = 'Stat differences are noticeable'; break;
             case 'poor': qualifier = 'Stat differences are large'; break;
         }
+
         return { label: qualifier, value: joined || undefined, grade: statGrade };
     }
 
@@ -496,9 +507,13 @@ export class BenchmarkReportComponent implements OnChanges {
 
     getIssueDeviceLabel(issue: BenchmarkQualityIssue): string | null {
         if (!issue) return null;
+
         if (issue.deviceName) return issue.deviceName;
+
         if (issue.source === 'reference') return this.result?.referenceName || null;
+
         if (issue.source === 'test') return this.result?.testName || null;
+
         return null;
     }
 
@@ -506,27 +521,34 @@ export class BenchmarkReportComponent implements OnChanges {
         if (issue?.source === 'reference') {
             return this.referenceColor || 'var(--mat-sys-primary)';
         }
+
         if (issue?.source === 'test') {
             return this.testColor || 'var(--mat-sys-tertiary)';
         }
+
         if (issue?.deviceName && this.result) {
             if (issue.deviceName === this.result.referenceName) {
                 return this.referenceColor || 'var(--mat-sys-primary)';
             }
+
             if (issue.deviceName === this.result.testName) {
                 return this.testColor || 'var(--mat-sys-tertiary)';
             }
         }
+
         return 'var(--mat-sys-primary)';
     }
 
     formatIssueDetail(issue: BenchmarkQualityIssue): string {
         if (!issue) return '';
+
         if (issue.type === 'stuck') {
             const description = issue.description ? issue.description.replace(/^Sensor\s+/i, '') : '';
             const trimmed = description.replace(/^sensor\s+/i, '').trim();
+
             return trimmed.length > 0 ? `${trimmed.charAt(0).toUpperCase()}${trimmed.slice(1)}` : '';
         }
+
         return issue.description || '';
     }
 
@@ -556,18 +578,26 @@ export class BenchmarkReportComponent implements OnChanges {
     /** Safely convert Firestore Timestamp or any date-like value to Date */
     toSafeDate(val: any): Date | null {
         if (!val) return null;
+
         if (val instanceof Date) return val;
+
         if (typeof val.toDate === 'function') return val.toDate();
+
         if (val.seconds !== undefined) return new Date(val.seconds * 1000);
+
         return new Date(val);
     }
 
     getCorrelationLabel(score: number | null): string {
         if (score === null || !Number.isFinite(score)) return 'Correlation unavailable';
         const absScore = Math.abs(score);
+
         if (absScore >= CORRELATION_THRESHOLDS.excellent) return 'Excellent Match';
+
         if (absScore >= CORRELATION_THRESHOLDS.good) return 'Strong Correlation';
+
         if (absScore >= CORRELATION_THRESHOLDS.fair) return 'Moderate Correlation';
+
         return 'Weak Correlation';
     }
 
@@ -586,12 +616,14 @@ export class BenchmarkReportComponent implements OnChanges {
     private updateRRRows(): void {
         this.rrRows = [];
         const result = this.result;
+
         if (!result || !this.event || result.requiresRegeneration || result.activityLinksResolved === false
             || !result.referenceId || !result.testId || result.referenceId === result.testId) return;
 
         const activities = this.event.getActivities();
         const references = activities.filter(activity => activity.getID() === result.referenceId);
         const tests = activities.filter(activity => activity.getID() === result.testId);
+
         if (references.length !== 1 || tests.length !== 1) return;
         this.rrRows = buildBenchmarkRRReportRows(references[0], tests[0], this.unitSettings);
     }
@@ -599,25 +631,32 @@ export class BenchmarkReportComponent implements OnChanges {
     private updateDiffChips() {
         if (!this.result || !this.event || this.result.requiresRegeneration) {
             this.diffChips = [];
+
             return;
         }
+
         const unitSettings = this.unitSettings;
+
         if (!unitSettings) {
             this.diffChips = [];
+
             return;
         }
 
         const activities = this.event.getActivities?.() || [];
         const reference = activities.find(activity => activity.getID?.() === this.result?.referenceId);
         const test = activities.find(activity => activity.getID?.() === this.result?.testId);
+
         if (!reference || !test) {
             this.diffChips = [];
+
             return;
         }
 
         const compareActivities: ActivityInterface[] = [reference, test];
         const stats = ActivityUtilities.getSummaryStatsForActivities(compareActivities);
         const statsByType = new Map(stats.map(stat => [stat.getType(), stat]));
+
         const extraStatTypes = [
             DataAltitudeMax.type,
             DataCadenceMax.type,
@@ -629,6 +668,7 @@ export class BenchmarkReportComponent implements OnChanges {
         extraStatTypes.forEach((statType) => {
             const statA = reference.getStat(statType as any);
             const statB = test.getStat(statType as any);
+
             if (statA && statB && !statsByType.has(statType)) {
                 statsByType.set(statType, statA);
             }
@@ -643,9 +683,11 @@ export class BenchmarkReportComponent implements OnChanges {
             .filter(stat => diffMap.has(stat.type))
             .map<BenchmarkDiffChip | null>((stat) => {
                 const diff = diffMap.get(stat.type);
+
                 if (!diff) {
                     return null;
                 }
+
                 return {
                     label: stat.label,
                     hasDiff: true,
@@ -659,19 +701,23 @@ export class BenchmarkReportComponent implements OnChanges {
             .sort((left, right) => {
                 const leftValue = Number.isFinite(left.percent) ? left.percent : 0;
                 const rightValue = Number.isFinite(right.percent) ? right.percent : 0;
+
                 return rightValue - leftValue;
             });
     }
 
     private updateQualityIssueGroups() {
         const issues = this.result?.qualityIssues ?? [];
+
         if (!issues.length) {
             this.qualityIssueGroups = [];
             this.expandedIssueGroups.clear();
+
             return;
         }
 
         const groups = new Map<string, BenchmarkIssueGroup>();
+
         for (const issue of issues) {
             const deviceLabel = this.getIssueDeviceLabel(issue);
             const key = [issue.type, issue.streamType || '', deviceLabel || ''].join('|');
@@ -705,6 +751,7 @@ export class BenchmarkReportComponent implements OnChanges {
                 !!group.firstTimestamp &&
                 !!group.lastTimestamp &&
                 group.firstTimestamp.getTime() !== group.lastTimestamp.getTime();
+
             return group;
         });
 
@@ -712,12 +759,14 @@ export class BenchmarkReportComponent implements OnChanges {
             if (left.count !== right.count) {
                 return right.count - left.count;
             }
+
             return this.getIssueGroupTime(right) - this.getIssueGroupTime(left);
         });
 
         this.qualityIssueGroups = grouped;
 
         const validKeys = new Set(grouped.map(group => group.key));
+
         for (const key of Array.from(this.expandedIssueGroups)) {
             if (!validKeys.has(key)) {
                 this.expandedIssueGroups.delete(key);
@@ -727,12 +776,15 @@ export class BenchmarkReportComponent implements OnChanges {
 
     private getIssueTime(issue: BenchmarkQualityIssue): number {
         const date = this.toSafeDate(issue?.timestamp);
+
         return date ? date.getTime() : 0;
     }
 
     private getIssueGroupTime(group: BenchmarkIssueGroup): number {
         if (group.lastTimestamp) return group.lastTimestamp.getTime();
+
         if (group.firstTimestamp) return group.firstTimestamp.getTime();
+
         return 0;
     }
 }

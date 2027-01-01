@@ -41,6 +41,7 @@ export class EventDevicesService {
      */
     public getDeviceGroups(activity: ActivityInterface): DeviceGroup[] {
         const rawDevices = this.extractRawDevices(activity);
+
         return this.groupDevices(rawDevices);
     }
 
@@ -95,6 +96,7 @@ export class EventDevicesService {
 
         // Convert to array and sort by category priority
         const groups = Array.from(groupMap.values());
+
         return this.sortByCategory(groups);
     }
 
@@ -120,6 +122,7 @@ export class EventDevicesService {
             this.normalizeText(device.manufacturer) || 'unknown',
             device.productId || 'unknown'
         ];
+
         return parts.join('-').toLowerCase();
     }
 
@@ -150,6 +153,7 @@ export class EventDevicesService {
 
     private generateDisplayName(device: any): string {
         const name = this.normalizeText(device.name);
+
         if (name) {
             return name;
         }
@@ -188,6 +192,7 @@ export class EventDevicesService {
 
     private capitalize(str: unknown): string {
         const normalizedStr = this.normalizeText(str);
+
         return normalizedStr.charAt(0).toUpperCase() + normalizedStr.slice(1).toLowerCase();
     }
 
@@ -238,9 +243,11 @@ export class EventDevicesService {
         if ((!existing.manufacturer || existing.manufacturer === 'unknown') && normalizedManufacturer) {
             existing.manufacturer = normalizedManufacturer;
         }
+
         if (!existing.productId && newDevice.productId) {
             existing.productId = newDevice.productId;
         }
+
         if (!existing.sourceType && normalizedSourceType) {
             existing.sourceType = normalizedSourceType;
         }
@@ -249,21 +256,27 @@ export class EventDevicesService {
         if (!existing.batteryLevel && newDevice.batteryLevel != null) {
             existing.batteryLevel = newDevice.batteryLevel;
         }
+
         if (!existing.batteryVoltage && newDevice.batteryVoltage != null) {
             existing.batteryVoltage = newDevice.batteryVoltage;
         }
+
         if (!existing.batteryStatus && normalizedBatteryStatus) {
             existing.batteryStatus = normalizedBatteryStatus;
         }
+
         if (!existing.softwareInfo && newDevice.softwareInfo != null) {
             existing.softwareInfo = newDevice.softwareInfo;
         }
+
         if (!existing.hardwareInfo && newDevice.hardwareInfo != null) {
             existing.hardwareInfo = newDevice.hardwareInfo;
         }
+
         if (!existing.cumulativeOperatingTime && newDevice.cumulativeOperatingTime != null) {
             existing.cumulativeOperatingTime = newDevice.cumulativeOperatingTime;
         }
+
         if (!existing.antNetwork && normalizedAntNetwork) {
             existing.antNetwork = normalizedAntNetwork;
         }
@@ -275,11 +288,13 @@ export class EventDevicesService {
 
     private sortByCategory(groups: DeviceGroup[]): DeviceGroup[] {
         const priority: Record<string, number> = { main: 0, power: 1, hr: 2, shifting: 3, other: 4 };
+
         return groups.sort((a, b) => priority[a.category] - priority[b.category]);
     }
 
     private getTypeScore(type: unknown): number {
         const normalizedType = this.normalizeText(type);
+
         if (!normalizedType || normalizedType === 'unknown' || normalizedType === 'Unknown') return 0;
 
         const t = normalizedType.toLowerCase();
@@ -307,6 +322,7 @@ export class EventDevicesService {
 
     private normalizeNullableText(value: unknown): string | null {
         const normalizedValue = this.normalizeText(value);
+
         return normalizedValue || null;
     }
 
@@ -326,20 +342,31 @@ export class EventDevicesService {
     public getBatteryIcon(level: number | null, status?: string | null): string {
         if (level != null) {
             if (level >= 90) return 'battery_full';
+
             if (level >= 80) return 'battery_6_bar';
+
             if (level >= 60) return 'battery_5_bar';
+
             if (level >= 50) return 'battery_4_bar';
+
             if (level >= 30) return 'battery_3_bar';
+
             if (level >= 20) return 'battery_2_bar';
+
             if (level >= 10) return 'battery_1_bar';
+
             return 'battery_alert';
         }
 
         if (status) {
             const s = status.toLowerCase();
+
             if (s === 'new' || s === 'good') return 'battery_full';
+
             if (s === 'ok') return 'battery_5_bar';
+
             if (s === 'low') return 'battery_2_bar';
+
             if (s === 'critical') return 'battery_alert';
         }
 
@@ -349,14 +376,19 @@ export class EventDevicesService {
     public getBatteryColorClass(level: number | null, status?: string | null): string {
         if (level != null) {
             if (level > 50) return 'battery-good';
+
             if (level > 20) return 'battery-medium';
+
             return 'battery-low';
         }
 
         if (status) {
             const s = status.toLowerCase();
+
             if (s === 'new' || s === 'good' || s === 'ok') return 'battery-good';
+
             if (s === 'low') return 'battery-medium';
+
             if (s === 'critical') return 'battery-low';
         }
 
@@ -370,30 +402,39 @@ export class EventDevicesService {
             const displayValue = Number(group.serialNumber) === INVALID_SERIAL
                 ? `Invalid (${group.serialNumber})`
                 : String(group.serialNumber);
+
             entries.push({ label: 'Serial Number', value: displayValue, icon: 'fingerprint' });
         }
+
         if (group.type) {
             entries.push({ label: 'Type', value: this.formatType(group.type), icon: 'category' });
         }
+
         if (group.productId) {
             entries.push({ label: 'Product ID', value: String(group.productId), icon: 'inventory_2' });
         }
+
         if (group.softwareInfo != null) {
             entries.push({ label: 'Software', value: String(group.softwareInfo), icon: 'terminal' });
         }
+
         if (group.hardwareInfo != null) {
             entries.push({ label: 'Hardware', value: String(group.hardwareInfo), icon: 'memory' });
         }
+
         if (group.antNetwork) {
             entries.push({ label: 'ANT Network', value: group.antNetwork, icon: 'settings_input_antenna' });
         }
+
         if (group.sourceType) {
             entries.push({ label: 'Source', value: group.sourceType.replace(/_/g, ' '), icon: 'source' });
         }
+
         if (group.cumulativeOperatingTime != null) {
             const hours = Math.round(group.cumulativeOperatingTime / 3600);
             entries.push({ label: 'Operating Time', value: `${hours}h`, icon: 'timer' });
         }
+
         if (group.batteryVoltage != null) {
             entries.push({ label: 'Battery Voltage', value: `${group.batteryVoltage.toFixed(2)}V`, icon: 'electric_bolt' });
         }

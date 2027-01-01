@@ -82,6 +82,7 @@ export class ServicesCorosComponent extends ServicesAbstractComponentDirective {
 
   async requestAndSetToken(params = this.route.snapshot.queryParamMap) {
     const { state, code } = this.getOAuthCallbackParameters(params);
+
     return this.userService.requestAndSetCurrentUserCOROSAPIAccessToken(state, code);
   }
 
@@ -113,7 +114,9 @@ export class ServicesCorosComponent extends ServicesAbstractComponentDirective {
     if ((!this.inPanel || changes?.initialActivitySyncDestination) && destination) {
       this.activeActivitySyncDestination = destination;
     }
+
     await super.ngOnChanges();
+
     if (this.connectionViewDestroyed) return;
     this.watchSuuntoConnectionState();
   }
@@ -163,18 +166,23 @@ export class ServicesCorosComponent extends ServicesAbstractComponentDirective {
   override async deauthorizeService(event: Event | null): Promise<boolean> {
     const connectionKey = this.getCOROSConnectionKey();
     const disconnect = super.deauthorizeService(event);
+
     // The base method locks synchronously before awaiting confirmation.
     if (this.isDisconnecting) void this.checkCOROSBindingStateIfEligible();
     const didDisconnect = await disconnect;
+
     if (this.isDestroyed) return didDisconnect;
+
     if (didDisconnect) {
       this.disconnectedCOROSConnectionKey = connectionKey;
       this.connectionStateChanged.emit(this.isConnectedToService());
       this.emitDirectoryStatus();
     }
+
     // Cancellation or a newer connection can outlive a discarded check without
     // another metadata update. The disconnected generation remains ineligible.
     void this.checkCOROSBindingStateIfEligible();
+
     return didDisconnect;
   }
 
@@ -191,8 +199,10 @@ export class ServicesCorosComponent extends ServicesAbstractComponentDirective {
     // removes the account summaries. Those older summaries cannot revive it.
     const connectionWasCleared = !!this.serviceMeta?.connectionStateGeneration
       && !this.serviceMeta.connectionState;
+
     const disconnectedLocally = this.disconnectedCOROSConnectionKey !== null
       && this.disconnectedCOROSConnectionKey === this.getCOROSConnectionKey();
+
     return !this.isDisconnectPending && !connectionWasCleared && !disconnectedLocally
       && (!!this.activeCorosServiceToken || this.forceConnected);
   }
@@ -233,6 +243,7 @@ export class ServicesCorosComponent extends ServicesAbstractComponentDirective {
     const uploadScope = this.isCOROSRouteUploadAvailableForUser
       ? 'activity and route uploads'
       : 'activity uploads';
+
     return this.isDisconnectManualReviewRequired
       ? 'COROS disconnect retries have stopped. Reconnect COROS to refresh this connection, or contact support if the old connection still appears in COROS.'
       : this.isDisconnectPending
@@ -258,7 +269,9 @@ export class ServicesCorosComponent extends ServicesAbstractComponentDirective {
   get activeCorosServiceToken(): COROSConnectionAccountLike | undefined {
     const tokens = ((this.serviceTokens || []) as COROSConnectionAccountLike[])
       .filter(token => !!this.getCOROSProviderUserId(token));
+
     const pinnedOpenId = `${this.corosServiceMeta?.providerUserId || ''}`.trim();
+
     if (pinnedOpenId) {
       return tokens.find(token => this.getCOROSProviderUserId(token) === pinnedOpenId);
     }
@@ -276,17 +289,20 @@ export class ServicesCorosComponent extends ServicesAbstractComponentDirective {
 
   private getTokenTimestamp(value: unknown): number {
     const timestamp = Number(value);
+
     return Number.isFinite(timestamp) ? timestamp : 0;
   }
 
   private getCOROSProviderUserId(account: COROSConnectionAccountLike | undefined): string | undefined {
     const providerUserId = `${account?.providerUserId || account?.openId || ''}`.trim();
+
     return providerUserId || undefined;
   }
 
   private getCOROSConnectionKey(): string | null {
     const userID = `${this.user?.uid || ''}`.trim();
     const providerUserId = `${this.getCOROSProviderUserId(this.activeCorosServiceToken) || ''}`.trim();
+
     return userID && providerUserId
       ? JSON.stringify([userID, providerUserId, this.serviceMeta?.connectionStateGeneration || null])
       : null;
@@ -312,12 +328,14 @@ export class ServicesCorosComponent extends ServicesAbstractComponentDirective {
       && !this.isDisconnecting
       && !this.isReconnectRequired
       && !this.isDisconnectPending;
+
     return isEligible ? connectionKey : null;
   }
 
   private async checkCOROSBindingStateIfEligible(force = false): Promise<void> {
     if (this.isDestroyed) return;
     const checkKey = this.getCOROSBindingStateCheckKey();
+
     if (checkKey === null) {
       this.verifiedCOROSConnectionKey = null;
       this.corosBindingStateCheckRevision++;
@@ -326,6 +344,7 @@ export class ServicesCorosComponent extends ServicesAbstractComponentDirective {
       this.corosBindingStateCheckError = false;
       this.clearCOROSBindingStateRetryCooldown();
       this.clearCOROSBindingStateAutomaticStaleRetry();
+
       return;
     }
 
@@ -333,11 +352,13 @@ export class ServicesCorosComponent extends ServicesAbstractComponentDirective {
       && this.corosBindingStateAutomaticStaleRetryKey !== checkKey) {
       this.clearCOROSBindingStateAutomaticStaleRetry();
     }
+
     if (!force && (
       this.lastCOROSBindingStateCheckKey === checkKey
       || this.corosBindingStateAutomaticStaleRetryKey === checkKey
     )) return;
     const checkRevision = ++this.corosBindingStateCheckRevision;
+
     const isCurrentCheck = () => !this.isDestroyed
       && this.corosBindingStateCheckRevision === checkRevision
       && this.getCOROSBindingStateCheckKey() === checkKey;
@@ -349,6 +370,7 @@ export class ServicesCorosComponent extends ServicesAbstractComponentDirective {
 
     if (force) this.emitDirectoryStatus();
     this.changeDetectorRef.markForCheck();
+
     try {
       const result = await this.userService.checkCurrentUserCOROSBindingState(
         `${this.user?.uid || ''}`.trim(),
@@ -373,17 +395,20 @@ export class ServicesCorosComponent extends ServicesAbstractComponentDirective {
       }
     } catch (error) {
       if (!isCurrentCheck()) return;
+
       if (this.lastCOROSBindingStateCheckKey === checkKey) {
         this.corosBindingStateCheckError = true;
         this.setCOROSBindingStateRetryCooldown(this.getCOROSBindingStateRetryAt(error));
         this.clearCOROSBindingStateAutomaticStaleRetry(checkKey);
       }
+
       this.logger.error(error);
     } finally {
       if (!this.isDestroyed && this.corosBindingStateCheckRevision === checkRevision) {
         if (!isCurrentCheck() && this.lastCOROSBindingStateCheckKey === checkKey) {
           this.lastCOROSBindingStateCheckKey = null;
         }
+
         this.isCheckingCOROSBindingState = false;
         this.emitDirectoryStatus();
         this.changeDetectorRef.markForCheck();
@@ -406,49 +431,63 @@ export class ServicesCorosComponent extends ServicesAbstractComponentDirective {
     const delayMs = Number.isFinite(retryAt) && retryAt > 0
       ? Math.max(0, retryAt - Date.now())
       : COROS_BINDING_STATE_STALE_RETRY_FALLBACK_MS;
+
     this.corosBindingStateAutomaticStaleRetryTimer = globalThis.setTimeout(() => {
       this.corosBindingStateAutomaticStaleRetryTimer = null;
+
       if (this.isDestroyed || this.corosBindingStateAutomaticStaleRetryKey !== checkKey) return;
 
       if (this.getCOROSBindingStateCheckKey() !== checkKey) {
         this.corosBindingStateAutomaticStaleRetryKey = null;
+
         return;
       }
+
       void this.checkCOROSBindingStateIfEligible(true);
     }, Math.min(delayMs, 2_147_483_647));
   }
 
   private clearCOROSBindingStateAutomaticStaleRetry(checkKey?: string): void {
     if (checkKey && this.corosBindingStateAutomaticStaleRetryKey !== checkKey) return;
+
     if (this.corosBindingStateAutomaticStaleRetryTimer !== null) {
       globalThis.clearTimeout(this.corosBindingStateAutomaticStaleRetryTimer);
       this.corosBindingStateAutomaticStaleRetryTimer = null;
     }
+
     this.corosBindingStateAutomaticStaleRetryKey = null;
   }
 
   private getCOROSBindingStateRetryAt(error: unknown): number | null {
     if (!error || typeof error !== 'object') return null;
     const details = (error as { details?: unknown }).details;
+
     if (!details || typeof details !== 'object') return null;
     const retryAt = Number((details as { retryAt?: unknown }).retryAt);
+
     return Number.isFinite(retryAt) && retryAt > Date.now() ? retryAt : null;
   }
 
   private setCOROSBindingStateRetryCooldown(retryAt: number | null): void {
     this.clearCOROSBindingStateRetryCooldown();
+
     if (retryAt === null) return;
 
     const remainingMs = retryAt - Date.now();
+
     if (remainingMs <= 0) return;
     this.isCOROSBindingStateRetryDisabled = true;
     this.corosBindingStateRetryTimer = globalThis.setTimeout(() => {
       this.corosBindingStateRetryTimer = null;
+
       if (this.isDestroyed) return;
+
       if (retryAt > Date.now()) {
         this.setCOROSBindingStateRetryCooldown(retryAt);
+
         return;
       }
+
       this.isCOROSBindingStateRetryDisabled = false;
       this.changeDetectorRef.markForCheck();
     }, Math.min(remainingMs, 2_147_483_647));
@@ -459,6 +498,7 @@ export class ServicesCorosComponent extends ServicesAbstractComponentDirective {
       globalThis.clearTimeout(this.corosBindingStateRetryTimer);
       this.corosBindingStateRetryTimer = null;
     }
+
     this.isCOROSBindingStateRetryDisabled = false;
   }
 
@@ -471,6 +511,7 @@ export class ServicesCorosComponent extends ServicesAbstractComponentDirective {
         hasToken: false,
         serviceMeta: null,
       });
+
       return;
     }
 
@@ -497,6 +538,7 @@ export class ServicesCorosComponent extends ServicesAbstractComponentDirective {
 
   get isCorosToSuuntoRouteAvailableForUser(): boolean {
     const userID = `${this.user?.uid || ''}`.trim();
+
     return isActivitySyncRouteUIDAllowlisted(this.corosToSuuntoRouteID, userID);
   }
 
@@ -511,6 +553,7 @@ export class ServicesCorosComponent extends ServicesAbstractComponentDirective {
 
     if (!this.isCorosToSuuntoRouteAvailableForUser) {
       this.snackBar.open('Activity sync is not available for this account.', undefined, { duration: 4000 });
+
       return;
     }
 
@@ -518,20 +561,24 @@ export class ServicesCorosComponent extends ServicesAbstractComponentDirective {
 
     if (enabled && this.isSuuntoReconnectRequired) {
       this.snackBar.open('Reconnect Suunto before turning on automatic activity sync.', undefined, { duration: 4000 });
+
       return;
     }
 
     if (enabled && this.isReconnectRequired) {
       this.snackBar.open('Reconnect COROS before turning on automatic activity sync.', undefined, { duration: 4000 });
+
       return;
     }
 
     if (enabled && (!this.isConnectedToService() || !this.isSuuntoConnected)) {
       this.snackBar.open('Connect COROS and Suunto before turning on automatic activity sync.', undefined, { duration: 4000 });
+
       return;
     }
 
     this.isSavingSyncRoute = true;
+
     try {
       await this.userService.updateActivitySyncRouteSettings(this.user, {
         [this.corosToSuuntoRouteID]: enabled,

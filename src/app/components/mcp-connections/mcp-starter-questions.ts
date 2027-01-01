@@ -15,4 +15,5 @@ export const MCP_STARTER_QUESTIONS = {
 } as const;
 
 export type McpStarterQuestionId = keyof typeof MCP_STARTER_QUESTIONS;
+
 export const QUICK_QUESTION_IDS = ['training', 'race', 'laps'] as const satisfies readonly McpStarterQuestionId[];

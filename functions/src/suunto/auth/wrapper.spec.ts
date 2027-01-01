@@ -83,13 +83,13 @@ vi.mock('../../service-auth-lifecycle', () => ({
 import {
     getSuuntoAPIAuthRequestTokenRedirectURI,
     requestAndSetSuuntoAPIAccessToken,
-    deauthorizeSuuntoApp
+    handleDeauthorizeSuuntoApp as deauthorizeSuuntoApp
 } from './wrapper';
 
 // Helper to create mock request
 function createMockRequest(overrides: Partial<{
     auth: { uid: string } | null;
-    app: object | null;
+    app: { appId: string } | null;
     data: any;
 }> = {}) {
     return {
@@ -102,8 +102,8 @@ function createMockRequest(overrides: Partial<{
 describe('Suunto Auth Wrapper', () => {
     beforeEach(() => {
         vi.clearAllMocks();
-        (utils.hasProAccess as any).mockResolvedValue(true);
-        (serviceOAuthAccess.hasServiceOAuthConnectAccess as any).mockResolvedValue(true);
+        vi.mocked(utils.hasProAccess).mockResolvedValue(true);
+        vi.mocked(serviceOAuthAccess.hasServiceOAuthConnectAccess).mockResolvedValue(true);
     });
 
     it.each([
@@ -137,7 +137,7 @@ describe('Suunto Auth Wrapper', () => {
         });
 
         it('should throw error when OAuth connect access is denied', async () => {
-            (serviceOAuthAccess.hasServiceOAuthConnectAccess as any).mockResolvedValue(false);
+            vi.mocked(serviceOAuthAccess.hasServiceOAuthConnectAccess).mockResolvedValue(false);
 
             const request = createMockRequest({
                 data: { redirectUri: 'https://app.com/callback' }
@@ -420,7 +420,7 @@ describe('Suunto Auth Wrapper', () => {
                     error_description: 'Invalid authorization code: secret-authorization-code',
                 },
             };
-            (oauth2.getAndSetServiceOAuth2AccessTokenForUser as any).mockRejectedValue(error);
+            vi.mocked(oauth2.getAndSetServiceOAuth2AccessTokenForUser).mockRejectedValue(error);
 
             const request = createMockRequest({
                 data: {
@@ -455,7 +455,7 @@ describe('Suunto Auth Wrapper', () => {
         });
 
         it('should throw error if state is invalid', async () => {
-            (oauth2.validateOAuth2State as any).mockResolvedValue(false);
+            vi.mocked(oauth2.validateOAuth2State).mockResolvedValue(false);
 
             const request = createMockRequest({
                 data: {
@@ -490,7 +490,7 @@ describe('Suunto Auth Wrapper', () => {
                 data: {}
             });
 
-            const result = await deauthorizeSuuntoApp(request as any);
+            const result = await deauthorizeSuuntoApp(request);
 
             expect(oauth2.disconnectServiceForUser).toHaveBeenCalledWith('testUserID', ServiceNames.SuuntoApp);
             expect(result).toEqual({ result: 'Deauthorized' });
@@ -502,18 +502,18 @@ describe('Suunto Auth Wrapper', () => {
                 data: {}
             });
 
-            await expect(deauthorizeSuuntoApp(request as any))
+            await expect(deauthorizeSuuntoApp(request))
                 .rejects.toThrow('App Check verification failed.');
         });
 
         it('should throw error on deauthorization failure', async () => {
-            (oauth2.disconnectServiceForUser as any).mockRejectedValue(new Error('API Error'));
+            vi.mocked(oauth2.disconnectServiceForUser).mockRejectedValue(new Error('API Error'));
 
             const request = createMockRequest({
                 data: {}
             });
 
-            await expect(deauthorizeSuuntoApp(request as any))
+            await expect(deauthorizeSuuntoApp(request))
                 .rejects.toThrow('Deauthorization Error');
         });
 
@@ -525,14 +525,14 @@ describe('Suunto Auth Wrapper', () => {
                 retryDeadlineAt: Date.now() + 90_000,
             };
 
-            (oauth2.disconnectServiceForUser as any).mockRejectedValue(
+            vi.mocked(oauth2.disconnectServiceForUser).mockRejectedValue(
                 Object.assign(new Error('Suunto credentials are being refreshed.'), {
                     name: 'ServiceDisconnectInProgressError',
                     details,
                 }),
             );
 
-            await expect(deauthorizeSuuntoApp(createMockRequest() as any)).rejects.toMatchObject({
+            await expect(deauthorizeSuuntoApp(createMockRequest())).rejects.toMatchObject({
                 code: 'unavailable',
                 details,
             });

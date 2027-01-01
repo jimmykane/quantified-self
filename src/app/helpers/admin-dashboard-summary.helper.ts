@@ -303,6 +303,7 @@ export function buildAdminDashboardChangelogSummary(changelogs: ChangelogPost[] 
     logs.sort((left, right) => {
         const leftDate = coerceChangelogPostDate(left.date)?.getTime() ?? 0;
         const rightDate = coerceChangelogPostDate(right.date)?.getTime() ?? 0;
+
         return rightDate - leftDate;
     });
     const latest = logs.find(log => log.published) || null;
@@ -338,6 +339,7 @@ export function buildAdminDashboardHealthSummary(
 
 export function formatAdminDashboardDuration(ms: number | null | undefined): string {
     const normalizedMs = normalizeCount(ms);
+
     if (normalizedMs <= 0) {
         return '0s';
     }
@@ -350,12 +352,15 @@ export function formatAdminDashboardDuration(ms: number | null | undefined): str
     if (days > 0) {
         return `${days}d ${hours % 24}h`;
     }
+
     if (hours > 0) {
         return `${hours}h ${minutes % 60}m`;
     }
+
     if (minutes > 0) {
         return `${minutes}m ${seconds % 60}s`;
     }
+
     return `${seconds}s`;
 }
 
@@ -398,12 +403,15 @@ function resolveQueueSeverity(
     if ((problemCount ?? 0) > 0 || dead > 0) {
         return 'error';
     }
+
     if (automaticScanEnabled === false) {
         return 'disabled';
     }
+
     if (unavailable) {
         return 'warning';
     }
+
     return 'ok';
 }
 
@@ -424,6 +432,7 @@ function maintenanceCard(
     }
 
     const enabled = status.enabled === true;
+
     return {
         id,
         label,
@@ -436,9 +445,11 @@ function maintenanceCard(
 
 function normalizeCount(value: unknown): number {
     const numericValue = Number(value);
+
     if (!Number.isFinite(numericValue)) {
         return 0;
     }
+
     return Math.max(0, Math.floor(numericValue));
 }
 
@@ -446,6 +457,7 @@ function normalizeNullableCount(value: unknown): number | null {
     if (value === null || value === undefined) {
         return null;
     }
+
     return normalizeCount(value);
 }
 
@@ -455,6 +467,7 @@ function normalizeOptionalCount(value: unknown): number | null {
 
 function countChip(label: string, value: unknown): string[] {
     const count = normalizeCount(value);
+
     return count > 0 ? [`${label}: ${count}`] : [];
 }
 
@@ -462,6 +475,7 @@ function automaticScanChip(automaticScanEnabled: boolean | undefined): string[] 
     if (typeof automaticScanEnabled !== 'boolean') {
         return [];
     }
+
     return [`Automatic scan: ${automaticScanEnabled ? 'enabled' : 'disabled'}`];
 }
 
@@ -474,20 +488,25 @@ function cloudTaskQueueStateChip(
     }
 
     const state = `${queue.state || ''}`.trim().toUpperCase();
+
     if (state) {
         return [`${label}: ${state.toLowerCase()}`];
     }
+
     if (queue.enabled === true) {
         return [`${label}: running`];
     }
+
     if (queue.enabled === false) {
         return [`${label}: disabled`];
     }
+
     return [`${label}: unknown`];
 }
 
 function versionChip(version: string | null | undefined): string {
     const trimmed = `${version || ''}`.trim();
+
     return trimmed ? `Target ${trimmed}` : '';
 }
 
@@ -497,6 +516,7 @@ function providerChips(providers: QueueStats['providers'] | undefined): string[]
             const pending = normalizeCount(provider.pending);
             const stuck = normalizeCount(provider.stuck);
             const dead = normalizeCount(provider.dead);
+
             const parts = [
                 pending > 0 ? `${pending} pending` : '',
                 stuck > 0 ? `${stuck} stuck` : '',
@@ -510,6 +530,7 @@ function providerChips(providers: QueueStats['providers'] | undefined): string[]
 
 function disabledProviderChips(providers: string[] | undefined): string[] {
     const disabledProviders = (providers || []).filter(Boolean);
+
     return disabledProviders.length ? [`Disabled: ${disabledProviders.join(', ')}`] : [];
 }
 

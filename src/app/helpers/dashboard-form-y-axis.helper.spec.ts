@@ -32,6 +32,7 @@ describe('Form chart visible value axes', () => {
       { time: 0, ctl: 1000, atl: 500, form: -500 },
       { time: 10, ctl: 0, atl: 0, form: 0 },
     ], 4, 6);
+
     expect(axes.load.max).toBeGreaterThanOrEqual(600);
     expect(axes.load.max).toBeLessThan(1000);
     expect(axes.form.min).toBeLessThanOrEqual(-300);
@@ -50,12 +51,14 @@ describe('Form chart visible value axes', () => {
       { time: 0, ctl: 100, atl: 80, form: -500 },
       { time: 10, ctl: 90, atl: 75, form: null },
     ], 4, 6);
+
     expect(axes.form.min).toBe(0);
     expect(axes.form.max).toBeLessThanOrEqual(1);
   });
 
   it.each([[NaN, 3], [1, Infinity], [3, 1], [10, 20]])('keeps safe axes for an invalid or empty window %j', (min, max) => {
     const axes = buildDashboardFormValueAxes(points, min, max);
+
     for (const axis of [axes.load, axes.form]) {
       expect(Number.isFinite(axis.min)).toBe(true);
       expect(Number.isFinite(axis.max)).toBe(true);

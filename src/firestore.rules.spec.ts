@@ -143,14 +143,17 @@ describe('Firestore Security Rules', () => {
         const path = 'configuration/billingTrials';
         const initial = { revision: 0, basicTrialDays: null, proTrialDays: null };
         const admin = () => testEnv.authenticatedContext('admin', { admin: true }).firestore();
+
         async function save(db = admin(), patch = {}, previous = initial, actor = 'admin') {
             const { serverTimestamp } = await import('firebase/firestore');
             const data = { revision: previous.revision + 1, basicTrialDays: previous.basicTrialDays, proTrialDays: 0, updatedAt: serverTimestamp(), ...patch };
             const batch = db.batch();
             batch.set(db.doc(path), data);
             batch.set(db.doc(`${path}/history/${data.revision}`), { ...data, updatedBy: actor, previous });
+
             return batch.commit();
         }
+
         it('requires atomic audited admin changes and preserves immutable history', async () => {
             await assertSucceeds(save());
             await assertSucceeds(save(admin(), { proTrialDays: 30 }, { revision: 1, basicTrialDays: null, proTrialDays: 0 }));
@@ -172,6 +175,7 @@ describe('Firestore Security Rules', () => {
         });
         it('publishes only offer terms and denies unauthenticated, ordinary and impersonated writes', async () => {
             await assertSucceeds(save());
+
             for (const context of [testEnv.unauthenticatedContext(), testEnv.authenticatedContext('member'),
                 testEnv.authenticatedContext('admin', { admin: true, impersonatedBy: 'operator' })]) {
                 const db = context.firestore();
@@ -195,6 +199,7 @@ describe('Firestore Security Rules', () => {
         await testEnv.withSecurityRulesDisabled(async context => {
             for (const path of paths) await context.firestore().doc(path).set({ state: 'synthetic' });
         });
+
         for (const context of [testEnv.unauthenticatedContext(), testEnv.authenticatedContext('owner'),
             testEnv.authenticatedContext('admin', { admin: true })]) {
             for (const path of paths) {
@@ -211,10 +216,13 @@ describe('Firestore Security Rules', () => {
             const paths = ['users/owner/inactivityRetention/state', 'users/owner/inactivityRetention/state/children/one',
                 'users/owner/inactivityDryRunMatches/a', 'configuration/inactiveAccounts',
                 'configuration/inactiveAccounts/work/continuation'];
+
             await testEnv.withSecurityRulesDisabled(async context => {
                 await context.firestore().doc('users/owner').set({});
+
                 for (const path of paths) await context.firestore().doc(path).set({ state: 'warned', mode: 'off' });
             });
+
             for (const context of [testEnv.authenticatedContext('owner'), testEnv.authenticatedContext('other'),
                 testEnv.authenticatedContext('admin', { admin: true }), testEnv.unauthenticatedContext()]) {
                 for (const path of paths) {
@@ -227,6 +235,7 @@ describe('Firestore Security Rules', () => {
         it('denies creating a continuation from the browser, including an admin session', async () => {
             const path = 'configuration/inactiveAccounts/work/continuation';
             const ticket = { id: 'synthetic', mode: 'enforce', revision: 1, due: null, authPageSize: 100 };
+
             for (const context of [testEnv.unauthenticatedContext(), testEnv.authenticatedContext('owner'),
                 testEnv.authenticatedContext('admin', { admin: true })]) {
                 await assertFails(context.firestore().doc(path).set(ticket));
@@ -236,19 +245,23 @@ describe('Firestore Security Rules', () => {
             const { serverTimestamp } = await import('firebase/firestore');
             const path = 'configuration/inactiveAccounts';
             const ref = testEnv.authenticatedContext('admin', { admin: true }).firestore().doc(path);
+
             const settings = { mode: 'off', warningDailyLimit: 100, deletionDailyLimit: 25,
                 settingsRevision: 1, settingsUpdatedAt: serverTimestamp(), settingsUpdatedBy: 'admin' };
+
             await assertSucceeds(ref.set(settings));
             await testEnv.withSecurityRulesDisabled(async context => {
                 await context.firestore().doc(path).update({ warnings: 8, deletions: 3, leaseToken: 'private-lease', scanCursor: 'private-cursor' });
             });
             await assertSucceeds(ref.set({ ...settings, mode: 'dry-run', warningDailyLimit: 300, deletionDailyLimit: 0, settingsRevision: 2 }, { merge: true }));
             await assertFails(ref.set({ ...settings, mode: 'enforce', settingsRevision: 2 }, { merge: true })); // stale editor
+
             for (const patch of [{ warnings: 0 }, { deletions: 0 }, { leaseToken: 'replacement' }, { scanCursor: 'reset' },
                 { lastRun: {} }, { dryRunDraft: {} }, { lastCompletedDryRun: {} }, { warningDailyLimit: 301 }, { deletionDailyLimit: 26 }, { warningDailyLimit: -1 },
                 { deletionDailyLimit: 1.5 }, { mode: 'unknown' }, { settingsUpdatedBy: 'another-admin' }, { settingsUpdatedAt: new Date(0) }]) {
                 await assertFails(ref.set({ ...settings, settingsRevision: 3, ...patch }, { merge: true }));
             }
+
             await assertFails(ref.set({ ...settings, settingsRevision: 3 })); // cannot erase runtime fields
             await assertFails(ref.delete()); await assertFails(ref.get());
             await testEnv.withSecurityRulesDisabled(async context => {
@@ -259,6 +272,7 @@ describe('Firestore Security Rules', () => {
         });
         it('rejects settings edits by ordinary, anonymous and impersonated administrators', async () => {
             const { serverTimestamp } = await import('firebase/firestore');
+
             for (const context of [testEnv.authenticatedContext('member'), testEnv.unauthenticatedContext(),
                 testEnv.authenticatedContext('admin', { admin: true, impersonatedBy: 'operator' })]) {
                 await assertFails(context.firestore().doc('configuration/inactiveAccounts').set({ mode: 'enforce', warningDailyLimit: 10,
@@ -270,18 +284,23 @@ describe('Firestore Security Rules', () => {
     describe('Calendar training goals', () => {
         const path = 'users/goal-owner/trainingGoals/goal';
         const statePath = 'users/goal-owner/trainingGoalState/current';
+
         const goal = { schemaVersion: 1, id: 'goal', name: 'Run consistently', kind: 'ongoing', lifecycle: 'active',
             priority: 'normal', startLocalDate: '2026-11-03', targetLocalDate: null, sportScope: 'all', sport: null,
             objective: '', planId: null, weeklyTarget: { kind: 'days', value: 3 }, revision: 1, createdAtMs: 1, updatedAtMs: 1 };
+
         beforeEach(async () => { await testEnv.withSecurityRulesDisabled(async context => {
             await context.firestore().doc('users/goal-owner').set({});
         }); });
+
         const write = (uid: string, value = goal, revision = 1) => {
             const db = testEnv.authenticatedContext(uid).firestore(), batch = db.batch();
             batch.set(db.doc(path), value);
             batch.set(db.doc(statePath), { schemaVersion: 1, revision, goalCount: 1, lastGoalId: 'goal' });
+
             return batch.commit();
         };
+
         it('allows owner atomic create/edit and bounded reads', async () => {
             await assertSucceeds(write('goal-owner'));
             await assertSucceeds(write('goal-owner', { ...goal, name: 'Updated', revision: 2, updatedAtMs: 2 }, 2));
@@ -362,10 +381,12 @@ describe('Firestore Security Rules', () => {
             const ref = testEnv.authenticatedContext('android-owner').firestore().doc(path);
             await seedLegacyRegistration();
             const activation = { activitySync: true, updatedAt: serverTimestamp() };
+
             for (const context of [testEnv.authenticatedContext('other'), testEnv.unauthenticatedContext(),
                 testEnv.authenticatedContext('android-owner', { impersonatedBy: 'admin' })]) {
                 await assertFails(context.firestore().doc(path).update(activation));
             }
+
             await assertFails(ref.update({ ...activation, token: token + '-rotated', generation: rotated }));
             await assertFails(ref.update(activation));
             await assertFails(ref.set({ schemaVersion: 1, generation: id, token, ...activation }));
@@ -410,6 +431,7 @@ describe('Firestore Security Rules', () => {
             for (const invalid of [{ token: 'bad' }, { token: 'x'.repeat(4097) }, { uid: 'other' }, { updatedAt: new Date(0) }, { activitySync: 'true' }]) {
                 await assertFails(ref.update({ ...rotation, ...invalid }));
             }
+
             await testEnv.withSecurityRulesDisabled(async context => {
                 await context.firestore().doc('userDeletionTombstones/android-owner').set({});
             });
@@ -420,9 +442,11 @@ describe('Firestore Security Rules', () => {
     describe('Web Push registrations', () => {
         const id = '00000000-0000-4000-8000-000000000001';
         const path = `users/push-owner/pushSubscriptions/${id}`;
+
         const base = { schemaVersion: 1, origin: 'https://quantified-self.io', generation: id,
             vapidPublicKey: 'B' + 'A'.repeat(86), endpoint: 'https://web.push.apple.com/test',
             keys: { p256dh: 'B' + 'A'.repeat(86), auth: 'A'.repeat(22) } };
+
         beforeEach(async () => { await testEnv.withSecurityRulesDisabled(async context => { await context.firestore().doc('users/push-owner').set({}); }); });
         it.each(['https://quantified-self.io', 'https://beta.quantified-self.io'])('allows explicit private owner leaf CRUD on %s', async origin => {
             const { serverTimestamp } = await import('firebase/firestore');
@@ -439,6 +463,7 @@ describe('Firestore Security Rules', () => {
         it.each(['historyCompletion', 'trainingSync', 'trainingSync/issues/issue'])('keeps %s send receipts server-only for owners, other accounts and impersonation', async receipt => {
             const receiptPath = `users/push-owner/pushState/${receipt}`;
             await testEnv.withSecurityRulesDisabled(async context => { await context.firestore().doc(receiptPath).set({ attempts: [], providers: {} }); });
+
             for (const context of [testEnv.authenticatedContext('push-owner'), testEnv.authenticatedContext('other'),
                 testEnv.authenticatedContext('push-owner', { impersonatedBy: 'admin' }), testEnv.unauthenticatedContext()]) {
                 const ref = context.firestore().doc(receiptPath);
@@ -455,6 +480,7 @@ describe('Firestore Security Rules', () => {
             const result = await assertSucceeds(owner.collection('users/push-owner/pushSubscriptions').orderBy('__name__').limit(26).get());
             expect(result.size).toBe(2);
             await assertFails(owner.collection('users/push-owner/pushSubscriptions').limit(27).get());
+
             for (const context of [testEnv.authenticatedContext('other'), testEnv.unauthenticatedContext(),
                 testEnv.authenticatedContext('push-owner', { impersonatedBy: 'admin' })]) {
                 await assertFails(context.firestore().collection('users/push-owner/pushSubscriptions').limit(26).get());
@@ -497,10 +523,12 @@ describe('Firestore Security Rules', () => {
             const { serverTimestamp } = await import('firebase/firestore');
             const value = { ...base, updatedAt: serverTimestamp() };
             await testEnv.withSecurityRulesDisabled(async context => { await context.firestore().doc(path).set(base); });
+
             for (const context of [testEnv.authenticatedContext('other'), testEnv.unauthenticatedContext()]) {
                 await assertFails(context.firestore().doc(path).get()); await assertFails(context.firestore().doc(path).set(value));
                 await assertFails(context.firestore().doc(path).delete());
             }
+
             await assertFails(testEnv.authenticatedContext('push-owner', { impersonatedBy: 'admin' }).firestore().doc(path).set(value));
             await assertFails(testEnv.authenticatedContext('missing').firestore().doc(`users/missing/pushSubscriptions/${id}`).set(value));
             await testEnv.withSecurityRulesDisabled(async context => { await context.firestore().doc('userDeletionTombstones/push-owner').set({}); });
@@ -540,10 +568,12 @@ describe('Firestore Security Rules', () => {
         it('blocks other accounts, impersonation, missing users and deletion resurrection', async () => {
             const { serverTimestamp } = await import('firebase/firestore');
             const value = { ...base, updatedAt: serverTimestamp() };
+
             for (const context of [testEnv.authenticatedContext('other'), testEnv.unauthenticatedContext()]) {
                 await assertFails(context.firestore().doc(path).get());
                 await assertFails(context.firestore().doc(path).set(value));
             }
+
             await assertFails(testEnv.authenticatedContext('category-owner', { impersonatedBy: 'admin' }).firestore().doc(path).set(value));
             await assertFails(testEnv.authenticatedContext('missing').firestore().doc(`users/missing/notificationPreferences/${category}`).set(value));
             await testEnv.withSecurityRulesDisabled(async context => {
@@ -608,6 +638,7 @@ describe('Firestore Security Rules', () => {
             const owner = testEnv.authenticatedContext('rest-owner').firestore();
             await assertSucceeds(owner.doc(path).set(value)); await assertFails(owner.doc(path).set({ ...value, isRestDay: false }));
             await assertSucceeds(owner.doc('users/rest-owner/trainingRestDays/2000-02-29').set({ ...value, localDate: '2000-02-29' }));
+
             for (const db of [testEnv.authenticatedContext('other').firestore(), testEnv.unauthenticatedContext().firestore()]) {
                 await assertFails(db.doc(path).get()); await assertFails(db.doc(path).set(value));
             }
@@ -655,6 +686,7 @@ describe('Firestore Security Rules', () => {
         it('denies upload-cleanup access and descendants for owners, other users, admins and anonymous clients', async () => {
             const contexts = [testEnv.authenticatedContext('send-owner'), testEnv.authenticatedContext('other'),
                 testEnv.authenticatedContext('admin', { admin: true }), testEnv.unauthenticatedContext()];
+
             for (const context of contexts) {
                 const db = context.firestore();
                 const ref = db.doc('activitySendUploadCleanup/private-upload');
@@ -670,6 +702,7 @@ describe('Firestore Security Rules', () => {
 
     describe('Training load controls and dated policies', () => {
         const path = 'users/owner/events/workout/metaData/trainingLoad';
+
         async function seed() {
             await testEnv.withSecurityRulesDisabled(async context => {
                 const db = context.firestore();
@@ -678,11 +711,14 @@ describe('Firestore Security Rules', () => {
                 await db.doc('users/owner/activities/leg').set({ eventID: 'workout' });
             });
         }
+
         async function edit(revision = 1, override = 0) {
             const { serverTimestamp } = await import('firebase/firestore');
+
             return { version: 1, revision, excluded: false, controls: { leg: { override } },
                 editedLegKey: 'leg', updatedAt: serverTimestamp() };
         }
+
         it('keeps compact load summaries private and rejects client writes to cache or coordination fields', async () => {
             await seed();
             const cachePath = 'users/owner/trainingLoadCache/b_a';
@@ -697,6 +733,7 @@ describe('Firestore Security Rules', () => {
             await assertFails(testEnv.authenticatedContext('other').firestore().doc(cachePath).get());
             await assertFails(owner.doc(cachePath).set({ version: 1, leaf: true, entries: {} }));
             await assertFails(owner.doc(cachePath).delete());
+
             for (const fields of [{ sourceWritePending: false }, { sourceFirstImport: true }, { sourceRevision: 2 }, { loadRevision: 2 },
                 { sourceWriteTimes: {} }, { sourceWriteId: 'forged' }, { sourceDigest: 'forged' }])
                 await assertFails(owner.doc(path).update({ ...await edit(2), ...fields }));
@@ -763,13 +800,18 @@ describe('Firestore Security Rules', () => {
             const owner = testEnv.authenticatedContext('owner').firestore();
             const other = testEnv.authenticatedContext('other').firestore();
             const { serverTimestamp } = await import('firebase/firestore');
+
             const write = (family: string, css: unknown, client = owner) => {
                 const head = client.doc(`users/owner/trainingLoadPolicies/${family}`);
+
                 const data = { revision: 1, revisionId: 'css', method: 'SWIM_PACE', included: true,
                     effectiveAt: serverTimestamp(), swimThresholdSpeed: css };
+
                 const batch = client.batch(); batch.set(head, data); batch.set(head.collection('revisions').doc('css'), data);
+
                 return batch.commit();
             };
+
             for (const css of [0, -1, Infinity, NaN, '1:53']) await assertFails(write('swimming', css));
             await assertFails(write('cycling', 1));
             await assertFails(write('swimming', 1, other));
@@ -798,13 +840,18 @@ describe('Firestore Security Rules', () => {
             await seed();
             const owner = testEnv.authenticatedContext('owner').firestore();
             const { serverTimestamp } = await import('firebase/firestore');
+
             const write = (family: string, thresholds: Record<string, unknown>) => {
                 const head = owner.doc(`users/owner/trainingLoadPolicies/${family}`);
+
                 const data = { revision: 1, revisionId: 'thresholds', method: 'AUTOMATIC', included: true,
                     effectiveAt: serverTimestamp(), ...thresholds };
+
                 const batch = owner.batch(); batch.set(head, data); batch.set(head.collection('revisions').doc('thresholds'), data);
+
                 return batch.commit();
             };
+
             for (const value of [0, -1, Infinity, NaN, '165'])
                 await assertFails(write('running', { lactateThresholdHR: value }));
             await assertFails(write('swimming', { functionalThresholdPower: 220 }));
@@ -815,13 +862,18 @@ describe('Firestore Security Rules', () => {
         it('validates HR tuple and formula while retaining dated revision and owner guards', async () => {
             await seed(); const owner = testEnv.authenticatedContext('owner').firestore();
             const { serverTimestamp } = await import('firebase/firestore');
+
             const write = (extra: Record<string, unknown>, uid = 'owner') => {
                 const head = owner.doc(`users/${uid}/trainingLoadPolicies/cycling`);
+
                 const data = { revision: 1, revisionId: 'hr', method: 'HR', included: true,
                     effectiveAt: serverTimestamp(), ...extra };
+
                 const batch = owner.batch(); batch.set(head, data); batch.set(head.collection('revisions').doc('hr'), data);
+
                 return batch.commit();
             };
+
             for (const extra of [{ restingHeartRate: 0 }, { maxHeartRate: Infinity }, { hrAlgorithm: 'UNKNOWN' },
                 { restingHeartRate: 170, lactateThresholdHR: 165, maxHeartRate: 190 },
                 { restingHeartRate: 55, lactateThresholdHR: 165, maxHeartRate: 160 }]) await assertFails(write(extra));
@@ -833,13 +885,18 @@ describe('Firestore Security Rules', () => {
             await seed();
             const owner = testEnv.authenticatedContext('owner').firestore();
             const { serverTimestamp } = await import('firebase/firestore');
+
             const write = (family: string, speed: unknown, method = 'RUNNING_PACE') => {
                 const head = owner.doc(`users/owner/trainingLoadPolicies/${family}`);
+
                 const data = { revision: 1, revisionId: 'pace', method, included: true,
                     runningThresholdSpeed: speed, effectiveAt: serverTimestamp() };
+
                 const batch = owner.batch(); batch.set(head, data); batch.set(head.collection('revisions').doc('pace'), data);
+
                 return batch.commit();
             };
+
             for (const speed of [0, -1, NaN, Infinity, '3.7']) await assertFails(write('running', speed));
             await assertFails(write('walking-hiking', 1000 / 270));
             await assertFails(write('cycling', 1000 / 270, 'AUTOMATIC'));
@@ -856,9 +913,11 @@ describe('Firestore Security Rules', () => {
         const uid = 'deleting-owner';
         const accountPath = `users/${uid}`;
         const checkoutPath = `customers/${uid}/checkout_sessions/session`;
+
         const checkout = (owner: string) => ({ price: 'price_123', mode: 'subscription',
             success_url: 'https://quantified-self.io/success', cancel_url: 'https://quantified-self.io/cancel',
             metadata: { firebaseUID: owner }, automatic_tax: { enabled: true }, allow_promotion_codes: true });
+
         const fixtures = {
             [accountPath]: { displayName: 'Owner' },
             [`${accountPath}/config/settings`]: { theme: 'dark' },
@@ -872,6 +931,7 @@ describe('Firestore Security Rules', () => {
             'products/prod_existing': { active: true, metadata: { firebaseRole: 'pro' } },
             'products/prod_existing/prices/price_123': { active: true, type: 'recurring' },
         };
+
         const mutations = [
             { name: 'profile creation', path: accountPath, operation: 'create', data: { displayName: 'Late profile' } },
             { name: 'profile update', path: accountPath, operation: 'update', data: { displayName: 'Late profile' } },
@@ -893,6 +953,7 @@ describe('Firestore Security Rules', () => {
         beforeEach(async () => {
             await testEnv.withSecurityRulesDisabled(async context => {
                 const batch = context.firestore().batch();
+
                 for (const [path, data] of Object.entries(fixtures)) batch.set(context.firestore().doc(path), data);
                 await batch.commit();
             });
@@ -904,10 +965,12 @@ describe('Firestore Security Rules', () => {
             await assertSucceeds(owner.doc(accountPath).get());
             await testEnv.withSecurityRulesDisabled(async context => {
                 const db = context.firestore();
+
                 if (mutation.operation === 'create') await db.doc(mutation.path).delete();
                 await db.doc(`userDeletionTombstones/${uid}`).set({ cleanupStatus: 'pending' });
             });
             const ref = owner.doc(mutation.path);
+
             if (mutation.operation === 'delete') await assertFails(ref.delete());
             else if (mutation.operation === 'create') await assertFails(ref.set(mutation.data));
             else await assertFails(ref.update(mutation.data));
@@ -949,12 +1012,14 @@ describe('Firestore Security Rules', () => {
 
         it.each(['absent', 'expired'])('permits normal account creation with an $0 deletion marker', async markerState => {
             const newUid = 'new-owner';
+
             if (markerState === 'expired') {
                 await testEnv.withSecurityRulesDisabled(async context => {
                     await context.firestore().doc(`userDeletionTombstones/${newUid}`)
                         .set({ cleanupStatus: 'complete', expireAt: new Date(0) });
                 });
             }
+
             const owner = testEnv.authenticatedContext(newUid).firestore();
             await assertSucceeds(owner.doc(`users/${newUid}`).set({ displayName: 'New owner', creationDate: new Date() }));
             await assertSucceeds(owner.doc(`users/${newUid}/config/settings`).set({ theme: 'light' }));
@@ -1013,9 +1078,11 @@ describe('Firestore Security Rules', () => {
             const owner = testEnv.authenticatedContext('owner').firestore();
             const other = testEnv.authenticatedContext('other').firestore();
             const guest = testEnv.unauthenticatedContext().firestore();
+
             for (const name of ['Race', 'İstanbul', '🏃 Trail']) {
                 await assertSucceeds(owner.doc(`users/owner/eventTagCatalog/${key(name)}`).set({ name }));
             }
+
             await assertFails(owner.doc(`users/owner/eventTagCatalog/${key('race')}`).set({ name: 'race' }));
             await assertFails(owner.doc('users/owner/eventTagCatalog/wrong-key').set({ name: 'New' }));
             await assertFails(owner.doc(`users/owner/eventTagCatalog/${key(' padded')}`).set({ name: ' padded' }));
@@ -1057,6 +1124,7 @@ describe('Firestore Security Rules', () => {
             await assertFails(owner.runTransaction(async transaction => {
                 await transaction.get(eventRef);
                 const catalogEntry = await transaction.get(tagRef);
+
                 if (!catalogEntry.exists) transaction.set(tagRef, { name: 'Trail' });
                 transaction.update(eventRef, { tags: ['Trail'] });
             }));
@@ -1075,6 +1143,7 @@ describe('Firestore Security Rules', () => {
             await assertSucceeds(owner.runTransaction(async transaction => {
                 await transaction.get(eventRef);
                 const tag = await transaction.get(tagRef);
+
                 if (!tag.exists) transaction.set(tagRef, { name: 'Trail' });
                 transaction.update(eventRef, { tags: ['Trail'] });
             }));
@@ -1105,16 +1174,19 @@ describe('Firestore Security Rules', () => {
             await testEnv.withSecurityRulesDisabled(async context => {
                 const db = context.firestore();
                 await db.doc('users/owner').set({ created: true });
+
                 for (const eventID of ['one', 'two', 'three']) {
                     await db.doc(`users/owner/events/${eventID}`).set({ privacy: 'private', tags: [] });
                 }
             });
             const owner = testEnv.authenticatedContext('owner').firestore();
+
             const edit = (eventID: string, name: string) => owner.runTransaction(async transaction => {
                 const eventRef = owner.doc(`users/owner/events/${eventID}`);
                 const tagRef = owner.doc(`users/owner/eventTagCatalog/${key(name)}`);
                 await transaction.get(eventRef);
                 const catalogEntry = await transaction.get(tagRef);
+
                 if (!catalogEntry.exists) transaction.set(tagRef, { name });
                 transaction.update(eventRef, { tags: [name] });
             });
@@ -1126,6 +1198,7 @@ describe('Firestore Security Rules', () => {
             for (const [eventID, name] of [['one', 'Race'], ['two', 'race'], ['three', 'Trail']]) {
                 expect((await owner.doc(`users/owner/events/${eventID}`).get()).data()?.tags).toEqual([name]);
             }
+
             const entries = await owner.collection('users/owner/eventTagCatalog').get();
             expect(entries.docs.map(doc => doc.id).sort()).toEqual([key('Race'), key('Trail')].sort());
         });
@@ -1142,6 +1215,7 @@ describe('Firestore Security Rules', () => {
             await assertSucceeds(owner.doc(statusPath).get());
             await assertFails(testEnv.authenticatedContext('other').firestore().doc(statusPath).get());
             await assertFails(owner.doc(statusPath).update({ connectionHistoryImport: { active: false } }));
+
             for (const context of [testEnv.authenticatedContext('owner'), testEnv.authenticatedContext('admin', { admin: true }), testEnv.unauthenticatedContext()]) {
                 await assertFails(context.firestore().doc('connectionHistoryImports/opaque').get());
                 await assertFails(context.firestore().doc('connectionHistoryImports/opaque').set({ userID: 'owner' }));
@@ -1161,11 +1235,15 @@ describe('Firestore Security Rules', () => {
                 ]) await context.firestore().doc(`${path}/${id}`).set({ startDate, endDate });
             });
             const collection = testEnv.authenticatedContext('owner').firestore().collection(path);
+
             const closed = await assertSucceeds(collection.where('endDate', '>=', '2026-09-02')
                 .where('startDate', '<=', '2026-09-03').orderBy('endDate').orderBy('startDate').limit(65).get());
+
             expect(closed.docs.map(doc => doc.id)).toEqual(['earlier', 'single']);
+
             const ongoing = await assertSucceeds(collection.where('endDate', '==', null)
                 .where('startDate', '<=', '2026-09-03').orderBy('endDate').orderBy('startDate').limit(65).get());
+
             expect(ongoing.docs.map(doc => doc.id)).toEqual(['ongoing']);
             const history = await assertSucceeds(collection.orderBy('startDate', 'desc').limit(2).get());
             expect(history.docs[0].id).toBe('future');
@@ -1267,6 +1345,7 @@ describe('Firestore Security Rules', () => {
     describe('Stripe checkout entitlement boundary', () => {
         const uid = 'checkout_owner';
         const path = `customers/${uid}/checkout_sessions/attempt`;
+
         const payload = {
             price: 'price_existing123', mode: 'subscription',
             success_url: 'https://quantified-self.io/success', cancel_url: 'https://quantified-self.io/cancel',
@@ -1385,6 +1464,7 @@ describe('Firestore Security Rules', () => {
             await testEnv.withSecurityRulesDisabled(async context => {
                 await context.firestore().doc(path).set(payload);
             });
+
             for (const caller of [testEnv.authenticatedContext('another_user'), testEnv.unauthenticatedContext()]) {
                 const ref = caller.firestore().doc(path);
                 await assertFails(ref.get());
@@ -1906,6 +1986,7 @@ describe('Firestore Security Rules', () => {
 
             it('denies owner, other-user and unauthenticated reads and all browser writes, including descendants', async () => {
                 const owner = testEnv.authenticatedContext(userId).firestore();
+
                 for (const db of [owner, testEnv.authenticatedContext(otherId).firestore(), testEnv.unauthenticatedContext().firestore()]) {
                     await assertFails(db.doc(path).get());
                     await assertFails(db.doc(path).set({ nextAttemptAt: 0 }));
@@ -2513,8 +2594,8 @@ describe('Firestore Security Rules', () => {
                 await assertSucceeds(db.collection(`users/${userId}/events`).doc(eventId).update({ hasBenchmark: true }));
             });
 
-            it('keeps AI benchmark analysis private even on a public comparison and server-writable only', async () => {
-                const path = `users/${userId}/events/${eventId}/metaData/benchmarkAnalysis`;
+            it.each(['benchmarkAnalysis', 'benchmarkEvidence'])('keeps %s private even on a public comparison and server-writable only', async metadata => {
+                const path = `users/${userId}/events/${eventId}/metaData/${metadata}`;
                 await testEnv.withSecurityRulesDisabled(async context => {
                     const db = context.firestore();
                     await db.doc(`users/${userId}/events/${eventId}`).set({ privacy: 'public', mergeType: 'benchmark' });
@@ -2539,10 +2620,12 @@ describe('Firestore Security Rules', () => {
                 const ref = db.doc(`users/${userId}/events/${eventId}`);
                 await assertFails(ref.update({ benchmarkSourceWritePending: false }));
                 await assertFails(ref.update({ benchmarkSourceWritePending: deleteField() }));
+
                 for (const patch of [{ benchmarkResults: { pair: {} } }, { benchmarkResult: {} }, { hasBenchmark: true },
                     { benchmarkDevices: ['device'] }, { benchmarkLatestAt: new Date() }]) {
                     await assertFails(ref.update(patch));
                 }
+
                 await assertSucceeds(ref.update({ name: 'Edited while reparsing', tags: ['firmware'] }));
                 await testEnv.withSecurityRulesDisabled(async context => {
                     await context.firestore().doc(`users/${userId}/events/${eventId}`).update({
@@ -2827,8 +2910,10 @@ describe('Firestore Security Rules', () => {
                 await testEnv.withSecurityRulesDisabled(async context => {
                     await context.firestore().doc(path).set({ trainingSettings, theme: 'dark' });
                 });
+
                 const workoutPower = { version: 1, revision: 1, profiles: [{ sport: 'Running', provider: 'suunto', source: 'Watch power',
                     reference: { kind: 'critical-power', watts: 250 }, referenceDate: '2026-11-01', zoneUpperBoundsWatts: [150, 200] }] };
+
                 await assertSucceeds(owner.doc(path).set({ workoutPower }, { merge: true }));
                 expect((await owner.doc(path).get()).data()).toEqual({ trainingSettings, theme: 'dark', workoutPower });
                 await assertFails(foreign.doc(path).get());
@@ -2839,6 +2924,7 @@ describe('Firestore Security Rules', () => {
             it('should require validated callables for training settings while allowing other settings updates', async () => {
                 const db = testEnv.authenticatedContext(userId).firestore();
                 const settingsRef = db.collection('users').doc(userId).collection('config').doc('settings');
+
                 const trainingSettings = {
                     visibleDisciplines: ['running', 'cycling', 'swimming'],
                     buildBenchmarks: {
@@ -2910,6 +2996,7 @@ describe('Firestore Security Rules', () => {
             it('allows only owner reads of delivery projections and denies internal delivery state even to owners', async () => {
                 const owner = testEnv.authenticatedContext(userId).firestore();
                 const other = testEnv.authenticatedContext(otherId).firestore();
+
                 for (const collection of ['trainingDeliverySettings', 'trainingDeliveryStatuses', 'trainingDeliveryVerifications',
                     'trainingWorkoutCompletions']) {
                     const path = `users/${userId}/${collection}/example`;
@@ -2922,6 +3009,7 @@ describe('Firestore Security Rules', () => {
                     await assertFails(owner.doc(path).delete());
                     await assertFails(owner.doc(`${path}/internal/value`).get());
                 }
+
                 for (const path of [`users/${userId}/events/event/trainingCompletionEvidence/fit`,
                     `users/${userId}/trainingActivityCompletionLinks/id`,
                     `users/${userId}/trainingDeliveryLedger/id`,
@@ -2939,14 +3027,17 @@ describe('Firestore Security Rules', () => {
                     await assertFails(owner.doc(path).get());
                     await assertFails(owner.doc(path).set({ forged: true }));
                 }
+
                 for (const path of [`users/${userId}/trainingMcpLibraryProposals/proposal`,
                     `users/${userId}/trainingMcpLibraryProposals/proposal/internal/value`]) {
                     await assertFails(owner.doc(path).get());
                     await assertFails(owner.doc(path).set({ forged: true }));
                     await assertFails(other.doc(path).get());
                 }
+
                 const evidence = `users/${userId}/events/event/trainingCompletionEvidence/fit`;
                 await testEnv.withSecurityRulesDisabled(context => context.firestore().doc(evidence).set({ schemaVersion: 1 }));
+
                 for (const client of [owner, other, testEnv.unauthenticatedContext().firestore()]) {
                     await assertFails(client.doc(evidence).get());
                     await assertFails(client.doc(evidence).update({ forged: true }));
@@ -2954,6 +3045,7 @@ describe('Firestore Security Rules', () => {
                     await assertFails(client.collection(`users/${userId}/events/event/trainingCompletionEvidence`).get());
                 }
             });
+
             const seedCurrentTrainingData = async () => {
                 await testEnv.withSecurityRulesDisabled(async context => {
                     const userRef = context.firestore().collection('users').doc(userId);
@@ -2972,11 +3064,13 @@ describe('Firestore Security Rules', () => {
                     await userRef.collection('scheduledWorkouts').doc('workout-1').set({
                         id: 'workout-1', planId: 'plan-1', localDate: '2026-09-02', lifecycle: 'planned',
                     });
+
                     for (const [id, deletedAtMs] of [['deleted-a', 100], ['deleted-b', 101]] as const) {
                         await userRef.collection('scheduledWorkouts').doc(id).set({
                             id, planId: 'plan-1', localDate: '2026-09-01', lifecycle: 'deleted', deletedAtMs,
                         });
                     }
+
                     await userRef.collection('scheduledWorkouts').doc('workout-1')
                         .collection('strengthDetails').doc('current').set({ version: 1, privatePrescription: true });
                     await userRef.collection('trainingPlans').doc('plan-1')
@@ -3008,11 +3102,13 @@ describe('Firestore Security Rules', () => {
             it('keeps private templates, proposals and Assistant grants callable-only', async () => {
                 const owner = testEnv.authenticatedContext(userId).firestore();
                 const outsider = testEnv.authenticatedContext('another-athlete').firestore();
+
                 for (const collection of ['planTemplates', 'planEnrollmentProposals', 'planTemplateAccess']) {
                     const path = `users/${userId}/trainingPlanState/current/${collection}`;
                     await testEnv.withSecurityRulesDisabled(async context => {
                         await context.firestore().doc(path + '/test').set({ private: true });
                     });
+
                     for (const client of [owner, outsider]) {
                         await assertFails(client.doc(path + '/test').get());
                         await assertFails(client.collection(path).get());
@@ -3078,20 +3174,25 @@ describe('Firestore Security Rules', () => {
                 const path = `users/${userId}/scheduledWorkouts`;
                 const owner = testEnv.authenticatedContext(userId).firestore();
                 const other = testEnv.authenticatedContext(otherId).firestore();
+
                 const page = owner.collection(path).where('planId', '==', 'plan-1')
                     .where('lifecycle', '==', 'deleted').where('deletedAtMs', '>', 99)
                     .orderBy('deletedAtMs', 'desc').orderBy('__name__', 'desc').limit(1);
+
                 const first = await assertSucceeds(page.get());
                 expect(first.docs.map(doc => doc.id)).toEqual(['deleted-b']);
+
                 const second = await assertSucceeds(owner.collection(path).where('planId', '==', 'plan-1')
                     .where('lifecycle', '==', 'deleted').where('deletedAtMs', '>', 99)
                     .orderBy('deletedAtMs', 'desc').orderBy('__name__', 'desc')
                     .startAfter(101, first.docs[0].id).limit(1).get());
+
                 expect(second.docs.map(doc => doc.id)).toEqual(['deleted-a']);
                 await assertFails(other.collection(path).where('planId', '==', 'plan-1')
                     .where('lifecycle', '==', 'deleted').where('deletedAtMs', '>', 99)
                     .orderBy('deletedAtMs', 'desc').orderBy('__name__', 'desc').limit(1).get());
                 const internal = `users/${userId}/trainingPlanState/current/trainingCleanupJobs/workout_cleanup`;
+
                 for (const client of [owner, other, testEnv.unauthenticatedContext().firestore()]) {
                     await assertFails(client.doc(internal).get());
                     await assertFails(client.doc(internal).set({ forged: true }));
@@ -3135,6 +3236,7 @@ describe('Firestore Security Rules', () => {
             it('keeps revisions, receipts, deletion locks, and tombstones inaccessible to owners', async () => {
                 await seedCurrentTrainingData();
                 const db = testEnv.authenticatedContext(userId).firestore();
+
                 const internalPaths = [
                     `users/${userId}/trainingPlans/plan-1/revisions/0000000001`,
                     `users/${userId}/trainingPlans/plan-1/revisions/0000000001/chunks/checkpoint-workouts-0000`,
@@ -3147,6 +3249,7 @@ describe('Firestore Security Rules', () => {
                     `users/${userId}/trainingPlanState/current/planDeletionLocks/_bulk_shift`,
                     `users/${userId}/trainingPlanState/current/deletionTombstones/hashed-entity-id`,
                 ];
+
                 for (const path of internalPaths) {
                     await assertFails(db.doc(path).get());
                     await assertFails(db.doc(path).set({ forged: true }));
@@ -3189,6 +3292,7 @@ describe('Firestore Security Rules', () => {
 
                 const snapshot = await assertSucceeds(ownerDb.collection('users').doc(userId)
                     .collection('sleepSessions').doc('mixed-sleep').get());
+
                 expect(snapshot.data()?.sportsLibData?.schemaVersion).toBe(1);
                 await assertFails(otherDb.collection('users').doc(userId)
                     .collection('sleepSessions').doc('mixed-sleep').get());
@@ -3217,6 +3321,7 @@ describe('Firestore Security Rules', () => {
                 await testEnv.withSecurityRulesDisabled(async context => {
                     await context.firestore().doc(path).set({ deleted: true });
                 });
+
                 for (const context of [
                     testEnv.authenticatedContext(userId),
                     testEnv.authenticatedContext(otherId),
@@ -3295,6 +3400,7 @@ describe('Firestore Security Rules', () => {
 
                 const snapshot = await assertSucceeds(ownerDb.collection('users').doc(userId)
                     .collection('healthSourceRecords').doc('mixed-health').get());
+
                 expect(snapshot.data()?.metrics?.[0]?.sportsLibData?.schemaVersion).toBe(1);
                 await assertFails(otherDb.collection('users').doc(userId)
                     .collection('healthSourceRecords').doc('mixed-health').get());
@@ -3347,6 +3453,7 @@ describe('Firestore Security Rules', () => {
                     'mcpOAuthRefreshTokens',
                     'mcpOAuthRateLimits',
                 ];
+
                 await testEnv.withSecurityRulesDisabled(async (context) => {
                     await Promise.all(collectionNames.map(collectionName =>
                         context.firestore().doc(`${collectionName}/credential-1`).set({
@@ -3903,12 +4010,15 @@ describe('Firestore Security Rules', () => {
                 'marketingControl/global',
                 'marketingDispatchDays/2026-09-23',
             ];
+
             await testEnv.withSecurityRulesDisabled(async context => {
                 for (const path of paths) await context.firestore().doc(path).set({ test: true });
             });
+
             for (const context of [testEnv.unauthenticatedContext(), testEnv.authenticatedContext('owner'),
                 testEnv.authenticatedContext('admin', { admin: true })]) {
                 const db = context.firestore();
+
                 for (const path of paths) {
                     await assertFails(db.doc(path).get());
                     await assertFails(db.doc(path).set({ test: false }));

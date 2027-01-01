@@ -21,12 +21,14 @@ export abstract class FormsAbstract {
     if (!field) {
       return !formGroup.valid;
     }
+
     return !(formGroup.get(field).valid && formGroup.get(field).touched);
   }
 
   validateAllFormFields(formGroup: UntypedFormGroup) {
     Object.keys(formGroup.controls).forEach(field => {
       const control = formGroup.get(field);
+
       if (control instanceof UntypedFormControl) {
         control.markAsTouched({onlySelf: true});
       } else if (control instanceof UntypedFormGroup) {

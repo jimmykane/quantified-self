@@ -15,10 +15,12 @@ import type { ValidatedDaySuggestion } from './day-workout-validation';
 export function dayWorkoutProviderContext(controls: DayWorkoutControls, providers: readonly PlannedWorkoutProviderId[], references: readonly WorkoutTargetV1[]) {
   const strengthSport = isStrengthWorkoutSportV1(controls.sport);
   const needsReview = (assessment: DeliveryAssessment) => assessment.level === 'unsupported' || requiresDeliveryMappingApproval(assessment);
+
   const assessRecipe = (provider: PlannedWorkoutProviderId, structure: WorkoutStructureV1, strength: StrengthWorkoutDetailsV1 | null,
     title = 'Workout compatibility check') => {
     const workout = { schemaVersion: 1 as const, id: strength?.workoutId ?? 'provider-check', planId: null, localDate: controls.localDate,
       title, structure, lifecycle: 'planned' as const, revision: 1, createdAtMs: 0, updatedAtMs: 0 };
+
     // Public placeholders are sufficient for format guidance; admission still checks the real owner/connection later.
     try {
       return provider === 'wahoo' ? assessWahooDelivery(workout, 'provider-check', controls.timeZone, strength)
@@ -29,31 +31,45 @@ export function dayWorkoutProviderContext(controls: DayWorkoutControls, provider
         mappingVersion: 'unavailable', digest: '' };
     }
   };
+
   const probe = (ending: WorkoutEndingV1, target?: WorkoutTargetV1) => {
     const executionTarget = target?.kind === 'power' && controls.garminPowerAveragingSeconds !== undefined
       ? { ...target, garminPowerAveragingSeconds: controls.garminPowerAveragingSeconds } : target;
+
     const strength: StrengthWorkoutDetailsV1 | null = strengthSport ? { version: 1, workoutId: 'capability-probe', revision: 1,
       exercises: [{ id: 'probe', name: 'Plank', sets: [{ id: 'set', ending: ending as { kind: 'time'; seconds: number } | { kind: 'repetitions'; repetitions: number } }] }] } : null;
+
     const structure: WorkoutStructureV1 = strength ? projectStrengthWorkoutToV1(strength, controls.sport)
       : { version: 1, sport: controls.sport, nodes: [{ kind: 'step', id: 'probe', purpose: 'work', ending, targets: executionTarget ? [executionTarget] : [] }] };
+
     return { structure, strength };
   };
+
   const endings: WorkoutEndingV1[] = strengthSport ? [{ kind: 'time', seconds: 60 }, { kind: 'repetitions', repetitions: 8 }]
     : [{ kind: 'time', seconds: 300 }, { kind: 'distance', meters: 1000 }, { kind: 'manual' }];
+
   const uniqueReferences: WorkoutTargetV1[] = [];
+
   const candidates: readonly WorkoutTargetV1[] = controls.target === 'garmin-power-zone'
     ? [{ kind: 'power', mode: 'garmin-zone', zone: 1 }] : references;
+
   for (const target of candidates) {
     if (uniqueReferences.some(other => other.kind === target.kind)) continue;
-    uniqueReferences.push(target); if (uniqueReferences.length === 4) break;
+    uniqueReferences.push(target);
+
+    if (uniqueReferences.length === 4) break;
   }
+
   const guidance = providers.map(provider => {
     const capability = PLANNED_WORKOUT_PROVIDER_CAPABILITIES_V1[provider];
+
     const assess = (ending: WorkoutEndingV1, target?: WorkoutTargetV1) => {
       const value = probe(ending, target);
       const result = assessRecipe(provider, value.structure, value.strength);
+
       return { level: result.level, requiresReview: needsReview(result), issues: result.issues.slice(0, 3) };
     };
+
     return { provider, label: capability.label,
       sportSupported: capability.profile?.sports?.includes(controls.sport) ?? false,
       limits: { supportsRepeats: capability.profile?.supportsRepeats ?? false,
@@ -65,14 +81,18 @@ export function dayWorkoutProviderContext(controls: DayWorkoutControls, provider
       ...(strengthSport && provider === 'garmin' ? { allowedExerciseNames: GARMIN_STRENGTH_EXERCISE_NAMES_V1 } : {}),
     };
   });
+
   const commonExactEndings = endings.filter(ending => guidance.every(provider => provider.endings.some(check => check.kind === ending.kind && check.level === 'exact'))).map(ending => ending.kind);
+
   const assessments = (suggestion: ValidatedDaySuggestion) => {
     if (!suggestion.draft) return [];
     const draft = suggestion.draft;
     const strength = draft.strength ? { ...draft.strength, workoutId: 'generated-provider-check', revision: 1 } : null;
+
     return providers.map(provider => ({ label: PLANNED_WORKOUT_PROVIDER_CAPABILITIES_V1[provider].label,
       ...assessRecipe(provider, draft.structure, strength, draft.title) }));
   };
+
   return {
     evidence: { kind: 'local-recipe-capabilities', providers: guidance, commonExactEndings,
       notice: 'These are local format checks, not proof of provider availability, connection, successful sending or watch receipt. Keep the selected sport, purpose, equipment, recovery decision and explicit targets. Disclosed limitations with requiresReview:false are informational; do not change the prescription merely to make their level exact.' },
@@ -81,6 +101,7 @@ export function dayWorkoutProviderContext(controls: DayWorkoutControls, provider
       if (!commonExactEndings.length || !['auto', 'none'].includes(controls.target) || suggestion.previousLoads.length > 0
         || (suggestion.draft && hasGarminPowerAveragingV1(suggestion.draft.structure))) return null;
       const issues = assessments(suggestion).filter(needsReview);
+
       return issues.length ? 'Prefer a locally exact recipe for the selected delivery providers, using evidence.deliveryProviders. '
         + issues.map(result => `${result.label}: ${result.level}`).join('; ')
         + ' Keep the same selected sport, equipment, purpose and recovery choice. Do not replace a workout with rest to fit a provider, guess durations for repetitions or invent exercise/load substitutions.' : null;

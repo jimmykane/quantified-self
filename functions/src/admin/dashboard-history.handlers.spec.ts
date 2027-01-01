@@ -68,6 +68,7 @@ import {
     getAdminDashboardHistory,
     scheduleAdminDashboardSnapshot,
 } from './handlers/dashboard-history.handlers';
+import { createTestCallableRequest } from '../test-support/callable-request';
 
 const invokeHistory = getAdminDashboardHistory as unknown as (
     request: CallableRequest<GetAdminDashboardHistoryRequest>,
@@ -156,11 +157,11 @@ function storedDocument(
 }
 
 function historyRequest(days?: 30 | 90 | 365): CallableRequest<GetAdminDashboardHistoryRequest> {
-    return {
+    return createTestCallableRequest({
         data: days === undefined ? {} : { days },
         auth: { uid: 'admin', token: { admin: true } },
         app: { appId: 'test-app' },
-    } as unknown as CallableRequest<GetAdminDashboardHistoryRequest>;
+    });
 }
 
 describe('admin dashboard history', () => {
@@ -199,7 +200,7 @@ describe('admin dashboard history', () => {
         mocks.collection.mockReturnValue({ doc });
         mocks.collectUserPlanActivityMetrics.mockResolvedValue(metrics());
 
-        await invokeSchedule({ scheduleTime: '2026-08-27T00:10:00.000Z' } as ScheduledEvent);
+        await invokeSchedule({ scheduleTime: '2026-08-27T00:10:00.000Z' });
 
         expect(doc).toHaveBeenCalledWith('2026-08-27');
         expect(set).toHaveBeenCalledTimes(1);
@@ -239,7 +240,7 @@ describe('admin dashboard history', () => {
             },
         }));
 
-        await expect(invokeSchedule({ scheduleTime: '2026-08-27T00:10:00.000Z' } as ScheduledEvent))
+        await expect(invokeSchedule({ scheduleTime: '2026-08-27T00:10:00.000Z' }))
             .rejects.toThrow('Pro cadence does not reconcile');
         expect(set).not.toHaveBeenCalled();
     });
@@ -261,7 +262,7 @@ describe('admin dashboard history', () => {
             },
         }));
 
-        await expect(invokeSchedule({ scheduleTime: '2026-08-27T00:10:00.000Z' } as ScheduledEvent))
+        await expect(invokeSchedule({ scheduleTime: '2026-08-27T00:10:00.000Z' }))
             .rejects.toThrow('last24Hours plan activity does not reconcile');
         expect(set).not.toHaveBeenCalled();
     });
@@ -271,7 +272,7 @@ describe('admin dashboard history', () => {
         mocks.collection.mockReturnValue({ doc: vi.fn(() => ({ set })) });
         mocks.collectUserPlanActivityMetrics.mockResolvedValue(metrics());
 
-        await expect(invokeSchedule({ scheduleTime: '2026-08-27T00:10:00.000Z' } as ScheduledEvent))
+        await expect(invokeSchedule({ scheduleTime: '2026-08-27T00:10:00.000Z' }))
             .rejects.toThrow('write failed');
     });
 

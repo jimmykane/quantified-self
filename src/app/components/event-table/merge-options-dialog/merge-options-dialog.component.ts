@@ -29,6 +29,7 @@ export class MergeOptionsDialogComponent {
     if (this.isMerging) {
       return;
     }
+
     this.isMerging = true;
     this.haptics.selection();
     this.mergeRequested.emit(this.selectedOption);
@@ -38,6 +39,7 @@ export class MergeOptionsDialogComponent {
     if (this.isMerging) {
       return;
     }
+
     this.haptics.selection();
     this.dialogRef.close(null);
   }

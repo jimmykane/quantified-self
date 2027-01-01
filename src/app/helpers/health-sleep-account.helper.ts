@@ -13,13 +13,17 @@ export function withHealthSleepAccountKeys(
   sessions: readonly HealthWorkspaceSleepSession[],
 ): Promise<HealthWorkspaceSleepSession[]> {
   const accounts = new Map<string, Promise<string | undefined>>();
+
   return Promise.all(sessions.map(session => {
     const providerAccountId = session.source?.providerUserId;
+
     if (session.healthAccountKey || !providerAccountId || (session.userID && session.userID !== uid)) return session;
     const key = sleepEvidenceSourceKey(session);
+
     // Keep native Sleep usable when secure account matching is unavailable.
     if (!accounts.has(key)) accounts.set(key,
       nightlyHealthAccountKey(uid, session.source.provider, providerAccountId).catch(() => undefined));
+
     return accounts.get(key)!.then(healthAccountKey => healthAccountKey ? { ...session, healthAccountKey } : session);
   }));
 }

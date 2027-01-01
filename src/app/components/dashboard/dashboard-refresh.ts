@@ -1,13 +1,17 @@
 import { signal } from '@angular/core';
 
 export type DashboardRefreshArea = 'Today' | 'Tiles' | 'Activities';
+
 export type DashboardReadResult = 'fresh' | 'cached' | 'failed';
+
 type RefreshStatus = 'idle' | 'pending' | 'fresh' | 'cached' | 'offline' | 'partial' | 'timeout';
+
 export interface DashboardRefreshAttempt {
   signal: AbortSignal;
   isCurrent(): boolean;
   once<T>(key: string, read: () => Promise<T>): Promise<T>;
 }
+
 type RefreshRead = (attempt: DashboardRefreshAttempt) => Promise<DashboardReadResult>;
 
 /** Local to one Dashboard instance. Only mounted readers for the active UID can participate. */
@@ -31,6 +35,7 @@ export class DashboardRefresh {
   register(uid: string, area: DashboardRefreshArea, work: RefreshRead, enabled = () => true): () => void {
     const entry = { uid, area, work, enabled };
     this.reads.add(entry);
+
     return () => { this.reads.delete(entry); };
   }
 
@@ -38,28 +43,38 @@ export class DashboardRefresh {
     if (!this.owner || !this.ownerIsCurrent(this.owner) || this.running) return null;
     const activeReads = () => [...this.reads].filter(read => read.uid === this.owner && read.enabled());
     const reads = activeReads();
+
     if (!reads.length) return null;
+
     if (!online) {
       this.stateValue.set({ status: 'offline', areas: [...new Set(reads.map(read => read.area))] });
+
       return Promise.resolve();
     }
+
     const controller = new AbortController();
     this.running = controller;
     this.stateValue.set({ status: 'pending', areas: [] });
     const requests = new Map<string, Promise<unknown>>();
+
     const once = <T>(key: string, read: () => Promise<T>): Promise<T> => {
       const existing = requests.get(key) as Promise<T> | undefined;
+
       if (existing) return existing;
       const started = read();
       requests.set(key, started);
+
       return started;
     };
+
     const results = new Map<(typeof reads)[number], DashboardReadResult>();
     let timer: ReturnType<typeof setTimeout>;
+
     const deadline = new Promise<'timeout' | 'cancelled'>(resolve => {
       timer = setTimeout(() => resolve('timeout'), this.timeoutMs);
       controller.signal.addEventListener('abort', () => resolve('cancelled'), { once: true });
     });
+
     const completed = Promise.all(reads.map(async entry => {
       try {
         const status = await entry.work({
@@ -68,20 +83,26 @@ export class DashboardRefresh {
             && this.ownerIsCurrent(entry.uid) && entry.enabled(),
           once,
         });
+
         results.set(entry, status);
       } catch {
         results.set(entry, 'failed');
       }
     }));
+
     return Promise.race([deadline, completed]).then(outcome => {
       clearTimeout(timer);
+
       if (this.running !== controller) return;
       this.running = null;
       controller.abort();
+
       if (!this.owner || !this.ownerIsCurrent(this.owner)) {
         this.stateValue.set({ status: 'idle', areas: [] });
+
         return;
       }
+
       const unfinished = activeReads().filter(entry => results.get(entry) !== 'fresh');
       this.stateValue.set({
         status: !unfinished.length ? 'fresh' : outcome === 'timeout' ? 'timeout'

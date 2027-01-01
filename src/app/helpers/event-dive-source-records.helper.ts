@@ -13,6 +13,7 @@ export function hasActivityDiveSourceRecords(
   activity: Pick<ActivityInterface, 'getDiveSourceRecords'>,
 ): boolean {
   const records = activity.getDiveSourceRecords();
+
   return records.gases.length > 0
     || records.tankSummaries.length > 0
     || records.tankUpdates.length > 0;
@@ -44,6 +45,7 @@ export function getEventDiveSourceRecordActivities(
 
     const records = activity.getDiveSourceRecords();
     sourceActivities.push({ activity, records });
+
     return sourceActivities;
   }, []);
 }

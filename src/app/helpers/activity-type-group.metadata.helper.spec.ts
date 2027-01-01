@@ -15,7 +15,7 @@ import {
 
 describe('activity-type-group.metadata', () => {
   it('prepares Walking metadata and visuals while listing only installed catalog groups', () => {
-    const group = 'walking_group' as ActivityTypeGroup;
+    const group: ActivityTypeGroup = 'walking_group';
     expect(getActivityTypeGroupMetadata(group)).toMatchObject({ label: 'Walking', ambiguous: true });
     expect(AppActivityTypeGroupColors[group]).toMatch(/^#[0-9A-F]{6}$/i);
     expect(AppActivityTypeGroupGradients[group]).toMatchObject({ start: '#55D781', end: '#2E7D32' });

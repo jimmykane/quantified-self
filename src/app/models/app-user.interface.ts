@@ -1,6 +1,7 @@
 import type { WorkoutPowerSettingsV1 } from '@shared/workout-power-settings';
 import type { ActivityDateRangeNavigation } from '../helpers/activity-date-range.helper';
 import type { DashboardChartLibrarySeen } from '../helpers/dashboard-chart-library-revision.helper';
+import type { DashboardChartType } from '../helpers/dashboard-special-chart-types';
 import {
   User,
   ChartThemes,
@@ -31,6 +32,7 @@ import type { AppFormatLocalePreference } from '../shared/adapters/app-locale';
 import type { SuuntoSwimmingGuideSettings } from '@shared/suunto-swimming-guide-settings';
 
 export type AppMapStyleName = 'default' | 'satellite' | 'outdoors';
+
 export type AppMyTracksTripSortDirection = 'asc' | 'desc';
 
 export interface AppMapSettingsInterface extends UserMapSettingsInterface {
@@ -52,10 +54,14 @@ export interface AppMyTracksSettings extends UserMyTracksSettingsInterface {
 export type AppDashboardSleepTrendRange = '14d' | '30d' | '90d' | '1y';
 
 export const APP_HEALTH_WORKSPACE_RANGES = ['today', '14d', '30d', '90d', '1y'] as const;
+
 export type AppHealthWorkspaceRange = typeof APP_HEALTH_WORKSPACE_RANGES[number];
+
 export const APP_HEALTH_WORKSPACE_SAMPLE_RANGE: AppHealthWorkspaceRange = '90d';
 export const APP_HEALTH_WORKSPACE_SAMPLE_MAX_DAYS = 90;
+
 export type AppHealthWorkspaceMetric = 'sleep' | HealthMetricId;
+
 export const APP_HEALTH_WORKSPACE_METRICS: readonly AppHealthWorkspaceMetric[] = [
     'sleep',
     ...Object.values(HEALTH_METRIC_IDS),
@@ -73,7 +79,9 @@ export interface AppHealthWorkspaceSettingsInterface {
 export type AppHealthMetricSources = Partial<Record<AppHealthWorkspaceMetric, string>>;
 
 export const APP_HEALTH_HIGHLIGHT_IDS = ['sleep', 'heart_rate', 'heart_rate_variability'] as const;
+
 export type AppHealthHighlightId = typeof APP_HEALTH_HIGHLIGHT_IDS[number];
+
 export type AppHealthHighlightSources = Partial<Record<AppHealthHighlightId, string>>;
 
 export interface AppDashboardHealthMetricSettings {
@@ -116,6 +124,7 @@ export type AppDashboardAutoTileId =
     | 'kpiEasyPercent'
     | 'kpiHardPercent'
     | 'kpiEfficiencyDelta4w';
+
 export type AppDashboardAutoTileStateValue = 'added' | 'dismissed';
 
 export interface AppDashboardAutoTileState {
@@ -140,6 +149,7 @@ export type AppDashboardActionPromptId =
     | 'suuntoRouteCatchUp'
     | 'garminRoutePermission'
     | 'enableRouteDeliveryAutoSync';
+
 export type AppDashboardActionPromptStateValue = 'dismissed';
 
 export interface AppDashboardActionPromptState {
@@ -181,7 +191,9 @@ export interface AppDashboardTileEventFiltersInterface {
 }
 
 export type AppDashboardDerivedChartRange = '8w' | '12w' | '6m' | '1y' | 'all';
+
 export type AppDashboardFormTimelineWindow = 'w' | 'm' | 'y';
+
 export type AppDashboardPowerCurveCompareMode = 'latest' | 'best30d' | 'best90d';
 
 export interface AppDashboardChartTileDisplaySettingsInterface {
@@ -193,7 +205,8 @@ export interface AppDashboardChartTileDisplaySettingsInterface {
     performanceContext?: string;
 }
 
-export interface AppDashboardChartTileSettingsInterface extends TileChartSettingsInterface {
+export interface AppDashboardChartTileSettingsInterface extends Omit<TileChartSettingsInterface, 'chartType'> {
+    chartType: DashboardChartType;
     eventFilters?: AppDashboardTileEventFiltersInterface;
     healthMetric?: AppDashboardHealthMetricSettings;
     healthSection?: 'health' | 'trainingState';
@@ -223,6 +236,7 @@ export interface AppDashboardSettingsInterface extends UserDashboardSettingsInte
 }
 
 export type DashboardTodayMetricId = 'load' | 'sleep' | 'hrv' | 'overnight-hr' | 'weight' | 'tss' | 'ascent' | 'duration' | 'distance' | 'activities' | 'steps';
+
 export interface AppDashboardTodaySettings {
     version: 1;
     trainingState: boolean;

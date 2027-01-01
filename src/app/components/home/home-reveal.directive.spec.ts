@@ -16,11 +16,14 @@ describe('HomeRevealDirective', () => {
   const observe = vi.fn();
   const unobserve = vi.fn();
   const disconnect = vi.fn();
+
   const createObserver = vi.fn((listener: IntersectionObserverCallback) => {
     callback = listener;
     observer = { observe, unobserve, disconnect } as unknown as IntersectionObserver;
+
     return observer;
   });
+
   Object.assign(createObserver.prototype, { observe, unobserve, disconnect });
 
   beforeEach(async () => {
@@ -41,6 +44,7 @@ describe('HomeRevealDirective', () => {
     fixture = TestBed.createComponent(RevealHostComponent);
     fixture.detectChanges();
     await fixture.whenStable();
+
     return fixture.nativeElement.querySelector('[appHomeReveal]');
   }
 

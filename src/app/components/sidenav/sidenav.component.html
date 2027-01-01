@@ -1,5 +1,5 @@
 <mat-nav-list aria-label="Main navigation">
-  @let signedIn = !!user;
+  @let signedIn = !!user && (androidBeta || !accountStatus());
   <div [attr.role]="signedIn ? 'group' : null" [attr.aria-labelledby]="signedIn ? 'sidenav-overview-heading' : null">
     @if (signedIn) {
     <div id="sidenav-overview-heading" class="sidenav-section-header">Overview</div>
@@ -80,6 +80,10 @@
       } @else {
       <p class="sidenav-status" role="status">Loading account…</p>
       }
+    } @else if (accountStatus() === 'recovery') {
+    <button mat-list-item type="button" (click)="retryAccount.emit()">Retry loading account</button>
+    } @else if (accountStatus() === 'loading') {
+    <p class="sidenav-status" role="status">Loading account…</p>
     } @else {
     <a mat-list-item class="sidenav-route-link" routerLinkActive="active" ariaCurrentWhenActive="page"
       routerLink="/login" (click)="sideNav.close()">
@@ -96,7 +100,7 @@
     [attr.aria-label]="supportLabel()">
     <mat-icon matListItemIcon aria-hidden="true" class="qs-app-badge qs-app-badge--small"
       [matBadge]="whatsNewService.unreadCount()" [matBadgeHidden]="whatsNewService.unreadCount() === 0"
-      matBadgeSize="small">help_outline</mat-icon>
+      matBadgeSize="medium">help_outline</mat-icon>
     <span matListItemTitle>Help &amp; support</span>
     <span matListItemMeta class="sidenav-menu-chevron" aria-hidden="true"><mat-icon>{{ supportTrigger.menuOpen ? 'expand_less' : 'expand_more' }}</mat-icon></span>
   </button>
@@ -106,7 +110,7 @@
     </a>
     <a mat-menu-item routerLink="/releases" routerLinkActive="active" ariaCurrentWhenActive="page" (click)="sideNav.close()">
       <mat-icon class="qs-app-badge qs-app-badge--small" [matBadge]="whatsNewService.unreadCount()"
-        [matBadgeHidden]="whatsNewService.unreadCount() === 0" matBadgeSize="small" aria-hidden="true">campaign</mat-icon>
+        [matBadgeHidden]="whatsNewService.unreadCount() === 0" matBadgeSize="medium" aria-hidden="true">campaign</mat-icon>
       Release Notes
     </a>
     <a mat-menu-item aria-label="Contact Support" [href]="supportMailtoHref" (click)="selectionFeedback()">
@@ -124,7 +128,7 @@
     <div class="sidenav-menu-detail">App version {{ appVersion }}</div>
   </mat-menu>
 
-  @if (user; as currentUser) {
+  @if (!accountStatus() && user; as currentUser) {
   <button mat-list-item type="button" class="sidenav-menu-trigger sidenav-profile" [class.active]="accountActive.isActive"
     [matMenuTriggerFor]="accountMenu" #accountTrigger="matMenuTrigger" (menuOpened)="selectionFeedback()"
     [attr.aria-label]="'Account: ' + (currentUser.displayName || 'Welcome!') + (currentUser.email ? ', ' + currentUser.email : '')">

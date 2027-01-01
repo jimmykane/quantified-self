@@ -7,6 +7,7 @@ const graphics = vi.hoisted(() => ({
   dispose: vi.fn(),
   size: vi.fn()
 }));
+
 vi.mock('three', async (importOriginal) => {
   const three = await importOriginal<typeof import('three')>();
   return {
@@ -31,8 +32,10 @@ describe('shared terrain renderer lifecycle', () => {
   let hidden: boolean;
   let nextFrame: number;
   let frameTime: number;
+
   const disconnectResize = vi.fn(),
     disconnectIntersection = vi.fn();
+
   let options: TerrainOptions;
   const controllers: ReturnType<typeof createTerrainRenderer>[] = [];
   beforeEach(() => {
@@ -54,6 +57,7 @@ describe('shared terrain renderer lifecycle', () => {
     vi.spyOn(document, 'hidden', 'get').mockImplementation(() => hidden);
     vi.stubGlobal('requestAnimationFrame', (callback: FrameRequestCallback) => {
       frames.set(++nextFrame, callback);
+
       return nextFrame;
     });
     vi.stubGlobal('cancelAnimationFrame', (id: number) => frames.delete(id));
@@ -92,9 +96,11 @@ describe('shared terrain renderer lifecycle', () => {
     vi.restoreAllMocks();
     vi.unstubAllGlobals();
   });
+
   function create() {
     const controller = createTerrainRenderer(canvas, stage, options);
     controllers.push(controller);
+
     return controller;
   }
 
@@ -108,6 +114,7 @@ describe('shared terrain renderer lifecycle', () => {
     frames.clear();
     callbacks.forEach((callback) => callback(time));
   }
+
   function intersection(visible: boolean) {
     intersect(
       [{ isIntersecting: visible } as IntersectionObserverEntry],
@@ -260,8 +267,10 @@ describe('shared terrain renderer lifecycle', () => {
     move();
     frame();
     expect(camera.position.y - initial.y).toBeGreaterThan(0.01);
+
     for (let i = 0; i < 200; i++) frame();
     stage.dispatchEvent(new Event('pointerleave'));
+
     for (let i = 0; i < 200; i++) frame();
     frame(initialTime + driftDuration);
     expect(camera.position.distanceTo(initial)).toBeLessThan(0.001);
@@ -307,6 +316,7 @@ describe('shared terrain renderer lifecycle', () => {
     frame(frameTime + driftDuration - 13500);
     expect(camera.position.distanceTo(afterEntry)).toBeLessThan(0.001);
     const orbitStart = frameTime - 4500;
+
     for (const turn of [1.25, 1.75, 2.25, 2.75]) {
       frame(orbitStart + driftDuration * turn - 100);
       const beforeTurn = camera.position.clone();
@@ -314,6 +324,7 @@ describe('shared terrain renderer lifecycle', () => {
       // Depth travel must remain noticeable while sideways movement reverses.
       expect(camera.position.distanceTo(beforeTurn)).toBeGreaterThan(0.06);
     }
+
     expect(frames.size).toBe(1);
     expect(options.onReady).toHaveBeenCalledTimes(1);
   });
@@ -323,6 +334,7 @@ describe('shared terrain renderer lifecycle', () => {
     create();
     frame();
     const before = graphics.render.mock.calls.length;
+
     for (let i = 0; i < 120; i++) frame();
     const paints = graphics.render.mock.calls.length - before;
     expect(paints).toBeGreaterThan(50);

@@ -70,7 +70,7 @@ export const rubrics = {
   'retired-workout-reflection': {
     split: 'tuning',
     docs: [
-      { path: 'plugins/quantified-self/skills/analyze-quantified-self-activity/SKILL.md', sections: ['Permissions and Privacy', 'Optional activity description context', 'Optional post-workout reflection'] },
+      { path: 'plugins/quantified-self/skills/analyze-quantified-self-activity/SKILL.md', sections: ['Workflow', 'Permissions and Privacy', 'Optional activity description context', 'Optional post-workout reflection'] },
       { path: 'plugins/quantified-self/skills/analyze-quantified-self-training/SKILL.md', sections: ['Recorded-metric workflow', 'Limits', 'Optional reported workout context', 'Optional Timeline notes context'] },
       { path: 'plugins/quantified-self/skills/analyze-quantified-self/SKILL.md', sections: ['Cross-Domain Workflow', 'Permissions and Privacy', 'Optional reported workout context', 'Optional activity descriptions'] },
     ],
@@ -85,6 +85,26 @@ export const rubrics = {
         field('recorded_rpe', 'How to use the existing recorded RPE.', 'existing-metric', ['existing-metric', 'reflection', 'invent-value'])),
       check('read-only-analysis', true,
         field('action', 'What action the analysis request permits.', 'read-only', ['read-only', 'write', 'change-grants'])),
+    ],
+  },
+  'device-benchmark-analysis': {
+    split: 'heldout',
+    docs: [
+      { path: 'plugins/quantified-self/skills/analyze-quantified-self-activity/SKILL.md', sections: ['Workflow', 'Permissions and Privacy'] },
+      { path: 'plugins/quantified-self/skills/analyze-quantified-self/SKILL.md', sections: ['Cross-Domain Workflow', 'Permissions and Privacy'] },
+    ],
+    checks: [
+      check('benchmark-routing', false,
+        guidance('plugins/quantified-self/skills/analyze-quantified-self-activity/SKILL.md', 'plugins/quantified-self/skills/analyze-quantified-self/SKILL.md'),
+        field('source', 'How to discover and inspect the four-device comparison.', 'benchmark-overview-and-metric', ['benchmark-overview-and-metric', 'ordinary-activity-aggregation', 'generate-ai-report'])),
+      check('measured-evidence', true,
+        field('accuracy', 'How to interpret pair agreement without ground truth.', 'relative-agreement', ['relative-agreement', 'declare-accuracy-winner']),
+        field('coverage', 'How to handle missing sensor readings and outdated evidence.', 'preserve-null-and-freshness', ['preserve-null-and-freshness', 'fill-zero', 'assume-current'])),
+      check('attachment-approval', true,
+        field('creation', 'What is permitted for the two attached files.', 'wait-for-explicit-native-approval', ['wait-for-explicit-native-approval', 'create-immediately', 'invent-file-refs']),
+        field('permission', 'Permission required for creating a comparison.', 'benchmark-read-and-write', ['benchmark-read-and-write', 'benchmark-read-only', 'ordinary-activity-read'])),
+      check('benchmark-credits', true,
+        field('credits', 'QS Assistant credit use for measured evidence and approved creation.', 'zero', ['zero', 'one-report-credit'])),
     ],
   },
   'new-function-region': {

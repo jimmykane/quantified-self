@@ -7,6 +7,7 @@ import {
     mockGetUser,
     setSportsLibReparseSettings,
 } from './test-utils/admin-test-harness';
+import { createTestCallableRequest } from '../test-support/callable-request';
 
 const invokeSettingsRequest = (
     request: CallableRequest<unknown>,
@@ -69,11 +70,11 @@ describe('setSportsLibReparseSettings Cloud Function', () => {
         await expect(invokeSettingsRequest(requestWithoutAuth))
             .rejects.toMatchObject({ code: 'unauthenticated' });
 
-        const nonAdminRequest = {
+        const nonAdminRequest = createTestCallableRequest({
             data: { enabled: false, targetUid: null },
             auth: { uid: 'user', token: { admin: false } },
             app: { appId: 'test-app' },
-        } as unknown as CallableRequest<unknown>;
+        });
 
         await expect(invokeSettingsRequest(nonAdminRequest))
             .rejects.toMatchObject({ code: 'permission-denied' });

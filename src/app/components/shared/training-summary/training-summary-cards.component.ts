@@ -9,6 +9,7 @@ import type { TrainingSummaryCard } from './training-summary.models';
   imports: [MetricIndicatorComponent],
   templateUrl: './training-summary-cards.component.html',
   styleUrl: './training-summary-cards.component.scss',
+  host: { '[class.training-summary-cards--preview]': "mode() === 'preview'" },
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class TrainingSummaryCardsComponent {

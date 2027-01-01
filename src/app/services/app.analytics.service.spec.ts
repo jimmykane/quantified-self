@@ -73,7 +73,7 @@ describe('AppAnalyticsService', () => {
 
     afterEach(() => {
         userSubject.complete();
-        (environment as any).forceAnalyticsCollection = false;
+        environment.forceAnalyticsCollection = false;
     });
 
     it('uses the existing collection gate and sends only the comparison sample stage', () => {
@@ -129,7 +129,7 @@ describe('AppAnalyticsService', () => {
     });
 
     it('should NOT log event if user has not consented and forceAnalyticsCollection is FALSE', () => {
-        (environment as any).forceAnalyticsCollection = false;
+        environment.forceAnalyticsCollection = false;
         // User with no tracking consent
         userSubject.next({ acceptedTrackingPolicy: false } as User);
 
@@ -151,7 +151,7 @@ describe('AppAnalyticsService', () => {
     });
 
     it('should NOT log event if user is null (logged out) and forceAnalyticsCollection is FALSE', () => {
-        (environment as any).forceAnalyticsCollection = false;
+        environment.forceAnalyticsCollection = false;
         userSubject.next(null);
 
         service.logEvent('test_event');
@@ -169,7 +169,7 @@ describe('AppAnalyticsService', () => {
     });
 
     it('should log event if forceAnalyticsCollection is TRUE, regardless of user consent', () => {
-        (environment as any).forceAnalyticsCollection = true;
+        environment.forceAnalyticsCollection = true;
 
         // Force recreate service with new environment
         TestBed.resetTestingModule();
@@ -223,7 +223,7 @@ describe('AppAnalyticsService', () => {
     });
 
     it('does not call the SDK when the runtime boundary supplies null Analytics, even with forced collection', () => {
-        (environment as any).forceAnalyticsCollection = true;
+        environment.forceAnalyticsCollection = true;
         TestBed.resetTestingModule();
         vi.clearAllMocks();
         TestBed.configureTestingModule({

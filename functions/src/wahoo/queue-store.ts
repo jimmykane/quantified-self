@@ -261,7 +261,7 @@ export async function upsertWahooWorkoutQueueItem(
 
   if (!result.queued || dispatchMode === 'deferred') return { ref, queued: result.queued };
 
-  const queueItemForDispatch = {
+  const queueItemForDispatch: WahooAPIWorkoutQueueItemInterface = {
     ...input,
     ...historyRevision,
     ref,
@@ -270,7 +270,7 @@ export async function upsertWahooWorkoutQueueItem(
     retryCount: 0,
     totalRetryCount: 0,
     dispatchedToCloudTask: null,
-  } as WahooAPIWorkoutQueueItemInterface;
+  };
 
   const taskCreated = await enqueueWorkoutTaskWithDispatchRecovery({
     serviceName: SERVICE_NAME,

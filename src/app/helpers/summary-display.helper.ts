@@ -15,7 +15,8 @@ import {
 import { SummaryPrimaryInfoMetric } from '../components/shared/summary-primary-info/summary-primary-info.component';
 
 export const isSwimmingActivityType = (activityType: unknown): boolean => {
-  const resolvedActivityType = ActivityTypesHelper.resolveActivityType(activityType) as ActivityTypes | null;
+  const resolvedActivityType: ActivityTypes | null = ActivityTypesHelper.resolveActivityType(activityType);
+
   if (!resolvedActivityType) {
     return false;
   }
@@ -42,11 +43,13 @@ export const resolveSummaryDisplayStat = (
   }
 
   const statType = stat.getType?.();
+
   if (
     (preferredType === DataDistance.type || statType === DataDistance.type)
     && shouldDisplayDistanceAsSwimming(activityTypes)
   ) {
     const distance = stat.getValue?.();
+
     if (typeof distance === 'number' && Number.isFinite(distance)) {
       return createSwimDistanceDisplayStat(distance, unitSettings);
     }
@@ -91,10 +94,12 @@ export const buildHeroMetric = (
     const mainValue = (stat as any).getDisplayValue(false, true, false, true); // colon, no ms
     const withMs = (stat as any).getDisplayValue(false, true, true, true);    // colon + ms
     const subValue = withMs.slice(mainValue.length) || undefined;
+
     return { value: mainValue, label: 'Duration', subValue };
   }
 
   const display = resolvePrimaryUnitAwareDisplayStat(stat, unitSettings, statType, activityTypes);
+
   return display
     ? { value: display.value, label: display.unit }
     : { value: '--', label: '' };

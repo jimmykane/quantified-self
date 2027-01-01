@@ -99,7 +99,7 @@ export const processGarminHealthBackfillTask = onTaskDispatched({
     const result = await processGarminHealthBackfillQueueItem(Object.assign({
       id: queueDoc.id,
       ref: queueDoc.ref,
-    }, queueItem) as SleepSyncQueueItemInterface);
+    }, queueItem));
 
     switch (result) {
       case QueueResult.Processed:

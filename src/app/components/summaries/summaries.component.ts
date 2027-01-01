@@ -387,8 +387,10 @@ export class SummariesComponent extends LoadingAbstractDirective implements OnIn
   private healthTileRevealed = false;
   private revealRequestedHealthTile(): void {
     const metric=this.healthRoute.snapshot.queryParamMap.get('healthMetric');
+
     if(this.healthTileRevealed || !metric || !this.isOwnerDashboard) return;
     const tile=this.tiles.find(item=>dashboardHealthMetric(item)===metric);
+
     if(!tile) return;
     this.healthTileRevealed=true;
     requestAnimationFrame(()=>{
@@ -411,7 +413,9 @@ export class SummariesComponent extends LoadingAbstractDirective implements OnIn
   readonly timelineNotes = computed<TimelineNoteChartContext | null>(() => this.notesWorkspace()?.context() ?? null);
   readonly timelineNotesStatus = computed<'loading' | 'ready' | 'error'>(() => {
     const workspace = this.notesWorkspace();
+
     if (!workspace || workspace.service.uid() !== this.user?.uid || workspace.loading()) return 'loading';
+
     return workspace.error() ? 'error' : 'ready';
   });
   public previewInput: DashboardPreviewInput = { tiles: [] };
@@ -425,7 +429,7 @@ export class SummariesComponent extends LoadingAbstractDirective implements OnIn
   private readonly destroyRef = inject(DestroyRef);
   async customizeToday(): Promise<void> {
     if (this.isOwnerDashboard
-      && await this.todayEditor.open(this.user as AppUserInterface, this.destroyRef)
+      && await this.todayEditor.open(this.user, this.destroyRef)
       && !this.destroyRef.destroyed) {
       await this.unsubscribeAndCreateCharts();
     }
@@ -545,8 +549,10 @@ export class SummariesComponent extends LoadingAbstractDirective implements OnIn
   private readonly onDocumentVisibilityChange = (): void => {
     if (this.documentRef.visibilityState !== 'visible') {
       this.clearTodayHeaderRefreshTimer();
+
       return;
     }
+
     this.refreshTodayHeaderAndSchedule();
   };
 
@@ -576,11 +582,13 @@ export class SummariesComponent extends LoadingAbstractDirective implements OnIn
   resizeOROrientationChange() {
     const columns = this.getNumberOfColumns();
     const rowHeight = this.getRowHeight();
+
     if (columns !== this.numberOfCols || rowHeight !== this.rowHeight) {
       this.numberOfCols = columns;
       this.rowHeight = rowHeight;
       this.refreshMainGridSectionLayout();
     }
+
     this.updateDesktopTileDragCapability();
   }
 
@@ -608,13 +616,16 @@ export class SummariesComponent extends LoadingAbstractDirective implements OnIn
       this.performanceSaveRequests.clear();
       this.calendarSaveRequests.clear();
     }
+
     if (simpleChanges.user || simpleChanges.eventUser) {
       this.refreshTodayHeader(new Date());
       this.migrateCalendarLayoutForOwner();
       this.restoreTodayCalendarDay();
     }
+
     this.syncTodaySummaryVisibility();
     this.updateDesktopTileDragCapability();
+
     if (
       simpleChanges.user
       || simpleChanges.eventUser
@@ -624,10 +635,12 @@ export class SummariesComponent extends LoadingAbstractDirective implements OnIn
       const previousDependencySnapshot = this.getDashboardInputDependencySnapshot(previousUser, previousEventUser);
       const currentDependencySnapshot = this.getDashboardInputDependencySnapshot(this.user, this.eventUser);
       const nextTileSettingsSnapshot = this.getDashboardTileSettingsSnapshot();
+
       const isFirstInputChange = simpleChanges.user?.firstChange === true
         || simpleChanges.eventUser?.firstChange === true
         || simpleChanges.user?.isFirstChange?.() === true
         || simpleChanges.eventUser?.isFirstChange?.() === true;
+
       if (
         !isFirstInputChange
         && !simpleChanges.focusReadiness
@@ -636,10 +649,13 @@ export class SummariesComponent extends LoadingAbstractDirective implements OnIn
       ) {
         // Daily opt-in/source changes can need Training snapshots without rebuilding dashboard tiles.
         this.syncDerivedMetricsSubscription();
+
         return;
       }
+
       return this.unsubscribeAndCreateCharts();
     }
+
     if (simpleChanges.focusReadiness) {
       this.syncDerivedMetricsSubscription();
       this.syncReadinessSleepSubscription();
@@ -650,21 +666,26 @@ export class SummariesComponent extends LoadingAbstractDirective implements OnIn
 
   private migrateCalendarLayoutForOwner(): void {
     const uid = this.resolveOwnDashboardUID();
+
     if (!uid) return;
     const settings = this.user.settings.dashboardSettings;
     const migration = migrateDashboardCalendarDayContextLayout(settings);
+
     if (!migration) return;
     const baseline = cloneDashboardSettings(settings);
     const migrated = { ...settings, ...migration };
     this.user.settings.dashboardSettings = migrated;
     void this.configuration.save(uid, baseline, migration).catch(error => {
       // An edit made while the migration was saving is newer than this draft.
-      const current = this.user.settings.dashboardSettings as AppDashboardSettingsInterface;
+      const current: AppDashboardSettingsInterface = this.user.settings.dashboardSettings;
+
       if (this.resolveOwnDashboardUID() !== uid
         || current.calendarDayContextLayoutVersion !== migration.calendarDayContextLayoutVersion
         || !equal(current.tiles, migration.tiles)) return;
+
       const restored: AppDashboardSettingsInterface = { ...current, tiles: baseline.tiles,
         calendarDayContextLayoutVersion: baseline.calendarDayContextLayoutVersion };
+
       this.user.settings.dashboardSettings = restored;
       void this.unsubscribeAndCreateCharts();
       this.healthSnack.open(error instanceof Error ? error.message : 'Could not update calendar layout.', 'Dismiss', { duration: 6000 });
@@ -674,6 +695,7 @@ export class SummariesComponent extends LoadingAbstractDirective implements OnIn
   ngDoCheck(): void {
     this.syncTodaySummaryVisibility();
     const nextTileSettingsSnapshot = this.getDashboardTileSettingsSnapshot();
+
     if (equal(this.dashboardTileSettingsSnapshot, nextTileSettingsSnapshot)) {
       return;
     }
@@ -697,11 +719,14 @@ export class SummariesComponent extends LoadingAbstractDirective implements OnIn
     if (!item) {
       return null;
     }
+
     if (isDashboardChartTileViewModel(item)) {
       return `${item.chartType}${item.dataCategoryType}${item.dataValueType}${item.name}${item.order}${item.timeInterval}`;
     }
-    const mapItem = item as DashboardMapTileViewModel;
+
+    const mapItem: DashboardMapTileViewModel = item;
     const mapSource = mapItem.mapSource === 'routes' ? 'routes' : 'events';
+
     return `${mapItem.clusterMarkers}${mapItem.showRouteEndpointMarkers}${mapItem.mapTheme}${mapItem.mapStyle}${mapSource}${mapItem.name}${mapItem.order}${mapItem.showHeatMap}${mapItem.routePreviews?.length || 0}`;
   }
 
@@ -729,11 +754,13 @@ export class SummariesComponent extends LoadingAbstractDirective implements OnIn
 
   private refreshTodayHeader(date: Date): void {
     const ownerUID = this.resolveDashboardOwnerUID();
+
     if (ownerUID !== this.todayDetailsOwnerUID) {
       this.todayDetailsOwnerUID = ownerUID;
       this.todayDetailsExpanded.set(true);
       this.focusedTodayDetailsExpanded.set(true);
     }
+
     this.isOwnerDashboard = ownerUID !== null;
     this.todayDateSubtitle = this.formatTodayDateSubtitle(date);
     this.todayRestDate = localCalendarDate(date.getTime());
@@ -745,11 +772,13 @@ export class SummariesComponent extends LoadingAbstractDirective implements OnIn
 
   private refreshTodayHeaderAndSchedule(date = new Date()): void {
     this.refreshTodayHeader(date);
+
     if (this.documentRef.visibilityState === 'visible') {
       this.scheduleTodayHeaderRefresh(date);
     } else {
       this.clearTodayHeaderRefreshTimer();
     }
+
     this.changeDetector.markForCheck();
   }
 
@@ -766,6 +795,7 @@ export class SummariesComponent extends LoadingAbstractDirective implements OnIn
     if (this.todayHeaderRefreshTimeoutHandle === null) {
       return;
     }
+
     globalThis.clearTimeout(this.todayHeaderRefreshTimeoutHandle);
     this.todayHeaderRefreshTimeoutHandle = null;
   }
@@ -773,6 +803,7 @@ export class SummariesComponent extends LoadingAbstractDirective implements OnIn
   public async onTilesDrop(event: CdkDragDrop<DashboardTileViewModel[]>, sectionId: DashboardTileSectionId): Promise<void> {
     this.ensureTileLanesInitializedFromTiles();
     const section = this.mainGridSections.find(candidate => candidate.id === sectionId);
+
     if (
       !section
       || !this.desktopTileDragEnabled
@@ -782,6 +813,7 @@ export class SummariesComponent extends LoadingAbstractDirective implements OnIn
     ) {
       return;
     }
+
     moveItemInArray(section.tiles, event.previousIndex, event.currentIndex);
     this.syncTilesFromLanesForDrop();
     await this.persistLaneOrder();
@@ -789,6 +821,7 @@ export class SummariesComponent extends LoadingAbstractDirective implements OnIn
 
   public async onKpiTilesDrop(event: CdkDragDrop<DashboardChartTileViewModel[]>): Promise<void> {
     this.ensureTileLanesInitializedFromTiles();
+
     if (
       !this.desktopTileDragEnabled
       || !this.showActions
@@ -797,6 +830,7 @@ export class SummariesComponent extends LoadingAbstractDirective implements OnIn
     ) {
       return;
     }
+
     moveItemInArray(this.kpiLaneTiles, event.previousIndex, event.currentIndex);
     this.syncTilesFromLanesForDrop();
     await this.persistLaneOrder();
@@ -804,7 +838,9 @@ export class SummariesComponent extends LoadingAbstractDirective implements OnIn
 
   private restoreTodayCalendarDay(): void {
     const restoration = this.dayDetailsNavigation.restorationFor(this.router.url);
+
     if (restoration?.surface !== 'today-sheet' || !this.user?.uid || !this.showActions || !this.isOwnerDashboard) return;
+
     if (!this.dayDetailsNavigation.consumeRestoration(restoration)) return;
     this.openDashboardCalendar(restoration.dateKey, restoration.calendarReturn);
   }
@@ -813,6 +849,7 @@ export class SummariesComponent extends LoadingAbstractDirective implements OnIn
     if (!this.user?.uid) {
       return;
     }
+
     this.bottomSheet.open<CalendarMonthPickerBottomSheetComponent, CalendarMonthPickerBottomSheetData>(
       CalendarMonthPickerBottomSheetComponent,
       {
@@ -825,7 +862,7 @@ export class SummariesComponent extends LoadingAbstractDirective implements OnIn
 
   public async openTileEditor(order: number): Promise<void> {
     if (!this.showActions || !this.resolveOwnDashboardUID()) return;
-    await this.library.edit(this.user as AppUserInterface, order);
+    await this.library.edit(this.user, order);
 
   }
 
@@ -833,6 +870,7 @@ export class SummariesComponent extends LoadingAbstractDirective implements OnIn
     await this.libraryRefresh;
     const order = this.libraryFocusOrder;
     this.libraryFocusOrder = null;
+
     if (order === null) return;
     requestAnimationFrame(() => {
       const target = this.documentRef.querySelector<HTMLElement>(`[data-dashboard-tile-order="${order}"]`);
@@ -845,9 +883,11 @@ export class SummariesComponent extends LoadingAbstractDirective implements OnIn
     this.unsubscribeThemeSubscription();
     this.appThemeSubscription = this.themeService.getAppTheme().subscribe((theme) => {
       const nextDarkTheme = theme === AppThemes.Dark;
+
       if (this.darkTheme === nextDarkTheme) {
         return;
       }
+
       this.darkTheme = nextDarkTheme;
       // OnPush component: explicit mark ensures chart inputs update immediately
       // when theme toggles so ECharts axis/label colors switch correctly.
@@ -922,10 +962,13 @@ export class SummariesComponent extends LoadingAbstractDirective implements OnIn
     };
     this.library.invalidateUndo(this.user?.settings?.dashboardSettings);
     const newTiles = buildDashboardTileViewModels(this.previewInput);
+
     if (this.isOwnerDashboard) for (const tile of newTiles) {
       const settings = dashboardHealthSettings(tile, this.user.settings.dashboardSettings);
+
       if (settings) (tile as AppDashboardChartTileSettingsInterface).healthMetric = settings;
     }
+
     this.dashboardTileSettingsSnapshot = this.getDashboardTileSettingsSnapshot();
     this.logger.log('[perf] summaries_build_tiles', {
       durationMs: Number((performance.now() - buildStart).toFixed(2)),
@@ -943,15 +986,19 @@ export class SummariesComponent extends LoadingAbstractDirective implements OnIn
         durationMs: Number((performance.now() - buildStart).toFixed(2)),
         finalTiles: this.tiles.length,
       });
+
       return;
     }
 
     newTiles.forEach(newChart => {
       const sameOrderChart = this.tiles.find(chart => chart.order === newChart.order);
+
       if (!sameOrderChart) {
         this.tiles.push(newChart);
+
         return;
       }
+
       if (!equal(sameOrderChart, newChart)) {
         this.tiles[this.tiles.findIndex(chart => chart === sameOrderChart)] = newChart;
       }
@@ -969,13 +1016,16 @@ export class SummariesComponent extends LoadingAbstractDirective implements OnIn
 
   private syncDerivedMetricsSubscription(): void {
     const uid = `${this.user?.uid || ''}`.trim();
+
     if (!uid) {
       this.derivedMetricsUserUID = null;
       this.resetDerivedMetricsState();
+
       if (this.derivedMetricsSubscription) {
         this.derivedMetricsSubscription.unsubscribe();
         this.derivedMetricsSubscription = null;
       }
+
       return;
     }
 
@@ -999,30 +1049,42 @@ export class SummariesComponent extends LoadingAbstractDirective implements OnIn
     if (!metricKinds.length) {
       this.derivedMetricsHydrated = true;
       this.refreshDashboardTodaySignals();
+
       return;
     }
+
     const user = this.user;
     const live$ = defer(() => this.dashboardDerivedMetricsService.watch(user, { metricKinds }));
+
     const snapshots$ = this.dashboardRefresh && this.isOwnerDashboard
       ? watchDashboardRead(this.dashboardRefresh, uid, this.showTodaySummary ? 'Today' : 'Tiles', live$,
         attempt => freshDashboardRead(attempt, ['derived', uid, ...[...metricKinds].sort()],
           () => this.dashboardDerivedMetricsService.watch(user, { metricKinds, waitForServer: true })),
-        error => { this.logger.warn('[SummariesComponent] Failed to read derived snapshots', error); return undefined; },
+        error => { this.logger.warn('[SummariesComponent] Failed to read derived snapshots', error);
+
+          return undefined; },
         () => this.showTodaySummary || this.refreshableTiles().some(tile => dashboardTileMetricKinds(tile).length > 0))
       : live$;
+
     this.derivedMetricsSubscription = snapshots$.subscribe((state) => {
       if (ensureMetricKinds.length && this.dashboardRefresh?.state().status !== 'pending') {
         this.dashboardDerivedMetricsService.ensureForDashboard(this.user, state, { metricKinds: ensureMetricKinds });
       }
+
       const freshness = (this.user as AppUserInterface)?.settings?.appSettings?.dailyWorkoutSuggestion?.controls?.freshnessContext !== false;
+
       const trainingReady = state.trainingSummaryStatus === 'ready'
         && (!freshness || [state.formStatus, state.formNowStatus, state.rampRateStatus].every(status => status === 'ready'));
+
       const trainingKey = trainingReady ? JSON.stringify([uid, state.trainingSnapshotKey ?? '']) : null;
+
       if (trainingKey !== this.dailyWorkoutSuggestionTrainingKey) {
         this.dailyWorkoutSuggestionTrainingKey = trainingKey;
         this.changeDetector.markForCheck();
       }
+
       const wasHydrated = this.derivedMetricsHydrated;
+
       if (!wasHydrated) {
         this.derivedMetricsHydrated = true;
       }
@@ -1061,6 +1123,7 @@ export class SummariesComponent extends LoadingAbstractDirective implements OnIn
       const hasPowerCurveStatusChanged = this.derivedPowerCurveStatus !== state.powerCurveStatus;
       const hasTrainingCapacityStatusChanged = this.derivedTrainingCapacityStatus !== state.trainingCapacityStatus;
       const hasTrainingDurabilityStatusChanged = this.derivedTrainingDurabilityStatus !== state.trainingDurabilityStatus;
+
       const hasBannerStateChanged = hasFormStatusChanged
         || hasRecoveryStatusChanged
         || hasAcwrStatusChanged
@@ -1078,6 +1141,7 @@ export class SummariesComponent extends LoadingAbstractDirective implements OnIn
         || hasTrainingCapacityStatusChanged
         || hasTrainingDurabilityStatusChanged
         || hasTrainingPowerSystemsStatusChanged;
+
       const hasTileDataChanged = hasFormPointsChanged
         || hasRecoveryContextChanged
         || hasAcwrChanged
@@ -1095,6 +1159,7 @@ export class SummariesComponent extends LoadingAbstractDirective implements OnIn
         || hasTrainingCapacityChanged
         || hasTrainingDurabilityChanged
         || hasTrainingPowerSystemsChanged;
+
       if (!hasTileDataChanged && !hasBannerStateChanged && wasHydrated) {
         return;
       }
@@ -1103,6 +1168,7 @@ export class SummariesComponent extends LoadingAbstractDirective implements OnIn
         this.refreshDashboardTodaySignals();
         this.refreshDerivedMetricsBannerState();
         this.changeDetector.markForCheck();
+
         return;
       }
 
@@ -1145,6 +1211,7 @@ export class SummariesComponent extends LoadingAbstractDirective implements OnIn
       if (hasTileDataChanged) {
         // The shared rebuild also refreshes Today and the banner once with the latest evidence.
         this.tileRebuild.request();
+
         return;
       }
 
@@ -1158,17 +1225,23 @@ export class SummariesComponent extends LoadingAbstractDirective implements OnIn
     const metricKinds = (this.user?.settings?.dashboardSettings?.tiles || [])
       .filter(tile => tile.type === TileTypes.Chart)
       .flatMap(dashboardTileMetricKinds);
+
     const needed = dashboardTodayDependencies(this.todaySettings);
+
     if (this.showTodaySummary && needed.load) metricKinds.push(DERIVED_METRIC_KINDS.Form, DERIVED_METRIC_KINDS.FormNow, DERIVED_METRIC_KINDS.RampRate);
+
     if (this.showTodaySummary && needed.recovery) metricKinds.push(DERIVED_METRIC_KINDS.RecoveryNow);
     const daily = (this.user as AppUserInterface)?.settings?.appSettings?.dailyWorkoutSuggestion;
+
     if (includeDailySuggestion && !this.todayReadinessFocused && this.showTodaySummary && this.isOwnerDashboard && daily?.enabled
       && this.userService.isProSignal()) {
       metricKinds.push(DERIVED_METRIC_KINDS.TrainingSummary);
+
       if (daily.controls?.freshnessContext !== false) {
         metricKinds.push(DERIVED_METRIC_KINDS.Form, DERIVED_METRIC_KINDS.FormNow, DERIVED_METRIC_KINDS.RampRate);
       }
     }
+
     return [...new Set(metricKinds)];
   }
 
@@ -1182,6 +1255,7 @@ export class SummariesComponent extends LoadingAbstractDirective implements OnIn
   private syncSleepSubscription(): void {
     const uid = `${this.user?.uid || ''}`.trim();
     const hasSleepChart = (this.user?.settings?.dashboardSettings?.tiles || []).some(tile => tile.type === TileTypes.Chart && isDashboardSleepBackedChartType(tile['chartType']));
+
     if (!uid || !hasSleepChart) {
       this.unsubscribeHrv();
       this.sleepSessions = [];
@@ -1189,15 +1263,18 @@ export class SummariesComponent extends LoadingAbstractDirective implements OnIn
       this.sleepTrendRange = DASHBOARD_SLEEP_TREND_DEFAULT_RANGE;
       this.sleepTrendAnchorEndMs = null;
       this.updateSleepTrendWindowState(this.buildSleepTrendWindow());
+
       if (this.sleepSubscription) {
         this.sleepSubscription.unsubscribe();
         this.sleepSubscription = null;
       }
+
       return;
     }
 
     const previousRange = this.sleepTrendRange;
     this.sleepTrendRange = this.getSleepTrendRange();
+
     if (previousRange !== this.sleepTrendRange) {
       this.sleepTrendAnchorEndMs = null;
     }
@@ -1205,11 +1282,13 @@ export class SummariesComponent extends LoadingAbstractDirective implements OnIn
     const window = this.buildSleepTrendWindow();
     this.updateSleepTrendWindowState(window);
     const listenerKey = this.buildSleepListenerKey(uid, window);
+
     if (this.sleepListenerKey === listenerKey && this.sleepSubscription) {
       return;
     }
 
     const hadPreviousSleepListener = this.sleepListenerKey !== null;
+
     if (this.sleepSubscription) {
       this.sleepSubscription.unsubscribe();
       this.sleepSubscription = null;
@@ -1222,12 +1301,15 @@ export class SummariesComponent extends LoadingAbstractDirective implements OnIn
     })
       .subscribe((sessions) => {
         const sessionsChanged = !equal(this.sleepSessions, sessions);
+
         if (!sessionsChanged && !shouldRebuildForWindowChange) {
           return;
         }
+
         if (sessionsChanged) {
           this.sleepSessions = sessions;
         }
+
         shouldRebuildForWindowChange = false;
         this.tileRebuild.request();
       });
@@ -1235,18 +1317,28 @@ export class SummariesComponent extends LoadingAbstractDirective implements OnIn
 
   private syncHrvSubscription(): void {
     const hasHrvChart = (this.user?.settings?.dashboardSettings?.tiles || []).some(tile => tile.type === TileTypes.Chart && isDashboardHrvTrendChartType(tile['chartType']));
-    if (this.isOwnerDashboard || !hasHrvChart) { this.unsubscribeHrv(); return; }
+
+    if (this.isOwnerDashboard || !hasHrvChart) { this.unsubscribeHrv();
+
+      return; }
+
     const uid = `${this.user?.uid || ''}`.trim();
     const range = normalizeDashboardSleepTrendRange((this.user as AppUserInterface)?.settings?.dashboardSettings?.hrvTrend?.range);
+
     if (this.hrvOwnerUID !== uid || range !== this.hrvTrendRange) this.hrvTrendAnchorEndMs = null;
     this.hrvOwnerUID = uid;
     this.hrvTrendRange = range;
     this.hrvTrendCanNavigateNewer = this.hrvTrendAnchorEndMs !== null;
-    if (!uid) { this.unsubscribeHrv(); return; }
+
+    if (!uid) { this.unsubscribeHrv();
+
+      return; }
+
     const endMs = this.hrvTrendAnchorEndMs ?? Date.now();
     const units = this.user?.settings?.unitSettings;
     const visible = dashboardHrvWindows(this.hrvTrendRange, endMs).visible;
     const key = JSON.stringify([uid, visible.startDate, visible.endDate, units]);
+
     if (key === this.hrvListenerKey) return;
     const displayKey = JSON.stringify([uid, units]);
     const previous = this.hrvDisplayKey === displayKey && this.hrvTrend?.charts.length ? this.hrvTrend : null;
@@ -1279,12 +1371,15 @@ export class SummariesComponent extends LoadingAbstractDirective implements OnIn
 
   private syncReadinessSleepSubscription(): void {
     const uid = `${this.user?.uid || ''}`.trim();
+
     if (!uid || !this.showTodaySummary || !dashboardTodayDependencies(this.todaySettings).sleep) {
       this.unsubscribeReadinessSleepSubscription();
+
       return;
     }
 
     const listenerKey = `${uid}:current-readiness`;
+
     if (this.readinessSleepListenerKey === listenerKey && this.readinessSleepSubscription) {
       return;
     }
@@ -1292,6 +1387,7 @@ export class SummariesComponent extends LoadingAbstractDirective implements OnIn
     this.unsubscribeReadinessSleepSubscription();
     const window = buildDashboardReadinessSleepQueryWindow();
     this.readinessSleepListenerKey = listenerKey;
+
     const onError = () => {
       // Do not carry a previously loaded night forward as if it were still current.
       this.readinessSleepSessions = [];
@@ -1314,9 +1410,11 @@ export class SummariesComponent extends LoadingAbstractDirective implements OnIn
       next: (sessions) => {
         const wasReady = this.readinessSleepStatus === 'ready';
         this.readinessSleepStatus = 'ready';
+
         if (wasReady && equal(this.readinessSleepSessions, sessions)) {
           return;
         }
+
         this.readinessSleepSessions = sessions;
         // Stable across listener reattachment; no metric hydration or raw provider/sample data in the key.
         this.dailyWorkoutSuggestionSleepKey = JSON.stringify(sessions.map(session =>
@@ -1337,6 +1435,7 @@ export class SummariesComponent extends LoadingAbstractDirective implements OnIn
       : this.sleepService.watchForDashboard(uid, startMs, endMs));
 
     if (!this.dashboardRefresh || !this.isOwnerDashboard) return live$;
+
     return watchDashboardRead(this.dashboardRefresh, uid, area, live$,
       attempt => freshDashboardRead(attempt, ['sleep', uid, startMs, endMs, options?.heartRateScope], () =>
         this.sleepService.watchForDashboard(uid, startMs, endMs, { ...options, serverRead: true, confirmFreshness: true })),
@@ -1353,6 +1452,7 @@ export class SummariesComponent extends LoadingAbstractDirective implements OnIn
       this.readinessSleepSubscription.unsubscribe();
       this.readinessSleepSubscription = null;
     }
+
     this.readinessSleepListenerKey = null;
     this.readinessSleepSessions = [];
     this.nativeReadinessSleepSessions = null;
@@ -1364,18 +1464,23 @@ export class SummariesComponent extends LoadingAbstractDirective implements OnIn
   private updateReadinessSleepRefreshTimer(): void {
     this.clearReadinessSleepRefreshTimer();
     const nowMs = Date.now();
+
     const evidenceRefreshAtMs = resolveDashboardReadinessSleepRefreshAtMs(
       buildDashboardSleepTrendContext(this.readinessSleepSessions),
       nowMs,
     );
+
     const refreshAtMs = Math.min(
       evidenceRefreshAtMs ?? Infinity,
       buildDashboardTodaySleepStatus(null, { nowMs }).refreshAtMs,
     );
+
     const delayMs = refreshAtMs - nowMs;
+
     if (delayMs <= 0) {
       return;
     }
+
     this.readinessSleepRefreshTimeoutHandle = setTimeout(() => {
       this.readinessSleepRefreshTimeoutHandle = null;
       this.updateReadinessSleepRefreshTimer();
@@ -1387,6 +1492,7 @@ export class SummariesComponent extends LoadingAbstractDirective implements OnIn
     if (this.readinessSleepRefreshTimeoutHandle === null) {
       return;
     }
+
     clearTimeout(this.readinessSleepRefreshTimeoutHandle);
     this.readinessSleepRefreshTimeoutHandle = null;
   }
@@ -1401,11 +1507,13 @@ export class SummariesComponent extends LoadingAbstractDirective implements OnIn
 
   private resolveDashboardOwnerUID(): string | null {
     const uid = `${this.user?.uid || ''}`.trim();
+
     if (!uid) {
       return null;
     }
 
     const eventUserUID = `${this.eventUser?.uid || ''}`.trim();
+
     if (eventUserUID && eventUserUID !== uid) {
       return null;
     }
@@ -1419,6 +1527,7 @@ export class SummariesComponent extends LoadingAbstractDirective implements OnIn
     }
 
     if (!this.resolveOwnDashboardUID()) return Promise.resolve();
+
     return this.configuration.save(this.user.uid, expected, dashboardSettings);
   }
 
@@ -1430,13 +1539,16 @@ export class SummariesComponent extends LoadingAbstractDirective implements OnIn
 
   public async onCalendarViewChange(order: number, view: 'month' | '30d'): Promise<void> {
     const uid = this.resolveOwnDashboardUID();
+
     if (!uid || this.calendarSavingOrders.has(order)) return;
     const baseline = cloneDashboardSettings(this.user.settings.dashboardSettings);
     const tiles = cloneDashboardSettings(baseline).tiles;
     const tile = tiles.find(item => item.order === order) as AppDashboardChartTileSettingsInterface;
+
     if (!tile || !isDashboardActivityCalendarTile(tile)) return;
     const next = view === '30d' ? '30d' : 'month';
     const previousMode = tile.displaySettings?.calendarView || 'month';
+
     if (previousMode === next) return;
     tile.displaySettings = { ...tile.displaySettings, calendarView: next };
     const request = {};
@@ -1444,8 +1556,10 @@ export class SummariesComponent extends LoadingAbstractDirective implements OnIn
     this.calendarSaveRequests.set(order, request);
     this.tiles = this.tiles.map(item => item.order === order ? { ...item, displaySettings: tile.displaySettings } : item);
     this.refreshTileLanes();
+
     try {
       await this.configuration.save(uid, baseline, { tiles });
+
       if (this.resolveOwnDashboardUID() !== uid || this.calendarSaveRequests.get(order) !== request) return;
       this.user.settings.dashboardSettings = { ...this.user.settings.dashboardSettings, tiles };
       this.healthHaptics.success();
@@ -1467,10 +1581,12 @@ export class SummariesComponent extends LoadingAbstractDirective implements OnIn
 
   public async onHealthMetricChange(order: number, change: { settings: AppDashboardHealthMetricSettings; initial: boolean }): Promise<void> {
     const uid = this.resolveOwnDashboardUID();
+
     if (change.initial || !uid || this.healthSavingOrders.has(order)) return;
     const baseline = cloneDashboardSettings(this.user.settings.dashboardSettings);
     const tiles = cloneDashboardSettings(baseline).tiles;
     const tile = tiles.find(item => item.order === order) as AppDashboardChartTileSettingsInterface;
+
     if (!tile || dashboardHealthMetric(tile) !== change.settings.metric) return;
     tile.healthMetric = { ...change.settings };
     this.healthSavingOrders.add(order);
@@ -1478,8 +1594,10 @@ export class SummariesComponent extends LoadingAbstractDirective implements OnIn
     // Reflect controlled selects immediately, then restore them if persistence fails.
     this.tiles = this.tiles.map(view => view.order === order ? { ...view, healthMetric: tile.healthMetric } : view);
     this.refreshTileLanes();
+
     try {
       await this.configuration.save(uid, baseline, { tiles });
+
       if (this.resolveOwnDashboardUID() !== uid) return;
       this.user.settings.dashboardSettings = { ...this.user.settings.dashboardSettings, tiles };
       await this.rebuildTilesFromCurrentState();
@@ -1498,13 +1616,15 @@ export class SummariesComponent extends LoadingAbstractDirective implements OnIn
 
   public async undoDashboardChange(): Promise<void> {
     if (!this.resolveOwnDashboardUID()) return;
-    await this.library.undo(this.user as AppUserInterface);
+    await this.library.undo(this.user);
+
     if (this.library.error()) this.healthSnack.open(this.library.error(), 'Dismiss', { duration: 6000 });
   }
 
   public async moveHealthTile(order:number, destination:'health'|'trainingState'): Promise<void> {
     if (!this.resolveOwnDashboardUID()) return;
-    await this.library.moveHealthTile(this.user as AppUserInterface, order, destination);
+    await this.library.moveHealthTile(this.user, order, destination);
+
     if (this.library.error()) this.healthSnack.open(this.library.error(), 'Dismiss', {duration:6000});
     else if (this.library.undoAvailable()) {
       this.healthSnack.open(`Chart moved to ${destination === 'health' ? 'Health' : 'Training State'}.`, 'Undo', {duration:7000}).onAction().subscribe(() => this.undoDashboardChange());
@@ -1514,14 +1634,16 @@ export class SummariesComponent extends LoadingAbstractDirective implements OnIn
 
   public async onSleepTrendRangeChange(range: AppDashboardSleepTrendRange): Promise<void> {
     const nextRange = normalizeDashboardSleepTrendRange(range);
+
     if (nextRange === this.getSleepTrendRange()) {
       return;
     }
+
     if (!this.user) {
       return;
     }
 
-    const userWithSettings = this.user as AppUserInterface;
+    const userWithSettings: AppUserInterface = this.user;
     userWithSettings.settings = userWithSettings.settings || {};
     const dashboardSettings = (userWithSettings.settings.dashboardSettings || {}) as AppDashboardSettingsInterface;
     userWithSettings.settings.dashboardSettings = dashboardSettings;
@@ -1556,6 +1678,7 @@ export class SummariesComponent extends LoadingAbstractDirective implements OnIn
     const nowMs = Date.now();
     const windowMs = days * 24 * 60 * 60 * 1000;
     const currentWindow = this.buildSleepTrendWindow(nowMs);
+
     if (direction === 'older') {
       this.sleepTrendAnchorEndMs = Math.max(windowMs, currentWindow.endMs - windowMs);
     } else {
@@ -1569,14 +1692,16 @@ export class SummariesComponent extends LoadingAbstractDirective implements OnIn
 
   public async onHrvTrendRangeChange(range: AppDashboardSleepTrendRange): Promise<void> {
     const nextRange = normalizeDashboardSleepTrendRange(range);
+
     if (nextRange === this.getHrvTrendRange()) {
       return;
     }
+
     if (!this.user) {
       return;
     }
 
-    const userWithSettings = this.user as AppUserInterface;
+    const userWithSettings: AppUserInterface = this.user;
     userWithSettings.settings = userWithSettings.settings || {};
     const dashboardSettings = (userWithSettings.settings.dashboardSettings || {}) as AppDashboardSettingsInterface;
     userWithSettings.settings.dashboardSettings = dashboardSettings;
@@ -1611,6 +1736,7 @@ export class SummariesComponent extends LoadingAbstractDirective implements OnIn
     const nowMs = Date.now();
     const windowMs = days * 24 * 60 * 60 * 1000;
     const currentWindow = { endMs: this.hrvTrendAnchorEndMs ?? nowMs };
+
     if (direction === 'older') {
       this.hrvTrendAnchorEndMs = Math.max(windowMs, currentWindow.endMs - windowMs);
     } else {
@@ -1632,15 +1758,19 @@ export class SummariesComponent extends LoadingAbstractDirective implements OnIn
     if (this.isRoutePreviewMapTile(tile)) {
       return this.routePreviewLoading;
     }
+
     if (isDashboardChartTileViewModel(tile) && isDashboardPowerCurveChartType(tile.chartType)) {
       return this.derivedPowerCurveStatus !== 'ready';
     }
+
     if (this.isEventDataTile(tile)) {
       return this.tileEventLoadingByOrder[tile.order] === true;
     }
+
     if (this.isKpiLaneTile(tile)) {
       return !this.derivedMetricsHydrated;
     }
+
     return false;
   }
 
@@ -1654,22 +1784,28 @@ export class SummariesComponent extends LoadingAbstractDirective implements OnIn
     range: AppDashboardTileEventFilterRange,
   ): Promise<void> {
     const tile = this.getOrderedDashboardSettingsTiles().find(candidate => candidate.order === order);
+
     const isPowerCurveTile = tile?.type === TileTypes.Chart
       && isDashboardPowerCurveChartType((tile as TileChartSettingsInterface).chartType);
+
     if (isPowerCurveTile) {
       const scope = resolveDashboardPowerCurveTileDisplayScope(tile) || 'cycling';
       await this.updateTileEventFilters(order, {
         range,
         activityTypes: getDashboardPowerCurveActivityTypes(scope),
       });
+
       return;
     }
+
     if (range === 'all') {
       const confirmed = await this.confirmAllTileEventRangeSelection();
+
       if (!confirmed) {
         return;
       }
     }
+
     await this.updateTileEventFilters(order, { range });
   }
 
@@ -1679,15 +1815,19 @@ export class SummariesComponent extends LoadingAbstractDirective implements OnIn
 
   public onTileEventFilterNavigate(order: number, direction: DashboardTileEventNavigationDirection): void {
     const tile = this.getOrderedDashboardSettingsTiles().find(candidate => candidate.order === order);
+
     if (!tile || !this.isEventDataSettingsTile(tile)) {
       return;
     }
+
     const filters = this.getSettingsTileEventFilters(tile);
+
     const nextAnchor = navigateDashboardTileEventWindow(
       filters,
       direction,
       this.tileEventAnchorEndMsByOrder.get(order) ?? null,
     );
+
     this.tileEventAnchorEndMsByOrder.set(order, nextAnchor);
     this.syncTileEventSubscriptions();
     this.changeDetector.markForCheck();
@@ -1714,10 +1854,12 @@ export class SummariesComponent extends LoadingAbstractDirective implements OnIn
   public async onTilePerformanceContextChange(order: number, value: string): Promise<void> {
     const uid = this.resolveOwnDashboardUID();
     const context = normalizeDashboardPerformanceContext(value);
+
     if (!uid || !context || this.performanceSavingOrders.has(order)) return;
     const baseline = cloneDashboardSettings(this.user.settings.dashboardSettings);
     const tiles = cloneDashboardSettings(baseline).tiles;
     const tile = tiles.find(item => item.order === order) as AppDashboardChartTileSettingsInterface;
+
     if (!tile || !isDashboardPerformanceChartType(tile.chartType) || tile.displaySettings?.performanceContext === context) return;
     tile.displaySettings = { ...tile.displaySettings, performanceContext: context };
     const request = {};
@@ -1725,16 +1867,20 @@ export class SummariesComponent extends LoadingAbstractDirective implements OnIn
     this.performanceSaveRequests.set(order, request);
     this.changeDetector.markForCheck();
     let saved = false;
+
     try {
       await this.configuration.save(uid, baseline, { tiles });
       saved = true;
+
       if (this.resolveOwnDashboardUID() !== uid || this.performanceSaveRequests.get(order) !== request) return;
       this.user.settings.dashboardSettings = { ...this.user.settings.dashboardSettings, tiles };
       await this.rebuildTilesFromCurrentState();
+
       if (this.resolveOwnDashboardUID() !== uid || this.performanceSaveRequests.get(order) !== request) return;
       this.healthHaptics.success();
     } catch (error) {
       if (this.resolveOwnDashboardUID() !== uid || this.performanceSaveRequests.get(order) !== request) return;
+
       if (saved) this.logger.error('[SummariesComponent] Could not refresh the saved performance chart context.', error);
       this.healthHaptics.error();
       this.healthSnack.open(saved ? 'Chart context saved, but the chart could not refresh. Reload the dashboard to see it.'
@@ -1758,30 +1904,37 @@ export class SummariesComponent extends LoadingAbstractDirective implements OnIn
   }
 
   private syncTileEventSubscriptions(): void {
-    const eventUser = (this.eventUser || this.user) as User | null;
+    const eventUser: User | null = (this.eventUser || this.user);
     const uid = `${eventUser?.uid || ''}`.trim();
+
     if (!uid) {
       this.unsubscribeTileEventSubscriptions();
+
       return;
     }
+
     if (this.tileEventUserUID !== uid) {
       this.unsubscribeTileEventSubscriptions();
       this.tileEventUserUID = uid;
     }
 
     const nowMs = Date.now();
+
     const requestedQueries = this.getOrderedDashboardSettingsTiles()
       .filter(tile => this.isEventDataSettingsTile(tile))
       .map(tile => {
         const filters = this.getSettingsTileEventFilters(tile);
+
         const window = resolveDashboardTileEventWindow(
           filters,
           this.user?.settings?.unitSettings?.startOfTheWeek,
           this.tileEventAnchorEndMsByOrder.get(tile.order) ?? null,
           nowMs,
         );
+
         return { order: tile.order, window, listenerKey: this.buildTileEventListenerKey(uid, tile.order, filters, window) };
       });
+
     const requestedKeysByOrder = new Map(requestedQueries.map(({ order, listenerKey }) => [order, listenerKey]));
 
     // Release departing consumers before adding any replacements. A query without a live
@@ -1790,17 +1943,21 @@ export class SummariesComponent extends LoadingAbstractDirective implements OnIn
       if (!subscription.closed && this.tileEventListenerKeys.get(order) === requestedKeysByOrder.get(order)) {
         continue;
       }
+
       subscription.unsubscribe();
       this.tileEventSubscriptions.delete(order);
       this.tileEventSubscriptionStates.delete(order);
       this.tileEventListenerKeys.delete(order);
+
       if (!requestedKeysByOrder.has(order)) {
         this.tileEventAnchorEndMsByOrder.delete(order);
         delete this.tileEventsByOrder[order];
         delete this.tileEventLoadingByOrder[order];
       }
     }
+
     const liveQueryKeys = new Set(this.tileEventListenerKeys.values());
+
     for (const key of this.tileEventQueries.keys()) {
       if (!liveQueryKeys.has(key)) this.tileEventQueries.delete(key);
     }
@@ -1815,17 +1972,21 @@ export class SummariesComponent extends LoadingAbstractDirective implements OnIn
       this.tileEventSubscriptionStates.set(order, subscriptionState);
 
       let events$ = this.tileEventQueries.get(listenerKey);
+
       if (!events$) {
         const where = this.buildTileEventWhereClauses(window);
         // Matching tiles share hydration as well as the listener. Keep the first latest-window
         // anchor while it has consumers, so tiles added later can reuse the same live query.
         const live$ = defer(() => this.eventService.getEventSummariesBy(eventUser, where, 'startDate', false, 0));
+
         const source$ = this.dashboardRefresh && this.isOwnerDashboard
           ? watchDashboardRead(this.dashboardRefresh, uid, 'Tiles', live$,
             attempt => readDashboardEventSummaries(attempt, this.eventService, eventUser, where), error => {
               this.logger.error('[SummariesComponent] Failed to load dashboard tile events', error);
+
               return this.tileEventsByOrder[subscriptionState.order] ?? [];
             }, () => this.refreshableTiles().some(tile => this.tileEventListenerKeys.get(tile.order) === listenerKey)) : live$;
+
         events$ = source$.pipe(
           map(events => (events || []).filter(event => !event.isMerge)),
           share({
@@ -1839,6 +2000,7 @@ export class SummariesComponent extends LoadingAbstractDirective implements OnIn
         );
         this.tileEventQueries.set(listenerKey, events$);
       }
+
       this.tileEventSubscriptions.set(order, events$.subscribe({
         next: (events) => {
           const currentOrder = subscriptionState.order;
@@ -1858,15 +2020,18 @@ export class SummariesComponent extends LoadingAbstractDirective implements OnIn
   }
 
   private syncRoutePreviewSubscription(): void {
-    const eventUser = (this.eventUser || this.user) as User | null;
+    const eventUser: User | null = (this.eventUser || this.user);
     const uid = `${eventUser?.uid || ''}`.trim();
     const hasRouteMapTile = this.getOrderedDashboardSettingsTiles().some(tile => this.isRoutePreviewMapSettingsTile(tile));
+
     if (!uid || !hasRouteMapTile) {
       this.unsubscribeRoutePreviewSubscription();
+
       return;
     }
 
     const listenerKey = `${uid}:recent-route-previews`;
+
     if (this.routePreviewListenerKey === listenerKey && this.routePreviewSubscription) {
       return;
     }
@@ -1875,13 +2040,17 @@ export class SummariesComponent extends LoadingAbstractDirective implements OnIn
     this.routePreviewListenerKey = listenerKey;
     this.routePreviewLoading = true;
     const live$ = defer(() => this.routeService.watchRecentRoutePreviews(eventUser, 50));
+
     const source$ = this.dashboardRefresh && this.isOwnerDashboard
       ? watchDashboardRead(this.dashboardRefresh, uid, 'Tiles', live$,
         attempt => freshDashboardRead(attempt, ['route-previews', uid, 50], () =>
           this.routeService.watchRecentRoutePreviews(eventUser, 50, { waitForServer: true })),
-        error => { this.logger.warn('[SummariesComponent] Failed to read route previews', error); return undefined; },
+        error => { this.logger.warn('[SummariesComponent] Failed to read route previews', error);
+
+          return undefined; },
         () => this.refreshableTiles().some(tile => this.isRoutePreviewMapSettingsTile(tile)))
       : live$;
+
     this.routePreviewSubscription = source$.subscribe({
       next: (routes) => {
         this.routePreviewRoutes = routes || [];
@@ -1902,6 +2071,7 @@ export class SummariesComponent extends LoadingAbstractDirective implements OnIn
       this.routePreviewSubscription.unsubscribe();
       this.routePreviewSubscription = null;
     }
+
     this.routePreviewListenerKey = null;
     this.routePreviewRoutes = [];
     this.routePreviewLoading = false;
@@ -1911,6 +2081,7 @@ export class SummariesComponent extends LoadingAbstractDirective implements OnIn
     if (window.startMs === null || window.endMs === null) {
       return [];
     }
+
     return [{
       fieldPath: 'startDate',
       opStr: '>=',
@@ -1930,9 +2101,11 @@ export class SummariesComponent extends LoadingAbstractDirective implements OnIn
   ): string {
     const range = normalizeDashboardTileEventFilters(filters).range;
     const anchorEndMs = this.tileEventAnchorEndMsByOrder.get(order) ?? null;
+
     const windowKey = isDashboardTileEventDurationRange(range) && anchorEndMs === null
       ? 'latest'
       : `${window.startMs}:${window.endMs}`;
+
     return JSON.stringify({
       uid,
       range,
@@ -1950,16 +2123,21 @@ export class SummariesComponent extends LoadingAbstractDirective implements OnIn
     const nextListenerKeys = new Map<number, string>();
     this.tileEventSubscriptions.forEach((subscription, previousOrder) => {
       const nextOrder = orderRemap.get(previousOrder);
+
       if (nextOrder === undefined) {
         subscription.unsubscribe();
+
         return;
       }
+
       nextSubscriptions.set(nextOrder, subscription);
       // Query keys describe the live source, independent of tile order. Recomputing a
       // calendar window here would label an old listener with a new date window.
       const listenerKey = this.tileEventListenerKeys.get(previousOrder);
+
       if (listenerKey !== undefined) nextListenerKeys.set(nextOrder, listenerKey);
       const subscriptionState = this.tileEventSubscriptionStates.get(previousOrder);
+
       if (subscriptionState) {
         subscriptionState.order = nextOrder;
         nextSubscriptionStates.set(nextOrder, subscriptionState);
@@ -1969,6 +2147,7 @@ export class SummariesComponent extends LoadingAbstractDirective implements OnIn
     const nextAnchorEndMsByOrder = new Map<number, number | null>();
     this.tileEventAnchorEndMsByOrder.forEach((anchorEndMs, previousOrder) => {
       const nextOrder = orderRemap.get(previousOrder);
+
       if (nextOrder !== undefined) {
         nextAnchorEndMsByOrder.set(nextOrder, anchorEndMs);
       }
@@ -1977,6 +2156,7 @@ export class SummariesComponent extends LoadingAbstractDirective implements OnIn
     const nextEventsByOrder: Record<number, EventRead[]> = {};
     Object.entries(this.tileEventsByOrder).forEach(([previousOrderKey, events]) => {
       const nextOrder = orderRemap.get(Number(previousOrderKey));
+
       if (nextOrder !== undefined) {
         nextEventsByOrder[nextOrder] = events;
       }
@@ -1985,6 +2165,7 @@ export class SummariesComponent extends LoadingAbstractDirective implements OnIn
     const nextLoadingByOrder: Record<number, boolean> = {};
     Object.entries(this.tileEventLoadingByOrder).forEach(([previousOrderKey, loading]) => {
       const nextOrder = orderRemap.get(Number(previousOrderKey));
+
       if (nextOrder !== undefined) {
         nextLoadingByOrder[nextOrder] = loading;
       }
@@ -2010,8 +2191,10 @@ export class SummariesComponent extends LoadingAbstractDirective implements OnIn
     const expectedSettings = cloneDashboardSettings(dashboardSettings);
     const previousTiles = this.cloneDashboardTiles(dashboardSettings.tiles);
     const tile = dashboardSettings.tiles.find(candidate => candidate.order === order);
+
     const isPowerCurveTile = tile?.type === TileTypes.Chart
       && isDashboardPowerCurveChartType((tile as TileChartSettingsInterface).chartType);
+
     if (!tile || (!this.isEventDataSettingsTile(tile) && !isPowerCurveTile)) {
       return;
     }
@@ -2053,15 +2236,18 @@ export class SummariesComponent extends LoadingAbstractDirective implements OnIn
     const expectedSettings = cloneDashboardSettings(dashboardSettings);
     const previousTiles = this.cloneDashboardTiles(dashboardSettings.tiles);
     const tile = dashboardSettings.tiles.find(candidate => candidate.order === order);
+
     if (!tile || !this.isDisplaySettingsChartTile(tile)) {
       return;
     }
 
     const previousDisplaySettings = this.getSettingsTileDisplaySettings(tile);
+
     const nextDisplaySettings = this.getSettingsTileDisplaySettings(tile, {
       ...previousDisplaySettings,
       ...patch,
     });
+
     if (equal(previousDisplaySettings, nextDisplaySettings)) {
       return;
     }
@@ -2097,6 +2283,7 @@ export class SummariesComponent extends LoadingAbstractDirective implements OnIn
     if (tile.type === TileTypes.Map) {
       return !this.isRoutePreviewMapTile(tile);
     }
+
     return tile.type === TileTypes.Chart && (
       !isDashboardSpecialChartType((tile as DashboardChartTileViewModel).chartType)
       || isDashboardEventBackedSpecialChartType((tile as DashboardChartTileViewModel).chartType)
@@ -2107,6 +2294,7 @@ export class SummariesComponent extends LoadingAbstractDirective implements OnIn
     if (tile.type === TileTypes.Map) {
       return !this.isRoutePreviewMapSettingsTile(tile);
     }
+
     return tile.type === TileTypes.Chart && (
       !isDashboardSpecialChartType((tile as TileChartSettingsInterface).chartType)
       || isDashboardEventBackedSpecialChartType((tile as TileChartSettingsInterface).chartType)
@@ -2127,7 +2315,9 @@ export class SummariesComponent extends LoadingAbstractDirective implements OnIn
     if (tile.type !== TileTypes.Chart) {
       return false;
     }
+
     const chartType = (tile as TileChartSettingsInterface).chartType;
+
     return isDashboardFormChartType(chartType)
       || isDashboardIntensityDistributionChartType(chartType)
       || isDashboardEfficiencyTrendChartType(chartType)
@@ -2149,12 +2339,15 @@ export class SummariesComponent extends LoadingAbstractDirective implements OnIn
         confirmColor: 'warn',
       },
     });
+
     const confirmed = await firstValueFrom(dialogRef.afterClosed().pipe(take(1)));
+
     return confirmed === true;
   }
 
   private buildSleepListenerKey(uid: string, window: { range: AppDashboardSleepTrendRange; startMs: number; endMs: number }): string {
     const anchorKey = this.sleepTrendAnchorEndMs === null ? 'latest' : `${window.startMs}:${window.endMs}`;
+
     return `${uid}:${window.range}:${anchorKey}`;
   }
 
@@ -2174,9 +2367,11 @@ export class SummariesComponent extends LoadingAbstractDirective implements OnIn
     const range = this.sleepTrendRange || this.getSleepTrendRange();
     const days = dashboardSleepTrendRangeDays(range);
     const windowMs = days * 24 * 60 * 60 * 1000;
+
     const anchorEndMs = Number.isFinite(this.sleepTrendAnchorEndMs) && this.sleepTrendAnchorEndMs !== null
       ? Math.min(this.sleepTrendAnchorEndMs, nowMs)
       : nowMs;
+
     return {
       range,
       startMs: Math.max(0, anchorEndMs - windowMs),
@@ -2194,12 +2389,15 @@ export class SummariesComponent extends LoadingAbstractDirective implements OnIn
 
   private formatSleepTrendWindowLabel(window: { range: AppDashboardSleepTrendRange; startMs: number; endMs: number }): string {
     const days = dashboardSleepTrendRangeDays(window.range);
+
     if (this.sleepTrendAnchorEndMs === null) {
       if (window.range === '1y') {
         return 'Last 1 year';
       }
+
       return `Last ${days} days`;
     }
+
     return `${this.formatSleepTrendWindowDate(window.startMs)} - ${this.formatSleepTrendWindowDate(window.endMs)}`;
   }
 
@@ -2261,6 +2459,7 @@ export class SummariesComponent extends LoadingAbstractDirective implements OnIn
     // The derived stream emits after every requested snapshot has answered. Wait
     // for Sleep too; an uninitialized empty list is not confirmed missing data.
     const needed = dashboardTodayDependencies(this.todaySettings);
+
     if (uid && ((needed.load && (!this.derivedMetricsHydrated || !this.derivedMetricsUserUID?.startsWith(`${uid}:`)))
       || (needed.sleep && (this.readinessSleepListenerKey !== `${uid}:current-readiness` || this.readinessSleepStatus === 'loading')))) {
       const pending = createEmptyDashboardTodayReadinessViewModel(true);
@@ -2278,47 +2477,61 @@ export class SummariesComponent extends LoadingAbstractDirective implements OnIn
         sleepScore: context.sleepScore, sleepDurationText: duration ? [duration.value, duration.unit].filter(Boolean).join(' ') : null,
         sleepContextText: buildDashboardTodaySleepStatus(context.latestSleepAtMs, { nowMs, locale: this.locale }).contextText };
     }
+
     const warningText = needed.sleep && this.readinessSleepStatus === 'error'
       ? 'Sleep could not be loaded. Showing available current signals.'
       : '';
+
     const nowMs = Date.now();
+
     const formNowFromSeries = this.derivedFormStatus === 'ready'
       ? resolveDashboardFormNowContextFromPoints(this.derivedFormPoints, nowMs)
       : null;
+
     const rampRateFromSeries = this.derivedFormStatus === 'ready'
       ? resolveDashboardRampRateContextFromPoints(this.derivedFormPoints, nowMs)
       : null;
+
     const formNow = formNowFromSeries
       || (this.derivedFormNowStatus === 'ready' ? this.derivedFormNowContext : null);
+
     const rampRate = rampRateFromSeries
       || (this.derivedRampRateStatus === 'ready' ? this.derivedRampRateContext : null);
+
     const sleepTrend = buildDashboardSleepTrendContext(this.readinessSleepSessions);
+
     const hrvStabilityText = !warningText && this.todaySettings.metrics.includes('hrv')
       ? formatHrvStability(resolveReadinessHrvStability(sleepTrend.points, localCalendarDate(nowMs), nowMs), this.locale)
       : null;
+
     const context = buildDashboardReadinessSignalsContext({
       formNow,
       rampRate,
       sleepTrend,
       nowMs,
     });
+
     const sleepStatus = buildDashboardTodaySleepStatus(context?.latestSleepAtMs, { nowMs, locale: this.locale });
     const awaitingSleep = !warningText && sleepStatus.awaitingSleep;
+
     const recovery = buildDashboardRecoveryPresentation(
       this.derivedRecoveryNowStatus === 'ready' ? this.derivedRecoveryNowContext : null, {
       locale: this.locale,
       nowMs,
       unitSettings: this.user?.settings?.unitSettings,
     });
+
     const recoveryText = recovery?.remainingText ?? '--';
     const recoveryRemainingPercent = recovery?.remainingPercent ?? null;
     const recoveryFinishTimeMs = recovery?.finishTimeMs ?? null;
     const recoveryFinishText = recovery?.finishText ?? '';
+
     const loadBars = buildDashboardTodayLoadBars(
       this.derivedFormStatus === 'ready' ? this.derivedFormPoints : null,
       this.dashboardTodayTrainingState.label,
       nowMs,
     );
+
     if (!context) {
       return {
         ...createEmptyDashboardTodayReadinessViewModel(),
@@ -2337,37 +2550,48 @@ export class SummariesComponent extends LoadingAbstractDirective implements OnIn
         hrvStabilityText,
       };
     }
+
     const hrv = buildReadinessHrvDisplay(
       context.hrvPersonalRange,
       this.user?.settings?.unitSettings,
       resolveReadinessHrvRecentTrend(sleepTrend.points, nowMs),
       { latestSleepAtMs: context.latestSleepAtMs, locale: this.locale, nowMs },
     );
+
     const hrvRangeIndicator = buildDashboardTodayHrvRangeIndicator(context.hrvPersonalRange);
     const formText = this.formatDashboardTodayMetric(context.form, true);
     const rampText = this.formatDashboardTodayMetric(context.rampRate, true);
     const score = awaitingSleep || warningText ? null : context.score;
     const overnightHeartRateTone = this.resolveDashboardTodayRatioTone(context.overnightHeartRateRatio, true);
+
     const sleepDurationDisplay = context.sleepDurationSeconds != null
       ? formatCanonicalSleepMetricSportsLibValue(SLEEP_SPORTS_LIB_METRIC_FIELDS.Duration,
         context.sleepDurationSeconds, this.user?.settings?.unitSettings, { compactDuration: true }) : null;
+
     const heartRateValue = context.averageHeartRateBpm ?? context.minimumHeartRateBpm;
     const heartRateKind = context.averageHeartRateBpm != null ? 'avg' : 'min';
+
     const heartRateDisplay = heartRateValue != null
       ? formatCanonicalSleepMetricSportsLibValue(
         heartRateKind === 'avg' ? SLEEP_SPORTS_LIB_METRIC_FIELDS.AverageHeartRate : SLEEP_SPORTS_LIB_METRIC_FIELDS.MinimumHeartRate,
         heartRateValue, this.user?.settings?.unitSettings,
       ) : null;
+
     const matchingNights = sleepTrend.points.filter(point => !point.isPlaceholder && !point.isNap
       && (point.endTimeMs ?? point.startTimeMs) === context.latestSleepAtMs);
+
     const sourceLabel = resolveHealthChangeSourceLabel(matchingNights, context.latestSleepAtMs !== null);
     const hrvRange = context.hrvPersonalRange;
+
     const matchingHrvNights = hrvRange ? sleepTrend.points.filter(point => !point.isPlaceholder && !point.isNap && point.provider !== null
       && readinessHrvObservations(point).some(observation => observation.timestampMs === hrvRange.latestAtMs
         && observation.value === hrvRange.latestMs)) : [];
+
     const hrvSourceLabel = resolveHealthChangeSourceLabel(matchingHrvNights, !!hrvRange);
+
     const recordedText = context.latestSleepAtMs === null ? 'No eligible current night.'
       : `Night ended ${getDateTimeFormatter(this.locale, { dateStyle: 'medium', timeStyle: 'short' }).format(context.latestSleepAtMs)}.`;
+
     return {
       changeSignals: [
         { id: 'hrv', label: 'HRV · 7-day average', sourceLabel: `${hrvSourceLabel} · Sleep HRV`,
@@ -2439,11 +2663,15 @@ export class SummariesComponent extends LoadingAbstractDirective implements OnIn
       fallbackFormNow: this.derivedFormNowStatus === 'ready' ? this.derivedFormNowContext : null,
       fallbackRampRate: this.derivedRampRateStatus === 'ready' ? this.derivedRampRateContext : null,
     });
+
     const state = context.state;
+
     const loadDates = [context.formNow?.latestDayMs, context.rampRate?.latestDayMs]
       .filter((value): value is number => value != null && Number.isFinite(value));
+
     const label = state.label || 'Awaiting data';
     const scale = resolveDashboardTodayTrainingStateScale(label);
+
     return {
       label,
       caption: state.caption || 'TSS-derived state is preparing',
@@ -2465,8 +2693,10 @@ export class SummariesComponent extends LoadingAbstractDirective implements OnIn
     const uid = `${this.user?.uid || ''}`.trim();
     const loadHydrated = this.derivedMetricsHydrated && !!uid && this.derivedMetricsUserUID?.startsWith(`${uid}:`);
     const loadStatuses = [this.derivedFormStatus, this.derivedFormNowStatus, this.derivedRampRateStatus];
+
     const loadAvailability = !loadHydrated ? 'loading' : this.dashboardTodayTrainingState.scalePosition !== null ? 'available'
       : loadStatuses.includes('failed') ? 'unavailable' : loadStatuses.some(isDerivedMetricPendingStatus) ? 'loading' : 'insufficient';
+
     this.dashboardGlanceSignals = buildDashboardGlanceSignals(this.dashboardTodayReadiness, this.dashboardTodayTrainingState, loadAvailability)
       .filter(signal => dashboardTodaySignalVisible(signal.id, this.todaySettings));
   }
@@ -2475,7 +2705,9 @@ export class SummariesComponent extends LoadingAbstractDirective implements OnIn
     if (value === null || value === undefined || !Number.isFinite(value)) {
       return '--';
     }
+
     const prefix = signed && value > 0 ? '+' : '';
+
     return `${prefix}${getNumberFormatter(this.locale, { maximumFractionDigits: 1 }).format(value)}`;
   }
 
@@ -2483,6 +2715,7 @@ export class SummariesComponent extends LoadingAbstractDirective implements OnIn
     if (ratio === null || ratio === undefined || !Number.isFinite(ratio)) {
       return '--';
     }
+
     return `${this.formatDashboardTodayMetric((ratio - 1) * 100, true)}%`;
   }
 
@@ -2493,18 +2726,23 @@ export class SummariesComponent extends LoadingAbstractDirective implements OnIn
     if (ratio === null || ratio === undefined || !Number.isFinite(ratio) || Math.abs(ratio - 1) < 0.005) {
       return 'neutral';
     }
+
     return (lowerIsBetter ? ratio < 1 : ratio > 1) ? 'positive' : 'negative';
   }
 
   private updateRecoveryRefreshTimer(): void {
     const remainingSeconds = resolveRemainingRecoverySeconds(this.derivedRecoveryNowContext);
+
     if (remainingSeconds === null || remainingSeconds <= 0) {
       this.clearRecoveryRefreshTimer();
+
       return;
     }
+
     if (this.recoveryRefreshIntervalHandle !== null) {
       return;
     }
+
     this.recoveryRefreshIntervalHandle = setInterval(() => {
       this.refreshDashboardTodaySignals();
       this.updateRecoveryRefreshTimer();
@@ -2517,6 +2755,7 @@ export class SummariesComponent extends LoadingAbstractDirective implements OnIn
     if (this.recoveryRefreshIntervalHandle === null) {
       return;
     }
+
     clearInterval(this.recoveryRefreshIntervalHandle);
     this.recoveryRefreshIntervalHandle = null;
   }
@@ -2537,60 +2776,73 @@ export class SummariesComponent extends LoadingAbstractDirective implements OnIn
   }
 
   private syncTodaySummaryVisibility(): void {
-    const appUser = this.user as AppUserInterface | null | undefined;
+    const appUser: AppUserInterface | null | undefined = this.user;
     const hiddenSections = this.isOwnerDashboard ? normalizeDashboardHiddenSections(appUser?.settings?.dashboardSettings?.hiddenSections) : [];
+
     if (!equal(hiddenSections, this.hiddenSectionLanes)) this.hiddenSectionLanes = hiddenSections;
     const focusReadiness = this.focusReadiness && this.isOwnerDashboard && this.showActions === true;
+
     if (focusReadiness && !this.todayReadinessFocused) this.focusedTodayDetailsExpanded.set(true);
     this.todayReadinessFocused = focusReadiness;
     const today = normalizeDashboardTodaySettings(appUser?.settings?.dashboardSettings?.today);
+
     if (focusReadiness) {
       today.readiness = true;
       today.suggestion = false;
     }
+
     if (!equal(today, this.todaySettings)) this.todaySettings = today;
     const showTodaySummary = focusReadiness || this.savedTodaySummaryVisible;
+
     if (this.showTodaySummary === showTodaySummary) {
       return;
     }
+
     this.showTodaySummary = showTodaySummary;
     this.refreshDerivedMetricsBannerState();
   }
 
   private cloneDashboardTile(tile: TileSettingsInterface): TileSettingsInterface {
-    const clonedTile = {
-      ...tile,
-      size: tile.size ? { ...tile.size } : tile.size,
-    } as TileSettingsInterface & {
+    const clonedTile: TileSettingsInterface & {
       eventFilters?: AppDashboardTileEventFiltersInterface;
       displaySettings?: AppDashboardChartTileDisplaySettingsInterface;
+    } = {
+      ...tile,
+      size: tile.size ? { ...tile.size } : tile.size,
     };
+
     const eventFilters = cloneDashboardTileEventFilters(
       (tile as AppDashboardChartTileSettingsInterface | AppDashboardMapTileSettingsInterface).eventFilters,
     );
+
     if (eventFilters) {
       clonedTile.eventFilters = eventFilters;
     } else {
       delete clonedTile.eventFilters;
     }
+
     if (tile.type === TileTypes.Chart) {
       const chartTile = tile as AppDashboardChartTileSettingsInterface;
+
       const displaySettings = cloneDashboardChartTileDisplaySettingsForChartType(
         chartTile.chartType,
         chartTile.displaySettings,
       );
+
       if (displaySettings) {
         clonedTile.displaySettings = displaySettings;
       } else {
         delete clonedTile.displaySettings;
       }
     }
-    return clonedTile as TileSettingsInterface;
+
+    return clonedTile;
   }
 
   private refreshableTiles(): TileSettingsInterface[] {
     const settings = (this.user as AppUserInterface)?.settings?.dashboardSettings;
     const hidden = normalizeDashboardHiddenSections(settings?.hiddenSections);
+
     return (settings?.tiles || []).filter(tile => !hidden.includes(resolveDashboardTileLaneKey(tile)));
   }
 
@@ -2601,8 +2853,10 @@ export class SummariesComponent extends LoadingAbstractDirective implements OnIn
 
   private updateDesktopTileDragCapability(): void {
     this.ensureTileLanesInitializedFromTiles();
+
     const hasDraggableLane = this.mainGridSections.some(section => section.tiles.length > 1)
       || this.kpiLaneTiles.length > 1;
+
     this.desktopTileDragEnabled = this.showActions === true
       && hasDraggableLane
       && this.matchesMediaQuery(SummariesComponent.desktopMinWidthMediaQuery)
@@ -2614,6 +2868,7 @@ export class SummariesComponent extends LoadingAbstractDirective implements OnIn
     if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') {
       return false;
     }
+
     return window.matchMedia(query).matches;
   }
 
@@ -2644,13 +2899,14 @@ export class SummariesComponent extends LoadingAbstractDirective implements OnIn
   }
 
   private withSequentialOrder<T extends { order: number }>(tiles: T[]): T[] {
-    return tiles.map((tile, index) => ({ ...tile, order: index })) as T[];
+    return tiles.map((tile, index) => ({ ...tile, order: index }));
   }
 
   private isKpiLaneTile(tile: DashboardTileViewModel): tile is DashboardChartTileViewModel {
     if (!isDashboardChartTileViewModel(tile)) {
       return false;
     }
+
     return isDashboardKpiChartType(tile.chartType);
   }
 
@@ -2665,6 +2921,7 @@ export class SummariesComponent extends LoadingAbstractDirective implements OnIn
     if (tile.type !== TileTypes.Chart) {
       return false;
     }
+
     return isDashboardKpiChartType((tile as TileChartSettingsInterface).chartType);
   }
 
@@ -2677,6 +2934,7 @@ export class SummariesComponent extends LoadingAbstractDirective implements OnIn
 
   private ensureTileLanesInitializedFromTiles(): void {
     const sectionTileCount = this.mainGridSections.reduce((total, section) => total + section.tiles.length, 0);
+
     if (
       (this.kpiLaneTiles.length + this.mainGridTiles.length) !== this.tiles.length
       || sectionTileCount !== this.mainGridTiles.length
@@ -2714,6 +2972,7 @@ export class SummariesComponent extends LoadingAbstractDirective implements OnIn
         const sectionTiles = tilesBySection.get(sectionId) || [];
         const sectionColumns = this.buildMainGridSectionColumnCount(sectionTiles, sectionId);
         const sectionCells = this.buildMainGridSectionCells(sectionTiles, sectionColumns, sectionId);
+
         return {
           ...definition,
           columns: sectionColumns,
@@ -2732,6 +2991,7 @@ export class SummariesComponent extends LoadingAbstractDirective implements OnIn
     this.mainGridSections = this.mainGridSections.map((section) => {
       const sectionColumns = this.buildMainGridSectionColumnCount(section.tiles, section.id);
       const sectionCells = this.buildMainGridSectionCells(section.tiles, sectionColumns, section.id);
+
       return {
         ...section,
         columns: sectionColumns,
@@ -2755,11 +3015,13 @@ export class SummariesComponent extends LoadingAbstractDirective implements OnIn
     sectionId: DashboardTileSectionId,
   ): DashboardTileSectionCellViewModel[] {
     const balancedRoutesMapLayout = this.getBalancedRoutesMapSectionLayout(tiles, sectionColumns, sectionId);
+
     const cells = tiles.map(tile => ({
       tile,
       columns: balancedRoutesMapLayout?.itemColumns
         || Math.min(this.getTilePersistedColumns(tile), sectionColumns),
     }));
+
     return this.stretchSingleTileRows(cells, sectionColumns);
   }
 
@@ -2780,6 +3042,7 @@ export class SummariesComponent extends LoadingAbstractDirective implements OnIn
       })),
       sectionColumns,
     );
+
     return Array.from({ length: placeholderCount }, (_, index) => index);
   }
 
@@ -2788,16 +3051,19 @@ export class SummariesComponent extends LoadingAbstractDirective implements OnIn
     sectionId: DashboardTileSectionId,
   ): number {
     const maxColumns = this.normalizeGridColumnCount(this.numberOfCols);
+
     if (!tiles.length || maxColumns <= 1) {
       return 1;
     }
 
     const balancedRoutesMapLayout = this.getBalancedRoutesMapSectionLayout(tiles, maxColumns, sectionId);
+
     if (balancedRoutesMapLayout) {
       return balancedRoutesMapLayout.columns;
     }
 
     const tileColumns = tiles.map(tile => Math.min(this.getTilePersistedColumns(tile), maxColumns));
+
     if (tileColumns.every(columns => columns === 1)) {
       return this.getBalancedOneColumnSectionColumnCount(tiles.length, maxColumns);
     }
@@ -2807,18 +3073,22 @@ export class SummariesComponent extends LoadingAbstractDirective implements OnIn
     }
 
     const totalColumns = tileColumns.reduce((total, columns) => total + columns, 0);
+
     return Math.min(maxColumns, Math.max(1, totalColumns));
   }
 
   private getBalancedMixedSectionColumnCount(tileColumns: number[], maxColumns: number): number {
     const minColumns = Math.max(...tileColumns);
+
     const candidateColumns = Array.from(
       { length: (maxColumns - minColumns) + 1 },
       (_, index) => minColumns + index,
     );
+
     return candidateColumns.reduce((bestColumns, columns) => {
       const bestScore = this.getMixedSectionLayoutScore(tileColumns, bestColumns, maxColumns);
       const candidateScore = this.getMixedSectionLayoutScore(tileColumns, columns, maxColumns);
+
       if (candidateScore < bestScore) {
         return columns;
       }
@@ -2837,6 +3107,7 @@ export class SummariesComponent extends LoadingAbstractDirective implements OnIn
     maxColumns: number,
   ): number {
     const rows = this.packSingleRowTileColumns(tileColumns, columns);
+
     const emptyColumns = rows.reduce((total, row) => {
       if (row.itemIndexes.length === 1) {
         return total;
@@ -2844,7 +3115,9 @@ export class SummariesComponent extends LoadingAbstractDirective implements OnIn
 
       return total + (columns - row.usedColumns);
     }, 0);
+
     const columnPenalty = maxColumns - columns;
+
     return (emptyColumns * 4) + rows.length + columnPenalty;
   }
 
@@ -2861,11 +3134,13 @@ export class SummariesComponent extends LoadingAbstractDirective implements OnIn
     }
 
     const rows = this.packSingleRowTileColumns(cells.map(cell => cell.columns), sectionColumns);
+
     const stretchedIndexes = new Set(
       rows
         .filter(row => row.itemIndexes.length === 1)
         .map(row => row.itemIndexes[0]),
     );
+
     if (!stretchedIndexes.size) {
       return cells;
     }
@@ -2884,6 +3159,7 @@ export class SummariesComponent extends LoadingAbstractDirective implements OnIn
 
     tileColumns.forEach((persistedColumns, index) => {
       const itemColumns = Math.min(Math.max(1, persistedColumns), columns);
+
       if (currentRow.itemIndexes.length && currentRow.usedColumns + itemColumns > columns) {
         rows.push(currentRow);
         currentRow = { itemIndexes: [], usedColumns: 0 };
@@ -2891,6 +3167,7 @@ export class SummariesComponent extends LoadingAbstractDirective implements OnIn
 
       currentRow.itemIndexes.push(index);
       currentRow.usedColumns += itemColumns;
+
       if (currentRow.usedColumns === columns) {
         rows.push(currentRow);
         currentRow = { itemIndexes: [], usedColumns: 0 };
@@ -2923,9 +3200,11 @@ export class SummariesComponent extends LoadingAbstractDirective implements OnIn
 
     const candidateColumns = Array.from(new Set([maxColumns, maxColumns - 1]))
       .filter(columns => columns > 1);
+
     return candidateColumns.reduce((bestColumns, columns) => {
       const bestScore = this.getOneColumnSectionLayoutScore(tileCount, bestColumns, maxColumns);
       const candidateScore = this.getOneColumnSectionLayoutScore(tileCount, columns, maxColumns);
+
       if (candidateScore < bestScore) {
         return columns;
       }
@@ -2942,11 +3221,13 @@ export class SummariesComponent extends LoadingAbstractDirective implements OnIn
     const rowCount = Math.ceil(tileCount / columns);
     const emptyCells = (rowCount * columns) - tileCount;
     const columnPenalty = maxColumns - columns;
+
     return (emptyCells * 4) + rowCount + columnPenalty;
   }
 
   private getTilePersistedColumns(tile: DashboardTileViewModel): number {
     const columns = Number(tile.size?.columns);
+
     if (!Number.isFinite(columns) || columns < 1) {
       return 1;
     }
@@ -2956,6 +3237,7 @@ export class SummariesComponent extends LoadingAbstractDirective implements OnIn
 
   private getTilePersistedRows(tile: DashboardTileViewModel): number {
     const rows = Number(tile.size?.rows);
+
     if (!Number.isFinite(rows) || rows < 1) {
       return 1;
     }
@@ -2965,6 +3247,7 @@ export class SummariesComponent extends LoadingAbstractDirective implements OnIn
 
   private normalizeGridColumnCount(columns: number | string | null | undefined): number {
     const parsedColumns = Number(columns);
+
     if (!Number.isFinite(parsedColumns) || parsedColumns < 1) {
       return 1;
     }
@@ -2987,19 +3270,24 @@ export class SummariesComponent extends LoadingAbstractDirective implements OnIn
     }
 
     const dashboardSettings = this.user?.settings?.dashboardSettings;
+
     if (!dashboardSettings?.tiles?.length || !this.showActions || this.tiles.length < 2) {
       return;
     }
 
     const orderedSettingsTiles = this.getOrderedDashboardSettingsTiles();
+
     if (!orderedSettingsTiles.length) {
       return;
     }
+
     const currentViewOrder = [...this.kpiLaneTiles, ...this.getFlattenedMainGridSectionTiles()].map(tile => tile.order);
+
     const currentSettingsOrder = [
       ...orderedSettingsTiles.filter(tile => this.isKpiSettingsTile(tile)).map(tile => tile.order),
       ...this.getOrderedMainSettingsTilesBySection(orderedSettingsTiles).map(tile => tile.order),
     ];
+
     if (this.getOrderSignature(currentViewOrder) === this.getOrderSignature(currentSettingsOrder)) {
       return;
     }
@@ -3007,24 +3295,30 @@ export class SummariesComponent extends LoadingAbstractDirective implements OnIn
     const settingsByOrder = new Map<number, TileSettingsInterface>(
       orderedSettingsTiles.map(tile => [tile.order, tile])
     );
+
     const nextKpiSettingsTiles = this.kpiLaneTiles
       .map(tile => settingsByOrder.get(tile.order))
       .filter((tile): tile is TileSettingsInterface => !!tile);
+
     const nextMainGridSettingsTiles = this.getFlattenedMainGridSectionTiles()
       .map(tile => settingsByOrder.get(tile.order))
       .filter((tile): tile is TileSettingsInterface => !!tile);
+
     const nextSettingsTiles = [...nextKpiSettingsTiles, ...nextMainGridSettingsTiles];
 
     if (nextSettingsTiles.length !== orderedSettingsTiles.length) {
       this.logger.warn('[SummariesComponent] Skipping dashboard tile drag persist because order mapping was incomplete.');
+
       return;
     }
 
     const expectedSettings = cloneDashboardSettings(dashboardSettings);
     const previousSettingsTiles = this.cloneTileSettings(dashboardSettings.tiles);
     const previousRenderedTiles = this.cloneDashboardViewModels(this.tiles);
+
     const previousRenderedTilesByPersistedOrder = [...previousRenderedTiles]
       .sort((left, right) => left.order - right.order);
+
     const nextOrderByPreviousOrder = new Map<number, number>();
     nextSettingsTiles.forEach((tile, nextOrder) => nextOrderByPreviousOrder.set(tile.order, nextOrder));
     const previousOrderByNextOrder = new Map<number, number>();
@@ -3064,16 +3358,19 @@ export class SummariesComponent extends LoadingAbstractDirective implements OnIn
     this.unsubscribeHrv();
     this.unsubscribeThemeSubscription();
     this.clearRecoveryRefreshTimer();
+
     if (this.derivedMetricsSubscription) {
       this.derivedMetricsSubscription.unsubscribe();
       this.derivedMetricsSubscription = null;
       this.derivedMetricsUserUID = null;
     }
+
     if (this.sleepSubscription) {
       this.sleepSubscription.unsubscribe();
       this.sleepSubscription = null;
       this.sleepListenerKey = null;
     }
+
     this.unsubscribeReadinessSleepSubscription();
     this.unsubscribeTileEventSubscriptions();
     this.unsubscribeRoutePreviewSubscription();
@@ -3148,32 +3445,40 @@ export class SummariesComponent extends LoadingAbstractDirective implements OnIn
 
   private refreshDerivedMetricsBannerState(): void {
     const dashboardTiles = this.user?.settings?.dashboardSettings?.tiles ?? [];
+
     const relevantStatuses = dashboardTiles
       .map((tile) => {
         if (tile.type !== TileTypes.Chart) {
           return null;
         }
+
         return this.resolveDerivedStatusForChartType((tile as TileChartSettingsInterface).chartType);
       })
       .filter((status): status is DashboardDerivedMetricStatus => !!status);
 
     const needed = dashboardTodayDependencies(this.todaySettings);
+
     if (this.showTodaySummary) {
       const nowMs = Date.now();
+
       if (needed.load) relevantStatuses.push(this.derivedFormStatus);
       const remainingRecoverySeconds = resolveRemainingRecoverySeconds(this.derivedRecoveryNowContext, nowMs);
+
       if (needed.recovery && remainingRecoverySeconds !== null && remainingRecoverySeconds > 0) {
         relevantStatuses.push(this.derivedRecoveryNowStatus);
       }
+
       if (needed.load && !resolveDashboardFormNowContextFromPoints(this.derivedFormPoints, nowMs)) {
         relevantStatuses.push(this.derivedFormNowStatus);
       }
+
       if (needed.load && !resolveDashboardRampRateContextFromPoints(this.derivedFormPoints, nowMs)) {
         relevantStatuses.push(this.derivedRampRateStatus);
       }
     }
 
     const refreshPhase = resolveDerivedMetricsRefreshPhase(relevantStatuses);
+
     if (refreshPhase === 'failed') {
       this.derivedMetricsBanner = {
         type: 'warning',
@@ -3181,6 +3486,7 @@ export class SummariesComponent extends LoadingAbstractDirective implements OnIn
         description: 'Try again in a moment. Some values may be out of date.',
         showRetry: true,
       };
+
       return;
     }
 
@@ -3190,8 +3496,10 @@ export class SummariesComponent extends LoadingAbstractDirective implements OnIn
       // a mostly rendered dashboard look blocked by its slowest chart.
       if (this.showTodaySummary && !this.dashboardTodayReadiness.loading) {
         this.derivedMetricsBanner = null;
+
         return;
       }
+
       this.derivedMetricsBanner = {
         type: 'pending',
         title: refreshPhase === 'refreshing' ? 'Updating your dashboard…' : 'Preparing your dashboard…',
@@ -3200,6 +3508,7 @@ export class SummariesComponent extends LoadingAbstractDirective implements OnIn
           : 'Your charts and stats will appear as they’re ready.',
         showRetry: false,
       };
+
       return;
     }
 
@@ -3214,11 +3523,13 @@ export class SummariesComponent extends LoadingAbstractDirective implements OnIn
   }
 
   private getDashboardInputDependencySnapshot(user: User | null | undefined, eventUser: User | null | undefined): Record<string, unknown> {
-    const appUser = user as AppUserInterface | null | undefined;
+    const appUser: AppUserInterface | null | undefined = user;
+
     const summariesSettings = appUser?.settings?.summariesSettings as {
       removeAscentForEventTypes?: unknown;
       removeDescentForEventTypes?: unknown;
     } | undefined;
+
     return {
       userUID: `${user?.uid || ''}`.trim(),
       eventUserUID: `${eventUser?.uid || user?.uid || ''}`.trim(),
@@ -3235,6 +3546,7 @@ export class SummariesComponent extends LoadingAbstractDirective implements OnIn
   // @todo refactor
   private getRowHeight() {
     const angle = window.screen?.orientation?.angle ?? window.orientation ?? 0;
+
     return Math.abs(angle) % 180 === 90 ? '40vw' : '40vh';
   }
 
@@ -3242,9 +3554,11 @@ export class SummariesComponent extends LoadingAbstractDirective implements OnIn
     if (window.innerWidth < 860) {
       return 1;
     }
+
     if (window.innerWidth < 1500) {
       return 2;
     }
+
     return 4;
   }
 
@@ -3261,9 +3575,11 @@ export class SummariesComponent extends LoadingAbstractDirective implements OnIn
     if (!isDashboardChartTileViewModel(tile)) {
       return null;
     }
+
     if (!isDashboardRecoveryNowChartType(tile.chartType)) {
       return null;
     }
+
     return this.derivedRecoveryNowStatus;
   }
 
@@ -3271,9 +3587,11 @@ export class SummariesComponent extends LoadingAbstractDirective implements OnIn
     if (!isDashboardChartTileViewModel(tile)) {
       return null;
     }
+
     if (!isDashboardFormChartType(tile.chartType)) {
       return null;
     }
+
     return this.derivedFormStatus;
   }
 
@@ -3281,9 +3599,11 @@ export class SummariesComponent extends LoadingAbstractDirective implements OnIn
     if (!isDashboardChartTileViewModel(tile)) {
       return null;
     }
+
     if (!isDashboardAcwrKpiChartType(tile.chartType)) {
       return null;
     }
+
     return this.derivedAcwrStatus;
   }
 
@@ -3291,9 +3611,11 @@ export class SummariesComponent extends LoadingAbstractDirective implements OnIn
     if (!isDashboardChartTileViewModel(tile)) {
       return null;
     }
+
     if (!isDashboardRampRateKpiChartType(tile.chartType)) {
       return null;
     }
+
     return this.derivedRampRateStatus;
   }
 
@@ -3301,9 +3623,11 @@ export class SummariesComponent extends LoadingAbstractDirective implements OnIn
     if (!isDashboardChartTileViewModel(tile)) {
       return null;
     }
+
     if (!isDashboardMonotonyStrainKpiChartType(tile.chartType)) {
       return null;
     }
+
     return this.derivedMonotonyStrainStatus;
   }
 
@@ -3311,9 +3635,11 @@ export class SummariesComponent extends LoadingAbstractDirective implements OnIn
     if (!isDashboardChartTileViewModel(tile)) {
       return null;
     }
+
     if (!isDashboardFormNowKpiChartType(tile.chartType)) {
       return null;
     }
+
     return this.derivedFormNowStatus;
   }
 
@@ -3321,9 +3647,11 @@ export class SummariesComponent extends LoadingAbstractDirective implements OnIn
     if (!isDashboardChartTileViewModel(tile)) {
       return null;
     }
+
     if (!isDashboardFitnessCtlKpiChartType(tile.chartType)) {
       return null;
     }
+
     return this.derivedFormStatus;
   }
 
@@ -3331,9 +3659,11 @@ export class SummariesComponent extends LoadingAbstractDirective implements OnIn
     if (!isDashboardChartTileViewModel(tile)) {
       return null;
     }
+
     if (!isDashboardFatigueAtlKpiChartType(tile.chartType)) {
       return null;
     }
+
     return this.derivedFormStatus;
   }
 
@@ -3341,9 +3671,11 @@ export class SummariesComponent extends LoadingAbstractDirective implements OnIn
     if (!isDashboardChartTileViewModel(tile)) {
       return null;
     }
+
     if (!isDashboardFormPlus7dKpiChartType(tile.chartType)) {
       return null;
     }
+
     return this.derivedFormPlus7dStatus;
   }
 
@@ -3351,9 +3683,11 @@ export class SummariesComponent extends LoadingAbstractDirective implements OnIn
     if (!isDashboardChartTileViewModel(tile)) {
       return null;
     }
+
     if (!isDashboardEasyPercentKpiChartType(tile.chartType)) {
       return null;
     }
+
     return this.derivedEasyPercentStatus;
   }
 
@@ -3361,9 +3695,11 @@ export class SummariesComponent extends LoadingAbstractDirective implements OnIn
     if (!isDashboardChartTileViewModel(tile)) {
       return null;
     }
+
     if (!isDashboardHardPercentKpiChartType(tile.chartType)) {
       return null;
     }
+
     return this.derivedHardPercentStatus;
   }
 
@@ -3371,9 +3707,11 @@ export class SummariesComponent extends LoadingAbstractDirective implements OnIn
     if (!isDashboardChartTileViewModel(tile)) {
       return null;
     }
+
     if (!isDashboardEfficiencyDelta4wKpiChartType(tile.chartType)) {
       return null;
     }
+
     return this.derivedEfficiencyDelta4wStatus;
   }
 
@@ -3381,9 +3719,11 @@ export class SummariesComponent extends LoadingAbstractDirective implements OnIn
     if (!isDashboardChartTileViewModel(tile)) {
       return null;
     }
+
     if (!isDashboardFreshnessForecastChartType(tile.chartType)) {
       return null;
     }
+
     return this.derivedFreshnessForecastStatus;
   }
 
@@ -3391,9 +3731,11 @@ export class SummariesComponent extends LoadingAbstractDirective implements OnIn
     if (!isDashboardChartTileViewModel(tile)) {
       return null;
     }
+
     if (!isDashboardIntensityDistributionChartType(tile.chartType)) {
       return null;
     }
+
     return this.derivedIntensityDistributionStatus;
   }
 
@@ -3401,9 +3743,11 @@ export class SummariesComponent extends LoadingAbstractDirective implements OnIn
     if (!isDashboardChartTileViewModel(tile)) {
       return null;
     }
+
     if (!isDashboardEfficiencyTrendChartType(tile.chartType)) {
       return null;
     }
+
     return this.derivedEfficiencyTrendStatus;
   }
 
@@ -3425,58 +3769,77 @@ export class SummariesComponent extends LoadingAbstractDirective implements OnIn
 
   private resolveDerivedStatusForChartType(chartType: unknown): DashboardDerivedMetricStatus | null {
     if (isDashboardPowerCapacityChartType(chartType)) return this.derivedTrainingPowerSystemsStatus;
+
     if (chartType === DASHBOARD_DURABILITY_CHART_TYPE) return this.derivedTrainingDurabilityStatus;
+
     if (isDashboardFormChartType(chartType)) {
       return this.derivedFormStatus;
     }
+
     if (isDashboardRecoveryNowChartType(chartType)) {
       return this.derivedRecoveryNowStatus;
     }
+
     if (isDashboardAcwrKpiChartType(chartType)) {
       return this.derivedAcwrStatus;
     }
+
     if (isDashboardRampRateKpiChartType(chartType)) {
       return this.derivedRampRateStatus;
     }
+
     if (isDashboardMonotonyStrainKpiChartType(chartType)) {
       return this.derivedMonotonyStrainStatus;
     }
+
     if (isDashboardFormNowKpiChartType(chartType)) {
       return this.derivedFormNowStatus;
     }
+
     if (isDashboardFitnessCtlKpiChartType(chartType) || isDashboardFatigueAtlKpiChartType(chartType)) {
       return this.derivedFormStatus;
     }
+
     if (isDashboardFormPlus7dKpiChartType(chartType)) {
       return this.derivedFormPlus7dStatus;
     }
+
     if (isDashboardEasyPercentKpiChartType(chartType)) {
       return this.derivedEasyPercentStatus;
     }
+
     if (isDashboardHardPercentKpiChartType(chartType)) {
       return this.derivedHardPercentStatus;
     }
+
     if (isDashboardEfficiencyDelta4wKpiChartType(chartType)) {
       return this.derivedEfficiencyDelta4wStatus;
     }
+
     if (isDashboardFreshnessForecastChartType(chartType)) {
       return this.derivedFreshnessForecastStatus;
     }
+
     if (isDashboardIntensityDistributionChartType(chartType)) {
       return this.derivedIntensityDistributionStatus;
     }
+
     if (isDashboardEfficiencyTrendChartType(chartType)) {
       return this.derivedEfficiencyTrendStatus;
     }
+
     if (isDashboardPowerCurveChartType(chartType)) {
       return this.derivedPowerCurveStatus;
     }
+
     if (isDashboardAerobicCapacityKpiChartType(chartType)) {
       return this.derivedTrainingCapacityStatus;
     }
+
     if (isDashboardAerobicDurabilityKpiChartType(chartType)) {
       return this.derivedTrainingDurabilityStatus;
     }
+
     return null;
   }
 

@@ -144,8 +144,10 @@ export class EventCardSwimLengthsComponent implements OnChanges {
 
   private updateData(): void {
     const previousViews = this.swimLengthViews;
+
     const expandedGroupKeys = new Set(this.swimLengthViews.flatMap(view => view.groups)
       .filter(group => group.expanded).map(group => group.key));
+
     this.swolfColumnLabel = getSwolfColumnLabel(this.unitSettings);
     this.lapLengthTable = null;
     this.activitiesWithSwimLengths = [];
@@ -153,6 +155,7 @@ export class EventCardSwimLengthsComponent implements OnChanges {
 
     if (!Array.isArray(this.selectedActivities) || this.selectedActivities.length === 0) {
       this.changeDetectorRef.markForCheck();
+
       return;
     }
 
@@ -162,13 +165,16 @@ export class EventCardSwimLengthsComponent implements OnChanges {
       // Interval membership is local to the table; retain original lap numbers in
       // the recorded detail rows instead of exposing the adapter's synthetic indexes.
       const lengths = getDerivedSwimIntervalLengths(this.lap) ?? getSwimLapLengths(activity).get(this.lap) ?? [];
+
       const rowViews = lengths.map(swimLength => ({
         swimLength, row: this.buildSwimLengthRow(swimLength, displayContext),
       }));
+
       const rows = this.buildGroupRows(rowViews, displayContext);
       const columns = this.buildColumns(rows);
       this.lapLengthTable = { rows, columns, columnNames: columns.map(column => column.name) };
       this.changeDetectorRef.markForCheck();
+
       return;
     }
 
@@ -177,6 +183,7 @@ export class EventCardSwimLengthsComponent implements OnChanges {
     this.selectedActivities.forEach((activity, index) => {
       const displayContext = getNominalSwimDistanceDisplayContext(activity);
       const rowViews = this.generateSwimLengthRowViews(activity, displayContext);
+
       if (!rowViews.length) {
         return;
       }
@@ -198,6 +205,7 @@ export class EventCardSwimLengthsComponent implements OnChanges {
 
     this.swimLengthViews = pendingViews.map((view, index) => {
       const { baseLabel, ...rest } = view;
+
       return {
         ...rest,
         groups: view.groups.map(group => ({ ...group, expanded: expandedGroupKeys.has(group.key) })),
@@ -210,6 +218,7 @@ export class EventCardSwimLengthsComponent implements OnChanges {
 
   private buildActivityKey(activity: ActivityInterface, index: number): string {
     const activityID = `${activity?.getID?.() || ''}`.trim() || `activity-${index + 1}`;
+
     return `${activityID}-${index}`;
   }
 
@@ -307,26 +316,32 @@ export class EventCardSwimLengthsComponent implements OnChanges {
 
       if (this.isIdleOrRestSwimLength(swimLength)) {
         row.Split = 'Rest';
+
         if (swimLength.distanceIsInvalid) {
           row.distanceExplanation = 'Set distance is unavailable because this rest length has an invalid recorded distance.';
         }
+
         return row;
       }
 
       activeSplitIndex++;
       const splitDistance = getSwimLengthDistance(swimLength);
+
       if (cumulativeDistance !== null && splitDistance !== null) {
         cumulativeDistance += splitDistance;
         row.Split = this.formatSwimDistanceValue(cumulativeDistance,
           nominalDisplayComplete ? activeSplitIndex * displayContext.poolMeters : undefined);
+
         return row;
       }
 
       cumulativeDistance = null;
       row.Split = 'Unavailable';
+
       if (splitDistance === null) {
         row.distanceExplanation = 'Cumulative distance is unavailable from this length onward because its distance is missing or invalid. A recorded pool length is used only when distance is missing.';
       }
+
       return row;
     });
   }
@@ -339,13 +354,17 @@ export class EventCardSwimLengthsComponent implements OnChanges {
     const firstIndex = swimLengths[0]?.index ?? 0;
     const lastSwimLength = swimLengths[swimLengths.length - 1];
     const totalDuration = this.completeDuration(swimLengths);
+
     // An idle length with no distance adds no movement to an active set. Preserve
     // explicit rest distances, and never fill missing active distance with zero.
     const totalDistance = getCompleteSwimLengthSum(swimLengths, length => {
       if (length.distanceIsInvalid) return null;
+
       if (!isRestSwimLength(length)) return getSwimLengthDistance(length);
+
       return length.distance === null && activeSwimLengths.length > 0 ? 0 : this.getFiniteDataValue(length.distance);
     });
+
     const activeDuration = getCompleteSwimLengthSum(activeSwimLengths, getSwimLengthDuration);
     const activeDistance = getCompleteSwimLengthSum(activeSwimLengths, getSwimLengthDistance);
     const totalEnergy = getCompleteSwimLengthSum(swimLengths, length => this.getFiniteDataValue(length.calories));
@@ -377,6 +396,7 @@ export class EventCardSwimLengthsComponent implements OnChanges {
     const restSwimLengths = rowViews
       .map(rowView => rowView.swimLength)
       .filter(swimLength => this.isIdleOrRestSwimLength(swimLength));
+
     const restDuration = this.completeDuration(restSwimLengths);
 
     return this.formatDurationValue(restDuration);
@@ -390,6 +410,7 @@ export class EventCardSwimLengthsComponent implements OnChanges {
     const name = `${activity?.creator?.name || ''}`.trim();
     const swInfo = `${activity?.creator?.swInfo || ''}`.trim();
     const label = swInfo ? `${name} ${swInfo}` : name;
+
     return label || `${activity?.type || 'Swimming'}`.trim();
   }
 
@@ -461,6 +482,7 @@ export class EventCardSwimLengthsComponent implements OnChanges {
 
     const firstLap = lapIndexes[0];
     const lastLap = lapIndexes[lapIndexes.length - 1];
+
     return firstLap === lastLap
       ? this.formatOptionalInteger(firstLap)
       : `${this.formatOptionalInteger(firstLap)}-${this.formatOptionalInteger(lastLap)}`;
@@ -485,17 +507,20 @@ export class EventCardSwimLengthsComponent implements OnChanges {
   private formatUnitAwareStat(stat: DataInterface): string {
     const preferredStat = this.getUnitAwareStat(stat);
     const value = this.getDisplayValueSafe(preferredStat);
+
     if (!value || value === '[object Object]') {
       return '';
     }
 
     const unit = this.getDisplayUnitSafe(preferredStat);
+
     return `${value}${unit ? ` ${unit}` : ''}`.trim();
   }
 
   private getUnitAwareStat(stat: DataInterface): DataInterface {
     try {
       const convertedStats = DynamicDataLoader.getUnitBasedDataFromDataInstance(stat, this.unitSettings);
+
       return convertedStats?.[0] ?? stat;
     } catch {
       return stat;
@@ -505,6 +530,7 @@ export class EventCardSwimLengthsComponent implements OnChanges {
   private getDisplayValueSafe(stat: DataInterface): string {
     try {
       const displayValue = stat.getDisplayValue();
+
       return displayValue === null || displayValue === undefined
         ? ''
         : `${displayValue}`.trim();
@@ -516,6 +542,7 @@ export class EventCardSwimLengthsComponent implements OnChanges {
   private getDisplayUnitSafe(stat: DataInterface): string {
     try {
       const displayUnit = stat.getDisplayUnit();
+
       return displayUnit === null || displayUnit === undefined
         ? ''
         : `${displayUnit}`.trim();
@@ -536,6 +563,7 @@ export class EventCardSwimLengthsComponent implements OnChanges {
 
     swimLengths.forEach((swimLength) => {
       const value = getValue(swimLength);
+
       if (typeof value !== 'number' || !Number.isFinite(value)) {
         return;
       }
@@ -551,12 +579,14 @@ export class EventCardSwimLengthsComponent implements OnChanges {
     getValue: (swimLength: AppSwimLength) => number | null,
   ): number | null {
     const total = this.sumNumericValues(swimLengths, getValue);
+
     if (total === null) {
       return null;
     }
 
     const count = swimLengths.filter((swimLength) => {
       const value = getValue(swimLength);
+
       return typeof value === 'number' && Number.isFinite(value);
     }).length;
 
@@ -566,6 +596,7 @@ export class EventCardSwimLengthsComponent implements OnChanges {
   private getFiniteDataValue(stat: DataInterface | null): number | null {
     try {
       const value = stat?.getValue();
+
       return typeof value === 'number' && Number.isFinite(value) ? value : null;
     } catch {
       return null;

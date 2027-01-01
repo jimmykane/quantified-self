@@ -34,6 +34,7 @@ import { MapboxAutoResizeService } from '../../services/map/mapbox-auto-resize.s
 import { MapboxLayersControlService } from '../../services/map/mapbox-layers-control.service';
 import { AppHapticsService } from '../../services/app.haptics.service';
 import { By } from '@angular/platform-browser';
+import { requireTestElement, optionalTestElement } from '../../test-support/dom-elements';
 
 const waitForAsyncWork = async () => {
   await new Promise((resolve) => setTimeout(resolve, 0));
@@ -47,6 +48,7 @@ const createStat = (value: number) => ({
 const buildActivityIdentitySignature = (activities: any[]) => (
   (activities || []).map((activity: any, activityIndex: number) => {
     const activityId = activity?.getID?.();
+
     if (activityId) {
       return `id:${activityId}`;
     }
@@ -54,6 +56,7 @@ const buildActivityIdentitySignature = (activities: any[]) => (
     const activityType = typeof activity?.type === 'string' && activity.type.trim().length > 0
       ? activity.type
       : 'unknown';
+
     return `idx:${activityIndex}:type:${activityType}`;
   })
 );
@@ -353,6 +356,7 @@ describe('TracksComponent', () => {
         }
 
         const signature = buildActivityIdentitySignature(activities || []);
+
         if (allowUnknownIdentity && signature.length === 0 && cached.activityCount > 0) {
           return true;
         }
@@ -375,13 +379,16 @@ describe('TracksComponent', () => {
           if (!activity?.hasPositionData?.()) {
             return acc;
           }
+
           const coordinates = (activity.getPositionData?.() || []).map((position: any) => [
             position.longitudeDegrees,
             position.latitudeDegrees,
           ]);
+
           if (coordinates.length <= 1) {
             return acc;
           }
+
           acc.push({
             activityId: activity.getID?.() || null,
             activityIndex,
@@ -397,6 +404,7 @@ describe('TracksComponent', () => {
             effortStatType: null,
             jumpHeatPoints: [],
           });
+
           return acc;
         }, []),
       })),
@@ -413,9 +421,11 @@ describe('TracksComponent', () => {
       )),
       resolveTrackPolylines: vi.fn().mockImplementation((activities: any[], cached: any) => {
         const normalizedActivities = activities || [];
+
         return (cached?.trackActivities || []).map((trackActivity: any) => {
           const matchedActivityIndex = normalizedActivities.findIndex((activity: any) => activity?.getID?.() === trackActivity.activityId);
           const resolvedActivityIndex = matchedActivityIndex >= 0 ? matchedActivityIndex : trackActivity.activityIndex;
+
           return {
             activity: normalizedActivities[resolvedActivityIndex] || {
               getID: () => trackActivity.activityId,
@@ -514,24 +524,24 @@ describe('TracksComponent', () => {
 
     mockMapCanvas.dispatchEvent(new Event('pointerdown', { bubbles: true }));
 
-    expect((component as any).shouldPreserveMapViewForCurrentLoad).toBe(true);
+    expect(component['shouldPreserveMapViewForCurrentLoad']).toBe(true);
     expect(fixture.nativeElement.querySelector('#map')?.hasAttribute('tabindex')).toBe(false);
 
-    (component as any).shouldPreserveMapViewForCurrentLoad = false;
+    component['shouldPreserveMapViewForCurrentLoad'] = false;
     mockMapNavigationControl.addEventListener('pointerdown', (event) => event.stopPropagation());
     mockMapNavigationControl.dispatchEvent(new Event('pointerdown', { bubbles: true }));
 
-    expect((component as any).shouldPreserveMapViewForCurrentLoad).toBe(true);
+    expect(component['shouldPreserveMapViewForCurrentLoad']).toBe(true);
   });
 
   it('removes direct map canvas input listeners during destruction', async () => {
     await component.ngOnInit();
     component.ngOnDestroy();
-    (component as any).shouldPreserveMapViewForCurrentLoad = false;
+    component['shouldPreserveMapViewForCurrentLoad'] = false;
 
     mockMapCanvas.dispatchEvent(new Event('pointerdown', { bubbles: true }));
 
-    expect((component as any).shouldPreserveMapViewForCurrentLoad).toBe(false);
+    expect(component['shouldPreserveMapViewForCurrentLoad']).toBe(false);
   });
 
   it('removes a shared map that finishes initializing after the workspace is destroyed', async () => {
@@ -558,19 +568,20 @@ describe('TracksComponent', () => {
 
   describe('Initialization robustness', () => {
     it('should tolerate getLayer throwing while waiting for the start layer during style transitions', async () => {
-      const trackManager = (component as any).tracksMapManager;
+      const trackManager = component['tracksMapManager'];
       vi.spyOn(trackManager, 'getMap').mockReturnValue(mockMap);
       mockMap.isStyleLoaded.mockReturnValue(true);
       mockMap.getLayer.mockImplementation(() => {
         throw new TypeError('undefined is not an object (evaluating "this.style.getOwnLayer")');
       });
 
-      await expect((component as any).waitForStartPointLayerReady(0)).resolves.toBeUndefined();
+      await expect(component['waitForStartPointLayerReady'](0)).resolves.toBeUndefined();
     });
 
     it('should skip geolocation flyTo when track bounds were already applied', () => {
       const originalGeolocation = navigator.geolocation;
       let successCallback: ((position: any) => void) | undefined;
+
       try {
         Object.defineProperty(navigator, 'geolocation', {
           configurable: true,
@@ -581,8 +592,8 @@ describe('TracksComponent', () => {
           }
         });
 
-        (component as any).centerMapToStartingLocation(mockMap);
-        (component as any).hasTrackBoundsBeenApplied = true;
+        component['centerMapToStartingLocation'](mockMap);
+        component['hasTrackBoundsBeenApplied'] = true;
         successCallback?.({
           coords: {
             longitude: 10,
@@ -600,8 +611,8 @@ describe('TracksComponent', () => {
     });
 
     it('should wait for authenticated user before loading tracks', async () => {
-      const logger = TestBed.inject(LoggerService) as any;
-      await (component as any).loadTracksMapForUserByDateRange(undefined, DateRanges.thisWeek, []);
+      const logger = TestBed.inject(LoggerService);
+      await component['loadTracksMapForUserByDateRange'](undefined, DateRanges.thisWeek, []);
 
       expect(mockEventService.getEventsOnceBy).not.toHaveBeenCalled();
       expect(mockEventService.getEventsBy).not.toHaveBeenCalled();
@@ -643,8 +654,9 @@ describe('TracksComponent', () => {
         hasPositionData: () => false,
         getPositionData: () => [],
       };
+
       const event = createMockEvent('cached-track-event', '2024-11-08T08:00:00Z', 40.64, 22.94);
-      (event as any).getActivities = () => [cachedActivity];
+      event.getActivities = () => [cachedActivity];
       mockEventService.getEventsBy.mockReturnValue(of([event]));
       mockEventService.getActivities.mockReturnValue(of([cachedActivity]));
       mockMyTracksPolylineCacheService.resolveEventCacheKey.mockResolvedValue('event-cache-key');
@@ -690,14 +702,17 @@ describe('TracksComponent', () => {
           { latitudeDegrees: 40.65, longitudeDegrees: 22.95 },
         ],
       };
+
       const sourceActivity = {
         getID: () => 'hydrated-activity-1',
         type: ActivityTypes.Running,
         hasPositionData: () => false,
         getPositionData: () => [],
       };
+
       const event = createMockEvent('cache-miss-event', '2024-11-08T08:00:00Z', 40.64, 22.94);
-      (event as any).getActivities = () => [sourceActivity];
+      event.getActivities = () => [sourceActivity];
+
       const hydratedEvent = {
         ...event,
         getActivities: () => [hydratedActivity],
@@ -768,6 +783,7 @@ describe('TracksComponent', () => {
         hasPositionData: () => false,
         getPositionData: () => [],
       };
+
       const hydratedActivity = {
         getID: () => 'activity-current',
         type: ActivityTypes.Running,
@@ -777,8 +793,10 @@ describe('TracksComponent', () => {
           { latitudeDegrees: 40.65, longitudeDegrees: 22.95 },
         ],
       };
+
       const event = createMockEvent('stale-cache-event', '2024-11-08T08:00:00Z', 40.64, 22.94);
-      (event as any).getActivities = () => [currentActivity];
+      event.getActivities = () => [currentActivity];
+
       const hydratedEvent = {
         ...event,
         getActivities: () => [hydratedActivity],
@@ -817,7 +835,8 @@ describe('TracksComponent', () => {
 
     it('should skip blocking activity fetch when a complete cache hit exists without embedded activities', async () => {
       const event = createMockEvent('cache-first-event', '2024-11-08T08:00:00Z', 40.64, 22.94);
-      (event as any).getActivities = () => [];
+      event.getActivities = () => [];
+
       const cachedPolylines = createCachedEventPolylines([
         createCompleteCachedTrackActivity({
           activityId: 'activity-cache-hit',
@@ -832,6 +851,7 @@ describe('TracksComponent', () => {
         if (options?.preferCache === false) {
           return of([{ getID: () => 'activity-cache-hit', type: ActivityTypes.Running }]);
         }
+
         return of([]);
       });
       mockMyTracksPolylineCacheService.resolveEventCacheKey.mockResolvedValue('event-cache-key');
@@ -861,6 +881,7 @@ describe('TracksComponent', () => {
         hasPositionData: () => false,
         getPositionData: () => [],
       };
+
       const hydratedActivity = {
         getID: () => 'activity-incomplete-cache',
         type: ActivityTypes.Running,
@@ -880,12 +901,15 @@ describe('TracksComponent', () => {
           : null,
         getAllEvents: () => [],
       };
+
       const event = createMockEvent('legacy-cache-event', '2024-11-08T08:00:00Z', 40.64, 22.94);
-      (event as any).getActivities = () => [];
+      event.getActivities = () => [];
+
       const hydratedEvent = {
         ...event,
         getActivities: () => [hydratedActivity],
       };
+
       const incompleteCachedPolylines = createCachedEventPolylines([
         createCompleteCachedTrackActivity({
           activityId: 'activity-incomplete-cache',
@@ -920,11 +944,12 @@ describe('TracksComponent', () => {
     });
 
     it('should refresh cached metadata in the background without blocking map commit', async () => {
-      const trackManager = (component as any).tracksMapManager;
+      const trackManager = component['tracksMapManager'];
       const setTracksFromPreparedSpy = vi.spyOn(trackManager, 'setTracksFromPrepared');
       const refreshSubject = new Subject<any[]>();
       const event = createMockEvent('background-refresh-event', '2024-11-08T08:00:00Z', 40.64, 22.94);
-      (event as any).getActivities = () => [];
+      event.getActivities = () => [];
+
       const cachedPolylines = createCachedEventPolylines([
         createCompleteCachedTrackActivity({
           activityId: 'activity-background-refresh',
@@ -980,7 +1005,7 @@ describe('TracksComponent', () => {
 
     it('should invalidate cached tracks when background refresh identities change', async () => {
       const event = createMockEvent('background-invalidate-event', '2024-11-08T08:00:00Z', 40.64, 22.94);
-      (event as any).getActivities = () => [];
+      event.getActivities = () => [];
       mockEventService.getEventsBy.mockReturnValue(of([event]));
       mockEventService.getActivitiesOnceByEventWithOptions.mockImplementation((_user: unknown, _eventId: string, options: any) => (
         options?.preferCache === false
@@ -1005,6 +1030,7 @@ describe('TracksComponent', () => {
     it('should dedupe background refresh requests by event id within the load cycle', async () => {
       const refreshSubject = new Subject<any[]>();
       mockEventService.getActivitiesOnceByEventWithOptions.mockReturnValue(refreshSubject.asObservable());
+
       const cachedPolylines = createCachedEventPolylines([
         createCompleteCachedTrackActivity({
           activityId: 'activity-dedupe',
@@ -1039,6 +1065,7 @@ describe('TracksComponent', () => {
             activeRefreshes--;
           },
         });
+
         return subject.asObservable();
       });
 
@@ -1056,6 +1083,7 @@ describe('TracksComponent', () => {
           }),
         );
       }
+
       await waitForAsyncWork();
 
       expect(maxActiveRefreshes).toBe(4);
@@ -1071,6 +1099,7 @@ describe('TracksComponent', () => {
         if (index === 0) {
           return;
         }
+
         subject.next([{ getID: () => `activity-concurrency-${index}`, type: ActivityTypes.Running }]);
         subject.complete();
       });
@@ -1190,14 +1219,14 @@ describe('TracksComponent', () => {
       mockMapLayersControlHandle.updateInputs.mockClear();
 
       component.hasDetectedJumps.set(false);
-      (component as any).syncMapLayersControlInputs();
+      component['syncMapLayersControlInputs']();
 
       expect(mockMapLayersControlHandle.updateInputs).toHaveBeenLastCalledWith(expect.objectContaining({
         enableJumpHeatmapToggle: true,
       }));
 
       component.hasDetectedJumps.set(true);
-      (component as any).syncMapLayersControlInputs();
+      component['syncMapLayersControlInputs']();
 
       expect(mockMapLayersControlHandle.updateInputs).toHaveBeenLastCalledWith(expect.objectContaining({
         enableJumpHeatmapToggle: true,
@@ -1205,7 +1234,7 @@ describe('TracksComponent', () => {
     });
 
     it('should collect jump heat points from loaded activities', async () => {
-      const trackManager = (component as any).tracksMapManager;
+      const trackManager = component['tracksMapManager'];
       const setJumpHeatPointsSpy = vi.spyOn(trackManager, 'setJumpHeatPoints');
       const setTracksFromPreparedSpy = vi.spyOn(trackManager, 'setTracksFromPrepared');
 
@@ -1227,7 +1256,7 @@ describe('TracksComponent', () => {
       };
 
       const event = createMockEvent('jump-event-1', '2024-11-08T08:00:00Z', 40.64, 22.94);
-      (event as any).getActivities = () => [activity];
+      event.getActivities = () => [activity];
 
       mockEventService.getEventsBy.mockReturnValue(of([event]));
 
@@ -1255,7 +1284,7 @@ describe('TracksComponent', () => {
     });
 
     it('should collect activity start points from loaded activities', async () => {
-      const trackManager = (component as any).tracksMapManager;
+      const trackManager = component['tracksMapManager'];
       const setActivityStartPointsSpy = vi.spyOn(trackManager, 'setActivityStartPoints');
 
       const activity = {
@@ -1281,13 +1310,14 @@ describe('TracksComponent', () => {
               getType: () => DataPaceAvg.type
             };
           }
+
           return null;
         },
         getAllEvents: () => []
       };
 
       const event = createMockEvent('start-event-1', '2024-11-08T08:00:00Z', 40.64, 22.94);
-      (event as any).getActivities = () => [activity];
+      event.getActivities = () => [activity];
       mockEventService.getEventsBy.mockReturnValue(of([event]));
 
       await (component as any).loadTracksMapForUserByDateRange(mockUser, DateRanges.thisMonth, [ActivityTypes.Running]);
@@ -1334,11 +1364,12 @@ describe('TracksComponent', () => {
     });
 
     it('should show cache-backed activity start points before committing polylines', async () => {
-      const trackManager = (component as any).tracksMapManager;
+      const trackManager = component['tracksMapManager'];
       const setActivityStartPointsSpy = vi.spyOn(trackManager, 'setActivityStartPoints');
       const setTracksFromPreparedSpy = vi.spyOn(trackManager, 'setTracksFromPrepared');
       const event = createMockEvent('cache-start-event', '2024-11-08T08:00:00Z', 40.64, 22.94);
-      (event as any).getActivities = () => [];
+      event.getActivities = () => [];
+
       const cachedPolylines = createCachedEventPolylines([
         createCompleteCachedTrackActivity({
           activityId: 'activity-cache-start',
@@ -1372,10 +1403,11 @@ describe('TracksComponent', () => {
     });
 
     it('should avoid approximate early start points until exact coordinates are available', async () => {
-      const trackManager = (component as any).tracksMapManager;
+      const trackManager = component['tracksMapManager'];
       const setActivityStartPointsSpy = vi.spyOn(trackManager, 'setActivityStartPoints');
       const setTracksFromPreparedSpy = vi.spyOn(trackManager, 'setTracksFromPrepared');
       const hydrationSubject = new Subject<any>();
+
       const lightweightActivity = {
         getID: () => 'activity-exact-only',
         type: ActivityTypes.Running,
@@ -1386,6 +1418,7 @@ describe('TracksComponent', () => {
         getStat: () => null,
         getAllEvents: () => [],
       };
+
       const hydratedActivity = {
         ...lightweightActivity,
         hasPositionData: () => true,
@@ -1394,8 +1427,10 @@ describe('TracksComponent', () => {
           { latitudeDegrees: 40.65, longitudeDegrees: 22.95 },
         ],
       };
+
       const event = createMockEvent('exact-only-event', '2024-11-08T08:00:00Z', 10, 20);
-      (event as any).getActivities = () => [];
+      event.getActivities = () => [];
+
       const hydratedEvent = {
         ...event,
         getActivities: () => [hydratedActivity],
@@ -1430,10 +1465,11 @@ describe('TracksComponent', () => {
     });
 
     it('should stage lightweight jump heat before the final polyline commit', async () => {
-      const trackManager = (component as any).tracksMapManager;
+      const trackManager = component['tracksMapManager'];
       const setJumpHeatPointsSpy = vi.spyOn(trackManager, 'setJumpHeatPoints');
       const setTracksFromPreparedSpy = vi.spyOn(trackManager, 'setTracksFromPrepared');
       const hydrationSubject = new Subject<any>();
+
       const lightweightActivity = {
         getID: () => 'activity-lightweight-jump',
         type: ActivityTypes.Running,
@@ -1451,6 +1487,7 @@ describe('TracksComponent', () => {
           }
         }],
       };
+
       const hydratedActivity = {
         ...lightweightActivity,
         hasPositionData: () => true,
@@ -1459,8 +1496,10 @@ describe('TracksComponent', () => {
           { latitudeDegrees: 40.65, longitudeDegrees: 22.95 },
         ],
       };
+
       const event = createMockEvent('lightweight-jump-event', '2024-11-08T08:00:00Z', 40.64, 22.94);
-      (event as any).getActivities = () => [];
+      event.getActivities = () => [];
+
       const hydratedEvent = {
         ...event,
         getActivities: () => [hydratedActivity],
@@ -1497,6 +1536,7 @@ describe('TracksComponent', () => {
         getStat: () => null,
         getAllEvents: () => [],
       };
+
       const hydratedActivity = {
         ...lightweightActivity,
         hasPositionData: () => true,
@@ -1505,8 +1545,10 @@ describe('TracksComponent', () => {
           { latitudeDegrees: 40.65, longitudeDegrees: 22.95 },
         ],
       };
+
       const event = createMockEvent('phase-two-reuse-event', '2024-11-08T08:00:00Z', 40.64, 22.94);
-      (event as any).getActivities = () => [];
+      event.getActivities = () => [];
+
       const hydratedEvent = {
         ...event,
         getActivities: () => [hydratedActivity],
@@ -1525,9 +1567,10 @@ describe('TracksComponent', () => {
     });
 
     it('should use simplified coordinates for track rendering when simplification service returns reduced output', async () => {
-      const trackManager = (component as any).tracksMapManager;
+      const trackManager = component['tracksMapManager'];
       const setTracksFromPreparedSpy = vi.spyOn(trackManager, 'setTracksFromPrepared');
       const eventId = 'simplify-render-event-1';
+
       const rawCoordinates: [number, number][] = [
         [22.94, 40.64],
         [22.941, 40.641],
@@ -1536,6 +1579,7 @@ describe('TracksComponent', () => {
         [22.944, 40.644],
         [22.945, 40.645],
       ];
+
       const simplifiedCoordinates: [number, number][] = [
         rawCoordinates[0],
         rawCoordinates[2],
@@ -1564,7 +1608,7 @@ describe('TracksComponent', () => {
       };
 
       const event = createMockEvent(eventId, '2024-11-08T08:00:00Z', 40.64, 22.94);
-      (event as any).getActivities = () => [activity];
+      event.getActivities = () => [activity];
       mockEventService.getEventsBy.mockReturnValue(of([event]));
 
       await (component as any).loadTracksMapForUserByDateRange(mockUser, DateRanges.thisMonth, [ActivityTypes.Running]);
@@ -1581,12 +1625,14 @@ describe('TracksComponent', () => {
 
     it('should store simplified coordinates for event-based fit-bounds paths', async () => {
       const eventId = 'simplify-bounds-event-1';
+
       const rawCoordinates: [number, number][] = [
         [22.95, 40.65],
         [22.951, 40.651],
         [22.952, 40.652],
         [22.953, 40.653],
       ];
+
       const simplifiedCoordinates: [number, number][] = [
         rawCoordinates[0],
         rawCoordinates[3],
@@ -1614,19 +1660,20 @@ describe('TracksComponent', () => {
       };
 
       const event = createMockEvent(eventId, '2024-11-09T08:00:00Z', 40.65, 22.95);
-      (event as any).getActivities = () => [activity];
+      event.getActivities = () => [activity];
       mockEventService.getEventsBy.mockReturnValue(of([event]));
 
       await (component as any).loadTracksMapForUserByDateRange(mockUser, DateRanges.thisMonth, [ActivityTypes.Running]);
       await waitForAsyncWork();
 
-      expect((component as any).trackCoordinatesByEventId.get(eventId)).toEqual(simplifiedCoordinates);
+      expect(component['trackCoordinatesByEventId'].get(eventId)).toEqual(simplifiedCoordinates);
     });
 
     it('should fall back to original coordinates when simplification result is unsimplified', async () => {
-      const trackManager = (component as any).tracksMapManager;
+      const trackManager = component['tracksMapManager'];
       const setTracksFromPreparedSpy = vi.spyOn(trackManager, 'setTracksFromPrepared');
       const eventId = 'simplify-fallback-event-1';
+
       const rawCoordinates: [number, number][] = [
         [22.96, 40.66],
         [22.961, 40.661],
@@ -1655,7 +1702,7 @@ describe('TracksComponent', () => {
       };
 
       const event = createMockEvent(eventId, '2024-11-10T08:00:00Z', 40.66, 22.96);
-      (event as any).getActivities = () => [activity];
+      event.getActivities = () => [activity];
       mockEventService.getEventsBy.mockReturnValue(of([event]));
 
       await (component as any).loadTracksMapForUserByDateRange(mockUser, DateRanges.thisMonth, [ActivityTypes.Running]);
@@ -1667,11 +1714,11 @@ describe('TracksComponent', () => {
           coordinates: rawCoordinates,
         })
       ]);
-      expect((component as any).trackCoordinatesByEventId.get(eventId)).toEqual(rawCoordinates);
+      expect(component['trackCoordinatesByEventId'].get(eventId)).toEqual(rawCoordinates);
     });
 
     it('should resolve pace metric for trail running start points', async () => {
-      const trackManager = (component as any).tracksMapManager;
+      const trackManager = component['tracksMapManager'];
       const setActivityStartPointsSpy = vi.spyOn(trackManager, 'setActivityStartPoints');
 
       const activity = {
@@ -1692,13 +1739,14 @@ describe('TracksComponent', () => {
               getType: () => DataPaceAvg.type
             };
           }
+
           return null;
         },
         getAllEvents: () => []
       };
 
       const event = createMockEvent('trail-event-1', '2024-11-08T08:00:00Z', 40.64, 22.94, ActivityTypes.TrailRunning);
-      (event as any).getActivities = () => [activity];
+      event.getActivities = () => [activity];
       mockEventService.getEventsBy.mockReturnValue(of([event]));
 
       await (component as any).loadTracksMapForUserByDateRange(mockUser, DateRanges.thisMonth, [ActivityTypes.TrailRunning]);
@@ -1714,7 +1762,7 @@ describe('TracksComponent', () => {
     });
 
     it('should resolve speed metric for cycling start points', async () => {
-      const trackManager = (component as any).tracksMapManager;
+      const trackManager = component['tracksMapManager'];
       const setActivityStartPointsSpy = vi.spyOn(trackManager, 'setActivityStartPoints');
 
       const activity = {
@@ -1735,13 +1783,14 @@ describe('TracksComponent', () => {
               getType: () => DataSpeedAvg.type
             };
           }
+
           return null;
         },
         getAllEvents: () => []
       };
 
       const event = createMockEvent('bike-event-1', '2024-11-08T08:00:00Z', 40.64, 22.94, ActivityTypes.Cycling);
-      (event as any).getActivities = () => [activity];
+      event.getActivities = () => [activity];
       mockEventService.getEventsBy.mockReturnValue(of([event]));
 
       await (component as any).loadTracksMapForUserByDateRange(mockUser, DateRanges.thisMonth, [ActivityTypes.Cycling]);
@@ -1757,7 +1806,7 @@ describe('TracksComponent', () => {
     });
 
     it('should clear jump heatmap when no valid jump points are found', async () => {
-      const trackManager = (component as any).tracksMapManager;
+      const trackManager = component['tracksMapManager'];
       const setJumpHeatPointsSpy = vi.spyOn(trackManager, 'setJumpHeatPoints');
       const clearJumpHeatmapSpy = vi.spyOn(trackManager, 'clearJumpHeatmap');
 
@@ -1778,7 +1827,7 @@ describe('TracksComponent', () => {
       };
 
       const event = createMockEvent('jump-event-empty', '2024-11-08T08:00:00Z', 40.64, 22.94);
-      (event as any).getActivities = () => [activity];
+      event.getActivities = () => [activity];
 
       mockEventService.getEventsBy.mockReturnValue(of([event]));
 
@@ -1799,22 +1848,23 @@ describe('TracksComponent', () => {
         },
       };
 
-      expect(() => (component as any).shouldHydrateTrackDataForActivities(
+      expect(() => component['shouldHydrateTrackDataForActivities'](
         [activity],
         [ActivityTypes.Running],
       )).not.toThrow();
-      expect((component as any).shouldHydrateTrackDataForActivities(
+      expect(component['shouldHydrateTrackDataForActivities'](
         [activity],
         [ActivityTypes.Running],
       )).toBe(true);
     });
 
     it('should block stale lightweight overlay commits when a newer load starts before metadata resolves', async () => {
-      const trackManager = (component as any).tracksMapManager;
+      const trackManager = component['tracksMapManager'];
       const setActivityStartPointsSpy = vi.spyOn(trackManager, 'setActivityStartPoints');
       const setJumpHeatPointsSpy = vi.spyOn(trackManager, 'setJumpHeatPoints');
       const setTracksFromPreparedSpy = vi.spyOn(trackManager, 'setTracksFromPrepared');
       const slowActivitiesSubject = new Subject<any[]>();
+
       const delayedActivity = {
         getID: () => 'delayed-activity-a',
         type: ActivityTypes.Running,
@@ -1835,20 +1885,23 @@ describe('TracksComponent', () => {
         getDistance: () => ({ getDisplayValue: () => '7.0', getDisplayUnit: () => 'km' }),
         getStat: () => null,
       };
+
       const eventA = createMockEvent('stale-metadata-event-a', '2024-11-08T08:00:00Z', 40.64, 22.94);
-      (eventA as any).getActivities = () => [];
+      eventA.getActivities = () => [];
       const eventB = createMockEvent('stale-metadata-event-b', '2024-11-09T08:00:00Z', 40.66, 22.96);
-      (eventB as any).getActivities = () => [];
+      eventB.getActivities = () => [];
 
       let eventsCallCount = 0;
       mockEventService.getEventsBy.mockImplementation(() => {
         eventsCallCount += 1;
+
         return of(eventsCallCount === 1 ? [eventA] : [eventB]);
       });
       mockEventService.getActivitiesOnceByEventWithOptions.mockImplementation((_user: unknown, eventId: string, options: any) => {
         if (eventId === 'stale-metadata-event-a' && options?.preferCache === true) {
           return slowActivitiesSubject.asObservable();
         }
+
         return of([]);
       });
 
@@ -1869,11 +1922,12 @@ describe('TracksComponent', () => {
     });
 
     it('should not apply stale jump heatmap or polyline commits when hydration finishes after a newer load starts', async () => {
-      const trackManager = (component as any).tracksMapManager;
+      const trackManager = component['tracksMapManager'];
       const setJumpHeatPointsSpy = vi.spyOn(trackManager, 'setJumpHeatPoints');
       const setTracksFromPreparedSpy = vi.spyOn(trackManager, 'setTracksFromPrepared');
 
       const slowHydrationSubject = new Subject<any>();
+
       const eventAActivity = {
         type: ActivityTypes.Running,
         getID: () => 'activity-a',
@@ -1891,6 +1945,7 @@ describe('TracksComponent', () => {
         getDistance: () => ({ getDisplayValue: () => '7.0', getDisplayUnit: () => 'km' }),
         getStat: () => null,
       };
+
       const hydratedEventAActivity = {
         ...eventAActivity,
         hasPositionData: () => true,
@@ -1899,27 +1954,32 @@ describe('TracksComponent', () => {
           { latitudeDegrees: 40.65, longitudeDegrees: 22.95 },
         ],
       };
+
       const eventA = createMockEvent('event-a', '2024-11-08T08:00:00Z', 40.64, 22.94);
-      (eventA as any).getActivities = () => [];
+      eventA.getActivities = () => [];
+
       const hydratedEventA = {
         ...eventA,
         getActivities: () => [hydratedEventAActivity],
       };
 
       const eventB = createMockEvent('event-b', '2024-11-09T08:00:00Z', 40.66, 22.96);
-      (eventB as any).getActivities = () => [];
+      eventB.getActivities = () => [];
 
       let eventsCallCount = 0;
       mockEventService.getEventsBy.mockImplementation(() => {
         eventsCallCount += 1;
+
         if (eventsCallCount === 1) {
           return of([eventA]);
         }
+
         return of([eventB]);
       });
 
       mockEventService.getActivitiesOnceByEventWithOptions.mockImplementation((_user: any, eventId: string, options: any) => {
         if (eventId === 'event-a' && options?.preferCache === true) return of([eventAActivity]);
+
         return of([]);
       });
 
@@ -1927,7 +1987,8 @@ describe('TracksComponent', () => {
         if (event.getID?.() === 'event-a') {
           return slowHydrationSubject.asObservable();
         }
-        return of(eventB as any);
+
+        return of(eventB);
       });
 
       const firstLoad = (component as any).loadTracksMapForUserByDateRange(mockUser, DateRanges.thisMonth, [ActivityTypes.Running]);
@@ -1939,7 +2000,7 @@ describe('TracksComponent', () => {
       await (component as any).loadTracksMapForUserByDateRange(mockUser, DateRanges.lastMonth, [ActivityTypes.Running]);
       await waitForAsyncWork();
 
-      slowHydrationSubject.next(hydratedEventA as any);
+      slowHydrationSubject.next(hydratedEventA);
       slowHydrationSubject.complete();
       await firstLoad;
       await waitForAsyncWork();
@@ -1949,9 +2010,10 @@ describe('TracksComponent', () => {
     });
 
     it('should fit bounds only after the final polyline commit', async () => {
-      const trackManager = (component as any).tracksMapManager;
+      const trackManager = component['tracksMapManager'];
       const setTracksFromPreparedSpy = vi.spyOn(trackManager, 'setTracksFromPrepared');
       const fitBoundsSpy = vi.spyOn(component as any, 'fitBoundsToTracks');
+
       const activity = {
         type: ActivityTypes.Running,
         getID: () => 'activity-fit-bounds',
@@ -1965,8 +2027,9 @@ describe('TracksComponent', () => {
         getStat: () => null,
         getAllEvents: () => [],
       };
+
       const event = createMockEvent('fit-bounds-event', '2024-11-08T08:00:00Z', 40.64, 22.94);
-      (event as any).getActivities = () => [activity];
+      event.getActivities = () => [activity];
 
       mockEventService.getEventsBy.mockReturnValue(of([event]));
 
@@ -1984,14 +2047,17 @@ describe('TracksComponent', () => {
     it('should preserve a selected trip viewport when tracks finish loading', async () => {
       const fitBoundsSpy = vi.spyOn(component as any, 'fitBoundsToTracks');
       let resolveMapRenderTick!: () => void;
+
       const mapRenderTickStarted = new Promise<void>((resolve) => {
         vi.spyOn(component as any, 'waitForMapRenderTick').mockImplementation(() => {
           resolve();
+
           return new Promise<void>((release) => {
             resolveMapRenderTick = release;
           });
         });
       });
+
       const activity = {
         type: ActivityTypes.Running,
         getID: () => 'activity-preserve-selected-trip',
@@ -2005,8 +2071,10 @@ describe('TracksComponent', () => {
         getStat: () => null,
         getAllEvents: () => [],
       };
+
       const event = createMockEvent('preserve-selected-trip-event', '2024-11-08T08:00:00Z', 40.64, 22.94);
-      (event as any).getActivities = () => [activity];
+      event.getActivities = () => [activity];
+
       const otherActivity = {
         ...activity,
         getID: () => 'activity-preserve-other-trip',
@@ -2015,8 +2083,9 @@ describe('TracksComponent', () => {
           { latitudeDegrees: 60.17, longitudeDegrees: 24.94 },
         ],
       };
+
       const otherEvent = createMockEvent('preserve-other-trip-event', '2024-11-09T08:00:00Z', 60.16, 24.93);
-      (otherEvent as any).getActivities = () => [otherActivity];
+      otherEvent.getActivities = () => [otherActivity];
       mockEventService.getEventsBy.mockReturnValue(of([event, otherEvent]));
 
       const load = (component as any).loadTracksMapForUserByDateRange(
@@ -2024,11 +2093,12 @@ describe('TracksComponent', () => {
         DateRanges.thisMonth,
         [ActivityTypes.Running],
       );
+
       await mapRenderTickStarted;
 
       component.onDetectedTripSelected(createDetectedTrip({
         eventIds: ['preserve-selected-trip-event'],
-      }) as any);
+      }));
       resolveMapRenderTick();
       await load;
 
@@ -2093,7 +2163,7 @@ describe('TracksComponent', () => {
 
       component.openSelectedStartPointEvent();
 
-      const router = TestBed.inject(Router) as any;
+      const router = TestBed.inject(Router);
       expect(router.navigate).toHaveBeenCalledWith(['/user', 'user-1', 'event', 'event-42']);
       expect(component.selectedStartPoint()).toBeNull();
       expect(component.selectedStartPointScreen()).toBeNull();
@@ -2101,7 +2171,7 @@ describe('TracksComponent', () => {
 
     it('should build start-point popup content from shared popup service using event data', () => {
       const event = createMockEvent('event-1', '2024-11-08T08:00:00Z', 40.64, 22.94);
-      (event as any).getActivities = () => [];
+      event.getActivities = () => [];
       (event as any).getDuration = () => ({ getType: () => 'DataDuration', getDisplayValue: (..._args: any[]) => '00:45:00', getDisplayUnit: () => '' });
       (event as any).getDistance = () => ({ getType: () => 'DataDistance', getDisplayValue: () => '8.5', getDisplayUnit: () => 'km' });
       (event as any).getStat = (type: string) => {
@@ -2112,11 +2182,13 @@ describe('TracksComponent', () => {
             getType: () => DataPaceAvg.type
           };
         }
+
         return null;
       };
+
       (event as any).getActivityTypesAsArray = () => [ActivityTypes.Running];
       (event as any).getActivityTypesAsString = () => 'Running';
-      (component as any).eventsById.set('event-1', event);
+      component['eventsById'].set('event-1', event);
 
       const popupContent = component.getStartPointPopupContent({
         eventId: 'event-1',
@@ -2134,7 +2206,7 @@ describe('TracksComponent', () => {
   describe('Trip detection suggestions', () => {
     it('renders both peek panels when user has detected trips', () => {
       component.user = mockUser as any;
-      component.detectedTrips.set([createDetectedTrip() as any]);
+      component.detectedTrips.set([createDetectedTrip()]);
       component.hasEvaluatedTripDetection.set(true);
       fixture.detectChanges();
 
@@ -2151,9 +2223,10 @@ describe('TracksComponent', () => {
       const eventSearchDebug = fixture.debugElement.query(By.css(
         'app-peek-panel.tracks-search-peek app-event-search.compact-filter-layout'
       ));
-      const eventSearch = fixture.nativeElement.querySelector(
+
+      const eventSearch = optionalTestElement(fixture.nativeElement.querySelector(
         'app-peek-panel.tracks-search-peek app-event-search.compact-filter-layout'
-      ) as HTMLElement;
+      ), HTMLElement);
 
       expect(eventSearch).not.toBeNull();
       expect(eventSearchDebug.properties['showDatePicker']).toBe(true);
@@ -2201,6 +2274,7 @@ describe('TracksComponent', () => {
 
     it('expands the trips panel when detection finds only a home area', async () => {
       const restoreMediaQuery = stubMediaQueryMatch(true);
+
       const homeArea = {
         destinationId: 'destination-home',
         pointCount: 5,
@@ -2215,11 +2289,12 @@ describe('TracksComponent', () => {
         },
         radiusKm: 3.2,
       };
-      (component as any).promiseTime = 1;
+
+      component['promiseTime'] = 1;
       mockTripDetectionService.detectTripsWithContext.mockReturnValue(createTripDetectionResult({ homeArea }));
 
       try {
-        await (component as any).updateDetectedTripsForCurrentLoad([], [], 1);
+        await component['updateDetectedTripsForCurrentLoad']([], [], 1);
 
         expect(component.detectedTrips()).toEqual([]);
         expect(component.detectedHomeArea()).toEqual(homeArea);
@@ -2237,13 +2312,13 @@ describe('TracksComponent', () => {
           locationLabel: 'Oldest trip',
           startDate: new Date('2022-11-08T00:00:00Z'),
           endDate: new Date('2022-11-16T00:00:00Z'),
-        }) as any,
+        }),
         createDetectedTrip({
           tripId: 'trip-newest',
           locationLabel: 'Newest trip',
           startDate: new Date('2024-11-08T00:00:00Z'),
           endDate: new Date('2024-11-16T00:00:00Z'),
-        }) as any,
+        }),
       ]);
       component.detectedHomeArea.set({
         destinationId: 'destination-home',
@@ -2265,9 +2340,10 @@ describe('TracksComponent', () => {
       const tripLocations = () => Array.from(
         fixture.nativeElement.querySelectorAll('.trip-location') as NodeListOf<HTMLElement>,
       ).map((element) => element.textContent?.trim());
-      const sortButton = fixture.nativeElement.querySelector(
+
+      const sortButton = optionalTestElement(fixture.nativeElement.querySelector(
         'button[aria-label="Showing newest trips first. Show oldest trips first."]',
-      ) as HTMLButtonElement | null;
+      ), HTMLButtonElement);
 
       expect(tripLocations()).toEqual(['Home', 'Newest trip', 'Oldest trip']);
       expect(sortButton).not.toBeNull();
@@ -2295,12 +2371,12 @@ describe('TracksComponent', () => {
 
     it('toggles detected-trips panel state without changing settings', () => {
       component.hasEvaluatedTripDetection.set(true);
-      component.detectedTrips.set([createDetectedTrip() as any]);
+      component.detectedTrips.set([createDetectedTrip()]);
       component.detectedTripsPanelExpanded.set(true);
       fixture.detectChanges();
 
       const beforeCalls = mockUserSettingsQuery.updateMyTracksSettings.mock.calls.length;
-      const toggle = fixture.nativeElement.querySelector('.tracks-trips-peek .peek-toggle') as HTMLButtonElement;
+      const toggle = requireTestElement(fixture.nativeElement.querySelector('.tracks-trips-peek .peek-toggle'), HTMLButtonElement);
       toggle.click();
       fixture.detectChanges();
 
@@ -2312,7 +2388,7 @@ describe('TracksComponent', () => {
       const restoreMediaQuery = stubMediaQueryMatch(true);
       const event = createMockEvent('trip-nepal-1', '2024-11-08T08:00:00Z', 27.7172, 85.3240);
       const homeEvent = createMockEvent('home-athens-1', '2024-08-08T08:00:00Z', 37.9838, 23.7275);
-      const setHomeAreaSpy = vi.spyOn((component as any).tracksMapManager, 'setHomeArea');
+      const setHomeAreaSpy = vi.spyOn(component['tracksMapManager'], 'setHomeArea');
       mockEventService.getEventsBy
         .mockReturnValueOnce(of([event]))
         .mockReturnValueOnce(of([homeEvent]));
@@ -2394,7 +2470,7 @@ describe('TracksComponent', () => {
       }));
 
       try {
-        await (component as any).updateDetectedTripsForCurrentLoad([], [], 0);
+        await component['updateDetectedTripsForCurrentLoad']([], [], 0);
 
         expect(component.detectedTripsPanelExpanded()).toBe(false);
       } finally {
@@ -2403,7 +2479,7 @@ describe('TracksComponent', () => {
     });
 
     it('should detect and commit trips before the final polyline render', async () => {
-      const trackManager = (component as any).tracksMapManager;
+      const trackManager = component['tracksMapManager'];
       const setHomeAreaSpy = vi.spyOn(trackManager, 'setHomeArea');
       const setTracksFromPreparedSpy = vi.spyOn(trackManager, 'setTracksFromPrepared');
       const event = createMockEvent('trip-stage-event', '2024-11-08T08:00:00Z', 27.7172, 85.3240);
@@ -2478,10 +2554,12 @@ describe('TracksComponent', () => {
     it('derives activity filter options from trackable events in the selected date range', async () => {
       const runningEvent = createMockEvent('filter-running-event', '2024-11-08T08:00:00Z', 40.64, 22.94, ActivityTypes.Running);
       const cyclingEvent = createMockEvent('filter-cycling-event', '2024-11-09T08:00:00Z', 40.66, 22.96, ActivityTypes.Cycling);
+
       const nonTrackableSwimmingEvent = {
         ...createMockEvent('filter-swimming-event', '2024-11-10T08:00:00Z', 40.68, 22.98, ActivityTypes.Swimming),
         getStat: () => undefined,
       };
+
       mockEventService.getEventsBy.mockReturnValue(of([
         runningEvent,
         cyclingEvent,
@@ -2587,11 +2665,11 @@ describe('TracksComponent', () => {
     });
 
     it('falls back to "Trip" when location label resolution returns null', () => {
-      component.detectedTrips.set([createDetectedTrip({ locationLabel: null }) as any]);
+      component.detectedTrips.set([createDetectedTrip({ locationLabel: null })]);
       component.hasEvaluatedTripDetection.set(true);
       fixture.detectChanges();
 
-      const locationLabel = fixture.nativeElement.querySelector('.trip-location') as HTMLElement | null;
+      const locationLabel = optionalTestElement(fixture.nativeElement.querySelector('.trip-location'), HTMLElement);
       expect(locationLabel?.textContent?.trim()).toBe('Trip');
     });
 
@@ -2672,13 +2750,13 @@ describe('TracksComponent', () => {
 
     it('should fit bounds when a detected trip is clicked without changing settings', () => {
       const fitBoundsSpy = vi.spyOn(component as any, 'fitBoundsToTracks');
-      const setTripAreaSpy = vi.spyOn((component as any).tracksMapManager, 'setTripArea');
-      component.detectedTrips.set([createDetectedTrip() as any]);
+      const setTripAreaSpy = vi.spyOn(component['tracksMapManager'], 'setTripArea');
+      component.detectedTrips.set([createDetectedTrip()]);
       component.hasEvaluatedTripDetection.set(true);
       fixture.detectChanges();
 
       const beforeCalls = mockUserSettingsQuery.updateMyTracksSettings.mock.calls.length;
-      const tripButton = fixture.nativeElement.querySelector('.detected-trip-button') as HTMLButtonElement | null;
+      const tripButton = optionalTestElement(fixture.nativeElement.querySelector('.detected-trip-button'), HTMLButtonElement);
       tripButton?.click();
 
       expect(fitBoundsSpy).toHaveBeenCalledWith([[84.9, 27.5], [85.6, 28]]);
@@ -2691,13 +2769,13 @@ describe('TracksComponent', () => {
 
     it('should fit bounds using trip event track coordinates when available', () => {
       const fitBoundsSpy = vi.spyOn(component as any, 'fitBoundsToTracks');
-      (component as any).trackCoordinatesByEventId.set('event-1', [[85, 27.7], [85.2, 27.8]]);
-      (component as any).trackCoordinatesByEventId.set('event-2', [[85.3, 27.81], [85.5, 27.9]]);
-      component.detectedTrips.set([createDetectedTrip({ eventIds: ['event-1', 'event-2'] }) as any]);
+      component['trackCoordinatesByEventId'].set('event-1', [[85, 27.7], [85.2, 27.8]]);
+      component['trackCoordinatesByEventId'].set('event-2', [[85.3, 27.81], [85.5, 27.9]]);
+      component.detectedTrips.set([createDetectedTrip({ eventIds: ['event-1', 'event-2'] })]);
       component.hasEvaluatedTripDetection.set(true);
       fixture.detectChanges();
 
-      const tripButton = fixture.nativeElement.querySelector('.detected-trip-button') as HTMLButtonElement | null;
+      const tripButton = optionalTestElement(fixture.nativeElement.querySelector('.detected-trip-button'), HTMLButtonElement);
       tripButton?.click();
 
       expect(fitBoundsSpy).toHaveBeenCalledWith([
@@ -2709,7 +2787,7 @@ describe('TracksComponent', () => {
     });
 
     it('should render a home entry above the trip list when a home area exists', () => {
-      component.detectedTrips.set([createDetectedTrip() as any]);
+      component.detectedTrips.set([createDetectedTrip()]);
       component.detectedHomeArea.set({
         destinationId: 'destination-home',
         pointCount: 5,
@@ -2734,8 +2812,8 @@ describe('TracksComponent', () => {
 
     it('should select home from the peek card and clear the trip area overlay', () => {
       const fitBoundsSpy = vi.spyOn(component as any, 'fitBoundsToTracks');
-      const setTripAreaSpy = vi.spyOn((component as any).tracksMapManager, 'setTripArea');
-      component.detectedTrips.set([createDetectedTrip() as any]);
+      const setTripAreaSpy = vi.spyOn(component['tracksMapManager'], 'setTripArea');
+      component.detectedTrips.set([createDetectedTrip()]);
       component.detectedHomeArea.set({
         destinationId: 'destination-home',
         pointCount: 5,
@@ -2770,8 +2848,8 @@ describe('TracksComponent', () => {
     });
 
     it('should temporarily clear the selected trip overlay when the home entry is hovered', () => {
-      const setTripAreaSpy = vi.spyOn((component as any).tracksMapManager, 'setTripArea');
-      component.detectedTrips.set([createDetectedTrip() as any]);
+      const setTripAreaSpy = vi.spyOn(component['tracksMapManager'], 'setTripArea');
+      component.detectedTrips.set([createDetectedTrip()]);
       component.detectedHomeArea.set({
         destinationId: 'destination-home',
         pointCount: 5,
@@ -2801,12 +2879,12 @@ describe('TracksComponent', () => {
     });
 
     it('should highlight the hovered detected trip area from the peek card', () => {
-      const setTripAreaSpy = vi.spyOn((component as any).tracksMapManager, 'setTripArea');
-      component.detectedTrips.set([createDetectedTrip() as any]);
+      const setTripAreaSpy = vi.spyOn(component['tracksMapManager'], 'setTripArea');
+      component.detectedTrips.set([createDetectedTrip()]);
       component.hasEvaluatedTripDetection.set(true);
       fixture.detectChanges();
 
-      const tripButton = fixture.nativeElement.querySelector('.detected-trip-button') as HTMLButtonElement | null;
+      const tripButton = optionalTestElement(fixture.nativeElement.querySelector('.detected-trip-button'), HTMLButtonElement);
       tripButton?.dispatchEvent(new Event('pointerenter'));
 
       expect(component.hoveredDetectedTripId()).toBe('trip-id');
@@ -2818,12 +2896,12 @@ describe('TracksComponent', () => {
     });
 
     it('should clear the trip area highlight when hover ends and no trip is selected', () => {
-      const setTripAreaSpy = vi.spyOn((component as any).tracksMapManager, 'setTripArea');
-      component.detectedTrips.set([createDetectedTrip() as any]);
+      const setTripAreaSpy = vi.spyOn(component['tracksMapManager'], 'setTripArea');
+      component.detectedTrips.set([createDetectedTrip()]);
       component.hasEvaluatedTripDetection.set(true);
       fixture.detectChanges();
 
-      const tripButton = fixture.nativeElement.querySelector('.detected-trip-button') as HTMLButtonElement | null;
+      const tripButton = optionalTestElement(fixture.nativeElement.querySelector('.detected-trip-button'), HTMLButtonElement);
       tripButton?.dispatchEvent(new Event('pointerenter'));
       tripButton?.dispatchEvent(new Event('pointerleave'));
 
@@ -2832,7 +2910,7 @@ describe('TracksComponent', () => {
     });
 
     it('should keep the selected trip area visible after hover ends', () => {
-      const setTripAreaSpy = vi.spyOn((component as any).tracksMapManager, 'setTripArea');
+      const setTripAreaSpy = vi.spyOn(component['tracksMapManager'], 'setTripArea');
       component.detectedTrips.set([
         createDetectedTrip({
           tripId: 'trip-selected',
@@ -2846,7 +2924,7 @@ describe('TracksComponent', () => {
             south: 27.60,
             north: 27.80,
           },
-        }) as any,
+        }),
         createDetectedTrip({
           tripId: 'trip-hovered',
           destinationId: 'destination-hovered',
@@ -2859,7 +2937,7 @@ describe('TracksComponent', () => {
             south: 48.75,
             north: 48.95,
           },
-        }) as any,
+        }),
       ]);
       component.hasEvaluatedTripDetection.set(true);
       fixture.detectChanges();
@@ -2867,6 +2945,7 @@ describe('TracksComponent', () => {
       const tripButtons = Array.from(
         fixture.nativeElement.querySelectorAll('.detected-trip-button') as NodeListOf<HTMLButtonElement>,
       );
+
       const selectedTripButton = tripButtons.find((button) => button.textContent?.includes('Selected trip'));
       const hoveredTripButton = tripButtons.find((button) => button.textContent?.includes('Hovered trip'));
       selectedTripButton?.click();
@@ -2883,7 +2962,7 @@ describe('TracksComponent', () => {
     });
 
     it('should mark the selected detected trip button', () => {
-      component.detectedTrips.set([createDetectedTrip() as any]);
+      component.detectedTrips.set([createDetectedTrip()]);
       component.hasEvaluatedTripDetection.set(true);
       fixture.detectChanges();
 

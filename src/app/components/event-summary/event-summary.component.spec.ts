@@ -44,6 +44,7 @@ import { HeroMetricsComponent } from '../shared/hero-metrics/hero-metrics.compon
 import { ActivityTypeIconComponent } from '../activity-type-icon/activity-type-icon.component';
 import { AppEventColorService } from '../../services/color/app.event.color.service';
 import { AppEventSummary } from '@shared/event-summary';
+import { requireTestElement, optionalTestElement } from '../../test-support/dom-elements';
 
 @Component({
     standalone: false,
@@ -84,6 +85,7 @@ describe('EventSummaryComponent', () => {
             endDate: mockEvent.startDate.getTime() + 600_000, privacy: Privacy.Private, isMerge: false, srcFileType: FileType.FIT,
             stats: { 'Activity Types': [ActivityTypes.Running], Duration: 600, Distance: 1609.344 },
         });
+
         fixture.componentRef.setInput('event', null);
         fixture.componentRef.setInput('preview', preview);
         fixture.componentRef.setInput('unitSettings', { distanceUnits: DistanceUnits.Miles });
@@ -128,6 +130,7 @@ describe('EventSummaryComponent', () => {
             getTags: vi.fn((event: any) => event.tags || event.benchmarkReviewTags || []),
             saveTags: vi.fn(async (_user: unknown, event: any, tags: string[]) => {
                 event.tags = tags;
+
                 return tags;
             }),
         };
@@ -177,7 +180,7 @@ describe('EventSummaryComponent', () => {
         fixture.componentRef.setInput('selectedActivities', activities);
         fixture.detectChanges();
 
-        const summary = fixture.nativeElement as HTMLElement;
+        const summary = requireTestElement(fixture.nativeElement, HTMLElement);
         const grid = fixture.nativeElement.querySelector('app-event-card-stats-grid');
         expect(grid.compareRecordings).toBe(true);
         expect(summary.querySelector('app-hero-metrics')).toBeNull();
@@ -308,7 +311,7 @@ describe('EventSummaryComponent', () => {
         fixture.componentRef.setInput('event', { ...mockEvent, ...classification });
         fixture.componentRef.setInput('isOwner', true);
         fixture.detectChanges();
-        const button = fixture.nativeElement.querySelector('[aria-label="Edit Training load"]') as HTMLButtonElement;
+        const button = requireTestElement(fixture.nativeElement.querySelector('[aria-label="Edit Training load"]'), HTMLButtonElement);
         expect(button).toBeTruthy();
         button.click();
         expect(mockDialog.open).toHaveBeenCalledWith(TrainingLoadDialogComponent, expect.objectContaining({
@@ -354,6 +357,7 @@ describe('EventSummaryComponent', () => {
             resolve(process.cwd(), 'src/app/components/event-summary/event-summary.component.html'),
             'utf8'
         );
+
         const styles = readFileSync(
             resolve(process.cwd(), 'src/app/components/event-summary/event-summary.component.scss'),
             'utf8'
@@ -365,11 +369,11 @@ describe('EventSummaryComponent', () => {
     });
 
     it('renders event tags read-only for public viewers', () => {
-        fixture.componentRef.setInput('event', { ...mockEvent, tags: ['Race', '2026'] } as any);
+        fixture.componentRef.setInput('event', { ...mockEvent, tags: ['Race', '2026'] });
         fixture.componentRef.setInput('isOwner', false);
         fixture.detectChanges();
 
-        const banner = fixture.nativeElement.querySelector('.event-tags-banner') as HTMLElement;
+        const banner = optionalTestElement(fixture.nativeElement.querySelector('.event-tags-banner'), HTMLElement);
         const chipSet = banner?.querySelector('mat-chip-set');
         expect(banner?.textContent).toContain('Race');
         expect(banner?.textContent).toContain('2026');
@@ -379,23 +383,23 @@ describe('EventSummaryComponent', () => {
     });
 
     it('keeps decorative owner tag chips out of the labelled edit button accessibility tree', () => {
-        fixture.componentRef.setInput('event', { ...mockEvent, tags: ['Race'] } as any);
+        fixture.componentRef.setInput('event', { ...mockEvent, tags: ['Race'] });
         fixture.componentRef.setInput('isOwner', true);
         fixture.detectChanges();
 
-        const button = fixture.nativeElement.querySelector('.event-tags-button') as HTMLButtonElement;
+        const button = optionalTestElement(fixture.nativeElement.querySelector('.event-tags-button'), HTMLButtonElement);
         const chipSet = button?.querySelector('mat-chip-set');
         expect(button?.getAttribute('aria-label')).toBe('Edit activity tags');
         expect(chipSet?.getAttribute('aria-hidden')).toBe('true');
     });
 
     it('places Add tags alongside the device and uses the shared editor once', () => {
-        fixture.componentRef.setInput('event', { ...mockEvent, getDeviceNamesAsString: () => 'Suunto' } as any);
+        fixture.componentRef.setInput('event', { ...mockEvent, getDeviceNamesAsString: () => 'Suunto' });
         fixture.componentRef.setInput('isOwner', true);
         fixture.detectChanges();
 
-        const row = fixture.nativeElement.querySelector('.event-metadata-row') as HTMLElement;
-        const button = row.querySelector('.event-tags-button') as HTMLButtonElement;
+        const row = requireTestElement(fixture.nativeElement.querySelector('.event-metadata-row'), HTMLElement);
+        const button = requireTestElement(row.querySelector('.event-tags-button'), HTMLButtonElement);
         expect(row.querySelector('.device-info-banner')?.textContent).toContain('Suunto');
         expect(button.getAttribute('aria-label')).toBe('Add activity tags');
         expect(button.textContent).toContain('Add tags');
@@ -409,22 +413,22 @@ describe('EventSummaryComponent', () => {
     });
 
     it('keeps Add tags available without device metadata and removes the action when tags exist', () => {
-        fixture.componentRef.setInput('event', { ...mockEvent, tags: [] } as any);
+        fixture.componentRef.setInput('event', { ...mockEvent, tags: [] });
         fixture.componentRef.setInput('isOwner', true);
         fixture.detectChanges();
         expect(fixture.nativeElement.querySelector('.device-info-banner')).toBeNull();
         expect(fixture.nativeElement.querySelector('.event-tags-button')?.textContent).toContain('Add tags');
 
-        fixture.componentRef.setInput('event', { ...mockEvent, tags: ['Race'] } as any);
+        fixture.componentRef.setInput('event', { ...mockEvent, tags: ['Race'] });
         fixture.detectChanges();
-        const row = fixture.nativeElement.querySelector('.event-metadata-row') as HTMLElement;
+        const row = requireTestElement(fixture.nativeElement.querySelector('.event-metadata-row'), HTMLElement);
         expect(row.textContent).toContain('Race');
         expect(row.textContent).not.toContain('Add tags');
         expect(row.querySelectorAll('.event-tags-button')).toHaveLength(1);
     });
 
     it('hides the empty metadata row from public viewers', () => {
-        fixture.componentRef.setInput('event', { ...mockEvent, tags: [] } as any);
+        fixture.componentRef.setInput('event', { ...mockEvent, tags: [] });
         fixture.componentRef.setInput('isOwner', false);
         fixture.detectChanges();
 
@@ -501,14 +505,14 @@ describe('EventSummaryComponent', () => {
         });
 
         it('refreshes cached details tags when the benchmark sheet saves them in place', async () => {
-            (component.event as any).tags = ['Original'];
+            (component.event).tags = ['Original'];
             fixture.detectChanges();
 
             await component.openBenchmark();
             const benchmarkConfig = mockBenchmarkFlowService.openBenchmarkEntry.mock.calls[0][0];
             benchmarkConfig.onEventTagsSaved(['Updated']);
 
-            expect((component.event as any).tags).toEqual(['Updated']);
+            expect((component.event).tags).toEqual(['Updated']);
             expect(component.eventTags).toEqual(['Updated']);
         });
 
@@ -516,6 +520,7 @@ describe('EventSummaryComponent', () => {
             component.isOwner = true;
             mockDialog.open.mockImplementation((_component: unknown, config: any) => {
                 const saved = config.data.save(['Race', '2026']);
+
                 return { afterClosed: () => from(saved) };
             });
 
@@ -524,13 +529,13 @@ describe('EventSummaryComponent', () => {
             expect(mockDialog.open).toHaveBeenCalledWith(EventTagsDialogComponent, expect.objectContaining({
                 data: expect.objectContaining({ title: 'Activity tags' }),
             }));
-            expect((component.event as any).tags).toEqual(['Race', '2026']);
+            expect((component.event).tags).toEqual(['Race', '2026']);
         });
 
         it('does not overwrite a newer same-event refresh after the tag save completes', async () => {
             component.isOwner = true;
-            const originalEvent = { ...mockEvent, getID: () => 'event-a', tags: ['Original'] } as any;
-            const refreshedEvent = { ...mockEvent, getID: () => 'event-a', tags: ['Concurrent'] } as any;
+            const originalEvent = { ...mockEvent, getID: () => 'event-a', tags: ['Original'] };
+            const refreshedEvent = { ...mockEvent, getID: () => 'event-a', tags: ['Concurrent'] };
             component.event = originalEvent;
             fixture.detectChanges();
 
@@ -538,6 +543,7 @@ describe('EventSummaryComponent', () => {
             let dialogData: any;
             mockDialog.open.mockImplementation((_component: unknown, config: any) => {
                 dialogData = config.data;
+
                 return { afterClosed: () => closed.asObservable() };
             });
 
@@ -556,13 +562,15 @@ describe('EventSummaryComponent', () => {
 
         it('keeps an open tag dialog pinned to the event that opened it', async () => {
             component.isOwner = true;
-            const originalEvent = { ...mockEvent, getID: () => 'event-a', tags: ['Original'] } as any;
+            const originalEvent = { ...mockEvent, getID: () => 'event-a', tags: ['Original'] };
+
             const replacementEvent = {
                 ...mockEvent,
                 getID: () => 'event-b',
                 tags: ['Replacement'],
                 benchmarkReviewTags: ['Replacement legacy'],
-            } as any;
+            };
+
             component.event = originalEvent;
             fixture.detectChanges();
 
@@ -570,6 +578,7 @@ describe('EventSummaryComponent', () => {
             let dialogData: any;
             mockDialog.open.mockImplementation((_component: unknown, config: any) => {
                 dialogData = config.data;
+
                 return { afterClosed: () => closed.asObservable() };
             });
 
@@ -603,10 +612,10 @@ describe('EventSummaryComponent', () => {
 
         it('does not give tag feedback for a missing user or unsaved activity', async () => {
             component.isOwner = true;
-            component.user = null as unknown as User;
+            component.user = null;
             await component.openTags();
             component.user = mockUser;
-            component.event = { ...mockEvent, getID: () => '' } as any;
+            component.event = { ...mockEvent, getID: () => '' };
             await component.openTags();
 
             expect(mockDialog.open).not.toHaveBeenCalled();
@@ -618,7 +627,7 @@ describe('EventSummaryComponent', () => {
         component.isOwner = false; component.openEditDetails();
         expect(mockBottomSheet.open).not.toHaveBeenCalled(); expect(mockHaptics.selection).not.toHaveBeenCalled();
         component.isOwner = true;
-        component.event = { ...mockEvent, getID: () => '' } as any;
+        component.event = { ...mockEvent, getID: () => '' };
         component.openEditDetails(); expect(mockBottomSheet.open).not.toHaveBeenCalled();
         component.event = mockEvent; component.openEditDetails();
         expect(mockBottomSheet.open).toHaveBeenCalledWith(EventDetailsSummaryBottomSheetComponent, expect.objectContaining({
@@ -673,7 +682,7 @@ describe('EventSummaryComponent', () => {
                 getType: () => DataPaceAvg.type,
                 getDisplayValue: () => 'base-pace',
                 getDisplayUnit: () => 'base-unit'
-            } as any;
+            };
 
             const dynamicSpy = vi.spyOn(DynamicDataLoader, 'getUnitBasedDataFromDataInstance')
                 .mockReturnValue([{
@@ -847,7 +856,7 @@ describe('EventSummaryComponent', () => {
             component.event = {
                 ...mockEvent,
                 getDeviceNamesAsString: () => 'Garmin Edge 540, HRM Pro',
-            } as any;
+            };
             component.selectedActivities = [
                 {
                     creator: {
@@ -946,10 +955,12 @@ describe('EventSummaryComponent', () => {
             fixture.detectChanges();
 
             expect(component.deviceSourceSuppressedLabels).toEqual(['Garmin Edge MTB']);
+
             const template = readFileSync(
                 resolve(process.cwd(), 'src/app/components/event-summary/event-summary.component.html'),
                 'utf8',
             );
+
             expect(template).toContain('[suppressedTextLabels]="deviceSourceSuppressedLabels"');
         });
 
@@ -970,6 +981,7 @@ describe('EventSummaryComponent', () => {
                 resolve(process.cwd(), 'src/app/components/event-summary/event-summary.component.html'),
                 'utf8',
             );
+
             expect(template).toContain('[user]="ownerMetadataLookupUser"');
             expect(template).not.toContain('[user]="user" [showIcon]="false"');
         });
@@ -985,7 +997,7 @@ describe('EventSummaryComponent', () => {
                     }
                     return null;
                 }
-            } as any;
+            };
 
             fixture.detectChanges();
 

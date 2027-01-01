@@ -7,6 +7,7 @@ import { AppHapticsService } from '../../services/app.haptics.service';
 import { EventTagCatalogService } from '../../services/event-tag-catalog.service';
 import { Auth } from 'app/firebase/auth';
 import { EventTagsDialogComponent } from './event-tags-dialog.component';
+import { requireTestElement } from '../../test-support/dom-elements';
 
 describe('EventTagsDialogComponent', () => {
   let component: EventTagsDialogComponent;
@@ -47,7 +48,7 @@ describe('EventTagsDialogComponent', () => {
 
   it('gives one selection feedback on cancel and none while disabled', () => {
     component.isSaving.set(true); fixture.detectChanges();
-    const button = fixture.nativeElement.querySelector('button[mat-button]') as HTMLButtonElement;
+    const button = requireTestElement(fixture.nativeElement.querySelector('button[mat-button]'), HTMLButtonElement);
     button.click();
     expect(hapticsService.selection).not.toHaveBeenCalled();
     expect(close).not.toHaveBeenCalled();
@@ -68,7 +69,7 @@ describe('EventTagsDialogComponent', () => {
   });
 
   it('uses success feedback after saving tags', async () => {
-    component.selectSuggestion({ option: { value: 'Race' } } as any);
+    component.selectSuggestion({ option: { value: 'Race' } });
 
     await component.apply();
 
@@ -79,7 +80,7 @@ describe('EventTagsDialogComponent', () => {
 
   it('uses error feedback when saving tags fails', async () => {
     save.mockRejectedValueOnce(new Error('offline'));
-    component.selectSuggestion({ option: { value: 'Race' } } as any);
+    component.selectSuggestion({ option: { value: 'Race' } });
 
     await component.apply();
 

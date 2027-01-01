@@ -37,7 +37,7 @@ vi.mock('app/firebase/firestore', async (importOriginal) => {
 
 describe('AppRouteService', () => {
     let service: AppRouteService;
-    const firestoreMock = {} as Firestore;
+    const firestoreMock = {};
     let originalFileHydrationServiceMock: Pick<AppOriginalFileHydrationService, 'downloadFile'>;
 
     beforeEach(() => {
@@ -135,7 +135,7 @@ describe('AppRouteService', () => {
     });
 
     it('counts routes from the user scoped routes collection', async () => {
-        vi.mocked(getCountFromServer).mockResolvedValue({ data: () => ({ count: 7 }) } as any);
+        vi.mocked(getCountFromServer, { partial: true }).mockResolvedValue({ data: () => ({ count: 7 }) });
 
         await expect(service.getRouteCount({ uid: 'user-1' })).resolves.toBe(7);
 
@@ -343,7 +343,7 @@ describe('AppRouteService', () => {
             pointCount: 0,
             routes: [],
             originalFile: { path: 'users/user-1/routes/route-1/original.gpx', startDate: new Date() },
-        } as any);
+        });
 
         expect(updateDoc).not.toHaveBeenCalled();
     });

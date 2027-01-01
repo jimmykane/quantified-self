@@ -24,6 +24,7 @@ export class MarkerFactoryService {
     const div = document.createElement('div');
     div.innerHTML = svgContent;
     div.style.cursor = 'pointer';
+
     return div;
   }
 
@@ -47,6 +48,7 @@ export class MarkerFactoryService {
     if (options.title) {
       marker.title = options.title;
     }
+
     if (options.ariaLabel) {
       marker.setAttribute('aria-label', options.ariaLabel);
       marker.setAttribute('role', 'img');
@@ -82,6 +84,7 @@ export class MarkerFactoryService {
 
     marker.appendChild(svg);
     marker.appendChild(icon);
+
     return marker;
   }
 
@@ -102,6 +105,7 @@ export class MarkerFactoryService {
     if (options.title) {
       marker.title = options.title;
     }
+
     if (options.ariaLabel) {
       marker.setAttribute('aria-label', options.ariaLabel);
       marker.setAttribute('role', 'img');
@@ -125,6 +129,7 @@ export class MarkerFactoryService {
       path.setAttribute('stroke-linejoin', 'round');
       svg.appendChild(path);
       marker.appendChild(svg);
+
       return marker;
     }
 
@@ -139,6 +144,7 @@ export class MarkerFactoryService {
     icon.style.pointerEvents = 'none';
 
     marker.appendChild(icon);
+
     return marker;
   }
 
@@ -160,6 +166,7 @@ export class MarkerFactoryService {
     if (options.title) {
       marker.title = options.title;
     }
+
     if (options.ariaLabel) {
       marker.setAttribute('aria-label', options.ariaLabel);
       marker.setAttribute('role', 'img');
@@ -199,7 +206,9 @@ export class MarkerFactoryService {
         <svg width="24" height="24" viewBox="0 0 24 24">
           <path d="M5 15H3v4c0 1.1.9 2 2 2h4v-2H5v-4zM5 5h4V3H5c-1.1 0-2 .9-2 2v4h2V5zm14-2h-4v2h4v4h2V5c0-1.1-.9-2-2-2zm0 16h-4v2h4c1.1 0 2-.9 2-2v-4h-2v4zM12 9c-1.66 0-3 1.34-3 3s1.34 3 3 3 3-1.34 3-3-1.34-3-3-3z" fill="${color}" stroke="#FFF" stroke-width="1" />
         </svg>`);
+
     div.style.transform = 'translateY(50%)';
+
     return div;
   }
 
@@ -284,6 +293,7 @@ export class MarkerFactoryService {
     content.style.border = '2px solid white';
     content.style.fontSize = '13px';
     content.textContent = String(safeCount);
+
     return content;
   }
 

@@ -33,6 +33,7 @@ export class EventCardChartActionsComponent {
   private lineSettings = resolveEventLineContinuity(undefined);
   @Input() set lineContinuity(value: EventLineContinuitySettings) {
     const settings = resolveEventLineContinuity(value);
+
     if (equalEventLineContinuity(settings, this.lineSettings)) return;
     this.lineSettings = settings;
     this.gapLimitDraft.set(this.lineSettings.maxGapSeconds);
@@ -121,6 +122,7 @@ export class EventCardChartActionsComponent {
     if (!this.totalSeriesCount) {
       return '';
     }
+
     return `${this.visibleSeriesCount}/${this.totalSeriesCount}`;
   }
 
@@ -184,6 +186,7 @@ export class EventCardChartActionsComponent {
   onGapLimitKeydown(event: KeyboardEvent): void {
     // Let the input own editing keys, but retain the menu's normal Tab/Escape dismissal.
     if (event.key !== 'Tab' && event.key !== 'Escape') event.stopPropagation();
+
     if (event.key === 'Enter') {
       event.preventDefault();
       this.onGapLimitCommit();
@@ -192,6 +195,7 @@ export class EventCardChartActionsComponent {
 
   onGapLimitCommit(): void {
     const seconds = this.gapLimitDraft();
+
     if (!this.user || !this.canChangeLineContinuity || this.isSavingLineContinuity
       || this.lineContinuity.mode !== 'custom' || !isValidEventLineGapSeconds(seconds)
       || seconds === this.lineContinuity.maxGapSeconds) return;
@@ -207,20 +211,24 @@ export class EventCardChartActionsComponent {
     const enabled = change.checked;
     // Keep the switch controlled by the parent even if a save fails before the next render.
     change.source.checked = this.useDistinctLinePatterns;
+
     if (!this.showDistinctLinePatternsToggle || !this.canChangeDistinctLinePatterns
       || this.isSavingDistinctLinePatterns || enabled === this.useDistinctLinePatterns) {
       return;
     }
+
     this.distinctLinePatternsChange.emit(enabled);
     this.analyticsService.logEvent('event_chart_settings_change', { property: 'useDistinctComparisonLinePatterns' });
   }
 
-  onColorIntensityZoneLinesChange(change: MatSlideToggleChange): void {
+  onColorIntensityZoneLinesChange(change: Pick<MatSlideToggleChange, 'checked'> & { source: Pick<MatSlideToggleChange['source'], 'checked'> }): void {
     change.source.checked = this.colorIntensityZoneLines;
+
     if (!this.user || !this.showIntensityZoneColorsToggle || !this.canChangeZoneColors
       || this.isSavingZoneColors || change.checked === this.colorIntensityZoneLines) {
       return;
     }
+
     this.colorIntensityZoneLinesChange.emit(change.checked);
     this.analyticsService.logEvent('event_chart_settings_change', { property: 'colorIntensityZoneLines' });
   }
@@ -239,6 +247,7 @@ export class EventCardChartActionsComponent {
     if (this.allRecordedMetricsForced) {
       return;
     }
+
     this.showAllData = checked;
     await this.somethingChanged('showAllData');
   }
@@ -248,6 +257,7 @@ export class EventCardChartActionsComponent {
       || (value === XAxisTypes.Distance && !this.canSelectDistanceXAxis)) {
       return;
     }
+
     this.xAxisType = value;
     await this.somethingChanged('xAxisType');
   }

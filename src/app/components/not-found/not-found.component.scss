@@ -11,13 +11,13 @@
   display: grid;
   min-height: 60vh;
   place-items: center;
-  padding: 4rem 1rem;
+  padding: 4rem var(--space-4);
 }
 
 .not-found-content {
   display: grid;
   max-width: 40rem;
-  gap: 1rem;
+  gap: var(--space-4);
   text-align: center;
 }
 
@@ -43,6 +43,6 @@ h1 {
   display: flex;
   flex-wrap: wrap;
   justify-content: center;
-  gap: 0.75rem;
-  margin-top: 0.5rem;
+  gap: var(--space-3);
+  margin-top: var(--space-2);
 }

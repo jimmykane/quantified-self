@@ -1,6 +1,7 @@
 // Custom Theming for Angular Material
 // For more information: https://material.angular.io/guide/theming
 @use '@angular/material' as mat;
+@use 'sass:color';
 @use 'sass:map';
 @use 'styles/theme-colors-dark' as app-dark-colors;
 @use 'styles/theme-colors-light' as app-light-colors;
@@ -72,7 +73,7 @@ $app-dark-theme: mat.define-theme((color: (theme-type: dark,
       ),
     ));
 
-// Activity Gradients
+// Shared layout and chart tokens
 :root {
   --qs-dashboard-chart-title-font-family: 'Inter', sans-serif;
   --qs-dashboard-chart-title-font-size: 0.92rem;
@@ -80,19 +81,6 @@ $app-dark-theme: mat.define-theme((color: (theme-type: dark,
   --qs-dashboard-chart-title-line-height: 1.1;
   --qs-workspace-max-width: 1440px;
   --qs-workspace-inline-padding: clamp(16px, 3vw, 40px);
-
-  --gradient-running: linear-gradient(135deg, #FDD300, #FF9100);
-  --gradient-trail-running: linear-gradient(135deg, #c7ef0c, #8bc34a);
-  --gradient-cycling: linear-gradient(135deg, #FF7C3B, #d84315);
-  --gradient-swimming: linear-gradient(135deg, #40C4FF, #0288D1);
-  --gradient-performance: linear-gradient(135deg, #AFE443, #689F38);
-  --gradient-indoor-sports: linear-gradient(135deg, #FF467E, #C2185B);
-  --gradient-outdoor-adventures: linear-gradient(135deg, #55D781, #2E7D32);
-  --gradient-winter-sports: linear-gradient(135deg, #6289FE, #303F9F);
-  --gradient-water-sports: linear-gradient(135deg, #59C7FE, #0277BD);
-  --gradient-diving: linear-gradient(135deg, #72E3DE, #0097A7);
-  --gradient-team-racket: linear-gradient(135deg, #9A7DEA, #512DA8);
-  --gradient-unspecified: linear-gradient(135deg, #A3ADB0, #546E7A);
 }
 
 @include dashboard-charts.dashboard-title;
@@ -231,6 +219,10 @@ section.component-container {
   --qs-theme-accent: #ffd740;
   --qs-theme-on-accent: rgba(0, 0, 0, 0.87);
   --qs-theme-success: #10b981;
+  --qs-brand-wordmark-gradient: linear-gradient(102deg,
+    #{color.mix(map.get(app-light-colors.$primary-palette, secondary, 40), map.get(mat.$cyan-palette, 35), 60%)},
+    #{map.get(app-light-colors.$primary-palette, neutral, 24)} 48%,
+    #{color.mix(map.get(mat.$rose-palette, 40), map.get(mat.$magenta-palette, secondary, 40), 35%)});
   // Semantic text colors retain their meaning and contrast when the app accent changes theme.
   --qs-status-info: #{map.get(app-light-colors.$primary-palette, 40)};
   --qs-status-positive: #{map.get(mat.$green-palette, 40)};
@@ -255,6 +247,10 @@ section.component-container {
 
 .dark-theme {
   --qs-theme-primary: #607d8b;
+  --qs-brand-wordmark-gradient: linear-gradient(102deg,
+    #{color.mix(map.get(app-dark-colors.$primary-palette, 80), map.get(app-dark-colors.$tertiary-palette, 90))},
+    #{map.get(app-dark-colors.$primary-palette, neutral, 90)} 48%,
+    #{color.mix(map.get(mat.$rose-palette, 80), map.get(mat.$magenta-palette, secondary, 80))});
   --qs-status-info: #{map.get(app-dark-colors.$tertiary-palette, 80)};
   --qs-status-positive: #{map.get(mat.$green-palette, 80)};
   --qs-status-caution: #{map.get(app-light-colors.$tertiary-palette, 80)};
@@ -314,7 +310,7 @@ mat-stepper,
 .android-provider-return {
   max-width: 32rem;
   margin: 4rem auto;
-  padding: 1.5rem;
+  padding: var(--space-6);
 }
 
 .android-provider-return a {
@@ -322,3 +318,6 @@ mat-stepper,
   align-items: center;
   min-height: var(--qs-tap-min);
 }
+
+/* Preserve native hidden semantics when a Material component has an explicit display style. */
+:where([hidden]:not([hidden="until-found"])) { display: none !important; }

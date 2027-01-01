@@ -85,6 +85,7 @@ const DASHBOARD_POWER_CURVE_COMPARE_MODES = new Set<AppDashboardPowerCurveCompar
 
 export function normalizeDashboardPowerCurveCompareMode(value: unknown): AppDashboardPowerCurveCompareMode {
   const stringValue = `${value || ''}`;
+
   return DASHBOARD_POWER_CURVE_COMPARE_MODES.has(stringValue as AppDashboardPowerCurveCompareMode)
     ? stringValue as AppDashboardPowerCurveCompareMode
     : DASHBOARD_POWER_CURVE_DEFAULT_COMPARE_MODE;
@@ -95,9 +96,11 @@ export function resolveDashboardPowerCurveComparisonLabel(
   latestSeriesLabel: string,
 ): string {
   const normalizedMode = normalizeDashboardPowerCurveCompareMode(mode);
+
   if (normalizedMode === 'latest') {
     return latestSeriesLabel;
   }
+
   return DASHBOARD_POWER_CURVE_COMPARE_MODE_OPTIONS
     .find(option => option.mode === normalizedMode)?.menuLabel || latestSeriesLabel;
 }
@@ -106,9 +109,11 @@ export function resolveDashboardPowerCurveMetricPayload(value: unknown): Derived
   if (!value || typeof value !== 'object' || Array.isArray(value)) {
     return null;
   }
+
   const payload = value as Record<string, unknown>;
   const asOfDayMs = toFiniteNumber(payload.asOfDayMs);
   const scopes = payload.scopes;
+
   if (
     asOfDayMs === null
     || payload.excludesMergedEvents !== true
@@ -122,11 +127,14 @@ export function resolveDashboardPowerCurveMetricPayload(value: unknown): Derived
 
   const normalizedScopes = (['cycling', 'running'] as const).reduce<Partial<DerivedPowerCurveMetricPayload['scopes']>>((result, scope) => {
     const normalizedScope = normalizeScopeSnapshot((scopes as Record<string, unknown>)[scope]);
+
     if (normalizedScope) {
       result[scope] = normalizedScope;
     }
+
     return result;
   }, {});
+
   if (!normalizedScopes.cycling || !normalizedScopes.running) {
     return null;
   }
@@ -145,6 +153,7 @@ export function buildDashboardPowerCurveContextFromSnapshot(
 ): DashboardPowerCurveContext | null {
   const scopeSnapshot = payload?.scopes?.[options.scope];
   const snapshot = resolveRangeSnapshot(scopeSnapshot, options.range, options.startOfWeek);
+
   if (!snapshot) {
     return null;
   }
@@ -154,12 +163,15 @@ export function buildDashboardPowerCurveContextFromSnapshot(
   const comparisonSeriesLabel = resolveDashboardPowerCurveComparisonLabel(compareMode, latestSeriesLabel);
   const bestPoints = deserializePowerCurvePoints(snapshot.bestPoints);
   const latestPoints = deserializePowerCurvePoints(snapshot.latestActivity?.points || []);
+
   const comparisonPoints = compareMode === 'latest'
     ? latestPoints
     : deserializePowerCurvePoints(compareMode === 'best30d' ? snapshot.best30dPoints : snapshot.best90dPoints);
+
   const comparisonEventCount = compareMode === 'latest'
     ? (snapshot.latestActivity ? 1 : 0)
     : (compareMode === 'best30d' ? snapshot.best30dEventCount : snapshot.best90dEventCount);
+
   const latestActivity = snapshot.latestActivity;
 
   if (!snapshot.matchedEventCount || !bestPoints.length) {
@@ -178,7 +190,9 @@ export function buildDashboardPowerCurveContextFromSnapshot(
       } : {}),
     }
     : null;
+
   const comparisonEqualsBest = comparisonSeries !== null && powerCurvePointsEqual(comparisonSeries.points, bestPoints);
+
   const series = comparisonEqualsBest
     ? [{
       seriesKey: 'latestAndBest' as const,
@@ -216,37 +230,49 @@ function normalizeScopeSnapshot(value: unknown): DerivedPowerCurveMetricPayload[
   if (!value || typeof value !== 'object' || Array.isArray(value)) {
     return null;
   }
+
   const source = value as Record<string, unknown>;
   const rangesSource = source.ranges;
   const thisWeekSource = source.thisWeekByStartDay;
+
   if (!rangesSource || typeof rangesSource !== 'object' || Array.isArray(rangesSource)
     || !thisWeekSource || typeof thisWeekSource !== 'object' || Array.isArray(thisWeekSource)) {
     return null;
   }
+
   const rangeNames: Array<Exclude<DerivedPowerCurveRange, 'thisWeek'>> = [
     'thisMonth', '14d', '30d', '90d', '1y', '2y', '3y', '4y', 'all',
   ];
+
   const ranges = rangeNames.reduce<Partial<DerivedPowerCurveMetricPayload['scopes'][DerivedPowerCurveScope]['ranges']>>((result, range) => {
     const snapshot = normalizeRangeSnapshot((rangesSource as Record<string, unknown>)[range]);
+
     if (snapshot) {
       result[range] = snapshot;
     }
+
     return result;
   }, {});
+
   if (Object.keys(ranges).length !== rangeNames.length) {
     return null;
   }
+
   const thisWeekByStartDay = Object.entries(thisWeekSource as Record<string, unknown>)
     .reduce<Record<string, DerivedPowerCurveRangeSnapshot>>((result, [day, candidate]) => {
       const snapshot = normalizeRangeSnapshot(candidate);
+
       if (/^[0-6]$/.test(day) && snapshot) {
         result[day] = snapshot;
       }
+
       return result;
     }, {});
+
   if (Object.keys(thisWeekByStartDay).length !== 7) {
     return null;
   }
+
   return {
     ranges: ranges as DerivedPowerCurveMetricPayload['scopes'][DerivedPowerCurveScope]['ranges'],
     thisWeekByStartDay,
@@ -257,6 +283,7 @@ function normalizeRangeSnapshot(value: unknown): DerivedPowerCurveRangeSnapshot 
   if (!value || typeof value !== 'object' || Array.isArray(value)) {
     return null;
   }
+
   const snapshot = value as Record<string, unknown>;
   const sourceEventCount = toNonNegativeInteger(snapshot.sourceEventCount);
   const matchedEventCount = toNonNegativeInteger(snapshot.matchedEventCount);
@@ -265,14 +292,18 @@ function normalizeRangeSnapshot(value: unknown): DerivedPowerCurveRangeSnapshot 
   const bestPoints = normalizePowerCurvePointSeries(snapshot.bestPoints);
   const best30dPoints = normalizePowerCurvePointSeries(snapshot.best30dPoints);
   const best90dPoints = normalizePowerCurvePointSeries(snapshot.best90dPoints);
+
   if (sourceEventCount === null || matchedEventCount === null || best30dEventCount === null || best90dEventCount === null
     || bestPoints === null || best30dPoints === null || best90dPoints === null) {
     return null;
   }
+
   const latestActivity = normalizeLatestActivity(snapshot.latestActivity);
+
   if (snapshot.latestActivity !== null && snapshot.latestActivity !== undefined && latestActivity === null) {
     return null;
   }
+
   return {
     sourceEventCount,
     matchedEventCount,
@@ -289,13 +320,17 @@ function normalizeLatestActivity(value: unknown): DerivedPowerCurveRangeSnapshot
   if (!value || typeof value !== 'object' || Array.isArray(value)) {
     return null;
   }
+
   const source = value as Record<string, unknown>;
   const startMs = toFiniteNumber(source.startMs);
   const points = normalizePowerCurvePointSeries(source.points);
+
   if (startMs === null || points === null) {
     return null;
   }
+
   const eventId = typeof source.eventId === 'string' && source.eventId.trim().length ? source.eventId : null;
+
   return { eventId, startMs, points };
 }
 
@@ -303,16 +338,21 @@ function normalizePowerCurvePointSeries(value: unknown): DerivedPowerCurvePointS
   if (!Array.isArray(value) || value.length % 3 !== 0) {
     return null;
   }
+
   const points: number[] = [];
+
   for (let index = 0; index < value.length; index += 3) {
     const duration = toFinitePositiveNumber(value[index]);
     const power = toFinitePositiveNumber(value[index + 1]);
     const wattsPerKg = toFiniteNumber(value[index + 2]);
+
     if (duration === null || power === null || wattsPerKg === null || wattsPerKg < 0) {
       return null;
     }
+
     points.push(duration, power, wattsPerKg);
   }
+
   return points;
 }
 
@@ -324,10 +364,13 @@ function resolveRangeSnapshot(
   if (!scope) {
     return null;
   }
+
   if (range === 'thisWeek') {
-    const normalizedDay = Number.isFinite(startOfWeek) ? Math.max(0, Math.min(6, Math.floor(startOfWeek as number))) : 1;
+    const normalizedDay = Number.isFinite(startOfWeek) ? Math.max(0, Math.min(6, Math.floor(startOfWeek))) : 1;
+
     return scope.thisWeekByStartDay[`${normalizedDay}`] || null;
   }
+
   return scope.ranges[range] || null;
 }
 
@@ -353,6 +396,7 @@ function createEmptyPowerCurveContext(
 
 function deserializePowerCurvePoints(points: ReadonlyArray<number>): PowerCurvePoint[] {
   const result: PowerCurvePoint[] = [];
+
   for (let index = 0; index < points.length; index += 3) {
     const duration = points[index];
     const power = points[index + 1];
@@ -363,6 +407,7 @@ function deserializePowerCurvePoints(points: ReadonlyArray<number>): PowerCurveP
       ...(wattsPerKg > 0 ? { wattsPerKg } : {}),
     });
   }
+
   return result;
 }
 
@@ -376,6 +421,7 @@ function buildDashboardPowerCurveSummaryPoints(points: readonly PowerCurvePoint[
 function powerCurvePointsEqual(left: readonly PowerCurvePoint[], right: readonly PowerCurvePoint[]): boolean {
   return left.length === right.length && left.every((leftPoint, index) => {
     const rightPoint = right[index];
+
     return rightPoint
       && leftPoint.duration === rightPoint.duration
       && leftPoint.power === rightPoint.power
@@ -385,15 +431,18 @@ function powerCurvePointsEqual(left: readonly PowerCurvePoint[], right: readonly
 
 function toFiniteNumber(value: unknown): number | null {
   const numberValue = typeof value === 'number' ? value : Number(value);
+
   return Number.isFinite(numberValue) ? numberValue : null;
 }
 
 function toFinitePositiveNumber(value: unknown): number | null {
   const numberValue = toFiniteNumber(value);
+
   return numberValue !== null && numberValue > 0 ? numberValue : null;
 }
 
 function toNonNegativeInteger(value: unknown): number | null {
   const numberValue = toFiniteNumber(value);
+
   return numberValue !== null && numberValue >= 0 ? Math.floor(numberValue) : null;
 }

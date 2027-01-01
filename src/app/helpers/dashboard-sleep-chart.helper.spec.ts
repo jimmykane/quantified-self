@@ -23,6 +23,7 @@ describe('dashboard-sleep-chart.helper', () => {
       sleepDate: '2026-09-28',
       isNap: false,
     };
+
     const input = [
       { ...base, id: 'first', startTimeMs: 1_000, endTimeMs: 2_000 },
       { ...base, id: 'second', startTimeMs: 2_000 + (30 * 60 * 1000), endTimeMs: 3_000 + (30 * 60 * 1000) },
@@ -37,6 +38,7 @@ describe('dashboard-sleep-chart.helper', () => {
       ['unidentified'],
       ['nap'],
     ]);
+
     const session = {
       source: { provider: SLEEP_PROVIDERS.SuuntoApp, providerUserId: 'suunto-user', sourceSessionKey: 'sleep' },
       sleepDate: '2026-09-27',
@@ -46,6 +48,7 @@ describe('dashboard-sleep-chart.helper', () => {
       timezoneOffsetSeconds: Number.MAX_SAFE_INTEGER,
       providerFields: { suunto: { timestamp: '2026-09-28T07:00:00+03:00' } },
     };
+
     expect(resolveSleepDisplayDate(session)).toBe('2026-09-28');
     expect(resolveSleepDisplayDate({
       ...session,
@@ -293,6 +296,7 @@ describe('dashboard-sleep-chart.helper', () => {
       buildSession('alpha', 70),
       buildSession('zulu', 90),
     ] as any[]);
+
     const reverse = buildDashboardSleepTrendContext([
       buildSession('zulu', 90),
       buildSession('alpha', 70),
@@ -304,6 +308,7 @@ describe('dashboard-sleep-chart.helper', () => {
 
   it('reconciles adjacent Suunto SleepIds to the canonical night shown by Suunto', () => {
     const source = { provider: 'SuuntoApp', providerUserId: 'suunto-user' };
+
     const context = buildDashboardSleepTrendContext([
       {
         id: 'part-1', source: { ...source, sourceSessionKey: 'sleep-id-1' }, sleepDate: '2026-09-28',
@@ -354,6 +359,7 @@ describe('dashboard-sleep-chart.helper', () => {
 
   it('keeps non-adjacent Suunto sleeps separate even when their wake date matches', () => {
     const source = { provider: 'SuuntoApp', providerUserId: 'suunto-user' };
+
     const context = buildDashboardSleepTrendContext([
       { id: 'first', source: { ...source, sourceSessionKey: 'first' }, sleepDate: '2026-09-28',
         startTimeMs: 1_000, endTimeMs: 3_000, durationSeconds: 2, isNap: false },
@@ -368,6 +374,7 @@ describe('dashboard-sleep-chart.helper', () => {
   it('ignores invalid physiological fragments and bounds Suunto timezone offsets', () => {
     const startTimeMs = Date.UTC(2026, 0, 5, 22);
     const endTimeMs = Date.UTC(2026, 0, 6, 6);
+
     const context = buildDashboardSleepTrendContext([
       {
         id: 'invalid-fragment',
@@ -469,6 +476,7 @@ describe('dashboard-sleep-chart.helper', () => {
 
   it('fills missing sleep dates inside the selected sleep window with empty points', () => {
     const endMs = Date.UTC(2026, 0, 5, 12);
+
     const context = buildDashboardSleepTrendContext([
       {
         id: 'suunto-sleep-jan-3',
@@ -516,6 +524,7 @@ describe('dashboard-sleep-chart.helper', () => {
 
   it('does not synthesize an empty point for the current day when sleep is missing', () => {
     const nowMs = Date.UTC(2026, 0, 5, 12);
+
     const context = buildDashboardSleepTrendContext([
       {
         id: 'suunto-sleep-jan-4',

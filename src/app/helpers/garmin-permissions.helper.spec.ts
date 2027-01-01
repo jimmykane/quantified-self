@@ -30,6 +30,7 @@ describe('Garmin permission display', () => {
       { providerUserId: 'account-a', permissions: ['ACTIVITY_EXPORT', 'WORKOUT_IMPORT'] },
       { providerUserId: 'account-b', permissions: ['COURSE_IMPORT'] },
     ]);
+
     expect(accounts).toHaveLength(2);
     expect(accounts[0].permissions.find(row => row.id === 'WORKOUT_IMPORT')?.status).toBe('Granted');
     expect(accounts[0].permissions.find(row => row.id === 'COURSE_IMPORT')?.status).toBe('Not granted');
@@ -41,6 +42,7 @@ describe('Garmin permission display', () => {
     const [empty, unknown] = buildGarminPermissionAccounts([
       { providerUserId: 'no-grants', permissions: [] }, { providerUserId: 'unknown' },
     ]);
+
     expect(empty.permissionsKnown).toBe(true);
     expect(empty.permissions.every(row => row.status === 'Not granted')).toBe(true);
     expect(unknown.permissionsKnown).toBe(false);

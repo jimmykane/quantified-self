@@ -53,12 +53,17 @@ describe('Sentry OAuth URL scrubbing', () => {
   it.each([[undefined, 'error'], ['transaction', 'error'], [undefined, 'warning']] as const)(
     'scrubs outgoing %s / %s envelopes while preserving error and application context', async (type, level) => {
     const envelopes: Envelope[] = [];
+
     const client = new BrowserClient({ dsn: 'https://public@example.invalid/1', integrations: [],
       stackParser: defaultStackParser, sendClientReports: false,
       beforeSend: appCheckBeforeSend, beforeSendTransaction: scrubSentryOAuthEvent,
-      transport: () => ({ send: async envelope => { envelopes.push(envelope); return { statusCode: 200 }; }, flush: async () => true }) });
+      transport: () => ({ send: async envelope => { envelopes.push(envelope);
+
+        return { statusCode: 200 }; }, flush: async () => true }) });
+
     const scope = new Scope(); scope.setClient(client);
     scope.addBreadcrumb({ category: 'navigation', data: { from: callback, to: '/services' } });
+
     const event: ErrorEvent | TransactionEvent = {
       type, platform: 'javascript', message: 'Existing error', level, transaction: callback,
       request: { url: callback, query_string: 'code=secret-code&state=secret-state', headers: { ReFeReR: callback, 'User-Agent': 'test' } },
@@ -69,8 +74,10 @@ describe('Sentry OAuth URL scrubbing', () => {
         description: callback, data: { 'http.url': callback, 'http.fragment': 'state=secret-state', retained: true } }],
       ...(type === 'transaction' ? { start_timestamp: 1, timestamp: 2 } : {}),
     };
+
     const original = JSON.stringify(event);
     client.init();
+
     try {
       scope.captureEvent(event);
       await client.flush(1000);

@@ -58,10 +58,13 @@ describe('AppToolsComparisonService', () => {
 
       readAsArrayBuffer(file: File): void {
         const bytes = bytesByFile.get(file);
+
         if (!bytes) {
           this.onerror?.();
+
           return;
         }
+
         this.result = bytes;
         this.onload?.();
       }
@@ -77,7 +80,9 @@ describe('AppToolsComparisonService', () => {
             const bytes = data instanceof ArrayBuffer
               ? new Uint8Array(data)
               : new Uint8Array(data.buffer, data.byteOffset, data.byteLength);
+
             const digest = createHash('sha256').update(bytes).digest();
+
             return digest.buffer.slice(digest.byteOffset, digest.byteOffset + digest.byteLength);
           }),
         },
@@ -87,7 +92,7 @@ describe('AppToolsComparisonService', () => {
 
   beforeEach(() => {
     fetchMock = vi.fn();
-    (globalThis as any).fetch = fetchMock;
+    globalThis.fetch = fetchMock;
 
     authMock = {
       currentUser: {
@@ -155,14 +160,17 @@ describe('AppToolsComparisonService', () => {
     const array = new Uint8Array(bytes);
     const file = new File([array], name);
     bytesByFile.set(file, array.buffer.slice(array.byteOffset, array.byteOffset + array.byteLength));
+
     return file;
   }
 
   function sha256Hex(parts: ReadonlyArray<string | Uint8Array>): string {
     const hash = createHash('sha256');
+
     for (const part of parts) {
       hash.update(part);
     }
+
     return hash.digest('hex');
   }
 
@@ -192,6 +200,7 @@ describe('AppToolsComparisonService', () => {
 
   function installNodeGunzipDecompressionStreamMock(): void {
     installNodeWebStreamGlobals();
+
     class NodeGunzipDecompressionStream {
       readonly readable: ReadableStream<Uint8Array>;
       readonly writable: WritableStream<Uint8Array>;
@@ -200,6 +209,7 @@ describe('AppToolsComparisonService', () => {
         if (format !== 'gzip') {
           throw new Error(`Unsupported compression format ${format}.`);
         }
+
         const transform = new NodeTransformStream<Uint8Array, Uint8Array>({
           transform(chunk, controller) {
             const decompressed = gunzipSync(Buffer.from(chunk));
@@ -210,14 +220,15 @@ describe('AppToolsComparisonService', () => {
             ));
           },
         });
+
         this.readable = transform.readable as unknown as ReadableStream<Uint8Array>;
-        this.writable = transform.writable as unknown as WritableStream<Uint8Array>;
+        this.writable = transform.writable;
       }
     }
 
     Object.defineProperty(globalThis, 'DecompressionStream', {
       configurable: true,
-      value: NodeGunzipDecompressionStream as unknown as typeof DecompressionStream,
+      value: NodeGunzipDecompressionStream,
     });
   }
 
@@ -239,6 +250,7 @@ describe('AppToolsComparisonService', () => {
       makeFile('Garmin.fit', [1, 2, 3]),
       makeFile('Suunto.gpx', [4, 5]),
     ];
+
     const result = await service.createComparison(files, 'Review set');
 
     expect(authMock.currentUser.getIdToken).toHaveBeenCalledWith(true);
@@ -341,6 +353,7 @@ describe('AppToolsComparisonService', () => {
   it('skips deterministic gzip event id hints when decompression would exceed the allowed hash payload', async () => {
     installNodeWebStreamGlobals();
     const oversizedChunk = { byteLength: 3 } as Uint8Array;
+
     class OversizedDecompressionStream {
       readonly readable: ReadableStream<Uint8Array>;
       readonly writable: WritableStream<Uint8Array>;
@@ -351,13 +364,15 @@ describe('AppToolsComparisonService', () => {
             controller.enqueue(oversizedChunk);
           },
         });
+
         this.readable = transform.readable as unknown as ReadableStream<Uint8Array>;
-        this.writable = transform.writable as unknown as WritableStream<Uint8Array>;
+        this.writable = transform.writable;
       }
     }
+
     Object.defineProperty(globalThis, 'DecompressionStream', {
       configurable: true,
-      value: OversizedDecompressionStream as unknown as typeof DecompressionStream,
+      value: OversizedDecompressionStream,
     });
 
     const payloadForHash = await (service as any).resolvePayloadForComparisonHash({
@@ -550,6 +565,7 @@ describe('AppToolsComparisonService', () => {
 
   it('falls back to date sorting for unsupported saved benchmark comparison sort columns', () => {
     const user = new User('user-1');
+
     const unsupportedRequest = {
       pageSize: 25,
       sort: { active: 'devices', direction: 'desc' },

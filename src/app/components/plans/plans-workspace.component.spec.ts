@@ -16,6 +16,7 @@ import { MatSnackBar } from '@angular/material/snack-bar';
 import { MatSidenavContainer } from '@angular/material/sidenav';
 import { MatDatepickerInput } from '@angular/material/datepicker';
 import { MatSelect } from '@angular/material/select';
+import { ActivityFilterPickerComponent } from '../shared/activity-filter-picker/activity-filter-picker.component';
 import { MAT_FORM_FIELD_DEFAULT_OPTIONS, MatFormField } from '@angular/material/form-field';
 import { ActivatedRoute, Router, convertToParamMap, provideRouter, type Data, type ParamMap } from '@angular/router';
 import { ActivityTypes, AppThemes, DataDistance, DistanceUnits, PaceUnits, SpeedUnits, SwimPaceUnits, WeightUnits } from '@sports-alliance/sports-lib';
@@ -49,15 +50,18 @@ import { createManualWorkoutEditorStep, manualWorkoutEditorToStructure, workoutS
 import { readFileSync, writeFileSync } from 'node:fs';
 import { resolve, join } from 'node:path';
 import { createRequire } from 'node:module';
+import { requireTestElement, optionalTestElement } from '../../test-support/dom-elements';
 
 describe('PlansWorkspaceComponent', () => {
   const user = { uid: 'planning-user', settings: { unitSettings: {} } };
+
   let route: {
     snapshot: { paramMap: ParamMap; queryParamMap: ParamMap; data: Data };
     paramMap: Observable<ParamMap>;
     queryParamMap: Observable<ParamMap>;
     data: Observable<Data>;
   };
+
   let routeParamChanges$: Subject<ParamMap>;
   let routeQueryChanges$: Subject<ParamMap>;
   let routeDataChanges$: Subject<Data>;
@@ -198,11 +202,13 @@ describe('PlansWorkspaceComponent', () => {
     component.updateEditorField('sport', ActivityTypes.Cycling); fixture.detectChanges();
     const generator = TestBed.inject(DayWorkoutService), router = TestBed.inject(Router);
     const controls = defaultDayWorkoutControls('2026-09-09', Intl.DateTimeFormat().resolvedOptions().timeZone, ActivityTypes.Cycling);
+
     const draft: DayWorkoutEditorDraft = { ownerUid: user.uid, controls,
       draft: { title: 'Generated cycling', structure: schedule.workouts[0].structure },
       saveRequest: { mutationId: 'ai-save', expectedRevisions: [{ scope: 'state', id: 'current', revision: 4 }],
         operation: { kind: 'create-workout', workoutId: 'ai-workout', planId: null, localDate: controls.localDate,
           title: 'Generated cycling', structure: schedule.workouts[0].structure, confirmPlanRangeExtension: false } } };
+
     vi.mocked(generator.open).mockImplementationOnce(async (_uid, _date, _sport, options) => { options?.onEditorDraft?.(draft); });
     vi.mocked(router.navigate).mockClear(); haptics.selection.mockClear();
     const button = [...fixture.nativeElement.querySelectorAll('button')].find((button: HTMLButtonElement) => button.textContent?.includes('Generate with AI')) as HTMLButtonElement;
@@ -225,6 +231,7 @@ describe('PlansWorkspaceComponent', () => {
     });
     const pending = component.generateWorkout();
     expect(options?.canExecute?.()).toBe(true);
+
     if (change === 'account') { userSignal.set(null); userSubject.next(null); }
     else setRouteState({ scope: 'standalone' }, true);
     fixture.detectChanges();
@@ -305,6 +312,7 @@ describe('PlansWorkspaceComponent', () => {
     expect(fixture.nativeElement.querySelector('.editor-prescription-summary').compareDocumentPosition(profile)
       & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     const profileComponent = fixture.debugElement.query(By.directive(WorkoutProfileComponent)).componentInstance as WorkoutProfileComponent;
+
     if (profileComponent.expanded()) profileComponent.toggleExpanded();
     fixture.detectChanges();
     expect(fixture.nativeElement.querySelector('.profile-chart')).toBeNull();
@@ -323,8 +331,10 @@ describe('PlansWorkspaceComponent', () => {
     component.updateStep(1, 0, 'endingValue', 1);
     component.updateStep(1, 1, 'endingKind', 'manual');
     fixture.detectChanges();
+
     const targetsEditor = fixture.debugElement.queryAll(By.directive(WorkoutTargetsEditorComponent))[1]
       .componentInstance as WorkoutTargetsEditorComponent;
+
     targetsEditor.targetsChange.emit([{ ...createManualWorkoutEditorTarget('speed'), minimum: 4, maximum: 5 }]);
     fixture.detectChanges();
     const summary = () => fixture.nativeElement.querySelector('.editor-prescription-summary p')?.textContent;
@@ -349,8 +359,10 @@ describe('PlansWorkspaceComponent', () => {
     const fixture = await renderPlans(); const component = fixture.componentInstance;
     component.updateStep(0, null, 'endingKind', 'distance');
     component.updateStep(0, null, 'endingValue', 1); fixture.detectChanges();
+
     const distance = resolveUnitAwareDisplayFromValue(DataDistance.type,
       distanceUnits === DistanceUnits.Miles ? 1609.344 : 1000, owner.settings.unitSettings)!.text;
+
     expect(fixture.nativeElement.querySelector('.editor-prescription-summary p').textContent)
       .toBe(`Duration unknown · ${distance} prescribed`);
     expect(libraryMutate).not.toHaveBeenCalled();
@@ -413,6 +425,7 @@ describe('PlansWorkspaceComponent', () => {
           reference: { kind: 'functional-threshold-power' as const, watts: 250 } },
         { kind: 'cadence' as const, mode: 'absolute' as const, minimumRpm: 80, maximumRpm: 90 },
       ] }] };
+
     libraryItems.next([{ schemaVersion: 1, id: 'full-recipe', title: 'Full saved recipe', structure: full,
       status: 'active', revision: 1, createdAtMs: 1, updatedAtMs: 1 }]);
     setRouteState({ mode: 'library-browse' });
@@ -438,12 +451,13 @@ describe('PlansWorkspaceComponent', () => {
     component.addEditorRepeat();
     component.updateStep(0, null, 'endingValue', 1.25, 75);
     const [first, repeat] = component.editor()!.value.nodes;
+
     if (repeat.kind !== 'repeat') throw new Error('Expected repeat');
     const originalIds = repeat.steps.map(step => step.id);
     component.moveEditorNode(originalIds[1], -1, repeat.id);
     component.duplicateEditorNode(repeat.id);
     component.moveEditorNode(first.id, 1);
-    const copied = component.editor()!.value.nodes[2] as ManualWorkoutEditorRepeat;
+    const copied = component.editor()!.value.nodes[2];
     component.updateStep(2, 0, 'endingValue', 2, 120);
     expect((component.editor()!.value.nodes[0] as ManualWorkoutEditorRepeat).steps[0].endingValue).toBe(10);
     expect(mutate).not.toHaveBeenCalled(); expect(libraryMutate).not.toHaveBeenCalled();
@@ -457,6 +471,7 @@ describe('PlansWorkspaceComponent', () => {
     expect(new Set(ids).size).toBe(ids.length);
     expect(manualWorkoutEditorToStructure(workoutStructureToManualEditor('Reopened', '2026-09-09', operation.structure))).toEqual(operation.structure);
     expect(JSON.stringify(operation.structure)).not.toMatch(/sourceDuration|sourceDistance|sourcePace|endingValue/);
+
     if (scope === 'library') expect(mutate).not.toHaveBeenCalled(); else expect(libraryMutate).not.toHaveBeenCalled();
   });
 
@@ -530,9 +545,11 @@ describe('PlansWorkspaceComponent', () => {
     const announcer = TestBed.inject(LiveAnnouncer);
     const announce = vi.spyOn(announcer, 'announce');
     component.duplicateEditorNode(component.editor()!.value.nodes[0].id);
+
     if (action === 'cancel') component.cancelEditor();
     else if (action === 'destroy') fixture.destroy();
     else { userSignal.set(null); userSubject.next(null); fixture.detectChanges(); }
+
     expect(announce).toHaveBeenLastCalledWith('', 'polite');
     // Wait for the replacement to finish: a stale nonempty message must not reappear.
     await announce.mock.results[announce.mock.results.length - 1].value;
@@ -573,11 +590,13 @@ describe('PlansWorkspaceComponent', () => {
     const fixture = await renderPlans(); const component = fixture.componentInstance;
     component.addEditorRepeat(); fixture.detectChanges(); await fixture.whenStable();
     const [first, repeat] = component.editor()!.value.nodes;
-    const list = { data: null } as CdkDropList<string | null>;
+    const list = { data: null };
+
     const drop = (over = true, target = list) => component.dropEditorNode({ item: { data: repeat.id },
       previousContainer: list, container: target, currentIndex: 0, isPointerOverContainer: over } as CdkDragDrop<string | null>);
+
     component.startEditorDrag(repeat.id); drop(false);
-    component.startEditorDrag(repeat.id); drop(true, { data: null } as CdkDropList<string | null>);
+    component.startEditorDrag(repeat.id); drop(true, { data: null });
     component.moveEditorNode(first.id, -1);
     component.startEditorDrag(repeat.id); component.addEditorStep(); drop();
     component.startEditorDrag(repeat.id); component.busyAction.set('save-workout'); drop();
@@ -600,18 +619,23 @@ describe('PlansWorkspaceComponent', () => {
     const ids = items.map(item => item.data);
     // JSDOM has no layout. Give CDK real-sized rows, including its cloned placeholders.
     const measure = HTMLElement.prototype.getBoundingClientRect;
+
     const setRect = (element: HTMLElement, top: number, height: number) => {
       element.dataset['dragTestTop'] = `${top}`;
       element.dataset['dragTestHeight'] = `${height}`;
     };
+
     setRect(list.element.nativeElement, 100, 400);
     items.forEach((item, index) => setRect(item.getRootElement(), 100 + index * 200, 200));
+
     const geometry = vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
       return this.dataset['dragTestTop'] === undefined ? measure.call(this)
         : new DOMRect(100, Number(this.dataset['dragTestTop']), 600, Number(this.dataset['dragTestHeight']));
     });
+
     const mouse = (target: EventTarget, type: string, y: number) => target.dispatchEvent(new MouseEvent(type,
       { bubbles: true, cancelable: true, button: 0, buttons: type === 'mouseup' ? 0 : 1, detail: 1, clientX: 300, clientY: y }));
+
     try {
       const row = items[1].getRootElement();
       mouse(row.querySelector('input')!, 'mousedown', 320);
@@ -621,8 +645,10 @@ describe('PlansWorkspaceComponent', () => {
       const drops: { index: number; over: boolean; id: string }[] = [];
       items[1].ended.subscribe(() => events.push('ended'));
       list.dropped.subscribe(event => { events.push('dropped'); drops.push({ index: event.currentIndex, over: event.isPointerOverContainer, id: event.item.data }); });
+
       const handle = row.querySelector(scope === 'outer'
         ? '.workout-node-actions > .workout-drag-handle' : '.repeat-step-actions > .workout-drag-handle')!;
+
       mouse(handle, 'mousedown', 320);
       mouse(document, 'mousemove', 330); mouse(document, 'mousemove', 180);
       expect(document.querySelector('.cdk-drag-preview')).not.toBeNull();
@@ -666,16 +692,20 @@ describe('PlansWorkspaceComponent', () => {
     component.addEditorRepeat();
     component.updateStep(0, null, 'targets', [{ ...createManualWorkoutEditorTarget('speed'), minimum: null, maximum: null }]);
     fixture.detectChanges(); await fixture.whenStable(); fixture.detectChanges();
+
     const type = async (input: HTMLInputElement, value: string) => {
       input.value = value; input.dispatchEvent(new Event('input', { bubbles: true }));
       fixture.detectChanges(); await fixture.whenStable(); fixture.detectChanges();
     };
+
     const durationGroups: HTMLElement[] = [...fixture.nativeElement.querySelectorAll('.duration-fields')];
+
     for (const [index, parts] of [[0, ['1', '2', '3']], [1, ['0', '1', '15']], [2, ['0', '1', '30']]] as const) {
       for (const [partIndex, part] of ['hours', 'minutes', 'seconds'].entries()) {
         await type(durationGroups[index].querySelector(`[data-duration-part="${part}"]`)!, parts[partIndex]);
       }
     }
+
     const paceInputs: HTMLInputElement[] = [...fixture.nativeElement.querySelectorAll('app-workout-time-input input[type="text"]')];
     await type(paceInputs[0], '4:30'); await type(paceInputs[1], '5:00');
     expect(haptics.selection).not.toHaveBeenCalled(); // Draft setup and typing are silent.
@@ -689,6 +719,7 @@ describe('PlansWorkspaceComponent', () => {
     expect(operation.structure.nodes[1]).toMatchObject({ kind: 'repeat', count: 4,
       steps: [{ ending: { kind: 'time', seconds: 75 } }, { ending: { kind: 'time', seconds: 90 } }] });
     expect(JSON.stringify(operation.structure)).not.toMatch(/sourceDuration|sourcePace|hours|endingValue/);
+
     if (scope === 'library') expect(mutate).not.toHaveBeenCalled();
   });
 
@@ -705,6 +736,7 @@ describe('PlansWorkspaceComponent', () => {
         { kind: 'cadence' as const, mode: 'absolute' as const, minimumRpm: 80.123456789, maximumRpm: 90.123456789 },
       ] },
     ] }] };
+
     if (scope === 'scheduled') {
       schedule.workouts[0].structure = structure;
       setRouteState({ mode: 'edit', workoutId: 'plan-workout' });
@@ -715,6 +747,7 @@ describe('PlansWorkspaceComponent', () => {
       libraryMutate.mockResolvedValue({ mutationId: 'mutation-1', item: null });
       setRouteState({ mode: 'library-edit', itemId: 'mixed-library' });
     }
+
     const fixture = await renderPlans();
     expect(fixture.nativeElement.querySelectorAll('.target-editor')).toHaveLength(4);
     expect(fixture.nativeElement.textContent).toContain('Saved reference snapshot');
@@ -722,10 +755,12 @@ describe('PlansWorkspaceComponent', () => {
     const refreshed = { ...user, settings: { unitSettings: normalizeUserUnitSettings({ paceUnits: [PaceUnits.MinutesPerMile] }) } };
     userSignal.set(refreshed); userSubject.next(refreshed); fixture.detectChanges();
     expect(fixture.componentInstance.editor()!.unitSettings).toEqual(capturedUnits);
+
     if (scope === 'scheduled') {
       await fixture.componentInstance.saveEditorCopyToLibrary();
       expect(libraryMutate.mock.calls[0][0].operation.structure).toEqual(structure);
     }
+
     await fixture.componentInstance.saveWorkout();
     const operation = (scope === 'library' ? libraryMutate : mutate).mock.calls[0][0].operation;
     expect(operation.structure).toEqual(structure);
@@ -747,19 +782,24 @@ describe('PlansWorkspaceComponent', () => {
     fixture.detectChanges(); await fixture.whenStable();
     const targets = fixture.debugElement.query(By.directive(WorkoutTargetsEditorComponent)).componentInstance as WorkoutTargetsEditorComponent;
     targets.add(); fixture.detectChanges(); await fixture.whenStable(); fixture.detectChanges();
+
     const target = fixture.debugElement.queryAll(By.directive(MatSelect))
       .map(element => element.componentInstance as MatSelect).find(select => select.options.some(option => option.value === 'speed'))!;
+
     expect(target).toBeDefined();
     target.selectionChange.emit({ source: target, value: 'speed' });
     fixture.detectChanges(); await fixture.whenStable(); fixture.detectChanges();
+
     for (const [name, value] of [['Minimum', minimum], ['Maximum', maximum]] as const) {
       const field = [...fixture.nativeElement.querySelectorAll('mat-form-field')]
         .find((element: HTMLElement) => element.querySelector('mat-label')?.textContent === `${name} (${label})`) as HTMLElement;
+
       expect(field).toBeDefined();
       const input = field.querySelector('input')!;
       input.value = String(value); input.dispatchEvent(new Event('input', { bubbles: true }));
       fixture.detectChanges(); await fixture.whenStable(); fixture.detectChanges();
     }
+
     const profile = fixture.debugElement.query(By.directive(WorkoutProfileComponent)).componentInstance as WorkoutProfileComponent;
     expect(profile.model()?.metrics).toEqual(['speed']);
     expect(profile.metric()).toBe('speed');
@@ -789,11 +829,14 @@ describe('PlansWorkspaceComponent', () => {
     component.updateStep(0, null, 'targets', [{ ...createManualWorkoutEditorTarget('heart-rate'), minimum: 130, maximum: 150 }]);
     component.updateEditorField('sport', sport);
     fixture.detectChanges(); await fixture.whenStable(); fixture.detectChanges();
+
     const target = fixture.debugElement.queryAll(By.directive(MatSelect))
       .map(element => element.componentInstance as MatSelect).find(select => select.options.some(option => option.value === 'speed'))!;
+
     const choices = target.options.map(option => option.value);
     expect(choices[0]).toBe(first);
     expect(choices.includes('cadence')).toBe(cadence);
+
     if (sport === ActivityTypes.Cycling || sport === ActivityTypes.IndoorCycling) expect(choices[1]).toBe('speed');
     expect(target.value).toBe('heart-rate');
     expect(component.editorProfile().nodes[0]).toMatchObject({ targets: [{ kind: 'heart-rate', minimumBpm: 130, maximumBpm: 150 }] });
@@ -811,19 +854,25 @@ describe('PlansWorkspaceComponent', () => {
     fixture.detectChanges(); await fixture.whenStable();
     const targets = fixture.debugElement.query(By.directive(WorkoutTargetsEditorComponent)).componentInstance as WorkoutTargetsEditorComponent;
     targets.add(); fixture.detectChanges(); await fixture.whenStable(); fixture.detectChanges();
+
     const target = fixture.debugElement.queryAll(By.directive(MatSelect))
       .map(element => element.componentInstance as MatSelect).find(select => select.options.some(option => option.value === 'cadence'))!;
+
     target.selectionChange.emit({ source: target, value: 'cadence' });
     fixture.detectChanges(); await fixture.whenStable(); fixture.detectChanges();
+
     for (const [name, value] of [['Minimum', minimum], ['Maximum', maximum]] as const) {
       const field = [...fixture.nativeElement.querySelectorAll('mat-form-field')]
         .find((element: HTMLElement) => element.querySelector('mat-label')?.textContent === `${name} (rpm)`) as HTMLElement;
+
       const input = field.querySelector('input')!;
       input.value = String(value); input.dispatchEvent(new Event('input', { bubbles: true }));
       fixture.detectChanges(); await fixture.whenStable(); fixture.detectChanges();
     }
+
     const profile = fixture.debugElement.query(By.directive(WorkoutProfileComponent)).componentInstance as WorkoutProfileComponent;
     expect(profile.metric()).toBe('cadence');
+
     if (sport === ActivityTypes.Running) {
       component.updateEditorField('sport', ActivityTypes.Swimming);
       fixture.detectChanges(); await fixture.whenStable(); fixture.detectChanges();
@@ -832,6 +881,7 @@ describe('PlansWorkspaceComponent', () => {
       expect(target.value).toBe('cadence');
       component.updateEditorField('sport', sport);
     }
+
     await component.saveWorkout();
     const operation = (scope === 'library' ? libraryMutate : mutate).mock.calls[0][0].operation;
     expect(operation.structure.nodes[0].targets).toEqual([{ kind: 'cadence', mode: 'absolute', minimumRpm: minimum, maximumRpm: maximum }]);
@@ -859,13 +909,15 @@ describe('PlansWorkspaceComponent', () => {
     component.addEditorRepeat();
     fixture.detectChanges(); await fixture.whenStable(); fixture.detectChanges();
     const groups: HTMLElement[] = [...fixture.nativeElement.querySelectorAll('.duration-fields')];
+
     for (const group of [groups[0], groups[1]]) {
       for (const [part, value] of [['minutes', Math.floor(seconds / 60)], ['seconds', seconds % 60]]) {
-        const input = group.querySelector(`[data-duration-part="${part}"]`) as HTMLInputElement;
+        const input = requireTestElement(group.querySelector(`[data-duration-part="${part}"]`), HTMLInputElement);
         input.value = String(value); input.dispatchEvent(new Event('input', { bubbles: true }));
         fixture.detectChanges(); await fixture.whenStable(); fixture.detectChanges();
       }
     }
+
     await component.saveWorkout();
     const nodes = mutate.mock.calls[0][0].operation.structure.nodes;
     expect(nodes[0].ending.seconds).toBe(seconds);
@@ -890,11 +942,13 @@ describe('PlansWorkspaceComponent', () => {
     fixture.detectChanges(); await fixture.whenStable(); fixture.detectChanges();
     const inputs: HTMLInputElement[] = [...fixture.nativeElement.querySelectorAll('app-workout-time-input input[type="text"]')];
     expect(inputs[0].getAttribute('aria-label')).toBe('Faster ' + label);
+
     for (const [index, pace] of ['1:30', '2:00'].entries()) {
       inputs[index].value = pace;
       inputs[index].dispatchEvent(new Event('input', { bubbles: true }));
       fixture.detectChanges(); await fixture.whenStable(); fixture.detectChanges();
     }
+
     await component.saveWorkout();
     expect(mutate.mock.calls[0][0].operation.structure.nodes[0].targets).toEqual([
       expect.objectContaining({ minimumMetersPerSecond: meters / 120, maximumMetersPerSecond: meters / 90 }),
@@ -941,8 +995,10 @@ describe('PlansWorkspaceComponent', () => {
 
     component.addEditorStep();
     fixture.detectChanges(); await fixture.whenStable(); fixture.detectChanges();
+
     const purposes = fixture.debugElement.queryAll(By.directive(MatSelect))
       .map(element => element.componentInstance as MatSelect).filter(select => select.options.some(option => option.value === 'rest'));
+
     purposes[1].selectionChange.emit({ source: purposes[1], value: 'rest' });
     fixture.detectChanges(); await fixture.whenStable(); fixture.detectChanges();
     expect(component.editorProfile().nodes[1]).toMatchObject({ ending: { seconds: 15 } });
@@ -952,18 +1008,22 @@ describe('PlansWorkspaceComponent', () => {
     component.addEditorRepeat(); component.updateStep(2, 1, 'purpose', 'rest');
     fixture.detectChanges(); await fixture.whenStable(); fixture.detectChanges();
     expect(component.editorProfile().nodes[2]).toMatchObject({ steps: [{}, { ending: { seconds: 15 } }] });
+
     if (scope === 'standalone') exportLibraryQa(fixture, 'rest-seconds-editor', '.workout-editor');
 
     const inputs: HTMLElement = fixture.nativeElement.querySelectorAll('app-workout-time-input')[1];
+
     for (const [part, value] of [['minutes', '15'], ['seconds', '0']]) {
       const input: HTMLInputElement = inputs.querySelector(`[data-duration-part="${part}"]`)!;
       input.value = value; input.dispatchEvent(new Event('input', { bubbles: true }));
       fixture.detectChanges(); await fixture.whenStable(); fixture.detectChanges();
     }
+
     component.updateStep(1, null, 'purpose', 'work'); component.updateStep(1, null, 'purpose', 'rest');
     fixture.detectChanges(); await fixture.whenStable(); fixture.detectChanges();
     expect(inputs.querySelector('.duration-warning')?.textContent).toContain('previous rest is 15 seconds');
     expect(inputs.querySelector('.duration-summary')?.textContent).toContain('Rest for 15 minutes');
+
     if (scope === 'standalone') exportLibraryQa(fixture, 'rest-minutes-editor', '.workout-editor');
     await component.saveWorkout();
     const operation = (scope === 'library' ? libraryMutate : mutate).mock.calls[0][0].operation;
@@ -986,6 +1046,7 @@ describe('PlansWorkspaceComponent', () => {
     component.updateStep(1, 0, 'endingValue', 1.25); component.updateStep(1, 1, 'endingValue', 1.5);
     fixture.detectChanges(); await fixture.whenStable(); fixture.detectChanges();
     const sass = createRequire(createRequire(resolve('package.json')).resolve('@angular/build/package.json'))('sass');
+
     const css = [
       ['app-plans-workspace', 'src/app/components/plans/plans-workspace.component.scss'],
       ['app-compact-row', 'src/app/components/shared/compact-row/compact-row.component.scss'],
@@ -995,6 +1056,7 @@ describe('PlansWorkspaceComponent', () => {
       ['app-workout-profile', 'src/app/components/plans/workout-profile.component.scss'],
     ].map(([host, file]) => sass.compileString(host + ' {' + readFileSync(file, 'utf8')
       .replace(/:host\(([^)]+)\)/g, '&$1').replace(/:host/g, '&') + '}').css).join('\n');
+
     const markup = fixture.nativeElement.cloneNode(true) as HTMLElement;
     const inputs: HTMLInputElement[] = [...fixture.nativeElement.querySelectorAll('input')];
     markup.querySelectorAll('input').forEach((input, index) => input.setAttribute('value', inputs[index].value));
@@ -1048,6 +1110,7 @@ describe('PlansWorkspaceComponent', () => {
       const view = fixture.nativeElement.cloneNode(true) as HTMLElement;
       const values: HTMLInputElement[] = [...fixture.nativeElement.querySelectorAll('input')];
       view.querySelectorAll('input').forEach((input, index) => input.setAttribute('value', values[index].value));
+
       for (const dark of [false, true]) {
         writeFileSync(join(process.env.TRAINING_DELIVERY_QA_DIR!, name + (dark ? '-dark' : '') + '.html'),
           '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'
@@ -1056,6 +1119,7 @@ describe('PlansWorkspaceComponent', () => {
           + '"><app-plans-workspace>' + view.outerHTML + '</app-plans-workspace></body></html>');
       }
     };
+
     await exportEditor('pace-editor');
     const paceSession = component.editor()!;
     component.updateEditorField('sport', ActivityTypes.Cycling);
@@ -1094,9 +1158,11 @@ describe('PlansWorkspaceComponent', () => {
 
   it('opens an unsaved AI strength draft and retries a lost save with the same complete prescription and identities', async () => {
     const controls = defaultDayWorkoutControls('2026-09-09', 'Europe/Helsinki', ActivityTypes.StrengthTraining);
+
     const strength = { version: 1 as const, exercises: [{ id: 'squat', name: 'Dumbbell squat', sets: [
       { id: 'one', ending: { kind: 'repetitions' as const, repetitions: 8 }, externalLoadKg: 12.5, restAfterSeconds: 90 },
     ] }] };
+
     const draft = { title: 'Generated strength', strength, structure: projectStrengthWorkoutToV1({ ...strength, workoutId: 'draft', revision: 1 }) };
     vi.mocked(TestBed.inject(DayWorkoutService).takeEditorDraft).mockReturnValueOnce({ ownerUid: user.uid, controls, draft,
       saveRequest: { mutationId: 'generated-save', expectedRevisions: [{ scope: 'state', id: 'current', revision: 4 }],
@@ -1132,6 +1198,7 @@ describe('PlansWorkspaceComponent', () => {
       trainingPlansMode: options.mode ?? 'browse',
       trainingPlansScope: options.scope ?? 'plans',
     };
+
     if (emit) {
       routeParamChanges$.next(route.snapshot.paramMap);
       routeQueryChanges$.next(route.snapshot.queryParamMap);
@@ -1169,6 +1236,7 @@ describe('PlansWorkspaceComponent', () => {
     const item: WorkoutLibraryItemV1 = { schemaVersion: 1, id: 'library-1', title: 'Weekly easy run',
       structure: schedule.workouts[0].structure, status: 'active', revision: 2,
       createdAtMs: 1, updatedAtMs: 2 };
+
     libraryItems.next([item]);
     libraryPlace.mockResolvedValue({ mutationId: 'mutation-1', workoutIds: ['copy-1', 'copy-2'],
       dates: ['2026-09-09', '2026-09-16'], stateRevision: 3, planRevision: 2 });
@@ -1200,10 +1268,11 @@ describe('PlansWorkspaceComponent', () => {
     const item: WorkoutLibraryItemV1 = { schemaVersion: 1, id: 'library-1', title: 'Long saved workout title',
       structure: schedule.workouts[0].structure, status: 'active', revision: 1,
       createdAtMs: 1, updatedAtMs: 1 };
+
     libraryItems.next([item]);
     setRouteState({ mode: 'library-browse' });
     const fixture = await renderPlans();
-    const row = fixture.nativeElement.querySelector('.workout-library app-compact-row') as HTMLElement;
+    const row = requireTestElement(fixture.nativeElement.querySelector('.workout-library app-compact-row'), HTMLElement);
     expect(row.classList.contains('compact-row-host--mobile-action-full')).toBe(true);
 
     fixture.componentInstance.beginLibraryPlacement(item);
@@ -1217,6 +1286,7 @@ describe('PlansWorkspaceComponent', () => {
     const item: WorkoutLibraryItemV1 = { schemaVersion: 1, id: 'library-1', title: 'Base run',
       structure: schedule.workouts[0].structure, status: 'active', revision: 1,
       createdAtMs: 1, updatedAtMs: 1 };
+
     setRouteState({ mode: 'library-browse' });
     const fixture = await renderPlans();
     const component = fixture.componentInstance;
@@ -1242,6 +1312,7 @@ describe('PlansWorkspaceComponent', () => {
     const item: WorkoutLibraryItemV1 = { schemaVersion: 1, id: 'library-1', title: 'Base run',
       structure: schedule.workouts[0].structure, status: 'active', revision: 1,
       createdAtMs: 1, updatedAtMs: 1 };
+
     setRouteState({ mode: 'library-browse' });
     const fixture = await renderPlans();
     const confirmation = new Subject<boolean>();
@@ -1263,6 +1334,7 @@ describe('PlansWorkspaceComponent', () => {
     const item: WorkoutLibraryItemV1 = { schemaVersion: 1, id: 'library-1', title: 'Base run',
       structure: schedule.workouts[0].structure, status: 'active', revision: 1,
       createdAtMs: 1, updatedAtMs: 1 };
+
     setRouteState({ mode: 'library-browse' });
     const fixture = await renderPlans();
     let resolveMutation!: (value: unknown) => void;
@@ -1282,6 +1354,7 @@ describe('PlansWorkspaceComponent', () => {
     const item: WorkoutLibraryItemV1 = { schemaVersion: 1, id: 'library-1', title: 'Base run',
       structure: schedule.workouts[0].structure, status: 'active', revision: 1,
       createdAtMs: 1, updatedAtMs: 1 };
+
     setRouteState({ mode: 'library-browse' });
     const fixture = await renderPlans();
     let resolvePlacement!: (value: unknown) => void;
@@ -1302,16 +1375,20 @@ describe('PlansWorkspaceComponent', () => {
     const item: WorkoutLibraryItemV1 = { schemaVersion: 1, id: 'library-1', title: 'Base run',
       structure: schedule.workouts[0].structure, status: 'active', revision: 1,
       createdAtMs: 1, updatedAtMs: 1 };
+
     libraryItems.next([item]);
     libraryPlace.mockRejectedValueOnce(new Error('Moving this workout requires extending Autumn build to include 2026-10-10.'));
+
     if (confirmed) libraryPlace.mockResolvedValueOnce({ mutationId: 'mutation-1', workoutIds: ['copy-1', 'copy-2'],
       dates: ['2026-10-03', '2026-10-10'], stateRevision: 5, planRevision: 3 });
     setRouteState({ mode: 'library-browse' });
     const fixture = await renderPlans();
     const component = fixture.componentInstance;
     const componentDialog = (component as unknown as { dialog: MatDialog }).dialog;
+
     const confirmDialog = vi.spyOn(componentDialog, 'open')
       .mockReturnValue({ afterClosed: () => of(confirmed) } as never);
+
     component.beginLibraryPlacement(item);
     component.placementStartDate.set('2026-10-03');
     component.placementEndDate.set('2026-10-10');
@@ -1329,6 +1406,7 @@ describe('PlansWorkspaceComponent', () => {
     expect(snackBarOpen).not.toHaveBeenCalledWith(
       expect.stringContaining('requires extending'), expect.anything(), expect.anything(),
     );
+
     if (!confirmed) expect(snackBarOpen).not.toHaveBeenCalled();
     expect(component.placementItem()).toBe(confirmed ? null : item);
   });
@@ -1357,7 +1435,7 @@ describe('PlansWorkspaceComponent', () => {
     const fixture = await renderPlans();
     const component = fixture.componentInstance;
     expect(component.libraryRows()).toHaveLength(2);
-    expect(fixture.debugElement.query(By.directive(MatSelect)).componentInstance.value).toBe('all');
+    expect(fixture.debugElement.query(By.directive(ActivityFilterPickerComponent)).componentInstance.selectedValues()).toEqual(['all']);
     component.setLibrarySport('all');
     expect(haptics.selection).not.toHaveBeenCalled();
     component.librarySearch.set('  EASY ');
@@ -1388,8 +1466,10 @@ describe('PlansWorkspaceComponent', () => {
     const fixture = await renderPlans();
     expect(fixture.nativeElement.textContent).toContain('Could not load saved workouts');
     exportLibraryQa(fixture, 'library-error');
+
     const retry = [...fixture.nativeElement.querySelectorAll('button')]
       .find((button: HTMLButtonElement) => button.textContent?.trim() === 'Retry') as HTMLButtonElement;
+
     retry.click();
     fixture.detectChanges(); await fixture.whenStable(); fixture.detectChanges();
     expect(libraryWatch).toHaveBeenCalledTimes(2);
@@ -1476,14 +1556,16 @@ describe('PlansWorkspaceComponent', () => {
     libraryPlace.mockResolvedValue({ workoutIds: ['copy'] });
     const fixture = await renderPlans();
     const component = fixture.componentInstance;
-    (fixture.nativeElement.querySelector('[data-library-add="saved-run"]') as HTMLButtonElement).click();
+    requireTestElement(fixture.nativeElement.querySelector('[data-library-add="saved-run"]'), HTMLButtonElement).click();
     fixture.detectChanges(); await fixture.whenStable();
     expect(document.activeElement).toBe(fixture.nativeElement.querySelector('#library-placement-heading'));
+
     if (result === 'cancelled') component.cancelLibraryPlacement();
     else {
       if (result === 'archived') libraryItems.next([{ ...item, status: 'archived' }]);
       await component.placeLibraryItem();
     }
+
     fixture.detectChanges(); await fixture.whenStable();
     expect(document.activeElement).toBe(fixture.nativeElement.querySelector(result === 'archived'
       ? '#library-heading' : '[data-library-add="saved-run"]'));
@@ -1524,8 +1606,10 @@ describe('PlansWorkspaceComponent', () => {
       .mockRejectedValueOnce(Object.assign(new Error('Reply lost'), { code: 'functions/deadline-exceeded' }))
       .mockResolvedValueOnce({ workoutIds: ['copy'] });
     const fixture = await renderPlans();
+
     const confirmDialog = vi.spyOn((fixture.componentInstance as unknown as { dialog: MatDialog }).dialog, 'open')
       .mockReturnValue({ afterClosed: () => of(true) } as never);
+
     fixture.componentInstance.beginLibraryPlacement(item);
     await fixture.componentInstance.placeLibraryItem();
     expect(fixture.componentInstance.placementRetry()?.confirmPlanRangeExtension).toBe(true);
@@ -1550,6 +1634,7 @@ describe('PlansWorkspaceComponent', () => {
     fixture.componentInstance.beginLibraryPlacement(savedItem());
     const pending = fixture.componentInstance.placeLibraryItem();
     await Promise.resolve(); await Promise.resolve();
+
     if (change === 'account') { userSignal.set(null); userSubject.next(null); }
     else setRouteState({}, true);
     fixture.detectChanges();
@@ -1591,7 +1676,7 @@ describe('PlansWorkspaceComponent', () => {
     setRouteState({ mode: 'library-browse' });
     const fixture = await renderPlans();
     expect(fixture.nativeElement.querySelector('[aria-label="Edit saved workout Easy run"]')).toBeNull();
-    const disclosure = fixture.nativeElement.querySelector('[aria-controls="library-details-saved-run"]') as HTMLButtonElement;
+    const disclosure = requireTestElement(fixture.nativeElement.querySelector('[aria-controls="library-details-saved-run"]'), HTMLButtonElement);
     expect(disclosure.getAttribute('aria-expanded')).toBe('false');
     disclosure.click(); fixture.detectChanges();
     expect(disclosure.getAttribute('aria-expanded')).toBe('true');
@@ -1642,8 +1727,10 @@ describe('PlansWorkspaceComponent', () => {
     const strength = { version: 1 as const, exercises: [{ id: 'squat', name: 'Squat with a deliberately long exercise label',
       sets: Array.from({ length: 12 }, (_, index) => ({ id: `set-${index}`, ending: { kind: 'repetitions' as const, repetitions: 5 },
         externalLoadKg: 80, restAfterSeconds: 90 })) }] };
+
     const item = { ...savedItem(), title: 'Saved strength session with a long title', strength,
       structure: projectStrengthWorkoutToV1({ ...strength, workoutId: 'saved', revision: 2 }) };
+
     libraryItems.next([item, { ...savedItem(), id: 'run-2' }]);
     setRouteState({ mode: 'library-browse', date: '2026-10-25' });
     const fixture = await renderPlans();
@@ -1676,9 +1763,11 @@ describe('PlansWorkspaceComponent', () => {
     schedule = { ...schedule, plans: schedule.plans.map(plan => ({ ...plan,
       startLocalDate: planStart, endLocalDate: `${futureYear + 1}-03-31` })) };
     watchSchedule.mockReturnValue(of(schedule));
+
     const item: WorkoutLibraryItemV1 = { schemaVersion: 1, id: 'library-1', title: 'Base run',
       structure: schedule.workouts[0].structure, status: 'active', revision: 1,
       createdAtMs: 1, updatedAtMs: 1 };
+
     setRouteState({ mode: 'library-browse' });
     const fixture = await renderPlans();
 
@@ -1710,10 +1799,12 @@ describe('PlansWorkspaceComponent', () => {
   it('offers a visible save-to-library action on a scheduled workout row', async () => {
     libraryMutate.mockResolvedValue({ mutationId: 'mutation-1', item: null });
     const fixture = await renderPlans(true);
-    const row = fixture.nativeElement.querySelector('[data-workout-id="plan-workout"]') as HTMLElement;
+    const row = requireTestElement(fixture.nativeElement.querySelector('[data-workout-id="plan-workout"]'), HTMLElement);
     expect(row.classList.contains('compact-row-host--mobile-action-full')).toBe(true);
+
     const saveButton = [...row.querySelectorAll('.workout-row-actions button')]
       .find(button => button.textContent?.includes('Save to library')) as HTMLButtonElement;
+
     expect(saveButton).toBeTruthy();
 
     saveButton.click();
@@ -1739,7 +1830,7 @@ describe('PlansWorkspaceComponent', () => {
     component.updateStep(0, null, 'endingValue', 45);
     fixture.detectChanges();
 
-    const saveButton = fixture.nativeElement.querySelector('.editor-library-copy-action') as HTMLButtonElement;
+    const saveButton = requireTestElement(fixture.nativeElement.querySelector('.editor-library-copy-action'), HTMLButtonElement);
     expect(saveButton).toBeTruthy();
     saveButton.click();
     await fixture.whenStable();
@@ -1825,6 +1916,7 @@ describe('PlansWorkspaceComponent', () => {
     expect(rows).toHaveLength(2);
     expect(rows.map(row => (row.componentInstance as CompactRowComponent).title())).toEqual(['Plan run', 'Recovery']);
     expect(rows.map(row => (row.componentInstance as CompactRowComponent).showDivider())).toEqual([true, false]);
+
     for (const row of rows) {
       const component = row.componentInstance as CompactRowComponent;
       expect(component.layout()).toBe('stacked');
@@ -1834,6 +1926,7 @@ describe('PlansWorkspaceComponent', () => {
       expect(row.nativeElement.querySelector('.compact-row__body .workout-row-actions')).toBeNull();
       expect(row.nativeElement.querySelector('.workout-row-meta')?.textContent).toContain('Running');
     }
+
     expect(fixture.nativeElement.querySelector('.workout-list mat-card')).toBeNull();
     expect(rows[1].nativeElement.querySelector('mat-chip')?.textContent).toContain('Skipped');
   });
@@ -1880,14 +1973,14 @@ describe('PlansWorkspaceComponent', () => {
 
   it('shows only the selected day and prefills that date and plan when adding to an empty day', async () => {
     const fixture = await renderPlans();
-    const day = fixture.nativeElement.querySelector('[data-plan-date="2026-09-10"]') as HTMLButtonElement;
+    const day = requireTestElement(fixture.nativeElement.querySelector('[data-plan-date="2026-09-10"]'), HTMLButtonElement);
     day.click();
     fixture.detectChanges();
     expect(fixture.componentInstance.displayedWorkoutRows()).toEqual([]);
     expect(fixture.nativeElement.querySelector('.workout-empty-state')?.textContent).toContain('Nothing scheduled');
     expect(fixture.nativeElement.querySelectorAll('.workout-row')).toHaveLength(0);
     expect(haptics.selection).toHaveBeenCalledOnce();
-    (fixture.nativeElement.querySelector('.workout-list-heading button') as HTMLButtonElement).click();
+    requireTestElement(fixture.nativeElement.querySelector('.workout-list-heading button'), HTMLButtonElement).click();
     fixture.detectChanges();
     expect(fixture.componentInstance.editor()).toMatchObject({ destinationPlanId: 'active-plan', value: { localDate: '2026-09-10' } });
     fixture.componentInstance.cancelEditor();
@@ -1898,9 +1991,11 @@ describe('PlansWorkspaceComponent', () => {
 
   it('selects the confirmed destination day after duplicating beyond the plan range', async () => {
     const updatedPlan = { ...schedule.plans[0], endLocalDate: '2026-10-05', revision: 3 };
+
     const duplicate = vi.fn().mockResolvedValue({ kind: 'duplicated-workout', workoutId: 'new-copy',
       planId: 'active-plan', localDate: '2026-10-05', acknowledgedPlan: updatedPlan,
       acknowledgedState: { ...schedule.state, revision: 5 } });
+
     TestBed.overrideProvider(TrainingWorkoutDuplicateService, { useValue: { duplicate } });
     const fixture = await renderPlans();
     await fixture.componentInstance.duplicateWorkout(schedule.workouts[0]);
@@ -1915,8 +2010,10 @@ describe('PlansWorkspaceComponent', () => {
   it('keeps a duplicated standalone workout in Standalone', async () => {
     const live = new BehaviorSubject(schedule);
     watchSchedule.mockReturnValue(live);
+
     const duplicate = vi.fn().mockResolvedValue({ kind: 'duplicated-workout', workoutId: 'new-copy',
       planId: null, localDate: '2026-09-15' });
+
     TestBed.overrideProvider(TrainingWorkoutDuplicateService, { useValue: { duplicate } });
     const fixture = await renderPlans();
     fixture.componentInstance.selectView('standalone');
@@ -1925,13 +2022,15 @@ describe('PlansWorkspaceComponent', () => {
     expect(fixture.componentInstance.view()).toBe('standalone');
     expect(TestBed.inject(Router).navigate).toHaveBeenCalledWith(['/training/plans/standalone'],
       expect.objectContaining({ queryParams: undefined }));
+
     const copy = { ...schedule.workouts.find(workout => workout.planId === null)!, id: 'new-copy',
       localDate: '2026-09-15', revision: 1 };
+
     live.next({ ...schedule, workouts: [...schedule.workouts, copy] });
     fixture.detectChanges();
     await fixture.whenStable();
     fixture.detectChanges();
-    const focusedRow = fixture.nativeElement.querySelector('[data-workout-id="new-copy"]') as HTMLElement;
+    const focusedRow = optionalTestElement(fixture.nativeElement.querySelector('[data-workout-id="new-copy"]'), HTMLElement);
     expect(focusedRow).toBeTruthy();
     expect(document.activeElement).toBe(focusedRow);
   });
@@ -1988,13 +2087,14 @@ describe('PlansWorkspaceComponent', () => {
 
     fixture.componentInstance.selectView('standalone');
     fixture.detectChanges();
-    (fixture.nativeElement.querySelector('.workout-list-heading button') as HTMLButtonElement).click();
+    requireTestElement(fixture.nativeElement.querySelector('.workout-list-heading button'), HTMLButtonElement).click();
     expect(fixture.componentInstance.editor()?.value.localDate).toBe('2026-09-11');
     expect(mutate).not.toHaveBeenCalled();
   });
 
   it('refreshes a resumed mobile tab without changing an open workout draft', async () => {
     const visibility = vi.spyOn(document, 'visibilityState', 'get');
+
     try {
       const fixture = await renderPlans();
       fixture.componentInstance.openNewWorkout('active-plan', '2026-09-15');
@@ -2037,7 +2137,7 @@ describe('PlansWorkspaceComponent', () => {
     fixture.componentInstance.selectView('standalone');
     fixture.detectChanges();
     vi.setSystemTime(new Date(2026, 8, 10, 0, 0, 1));
-    (fixture.nativeElement.querySelector('.workout-list-heading button') as HTMLButtonElement).click();
+    requireTestElement(fixture.nativeElement.querySelector('.workout-list-heading button'), HTMLButtonElement).click();
     expect(fixture.componentInstance.editor()?.value.localDate).toBe('2026-09-10');
     expect(mutate).not.toHaveBeenCalled();
   });
@@ -2092,6 +2192,7 @@ describe('PlansWorkspaceComponent', () => {
     const unitUser = signal({ ...user, settings: {
       unitSettings: normalizeUserUnitSettings({ distanceUnits: DistanceUnits.Miles }),
     } });
+
     TestBed.overrideProvider(AppUserService, { useValue: { user: unitUser, user$: of(unitUser()) } });
     schedule.workouts[0].structure = {
       version: 1, sport: ActivityTypes.Running,
@@ -2133,7 +2234,7 @@ describe('PlansWorkspaceComponent', () => {
 
   it('uses compact rows for editable steps and repeats without nesting cards or changing edit actions', async () => {
     const fixture = await renderPlans();
-    (fixture.nativeElement.querySelector('.workout-row-actions [aria-label="Edit workout"]') as HTMLButtonElement).click();
+    requireTestElement(fixture.nativeElement.querySelector('.workout-row-actions [aria-label="Edit workout"]'), HTMLButtonElement).click();
     fixture.detectChanges();
     await fixture.whenStable();
     expect(fixture.componentInstance.editor()?.original?.id).toBe('plan-workout');
@@ -2213,12 +2314,14 @@ describe('PlansWorkspaceComponent', () => {
 
   it('replaces an unavailable workout path with the owner-safe active plan route', async () => {
     const fixture = await renderPlans();
+
     const component = fixture.componentInstance as unknown as {
       applyRoute(requested: {
         mode: 'edit'; workoutId: string; planId: null; standalone: false; localDate: null;
       }): void;
       snackBar: MatSnackBar;
     };
+
     const notice = vi.spyOn(component.snackBar, 'open');
 
     component.applyRoute({
@@ -2385,8 +2488,10 @@ describe('PlansWorkspaceComponent', () => {
     const select = fixture.debugElement.query(By.directive(MatSelect)).componentInstance as MatSelect;
     expect(select.options.map(option => option.value)).toEqual(TRAINING_PLAN_COLOR_OPTIONS.map(option => option.id));
     expect(select.value).toBe('default');
+
     const colorField = fixture.debugElement.queryAll(By.directive(MatFormField))
       .find(field => field.nativeElement.textContent.includes('Plan color'))!;
+
     expect((colorField.componentInstance as MatFormField).subscriptSizing).toBe('dynamic');
     fixture.componentInstance.updatePlanDraft('name', 'Purple build');
     fixture.componentInstance.updatePlanDraft('color', 'purple');
@@ -2410,12 +2515,16 @@ describe('PlansWorkspaceComponent', () => {
     const createMutationId = vi.mocked(TestBed.inject(TrainingPlansService).createMutationId);
     createMutationId.mockClear().mockReturnValueOnce('phase-first').mockReturnValueOnce('phase-changed');
     const close = vi.fn();
+
     const dialog = vi.spyOn((fixture.componentInstance as unknown as { dialog: MatDialog }).dialog, 'open')
       .mockReturnValue({ close, afterClosed: () => new Subject() } as never);
+
     await fixture.componentInstance.editPlanPhases(plan);
     const onSave = dialog.mock.calls[0][1]!.data.onSave;
+
     const operation = { kind: 'set-plan-phases', planId: plan.id, phases: { version: 1, items: [] },
       startLocalDate: plan.startLocalDate, endLocalDate: plan.endLocalDate, confirmPlanRangeExtension: false };
+
     mutate.mockRejectedValue(new Error('Offline'));
     await onSave(operation);
     live.next({ ...schedule, state: { ...schedule.state, revision: 99 }, plans: [{ ...plan, revision: 99 }] });
@@ -2436,14 +2545,18 @@ describe('PlansWorkspaceComponent', () => {
   it('closes a phase editor on owner change and suppresses late mutation feedback', async () => {
     const fixture = await renderPlans(); const plan = fixture.componentInstance.selectedPlan()!;
     const close = vi.fn();
+
     const dialog = vi.spyOn((fixture.componentInstance as unknown as { dialog: MatDialog }).dialog, 'open')
       .mockReturnValue({ close, afterClosed: () => new Subject() } as never);
+
     let finish!: (response: unknown) => void;
     mutate.mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }));
     await fixture.componentInstance.editPlanPhases(plan);
+
     const pending = dialog.mock.calls[0][1]!.data.onSave({ kind: 'set-plan-phases', planId: plan.id,
       phases: { version: 1, items: [] }, startLocalDate: plan.startLocalDate, endLocalDate: plan.endLocalDate,
       confirmPlanRangeExtension: false });
+
     userSignal.set({ ...user, uid: 'different-owner' }); fixture.detectChanges();
     expect(close).toHaveBeenCalledOnce();
     finish({ plans: [plan] });
@@ -2452,17 +2565,22 @@ describe('PlansWorkspaceComponent', () => {
   it.each([true, false])('does not revive a closed phase save after returning to the same owner (success=%s)', async success => {
     const fixture = await renderPlans(); const plan = fixture.componentInstance.selectedPlan()!;
     const close = vi.fn();
+
     const dialog = vi.spyOn((fixture.componentInstance as unknown as { dialog: MatDialog }).dialog, 'open')
       .mockReturnValue({ close, afterClosed: () => new Subject() } as never);
+
     let finish!: (response: unknown) => void; let reject!: (error: Error) => void;
     mutate.mockImplementationOnce(() => new Promise((resolve, rejectMutation) => { finish = resolve; reject = rejectMutation; }));
     await fixture.componentInstance.editPlanPhases(plan);
     const onSave = dialog.mock.calls[0][1]!.data.onSave;
+
     const operation = { kind: 'set-plan-phases', planId: plan.id, phases: { version: 1, items: [] },
       startLocalDate: plan.startLocalDate, endLocalDate: plan.endLocalDate, confirmPlanRangeExtension: false };
+
     const pending = onSave(operation);
     userSignal.set({ ...user, uid: 'different-owner' }); fixture.detectChanges();
     userSignal.set(user); fixture.detectChanges();
+
     if (success) finish({ plans: [plan] }); else reject(new Error('Offline'));
     expect(await pending).toBe(false);
     expect(close).toHaveBeenCalledOnce(); expect(haptics.success).not.toHaveBeenCalled(); expect(haptics.error).not.toHaveBeenCalled();
@@ -2472,14 +2590,18 @@ describe('PlansWorkspaceComponent', () => {
   it('does not retry a phase mutation when its editor closes during extension confirmation', async () => {
     const fixture = await renderPlans(); const plan = fixture.componentInstance.selectedPlan()!;
     const confirmation = new Subject<boolean>(); const close = vi.fn();
+
     const dialog = vi.spyOn((fixture.componentInstance as unknown as { dialog: MatDialog }).dialog, 'open')
       .mockReturnValueOnce({ close, afterClosed: () => new Subject() } as never)
       .mockReturnValueOnce({ afterClosed: () => confirmation } as never);
+
     mutate.mockRejectedValueOnce(new Error('Saving phases requires extending the plan range.'));
     await fixture.componentInstance.editPlanPhases(plan);
+
     const pending = dialog.mock.calls[0][1]!.data.onSave({ kind: 'set-plan-phases', planId: plan.id,
       phases: { version: 1, items: [] }, startLocalDate: plan.startLocalDate, endLocalDate: plan.endLocalDate,
       confirmPlanRangeExtension: false });
+
     await Promise.resolve(); expect(dialog).toHaveBeenCalledTimes(2);
     userSignal.set({ ...user, uid: 'different-owner' }); fixture.detectChanges();
     userSignal.set(user); fixture.detectChanges();
@@ -2572,6 +2694,7 @@ describe('PlansWorkspaceComponent', () => {
 
   it.each([false, true])('does not change rest intent when a save fails (already rest=%s)', async alreadyRest => {
     schedule.workouts = [];
+
     if (alreadyRest) schedule.plans[0].restDays = ['2026-09-09'];
     const fixture = await renderPlans(true), component = fixture.componentInstance;
     const before = component.selectedPlan();
@@ -2590,7 +2713,9 @@ describe('PlansWorkspaceComponent', () => {
     mutate.mockImplementationOnce(async (request, canExecute) => {
       expect(canExecute).toEqual(expect.any(Function)); expect(canExecute()).toBe(true);
       await readiness;
+
       if (!canExecute()) throw new Error('Request cancelled before dispatch.');
+
       return dispatch(request);
     });
     const fixture = await renderPlans(true), component = fixture.componentInstance;
@@ -2609,6 +2734,7 @@ describe('PlansWorkspaceComponent', () => {
     let finish!: (value: unknown) => void, fail!: (error: Error) => void;
     mutate.mockImplementation(() => new Promise((resolve, reject) => { finish = resolve; fail = reject; }));
     const fixture = await renderPlans(true), component = fixture.componentInstance;
+
     const leave = () => {
       if (change === 'owner') {
         userSignal.set({ ...user, uid: 'different-owner' }); userSubject.next(userSignal()); fixture.detectChanges();
@@ -2618,12 +2744,17 @@ describe('PlansWorkspaceComponent', () => {
         setRouteState({}, true); fixture.detectChanges();
       } else fixture.destroy();
     };
+
     const pending = component.toggleSelectedRestDay();
     expect(mutate.mock.calls[0][1]()).toBe(true); leave();
     expect(mutate.mock.calls[0][1]()).toBe(false);
     finish({ state: schedule.state, plans: [], workouts: [] }); await pending;
     expect(haptics.success).not.toHaveBeenCalled(); expect(snackBarOpen).not.toHaveBeenCalled();
-    if (change === 'destroy') { expect(haptics.error).not.toHaveBeenCalled(); return; }
+
+    if (change === 'destroy') { expect(haptics.error).not.toHaveBeenCalled();
+
+      return; }
+
     expect(component.busyAction()).toBeNull();
     const failed = component.toggleSelectedRestDay(); leave();
     fail(new Error('Offline')); await failed;
@@ -2676,7 +2807,7 @@ describe('PlansWorkspaceComponent', () => {
     live.next({ ...schedule, plans: [{ ...plan, color: 'purple', revision: plan.revision + 1 }] });
     fixture.detectChanges();
     expect(fixture.componentInstance.selectedPlanAppearance()).toEqual(trainingPlanAppearance({ color: 'purple' }));
-    expect((fixture.nativeElement.querySelector('.plan-calendar') as HTMLElement).style.getPropertyValue('--plan-calendar-color'))
+    expect(requireTestElement(fixture.nativeElement.querySelector('.plan-calendar'), HTMLElement).style.getPropertyValue('--plan-calendar-color'))
       .toBe(trainingPlanAppearance({ color: 'purple' }).color);
     expect(fixture.componentInstance.planScheduleDate()).toBe('2026-09-09');
     expect(haptics.selection).toHaveBeenCalledOnce();
@@ -2726,7 +2857,7 @@ describe('PlansWorkspaceComponent', () => {
     expect(fixture.nativeElement.querySelector('mat-select')).toBeNull();
     expect(fixture.nativeElement.querySelector('.workout-list')).toBeNull();
     expect(fixture.nativeElement.querySelectorAll('.plans-empty-state')).toHaveLength(1);
-    const actions = [...fixture.nativeElement.querySelectorAll('.plans-empty-state button')] as HTMLButtonElement[];
+    const actions = [...fixture.nativeElement.querySelectorAll('.plans-empty-state button')];
     expect(actions.map(button => button.textContent?.trim())).toEqual(['auto_awesomeGenerate plan', 'Create your first plan']);
     actions[0].click(); await fixture.whenStable();
     expect(TestBed.inject(PlanGenerationService).open).toHaveBeenCalledWith(user.uid, expect.any(Function));
@@ -2773,7 +2904,7 @@ describe('PlansWorkspaceComponent', () => {
     expect(savePreferences).not.toHaveBeenCalled();
     await fixture.componentInstance.selectView('plans');
     expect(savePreferences).not.toHaveBeenCalled();
-    (fixture.nativeElement.querySelector('mat-button-toggle[value="standalone"] button') as HTMLButtonElement).click();
+    requireTestElement(fixture.nativeElement.querySelector('mat-button-toggle[value="standalone"] button'), HTMLButtonElement).click();
     fixture.detectChanges(); await fixture.whenStable();
     expect(savePreferences).toHaveBeenLastCalledWith(user.uid, { plansView: 'standalone' });
     await fixture.componentInstance.selectView('plans');
@@ -2871,7 +3002,7 @@ describe('PlansWorkspaceComponent', () => {
     expect([...fixture.nativeElement.querySelectorAll('h2')].map((el: HTMLElement) => el.textContent?.trim()))
       .toEqual(['Standalone workouts (1)']);
     expect(fixture.nativeElement.textContent).not.toContain('New plan');
-    const add = fixture.nativeElement.querySelector('.workout-list-heading button') as HTMLButtonElement;
+    const add = requireTestElement(fixture.nativeElement.querySelector('.workout-list-heading button'), HTMLButtonElement);
     add.click();
     fixture.detectChanges();
     await fixture.whenStable();
@@ -2880,10 +3011,10 @@ describe('PlansWorkspaceComponent', () => {
 
   it('focuses the editor, hides competing actions, and restores focus without replacing a draft', async () => {
     const fixture = await renderPlans();
-    (fixture.nativeElement.querySelector('.workout-list-heading button') as HTMLButtonElement).click();
+    requireTestElement(fixture.nativeElement.querySelector('.workout-list-heading button'), HTMLButtonElement).click();
     fixture.detectChanges();
     await fixture.whenStable();
-    const title = fixture.nativeElement.querySelector('input[maxlength="120"]') as HTMLInputElement;
+    const title = optionalTestElement(fixture.nativeElement.querySelector('input[maxlength="120"]'), HTMLInputElement);
     expect(document.activeElement).toBe(title);
     expect(fixture.nativeElement.querySelector('.plans-view-navigation')).toBeNull();
     expect(fixture.nativeElement.querySelector('.plan-scope')).toBeNull();
@@ -2977,8 +3108,10 @@ describe('PlansWorkspaceComponent', () => {
     component.updateEditorField('title', 'Warm up until ready');
     component.updateStep(0, null, 'purpose', 'warmup');
     haptics.selection.mockClear();
+
     const endingSelect = fixture.debugElement.queryAll(By.directive(MatSelect))
       .find(element => element.componentInstance.value === 'time')!;
+
     endingSelect.componentInstance.open();
     fixture.detectChanges();
     await fixture.whenStable();
@@ -3018,12 +3151,14 @@ describe('PlansWorkspaceComponent', () => {
     expect(snackBarOpen).not.toHaveBeenCalled();
     expect(haptics.selection).not.toHaveBeenCalled();
     expect(fixture.nativeElement.querySelectorAll('.step-fields input[type="number"]')).toHaveLength(2);
+
     for (const endingKind of ['time', 'distance'] as const) {
       component.updateStep(0, null, 'endingKind', endingKind);
       fixture.detectChanges();
       expect(fixture.nativeElement.querySelectorAll('.step-fields input[type="number"]')).toHaveLength(endingKind === 'time' ? 5 : 3);
       expect(fixture.nativeElement.querySelector('.step-fields mat-hint')).toBeNull();
     }
+
     component.updateStep(0, null, 'endingKind', 'manual');
     component.updateEditorField('title', 'Edited lap warmup');
     await component.saveWorkout();
@@ -3036,12 +3171,13 @@ describe('PlansWorkspaceComponent', () => {
   it.each([false, true])('wires early Lap through the checkbox, save and library copy for repeat=%s', async repeat => {
     const step = { kind: 'step' as const, id: 'exact', purpose: 'work' as const,
       ending: { kind: 'distance' as const, meters: 1609.344 }, targets: [] };
+
     schedule.workouts[0].structure = { version: 1, sport: ActivityTypes.Running,
       nodes: repeat ? [{ kind: 'repeat', id: 'repeat', count: 2, steps: [step] }] : [step] };
     setRouteState({ mode: 'edit', workoutId: 'plan-workout' });
     const fixture = await renderPlans(); const component = fixture.componentInstance;
     haptics.selection.mockClear();
-    const checkbox = fixture.nativeElement.querySelector('.early-lap-option input[type="checkbox"]') as HTMLInputElement;
+    const checkbox = requireTestElement(fixture.nativeElement.querySelector('.early-lap-option input[type="checkbox"]'), HTMLInputElement);
     const lapOption: HTMLElement = fixture.nativeElement.querySelector('.early-lap-option');
     const hint: HTMLElement = lapOption.querySelector('.editor-hint')!;
     const hintText = () => hint.textContent!.replace(/\s+/g, ' ').trim();
@@ -3079,16 +3215,18 @@ describe('PlansWorkspaceComponent', () => {
 
   it.each(['time', 'distance'] as const)('explains optional Lap on a pool-swim %s step without enabling it on timed Rest', async endingKind => {
     const ending = endingKind === 'time' ? { kind: 'time' as const, seconds: 90 } : { kind: 'distance' as const, meters: 100 };
+
     const rest = { kind: 'step' as const, id: 'rest', purpose: 'rest' as const,
       ending: { kind: 'time' as const, seconds: 15 }, targets: [] };
+
     schedule.workouts[0].structure = { version: 1, sport: ActivityTypes.Swimming, nodes: [
       { kind: 'step', id: 'work', purpose: 'work', ending, targets: [] }, rest,
     ] };
     setRouteState({ mode: 'edit', workoutId: 'plan-workout' });
     const fixture = await renderPlans();
-    const options = [...fixture.nativeElement.querySelectorAll('.early-lap-option')] as HTMLElement[];
-    const checkboxes = options.map(option => option.querySelector('input[type="checkbox"]') as HTMLInputElement);
-    const hints = options.map(option => option.querySelector('.editor-hint') as HTMLElement);
+    const options = [...fixture.nativeElement.querySelectorAll('.early-lap-option')];
+    const checkboxes = options.map(option => optionalTestElement(option.querySelector('input[type="checkbox"]'), HTMLInputElement));
+    const hints = options.map(option => optionalTestElement(option.querySelector('.editor-hint'), HTMLElement));
     expect(checkboxes).toHaveLength(2);
     expect(checkboxes.map(checkbox => checkbox.checked)).toEqual([false, false]);
     expect(hints[0].textContent!.replace(/\s+/g, ' ').trim())
@@ -3129,8 +3267,10 @@ describe('PlansWorkspaceComponent', () => {
   ] as const)('preserves exact distance through lap toggles for repeat=%s and sport=%s', async (repeat, sport) => {
     const imperialUser = { ...user, settings: { unitSettings: { distanceUnits: DistanceUnits.Miles } } };
     TestBed.overrideProvider(AppUserService, { useValue: { user: signal(imperialUser), user$: of(imperialUser) } });
+
     const step = { kind: 'step' as const, id: 'distance', purpose: 'work' as const,
       ending: { kind: 'distance' as const, meters: 1000 }, targets: [] };
+
     schedule.workouts[0].structure = { version: 1, sport: ActivityTypes.Running,
       nodes: repeat ? [{ kind: 'repeat', id: 'repeats', count: 2, steps: [step] }] : [step] };
     setRouteState({ mode: 'edit', workoutId: 'plan-workout' });
@@ -3151,8 +3291,10 @@ describe('PlansWorkspaceComponent', () => {
   ] as const)('discards a previous distance after %s repeat / %s changes', async (repeat, change) => {
     const imperialUser = { ...user, settings: { unitSettings: { distanceUnits: DistanceUnits.Miles } } };
     TestBed.overrideProvider(AppUserService, { useValue: { user: signal(imperialUser), user$: of(imperialUser) } });
+
     const step = { kind: 'step' as const, id: 'distance', purpose: 'work' as const,
       ending: { kind: 'distance' as const, meters: 1000 }, targets: [] };
+
     schedule.workouts[0].structure = { version: 1, sport: ActivityTypes.Running,
       nodes: repeat ? [{ kind: 'repeat', id: 'repeats', count: 2, steps: [step] }] : [step] };
     setRouteState({ mode: 'edit', workoutId: 'plan-workout' });
@@ -3228,12 +3370,13 @@ describe('PlansWorkspaceComponent', () => {
     const details = { version: 1 as const, workoutId: 'standalone-workout', revision: 1,
       exercises: [{ id: 'squat', name: 'Squat', sets: [{ id: 'set-one',
         ending: { kind: 'repetitions' as const, repetitions: 5 }, externalLoadKg: 80, restAfterSeconds: 120 }] }] };
+
     schedule.workouts = schedule.workouts.map(workout => workout.id === details.workoutId
       ? { ...workout, structure: projectStrengthWorkoutToV1(details, sport) } : workout);
     getStrengthDetails.mockResolvedValue(details);
     setRouteState({ mode: 'browse', scope: 'standalone' });
     const fixture = await renderPlans();
-    const row = fixture.nativeElement.querySelector('[data-workout-id="standalone-workout"]') as HTMLElement;
+    const row = requireTestElement(fixture.nativeElement.querySelector('[data-workout-id="standalone-workout"]'), HTMLElement);
     expect(row.querySelector('.strength-summary-hint')?.textContent).toContain('Interval summary only. Choose Edit for the full workout and any saved lifting loads.');
     expect(row.querySelector('app-workout-profile') !== null).toBe(sport !== ActivityTypes.StrengthTraining);
     expect(getStrengthDetails).not.toHaveBeenCalled();
@@ -3258,9 +3401,11 @@ describe('PlansWorkspaceComponent', () => {
     const fixture = await renderPlans();
     expect(fixture.nativeElement.querySelectorAll('.strength-summary-hint')).toHaveLength(1);
     expect(fixture.nativeElement.querySelector('[data-workout-id="ordinary-running"] .strength-summary-hint')).toBeNull();
+
     const profile = fixture.debugElement.queryAll(By.directive(WorkoutProfileComponent))
       .map(element => element.componentInstance as WorkoutProfileComponent)
       .find(component => component.structure()?.sport === ActivityTypes.WeightTraining)!;
+
     profile.toggleExpanded(); fixture.detectChanges(); await fixture.whenStable();
     expect(profile.model()?.structure).toEqual(legacy.structure);
     expect(profile.steps()).toHaveLength(1);
@@ -3272,6 +3417,7 @@ describe('PlansWorkspaceComponent', () => {
     const strength = { version: 1 as const, workoutId: 'standalone-workout', revision: 1,
       exercises: [{ id: 'squat', name: 'Squat', sets: [{ id: 'set-one',
         ending: { kind: 'repetitions' as const, repetitions: 5 }, externalLoadKg: 80 }] }] };
+
     schedule = { ...populatedSchedule(), workouts: populatedSchedule().workouts.map(workout => workout.id === 'standalone-workout'
       ? { ...workout, structure: projectStrengthWorkoutToV1(strength) } : workout) };
     getStrengthDetails.mockResolvedValue(strength);
@@ -3287,6 +3433,7 @@ describe('PlansWorkspaceComponent', () => {
     ActivityTypes.LesMillsCore, ActivityTypes.LesMillsGritStrength, ActivityTypes['LES MILLS BODYPUMP']])('edits complete %s without renaming or dropping its exercises', async sport => {
     const details = { version: 1 as const, workoutId: 'standalone-workout', revision: 1, exercises: [{ id: 'hold', name: 'Plank',
       sets: [{ id: 'one', ending: { kind: 'time' as const, seconds: 60 }, externalLoadKg: 2.5 }] }] };
+
     schedule = { ...populatedSchedule(), workouts: populatedSchedule().workouts.map(workout => workout.id === details.workoutId
       ? { ...workout, structure: projectStrengthWorkoutToV1(details, sport) } : workout) };
     getStrengthDetails.mockResolvedValue(details);
@@ -3307,6 +3454,7 @@ describe('PlansWorkspaceComponent', () => {
   it('keeps a legacy Weight Training interval recipe editable when it has no exercise companion', async () => {
     const structure = { version: 1 as const, sport: ActivityTypes.WeightTraining, nodes: [{ kind: 'step' as const, id: 'work',
       purpose: 'work' as const, ending: { kind: 'time' as const, seconds: 61 }, targets: [] }] };
+
     schedule = { ...populatedSchedule(), workouts: populatedSchedule().workouts.map(workout => workout.id === 'standalone-workout'
       ? { ...workout, structure } : workout) };
     getStrengthDetails.mockResolvedValue(null);
@@ -3344,6 +3492,7 @@ describe('PlansWorkspaceComponent', () => {
   it.each([ActivityTypes.StrengthTraining, ...STRENGTH_WORKOUT_SPORT_ALIASES_V1])('blocks %s with a mismatched exercise companion', async sport => {
     const details = { version: 1 as const, workoutId: 'standalone-workout', revision: 1, exercises: [{ id: 'plank', name: 'Plank',
       sets: [{ id: 'one', ending: { kind: 'time' as const, seconds: 60 }, externalLoadKg: 2.5 }] }] };
+
     schedule.workouts = schedule.workouts.map(workout => workout.id === details.workoutId
       ? { ...workout, structure: projectStrengthWorkoutToV1(details, sport) } : workout);
     getStrengthDetails.mockResolvedValue({ ...details, exercises: [{ ...details.exercises[0], name: 'Wrong exercise' }] });
@@ -3378,6 +3527,7 @@ describe('PlansWorkspaceComponent', () => {
   it('retries a failed strength lookup on reopen and only then restores a confirmed legacy interval recipe', async () => {
     const workout = { ...schedule.workouts.find(item => item.id === 'standalone-workout')!,
       structure: { ...schedule.workouts[0].structure, sport: ActivityTypes.WeightTraining } };
+
     schedule.workouts = schedule.workouts.map(item => item.id === workout.id ? workout : item);
     getStrengthDetails.mockRejectedValueOnce(new Error('Offline')).mockResolvedValueOnce(null);
     setRouteState({ mode: 'edit', workoutId: workout.id });
@@ -3410,6 +3560,7 @@ describe('PlansWorkspaceComponent', () => {
   it('preserves title and date edits while resolving a legacy strength-name companion', async () => {
     const structure = { version: 1 as const, sport: ActivityTypes.WeightTraining, nodes: [{ kind: 'step' as const,
       id: 'work', purpose: 'work' as const, ending: { kind: 'time' as const, seconds: 61 }, targets: [] }] };
+
     schedule = { ...populatedSchedule(), workouts: populatedSchedule().workouts.map(workout => workout.id === 'standalone-workout'
       ? { ...workout, structure } : workout) };
     let resolveDetails!: (value: null) => void;
@@ -3426,6 +3577,7 @@ describe('PlansWorkspaceComponent', () => {
   it('changes a legacy strength-name interval sport without dropping its steps', async () => {
     const structure = { version: 1 as const, sport: ActivityTypes.WeightTraining, nodes: [{ kind: 'step' as const,
       id: 'work', purpose: 'work' as const, ending: { kind: 'time' as const, seconds: 61 }, targets: [] }] };
+
     schedule = { ...populatedSchedule(), workouts: populatedSchedule().workouts.map(workout => workout.id === 'standalone-workout'
       ? { ...workout, structure } : workout) };
     getStrengthDetails.mockResolvedValue(null); setRouteState({ mode: 'edit', workoutId: 'standalone-workout' });
@@ -3453,10 +3605,13 @@ describe('PlansWorkspaceComponent', () => {
     const unitUser = signal({ ...user, settings: {
       unitSettings: normalizeUserUnitSettings({ weightUnits: WeightUnits.Pounds }),
     } });
+
     TestBed.overrideProvider(AppUserService, { useValue: { user: unitUser, user$: of(unitUser()) } });
+
     const strength = { version: 1 as const, workoutId: 'standalone-workout', revision: 1,
       exercises: [{ id: 'squat', name: 'Squat', sets: [{ id: 'set-one',
         ending: { kind: 'repetitions' as const, repetitions: 5 }, externalLoadKg: 80 }] }] };
+
     schedule = { ...populatedSchedule(), workouts: populatedSchedule().workouts.map(workout => workout.id === 'standalone-workout'
       ? { ...workout, structure: projectStrengthWorkoutToV1(strength) } : workout) };
     getStrengthDetails.mockResolvedValue(strength);
@@ -3484,6 +3639,7 @@ describe('PlansWorkspaceComponent', () => {
     const unitUser = { ...user, settings: {
       unitSettings: normalizeUserUnitSettings({ weightUnits: WeightUnits.Pounds }),
     } };
+
     TestBed.overrideProvider(AppUserService, { useValue: { user: signal(unitUser), user$: of(unitUser) } });
     setRouteState({ mode: 'create', scope: 'standalone', date: '2026-09-24' });
     const fixture = await renderPlans();
@@ -3619,6 +3775,7 @@ describe('PlansWorkspaceComponent', () => {
   it('uses the localized Material date picker while preserving the canonical workout date', async () => {
     setRouteState({ mode: 'edit', workoutId: 'plan-workout' });
     const fixture = await renderPlans();
+
     const dateInput = fixture.debugElement.query(By.directive(MatDatepickerInput))
       .injector.get(MatDatepickerInput);
 
@@ -3698,6 +3855,7 @@ describe('PlansWorkspaceComponent', () => {
     fixture.componentInstance.cancelEditor();
     fixture.detectChanges();
     expect(fixture.componentInstance.view()).toBe(standalone ? 'standalone' : 'plans');
+
     if (!standalone) expect(fixture.componentInstance.planScheduleDate()).toBe('2026-09-20');
     expect(haptics.selection).not.toHaveBeenCalled();
     expect(mutate).not.toHaveBeenCalled();
@@ -3849,12 +4007,14 @@ describe('PlansWorkspaceComponent', () => {
     snackBarOpen.mockReturnValue({ onAction: () => action, dismiss: vi.fn() });
     const fixture = await renderPlans(true); const component = fixture.componentInstance;
     const open = dialogOpen;
+
     if (source === 'manual') {
       component.updateEditorField('title', 'Quick run'); await component.saveWorkout();
     } else {
       libraryPlace.mockResolvedValue({ workoutIds: ['placed-workout'] });
       component.beginLibraryPlacement(savedItem()); await component.placeLibraryItem();
     }
+
     expect(snackBarOpen).toHaveBeenLastCalledWith(expect.any(String), 'Send / sync', { duration: 8000 });
     expect(open).not.toHaveBeenCalled();
     action.next(); action.next();
@@ -3898,7 +4058,7 @@ describe('PlansWorkspaceComponent', () => {
     const component = fixture.componentInstance;
     component.updateEditorField('title', ''); // Invalid unsaved edits must not prevent deleting the saved workout.
     fixture.detectChanges();
-    const button = fixture.nativeElement.querySelector('.editor-delete-action') as HTMLButtonElement;
+    const button = requireTestElement(fixture.nativeElement.querySelector('.editor-delete-action'), HTMLButtonElement);
     expect(button.disabled).toBe(false);
     expect(button.classList.contains('qs-mat-warn')).toBe(true);
     expect(haptics.selection).not.toHaveBeenCalled();
@@ -3919,6 +4079,7 @@ describe('PlansWorkspaceComponent', () => {
     }), expect.any(Function));
     expect(component.editor()).toBeNull();
     expect(component.view()).toBe(workout.planId ? 'plans' : 'standalone');
+
     if (workout.planId) expect(component.planScheduleDate()).toBe('2026-09-20');
     expect(haptics.selection).toHaveBeenCalledOnce();
     expect(haptics.success).toHaveBeenCalledOnce();
@@ -3938,6 +4099,7 @@ describe('PlansWorkspaceComponent', () => {
     const component = fixture.componentInstance;
     component.updateEditorField('title', 'Unsaved workout title');
     mockWorkoutDeleteConfirmation(component, of(outcome === 'cancel' ? false : { confirmed: true }));
+
     if (outcome === 'failure') mutate.mockRejectedValue(new Error('Delete failed'));
     await component.deleteWorkout(component.editor()!.original!);
     fixture.detectChanges();
@@ -3957,7 +4119,7 @@ describe('PlansWorkspaceComponent', () => {
     mutate.mockReturnValue(new Promise(resolve => { finish = resolve; }));
     schedule.workouts[0] = { ...schedule.workouts[0], revision: 2 };
     fixture.detectChanges();
-    const button = fixture.nativeElement.querySelector('.editor-delete-action') as HTMLButtonElement;
+    const button = requireTestElement(fixture.nativeElement.querySelector('.editor-delete-action'), HTMLButtonElement);
     button.click();
     await Promise.resolve();
     fixture.detectChanges();
@@ -3978,9 +4140,11 @@ describe('PlansWorkspaceComponent', () => {
     const confirmation = new Subject<{ confirmed: boolean }>();
     mockWorkoutDeleteConfirmation(component, confirmation);
     const deletion = component.deleteWorkout(component.editor()!.original!);
+
     if (change === 'sign-out') { userSignal.set(null); userSubject.next(null); }
     else if (change === 'destroy') fixture.destroy();
     else { setRouteState({ mode: 'create' }, true); fixture.detectChanges(); }
+
     confirmation.next({ confirmed: true });
     confirmation.complete();
     await deletion;
@@ -4023,6 +4187,7 @@ describe('PlansWorkspaceComponent', () => {
     previewRestore.mockImplementation(async () => {
       schedule.state.revision = 8;
       schedule.plans[0].revision = 7;
+
       return {
         scope: { kind: 'plan', id: 'active-plan' },
         targetRevision: 1,
@@ -4092,7 +4257,7 @@ describe('PlansWorkspaceComponent', () => {
     fixture.detectChanges();
     expect(fixture.nativeElement.querySelector('.history-status')?.textContent).toContain('Could not load revision history');
     expect(haptics.error).toHaveBeenCalledOnce();
-    (fixture.nativeElement.querySelector('.history-status button') as HTMLButtonElement).click();
+    requireTestElement(fixture.nativeElement.querySelector('.history-status button'), HTMLButtonElement).click();
     await fixture.whenStable();
     fixture.detectChanges();
     expect(fixture.nativeElement.querySelector('.history-entry h3')?.textContent).toContain('Revision 3 · update-workout');
@@ -4122,10 +4287,12 @@ describe('PlansWorkspaceComponent', () => {
   it.each(['plan', 'workout'] as const)('brings deleted %s history into view while it is loading', async kind => {
     const deleted = { ...schedule.workouts[0], id: 'deleted-history', planId: kind === 'plan' ? 'active-plan' : null,
       lifecycle: 'deleted' as const, deletedAtMs: 1_789_000_000_000 };
+
     getDeletedWorkoutsPage.mockResolvedValue({ workouts: [deleted], nextCursor: null });
     let resolveHistory!: (value: unknown) => void;
     getHistory.mockReturnValue(new Promise(resolve => { resolveHistory = resolve; }));
     const fixture = await renderPlans();
+
     if (kind === 'workout') fixture.componentInstance.selectView('standalone');
     fixture.detectChanges();
     fixture.nativeElement.querySelector('button[aria-controls="deleted-workout-list"]').click();
@@ -4134,10 +4301,11 @@ describe('PlansWorkspaceComponent', () => {
     const scrollIntoView = vi.fn();
     const descriptor = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'scrollIntoView');
     Object.defineProperty(HTMLElement.prototype, 'scrollIntoView', { configurable: true, value: scrollIntoView });
+
     try {
       fixture.nativeElement.querySelector('.deleted-workout-actions button').click();
       fixture.detectChanges(); await fixture.whenStable(); fixture.detectChanges();
-      const panel = fixture.nativeElement.querySelector('#history-panel') as HTMLElement;
+      const panel = requireTestElement(fixture.nativeElement.querySelector('#history-panel'), HTMLElement);
       expect(panel.textContent).toContain('Loading history…');
       expect(panel.getAttribute('role')).toBe('region');
       expect(panel.getAttribute('aria-labelledby')).toBe('history-panel-title');
@@ -4172,10 +4340,13 @@ describe('PlansWorkspaceComponent', () => {
   it('keeps long revision histories bounded and deleted-workout details surface-free', async () => {
     const deleted = { ...schedule.workouts[0], id: 'deleted', title: 'Deleted review run with a long title that must remain readable on a narrow phone',
       lifecycle: 'deleted' as const, deletedAtMs: 1_789_000_000_000 };
+
     const swim = { ...deleted, id: 'deleted-swim', title: 'Pool swim · 10 × 100 m with 15-second rests', deletedAtMs: deleted.deletedAtMs - 1,
       structure: { ...deleted.structure, sport: ActivityTypes.Swimming } };
+
     const ride = { ...deleted, id: 'deleted-ride', title: 'Cycling recovery', deletedAtMs: deleted.deletedAtMs - 2,
       structure: { ...deleted.structure, sport: ActivityTypes.Cycling } };
+
     getDeletedWorkoutsPage.mockResolvedValue({ workouts: [deleted, swim, ride], nextCursor: null });
     const fixture = await renderPlans();
     fixture.componentInstance.historyPanel.set({ scope: { kind: 'plan', id: 'active-plan' }, status: 'ready',
@@ -4205,13 +4376,16 @@ describe('PlansWorkspaceComponent', () => {
     expect(rows[0].nativeElement.querySelector('.deleted-workout-actions button').getAttribute('aria-describedby'))
       .toBe('deleted-workout-deleted');
     exportLibraryQa(fixture, 'deleted-workouts', '.deleted-workouts-panel');
+
     if (process.env.TRAINING_DELIVERY_QA_DIR) {
       const sass = createRequire(createRequire(resolve('package.json')).resolve('@angular/build/package.json'))('sass');
+
       const css = [
         ['app-plans-workspace', 'src/app/components/plans/plans-workspace.component.scss'],
         ['app-compact-row', 'src/app/components/shared/compact-row/compact-row.component.scss'],
       ].map(([host, file]) => sass.compileString(host + ' {' + readFileSync(file, 'utf8')
         .replace(/:host\(([^)]+)\)/g, '&$1').replace(/:host/g, '&') + '}').css).join('\n');
+
       // Export the real rendered history, not a hand-maintained visual facsimile.
       writeFileSync(join(process.env.TRAINING_DELIVERY_QA_DIR, 'revision-history.html'),
         '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'
@@ -4224,6 +4398,7 @@ describe('PlansWorkspaceComponent', () => {
   it('loads deleted workouts only on demand and advances a stable cursor', async () => {
     const first = { ...schedule.workouts[0], id: 'deleted-1', title: 'First deleted run',
       lifecycle: 'deleted' as const, deletedAtMs: 1_789_000_000_000 };
+
     const second = { ...first, id: 'deleted-2', title: 'Second deleted run', deletedAtMs: first.deletedAtMs - 1 };
     getDeletedWorkoutsPage
       .mockResolvedValueOnce({ workouts: [first], nextCursor: { deletedAtMs: first.deletedAtMs!, id: first.id } })
@@ -4239,6 +4414,7 @@ describe('PlansWorkspaceComponent', () => {
 
     const more = [...fixture.nativeElement.querySelectorAll('button')]
       .find((button: HTMLButtonElement) => button.textContent?.includes('Show more deleted workouts')) as HTMLButtonElement;
+
     more.click(); await fixture.whenStable(); fixture.detectChanges();
     expect(getDeletedWorkoutsPage).toHaveBeenNthCalledWith(2, user.uid, 'active-plan',
       { deletedAtMs: first.deletedAtMs, id: first.id });
@@ -4249,7 +4425,7 @@ describe('PlansWorkspaceComponent', () => {
     const permanentDelete = vi.spyOn(fixture.componentInstance, 'permanentlyDeleteWorkout').mockResolvedValue();
     const secondRow = fixture.nativeElement.querySelectorAll('.deleted-workout-row')[1] as HTMLElement;
     ([...secondRow.querySelectorAll('button')].find(button => button.textContent?.includes('History')) as HTMLButtonElement).click();
-    (secondRow.querySelector('button[aria-label="Delete workout permanently"]') as HTMLButtonElement).click();
+    requireTestElement(secondRow.querySelector('button[aria-label="Delete workout permanently"]'), HTMLButtonElement).click();
     expect(openHistory).toHaveBeenCalledWith({ kind: 'plan', id: 'active-plan' });
     expect(permanentDelete).toHaveBeenCalledWith(expect.objectContaining({ id: second.id }));
   });
@@ -4281,6 +4457,7 @@ describe('PlansWorkspaceComponent', () => {
       skippedWorkoutIds: string[];
       warnings: string[];
     }) => void = () => undefined;
+
     previewRestore.mockReturnValue(new Promise(resolve => { resolvePreview = resolve; }));
     const fixture = await renderPlans();
     fixture.componentInstance.historyPanel.set({
@@ -4298,6 +4475,7 @@ describe('PlansWorkspaceComponent', () => {
       mutationId: 'create',
       isCheckpoint: true,
     });
+
     fixture.componentInstance.closeHistory();
     resolvePreview({
       scope: { kind: 'plan', id: 'active-plan' },
@@ -4366,6 +4544,7 @@ describe('PlansWorkspaceComponent', () => {
 
   function mockWorkoutDeleteConfirmation(component: PlansWorkspaceComponent, result: Observable<unknown>) {
     const dialog = (component as unknown as { dialog: MatDialog }).dialog;
+
     return vi.spyOn(dialog, 'open').mockReturnValue({ afterClosed: () => result } as never);
   }
 
@@ -4374,6 +4553,7 @@ describe('PlansWorkspaceComponent', () => {
     const shell = TestBed.createComponent(MatSidenavContainer);
     shell.detectChanges(); // Include Material's real scroll-container styles in the exported head.
     const sass = createRequire(createRequire(resolve('package.json')).resolve('@angular/build/package.json'))('sass');
+
     const css = [
       ['app-shell[data-qa-shell]', 'src/app/app-shell.component.scss'],
       ['app-plans-workspace', 'src/app/components/plans/plans-workspace.component.scss'],
@@ -4385,13 +4565,15 @@ describe('PlansWorkspaceComponent', () => {
     ].map(([host, file]) => sass.compileString(host + ' {' + readFileSync(file, 'utf8')
       .replace(/:host-context\(([^)]+)\)/g, '$1 &')
       .replace(/:host\(([^)]+)\)/g, '&$1').replace(/:host/g, '&') + '}').css).join('\n');
-    const source = fixture.nativeElement.querySelector(selector) as HTMLElement;
+
+    const source = requireTestElement(fixture.nativeElement.querySelector(selector), HTMLElement);
     const rendered = source.cloneNode(true) as HTMLElement;
     const inputs = rendered.querySelectorAll('input');
     source.querySelectorAll('input').forEach((input, index) => {
       inputs[index].setAttribute('value', input.value);
       inputs[index].toggleAttribute('checked', input.checked);
     });
+
     const html =
       '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'
       + '<link rel="stylesheet" href="styles.css">' + Array.from(document.head.querySelectorAll('style')).map(style => style.outerHTML).join('')
@@ -4399,6 +4581,7 @@ describe('PlansWorkspaceComponent', () => {
       + '<style>' + css + '</style></head><body class="app-hydrated"><app-shell data-qa-shell><mat-sidenav-container class="mat-drawer-container">'
       + '<mat-sidenav-content class="mat-drawer-content"><app-plans-workspace><main class="plans-workspace qs-workspace-page">'
       + rendered.outerHTML + '</main></app-plans-workspace></mat-sidenav-content></mat-sidenav-container></app-shell></body></html>';
+
     writeFileSync(join(process.env.TRAINING_DELIVERY_QA_DIR, `${name}.html`), html);
     writeFileSync(join(process.env.TRAINING_DELIVERY_QA_DIR, `${name}-dark.html`),
       html.replace('<body class="app-hydrated">', '<body class="app-hydrated dark-theme">'));
@@ -4433,6 +4616,7 @@ describe('PlansWorkspaceComponent', () => {
   async function renderPlans(mockNotices = false) {
     vi.spyOn(TestBed.inject(Router), 'navigate').mockImplementation((commands, extras) => {
       const root = `${commands[0] ?? ''}`;
+
       if (root === '/training/plans/workout') {
         setRouteState({ mode: 'edit', workoutId: `${commands[1] ?? ''}` }, true);
       } else if (root === '/training/plans/standalone/new') {
@@ -4449,13 +4633,16 @@ describe('PlansWorkspaceComponent', () => {
       } else {
         setRouteState({}, true);
       }
+
       return Promise.resolve(true);
     });
     const fixture = TestBed.createComponent(PlansWorkspaceComponent);
+
     if (mockNotices) vi.spyOn((fixture.componentInstance as unknown as { snackBar: MatSnackBar }).snackBar, 'open').mockImplementation(snackBarOpen);
     fixture.detectChanges();
     await fixture.whenStable();
     fixture.detectChanges();
+
     return fixture;
   }
 });
@@ -4472,6 +4659,7 @@ function populatedSchedule(): CurrentTrainingScheduleV1 {
       targets: [],
     }],
   };
+
   return {
     state: { schemaVersion: 1, activePlanId: 'active-plan', revision: 4, currentWorkoutCount: 2, updatedAtMs: 4 },
     plans: [{

@@ -15,19 +15,23 @@ export class ReconciliationReads implements DeliveryDocumentReader {
 
   get(reference: DocumentReference): Promise<DocumentSnapshot> {
     let pending = this.documents.get(reference.path);
+
     if (!pending) {
       pending = this.tx.get(reference);
       this.documents.set(reference.path, pending);
     }
+
     return pending;
   }
 
   connection(provider: PlannedWorkoutProviderId): Promise<DeliveryConnection> {
     let pending = this.connections.get(provider);
+
     if (!pending) {
       pending = this.runtime.connection(this.tx, this.uid, provider);
       this.connections.set(provider, pending);
     }
+
     return pending;
   }
 }

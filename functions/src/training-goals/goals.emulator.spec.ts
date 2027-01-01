@@ -12,8 +12,10 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('Calendar goals emulator',
   const db = new Firestore({ projectId: 'demo-training-goals' });
   const users: string[] = [], now = Date.parse('2026-11-03T09:00Z');
   const scopes = ['training-plans:read', 'training-plans:write', 'metrics:read'];
+
   const goal = { name: 'Run three days', kind: 'ongoing', lifecycle: 'active', priority: 'normal', startLocalDate: '2026-11-01',
     targetLocalDate: null, sportScope: 'sport', sport: ActivityTypes.Running, objective: '', planRef: null, weeklyTarget: { kind: 'days', value: 3 } };
+
   async function setup() {
     const uid = `goal-${randomUUID()}`, user = db.collection('users').doc(uid); users.push(uid);
     await user.set({});
@@ -21,8 +23,10 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('Calendar goals emulator',
     await user.collection('trainingPlanState').doc('current').set({ schemaVersion: 1, revision: 7, activePlanId: null, currentWorkoutCount: 0, updatedAtMs: now });
     const deps = { db, now: () => now, randomId: randomUUID };
     const input = (args: unknown, connectionId = 'connection') => ({ uid, connectionId, scopes, arguments: args });
+
     return { uid, user, deps, input };
   }
+
   afterAll(async () => { for (const uid of users) await db.recursiveDelete(db.collection('users').doc(uid)); await db.terminate(); });
   it('previews without saving, applies once, reads progress and preserves the schedule revision', async () => {
     const { uid, user, deps, input } = await setup();
@@ -38,11 +42,13 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('Calendar goals emulator',
     const detail = GOAL_OUTPUTS.get_training_goal.parse(await readTrainingGoals({ ...input({ goalRef: list.goals[0].goalRef }), tool: 'get_training_goal' }, deps));
     expect(detail.goal).toEqual({ ...result.goal, goalRef: expect.any(String) });
     const batch = db.batch();
+
     for (const id of ['one', 'two']) {
       batch.set(user.collection('events').doc(id), { private: 'PRIVATE-CANARY' });
       batch.set(user.collection('activities').doc(id), { eventID: id, eventStartDate: new Date('2026-11-02T08:00Z'),
         type: ActivityTypes.Running, stats: { [DataDistance.type]: 5000, [DataDuration.type]: 1800 }, location: 'PRIVATE-CANARY' });
     }
+
     await batch.commit();
     const progress = await readTrainingGoalsProgress(uid, { localDate: '2026-11-03', timeZone: 'Europe/Athens' }, db);
     expect(progress.progress[0]).toMatchObject({ value: 1, complete: true });
@@ -66,12 +72,16 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('Calendar goals emulator',
   }, 30000);
   it('exposes weekly progress through MCP only once the goal has started', async () => {
     const { deps, input } = await setup();
+
     const preview = await previewTrainingGoalChange(input({ goalRef: null, expectedRevision: 0,
       goal: { ...goal, startLocalDate: '2026-11-05' } }), deps);
+
     const saved = await applyTrainingGoalChange(input({ proposalRef: preview.proposalRef }), deps);
+
     const progress = async (localDate: string) => GOAL_OUTPUTS.get_training_goals_progress.parse(await readTrainingGoals({
       ...input({ localDate, timeZone: 'Europe/Athens', goalRefs: [saved.goal.goalRef] }), tool: 'get_training_goals_progress',
     }, deps));
+
     expect(await progress('2026-11-03')).toMatchObject({ complete: true, progress: [] });
     expect((await progress('2026-11-05')).progress).toEqual([
       expect.objectContaining({ startLocalDate: '2026-11-05', partialWeek: true, value: 0, target: 3, complete: true }),
@@ -101,8 +111,10 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('Calendar goals emulator',
     await plan.delete();
     const current = GOAL_OUTPUTS.get_training_goal.parse(await readTrainingGoals({ ...input({ goalRef: saved.goal.goalRef }), tool: 'get_training_goal' }, deps));
     expect(current.goal.linkedPlanAvailable).toBe(false);
+
     const edit = await previewTrainingGoalChange(input({ goalRef: current.goal.goalRef, expectedRevision: 1,
       goal: { ...goal, lifecycle: 'paused', planRef: current.goal.planRef } }), deps);
+
     expect((await applyTrainingGoalChange(input({ proposalRef: edit.proposalRef }), deps)).goal).toMatchObject({ lifecycle: 'paused', linkedPlanAvailable: false });
   }, 30000);
   it('paginates mixed-case identifiers without skipping or repeating goals and rejects stale cursors', async () => {
@@ -110,6 +122,7 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('Calendar goals emulator',
     const { planRef: _plan, ...fields } = goal;
     const ids = Array.from({ length: 30 }, (_, i) => `${i % 2 ? 'a' : 'Z'}${String(i).padStart(2, '0')}`);
     const batch = db.batch();
+
     for (const id of ids) batch.set(user.collection('trainingGoals').doc(id), { ...fields, planId: null, schemaVersion: 1, id, name: id, revision: 1, createdAtMs: 1, updatedAtMs: 1 });
     batch.set(user.collection('trainingGoalState').doc('current'), { revision: 30, goalCount: 30 }); await batch.commit();
     const first = GOAL_OUTPUTS.list_training_goals.parse(await readTrainingGoals({ ...input({}), tool: 'list_training_goals' }, deps));

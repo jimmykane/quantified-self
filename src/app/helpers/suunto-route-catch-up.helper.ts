@@ -36,23 +36,30 @@ function toDate(value: unknown): Date | null {
   if (value instanceof Date) {
     return value;
   }
+
   if (typeof value === 'number' && Number.isFinite(value)) {
     return new Date(value);
   }
+
   if (typeof value === 'string') {
     const parsed = new Date(value);
+
     return Number.isNaN(parsed.getTime()) ? null : parsed;
   }
+
   if (typeof (value as { toDate?: unknown } | null)?.toDate === 'function') {
     return (value as { toDate: () => Date }).toDate();
   }
+
   if (
     typeof (value as { seconds?: unknown } | null)?.seconds === 'number'
     && typeof (value as { nanoseconds?: unknown } | null)?.nanoseconds === 'number'
   ) {
     const timestamp = value as { seconds: number; nanoseconds: number };
+
     return new Date(timestamp.seconds * 1000 + timestamp.nanoseconds / 1000000);
   }
+
   return null;
 }
 
@@ -60,6 +67,7 @@ function getSuuntoRouteImportStatesBySourceKey(
   serviceMeta: SuuntoRouteImportMetaLike | null | undefined,
 ): Record<string, SuuntoRouteImportStateEntry> {
   const rawStates = serviceMeta?.routeImportStatesByProviderSourceKey;
+
   if (!Array.isArray(rawStates) || rawStates.length === 0) {
     return {};
   }
@@ -79,6 +87,7 @@ function getSuuntoRouteImportStatesBySourceKey(
     }
 
     result[sourceKey] = rawState as SuuntoRouteImportStateEntry;
+
     return result;
   }, {});
 }
@@ -135,6 +144,7 @@ export function getSuuntoRouteCatchUpDateForConnectedProviders(
   }
 
   const latestTimestamp = Math.max(...connectedDates.map(date => (date as Date).getTime()));
+
   return new Date(latestTimestamp);
 }
 
@@ -157,12 +167,15 @@ export function buildSuuntoRouteCatchUpSnackbarMessage(
   const messageParts = summary.totalCount === 0
     ? ['No Suunto routes were found.']
     : [`Route import started for ${summary.queuedCount} ${summary.queuedCount === 1 ? 'route' : 'routes'}.`];
+
   if (summary.skippedCount > 0) {
     messageParts.push(`Already up to date: ${summary.skippedCount}.`);
   }
+
   if (summary.failureCount > 0) {
     messageParts.push(`Could not import: ${summary.failureCount}.`);
   }
+
   if (failedProviderCount > 0) {
     messageParts.push(`Could not check ${failedProviderCount} connected ${failedProviderCount === 1 ? 'account' : 'accounts'}.`);
   }
@@ -188,6 +201,7 @@ export function buildSuuntoRouteCatchUpPromptSource(options: {
   }
 
   const tokenSourceKey = getStableSuuntoServiceTokenSourceKey(options.serviceTokens);
+
   if (!tokenSourceKey) {
     return null;
   }

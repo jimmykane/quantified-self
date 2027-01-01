@@ -10,6 +10,7 @@ describe('PlanPhasesDialogComponent', () => {
   const plan: TrainingPlanV1 = { schemaVersion: 1, id: 'plan', name: 'Autumn', lifecycle: 'paused',
     startLocalDate: '2026-10-01', endLocalDate: '2026-10-31', revision: 3, lastCheckpointRevision: 1,
     workoutCount: 1, createdAtMs: 1, updatedAtMs: 1 };
+
   let close: ReturnType<typeof vi.fn>;
   let selection: ReturnType<typeof vi.fn>;
   beforeEach(async () => {

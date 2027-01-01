@@ -13,6 +13,6 @@
 }
 
 .bottom-sheet-content {
-    padding: 16px;
+    padding: var(--space-4);
     flex: 1;
 }

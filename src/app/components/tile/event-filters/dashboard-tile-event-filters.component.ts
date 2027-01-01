@@ -16,7 +16,7 @@ import type {
 @Component({
   selector: 'app-dashboard-tile-event-filters',
   templateUrl: './dashboard-tile-event-filters.component.html',
-  styleUrls: ['./dashboard-tile-event-filters.component.css'],
+  styleUrls: ['./dashboard-tile-event-filters.component.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
   standalone: false,
 })
@@ -45,6 +45,7 @@ export class DashboardTileEventFiltersComponent implements OnChanges {
     if (!changes['eventFilters']) {
       return;
     }
+
     this.refreshFilterState();
   }
 
@@ -61,9 +62,11 @@ export class DashboardTileEventFiltersComponent implements OnChanges {
     if (!this.showNavigation) {
       return;
     }
+
     if (direction === 'newer' && !this.canNavigateNewer) {
       return;
     }
+
     this.navigate.emit(direction);
   }
 

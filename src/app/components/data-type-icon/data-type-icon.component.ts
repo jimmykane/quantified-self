@@ -136,6 +136,7 @@ const METRIC_FAMILY_ICONS = new Map<string, string>([
   DynamicDataLoader.dataTypeMinDataType[type], DynamicDataLoader.dataTypeMaxDataType[type]]
   .filter((variant): variant is string => typeof variant === 'string')
   .map(variant => [variant, icon] as const)));
+
 const RR_METRIC_ICONS = new Map<string, string>(RR_METRICS.map(metric => [metric.type, metric.icon]));
 
 @Component({
@@ -165,18 +166,22 @@ export class DataTypeIconComponent {
 
   private getSummaryMetricIcon(statName: string): string | null {
     const familyIcon = METRIC_FAMILY_ICONS.get(statName);
+
     if (familyIcon) {
       return familyIcon;
     }
+
     if (EVENT_SUMMARY_DIVING_STAT_TYPES.includes(statName)) {
       return 'scuba_diving';
     }
 
     try {
       const DataClass = DynamicDataLoader.getDataClassFromDataType(statName) as { displayType?: unknown };
+
       if (typeof DataClass.displayType !== 'string') {
         return null;
       }
+
       return METRIC_FAMILY_ICONS.get(DataClass.displayType)
         ?? (EVENT_SUMMARY_DIVING_STAT_TYPES.includes(DataClass.displayType) ? 'scuba_diving' : null);
     } catch {
@@ -186,11 +191,14 @@ export class DataTypeIconComponent {
 
   getColumnHeaderIcon(statName): string {
     const rrIcon = RR_METRIC_ICONS.get(statName);
+
     if (rrIcon) return rrIcon;
     const summaryIcon = this.getSummaryMetricIcon(statName);
+
     if (summaryIcon) {
       return summaryIcon;
     }
+
     switch (statName) {
       case DataDistance.type:
       case DataDistanceMiles.type:

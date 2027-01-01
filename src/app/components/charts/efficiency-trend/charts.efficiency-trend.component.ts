@@ -48,9 +48,11 @@ import { EChartsLoaderService } from '../../../services/echarts-loader.service';
 import { LoggerService } from '../../../services/logger.service';
 
 type ChartOption = Parameters<EChartsType['setOption']>[0];
+
 type AxisTooltipParam = {
   data?: [number, number | null];
 };
+
 type EfficiencyXAxisLabelMode = 'year' | 'month-year' | 'day-month';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -75,10 +77,13 @@ export class ChartsEfficiencyTrendComponent implements AfterViewInit, OnChanges,
   @Input()
   set range(value: DashboardDerivedChartRange | null | undefined) {
     const nextRange = normalizeDashboardDerivedChartRange(value);
+
     if (nextRange === this.selectedRange) {
       return;
     }
+
     this.selectedRange = nextRange;
+
     if (this.chartDiv?.nativeElement) {
       void this.refreshChart();
     } else {
@@ -116,8 +121,10 @@ export class ChartsEfficiencyTrendComponent implements AfterViewInit, OnChanges,
   ngOnChanges(changes: SimpleChanges): void {
     if (!this.chartDiv?.nativeElement) {
       this.updateHeaderAndErrorState();
+
       return;
     }
+
     if (changes.darkTheme || changes.isLoading || changes.trend || changes.status || changes.showMobileAxisPointerHandle) {
       void this.refreshChart();
     }
@@ -130,10 +137,12 @@ export class ChartsEfficiencyTrendComponent implements AfterViewInit, OnChanges,
   private async refreshChart(): Promise<void> {
     const points = this.getVisiblePoints();
     this.updateHeaderAndErrorState(points);
+
     const chart = await this.chartHost.init(
       this.chartDiv?.nativeElement,
       resolveEChartsThemeName(this.darkTheme),
     );
+
     if (!chart) {
       return;
     }
@@ -161,6 +170,7 @@ export class ChartsEfficiencyTrendComponent implements AfterViewInit, OnChanges,
     this.noDataErrorMessage = 'No data yet';
     this.noDataErrorHint = 'This chart needs derived efficiency trend data.';
     this.noDataErrorIcon = 'show_chart';
+
     if (this.showNoDataError && isDerivedMetricPendingStatus(this.status)) {
       this.noDataErrorMessage = 'Efficiency trend is updating';
       this.noDataErrorHint = 'Derived efficiency trend is being recalculated.';
@@ -182,6 +192,7 @@ export class ChartsEfficiencyTrendComponent implements AfterViewInit, OnChanges,
     const chartWidth = this.chartDiv?.nativeElement?.clientWidth || 0;
     const style = buildDashboardEChartsStyleTokens(this.darkTheme, chartWidth);
     const isMobileTooltipViewport = isEChartsMobileTooltipViewport();
+
     const mobileAxisPointerHandle = isMobileTooltipViewport && this.showMobileAxisPointerHandle
       ? {
         show: true,
@@ -223,9 +234,11 @@ export class ChartsEfficiencyTrendComponent implements AfterViewInit, OnChanges,
         ...buildDashboardEChartsTooltipChrome(style),
         formatter: (params: AxisTooltipParam[]) => {
           const entry = Array.isArray(params) ? params[0]?.data : null;
+
           if (!entry) {
             return '';
           }
+
           return renderDashboardEChartsTooltipCard(style, {
             title: formatDashboardWeekRangeLabel(entry[0], undefined, 'UTC'),
             rows: [{ label: 'Efficiency', value: this.formatValue(entry[1]) }],
@@ -295,15 +308,19 @@ export class ChartsEfficiencyTrendComponent implements AfterViewInit, OnChanges,
     if (points.length < 2) {
       return 'day-month';
     }
+
     const minTime = points[0]?.weekStartMs ?? 0;
     const maxTime = points[points.length - 1]?.weekStartMs ?? minTime;
     const spanMs = Math.max(0, maxTime - minTime);
+
     if (spanMs >= (2 * YEAR_MS)) {
       return 'year';
     }
+
     if (spanMs >= (120 * DAY_MS)) {
       return 'month-year';
     }
+
     return 'day-month';
   }
 
@@ -311,13 +328,17 @@ export class ChartsEfficiencyTrendComponent implements AfterViewInit, OnChanges,
     if (!Number.isFinite(value)) {
       return '';
     }
+
     const date = new Date(value);
+
     if (mode === 'year') {
       return getDateTimeFormatter(undefined, { year: 'numeric' }).format(date);
     }
+
     if (mode === 'month-year') {
       return getDateTimeFormatter(undefined, { month: 'short', year: '2-digit' }).format(date);
     }
+
     return getDateTimeFormatter(undefined, { month: 'short', day: 'numeric' }).format(date);
   }
 
@@ -325,7 +346,9 @@ export class ChartsEfficiencyTrendComponent implements AfterViewInit, OnChanges,
     if (value === null || value === undefined || !Number.isFinite(Number(value))) {
       return '--';
     }
+
     const numericValue = Number(value);
+
     return `${Math.round(numericValue * 100) / 100}`;
   }
 }

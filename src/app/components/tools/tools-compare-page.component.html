@@ -1,14 +1,6 @@
-<main class="tools-compare-page qs-workspace-page">
-  @if (isAuthResolving()) {
-  <section class="auth-check-panel" aria-label="Checking account">
-    <mat-card appearance="outlined" class="state-card auth-state-card">
-      <mat-card-content>
-        <mat-progress-spinner diameter="28" mode="indeterminate"></mat-progress-spinner>
-        <span>Checking account</span>
-      </mat-card-content>
-    </mat-card>
-  </section>
-  } @else if (showGuestExperience()) {
+<main class="tools-compare-page qs-workspace-page" aria-label="Compare and benchmark">
+  @if (!showSignedInWorkspace()) {
+  @if (showPublicOverview()) {
   <section class="hero-section" aria-labelledby="tools-compare-title">
     <p class="eyebrow">Tools / Compare</p>
     <h1 id="tools-compare-title">Compare GPX files online</h1>
@@ -16,35 +8,57 @@
       Overlay GPS tracks on one map and compare distance, elevation and other recorded data. Use two or more files from the same run, ride or workout to see where your devices disagree.
     </p>
   </section>
-
-  <section class="guest-sign-in-panel" aria-labelledby="tools-compare-sign-in-title">
+  }
+  <section [class.guest-sign-in-panel]="session.guest()" [class.auth-check-panel]="!session.guest()"
+    aria-labelledby="tools-compare-account-title">
     <mat-card appearance="outlined" class="guest-auth-card">
       <mat-card-header>
         <div mat-card-avatar class="tool-avatar">
+          @if (session.guest()) {
           <mat-icon>lock</mat-icon>
+          } @else if (session.recovery()) {
+          <mat-icon>cloud_off</mat-icon>
+          } @else {
+          <mat-progress-spinner diameter="28" mode="indeterminate"></mat-progress-spinner>
+          }
         </div>
-        <mat-card-title id="tools-compare-sign-in-title">Sign in to compare files</mat-card-title>
+        <mat-card-title id="tools-compare-account-title" role="status">
+          @if (session.guest()) {
+          Sign in to compare files
+          } @else if (session.recovery()) {
+          Couldn’t load your account. Check your connection and try again.
+          } @else {
+          Checking account
+          }
+        </mat-card-title>
+        @if (showPublicOverview()) {
         <mat-card-subtitle>File comparison is available on Starter</mat-card-subtitle>
+        }
       </mat-card-header>
 
+      @if (showPublicOverview()) {
       <mat-card-content>
         <p class="guest-auth-copy">
-          Create a free account or sign in to upload your recordings. Uploads and new comparisons use your activity allowance.
+          Uploading recordings requires an account. Uploads and new comparisons use your activity allowance.
         </p>
         <div class="guest-auth-actions">
+          @if (session.guest()) {
           <button mat-flat-button class="qs-mat-primary" type="button" (click)="signIn(guestSignInRedirectUrl(), 'guest_cta')">
             <mat-icon>login</mat-icon>
             Sign In
           </button>
+          }
           <button mat-stroked-button type="button" appHapticTap aria-controls="comparison-sample"
             [attr.aria-expanded]="sampleOpen()" (click)="toggleSample()">
             {{ sampleOpen() ? 'Hide sample comparison' : 'Show sample comparison' }}
           </button>
         </div>
       </mat-card-content>
+      }
     </mat-card>
   </section>
 
+  @if (showPublicOverview()) {
   <div id="comparison-sample" [hidden]="!sampleOpen()">
     @if (sampleOpen()) {
     <section class="guest-workflow-panel" aria-labelledby="comparison-sample-title">
@@ -129,7 +143,8 @@
       </a>
     </div>
   </section>
-  } @else if (showSignedInWorkspace()) {
+  }
+  } @else {
   <section class="signed-in-workspace" aria-labelledby="tools-compare-workspace-title">
     <app-page-header
       class="workspace-header"
@@ -152,7 +167,7 @@
     </app-page-header>
 
     @if (isSignedInProfileLoading()) {
-    <div class="profile-loading-state" aria-label="Loading account">
+    <div class="profile-loading-state" role="status" aria-label="Loading account">
       <mat-progress-spinner diameter="22" mode="indeterminate"></mat-progress-spinner>
       <span>Loading your account</span>
     </div>
@@ -305,42 +320,15 @@
           </button>
           }
         </mat-form-field>
-        <mat-form-field appearance="outline" class="facet-filter-field" subscriptSizing="dynamic">
-          <mat-label>Device</mat-label>
-          <mat-select
-            [value]="comparisonDeviceFilter()"
-            [disabled]="bulkActionInProgress() || comparisonDeviceFilterOptions().length === 0"
-            (selectionChange)="updateComparisonDeviceFilter($event.value)">
-            <mat-option value="">All devices</mat-option>
-            @for (option of comparisonDeviceFilterOptions(); track option.value) {
-            <mat-option [value]="option.value">{{ option.label }}</mat-option>
-            }
-          </mat-select>
-        </mat-form-field>
-        <mat-form-field appearance="outline" class="facet-filter-field" subscriptSizing="dynamic">
-          <mat-label>Activity type</mat-label>
-          <mat-select
-            [value]="comparisonActivityTypeFilter()"
-            [disabled]="bulkActionInProgress() || comparisonActivityTypeFilterOptions().length === 0"
-            (selectionChange)="updateComparisonActivityTypeFilter($event.value)">
-            <mat-option value="">All types</mat-option>
-            @for (option of comparisonActivityTypeFilterOptions(); track option.value) {
-            <mat-option [value]="option.value">{{ option.label }}</mat-option>
-            }
-          </mat-select>
-        </mat-form-field>
-        <mat-form-field appearance="outline" class="facet-filter-field" subscriptSizing="dynamic">
-          <mat-label>Tag</mat-label>
-          <mat-select
-            [value]="comparisonTagFilter()"
-            [disabled]="bulkActionInProgress() || comparisonTagFilterOptions().length === 0"
-            (selectionChange)="updateComparisonTagFilter($event.value)">
-            <mat-option value="">All tags</mat-option>
-            @for (option of comparisonTagFilterOptions(); track option.value) {
-            <mat-option [value]="option.value">{{ option.label }}</mat-option>
-            }
-          </mat-select>
-        </mat-form-field>
+        <app-activity-filter-picker class="facet-filter-field" label="Device" allLabel="All devices" searchLabel="Search device" [textButton]="true" triggerIcon="watch"
+          [multiple]="false" [options]="comparisonDeviceFilterChoices()" [selectedValues]="[comparisonDeviceFilter()]"
+          [disabled]="bulkActionInProgress() || comparisonDeviceFilterOptions().length === 0" (selectionChange)="updateComparisonDeviceFilter($event[0] ?? '')" />
+        <app-activity-filter-picker class="facet-filter-field" label="Activity type" allLabel="All types" searchLabel="Search activity type" [textButton]="true" triggerIcon="directions_run"
+          [multiple]="false" [options]="comparisonActivityTypeFilterChoices()" [selectedValues]="[comparisonActivityTypeFilter()]"
+          [disabled]="bulkActionInProgress() || comparisonActivityTypeFilterOptions().length === 0" (selectionChange)="updateComparisonActivityTypeFilter($event[0] ?? '')" />
+        <app-activity-filter-picker class="facet-filter-field" label="Tag" allLabel="All tags" searchLabel="Search tag" [textButton]="true" triggerIcon="sell"
+          [multiple]="false" [options]="comparisonTagFilterChoices()" [selectedValues]="[comparisonTagFilter()]"
+          [disabled]="bulkActionInProgress() || comparisonTagFilterOptions().length === 0" (selectionChange)="updateComparisonTagFilter($event[0] ?? '')" />
         <div class="comparison-table-actions">
           <span class="result-summary">{{ comparisonResultSummary() }}</span>
         </div>
@@ -496,7 +484,7 @@
           <ng-container matColumnDef="date">
             <th mat-header-cell *matHeaderCellDef mat-sort-header="date">
               <span class="comparison-header-label">
-                <app-data-type-icon [dataType]="comparisonHeaderDataTypes.date" size="18px" vAlign="middle"></app-data-type-icon>
+                <app-data-type-icon [dataType]="comparisonHeaderDataTypes.date" size="var(--qs-icon-size-md)" vAlign="middle"></app-data-type-icon>
                 <span>Date</span>
               </span>
             </th>
@@ -512,7 +500,7 @@
           <ng-container matColumnDef="title">
             <th mat-header-cell *matHeaderCellDef>
               <span class="comparison-header-label">
-                <app-data-type-icon [dataType]="comparisonHeaderDataTypes.title" size="18px" vAlign="middle"></app-data-type-icon>
+                <app-data-type-icon [dataType]="comparisonHeaderDataTypes.title" size="var(--qs-icon-size-md)" vAlign="middle"></app-data-type-icon>
                 <span>Title</span>
               </span>
             </th>
@@ -531,7 +519,7 @@
           <ng-container matColumnDef="devices">
             <th mat-header-cell *matHeaderCellDef>
               <span class="comparison-header-label">
-                <app-data-type-icon [dataType]="comparisonHeaderDataTypes.devices" size="18px" vAlign="middle"></app-data-type-icon>
+                <app-data-type-icon [dataType]="comparisonHeaderDataTypes.devices" size="var(--qs-icon-size-md)" vAlign="middle"></app-data-type-icon>
                 <span>Devices</span>
               </span>
             </th>
@@ -579,7 +567,7 @@
           <ng-container matColumnDef="activityType">
             <th mat-header-cell *matHeaderCellDef>
               <span class="comparison-header-label">
-                <app-data-type-icon [dataType]="comparisonHeaderDataTypes.activityType" size="18px" vAlign="middle"></app-data-type-icon>
+                <app-data-type-icon [dataType]="comparisonHeaderDataTypes.activityType" size="var(--qs-icon-size-md)" vAlign="middle"></app-data-type-icon>
                 <span>Type</span>
               </span>
             </th>
@@ -596,7 +584,7 @@
                 <span class="summary-line summary-type-line">
                   <app-activity-type-icon
                     [activityType]="summary.activityTypeIconValue"
-                    size="16px"
+                    size="var(--qs-icon-size-sm)"
                     vAlign="middle">
                   </app-activity-type-icon>
                   <span class="summary-type-value">{{ summary.activityTypeLabel }}</span>
@@ -612,7 +600,7 @@
           <ng-container matColumnDef="distance">
             <th mat-header-cell *matHeaderCellDef>
               <span class="comparison-header-label">
-                <app-data-type-icon [dataType]="comparisonHeaderDataTypes.distance" size="18px" vAlign="middle"></app-data-type-icon>
+                <app-data-type-icon [dataType]="comparisonHeaderDataTypes.distance" size="var(--qs-icon-size-md)" vAlign="middle"></app-data-type-icon>
                 <span>Distance</span>
               </span>
             </th>
@@ -638,7 +626,7 @@
           <ng-container matColumnDef="ascent">
             <th mat-header-cell *matHeaderCellDef>
               <span class="comparison-header-label">
-                <app-data-type-icon [dataType]="comparisonHeaderDataTypes.ascent" size="18px" vAlign="middle"></app-data-type-icon>
+                <app-data-type-icon [dataType]="comparisonHeaderDataTypes.ascent" size="var(--qs-icon-size-md)" vAlign="middle"></app-data-type-icon>
                 <span>Ascent</span>
               </span>
             </th>
@@ -664,7 +652,7 @@
           <ng-container matColumnDef="descent">
             <th mat-header-cell *matHeaderCellDef>
               <span class="comparison-header-label">
-                <app-data-type-icon [dataType]="comparisonHeaderDataTypes.descent" size="18px" vAlign="middle"></app-data-type-icon>
+                <app-data-type-icon [dataType]="comparisonHeaderDataTypes.descent" size="var(--qs-icon-size-md)" vAlign="middle"></app-data-type-icon>
                 <span>Descent</span>
               </span>
             </th>
@@ -702,7 +690,7 @@
           <ng-container matColumnDef="heartRate">
             <th mat-header-cell *matHeaderCellDef>
               <span class="comparison-header-label">
-                <app-data-type-icon [dataType]="comparisonHeaderDataTypes.heartRate" size="18px" vAlign="middle"></app-data-type-icon>
+                <app-data-type-icon [dataType]="comparisonHeaderDataTypes.heartRate" size="var(--qs-icon-size-md)" vAlign="middle"></app-data-type-icon>
                 <span>HR</span>
               </span>
             </th>
@@ -745,7 +733,7 @@
           <ng-container matColumnDef="altitude">
             <th mat-header-cell *matHeaderCellDef>
               <span class="comparison-header-label">
-                <app-data-type-icon [dataType]="comparisonHeaderDataTypes.altitude" size="18px" vAlign="middle"></app-data-type-icon>
+                <app-data-type-icon [dataType]="comparisonHeaderDataTypes.altitude" size="var(--qs-icon-size-md)" vAlign="middle"></app-data-type-icon>
                 <span>Alt</span>
               </span>
             </th>
@@ -757,7 +745,7 @@
           <ng-container matColumnDef="description">
             <th mat-header-cell *matHeaderCellDef>
               <span class="comparison-header-label">
-                <app-data-type-icon [dataType]="comparisonHeaderDataTypes.description" size="18px" vAlign="middle"></app-data-type-icon>
+                <app-data-type-icon [dataType]="comparisonHeaderDataTypes.description" size="var(--qs-icon-size-md)" vAlign="middle"></app-data-type-icon>
                 <span>Description</span>
               </span>
             </th>
@@ -819,8 +807,14 @@
                 [matTooltipDisabled]="passiveComparisonTableTooltipsDisabled()"
                 matTooltipTouchGestures="off"
                 [disabled]="bulkActionInProgress()"
-                [attr.aria-label]="item.benchmarkReviewTags.length > 0 ? 'Edit comparison tags' : 'Add comparison tags'"
+                [attr.aria-label]="item.benchmarkReviewTags.length > 0 ? 'Edit comparison tags: ' + item.benchmarkReviewTagsTitle : 'Add comparison tags'"
                 (click)="openBenchmarkReviewTagsDialog(item)">
+                <span class="comparison-tags-mobile-summary" aria-hidden="true">
+                  <mat-icon>sell</mat-icon>
+                  @if (item.benchmarkReviewTags.length > 0) {
+                  <span>{{ item.benchmarkReviewTags.length }}</span>
+                  }
+                </span>
                 @if (item.benchmarkReviewTags.length > 0) {
                 <span class="tag-pill-list">
                   @for (tag of item.benchmarkReviewTags; track tag) {

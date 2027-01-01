@@ -11,6 +11,7 @@ describe('shared design tokens', () => {
   const tokenStyles = readSource('src/styles/_tokens.scss');
   const globalStyles = readSource('src/styles.scss');
   const rootBlock = tokenStyles.match(/^:root\s*\{([^}]+)\}/m)![1];
+  const filterHitBlock = tokenStyles.match(/@media \(max-width: bp\.\$bp-max-768\), \(pointer: coarse\)\s*\{\s*:root\s*\{([^}]+)\}/)![1];
   const phoneBlock = tokenStyles.match(/@media \(max-width: bp\.\$bp-max-640\)\s*\{\s*:root\s*\{([^}]+)\}/)![1];
 
   it('defines the documented spacing, radius, motion and text scales', () => {
@@ -39,6 +40,7 @@ describe('shared design tokens', () => {
       '--qs-safe-left': 'env(safe-area-inset-left, 0px)',
       '--qs-tap-min': '48px',
       '--qs-control-height': '40px',
+      '--qs-filter-hit-size': 'var(--qs-control-height)',
       '--qs-icon-size-xs': '14px',
       '--qs-icon-size-sm': '16px',
       '--qs-icon-size-md': '18px',
@@ -54,6 +56,10 @@ describe('shared design tokens', () => {
       '--qs-text-micro': '12px',
       '--qs-text-fine': '11px',
     });
+  });
+
+  it('uses the full tap target for filter controls at narrow widths or with coarse pointers', () => {
+    expect(declarations(filterHitBlock)).toEqual({ '--qs-filter-hit-size': 'var(--qs-tap-min)' });
   });
 
   it('steps the text ladder down one size on phones, matching the Training workspace', () => {
@@ -77,6 +83,7 @@ describe('shared design tokens', () => {
     const uses = [...globalStyles.matchAll(/^@use '([^']+)'/gm)].map(([, path]) => path);
     const tokensIndex = uses.indexOf('styles/tokens');
     expect(tokensIndex).toBeGreaterThan(-1);
+
     for (const partial of ['styles/forms', 'styles/search', 'styles/segmented-buttons', 'styles/panels', 'styles/dashboard-charts']) {
       expect(uses.indexOf(partial)).toBeGreaterThan(tokensIndex);
     }

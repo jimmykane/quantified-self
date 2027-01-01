@@ -816,7 +816,7 @@ async function mutateTimelineNote(
       note: publicTimelineNote(note),
     };
 
-    return MCP_CONTENT_WRITE_OUTPUTS[tool].parse(result) as TimelineNoteMutationResult;
+    return MCP_CONTENT_WRITE_OUTPUTS[tool].parse(result);
   } catch (error) {
     if (error instanceof TimelineNoteConflictError) {
       invalid(tool === 'create_timeline_note'

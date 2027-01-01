@@ -15,6 +15,7 @@ import { resolve } from 'node:path';
 import { HapticTapDirective } from '../../../directives/haptic-tap.directive';
 import { AppHapticsService } from '../../../services/app.haptics.service';
 import { DurabilityReadingGuideComponent } from './durability-reading-guide.component';
+import { requireTestElement, optionalTestElement } from '../../../test-support/dom-elements';
 
 describe('DurabilityReadingGuideComponent', () => {
   let fixture: ComponentFixture<DurabilityReadingGuideComponent>;
@@ -51,8 +52,9 @@ describe('DurabilityReadingGuideComponent', () => {
   it('uses the compact app-standard title info control', () => {
     fixture.detectChanges();
 
-    const trigger = fixture.nativeElement.querySelector('.title-info-button') as HTMLButtonElement;
-    const icon = trigger.querySelector('mat-icon') as HTMLElement;
+    const trigger = requireTestElement(fixture.nativeElement.querySelector('.title-info-button'), HTMLButtonElement);
+    const icon = optionalTestElement(trigger.querySelector('mat-icon'), HTMLElement);
+
     const styles = readFileSync(
       resolve(
         process.cwd(),
@@ -72,7 +74,7 @@ describe('DurabilityReadingGuideComponent', () => {
     fixture.componentInstance.context = 'event';
     fixture.detectChanges();
 
-    (fixture.nativeElement.querySelector('[aria-label="How to read durability"]') as HTMLButtonElement).click();
+    requireTestElement(fixture.nativeElement.querySelector('[aria-label="How to read durability"]'), HTMLButtonElement).click();
     await fixture.whenStable();
 
     const text = overlayContainer.getContainerElement().textContent ?? '';
@@ -86,7 +88,7 @@ describe('DurabilityReadingGuideComponent', () => {
     breakpointSubject.next({ matches: true });
     fixture.detectChanges();
 
-    (fixture.nativeElement.querySelector('[aria-label="How to read durability"]') as HTMLButtonElement).click();
+    requireTestElement(fixture.nativeElement.querySelector('[aria-label="How to read durability"]'), HTMLButtonElement).click();
     await fixture.whenStable();
 
     const text = overlayContainer.getContainerElement().textContent ?? '';

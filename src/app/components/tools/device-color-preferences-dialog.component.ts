@@ -30,6 +30,8 @@ export interface DeviceColorPreferencesDialogData {
   initialDeviceKey?: string | null;
 }
 
+type DeviceSelectionOption = Pick<MatSelectionListChange['options'][number], 'value'>;
+
 @Component({
   selector: 'app-device-color-preferences-dialog',
   standalone: true,
@@ -62,6 +64,7 @@ export class DeviceColorPreferencesDialogComponent {
   );
   readonly selectedDeviceColor = computed(() => {
     const deviceKey = this.selectedDeviceKey();
+
     return deviceKey ? this.stagedColorByName()[deviceKey] || null : null;
   });
   readonly selectedAutomaticColor = computed(() =>
@@ -74,6 +77,7 @@ export class DeviceColorPreferencesDialogComponent {
     if (this.isSaving() || id === this.selectedPaletteID() || !this.paletteOptions.some(palette => palette.id === id)) {
       return;
     }
+
     this.selectedPaletteID.set(id);
     this.haptics.selection();
   }
@@ -82,20 +86,24 @@ export class DeviceColorPreferencesDialogComponent {
     if (this.isSaving() || !this.devices().length || this.devices().length > OKABE_ITO_DEVICE_COLORS.length) {
       return;
     }
+
     const nextColors = { ...this.stagedColorByName() };
     this.devices().forEach((device, index) => nextColors[device.key] = OKABE_ITO_DEVICE_COLORS[index].color);
+
     if (equal(nextColors, this.stagedColorByName()) && this.selectedPaletteID() === 'okabe-ito') {
       return;
     }
+
     this.stagedColorByName.set(nextColors);
     this.selectedPaletteID.set('okabe-ito');
     this.customColorValue.set(this.selectedDeviceColor() || this.selectedAutomaticColor());
     this.haptics.selection();
   }
 
-  onDeviceSelectionChange(event: MatSelectionListChange): void {
+  onDeviceSelectionChange(event: { source: { selectedOptions: { selected: readonly DeviceSelectionOption[] } }; options: readonly DeviceSelectionOption[] }): void {
     const selectedOption = event.source.selectedOptions.selected[0] || event.options[0];
     const deviceKey = selectedOption?.value;
+
     if (typeof deviceKey === 'string') {
       this.selectDevice(deviceKey);
     }
@@ -107,6 +115,7 @@ export class DeviceColorPreferencesDialogComponent {
     }
 
     const normalizedDeviceKey = normalizeDeviceColorKey(deviceKey);
+
     if (normalizedDeviceKey === this.selectedDeviceKey() || !this.devices().some(device => device.key === normalizedDeviceKey)) {
       return;
     }
@@ -123,6 +132,7 @@ export class DeviceColorPreferencesDialogComponent {
 
     const deviceKey = this.selectedDeviceKey();
     const color = normalizeDeviceColorValue(rawColor);
+
     if (!deviceKey || !color || color === this.selectedDeviceColor()) {
       return;
     }
@@ -141,6 +151,7 @@ export class DeviceColorPreferencesDialogComponent {
     }
 
     const deviceKey = this.selectedDeviceKey();
+
     if (!deviceKey || !this.selectedDeviceColor()) {
       return;
     }
@@ -148,6 +159,7 @@ export class DeviceColorPreferencesDialogComponent {
     this.stagedColorByName.update((colors) => {
       const nextColors = { ...colors };
       delete nextColors[deviceKey];
+
       return nextColors;
     });
     this.customColorValue.set(this.selectedAutomaticColor());
@@ -161,19 +173,23 @@ export class DeviceColorPreferencesDialogComponent {
 
     if (!this.hasChanges()) {
       this.dialogRef.close(false);
+
       return;
     }
 
     this.isSaving.set(true);
+
     try {
       await this.deviceColorPreferenceService.applyDeviceColorChanges(this.buildChangeMap());
       this.haptics.success();
       this.dialogRef.close(true);
     } catch (error) {
       this.haptics.error();
+
       const message = error instanceof Error && error.message
         ? error.message
         : 'Could not save device colors.';
+
       this.snackBar.open(message, undefined, { duration: 3000 });
     } finally {
       this.isSaving.set(false);
@@ -186,6 +202,7 @@ export class DeviceColorPreferencesDialogComponent {
     for (const device of devices || []) {
       const key = normalizeDeviceColorKey(device.key);
       const label = `${device.label || ''}`.trim().replace(/\s+/g, ' ');
+
       if (!key || !label || deviceByKey.has(key)) {
         continue;
       }
@@ -202,6 +219,7 @@ export class DeviceColorPreferencesDialogComponent {
 
   private resolveInitialDeviceKey(): string {
     const initialDeviceKey = normalizeDeviceColorKey(this.data.initialDeviceKey);
+
     if (initialDeviceKey && this.devices().some(device => device.key === initialDeviceKey)) {
       return initialDeviceKey;
     }
@@ -214,15 +232,18 @@ export class DeviceColorPreferencesDialogComponent {
       this.stagedColorByName(),
       DEVICE_COLOR_BY_NAME_LIMIT + 1,
     );
+
     const keys = new Set([
       ...Object.keys(this.originalColorByName),
       ...Object.keys(normalizedStagedColorByName),
     ]);
+
     const changes: DeviceColorPreferenceChangeMap = {};
 
     keys.forEach((key) => {
       const previousColor = this.originalColorByName[key] || null;
       const nextColor = normalizedStagedColorByName[key] || null;
+
       if (previousColor === nextColor) {
         return;
       }

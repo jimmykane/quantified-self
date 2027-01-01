@@ -18,7 +18,8 @@ describe('dashboard-echarts-cartesian.helper', () => {
       Number.isNaN(Number(key))
       && typeof (ActivityTypes as any)[key] === 'string'
       && `${(ActivityTypes as any)[key]}`.toLowerCase() !== 'unknown sport'
-    )) as string;
+    ));
+
     const activityTypeValue = (ActivityTypes as any)[activityTypeAlias] as ActivityTypes;
 
     const points = buildDashboardCartesianPoints({
@@ -40,6 +41,7 @@ describe('dashboard-echarts-cartesian.helper', () => {
   it('should build date points using interval-based labels and skip invalid dates', () => {
     const timestamp = Date.UTC(2024, 0, 1);
     const nextTimestamp = Date.UTC(2024, 0, 2);
+
     const points = buildDashboardCartesianPoints({
       data: [
         { time: timestamp, [ChartDataValueTypes.Total]: 10, count: 1 },
@@ -243,6 +245,7 @@ describe('dashboard-echarts-cartesian.helper', () => {
 
   it('should pad a single daily date point with adjacent zero buckets', () => {
     const day = Date.UTC(2024, 0, 2);
+
     const points = buildDashboardCartesianPoints({
       data: [
         { time: day, [ChartDataValueTypes.Total]: 10, count: 1 }
@@ -260,6 +263,7 @@ describe('dashboard-echarts-cartesian.helper', () => {
 
   it('should pad a single daily average point with adjacent null buckets', () => {
     const day = Date.UTC(2024, 0, 2);
+
     const points = buildDashboardCartesianPoints({
       data: [
         { time: day, [ChartDataValueTypes.Average]: 10, count: 1 }
@@ -277,6 +281,7 @@ describe('dashboard-echarts-cartesian.helper', () => {
 
   it('should not pad a single weekly date point with artificial zero buckets', () => {
     const week = Date.UTC(2024, 0, 1);
+
     const points = buildDashboardCartesianPoints({
       data: [
         { time: week, [ChartDataValueTypes.Total]: 10, count: 1 }

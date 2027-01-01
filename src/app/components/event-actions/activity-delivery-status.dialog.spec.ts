@@ -9,6 +9,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { ActivityDeliveryStatusDialog } from './activity-delivery-status.dialog';
 
 vi.mock('app/firebase/auth', () => ({ Auth: class {}, user: vi.fn() }));
+
 vi.mock('app/firebase/firestore', () => ({
   Firestore: class {}, collection: vi.fn(), documentId: () => 'documentId', query: vi.fn(), where: vi.fn(), getDocsFromServer: vi.fn(),
 }));
@@ -18,7 +19,9 @@ describe('ActivityDeliveryStatusDialog', () => {
     const account = new BehaviorSubject({ uid: 'owner' });
     vi.mocked(user).mockReturnValue(account.asObservable() as ReturnType<typeof user>);
     const routeId = 'activitySync_GarminAPI_to_SuuntoApp';
+
     type Snapshot = Awaited<ReturnType<typeof getDocsFromServer>>;
+
     vi.mocked(getDocsFromServer)
       .mockResolvedValueOnce({ docs: [{ id: routeId, data: () => ({ status: 'success' }) }] } as unknown as Snapshot)
       .mockRejectedValueOnce(new Error('offline'))

@@ -63,9 +63,11 @@ export class UploadActivitiesComponent extends UploadAbstractDirective implement
 
   async ngOnInit() {
     const user = await this.authService.getUser();
+
     if (user) {
       this.user = user;
     }
+
     super.ngOnInit();
     await this.calculateRemainingUploads();
   }
@@ -73,54 +75,67 @@ export class UploadActivitiesComponent extends UploadAbstractDirective implement
   async calculateRemainingUploads(): Promise<void> {
     const user = this.user;
     const version = ++this.allowanceReadVersion;
+
     if (!user || this.destroyRef.destroyed) return;
 
     if (this.userService.hasProAccessSignal()) {
       this.allowance.set(null);
+
       return;
     }
 
     const authUser = this.authService.currentUser;
+
     if (!authUser || authUser.uid !== user.uid) return;
 
     let count: number;
+
     try {
       count = await this.eventService.getEventCount(user);
     } catch (error: unknown) {
       if (this.isPermissionDeniedError(error)) {
         const currentAuthUser = this.authService.currentUser;
+
         if (!currentAuthUser || currentAuthUser.uid !== user.uid) {
           this.logger.warn('[UploadActivitiesComponent] Skipping upload count during auth transition', {
             requestedUid: user.uid,
             authUid: currentAuthUser?.uid || null,
           });
+
           return;
         }
       }
+
       throw error;
     }
 
     const role = await this.userService.getSubscriptionRole() || 'free';
+
     if (this.destroyRef.destroyed || version !== this.allowanceReadVersion || this.authService.currentUser?.uid !== user.uid) return;
     this.allowance.set({ count, limit: USAGE_LIMITS[role] || USAGE_LIMITS['free'] });
   }
 
   private isPermissionDeniedError(error: unknown): boolean {
     const code = (error as { code?: unknown } | null)?.code;
+
     return code === 'permission-denied' || code === 'firestore/permission-denied';
   }
 
   private hasGzipMagic(data: ArrayBuffer): boolean {
     const bytes = new Uint8Array(data);
+
     return bytes.length > 2 && bytes[0] === 0x1f && bytes[1] === 0x8b;
   }
 
   private async gzipPayload(data: ArrayBuffer): Promise<ArrayBuffer> {
     const sourceStream = new Response(data).body;
+
     if (!sourceStream) {
       throw new Error('Could not initialize compression stream.');
     }
+
     const compressedStream = sourceStream.pipeThrough(new CompressionStream('gzip'));
+
     return new Response(compressedStream).arrayBuffer();
   }
 
@@ -138,25 +153,30 @@ export class UploadActivitiesComponent extends UploadAbstractDirective implement
     }
 
     const compressed = await this.gzipPayload(payload);
+
     return { bytes: compressed, extension: `${extension}.gz` };
   }
 
   openPicker(input: HTMLInputElement): void {
     if (this.disabled) return;
+
     if (this.pickerTapFeedback) this.hapticsService.selection();
     input.click();
   }
 
   override async getFiles(event: Parameters<UploadAbstractDirective['getFiles']>[0], selectionAlreadyAcknowledged = false): Promise<void> {
     this.activeUploadBatches++;
+
     try {
       await super.getFiles(event, selectionAlreadyAcknowledged);
     } finally {
       this.activeUploadBatches--;
       this.isUploading = this.activeUploadBatches > 0;
+
       if (!this.isUploading) {
         const routeActionUserID = this.pendingRouteActionUserID;
         this.pendingRouteActionUserID = null;
+
         if (routeActionUserID) this.showRouteUploadAction(routeActionUserID);
       }
     }
@@ -165,6 +185,7 @@ export class UploadActivitiesComponent extends UploadAbstractDirective implement
   processAndUploadFile(file: FileInterface): Promise<{ eventId: string }> {
     const extension = file.extension.toLowerCase().trim();
     this.analyticsService.logEvent('upload_file', { method: extension });
+
     return new Promise((resolve, reject) => {
       if (!isSupportedActivityFileBaseExtension(extension)) {
         reject(new UploadError(
@@ -172,23 +193,29 @@ export class UploadActivitiesComponent extends UploadAbstractDirective implement
           415,
           'unsupported_format',
         ));
+
         return;
       }
 
       const fileReader = new FileReader();
       fileReader.onload = async () => {
         let uploadUserID: string | null = null;
+
         try {
           const payload = fileReader.result;
+
           if (!(payload instanceof ArrayBuffer)) {
             throw new Error('Could not read file payload.');
           }
 
           const preparedUpload = await this.prepareUploadPayload(extension, payload);
+
           const originalFilename = file.name && file.name.trim().length > 0
             ? file.name
             : `${file.filename}.${extension}`;
+
           uploadUserID = this.authService.currentUser?.uid ?? null;
+
           const uploadResult = await this.fitUploadService.uploadActivityFile(
             preparedUpload.bytes,
             preparedUpload.extension,
@@ -211,6 +238,7 @@ export class UploadActivitiesComponent extends UploadAbstractDirective implement
             if (this.activeUploadBatches > 0) this.pendingRouteActionUserID = uploadUserID;
             else this.showRouteUploadAction(uploadUserID);
             reject(markUploadErrorUserActionHandled(error));
+
             return;
           }
 
@@ -268,6 +296,7 @@ export class UploadActivitiesComponent extends UploadAbstractDirective implement
         .catch((signOutError: unknown) => {
           this.logger.warn('[UploadActivitiesComponent] Failed to clear stale session after account deletion response', signOutError);
         });
+
       this.accountDeletionSignOut = { userID: uploadUserID, promise };
     }
 
@@ -277,20 +306,25 @@ export class UploadActivitiesComponent extends UploadAbstractDirective implement
   private getUploadErrorMessage(error: unknown): string {
     const rawMessage = error instanceof Error ? error.message : 'Unknown upload error.';
     const genericStatusMatch = rawMessage.match(/^Upload failed \((\d{3})\)\.?$/);
+
     if (!genericStatusMatch) {
       return rawMessage;
     }
 
     const status = Number(genericStatusMatch[1]);
+
     if (status >= 500) {
       return 'Upload failed because the server is temporarily unavailable. Please try again shortly.';
     }
+
     if (status === 429) {
       return 'Upload limit reached for your current plan.';
     }
+
     if (status === 401) {
       return 'Upload is not authorized. Please sign in again.';
     }
+
     if (status === 400) {
       return 'Could not process uploaded file. Check file format and try again.';
     }

@@ -76,10 +76,13 @@
     @if (recommendedSeriesMenuItems.length > 0) {
     <p class="series-menu__section-label">{{ recommendedSeriesMenuLabel }}</p>
     @for (item of recommendedSeriesMenuItems; track item.dataType) {
-    <button type="button" class="series-menu__item" [attr.aria-pressed]="item.visible"
+    <button mat-menu-item type="button" class="series-menu__item" role="menuitemcheckbox" [attr.aria-checked]="item.visible"
       (click)="$event.stopPropagation(); onSeriesVisibilityToggle(item.dataType, !item.visible)">
-      <span class="series-menu__swatch" [style.background]="item.color"></span>
-      <span class="series-menu__label">{{ item.label }}</span>
+      <span class="series-menu__row">
+        <span class="series-menu__swatch" [style.background]="item.color" aria-hidden="true"></span>
+        <span class="series-menu__label">{{ item.label }}</span>
+        <mat-icon class="series-menu__check" [class.series-menu__check--hidden]="!item.visible" aria-hidden="true">check</mat-icon>
+      </span>
     </button>
     }
     }
@@ -87,10 +90,13 @@
     @if (otherSeriesMenuItems.length > 0) {
     <p class="series-menu__section-label">Other available</p>
     @for (item of otherSeriesMenuItems; track item.dataType) {
-    <button type="button" class="series-menu__item" [attr.aria-pressed]="item.visible"
+    <button mat-menu-item type="button" class="series-menu__item" role="menuitemcheckbox" [attr.aria-checked]="item.visible"
       (click)="$event.stopPropagation(); onSeriesVisibilityToggle(item.dataType, !item.visible)">
-      <span class="series-menu__swatch" [style.background]="item.color"></span>
-      <span class="series-menu__label">{{ item.label }}</span>
+      <span class="series-menu__row">
+        <span class="series-menu__swatch" [style.background]="item.color" aria-hidden="true"></span>
+        <span class="series-menu__label">{{ item.label }}</span>
+        <mat-icon class="series-menu__check" [class.series-menu__check--hidden]="!item.visible" aria-hidden="true">check</mat-icon>
+      </span>
     </button>
     }
     }
@@ -98,12 +104,12 @@
     @if (shouldShowAllSeriesAction || showResetToSportDefaults) {
     <div class="series-menu__actions">
       @if (showResetToSportDefaults) {
-      <button mat-stroked-button type="button" (click)="$event.stopPropagation(); onResetToSportDefaults()">
+      <button mat-menu-item type="button" (click)="$event.stopPropagation(); onResetToSportDefaults()">
         {{ resetToSportDefaultsLabel }}
       </button>
       }
       @if (shouldShowAllSeriesAction) {
-      <button mat-stroked-button type="button" (click)="$event.stopPropagation(); onShowAllSeries()">
+      <button mat-menu-item type="button" (click)="$event.stopPropagation(); onShowAllSeries()">
         Show all charts
       </button>
       }

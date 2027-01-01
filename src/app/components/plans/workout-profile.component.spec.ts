@@ -34,13 +34,16 @@ describe('WorkoutProfileComponent', () => {
       { provide: EChartsLoaderService, useValue: loader }, { provide: LoggerService, useValue: { error: vi.fn() } },
     ] }).compileComponents();
   });
+
   async function render(collapsed = false) {
     const fixture = TestBed.createComponent(WorkoutProfileComponent);
     fixture.componentRef.setInput('structure', structure);
     fixture.componentRef.setInput('contextKey', 'owner/workout/1');
     fixture.componentRef.setInput('initiallyExpanded', !collapsed);
     fixture.detectChanges(); await fixture.whenStable();
+
     if (!collapsed) await vi.waitFor(() => expect(loader.setOption).toHaveBeenCalled());
+
     return fixture;
   }
 
@@ -107,6 +110,7 @@ describe('WorkoutProfileComponent', () => {
     expect(fixture.nativeElement.querySelector('.profile-selection').textContent).toContain('<script>not HTML</script>');
     fixture.componentInstance.selectMetric('power'); fixture.detectChanges(); await fixture.whenStable();
     expect(fixture.componentInstance.selected()?.stepId).toBe('warmup');
+
     for (const [, option] of loader.setOption.mock.calls) {
       expect(option.tooltip).toEqual({ show: false, showContent: false, triggerOn: 'none' });
     }
@@ -204,6 +208,7 @@ describe('WorkoutProfileComponent', () => {
     component.selectStep(component.steps()[0]); component.selectRepeatPass('set', 100);
     fixture.detectChanges(); await fixture.whenStable();
     const smaller = structuredClone(large);
+
     if (smaller.nodes[0].kind === 'repeat') smaller.nodes[0].count = 70;
     fixture.componentRef.setInput('structure', smaller); fixture.detectChanges(); await fixture.whenStable();
     expect(component.selected()).toBeNull();

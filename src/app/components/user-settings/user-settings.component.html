@@ -1,170 +1,224 @@
 <div class="settings-container">
-  @let notice = saveNotice();
-  @let showSaveBar = userSettingsFormGroup.dirty || isSaving || !!notice;
-  <main class="settings-content" [class.settings-content--has-save-bar]="showSaveBar"
-    aria-labelledby="settings-page-title">
-    <app-loading-overlay
-      [isLoading]="isDeleting"
-      [hasError]="!!errorDeleting"
-      [errorMessage]="errorDeleting"
-      [showSkeleton]="false"
-      height="auto">
-      <form [formGroup]="userSettingsFormGroup" (submit)="onSubmit($event)" class="qs-form">
-        <ng-template #settingsValidationInfo>
-          @if (shouldShowValidationDebug) {
-          <div class="settings-validation-debug" role="status" aria-live="polite">
-            <div class="settings-validation-debug__title">
-              <mat-icon>info</mat-icon>
-              <span>Save is disabled. Resolve these fields first:</span>
-            </div>
-            <ul class="settings-validation-debug__list">
-              @for (entry of invalidControlDiagnostics; track entry.control) {
-              <li>
-                <strong>{{ entry.label }}</strong>
-                <span class="settings-validation-debug__errors">: {{ entry.errors.join(', ') }}</span>
-              </li>
-              }
-            </ul>
+  <app-loading-overlay [isLoading]="isDeleting" [hasError]="!!errorDeleting" [errorMessage]="errorDeleting"
+    [showSkeleton]="false" height="auto">
+    <form [formGroup]="userSettingsFormGroup" (submit)="$event.preventDefault()" class="qs-form">
+      <mat-drawer-container class="settings-directory-shell" (backdropClick)="selectSettingsSection(null)">
+        <mat-drawer class="settings-management-panel" position="end" mode="over" [opened]="!!drawerSection"
+          [disableClose]="true" role="dialog" [attr.aria-modal]="drawerSection ? 'true' : null"
+          aria-labelledby="settings-drawer-title" (keydown.escape)="!$event.defaultPrevented && selectSettingsSection(null)"
+          (openedStart)="settingsDrawerBody.scrollTop = 0" (closed)="restoreDirectoryFocus()">
+          <header class="settings-management-header">
+            <button #settingsDrawerBack mat-button type="button" aria-label="Back to settings" (click)="selectSettingsSection(null)">
+              <mat-icon aria-hidden="true">arrow_back</mat-icon>Settings
+            </button>
+          </header>
+          <div #settingsDrawerBody class="settings-management-body">
+            <h2 id="settings-drawer-title">{{ drawerTitle }}</h2>
+            <section id="settings-units-content" [hidden]="drawerSection !== 'units'">
+              <ng-container *ngTemplateOutlet="unitSettings" />
+              <ng-container *ngTemplateOutlet="saveBar; context: { scope: 'units' }" />
+            </section>
+            <section id="settings-training-content" [hidden]="drawerSection !== 'training'">
+              <ng-container *ngTemplateOutlet="trainingLoadSettings" />
+            </section>
+            <section id="settings-workout-power-content" [hidden]="drawerSection !== 'workout-power'">
+              <ng-container *ngTemplateOutlet="workoutPowerSettings" />
+            </section>
+            <section id="settings-charts-content" [hidden]="drawerSection !== 'charts'">
+              <ng-container *ngTemplateOutlet="chartSettings" />
+              <section id="settings-dashboard-content" aria-labelledby="settings-summaries-title">
+                <h3 id="settings-summaries-title" class="settings-subsection-title">Activity summaries</h3>
+                <ng-container *ngTemplateOutlet="dashboardSettings" />
+              </section>
+              <ng-container *ngTemplateOutlet="saveBar; context: { scope: 'charts' }" />
+            </section>
+            <section id="settings-map-content" [hidden]="drawerSection !== 'map'">
+              <ng-container *ngTemplateOutlet="mapSettings" />
+              <ng-container *ngTemplateOutlet="saveBar; context: { scope: 'map' }" />
+            </section>
+            <section id="settings-notifications-content" [hidden]="drawerSection !== 'notifications'">
+              <ng-container *ngTemplateOutlet="notificationSettings" />
+            </section>
           </div>
-          }
-        </ng-template>
-
-        <app-page-header
-          class="settings-page-header"
-          title="Settings"
-          titleId="settings-page-title">
-        </app-page-header>
-
-        <ng-container *ngTemplateOutlet="settingsValidationInfo"></ng-container>
-
-        @let sectionTemplates = {
-          dashboard: dashboardSettings, training: trainingLoadSettings, 'workout-power': workoutPowerSettings,
-          map: mapSettings, charts: chartSettings, units: unitSettings,
-          notifications: notificationSettings, privacy: privacySettings, 'data-management': dataManagementSettings
-        };
-        <div class="settings-overview" [attr.inert]="isDeleting ? '' : null">
-          <section class="settings-profile-shell" aria-labelledby="settings-profile-name">
-            <div class="settings-profile-summary">
-              <div class="user-profile-header">
-                <div class="header-content">
-                  <div class="header-avatar" [style.backgroundImage]="'url(\'' + userAvatarUrl + '\')'" aria-hidden="true"></div>
-                  <div class="header-info">
-                    <div class="user-display-name-wrapper">
-                      <h2 class="user-display-name" id="settings-profile-name">{{ userSettingsFormGroup.get('displayName').value?.trim() || user.email || 'Your profile' }}</h2>
-                      @if (isProUser) {
-                      <span class="pro-badge"><mat-icon aria-hidden="true">verified</mat-icon>PRO</span>
-                      } @else {
-                      <span class="settings-plan-label">Starter</span>
-                      }
+        </mat-drawer>
+        <mat-drawer-content>
+          <main class="settings-content" aria-labelledby="settings-page-title">
+            <app-page-header class="settings-page-header" title="Settings" titleId="settings-page-title" />
+            <div class="settings-overview" [attr.inert]="isDeleting ? '' : null">
+              <section class="settings-profile-shell" aria-labelledby="settings-profile-name">
+                <div class="settings-profile-summary">
+                  <div class="user-profile-header">
+                    <div class="header-content">
+                      <div class="header-avatar" [style.backgroundImage]="'url(\'' + userAvatarUrl + '\')'" aria-hidden="true"></div>
+                      <div class="header-info">
+                        <div class="user-display-name-wrapper">
+                          <h2 class="user-display-name" id="settings-profile-name">{{ userSettingsFormGroup.get('displayName').value?.trim() || user.email || 'Your profile' }}</h2>
+                          @if (isProUser) {
+                          <span class="pro-badge"><mat-icon aria-hidden="true">verified</mat-icon>PRO</span>
+                          } @else {
+                          <span class="settings-plan-label">Starter</span>
+                          }
+                        </div>
+                        @if (user.email) { <span class="user-email">{{ user.email }}</span> }
+                      </div>
                     </div>
-                    @if (user.email) { <span class="user-email">{{ user.email }}</span> }
+                  </div>
+                  <button mat-icon-button type="button" class="settings-profile-edit" id="settings-account-title"
+                    aria-label="Edit profile" matTooltip="Edit profile" aria-haspopup="dialog"
+                    [attr.aria-expanded]="activeSection === 'account'" [disabled]="isDeleting"
+                    (click)="selectSettingsSection('account', $event.currentTarget)">
+                    <mat-icon aria-hidden="true">edit</mat-icon>
+                  </button>
+                </div>
+                @if (saveStates.account.dirty) {
+                  <p class="settings-section-note">Unsaved profile changes</p>
+                }
+              </section>
+              <section class="settings-group" aria-labelledby="settings-preferences-title">
+                <h2 class="settings-group-title" id="settings-preferences-title">Preferences</h2>
+                <div class="settings-directory">
+                  <div class="settings-directory-row settings-directory-labels" aria-hidden="true"><span>Setting</span><span>Current value</span><span></span></div>
+                  <div class="settings-directory-row settings-inline-row settings-theme-control" id="settings-theme">
+                    <span class="settings-directory-label">Theme</span>
+                    <app-compact-select label="Theme" [hideLabel]="true" [value]="themePreference()" [options]="appThemeOptions"
+                      [disabled]="isDeleting" (selectionChange)="onThemeChange($event)" />
+                    @if (themeSaveError) {
+                      <span class="settings-theme-status settings-save-status--error" role="alert">Theme could not be saved. Select it again to retry.</span>
+                    } @else {
+                      <span class="settings-theme-status" [class.cdk-visually-hidden]="!isSavingTheme && !themeSaved" role="status">
+                        @if (isSavingTheme) { Saving theme… }
+                        @else if (themeSaved) { Theme saved }
+                        @else { Saves automatically }
+                      </span>
+                    }
+                  </div>
+                  <div class="settings-directory-row settings-inline-row settings-units-row">
+                    <div class="settings-directory-label">Units &amp; formatting<small>{{ sectionSummaries().units }}</small>
+                      @if (saveStates.units.dirty) { <small>Unsaved unit changes</small> }
+                    </div>
+                    <app-compact-select label="Unit preset" [hideLabel]="true" [value]="selectedUnitPreset" [options]="inlineUnitPresetOptions"
+                      [disabled]="isDeleting" (selectionChange)="onUnitPresetChange($event)" />
+                    <button mat-button type="button" class="settings-manage settings-customize-units" id="settings-units-title"
+                      aria-haspopup="dialog" aria-controls="settings-units-content" [attr.aria-expanded]="drawerSection === 'units'"
+                      [disabled]="isDeleting" (click)="selectSettingsSection('units', $event.currentTarget)">
+                      Customize units<mat-icon iconPositionEnd aria-hidden="true">chevron_right</mat-icon>
+                    </button>
+                  </div>
+                  <div class="settings-directory-row settings-inline-row settings-regional-row">
+                    <span class="settings-directory-label">Regional format<small>Dates, times and numbers</small></span>
+                    <span class="cdk-visually-hidden" id="settings-region-note">Display only. Language, timezone, units and exported dates stay separate.</span>
+                    <mat-form-field appearance="outline" subscriptSizing="dynamic" class="settings-regional-format">
+                      <mat-select
+                        formControlName="formatLocale"
+                        aria-label="Regional format"
+                        aria-describedby="settings-region-note"
+                        (selectionChange)="onFormatLocaleChange()">
+                        <mat-select-trigger>{{ selectedFormatLocaleLabel }}</mat-select-trigger>
+                        @for (option of formatLocaleOptions; track option.value) {
+                        <mat-option class="regional-format-option" [value]="option.value">
+                          <span class="regional-format-option__content">
+                            <span>{{ option.label }}</span>
+                            <span class="regional-format-option__preview">{{ option.preview.date }} · {{ option.preview.number }}</span>
+                          </span>
+                        </mat-option>
+                        }
+                      </mat-select>
+                    </mat-form-field>
+                  </div>
+                  <div class="settings-directory-row settings-inline-row">
+                    <span class="settings-directory-label">Start of the week</span>
+                    <app-compact-select label="Start of the week" [hideLabel]="true" [value]="userSettingsFormGroup.get('startOfTheWeek').value?.toString()"
+                      [options]="weekOptions" [disabled]="isDeleting" (selectionChange)="updateInlineNumber('startOfTheWeek', $event)" />
+                  </div>
+                  <div class="settings-directory-row settings-inline-row">
+                    <span class="settings-directory-label">Activities per page</span>
+                    <app-compact-select label="Activities per page" [hideLabel]="true" [value]="userSettingsFormGroup.get('eventsPerPage').value?.toString()"
+                      [options]="pageSizeOptions" [disabled]="isDeleting" (selectionChange)="updateInlineNumber('eventsPerPage', $event)" />
+                  </div>
+                  <ng-container *ngTemplateOutlet="saveBar; context: { scope: 'preferences' }" />
+                </div>
+              </section>
+              <section class="settings-group" aria-labelledby="settings-training-display-title">
+                <h2 class="settings-group-title" id="settings-training-display-title">Training &amp; display</h2>
+                <div class="settings-directory">
+                  <div class="settings-directory-row settings-directory-labels" aria-hidden="true"><span>Setting</span><span>Current value</span><span></span></div>
+                  @for (section of managementSections; track section.id) {
+                    <ng-container *ngTemplateOutlet="manageRow; context: { section: section }" />
+                  }
+                </div>
+              </section>
+              <section class="settings-group" aria-labelledby="settings-privacy-title" id="settings-privacy-content">
+                <h2 class="settings-group-title" id="settings-privacy-title">Account &amp; privacy</h2>
+                <div class="settings-directory">
+                  <div class="settings-directory-row settings-directory-labels" aria-hidden="true"><span>Setting</span><span>Current value</span><span></span></div>
+                  <ng-container *ngTemplateOutlet="manageRow; context: { section: notificationSection }" />
+                  <div class="settings-directory-row settings-inline-row">
+                    <div class="settings-directory-label">Usage analytics<small>Share anonymous usage statistics to help us improve Quantified Self.</small></div>
+                    <mat-slide-toggle aria-label="Usage analytics" formControlName="acceptedTrackingPolicy" (change)="onPrivacyPreferenceChange()" />
+                  </div>
+                  <div class="settings-directory-row settings-inline-row">
+                    <div class="settings-directory-label">Marketing emails<small>Receive occasional founder emails about new features, product updates, and offers.</small></div>
+                    <mat-slide-toggle aria-label="Marketing emails" formControlName="acceptedMarketingPolicy" (change)="onPrivacyPreferenceChange()" />
+                  </div>
+                  <ng-container *ngTemplateOutlet="saveBar; context: { scope: 'privacy' }" />
+                  <div class="settings-directory-row settings-data-row" id="settings-data-management-title">
+                    <span class="settings-directory-label">Data management</span>
+                    <span class="settings-section-description">Account and associated data</span>
+                    <button mat-button type="button" class="qs-mat-warn settings-manage" (click)="deleteUser($event)"
+                      [disabled]="isSaving || isSavingTheme || isDeleting">Delete account…</button>
                   </div>
                 </div>
-              </div>
-              @let profileAction = activeSection === 'account' ? 'Close editor' : 'Edit profile';
-              <button mat-icon-button type="button" class="settings-profile-edit" id="settings-account-title"
-                [attr.aria-label]="profileAction" [matTooltip]="profileAction"
-                [attr.aria-expanded]="activeSection === 'account'" aria-controls="settings-account-content"
-                [disabled]="isDeleting" (click)="toggleSettingsSection('account')">
-                <mat-icon aria-hidden="true">{{ activeSection === 'account' ? 'expand_less' : 'edit' }}</mat-icon>
-              </button>
-            </div>
-            <section class="settings-panel-section" role="region" id="settings-account-content"
-              aria-labelledby="settings-account-title" [hidden]="activeSection !== 'account'">
-              <div class="settings-panel-body">
-                <mat-form-field appearance="outline" subscriptSizing="dynamic">
-                  <mat-label>Name</mat-label>
-                  <input matInput formControlName="displayName">
-                  <mat-hint>The name shown on your profile.</mat-hint>
-                </mat-form-field>
-                <div class="user-id-row">
-                  <span class="user-id">ID: {{ user.uid }}</span>
-                  <button mat-icon-button type="button" aria-label="Copy user ID" matTooltip="Copy user ID"
-                    (click)="copyUserId()"><mat-icon aria-hidden="true">content_copy</mat-icon></button>
-                </div>
-              </div>
-            </section>
-          </section>
-          <section class="settings-theme-control" aria-labelledby="settings-theme-title" id="settings-theme">
-            <div class="settings-theme-label">
-              <mat-icon aria-hidden="true">palette</mat-icon>
-              <h2 id="settings-theme-title">Theme</h2>
-            </div>
-            <mat-button-toggle-group [value]="themePreference()" appearance="standard"
-              hideSingleSelectionIndicator aria-label="Theme" (change)="onThemeChange($event.value)">
-              @for (theme of appThemeOptions; track theme.value) {
-              <mat-button-toggle [value]="theme.value">{{ theme.label }}</mat-button-toggle>
-              }
-            </mat-button-toggle-group>
-            @if (themeSaveError) {
-              <span class="settings-theme-status settings-save-status--error" role="alert">Theme could not be saved. Select it again to retry.</span>
-            } @else {
-              <span class="settings-theme-status" [class.cdk-visually-hidden]="!isSavingTheme && !themeSaved" role="status">
-                @if (isSavingTheme) { Saving theme… }
-                @else if (themeSaved) { Theme saved }
-                @else { Saves automatically }
-              </span>
-            }
-          </section>
-          @for (group of settingsGroups; track group.id) {
-          <section class="settings-group" [attr.aria-labelledby]="'settings-group-' + group.id">
-            <h2 class="settings-group-title" [id]="'settings-group-' + group.id">{{ group.label }}</h2>
-            @for (section of group.sections; track section.id) {
-            <div class="settings-disclosure" [class.settings-disclosure--expanded]="activeSection === section.id">
-              <h3 class="settings-section-heading">
-                <button mat-button type="button" class="settings-section-trigger"
-                  [id]="'settings-' + section.id + '-title'"
-                  [attr.aria-label]="section.label"
-                  [attr.aria-expanded]="activeSection === section.id"
-                  [attr.aria-controls]="'settings-' + section.id + '-content'"
-                  [disabled]="isDeleting"
-                  (click)="toggleSettingsSection(section.id)">
-                  <span class="settings-section-row">
-                    <mat-icon aria-hidden="true">{{ section.icon }}</mat-icon>
-                    <span class="settings-section-copy">
-                      <span class="settings-section-label">{{ section.label }}</span>
-                      @if (activeSection !== section.id) {
-                      @let summary = section.id === 'notifications' ? notificationPanel()?.summary() : sectionSummaries()[section.id];
-                      <span class="settings-section-description">{{ summary || section.description }}</span>
-                      }
-                    </span>
-                    <mat-icon class="settings-section-chevron" aria-hidden="true">{{ activeSection === section.id ? 'expand_less' : 'expand_more' }}</mat-icon>
-                  </span>
-                </button>
-              </h3>
-              <section class="settings-panel-section" role="region"
-                [id]="'settings-' + section.id + '-content'"
-                [attr.aria-labelledby]="'settings-' + section.id + '-title'"
-                [hidden]="activeSection !== section.id">
-                <ng-container *ngTemplateOutlet="sectionTemplates[section.id]"></ng-container>
+                <p class="settings-section-note settings-privacy-note">Account and billing emails will still be sent. You can also unsubscribe directly from any marketing email without signing in.</p>
               </section>
             </div>
-            }
-          </section>
-          }
-        </div>
+          </main>
+        </mat-drawer-content>
+      </mat-drawer-container>
 
-        @if (showSaveBar) {
-        <footer class="settings-save-bar">
-          <span class="settings-save-status" [class.settings-save-status--error]="!!errorSaving"
-            [attr.role]="errorSaving ? 'alert' : 'status'" [attr.aria-live]="errorSaving ? 'assertive' : 'polite'">
-            @if (isSaving) { Saving changes… }
-            @else if (errorSaving) { {{ errorSaving }} }
-            @else if (userSettingsFormGroup.invalid) { Check the highlighted settings }
-            @else if (notice) { {{ notice }} }
-            @else { Unsaved changes }
+      <ng-template #manageRow let-section="section">
+        <article class="settings-directory-row settings-manage-row">
+          <span class="settings-directory-label">{{ section.label }}</span>
+          <span class="settings-section-description">
+            @let summary = section.id === 'notifications' ? notificationPanel()?.summary() : sectionSummaries()[section.id];
+            {{ summary || section.description }}
+            @if (section.scope && saveStates[section.scope].dirty) {
+              <small [class.settings-save-status--error]="!!saveStates[section.scope].error">{{ saveStates[section.scope].error || 'Unsaved changes' }}</small>
+            }
           </span>
-          <button mat-flat-button type="submit" class="qs-mat-primary"
-            [disabled]="isSaving || isDeleting || !userSettingsFormGroup.dirty || userSettingsFormGroup.invalid">
-            Save changes
+          <button mat-button type="button" class="settings-manage" [id]="'settings-' + section.id + '-title'"
+            [attr.aria-label]="'Manage ' + section.label" aria-haspopup="dialog" [attr.aria-controls]="'settings-' + section.id + '-content'"
+            [attr.aria-expanded]="drawerSection === section.id" [disabled]="isDeleting"
+            (click)="selectSettingsSection(section.id, $event.currentTarget)">
+            <span class="settings-manage-label">Manage</span><mat-icon iconPositionEnd aria-hidden="true">chevron_right</mat-icon>
           </button>
-        </footer>
+        </article>
+      </ng-template>
+
+      <ng-template #saveBar let-scope="scope">
+        @let state = saveStates[scope];
+        @if (state.dirty || state.invalid || state.saving || state.error || state.notice) {
+          <footer class="settings-save-bar" [attr.data-save-scope]="scope">
+            <ng-container *ngTemplateOutlet="saveStatus; context: { state: state }" />
+            <button mat-flat-button type="button" class="qs-mat-primary" (click)="onSubmit($event, scope)"
+              [disabled]="isSaving || isDeleting || !state.dirty || state.invalid">Save changes</button>
+          </footer>
         }
+      </ng-template>
+      <ng-template #saveStatus let-state="state">
+        <span class="settings-save-status" [class.settings-save-status--error]="!!state.error || state.invalid"
+          [attr.role]="state.error ? 'alert' : 'status'" [attr.aria-live]="state.error ? 'assertive' : 'polite'">
+          @if (state.saving) { Saving changes… }
+          @else if (state.error) { {{ state.error }} }
+          @else if (state.invalid) { Review {{ state.invalidLabels.join(', ') }}. }
+          @else if (state.notice) { {{ state.notice }} }
+          @else if (state.dirty) { Unsaved changes }
+        </span>
+      </ng-template>
 
         <ng-template #trainingLoadSettings>
           <div class="settings-panel-body">
             @defer (when activeSection === 'training') {
-              <app-training-load-settings [uid]="user.uid" [unitSettings]="user.settings.unitSettings"></app-training-load-settings>
+              <app-training-load-settings [uid]="user.uid" [unitSettings]="user.settings?.unitSettings ?? undefined"></app-training-load-settings>
             } @placeholder {
               <p class="settings-section-loading" role="status">Loading training load settings…</p>
             } @error {
@@ -188,24 +242,14 @@
         <ng-template #dashboardSettings>
           <div class="settings-panel-body">
 
-            <mat-form-field appearance="outline" subscriptSizing="dynamic">
-              <mat-label>Activities per Page</mat-label>
-              <mat-select formControlName="eventsPerPage" (selectionChange)="onPreferenceChange()">
-                @for (option of eventsPerPage; track option) {
-                <mat-option [value]="option">{{ option }}</mat-option>
-                }
-              </mat-select>
-              <mat-hint>Adjust how many records are loaded at once for better performance.</mat-hint>
-            </mat-form-field>
-
-            <app-activity-types-multi-select class="settings-sport-picker" label="Exclude Ascent for Sport Types"
+            <app-activity-types-multi-select [compactField]="false" label="Exclude Ascent for Sport Types"
               emptyLabel="None excluded" [selectedActivityTypes]="userSettingsFormGroup.get('removeAscentForActivitiesSummaries').value"
               [lockedActivityTypes]="mandatoryAscentExclusions" lockedOptionDescription="Required exclusion"
               hint="Ascent data will be hidden for these activities in summaries. Required exclusions stay selected."
               [disabled]="isDeleting"
               (selectedActivityTypesChange)="changeElevationExclusions('ascent', $event)"></app-activity-types-multi-select>
 
-            <app-activity-types-multi-select class="settings-sport-picker" label="Exclude Descent for Sport Types"
+            <app-activity-types-multi-select [compactField]="false" label="Exclude Descent for Sport Types"
               emptyLabel="None excluded" [selectedActivityTypes]="userSettingsFormGroup.get('removeDescentForActivitiesSummaries').value"
               [lockedActivityTypes]="mandatoryDescentExclusions" lockedOptionDescription="Required exclusion"
               hint="Descent data will be hidden for these activities in summaries. Required exclusions stay selected."
@@ -236,7 +280,7 @@
             </mat-form-field>
 
             <div class="settings-toggle-list">
-              <h4 class="settings-subsection-title">Route display</h4>
+              <h3 class="settings-subsection-title">Route display</h3>
               <div class="settings-toggle-block">
                 <label [for]="laps.buttonId">Auto-laps</label>
                 <mat-slide-toggle #laps aria-label="Auto-laps" formControlName="showMapLaps" (change)="onPreferenceChange()" />
@@ -327,26 +371,26 @@
 
             <div class="settings-slider-grid">
               <div class="settings-slider-block">
-                <p>Line Width</p>
+                <p>Line Width <output>{{ userSettingsFormGroup.get('chartStrokeWidth').value }} px</output></p>
                 <mat-slider [max]="10" [min]="0.5" [step]="0.5" discrete>
-                  <input matSliderThumb formControlName="chartStrokeWidth" (valueChange)="onPreferenceChange()">
+                  <input matSliderThumb aria-label="Chart line width in pixels" formControlName="chartStrokeWidth" (valueChange)="onPreferenceChange()">
                 </mat-slider>
-                <div class="settings-toggle-block">
-                  <label [for]="patterns.buttonId">Distinct line patterns</label>
-                  <mat-slide-toggle #patterns aria-label="Distinct line patterns" formControlName="useDistinctComparisonLinePatterns"
-                    matTooltip="Use solid, dashed, dotted, and dash-dot device lines in merged and benchmark charts. Off by default."
-                    (change)="onDistinctLinePatternsChange($event.checked)" />
-                </div>
               </div>
               <div class="settings-slider-block">
-                <p>Fill Intensity</p>
+                <p>Fill Opacity <output>{{ userSettingsFormGroup.get('chartFillOpacity').value | percent:'1.0-0' }}</output></p>
                 <mat-slider [max]="1" [min]="0" [step]="0.1" discrete>
-                  <input matSliderThumb formControlName="chartFillOpacity" (valueChange)="onPreferenceChange()">
+                  <input matSliderThumb aria-label="Chart fill opacity" formControlName="chartFillOpacity" (valueChange)="onPreferenceChange()">
                 </mat-slider>
               </div>
             </div>
+            <div class="settings-toggle-block">
+              <label [for]="patterns.buttonId">Distinct line patterns</label>
+              <mat-slide-toggle #patterns aria-label="Distinct line patterns" formControlName="useDistinctComparisonLinePatterns"
+                matTooltip="Use solid, dashed, dotted, and dash-dot device lines in merged and benchmark charts. Off by default."
+                (change)="onDistinctLinePatternsChange($event.checked)" />
+            </div>
             <mat-divider></mat-divider>
-            <h4 class="settings-subsection-title">Chart watermark</h4>
+            <h3 class="settings-subsection-title">Chart watermark</h3>
             <mat-form-field appearance="outline" subscriptSizing="dynamic">
               <mat-label>Watermark Brand Text</mat-label>
               <input
@@ -375,85 +419,11 @@
 
         <ng-template #unitSettings>
           <div class="settings-panel-body">
-            <div class="settings-option-block">
-              <div>
-                <h4 class="settings-subsection-title">Unit preset</h4>
-                <p>Set distance, elevation, pace, speed, and swim units together. Weight stays independent.</p>
-                @if (selectedUnitPreset === null) {
-                <p class="settings-section-note" role="status">Custom unit choices</p>
-                }
-              </div>
-              <mat-button-toggle-group
-                appearance="standard"
-                [value]="selectedUnitPreset"
-                hideSingleSelectionIndicator
-                aria-label="Unit preset"
-                (change)="onUnitPresetChange($event.value)">
-                @for (option of unitPresetOptions; track option.value) {
-                <mat-button-toggle [value]="option.value">{{ option.label }}</mat-button-toggle>
-                }
-              </mat-button-toggle-group>
-            </div>
-
-            <mat-divider></mat-divider>
-
-            <div class="settings-option-block settings-regional-format">
-              <div>
-                <h4 class="settings-subsection-title">Regional formatting</h4>
-                <p>Choose how dates, times, numbers, and percentages are displayed.</p>
-              </div>
-              <mat-form-field appearance="outline" subscriptSizing="dynamic">
-                <mat-label>Regional format</mat-label>
-                <mat-select
-                  formControlName="formatLocale"
-                  aria-label="Regional format"
-                  (selectionChange)="onFormatLocaleChange()">
-                  <mat-select-trigger>{{ selectedFormatLocaleLabel }}</mat-select-trigger>
-                  @for (option of formatLocaleOptions; track option.value) {
-                  <mat-option class="regional-format-option" [value]="option.value">
-                    <span class="regional-format-option__content">
-                      <span>{{ option.label }}</span>
-                      <span class="regional-format-option__preview">{{ option.preview.date }} · {{ option.preview.number }}</span>
-                    </span>
-                  </mat-option>
-                  }
-                </mat-select>
-                <mat-hint>Display only; language, timezone, units, week start, and exported dates stay separate.</mat-hint>
-              </mat-form-field>
-            </div>
-
-            <mat-form-field appearance="outline" subscriptSizing="dynamic">
-              <mat-label>Start of the Week</mat-label>
-              <mat-select formControlName="startOfTheWeek" (selectionChange)="onPreferenceChange()">
-                <mat-option [value]="0">Sunday</mat-option>
-                <mat-option [value]="1">Monday</mat-option>
-                <mat-option [value]="2">Tuesday</mat-option>
-                <mat-option [value]="3">Wednesday</mat-option>
-                <mat-option [value]="4">Thursday</mat-option>
-                <mat-option [value]="5">Friday</mat-option>
-                <mat-option [value]="6">Saturday</mat-option>
-              </mat-select>
-              <mat-hint>Week starts on this day in your calendars</mat-hint>
-            </mat-form-field>
-
-            <mat-divider></mat-divider>
-
-            <button mat-button type="button" class="settings-customize-units"
-              aria-controls="settings-custom-units"
-              [attr.aria-expanded]="customUnitsExpanded()"
-              [disabled]="isDeleting"
-              (click)="toggleCustomUnits()">
-              <mat-icon aria-hidden="true">{{ customUnitsExpanded() ? 'expand_less' : 'expand_more' }}</mat-icon>
-              {{ customUnitsExpanded() ? 'Hide individual units' : 'Customize units' }}
-            </button>
-            <div id="settings-custom-units" class="settings-custom-units" [hidden]="!customUnitsExpanded()">
-              <h4 class="settings-subsection-title">Individual units</h4>
-              <p class="settings-section-note">Choose a different unit for each measurement.</p>
-
+            <p class="settings-section-note">Choose individual units here. Save a pending preset in Preferences, or customize any of its units to save the bundle here. Weight stays independent.</p>
             <div class="settings-field-list settings-field-list--units">
               <mat-form-field appearance="outline" subscriptSizing="dynamic">
                 <mat-label>Distance</mat-label>
-                <mat-select formControlName="distanceUnitsToUse" (selectionChange)="onPreferenceChange()">
+                <mat-select formControlName="distanceUnitsToUse" (selectionChange)="onCustomUnitChange()">
                   @for (unit of distanceUnitOptions; track unit.value) {
                   <mat-option [value]="unit.value">{{ unit.label }}</mat-option>
                   }
@@ -463,7 +433,7 @@
 
               <mat-form-field appearance="outline" subscriptSizing="dynamic">
                 <mat-label>Elevation</mat-label>
-                <mat-select formControlName="elevationUnitsToUse" (selectionChange)="onPreferenceChange()">
+                <mat-select formControlName="elevationUnitsToUse" (selectionChange)="onCustomUnitChange()">
                   @for (unit of elevationUnitOptions; track unit.value) {
                     <mat-option [value]="unit.value">{{ unit.label }}</mat-option>
                   }
@@ -483,7 +453,7 @@
 
               <mat-form-field appearance="outline" subscriptSizing="dynamic">
                 <mat-label>Speed</mat-label>
-                <mat-select formControlName="speedUnitsToUse" multiple (selectionChange)="onPreferenceChange()">
+                <mat-select formControlName="speedUnitsToUse" multiple (selectionChange)="onCustomUnitChange()">
                   @for (unit of speedUnits | keyvalue; track unit.key) {
                   <mat-option [value]="unit.value">{{ unit.value }}</mat-option>
                   }
@@ -493,7 +463,7 @@
 
               <mat-form-field appearance="outline" subscriptSizing="dynamic">
                 <mat-label>Pace</mat-label>
-                <mat-select formControlName="paceUnitsToUse" multiple (selectionChange)="onPreferenceChange()">
+                <mat-select formControlName="paceUnitsToUse" multiple (selectionChange)="onCustomUnitChange()">
                   @for (unit of paceUnits | keyvalue; track unit.key) {
                   <mat-option [value]="unit.value">{{ unit.value }}</mat-option>
                   }
@@ -503,7 +473,7 @@
 
               <mat-form-field appearance="outline" subscriptSizing="dynamic">
                 <mat-label>Swim pace</mat-label>
-                <mat-select formControlName="swimPaceUnitsToUse" multiple (selectionChange)="onPreferenceChange()">
+                <mat-select formControlName="swimPaceUnitsToUse" multiple (selectionChange)="onCustomUnitChange()">
                   @for (unit of swimPaceUnits | keyvalue; track unit.key) {
                   <mat-option [value]="unit.value">{{ unit.value }}</mat-option>
                   }
@@ -513,7 +483,7 @@
 
               <mat-form-field appearance="outline" subscriptSizing="dynamic">
                 <mat-label>Vertical speed</mat-label>
-                <mat-select formControlName="verticalSpeedUnitsToUse" multiple (selectionChange)="onPreferenceChange()">
+                <mat-select formControlName="verticalSpeedUnitsToUse" multiple (selectionChange)="onCustomUnitChange()">
                   @for (unit of verticalSpeedUnits | keyvalue; track unit.key) {
                   <mat-option [value]="unit.value">{{ unit.value }}</mat-option>
                   }
@@ -521,10 +491,8 @@
                 <mat-hint>Climb and descent rate.</mat-hint>
               </mat-form-field>
             </div>
-            </div>
           </div>
         </ng-template>
-
         <ng-template #notificationSettings>
           <div class="settings-panel-body">
             @defer (when activeSection === 'notifications') {
@@ -537,54 +505,30 @@
           </div>
         </ng-template>
 
-        <ng-template #privacySettings>
-          <div class="settings-panel-body">
-            <div class="settings-toggle-block">
-              <div>
-                <h4>Usage analytics</h4>
-                <p>Share anonymous usage statistics to help us improve Quantified Self.</p>
-              </div>
-              <mat-slide-toggle
-                aria-label="Usage analytics"
-                formControlName="acceptedTrackingPolicy"
-                (change)="onPrivacyPreferenceChange()">
-              </mat-slide-toggle>
-            </div>
-
-            <mat-divider></mat-divider>
-
-            <div class="settings-toggle-block">
-              <div>
-                <h4>Marketing emails</h4>
-                <p>Receive occasional founder emails about new features, product updates, and offers.</p>
-              </div>
-              <mat-slide-toggle
-                aria-label="Marketing emails"
-                formControlName="acceptedMarketingPolicy"
-                (change)="onPrivacyPreferenceChange()">
-              </mat-slide-toggle>
-            </div>
-            <p class="settings-section-note">Turn a switch off, then select Save changes. Account and billing emails will still be sent. You can also unsubscribe directly from any marketing email without signing in.</p>
-          </div>
-        </ng-template>
-
-        <ng-template #dataManagementSettings>
-          <div class="settings-panel-body">
-            <h4 class="settings-subsection-title">Delete account</h4>
-            <p class="settings-section-note">
-              Deleting your account will permanently remove all your activities, settings, connected services,
-              and any other associated data. If you have an active subscription, it will also be cancelled.
-              This action cannot be undone.
-            </p>
-            <div>
-              <button mat-button type="button" class="qs-mat-warn" (click)="deleteUser($event)" [disabled]="isSaving || isSavingTheme || isDeleting">
-                <mat-icon>delete_forever</mat-icon>
-                Delete account…
+      <ng-template #profileEditor>
+        <h2 mat-dialog-title>Edit profile</h2>
+        <mat-dialog-content id="settings-account-content">
+          <div class="settings-field-list">
+            <mat-form-field appearance="outline" subscriptSizing="dynamic">
+              <mat-label>Name</mat-label>
+              <input matInput id="settings-profile-display-name" [formControl]="profileNameControl">
+              <mat-hint>The name shown on your profile.</mat-hint>
+            </mat-form-field>
+            <div class="user-id-row">
+              <span class="user-id">ID: {{ user.uid }}</span>
+              <button mat-icon-button type="button" aria-label="Copy user ID" matTooltip="Copy user ID" (click)="copyUserId()">
+                <mat-icon aria-hidden="true">content_copy</mat-icon>
               </button>
             </div>
+            <ng-container *ngTemplateOutlet="saveStatus; context: { state: saveStates.account }" />
           </div>
-        </ng-template>
-      </form>
-    </app-loading-overlay>
-  </main>
+        </mat-dialog-content>
+        <mat-dialog-actions align="end">
+          <button mat-button type="button" [mat-dialog-close]="false">Close</button>
+          <button mat-flat-button type="button" class="qs-mat-primary" (click)="saveProfile($event)"
+            [disabled]="isSaving || isDeleting || !saveStates.account.dirty || saveStates.account.invalid">Save changes</button>
+        </mat-dialog-actions>
+      </ng-template>
+    </form>
+  </app-loading-overlay>
 </div>

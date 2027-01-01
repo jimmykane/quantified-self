@@ -28,16 +28,19 @@ describe('app-locale', () => {
         } else {
             Reflect.deleteProperty(globalThis, 'navigator');
         }
+
         if (originalLocalStorageDescriptor) {
             Object.defineProperty(globalThis, 'localStorage', originalLocalStorageDescriptor);
         } else {
             Reflect.deleteProperty(globalThis, 'localStorage');
         }
+
         if (originalWindowDescriptor) {
             Object.defineProperty(globalThis, 'window', originalWindowDescriptor);
         } else {
             Reflect.deleteProperty(globalThis, 'window');
         }
+
         vi.restoreAllMocks();
     });
 
@@ -109,10 +112,12 @@ describe('app-locale', () => {
 
     it('verifies stored writes and handles blocked storage', () => {
         const values = new Map<string, string>();
+
         const storage = {
             getItem: vi.fn((key: string) => values.get(key) ?? null),
             setItem: vi.fn((key: string, value: string) => values.set(key, value)),
         };
+
         const blockedStorage = {
             getItem: vi.fn(() => { throw new Error('blocked'); }),
             setItem: vi.fn(() => { throw new Error('blocked'); }),

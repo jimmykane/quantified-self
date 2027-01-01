@@ -143,6 +143,7 @@ describe('RouteLoaderComponent', () => {
 
     it('should suppress an active startup navigation on public startup routes', () => {
         window.history.pushState({}, '', '/guides');
+
         const mockRouter = {
             events: new Subject(),
             getCurrentNavigation: () => ({ id: 1, initialUrl: '/guides' })
@@ -155,6 +156,7 @@ describe('RouteLoaderComponent', () => {
 
     it('should show an active startup navigation on dynamic share routes', () => {
         window.history.pushState({}, '', '/share/event/user-1/event-1');
+
         const mockRouter = {
             events: new Subject(),
             getCurrentNavigation: () => ({ id: 1, initialUrl: '/share/event/user-1/event-1' })
@@ -168,10 +170,12 @@ describe('RouteLoaderComponent', () => {
     it('should suppress only the same-document startup navigation on public routes', () => {
         window.history.pushState({}, '', '/features');
         const events$ = new Subject<RouterEvent>();
+
         const mockRouter = {
             events: events$.asObservable(),
             getCurrentNavigation: () => null
         } as any;
+
         const comp = TestBed.runInInjectionContext(() => new RouteLoaderComponent(mockRouter, document));
 
         events$.next(new NavigationStart(1, '/features'));

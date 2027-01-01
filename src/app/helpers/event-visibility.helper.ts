@@ -13,7 +13,8 @@ export function isMergeOrBenchmarkEvent(event: EventInterface | null | undefined
 }
 
 export function isBenchmarkEvent(event: EventInterface | null | undefined): boolean {
-  const benchmarkAwareEvent = event as BenchmarkAwareEvent | null | undefined;
+  const benchmarkAwareEvent: BenchmarkAwareEvent | null | undefined = event;
+
   if (!benchmarkAwareEvent) {
     return false;
   }

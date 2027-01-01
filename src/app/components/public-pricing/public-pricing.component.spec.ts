@@ -1,3 +1,4 @@
+import { publicSessionFixture } from '../../test-support/session-presentation';
 import { Component, signal, type WritableSignal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
@@ -13,6 +14,7 @@ import { SeoService } from '../../services/seo.service';
 import { ShellNavigationEffectsService } from '../../services/shell-navigation-effects.service';
 import { PublicPricingComponent, buildPublicPricingCatalog, buildPublicPricingJsonLd } from './public-pricing.component';
 import { PUBLIC_PRICING_SHARED_FEATURES } from './public-pricing.content';
+import { requireTestElement } from '../../test-support/dom-elements';
 
 const PAID_PRODUCTS: StripeProduct[] = [
     {
@@ -97,7 +99,10 @@ describe('PublicPricingComponent', () => {
     const seo = { updateRouteJsonLd: vi.fn() };
     let haptics: { selection: ReturnType<typeof vi.fn> };
 
+    let account: ReturnType<typeof publicSessionFixture>;
+
     beforeEach(async () => {
+        account = publicSessionFixture();
         seo.updateRouteJsonLd.mockClear();
         paymentService = { getProducts: vi.fn().mockReturnValue(of(PAID_PRODUCTS)), usingPublishedPrices: signal(false) };
         haptics = { selection: vi.fn() };
@@ -105,6 +110,7 @@ describe('PublicPricingComponent', () => {
         await TestBed.configureTestingModule({
             imports: [PublicPricingComponent],
             providers: [
+                account,
                 { provide: PublicPricingCatalogService, useValue: paymentService },
                 { provide: SeoService, useValue: seo },
                 provideRouter([]),
@@ -122,6 +128,40 @@ describe('PublicPricingComponent', () => {
         fixture = TestBed.createComponent(PublicPricingComponent);
     });
 
+    it('keeps public prices visible but prevents a login redirect during session restoration', () => {
+        account.useValue.guest.set(false);
+        fixture.detectChanges();
+        expect(fixture.nativeElement.querySelector('.price-amount')).not.toBeNull();
+        expect(fixture.nativeElement.querySelector('button[data-price-id]:enabled')).toBeNull();
+        fixture.componentInstance.continueToMembership('price_pro_monthly');
+        expect(router.navigate).not.toHaveBeenCalled();
+        account.useValue.guest.set(true);
+        fixture.detectChanges();
+        expect(fixture.nativeElement.querySelector('button[data-price-id]:enabled')).not.toBeNull();
+    });
+
+    it('opens membership when another tab signs in after the guest catalog has loaded', () => {
+        fixture.detectChanges();
+        const view: HTMLElement = fixture.nativeElement;
+        expect(view.querySelector('button[data-plan-role]')).not.toBeNull();
+
+        account.useValue.guest.set(false);
+        fixture.detectChanges();
+        expect(view.querySelector('.plan-cta')).toBeNull();
+
+        account.useValue.ready.set(true);
+        fixture.detectChanges();
+        expect(view.querySelectorAll('a.plan-cta[href="/subscriptions"]')).toHaveLength(2);
+        expect(view.querySelector('button[data-price-id]')).toBeNull();
+        expect(router.navigate).not.toHaveBeenCalled();
+
+        account.useValue.ready.set(false);
+        account.useValue.guest.set(true);
+        fixture.detectChanges();
+        expect(view.querySelector('a.plan-cta')).toBeNull();
+        expect(view.querySelector('button[data-plan-role]:enabled')).not.toBeNull();
+    });
+
     it('renders the signed-out catalog without membership or authentication providers', () => {
         fixture.detectChanges();
 
@@ -136,7 +176,8 @@ describe('PublicPricingComponent', () => {
         const planHeadings = Array.from(
             fixture.nativeElement.querySelectorAll('h2.plan-title') as NodeListOf<HTMLHeadingElement>,
         ).map((heading) => heading.textContent?.trim());
-        const planBadge = fixture.nativeElement.querySelector('.plan-badge') as HTMLElement;
+
+        const planBadge = requireTestElement(fixture.nativeElement.querySelector('.plan-badge'), HTMLElement);
         expect(planHeadings).toEqual(['Pro', 'Starter']);
         expect(planBadge.textContent?.trim()).toBe('Recommended');
         expect(planBadge.closest('mat-card')?.getAttribute('data-plan')).toBe('pro');
@@ -200,18 +241,21 @@ describe('PublicPricingComponent', () => {
         expect(buttons.map(button => button.attributes['aria-label'])).toEqual([
             'Pro: Get Started, Choose Monthly', 'Starter: Start Free',
         ]);
+
         for (const button of buttons) button.triggerEventHandler('click');
+
         for (const [index, returnUrl] of ['/subscriptions?priceId=price_pro_monthly', '/dashboard'].entries()) {
             expect(router.navigate).toHaveBeenNthCalledWith(index + 1, ['/login'], { queryParams: { returnUrl } });
         }
+
         // Route feedback belongs to the shell, not to the pricing action.
         expect(haptics.selection).not.toHaveBeenCalled();
 
-        const yearlyToggle = fixture.nativeElement.querySelector('mat-button-toggle[value="year"] button') as HTMLButtonElement;
+        const yearlyToggle = requireTestElement(fixture.nativeElement.querySelector('mat-button-toggle[value="year"] button'), HTMLButtonElement);
         yearlyToggle.click();
         fixture.detectChanges();
         expect(fixture.nativeElement.querySelector('button[data-price-id="price_pro_monthly"]')).toBeNull();
-        const yearlyButton = fixture.nativeElement.querySelector('button[data-price-id="price_pro_yearly"]') as HTMLButtonElement;
+        const yearlyButton = requireTestElement(fixture.nativeElement.querySelector('button[data-price-id="price_pro_yearly"]'), HTMLButtonElement);
         expect(yearlyButton.closest('.plan-price-section')?.textContent).toContain('€96');
         expect(yearlyButton.closest('.plan-price-section')?.textContent).toContain('/ year');
         yearlyButton.click();
@@ -230,10 +274,10 @@ describe('PublicPricingComponent', () => {
         }]));
         fixture.detectChanges();
         expect(haptics.selection).not.toHaveBeenCalled();
-        const yearly = fixture.nativeElement.querySelector('mat-button-toggle[value="year"] button') as HTMLButtonElement;
+        const yearly = requireTestElement(fixture.nativeElement.querySelector('mat-button-toggle[value="year"] button'), HTMLButtonElement);
         yearly.click();
         fixture.detectChanges();
-        const pro = fixture.nativeElement.querySelector('[data-plan="pro"]') as HTMLElement;
+        const pro = requireTestElement(fixture.nativeElement.querySelector('[data-plan="pro"]'), HTMLElement);
         expect(pro.querySelector('.price')?.textContent).toContain('€100');
         expect(pro.querySelector('.price')?.textContent).toContain('/ year');
         expect(pro.textContent).toContain('Save 17% vs monthly');
@@ -244,7 +288,7 @@ describe('PublicPricingComponent', () => {
         expect(haptics.selection).toHaveBeenCalledTimes(1);
         pro.querySelector('button')!.click();
         expect(router.navigate).toHaveBeenLastCalledWith(['/login'], { queryParams: { returnUrl: '/subscriptions?priceId=price_pro_yearly' } });
-        const monthly = fixture.nativeElement.querySelector('mat-button-toggle[value="month"] button') as HTMLButtonElement;
+        const monthly = requireTestElement(fixture.nativeElement.querySelector('mat-button-toggle[value="month"] button'), HTMLButtonElement);
         monthly.click();
         fixture.detectChanges();
         expect(pro.querySelector('.price')?.textContent).toContain('/ month');
@@ -259,7 +303,7 @@ describe('PublicPricingComponent', () => {
         fixture.detectChanges();
         fixture.componentInstance.changeBilling('year');
         fixture.detectChanges();
-        const pro = fixture.nativeElement.querySelector('[data-plan="pro"]') as HTMLElement;
+        const pro = requireTestElement(fixture.nativeElement.querySelector('[data-plan="pro"]'), HTMLElement);
         expect(buildPublicPricingCatalog([{ ...product, prices: [product.prices![0]] }]).plans[0].billingChoices.year.notice)
             .toContain('Yearly billing is unavailable for this plan');
         expect(pro.querySelector('.interval')?.textContent).toContain('/ month');
@@ -268,9 +312,10 @@ describe('PublicPricingComponent', () => {
 
     it('shows short highlights after billing and preserves every feature in the accessible disclosure', () => {
         fixture.detectChanges();
-        const root = fixture.nativeElement as HTMLElement;
+        const root = requireTestElement(fixture.nativeElement, HTMLElement);
         const cards = root.querySelectorAll('mat-card');
         const catalog = buildPublicPricingCatalog(PAID_PRODUCTS);
+
         for (const card of cards) {
             const billing = card.querySelector('.plan-billing')!;
             const highlights = card.querySelector('.highlights')!;
@@ -278,6 +323,7 @@ describe('PublicPricingComponent', () => {
             expect(highlights.querySelectorAll('li').length).toBeLessThanOrEqual(4);
             expect(billing.querySelector('button .price')).toBeNull();
         }
+
         const details = root.querySelector<HTMLElement>('#all-plan-features')!;
         const toggle = root.querySelector<HTMLButtonElement>('.feature-disclosure')!;
         expect(details.hidden).toBe(true);
@@ -288,10 +334,12 @@ describe('PublicPricingComponent', () => {
         expect(details.hidden).toBe(false);
         expect(toggle.getAttribute('aria-controls')).toBe(details.id);
         expect(toggle.getAttribute('aria-expanded')).toBe('true');
+
         for (const [index, section] of Array.from(details.querySelectorAll('section')).entries()) {
             expect(Array.from(section.querySelectorAll('li')).map(item => item.textContent?.trim()))
                 .toEqual(catalog.plans[index].features.map(feature => feature.label));
         }
+
         expect(haptics.selection).toHaveBeenCalledTimes(1);
         toggle.click();
         fixture.detectChanges();
@@ -308,7 +356,7 @@ describe('PublicPricingComponent', () => {
 
     it('shows shared and paid feature explanations below the existing cards with feature and help links', () => {
         fixture.detectChanges();
-        const root = fixture.nativeElement as HTMLElement;
+        const root = requireTestElement(fixture.nativeElement, HTMLElement);
         const cards = root.querySelector('.products-grid')!;
         const details = root.querySelector('.plan-details')!;
         expect(cards.compareDocumentPosition(details) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
@@ -327,7 +375,7 @@ describe('PublicPricingComponent', () => {
     it('discloses provider compatibility with accessible FAQ toggles and one haptic per action', () => {
         fixture.detectChanges();
         const button = fixture.nativeElement.querySelectorAll('.plan-faq button')[1] as HTMLButtonElement;
-        const answer = fixture.nativeElement.querySelector('#plan-answer-1') as HTMLElement;
+        const answer = requireTestElement(fixture.nativeElement.querySelector('#plan-answer-1'), HTMLElement);
         expect(answer.hidden).toBe(true);
         expect(button.getAttribute('aria-expanded')).toBe('false');
 
@@ -369,6 +417,7 @@ describe('PublicPricingComponent', () => {
 
     it('replaces an indefinitely pending catalog with the Starter fallback after the timeout', async () => {
         vi.useFakeTimers();
+
         try {
             paymentService.getProducts.mockReturnValue(new Subject<StripeProduct[]>());
             fixture.detectChanges();
@@ -415,6 +464,7 @@ describe('Public pricing navigation feedback', () => {
         haptics = { selection: vi.fn() };
         vi.spyOn(window, 'scrollTo').mockImplementation(() => {});
         await TestBed.configureTestingModule({ providers: [
+            publicSessionFixture(),
             provideRouter([
                 { path: 'pricing', component: PublicPricingComponent },
                 ...['login', 'help', ...PUBLIC_PRICING_SHARED_FEATURES.map(feature => feature.path.slice(1))]
@@ -432,10 +482,12 @@ describe('Public pricing navigation feedback', () => {
 
     it.each(navigationActions)('emits one shell-owned haptic when $name navigation succeeds', async action => {
         expect(haptics.selection).not.toHaveBeenCalled();
+
         if (action.name === 'price_pro_yearly') {
             (harness.routeDebugElement!.componentInstance as PublicPricingComponent).billing.set('year');
             harness.detectChanges();
         }
+
         harness.routeNativeElement!.querySelector<HTMLElement>(action.selector)!.click();
         await harness.fixture.whenStable();
 
@@ -483,6 +535,7 @@ describe('buildPublicPricingCatalog', () => {
                 active: false,
             },
         ]);
+
         const proPlan = catalog.plans.find((plan) => plan.id === 'membership_pro');
         const yearlyPrice = proPlan?.prices.find((price) => price.id === 'price_pro_yearly');
 
@@ -508,6 +561,7 @@ describe('buildPublicPricingCatalog', () => {
         const catalog = buildPublicPricingCatalog(PAID_PRODUCTS);
 
         expect(catalog.plans).toHaveLength(2);
+
         for (const plan of catalog.plans) {
             expect(plan.features.map((feature) => feature.label)).toContain('MCP data access');
         }
@@ -527,6 +581,7 @@ describe('buildPublicPricingCatalog', () => {
 
         expect(catalog.plans.find(plan => plan.role === 'pro')?.features.map(feature => feature.label))
             .toContain('Provider planned-workout delivery');
+
         for (const role of ['free'] as const) {
             expect(catalog.plans.find(plan => plan.role === role)?.features.map(feature => feature.label))
                 .not.toContain('Provider planned-workout delivery');
@@ -550,6 +605,7 @@ describe('buildPublicPricingCatalog', () => {
                 },
             ],
         }]);
+
         const proPlan = catalog.plans.find((plan) => plan.role === 'pro');
         const monthlyView = proPlan?.prices.find((price) => price.id === monthlyPrice?.id);
         const yearlyView = proPlan?.prices.find((price) => price.id === yearlyPrice?.id);
@@ -595,6 +651,7 @@ describe('buildPublicPricingCatalog', () => {
                 validPrice!,
             ],
         }]);
+
         const proPlan = catalog.plans.find((plan) => plan.role === 'pro');
 
         expect(proPlan?.prices.map((price) => price.id)).toEqual(['price_pro_monthly']);

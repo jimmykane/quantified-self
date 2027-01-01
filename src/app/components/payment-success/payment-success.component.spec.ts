@@ -13,6 +13,7 @@ import { AppPaymentService } from '../../services/app.payment.service';
 import { AppHapticsService } from '../../services/app.haptics.service';
 import { LoggerService } from '../../services/logger.service';
 import { ShellNavigationEffectsService } from '../../services/shell-navigation-effects.service';
+import { requireTestElement } from '../../test-support/dom-elements';
 
 @Component({ standalone: true, template: '<p>Destination</p>' })
 class MembershipDestinationStub {}
@@ -118,7 +119,7 @@ describe('PaymentSuccessComponent', () => {
 
     it('shows pending verification without a success claim or enabled primary action', () => {
         render();
-        const primary = fixture.nativeElement.querySelector('button[mat-flat-button]') as HTMLButtonElement;
+        const primary = requireTestElement(fixture.nativeElement.querySelector('button[mat-flat-button]'), HTMLButtonElement);
         expect(fixture.nativeElement.textContent).toContain('Confirming your membership');
         expect(fixture.nativeElement.querySelector('[role="status"]').textContent).toContain('Checking your plan access');
         expect(primary.disabled).toBe(true);
@@ -269,11 +270,13 @@ describe('PaymentSuccessComponent', () => {
         let resolveToken!: (value: { claims: { stripeRole: string } }) => void;
         authUser.getIdTokenResult.mockReturnValue(new Promise(resolve => { resolveToken = resolve; }));
         render();
+
         if (scenario === 'account changed') {
             auth.currentUser = { ...authUser, uid: 'other-uid' };
         } else {
             fixture.destroy();
         }
+
         resolveToken({ claims: { stripeRole: 'pro' } });
         await fixture.whenStable();
         expect(fixture.componentInstance.assignedRole).toBeNull();
@@ -311,6 +314,7 @@ describe('PaymentSuccessComponent', () => {
             authUser.getIdTokenResult.mockResolvedValue({ claims: { stripeRole: role } });
             paymentService.getUserSubscriptions.mockReturnValue(of([{ id: 'sub_ready', role, status: 'active' }]));
         }
+
         TestBed.inject(ShellNavigationEffectsService);
         const harness = await RouterTestingHarness.create('/payment/success');
         await harness.fixture.whenStable();
@@ -352,7 +356,7 @@ describe('PaymentSuccessComponent', () => {
         const harness = await RouterTestingHarness.create('/payment/success?setup=sync');
         await harness.fixture.whenStable();
         harness.detectChanges();
-        const button = harness.routeNativeElement!.querySelector('button[mat-flat-button]') as HTMLButtonElement;
+        const button = requireTestElement(harness.routeNativeElement!.querySelector('button[mat-flat-button]'), HTMLButtonElement);
         expect(button.textContent).toContain('Open Connections');
         button.click();
         await harness.fixture.whenStable();

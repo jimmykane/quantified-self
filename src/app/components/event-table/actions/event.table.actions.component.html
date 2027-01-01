@@ -47,7 +47,7 @@
     <mat-selection-list [multiple]="true" [disabled]="disabled || saving" aria-label="Available table columns" (selectionChange)="selectionChange($event)">
       @for (type of availableColumns; track type) {
       <mat-list-option [value]="type" [attr.aria-label]="labels[type] || type">
-        <app-data-type-icon matListItemIcon [dataType]="type" size="18px"></app-data-type-icon>
+        <app-data-type-icon matListItemIcon [dataType]="type" size="var(--qs-icon-size-md)"></app-data-type-icon>
         <span matListItemTitle>{{ labels[type] || type }}</span>
       </mat-list-option>
       } @empty {

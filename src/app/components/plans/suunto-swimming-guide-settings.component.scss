@@ -1,17 +1,16 @@
 :host { display: block; min-width: 0; }
 section { min-width: 0; }
 p { font: var(--mat-sys-body-small); overflow-wrap: anywhere; }
-h4 { font: var(--mat-sys-title-small); margin-block: 0.75rem 0.25rem; }
-ol { padding-inline-start: 1.25rem; margin-block: 0.25rem; }
-li { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 0.25rem; }
+h4 { font: var(--mat-sys-title-small); margin-block: var(--space-3) var(--space-1); }
+ol { padding-inline-start: var(--space-5); margin-block: var(--space-1); }
+li { display: flex; flex-wrap: wrap; align-items: flex-start; gap: var(--space-1); }
 .field-choice { flex: 1 1 14rem; min-width: 0; }
 mat-form-field { width: 100%; }
-.field-availability { color: var(--mat-sys-on-surface-variant); margin-block-end: 0.5rem; }
+.field-availability { color: var(--mat-sys-on-surface-variant); margin-block-end: var(--space-2); }
 .field-availability.has-omissions { color: var(--mat-sys-on-surface); }
-.field-availability p { margin-block: 0 0.25rem; }
+.field-availability p { margin-block: 0 var(--space-1); }
 .field-actions, .save-actions { display: flex; flex-wrap: wrap; align-items: center; }
 .limitations { color: var(--mat-sys-on-surface-variant); }
-.availability-step { margin-block: 0.75rem; }
-.availability-step ul { padding-inline-start: 1.25rem; font: var(--mat-sys-body-small); }
-.availability-step li { display: list-item; overflow-wrap: anywhere; margin-block: 0.25rem; }
-[hidden] { display: none !important; }
+.availability-step { margin-block: var(--space-3); }
+.availability-step ul { padding-inline-start: var(--space-5); font: var(--mat-sys-body-small); }
+.availability-step li { display: list-item; overflow-wrap: anywhere; margin-block: var(--space-1); }

@@ -58,6 +58,7 @@ export class EventTagsDialogComponent implements OnInit {
   readonly filteredSuggestions = computed(() => {
     const query = this.tagInput().trim().toLowerCase();
     const selectedKeys = new Set(this.stagedTags().map(tag => tag.toLowerCase()));
+
     return this.suggestions()
       .filter(tag => !selectedKeys.has(tag.toLowerCase()))
       .filter(tag => !query || tag.toLowerCase().includes(query));
@@ -65,6 +66,7 @@ export class EventTagsDialogComponent implements OnInit {
 
   ngOnInit(): void {
     const user = this.auth.currentUser;
+
     if (!user) return;
     void this.catalog.listAllTags(user.uid).then(tags => {
       if (this.destroyRef.destroyed || this.auth.currentUser !== user) return;
@@ -75,13 +77,13 @@ export class EventTagsDialogComponent implements OnInit {
     });
   }
 
-  addTagFromInput(event: MatChipInputEvent): void {
+  addTagFromInput(event: { value: MatChipInputEvent['value']; chipInput?: Pick<NonNullable<MatChipInputEvent['chipInput']>, 'clear'> | null }): void {
     this.addTag(event.value || this.tagInput());
     event.chipInput?.clear();
     this.tagInput.set('');
   }
 
-  selectSuggestion(event: MatAutocompleteSelectedEvent): void {
+  selectSuggestion(event: { option: Pick<MatAutocompleteSelectedEvent['option'], 'value'> }): void {
     this.addTag(event.option.value);
     this.clearInputElement();
   }
@@ -100,13 +102,16 @@ export class EventTagsDialogComponent implements OnInit {
     if (this.isSaving()) {
       return;
     }
+
     if (!this.hasChanges()) {
       this.dialogRef.close(null);
+
       return;
     }
 
     this.isSaving.set(true);
     this.dialogRef.disableClose = true;
+
     try {
       const tags = this.stagedTags();
       const savedTags = this.data.save ? await this.data.save(tags) : tags;
@@ -129,7 +134,9 @@ export class EventTagsDialogComponent implements OnInit {
     if (this.isSaving()) {
       return;
     }
+
     const [tag] = normalizeEventTags([rawValue]);
+
     if (!tag) {
       return;
     }
@@ -138,10 +145,13 @@ export class EventTagsDialogComponent implements OnInit {
       if (tags.some(value => value.toLowerCase() === tag.toLowerCase())) {
         return tags;
       }
+
       if (tags.length >= this.tagLimit) {
         this.snackBar.open(`Use up to ${this.tagLimit} tags.`, undefined, { duration: 2500 });
+
         return tags;
       }
+
       return [...tags, tag];
     });
   }
@@ -150,6 +160,7 @@ export class EventTagsDialogComponent implements OnInit {
     if (this.tagInputElement?.nativeElement) {
       this.tagInputElement.nativeElement.value = '';
     }
+
     this.tagInput.set('');
   }
 

@@ -6,6 +6,7 @@ import { MatTooltip, MatTooltipModule } from '@angular/material/tooltip';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AppWindowService } from '../services/app.window.service';
 import { TooltipTapDirective } from './tooltip-tap.directive';
+import { requireTestElement } from '../test-support/dom-elements';
 
 @Component({
   template: `
@@ -51,7 +52,7 @@ describe('TooltipTapDirective', () => {
     const tooltipShowSpy = vi.spyOn(tooltipDirective, 'show');
     const tooltipHideSpy = vi.spyOn(tooltipDirective, 'hide');
 
-    const button = fixture.nativeElement.querySelector('#tooltip-btn') as HTMLButtonElement;
+    const button = requireTestElement(fixture.nativeElement.querySelector('#tooltip-btn'), HTMLButtonElement);
     button.click();
 
     expect(tooltipShowSpy).toHaveBeenCalledWith(0);
@@ -67,7 +68,7 @@ describe('TooltipTapDirective', () => {
     const tooltipDirective = tooltipDebugElement.injector.get(MatTooltip);
     const tooltipShowSpy = vi.spyOn(tooltipDirective, 'show');
 
-    const button = fixture.nativeElement.querySelector('#tooltip-btn') as HTMLButtonElement;
+    const button = requireTestElement(fixture.nativeElement.querySelector('#tooltip-btn'), HTMLButtonElement);
     button.click();
 
     expect(tooltipShowSpy).not.toHaveBeenCalled();
@@ -78,7 +79,7 @@ describe('TooltipTapDirective', () => {
     const emptyTooltipDirective = emptyTooltipDebugElement.injector.get(MatTooltip);
     const tooltipShowSpy = vi.spyOn(emptyTooltipDirective, 'show');
 
-    const button = fixture.nativeElement.querySelector('#empty-tooltip-btn') as HTMLButtonElement;
+    const button = requireTestElement(fixture.nativeElement.querySelector('#empty-tooltip-btn'), HTMLButtonElement);
     button.click();
 
     expect(tooltipShowSpy).not.toHaveBeenCalled();

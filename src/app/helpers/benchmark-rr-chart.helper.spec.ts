@@ -7,6 +7,7 @@ import { buildBenchmarkRRChartOptions, buildBenchmarkRRSeries } from './benchmar
 function analysis() {
   return analyzeRRIntervals([{ time:800, interval:800 }, { time:1600, interval:800 }, { time:4000, interval:800 }], 5000)!;
 }
+
 function recording(durationMs = 5000) {
   return { key: 'strap', label: 'Strap', analysis: analysis(), startTimeMs: 0, durationMs, color: '#123456', lineStyle: 'solid' as const };
 }
@@ -46,6 +47,7 @@ describe('benchmark R–R charts', () => {
   it('keeps seconds in hover timing while axis ticks stay compact', () => {
     const result = buildBenchmarkRRChartOptions({ recordings: [recording(300000)], excludeFlagged: false,
       darkTheme: false, artifactColor: '#654321', width: 600 });
+
     const axis = result.rr.xAxis as { axisLabel: { formatter: (value: number) => string }; axisPointer: { label: { formatter: (params: { value: number }) => string } } };
     expect(axis.axisLabel.formatter(123456)).toBe('02m');
     expect(axis.axisPointer.label.formatter({ value: 123456 })).toBe('02m 03s');
@@ -54,8 +56,10 @@ describe('benchmark R–R charts', () => {
   it('does not turn a missing tooltip value into a recorded zero', () => {
     const result = buildBenchmarkRRChartOptions({ recordings: [recording()], excludeFlagged: false,
       darkTheme: true, artifactColor: '#654321', width: 320 });
+
     for (const option of [result.rr, result.dfa]) {
       const tooltip = option.tooltip as { valueFormatter: (value: unknown) => string };
+
       for (const value of [null, undefined, '', false, NaN, Infinity]) expect(tooltip.valueFormatter(value)).toBe('Unavailable');
       expect(tooltip.valueFormatter(0)).not.toBe('Unavailable');
     }
@@ -64,9 +68,11 @@ describe('benchmark R–R charts', () => {
   it('overlays three recordings with stable IDs, device styles and original start offsets on one domain', () => {
     const first = recording();
     first.analysis.beats[0].classification = 'short';
+
     const recordings = [first,
       { ...recording(7000), key: 'watch', label: 'Watch', startTimeMs: 1000, color: '#654321', lineStyle: 'dashed' as const },
       { ...recording(), key: 'ring', label: 'Ring', startTimeMs: -2000, lineStyle: 'dotted' as const }];
+
     const before = JSON.stringify(recordings);
     const result = buildBenchmarkRRChartOptions({ recordings, excludeFlagged: false, darkTheme: false, artifactColor: '#FFA500', width: 800 });
     expect(result.rr.series).toHaveLength(9);
@@ -99,10 +105,12 @@ describe('Poincaré interval pairs', () => {
   it('pairs only original adjacent intervals and never joins segment boundaries or invalid observations', () => {
     const input = analysis();
     expect(buildRRPoincareSeries(input, false).points.accepted).toEqual([{value:[800,800],time:800,kind:'accepted'}]);
+
     for (const invalid of [NaN,Infinity,0,-1]) {
       input.beats = [800,810,invalid,820,830].map((interval,index)=>({interval,time:index*1000,segment:0,classification:'accepted'}));
       expect(buildRRPoincareSeries(input,false).points.accepted.map(p=>p.value)).toEqual([[800,810],[820,830]]);
     }
+
     input.beats[1].time=0;
     expect(buildRRPoincareSeries(input,false).points.accepted.map(p=>p.value)).toEqual([[820,830]]);
   });
@@ -125,8 +133,10 @@ describe('Poincaré interval pairs', () => {
   });
   it.each([DistanceUnits.Kilometers,DistanceUnits.Miles])('uses equal axes and square geometry with canonical tooltips (%s)', distanceUnits => {
     const source={...recording(),label:'<img src=x onerror=alert(1)>'};
+
     const result=buildRRPoincareChartOptions({recordings:[source,{...recording(),key:'watch',label:'Watch',startTimeMs:1000,lineStyle:'dashed'}],
       excludeFlagged:false,darkTheme:true,artifactColor:'#654321',width:320,height:330,unitSettings:{...getDefaultUserUnitSettings(),distanceUnits}});
+
     expect(result.option.backgroundColor).toBe('transparent');
     expect(result.option.xAxis.axisLabel).toMatchObject({showMinLabel:false,showMaxLabel:false,hideOverlap:true});
     expect(result.option.yAxis.axisLabel).toMatchObject({showMinLabel:false,showMaxLabel:false,hideOverlap:true});

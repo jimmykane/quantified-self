@@ -1,3 +1,4 @@
+import { publicSessionFixture } from '../../test-support/session-presentation';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ActivatedRoute, Router } from '@angular/router';
 import { RouterTestingModule } from '@angular/router/testing';
@@ -8,12 +9,16 @@ import { ProviderIntegrationPageComponent } from './provider-integration-page.co
 import { AppEventService } from '../../services/app.event.service';
 import { IntegrationProviderKey } from './integration-pages.content';
 import { AppHapticsService } from '../../services/app.haptics.service';
+import { optionalTestElement, queryTestElements } from '../../test-support/dom-elements';
 
 describe('ProviderIntegrationPageComponent', () => {
   let routeStub: { snapshot: { data: { integrationProvider: IntegrationProviderKey } } };
   const selection = vi.fn();
 
+  let account: ReturnType<typeof publicSessionFixture>;
+
   beforeEach(async () => {
+    account = publicSessionFixture();
     selection.mockClear();
     routeStub = {
       snapshot: {
@@ -31,6 +36,7 @@ describe('ProviderIntegrationPageComponent', () => {
         MatIconTestingModule,
       ],
       providers: [
+        account,
         { provide: ActivatedRoute, useValue: routeStub },
         { provide: AppEventService, useValue: { getEventMetaDataKeys: vi.fn() } },
         { provide: AppHapticsService, useValue: { selection } },
@@ -42,8 +48,20 @@ describe('ProviderIntegrationPageComponent', () => {
     routeStub.snapshot.data.integrationProvider = provider;
     const fixture = TestBed.createComponent(ProviderIntegrationPageComponent);
     fixture.detectChanges();
+
     return fixture;
   }
+
+  it('shows connection actions in place of both login links after account startup', () => {
+    account.useValue.guest.set(false);
+    const fixture = renderProvider('garmin');
+    const root: HTMLElement = fixture.nativeElement;
+    expect(root.querySelector('a[href="/login"], a[href="/services"]')).toBeNull();
+    account.useValue.ready.set(true);
+    fixture.detectChanges();
+    expect(root.querySelectorAll('a[href="/services"]')).toHaveLength(2);
+    expect(root.querySelector('a[href="/login"]')).toBeNull();
+  });
 
   it('should render Garmin integration and dashboard search intent', () => {
     const fixture = renderProvider('garmin');
@@ -126,7 +144,7 @@ describe('ProviderIntegrationPageComponent', () => {
 
   it.each(['garmin', 'wahoo'] as const)('links %s visitors to the Garmin-to-Wahoo guide with one haptic on selection', provider => {
     const fixture = renderProvider(provider);
-    const link = fixture.nativeElement.querySelector('a[href="/guides/sync-garmin-to-wahoo"]') as HTMLAnchorElement;
+    const link = optionalTestElement(fixture.nativeElement.querySelector('a[href="/guides/sync-garmin-to-wahoo"]'), HTMLAnchorElement);
     expect(link?.textContent).toContain('Garmin to Wahoo Activity Sync');
     expect(selection).not.toHaveBeenCalled();
     vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
@@ -136,7 +154,7 @@ describe('ProviderIntegrationPageComponent', () => {
 
   it('should expose public CTAs, support links, and the integrations hub link', () => {
     const fixture = renderProvider('garmin');
-    const links = Array.from(fixture.nativeElement.querySelectorAll('a')) as HTMLAnchorElement[];
+    const links = queryTestElements(fixture.nativeElement, 'a', HTMLAnchorElement);
     const hrefs = links.map(link => link.getAttribute('href') ?? '');
 
     expect(hrefs).toContain('/login');

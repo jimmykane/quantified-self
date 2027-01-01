@@ -61,8 +61,8 @@ describe('Garmin callback URL validation', () => {
         ['window over 24 hours', 'https://apis.garmin.com/wellness-api/rest/sleeps?uploadStartTimeInSeconds=1&uploadEndTimeInSeconds=86402&token=token-1'],
         ['fragment', 'https://apis.garmin.com/wellness-api/rest/sleeps?uploadStartTimeInSeconds=1&uploadEndTimeInSeconds=2&token=token-1#fragment'],
     ])('rejects %s', (_caseName, callbackURL) => {
-        expect(normalizeTrustedGarminCallbackURL(callbackURL as string | undefined)).toBeNull();
-        expect(() => assertTrustedGarminCallbackURL(callbackURL as string | undefined))
+        expect(normalizeTrustedGarminCallbackURL(callbackURL)).toBeNull();
+        expect(() => assertTrustedGarminCallbackURL(callbackURL))
             .toThrow(InvalidGarminCallbackUrlError);
     });
 });

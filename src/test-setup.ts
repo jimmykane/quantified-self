@@ -73,6 +73,7 @@ getTestBed().initTestEnvironment(
         }
     }
 };
+
 // Mock matchMedia
 Object.defineProperty(globalThis, 'matchMedia', {
     writable: true,

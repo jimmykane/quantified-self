@@ -4,7 +4,6 @@ import {
   type ActivityTypeGroup,
   ChartDataCategoryTypes,
   ChartDataValueTypes,
-  ChartTypes,
   TileChartSettingsInterface,
   TileSettingsInterface,
   TileTypes,
@@ -75,6 +74,7 @@ export function getDashboardPowerCurveActivityTypes(scope: DashboardPowerCurveSc
   definition.activityGroups.forEach((activityGroup) => {
     getActivityTypesForGroup(activityGroup).forEach(activityType => activityTypes.add(activityType));
   });
+
   return [...activityTypes];
 }
 
@@ -92,11 +92,15 @@ export function expandHistoricalDashboardPowerCurveDefaultTypes(activityTypes: A
       ActivityTypes.Treadmill, ActivityTypes.VirtualRunning,
     ],
   };
+
   const selected = new Set(activityTypes);
+
   const scope = getDashboardPowerCurveScopeDefinitions().find(definition => {
     const defaults = historicalDefaults[definition.scope];
+
     return selected.size === defaults.length && defaults.every(type => selected.has(type));
   })?.scope;
+
   return scope ? getDashboardPowerCurveActivityTypes(scope) : activityTypes;
 }
 
@@ -116,12 +120,13 @@ export function buildDashboardPowerCurveAutoTileForScope(
 ): AppDashboardChartTileSettingsInterface {
   const definition = getDashboardPowerCurveScopeDefinition(scope);
   const displaySettings = getDefaultDashboardChartTileDisplaySettingsForChartType(DASHBOARD_POWER_CURVE_CHART_TYPE);
+
   return {
     name: definition.label,
     type: TileTypes.Chart,
     order,
     size,
-    chartType: DASHBOARD_POWER_CURVE_CHART_TYPE as unknown as ChartTypes,
+    chartType: DASHBOARD_POWER_CURVE_CHART_TYPE,
     dataType: DASHBOARD_FORM_TRAINING_STRESS_SCORE_TYPE,
     dataValueType: ChartDataValueTypes.Total,
     dataCategoryType: ChartDataCategoryTypes.DateType,
@@ -156,18 +161,23 @@ export function resolveDashboardPowerCurveTileScope(
     DASHBOARD_POWER_CURVE_DEFAULT_RANGE,
     [],
   );
+
   const filterScope = resolvePowerCurveScopeFromActivityTypes(normalizedFilters.activityTypes);
+
   if (filterScope) {
     return filterScope;
   }
+
   if (normalizedFilters.activityTypes.length > 0) {
     return null;
   }
 
   const tileName = `${(tile as AppDashboardChartTileSettingsInterface).name || ''}`.trim().toLowerCase();
+
   if (tileName.includes('running')) {
     return 'running';
   }
+
   if (tileName.includes('cycling')) {
     return 'cycling';
   }
@@ -179,6 +189,7 @@ export function resolveDashboardPowerCurveTileDisplayScope(
   tile: TileSettingsInterface | null | undefined,
 ): DashboardPowerCurveScope | null {
   const resolvedScope = resolveDashboardPowerCurveTileScope(tile);
+
   if (resolvedScope) {
     return resolvedScope;
   }
@@ -194,9 +205,11 @@ export function resolveDashboardPowerCurveTileNameScope(
   }
 
   const tileName = `${(tile as AppDashboardChartTileSettingsInterface).name || ''}`.trim().toLowerCase();
+
   if (tileName.includes('running')) {
     return 'running';
   }
+
   if (tileName.includes('cycling')) {
     return 'cycling';
   }
@@ -211,9 +224,10 @@ export function isLegacyDefaultDashboardPowerCurveTile(
     return false;
   }
 
-  const chartTile = tile as AppDashboardChartTileSettingsInterface;
+  const chartTile: AppDashboardChartTileSettingsInterface = tile;
   const normalizedFilters = normalizeDashboardTileEventFilters(chartTile.eventFilters, DASHBOARD_POWER_CURVE_DEFAULT_RANGE, []);
   const tileName = `${chartTile.name || ''}`.trim();
+
   return (!tileName || tileName === 'Power Curve')
     && normalizedFilters.range === DASHBOARD_POWER_CURVE_DEFAULT_RANGE
     && normalizedFilters.activityTypes.length === 0;
@@ -227,6 +241,7 @@ function resolvePowerCurveScopeFromActivityTypes(activityTypes: ActivityTypes[])
   const matchingScopes = getDashboardPowerCurveScopeDefinitions()
     .filter(definition => activityTypesEveryBelongsToScope(activityTypes, definition.scope))
     .map(definition => definition.scope);
+
   return matchingScopes.length === 1 ? matchingScopes[0] : null;
 }
 
@@ -235,5 +250,6 @@ function activityTypesEveryBelongsToScope(
   scope: DashboardPowerCurveScope,
 ): boolean {
   const scopeActivityTypes = new Set(getDashboardPowerCurveActivityTypes(scope));
+
   return activityTypes.every(activityType => scopeActivityTypes.has(activityType));
 }

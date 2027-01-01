@@ -23,20 +23,27 @@ export function resolveTrainingBodyWeightMetricPayload(
   const recordedDayCount7d = nonNegativeInteger(source?.recordedDayCount7d);
   const recordedDayCount28d = nonNegativeInteger(source?.recordedDayCount28d);
   const points = Array.isArray(source?.points) ? source.points.map(normalizePoint) : [];
+
   const series = Array.isArray(source?.series)
     ? source.series.map(candidate => normalizeSeries(candidate, asOfDayMs))
     : [];
+
   const expectedFirstDayMs = asOfDayMs === null ? null : asOfDayMs - (27 * 24 * 60 * 60 * 1000);
+
   const hasValidPointSeries = expectedFirstDayMs !== null
     && points.length === 28
     && points.every((point, index) => point !== null && point.dayMs === expectedFirstDayMs + (index * 24 * 60 * 60 * 1000));
+
   const latestValuesArePaired = (latestWeightKg === null) === (latestWeightDayMs === null);
+
   const deltaPairsAreValid = (change7dKg === null) === (change7dPercent === null)
     && (change28dKg === null) === (change28dPercent === null);
+
   const hasValidSeries = series.every(candidate => candidate !== null)
     && new Set(series.map(candidate => `${candidate!.provider || ''}:${candidate!.sourceKey}`)).size === series.length
     && !(series.some(candidate => candidate?.sourceKind === 'health-measurement')
       && series.some(candidate => candidate?.sourceKind === 'workout-profile-context'));
+
   if (
     !source
     || source.dayBoundary !== 'UTC'
@@ -63,6 +70,7 @@ export function resolveTrainingBodyWeightMetricPayload(
   ) {
     return null;
   }
+
   return {
     dayBoundary: 'UTC',
     asOfDayMs,
@@ -79,8 +87,8 @@ export function resolveTrainingBodyWeightMetricPayload(
     change28dPercent,
     recordedDayCount7d,
     recordedDayCount28d,
-    points: points as DerivedBodyWeightTrendMetricPayload['points'],
-    series: series as DerivedBodyWeightTrendSeries[],
+    points: points,
+    series: series,
   };
 }
 
@@ -88,6 +96,7 @@ function normalizePoint(value: unknown): DerivedBodyWeightTrendMetricPayload['po
   const source = asRecord(value);
   const dayMs = finiteNumber(source?.dayMs);
   const weightKg = nullablePositiveNumber(source?.weightKg);
+
   return source && dayMs !== null && weightKg !== undefined ? { dayMs, weightKg } : null;
 }
 
@@ -98,9 +107,11 @@ function normalizeSeries(
   const source = asRecord(value);
   const sourceKind = source?.sourceKind;
   const provider = source?.provider === null ? null : (isHealthProvider(source?.provider) ? source.provider : undefined);
+
   const sourceKey = typeof source?.sourceKey === 'string' && source.sourceKey.length > 0 && source.sourceKey.length <= 240
     ? source.sourceKey
     : null;
+
   const latestWeightKg = nullablePositiveNumber(source?.latestWeightKg);
   const latestWeightDayMs = nullableFiniteNumber(source?.latestWeightDayMs);
   const median7dKg = nullablePositiveNumber(source?.median7dKg);
@@ -113,11 +124,13 @@ function normalizeSeries(
   const recordedDayCount28d = nonNegativeInteger(source?.recordedDayCount28d);
   const points = Array.isArray(source?.points) ? source.points.map(normalizePoint) : [];
   const expectedFirstDayMs = asOfDayMs === null ? null : asOfDayMs - (27 * 24 * 60 * 60 * 1000);
+
   const hasValidPointSeries = expectedFirstDayMs !== null
     && points.length === 28
     && points.every((point, index) => (
       point !== null && point.dayMs === expectedFirstDayMs + (index * 24 * 60 * 60 * 1000)
     ));
+
   if (
     !source
     || (sourceKind !== 'health-measurement' && sourceKind !== 'workout-profile-context')
@@ -144,6 +157,7 @@ function normalizeSeries(
   ) {
     return null;
   }
+
   return {
     sourceKind,
     provider,
@@ -158,7 +172,7 @@ function normalizeSeries(
     change28dPercent,
     recordedDayCount7d,
     recordedDayCount28d,
-    points: points as DerivedBodyWeightTrendSeries['points'],
+    points: points,
   };
 }
 
@@ -172,6 +186,7 @@ function finiteNumber(value: unknown): number | null {
 
 function nonNegativeInteger(value: unknown): number | null {
   const numericValue = finiteNumber(value);
+
   return numericValue !== null && numericValue >= 0 && Number.isInteger(numericValue) ? numericValue : null;
 }
 
@@ -183,6 +198,8 @@ function nullablePositiveNumber(value: unknown): number | null | undefined {
   if (value === null) {
     return null;
   }
+
   const numericValue = finiteNumber(value);
+
   return numericValue !== null && numericValue > 0 ? numericValue : undefined;
 }

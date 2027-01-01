@@ -16,17 +16,23 @@ export class TrainingGoalDetailsComponent {
     ? `${getActivityTypeGroupLabel(resolveActivityTypeGroup(this.goal().sport)!)} family` : this.goal().sport);
   readonly targetText = computed(() => {
     const target = this.goal().weeklyTarget;
+
     if (!target) return null;
+
     return `${this.display(target.kind, target.value)} per week`;
   });
   readonly progressText = computed(() => {
     const progress = this.progress();
+
     if (!progress) return null;
+
     if (!progress.complete) return 'Progress incomplete · history or metrics are still unavailable';
+
     return `${progress.kind === 'workouts' || progress.kind === 'days' ? progress.value : this.display(progress.kind, progress.value)} of ${this.display(progress.kind, progress.target)}${progress.met ? ' · target met' : ''}${progress.partialWeek ? ' · partial week' : ''}`;
   });
   private display(kind: 'days' | 'workouts' | 'duration' | 'distance', value: number): string {
     if (kind === 'days' || kind === 'workouts') return `${value} ${kind === 'days' ? 'training days' : 'workouts'}`;
+
     return formatUnitAwareDataValue(kind === 'duration' ? DataDuration.type : DataDistance.type, value, this.units()) ?? 'Unavailable';
   }
 }

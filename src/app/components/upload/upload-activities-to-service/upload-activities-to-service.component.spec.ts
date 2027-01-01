@@ -25,6 +25,7 @@ describe('UploadActivitiesToServiceComponent', () => {
     const mockSnackBar = { open: vi.fn() };
     const mockDialog = {};
     const mockDialogRef = {};
+
     const mockProcessingService = {
         addJob: vi.fn(),
         updateJob: vi.fn(),
@@ -32,6 +33,7 @@ describe('UploadActivitiesToServiceComponent', () => {
         failJob: vi.fn(),
         removeJob: vi.fn(),
     };
+
     const mockRouter = {};
     const mockLogger = { error: vi.fn(), info: vi.fn() };
     const mockAnalytics = { logEvent: vi.fn() };
@@ -102,10 +104,12 @@ describe('UploadActivitiesToServiceComponent', () => {
     ])('automatically checks a pending Suunto upload without resending its file: $expected', async ({ response, expected }) => {
         vi.useFakeTimers();
         const row = suuntoProcessingRow();
+
         const uploadSpy = vi.spyOn(component, 'processAndUploadFile').mockResolvedValueOnce({
             success: false, duplicate: false, pending: true,
             uploadId: row.uploadId, providerUserId: row.providerUserId,
         });
+
         mockFunctionsService.call.mockResolvedValueOnce({ data: response });
         await component.getFiles({
             stopPropagation: vi.fn(), preventDefault: vi.fn(), target: { files: [row.file], value: 'file' },
@@ -181,6 +185,7 @@ describe('UploadActivitiesToServiceComponent', () => {
         const pending = component.refreshUpload(row, true);
         await component.refreshUpload(row);
         expect(mockFunctionsService.call).toHaveBeenCalledTimes(1);
+
         if (action === 'clear') component.clearRows();
         else if (action === 'destroy') component.ngOnDestroy();
         else if (action === 'provider-change') component.serviceName = ServiceNames.WahooAPI;
@@ -198,13 +203,16 @@ describe('UploadActivitiesToServiceComponent', () => {
         vi.spyOn(component as any, 'readFileAsArrayBuffer').mockResolvedValue(new ArrayBuffer(12));
         let resolve!: (value: { data: { status: string } }) => void;
         mockFunctionsService.call.mockReturnValueOnce(new Promise(r => { resolve = r; }));
+
         const pending = component.getFiles({
             stopPropagation: vi.fn(), preventDefault: vi.fn(),
             target: { files: [new File(['fit'], 'activity.fit')], value: 'file' },
         });
+
         await Promise.resolve();
         expect(mockFunctionsService.call).toHaveBeenCalledTimes(1);
         mockProcessingService.updateJob.mockClear();
+
         if (action === 'destroy') component.ngOnDestroy();
         else if (action === 'provider-change') component.serviceName = ServiceNames.WahooAPI;
         else mockAuth.currentUser.uid = 'different-user';
@@ -221,6 +229,7 @@ describe('UploadActivitiesToServiceComponent', () => {
     it.each(['clear', 'destroy', 'provider-change'] as const)('removes only owned active progress jobs on %s', action => {
         const row = suuntoProcessingRow();
         component.uploadRows.set([row, { ...row, id: 'completed-row', jobId: 'completed-job', status: 'success' }]);
+
         if (action === 'clear') component.clearRows();
         else if (action === 'destroy') component.ngOnDestroy();
         else component.serviceName = ServiceNames.WahooAPI;
@@ -252,10 +261,12 @@ describe('UploadActivitiesToServiceComponent', () => {
     it('does not send a file after the signed-in account changes while reading it', async () => {
         let resolve!: (value: ArrayBuffer) => void;
         vi.spyOn(component as any, 'readFileAsArrayBuffer').mockReturnValue(new Promise(r => { resolve = r; }));
+
         const pending = component.getFiles({
             stopPropagation: vi.fn(), preventDefault: vi.fn(),
             target: { files: [new File(['fit'], 'activity.fit')], value: 'file' },
         });
+
         mockAuth.currentUser.uid = 'different-user';
         resolve(new ArrayBuffer(12));
         await pending;
@@ -332,6 +343,7 @@ describe('UploadActivitiesToServiceComponent', () => {
     it('rejects an unknown asynchronous provider response instead of reporting success', async () => {
         component.serviceName = ServiceNames.COROSAPI;
         mockFunctionsService.call.mockResolvedValueOnce({ data: {} });
+
         const file = {
             file: new File(['fit'], 'activity.fit', { type: 'application/octet-stream' }),
             filename: 'activity',
@@ -352,6 +364,7 @@ describe('UploadActivitiesToServiceComponent', () => {
         mockFunctionsService.call.mockResolvedValueOnce({
             data: { status: 'pending', uploadId: '9223372036854775806' },
         });
+
         const file = {
             file: new File(['fit'], 'activity.fit', { type: 'application/octet-stream' }),
             filename: 'activity',
@@ -372,11 +385,13 @@ describe('UploadActivitiesToServiceComponent', () => {
         component.serviceName = ServiceNames.COROSAPI;
         component.wahooStatusPollDelayMs = 2000;
         const file = new File(['fit'], 'activity.fit', { type: 'application/octet-stream' });
+
         const event: any = {
             stopPropagation: vi.fn(),
             preventDefault: vi.fn(),
             target: { files: [file], value: 'pending-upload' },
         };
+
         mockProcessingService.addJob.mockReturnValueOnce('coros-job');
         vi.spyOn(component, 'processAndUploadFile').mockResolvedValue({
             success: false,
@@ -385,7 +400,7 @@ describe('UploadActivitiesToServiceComponent', () => {
             uploadId: '9223372036854775806',
             providerUserId: 'coros-user-1',
             message: 'COROS is processing the activity.',
-        } as any);
+        });
         mockFunctionsService.call.mockResolvedValueOnce({
             data: { status: 'success', message: 'Activity uploaded to COROS.' },
         });
@@ -411,6 +426,7 @@ describe('UploadActivitiesToServiceComponent', () => {
     it('uses the active provider name when a COROS pending status omits its message', async () => {
         vi.useFakeTimers();
         component.serviceName = ServiceNames.COROSAPI;
+
         const row = {
             id: 'coros-pending-upload',
             file: new File(['fit'], 'activity.fit', { type: 'application/octet-stream' }),
@@ -426,6 +442,7 @@ describe('UploadActivitiesToServiceComponent', () => {
             uploadId: '9223372036854775806',
             providerUserId: 'coros-user-1',
         };
+
         component.uploadRows.set([row]);
         mockFunctionsService.call.mockResolvedValueOnce({ data: { status: 'pending' } });
 
@@ -439,6 +456,7 @@ describe('UploadActivitiesToServiceComponent', () => {
     it('clears COROS resume identifiers after a confirmed processing failure', async () => {
         component.serviceName = ServiceNames.COROSAPI;
         const file = new File(['fit'], 'activity.fit', { type: 'application/octet-stream' });
+
         const row = {
             id: 'coros-pending-upload',
             file,
@@ -454,6 +472,7 @@ describe('UploadActivitiesToServiceComponent', () => {
             uploadId: 'coros-upload-1',
             providerUserId: 'coros-user-1',
         };
+
         component.uploadRows.set([row]);
         mockFunctionsService.call.mockRejectedValueOnce({
             code: 'functions/failed-precondition',
@@ -473,6 +492,7 @@ describe('UploadActivitiesToServiceComponent', () => {
     it('retains COROS resume identifiers for ambiguous status failures', async () => {
         component.serviceName = ServiceNames.COROSAPI;
         const file = new File(['fit'], 'activity.fit', { type: 'application/octet-stream' });
+
         const row = {
             id: 'coros-pending-upload',
             file,
@@ -488,6 +508,7 @@ describe('UploadActivitiesToServiceComponent', () => {
             uploadId: 'coros-upload-1',
             providerUserId: 'coros-user-1',
         };
+
         component.uploadRows.set([row]);
         mockFunctionsService.call.mockRejectedValueOnce({
             code: 'functions/failed-precondition',
@@ -514,6 +535,7 @@ describe('UploadActivitiesToServiceComponent', () => {
                 message: 'Wahoo is processing the activity.',
             },
         });
+
         const file = {
             file: new File(['<fit></fit>'], 'activity.fit', { type: 'application/octet-stream' }),
             filename: 'activity',
@@ -550,6 +572,7 @@ describe('UploadActivitiesToServiceComponent', () => {
         component.serviceName = ServiceNames.WahooAPI;
         component.wahooStatusPollDelayMs = 2000;
         const file = new File(['fit'], 'activity.fit', { type: 'application/octet-stream' });
+
         const event: any = {
             stopPropagation: vi.fn(),
             preventDefault: vi.fn(),
@@ -599,6 +622,7 @@ describe('UploadActivitiesToServiceComponent', () => {
         vi.useFakeTimers();
         component.serviceName = ServiceNames.WahooAPI;
         const file = new File(['fit'], 'activity.fit', { type: 'application/octet-stream' });
+
         const event: any = {
             stopPropagation: vi.fn(),
             preventDefault: vi.fn(),
@@ -645,6 +669,7 @@ describe('UploadActivitiesToServiceComponent', () => {
         component.serviceName = ServiceNames.WahooAPI;
         component.wahooStatusPollMaxAttempts = 2;
         const file = new File(['fit'], 'activity.fit', { type: 'application/octet-stream' });
+
         const event: any = {
             stopPropagation: vi.fn(),
             preventDefault: vi.fn(),
@@ -680,6 +705,7 @@ describe('UploadActivitiesToServiceComponent', () => {
         component.serviceName = ServiceNames.WahooAPI;
         component.wahooStatusPollDelayMs = 2000;
         const file = new File(['fit'], 'activity.fit', { type: 'application/octet-stream' });
+
         const event: any = {
             stopPropagation: vi.fn(),
             preventDefault: vi.fn(),
@@ -709,6 +735,7 @@ describe('UploadActivitiesToServiceComponent', () => {
         component.serviceName = ServiceNames.WahooAPI;
         const file = new File(['fit'], 'activity.fit', { type: 'application/octet-stream' });
         let resolveStatusRequest: ((value: { data: ServiceUploadCallableResponse }) => void) | undefined;
+
         const row = {
             id: 'wahoo-pending-upload',
             file,
@@ -743,6 +770,7 @@ describe('UploadActivitiesToServiceComponent', () => {
     it('resumes a known Wahoo upload by status instead of posting the FIT file again', async () => {
         component.serviceName = ServiceNames.WahooAPI;
         const file = new File(['fit'], 'activity.fit', { type: 'application/octet-stream' });
+
         const row = {
             id: 'wahoo-failed-upload',
             file,
@@ -758,6 +786,7 @@ describe('UploadActivitiesToServiceComponent', () => {
             uploadId: 'wahoo-upload-1',
             expectedWorkoutTypeId: 9,
         };
+
         component.uploadRows.set([row]);
         mockProcessingService.addJob.mockReturnValueOnce('wahoo-retry-job');
         mockFunctionsService.call.mockResolvedValueOnce({
@@ -782,6 +811,7 @@ describe('UploadActivitiesToServiceComponent', () => {
     it('retains a Wahoo upload id across reconnect-required status failures', async () => {
         component.serviceName = ServiceNames.WahooAPI;
         const file = new File(['fit'], 'activity.fit', { type: 'application/octet-stream' });
+
         const row = {
             id: 'wahoo-pending-upload',
             file,
@@ -797,6 +827,7 @@ describe('UploadActivitiesToServiceComponent', () => {
             uploadId: 'wahoo-upload-1',
             expectedWorkoutTypeId: 9,
         };
+
         component.uploadRows.set([row]);
         mockFunctionsService.call.mockRejectedValueOnce({
             code: 'functions/unauthenticated',
@@ -815,6 +846,7 @@ describe('UploadActivitiesToServiceComponent', () => {
     it('clears a Wahoo upload id only after a definitive processing failure', async () => {
         component.serviceName = ServiceNames.WahooAPI;
         const file = new File(['fit'], 'activity.fit', { type: 'application/octet-stream' });
+
         const row = {
             id: 'wahoo-pending-upload',
             file,
@@ -830,6 +862,7 @@ describe('UploadActivitiesToServiceComponent', () => {
             uploadId: 'wahoo-upload-1',
             expectedWorkoutTypeId: 9,
         };
+
         component.uploadRows.set([row]);
         mockFunctionsService.call.mockRejectedValueOnce({
             code: 'functions/failed-precondition',
@@ -849,11 +882,13 @@ describe('UploadActivitiesToServiceComponent', () => {
     it('retains a Wahoo upload ID when an upload must resume', async () => {
         component.serviceName = ServiceNames.WahooAPI;
         const file = new File(['fit'], 'activity.fit', { type: 'application/octet-stream' });
+
         const event: any = {
             stopPropagation: vi.fn(),
             preventDefault: vi.fn(),
             target: { files: [file], value: 'pending-upload' },
         };
+
         mockFunctionsService.call.mockRejectedValueOnce({
             code: 'functions/unavailable',
             message: 'Wahoo is temporarily unavailable while processing the activity.',
@@ -894,20 +929,24 @@ describe('UploadActivitiesToServiceComponent', () => {
             status: UPLOAD_STATUS.PROCESSING,
             jobId: '1'
         };
+
         await expect(component.processAndUploadFile(file)).rejects.toThrow('Only FIT files are supported.');
     });
 
     it('should reject fit files larger than 20MB before calling the service function', async () => {
         const oversizedPayload = new ArrayBuffer((20 * 1024 * 1024) + 1);
+
         const mockFileReader = {
             result: oversizedPayload,
-            onload: null as (() => void) | null,
-            onerror: null as (() => void) | null,
+            onload: null,
+            onerror: null,
             readAsArrayBuffer: vi.fn(function (this: { onload: (() => void) | null }) {
                 this.onload?.();
             }),
         };
+
         const fileReaderSpy = vi.spyOn(globalThis as any, 'FileReader').mockImplementation(() => mockFileReader);
+
         const file = {
             file: new File(['fit'], 'large.fit'),
             filename: 'large',
@@ -927,6 +966,7 @@ describe('UploadActivitiesToServiceComponent', () => {
 
     it('should handle ALREADY_EXISTS response', async () => {
         mockFunctionsService.call.mockResolvedValueOnce({ data: { status: 'info', code: 'ALREADY_EXISTS', message: 'Activity already exists in Suunto' } });
+
         const file = {
             file: new File(['<fit></fit>'], 'activity.fit', { type: 'application/octet-stream' }),
             filename: 'activity',
@@ -954,6 +994,7 @@ describe('UploadActivitiesToServiceComponent', () => {
     it('getFiles should render one status row per selected FIT file', async () => {
         const fileA = new File(['a'], 'first.fit', { type: 'application/octet-stream' });
         const fileB = new File(['b'], 'second.fit', { type: 'application/octet-stream' });
+
         const event: any = {
             stopPropagation: vi.fn(),
             preventDefault: vi.fn(),
@@ -968,8 +1009,8 @@ describe('UploadActivitiesToServiceComponent', () => {
             .mockReturnValueOnce('job-2');
 
         vi.spyOn(component, 'processAndUploadFile')
-            .mockResolvedValueOnce({ success: true, duplicate: false, message: 'Uploaded to Suunto App' } as any)
-            .mockResolvedValueOnce({ success: true, duplicate: false, message: 'Uploaded to Suunto App' } as any);
+            .mockResolvedValueOnce({ success: true, duplicate: false, message: 'Uploaded to Suunto App' })
+            .mockResolvedValueOnce({ success: true, duplicate: false, message: 'Uploaded to Suunto App' });
 
         await component.getFiles(event);
 
@@ -989,6 +1030,7 @@ describe('UploadActivitiesToServiceComponent', () => {
         const preventDefaultSpy = vi.fn();
         const dropZone = document.createElement('section');
         dropZone.classList.add('drag');
+
         const event: any = {
             stopPropagation: stopPropagationSpy,
             preventDefault: preventDefaultSpy,
@@ -1010,8 +1052,8 @@ describe('UploadActivitiesToServiceComponent', () => {
             .mockReturnValueOnce('job-3');
 
         vi.spyOn(component, 'processAndUploadFile')
-            .mockResolvedValueOnce({ success: true, duplicate: false } as any)
-            .mockResolvedValueOnce({ success: true, duplicate: true } as any)
+            .mockResolvedValueOnce({ success: true, duplicate: false })
+            .mockResolvedValueOnce({ success: true, duplicate: true })
             .mockRejectedValueOnce(new Error('Third upload failed'));
 
         await component.getFiles(event);
@@ -1045,6 +1087,7 @@ describe('UploadActivitiesToServiceComponent', () => {
 
     it('getFiles should fall back to dropped files when the event target has an empty file list', async () => {
         const droppedFile = new File(['a'], 'dropped.fit', { type: 'application/octet-stream' });
+
         const event: any = {
             stopPropagation: vi.fn(),
             preventDefault: vi.fn(),
@@ -1060,7 +1103,7 @@ describe('UploadActivitiesToServiceComponent', () => {
 
         mockProcessingService.addJob.mockReturnValueOnce('job-1');
         vi.spyOn(component, 'processAndUploadFile')
-            .mockResolvedValueOnce({ success: true, duplicate: false, message: 'Uploaded to Suunto App' } as any);
+            .mockResolvedValueOnce({ success: true, duplicate: false, message: 'Uploaded to Suunto App' });
 
         await component.getFiles(event);
 
@@ -1074,6 +1117,7 @@ describe('UploadActivitiesToServiceComponent', () => {
         component.uploadDelayMs = 2000;
         const fileA = new File(['a'], 'first.fit', { type: 'application/octet-stream' });
         const fileB = new File(['b'], 'second.fit', { type: 'application/octet-stream' });
+
         const event: any = {
             stopPropagation: vi.fn(),
             preventDefault: vi.fn(),
@@ -1088,12 +1132,14 @@ describe('UploadActivitiesToServiceComponent', () => {
             .mockReturnValueOnce('job-2');
 
         let resolveFirstUpload!: (value: any) => void;
+
         const firstUpload = new Promise(resolve => {
             resolveFirstUpload = resolve;
         });
+
         const uploadSpy = vi.spyOn(component, 'processAndUploadFile')
             .mockReturnValueOnce(firstUpload as any)
-            .mockResolvedValueOnce({ success: true, duplicate: false, message: 'Uploaded to Suunto App' } as any);
+            .mockResolvedValueOnce({ success: true, duplicate: false, message: 'Uploaded to Suunto App' });
 
         const uploadPromise = component.getFiles(event);
         await Promise.resolve();
@@ -1122,6 +1168,7 @@ describe('UploadActivitiesToServiceComponent', () => {
         component.uploadDelayMs = 0;
         const activeFile = new File(['a'], 'active.fit', { type: 'application/octet-stream' });
         const ignoredFile = new File(['b'], 'ignored.fit', { type: 'application/octet-stream' });
+
         const activeEvent: any = {
             stopPropagation: vi.fn(),
             preventDefault: vi.fn(),
@@ -1130,8 +1177,10 @@ describe('UploadActivitiesToServiceComponent', () => {
                 value: 'active-upload'
             }
         };
+
         const ignoredDropZone = document.createElement('section');
         ignoredDropZone.classList.add('drag');
+
         const ignoredEvent: any = {
             stopPropagation: vi.fn(),
             preventDefault: vi.fn(),
@@ -1147,9 +1196,11 @@ describe('UploadActivitiesToServiceComponent', () => {
         };
 
         let resolveActiveUpload!: (value: any) => void;
+
         const activeUpload = new Promise(resolve => {
             resolveActiveUpload = resolve;
         });
+
         const uploadSpy = vi.spyOn(component, 'processAndUploadFile')
             .mockReturnValueOnce(activeUpload as any);
 
@@ -1174,6 +1225,7 @@ describe('UploadActivitiesToServiceComponent', () => {
 
     it('retryUpload should retry one failed row and increment attempts', async () => {
         const fileA = new File(['a'], 'only.fit', { type: 'application/octet-stream' });
+
         const event: any = {
             stopPropagation: vi.fn(),
             preventDefault: vi.fn(),
@@ -1189,7 +1241,7 @@ describe('UploadActivitiesToServiceComponent', () => {
 
         const uploadSpy = vi.spyOn(component, 'processAndUploadFile')
             .mockRejectedValueOnce(new Error('temporary failure'))
-            .mockResolvedValueOnce({ success: true, duplicate: false, message: 'Uploaded to Suunto App' } as any);
+            .mockResolvedValueOnce({ success: true, duplicate: false, message: 'Uploaded to Suunto App' });
 
         await component.getFiles(event);
 
@@ -1210,6 +1262,7 @@ describe('UploadActivitiesToServiceComponent', () => {
 
     it('should retain Suunto resume identifiers from a callable error and reuse them on retry', async () => {
         const file = new File(['a'], 'resume.fit', { type: 'application/octet-stream' });
+
         const event: any = {
             stopPropagation: vi.fn(),
             preventDefault: vi.fn(),
@@ -1218,6 +1271,7 @@ describe('UploadActivitiesToServiceComponent', () => {
                 value: 'pending-upload'
             }
         };
+
         const resumeError = Object.assign(new Error('Suunto is temporarily unavailable.'), {
             details: {
                 retryMode: 'resume',
@@ -1225,9 +1279,10 @@ describe('UploadActivitiesToServiceComponent', () => {
                 resumeProviderUserId: 'suunto-user-1',
             },
         });
+
         const uploadSpy = vi.spyOn(component, 'processAndUploadFile')
             .mockRejectedValueOnce(resumeError)
-            .mockResolvedValueOnce({ success: true, duplicate: false, message: 'Uploaded to Suunto App' } as any);
+            .mockResolvedValueOnce({ success: true, duplicate: false, message: 'Uploaded to Suunto App' });
 
         await component.getFiles(event);
 
@@ -1261,6 +1316,7 @@ describe('UploadActivitiesToServiceComponent', () => {
             status: UPLOAD_STATUS.PROCESSING,
             jobId: '1'
         };
+
         const fileReadSpy = vi.spyOn(FileReader.prototype, 'readAsArrayBuffer');
 
         await component.processAndUploadFile(file, {
@@ -1280,6 +1336,7 @@ describe('UploadActivitiesToServiceComponent', () => {
     it('retryFailedUploads should retry only failed rows', async () => {
         const fileA = new File(['a'], 'failed.fit', { type: 'application/octet-stream' });
         const fileB = new File(['b'], 'done.fit', { type: 'application/octet-stream' });
+
         const event: any = {
             stopPropagation: vi.fn(),
             preventDefault: vi.fn(),
@@ -1296,8 +1353,8 @@ describe('UploadActivitiesToServiceComponent', () => {
 
         const uploadSpy = vi.spyOn(component, 'processAndUploadFile')
             .mockRejectedValueOnce(new Error('temporary failure'))
-            .mockResolvedValueOnce({ success: true, duplicate: false, message: 'Uploaded to Suunto App' } as any)
-            .mockResolvedValueOnce({ success: true, duplicate: false, message: 'Uploaded to Suunto App' } as any);
+            .mockResolvedValueOnce({ success: true, duplicate: false, message: 'Uploaded to Suunto App' })
+            .mockResolvedValueOnce({ success: true, duplicate: false, message: 'Uploaded to Suunto App' });
 
         await component.getFiles(event);
         await component.retryFailedUploads();
@@ -1310,6 +1367,7 @@ describe('UploadActivitiesToServiceComponent', () => {
 
     it('getFiles should mark unsupported rows failed before calling the service function', async () => {
         const fileA = new File(['a'], 'notes.txt', { type: 'text/plain' });
+
         const event: any = {
             stopPropagation: vi.fn(),
             preventDefault: vi.fn(),
@@ -1335,6 +1393,7 @@ describe('UploadActivitiesToServiceComponent', () => {
     it('getFiles should clear DataTransfer via clearData fallback after failure-only single upload', async () => {
         const fileA = new File(['a'], 'only.fit', { type: 'application/octet-stream' });
         const clearDataSpy = vi.fn();
+
         const event: any = {
             stopPropagation: vi.fn(),
             preventDefault: vi.fn(),

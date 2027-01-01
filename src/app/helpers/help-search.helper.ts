@@ -24,6 +24,7 @@ export function searchHelpSections(
   query: string,
 ): readonly HelpSection[] {
   const normalizedQuery = query.trim();
+
   if (!normalizedQuery) {
     return [];
   }
@@ -33,6 +34,7 @@ export function searchHelpSections(
   const titleMatchIds = new Set(titleMatches.map(section => section.id));
 
   const search = new Fuse(sections, HELP_SEARCH_OPTIONS);
+
   const remainingMatches = search
     .search(normalizedQuery)
     .map(result => result.item)

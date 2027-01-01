@@ -23,15 +23,18 @@ describe('workout library presentation', () => {
 
   it('keeps interval notes and previews unsupported prescriptions without editing or degrading them', () => {
     const item = { ...run, structure: { ...run.structure, nodes: [{ ...run.structure.nodes[0],
-      ending: { kind: 'kilojoules' as const, kilojoules: 500 } }] } } as typeof run;
+      ending: { kind: 'kilojoules' as const, kilojoules: 500 } }] } };
+
     const before = JSON.stringify(item);
     const preview = presentWorkoutLibraryItem(item);
     expect(preview.editable).toBe(false);
     expect(preview.details[0]).toMatch(/500(?:\.0+)? kJ/i);
     expect(preview.details[0]).toContain('Relax the shoulders');
     expect(JSON.stringify(item)).toBe(before);
+
     const lapEnded = parseWorkoutLibraryItemV1({ ...run, structure: { ...run.structure,
       nodes: [{ ...run.structure.nodes[0], ending: { kind: 'manual' } }] } });
+
     expect(presentWorkoutLibraryItem(lapEnded).editable).toBe(true);
     expect(presentWorkoutLibraryItem(lapEnded).details[0]).toContain('Manual transition');
   });
@@ -40,6 +43,7 @@ describe('workout library presentation', () => {
     const item = parseWorkoutLibraryItemV1({ ...run, structure: { ...run.structure,
       nodes: [{ kind: 'repeat', id: 'repeat', count: 4, steps: [{ ...run.structure.nodes[0],
         ending: { kind: 'distance', meters: 5000, allowEarlyLap: true } }] }] } });
+
     const metric = presentWorkoutLibraryItem(item);
     const imperial = presentWorkoutLibraryItem(item, normalizeUserUnitSettings({ distanceUnits: DistanceUnits.Miles }));
     expect(metric.details[0]).toContain('4× (');
@@ -54,6 +58,7 @@ describe('workout library presentation', () => {
     const strength = { version: 1 as const, exercises: [{ id: 'squat', name: 'Squat',
       sets: [1, 2, 3].map(index => ({ id: `set-${index}`, ending: { kind: 'repetitions' as const, repetitions: 5 },
         externalLoadKg: 80, restAfterSeconds: 90 })) }] };
+
     const item = { ...run, strength, structure: projectStrengthWorkoutToV1({ ...strength, workoutId: 'saved', revision: 1 }) };
     const metric = presentWorkoutLibraryItem(item);
     const imperial = presentWorkoutLibraryItem(item, normalizeUserUnitSettings({ weightUnits: WeightUnits.Pounds }));

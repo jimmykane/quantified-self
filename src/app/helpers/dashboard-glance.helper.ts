@@ -1,6 +1,7 @@
 import type { HealthChangeSignal, HealthChangeState } from './health-change-summary.helper';
 
 export type DashboardAssessmentTone = 'neutral' | 'positive' | 'caution' | 'error';
+
 export interface DashboardAssessmentSignal extends HealthChangeSignal {
   /** Existing assessment color; availability alone does not make a neutral Training state positive. */
   tone?: DashboardAssessmentTone;
@@ -40,32 +41,44 @@ export function buildDashboardGlanceSignals(
   const evidenceState = view.loading ? 'loading' : view.warningText ? 'unavailable' : 'insufficient';
   const sleep = view.changeSignals.find(signal => signal.id === 'sleep');
   const hrv = view.changeSignals.find(signal => signal.id === 'hrv');
+
   const readinessState: HealthChangeState = view.loading ? 'loading' : view.warningText ? 'unavailable'
     : view.awaitingSleep ? 'insufficient' : view.label === 'Ready' ? 'available'
     : view.label === 'Mixed' || view.label === 'Recover' ? 'attention' : 'insufficient';
+
   const readinessText = readinessState === 'loading' ? 'Readiness is still loading'
     : readinessState === 'unavailable' ? 'Readiness is unavailable'
     : readinessState === 'insufficient' ? 'Readiness is waiting for today’s sleep' : `Readiness is ${view.label}`;
+
   const sleepScoreMissing = sleep?.state === 'recorded' && view.sleepText === '--';
+
   const sleepState = view.loading ? 'loading' : view.warningText ? 'unavailable'
     : view.awaitingSleep || sleepScoreMissing ? 'insufficient' : sleep?.state ?? 'insufficient';
+
   const sleepText = sleepState === 'loading' ? 'Sleep is still loading' : sleepState === 'unavailable' ? 'Sleep is unavailable'
     : view.awaitingSleep ? 'Today’s sleep is not recorded yet' : sleepScoreMissing ? 'Today’s sleep is recorded without a score'
     : sleepState === 'insufficient' ? 'Today’s sleep is unavailable' : 'Today’s sleep is recorded';
+
   const hrvState = view.loading ? 'loading' : view.warningText ? 'unavailable' : hrv?.state ?? evidenceState;
+
   const heartRateState: HealthChangeState = view.loading ? 'loading' : view.warningText ? 'unavailable'
     : view.awaitingSleep || view.overnightHeartRateText === '--' ? 'insufficient'
     : view.overnightHeartRateTone === 'negative' ? 'attention' : 'available';
+
   const heartRateStatus = heartRateState === 'loading' ? 'Loading overnight HR'
     : heartRateState === 'unavailable' ? 'Overnight HR unavailable'
     : heartRateState === 'insufficient' ? 'No current comparable overnight HR'
     : view.overnightHeartRateTone === 'negative' ? 'Above baseline'
     : view.overnightHeartRateTone === 'positive' ? 'Below baseline' : 'Near baseline';
+
   const hasLoadAssessment = loadAvailability === 'available' && training.scalePosition !== null;
+
   const loadState: HealthChangeState = loadAvailability !== 'available' ? loadAvailability
     : !hasLoadAssessment ? 'insufficient' : training.scaleTone === 'negative' ? 'attention' : 'available';
+
   const loadStatus = loadState === 'loading' ? 'Loading training load' : loadState === 'unavailable' ? 'Training load unavailable'
     : loadState === 'insufficient' ? 'No current training-load assessment' : training.label;
+
   return [
     { id: 'readiness', label: 'Readiness',
       tone: readinessState === 'unavailable' ? 'error' : readinessState === 'attention' ? (view.label === 'Recover' ? 'error' : 'caution')

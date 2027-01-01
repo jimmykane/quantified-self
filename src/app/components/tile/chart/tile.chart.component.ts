@@ -113,7 +113,7 @@ type DashboardRecoveryNowSnapshotStatus = DerivedMetricSnapshotStatus | 'missing
 @Component({
   selector: 'app-tile-chart',
   templateUrl: './tile.chart.component.html',
-  styleUrls: ['../tile.abstract.css', './tile.chart.component.css'],
+  styleUrls: ['../tile.abstract.scss', './tile.chart.component.css'],
   changeDetection: ChangeDetectionStrategy.OnPush,
   standalone: false
 })
@@ -351,19 +351,23 @@ export class TileChartComponent extends TileAbstractDirective {
   }
 
   onDerivedRangeSelection(value: unknown): void {
-    const nextRange = normalizeDashboardDerivedChartRange(value) as AppDashboardDerivedChartRange;
+    const nextRange: AppDashboardDerivedChartRange = normalizeDashboardDerivedChartRange(value);
+
     if (nextRange === this.selectedDerivedChartRange) {
       return;
     }
+
     this.selectedDerivedChartRange = nextRange;
     this.derivedChartRangeChange.emit(nextRange);
   }
 
   onFormTimelineWindowSelection(value: unknown): void {
     const nextWindow = normalizeDashboardFormTimelineWindow(value);
+
     if (nextWindow === this.selectedFormTimelineWindow) {
       return;
     }
+
     this.selectedFormTimelineWindow = nextWindow;
     this.formTimelineWindowChange.emit(nextWindow);
   }
@@ -375,9 +379,11 @@ export class TileChartComponent extends TileAbstractDirective {
 
   onPowerCurveCompareModeSelection(value: unknown): void {
     const nextMode = normalizeDashboardPowerCurveCompareMode(value);
+
     if (nextMode === this.selectedPowerCurveCompareMode) {
       return;
     }
+
     this.selectedPowerCurveCompareMode = nextMode;
     this.powerCurveCompareModeChange.emit(nextMode);
   }

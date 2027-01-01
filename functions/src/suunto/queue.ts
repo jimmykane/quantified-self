@@ -1,3 +1,4 @@
+import type { SignedWebhookRequest, WebhookHeaderSource, WebhookStatusResponse } from '../shared/webhook-http.types';
 import { FUNCTIONS_REGION } from '../../../shared/functions-manifest';
 import * as functions from 'firebase-functions/v1';
 import * as logger from 'firebase-functions/logger';
@@ -13,6 +14,10 @@ import { SUUNTO_HEALTH_MAX_PROVIDER_ACCOUNT_ID_LENGTH } from './health';
 
 type ExternalRecord = Record<string, unknown>;
 
+interface SuuntoWorkoutWebhookRequest extends SignedWebhookRequest {
+  query?: unknown;
+}
+
 function asRecord(value: unknown): ExternalRecord {
   return value && typeof value === 'object' && !Array.isArray(value)
     ? value as ExternalRecord
@@ -23,7 +28,7 @@ function asString(value: unknown): string | null {
   return typeof value === 'string' && value.trim().length > 0 ? value.trim() : null;
 }
 
-function getRequestHeader(req: functions.https.Request, headerName: string): string | null {
+function getRequestHeader(req: WebhookHeaderSource, headerName: string): string | null {
   const headerValue = typeof req.get === 'function' ? req.get(headerName) : req.headers[headerName.toLowerCase()];
 
   if (Array.isArray(headerValue)) {
@@ -33,13 +38,13 @@ function getRequestHeader(req: functions.https.Request, headerName: string): str
   return asString(headerValue);
 }
 
-function isSuuntoJsonNotificationRequest(req: functions.https.Request): boolean {
+function isSuuntoJsonNotificationRequest(req: WebhookHeaderSource): boolean {
   const contentType = getRequestHeader(req, 'Content-Type')?.toLowerCase() || '';
 
   return contentType.includes('application/json');
 }
 
-function getLegacyWorkoutNotification(req: functions.https.Request): { userName: string | null, workoutID: string | null } {
+function getLegacyWorkoutNotification(req: SuuntoWorkoutWebhookRequest): { userName: string | null, workoutID: string | null } {
   const query = asRecord(req.query);
   const body = asRecord(req.body);
 
@@ -59,7 +64,7 @@ function getJsonWorkoutNotification(body: unknown): { userName: string | null, w
   };
 }
 
-async function enqueueSuuntoWorkout(userName: string, workoutID: string, res: functions.Response): Promise<void> {
+async function enqueueSuuntoWorkout(userName: string, workoutID: string, res: WebhookStatusResponse): Promise<void> {
   try {
     if (userName.length > SUUNTO_HEALTH_MAX_PROVIDER_ACCOUNT_ID_LENGTH) {
       logger.warn('Dropping authenticated Suunto workout webhook with invalid provider account identifier.');
@@ -130,11 +135,7 @@ async function enqueueSuuntoWorkout(userName: string, workoutID: string, res: fu
   }
 }
 
-export const insertSuuntoAppActivityToQueue = functions.region(FUNCTIONS_REGION).runWith({
-  timeoutSeconds: 60,
-  memory: '256MB',
-  secrets: FUNCTION_SECRET_BINDINGS.insertSuuntoAppActivityToQueue,
-}).https.onRequest(async (req, res) => {
+export async function handleInsertSuuntoAppActivityToQueue(req: SuuntoWorkoutWebhookRequest, res: WebhookStatusResponse): Promise<void> {
   if (isSuuntoJsonNotificationRequest(req)) {
     const signature = getRequestHeader(req, 'X-HMAC-SHA256-Signature');
 
@@ -197,4 +198,10 @@ export const insertSuuntoAppActivityToQueue = functions.region(FUNCTIONS_REGION)
     format: 'legacy_basic',
   });
   await enqueueSuuntoWorkout(userName, workoutID, res);
-});
+}
+
+export const insertSuuntoAppActivityToQueue = functions.region(FUNCTIONS_REGION).runWith({
+  timeoutSeconds: 60,
+  memory: '256MB',
+  secrets: FUNCTION_SECRET_BINDINGS.insertSuuntoAppActivityToQueue,
+}).https.onRequest(handleInsertSuuntoAppActivityToQueue);

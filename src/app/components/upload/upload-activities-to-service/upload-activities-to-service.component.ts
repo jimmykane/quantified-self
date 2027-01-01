@@ -19,6 +19,7 @@ const WAHOO_STATUS_POLL_MAX_DELAY_MS = 60_000;
 const WAHOO_STATUS_POLL_MAX_ATTEMPTS = 8;
 const SUUNTO_STATUS_POLL_MIN_DELAY_MS = 10_000;
 const WAITING_FOR_NEXT_UPLOAD_MESSAGE = 'Waiting before next upload...';
+
 const RETRYABLE_WAHOO_STATUS_ERROR_CODES = new Set([
   'aborted',
   'deadline-exceeded',
@@ -103,11 +104,13 @@ export class UploadActivitiesToServiceComponent extends UploadAbstractDirective 
 
   @Input() set serviceName(value: ServiceNames) {
     const serviceName = value || ServiceNames.SuuntoApp;
+
     if (this._serviceName !== serviceName) {
       this.clearAllWahooStatusPolls();
       this.removeActiveUploadJobs();
       this.uploadRows.set([]);
     }
+
     this._serviceName = serviceName;
     this.destinationName = getProviderDisplayName(this._serviceName, 'destination');
     this.callableFunction = this._serviceName === ServiceNames.COROSAPI
@@ -134,6 +137,7 @@ export class UploadActivitiesToServiceComponent extends UploadAbstractDirective 
   public readonly canRetryFailed = computed(() => this.failedRows().length > 0);
   public readonly uploadSummary = computed(() => {
     const rows = this.uploadRows();
+
     if (rows.length === 0) {
       return '';
     }
@@ -142,12 +146,15 @@ export class UploadActivitiesToServiceComponent extends UploadAbstractDirective 
     const complete = rows.filter((row) => row.status === 'success' || row.status === 'duplicate').length;
     const failed = rows.filter((row) => row.status === 'failed').length;
     const parts = [`${complete}/${rows.length} done`];
+
     if (uploading > 0) {
       parts.push(`${uploading} active`);
     }
+
     if (failed > 0) {
       parts.push(`${failed} failed`);
     }
+
     return parts.join(' · ');
   });
 
@@ -171,6 +178,7 @@ export class UploadActivitiesToServiceComponent extends UploadAbstractDirective 
 
   constructor() {
     super();
+
     if (this.data?.serviceName) {
       this.serviceName = this.data.serviceName;
     }
@@ -188,12 +196,14 @@ export class UploadActivitiesToServiceComponent extends UploadAbstractDirective 
 
     if (this.isUploading) {
       this.clearUploadEvent(event);
+
       return;
     }
 
     if (!this.hasProAccess) {
       this.snackBar.open('This feature is available for Pro users.', 'OK', { duration: 5000 });
       this.clearUploadEvent(event);
+
       return;
     }
 
@@ -203,6 +213,7 @@ export class UploadActivitiesToServiceComponent extends UploadAbstractDirective 
 
     if (rows.length === 0) {
       this.clearUploadEvent(event);
+
       return;
     }
 
@@ -227,6 +238,7 @@ export class UploadActivitiesToServiceComponent extends UploadAbstractDirective 
     }
 
     const rows = this.failedRows().filter(row => this.isCurrentUploadRow(row));
+
     if (!rows.length) return;
     this.hapticsService.selection();
     await this.processRows(rows.map((row) => row.id), true);
@@ -235,9 +247,12 @@ export class UploadActivitiesToServiceComponent extends UploadAbstractDirective 
   async refreshUpload(row: ServiceUploadRow, automatic = false): Promise<void> {
     if (!this.isCurrentUploadRow(row)) {
       this.clearWahooStatusPoll(row.id);
+
       if (row.jobId) this.processingService.removeJob(row.jobId);
+
       return;
     }
+
     if (row.status !== 'processing'
       || !row.uploadId
       || !this.usesAsynchronousStatusPolling
@@ -253,41 +268,53 @@ export class UploadActivitiesToServiceComponent extends UploadAbstractDirective 
     this.wahooStatusChecksInProgress.add(row.id);
     this.wahooStatusPollAttempts.set(row.id, (this.wahooStatusPollAttempts.get(row.id) || 0) + 1);
     this.updateRow(row.id, { message: `Checking ${this.destinationName} processing status...`, statusCheckInProgress: true });
+
     try {
       const result = await this.getServiceUploadStatusResult(row);
+
       if (!this.isCurrentUploadRow(row) || serviceName !== this.serviceName || ownerUid !== this.auth.currentUser?.uid) return;
+
       if (result.pending) {
         this.scheduleNextWahooStatusPoll(
           row,
           result.message || `${this.destinationName} is still processing the activity.`,
         );
+
         return;
       }
+
       if (result.duplicate) {
         const message = result.message || `Activity already exists in ${this.destinationName}`;
         this.updateRow(row.id, { status: 'duplicate', progress: 100, message });
         this.processingService.updateJob(row.jobId || row.id, { status: 'duplicate', progress: 100, details: message });
         this.resetWahooStatusPolling(row.id);
+
         if (!automatic) this.hapticsService.warning();
+
         return;
       }
+
       const message = result.message || `Uploaded to ${this.destinationName}`;
       this.updateRow(row.id, { status: 'success', progress: 100, message });
       this.processingService.completeJob(row.jobId || row.id, message);
       this.resetWahooStatusPolling(row.id);
+
       if (!automatic) this.hapticsService.success();
     } catch (error) {
       if (!this.isCurrentUploadRow(row) || serviceName !== this.serviceName || ownerUid !== this.auth.currentUser?.uid) return;
       const message = this.getErrorMessage(error);
       this.logger.error(error);
+
       if (this.isRetryableWahooStatusError(error)) {
         this.scheduleNextWahooStatusPoll(
           row,
           message || `${this.destinationName} is temporarily unavailable.`,
           this.getWahooRetryAfterMs(error),
         );
+
         return;
       }
+
       this.updateRow(row.id, {
         status: 'failed',
         progress: 0,
@@ -296,9 +323,11 @@ export class UploadActivitiesToServiceComponent extends UploadAbstractDirective 
       });
       this.processingService.failJob(row.jobId || row.id, message);
       this.resetWahooStatusPolling(row.id);
+
       if (!automatic) this.hapticsService.error();
     } finally {
       this.wahooStatusChecksInProgress.delete(row.id);
+
       if (!this.isCurrentUploadRow(row) || serviceName !== this.serviceName || ownerUid !== this.auth.currentUser?.uid) {
         if (row.jobId) this.processingService.removeJob(row.jobId);
       } else {
@@ -337,11 +366,14 @@ export class UploadActivitiesToServiceComponent extends UploadAbstractDirective 
     if (file.extension !== 'fit') {
       throw new Error('Only FIT files are supported.');
     }
+
     if (!this.auth.currentUser) {
       throw new Error('User not logged in');
     }
+
     const ownerUid = this.auth.currentUser.uid;
     const serviceName = this.serviceName;
+
     const assertUploadContext = () => {
       if (this.isDestroyed || ownerUid !== this.auth.currentUser?.uid || serviceName !== this.serviceName) {
         throw new Error('The upload session has changed.');
@@ -350,6 +382,7 @@ export class UploadActivitiesToServiceComponent extends UploadAbstractDirective 
 
     const isSuuntoResume = this.serviceName === ServiceNames.SuuntoApp && !!suuntoResumeState;
     let callablePayload: Record<string, unknown>;
+
     if (isSuuntoResume) {
       callablePayload = {
         resumeUploadId: suuntoResumeState.uploadId,
@@ -362,6 +395,7 @@ export class UploadActivitiesToServiceComponent extends UploadAbstractDirective 
       }
 
       const payload = await this.readFileAsArrayBuffer(file.file);
+
       if (payload.byteLength > MAX_ACTIVITY_UPLOAD_TO_SERVICE_BYTES) {
         throw new Error(`Cannot upload activity because the size is greater than ${MAX_ACTIVITY_UPLOAD_TO_SERVICE_BYTES_LABEL}`);
       }
@@ -377,6 +411,7 @@ export class UploadActivitiesToServiceComponent extends UploadAbstractDirective 
     }
 
     assertUploadContext();
+
     if (file.jobId) {
       this.processingService.updateJob(file.jobId, { progress: 50 });
     }
@@ -387,6 +422,7 @@ export class UploadActivitiesToServiceComponent extends UploadAbstractDirective 
     );
 
     assertUploadContext();
+
     if (file.jobId) {
       this.processingService.updateJob(file.jobId, { progress: 100 });
     }
@@ -394,11 +430,14 @@ export class UploadActivitiesToServiceComponent extends UploadAbstractDirective 
     this.logger.info(`${this.destinationName} upload response:`, response.data);
 
     const result = this.toServiceUploadResult(response.data, suuntoResumeState);
+
     if (result.duplicate) {
       const message = result.message || `Activity already exists in ${this.destinationName}`;
+
       if (file.jobId) {
         this.processingService.updateJob(file.jobId, { status: 'duplicate', progress: 100, details: message });
       }
+
       return { success: true, duplicate: true, message };
     }
 
@@ -411,10 +450,13 @@ export class UploadActivitiesToServiceComponent extends UploadAbstractDirective 
     }
 
     this.isUploading = true;
+
     try {
       this.markUploadableRowsQueued(rowIds);
+
       for (let index = 0; index < rowIds.length; index++) {
         const attemptedUpload = await this.processRow(rowIds[index]);
+
         if (attemptedUpload) {
           await this.waitBeforeNextUpload(rowIds, index + 1);
         }
@@ -430,6 +472,7 @@ export class UploadActivitiesToServiceComponent extends UploadAbstractDirective 
 
   private async processRow(rowId: string): Promise<boolean> {
     const row = this.findRow(rowId);
+
     if (!row || row.status === 'uploading' || !this.isCurrentUploadRow(row)) {
       return false;
     }
@@ -440,6 +483,7 @@ export class UploadActivitiesToServiceComponent extends UploadAbstractDirective 
         progress: 0,
         message: 'Only FIT files are supported.',
       });
+
       return false;
     }
 
@@ -464,7 +508,9 @@ export class UploadActivitiesToServiceComponent extends UploadAbstractDirective 
             ? { uploadId: row.uploadId, providerUserId: row.providerUserId }
             : undefined,
         );
+
       const completedRow = this.findRow(rowId);
+
       if (!completedRow || !this.isCurrentUploadRow(row)) {
         return true;
       }
@@ -477,6 +523,7 @@ export class UploadActivitiesToServiceComponent extends UploadAbstractDirective 
           message,
         });
         this.processingService.updateJob(jobId, { status: 'duplicate', progress: 100, details: message });
+
         return true;
       }
 
@@ -492,6 +539,7 @@ export class UploadActivitiesToServiceComponent extends UploadAbstractDirective 
         });
         this.processingService.updateJob(jobId, { status: 'processing', progress: 75, details: message });
         this.startWahooStatusPolling(row.id);
+
         return true;
       }
 
@@ -502,6 +550,7 @@ export class UploadActivitiesToServiceComponent extends UploadAbstractDirective 
         message,
       });
       this.processingService.completeJob(jobId, message);
+
       return true;
     } catch (error: unknown) {
       if (!this.isCurrentUploadRow(row)) return false;
@@ -515,6 +564,7 @@ export class UploadActivitiesToServiceComponent extends UploadAbstractDirective 
         ...resumeStateUpdate,
       });
       this.processingService.failJob(jobId, message);
+
       return true;
     } finally {
       if (!this.isCurrentUploadRow(row)) this.processingService.removeJob(jobId);
@@ -585,15 +635,18 @@ export class UploadActivitiesToServiceComponent extends UploadAbstractDirective 
     retryAfterMs?: number,
   ): void {
     const delayMs = this.scheduleWahooStatusPoll(row.id, retryAfterMs);
+
     const details = delayMs === undefined
       ? `${message} Automatic status checks are paused to avoid rate limits. Use Check status again.`
       : `${message} Checking again in ${this.formatWahooStatusPollDelay(delayMs)}.`;
+
     this.updateRow(row.id, { message: details });
     this.processingService.updateJob(row.jobId || row.id, { status: 'processing', progress: 75, details });
   }
 
   private scheduleWahooStatusPoll(rowId: string, retryAfterMs?: number): number | undefined {
     const row = this.findRow(rowId);
+
     if (this.isDestroyed
       || !this.usesAsynchronousStatusPolling
       || row?.status !== 'processing'
@@ -604,33 +657,41 @@ export class UploadActivitiesToServiceComponent extends UploadAbstractDirective 
     }
 
     const pollAttemptCount = this.wahooStatusPollAttempts.get(rowId) || 0;
+
     if (pollAttemptCount >= this.wahooStatusPollMaxAttempts) {
       return undefined;
     }
 
     this.clearWahooStatusPoll(rowId);
+
     const exponentialDelayMs = Math.min(
       (this.serviceName === ServiceNames.SuuntoApp
         ? Math.max(SUUNTO_STATUS_POLL_MIN_DELAY_MS, this.wahooStatusPollDelayMs)
         : this.wahooStatusPollDelayMs) * (2 ** pollAttemptCount),
       this.wahooStatusPollMaxDelayMs,
     );
+
     const delayMs = retryAfterMs === undefined
       ? exponentialDelayMs
       : Math.max(exponentialDelayMs, retryAfterMs);
+
     const timer = setTimeout(() => {
       this.wahooStatusPollTimers.delete(rowId);
       const currentRow = this.findRow(rowId);
+
       if (currentRow) {
         void this.refreshUpload(currentRow, true);
       }
     }, delayMs);
+
     this.wahooStatusPollTimers.set(rowId, timer);
+
     return delayMs;
   }
 
   private clearWahooStatusPoll(rowId: string): void {
     const timer = this.wahooStatusPollTimers.get(rowId);
+
     if (timer !== undefined) {
       clearTimeout(timer);
       this.wahooStatusPollTimers.delete(rowId);
@@ -652,16 +713,20 @@ export class UploadActivitiesToServiceComponent extends UploadAbstractDirective 
 
   private formatWahooStatusPollDelay(delayMs: number): string {
     const seconds = Math.ceil(delayMs / 1000);
+
     return `${seconds} second${seconds === 1 ? '' : 's'}`;
   }
 
   private isRetryableWahooStatusError(error: unknown): boolean {
     const retryMode = (error as { details?: { retryMode?: unknown } } | null)?.details?.retryMode;
+
     if (retryMode === 'restart' || retryMode === 'none') return false;
+
     const code = `${(error as { code?: unknown } | null)?.code || ''}`
       .trim()
       .toLowerCase()
       .replace(/^functions\//, '');
+
     return RETRYABLE_WAHOO_STATUS_ERROR_CODES.has(code);
   }
 
@@ -671,6 +736,7 @@ export class UploadActivitiesToServiceComponent extends UploadAbstractDirective 
     if (!row.uploadId) {
       throw new Error(`Missing ${this.destinationName} upload identifier.`);
     }
+
     if (this.serviceName === ServiceNames.SuuntoApp) {
       const response = await this.functionsService.call<unknown, ServiceUploadCallableResponse>(
         'importActivityToSuuntoApp', {
@@ -679,11 +745,14 @@ export class UploadActivitiesToServiceComponent extends UploadAbstractDirective 
           supportsPendingStatus: true,
         },
       );
+
       return this.toServiceUploadResult(response.data, row);
     }
+
     const callableFunction: FunctionName = this.serviceName === ServiceNames.COROSAPI
       ? 'getCOROSAPIWorkoutFileUploadStatus'
       : 'getWahooAPIWorkoutFileUploadStatus';
+
     const payload = this.serviceName === ServiceNames.COROSAPI
       ? { uploadId: row.uploadId, providerUserId: row.providerUserId }
       : {
@@ -692,20 +761,24 @@ export class UploadActivitiesToServiceComponent extends UploadAbstractDirective 
           ? { expectedWorkoutTypeId: row.expectedWorkoutTypeId }
           : {}),
       };
+
     const response = await this.functionsService.call<any, ServiceUploadCallableResponse>(
       callableFunction,
       payload,
     );
+
     return this.toServiceUploadResult(response.data, row);
   }
 
   private getWahooRetryAfterMs(error: unknown): number | undefined {
     const details = (error as { details?: unknown } | null)?.details;
+
     if (!details || typeof details !== 'object') {
       return undefined;
     }
 
     const retryAfterSeconds = Number((details as { retryAfterSeconds?: unknown }).retryAfterSeconds);
+
     if (!Number.isFinite(retryAfterSeconds) || retryAfterSeconds < 0) {
       return undefined;
     }
@@ -725,6 +798,7 @@ export class UploadActivitiesToServiceComponent extends UploadAbstractDirective 
 
   private async waitBeforeNextUpload(rowIds: string[], startIndex: number): Promise<void> {
     const nextRow = this.findNextUploadableRow(rowIds, startIndex);
+
     if (!nextRow || this.uploadDelayMs <= 0) {
       return;
     }
@@ -735,6 +809,7 @@ export class UploadActivitiesToServiceComponent extends UploadAbstractDirective 
     await this.sleep(this.uploadDelayMs);
 
     const latestNextRow = this.findRow(nextRow.id);
+
     if (latestNextRow?.status === 'queued' && latestNextRow.message === WAITING_FOR_NEXT_UPLOAD_MESSAGE) {
       this.updateRow(nextRow.id, { message: null });
     }
@@ -743,6 +818,7 @@ export class UploadActivitiesToServiceComponent extends UploadAbstractDirective 
   private findNextUploadableRow(rowIds: string[], startIndex: number): ServiceUploadRow | undefined {
     for (let index = startIndex; index < rowIds.length; index++) {
       const row = this.findRow(rowIds[index]);
+
       if (row?.extension === 'fit') {
         return row;
       }
@@ -753,6 +829,7 @@ export class UploadActivitiesToServiceComponent extends UploadAbstractDirective 
 
   private showBatchSummary(rowIds: string[]): void {
     const rows = this.uploadRows().filter((row) => rowIds.includes(row.id) && this.isCurrentUploadRow(row));
+
     if (rows.length === 0) {
       return;
     }
@@ -763,6 +840,7 @@ export class UploadActivitiesToServiceComponent extends UploadAbstractDirective 
     const failedUploads = rows.filter((row) => row.status === 'failed').length;
 
     let message = '';
+
     if (rows.length === 1) {
       if (duplicateUploads === 1) {
         message = 'Activity already exists';
@@ -775,14 +853,19 @@ export class UploadActivitiesToServiceComponent extends UploadAbstractDirective 
       }
     } else {
       const parts = [];
+
       if (successfulUploads > 0) parts.push(`${successfulUploads} successful`);
+
       if (duplicateUploads > 0) parts.push(`${duplicateUploads} already exist`);
+
       if (pendingUploads > 0) parts.push(`${pendingUploads} processing`);
+
       if (failedUploads > 0) parts.push(`${failedUploads} failed`);
       message = `Processed ${rows.length} files: ${parts.join(', ')}`;
     }
 
     this.snackBar.open(message, 'OK', { duration: 5000 });
+
     if (failedUploads > 0) this.hapticsService.error();
     else if (pendingUploads === 0 && successfulUploads > 0) this.hapticsService.success();
     else if (pendingUploads === 0 && duplicateUploads > 0) this.hapticsService.warning();
@@ -794,11 +877,13 @@ export class UploadActivitiesToServiceComponent extends UploadAbstractDirective 
       fileReader.onload = () => {
         if (fileReader.result instanceof ArrayBuffer) {
           resolve(fileReader.result);
+
           return;
         }
 
         reject(new Error('Could not read FIT file.'));
       };
+
       fileReader.onerror = () => reject(new Error('Could not read FIT file.'));
       fileReader.readAsArrayBuffer(file);
     });
@@ -811,6 +896,7 @@ export class UploadActivitiesToServiceComponent extends UploadAbstractDirective 
   private arrayBufferToBase64(buffer: ArrayBuffer): string {
     const bytes = new Uint8Array(buffer);
     let binary = '';
+
     for (let index = 0; index < bytes.length; index += BASE64_CHUNK_SIZE) {
       const chunk = bytes.subarray(index, index + BASE64_CHUNK_SIZE);
       binary += String.fromCharCode(...chunk);
@@ -821,11 +907,13 @@ export class UploadActivitiesToServiceComponent extends UploadAbstractDirective 
 
   private extractFilesFromEvent(event: any): File[] {
     const targetFiles = event.target?.files;
+
     if (targetFiles?.length > 0) {
       return Array.from(targetFiles);
     }
 
     const transferFiles = event.dataTransfer?.files;
+
     if (transferFiles?.length > 0) {
       return Array.from(transferFiles);
     }
@@ -865,6 +953,7 @@ export class UploadActivitiesToServiceComponent extends UploadAbstractDirective 
 
     const parts = name.split('.');
     parts.pop();
+
     return parts.join('.') || name;
   }
 
@@ -872,9 +961,11 @@ export class UploadActivitiesToServiceComponent extends UploadAbstractDirective 
     if (size >= 1024 * 1024) {
       return `${(size / 1024 / 1024).toFixed(1)} MB`;
     }
+
     if (size >= 1024) {
       return `${Math.round(size / 1024)} KB`;
     }
+
     return `${size} B`;
   }
 
@@ -882,12 +973,14 @@ export class UploadActivitiesToServiceComponent extends UploadAbstractDirective 
     if (error instanceof Error) {
       return error.message;
     }
+
     if (typeof error === 'string') {
       return error;
     }
 
     const message = (error as { message?: unknown; error?: unknown } | null)?.message
       || (error as { error?: unknown } | null)?.error;
+
     return typeof message === 'string' ? message : 'Unknown error';
   }
 
@@ -897,19 +990,25 @@ export class UploadActivitiesToServiceComponent extends UploadAbstractDirective 
     if (this.serviceName !== ServiceNames.SuuntoApp) {
       return {};
     }
+
     const details = (error as { details?: unknown } | null)?.details;
+
     if (!details || typeof details !== 'object') {
       return {};
     }
+
     const retryMode = `${(details as { retryMode?: unknown }).retryMode || ''}`.trim();
     const uploadId = `${(details as { resumeUploadId?: unknown }).resumeUploadId || ''}`.trim();
     const providerUserId = `${(details as { resumeProviderUserId?: unknown }).resumeProviderUserId || ''}`.trim();
+
     if (retryMode === 'resume' && uploadId && providerUserId) {
       return { uploadId, providerUserId };
     }
+
     if (retryMode && retryMode !== 'resume') {
       return { uploadId: undefined, providerUserId: undefined };
     }
+
     return {};
   }
 
@@ -925,27 +1024,36 @@ export class UploadActivitiesToServiceComponent extends UploadAbstractDirective 
     error: unknown,
   ): Pick<ServiceUploadRow, 'uploadId' | 'expectedWorkoutTypeId' | 'providerUserId'> | Record<string, never> {
     const details = (error as { details?: unknown } | null)?.details;
+
     if (!details || typeof details !== 'object') {
       return {};
     }
+
     const retryMode = `${(details as { retryMode?: unknown }).retryMode || ''}`.trim();
+
     if (retryMode === 'restart') {
       return { uploadId: undefined, expectedWorkoutTypeId: undefined, providerUserId: undefined };
     }
+
     if (this.serviceName === ServiceNames.WahooAPI && retryMode === 'resume') {
       const uploadId = `${(details as { resumeUploadId?: unknown }).resumeUploadId || ''}`.trim();
+
       const expectedWorkoutTypeId = this.normalizeExpectedWorkoutTypeId(
         (details as { expectedWorkoutTypeId?: unknown }).expectedWorkoutTypeId,
       );
+
       return uploadId
         ? { uploadId, expectedWorkoutTypeId, providerUserId: undefined }
         : {};
     }
+
     if (this.serviceName === ServiceNames.COROSAPI && retryMode === 'resume') {
       const uploadId = `${(details as { resumeUploadId?: unknown }).resumeUploadId || ''}`.trim();
       const providerUserId = `${(details as { resumeProviderUserId?: unknown }).resumeProviderUserId || ''}`.trim();
+
       return uploadId && providerUserId ? { uploadId, providerUserId } : {};
     }
+
     return {};
   }
 
@@ -957,21 +1065,26 @@ export class UploadActivitiesToServiceComponent extends UploadAbstractDirective 
     const responseMessage = response?.message || response?.result?.message;
     const responseStatus = `${response?.status || response?.result?.status || ''}`.trim().toLowerCase();
     const uploadId = response?.uploadId || response?.result?.uploadId || resumeState?.uploadId;
+
     const expectedWorkoutTypeId = this.normalizeExpectedWorkoutTypeId(
       response?.expectedWorkoutTypeId
         ?? response?.result?.expectedWorkoutTypeId
         ?? resumeState?.expectedWorkoutTypeId,
     );
+
     const providerUserId = response?.providerUserId || response?.result?.providerUserId || resumeState?.providerUserId;
+
     if (responseCode === 'ALREADY_EXISTS') {
       return { success: true, duplicate: true, message: responseMessage };
     }
+
     if (responseStatus === 'pending' || responseStatus === 'processing') {
       if (this.usesAsynchronousStatusPolling
         && (!uploadId
           || (this.serviceName !== ServiceNames.WahooAPI && !providerUserId))) {
         throw new Error(`${this.destinationName} returned an incomplete upload status.`);
       }
+
       return {
         success: false,
         duplicate: false,
@@ -982,10 +1095,12 @@ export class UploadActivitiesToServiceComponent extends UploadAbstractDirective 
         message: responseMessage,
       };
     }
+
     if (this.usesAsynchronousStatusPolling && responseStatus !== 'success'
       && !(this.serviceName === ServiceNames.SuuntoApp && responseStatus === 'ok')) {
       throw new Error(`${this.destinationName} returned an invalid upload status.`);
     }
+
     return {
       success: true,
       duplicate: false,

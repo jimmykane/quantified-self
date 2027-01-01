@@ -46,6 +46,7 @@ const FLOATING_POINT_TOLERANCE = 1e-10;
 
 function resolveUtcDayStartMs(timeMs: number): number {
   const date = new Date(timeMs);
+
   return Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate());
 }
 
@@ -55,6 +56,7 @@ function normalizeSignedZero(value: number): number {
 
 function resolveOutcome(value: number): TrainingLoadDayOutcome {
   const normalized = normalizeSignedZero(value);
+
   return normalized > 0 ? 'raised' : normalized < 0 ? 'declined' : 'held';
 }
 
@@ -81,6 +83,7 @@ export function buildTrainingImpactRecap(
   const todayUtcDayMs = resolveUtcDayStartMs(nowMs);
   const endDayMs = todayUtcDayMs - TRAINING_LOAD_DAY_MS;
   const startDayMs = endDayMs - ((periodDays - 1) * TRAINING_LOAD_DAY_MS);
+
   const completedPoints = [...points]
     .filter(point => Number.isSafeInteger(point.time) && point.time <= endDayMs)
     .sort((left, right) => left.time - right.time);
@@ -88,9 +91,11 @@ export function buildTrainingImpactRecap(
   const extendedPoints = completedPoints.length
     ? extendDashboardFormPointsWithZeroLoadUntil(completedPoints, endDayMs)
     : [];
+
   const pointByDayMs = new Map(extendedPoints.map(point => [point.time, point]));
   const baselineDayMs = startDayMs - TRAINING_LOAD_DAY_MS;
   const baselinePoint = pointByDayMs.get(baselineDayMs);
+
   const modelPoints: TrainingLoadPoint[] = [{
     dayMs: baselineDayMs,
     load: baselinePoint?.trainingStressScore || 0,
@@ -101,16 +106,20 @@ export function buildTrainingImpactRecap(
   }];
 
   let completedActivityCount = 0;
+
   for (let dayMs = startDayMs; dayMs <= endDayMs; dayMs += TRAINING_LOAD_DAY_MS) {
     const point = pointByDayMs.get(dayMs);
+
     if (point) {
       if (!Number.isSafeInteger(point.activityCount) || point.activityCount < 0) {
         return null;
       }
+
       modelPoints.push(toTrainingLoadPoint(point));
       completedActivityCount += point.activityCount;
       continue;
     }
+
     modelPoints.push({
       dayMs,
       load: 0,
@@ -125,6 +134,7 @@ export function buildTrainingImpactRecap(
     .slice(1)
     .map(point => resolveTrainingLoadDayImpact(modelPoints, point.dayMs))
     .filter((impact): impact is TrainingLoadDayImpact => !!impact);
+
   if (dailyImpacts.length !== periodDays) {
     return null;
   }
@@ -133,22 +143,29 @@ export function buildTrainingImpactRecap(
     (total, impact) => total + impact.trainingStressScore,
     0,
   );
+
   const contribution = buildTrainingLoadContribution(totalTrainingStressScore);
+
   if (!contribution) {
     return null;
   }
+
   const startingCtl = modelPoints[0].ctl;
   const endingCtl = modelPoints[modelPoints.length - 1].ctl;
   const actualCtlChange = normalizeSignedZero(endingCtl - startingCtl);
   const trainingCtlContribution = normalizeSignedZero(contribution.ctlContribution);
   const normalCtlDecay = normalizeSignedZero(actualCtlChange - trainingCtlContribution);
+
   const outcomeCounts = dailyImpacts.reduce<TrainingImpactRecapOutcomeCounts>((counts, impact) => {
     const outcome = resolveOutcome(impact.ctlChange);
     counts[outcome] += 1;
+
     return counts;
   }, { raised: 0, held: 0, declined: 0 });
+
   const bucketDays = periodDays === 7 ? 1 : 7;
   const bars: TrainingImpactRecapBar[] = [];
+
   for (let index = 0; index < dailyImpacts.length; index += bucketDays) {
     const bucket = dailyImpacts.slice(index, index + bucketDays);
     bars.push({

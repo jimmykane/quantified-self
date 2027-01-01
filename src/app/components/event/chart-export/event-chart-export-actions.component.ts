@@ -33,15 +33,20 @@ export class EventChartExportActionsComponent {
 
     try {
       const snapshot = this.capture()();
+
       if (!snapshot) {
         this.snackBar.open('Chart is not ready to export', 'Dismiss', { duration: 2500 });
+
         return;
       }
+
       const png = this.renderer.render(snapshot, 'png');
       // Observe a render failure even if clipboard capability checks reject first.
       void png.catch(() => undefined);
+
       try {
         await this.share.copyPngToClipboard(() => png);
+
         if (this.destroyRef.destroyed) return;
         this.haptics.success();
         this.snackBar.open('Chart image copied', 'Dismiss', { duration: 2500 });
@@ -59,12 +64,16 @@ export class EventChartExportActionsComponent {
 
   exportChart(): void {
     if (this.busy()) return;
+
     try {
       const snapshot = this.capture()();
+
       if (!snapshot) {
         this.snackBar.open('Chart is not ready to export', 'Dismiss', { duration: 2500 });
+
         return;
       }
+
       this.haptics.selection();
       this.openPreview({ snapshot });
     } catch {

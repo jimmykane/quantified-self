@@ -29,6 +29,7 @@ describe('workout time entry', () => {
       expect(workoutDurationPartsToSeconds({ hours: 0, minutes: Math.floor(seconds / 60), seconds: seconds % 60 }))
         .toBe(seconds);
     }
+
     expect(workoutDurationPartsToSeconds({ hours: 0, minutes: 0, seconds: 0.123456789012345 }))
       .toBe(0.123456789012345);
   });

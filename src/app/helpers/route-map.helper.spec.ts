@@ -15,6 +15,7 @@ describe('route map helper', () => {
         { latitudeDegrees: 41.1, longitudeDegrees: 23.1 },
       ], 1, '#222222'),
     ];
+
     const waypoints: RouteWaypointDisplayView[] = [
       createWaypoint('wp-1', 0, '#111111', 'segment-1'),
       createWaypoint('wp-2', null, '#3949ab', 'Global'),
@@ -41,6 +42,7 @@ describe('route map helper', () => {
         { latitudeDegrees: 41.2, longitudeDegrees: 23.2 },
       ], 1),
     ];
+
     const waypoints: RouteWaypointDisplayView[] = [
       createWaypoint('wp-original-first', 0),
       createWaypoint('wp-original-second', 1, '#1e88e5', 'segment-2'),

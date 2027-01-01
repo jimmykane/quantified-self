@@ -19,6 +19,7 @@ describe('RoutePreviewMapComponent', () => {
   let mapboxAutoResizeMock: { bind: ReturnType<typeof vi.fn>; unbind: ReturnType<typeof vi.fn> };
   let analyticsMock: { logSavedRouteAction: ReturnType<typeof vi.fn> };
   let routerMock: { navigate: ReturnType<typeof vi.fn> };
+
   let mapMock: {
     remove: ReturnType<typeof vi.fn>;
     on: ReturnType<typeof vi.fn>;
@@ -26,6 +27,7 @@ describe('RoutePreviewMapComponent', () => {
     addControl: ReturnType<typeof vi.fn>;
     isStyleLoaded: ReturnType<typeof vi.fn>;
   };
+
   let rectSpy: ReturnType<typeof vi.spyOn>;
 
   beforeEach(async () => {
@@ -39,7 +41,7 @@ describe('RoutePreviewMapComponent', () => {
       x: 0,
       y: 0,
       toJSON: () => ({}),
-    } as DOMRect);
+    });
     mapMock = {
       remove: vi.fn(),
       on: vi.fn(),
@@ -224,10 +226,12 @@ describe('RoutePreviewMapComponent', () => {
   it('refreshes an open route popup when the live route document changes', () => {
     const component = fixture.componentInstance as any;
     const originalRoute = buildPreviewRoute('route-1', { name: 'Original name' });
+
     const updatedRoute = buildPreviewRoute('route-1', {
       name: 'Updated name',
       stats: { distance: 4321, ascent: 80, descent: 75 },
     });
+
     vi.spyOn(component.mapManager, 'renderTrackData').mockImplementation(() => undefined);
     component.selectedRoute.set(originalRoute);
     component.routes = [updatedRoute];
@@ -258,6 +262,7 @@ describe('RoutePreviewMapComponent', () => {
 
   it('debounces automatic route preview bounds fits without animating repeated previews', () => {
     vi.useFakeTimers();
+
     try {
       const component = fixture.componentInstance as any;
       const fitSpy = vi.spyOn(component.mapManager, 'fitBoundsToTracks').mockReturnValue(true);
@@ -286,6 +291,7 @@ describe('RoutePreviewMapComponent', () => {
 
   it('uses an order-independent geometry-bounds fingerprint for automatic camera fits', () => {
     const component = fixture.componentInstance as any;
+
     const firstTrack = {
       id: 'route-1-segment-1',
       strokeColor: '#000000',
@@ -295,6 +301,7 @@ describe('RoutePreviewMapComponent', () => {
         { latitudeDegrees: 40, longitudeDegrees: 21 },
       ],
     };
+
     const secondTrack = {
       id: 'route-2-segment-1',
       strokeColor: '#ffffff',
@@ -306,6 +313,7 @@ describe('RoutePreviewMapComponent', () => {
 
     const initialFingerprint = component.buildTrackBoundsFingerprint([firstTrack, secondTrack]);
     const reorderedFingerprint = component.buildTrackBoundsFingerprint([secondTrack, firstTrack]);
+
     const expandedFingerprint = component.buildTrackBoundsFingerprint([{
       ...firstTrack,
       positions: [
@@ -327,6 +335,7 @@ describe('RoutePreviewMapComponent', () => {
 
     const componentLifecycleCalls = mapMock.on.mock.calls
       .filter(([eventName]) => ['style.import.load', 'styledata', 'idle', 'load'].includes(eventName));
+
     expect(componentLifecycleCalls).toHaveLength(4);
 
     fixture.destroy();
@@ -335,6 +344,24 @@ describe('RoutePreviewMapComponent', () => {
       expect(mapMock.off).toHaveBeenCalledWith(eventName, handler);
     });
     expect(mapMock.remove).toHaveBeenCalledTimes(1);
+  });
+
+  it('waits until styledata returns before rendering the initially ready map', async () => {
+    mapMock.isStyleLoaded.mockReturnValue(false);
+    fixture.detectChanges();
+    createMapResolve(mapMock);
+    await Promise.resolve();
+    await Promise.resolve();
+
+    const styleDataHandler = mapMock.on.mock.calls.find(([eventName]) => eventName === 'styledata')?.[1];
+    expect(styleDataHandler).toBeTruthy();
+
+    mapMock.isStyleLoaded.mockReturnValue(true);
+    styleDataHandler();
+    expect(fixture.componentInstance.apiLoaded()).toBe(false);
+
+    await Promise.resolve();
+    expect(fixture.componentInstance.apiLoaded()).toBe(true);
   });
 
   it('does not re-render route previews for styledata after the map is already ready', async () => {
@@ -349,6 +376,7 @@ describe('RoutePreviewMapComponent', () => {
 
     expect(styleDataHandler).toBeTruthy();
     styleDataHandler();
+    await Promise.resolve();
 
     expect(renderSpy).not.toHaveBeenCalled();
   });
@@ -361,6 +389,7 @@ describe('RoutePreviewMapComponent', () => {
 
     const component = fixture.componentInstance as any;
     const renderSpy = vi.spyOn(component, 'renderRoutePreviews');
+
     const styleLoadHandlers = mapMock.on.mock.calls
       .filter(([eventName]) => eventName === 'style.load')
       .map(([, handler]) => handler);

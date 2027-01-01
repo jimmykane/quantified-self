@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { TrainingMetricGridComponent } from './training-metric-grid.component';
 import { EChartsLoaderService } from '../../../services/echarts-loader.service';
+import { requireTestElement } from '../../../test-support/dom-elements';
 
 describe('TrainingMetricGridComponent', () => {
   async function createFixture(): Promise<ComponentFixture<TrainingMetricGridComponent>> {
@@ -11,6 +12,7 @@ describe('TrainingMetricGridComponent', () => {
       imports: [TrainingMetricGridComponent],
       providers: [{ provide: EChartsLoaderService, useValue: { init: vi.fn().mockResolvedValue(null), dispose: vi.fn() } }],
     }).compileComponents();
+
     return TestBed.createComponent(TrainingMetricGridComponent);
   }
 
@@ -35,7 +37,7 @@ describe('TrainingMetricGridComponent', () => {
     expect(styles).toMatch(/\.training-metric-grid--workspace > div\s*\{\s*padding:\s*var\(--space-3\) var\(--space-4\);\s*\}/s);
     expect(styles).toMatch(/\.training-metric-grid--workspace app-metric-history-chart\s*\{\s*padding-top:\s*var\(--space-1\);\s*\}/s);
     expect(styles).toMatch(/\.training-metric-grid app-metric-history-chart\s*\{[^}]*margin-top:\s*auto;/s);
-    expect(styles).toMatch(/\.training-metric-grid--preview-context > div\s*\{\s*padding:\s*\.9rem 1rem;/s);
+    expect(styles).toMatch(/\.training-metric-grid--preview-context > div\s*\{\s*padding:\s*var\(--space-4\) var\(--space-4\);/s);
   });
 
   it('renders exact metric values through the shared numeric formatter', async () => {
@@ -47,7 +49,7 @@ describe('TrainingMetricGridComponent', () => {
     fixture.componentRef.setInput('ariaLabel', 'Training load metrics');
     fixture.detectChanges();
 
-    const element = fixture.nativeElement as HTMLElement;
+    const element = requireTestElement(fixture.nativeElement, HTMLElement);
     expect(element.querySelector('dl')?.getAttribute('aria-label')).toBe('Training load metrics');
     expect(element.querySelectorAll('dt')).toHaveLength(2);
     expect(element.querySelectorAll('.training-metric-token').length).toBeGreaterThan(1);
@@ -60,7 +62,7 @@ describe('TrainingMetricGridComponent', () => {
     fixture.componentRef.setInput('metrics', [{ id: 'efficiency', label: 'Efficiency', valueText: '+3.2%' }]);
     fixture.detectChanges();
 
-    const element = fixture.nativeElement as HTMLElement;
+    const element = requireTestElement(fixture.nativeElement, HTMLElement);
     expect(element.querySelector('.training-metric-grid--preview-context')).toBeTruthy();
     expect(element.querySelector('.qs-glass-card-panel')).toBeNull();
   });

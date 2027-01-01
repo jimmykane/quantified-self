@@ -32,23 +32,30 @@ export function buildPlannedWorkoutCalendarOverlay(
 ): PlannedWorkoutCalendarOverlay {
   const plansById = new Map(plans.map(plan => [plan.id, plan]));
   const completedWorkoutIdSet = new Set(completedWorkoutIds);
+
   const activePlanIds = activePlanId === undefined
     ? new Set(plans.filter(plan => plan.lifecycle === 'active').map(plan => plan.id))
     : new Set(activePlanId ? [activePlanId] : []);
+
   const grouped = new Map<string, PlannedWorkoutCalendarEntry[]>();
   const restDays = new Map<string, { planId: string | null; planName: string; color: string }>();
+
   for (const plan of plans) {
     if (!activePlanIds.has(plan.id)) continue;
+
     for (const date of plan.restDays ?? []) {
       restDays.set(date, { planId: plan.id, planName: plan.name, color: trainingPlanAppearance(plan).color });
       grouped.set(date, []);
     }
   }
+
   for (const record of calendarRestDays) {
     if (!record.isRestDay) continue;
     restDays.set(record.localDate, { planId: null, planName: 'Calendar', color: STANDALONE_WORKOUT_COLOR });
+
     if (!grouped.has(record.localDate)) grouped.set(record.localDate, []);
   }
+
   workouts
     .filter(workout => (
       workout.lifecycle !== 'deleted'
@@ -73,15 +80,18 @@ export function buildPlannedWorkoutCalendarOverlay(
       || left.workout.title.localeCompare(right.workout.title)
       || left.workout.id.localeCompare(right.workout.id)
     ));
+
     const completedCount = sorted.filter(entry => entry.completed).length;
     const skippedCount = sorted.filter(entry => !entry.completed && entry.workout.lifecycle === 'skipped').length;
     const plannedCount = sorted.length - skippedCount - completedCount;
     // Reserve a marker for each visible scope so standalone workouts cannot hide the active plan's color.
     const visibleEntries = sorted.slice(0, 2);
     const otherScope = sorted.find(entry => entry.workout.planId !== visibleEntries[0]?.workout.planId);
+
     if (otherScope && visibleEntries.every(entry => entry.workout.planId === visibleEntries[0].workout.planId)) {
       visibleEntries[1] = otherScope;
     }
+
     const parts = [
       restDays.has(date) ? restDays.get(date)!.planId ? `Planned rest day, ${restDays.get(date)!.planName}` : 'Rest day, Calendar' : '',
       plannedCount ? `${plannedCount} planned workout${plannedCount === 1 ? '' : 's'}` : '',
@@ -89,6 +99,7 @@ export function buildPlannedWorkoutCalendarOverlay(
       completedCount ? `${completedCount} completed workout${completedCount === 1 ? '' : 's'}, activity linked` : '',
       !completionCoverageComplete ? 'Completion coverage unknown' : '',
     ].filter(Boolean);
+
     return [date, {
       entries: sorted,
       visibleEntries,

@@ -4,10 +4,12 @@ import { provideRouter } from '@angular/router';
 import { HEALTH_PROVIDERS } from '@shared/health';
 import { AppHapticsService } from '../../services/app.haptics.service';
 import { HealthSourcesBottomSheetComponent, type HealthSourcesData } from './health-sources-bottom-sheet.component';
+import { requireTestElement } from '../../test-support/dom-elements';
 
 describe('HealthSourcesBottomSheetComponent', () => {
   const garmin = HEALTH_PROVIDERS.GarminAPI;
   const suunto = HEALTH_PROVIDERS.SuuntoApp;
+
   const initial: HealthSourcesData = {
     providers: [
       { provider: garmin, label: 'Garmin', selected: true, presentation: null, hasDataInView: true, sync: null },
@@ -18,6 +20,7 @@ describe('HealthSourcesBottomSheetComponent', () => {
     ],
     syncStatus: 'ready',
   };
+
   async function create(data = initial) {
     const dismiss = vi.fn();
     const haptics = { selection: vi.fn() };
@@ -31,6 +34,7 @@ describe('HealthSourcesBottomSheetComponent', () => {
     }).compileComponents();
     const fixture = TestBed.createComponent(HealthSourcesBottomSheetComponent);
     fixture.detectChanges();
+
     return { fixture, component: fixture.componentInstance, dismiss, haptics };
   }
 
@@ -49,7 +53,7 @@ describe('HealthSourcesBottomSheetComponent', () => {
 
   it('keeps statuses, timestamps and Connectivity in the sheet without date or import controls', async () => {
     const { fixture } = await create();
-    const host = fixture.nativeElement as HTMLElement;
+    const host = requireTestElement(fixture.nativeElement, HTMLElement);
     expect(host.textContent).toContain('Highlights and every metric');
     expect(host.textContent).toContain('Current');
     expect(host.querySelector('time')?.getAttribute('datetime')).toBe('2026-09-08T05:32:00.000Z');

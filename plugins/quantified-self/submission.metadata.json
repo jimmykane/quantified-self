@@ -59,7 +59,7 @@
     "commerce_description": "Quantified Self connects existing free or paid accounts. The plugin does not offer products, initiate purchases, process payments, or promote subscription upgrades. Access to features follows the connected account’s existing entitlement."
   },
   "publication": {
-    "release_notes": "Refresh the bundled Quantified Self workflows to match the deployed MCP catalog, clarify current Training Form discovery, and correct the single-day Timeline note review case.",
+    "release_notes": "Add device benchmark workflows for comparing recorded measurements between devices and inspecting measured evidence, coverage, and freshness. A separate permission enables creating device comparisons from selected attachments with explicit approval.",
     "countries": []
   }
 }

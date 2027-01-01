@@ -1,6 +1,7 @@
 import { DashboardTodayEditorService } from '../../../services/dashboard-today-editor.service';
 import { ActivityTypes } from '@sports-alliance/sports-lib';
 import { ActivityTypesMultiSelectComponent } from '../../activity-types-multi-select/activity-types-multi-select.component';
+import { CompactSelectComponent } from '../../shared/compact-select/compact-select.component';
 import { ActivityFilterPickerComponent } from '../../shared/activity-filter-picker/activity-filter-picker.component';
 import { AppEventColorService } from '../../../services/color/app.event.color.service';
 import { DashboardHealthService } from '../../../services/dashboard-health.service';
@@ -35,6 +36,7 @@ import { buildDashboardExampleEvents } from '../../../helpers/dashboard-chart-pr
 import { getDashboardChartCatalog } from '../../../helpers/dashboard-chart-catalog.helper';
 import { buildDashboardHealthContext } from '../../../helpers/dashboard-health-context.helper';
 import { resolveHealthWorkspaceWindow } from '../../../helpers/health-workspace.helper';
+import { requireTestElement } from '../../../test-support/dom-elements';
 
 describe('responsive chart picker interactions', () => {
   let fixture: ComponentFixture<DashboardChartLibraryComponent>;
@@ -47,19 +49,21 @@ describe('responsive chart picker interactions', () => {
   const events = { getEventSummariesBy: vi.fn() };
   const derived = { watch: vi.fn(), ensureForDashboard: vi.fn() };
   const haptics = { selection: vi.fn(), success: vi.fn(), error: vi.fn() };
+
   const settle = async () => {
     // Material portals attach outside the fixture; flush their async click handlers before checking both views.
     await new Promise<void>(resolve => setTimeout(resolve, 0));
     fixture.detectChanges(); await fixture.whenStable();
   };
-  const button = (label: string): HTMLButtonElement => Array.from(document.body.querySelectorAll('button') as NodeListOf<HTMLButtonElement>).find(element => element.textContent?.includes(label))!;
+
+  const button = (label: string): HTMLButtonElement => Array.from(document.body.querySelectorAll('button')).find(element => element.textContent?.includes(label))!;
   beforeEach(async () => {
     vi.restoreAllMocks(); vi.clearAllMocks(); mobile = false; discard = false; save.mockResolvedValue(undefined);
     discovery.seenRevision.mockImplementation((owner, lane) => owner.settings.appSettings?.dashboardChartLibrarySeen?.[lane] || 1);
     discovery.acknowledge.mockResolvedValue(undefined);
     derived.watch.mockReturnValue(of(createDashboardDerivedMetricsMissingState()));
     events.getEventSummariesBy.mockReturnValue(of([]));
-    await TestBed.configureTestingModule({ declarations: [DashboardChartLibraryComponent, DashboardTileEditorComponent, ActivityTypesMultiSelectComponent], imports: [ActivityFilterPickerComponent, CommonModule, MaterialModule, NoopAnimationsModule], schemas: [NO_ERRORS_SCHEMA], providers: [
+    await TestBed.configureTestingModule({ declarations: [DashboardChartLibraryComponent, DashboardTileEditorComponent, ActivityTypesMultiSelectComponent], imports: [ActivityFilterPickerComponent, CompactSelectComponent, CommonModule, MaterialModule, NoopAnimationsModule], schemas: [NO_ERRORS_SCHEMA], providers: [
       { provide: DashboardTodayEditorService, useValue: { open: vi.fn().mockResolvedValue(false) } },
       { provide: AppEventColorService, useValue: { getColorForActivityTypeByActivityTypeGroup: () => '#123456' } },
       {provide:DashboardHealthService,useValue:{watch:()=>EMPTY}}, DashboardChartLibraryState, { provide: DashboardChartDiscoveryService, useValue: discovery }, { provide: DashboardConfigurationService, useValue: { save } }, { provide: AppHapticsService, useValue: haptics },
@@ -84,7 +88,7 @@ describe('responsive chart picker interactions', () => {
     expect(discovery.acknowledge).not.toHaveBeenCalled(); expect(haptics.selection).not.toHaveBeenCalled();
     await component.toggle(); await settle();
     expect(component.browseLane()).toBe('section:health');
-    await vi.waitFor(() => expect(document.activeElement).toBe(document.querySelector('mat-select[aria-labelledby]')));
+    await vi.waitFor(() => expect(document.activeElement).toBe(document.querySelector('app-compact-select button')));
     const overlay = document.querySelector('[role="dialog"]');
     expect(discovery.acknowledge).toHaveBeenCalledWith(user, 'section:health', 2);
     await component.openSection('kpi', true); await settle();
@@ -113,6 +117,7 @@ describe('responsive chart picker interactions', () => {
     let finish!: (saved: boolean) => void;
     vi.mocked(editor.open).mockImplementation(() => {
       expect(document.querySelector('.chart-library')).toBeNull();
+
       return new Promise(resolve => { finish = resolve; });
     });
     const handoff = component.customizeToday();
@@ -226,12 +231,14 @@ describe('responsive chart picker interactions', () => {
     fixture.componentRef.setInput('lane', 'section:health'); await settle();
     await component.toggle(); await settle(); haptics.selection.mockClear();
     const window = resolveHealthWorkspaceWindow({ metric: 'heart_rate', range: '30d', endDate: '2026-10-14' });
+
     const context = buildDashboardHealthContext({ window, health: null, history: null, activities: null, errors: [],
       sessions: [{ id: 'night', userID: user.uid, sleepDate: '2026-10-14',
         source: { provider: 'SuuntoApp', providerUserId: 'test-account', sourceSessionKey: 'night' },
         startTimeMs: Date.parse('2026-10-13T22:00:00Z'), endTimeMs: Date.parse('2026-10-14T06:00:00Z'),
         durationSeconds: 28800, isNap: false, stages: [], vitals: { minimumHeartRateBpm: 57 }, createdAtMs: 0, updatedAtMs: 0 }],
     }, { metric: 'heart_rate', range: '30d' });
+
     component.healthContext('health:heart_rate', context); await settle();
     const row = document.querySelector<HTMLButtonElement>('button[data-preset-id="health:heart_rate"]')!;
     const description = document.getElementById(row.getAttribute('aria-describedby')!);
@@ -432,6 +439,7 @@ describe('responsive chart picker interactions', () => {
     const trigger = document.createElement('button'); trigger.className = 'tile-actions-trigger';
     tile.append(trigger); document.body.append(tile);
     const menuItem = document.createElement('button'); document.body.append(menuItem); menuItem.focus();
+
     try {
       expect(fixture.nativeElement.querySelector('button')).toBeNull();
       await component.state.edit(user, 0); await settle(); menuItem.remove();
@@ -558,7 +566,7 @@ describe('responsive chart picker interactions', () => {
   });
   it('opens details before adding, then updates availability after the saved layout arrives', async () => {
     mobile = true;
-    button('Add KPI').click(); await settle(); (document.body.querySelector('button[mat-list-item]') as HTMLButtonElement).click(); await settle();
+    button('Add KPI').click(); await settle(); requireTestElement(document.body.querySelector('button[mat-list-item]'), HTMLButtonElement).click(); await settle();
     expect(document.body.querySelector('.has-selection .chart-library-detail')).not.toBeNull();
     expect(button('Add to dashboard')).toBeDefined(); expect(save).not.toHaveBeenCalled();
     expect(component.dataScope()).toContain('recorded training data');
@@ -571,7 +579,7 @@ describe('responsive chart picker interactions', () => {
   it('returns from details without mutation and keeps initialization and unchanged group selection silent', async () => {
     mobile = true;
     expect(haptics.selection).not.toHaveBeenCalled(); component.selectGroup('all'); expect(haptics.selection).not.toHaveBeenCalled();
-    button('Add KPI').click(); await settle(); (document.body.querySelector('button[mat-list-item]') as HTMLButtonElement).click(); await settle();
+    button('Add KPI').click(); await settle(); requireTestElement(document.body.querySelector('button[mat-list-item]'), HTMLButtonElement).click(); await settle();
     button('Back to KPIs').click(); await settle();
     expect(document.body.querySelector('.chart-library-detail')).toBeNull();
     expect(component.expanded()).toBe(true); expect(save).not.toHaveBeenCalled();
@@ -724,7 +732,7 @@ describe('responsive chart picker interactions', () => {
     const fields = Array.from(document.body.querySelectorAll('mat-form-field'));
     const typeField = fields.find(field => field.querySelector('mat-label')?.textContent?.trim() === 'Chart type')!;
     haptics.selection.mockClear();
-    (typeField.querySelector('mat-select') as HTMLElement).click(); await settle();
+    requireTestElement(typeField.querySelector('mat-select'), HTMLElement).click(); await settle();
     const pie = Array.from(document.body.querySelectorAll('mat-option')).find(option => option.textContent?.trim() === 'Pie')!;
     (pie as HTMLElement).click(); await settle();
     expect(component.state.draft()?.['chartType']).toBe('Pie');

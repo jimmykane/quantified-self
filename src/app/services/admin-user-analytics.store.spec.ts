@@ -2,7 +2,6 @@ import { TestBed } from '@angular/core/testing';
 import { Subject, of, throwError } from 'rxjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type {
-    AdminDashboardHistoryResponse,
     SubscriptionHistoryTrendResponse,
     UserCountStats,
     UserGrowthTrendResponse,
@@ -12,18 +11,20 @@ import { AdminUserAnalyticsStore } from './admin-user-analytics.store';
 import { LoggerService } from './logger.service';
 
 const stats = { total: 10 } as UserCountStats;
-const growth = { months: 12, buckets: [], totals: { registeredUsers: 2, onboardedUsers: 1 } } as UserGrowthTrendResponse;
+const growth: UserGrowthTrendResponse = { months: 12, buckets: [], totals: { registeredUsers: 2, onboardedUsers: 1 } };
 const subscriptions = { months: 12, buckets: [], totals: { net: 1 } } as SubscriptionHistoryTrendResponse;
-const history = { days: 365, snapshots: [] } as unknown as AdminDashboardHistoryResponse;
+const history = { days: 365, snapshots: [] };
 
 describe('AdminUserAnalyticsStore', () => {
     let store: AdminUserAnalyticsStore;
+
     let adminService: {
         getTotalUserCount: ReturnType<typeof vi.fn>;
         getUserGrowthTrend: ReturnType<typeof vi.fn>;
         getSubscriptionHistoryTrend: ReturnType<typeof vi.fn>;
         getAdminDashboardHistory: ReturnType<typeof vi.fn>;
     };
+
     let logger: { error: ReturnType<typeof vi.fn> };
 
     beforeEach(() => {
@@ -117,8 +118,8 @@ describe('AdminUserAnalyticsStore', () => {
     });
 
     it('refreshes event and route counts with operation-specific state', async () => {
-        const eventStats = { total: 11 } as UserCountStats;
-        const routeStats = { total: 12 } as UserCountStats;
+        const eventStats = { total: 11 };
+        const routeStats = { total: 12 };
         adminService.getTotalUserCount
             .mockReturnValueOnce(of(eventStats))
             .mockReturnValueOnce(of(routeStats));

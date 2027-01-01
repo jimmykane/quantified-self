@@ -32,5 +32,6 @@ const metricKinds: Partial<Record<string, readonly DerivedMetricKind[]>> = {
 
 export function dashboardTileMetricKinds(tile: TileSettingsInterface): DerivedMetricKind[] {
   if (K.isDashboardPowerCapacityChartType(tile['chartType'])) return [M.TrainingPowerSystems];
+
   return [...(metricKinds[tile['chartType']] || [])];
 }

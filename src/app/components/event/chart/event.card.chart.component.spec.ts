@@ -67,7 +67,7 @@ describe('EventCardChartComponent', () => {
     fillOpacity: 0.4,
     useAnimations: false,
     eventChartOverlayDataTypeByPrimary: {},
-  } as any;
+  };
 
   const chartSettingsSignal = signal({
     ...defaultChartSettings,
@@ -90,6 +90,7 @@ describe('EventCardChartComponent', () => {
   const mockEventColorService = {
     getActivityColor: vi.fn().mockReturnValue('#ff0000'),
   };
+
   const deviceColors = signal<Record<string, string>>({});
 
   const mockChartSettingsStorage = {
@@ -171,10 +172,12 @@ describe('EventCardChartComponent', () => {
 
     component.user = { uid: 'u1' } as any;
     component.targetUserID = 'u1';
+
     const defaultActivity = {
       type: ActivityTypes.Cycling,
       getID: () => 'activity-1',
     } as any;
+
     component.event = {
       isMultiSport: () => false,
       getActivities: () => [defaultActivity],
@@ -211,6 +214,7 @@ describe('EventCardChartComponent', () => {
       })),
       getAllStreams: () => [DataHeartRate.type, DataPower.type].map(type => ({ type, getData: () => [100, 130, 150] })),
     } as unknown as typeof component.selectedActivities[number];
+
     component.selectedActivities = [activity];
     component.event = { ...component.event, getActivities: () => [activity] };
   }
@@ -295,12 +299,14 @@ describe('EventCardChartComponent', () => {
     let reject!: (error: Error) => void;
     mockUserSettingsQuery.updateChartSettings.mockImplementationOnce(() => new Promise<void>((_, fail) => { reject = fail; }));
     const pending = component.onLineContinuityChange({ mode: 'detect', maxGapSeconds: 10 });
+
     if (action === 'destroy') fixture.destroy();
     else authUserSubject.next(action === 'sign-out' ? null : { uid: 'u2' } as User);
     reject(new Error('Offline')); await pending;
     expect(mockHaptics.error).not.toHaveBeenCalled();
     expect(mockHaptics.success).not.toHaveBeenCalled();
     expect(mockSnackBar.open).not.toHaveBeenCalled();
+
     if (action !== 'destroy') expect(component.lineContinuity().mode).toBe('continuous');
   });
 
@@ -390,6 +396,7 @@ describe('EventCardChartComponent', () => {
 
   it.each(['save failure', 'turning colors back on'])('ignores a delayed uncolored worker result after %s', async reason => {
     setZoneActivity();
+
     const coloredPanels: eventDataHelper.EventChartPanelModel[] = [{
       dataType: DataPower.type, displayName: 'Power', unit: 'W', colorGroupKey: 'Power',
       minX: 0, maxX: 10,
@@ -403,16 +410,20 @@ describe('EventCardChartComponent', () => {
         ],
       }],
     }];
+
     const uncoloredPanels = coloredPanels.map(panel => ({
       ...panel,
       series: panel.series.map(({ zoneColorPieces: _zoneColorPieces, ...series }) => series),
     }));
+
     const worker = TestBed.inject(EventChartPanelWorkerService);
     vi.spyOn(worker, 'shouldUseWorker').mockReturnValue(true);
     const build = vi.spyOn(worker, 'buildPanels').mockResolvedValue(coloredPanels);
+
     const rebuild = (source: string) => (component as unknown as {
       rebuildPanels(source: string): Promise<void>;
     }).rebuildPanels(source);
+
     await rebuild('initial-zone-colors');
     expect(mockLogger.error).not.toHaveBeenCalled();
     expect(component.allChartPanels).toBe(coloredPanels);
@@ -420,9 +431,11 @@ describe('EventCardChartComponent', () => {
     let finishBuild!: (panels: eventDataHelper.EventChartPanelModel[]) => void;
     build.mockImplementationOnce(() => new Promise(resolve => { finishBuild = resolve; }));
     let failSave!: (error: Error) => void;
+
     if (reason === 'save failure') {
       mockUserSettingsQuery.updateChartSettings.mockImplementationOnce(() => new Promise<void>((_resolve, reject) => { failSave = reject; }));
     }
+
     const save = component.onColorIntensityZoneLinesChange(false);
     const delayedRebuild = rebuild('disable-zone-colors');
     expect(build).toHaveBeenLastCalledWith(expect.objectContaining({ colorIntensityZoneLines: false }), expect.any(Function));
@@ -434,6 +447,7 @@ describe('EventCardChartComponent', () => {
       await save;
       await component.onColorIntensityZoneLinesChange(true);
     }
+
     await rebuild('restore-zone-colors');
     expect(component.isLoading).toBe(false);
     finishBuild(uncoloredPanels);
@@ -486,7 +500,7 @@ describe('EventCardChartComponent', () => {
   });
 
   it('defaults patterns off, silently follows Settings, and ignores unchanged choices', async () => {
-    component.event = { ...component.event, isMerge: true } as any;
+    component.event = { ...component.event, isMerge: true };
     expect(component.useDistinctLinePatterns()).toBe(false);
     chartSettingsSignal.set({ ...chartSettingsSignal(), useDistinctComparisonLinePatterns: true });
     expect(component.useDistinctLinePatterns()).toBe(true);
@@ -496,7 +510,7 @@ describe('EventCardChartComponent', () => {
   });
 
   it('saves patterns once, blocks pending changes, and permits turning off before the settings snapshot catches up', async () => {
-    component.event = { ...component.event, isMerge: true } as any;
+    component.event = { ...component.event, isMerge: true };
     let finishSave!: () => void;
     mockUserSettingsQuery.updateChartSettings.mockImplementationOnce(() => new Promise<void>(resolve => { finishSave = resolve; }));
     const save = component.onDistinctLinePatternsChange(true);
@@ -519,7 +533,7 @@ describe('EventCardChartComponent', () => {
   });
 
   it('rolls back a failed pattern save and reports the failure once', async () => {
-    component.event = { ...component.event, isMerge: true } as any;
+    component.event = { ...component.event, isMerge: true };
     mockUserSettingsQuery.updateChartSettings.mockRejectedValueOnce(new Error('Save failed'));
     await component.onDistinctLinePatternsChange(true);
     expect(component.useDistinctLinePatterns()).toBe(false);
@@ -531,7 +545,7 @@ describe('EventCardChartComponent', () => {
 
   it('does not change patterns on ordinary events or for a public viewer without a signed-in account', async () => {
     await component.onDistinctLinePatternsChange(true);
-    component.event = { ...component.event, isMerge: true } as any;
+    component.event = { ...component.event, isMerge: true };
     authUserSubject.next(null);
     expect(component.user.uid).toBe('u1');
     expect(component.canChangeDistinctLinePatterns()).toBe(false);
@@ -541,7 +555,7 @@ describe('EventCardChartComponent', () => {
   });
 
   it('ignores old save completion after switching accounts', async () => {
-    component.event = { ...component.event, isMerge: true } as any;
+    component.event = { ...component.event, isMerge: true };
     let finishSave!: () => void;
     mockUserSettingsQuery.updateChartSettings.mockImplementationOnce(() => new Promise<void>(resolve => { finishSave = resolve; }));
     const save = component.onDistinctLinePatternsChange(true);
@@ -554,7 +568,7 @@ describe('EventCardChartComponent', () => {
   });
 
   it('ignores a previous session failure while the same account has a new pattern save pending', async () => {
-    component.event = { ...component.event, isMerge: true } as any;
+    component.event = { ...component.event, isMerge: true };
     let failOldSave!: (error: Error) => void;
     let finishNewSave!: () => void;
     mockUserSettingsQuery.updateChartSettings
@@ -576,7 +590,7 @@ describe('EventCardChartComponent', () => {
   });
 
   it('does not send pattern save feedback after event details are destroyed', async () => {
-    component.event = { ...component.event, isMerge: true } as any;
+    component.event = { ...component.event, isMerge: true };
     let finishSave!: () => void;
     mockUserSettingsQuery.updateChartSettings.mockImplementationOnce(() => new Promise<void>(resolve => { finishSave = resolve; }));
     const save = component.onDistinctLinePatternsChange(true);
@@ -597,7 +611,7 @@ describe('EventCardChartComponent', () => {
         maxX: 1,
         series: [],
       },
-    ] as any);
+    ]);
 
     fixture.detectChanges();
     await fixture.whenStable();
@@ -606,7 +620,7 @@ describe('EventCardChartComponent', () => {
     expect(buildPanelsSpy).toHaveBeenCalled();
     expect(component.sportProfile.profileID).toBe('cycling');
     expect(component.allChartPanels.map((panel) => panel.dataType)).toEqual([DataPower.type]);
-    expect((component as any).automaticDataTypeIDs).toEqual([DataPower.type]);
+    expect(component['automaticDataTypeIDs']).toEqual([DataPower.type]);
     expect(component.chartPanels).toHaveLength(1);
     expect(component.dataTypeLegendItems).toHaveLength(1);
     expect(component.xDomain).toEqual({ start: 0, end: 1 });
@@ -635,20 +649,22 @@ describe('EventCardChartComponent', () => {
     component.selectedActivities = activities as any;
     const colors = ['#D55E00', '#0072B2', '#000000', '#CC79A7'];
     mockEventColorService.getActivityColor.mockImplementation((_all, activity) => deviceColors()[activity.getID()] || colors[activities.indexOf(activity)]);
+
     const panels = [{ dataType: DataPower.type, displayName: 'Power', colorGroupKey: 'Power', minX: 0, maxX: 1,
       series: activities.map(activity => ({ activityID: activity.getID(), color: '#FF0000' })) }] as any;
+
     const worker = TestBed.inject(EventChartPanelWorkerService);
     vi.spyOn(worker, 'shouldUseWorker').mockReturnValue(true);
     vi.spyOn(worker, 'buildPanels').mockResolvedValue(panels);
-    await (component as any).rebuildPanels('comparison-test');
+    await component['rebuildPanels']('comparison-test');
     expect(component.allChartPanels[0].series.map(series => series.lineStyle)).toEqual(['solid', 'dashed', 'dotted', 'dash-dot']);
     expect(component.allChartPanels[0].series[2].color).toBe('#000000');
     component.darkTheme = true;
-    await (component as any).rebuildPanels('theme-test');
+    await component['rebuildPanels']('theme-test');
     expect(component.allChartPanels[0].series[2].color).not.toBe('#000000');
     deviceColors.set({ b: '#A68A5B' });
     fixture.detectChanges();
-    await (component as any).rebuildPanels('preference-test');
+    await component['rebuildPanels']('preference-test');
     expect(component.allChartPanels[0].series[1].color).toBe(resolveDeviceChartColor('#A68A5B', true));
     expect(component.allChartPanels[0].series[1].lineStyle).toBe('dashed');
     expect(panels[0].series[2].color).toBe('#FF0000');
@@ -659,18 +675,19 @@ describe('EventCardChartComponent', () => {
     component.event = { getID: () => 'comparison', isMerge: true, getActivities: () => activities } as any;
     component.selectedActivities = activities as any;
     vi.spyOn(TestBed.inject(EventChartPanelWorkerService), 'shouldUseWorker').mockReturnValue(false);
+
     const buildPanels = vi.spyOn(eventDataHelper, 'buildEventChartPanels').mockReturnValue([{
       dataType: DataPower.type, displayName: 'Power', colorGroupKey: 'Power', minX: 0, maxX: 1,
       series: activities.map(activity => ({ activityID: activity.getID(), color: '#FF0000' })),
     }] as any);
 
-    await (component as any).rebuildPanels('initial');
+    await component['rebuildPanels']('initial');
     expect(component.allChartPanels[0].series.map(series => series.lineStyle)).toEqual([undefined, undefined]);
     chartSettingsSignal.set({ ...chartSettingsSignal(), useDistinctComparisonLinePatterns: true });
-    await (component as any).rebuildPanels('enabled');
+    await component['rebuildPanels']('enabled');
     expect(component.allChartPanels[0].series.map(series => series.lineStyle)).toEqual(['solid', 'dashed']);
     chartSettingsSignal.set({ ...chartSettingsSignal(), useDistinctComparisonLinePatterns: false });
-    await (component as any).rebuildPanels('disabled');
+    await component['rebuildPanels']('disabled');
     expect(component.allChartPanels[0].series.map(series => series.lineStyle)).toEqual([undefined, undefined]);
     expect(buildPanels).toHaveBeenCalledOnce();
   });
@@ -680,20 +697,22 @@ describe('EventCardChartComponent', () => {
       getID: () => 'swim-1', type: ActivityTypes.Cycling,
       getSwimLengths: () => [{ index: 1, type: 'active', startDate: new Date(0), endDate: new Date(25000) }],
     } as any;
+
     component.event = { getID: () => 'comparison', isMerge: true, getActivities: () => [activity] } as any;
     component.selectedActivities = [activity];
     mockEventColorService.getActivityColor.mockReturnValue('#000000');
     vi.spyOn(TestBed.inject(EventChartPanelWorkerService), 'shouldUseWorker').mockReturnValue(false);
+
     const buildPanels = vi.spyOn(eventDataHelper, 'buildEventChartPanels').mockReturnValue([{
       dataType: DataPower.type, displayName: 'Power', colorGroupKey: 'Power', minX: 0, maxX: 1,
       series: [{ activityID: activity.getID(), color: '#FF0000' }],
     }] as any);
 
-    await (component as any).rebuildPanels('initial');
+    await component['rebuildPanels']('initial');
     expect(component.allChartPanels[0].series[0].color).toBe('#000000');
     component.darkTheme = true;
     chartSettingsSignal.set({ ...chartSettingsSignal(), [setting]: false });
-    await (component as any).rebuildPanels('theme-and-markers');
+    await component['rebuildPanels']('theme-and-markers');
 
     expect(buildPanels).toHaveBeenCalledOnce();
     expect(component.allChartPanels[0].series[0].color).toBe(resolveDeviceChartColor('#000000', true));
@@ -702,10 +721,12 @@ describe('EventCardChartComponent', () => {
 
   it('does not build swim length markers when selected activities have none', async () => {
     const buildSwimLengthMarkersSpy = vi.spyOn(eventDataHelper, 'buildEventSwimLengthMarkers').mockReturnValue([]);
+
     const activity = {
       getID: () => 'run-1',
       getSwimLengths: () => [],
     } as any;
+
     component.selectedActivities = [activity];
     component.event = {
       isMultiSport: () => false,
@@ -736,7 +757,9 @@ describe('EventCardChartComponent', () => {
       tooltipTitle: 'Length 1 (Active)',
       tooltipDetails: [],
     } as any;
+
     const buildSwimLengthMarkersSpy = vi.spyOn(eventDataHelper, 'buildEventSwimLengthMarkers').mockReturnValue([marker]);
+
     const activity = {
       startDate: new Date('2024-01-01T00:00:00.000Z'),
       creator: { name: 'Garmin' },
@@ -750,6 +773,7 @@ describe('EventCardChartComponent', () => {
         },
       ],
     } as any;
+
     component.selectedActivities = [activity];
     component.event = {
       isMultiSport: () => false,
@@ -800,6 +824,7 @@ describe('EventCardChartComponent', () => {
         }
       ],
     } as any;
+
     const buildPanelsSpy = vi.spyOn(eventDataHelper, 'buildEventChartPanels').mockReturnValue([
       {
         dataType: 'heart-rate',
@@ -810,7 +835,7 @@ describe('EventCardChartComponent', () => {
         maxX: 100,
         series: [],
       },
-    ] as any);
+    ]);
 
     component.selectedActivities = [activity];
     component.event = {
@@ -826,12 +851,12 @@ describe('EventCardChartComponent', () => {
     expect(buildPanelsSpy).toHaveBeenCalledTimes(1);
 
     activity.intensityZones[0].zone2LowerLimit = 125;
-    (component as any).rebuildPanels('heart-rate-zone-boundary-change');
+    component['rebuildPanels']('heart-rate-zone-boundary-change');
 
     expect(buildPanelsSpy).toHaveBeenCalledTimes(2);
 
     activity.intensityZones[1].zone2LowerLimit = 185;
-    (component as any).rebuildPanels('power-zone-boundary-change');
+    component['rebuildPanels']('power-zone-boundary-change');
 
     expect(buildPanelsSpy).toHaveBeenCalledTimes(3);
 
@@ -840,7 +865,7 @@ describe('EventCardChartComponent', () => {
       getActivities: () => [activity],
       getID: () => 'event-1',
     } as any;
-    (component as any).rebuildPanels('merge-flag-change');
+    component['rebuildPanels']('merge-flag-change');
 
     expect(buildPanelsSpy).toHaveBeenCalledTimes(4);
   });
@@ -915,7 +940,7 @@ describe('EventCardChartComponent', () => {
         maxX: 100,
         series: [],
       },
-    ] as any);
+    ]);
     mockChartSettingsStorage.getEventChartVisibilityPreference.mockReturnValue({
       mode: 'custom',
       selectionKeys: ['pace'],
@@ -987,18 +1012,21 @@ describe('EventCardChartComponent', () => {
     [XAxisTypes.Time, XAxisTypes.Time],
   ])('renders pool swimming with saved axis %s as %s without changing preferences or haptics', async (savedAxis, expectedAxis) => {
     chartSettingsSignal.set({ ...defaultChartSettings, xAxisType: savedAxis });
+
     const streams = [
       { type: DataHeartRate.type, getData: () => [100, 110, 105] },
       { type: DataDistance.type, getData: () => [0, 25, 50] },
       { type: XAxisTypes.Time, getData: () => [0, 30, 60] },
     ];
+
     const activity = {
       type: ActivityTypes.Swimming,
       startDate: new Date('2024-01-01T00:00:00.000Z'),
       getID: () => 'pool-swim',
       getAllStreams: () => streams,
       getStream: (type: string) => streams.find(stream => stream.type === type),
-    } as any;
+    };
+
     fixture.componentRef.setInput('event', {
       isMultiSport: () => false,
       getActivities: () => [activity],
@@ -1042,6 +1070,7 @@ describe('EventCardChartComponent', () => {
 
     const heartRateStream = { type: DataHeartRate.type, getData: () => [88, 82, 77, 72] };
     const timeStream = { type: XAxisTypes.Time, getData: () => [0, 1, 2, 3] };
+
     const activity = {
       type: ActivityTypes.Diving,
       startDate: new Date('2024-01-01T00:00:00.000Z'),
@@ -1068,7 +1097,7 @@ describe('EventCardChartComponent', () => {
         maxX: 3,
         series: [],
       },
-    ] as any);
+    ]);
 
     component.selectedActivities = [activity];
     component.event = {
@@ -1095,6 +1124,7 @@ describe('EventCardChartComponent', () => {
     const speedStream = { type: DataSpeed.type, getData: () => [3, 4, 5] };
     const timeStream = { type: XAxisTypes.Time, getData: () => [0, 10, 20] };
     const distanceStream = { type: DataDistance.type, getData: () => [0, 25, 50] };
+
     const activity = {
       type: ActivityTypes.IndoorCycling,
       startDate: new Date('2024-01-01T00:00:00.000Z'),
@@ -1170,7 +1200,7 @@ describe('EventCardChartComponent', () => {
     await flushCursorBehaviourPersistQueue();
 
     expect(component.cursorBehaviour).toBe(ChartCursorBehaviours.SelectX);
-    expect((component as any).cursorBehaviourOverride).toBe(ChartCursorBehaviours.SelectX);
+    expect(component['cursorBehaviourOverride']).toBe(ChartCursorBehaviours.SelectX);
 
     chartSettingsSignal.set({
       ...chartSettingsSignal(),
@@ -1179,7 +1209,7 @@ describe('EventCardChartComponent', () => {
     TestBed.flushEffects();
 
     expect(component.cursorBehaviour).toBe(ChartCursorBehaviours.SelectX);
-    expect((component as any).cursorBehaviourOverride).toBeNull();
+    expect(component['cursorBehaviourOverride']).toBeNull();
   });
 
   it('serializes rapid cursor mode changes so the latest button state wins', async () => {
@@ -1188,12 +1218,14 @@ describe('EventCardChartComponent', () => {
     mockUserSettingsQuery.updateChartSettings
       .mockImplementationOnce((settings: any) => {
         writeOrder.push(settings.chartCursorBehaviour);
+
         return new Promise<void>((resolve) => {
           resolveFirst = resolve;
         });
       })
       .mockImplementationOnce((settings: any) => {
         writeOrder.push(settings.chartCursorBehaviour);
+
         return Promise.resolve();
       });
     fixture.detectChanges();
@@ -1303,7 +1335,7 @@ describe('EventCardChartComponent', () => {
           }
         ],
       }
-    ] as any;
+    ];
 
     expect(component.hasAltitudeGradeColorData).toBe(true);
   });
@@ -1352,6 +1384,7 @@ describe('EventCardChartComponent', () => {
 
     const distanceStream = { getData: () => distance };
     const timeStream = { getData: () => time };
+
     const activity = {
       startDate: new Date('2024-01-01T00:00:00.000Z'),
       getID: () => 'a1',
@@ -1390,6 +1423,7 @@ describe('EventCardChartComponent', () => {
         byChart: true,
       });
     }
+
     expect(mockHaptics.selection).not.toHaveBeenCalled();
     expect(mockHaptics.success).not.toHaveBeenCalled();
     expect(mockHaptics.error).not.toHaveBeenCalled();
@@ -1403,18 +1437,23 @@ describe('EventCardChartComponent', () => {
 
     const strydDistanceStream = { type: DataStrydDistance.type, getData: () => [0, 100, 200] };
     const timeStream = { type: XAxisTypes.Time, getData: () => [0, 10, 20] };
+
     const getStream = vi.fn((type: string) => {
       if (type === DataDistance.type) {
         throw new Error(`No stream found with type ${DataDistance.type}`);
       }
+
       if (type === DataStrydDistance.type) {
         return strydDistanceStream;
       }
+
       if (type === XAxisTypes.Time) {
         return timeStream;
       }
+
       return null;
     });
+
     const activity = {
       startDate: new Date('2024-01-01T00:00:00.000Z'),
       getID: () => 'a1',
@@ -1467,7 +1506,7 @@ describe('EventCardChartComponent', () => {
         maxX: 100,
         series: [],
       },
-    ] as any);
+    ]);
 
     fixture.detectChanges();
     await fixture.whenStable();
@@ -1485,7 +1524,7 @@ describe('EventCardChartComponent', () => {
       input.showAllData
         ? [chartPanel(DataTemperature.type)]
         : []
-    ) as any);
+    ));
 
     fixture.detectChanges();
     await fixture.whenStable();
@@ -1508,6 +1547,7 @@ describe('EventCardChartComponent', () => {
       showAllData: true,
     });
     mockUserService.getUserChartDataTypesToUse.mockReturnValue([DataPower.type]);
+
     const panels = [
       {
         dataType: DataPower.type,
@@ -1527,7 +1567,8 @@ describe('EventCardChartComponent', () => {
         maxX: 100,
         series: [],
       },
-    ] as any;
+    ];
+
     vi.spyOn(eventDataHelper, 'buildEventChartPanels').mockReturnValue(panels);
 
     fixture.detectChanges();
@@ -1560,7 +1601,7 @@ describe('EventCardChartComponent', () => {
       chartPanel(DataTemperature.type),
       chartPanel(additionalDataType),
       ...[...primaryDataTypes].reverse().map(chartPanel),
-    ] as any);
+    ]);
 
     fixture.detectChanges();
     await fixture.whenStable();
@@ -1584,7 +1625,7 @@ describe('EventCardChartComponent', () => {
       component.event = {
         getID: () => 'event-trail-custom', getActivities: () => [activity], isMultiSport: () => false,
       } as any;
-      vi.spyOn(eventDataHelper, 'buildEventChartPanels').mockReturnValue(dataTypes.map(chartPanel) as any);
+      vi.spyOn(eventDataHelper, 'buildEventChartPanels').mockReturnValue(dataTypes.map(chartPanel));
 
       fixture.detectChanges();
       await fixture.whenStable();
@@ -1617,7 +1658,7 @@ describe('EventCardChartComponent', () => {
     vi.spyOn(eventDataHelper, 'buildEventChartPanels').mockReturnValue([
       chartPanel(DataSwimPace.type),
       chartPanel(DataHeartRate.type),
-    ] as any);
+    ]);
 
     fixture.detectChanges();
     await fixture.whenStable();
@@ -1646,7 +1687,7 @@ describe('EventCardChartComponent', () => {
       chartPanel(DataStrokeRate.type),
       chartPanel(DataSwimPace.type),
       chartPanel(DataHeartRate.type),
-    ] as any);
+    ]);
 
     fixture.detectChanges();
     await fixture.whenStable();
@@ -1678,7 +1719,7 @@ describe('EventCardChartComponent', () => {
       chartPanel(DataPower.type),
       chartPanel(DataPace.type),
       chartPanel(DataHeartRate.type),
-    ] as any);
+    ]);
 
     fixture.detectChanges();
     await fixture.whenStable();
@@ -1688,7 +1729,7 @@ describe('EventCardChartComponent', () => {
       DataPower.type,
     ]);
 
-    selectedActivity = {type: ActivityTypes.IndoorCycling, getID: () => 'bike-1'} as any;
+    selectedActivity = {type: ActivityTypes.IndoorCycling, getID: () => 'bike-1'};
     component.selectedActivities = [selectedActivity];
     component.ngOnChanges({selectedActivities: {} as any});
     await fixture.whenStable();
@@ -1708,7 +1749,7 @@ describe('EventCardChartComponent', () => {
     });
     vi.spyOn(eventDataHelper, 'buildEventChartPanels').mockReturnValue([
       ...dataTypes.map(chartPanel),
-    ] as any);
+    ]);
 
     fixture.detectChanges();
     await fixture.whenStable();
@@ -1732,7 +1773,7 @@ describe('EventCardChartComponent', () => {
       mode: 'custom',
       selectionKeys: [],
     });
-    vi.spyOn(eventDataHelper, 'buildEventChartPanels').mockReturnValue([chartPanel(DataPower.type)] as any);
+    vi.spyOn(eventDataHelper, 'buildEventChartPanels').mockReturnValue([chartPanel(DataPower.type)]);
 
     fixture.detectChanges();
     await fixture.whenStable();
@@ -1749,9 +1790,10 @@ describe('EventCardChartComponent', () => {
       mode: 'custom',
       selectionKeys: [DataSpeed.type],
     });
+
     const buildPanelsSpy = vi.spyOn(eventDataHelper, 'buildEventChartPanels')
-      .mockReturnValueOnce([chartPanel(DataSpeedKilometersPerHour.type)] as any)
-      .mockReturnValue([chartPanel(DataSpeedMilesPerHour.type)] as any);
+      .mockReturnValueOnce([chartPanel(DataSpeedKilometersPerHour.type)])
+      .mockReturnValue([chartPanel(DataSpeedMilesPerHour.type)]);
 
     fixture.detectChanges();
     await fixture.whenStable();
@@ -1761,7 +1803,7 @@ describe('EventCardChartComponent', () => {
       DataSpeedKilometersPerHour.type,
     ]);
 
-    mockUserSettingsQuery.unitSettings.set({speed: 'mph'} as any);
+    mockUserSettingsQuery.unitSettings.set({speed: 'mph'});
     fixture.detectChanges();
     await fixture.whenStable();
     await flushMicrotasks();
@@ -1777,7 +1819,8 @@ describe('EventCardChartComponent', () => {
     const buildPanelsSpy = vi.spyOn(eventDataHelper, 'buildEventChartPanels').mockReturnValue([
       chartPanel(DataPower.type),
       chartPanel(DataTemperature.type),
-    ] as any);
+    ]);
+
     component.event = {
       hasBenchmark: true,
       getID: () => 'event-benchmark',
@@ -1807,7 +1850,8 @@ describe('EventCardChartComponent', () => {
   it('makes every recorded chart selectable for a merge-only event', async () => {
     const buildPanelsSpy = vi.spyOn(eventDataHelper, 'buildEventChartPanels').mockReturnValue([
       chartPanel(DataPower.type),
-    ] as any);
+    ]);
+
     component.event = {
       isMerge: true,
       getID: () => 'event-merge',
@@ -1832,6 +1876,7 @@ describe('EventCardChartComponent', () => {
       maxX: 20,
       series: [],
     };
+
     const heartRatePanel = {
       dataType: DataHeartRate.type,
       displayName: 'Heart Rate',
@@ -1841,10 +1886,11 @@ describe('EventCardChartComponent', () => {
       maxX: 20,
       series: [],
     };
+
     vi.spyOn(eventDataHelper, 'buildEventChartPanels').mockReturnValue([
       depthPanel,
       heartRatePanel,
-    ] as any);
+    ]);
 
     mockUserService.getUserChartDataTypesToUse.mockReturnValue([DataDepth.type, DataHeartRate.type]);
     component.automaticExcludedDataTypes = [DataDepth.type, DataHeartRate.type];
@@ -1883,7 +1929,7 @@ describe('EventCardChartComponent', () => {
         maxX: 100,
         series: [],
       },
-    ] as any);
+    ]);
 
     fixture.detectChanges();
     await fixture.whenStable();
@@ -1937,7 +1983,7 @@ describe('EventCardChartComponent', () => {
         maxX: 100,
         series: [],
       },
-    ] as any);
+    ]);
 
     fixture.detectChanges();
     await fixture.whenStable();
@@ -1966,7 +2012,7 @@ describe('EventCardChartComponent', () => {
         maxX: 100,
         series: [],
       },
-    ] as any);
+    ]);
 
     fixture.detectChanges();
     await fixture.whenStable();
@@ -1995,7 +2041,7 @@ describe('EventCardChartComponent', () => {
     });
     vi.spyOn(eventDataHelper, 'buildEventChartPanels').mockReturnValue([
       chartPanel(rendered), chartPanel(DataPower.type), chartPanel(DataHeartRate.type),
-    ] as any);
+    ]);
     fixture.detectChanges(); await fixture.whenStable();
     expect(component.chartPanels.map(panel => panel.dataType)).toEqual([rendered, DataPower.type]);
     expect(component.chartPanelViews.map(view => [view.panel.dataType, view.selectedOverlayDataType]))
@@ -2017,9 +2063,11 @@ describe('EventCardChartComponent', () => {
     mockChartSettingsStorage.getEventChartVisibilityPreference.mockReturnValue({
       mode: 'custom', selectionKeys: [canonical],
     });
+
     const build = vi.spyOn(eventDataHelper, 'buildEventChartPanels').mockReturnValue([
       chartPanel(miles), chartPanel(DataPower.type), chartPanel(DataHeartRate.type),
-    ] as any);
+    ]);
+
     fixture.detectChanges(); await fixture.whenStable();
     expect(component.chartPanelViews[0].selectedOverlayDataType).toBe(DataPower.type);
     component.onPanelOverlayDataTypeChange(miles, null);
@@ -2029,8 +2077,8 @@ describe('EventCardChartComponent', () => {
       eventChartOverlayDataTypeByPrimary: retained,
     }, { force: true });
     expect(component.chartPanelViews[0].selectedOverlayDataType).toBeNull();
-    build.mockReturnValue([chartPanel(canonical), chartPanel(DataHeartRate.type)] as any);
-    mockUserSettingsQuery.unitSettings.set({ distanceUnits: DataDistance.type } as any);
+    build.mockReturnValue([chartPanel(canonical), chartPanel(DataHeartRate.type)]);
+    mockUserSettingsQuery.unitSettings.set({ distanceUnits: DataDistance.type });
     fixture.detectChanges(); await fixture.whenStable(); await flushMicrotasks();
     expect(component.chartPanelViews[0].panel.dataType).toBe(canonical);
     expect(component.chartPanelViews[0].selectedOverlayDataType).toBeNull();
@@ -2051,7 +2099,7 @@ describe('EventCardChartComponent', () => {
     });
     vi.spyOn(eventDataHelper, 'buildEventChartPanels').mockReturnValue([
       chartPanel(renderedPrimary), chartPanel(renderedOverlay),
-    ] as any);
+    ]);
     fixture.detectChanges(); await fixture.whenStable();
     expect(component.chartPanelViews).toHaveLength(1);
     expect(component.chartPanelViews[0].panel.dataType).toBe(renderedPrimary);
@@ -2069,7 +2117,7 @@ describe('EventCardChartComponent', () => {
     mockChartSettingsStorage.getEventChartVisibilityPreference.mockReturnValue({ mode: 'custom', selectionKeys: [metric] });
     vi.spyOn(eventDataHelper, 'buildEventChartPanels').mockReturnValue([
       chartPanel(metric), chartPanel(imperial), chartPanel(DataHeartRate.type), chartPanel(DataPower.type),
-    ] as any);
+    ]);
     fixture.detectChanges(); await fixture.whenStable();
     expect(component.chartPanelViews.map(view => view.selectedOverlayDataType)).toEqual([DataHeartRate.type, DataPower.type]);
     component.onPanelOverlayDataTypeChange(metric, null);
@@ -2091,7 +2139,7 @@ describe('EventCardChartComponent', () => {
     mockChartSettingsStorage.getEventChartVisibilityPreference.mockReturnValue({ mode: 'custom', selectionKeys: ['Speed', DataPower.type] });
     vi.spyOn(eventDataHelper, 'buildEventChartPanels').mockReturnValue([
       chartPanel('Speed'), chartPanel('Speed in miles per hour'), chartPanel(DataHeartRate.type), chartPanel(DataPower.type),
-    ] as any);
+    ]);
     fixture.detectChanges(); await fixture.whenStable();
     expect(component.chartPanelViews).toHaveLength(3);
     expect(component.chartPanelViews.every(view => view.overlayPanel === null)).toBe(true);
@@ -2106,7 +2154,7 @@ describe('EventCardChartComponent', () => {
     mockChartSettingsStorage.getEventChartVisibilityPreference.mockReturnValue({ mode: 'custom', selectionKeys: ['Speed'] });
     vi.spyOn(eventDataHelper, 'buildEventChartPanels').mockReturnValue([
       chartPanel('Speed in miles per hour'), chartPanel(DataHeartRate.type), chartPanel(DataPower.type),
-    ] as any);
+    ]);
     fixture.detectChanges(); await fixture.whenStable();
     expect(component.chartPanelViews).toHaveLength(1);
     expect(component.chartPanelViews[0].overlayPanel).toBeNull();
@@ -2120,7 +2168,7 @@ describe('EventCardChartComponent', () => {
     mockChartSettingsStorage.getEventChartVisibilityPreference.mockReturnValue({
       mode: 'custom', selectionKeys: [DataDistance.type],
     });
-    vi.spyOn(eventDataHelper, 'buildEventChartPanels').mockReturnValue([chartPanel(DataDistanceMiles.type)] as any);
+    vi.spyOn(eventDataHelper, 'buildEventChartPanels').mockReturnValue([chartPanel(DataDistanceMiles.type)]);
     fixture.detectChanges(); await fixture.whenStable();
     expect(component.chartPanelViews[0].overlayPanel).toBeNull();
     expect(component.chartPanelViews[0].selectedOverlayDataType).toBeNull();
@@ -2147,7 +2195,7 @@ describe('EventCardChartComponent', () => {
         power: 'speed',
       },
     }, { force: true });
-    expect((component as any).eventChartOverlayDataTypeByPrimaryOverride).toEqual({
+    expect(component['eventChartOverlayDataTypeByPrimaryOverride']).toEqual({
       speed: 'power',
       power: 'speed',
     });
@@ -2192,7 +2240,7 @@ describe('EventCardChartComponent', () => {
     rejectFirst?.(firstError);
     await flushOverlayPersistQueue();
 
-    expect((component as any).eventChartOverlayDataTypeByPrimaryOverride).toEqual({
+    expect(component['eventChartOverlayDataTypeByPrimaryOverride']).toEqual({
       power: 'heart-rate',
     });
     expect(mockLogger.error).toHaveBeenCalledWith('[EventCardChart] Failed to persist event chart overlay setting', firstError);
@@ -2204,12 +2252,14 @@ describe('EventCardChartComponent', () => {
     mockUserSettingsQuery.updateChartSettings
       .mockImplementationOnce((settings: any) => {
         writeOrder.push(settings.eventChartOverlayDataTypeByPrimary);
+
         return new Promise<void>((resolve) => {
           resolveFirst = resolve;
         });
       })
       .mockImplementationOnce((settings: any) => {
         writeOrder.push(settings.eventChartOverlayDataTypeByPrimary);
+
         return Promise.resolve();
       });
 
@@ -2241,7 +2291,7 @@ describe('EventCardChartComponent', () => {
         maxX: 100,
         series: [],
       },
-    ] as any);
+    ]);
 
     fixture.detectChanges();
     await fixture.whenStable();
@@ -2252,7 +2302,7 @@ describe('EventCardChartComponent', () => {
     chartSettingsSignal.set({
       ...chartSettingsSignal(),
       useAnimations: !chartSettingsSignal().useAnimations,
-    } as any);
+    });
     await fixture.whenStable();
     await new Promise((resolve) => setTimeout(resolve, 0));
 
@@ -2270,7 +2320,7 @@ describe('EventCardChartComponent', () => {
         maxX: 100,
         series: [],
       },
-    ] as any);
+    ]);
 
     fixture.detectChanges();
     await fixture.whenStable();
@@ -2306,7 +2356,7 @@ describe('EventCardChartComponent', () => {
             points: [{ x: 0, y: 1, time: 0 }],
           }
         ],
-      })) as any;
+      }));
     });
 
     fixture.detectChanges();
@@ -2317,7 +2367,7 @@ describe('EventCardChartComponent', () => {
     expect(component.chartPanels.map((panel) => panel.dataType)).toEqual([DataPower.type, DataSpeed.type]);
 
     preferredDataTypes = [DataSpeed.type, DataPower.type];
-    (component as any).rebuildPanels('order-change');
+    component['rebuildPanels']('order-change');
 
     expect(buildPanelsSpy).toHaveBeenCalledTimes(1);
     expect(component.chartPanels.map((panel) => panel.dataType)).toEqual([DataPower.type, DataSpeed.type]);

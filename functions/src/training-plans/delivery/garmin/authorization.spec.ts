@@ -3,17 +3,24 @@ import type { Firestore } from 'firebase-admin/firestore';
 import { ServiceNames } from '@sports-alliance/sports-lib';
 import type { DeliveryOperation } from '../contracts';
 import type { DeliveryConnection } from '../contracts';
+
 const mocks = vi.hoisted(() => ({ read: vi.fn(), refresh: vi.fn(), deletion: vi.fn() }));
+
 vi.mock('../connection', () => ({ readTrainingDeliveryAuthority: mocks.read, GARMIN_TRAINING_PERMISSION_ISSUE: 'Training permission required' }));
+
 vi.mock('../../../tokens', () => ({ getTokenData: mocks.refresh }));
+
 vi.mock('../../../shared/user-deletion-guard', () => ({ getUserDeletionGuardStateInTransaction: mocks.deletion }));
+
 import { authorizeGarminTrainingRequest } from './authorization';
 
 describe('Garmin delivery credential binding', () => {
   const operation = { destinationKey: 'destination', connectionGeneration: 'connection:credential' } as DeliveryOperation;
   const db = { runTransaction: (callback: (tx: unknown) => unknown) => callback({}) } as unknown as Firestore;
+
   let authority: { connection: DeliveryConnection; account: string; credentialGeneration: string;
     token: { ref: { path: string }; data: () => { accessToken: string } } };
+
   beforeEach(() => {
     vi.clearAllMocks();
     authority = { connection: { state: 'connected', destinationKey: 'destination', generation: 'connection:credential', epoch: 0 },
@@ -33,10 +40,15 @@ describe('Garmin delivery credential binding', () => {
   it.each(['account', 'generation', 'deletion', 'permission', 'token'])('rejects %s changing during refresh', async change => {
     mocks.refresh.mockImplementation(async () => {
       if (change === 'account') authority = { ...authority, account: 'different-account' };
+
       if (change === 'generation') authority = { ...authority, connection: { ...authority.connection, generation: 'replacement' } };
+
       if (change === 'deletion') mocks.deletion.mockResolvedValue({ shouldSkip: true });
+
       if (change === 'permission') authority = { ...authority, connection: { ...authority.connection, issues: ['Training permission required'] } };
+
       if (change === 'token') authority = { ...authority, token: { ...authority.token, data: () => ({ accessToken: 'another-token' }) } };
+
       return { accessToken: 'fixture-token', userID: 'fixture-account', expiresAt: Date.now() + 60_000 };
     });
     await expect(authorizeGarminTrainingRequest(db, 'fixture-uid', operation)).rejects.toThrow();

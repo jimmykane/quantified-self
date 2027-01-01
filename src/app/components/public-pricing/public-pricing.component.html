@@ -13,7 +13,7 @@
     } @else if (usingPublishedPrices()) {
       <p class="catalog-status" role="status" data-published-pricing>
         <mat-icon aria-hidden="true">info</mat-icon>
-        Showing published prices. Sign in to review current offers.
+        Showing published prices. @if (session.guest()) {Sign in to review current offers.}
       </p>
     }
     @if (catalog.showBillingSelector) {
@@ -55,7 +55,11 @@
                   } @else if (plan.role === 'free') {
                     <p class="trial-offer-copy">No card needed.</p>
                   }
-                  @if (plan.role === 'pro') {
+                  @if (session.ready()) {
+                    <a mat-stroked-button class="plan-cta" routerLink="/subscriptions">View membership</a>
+                  } @else if (!session.guest()) {
+                    <button mat-stroked-button type="button" disabled [attr.data-price-id]="price.id">Review plan</button>
+                  } @else if (plan.role === 'pro') {
                     <button mat-flat-button type="button" class="plan-cta qs-mat-primary" [attr.data-plan-role]="plan.role" [attr.data-price-id]="price.id" [attr.aria-label]="plan.title + ': Get Started, ' + price.ctaLabel" (click)="continueToMembership(price.id)">Get Started</button>
                   } @else {
                     <button mat-stroked-button type="button" class="plan-cta" [attr.data-plan-role]="plan.role" [attr.data-price-id]="price.id" [attr.aria-label]="plan.title + ': ' + price.ctaLabel" (click)="continueToMembership()">Start Free</button>
@@ -86,6 +90,14 @@
       <p>Loading plans...</p>
     </div>
   }
+  <section class="membership-privacy" aria-labelledby="membership-privacy-title">
+    <mat-icon aria-hidden="true">verified_user</mat-icon>
+    <div>
+      <h2 id="membership-privacy-title">Memberships support independent development.</h2>
+      <p>EU activity and health data storage, no data sales and original-file exports are for everyone, including Starter.</p>
+    </div>
+    <a mat-button routerLink="/help" fragment="data-and-privacy" appHapticTap>Our privacy promise <mat-icon iconPositionEnd>arrow_forward</mat-icon></a>
+  </section>
   <section class="plan-details" aria-labelledby="included-heading">
     <h2 id="included-heading">Included on every plan</h2>
     <p class="section-intro">Starter includes the core tools below for free.</p>

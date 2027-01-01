@@ -141,23 +141,28 @@ function filterLapMetricGroups(
   searchTerm: string,
 ): EventLapMetricOptionGroup[] {
   const queryTokens = searchTerm.trim().toLocaleLowerCase().split(/\s+/).filter(Boolean);
+
   if (queryTokens.length === 0) {
     return metricGroups;
   }
 
   const matchesQuery = (value: string): boolean => {
     const normalizedValue = value.toLocaleLowerCase();
+
     return queryTokens.every((token) => normalizedValue.includes(token));
   };
 
   return metricGroups.reduce<EventLapMetricOptionGroup[]>((filteredGroups, metricGroup) => {
     const groupMatches = matchesQuery(metricGroup.label);
+
     const metrics = metricGroup.metrics.filter((metric) => groupMatches || matchesQuery(
       `${metric.label} ${metric.type}`,
     ));
+
     if (metrics.length > 0) {
       filteredGroups.push({ ...metricGroup, metrics });
     }
+
     return filteredGroups;
   }, []);
 }
@@ -234,6 +239,7 @@ export class EventCardLapsComponent extends DataTableAbstractDirective implement
   ngOnChanges() {
     this.hasMultipleEventActivities = (this.event?.getActivities?.() || []).length > 1;
     this.updateData();
+
     if (!this.canCustomize || this.lapColumnMenuGroups.length === 0) {
       this.lapColumnsDialogRef?.close('context-changed');
     }
@@ -248,7 +254,9 @@ export class EventCardLapsComponent extends DataTableAbstractDirective implement
     if (!this.canCustomize || !this.lapColumnsDialog || this.lapColumnsDialogRef || !this.lapColumnMenuGroups.length) {
       return;
     }
+
     this.lapColumnAnnouncement.set('');
+
     const dialogRef = this.dialog.open(this.lapColumnsDialog, {
       ariaLabel: 'Choose lap columns',
       width: '520px',
@@ -257,12 +265,14 @@ export class EventCardLapsComponent extends DataTableAbstractDirective implement
       autoFocus: 'first-heading',
       restoreFocus: true,
     });
+
     this.lapColumnsDialogRef = dialogRef;
     this.hapticsService.selection();
     dialogRef.afterClosed().subscribe(result => {
       if (this.lapColumnsDialogRef === dialogRef) {
         this.lapColumnsDialogRef = null;
       }
+
       if (!this.destroyed && result !== 'context-changed') this.hapticsService.selection();
     });
   }
@@ -294,11 +304,13 @@ export class EventCardLapsComponent extends DataTableAbstractDirective implement
       this.availableLapTypes = [];
       this.lapColumnMenuGroups = [];
       this.changeDetectorRef.markForCheck();
+
       return;
     }
 
     const projections = new Map(this.selectedActivities.map(activity => [activity, getSwimIntervalActivity(activity)]));
     this.hasSwimIntervals = [...projections.values()].some(Boolean);
+
     if (!this.hasSwimIntervals) this.showOriginalLaps.set(false);
     this.intervalActivities = new Set(this.showOriginalLaps() ? [] : [...projections.values()].filter(Boolean));
     const displayActivity = (activity: ActivityInterface) => this.showOriginalLaps() ? activity : projections.get(activity) || activity;
@@ -308,22 +320,26 @@ export class EventCardLapsComponent extends DataTableAbstractDirective implement
     this.sourceEventActivities = this.event?.getActivities?.() || this.selectedActivities;
     const lapTypesWithData = new Set<LapTypes>();
     const tablesByKey = new Map<string, LapTableView>();
+
     const groupsByActivity = new Map(this.displayActivities.map(activity => [activity,
       this.intervalActivities.has(activity) ? [{ lapType: LapTypes.Interval, laps: activity.getLaps() }]
         : getEventLapTableGroups(activity, this.sourceEventActivities, {includeWholeActivityLaps: this.isComparison}),
     ]));
+
     if (this.isComparison) {
       this.comparisonActivitiesWithoutLaps = this.selectedActivities.filter((activity, index) =>
         (activity.getLaps?.() || []).length === 0
         && groupsByActivity.get(this.displayActivities[index])!.length === 0,
       );
     }
+
     this.availableLapTypes = [...new Set(Array.from(groupsByActivity.values()).flatMap(groups => groups.map(group => group.lapType)))];
 
     this.displayActivities.forEach((activity, activityIndex) => {
       groupsByActivity.get(activity)!.forEach(({ lapType, laps }) => {
         const isWholeActivity = this.isComparison && !this.intervalActivities.has(activity)
           && activity.getLaps().length === 1 && isWholeActivityLapSpan(activity, laps[0]);
+
         const data = this.generateLapData(activity, lapType, laps, isWholeActivity);
         const key = this.getKey(activity, lapType);
 
@@ -331,24 +347,29 @@ export class EventCardLapsComponent extends DataTableAbstractDirective implement
           lapTypesWithData.add(lapType);
           const dataSource = new MatTableDataSource(data);
           this.dataSourcesMap.set(key, dataSource);
+
           if (resolveEventLapSportFamily(activity.type) === 'swimming') {
           const sourceActivity = this.selectedActivities[activityIndex];
           const noun = this.intervalActivities.has(activity) ? 'Interval' : 'Lap';
+
           for (const row of data.flatMap(row => [row, ...(row.members || [])])) {
             if (row.isLapAverage || row.contextLabel) continue;
             const laps = row.members?.map(member => member.lap) || (row.lap ? [row.lap] : []);
             const window = getSwimLapFocusWindow(sourceActivity, laps);
+
             if (window) Object.defineProperty(row, 'chartFocus', { enumerable: false, value: {
               ...window, activity: sourceActivity, key: row.selectionKey,
               label: `${sourceActivity.creator?.name || 'Swim'} · ${noun} ${row['#']}${row.isRest ? ' · Rest' : ''}`,
             } satisfies SwimChartFocus });
           }
         }
+
         const columns = this.calculateColumns(dataSource, activity.type);
           this.columnsMap.set(key, columns);
           const selection = new SelectionModel<LapTableRow>(true);
           const selectableRows = this.getSelectableRows(data);
           selection.select(...selectableRows.filter((row) => selectedLapKeys.has(row.selectionKey || '')));
+
           const table: LapTableView = {
             key,
             activity,
@@ -369,6 +390,7 @@ export class EventCardLapsComponent extends DataTableAbstractDirective implement
             allLapRowsSelected: false,
             someLapRowsSelected: false,
           };
+
           this.refreshSelectedSummary(table);
           tablesByKey.set(key, table);
         }
@@ -383,13 +405,16 @@ export class EventCardLapsComponent extends DataTableAbstractDirective implement
           const key = this.getKey(activity, lapType);
           const dataSource = this.dataSourcesMap.get(key);
           const columns = this.columnsMap.get(key);
+
           if (!dataSource || !columns) {
             return null;
           }
+
           return tablesByKey.get(key) || null;
         })
         .filter((table): table is LapTableView => !!table),
     })).filter((group) => group.tables.length > 0);
+
     if (this.focusedSwimInterval && !this.lapTableGroups.flatMap(group => group.tables)
       .flatMap(table => table.dataSource.data.flatMap(row => [row, ...(row.members || [])]))
       .some(row => row.chartFocus?.key === this.focusedSwimInterval.key
@@ -398,9 +423,12 @@ export class EventCardLapsComponent extends DataTableAbstractDirective implement
         && row.chartFocus.endTime === this.focusedSwimInterval.endTime)) {
       this.swimIntervalFocusCleared.emit(this.focusedSwimInterval);
     }
+
     this.updateLapColumnMenuGroups();
+
     const currentLapKeys = new Set(this.lapTableGroups.flatMap(group => group.tables)
       .flatMap(table => table.dataSource.data.flatMap(row => [row, ...(row.members || [])])).map(row => row.selectionKey));
+
     this.expandedLapKeys.forEach(key => {
       if (!currentLapKeys.has(key)) {
         this.expandedLapKeys.delete(key);
@@ -420,18 +448,22 @@ export class EventCardLapsComponent extends DataTableAbstractDirective implement
     const analytics = swimming ? getSwimLapAnalytics(activity, this.unitSettings) : new Map();
     const nominalDistanceDisplay = swimming ? getNominalSwimDistanceDisplayContext(activity) : null;
     const lapStrokeLabels = metricTypes.includes(EVENT_LAP_STROKE_COLUMN) ? getSwimLapStrokeLabels(activity) : null;
+
     const lapRows = laps.reduce<LapTableRow[]>((lapDataArray, lap, index) => {
       const row: LapTableRow = {
         '#': index + 1,
       };
+
       const sourceIndex = sourceIndexes.get(lap) ?? index;
       const contextLabel = isWholeActivity ? '' : getEventLapContextLabel(activity, lap, this.sourceEventActivities);
       const swim = contextLabel ? undefined : analytics.get(lap);
+
       // Synthetic row numbers can change when source lengths regroup during a live
       // refresh. State follows the same interval window and kind, never a reused number.
       const lapIdentity = this.intervalActivities.has(activity)
         ? `${+lap.startDate}-${+lap.endDate}-${swim?.isRest ? 'rest' : 'swim'}`
         : `${Number.isFinite(lap.lapId) ? lap.lapId : 'index'}-${sourceIndex}`;
+
       // A final lap can move between display groups as more lap types hydrate.
       // Selection/disclosure identity follows its original type, never its tab.
       const selectionKey = `${this.getKey(activity, lap.type)}-${lapIdentity}`;
@@ -464,16 +496,21 @@ export class EventCardLapsComponent extends DataTableAbstractDirective implement
       });
 
       lapDataArray.push(row);
+
       return lapDataArray;
     }, []);
 
     const displayRows = swimming ? this.groupRestRows(activity, lapRows, metricTypes) : lapRows;
+
     if (laps.length < 2) {
       return displayRows;
     }
+
     const localLaps = laps.filter(lap => !getEventLapContextLabel(activity, lap, this.sourceEventActivities));
+
     const averageMetrics = getAverageEventLapMetrics(localLaps, metricTypes, this.unitSettings, activity.type, activity,
       this.sourceEventActivities);
+
     if (averageMetrics.length === 0) {
       return displayRows;
     }
@@ -482,6 +519,7 @@ export class EventCardLapsComponent extends DataTableAbstractDirective implement
       '#': 'Summary',
       isLapAverage: true,
     };
+
     Object.defineProperty(averageRow, 'metricNotes', { value: {
       [DataHeartRateMax.type]: 'Whole-session peak, including rest, from available session, lap and heart-rate sample values.',
       [DataHeartRateAvg.type]: swimming
@@ -491,14 +529,17 @@ export class EventCardLapsComponent extends DataTableAbstractDirective implement
     averageMetrics.forEach(({ type, display }) => {
       averageRow[type] = display;
     });
+
     return [averageRow, ...displayRows];
   }
 
   private groupRestRows(activity: ActivityInterface, rows: LapTableRow[], metricTypes: string[]): LapTableRow[] {
     const rowsByLap = new Map(rows.map(row => [row.lap, row]));
     const rowOrder = new Map(rows.map((row, index) => [row, index]));
+
     return groupSwimRestLaps(activity.getLaps?.() || [], getSwimLapLengths(activity)).flatMap(laps => {
       const members = laps.map(lap => rowsByLap.get(lap)).filter((row): row is LapTableRow => !!row);
+
       if (members.length < 2) return members;
       const selectionKey = `rest-${members.map(row => row.selectionKey).join('_')}`;
       const row: LapTableRow = { '#': `${members[0]['#']}–${members[members.length - 1]['#']}` };
@@ -518,10 +559,12 @@ export class EventCardLapsComponent extends DataTableAbstractDirective implement
         const display = formatEventLapMetric(metric?.stat, type, this.unitSettings, activity.type);
         row[type] = display && metric.availableCount < laps.length
           ? `${display} · ${metric.availableCount}/${laps.length} laps` : display;
+
         if (type === DataHeartRateAvg.type && metric) {
           metricNotes[type] = 'Estimate weighted by the recorded duration of each lap with heart-rate data.';
         }
       });
+
       return [row];
     }).sort((a, b) => rowOrder.get(a.members?.[0] || a)! - rowOrder.get(b.members?.[0] || b)!);
   }
@@ -538,8 +581,10 @@ export class EventCardLapsComponent extends DataTableAbstractDirective implement
       if (column === LAP_TABLE_SELECTION_COLUMN || column === '#' || column === 'lengths' || column === 'charts') {
         return true;
       }
+
       return dataSource.data.flatMap(row => [row, ...(row.members || [])]).some(row => {
         const cellValue = row[column as keyof LapTableRow];
+
         return (typeof cellValue === 'number' && Number.isFinite(cellValue))
           || (typeof cellValue === 'string' && cellValue.trim().length > 0);
       });
@@ -556,6 +601,7 @@ export class EventCardLapsComponent extends DataTableAbstractDirective implement
 
   getColumnsToDisplay(activityType: unknown = 'Other'): string[] {
     const family = resolveEventLapSportFamily(activityType);
+
     return [
       '#',
       ...getSelectedEventLapMetricTypes(
@@ -578,12 +624,15 @@ export class EventCardLapsComponent extends DataTableAbstractDirective implement
     if ((!row.hasLengths && !row.members?.length) || !row.selectionKey) {
       return;
     }
+
     row.lengthsExpanded = !row.lengthsExpanded;
+
     if (row.lengthsExpanded) {
       this.expandedLapKeys.add(row.selectionKey);
     } else {
       this.expandedLapKeys.delete(row.selectionKey);
     }
+
     this.hapticsService.selection();
     this.changeDetectorRef.markForCheck();
   }
@@ -592,12 +641,15 @@ export class EventCardLapsComponent extends DataTableAbstractDirective implement
     if (row.isLapAverage) {
       return;
     }
+
     const members = row.members || [row];
+
     if (members.every(member => table.selection.isSelected(member))) {
       table.selection.deselect(...members);
     } else {
       table.selection.select(...members);
     }
+
     this.hapticsService.selection();
     this.refreshSelectedSummary(table);
     this.changeDetectorRef.markForCheck();
@@ -605,14 +657,17 @@ export class EventCardLapsComponent extends DataTableAbstractDirective implement
 
   public toggleAllLapSelections(table: LapTableView): void {
     const selectableRows = this.getSelectableRows(table.dataSource.data);
+
     if (selectableRows.length === 0) {
       return;
     }
+
     if (table.allLapRowsSelected) {
       table.selection.clear();
     } else {
       table.selection.select(...selectableRows);
     }
+
     this.hapticsService.selection();
     this.refreshSelectedSummary(table);
     this.changeDetectorRef.markForCheck();
@@ -620,7 +675,7 @@ export class EventCardLapsComponent extends DataTableAbstractDirective implement
 
   public async onLapColumnSelectionChange(
     sportFamily: AppEventLapSportFamily,
-    event: MatSelectionListChange,
+    event: { options: readonly Pick<MatSelectionListChange['options'][number], 'value' | 'selected'>[] },
   ): Promise<void> {
     if (!this.canCustomize || this.savingLapColumnSportFamilies().has(sportFamily)) {
       return;
@@ -629,11 +684,13 @@ export class EventCardLapsComponent extends DataTableAbstractDirective implement
     const currentMetricTypes = getSelectedEventLapMetricTypes(
       this.eventDetailsSettings, sportFamily, this.getLapColumnFamilyActivityTypes(sportFamily),
     );
+
     const selectedMetricTypes = new Set(currentMetricTypes);
     event.options.forEach((option) => {
       if (typeof option.value !== 'string') {
         return;
       }
+
       if (option.selected) {
         selectedMetricTypes.add(option.value);
       } else {
@@ -653,8 +710,10 @@ export class EventCardLapsComponent extends DataTableAbstractDirective implement
   ): Promise<void> {
     const current = getSelectedEventLapMetricTypes(this.eventDetailsSettings, sportFamily);
     const focused = this.getLapColumnPickerFocus();
+
     const save = this.saveLapColumnMetricTypes(sportFamily, checked
       ? [...current, metricType] : current.filter(type => type !== metricType));
+
     this.restoreLapColumnPickerFocus(sportFamily, focused, metricType);
     await save;
     this.restoreLapColumnPickerFocus(sportFamily, focused, metricType);
@@ -669,18 +728,23 @@ export class EventCardLapsComponent extends DataTableAbstractDirective implement
     const save = this.saveLapColumnMetricTypes(sportFamily, next);
     this.restoreLapColumnPickerFocus(sportFamily, focused, metricType);
     const saved = await save;
+
     if (this.destroyed) return;
+
     if (saved && this.activeLapColumnMenuGroup?.family === sportFamily) {
       const label = this.lapColumnMenuGroups.find(group => group.family === sportFamily)
         ?.selectedMetrics.find(metric => metric.type === metricType)?.label || metricType;
+
       this.lapColumnAnnouncement.set(`${label} moved to position ${next.indexOf(metricType) + 1} of ${next.length}.`);
     }
+
     this.restoreLapColumnPickerFocus(sportFamily, focused, metricType);
   }
 
   private getLapColumnPickerFocus(): HTMLElement | null {
     const active = this.document.activeElement;
     const dialog = this.lapColumnsDialogRef && this.document.getElementById(this.lapColumnsDialogRef.id);
+
     return active instanceof HTMLElement && dialog?.contains(active) ? active : null;
   }
 
@@ -688,19 +752,24 @@ export class EventCardLapsComponent extends DataTableAbstractDirective implement
     family: AppEventLapSportFamily, previous: HTMLElement | null, metricType?: string,
   ): void {
     const dialogId = this.lapColumnsDialogRef?.id;
+
     if (!previous || !dialogId || this.destroyed) return;
     afterNextRender(() => {
       if (this.destroyed || this.lapColumnsDialogRef?.id !== dialogId || this.activeLapColumnMenuGroup?.family !== family) return;
       const active = this.document.activeElement;
+
       if (active !== previous && active !== this.document.body) return;
       const dialog = this.document.getElementById(dialogId);
+
       const row = Array.from(dialog?.querySelectorAll<HTMLElement>('.lap-column-selected-row') || [])
         .find(element => element.dataset.lapColumn === metricType);
+
       // Keep focus in the dialog as optimistic rendering removes or disables controls,
       // without taking it back from a control the user chose while the save was pending.
       const target = previous.isConnected && !previous.matches(':disabled') ? previous
         : row?.querySelector<HTMLInputElement>('input[type="checkbox"]:not(:disabled)')
           || dialog?.querySelector<HTMLElement>('.lap-column-selected-row input:not(:disabled), [data-lap-column-search]');
+
       target?.focus();
     }, { injector: this.injector });
   }
@@ -711,17 +780,21 @@ export class EventCardLapsComponent extends DataTableAbstractDirective implement
     if (!this.canCustomize || this.savingLapColumnSportFamilies().has(sportFamily)) return false;
     const currentMetricTypes = getSelectedEventLapMetricTypes(this.eventDetailsSettings, sportFamily);
     const previousSettings = this.eventDetailsSettings;
+
     const nextSettings = normalizeEventDetailsSettings({
       lapTableColumnsBySportFamily: {
         ...previousSettings.lapTableColumnsBySportFamily,
         [sportFamily]: nextSelectedMetricTypes,
       },
     });
+
     const normalizedMetricTypes = getSelectedEventLapMetricTypes(nextSettings, sportFamily);
+
     if (normalizedMetricTypes.length === currentMetricTypes.length
       && normalizedMetricTypes.every((type, index) => type === currentMetricTypes[index])) {
       return false;
     }
+
     this.pendingLapColumnMetricTypes.set(sportFamily, normalizedMetricTypes);
     this.lapColumnAnnouncement.set('');
     this.hapticsService.selection();
@@ -731,7 +804,9 @@ export class EventCardLapsComponent extends DataTableAbstractDirective implement
 
     try {
       await this.userSettingsQuery.updateLapTableColumns(sportFamily, normalizedMetricTypes);
+
       if (!this.destroyed) this.hapticsService.success();
+
       return true;
     } catch {
       // Another sport's layout may have changed while this save was pending.
@@ -742,13 +817,16 @@ export class EventCardLapsComponent extends DataTableAbstractDirective implement
         },
       });
       this.updateData();
+
       if (!this.destroyed) {
         this.snackBar.open('Could not save lap columns. Please try again.', 'Close');
         this.hapticsService.error();
       }
+
       if (this.activeLapColumnMenuGroup?.family === sportFamily) {
         this.lapColumnAnnouncement.set('Could not save lap columns. Your previous columns have been restored.');
       }
+
       return false;
     } finally {
       this.pendingLapColumnMetricTypes.delete(sportFamily);
@@ -757,6 +835,7 @@ export class EventCardLapsComponent extends DataTableAbstractDirective implement
   }
 
   public onLapColumnMetricSearchInput(group: LapColumnMenuGroup, event: Event): void {
+    // SAFETY: the template binds this handler to the input event of data-lap-column-search.
     const searchTerm = (event.target as HTMLInputElement | null)?.value || '';
     this.setLapColumnMetricSearchTerm(group, searchTerm);
   }
@@ -765,6 +844,7 @@ export class EventCardLapsComponent extends DataTableAbstractDirective implement
     if (!group.searchTerm) {
       return;
     }
+
     this.setLapColumnMetricSearchTerm(group, '');
     this.hapticsService.selection();
   }
@@ -777,9 +857,11 @@ export class EventCardLapsComponent extends DataTableAbstractDirective implement
 
   public onLapColumnMenuSportFamilyChange(family: string): void {
     const nextGroup = this.lapColumnMenuGroups.find((group) => group.family === family);
+
     if (!nextGroup || nextGroup === this.activeLapColumnMenuGroup) {
       return;
     }
+
     this.activeLapColumnMenuGroup = nextGroup;
     this.lapColumnAnnouncement.set('');
     this.hapticsService.selection();
@@ -790,6 +872,7 @@ export class EventCardLapsComponent extends DataTableAbstractDirective implement
     if (group.additionalMetricGroups.length === 0) {
       return;
     }
+
     group.showAdditionalMetrics = !group.showAdditionalMetrics;
     this.hapticsService.selection();
     this.changeDetectorRef.markForCheck();
@@ -813,36 +896,45 @@ export class EventCardLapsComponent extends DataTableAbstractDirective implement
     });
 
     const activeFamily = this.activeLapColumnMenuGroup?.family;
+
     const existingGroupsByFamily = new Map(
       this.lapColumnMenuGroups.map((group) => [group.family, group]),
     );
+
     this.lapColumnMenuGroups = Array.from(sportFamilies).map((family) => {
       const metricGroups = getEventLapMetricOptionGroups(family).map(group => ({
         ...group, metrics: group.metrics.map(metric => metric.type === EVENT_LAP_SWOLF_COLUMN
           ? { ...metric, label: this.swolfColumnLabel } : metric),
       }));
+
       const additionalMetricGroups = getEventLapAdditionalMetricOptionGroups(family);
       const presentation = getEventLapSportFamilyPresentation(family);
       const existingGroup = existingGroupsByFamily.get(family);
+
       const selectedMetricTypes = getSelectedEventLapMetricTypes(
         this.eventDetailsSettings,
         family,
         this.getLapColumnFamilyActivityTypes(family),
       );
+
       const picker = getEventLapColumnPickerOptions([...metricGroups, ...additionalMetricGroups], selectedMetricTypes);
       const availableMetricGroups = getEventLapColumnPickerOptions(metricGroups, selectedMetricTypes).availableMetricGroups;
       const availableAdditionalMetricGroups = getEventLapColumnPickerOptions(additionalMetricGroups, selectedMetricTypes).availableMetricGroups;
+
       const metricAvailability = this.getLapMetricAvailability(
         family,
         [...metricGroups, ...additionalMetricGroups],
         new Set(selectedMetricTypes),
       );
+
       const selectedUnavailableMetricCount = selectedMetricTypes.filter((metricType) => (
         metricAvailability[metricType]?.availableTableCount === 0
       )).length;
+
       const additionalMetricTypes = additionalMetricGroups.flatMap(group => group.metrics.map(metric => metric.type));
       const selectedAdditionalMetricCount = additionalMetricTypes.filter(type => selectedMetricTypes.includes(type)).length;
       const recordedAdditionalMetricCount = additionalMetricTypes.filter(type => metricAvailability[type]?.availableTableCount > 0).length;
+
       if (existingGroup) {
         existingGroup.label = presentation.label;
         existingGroup.selectedMetricTypes = selectedMetricTypes;
@@ -862,6 +954,7 @@ export class EventCardLapsComponent extends DataTableAbstractDirective implement
           availableMetricGroups,
           existingGroup.searchTerm,
         );
+
         return existingGroup;
       }
 
@@ -898,8 +991,10 @@ export class EventCardLapsComponent extends DataTableAbstractDirective implement
     const tables = this.lapTableGroups
       .flatMap((lapTableGroup) => lapTableGroup.tables)
       .filter((table) => resolveEventLapSportFamily(table.activity.type) === family);
+
     const tableCount = tables.length;
     const metricTypes = metricGroups.flatMap(group => group.metrics.map(metric => metric.type));
+
     const availableMetricTypesByTable = tables.map(table => family === 'swimming' ? getAvailableEventLapMetricTypes(
       table.activity,
       this.getSelectableRows(table.dataSource.data).flatMap(row => row.lap ? [row.lap] : []),
@@ -912,6 +1007,7 @@ export class EventCardLapsComponent extends DataTableAbstractDirective implement
       .flatMap((metricGroup) => metricGroup.metrics)
       .map(({ type }) => {
         const availableTableCount = availableMetricTypesByTable.filter(types => types.has(type)).length;
+
         const label = !selectedMetricTypes.has(type)
           ? family === 'swimming' && availableTableCount > 0
             ? availableTableCount === tableCount
@@ -923,6 +1019,7 @@ export class EventCardLapsComponent extends DataTableAbstractDirective implement
           : availableTableCount < tableCount
             ? `Available in ${availableTableCount} of ${tableCount} lap tables`
             : null;
+
         return [type, { availableTableCount, tableCount, label }];
       }));
   }
@@ -944,14 +1041,18 @@ export class EventCardLapsComponent extends DataTableAbstractDirective implement
       row.isPartiallySelected = selected > 0 && !row.isSelected;
     });
     const selectedRows = selectableRows.filter((row) => row.isSelected && row.lap);
+
     const selectedLaps = selectedRows
       .map((row) => row.lap)
       .filter((lap): lap is LapInterface => !!lap);
+
     const selectedCount = selectedLaps.length;
+
     const metricTypes = table.columns.filter((column) => (
       column !== LAP_TABLE_SELECTION_COLUMN && column !== '#'
       && column !== EVENT_LAP_STROKE_COLUMN && column !== 'lengths'
     ));
+
     const summary = Object.fromEntries(metricTypes.map((metricType) => [
       metricType,
       `— · 0/${selectedCount}`,
@@ -985,11 +1086,13 @@ export class EventCardLapsComponent extends DataTableAbstractDirective implement
 
   private setSportFamilySaving(sportFamily: AppEventLapSportFamily, saving: boolean): void {
     const nextSavingSportFamilies = new Set(this.savingLapColumnSportFamilies());
+
     if (saving) {
       nextSavingSportFamilies.add(sportFamily);
     } else {
       nextSavingSportFamilies.delete(sportFamily);
     }
+
     this.savingLapColumnSportFamilies.set(nextSavingSportFamilies);
   }
 }

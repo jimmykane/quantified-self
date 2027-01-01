@@ -52,7 +52,7 @@ describe('confirmed Suunto import disconnect', () => {
     { ...disconnectedMeta, connectionAccounts: undefined },
     { ...disconnectedMeta, connectionAccounts: [{ providerUserId: 'another-account' }] },
   ])('does not infer a disconnect from unknown or inconsistent metadata: %j', async meta => {
-    vi.mocked(getServiceConnectionMeta).mockResolvedValue(meta as never);
+    vi.mocked(getServiceConnectionMeta).mockResolvedValue(meta);
     await expect(isSuuntoImportDisconnected('owner')).resolves.toBe(false);
     expect(getServiceTokenRootDocumentRef).not.toHaveBeenCalled();
   });

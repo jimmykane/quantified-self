@@ -24,6 +24,7 @@ function normalizeDashboardConfiguration(settings: Partial<AppDashboardSettingsI
 export function assertDashboardConfigurationCurrent(current: Partial<AppDashboardSettingsInterface>, expected: Partial<AppDashboardSettingsInterface>, keys: string[]): void {
   const normalizedCurrent = normalizeDashboardConfiguration(current);
   const normalizedExpected = normalizeDashboardConfiguration(expected);
+
   if (keys.some(key => !equal(normalizedCurrent[key] ?? null, normalizedExpected[key] ?? null))) throw new DashboardConfigurationConflict();
 }
 
@@ -42,6 +43,7 @@ export class DashboardConfigurationService {
     await runTransaction(this.firestore, async transaction => {
       const snapshot = await transaction.get(reference);
       const current = snapshot.data()?.['dashboardSettings'] || {};
+
       if (snapshot.exists()) assertDashboardConfigurationCurrent(current, baseline, keys);
       // Replace each validated field as a whole. Recursive merge retains old
       // auto-tile timestamps and makes our own next draft appear stale.

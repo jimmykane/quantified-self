@@ -85,6 +85,9 @@ export async function runGenerateBenchmarkAnalysis(input: BenchmarkAnalysisReque
       reference: request.reference, autoAlignTime: request.autoAlignTime, language: request.language,
       generatedAtMs: deps.now(), evidence: request.evidence, interpretation };
 
+    // Older clients can still save a paid report without claiming their evidence is current for MCP.
+    if (request.sourceDigest) response.sourceDigest = request.sourceDigest;
+
     phase = 'save';
     await deps.store.finish(uid, request, started.token, response, reservation);
     charged = true;

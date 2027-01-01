@@ -36,6 +36,7 @@ describe('onboardingGuard', () => {
     };
 
     const profileReadStateSubject = new BehaviorSubject<any>({ status: 'signed-out' });
+
     const mockUserService = {
         hasPaidAccessSignal: signal(false),
         hasIncompleteProfileReads: vi.fn().mockReturnValue(false),
@@ -70,7 +71,8 @@ describe('onboardingGuard', () => {
         profileReadStateSubject.next(user
             ? { status: 'ready', uid: user.uid, profileExists: true }
             : { status: 'signed-out' });
-        return TestBed.runInInjectionContext(() => onboardingGuard({} as any, segments));
+
+        return TestBed.runInInjectionContext(() => onboardingGuard({}, segments));
     };
 
     it('should allow access if user has accepted policies and has paid access', async () => {
@@ -101,7 +103,7 @@ describe('onboardingGuard', () => {
         // Expect UrlTree
         expect(result).not.toBe(true);
         expect(result).not.toBe(false);
-        expect((result as any).toString()).toContain('/onboarding');
+        expect((result).toString()).toContain('/onboarding');
     });
 
     it('should redirect to onboarding if no paid access and no subscription history', async () => {
@@ -119,7 +121,7 @@ describe('onboardingGuard', () => {
         // Expect UrlTree
         expect(result).not.toBe(true);
         expect(result).not.toBe(false);
-        expect((result as any).toString()).toContain('/onboarding');
+        expect((result).toString()).toContain('/onboarding');
     });
 
     it('should redirect payment cancel route to onboarding if onboarding is incomplete', async () => {
@@ -136,7 +138,7 @@ describe('onboardingGuard', () => {
         const result = await (runGuard(user, [{ path: 'payment' }, { path: 'cancel' }] as any) as any).toPromise();
         expect(result).not.toBe(true);
         expect(result).not.toBe(false);
-        expect((result as any).toString()).toContain('/onboarding');
+        expect((result).toString()).toContain('/onboarding');
     });
 
     it.each(['serviceName=Wahoo%20API', 'serviceName=COROS%20API', 'serviceName=Suunto%20app', 'setup=sync', 'serviceName=Garmin%20API&setup=sync'])('keeps %s setup selected while still requiring onboarding', async query => {
@@ -212,16 +214,19 @@ describe('onboardingGuard', () => {
             acceptedTos: true,
             onboardingCompleted: true,
         };
+
         const users$ = new BehaviorSubject(staleUser);
         mockAuthService.authState$ = of({ uid: staleUser.uid });
         mockAuthService.user$ = users$;
         mockUserService.hasIncompleteProfileReads.mockReturnValue(true);
 
         const results: unknown[] = [];
+
         const guardResult = TestBed.runInInjectionContext(() => onboardingGuard(
-            {} as any,
+            {},
             [{ path: 'dashboard' }] as any
         ));
+
         const subscription = (guardResult as Observable<unknown>)
             .subscribe((result) => results.push(result));
 
@@ -249,14 +254,17 @@ describe('onboardingGuard', () => {
             acceptedDataPolicy: false,
             acceptedTos: false,
         });
+
         mockAuthService.authState$ = of({ uid: 'current-user' });
         mockAuthService.user$ = users$;
 
         const results: unknown[] = [];
+
         const guardResult = TestBed.runInInjectionContext(() => onboardingGuard(
-            {} as any,
+            {},
             [{ path: 'dashboard' }] as any
         ));
+
         const subscription = (guardResult as Observable<unknown>)
             .subscribe((result) => results.push(result));
 
@@ -282,6 +290,7 @@ describe('onboardingGuard', () => {
         { path: 'services', returnUrl: '/services?serviceName=Suunto%20app' },
     ])('routes a profile failure on $path to recovery with its setup context', async ({ path, returnUrl }) => {
         mockRouter.getCurrentNavigation.mockReturnValue({ extractedUrl: { toString: () => returnUrl } });
+
         const users$ = new BehaviorSubject<any>({
             uid: 'current-user',
             acceptedPrivacyPolicy: true,
@@ -289,6 +298,7 @@ describe('onboardingGuard', () => {
             acceptedTos: true,
             onboardingCompleted: true,
         });
+
         mockAuthService.authState$ = of({ uid: 'current-user' });
         mockAuthService.user$ = users$;
         mockUserService.hasIncompleteProfileReads.mockReturnValue(true);
@@ -298,6 +308,7 @@ describe('onboardingGuard', () => {
             {} as any,
             [{ path }] as any
         )) as Observable<unknown>);
+
         profileReadStateSubject.next({
             status: 'recovering',
             uid: 'current-user',

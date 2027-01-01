@@ -31,6 +31,7 @@ it('shares the existing ACWR presentation bands without reclassifying boundaries
   expect([null, undefined, NaN, Infinity, 0.8, 1.3, 1].map(dashboardAcwrComparison)).toEqual(Array(7).fill(null));
   expect(dashboardAcwrComparison(0.79)).toBe('lower'); expect(dashboardAcwrComparison(1.31)).toBe('higher');
 });
+
 import { buildDashboardFormPointsFromDailyLoads } from './dashboard-form.helper';
 
 describe('dashboard-derived-metrics.helper', () => {
@@ -81,6 +82,7 @@ describe('dashboard-derived-metrics.helper', () => {
       rampRate: 4,
       trend8Weeks: [{ weekStartMs: Date.UTC(2025, 11, 1), rampRate: 2 }],
     });
+
     const monotony = resolveDashboardMonotonyStrainContext({
       latestDayMs: Date.UTC(2026, 0, 1),
       weeklyLoad7: 320,
@@ -98,6 +100,7 @@ describe('dashboard-derived-metrics.helper', () => {
   it('derives Form Now and Ramp Rate from the one current-day Form series', () => {
     const firstDayMs = Date.UTC(2026, 0, 1);
     const todayMs = Date.UTC(2026, 0, 8, 12);
+
     const points = [{
       time: firstDayMs,
       trainingStressScore: 84,
@@ -135,6 +138,7 @@ describe('dashboard-derived-metrics.helper', () => {
         isForecast: false,
       }],
     });
+
     const intensity = resolveDashboardIntensityDistributionContext({
       weeks: [{
         weekStartMs: Date.UTC(2026, 0, 5),
@@ -148,6 +152,7 @@ describe('dashboard-derived-metrics.helper', () => {
       latestModeratePercent: 29,
       latestHardPercent: 14,
     });
+
     const efficiency = resolveDashboardEfficiencyTrendContext({
       points: [{
         weekStartMs: Date.UTC(2026, 0, 5),
@@ -167,6 +172,7 @@ describe('dashboard-derived-metrics.helper', () => {
   it('retains valid coverage and rejects malformed metadata without creating intensity bars', () => {
     const coverage = { weekStartMs: 1, powerActivityCount: 0, heartRateActivityCount: 0,
       excludedActivityCount: 2, powerZoneSeconds: 0, heartRateZoneSeconds: 0 };
+
     expect(resolveDashboardIntensityDistributionContext({ weeks: [], coverageWeeks: [coverage, null,
       { ...coverage, powerActivityCount: -1 }, { ...coverage, heartRateZoneSeconds: NaN }] }))
       .toMatchObject({ weeks: [], coverageWeeks: [coverage] });
@@ -179,17 +185,20 @@ describe('dashboard-derived-metrics.helper', () => {
       value: -3.2,
       trend8Weeks: [{ weekStartMs: Date.UTC(2025, 11, 1), value: -1.3 }],
     });
+
     const formPlus7d = resolveDashboardFormPlus7dContext({
       latestDayMs: Date.UTC(2026, 0, 10),
       projectedDayMs: Date.UTC(2026, 0, 17),
       value: 2.9,
       trend8Weeks: [{ weekStartMs: Date.UTC(2025, 11, 1), value: 1.1 }],
     });
+
     const easyPercent = resolveDashboardEasyPercentContext({
       latestWeekStartMs: Date.UTC(2026, 0, 5),
       value: 66,
       trend8Weeks: [{ weekStartMs: Date.UTC(2025, 11, 1), value: 62 }],
     });
+
     const hardPercent = resolveDashboardHardPercentContext({
       latestWeekStartMs: Date.UTC(2026, 0, 5),
       value: 14,
@@ -222,6 +231,7 @@ describe('dashboard-derived-metrics.helper', () => {
         formPriorDay: -4,
       },
     ], Date.UTC(2026, 0, 8, 12));
+
     const fatigue = resolveDashboardFatigueAtlContext([
       {
         time: Date.UTC(2026, 0, 5),
@@ -276,6 +286,7 @@ describe('dashboard-derived-metrics.helper', () => {
       activityCount: 0, durationSeconds: 0, easySeconds: 0, moderateSeconds: 0, hardSeconds: 0,
       contexts: [],
     };
+
     const payload = {
       dayBoundary: 'UTC',
       asOfDayMs: Date.UTC(2026, 6, 10),
@@ -302,6 +313,7 @@ describe('dashboard-derived-metrics.helper', () => {
         },
       } : { discipline, current28d: { ...emptyWindow }, baseline28d: { ...emptyWindow } }),
     };
+
     const context = resolveDashboardTrainingSummaryContext(payload);
 
     expect(context?.disciplines[0]?.current28d.activityCount).toBe(4);
@@ -328,6 +340,7 @@ describe('dashboard-derived-metrics.helper', () => {
       hardSeconds: 0,
       contexts: [],
     };
+
     const downhillWindow = {
       ...emptyWindow,
       activityCount: 2,
@@ -339,6 +352,7 @@ describe('dashboard-derived-metrics.helper', () => {
         metrics: [{ metric: 'max-jump-distance', value: 7.8, sourceActivityCount: 2 }],
       }],
     };
+
     const payload = {
       dayBoundary: 'UTC',
       asOfDayMs: Date.UTC(2026, 6, 10),
@@ -365,6 +379,7 @@ describe('dashboard-derived-metrics.helper', () => {
       periodDays: 28, windowStartDayMs: 1, windowEndDayMs: 2,
       activityCount: 0, durationSeconds: 0, easySeconds: 0, moderateSeconds: 0, hardSeconds: 0, contexts: [],
     };
+
     const stairWindow = {
       ...emptyWindow, activityCount: 2, durationSeconds: 3_600, easySeconds: 600, moderateSeconds: 300, hardSeconds: 100,
       contexts: [{ context: 'stair-climbing', profile: 'general', activityCount: 2, metrics: [
@@ -372,12 +387,14 @@ describe('dashboard-derived-metrics.helper', () => {
         { metric: 'ascent', value: 0, sourceActivityCount: 1 },
       ] }],
     };
+
     const payload = JSON.parse(JSON.stringify({
       dayBoundary: 'UTC', asOfDayMs: Date.UTC(2026, 6, 10), currentWindowDays: 28, baselineWindowDays: 84, excludesMergedEvents: true,
       disciplines: TRAINING_DISCIPLINES.map(discipline => ({
         discipline, current28d: discipline === 'fitness-gym' ? stairWindow : emptyWindow, baseline28d: emptyWindow,
       })),
     }));
+
     expect(resolveDashboardTrainingSummaryContext(payload)?.disciplines
       .find(item => item.discipline === 'fitness-gym')?.current28d).toEqual(stairWindow);
     const stair = payload.disciplines.find(item => item.discipline === 'fitness-gym').current28d.contexts[0];
@@ -441,8 +458,10 @@ describe('dashboard-derived-metrics.helper', () => {
       ...APPROVED_REMAINING_SPORT_CASES,
 
     ];
+
     const empty = { periodDays: 28, windowStartDayMs: 1, windowEndDayMs: 2, activityCount: 0,
       durationSeconds: 0, easySeconds: 0, moderateSeconds: 0, hardSeconds: 0, contexts: [] };
+
     const payload = JSON.parse(JSON.stringify({ dayBoundary: 'UTC', asOfDayMs: Date.UTC(2026, 6, 10),
       currentWindowDays: 28, baselineWindowDays: 84, excludesMergedEvents: true,
       disciplines: TRAINING_DISCIPLINES.map(discipline => {
@@ -450,9 +469,11 @@ describe('dashboard-derived-metrics.helper', () => {
           context: item.context, profile: item.profile, activityCount: 1,
           metrics: item.metrics.map(metric => ({ metric, value: metric === 'ascent' ? 0 : 1_800, sourceActivityCount: 1 })),
         }));
+
         return { discipline, current28d: { ...empty, activityCount: contexts.length, durationSeconds: contexts.length * 1_800, contexts }, baseline28d: empty };
       }),
     }));
+
     const normalized = resolveDashboardTrainingSummaryContext(payload);
     expect(normalized?.disciplines).toEqual(payload.disciplines);
     expect(normalized?.disciplines.flatMap(item => item.current28d.contexts)).toHaveLength(137);
@@ -562,12 +583,14 @@ describe('dashboard-derived-metrics.helper', () => {
       medianOvernightHrvMs: null,
       overnightHrvNightCount: 0,
     });
+
     const emptyRecoveryComparison = (currentStartDayMs: number, currentDays: number, referenceStartDayMs: number, referenceDays: number) => ({
       current: emptyRecoveryWindow(currentStartDayMs, currentDays),
       reference: emptyRecoveryWindow(referenceStartDayMs, referenceDays),
       sameProvider: false,
       isComparable: false,
     });
+
     const durabilityCoverage = {
       candidateActivityCount: 4,
       evidenceActivityCount: 4,
@@ -577,6 +600,7 @@ describe('dashboard-derived-metrics.helper', () => {
       eligibilityRatio: 1,
       exclusions: [],
     };
+
     const durabilitySummary = {
       context: {
         contextKey: 'running:power', scope: 'running', outputSource: 'power', outputUnit: 'W',
@@ -591,6 +615,7 @@ describe('dashboard-derived-metrics.helper', () => {
       medianPaceRetentionPercent: null,
       medianSwolfChange: null,
     };
+
     const payload = {
       recoveryVersion: DERIVED_TRAINING_BUILD_COMPARISON_RECOVERY_VERSION,
       dayBoundary: 'UTC',
@@ -650,6 +675,7 @@ describe('dashboard-derived-metrics.helper', () => {
         recovery: null, durabilityComparisons: [], suggestedRaces: [], suggestedEvents: [],
       }))],
     };
+
     const context = resolveDashboardTrainingBuildComparisonContext(payload);
 
     expect(context?.disciplines).toHaveLength(25);
@@ -685,6 +711,7 @@ describe('dashboard-derived-metrics.helper', () => {
       });
       expect(resolveDashboardTrainingBuildComparisonContext(payload)).not.toBeNull();
     }
+
     Object.assign(payload.recovery.current, {
       typicalLocalStartMinutes: 22 * 60,
       typicalLocalEndMinutes: 6 * 60,
@@ -789,6 +816,7 @@ describe('dashboard-derived-metrics.helper', () => {
 
   it('normalizes exactly 12 paired pool and open-water swim weeks', () => {
     const weekStarts = Array.from({ length: 12 }, (_, index) => Date.UTC(2026, 3, 6 + index * 7));
+
     const weeks = weekStarts.flatMap((weekStartMs, index) => ([
       {
         weekStartMs, environment: 'pool' as const, activityCount: 1, distanceMeters: 1_500,
@@ -813,6 +841,7 @@ describe('dashboard-derived-metrics.helper', () => {
 
   it('rejects malformed swim week pairs and open-water SWOLF', () => {
     const weekStarts = Array.from({ length: 12 }, (_, index) => Date.UTC(2026, 0, 5 + index * 7));
+
     const buildWeeks = () => weekStarts.flatMap(weekStartMs => ([
       {
         weekStartMs, environment: 'pool', activityCount: 0, distanceMeters: 0,
@@ -823,10 +852,12 @@ describe('dashboard-derived-metrics.helper', () => {
         averagePaceSecondsPer100m: null, paceActivityCount: 0, swolf: null, swolfLengthCount: 0,
       },
     ]));
+
     const payload = (weeks: unknown[]) => ({
       dayBoundary: 'UTC', asOfDayMs: weekStarts[11], weekCount: 12, excludesMergedEvents: true,
       swolfContext: null, weeks,
     });
+
     const duplicatedWeek = buildWeeks();
     duplicatedWeek[duplicatedWeek.length - 2] = { ...duplicatedWeek[0] };
     duplicatedWeek[duplicatedWeek.length - 1] = { ...duplicatedWeek[1] };

@@ -64,10 +64,13 @@ export class AssistantExploreBottomSheetComponent {
     if (this.privateLoading() || !this.data.conversationId) return;
     this.privateLoading.set(true);
     this.privateError.set('');
+
     try {
       const response = await this.injector.get(AppFunctionsService).call<object,{ enabled: boolean }>('trainingPlanTemplates', {
         action: 'assistant-access', conversationId: this.data.conversationId, ...(enabled === undefined ? {} : { enabled }) });
+
       this.privateEnabled.set(response.data.enabled);
+
       if (enabled !== undefined) this.haptics.selection();
     } catch { this.privateError.set('Private template permission could not be loaded or changed.'); }
     finally { this.privateLoading.set(false); }

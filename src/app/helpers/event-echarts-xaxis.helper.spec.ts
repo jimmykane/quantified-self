@@ -77,6 +77,7 @@ describe('event-echarts-xaxis.helper', () => {
   it('falls back to duration for a diving activity with heart rate but no distance stream', () => {
     const heartRateStream = { type: DataHeartRate.type, getData: () => [88, 82, 77, 72] };
     const timeStream = { type: XAxisTypes.Time, getData: () => [0, 1, 2, 3] };
+
     const divingActivityWithoutDistance = {
       type: ActivityTypes.Diving,
       getStream: (streamType: string) => {
@@ -167,6 +168,7 @@ describe('event-echarts-xaxis.helper', () => {
       includeDateForTime: true,
       locale: 'en-GB',
     });
+
     const american = formatEventXAxisValue(timestamp, XAxisTypes.Time, {
       includeDateForTime: true,
       locale: 'en-US',

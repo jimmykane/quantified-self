@@ -19,6 +19,7 @@ import {
 } from '../helpers/android-workspace-resume.helper';
 
 type ActivityListPreferences = NonNullable<Extract<AndroidWorkspaceTarget, { workspace: 'activities' }>['list']>;
+
 type RouteListPreferences = NonNullable<Extract<AndroidWorkspaceTarget, { workspace: 'routes' }>['list']>;
 
 interface HistoryListState {
@@ -82,6 +83,7 @@ export class ShellNavigationEffectsService {
   private listReady = false;
   private readonly workspaceResume = (typeof QS_DISABLE_ANDROID_WORKSPACE === 'undefined' || !QS_DISABLE_ANDROID_WORKSPACE) ? new AndroidWorkspaceResume(() => {
     const window = this.documentRef.defaultView;
+
     return window && isAndroidWebView(window) ? window.localStorage : null;
   }) : null;
   private workspaceRestore: WorkspaceRestore | null = null;
@@ -97,6 +99,7 @@ export class ShellNavigationEffectsService {
 
   setShellScroller(shellScroller: HTMLElement | null): void {
     this.shellScroller = shellScroller;
+
     if (shellScroller && this.scrollRestore && this.listReady) this.scheduleRestoration();
   }
 
@@ -104,22 +107,28 @@ export class ShellNavigationEffectsService {
     if ((typeof QS_DISABLE_ANDROID_WORKSPACE !== 'undefined' && QS_DISABLE_ANDROID_WORKSPACE) || !isAndroidWebView(this.documentRef.defaultView)) return true;
     this.setWorkspaceAccount(accountId);
     const target = this.workspaceResume.selectStartupTarget(this.workspaceLinkReceived ? 'explicit-link' : launch, accountId);
+
     if (!target) return true;
     this.setHistoryAccount(accountId);
+
     const path = target.detailId
       ? `/user/${encodeURIComponent(accountId)}/${target.workspace === 'activities' ? 'event' : 'route'}/${encodeURIComponent(target.detailId)}`
       : `/${target.workspace}`;
+
     const request: WorkspaceRestore = {
       accountId, path, target, entry: this.workspaceListEntry(target, path), token: new AndroidWorkspaceRestoreNavigation(),
     };
+
     this.workspaceRestore = request;
     this.workspacePending.set(!!target.detailId);
+
     return new RedirectCommand(this.router.parseUrl(path), { replaceUrl: true, info: request.token });
   }
 
   mayActivateWorkspace(info: unknown, accountId: string | undefined): boolean {
     if ((typeof QS_DISABLE_ANDROID_WORKSPACE !== 'undefined' && QS_DISABLE_ANDROID_WORKSPACE)) return true;
     const request = this.workspaceRestore;
+
     return !request || request.token !== info
       || (!request.fallingBack && request.accountId === accountId && this.workspaceSession?.accountId === accountId);
   }
@@ -128,6 +137,7 @@ export class ShellNavigationEffectsService {
     if ((typeof QS_DISABLE_ANDROID_WORKSPACE !== 'undefined' && QS_DISABLE_ANDROID_WORKSPACE) || !isAndroidWebView(this.documentRef.defaultView)) return;
     const previous = this.workspaceSession;
     this.workspaceSession = this.workspaceResume.accountChanged(accountId);
+
     if (previous && previous !== this.workspaceSession) {
       this.setHistoryAccount(null);
       this.workspaceDetail = this.nextWorkspaceDetail = null;
@@ -139,6 +149,7 @@ export class ShellNavigationEffectsService {
   fallbackFromWorkspaceRestore(): boolean {
     if ((typeof QS_DISABLE_ANDROID_WORKSPACE !== 'undefined' && QS_DISABLE_ANDROID_WORKSPACE)) return false;
     const request = this.workspaceRestore;
+
     if (!request || request.fallingBack) return false;
     request.fallingBack = true;
     this.workspacePending.set(true);
@@ -147,12 +158,14 @@ export class ShellNavigationEffectsService {
       if (this.workspaceRestore !== request || this.destroyRef.destroyed) return;
       void this.router.navigateByUrl('/dashboard', { replaceUrl: true }).catch(() => undefined);
     });
+
     return true;
   }
 
   isRestoringWorkspaceDetail(workspace: AndroidWorkspaceTarget['workspace'], ownerID: string, detailId: string): boolean {
     if ((typeof QS_DISABLE_ANDROID_WORKSPACE !== 'undefined' && QS_DISABLE_ANDROID_WORKSPACE)) return false;
     const request = this.workspaceRestore;
+
     return !!request && !request.fallingBack && request.navigationId !== undefined && this.workspaceSession?.accountId === ownerID
       && request.target.workspace === workspace && request.target.detailId === detailId;
   }
@@ -161,27 +174,38 @@ export class ShellNavigationEffectsService {
   reportWorkspaceDetail(workspace: AndroidWorkspaceTarget['workspace'], ownerID: string, detailId: string, available: boolean): boolean {
     if ((typeof QS_DISABLE_ANDROID_WORKSPACE !== 'undefined' && QS_DISABLE_ANDROID_WORKSPACE)) return false;
     const detail = this.pendingNavigation ? this.nextWorkspaceDetail : this.workspaceDetail;
+
     if (!detail || detail.session !== this.workspaceSession || detail.session.accountId !== ownerID
       || detail.target.workspace !== workspace || detail.target.detailId !== detailId
       || (this.workspaceRestore?.fallingBack && detail.path === this.workspaceRestore.path)) return false;
     const isRestore = this.isRestoringWorkspaceDetail(workspace, ownerID, detailId);
     detail.available = available;
+
     if (!this.pendingNavigation) this.finishWorkspaceDetail(detail);
+
     return isRestore;
   }
 
   private finishWorkspaceDetail(detail: WorkspaceDetail): void {
     if ((typeof QS_DISABLE_ANDROID_WORKSPACE !== 'undefined' && QS_DISABLE_ANDROID_WORKSPACE)) return;
+
     if (detail.available === undefined || detail.session !== this.workspaceSession) return;
     const request = this.workspaceRestore;
+
     if (request?.fallingBack && request.path === detail.path) return;
+
     if (detail.available) this.workspaceResume.capture(detail.session, detail.target, detail.session.accountId);
+
     if (!request || request.navigationId !== this.activeID || request.path !== detail.path) return;
+
     if (!detail.available) {
       this.fallbackFromWorkspaceRestore();
+
       return;
     }
+
     this.workspaceRestore = null;
+
     if (request.entry) this.installWorkspaceBackEntry(request);
     this.workspacePending.set(false);
     this.markWorkspaceReady();
@@ -189,9 +213,11 @@ export class ShellNavigationEffectsService {
 
   private installWorkspaceBackEntry(request: WorkspaceRestore): void {
     if ((typeof QS_DISABLE_ANDROID_WORKSPACE !== 'undefined' && QS_DISABLE_ANDROID_WORKSPACE)) return;
+
     if (!request.entry) return;
     const location = this.injector.get(Location);
     const detailState = location.getState();
+
     if (!detailState || typeof detailState !== 'object' || !('navigationId' in detailState)
       || detailState.navigationId !== this.activeID) return;
     // Seed a real Back entry without mounting or reading the list. Preferences stay in shell memory.
@@ -202,7 +228,9 @@ export class ShellNavigationEffectsService {
 
   private workspaceListEntry(target: AndroidWorkspaceTarget, path: string): ScrollEntry | undefined {
     if ((typeof QS_DISABLE_ANDROID_WORKSPACE !== 'undefined' && QS_DISABLE_ANDROID_WORKSPACE)) return undefined;
+
     if (!target.list) return undefined;
+
     const views: HistoryListState = target.workspace === 'activities' ? {
       activityFilters: target.list,
       allActivityDates: target.list.period === 'all',
@@ -213,7 +241,9 @@ export class ShellNavigationEffectsService {
         sort: target.list.sortBy ?? 'date', direction: target.list.sortDirection ?? 'desc',
       },
     };
+
     const list = target.list;
+
     return { top: list.scrollTop ?? 0, left: list.scrollLeft ?? 0, views, returnPath: path, workspace: true };
   }
 
@@ -227,28 +257,36 @@ export class ShellNavigationEffectsService {
 
   registerHistoryState(read: () => HistoryListState): () => void {
     this.captureState.add(read);
+
     return () => this.captureState.delete(read);
   }
 
   getRestoredListState<K extends keyof HistoryListState>(key: K, viewerID?: string): HistoryListState[K] | undefined {
     if (viewerID && viewerID !== this.accountID) return undefined;
+
     const entry = this.pendingNavigation
       ? this.lookupEntry(this.pendingNavigation)
       : this.restoredEntry?.entry;
+
     if (key === 'activityFilters' && !entry?.workspace) return undefined;
+
     return entry?.views[key];
   }
 
   workspaceListReadOptions(viewerID: string): { preferFirstServerSnapshotMs: number } | undefined {
     if ((typeof QS_DISABLE_ANDROID_WORKSPACE !== 'undefined' && QS_DISABLE_ANDROID_WORKSPACE)) return undefined;
+
     if (this.accountID !== viewerID || this.listReady) return undefined;
     const entry = this.pendingNavigation ? this.lookupEntry(this.pendingNavigation) : this.restoredEntry?.entry;
+
     return entry?.workspace ? { preferFirstServerSnapshotMs: WORKSPACE_LIST_CACHE_GRACE_MS } : undefined;
   }
 
   get restoredNavigationId(): number | undefined {
     const pending = this.pendingNavigation;
+
     if (pending) return this.lookupEntry(pending) ? pending.id : undefined;
+
     return this.restoredEntry?.id;
   }
 
@@ -258,12 +296,15 @@ export class ShellNavigationEffectsService {
     this.listReady = true;
     const request = this.workspaceRestore;
     const entry = this.pendingNavigation ? this.lookupEntry(this.pendingNavigation) : this.restoredEntry?.entry;
+
     if (entry?.workspace && (request?.entry === entry || this.activeID === this.restoredEntry?.id)) this.markWorkspaceReady();
+
     if (!this.pendingNavigation) this.scheduleRestoration();
   }
 
   private markWorkspaceReady(): void {
     if ((typeof QS_DISABLE_ANDROID_WORKSPACE !== 'undefined' && QS_DISABLE_ANDROID_WORKSPACE)) return;
+
     if (this.workspaceReadyMarked) return;
     this.workspaceReadyMarked = true;
     this.documentRef.defaultView?.performance.mark?.('qs-startup:workspace-ready');
@@ -281,9 +322,11 @@ export class ShellNavigationEffectsService {
         if (this.documentRef.visibilityState !== 'hidden' || this.pendingNavigation) return;
         this.captureWorkspaceList(this.readCurrentEntry(''));
         const detail = this.workspaceDetail;
+
         if (detail?.available) this.workspaceResume.capture(detail.session, detail.target, detail.session.accountId);
       });
     }
+
     this.router.events.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(event => {
       if (event instanceof NavigationStart) {
         if ((typeof QS_DISABLE_ANDROID_WORKSPACE === 'undefined' || !QS_DISABLE_ANDROID_WORKSPACE) && this.workspaceRestore) {
@@ -293,29 +336,35 @@ export class ShellNavigationEffectsService {
             this.workspaceRestore = null;
           }
         }
+
         const source = this.captureCurrentEntry(event.url);
+
         if ((typeof QS_DISABLE_ANDROID_WORKSPACE === 'undefined' || !QS_DISABLE_ANDROID_WORKSPACE)) {
           const list = this.captureWorkspaceList(source);
           this.navigationWorkspaceSession = this.workspaceSession;
           this.nextWorkspaceDetail = this.matchWorkspaceDetail(event.url, list);
         }
+
         this.cancelScrollRestore();
         this.restoredEntry = null;
         this.listReady = false;
         this.pendingNavigation = event;
         this.shouldTriggerNavigationHaptics = this.hasNavigationPathChanged(event.url)
           && event.navigationTrigger === 'imperative' && !this.workspacePending();
+
         return;
       }
 
       if (event instanceof NavigationCancel || event instanceof NavigationError || event instanceof NavigationSkipped) {
         if (!(event instanceof NavigationError) && this.workspaceRestore?.navigationId === event.id) this.workspaceRestore = null;
+
         if (this.pendingNavigation?.id === event.id) {
           this.pendingNavigation = null;
           this.navigationWorkspaceSession = null;
           this.nextWorkspaceDetail = null;
           this.shouldTriggerNavigationHaptics = false;
         }
+
         return;
       }
 
@@ -325,61 +374,79 @@ export class ShellNavigationEffectsService {
       this.activeID = event.id;
       const navigation = this.pendingNavigation;
       this.pendingNavigation = null;
+
       // Reusing an old route for a query-only change does not establish a new owner for its controls.
       if (previousPath !== this.lastNavigationPath) this.activeWorkspaceSession = this.navigationWorkspaceSession;
       this.navigationWorkspaceSession = null;
+
       const entry = navigation?.id === event.id && event.urlAfterRedirects === navigation.url
         ? this.lookupEntry(navigation) : undefined;
+
       if (this.workspaceRestore?.navigationId === event.id && !this.workspaceRestore.fallingBack
         && !this.workspaceRestore.target.detailId) this.workspaceRestore = null;
 
       if (this.shouldTriggerNavigationHaptics) this.hapticsService.selection();
       this.shouldTriggerNavigationHaptics = false;
+
       if (entry) {
         this.restoredEntry = { id: event.id, entry };
         this.armRestoration();
+
         if (this.listReady || !(entry.views.eventTable || entry.views.routes)) this.scheduleRestoration();
       } else if (previousPath !== null && previousPath !== this.lastNavigationPath && this.shellScroller) {
         this.shellScroller.scrollTop = 0;
         this.shellScroller.scrollLeft = 0;
       }
+
       if ((typeof QS_DISABLE_ANDROID_WORKSPACE === 'undefined' || !QS_DISABLE_ANDROID_WORKSPACE)) {
         const detail = this.nextWorkspaceDetail;
         this.nextWorkspaceDetail = null;
         this.workspaceDetail = detail?.path === this.lastNavigationPath ? detail : null;
+
         if (!this.workspaceRestore) this.workspacePending.set(false);
+
         if (this.workspaceDetail) this.finishWorkspaceDetail(this.workspaceDetail);
+
         if (this.workspaceSession && !this.workspaceDetail && !this.workspaceRestore?.fallingBack) this.captureWorkspaceList(this.readCurrentEntry(''));
       }
+
       this.navigationEndSubject.next();
     });
   }
 
   private lookupEntry(navigation: NavigationStart): ScrollEntry | undefined {
     const workspace = this.workspaceRestore;
+
     if (workspace?.navigationId === navigation.id && !workspace.fallingBack && !workspace.target.detailId) return workspace.entry;
     const id = navigation.restoredState?.navigationId;
+
     return navigation.navigationTrigger === 'popstate' && id !== undefined ? this.history.get(id) : undefined;
   }
 
   private captureCurrentEntry(nextUrl: string): ScrollEntry | undefined {
     const id = this.activeID;
+
     if (!this.accountID || id === null || (this.workspaceSession && this.activeWorkspaceSession !== this.workspaceSession)) return undefined;
     const entry = this.readCurrentEntry(nextUrl);
     this.history.set(id, entry);
+
     if (this.history.size > MAX_HISTORY_ENTRIES) {
       const oldest = this.history.keys().next().value;
+
       if (oldest !== undefined) this.history.delete(oldest);
     }
+
     return entry;
   }
 
   private readCurrentEntry(nextUrl: string): ScrollEntry {
     const id = this.activeID;
     const pending = this.scrollRestore && this.restoredEntry?.id === id ? this.restoredEntry.entry : undefined;
+
     // Leaving an unfinished restoration should not save the loading list's default controls.
     const views = pending && !this.listReady ? pending.views
       : Object.assign({}, ...Array.from(this.captureState, read => read()));
+
     return {
       top: pending?.top ?? this.shellScroller?.scrollTop ?? 0,
       left: pending?.left ?? this.shellScroller?.scrollLeft ?? 0,
@@ -392,9 +459,11 @@ export class ShellNavigationEffectsService {
   private captureWorkspaceList(entry?: ScrollEntry): AndroidWorkspaceTarget | undefined {
     if ((typeof QS_DISABLE_ANDROID_WORKSPACE !== 'undefined' && QS_DISABLE_ANDROID_WORKSPACE)) return undefined;
     const session = this.workspaceSession;
+
     if (!entry || !session || this.activeWorkspaceSession !== session || this.accountID !== session.accountId) return undefined;
     const { top: scrollTop, left: scrollLeft, views } = entry;
     let target: AndroidWorkspaceTarget;
+
     if (this.lastNavigationPath === '/activities') {
       target = { workspace: 'activities', list: {
         ...views.activityFilters, scrollTop, scrollLeft, search: views.eventTable?.search, pageIndex: views.eventTable?.page,
@@ -407,24 +476,32 @@ export class ShellNavigationEffectsService {
       } };
     } else return undefined;
     this.workspaceResume.capture(session, target);
+
     return target;
   }
 
   private matchWorkspaceDetail(url: string, list: AndroidWorkspaceTarget | undefined): WorkspaceDetail | null {
     if ((typeof QS_DISABLE_ANDROID_WORKSPACE !== 'undefined' && QS_DISABLE_ANDROID_WORKSPACE)) return null;
     const session = this.workspaceSession;
+
     if (!session) return null;
     const path = this.readNavigationPath(url);
     const parts = path.split('/');
+
     if (parts.length !== 5 || parts[1] !== 'user' || parts[2] !== encodeURIComponent(session.accountId)) return null;
     const workspace = parts[3] === 'event' ? 'activities' : parts[3] === 'route' ? 'routes' : null;
+
     if (!workspace || !parts[4]) return null;
+
     if (this.workspaceDetail?.path === path && this.workspaceDetail.session === session) return this.workspaceDetail;
     const restored = this.workspaceRestore;
+
     if (restored?.target.detailId && restored.path === path) return { session, path, target: restored.target };
+
     try {
       const detailId = decodeURIComponent(parts[4]);
       const target: AndroidWorkspaceTarget = list?.workspace === workspace ? { ...list, detailId } : { workspace, detailId };
+
       return { session, path, target };
     } catch {
       return null;
@@ -447,13 +524,16 @@ export class ShellNavigationEffectsService {
     const restore = this.scrollRestore;
     const entry = this.restoredEntry?.entry;
     const scroller = this.shellScroller;
+
     if (!restore || !entry || !scroller) return;
     this.documentRef.defaultView?.requestAnimationFrame(() => {
       if (restore.signal.aborted || scroller !== this.shellScroller) return;
       scroller.scrollTop = Math.min(entry.top, Math.max(0, scroller.scrollHeight - scroller.clientHeight));
       scroller.scrollLeft = Math.min(entry.left, Math.max(0, scroller.scrollWidth - scroller.clientWidth));
+
       const row = Array.from(scroller.querySelectorAll<HTMLElement>('[data-history-row]'))
         .find(item => item.dataset.historyRow === entry.returnPath);
+
       row?.focus({ preventScroll: true });
       this.cancelScrollRestore();
     });
@@ -467,11 +547,13 @@ export class ShellNavigationEffectsService {
   /** Reset the active page, including wizard steps that do not change routes. */
   scrollToTop(): void {
     const windowRef = this.documentRef.defaultView;
+
     if (!windowRef) {
       return;
     }
 
     const shellScroller = this.shellScroller;
+
     if (shellScroller) {
       shellScroller.scrollTop = 0;
       shellScroller.scrollLeft = 0;
@@ -486,6 +568,7 @@ export class ShellNavigationEffectsService {
 
   private hasNavigationPathChanged(url: string): boolean {
     const nextPath = this.readNavigationPath(url);
+
     return this.lastNavigationPath !== null && this.lastNavigationPath !== nextPath;
   }
 

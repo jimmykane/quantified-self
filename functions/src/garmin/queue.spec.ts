@@ -626,10 +626,10 @@ describe('Garmin Queue', () => { // Grouping for cleaner output
             });
 
             // Mock getTokenData success
-            vi.mocked(getTokenData).mockResolvedValue({
+            vi.mocked(getTokenData, { partial: true }).mockResolvedValue({
                 accessToken: 'fresh-token',
                 userID: 'garmin-user-id',
-            } as any);
+            });
 
             mockSetEvent.mockResolvedValue({
                 eventID: 'saved-event-id',
@@ -1383,7 +1383,7 @@ describe('Garmin Queue', () => { // Grouping for cleaner output
 
             tokenCache.set(`GarminAPI:${queueItem.userID}`, tokenPromise);
 
-            const result = await processGarminAPIActivityQueueItem(queueItem, undefined, tokenCache as any);
+            const result = await processGarminAPIActivityQueueItem(queueItem, undefined, tokenCache);
 
             expect(result).toBe('PROCESSED');
             expect(await tokenPromise).toBeDefined();
@@ -1401,7 +1401,7 @@ describe('Garmin Queue', () => { // Grouping for cleaner output
                 }]
             });
 
-            const result = await processGarminAPIActivityQueueItem(queueItem, undefined, tokenCache as any);
+            const result = await processGarminAPIActivityQueueItem(queueItem, undefined, tokenCache);
 
             expect(result).toBe('PROCESSED');
             expect(tokenCache.has(`GarminAPI:${queueItem.userID}`)).toBe(true);
@@ -1415,7 +1415,7 @@ describe('Garmin Queue', () => { // Grouping for cleaner output
             const tokenPromise = Promise.reject(new Error('Cache error'));
             tokenCache.set(`GarminAPI:${queueItem.userID}`, tokenPromise);
 
-            const result = await processGarminAPIActivityQueueItem(queueItem, undefined, tokenCache as any);
+            const result = await processGarminAPIActivityQueueItem(queueItem, undefined, tokenCache);
 
             expect(result).toBe('RETRY_INCREMENTED');
             expect(mockIncreaseRetryCountForQueueItem).toHaveBeenCalledWith(

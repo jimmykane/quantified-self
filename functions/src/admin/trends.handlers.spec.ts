@@ -13,7 +13,7 @@ describe('getSubscriptionHistoryTrend Cloud Function', () => {
         data,
         auth: { uid: 'admin-uid', token: { admin: true } },
         app: { appId: 'mock-app-id' }
-    } as unknown as CallableRequest<any>);
+    });
 
     const setupTrendCollectionMocks = (createdValues: unknown[], periodEndValues: unknown[]) => {
         const newSubscriptionsQuery = {
@@ -202,7 +202,7 @@ describe('getSubscriptionHistoryTrend Cloud Function', () => {
     });
 
     it('should throw "unauthenticated" if called without auth', async () => {
-        const request = { auth: null } as unknown as CallableRequest<any>;
+        const request = { auth: null };
         await expect((getSubscriptionHistoryTrend as any)(request)).rejects.toThrow('The function must be called while authenticated.');
     });
 
@@ -211,7 +211,7 @@ describe('getSubscriptionHistoryTrend Cloud Function', () => {
             auth: { uid: 'user1', token: { admin: false } },
             app: { appId: 'mock-app-id' },
             data: {}
-        } as unknown as CallableRequest<any>;
+        };
 
         await expect((getSubscriptionHistoryTrend as any)(request)).rejects.toThrow('Only admins can call this function.');
     });
@@ -224,7 +224,7 @@ describe('getUserGrowthTrend Cloud Function', () => {
         data,
         auth: { uid: 'admin-uid', token: { admin: true } },
         app: { appId: 'mock-app-id' }
-    } as unknown as CallableRequest<any>);
+    });
 
     const setupUserGrowthCollectionMocks = (entries: unknown[]) => {
         const usersQuery = {
@@ -342,7 +342,7 @@ describe('getUserGrowthTrend Cloud Function', () => {
     });
 
     it('should throw "unauthenticated" if called without auth', async () => {
-        const request = { auth: null } as unknown as CallableRequest<any>;
+        const request = { auth: null };
         await expect((getUserGrowthTrend as any)(request)).rejects.toThrow('The function must be called while authenticated.');
     });
 
@@ -351,7 +351,7 @@ describe('getUserGrowthTrend Cloud Function', () => {
             auth: { uid: 'user1', token: { admin: false } },
             app: { appId: 'mock-app-id' },
             data: {}
-        } as unknown as CallableRequest<any>;
+        };
 
         await expect((getUserGrowthTrend as any)(request)).rejects.toThrow('Only admins can call this function.');
     });

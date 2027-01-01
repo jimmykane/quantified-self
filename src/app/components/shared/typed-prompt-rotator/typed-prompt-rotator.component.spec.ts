@@ -54,6 +54,7 @@ describe('TypedPromptRotatorComponent', () => {
     let observerCallback: IntersectionObserverCallback | undefined;
     vi.stubGlobal('IntersectionObserver', vi.fn((callback: IntersectionObserverCallback) => {
       observerCallback = callback;
+
       return { observe: vi.fn(), disconnect: vi.fn() };
     }));
 

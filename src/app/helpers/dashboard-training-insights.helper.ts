@@ -75,6 +75,7 @@ export function buildDashboardReadinessSleepQueryWindow(nowMs = Date.now()): {
   endMs: number;
 } {
   const safeNowMs = toFiniteNumber(nowMs) ?? Date.now();
+
   return {
     startMs: Math.max(0, safeNowMs - DASHBOARD_READINESS_SLEEP_LOOKBACK_MS),
     endMs: DASHBOARD_READINESS_SLEEP_QUERY_END_MS,
@@ -88,24 +89,31 @@ export function resolveDashboardReadinessSleepRefreshAtMs(
   nowMs = Date.now(),
 ): number | null {
   const safeNowMs = toFiniteNumber(nowMs) ?? Date.now();
+
   const sleepEndTimes = (sleepTrend?.points || [])
     .filter(point => point.isPlaceholder !== true && point.isNap !== true)
     .flatMap(point => [resolveSleepPointTime(point), ...(point.hrvObservations ?? []).map(value => value.timestampMs)])
     .filter(pointTime => pointTime > 0);
+
   const completedSleepEndTimes = sleepEndTimes.filter(pointTime => (
     pointTime <= safeNowMs
     && pointTime >= safeNowMs - DASHBOARD_READINESS_SLEEP_LOOKBACK_MS
   ));
+
   const futureRefreshTimes = sleepEndTimes.filter(pointTime => pointTime > safeNowMs);
+
   const baselineExpiryTimes = completedSleepEndTimes
     .flatMap(pointTime => [7, 30, 60].map(days => pointTime + days * 86400000 + 1))
     .filter(refreshAtMs => refreshAtMs > safeNowMs);
+
   const latestCompletedSleepEndMs = completedSleepEndTimes.length
     ? Math.max(...completedSleepEndTimes)
     : null;
+
   const latestSleepExpiryAtMs = latestCompletedSleepEndMs === null
     ? null
     : latestCompletedSleepEndMs + DASHBOARD_READINESS_SLEEP_MAX_AGE_MS + 1;
+
   const refreshTimes = [
     ...futureRefreshTimes,
     ...baselineExpiryTimes,
@@ -115,9 +123,11 @@ export function resolveDashboardReadinessSleepRefreshAtMs(
     && Number.isFinite(refreshAtMs)
     && refreshAtMs > safeNowMs
   ));
+
   if (!refreshTimes.length) {
     return null;
   }
+
   return Math.min(
     Math.min(...refreshTimes),
     safeNowMs + READINESS_MAX_TIMER_DELAY_MS,
@@ -132,6 +142,7 @@ export function buildDashboardAerobicCapacityContext(
       ? [{ discipline: discipline.discipline, metric: discipline.importedVo2Max }]
       : [])
     .sort((left, right) => right.metric.lastSeenAtMs - left.metric.lastSeenAtMs)[0];
+
   if (!latest) {
     return null;
   }
@@ -140,10 +151,13 @@ export function buildDashboardAerobicCapacityContext(
     && latest.metric.previousSourceKey === latest.metric.sourceKey
     && latest.metric.previousValue !== null
     && latest.metric.previousAtMs !== null;
+
   const trend: DashboardInsightTrendPoint[] = [];
+
   if (hasSameSourcePreviousValue) {
     trend.push({ time: latest.metric.previousAtMs, value: latest.metric.previousValue });
   }
+
   trend.push({ time: latest.metric.lastSeenAtMs, value: latest.metric.value });
 
   return {
@@ -163,33 +177,44 @@ export function buildDashboardAerobicDurabilityContext(
 ): DashboardAerobicDurabilityContext | null {
   const candidates = (durability?.scopes || []).flatMap((scope) => {
     const coverage = scope.current.coverage;
+
     return scope.current.summaries.flatMap((summary) => {
       const isPool = scope.scope === 'pool-swimming';
+
       const value = isPool
         ? toFiniteNumber(summary.medianPaceRetentionPercent)
         : toFiniteNumber(summary.medianDecouplingPercent);
+
       if (value === null || summary.sampleCount < 1) {
         return [];
       }
+
       return [{ scope, summary, value, isPool, coverage }];
     });
   });
+
   candidates.sort((left, right) => {
     const sampleDifference = right.summary.sampleCount - left.summary.sampleCount;
+
     if (sampleDifference) {
       return sampleDifference;
     }
+
     const eligibilityDifference = (toFiniteNumber(right.coverage.eligibilityRatio) ?? -1)
       - (toFiniteNumber(left.coverage.eligibilityRatio) ?? -1);
+
     if (eligibilityDifference) {
       return eligibilityDifference;
     }
+
     const scopeDifference = durabilityScopePriority(left.scope.scope)
       - durabilityScopePriority(right.scope.scope);
+
     return scopeDifference
       || left.summary.context.contextKey.localeCompare(right.summary.context.contextKey);
   });
   const selected = candidates[0];
+
   if (!selected) {
     return null;
   }
@@ -200,6 +225,7 @@ export function buildDashboardAerobicDurabilityContext(
       const summary = week.summaries.find(candidate => (
         candidate.context.contextKey === selected.summary.context.contextKey
       ));
+
       return {
         time: week.windowStartDayMs,
         value: selected.isPool
@@ -245,14 +271,17 @@ export function buildDashboardReadinessSignalsContext(input: {
       averageHeartRateSourceKey: point.averageHeartRateSourceKey,
       minimumHeartRateSourceKey: point.minimumHeartRateSourceKey,
     }));
+
   const evaluation = buildReadinessEvaluation({
     form: input.formNow?.value,
     rampRate: input.rampRate?.rampRate,
     sleepPoints,
     nowMs: input.nowMs,
   });
+
   const context = evaluation?.signals;
   const sleepDurationSeconds = evaluation?.latestSleep?.totalSeconds;
+
   return context ? {
     ...context,
     sleepDurationSeconds: Number.isFinite(sleepDurationSeconds) && sleepDurationSeconds > 0 ? sleepDurationSeconds : null,
@@ -270,6 +299,7 @@ export function buildDashboardReadinessSignalsContext(input: {
 
 function resolveSleepPointTime(point: DashboardSleepTrendPoint): number {
   const endTimeMs = toFiniteNumber(point.endTimeMs);
+
   return endTimeMs ?? toFiniteNumber(point.startTimeMs) ?? 0;
 }
 
@@ -290,6 +320,7 @@ function formatCapacitySource(sourceKey: string | null): string | null {
   if (!sourceKey) {
     return null;
   }
+
   return sourceKey
     .split(/\s*(?:\/|:)\s*/u)
     .filter(Boolean)
@@ -303,17 +334,22 @@ function formatDurabilityContext(
   if (context.scope === 'pool-swimming') {
     const poolLength = toFiniteNumber(context.poolLengthMeters);
     const lengthLabel = poolLength === null ? 'Pool' : `${poolLength} m`;
+
     return `${lengthLabel} · ${formatWords(context.stroke || 'mixed stroke')}`;
   }
+
   if (context.outputSource === 'grade-adjusted-speed') {
     return 'Grade-adjusted speed';
   }
+
   if (context.outputSource === 'power') {
     return 'Power';
   }
+
   if (context.outputSource === 'speed') {
     return 'Speed';
   }
+
   return context.outputSource ? formatWords(context.outputSource) : 'Recorded output';
 }
 
@@ -329,6 +365,8 @@ function toFiniteNumber(value: unknown): number | null {
   if (value === null || value === undefined || value === '') {
     return null;
   }
+
   const numericValue = Number(value);
+
   return Number.isFinite(numericValue) ? numericValue : null;
 }

@@ -5,13 +5,16 @@ import { Firestore } from 'app/firebase/firestore';
 import { AppFunctionsService } from './app.functions.service';
 import { AdminInactivityService } from './admin-inactivity.service';
 import type { InactivitySettings } from '@shared/admin-inactivity';
+
 const { write, reference } = vi.hoisted(() => ({ write: vi.fn(), reference: vi.fn() }));
+
 vi.mock('app/firebase/firestore', async importOriginal => ({
   ...await importOriginal<typeof import('app/firebase/firestore')>(), setDoc: write,
   doc: reference, serverTimestamp: () => 'synthetic-server-time',
 }));
+
 describe('AdminInactivityService', () => {
-  const auth = { currentUser: { uid: 'admin' } as { uid: string } | null };
+  const auth = { currentUser: { uid: 'admin' } };
   const functions = { call: vi.fn() };
   const settings: InactivitySettings = { mode: 'warnings-only', warningDailyLimit: 10, deletionDailyLimit: 0, revision: 2 };
   let service: AdminInactivityService;
@@ -30,6 +33,7 @@ describe('AdminInactivityService', () => {
     const batch = (id: string, uid: string, nextUid: string | null) => ({ data: {
       lastCompletedDryRun: { id }, loginOrder: [{ uid, lastLoginAt: null }], nextUid,
     } });
+
     functions.call.mockResolvedValueOnce(batch('old', 'removed', 'removed'))
       .mockResolvedValueOnce(batch('new', 'one', 'one')).mockResolvedValueOnce(batch('new', 'two', null));
     const directory = await service.loadLoginOrder('eligible', () => true);
@@ -45,6 +49,7 @@ describe('AdminInactivityService', () => {
     let active = true;
     functions.call.mockImplementationOnce(async () => {
       active = false;
+
       return { data: { loginOrder: [], nextUid: 'cursor' } };
     });
     await expect(service.loadLoginOrder('warned', () => active)).rejects.toThrow('view changed');

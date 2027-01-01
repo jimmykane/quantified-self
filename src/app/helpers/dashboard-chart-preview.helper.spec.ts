@@ -34,9 +34,11 @@ describe('dashboard example previews', () => {
   });
   it.each(['loading', 'ready', 'error'] as const)('keeps the user’s calendar week start while the source is %s', state => {
     const tile = getDashboardChartCatalog().find(entry => entry.definition.id === 'curated-activity-calendar')!.tile;
+
     const preview = buildDashboardThumbnailPreview(tile, { tiles: [], startOfWeek: DaysOfTheWeek.Sunday,
       previewStates: { 'events:90d': state },
     });
+
     expect(preview.startOfWeek).toBe(DaysOfTheWeek.Sunday);
   });
   it('orders HRV thumbnails by the saved account even when variants have individual keys', () => {
@@ -56,6 +58,7 @@ describe('dashboard example previews', () => {
       expect(preview.source).toBe('example');
       expect(dashboardPreviewHasData(preview.tile, { tiles: [entry.tile], events: preview.calendarEvents }), entry.definition.id).toBe(true);
       vi.useRealTimers();
+
       if (entry.tile.type === TileTypes.Chart && entry.definition.category === 'kpi') expect(dashboardPreviewMetricKinds(entry.tile).length).toBeGreaterThan(0);
     }
   });

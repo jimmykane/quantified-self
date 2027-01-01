@@ -223,9 +223,9 @@ describe('OAuth2', () => {
         mockGetWahooUserID.mockReset().mockResolvedValue('60462');
         mockMarkServiceConnected.mockReset().mockResolvedValue(true);
         mockClearServiceDisconnectPending.mockReset().mockResolvedValue('no_pending');
-        (clearServiceConnectionState as Mock).mockReset().mockResolvedValue(true);
+        vi.mocked(clearServiceConnectionState).mockReset().mockResolvedValue(true);
         mockResumeServiceDisconnectRetryAfterRecoveryFailure.mockReset().mockResolvedValue(true);
-        (hasProAccess as Mock).mockReset().mockResolvedValue(true);
+        vi.mocked(hasProAccess).mockReset().mockResolvedValue(true);
     });
 
     describe('getServiceConfig', () => {
@@ -394,13 +394,13 @@ describe('OAuth2', () => {
 
         beforeEach(() => {
             vi.clearAllMocks();
-            (getTokenData as Mock).mockReset();
-            (clearServiceConnectionState as Mock).mockReset().mockResolvedValue(true);
+            vi.mocked(getTokenData).mockReset();
+            vi.mocked(clearServiceConnectionState).mockReset().mockResolvedValue(true);
 
-            (getTokenData as Mock).mockResolvedValue({ accessToken: 'mock-access' });
-            (requestPromise.get as Mock).mockResolvedValue({});
-            (requestPromise.post as Mock).mockResolvedValue({}); // For COROS
-            (requestPromise.delete as Mock).mockResolvedValue({}); // For Garmin
+            vi.mocked(getTokenData, { partial: true }).mockResolvedValue({ accessToken: 'mock-access' });
+            vi.mocked(requestPromise.get).mockResolvedValue({});
+            vi.mocked(requestPromise.post).mockResolvedValue({}); // For COROS
+            vi.mocked(requestPromise.delete).mockResolvedValue({}); // For Garmin
         });
 
         it('should deauthorize and delete records successfully', async () => {
@@ -683,7 +683,7 @@ describe('OAuth2', () => {
             const inactiveCredential = new Error('inactive credential') as Error & { reason: string };
             inactiveCredential.name = 'TokenUseSkippedForPendingDisconnectError';
             inactiveCredential.reason = 'inactive_oauth_credential';
-            (getTokenData as Mock).mockRejectedValueOnce(inactiveCredential);
+            vi.mocked(getTokenData).mockRejectedValueOnce(inactiveCredential);
 
             const outcome = await deauthorizeServiceForSubscriptionEnforcement(
                 userID,
@@ -703,7 +703,7 @@ describe('OAuth2', () => {
             connection.replaceProviderToken('token-doc-id', { accessToken: 'mock-access', refreshToken: undefined, expiresAt: 0 });
             const error500 = new Error('Server error');
             (error500 as unknown as { statusCode: number }).statusCode = 500;
-            (getTokenData as Mock).mockRejectedValueOnce(error500);
+            vi.mocked(getTokenData).mockRejectedValueOnce(error500);
 
             await expect(deauthorizeServiceForUser(userID, serviceName)).rejects.toMatchObject({
                 name: 'ServiceDisconnectInProgressError',
@@ -719,7 +719,7 @@ describe('OAuth2', () => {
             connection.replaceProviderToken('token-doc-id', { accessToken: 'mock-access', refreshToken: undefined, expiresAt: 0 });
             const error502 = new Error('Bad Gateway');
             (error502 as unknown as { statusCode: number }).statusCode = 502;
-            (getTokenData as Mock).mockRejectedValueOnce(error502);
+            vi.mocked(getTokenData).mockRejectedValueOnce(error502);
 
             await expect(deauthorizeServiceForUser(userID, serviceName)).rejects.toMatchObject({
                 name: 'ServiceDisconnectInProgressError',
@@ -733,7 +733,7 @@ describe('OAuth2', () => {
             const connection = firestore.connection(getServiceConfig(serviceName).tokenCollectionName, userID);
             connection.seedRoot({});
             connection.replaceProviderToken('token-doc-id', { accessToken: 'mock-access', refreshToken: undefined, expiresAt: 0 });
-            (requestPromise.get as Mock).mockRejectedValueOnce(new Error('API Failure'));
+            vi.mocked(requestPromise.get).mockRejectedValueOnce(new Error('API Failure'));
 
             await deauthorizeServiceForUser(userID, serviceName);
 
@@ -761,7 +761,7 @@ describe('OAuth2', () => {
                 return token.data();
             });
 
-            (requestPromise.get as Mock).mockResolvedValue({});
+            vi.mocked(requestPromise.get).mockResolvedValue({});
 
             await expect(deauthorizeServiceForUser(userID, serviceName)).rejects.toMatchObject({
                 name: 'ServiceDisconnectInProgressError',
@@ -781,7 +781,7 @@ describe('OAuth2', () => {
             connection.replaceProviderToken('token-2', { accessToken: 't2' });
 
             (getTokenData as Mock).mockImplementation(async token => token.data());
-            (requestPromise.get as Mock).mockResolvedValue({});
+            vi.mocked(requestPromise.get).mockResolvedValue({});
 
             await deauthorizeServiceForUser(userID, serviceName);
 
@@ -827,7 +827,7 @@ describe('OAuth2', () => {
             connection.replaceProviderToken('token-doc-id', { accessToken: 'mock-access', refreshToken: undefined, expiresAt: 0 });
             const tokenData = { accessToken: 'mock-access' };
             connection.replaceProviderToken('token-doc-id', tokenData);
-            (clearServiceConnectionState as Mock).mockRejectedValueOnce(new Error('meta write failed'));
+            vi.mocked(clearServiceConnectionState).mockRejectedValueOnce(new Error('meta write failed'));
 
             await expect(deauthorizeServiceForUser(userID, serviceName, {
             })).rejects.toMatchObject({ name: 'ServiceDisconnectInProgressError' });
@@ -859,7 +859,7 @@ describe('OAuth2', () => {
         it('keeps an empty root pending if clearing connection state fails', async () => {
             const connection = firestore.connection(getServiceConfig(serviceName).tokenCollectionName, userID);
             connection.seedRoot({});
-            (clearServiceConnectionState as Mock).mockRejectedValueOnce(new Error('meta write failed'));
+            vi.mocked(clearServiceConnectionState).mockRejectedValueOnce(new Error('meta write failed'));
 
             await expect(deauthorizeServiceForUser(userID, serviceName, {
                 missingTokensBehavior: 'ignore',
@@ -1578,9 +1578,9 @@ describe('OAuth2', () => {
         beforeEach(async () => {
             vi.clearAllMocks();
             (getTokenData as Mock).mockReset().mockResolvedValue({ accessToken: 'mock-access-token' });
-            (requestPromise.get as Mock).mockReset().mockResolvedValue({});
-            (requestPromise.post as Mock).mockReset().mockResolvedValue({});
-            (requestPromise.delete as Mock).mockReset().mockResolvedValue({});
+            vi.mocked(requestPromise.get).mockReset().mockResolvedValue({});
+            vi.mocked(requestPromise.post).mockReset().mockResolvedValue({});
+            vi.mocked(requestPromise.delete).mockReset().mockResolvedValue({});
 
             // Explicitly restore any spies from previous tests if they weren't cleaned up
             const simpleOAuth2 = await import('simple-oauth2');
@@ -1679,9 +1679,9 @@ describe('OAuth2', () => {
             } as any);
 
             // Mock Garmin User ID fetch
-            (requestPromise.get as any).mockResolvedValueOnce({ userId: 'mock-garmin-user' });
+            vi.mocked(requestPromise.get).mockResolvedValueOnce({ userId: 'mock-garmin-user' });
             // Mock permissions fetch (non-fatal but good to have)
-            (requestPromise.get as any).mockResolvedValueOnce({ permissions: [] });
+            vi.mocked(requestPromise.get).mockResolvedValueOnce({ permissions: [] });
 
             await getAndSetServiceOAuth2AccessTokenForUser(userID, ServiceNames.GarminAPI, redirectUri, code, 'some-state');
 
@@ -1750,8 +1750,8 @@ describe('OAuth2', () => {
                 vi.spyOn(MockAuthCode.prototype, 'getToken').mockResolvedValue({
                     token: { user: 'test-external-user', access_token: 'mock-token' }, expired: () => false,
                 } as any);
-                (requestPromise.get as any).mockResolvedValueOnce({ userId: 'mock-garmin-user' });
-                (requestPromise.get as any).mockResolvedValueOnce({ permissions: [] });
+                vi.mocked(requestPromise.get).mockResolvedValueOnce({ userId: 'mock-garmin-user' });
+                vi.mocked(requestPromise.get).mockResolvedValueOnce({ permissions: [] });
                 const result = await getAndSetServiceOAuth2AccessTokenForUser(userID, ServiceNames.GarminAPI, redirectUri, code, 'some-state');
                 expect(result.connected).toBe(true);
                 expect(mockMarkServiceConnected.mock.calls[0][5]).toMatchObject({
@@ -2122,7 +2122,7 @@ describe('OAuth2', () => {
             const connection = firestore.connection(getServiceConfig(ServiceNames.SuuntoApp).tokenCollectionName, userID);
             connection.seedRoot({});
             connection.setOAuthFlow({ state: 'some-state', codeVerifier: 'some-verifier', oauthFlowGeneration: 'oauth-flow-generation', oauthFlowExpiresAt: Date.now() + OAUTH_FLOW_TTL_MS });
-            (hasProAccess as Mock).mockResolvedValue(false);
+            vi.mocked(hasProAccess).mockResolvedValue(false);
             const MockAuthCode = (await import('simple-oauth2')).AuthorizationCode;
             vi.spyOn(MockAuthCode.prototype, 'getToken').mockResolvedValue({
                 token: {
@@ -2140,7 +2140,7 @@ describe('OAuth2', () => {
             (getTokenData as Mock).mockImplementationOnce(async () => ({
                 ...connection.readToken('test-external-user'),
             }));
-            (requestPromise.get as Mock).mockResolvedValueOnce({});
+            vi.mocked(requestPromise.get).mockResolvedValueOnce({});
 
             await expect(getAndSetServiceOAuth2AccessTokenForUser(
                 userID,
@@ -2180,8 +2180,8 @@ describe('OAuth2', () => {
             const connection = firestore.connection(getServiceConfig(ServiceNames.SuuntoApp).tokenCollectionName, userID);
             connection.seedRoot({});
             connection.setOAuthFlow({ state: 'some-state', codeVerifier: 'some-verifier', oauthFlowGeneration: 'oauth-flow-generation', oauthFlowExpiresAt: Date.now() + OAUTH_FLOW_TTL_MS });
-            (hasProAccess as Mock).mockResolvedValue(false);
-            (clearServiceConnectionState as Mock).mockResolvedValue(false);
+            vi.mocked(hasProAccess).mockResolvedValue(false);
+            vi.mocked(clearServiceConnectionState).mockResolvedValue(false);
             const MockAuthCode = (await import('simple-oauth2')).AuthorizationCode;
             vi.spyOn(MockAuthCode.prototype, 'getToken').mockResolvedValue({
                 token: {
@@ -2196,7 +2196,7 @@ describe('OAuth2', () => {
             (getTokenData as Mock).mockImplementationOnce(async () => ({
                 ...connection.readToken('test-external-user'),
             }));
-            (requestPromise.get as Mock).mockResolvedValueOnce({});
+            vi.mocked(requestPromise.get).mockResolvedValueOnce({});
 
             await expect(getAndSetServiceOAuth2AccessTokenForUser(
                 userID,
@@ -2214,7 +2214,7 @@ describe('OAuth2', () => {
             const connection = firestore.connection(getServiceConfig(ServiceNames.SuuntoApp).tokenCollectionName, userID);
             connection.seedRoot({});
             connection.setOAuthFlow({ state: 'some-state', codeVerifier: 'some-verifier', oauthFlowGeneration: 'oauth-flow-generation', oauthFlowExpiresAt: Date.now() + OAUTH_FLOW_TTL_MS });
-            (hasProAccess as Mock).mockResolvedValue(false);
+            vi.mocked(hasProAccess).mockResolvedValue(false);
             const MockAuthCode = (await import('simple-oauth2')).AuthorizationCode;
             vi.spyOn(MockAuthCode.prototype, 'getToken').mockResolvedValue({
                 token: {
@@ -2227,7 +2227,7 @@ describe('OAuth2', () => {
                 expired: () => false,
             } as any);
             (getTokenData as Mock).mockImplementationOnce(async () => connection.readToken('test-external-user'));
-            (requestPromise.get as Mock).mockRejectedValueOnce(Object.assign(new Error('gateway timeout'), {
+            vi.mocked(requestPromise.get).mockRejectedValueOnce(Object.assign(new Error('gateway timeout'), {
                 statusCode: 504,
             }));
 
@@ -2920,7 +2920,7 @@ describe('OAuth2', () => {
             } as any);
 
             // We mock requestPromise.get to fail, which getGarminUserId uses
-            (requestPromise.get as any).mockRejectedValue(new Error('Failed to fetch Garmin User ID'));
+            vi.mocked(requestPromise.get).mockRejectedValue(new Error('Failed to fetch Garmin User ID'));
 
             await expect(getAndSetServiceOAuth2AccessTokenForUser('u1', ServiceNames.GarminAPI, 'uri', 'code', 'matches'))
                 .rejects.toThrow(/Failed to fetch Garmin User ID/);

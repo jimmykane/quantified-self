@@ -23,6 +23,7 @@ describe('Training delivery explanations', () => {
   it('describes Suunto acceptance without claiming connected-app visibility', () => {
     const status = { provider: 'suunto', status: 'retrying', differsFromQS: true,
       lastAcceptedAtMs: 1 } as TrainingDeliveryStatusV1;
+
     expect(trainingDeliveryCopyMessage(status)).toBe('Suunto accepted an earlier Guide, but the latest changes were not accepted.');
     expect(trainingDeliveryCopyMessage({ ...status, lastAcceptedAtMs: null })).toContain('acceptance of this delivery is not confirmed');
   });
@@ -37,6 +38,7 @@ describe('Training delivery explanations', () => {
         expect(message).not.toContain('private'); expect(message).not.toContain('time zone');
       }
     }
+
     expect(trainingDeliveryCommandError({ code: 'functions/unavailable' }, true, 'replace')).toContain('same request');
     expect(trainingDeliveryCommandError({ code: 'failed-precondition' }, true, 'retry')).toContain('same request');
   });
@@ -56,6 +58,7 @@ describe('Training delivery explanations', () => {
       expect(message).toContain('eight fresh copies');
       expect(message).not.toContain('private');
     }
+
     expect(trainingDeliveryCommandError({ code: 'functions/unavailable' }, true, 'fresh-guide')).toContain('same request');
   });
 });

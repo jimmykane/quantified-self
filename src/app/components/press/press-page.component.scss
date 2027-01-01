@@ -102,7 +102,7 @@ p { color: var(--mat-sys-on-surface-variant); line-height: 1.65; }
 .coverage-filters button { min-width: 0; height: auto; min-height: 44px; padding-inline: var(--space-2); color: var(--mat-sys-on-surface-variant); }
 .coverage-filters button[aria-pressed='true'] { color: var(--mat-sys-on-primary-container); text-decoration: underline; text-underline-offset: var(--space-3); }
 .coverage-search { display: flex; align-items: center; gap: var(--space-2); min-width: 0; min-height: 44px; color: var(--mat-sys-on-surface-variant); }
-.coverage-search mat-icon { width: 18px; height: 18px; font-size: 18px; }
+.coverage-search mat-icon { width: var(--qs-icon-size-md); height: var(--qs-icon-size-md); font-size: var(--qs-icon-size-md); }
 .coverage-search input { min-width: 0; width: 11rem; padding: var(--space-2) 0; font: var(--mat-sys-body-medium); color: var(--mat-sys-on-surface); background: transparent; border: 0; }
 .coverage-search input::placeholder { color: var(--mat-sys-on-surface-variant); }
 
@@ -122,9 +122,9 @@ p { color: var(--mat-sys-on-surface-variant); line-height: 1.65; }
 .reference-row { display: grid; grid-template-columns: minmax(0, 1fr) max-content; gap: var(--space-4); align-items: baseline; }
 .reference-copy { min-width: 0; }
 .article-title { font-weight: 600; text-decoration: none; color: var(--mat-sys-on-surface); overflow-wrap: anywhere; }
-.article-title:hover, details a:hover { text-decoration: underline; }
+.article-title:hover, .reference-disclosure a:hover { text-decoration: underline; }
 .reference-copy p { margin-top: var(--space-1); font: var(--mat-sys-body-medium); line-height: 1.55; }
-.reference-copy mat-icon { width: 14px; height: 14px; font-size: 14px; color: var(--mat-sys-on-primary-container); vertical-align: middle; }
+.reference-copy mat-icon { width: var(--qs-icon-size-xs); height: var(--qs-icon-size-xs); font-size: var(--qs-icon-size-xs); color: var(--mat-sys-on-primary-container); vertical-align: middle; }
 .reference-date { text-align: end; }
 
 .compact-field h3 { font: var(--mat-sys-title-large); font-weight: 700; margin-bottom: var(--space-2); }
@@ -135,11 +135,10 @@ p { color: var(--mat-sys-on-surface-variant); line-height: 1.65; }
 .compact-field .article-title { font: var(--mat-sys-body-medium); font-weight: 500; }
 .compact-field .reference-date { font-size: .75rem; }
 
-details { color: var(--mat-sys-on-primary-container); font: var(--mat-sys-body-small); margin-top: var(--space-1); }
-summary { cursor: pointer; min-height: 32px; }
-details ul { margin: 0; padding-inline-start: var(--space-4); }
-details li { margin-block: var(--space-1); }
-details a { color: var(--mat-sys-on-surface); text-decoration: none; overflow-wrap: anywhere; }
+.reference-disclosure { display: block; margin-top: var(--space-1); }
+.reference-disclosure ul { margin: 0; padding-inline-start: var(--space-4); }
+.reference-disclosure li { margin-block: var(--space-1); }
+.reference-disclosure a { color: var(--mat-sys-on-surface); text-decoration: none; overflow-wrap: anywhere; }
 
 .directory-group .publisher-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-4) var(--space-8); }
 .directory-group .publisher-row { grid-template-columns: minmax(0, 10rem) minmax(0, 1fr); align-items: center; gap: var(--space-4); }
@@ -153,7 +152,14 @@ details a { color: var(--mat-sys-on-surface); text-decoration: none; overflow-wr
   .press-page { padding-block: var(--space-8); }
   .press-hero { margin-bottom: var(--space-8); }
   .spotlight { grid-template-columns: minmax(0, 1fr); gap: var(--space-5); min-height: 0; }
-  .featured-logos { display: flex; overflow-x: auto; gap: var(--space-2); scroll-snap-type: x proximity; }
+  .featured-logos {
+    display: flex;
+    overflow-x: auto;
+    gap: var(--space-2);
+    scroll-snap-type: x proximity;
+    scrollbar-width: none;
+  }
+  .featured-logos::-webkit-scrollbar { display: none; }
   .feature-logo { flex: 0 0 110px; scroll-snap-align: start; --press-mark-width: 100px; --press-mark-font-size: .875rem; --press-mark-height: 24px; }
   .directory-group .publisher-list { grid-template-columns: minmax(0, 1fr); }
   .publisher-row, .directory-group .publisher-row { grid-template-columns: minmax(0, 1fr); gap: var(--space-2); }

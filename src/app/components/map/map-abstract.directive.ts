@@ -36,16 +36,18 @@ export abstract class MapAbstractDirective extends LoadingAbstractDirective {
     const validPositions = positions.filter(p => p.latitudeDegrees !== 0 || p.longitudeDegrees !== 0);
 
     if (!validPositions.length) {
-      return <MapBoundsLiteral>{
+      return {
         east: 0,
         west: 0,
         north: 0,
         south: 0,
       };
     }
+
     const mostEast = validPositions.reduce((acc, latLongPair) => {
       return (acc.longitudeDegrees < latLongPair.longitudeDegrees) ? latLongPair : acc;
     });
+
     const mostWest = validPositions.reduce((acc, latLongPair) => {
       return (acc.longitudeDegrees > latLongPair.longitudeDegrees) ? latLongPair : acc;
     });
@@ -58,13 +60,15 @@ export abstract class MapAbstractDirective extends LoadingAbstractDirective {
       return (acc.latitudeDegrees > latLongPair.latitudeDegrees) ? latLongPair : acc;
     });
 
-    const bounds = <MapBoundsLiteral>{
+    const bounds: MapBoundsLiteral = {
       east: mostEast.longitudeDegrees,
       west: mostWest.longitudeDegrees,
       north: mostNorth.latitudeDegrees,
       south: mostSouth.latitudeDegrees,
     };
+
     this.logger.log('[MapAbstractDirective] getBounds result:', bounds, 'from', validPositions.length, 'valid points');
+
     return bounds;
   }
 }

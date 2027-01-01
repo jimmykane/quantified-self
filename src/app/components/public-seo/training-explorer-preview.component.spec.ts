@@ -14,10 +14,12 @@ import { TrainingReadinessTrendChartComponent } from '../training/training-readi
 import { TrainingPowerSystemsTrendChartComponent } from '../training/training-power-systems-trend-chart.component';
 import { TrainingDurabilityTrajectoryChartComponent } from '../training/training-durability-trajectory-chart.component';
 import { TrainingExplorerPreviewComponent } from './training-explorer-preview.component';
+import { requireTestElement } from '../../test-support/dom-elements';
 
 describe('TrainingExplorerPreviewComponent', () => {
   const theme = signal(AppThemes.Normal);
   const haptics = { selection: vi.fn() };
+
   const loader = {
     init: vi.fn().mockResolvedValue({ dispatchAction: vi.fn(), isDisposed: () => false }),
     setOption: vi.fn(), resize: vi.fn(), dispose: vi.fn(),
@@ -50,6 +52,7 @@ describe('TrainingExplorerPreviewComponent', () => {
     expect(fixture.debugElement.query(By.directive(TrainingMixDetailsComponent)).componentInstance.view().label).toBe('Running');
     fixture.componentInstance.selectSport('Running');
     expect(haptics.selection).toHaveBeenCalledTimes(1);
+
     for (const [tab, component, count] of [
       [1, TrainingBuildMetricsComponent, 1],
       [2, TrainingPowerSystemsTrendChartComponent, 3],
@@ -60,6 +63,7 @@ describe('TrainingExplorerPreviewComponent', () => {
       await fixture.whenStable();
       expect(fixture.debugElement.queryAll(By.directive(component))).toHaveLength(count);
     }
+
     fixture.componentInstance.selectTab(3);
     fixture.componentInstance.selectTab(-1);
     expect(haptics.selection).toHaveBeenCalledTimes(4);
@@ -90,7 +94,7 @@ describe('TrainingExplorerPreviewComponent', () => {
     const fixture = TestBed.createComponent(TrainingExplorerPreviewComponent);
     fixture.detectChanges();
     await fixture.whenStable();
-    const running = fixture.nativeElement.querySelector('button[role="radio"]') as HTMLButtonElement;
+    const running = requireTestElement(fixture.nativeElement.querySelector('button[role="radio"]'), HTMLButtonElement);
     running.click();
     fixture.detectChanges();
     await fixture.whenStable();

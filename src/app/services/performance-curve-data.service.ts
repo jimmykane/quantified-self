@@ -154,15 +154,19 @@ export class PerformanceCurveDataService {
 
     const buildOptions = { isMerge: options.isMerge === true };
     const hasPowerCurve = this.buildPowerCurveSeries(activities, buildOptions).length > 0;
+
     const durabilityResult = this.buildDurabilitySeriesWithMarkerSource(activities, {
       ...buildOptions,
       maxPointsPerSeries: 2,
     });
+
     const durabilityOutputUnavailable = durabilityResult.renderSeries.length === 0
       && durabilityResult.activitySummaries.length > 0
       && durabilityResult.activitySummaries.every(({ summary }) => summary.eligibility.reason === 'missing-output');
+
     const hasDurability = !durabilityOutputUnavailable && (durabilityResult.renderSeries.length > 0
       || durabilityResult.activitySummaries.length > 0);
+
     const hasCadencePower = this.buildCadencePowerSeries(activities, {
       ...buildOptions,
       maxPointsPerSeries: 2,
@@ -243,21 +247,27 @@ export class PerformanceCurveDataService {
 
     activityDescriptors.forEach((descriptor) => {
       const durabilityPolicy = resolveTrainingSportContextFromActivityType(descriptor.activity.type)?.durabilityPolicy;
+
       if (!durabilityPolicy || durabilityPolicy === 'omit') {
         return;
       }
+
       // Parser-only duration eligibility does not survive saved JSON. Require the
       // recorded duration consumed by the analyzer, rather than its date fallback.
       const recordedDuration = descriptor.activity.getDuration?.()?.getValue?.();
+
       if (typeof recordedDuration !== 'number' || !Number.isFinite(recordedDuration) || recordedDuration <= 0) {
         return;
       }
+
       const analysis = analyzeActivityDurability(descriptor.activity, { includeTimeline: true });
       const summary = analysis.summary;
+
       if (!summary || (durabilityPolicy === 'unsupported-context'
         && (summary.eligibility.eligible || summary.eligibility.reason !== 'unsupported-context'))) {
         return;
       }
+
       activitySummaries.push({
         activity: descriptor.activity,
         activityId: descriptor.activityId,
@@ -298,9 +308,11 @@ export class PerformanceCurveDataService {
         outputUnit: summary.outputUnit,
         points,
       };
+
       markerSourceSeries.push(markerSeriesEntry);
 
       const downsampledPoints = this.downsamplePoints(points, options.maxPointsPerSeries);
+
       if (downsampledPoints.length < 2) {
         return;
       }
@@ -347,6 +359,7 @@ export class PerformanceCurveDataService {
       for (let index = 0; index < length; index += 1) {
         const power = this.toFiniteNumber(powerData[index]);
         const cadence = this.toFiniteNumber(cadenceData[index]);
+
         if (!power || !cadence || power < MIN_VALID_POWER || cadence < MIN_VALID_CADENCE) {
           continue;
         }
@@ -382,9 +395,11 @@ export class PerformanceCurveDataService {
           : pointsRaw.length > 300
             ? 2
             : 1;
+
       const minBinCount = Number.isFinite(options.minCadencePowerBinCount)
         ? Math.max(1, options.minCadencePowerBinCount as number)
         : inferredMinBinCount;
+
       const inferredMinCadenceCount = pointsRaw.length > 1500
         ? 10
         : pointsRaw.length > 900
@@ -394,6 +409,7 @@ export class PerformanceCurveDataService {
             : pointsRaw.length > 300
               ? 3
               : 1;
+
       const minCadenceCount = Number.isFinite(options.minCadenceValueCount)
         ? Math.max(1, options.minCadenceValueCount as number)
         : inferredMinCadenceCount;
@@ -426,6 +442,7 @@ export class PerformanceCurveDataService {
         .filter((point): point is PerformanceCurveCadencePowerPoint => !!point);
 
       const downsampledPoints = this.downsamplePoints(points, options.maxPointsPerSeries);
+
       if (!downsampledPoints.length) {
         return null;
       }
@@ -490,12 +507,14 @@ export class PerformanceCurveDataService {
           const span = durations[end] - durations[start];
           // Keep labels semantically correct: "2h" should represent an actual ~2h span.
           const minimumRequiredSpan = windowSeconds - Math.max(1, Math.round(sampleInterval * 1.5));
+
           if (span < minimumRequiredSpan) {
             continue;
           }
 
           const count = end - start + 1;
           const avgPower = (powerPrefix[end + 1] - powerPrefix[start]) / count;
+
           if (avgPower > bestPower) {
             bestPower = avgPower;
             bestStart = start;
@@ -508,6 +527,7 @@ export class PerformanceCurveDataService {
         }
 
         const endPoint = series.points[bestEnd];
+
         if (!endPoint) {
           return;
         }
@@ -550,6 +570,7 @@ export class PerformanceCurveDataService {
   private getRawPowerCurveStatValue(activity: ActivityInterface): unknown {
     const stat = activity?.getStat?.(POWER_CURVE_STAT_TYPE) as ValueObject | null | undefined;
     const statValue = stat?.getValue?.();
+
     return statValue;
   }
 
@@ -558,12 +579,14 @@ export class PerformanceCurveDataService {
       activity?.getDuration?.()
       || activity?.getStat?.(DataDuration.type)
     ) as ValueObject | null | undefined;
+
     return this.toFiniteNumber(durationStat?.getValue?.());
   }
 
   private buildActivityLabels(activities: ActivityInterface[], isMerge: boolean): ActivityLabelDescriptor[] {
     const candidates = activities.map((activity, index) => {
       const activityId = `${activity?.getID?.() ?? `activity-${index + 1}`}`;
+
       return {
         activity,
         activityId,
@@ -588,18 +611,21 @@ export class PerformanceCurveDataService {
   private getActivityBaseLabel(activity: ActivityInterface, index: number, isMerge: boolean): string {
     if (isMerge) {
       const creatorName = `${activity?.creator?.name ?? ''}`.trim();
+
       if (creatorName.length > 0) {
         return creatorName;
       }
     }
 
     const activityType = `${(activity as { type?: unknown })?.type ?? ''}`.trim();
+
     if (activityType.length > 0) {
       return activityType;
     }
 
     if (!isMerge) {
       const creatorName = `${activity?.creator?.name ?? ''}`.trim();
+
       if (creatorName.length > 0) {
         return creatorName;
       }
@@ -612,6 +638,7 @@ export class PerformanceCurveDataService {
     try {
       const stream = activity?.getStream?.(type) as { getData?: (onlyNumeric?: boolean, filterInfinity?: boolean) => unknown } | null;
       const data = stream?.getData?.(false, true);
+
       return Array.isArray(data) ? (data as (number | null)[]) : [];
     } catch {
       return [];
@@ -626,6 +653,7 @@ export class PerformanceCurveDataService {
     const step = Math.ceil(points.length / (maxPoints as number));
     const downsampled = points.filter((_, index) => index % step === 0);
     const lastPoint = points[points.length - 1];
+
     if (downsampled[downsampled.length - 1] !== lastPoint) {
       downsampled.push(lastPoint);
     }
@@ -639,8 +667,10 @@ export class PerformanceCurveDataService {
     }
 
     const deltas: number[] = [];
+
     for (let index = 1; index < durations.length; index += 1) {
       const delta = durations[index] - durations[index - 1];
+
       if (Number.isFinite(delta) && delta > 0) {
         deltas.push(delta);
       }
@@ -652,6 +682,7 @@ export class PerformanceCurveDataService {
 
     deltas.sort((left, right) => left - right);
     const mid = Math.floor(deltas.length / 2);
+
     return deltas.length % 2 === 0
       ? (deltas[mid - 1] + deltas[mid]) / 2
       : deltas[mid];
@@ -661,12 +692,15 @@ export class PerformanceCurveDataService {
     if (seconds < 60) {
       return `${seconds}s`;
     }
+
     if (seconds < 3600) {
       const minutes = Math.round(seconds / 60);
+
       return `${minutes}m`;
     }
 
     const hours = seconds / 3600;
+
     if (Number.isInteger(hours)) {
       return `${hours}h`;
     }
@@ -692,6 +726,7 @@ export class PerformanceCurveDataService {
       'insufficient-halves': 'Not enough comparable early and late evidence',
       'unsupported-context': 'The activity context is not supported',
     };
+
     return labels[reason];
   }
 
@@ -702,11 +737,13 @@ export class PerformanceCurveDataService {
 
     if (typeof value === 'string' && value.trim().length > 0) {
       const numeric = Number(value);
+
       return Number.isFinite(numeric) ? numeric : null;
     }
 
     if (value && typeof value === 'object' && typeof (value as ValueObject).getValue === 'function') {
       const numeric = (value as ValueObject).getValue?.();
+
       return typeof numeric === 'number' && Number.isFinite(numeric) ? numeric : null;
     }
 

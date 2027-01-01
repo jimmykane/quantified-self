@@ -30,7 +30,7 @@ describe('shared Training sport registry', () => {
       label: item.name, activityTypes: [item.name], showElapsedTimeInSummary: true, showElapsedTimeInComparison: true,
     });
     expect(definition?.capabilities).toEqual(['training-mix', 'best-build', 'power-systems']);
-    expect(MANUAL_WORKOUT_EDITOR_SPORTS_V1 as readonly string[]).not.toContain(item.name);
+    expect(MANUAL_WORKOUT_EDITOR_SPORTS_V1).not.toContain(item.name);
   });
 
   it.each(APPROVED_REMAINING_SPORT_CASES)('classifies $name with the approved final duration/saved-load policy', item => {
@@ -46,7 +46,7 @@ describe('shared Training sport registry', () => {
     });
     expect(definition?.capabilities).toEqual(item.sport === 'fitness-gym'
       ? ['training-mix'] : ['training-mix', 'best-build', 'power-systems']);
-    expect(MANUAL_WORKOUT_EDITOR_SPORTS_V1 as readonly string[]).not.toContain(item.name);
+    expect(MANUAL_WORKOUT_EDITOR_SPORTS_V1).not.toContain(item.name);
   });
 
   it.each(APPROVED_OTHER_TRAINING_NAMES)('deliberately retains %s in Other training with its exact name', name => {
@@ -59,6 +59,7 @@ describe('shared Training sport registry', () => {
   it('discovers the final four groups with existing Material icons and benchmark capability', () => {
     const groups = [['performance-sports', 'workspace_premium'], ['outdoor-adventures', 'hiking'],
       ['aerial-sports', 'paragliding'], ['motorized-activities', 'directions_car']] as const;
+
     groups.forEach(([id, icon]) => {
       const definition = getTrainingSportDefinition(id);
       expect(definition?.selectionAvailability).toBe('recorded');
@@ -223,7 +224,7 @@ describe('shared Training sport registry', () => {
       intensityPolicy: 'zones', loadPolicy: 'recorded', durabilityPolicy: 'omit',
     });
     expect(resolveTrainingPowerSystemsModelActivityType(sport)).toBe(sport);
-    expect(MANUAL_WORKOUT_EDITOR_SPORTS_V1 as readonly string[]).not.toContain(sport);
+    expect(MANUAL_WORKOUT_EDITOR_SPORTS_V1).not.toContain(sport);
   });
 
   it.each([
@@ -247,7 +248,7 @@ describe('shared Training sport registry', () => {
     expect(resolveTrainingSportContextFromActivityType(`  ${name.toLowerCase()}  `))
       .toEqual(resolveTrainingSportContextFromActivityType(name));
     expect(resolveTrainingPowerSystemsModelActivityType(name)).toBe(name);
-    expect(MANUAL_WORKOUT_EDITOR_SPORTS_V1 as readonly string[]).not.toContain(name);
+    expect(MANUAL_WORKOUT_EDITOR_SPORTS_V1).not.toContain(name);
   });
 
 
@@ -340,6 +341,7 @@ describe('shared Training sport registry', () => {
       ['combat-martial-arts', 'fitness_center'], ['dance', 'fitness_center'],
       ['team-sports', 'sports_basketball'], ['racket-sports', 'sports_tennis'],
     ] as const;
+
     expectedIcons.forEach(([id, icon]) => {
       const definition = getTrainingSportDefinition(id);
       expect(definition?.selectionAvailability).toBe('recorded');

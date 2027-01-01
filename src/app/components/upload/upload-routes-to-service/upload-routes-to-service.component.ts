@@ -61,6 +61,7 @@ export class UploadRoutesToServiceComponent extends UploadAbstractDirective {
 
   constructor() {
     super();
+
     if (this.data?.serviceName) {
       this.serviceName = this.data.serviceName;
     }
@@ -68,18 +69,23 @@ export class UploadRoutesToServiceComponent extends UploadAbstractDirective {
 
   async processAndUploadFile(file: FileInterface) {
     this.analyticsService.logEvent('upload_route_to_service', { service: this.serviceName });
+
     if (this.serviceName === ServiceNames.WahooAPI) {
       return this.processAndUploadWahooRoute(file);
     }
+
     if (this.serviceName === ServiceNames.GarminAPI) {
       return this.processAndUploadRouteForService(file, 'importRouteToGarminAPI', 'Garmin');
     }
+
     if (this.serviceName === ServiceNames.SuuntoApp) {
       return this.processAndUploadRouteForService(file, 'importRouteToSuuntoApp', 'Suunto');
     }
+
     if (this.serviceName === ServiceNames.COROSAPI) {
       return this.processAndUploadRouteForService(file, 'importRouteToCOROSAPI', 'COROS');
     }
+
     throw new Error(`Manual route upload is not supported by ${this.serviceName}.`);
   }
 
@@ -95,18 +101,22 @@ export class UploadRoutesToServiceComponent extends UploadAbstractDirective {
     if (!['fit', 'gpx'].includes(file.extension.toLowerCase())) {
       throw new Error(`Only GPX or FIT route files are supported by ${serviceLabel}.`);
     }
+
     if (!this.auth.currentUser) {
       throw new Error('User not logged in');
     }
+
     if (this.serviceName === ServiceNames.COROSAPI
       && !isCOROSRouteUploadUIDAllowlisted(this.auth.currentUser.uid)) {
       throw new Error('COROS route uploads are temporarily unavailable for this account.');
     }
+
     if (file.file.size > MAX_ROUTE_UPLOAD_BYTES) {
       throw new Error('Cannot upload route because the size is greater than 20MB');
     }
 
     const fileBuffer = await this.readFileAsArrayBuffer(file.file);
+
     if (fileBuffer.byteLength > MAX_ROUTE_UPLOAD_BYTES) {
       throw new Error('Cannot upload route because the size is greater than 20MB');
     }
@@ -116,6 +126,7 @@ export class UploadRoutesToServiceComponent extends UploadAbstractDirective {
     }
 
     const fileName = file.name || `${file.filename}.${file.extension}`;
+
     try {
       await this.functionsService.call<{
         file: string;
@@ -141,6 +152,7 @@ export class UploadRoutesToServiceComponent extends UploadAbstractDirective {
     if (file.jobId) {
       this.processingService.updateJob(file.jobId, { progress: 100 });
     }
+
     return true;
   }
 
@@ -163,10 +175,13 @@ export class UploadRoutesToServiceComponent extends UploadAbstractDirective {
       fileReader.onload = () => {
         if (!(fileReader.result instanceof ArrayBuffer)) {
           reject(new Error('Could not read the route file.'));
+
           return;
         }
+
         resolve(fileReader.result);
       };
+
       fileReader.readAsArrayBuffer(file);
     });
   }
@@ -174,9 +189,11 @@ export class UploadRoutesToServiceComponent extends UploadAbstractDirective {
   private arrayBufferToBase64(buffer: ArrayBuffer): string {
     const bytes = new Uint8Array(buffer);
     let binary = '';
+
     for (let offset = 0; offset < bytes.length; offset += BASE64_CHUNK_SIZE) {
       binary += String.fromCharCode(...bytes.subarray(offset, offset + BASE64_CHUNK_SIZE));
     }
+
     return btoa(binary);
   }
 }

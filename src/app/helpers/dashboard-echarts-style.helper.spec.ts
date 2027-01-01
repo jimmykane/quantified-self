@@ -100,6 +100,7 @@ describe('buildDashboardEChartsStyleTokens', () => {
     const html = renderDashboardEChartsTooltipCard(buildDashboardEChartsStyleTokens(false, 320), {
       rows: [{ label: 'Pro <monthly>', value: '50%', detail: '1 of 2 eligible Pro accounts <script>', markerColor: '#42a5f5' }],
     });
+
     const container = document.createElement('div');
     container.innerHTML = html;
     expect(html).toContain('width:min(240px, calc(100vw - 32px))');
@@ -154,10 +155,12 @@ describe('buildDashboardEChartsStyleTokens', () => {
 
     expect(row.getAttribute('aria-label')).toBe(`${label}: ${value}`);
     expect(line.style.flexWrap).toBe('wrap');
+
     for (const element of [labelElement, valueElement]) {
       expect(element.style.whiteSpace).toBe('normal');
       expect(element.style.overflowWrap).toBe('anywhere');
     }
+
     expect(valueElement.style.maxWidth).toBe('100%');
     expect(valueElement.style.marginInlineStart).toBe('auto');
   });

@@ -5,6 +5,7 @@ const production = {
   production: true, beta: false, localhost: false, appVersion: 'test',
   firebase: { projectId: 'quantified-self-io' },
 };
+
 const page = { isBrowser: true, href: 'https://quantified-self.io/', referrer: 'https://www.google.com/' };
 
 describe('analytics runtime boundary', () => {

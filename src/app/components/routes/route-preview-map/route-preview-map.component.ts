@@ -32,7 +32,7 @@ import { LoggerService } from '../../../services/logger.service';
 import { MarkerFactoryService } from '../../../services/map/marker-factory.service';
 import { MapboxAutoResizeService } from '../../../services/map/mapbox-auto-resize.service';
 import { MapboxStyleSynchronizer } from '../../../services/map/mapbox-style-synchronizer';
-import { isStyleReady } from '../../../services/map/mapbox-style-ready.utils';
+import { deferStyleDataHandler, isStyleReady } from '../../../services/map/mapbox-style-ready.utils';
 import { resolveTrackMapInitialCamera } from '../../../services/map/track-map-view-state.helper';
 import { TrackMapClickEvent, TrackMapManager, TrackMapRenderData } from '../../../services/map/track-map.manager';
 import { MapStyleName } from '../../../services/map/map-style.types';
@@ -116,6 +116,7 @@ export class RoutePreviewMapComponent extends MapAbstractDirective implements Af
       const synchronizer = this.mapStyleSynchronizer();
       const mapStyle = this.mapStyleSignal();
       const theme = this.appTheme();
+
       if (!map || !synchronizer) {
         return;
       }
@@ -146,6 +147,7 @@ export class RoutePreviewMapComponent extends MapAbstractDirective implements Af
     const route = this.selectedRoute();
     const routeID = `${route?.id || ''}`.trim();
     const userID = `${route?.userID || this.user?.uid || ''}`.trim();
+
     if (!routeID || !userID) {
       return;
     }
@@ -164,11 +166,14 @@ export class RoutePreviewMapComponent extends MapAbstractDirective implements Af
 
   ngOnDestroy(): void {
     this.destroyed = true;
+
     if (this.pendingFitBoundsTimeout) {
       clearTimeout(this.pendingFitBoundsTimeout);
       this.pendingFitBoundsTimeout = null;
     }
+
     const map = this.mapInstance();
+
     try {
       this.mapManager.clearAll({ mapWillBeRemoved: true });
       this.mapboxAutoResizeService.unbind(map);
@@ -178,6 +183,7 @@ export class RoutePreviewMapComponent extends MapAbstractDirective implements Af
         map.remove();
       }
     }
+
     this.mapInstance.set(null);
     this.mapStyleSynchronizer.set(undefined);
     this.cachedRoutesInput = null;
@@ -190,19 +196,23 @@ export class RoutePreviewMapComponent extends MapAbstractDirective implements Af
     }
 
     const mapElement = this.mapDiv.nativeElement;
+
     if (!this.hasRenderableMapContainer(mapElement)) {
       window.setTimeout(() => {
         if (!this.destroyed) {
           void this.initializeMap();
         }
       }, 100);
+
       return;
     }
 
     let createdMap: any | null = null;
+
     try {
       const resolvedStyle = this.mapStyleService.resolve(this.mapStyle, this.appTheme());
       const initialCamera = this.resolveInitialCamera();
+
       const mapOptions: any = {
         center: initialCamera.center,
         zoom: initialCamera.zoom,
@@ -215,19 +225,25 @@ export class RoutePreviewMapComponent extends MapAbstractDirective implements Af
 
       const map = await this.mapboxLoader.createMap(mapElement, mapOptions);
       createdMap = map;
+
       if (this.destroyed) {
         if (map?.remove) {
           map.remove();
         }
+
         return;
       }
+
       const mapboxgl = await this.mapboxLoader.loadMapbox();
+
       if (this.destroyed) {
         if (map?.remove) {
           map.remove();
         }
+
         return;
       }
+
       this.mapManager.setMap(map, mapboxgl);
       this.mapboxAutoResizeService.bind(map, {
         container: mapElement,
@@ -237,17 +253,21 @@ export class RoutePreviewMapComponent extends MapAbstractDirective implements Af
       map.addControl(new mapboxgl.ScaleControl({ maxWidth: 100, unit: 'metric' }), 'bottom-left');
 
       const applyReadyState = (rerenderWhenReady = false) => {
-        if (!isStyleReady(map)) {
+        if (this.destroyed || this.mapInstance() !== map || !isStyleReady(map)) {
           return;
         }
+
         const wasReady = this.mapReady;
+
         if (wasReady && !rerenderWhenReady) {
           return;
         }
+
         if (!wasReady) {
           this.mapReady = true;
           this.apiLoaded.set(true);
         }
+
         this.renderRoutePreviews(true);
         this.changeDetectorRef.markForCheck();
       };
@@ -259,7 +279,8 @@ export class RoutePreviewMapComponent extends MapAbstractDirective implements Af
         { eventName: 'idle', rerenderWhenReady: false },
         { eventName: 'load', rerenderWhenReady: false },
       ].forEach(({ eventName, rerenderWhenReady }) => {
-        const handler = () => this.zone.run(() => applyReadyState(rerenderWhenReady));
+        const apply = () => this.zone.run(() => applyReadyState(rerenderWhenReady));
+        const handler = eventName === 'styledata' ? deferStyleDataHandler(apply) : apply;
         this.mapLifecycleHandlers.push({ eventName, handler });
         map.on(eventName, handler);
       });
@@ -281,10 +302,12 @@ export class RoutePreviewMapComponent extends MapAbstractDirective implements Af
     if (!map) {
       return;
     }
+
     if (this.pendingFitBoundsTimeout) {
       clearTimeout(this.pendingFitBoundsTimeout);
       this.pendingFitBoundsTimeout = null;
     }
+
     try {
       this.mapboxAutoResizeService.unbind(map);
       this.detachMapLifecycleHandlers(map);
@@ -294,15 +317,18 @@ export class RoutePreviewMapComponent extends MapAbstractDirective implements Af
         map.remove();
       }
     }
+
     if (this.mapInstance() === map) {
       this.mapInstance.set(null);
     }
+
     this.mapStyleSynchronizer.set(undefined);
     this.mapReady = false;
   }
 
   private renderRoutePreviews(shouldFitBounds: boolean): void {
     const map = this.mapInstance();
+
     if (!this.mapReady || !map || !isStyleReady(map)) {
       return;
     }
@@ -342,10 +368,13 @@ export class RoutePreviewMapComponent extends MapAbstractDirective implements Af
 
   private selectRouteFromTrackClick(event: TrackMapClickEvent): void {
     const routeId = this.getTrackRouteId(event.track);
+
     if (!routeId) {
       return;
     }
+
     const route = (this.routes || []).find(candidate => `${candidate?.id || ''}` === routeId);
+
     if (!route) {
       return;
     }
@@ -358,15 +387,19 @@ export class RoutePreviewMapComponent extends MapAbstractDirective implements Af
   private reconcileSelectedRoute(): void {
     const selectedRoute = this.selectedRoute();
     const selectedRouteID = `${selectedRoute?.id || ''}`.trim();
+
     if (!selectedRouteID) {
       return;
     }
 
     const currentRoute = (this.routes || []).find(route => `${route?.id || ''}` === selectedRouteID);
+
     if (!currentRoute) {
       this.clearSelectedRoute();
+
       return;
     }
+
     if (currentRoute !== selectedRoute) {
       this.selectedRoute.set(currentRoute);
       this.selectedRouteMetrics.set(this.buildPopupMetrics(currentRoute));
@@ -375,6 +408,7 @@ export class RoutePreviewMapComponent extends MapAbstractDirective implements Af
 
   private getTrackRouteId(track: TrackMapRenderData | null | undefined): string {
     const metadata = track?.metadata as Partial<RoutePreviewMapTrackMetadata> | undefined;
+
     return typeof metadata?.routeId === 'string' ? metadata.routeId.trim() : '';
   }
 
@@ -388,12 +422,15 @@ export class RoutePreviewMapComponent extends MapAbstractDirective implements Af
     if (fingerprint === this.lastAppliedFitBoundsFingerprint) {
       return;
     }
+
     if (this.pendingFitBoundsTimeout && this.pendingFitBoundsFingerprint === fingerprint) {
       return;
     }
+
     if (this.pendingFitBoundsTimeout) {
       clearTimeout(this.pendingFitBoundsTimeout);
     }
+
     this.pendingFitBoundsFingerprint = fingerprint;
     this.pendingFitBoundsTimeout = setTimeout(() => {
       this.pendingFitBoundsTimeout = null;
@@ -406,7 +443,9 @@ export class RoutePreviewMapComponent extends MapAbstractDirective implements Af
     if (!this.mapReady) {
       return;
     }
+
     const didFit = this.mapManager.fitBoundsToTracks(animate && this.hasAppliedInitialBounds);
+
     if (didFit) {
       this.hasAppliedInitialBounds = true;
       this.lastAppliedFitBoundsFingerprint = fingerprint || this.lastAppliedFitBoundsFingerprint;
@@ -424,6 +463,7 @@ export class RoutePreviewMapComponent extends MapAbstractDirective implements Af
         if (!Number.isFinite(position?.latitudeDegrees) || !Number.isFinite(position?.longitudeDegrees)) {
           return currentBounds;
         }
+
         if (!currentBounds) {
           return {
             minLatitude: position.latitudeDegrees,
@@ -432,6 +472,7 @@ export class RoutePreviewMapComponent extends MapAbstractDirective implements Af
             maxLongitude: position.longitudeDegrees,
           };
         }
+
         return {
           minLatitude: Math.min(currentBounds.minLatitude, position.latitudeDegrees),
           maxLatitude: Math.max(currentBounds.maxLatitude, position.latitudeDegrees),
@@ -439,6 +480,7 @@ export class RoutePreviewMapComponent extends MapAbstractDirective implements Af
           maxLongitude: Math.max(currentBounds.maxLongitude, position.longitudeDegrees),
         };
       }, null);
+
       return bounds
         ? [track.id, bounds.minLatitude, bounds.maxLatitude, bounds.minLongitude, bounds.maxLongitude].join(':')
         : `${track.id}:empty`;
@@ -460,9 +502,11 @@ export class RoutePreviewMapComponent extends MapAbstractDirective implements Af
     if (value instanceof Date || typeof value === 'number') {
       return value;
     }
+
     if (typeof (value as { toDate?: unknown })?.toDate === 'function') {
       return (value as { toDate: () => Date }).toDate();
     }
+
     return null;
   }
 
@@ -476,12 +520,14 @@ export class RoutePreviewMapComponent extends MapAbstractDirective implements Af
 
   private hasRenderableMapContainer(mapElement: HTMLElement): boolean {
     const rect = mapElement.getBoundingClientRect();
+
     return rect.width > 0 && rect.height > 0;
   }
 
   private detachMapLifecycleHandlers(map: any | null): void {
     if (!map?.off || !this.mapLifecycleHandlers.length) {
       this.mapLifecycleHandlers = [];
+
       return;
     }
 

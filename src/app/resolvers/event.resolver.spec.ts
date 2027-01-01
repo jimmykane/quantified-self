@@ -64,7 +64,7 @@ describe('eventResolver', () => {
     });
 
     it('resolves an event with HR samples even when no charts are selected', () => new Promise<void>(done => {
-        const mockEvent = { id: 'testEvent' } as any;
+        const mockEvent = { id: 'testEvent' };
         eventServiceSpy.getEventActivitiesAndSomeStreams.mockReturnValue(of(mockEvent));
         userServiceSpy.getUserChartDataTypesToUse.mockReturnValue([]);
 
@@ -72,7 +72,9 @@ describe('eventResolver', () => {
         // Use Object.defineProperty to mock paramMap.get since it's read-only/managed by Angular
         vi.spyOn(route.paramMap, 'get').mockImplementation((key) => {
             if (key === 'eventID') return '123';
+
             if (key === 'userID') return '456';
+
             return null;
         });
 
@@ -88,7 +90,7 @@ describe('eventResolver', () => {
     }));
 
     it('should request stamina streams when show all chart data is enabled', () => new Promise<void>(done => {
-        const mockEvent = { id: 'testEvent' } as any;
+        const mockEvent = { id: 'testEvent' };
         eventServiceSpy.getEventActivitiesAndSomeStreams.mockReturnValue(of(mockEvent));
         userServiceSpy.getUserChartDataTypesToUse.mockReturnValue([]);
         mockUser.settings.chartSettings.showAllData = true;
@@ -96,7 +98,9 @@ describe('eventResolver', () => {
         const route = new ActivatedRouteSnapshot();
         vi.spyOn(route.paramMap, 'get').mockImplementation((key) => {
             if (key === 'eventID') return '123';
+
             if (key === 'userID') return '456';
+
             return null;
         });
 
@@ -111,14 +115,16 @@ describe('eventResolver', () => {
     }));
 
     it('always requests dive-profile streams for source hydration', () => new Promise<void>(done => {
-        const mockEvent = { id: 'testEvent' } as any;
+        const mockEvent = { id: 'testEvent' };
         eventServiceSpy.getEventActivitiesAndSomeStreams.mockReturnValue(of(mockEvent));
         userServiceSpy.getUserChartDataTypesToUse.mockReturnValue([]);
 
         const route = new ActivatedRouteSnapshot();
         vi.spyOn(route.paramMap, 'get').mockImplementation((key) => {
             if (key === 'eventID') return '123';
+
             if (key === 'userID') return '456';
+
             return null;
         });
 
@@ -152,14 +158,16 @@ describe('eventResolver', () => {
     });
 
     it('should request grade streams when altitude charts are enabled', () => new Promise<void>(done => {
-        const mockEvent = { id: 'testEvent' } as any;
+        const mockEvent = { id: 'testEvent' };
         eventServiceSpy.getEventActivitiesAndSomeStreams.mockReturnValue(of(mockEvent));
         userServiceSpy.getUserChartDataTypesToUse.mockReturnValue([DataAltitude.type]);
 
         const route = new ActivatedRouteSnapshot();
         vi.spyOn(route.paramMap, 'get').mockImplementation((key) => {
             if (key === 'eventID') return '123';
+
             if (key === 'userID') return '456';
+
             return null;
         });
 
@@ -191,7 +199,9 @@ describe('eventResolver', () => {
         const route = new ActivatedRouteSnapshot();
         vi.spyOn(route.paramMap, 'get').mockImplementation((key) => {
             if (key === 'eventID') return '123';
+
             if (key === 'userID') return '456';
+
             return null;
         });
         const state = {} as RouterStateSnapshot;
@@ -206,7 +216,7 @@ describe('eventResolver', () => {
 
     it('should return public fallback data instead of redirecting when shared route params are missing', () => new Promise<void>(done => {
         const route = new ActivatedRouteSnapshot();
-        (route as any).data = {
+        route.data = {
             publicShare: true,
             shareKind: 'event',
         };
@@ -232,14 +242,16 @@ describe('eventResolver', () => {
         userServiceSpy.getUserChartDataTypesToUse.mockReturnValue([]);
 
         const route = new ActivatedRouteSnapshot();
-        (route as any).data = {
+        route.data = {
             publicShare: true,
             shareKind: 'comparison',
             openBenchmarkOnLoad: true,
         };
         vi.spyOn(route.paramMap, 'get').mockImplementation((key) => {
             if (key === 'eventID') return '123';
+
             if (key === 'userID') return '456';
+
             return null;
         });
         const state = {} as RouterStateSnapshot;
@@ -269,7 +281,9 @@ describe('eventResolver', () => {
         const route = new ActivatedRouteSnapshot();
         vi.spyOn(route.paramMap, 'get').mockImplementation((key) => {
             if (key === 'eventID') return '123';
+
             if (key === 'userID') return '456';
+
             return null;
         });
         const state = {} as RouterStateSnapshot;
@@ -296,7 +310,9 @@ describe('eventResolver', () => {
         const route = new ActivatedRouteSnapshot();
         vi.spyOn(route.paramMap, 'get').mockImplementation((key) => {
             if (key === 'eventID') return '123';
+
             if (key === 'userID') return '456';
+
             return null;
         });
         const state = {} as RouterStateSnapshot;

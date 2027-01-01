@@ -11,19 +11,23 @@ import { buildHealthHrvPersonalRangeStatus, type HealthWorkspaceSeries } from '.
 
 const day = 86400000;
 const now = Date.UTC(2026, 8, 13, 12);
+
 function nights(values: number[]): ReadinessSleepEvidencePoint[] {
   return values.map((value, index) => {
     const endTimeMs = now - (values.length - index - 1) * day - 4 * 3600000;
+
     return { id: `${index}`, sourceKey: 'account-a', hrvSourceKey: 'sleep-average',
       provider: 'SuuntoApp', sleepDate: new Date(endTimeMs).toISOString().slice(0, 10),
       startTimeMs: endTimeMs - 8 * 3600000, endTimeMs, totalSeconds: 28800, score: 80,
       averageHrvMs: value, averageHeartRateBpm: 60, minimumHeartRateBpm: 50 };
   });
 }
+
 const history = () => nights([...Array(46).fill(45), ...Array(13).fill(31), 32]);
 
 describe('HRV stability', () => {
   const endDate = '2026-09-13';
+
   const observations = (values: number[]) => nights(values).map(point => ({
     timestampMs: point.endTimeMs!, calendarDate: point.sleepDate, value: point.averageHrvMs!,
   }));
@@ -43,6 +47,7 @@ describe('HRV stability', () => {
 
   it('uses inclusive date boundaries and a daily median while excluding future and invalid values', () => {
     const [first, second, third] = observations([40, 40, 36]);
+
     const values = [
       { ...first, calendarDate: '2026-09-06' },
       { ...first, calendarDate: '2026-09-07', timestampMs: now - 6 * day },
@@ -54,17 +59,20 @@ describe('HRV stability', () => {
       { ...third, value: -1 },
       { ...third, value: Infinity },
     ];
+
     expect(calculateHrvStability(values, endDate, now, 7))
       .toEqual({ windowDays: 7, observedNights: 3, percent: 0 });
   });
 
   it('uses Today’s current HRV source before a personal range is available', () => {
     const sameSource = nights([36, 44, 36, 44]);
+
     const others = sameSource.slice(0, -1).flatMap(point => [
       { ...point, id: `coros-${point.id}`, provider: 'COROSAPI', averageHrvMs: 180 },
       { ...point, id: `second-account-${point.id}`, sourceKey: 'account-b', averageHrvMs: 100 },
       { ...point, id: `other-reading-${point.id}`, hrvSourceKey: 'sleep-overnight', averageHrvMs: 60 },
     ]);
+
     expect(buildReadinessHrvPersonalRange(sameSource, now)?.reason).toBe('building_baseline');
     expect(resolveReadinessHrvStability([...others, ...sameSource], endDate, now))
       .toEqual({ windowDays: 7, observedNights: 4, percent: 10 });
@@ -86,11 +94,14 @@ describe('readiness shared HRV personal range', () => {
     const points = history();
     // This reading is still in the current week now, but will expire before midnight.
     points[53].endTimeMs = now - 7 * day + 3600000;
+
     const series = { semanticVariant: 'sleep_session_average_hrv', points: points.map(point => ({
       timestampMs: point.endTimeMs, calendarDate: point.sleepDate, value: point.averageHrvMs,
     })) } as HealthWorkspaceSeries;
+
     const chart = buildHealthHrvPersonalRangeStatus(series, Math.floor(now / day) * day + day - 1,
       null, undefined, undefined, now)!;
+
     const readiness = buildReadinessHrvPersonalRange(points, now)!;
     expect(chart.currentAverage).toBe(readiness.currentAverage);
     expect(chart.normalRange).toEqual(readiness.normalRange);
@@ -99,8 +110,10 @@ describe('readiness shared HRV personal range', () => {
   it('uses exactly the chart range when the latest night exceeds a short baseline but the week is below its usual range', () => {
     const points = history();
     const range = buildReadinessHrvPersonalRange(points, now)!;
+
     const chart = calculatePersonalMetricRange(points.map(point => ({ timestampMs: point.endTimeMs!,
       calendarDate: point.sleepDate, value: point.averageHrvMs! })), now, HRV_PERSONAL_RANGE_OPTIONS);
+
     expect(range).toEqual({ ...chart, latestMs: 32, latestAtMs: points.at(-1)!.endTimeMs });
     expect(range.currentAverage).toBeCloseTo(31 + 1 / 7);
     expect(range.currentAverage).toBeLessThan(range.normalRange!.min);
@@ -124,6 +137,7 @@ describe('readiness shared HRV personal range', () => {
 
   it('never mixes provider accounts or overnight measurement types', () => {
     const points = history();
+
     for (const change of [{ sourceKey: 'account-b' }, { hrvSourceKey: 'overnight-rmssd' }, { provider: 'GarminAPI' as const }]) {
       expect(buildReadinessHrvPersonalRange([...points.slice(0, -1), { ...points.at(-1)!, ...change }], now)?.reason)
         .toBe('building_baseline');
@@ -134,9 +148,11 @@ describe('readiness shared HRV personal range', () => {
     const points = history();
     const last = points.at(-1)!;
     const averageHrvMs = ((29 * 46) + (40 * 35)) / 81;
+
     const grouped = { ...last, averageHrvMs, hrvSampleCount: 81,
       hrvObservations: [{ timestampMs: last.endTimeMs!, calendarDate: last.sleepDate,
         value: averageHrvMs, sourceKey: last.hrvSourceKey }] };
+
     const range = buildReadinessHrvPersonalRange([...points.slice(0, -1), grouped], now);
     expect(range?.latestMs).toBeCloseTo(averageHrvMs);
     expect(buildReadinessSignals({ sleepPoints: [...points.slice(0, -1), grouped], nowMs: now })?.hrvRatio)
@@ -146,9 +162,11 @@ describe('readiness shared HRV personal range', () => {
   it('withholds current HRV when reconciliation leaves conflicting observations', () => {
     const points = history();
     const last = points.at(-1)!;
+
     const grouped = { ...last,
       hrvObservations: [29, 40].map((value, index) => ({ timestampMs: last.endTimeMs! - index,
         calendarDate: last.sleepDate, value, sourceKey: last.hrvSourceKey })) };
+
     expect(buildReadinessHrvPersonalRange([...points.slice(0, -1), grouped], now)).toBeNull();
   });
 
@@ -156,8 +174,10 @@ describe('readiness shared HRV personal range', () => {
     const points = history();
     const last = points.at(-1)!;
     const future = { ...last, endTimeMs: now + 3600000, averageHrvMs: 100 };
+
     const grouped = { ...last, endTimeMs: future.endTimeMs,
       hrvObservations: [last, future].flatMap(readinessHrvObservations) };
+
     expect(buildReadinessHrvPersonalRange([...points.slice(0, -1), grouped], now))
       .toEqual(buildReadinessHrvPersonalRange(points, now));
   });
@@ -228,6 +248,7 @@ describe('readiness shared HRV personal range', () => {
     const points = history();
     const latestSleepAtMs = points.at(-1)!.endTimeMs!;
     points.at(-1)!.averageHrvMs = null;
+
     const view = buildReadinessHrvDisplay(buildReadinessHrvPersonalRange(points, now), null, null, {
       latestSleepAtMs,
       nowMs: now,
@@ -238,21 +259,27 @@ describe('readiness shared HRV personal range', () => {
 
   it('validates current history and rejects stale formulas, inconsistent scores, missing ranges and future evidence', () => {
     const asOfDayMs = Math.floor(now / day) * day;
+
     const points = Array.from({ length: 14 }, (_, index) => {
       const dayMs = asOfDayMs - (13 - index) * day;
       const cutoff = index === 13 ? now : dayMs + day - 1;
+
       return { dayMs, ...buildReadinessSignals({ form: 10, sleepPoints: history(), nowMs: cutoff })! };
     });
+
     const payload = { formulaVersion: READINESS_FORMULA_VERSION, evidenceVersion: READINESS_EVIDENCE_VERSION, dayBoundary: 'UTC', asOfDayMs,
       generatedAtMs: now, historyDays: 14, points };
+
     expect(normalizeDerivedTrainingReadinessMetricPayload(payload)).toEqual(payload);
     expect(normalizeDerivedTrainingReadinessMetricPayload({ ...payload, formulaVersion: 4 })).toBeNull();
+
     for (const change of [{ score: 99 }, { hrvPersonalRange: undefined }, { hrvRatio: 1.5 },
       { hrvPersonalRange: { ...points.at(-1)!.hrvPersonalRange, latestAtMs: now + 1 } },
       { hrvPersonalRange: { ...points.at(-1)!.hrvPersonalRange, latestAtMs: now - 8 * day } }]) {
       expect(normalizeDerivedTrainingReadinessMetricPayload({ ...payload,
         points: [...points.slice(0, -1), { ...points.at(-1), ...change }] })).toBeNull();
     }
+
     const insufficient = buildReadinessHrvPersonalRange(history().filter((_, i) => i < 53 || i > 57), now)!;
     expect(normalizeReadinessHrvPersonalRange({ ...insufficient, observationDayCount: 1, currentObservationDayCount: 2,
       reason: 'building_baseline' })).toBeNull();

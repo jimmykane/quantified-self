@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import type { MaintenanceStatus, QueueStats } from '../services/admin.service';
-import type { ChangelogPost } from '../services/app.whats-new.service';
 import {
     buildAdminDashboardChangelogSummary,
     buildAdminDashboardHealthSummary,
@@ -16,6 +15,7 @@ describe('admin-dashboard-summary helper', () => {
             cloudTasks: { pending: 3, queues: { connectionHistory: { queueId: 'history', pending: 3 } } },
             connectionHistory: { pending: 3, finished: 17, failed: 1, maxLagMs: 8 * 86400000 + 11 * 3600000 },
         });
+
         expect(rows.find(row => row.id === 'connection-history')).toEqual(expect.objectContaining({
             pendingDb: 3, cloudTasks: 3, completed: 17, completedLabel: 'Finished runs', dead: null,
             problemCount: 1, problemLabel: 'Retained failed runs', maxLagTitle: 'Oldest import age',
@@ -30,6 +30,7 @@ describe('admin-dashboard-summary helper', () => {
             pending: 0, succeeded: 0, stuck: 0, providers: [], cloudTasks: { pending: 0, queues: {} },
             connectionHistory: { pending: 0, failed: 0, maxLagMs: 0 },
         });
+
         expect(rows.find(row => row.id === 'connection-history')).toEqual(expect.objectContaining({
             completed: null, cloudTasks: null, dead: null, severity: 'warning',
         }));
@@ -248,6 +249,7 @@ describe('admin-dashboard-summary helper', () => {
                 providers: [],
             },
         });
+
         const row = rows.find(item => item.id === 'training-delivery');
         expect(row).toEqual(expect.objectContaining({
             pendingDb: null, cloudTasks: null, completed: null, problemCount: null,
@@ -273,6 +275,7 @@ describe('admin-dashboard-summary helper', () => {
                 providers: [],
             },
         });
+
         expect(rows.find(item => item.id === 'training-delivery')).toEqual(expect.objectContaining({
             pendingDb: 3, cloudTasks: 2, completed: null, problemCount: null,
             maxLagLabel: '10s', severity: 'warning',
@@ -294,6 +297,7 @@ describe('admin-dashboard-summary helper', () => {
                 providers: [],
             },
         });
+
         expect(rows.find(item => item.id === 'training-delivery')).toEqual(expect.objectContaining({
             severity: 'warning', chips: ['Scheduled jobs: 1', 'Cloud Tasks paused'],
         }));
@@ -305,10 +309,11 @@ describe('admin-dashboard-summary helper', () => {
             beta: { enabled: true, message: 'Deploying' },
             dev: { enabled: false, message: '' },
         });
+
         const changelogSummary = buildAdminDashboardChangelogSummary([
             { id: 'old', title: 'Old', description: '', date: new Date('2026-01-01T00:00:00Z'), published: true, type: 'minor' },
             { id: 'new', title: 'New Draft', description: '', date: new Date('2026-02-01T00:00:00Z'), published: false, type: 'patch' },
-        ] as ChangelogPost[]);
+        ]);
 
         expect(maintenanceCards.find(card => card.id === 'beta')?.severity).toBe('error');
         expect(changelogSummary).toMatchObject({
@@ -322,7 +327,7 @@ describe('admin-dashboard-summary helper', () => {
     it('does not treat drafts as the latest published release', () => {
         const changelogSummary = buildAdminDashboardChangelogSummary([
             { id: 'draft', title: 'Upcoming Draft', description: '', date: new Date('2026-03-01T00:00:00Z'), published: false, type: 'patch' },
-        ] as ChangelogPost[]);
+        ]);
 
         expect(changelogSummary).toMatchObject({
             total: 1,
@@ -349,6 +354,7 @@ describe('admin-dashboard-summary helper', () => {
             beta: { enabled: false, message: '' },
             dev: { enabled: false, message: '' },
         });
+
         const queueRows = buildAdminDashboardQueueRows({
             pending: 0,
             succeeded: 1,
@@ -356,6 +362,7 @@ describe('admin-dashboard-summary helper', () => {
             providers: [],
             cloudTasks: { pending: 0, queues: {} },
         });
+
         const summary = buildAdminDashboardHealthSummary(
             queueRows,
             maintenanceCards,

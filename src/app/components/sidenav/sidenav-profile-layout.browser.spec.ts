@@ -17,7 +17,8 @@ it('aligns the account content with navigation rows and keeps the account menu r
       const layout = await evaluate(`(() => {
         const profile = document.querySelector('.sidenav-profile');
         profile.scrollIntoView({ block: 'center', behavior: 'instant' });
-        const support = document.querySelector('button[aria-label="Help & support"]');
+        const support = document.querySelector('button[aria-label="Help & support, 12 unread release notes"]');
+        const badge = support.querySelector('.mat-badge-content');
         const avatar = profile.querySelector('.sidenav-avatar');
         const name = profile.querySelector('.sidenav-user-name');
         const subtitle = profile.querySelector('.sidenav-profile-subtitle, [matListItemLine]');
@@ -41,6 +42,8 @@ it('aligns the account content with navigation rows and keeps the account menu r
           subtitleFits: subtitle.scrollWidth <= subtitle.clientWidth + 1 && rect(pro).right <= rect(subtitle).right + 1,
           accessibleName: profile.getAttribute('aria-label'),
           height: rect(profile).height,
+          badge: { text: badge.textContent.trim(), fontSize: parseFloat(getComputedStyle(badge).fontSize),
+            width: parseFloat(getComputedStyle(badge).width), height: parseFloat(getComputedStyle(badge).height) },
           point: { x: centerX(profile), y: centerY(profile) },
         };
       })()`);
@@ -53,6 +56,23 @@ it('aligns the account content with navigation rows and keeps the account menu r
       assert.ok(layout.subtitleFits, 'Personal account and plan status remain visible');
       assert.ok(layout.height >= 48, 'Account row retains its touch target');
       assert.ok(layout.accessibleName.includes('Alexandra Longdistance Athlete'), 'Full account name remains available to assistive technology');
+      assert.equal(layout.badge.text, '12');
+      assert.ok(layout.badge.fontSize > 0 && layout.badge.width >= 16 && layout.badge.height >= 16,
+        `Unread release count is readable at ${width}px: ${JSON.stringify(layout.badge)}`);
+
+      await evaluate(`document.querySelector('button[aria-label="Help & support, 12 unread release notes"]').click()`);
+      await waitFor(() => evaluate('!!document.querySelector(\'[role="menu"] a[href="/releases"] .mat-badge-content\')'), 'release notes menu count');
+
+      const releaseBadge = await evaluate(`(() => {
+        const badge = document.querySelector('[role="menu"] a[href="/releases"] .mat-badge-content');
+        return { text: badge.textContent.trim(), fontSize: parseFloat(getComputedStyle(badge).fontSize) };
+      })()`);
+
+      assert.equal(releaseBadge.text, '12');
+      assert.ok(releaseBadge.fontSize > 0, 'Release Notes menu displays the numeric count');
+      await send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 });
+      await send('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 });
+      await waitFor(() => evaluate('!document.querySelector(\'[role="menu"] a[href="/releases"]\')'), 'release notes menu closes');
 
       if (touch) {
         await send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [layout.point] });

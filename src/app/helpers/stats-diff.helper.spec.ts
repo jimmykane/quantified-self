@@ -40,8 +40,10 @@ describe('stats-diff.helper', () => {
     const first = new Metric(30.48), second = new Metric(15.24);
     const activity = (stat: DataAltitude) => ({ type: ActivityTypes.Hiking, getStat: () => stat }) as unknown as ActivityInterface;
     const metres = computeStatDiff(activity(first), activity(second), Metric.type, Metric.type, normalizeUserUnitSettings({}));
+
     const feet = computeStatDiff(activity(first), activity(second), Metric.type, Metric.type,
       normalizeUserUnitSettings({ elevationUnits: ElevationUnits.Feet }));
+
     expect(metres?.display).toBe('15 m');
     expect(feet?.display).toBe('50 ft');
     expect(feet?.percent).toBe(metres?.percent);
@@ -50,16 +52,20 @@ describe('stats-diff.helper', () => {
 
   it.each([DistanceUnits.Kilometers, DistanceUnits.Miles])('formats swim distance differences in yards with general %s units', (distanceUnits) => {
     const settings = normalizeUserUnitSettings({ distanceUnits, swimPaceUnits: [SwimPaceUnits.MinutesPer100Yard] });
+
     const result = computeStatDiff(distanceActivity(ActivityTypes.Swimming, 91.44), distanceActivity(ActivityTypes.OpenWaterSwimming, 68.58),
       DataDistance.type, DataDistance.type, settings);
+
     expect(result?.display).toBe('25 yd');
     expect(result?.percent).toBeCloseTo(28.5714);
   });
 
   it('keys swim comparison differences by the displayed canonical distance even when general distances use miles', () => {
     const settings = normalizeUserUnitSettings({ distanceUnits: DistanceUnits.Miles, swimPaceUnits: [SwimPaceUnits.MinutesPer100Yard] });
+
     const diffMap = buildDiffMapForStats([new DataDistance(160.02)], [DataDistance.type],
       [distanceActivity(ActivityTypes.Swimming, 91.44), distanceActivity(ActivityTypes.Swimming, 68.58)], settings);
+
     expect(diffMap.get(DataDistance.type)?.display).toBe('25 yd');
   });
 
@@ -70,8 +76,10 @@ describe('stats-diff.helper', () => {
       .toEqual([{ type: DataDistance.type, label: 'Distance' }]);
     expect(buildStatDisplayList(stats, [DataDistance.type], settings, [ActivityTypes.Running]))
       .toEqual([{ type: DataDistanceMiles.type, label: 'Distance' }]);
+
     const mixed = computeStatDiff(distanceActivity(ActivityTypes.Swimming, 1609.344), distanceActivity(ActivityTypes.Running, 804.672),
       DataDistance.type, DataDistance.type, settings);
+
     expect(mixed?.display).toBe('0.50 mi');
     expect(mixed?.percent).toBeCloseTo(66.6667);
   });
@@ -79,6 +87,7 @@ describe('stats-diff.helper', () => {
 
   it('should normalize unit-derived labels in buildStatDisplayList', () => {
     const speedBaseStat = createStat(DataSpeedAvg.type, 'Average Speed');
+
     const speedKphStat = createStat(
       DataSpeedAvgKilometersPerHour.type,
       'Average speed in kilometers per hour',
@@ -86,7 +95,7 @@ describe('stats-diff.helper', () => {
       'km/h'
     );
 
-    vi.spyOn(DynamicDataLoader, 'getUnitBasedDataFromDataInstance').mockReturnValue([speedKphStat] as any);
+    vi.spyOn(DynamicDataLoader, 'getUnitBasedDataFromDataInstance').mockReturnValue([speedKphStat]);
 
     const displayList = buildStatDisplayList(
       [speedBaseStat],
@@ -104,7 +113,7 @@ describe('stats-diff.helper', () => {
 
   it('should keep non-unit labels unchanged and dedupe by display type', () => {
     const powerStat = createStat(DataPowerAvg.type, 'Average Power', 250, 'W');
-    vi.spyOn(DynamicDataLoader, 'getUnitBasedDataFromDataInstance').mockReturnValue([powerStat] as any);
+    vi.spyOn(DynamicDataLoader, 'getUnitBasedDataFromDataInstance').mockReturnValue([powerStat]);
 
     const displayList = buildStatDisplayList(
       [powerStat],
@@ -162,9 +171,11 @@ describe('stats-diff.helper', () => {
         if (stat?.marker === 'a') {
           return [speedKphA] as any;
         }
+
         if (stat?.marker === 'b') {
           return [speedKphB] as any;
         }
+
         return [];
       });
 
@@ -202,6 +213,7 @@ describe('stats-diff.helper', () => {
 
   it('should build diff map with unit-based display types', () => {
     const speedBaseStat = createStat(DataSpeedAvg.type, 'Average Speed');
+
     const speedKphStat = createStat(
       DataSpeedAvgKilometersPerHour.type,
       'Average speed in kilometers per hour',
@@ -209,7 +221,7 @@ describe('stats-diff.helper', () => {
       'km/h'
     );
 
-    vi.spyOn(DynamicDataLoader, 'getUnitBasedDataFromDataInstance').mockReturnValue([speedKphStat] as any);
+    vi.spyOn(DynamicDataLoader, 'getUnitBasedDataFromDataInstance').mockReturnValue([speedKphStat]);
 
     const activityA = {
       getStat: (type: string) => {

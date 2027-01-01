@@ -1,6 +1,7 @@
 import { vi, type Mock } from 'vitest';
 
 type Data = Record<string, unknown>;
+
 type SetOptions = { merge?: boolean };
 
 interface Snapshot {
@@ -55,9 +56,11 @@ type Write = { kind: 'set'; ref: Document; values: Data; options?: SetOptions }
 
 function copy<T>(value: T): T {
   if (Array.isArray(value)) return value.map(copy) as T;
+
   if (value && typeof value === 'object') {
     return Object.fromEntries(Object.entries(value).map(([key, entry]) => [key, copy(entry)])) as T;
   }
+
   return value;
 }
 
@@ -81,30 +84,38 @@ export function createOAuthFirestoreHarness() {
   let revision = 0;
 
   const read = (path: string) => copy(data.get(path));
+
   const writeTo = (store: Map<string, Data>, path: string, values: Data, merge = false) => {
     const next = merge ? copy(store.get(path)) || {} : {};
+
     for (const [key, value] of Object.entries(values)) {
       if (value === 'delete-sentinel') delete next[key];
       else next[key] = copy(value);
     }
+
     store.set(path, next);
   };
+
   const write = (path: string, values: Data, merge = false) => {
     writeTo(data, path, values, merge);
     revision++;
   };
+
   const remove = (path: string) => {
     data.delete(path);
     revision++;
   };
+
   const snapshot = (ref: Document) => {
     const value = read(ref.path);
+
     return { id: ref.id, ref, exists: value !== undefined, data: () => copy(value) };
   };
 
   function document(path: string): Document {
     if (!documents.has(path)) {
       const parts = path.split('/');
+
       const ref: Document = {
         id: parts[parts.length - 1], path,
         get parent() { return collection(parts.slice(0, -1).join('/')); },
@@ -123,6 +134,7 @@ export function createOAuthFirestoreHarness() {
         update: vi.fn(async (values: Data) => {
           const capturedValues = copy(values);
           await ref.writes.update(capturedValues);
+
           if (!data.has(path)) throw new Error(`Cannot update missing fixture document: ${path}`);
           write(path, capturedValues, true);
         }),
@@ -132,15 +144,19 @@ export function createOAuthFirestoreHarness() {
         }),
         collection: vi.fn((name: string) => collection(`${path}/${name}`)),
       };
+
       documents.set(path, ref);
     }
+
     return documents.get(path)!;
   }
 
   function collection(path: string, group = false): Collection {
     const key = `${group ? 'group:' : ''}${path}`;
     const existing = collections.get(key);
+
     if (existing) return existing;
+
     const buildQuery = (filters: Array<[string, unknown]> = [], limit = Infinity): Collection => ({
       path, id: path.substring(path.lastIndexOf('/') + 1),
       get parent() { return path.includes('/') ? document(path.split('/').slice(0, -1).join('/')) : null; },
@@ -148,34 +164,43 @@ export function createOAuthFirestoreHarness() {
       where: vi.fn((field: string, operator: string, value: unknown) => {
         if (operator !== '==') throw new Error(`Unsupported fixture operator: ${operator}`);
         where(field, operator, value);
+
         return buildQuery([...filters, [field, value]], limit);
       }),
       limit: vi.fn((count: number) => buildQuery(filters, count)),
       get: vi.fn(async () => {
         const docs = [...data.keys()].filter(candidate => {
           const parts = candidate.split('/');
+
           return (group ? parts[parts.length - 2] === path : parts.slice(0, -1).join('/') === path)
             && filters.every(([field, value]) => data.get(candidate)?.[field] === value);
         }).slice(0, limit).map(candidate => snapshot(document(candidate)));
+
         return { docs, empty: docs.length === 0, size: docs.length };
       }),
     });
+
     const result = buildQuery();
     collections.set(key, result);
+
     return result;
   }
 
   const runTransaction = vi.fn(async (callback: (transaction: Transaction) => Promise<unknown>) => {
     const startingRevision = revision;
+
     const assertUnchanged = () => {
       if (revision !== startingRevision) {
         throw new Error('OAuth fixture transaction conflicted; automatic retries are not modeled');
       }
     };
+
     const writes: Write[] = [];
+
     const result = await callback({
       get: async <T>(target: { get: () => Promise<T> }) => {
         if (writes.length) throw new Error('Fixture transaction reads must precede writes');
+
         if (target.get) return target.get();
         throw new Error('Unknown fixture transaction read');
       },
@@ -183,8 +208,10 @@ export function createOAuthFirestoreHarness() {
       update: (ref, values) => writes.push({ kind: 'update', ref, values: copy(values) }),
       delete: ref => writes.push({ kind: 'delete', ref }),
     });
+
     assertUnchanged();
     const pending = new Map(data);
+
     for (const write of writes) {
       if (write.kind === 'set') {
         await write.ref.writes.set(write.values, write.options);
@@ -198,12 +225,16 @@ export function createOAuthFirestoreHarness() {
         pending.delete(write.ref.path);
       }
     }
+
     assertUnchanged();
+
     if (writes.length) {
       data.clear();
+
       for (const [path, value] of pending) data.set(path, value);
       revision++;
     }
+
     return result;
   });
 
@@ -223,6 +254,7 @@ export function createOAuthFirestoreHarness() {
     connection: (tokenCollection: string, userID: string) => {
       const root = document(`${tokenCollection}/${userID}`);
       const tokens = root.collection('tokens');
+
       return {
         root, tokens,
         token: (id: string) => document(`${tokens.path}/${id}`),

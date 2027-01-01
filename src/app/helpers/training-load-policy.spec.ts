@@ -9,13 +9,16 @@ const activities = [
   { id: 'walk', type: 'Walking', stats: { 'Training Stress Score': 87.3 } },
   { id: 'ride', type: 'Cycling', stats: { 'Training Stress Score': 50 } },
 ];
+
 const source = { stats: { 'Training Stress Score': 200 } };
+
 function metadata(): TrainingLoadMetadata {
   return { version: 1, revision: 1, excluded: false, controls: {}, legs: Object.fromEntries(activities.map(activity => [activity.id, {
     activityId: activity.id, identity: { startMs: 0, endMs: 3600000, type: activity.type, duration: 3600, distance: null },
     recordedTss: activity.stats['Training Stress Score'], policy: defaultAppliedTrainingLoadPolicy(activity.type), evaluations: null,
   }])) };
 }
+
 describe('modeled Training load', () => {
   it('retains old threshold reviews and validates explicit formula review fields without accepting private extras', () => {
     const old = { functionalThresholdPower: null, lactateThresholdHR: null, swimThresholdSpeed: null };
@@ -47,6 +50,7 @@ describe('modeled Training load', () => {
   it('validates Running-only pace defaults and converts explicit kilometre/mile input', () => {
     const policy = { method: 'RUNNING_PACE' as const, included: true, runningThresholdSpeed: 1000 / 270 };
     expect(validTrainingLoadPolicy('running', policy)).toBe(true);
+
     for (const family of ['walking-hiking', 'cycling', 'swimming', 'performance-sports'])
       expect(validTrainingLoadPolicy(family, policy)).toBe(false);
     expect(trainingLoadThresholds(policy)).toEqual({ runningThresholdSpeed: 1000 / 270 });
@@ -54,6 +58,7 @@ describe('modeled Training load', () => {
     expect(parseRunningThresholdPace('08:00', 'mi')).toBeCloseTo(1609.34 / 480, 12);
     expect(displayRunningThresholdPace(runningThresholdSpeed(480, 'mi'), 'mi')).toBe('08:00');
     expect(parseRunningThresholdPace('', 'km')).toBeUndefined();
+
     for (const input of ['0:00', '4:99', '-1:30', '4.5', 'Infinity'])
       expect(Number.isNaN(parseRunningThresholdPace(input, 'km'))).toBe(true);
   });
@@ -61,13 +66,16 @@ describe('modeled Training load', () => {
     const displayed = displayRunningThresholdPace(runningThresholdSpeed(3660, unit), unit);
     expect(displayed).toBe('01:01:00');
     expect(parseRunningThresholdPace(displayed, unit)).toBeCloseTo(runningThresholdSpeed(3660, unit), 12);
+
     for (const invalid of ['1:60:00', '1:01:60', '1:1:00', '1:00:00:00'])
       expect(Number.isNaN(parseRunningThresholdPace(invalid, unit))).toBe(true);
   });
   it('uses stored running pace candidates and keeps legacy, override and exclusion semantics', () => {
     const data = metadata(); const leg = data.legs!.walk;
+
     const automatic = { preference: 'AUTOMATIC' as const, method: 'HR' as const, score: 30, estimated: false,
       provenance: 'calculated' as const, reasons: [] };
+
     leg.evaluations = { version: 1, automatic, hr: { ...automatic, preference: 'HR' }, met: { ...automatic, preference: 'MET' } };
     data.controls.walk = { method: 'RUNNING_PACE' };
     expect(resolveEffectiveTrainingLoad(source, data, activities, 'walk').reasons).toEqual(['reparse-required']);
@@ -82,8 +90,10 @@ describe('modeled Training load', () => {
   });
   it('represents a selected deferred MET candidate as pending without affecting Automatic, overrides or exclusions', () => {
     const data = metadata(); const leg = data.legs!.walk;
+
     const hr = { preference: 'AUTOMATIC' as const, method: 'HR' as const, score: 40, estimated: true,
       provenance: 'calculated' as const, reasons: [] };
+
     leg.calibration = { version: 2, weight: { status: 'deferred' } };
     leg.evaluations = { version: 1, automatic: hr, hr: { ...hr, preference: 'HR' },
       met: { ...hr, preference: 'MET', reasons: ['missing-met-inputs'] } };
@@ -103,6 +113,7 @@ describe('modeled Training load', () => {
     expect(validTrainingLoadPolicy('running', policy)).toBe(true);
     expect(validTrainingLoadPolicy('cycling', policy)).toBe(true);
     expect(validTrainingLoadPolicy('swimming', policy)).toBe(false);
+
     for (const value of [0, -1, Infinity, NaN])
       expect(validTrainingLoadPolicy('running', { ...policy, lactateThresholdHR: value })).toBe(false);
     expect(trainingLoadThresholds(policy)).toEqual({ functionalThresholdPower: 220, lactateThresholdHR: 165 });
@@ -137,8 +148,10 @@ describe('modeled Training load', () => {
   });
   it('selects stored swim pace, retains old-evaluation compatibility and keeps overrides/exclusion/reset precedence', () => {
     const data = metadata(); const leg = data.legs!.walk;
+
     const automatic = { preference: 'AUTOMATIC' as const, method: 'HR' as const, score: 30, estimated: false,
       provenance: 'calculated' as const, reasons: [] };
+
     leg.evaluations = { version: 1, automatic, hr: { ...automatic, preference: 'HR' }, met: { ...automatic, preference: 'MET' } };
     leg.policy.method = 'SWIM_PACE';
     expect(resolveEffectiveTrainingLoad(source, data, activities, 'walk').reasons).toEqual(['reparse-required']);
@@ -153,8 +166,10 @@ describe('modeled Training load', () => {
   });
   it('carries the selected HR algorithm through private load resolution without labelling overrides or multisport totals', () => {
     const data = metadata();
+
     const candidate = { preference: 'AUTOMATIC' as const, method: 'HR' as const, score: 70,
       estimated: true, provenance: 'calculated' as const, reasons: [], hrAlgorithm: 'THRESHOLD' as const };
+
     data.legs!.ride.evaluations = { version: 1, automatic: candidate, hr: { ...candidate, preference: 'HR' },
       met: { ...candidate, preference: 'MET', method: 'MET', score: 9 } };
     expect(resolveEffectiveTrainingLoad(source, data, activities, 'ride')).toMatchObject({ score: 70, hrAlgorithm: 'THRESHOLD' });
@@ -162,10 +177,12 @@ describe('modeled Training load', () => {
     expect(resolveEffectiveTrainingLoad(source, data)).not.toHaveProperty('hrAlgorithm');
     data.controls.walk = { included: false };
     expect(resolveEffectiveTrainingLoad(source, data)).toMatchObject({ score: 70, hrAlgorithm: 'THRESHOLD' });
+
     for (const control of [{ override: 0 }, { included: false }, { method: 'MET' as const }]) {
       data.controls.ride = control;
       expect(resolveEffectiveTrainingLoad(source, data, activities, 'ride')).not.toHaveProperty('hrAlgorithm');
     }
+
     data.controls = {};
     delete (candidate as { hrAlgorithm?: string }).hrAlgorithm;
     expect(resolveEffectiveTrainingLoad(source, data, activities, 'ride')).not.toHaveProperty('hrAlgorithm');
@@ -191,9 +208,11 @@ describe('modeled Training load', () => {
       ...leg, activityId: `activity-${index}`, recordedTss: index === 99 ? 9999 : 0.1,
     }]));
     const parsed = resolveEffectiveTrainingLoad(source, data);
+
     const restored = resolveEffectiveTrainingLoad(source, {
       ...data, legs: Object.fromEntries(Object.entries(data.legs).reverse()),
     });
+
     expect(parsed.score).toBeCloseTo(10008.9, 8);
     expect(restored.score).toBe(parsed.score);
   });

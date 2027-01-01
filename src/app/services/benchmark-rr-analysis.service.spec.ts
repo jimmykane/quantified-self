@@ -85,6 +85,7 @@ describe('BenchmarkRRAnalysisService', () => {
     class BrokenWorker extends MockWorker {
       override postMessage = vi.fn(() => { throw new Error('Cannot clone'); });
     }
+
     vi.stubGlobal('Worker', BrokenWorker);
     await expect(service.analyze(input)).rejects.toThrow('could not be started');
     expect(MockWorker.instances[0].terminate).toHaveBeenCalledOnce();

@@ -2,6 +2,7 @@ import { makeStateKey } from '@angular/core';
 import type { ChangelogPost } from './app.whats-new.service';
 
 export type PublicReleasePost = Omit<ChangelogPost, 'date' | 'published'> & { date: string; published: true };
+
 export interface PublicReleasesSnapshot {
   version: 1;
   generatedAt: string;
@@ -20,6 +21,7 @@ export function parsePublicReleasesSnapshot(value: unknown): PublicReleasesSnaps
     || new Set(value.posts.map(post => post.id)).size !== value.posts.length) {
     throw new Error('Public release notes snapshot has an invalid shape.');
   }
+
   return value as unknown as PublicReleasesSnapshot;
 }
 

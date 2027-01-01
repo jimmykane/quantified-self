@@ -65,20 +65,23 @@ class MockMatDialog {
 }
 
 import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { requireTestElement, optionalTestElement, queryTestElements } from '../../test-support/dom-elements';
 
 describe('PricingComponent', () => {
     let routeParams: BehaviorSubject<ReturnType<typeof convertToParamMap>>;
     let component: PricingComponent;
     let fixture: ComponentFixture<PricingComponent>;
     let haptics: { selection: ReturnType<typeof vi.fn>; success: ReturnType<typeof vi.fn>; error: ReturnType<typeof vi.fn> };
+
     const acceptedPoliciesUser = {
         uid: 'test-uid',
         acceptedPrivacyPolicy: true,
         acceptedDataPolicy: true,
         acceptedTos: true
     };
+
     const authServiceMock = {
-        user$: of(acceptedPoliciesUser as any),
+        user$: of(acceptedPoliciesUser),
         currentUser: { uid: 'test-uid' }
     };
 
@@ -86,7 +89,7 @@ describe('PricingComponent', () => {
     beforeEach(async () => {
         routeParams = new BehaviorSubject(convertToParamMap({}));
         haptics = { selection: vi.fn(), success: vi.fn(), error: vi.fn() };
-        authServiceMock.user$ = of(acceptedPoliciesUser as any);
+        authServiceMock.user$ = of(acceptedPoliciesUser);
         authServiceMock.currentUser = { uid: 'test-uid' };
 
         await TestBed.configureTestingModule({
@@ -132,7 +135,7 @@ describe('PricingComponent', () => {
     });
 
     it('blocks checkout and Starter selection while the parent finishes onboarding', async () => {
-        (component as any).onboardingBusy = true;
+        component.onboardingBusy = true;
         const payment = TestBed.inject(AppPaymentService);
         const checkout = vi.spyOn(payment, 'appendCheckoutSession');
         const free = vi.spyOn(TestBed.inject(AppUserService), 'setFreeTier');
@@ -276,7 +279,7 @@ describe('PricingComponent', () => {
 
     it('preserves sync intent if required policies must be completed first', async () => {
         routeParams.next(convertToParamMap({ setup: 'sync' }));
-        authServiceMock.user$ = of({ ...acceptedPoliciesUser, acceptedTos: false } as any);
+        authServiceMock.user$ = of({ ...acceptedPoliciesUser, acceptedTos: false });
         await component.subscribe('price_pro');
         expect(TestBed.inject(Router).navigate).toHaveBeenCalledWith(['/onboarding'], {
             queryParams: { returnUrl: '/services?setup=sync' },
@@ -304,12 +307,14 @@ describe('PricingComponent', () => {
     it.each([false, true])('puts Pro and its billing choices first by default (onboarding: %s)', async isOnboarding => {
         await fixture.whenStable();
         const paymentService = TestBed.inject(AppPaymentService);
+
         const products: StripeProduct[] = (['basic', 'pro'] as const).map(role => ({
             id: `product_${role}`, active: true, name: role, description: role, role, images: [], metadata: { role },
             prices: [{ id: `price_${role}_monthly`, active: true, currency: 'eur', unit_amount: 299,
                 description: 'Monthly', type: 'recurring', interval: 'month', interval_count: 1,
                 trial_period_days: null, recurring: { interval: 'month' } }],
         }));
+
         vi.spyOn(paymentService, 'getProducts').mockReturnValue(of(products));
         const checkout = vi.spyOn(paymentService, 'appendCheckoutSession');
         component.isOnboarding = isOnboarding;
@@ -320,7 +325,7 @@ describe('PricingComponent', () => {
         expect(!!fixture.nativeElement.querySelector('.pricing-intro')).toBe(!isOnboarding);
         expect(Array.from(fixture.nativeElement.querySelectorAll('.plan-title') as NodeListOf<HTMLElement>)
             .map(heading => heading.textContent?.trim())).toEqual(['Pro', 'Starter']);
-        const firstCard = fixture.nativeElement.querySelector('.product-card') as HTMLElement;
+        const firstCard = requireTestElement(fixture.nativeElement.querySelector('.product-card'), HTMLElement);
         const billing = firstCard.querySelector('.plan-billing')!;
         const features = firstCard.querySelector('.features-list')!;
         expect(billing.compareDocumentPosition(features) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
@@ -334,12 +339,14 @@ describe('PricingComponent', () => {
     it('shows an unavailable notice for a Basic link without selecting or buying Pro', async () => {
         await fixture.whenStable();
         const paymentService = TestBed.inject(AppPaymentService);
+
         const products: StripeProduct[] = (['basic', 'pro'] as const).map(role => ({
             id: `product_${role}`, active: true, name: role, description: role, role, images: [], metadata: { role },
             prices: [{ id: `price_${role}_monthly`, active: true, currency: 'eur', unit_amount: 299,
                 description: 'Monthly', type: 'recurring', interval: 'month', interval_count: 1,
                 trial_period_days: null, recurring: { interval: 'month' } }],
         }));
+
         vi.spyOn(paymentService, 'getProducts').mockReturnValue(of(products));
         vi.spyOn(paymentService, 'appendCheckoutSession');
         routeParams.next(convertToParamMap({ priceId: 'price_basic_monthly' }));
@@ -359,16 +366,19 @@ describe('PricingComponent', () => {
         { returnUrl: '/subscriptions?priceId=price_pro_yearly' },
     ])('shows the requested billing option first for %j without starting checkout', async (params) => {
         const paymentService = TestBed.inject(AppPaymentService);
+
         const price = (id: string, interval: 'month' | 'year'): StripePrice => ({
             id, active: true, currency: 'eur', unit_amount: interval === 'year' ? 4000 : 400,
             description: interval, type: 'recurring', interval, interval_count: 1,
             recurring: { interval }, trial_period_days: 14,
         });
+
         const pro: StripeProduct = {
             id: 'prod_pro', active: true, name: 'Pro', description: 'Connected services',
             role: 'pro', metadata: { role: 'pro' }, images: [],
             prices: [price('price_pro_monthly', 'month'), price('price_pro_yearly', 'year')],
         };
+
         vi.spyOn(paymentService, 'getProducts').mockReturnValue(of([pro]));
         const checkout = vi.spyOn(paymentService, 'appendCheckoutSession');
         routeParams.next(convertToParamMap(params));
@@ -408,12 +418,15 @@ describe('PricingComponent', () => {
         const userService = TestBed.inject(AppUserService);
         let resolveRole!: (role: 'basic') => void;
         let resolveHistory!: (hasHistory: boolean) => void;
+
         const rolePromise = new Promise<'basic'>((resolve) => {
             resolveRole = resolve;
         });
+
         const historyPromise = new Promise<boolean>((resolve) => {
             resolveHistory = resolve;
         });
+
         vi.spyOn(userService, 'getSubscriptionRole').mockReturnValue(rolePromise);
         vi.spyOn(paymentService, 'hasPaidSubscriptionHistory').mockReturnValue(historyPromise);
         const subscriptionsSpy = vi.spyOn(paymentService, 'getUserSubscriptions');
@@ -437,18 +450,23 @@ describe('PricingComponent', () => {
         let resolveSecondRole!: (role: 'pro') => void;
         let resolveFirstHistory!: (hasHistory: boolean) => void;
         let resolveSecondHistory!: (hasHistory: boolean) => void;
+
         const firstRole = new Promise<'basic'>((resolve) => {
             resolveFirstRole = resolve;
         });
+
         const secondRole = new Promise<'pro'>((resolve) => {
             resolveSecondRole = resolve;
         });
+
         const firstHistory = new Promise<boolean>((resolve) => {
             resolveFirstHistory = resolve;
         });
+
         const secondHistory = new Promise<boolean>((resolve) => {
             resolveSecondHistory = resolve;
         });
+
         vi.spyOn(userService, 'getSubscriptionRole')
             .mockReturnValueOnce(firstRole)
             .mockReturnValueOnce(secondRole);
@@ -456,6 +474,7 @@ describe('PricingComponent', () => {
             .mockReturnValueOnce(firstHistory)
             .mockReturnValueOnce(secondHistory);
         const subscriptions$ = new Subject<StripeSubscription[]>();
+
         const subscriptionsSpy = vi.spyOn(paymentService, 'getUserSubscriptions')
             .mockReturnValue(subscriptions$.asObservable());
 
@@ -487,15 +506,19 @@ describe('PricingComponent', () => {
         let resolveOldRenewal!: (result: UpcomingRenewalAmountResult) => void;
         let resolveSecondRole!: (role: 'basic') => void;
         let resolveSecondHistory!: (hasHistory: boolean) => void;
+
         const oldRenewal = new Promise<UpcomingRenewalAmountResult>((resolve) => {
             resolveOldRenewal = resolve;
         });
+
         const secondRole = new Promise<'basic'>((resolve) => {
             resolveSecondRole = resolve;
         });
+
         const secondHistory = new Promise<boolean>((resolve) => {
             resolveSecondHistory = resolve;
         });
+
         const roleSpy = vi.spyOn(userService, 'getSubscriptionRole').mockResolvedValue('pro');
         const historySpy = vi.spyOn(paymentService, 'hasPaidSubscriptionHistory').mockResolvedValue(false);
         vi.spyOn(paymentService, 'getUserSubscriptions')
@@ -537,9 +560,11 @@ describe('PricingComponent', () => {
     it('should handle an exhausted subscription listener without throwing globally', async () => {
         const paymentService = TestBed.inject(AppPaymentService);
         const logger = TestBed.inject(LoggerService);
+
         const permissionDeniedError = Object.assign(new Error('Missing or insufficient permissions.'), {
             code: 'permission-denied'
         });
+
         const warningSpy = vi.spyOn(logger, 'warn');
         vi.spyOn(paymentService, 'getUserSubscriptions').mockReturnValue(
             throwError(() => permissionDeniedError)
@@ -563,6 +588,7 @@ describe('PricingComponent', () => {
 
     it('should include manual training planning in every membership tier', async () => {
         const paymentService = TestBed.inject(AppPaymentService);
+
         const products: StripeProduct[] = (['basic', 'pro'] as const).map((role, index) => ({
             id: `product_${role}`,
             active: true,
@@ -584,6 +610,7 @@ describe('PricingComponent', () => {
                 recurring: { interval: 'month' as const },
             }],
         }));
+
         vi.spyOn(paymentService, 'getProducts').mockReturnValue(of(products));
 
         await component.ngOnInit();
@@ -596,6 +623,7 @@ describe('PricingComponent', () => {
     it('should show public provider workout delivery and cross-device sync in the Pro plan feature list', async () => {
         const paymentService = TestBed.inject(AppPaymentService);
         const userService = TestBed.inject(AppUserService);
+
         const proProduct: StripeProduct = {
             id: 'prod_pro',
             active: true,
@@ -673,7 +701,8 @@ describe('PricingComponent', () => {
                 }
             ]
         };
-        const yearlyPrice = product.prices?.find((price) => price.id === 'price_basic_yearly') as StripePrice;
+
+        const yearlyPrice: StripePrice = product.prices?.find((price) => price.id === 'price_basic_yearly');
 
         expect(component.getYearlySavingsLabel(product, yearlyPrice)).toBe('Save 17% vs monthly');
     });
@@ -714,7 +743,8 @@ describe('PricingComponent', () => {
                 }
             ]
         };
-        const yearlyPrice = product.prices?.find((price) => price.id === 'price_basic_yearly') as StripePrice;
+
+        const yearlyPrice: StripePrice = product.prices?.find((price) => price.id === 'price_basic_yearly');
 
         expect(component.getYearlySavingsLabel(product, yearlyPrice)).toBe('Save 17% vs monthly');
     });
@@ -755,7 +785,8 @@ describe('PricingComponent', () => {
                 }
             ]
         };
-        const yearlyPrice = product.prices?.find((price) => price.id === 'price_basic_yearly_discounted') as StripePrice;
+
+        const yearlyPrice: StripePrice = product.prices?.find((price) => price.id === 'price_basic_yearly_discounted');
 
         expect(component.getYearlySavingsLabel(product, yearlyPrice)).toBe('Save 50% vs monthly');
     });
@@ -796,8 +827,9 @@ describe('PricingComponent', () => {
                 }
             ]
         };
-        const monthlyPrice = product.prices?.find((price) => price.id === 'price_pro_monthly') as StripePrice;
-        const yearlyPrice = product.prices?.find((price) => price.id === 'price_pro_yearly') as StripePrice;
+
+        const monthlyPrice: StripePrice = product.prices?.find((price) => price.id === 'price_pro_monthly');
+        const yearlyPrice: StripePrice = product.prices?.find((price) => price.id === 'price_pro_yearly');
 
         expect(component.shouldShowYearlySwitchHint(product, monthlyPrice)).toBe(true);
         expect(component.shouldShowYearlySwitchHint(product, yearlyPrice)).toBe(false);
@@ -816,6 +848,7 @@ describe('PricingComponent', () => {
             trial_period_days: null,
             recurring: { interval: 'month', interval_count: 3 }
         };
+
         const biennialPrice: StripePrice = {
             id: 'price_basic_biennial',
             active: true,
@@ -855,6 +888,7 @@ describe('PricingComponent', () => {
     it('should render real yearly plans with distinct monthly/yearly CTAs and savings label', async () => {
         const paymentService = TestBed.inject(AppPaymentService);
         const userService = TestBed.inject(AppUserService);
+
         const recurringPaidProduct: StripeProduct = {
             id: 'prod_pro',
             active: true,
@@ -898,7 +932,7 @@ describe('PricingComponent', () => {
         await component.ngOnInit();
         fixture.detectChanges();
 
-        const allButtons = Array.from(fixture.nativeElement.querySelectorAll('button')) as HTMLButtonElement[];
+        const allButtons = queryTestElements(fixture.nativeElement, 'button', HTMLButtonElement);
         const chooseMonthlyButtons = allButtons.filter((button) => button.textContent?.includes('Choose Monthly'));
         const chooseYearlyButtons = allButtons.filter((button) => button.textContent?.includes('Choose Yearly'));
 
@@ -911,6 +945,7 @@ describe('PricingComponent', () => {
     it('should render cadence-aware CTA text for multi-month recurring prices', async () => {
         const paymentService = TestBed.inject(AppPaymentService);
         const userService = TestBed.inject(AppUserService);
+
         const recurringPaidProduct: StripeProduct = {
             id: 'prod_pro',
             active: true,
@@ -942,7 +977,7 @@ describe('PricingComponent', () => {
         await component.ngOnInit();
         fixture.detectChanges();
 
-        const allButtons = Array.from(fixture.nativeElement.querySelectorAll('button')) as HTMLButtonElement[];
+        const allButtons = queryTestElements(fixture.nativeElement, 'button', HTMLButtonElement);
         const cadenceButtons = allButtons.filter((button) => button.textContent?.includes('Choose Every 3 Months'));
 
         expect(cadenceButtons.length).toBe(1);
@@ -957,9 +992,11 @@ describe('PricingComponent', () => {
             await fixture.whenStable();
             component.currentRole = 'pro';
             const maintenanceMessage = 'Billing is temporarily unavailable. Your existing subscription continues normally. Please try again later.';
+
             const error = isMaintenance
                 ? new CheckoutStartError(maintenanceMessage)
                 : new Error('Internal provider details must not be displayed');
+
             vi.spyOn(TestBed.inject(AppPaymentService), 'manageSubscriptions').mockRejectedValue(error);
             const logger = vi.spyOn(TestBed.inject(LoggerService), 'error').mockImplementation(() => undefined);
             const alert = vi.spyOn(window, 'alert').mockImplementation(() => undefined);
@@ -1095,7 +1132,7 @@ describe('PricingComponent', () => {
             acceptedPrivacyPolicy: true,
             acceptedDataPolicy: false,
             acceptedTos: true
-        } as any);
+        });
 
         await component.subscribe({ id: 'price_123', currency: 'USD', unit_amount: 1000 });
 
@@ -1123,7 +1160,7 @@ describe('PricingComponent', () => {
             acceptedPrivacyPolicy: false,
             acceptedDataPolicy: true,
             acceptedTos: true
-        } as any);
+        });
 
         await component.selectFreeTier();
 
@@ -1164,7 +1201,7 @@ describe('PricingComponent', () => {
             acceptedPrivacyPolicy: false,
             acceptedDataPolicy: true,
             acceptedTos: true
-        } as any);
+        });
 
         await component.selectFreeTier();
 
@@ -1201,7 +1238,7 @@ describe('PricingComponent', () => {
         const logSpy = vi.spyOn(analyticsService, 'logBeginCheckout');
         const price = { id: 'price_123', currency: 'USD', unit_amount: 1000 };
 
-        authServiceMock.user$ = of(acceptedPoliciesUser as any);
+        authServiceMock.user$ = of(acceptedPoliciesUser);
 
         await component.subscribe(price);
 
@@ -1214,7 +1251,7 @@ describe('PricingComponent', () => {
         const userService = TestBed.inject(AppUserService);
         const setFreeTierSpy = vi.spyOn(userService, 'setFreeTier').mockResolvedValue();
 
-        authServiceMock.user$ = of(acceptedPoliciesUser as any);
+        authServiceMock.user$ = of(acceptedPoliciesUser);
 
         await component.selectFreeTier();
 
@@ -1225,7 +1262,7 @@ describe('PricingComponent', () => {
     it('should emit loading state changes while selectFreeTier is running', async () => {
         const userService = TestBed.inject(AppUserService);
         vi.spyOn(userService, 'setFreeTier').mockResolvedValue(undefined);
-        authServiceMock.user$ = of(acceptedPoliciesUser as any);
+        authServiceMock.user$ = of(acceptedPoliciesUser);
         const loadingStateSpy = vi.fn();
         component.loadingStateChange.subscribe(loadingStateSpy);
 
@@ -1243,7 +1280,7 @@ describe('PricingComponent', () => {
         const planSelectedSpy = vi.spyOn(component.planSelected, 'emit');
         const alertSpy = vi.spyOn(window, 'alert').mockImplementation(() => undefined);
 
-        authServiceMock.user$ = of(acceptedPoliciesUser as any);
+        authServiceMock.user$ = of(acceptedPoliciesUser);
 
         await component.selectFreeTier();
 
@@ -1281,9 +1318,11 @@ describe('PricingComponent', () => {
     it('should show trial copy for recurring paid plans when user is free and trial metadata is valid', () => {
         component.hasPaidSubscriptionHistory = false;
         component.currentRole = 'free';
+
         const product = {
             metadata: { role: 'pro' }
         } as StripeProduct;
+
         const price = {
             metadata: { trial_days: '30' },
             recurring: { interval: 'month' }
@@ -1295,13 +1334,16 @@ describe('PricingComponent', () => {
 
     it('should not show trial copy for one-time prices or paid users', () => {
         component.hasPaidSubscriptionHistory = false;
+
         const product = {
             metadata: { role: 'pro' }
         } as StripeProduct;
+
         const oneTimePrice = {
             metadata: { trial_days: '30' },
             recurring: null
         } as StripePrice;
+
         const recurringPrice = {
             metadata: { trial_days: '30' },
             recurring: { interval: 'month' }
@@ -1317,9 +1359,11 @@ describe('PricingComponent', () => {
     it('should not show trial copy when user has paid subscription history', () => {
         component.hasPaidSubscriptionHistory = true;
         component.currentRole = 'free';
+
         const product = {
             metadata: { role: 'pro' }
         } as StripeProduct;
+
         const recurringPrice = {
             metadata: { trial_days: '30' },
             recurring: { interval: 'month' }
@@ -1333,6 +1377,7 @@ describe('PricingComponent', () => {
         const role = 'pro';
         const paymentService = TestBed.inject(AppPaymentService);
         const userService = TestBed.inject(AppUserService);
+
         const recurringPaidProduct: StripeProduct = {
             id: `prod_${role}`,
             active: true,
@@ -1373,6 +1418,7 @@ describe('PricingComponent', () => {
     it('should not render trial copy for returning users with paid history', async () => {
         const paymentService = TestBed.inject(AppPaymentService);
         const userService = TestBed.inject(AppUserService);
+
         const recurringPaidProduct: StripeProduct = {
             id: 'prod_pro',
             active: true,
@@ -1410,6 +1456,7 @@ describe('PricingComponent', () => {
     it('should not show trial copy when trial_days metadata is missing or invalid', () => {
         component.hasPaidSubscriptionHistory = false;
         component.currentRole = 'free';
+
         const product = {
             metadata: { role: 'basic' }
         } as StripeProduct;
@@ -1417,6 +1464,7 @@ describe('PricingComponent', () => {
         const missingMetadataPrice = {
             recurring: { interval: 'month' }
         } as StripePrice;
+
         const invalidMetadataPrice = {
             metadata: { trial_days: '0' },
             recurring: { interval: 'month' }
@@ -1431,6 +1479,7 @@ describe('PricingComponent', () => {
     it('should render the current free plan state as a disabled button', async () => {
         const paymentService = TestBed.inject(AppPaymentService);
         const userService = TestBed.inject(AppUserService);
+
         const recurringPaidProduct: StripeProduct = {
             id: 'prod_basic',
             active: true,
@@ -1460,7 +1509,7 @@ describe('PricingComponent', () => {
         await component.ngOnInit();
         fixture.detectChanges();
 
-        const currentPlanButton = fixture.nativeElement.querySelector('button.current-plan-button') as HTMLButtonElement | null;
+        const currentPlanButton = optionalTestElement(fixture.nativeElement.querySelector('button.current-plan-button'), HTMLButtonElement);
 
         expect(currentPlanButton).toBeTruthy();
         expect(currentPlanButton?.disabled).toBe(true);
@@ -1471,6 +1520,7 @@ describe('PricingComponent', () => {
     it('should render an enabled Continue for Free CTA in onboarding when the role is still null', async () => {
         const paymentService = TestBed.inject(AppPaymentService);
         const userService = TestBed.inject(AppUserService);
+
         const recurringPaidProduct: StripeProduct = {
             id: 'prod_basic',
             active: true,
@@ -1501,7 +1551,7 @@ describe('PricingComponent', () => {
         await component.ngOnInit();
         fixture.detectChanges();
 
-        const buttons = Array.from(fixture.nativeElement.querySelectorAll('button')) as HTMLButtonElement[];
+        const buttons = queryTestElements(fixture.nativeElement, 'button', HTMLButtonElement);
         const continueForFreeButton = buttons.find(button => button.textContent?.includes('Continue for Free')) ?? null;
 
         expect(continueForFreeButton).toBeTruthy();
@@ -1510,7 +1560,7 @@ describe('PricingComponent', () => {
     });
 
     it('should render the onboarding Continue for Free CTA only once even when the free product has multiple prices', () => {
-        const freeProductWithMultiplePrices = {
+        const freeProductWithMultiplePrices: StripeProduct = {
             id: 'free_tier',
             active: true,
             name: 'Free Forever',
@@ -1544,7 +1594,7 @@ describe('PricingComponent', () => {
                     recurring: { interval: 'year' }
                 }
             ]
-        } as StripeProduct;
+        };
 
         component.isOnboarding = true;
         component.currentRole = null;
@@ -1582,8 +1632,10 @@ describe('PricingComponent', () => {
                 recurring: { interval, interval_count: 1 }
             }))
         }));
+
         const prices = products.flatMap(product => product.prices ?? []);
-        const getButtons = () => Array.from((fixture.nativeElement as HTMLElement)
+
+        const getButtons = () => Array.from(requireTestElement(fixture.nativeElement, HTMLElement)
             .querySelectorAll<HTMLButtonElement>('.plan-price-section button'));
 
         beforeEach(async () => {
@@ -1615,6 +1667,7 @@ describe('PricingComponent', () => {
                 expect(button.disabled).toBe(true);
                 expect(button.getAttribute('aria-busy')).toBe(String(index === selectedIndex));
                 expect(button.getAttribute('aria-label')).toContain(labels[index]);
+
                 if (index === selectedIndex) {
                     expect(button.querySelector('.plan-action-content mat-spinner')).toBeTruthy();
                 } else {
@@ -1630,6 +1683,7 @@ describe('PricingComponent', () => {
             expect(haptics.selection).toHaveBeenCalledTimes(1);
             expect(haptics.success).not.toHaveBeenCalled();
             expect(haptics.error).not.toHaveBeenCalled();
+
             if (!isFree) {
                 expect(fixture.nativeElement.querySelector('[role="status"]').textContent).toContain('Preparing your checkout');
                 checkout.mock.calls[0][4]?.('updating'); fixture.detectChanges();
@@ -1640,12 +1694,14 @@ describe('PricingComponent', () => {
             complete();
             await request;
             expect(haptics.success).toHaveBeenCalledTimes(isFree ? 1 : 0);
+
             if (!isFree) {
                 // Checkout keeps its indicator until navigation or returning from Stripe.
                 expect(component.isLoading).toBe(true);
                 Object.defineProperty(document, 'hidden', { configurable: true, get: () => false });
                 document.dispatchEvent(new Event('visibilitychange'));
             }
+
             fixture.detectChanges();
             expect(component.loadingPriceId).toBeNull();
             expect(getButtons().every(button => !button.disabled)).toBe(true);
@@ -1742,7 +1798,7 @@ describe('PricingComponent', () => {
 
         fixture.detectChanges();
 
-        const continueForFreeButton = fixture.nativeElement.querySelector('button.continue-free-button') as HTMLButtonElement | null;
+        const continueForFreeButton = optionalTestElement(fixture.nativeElement.querySelector('button.continue-free-button'), HTMLButtonElement);
 
         expect(continueForFreeButton).toBeTruthy();
         expect(continueForFreeButton?.disabled).toBe(true);
@@ -1753,6 +1809,7 @@ describe('PricingComponent', () => {
     it('should call selectFreeTier when the onboarding Continue for Free CTA is clicked', async () => {
         const paymentService = TestBed.inject(AppPaymentService);
         const userService = TestBed.inject(AppUserService);
+
         const recurringPaidProduct: StripeProduct = {
             id: 'prod_basic',
             active: true,
@@ -1798,6 +1855,7 @@ describe('PricingComponent', () => {
     it('should keep showing the disabled Current Plan button outside onboarding when the role is null', async () => {
         const paymentService = TestBed.inject(AppPaymentService);
         const userService = TestBed.inject(AppUserService);
+
         const recurringPaidProduct: StripeProduct = {
             id: 'prod_basic',
             active: true,
@@ -1828,7 +1886,7 @@ describe('PricingComponent', () => {
         await component.ngOnInit();
         fixture.detectChanges();
 
-        const currentPlanButton = fixture.nativeElement.querySelector('button.current-plan-button') as HTMLButtonElement | null;
+        const currentPlanButton = optionalTestElement(fixture.nativeElement.querySelector('button.current-plan-button'), HTMLButtonElement);
 
         expect(currentPlanButton).toBeTruthy();
         expect(currentPlanButton?.disabled).toBe(true);
@@ -1852,6 +1910,7 @@ describe('PricingComponent', () => {
     it('should render pro subscription details inside manage container', async () => {
         const paymentService = TestBed.inject(AppPaymentService);
         const userService = TestBed.inject(AppUserService);
+
         const subscription: StripeSubscription = {
             id: 'sub_123',
             status: 'active',
@@ -1859,6 +1918,7 @@ describe('PricingComponent', () => {
             current_period_start: new Date('2025-01-01T00:00:00Z'),
             cancel_at_period_end: false
         };
+
         (subscription as any).items = {
             data: [{
                 price: {
@@ -1881,7 +1941,7 @@ describe('PricingComponent', () => {
         fixture.detectChanges();
 
         const content = fixture.nativeElement.textContent as string;
-        const title = fixture.nativeElement.querySelector('.manage-title') as HTMLElement | null;
+        const title = optionalTestElement(fixture.nativeElement.querySelector('.manage-title'), HTMLElement);
         expect(content).toContain('Pro Membership');
         expect(content).toContain('One included daily workout suggestion');
         expect(content).toContain('Opt in from Dashboard Today');
@@ -1897,6 +1957,7 @@ describe('PricingComponent', () => {
     it('renders a canceled-at-period-end Pro trial inside manage container', async () => {
         const paymentService = TestBed.inject(AppPaymentService);
         const userService = TestBed.inject(AppUserService);
+
         const subscription: StripeSubscription = {
             id: 'sub_trial',
             status: 'trialing',
@@ -1924,6 +1985,7 @@ describe('PricingComponent', () => {
     it('should distinguish a gifted extension from an ordinary trial', async () => {
         const paymentService = TestBed.inject(AppPaymentService);
         const userService = TestBed.inject(AppUserService);
+
         const subscription: StripeSubscription = {
             id: 'sub_gifted',
             status: 'trialing',
@@ -1952,6 +2014,7 @@ describe('PricingComponent', () => {
     it('should show yearly cadence in manage container when active subscription is yearly', async () => {
         const paymentService = TestBed.inject(AppPaymentService);
         const userService = TestBed.inject(AppUserService);
+
         const subscription: StripeSubscription = {
             id: 'sub_yearly',
             status: 'active',
@@ -1959,6 +2022,7 @@ describe('PricingComponent', () => {
             current_period_start: new Date('2026-01-01T00:00:00Z'),
             cancel_at_period_end: false
         };
+
         (subscription as any).items = [{
             price: {
                 recurring: {
@@ -1977,7 +2041,7 @@ describe('PricingComponent', () => {
         fixture.detectChanges();
 
         const content = fixture.nativeElement.textContent as string;
-        const title = fixture.nativeElement.querySelector('.manage-title') as HTMLElement | null;
+        const title = optionalTestElement(fixture.nativeElement.querySelector('.manage-title'), HTMLElement);
         expect(title?.textContent).toContain('Pro Membership');
         expect(title?.textContent).toContain('Yearly');
         expect(content).not.toContain('Current billing cadence:');
@@ -1987,9 +2051,11 @@ describe('PricingComponent', () => {
         const paymentService = TestBed.inject(AppPaymentService);
         const userService = TestBed.inject(AppUserService);
         let resolveRenewalAmount: ((value: UpcomingRenewalAmountResult) => void) | null = null;
+
         const renewalPromise = new Promise<UpcomingRenewalAmountResult>((resolve) => {
             resolveRenewalAmount = resolve;
         });
+
         const subscription: StripeSubscription = {
             id: 'sub_invoice',
             status: 'active',
@@ -2027,6 +2093,7 @@ describe('PricingComponent', () => {
     it('should render No upcoming charge when callable returns no_upcoming_charge', async () => {
         const paymentService = TestBed.inject(AppPaymentService);
         const userService = TestBed.inject(AppUserService);
+
         const subscription: StripeSubscription = {
             id: 'sub_discounted',
             status: 'active',
@@ -2034,6 +2101,7 @@ describe('PricingComponent', () => {
             current_period_start: new Date('2026-01-01T00:00:00Z'),
             cancel_at_period_end: false
         };
+
         vi.spyOn(userService, 'getSubscriptionRole').mockResolvedValue('pro');
         vi.spyOn(paymentService, 'getUserSubscriptions').mockReturnValue(of([subscription]));
         vi.spyOn(paymentService, 'getUpcomingRenewalAmount').mockResolvedValue({ status: 'no_upcoming_charge' });
@@ -2050,6 +2118,7 @@ describe('PricingComponent', () => {
     it('should render Amount unavailable when callable returns unavailable', async () => {
         const paymentService = TestBed.inject(AppPaymentService);
         const userService = TestBed.inject(AppUserService);
+
         const subscription: StripeSubscription = {
             id: 'sub_unavailable',
             status: 'active',
@@ -2057,6 +2126,7 @@ describe('PricingComponent', () => {
             current_period_start: new Date('2026-01-01T00:00:00Z'),
             cancel_at_period_end: false
         };
+
         vi.spyOn(userService, 'getSubscriptionRole').mockResolvedValue('pro');
         vi.spyOn(paymentService, 'getUserSubscriptions').mockReturnValue(of([subscription]));
         vi.spyOn(paymentService, 'getUpcomingRenewalAmount').mockResolvedValue({ status: 'unavailable' });
@@ -2073,9 +2143,11 @@ describe('PricingComponent', () => {
         const paymentService = TestBed.inject(AppPaymentService);
         const userService = TestBed.inject(AppUserService);
         let resolveRenewalAmount: ((value: UpcomingRenewalAmountResult) => void) | null = null;
+
         const renewalPromise = new Promise<UpcomingRenewalAmountResult>((resolve) => {
             resolveRenewalAmount = resolve;
         });
+
         const subscriptions$ = new Subject<StripeSubscription[]>();
 
         vi.spyOn(userService, 'getSubscriptionRole').mockResolvedValue('pro');
@@ -2118,9 +2190,11 @@ describe('PricingComponent', () => {
         const paymentService = TestBed.inject(AppPaymentService);
         const userService = TestBed.inject(AppUserService);
         let resolveRenewalAmount: ((value: UpcomingRenewalAmountResult) => void) | null = null;
+
         const renewalPromise = new Promise<UpcomingRenewalAmountResult>((resolve) => {
             resolveRenewalAmount = resolve;
         });
+
         const subscriptions$ = new Subject<StripeSubscription[]>();
 
         vi.spyOn(userService, 'getSubscriptionRole').mockResolvedValue('pro');
@@ -2181,7 +2255,7 @@ describe('PricingComponent', () => {
                 current_period_start: new Date('2026-05-15T12:00:00Z'),
                 cancel_at_period_end: false
             }
-        ] as StripeSubscription[]));
+        ]));
         vi.spyOn(paymentService, 'getUpcomingRenewalAmount').mockResolvedValue({
             status: 'ready',
             amountMinor: 2000,
@@ -2220,7 +2294,7 @@ describe('PricingComponent', () => {
                 current_period_start: new Date('2026-06-01T12:00:00Z'),
                 cancel_at_period_end: false
             }
-        ] as StripeSubscription[]));
+        ]));
         vi.spyOn(paymentService, 'getUpcomingRenewalAmount').mockResolvedValue({
             status: 'ready',
             amountMinor: 2000,

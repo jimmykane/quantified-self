@@ -132,7 +132,7 @@ describe('AdminChangelogComponent', () => {
         await component.save();
 
         expect(whatsNewServiceSpy.createChangelog).toHaveBeenCalled();
-        const args = (whatsNewServiceSpy.createChangelog as any).mock.calls[0][0];
+        const args = (whatsNewServiceSpy.createChangelog).mock.calls[0][0];
         expect(args.title).toBe('New Feature');
         expect(component.saving).toBe(false);
         expect(component.isNew).toBe(false); // Should reset
@@ -164,7 +164,7 @@ describe('AdminChangelogComponent', () => {
     it('should normalize timestamp-like date objects when editing', () => {
         const rawTimestampPost: ChangelogPost = {
             ...mockChangelog,
-            date: { seconds: 1735689600 } as unknown as Timestamp
+            date: { seconds: 1735689600 }
         };
 
         component.edit(rawTimestampPost);

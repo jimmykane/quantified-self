@@ -7,20 +7,25 @@ export function buildAdminHistoryAxisBounds(
     mode: 'count' | 'percentage' = 'count',
 ): { min: number; max: number; interval: number } {
     const percentage = mode === 'percentage';
+
     if (percentage && scale === 'zero') {
         return { min: 0, max: 100, interval: 20 };
     }
+
     let min = Infinity;
     let max = -Infinity;
+
     for (const values of series) {
         for (const value of values) {
             if (typeof value !== 'number' || !Number.isFinite(value) || value < 0 || (percentage && value > 100)) {
                 continue;
             }
+
             min = Math.min(min, value);
             max = Math.max(max, value);
         }
     }
+
     if (!Number.isFinite(min)) {
         return percentage ? { min: 0, max: 100, interval: 20 } : { min: 0, max: 1, interval: 1 };
     }

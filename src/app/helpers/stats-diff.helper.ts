@@ -21,21 +21,30 @@ const getStatValueForDisplayType = (
   if (!activity || typeof (activity as any).getStat !== 'function') {
     return null;
   }
+
   const direct = activity.getStat(displayStatType as any);
+
   if (direct && typeof (direct as any).getValue === 'function') {
     const value = direct.getValue();
+
     return typeof value === 'number' ? value : null;
   }
+
   const base = activity.getStat(baseStatType as any);
+
   if (!base) {
     return null;
   }
+
   const unitStats = DynamicDataLoader.getUnitBasedDataFromDataInstance(base as any, unitSettings);
   const match = unitStats.find(stat => stat.getType() === displayStatType);
+
   if (match && typeof (match as any).getValue === 'function') {
     const value = match.getValue();
+
     return typeof value === 'number' ? value : null;
   }
+
   return null;
 };
 
@@ -52,9 +61,11 @@ export const computeStatDiff = (
 
   const valueA = getStatValueForDisplayType(activityA, baseStatType, displayStatType, unitSettings);
   const valueB = getStatValueForDisplayType(activityB, baseStatType, displayStatType, unitSettings);
+
   if (valueA === null || valueB === null) {
     return null;
   }
+
   if (typeof valueA !== 'number' || typeof valueB !== 'number') {
     return null;
   }
@@ -64,6 +75,7 @@ export const computeStatDiff = (
   const denom = (Math.abs(valueA) + Math.abs(valueB)) / 2;
   const percent = denom === 0 ? 0 : 100 * Math.abs((valueA - valueB) / denom);
   const diffStat = DynamicDataLoader.getDataInstanceFromDataType(displayStatType, diffValue);
+
   const display = displayStatType === DataDistance.type || diffStat instanceof DataAltitude
     ? resolvePrimaryUnitAwareDisplayStat(diffStat, unitSettings, displayStatType, [activityA.type, activityB.type])?.text ?? ''
     : `${diffStat.getDisplayValue()} ${diffStat.getDisplayUnit()}`.trim();
@@ -89,16 +101,20 @@ export const buildStatDisplayList = (
 
   displayedStatsToShow.forEach((statType) => {
     const stat = statsMap.get(statType);
+
     if (!stat) {
       return;
     }
+
     const displayStat = resolveSummaryDisplayStat(stat, statType, activityTypes, unitSettings);
     const unitStats = DynamicDataLoader.getUnitBasedDataFromDataInstance(displayStat ?? stat, unitSettings);
     unitStats.forEach((unitStat) => {
       const displayType = unitStat.getType();
+
       if (seen.has(displayType)) {
         return;
       }
+
       seen.add(displayType);
       displayList.push({
         type: displayType,
@@ -130,17 +146,21 @@ export const buildDiffMapForStats = (
 
   displayedStatsToShow.forEach((statType) => {
     const stat = statsMap.get(statType);
+
     if (!stat) {
       return;
     }
+
     const displayStat = resolveSummaryDisplayStat(stat, statType, activityTypes, unitSettings);
     const unitStats = DynamicDataLoader.getUnitBasedDataFromDataInstance(displayStat ?? stat, unitSettings);
     unitStats.forEach((unitStat) => {
       const displayType = unitStat.getType();
       const diff = computeStatDiff(activityA, activityB, stat.getType(), displayType, unitSettings);
+
       if (!diff) {
         return;
       }
+
       diffMap.set(displayType, diff);
     });
   });

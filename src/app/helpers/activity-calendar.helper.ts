@@ -21,6 +21,7 @@ import type { ActivityRange } from '../models/activity-range.interface';
 import { getDateTimeFormatter } from './date-time-format.helper';
 
 export type ActivityCalendarView = 'week' | 'month' | '30d' | 'year';
+
 export type ActivityCalendarVolumeMetric = 'duration' | 'distance' | 'ascent' | 'descent';
 
 /** Transient return context; dashboard preferences store only the view. */
@@ -123,6 +124,7 @@ export function formatActivityCalendarSummaryMetrics(
     { label: 'Duration', icon: 'schedule', value: '--' },
     { label: 'Ascent', icon: 'landscape', value: '--' },
   ];
+
   return [
     { label: 'Distance', icon: 'route', value: formatUnitAwareDataValue(
       DataDistance.type, summary.totalDistanceMeters, unitSettings, { stripRepeatedUnit: true, locale }) || '0' },
@@ -185,6 +187,7 @@ export function normalizeActivityCalendarView(
   fallback: ActivityCalendarView = 'month',
 ): ActivityCalendarView {
   const normalized = `${value || ''}`.toLowerCase() as ActivityCalendarView;
+
   return VALID_CALENDAR_VIEWS.has(normalized) ? normalized : fallback;
 }
 
@@ -196,6 +199,7 @@ export function isActivityCalendarGridView(view: ActivityCalendarView): boolean 
 export function resolveActivityCalendarViewAnchor(view: ActivityCalendarView, selected: Date, now = new Date()): Date {
   if (view !== '30d') return startOfLocalDay(selected);
   const latest = resolveActivityCalendarPrimaryRange('30d', now);
+
   return startOfLocalDay(selected.getTime() >= latest.startMs && selected.getTime() < latest.endExclusiveMs ? now : selected);
 }
 
@@ -207,11 +211,13 @@ export function resolveActivityCalendarRouteState(
   const view = normalizeActivityCalendarView(params.view);
   let anchorDate = parseActivityCalendarDate(params.anchor, selectedDate);
   const window = resolveActivityCalendarQueryWindow(view, anchorDate, startOfWeek);
+
   // A mismatched deep link must not extend note reads across unrelated months/years
   // or show an empty activity projection for a day outside the bounded reader.
   if (selectedDate.getTime() < window.startMs || selectedDate.getTime() >= window.endExclusiveMs) {
     anchorDate = resolveActivityCalendarViewAnchor(view, selectedDate, now);
   }
+
   return { view, selectedDate, anchorDate };
 }
 
@@ -221,6 +227,7 @@ export function parseActivityCalendarDate(value: unknown, fallback = new Date())
   }
 
   const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value.trim());
+
   if (!match) {
     return startOfLocalDay(fallback);
   }
@@ -229,6 +236,7 @@ export function parseActivityCalendarDate(value: unknown, fallback = new Date())
   const monthIndex = Number(match[2]) - 1;
   const day = Number(match[3]);
   const parsed = new Date(year, monthIndex, day);
+
   if (
     parsed.getFullYear() !== year
     || parsed.getMonth() !== monthIndex
@@ -236,11 +244,13 @@ export function parseActivityCalendarDate(value: unknown, fallback = new Date())
   ) {
     return startOfLocalDay(fallback);
   }
+
   return parsed;
 }
 
 export function formatActivityCalendarDateParam(date: Date): string {
   const normalized = isValidDate(date) ? date : new Date();
+
   return [
     normalized.getFullYear(),
     `${normalized.getMonth() + 1}`.padStart(2, '0'),
@@ -250,6 +260,7 @@ export function formatActivityCalendarDateParam(date: Date): string {
 
 export function resolveActivityCalendarDayRange(date: Date): ActivityRange {
   const day = startOfLocalDay(isValidDate(date) ? date : new Date());
+
   return {
     startMs: day.getTime(),
     endExclusiveMs: addLocalDays(day, 1).getTime(),
@@ -266,6 +277,7 @@ export function navigateActivityCalendarDate(
   direction: -1 | 1,
 ): Date {
   const anchor = startOfLocalDay(isValidDate(anchorDate) ? anchorDate : new Date());
+
   if (view === 'week' || view === '30d') {
     return addLocalDays(anchor, direction * (view === '30d' ? 30 : 7));
   }
@@ -273,13 +285,17 @@ export function navigateActivityCalendarDate(
   const targetMonthIndex = view === 'month'
     ? anchor.getMonth() + direction
     : anchor.getMonth();
+
   const targetYear = view === 'year'
     ? anchor.getFullYear() + direction
     : anchor.getFullYear() + Math.floor(targetMonthIndex / 12);
+
   const normalizedMonthIndex = view === 'year'
     ? anchor.getMonth()
     : ((targetMonthIndex % 12) + 12) % 12;
+
   const lastTargetDay = new Date(targetYear, normalizedMonthIndex + 1, 0).getDate();
+
   return new Date(targetYear, normalizedMonthIndex, Math.min(anchor.getDate(), lastTargetDay));
 }
 
@@ -290,6 +306,7 @@ export function resolveActivityCalendarQueryWindow(
 ): ActivityCalendarQueryWindow {
   if (view !== '30d') return resolveActivityCalendarVisibleWindow(view, anchorDate, startOfWeek);
   const primary = resolveActivityCalendarPrimaryRange(view, anchorDate, startOfWeek);
+
   return { startMs: addLocalDays(new Date(primary.startMs), -6).getTime(),
     endExclusiveMs: addLocalDays(new Date(primary.endExclusiveMs), 6).getTime() };
 }
@@ -301,18 +318,22 @@ export function resolveActivityCalendarVisibleWindow(
 ): ActivityCalendarQueryWindow {
   const normalizedView = normalizeActivityCalendarView(view);
   const primaryRange = resolveActivityCalendarPrimaryRange(normalizedView, anchorDate, startOfWeek);
+
   if (!isActivityCalendarGridView(normalizedView)) return primaryRange;
   const gridStart = startOfCalendarWeek(new Date(primaryRange.startMs), startOfWeek);
   const lastWeek = startOfCalendarWeek(addLocalDays(new Date(primaryRange.endExclusiveMs), -1), startOfWeek);
+
   return { startMs: gridStart.getTime(), endExclusiveMs: addLocalDays(lastWeek, 7).getTime() };
 }
 
 export function navigateActivityCalendarPeriod(state: ActivityCalendarRouteState, direction: -1 | 1): ActivityCalendarRouteState {
   const anchorDate = navigateActivityCalendarDate(state.anchorDate, state.view, direction);
+
   const selectedDate = state.view === 'month'
     ? new Date(anchorDate.getFullYear(), anchorDate.getMonth(), Math.min(state.selectedDate.getDate(),
       new Date(anchorDate.getFullYear(), anchorDate.getMonth() + 1, 0).getDate()))
     : navigateActivityCalendarDate(state.selectedDate, state.view, direction);
+
   return { view: state.view, anchorDate, selectedDate };
 }
 
@@ -323,8 +344,10 @@ export function resolveActivityCalendarPrimaryRange(
 ): ActivityRange {
   const anchor = startOfLocalDay(isValidDate(anchorDate) ? anchorDate : new Date());
   const normalizedView = normalizeActivityCalendarView(view);
+
   if (normalizedView === 'week') {
     const start = startOfCalendarWeek(anchor, startOfWeek);
+
     return {
       startMs: start.getTime(),
       endExclusiveMs: addLocalDays(start, 7).getTime(),
@@ -337,6 +360,7 @@ export function resolveActivityCalendarPrimaryRange(
 
   if (normalizedView === 'year') {
     const start = new Date(anchor.getFullYear(), 0, 1);
+
     return {
       startMs: start.getTime(),
       endExclusiveMs: new Date(anchor.getFullYear() + 1, 0, 1).getTime(),
@@ -344,6 +368,7 @@ export function resolveActivityCalendarPrimaryRange(
   }
 
   const monthStart = new Date(anchor.getFullYear(), anchor.getMonth(), 1);
+
   return {
     startMs: monthStart.getTime(),
     endExclusiveMs: new Date(anchor.getFullYear(), anchor.getMonth() + 1, 1).getTime(),
@@ -363,6 +388,7 @@ export function buildActivityCalendarViewModel(
 
   if (view === 'year') {
     const year = anchorDate.getFullYear();
+
     const months = Array.from({ length: 12 }, (_, monthIndex) => buildMonthViewModel(
       new Date(year, monthIndex, 1),
       eventsByDay,
@@ -372,6 +398,7 @@ export function buildActivityCalendarViewModel(
       now,
       options.activitiesComplete,
     ));
+
     return {
       view,
       periodLabel: `${year}`,
@@ -382,6 +409,7 @@ export function buildActivityCalendarViewModel(
 
   if (view === 'week') {
     const weekStart = startOfCalendarWeek(anchorDate, options.startOfWeek);
+
     const days = Array.from({ length: 7 }, (_, dayIndex) => buildDayViewModel(
       addLocalDays(weekStart, dayIndex),
       eventsByDay,
@@ -390,12 +418,14 @@ export function buildActivityCalendarViewModel(
       now,
       options.activitiesComplete,
     ));
+
     const months = [{
       id: `week-${formatActivityCalendarDateParam(weekStart)}`,
       label: formatWeekRange(weekStart, addLocalDays(weekStart, 6), locale),
       weekdays,
       days,
     }];
+
     return {
       view,
       periodLabel: formatWeekRange(weekStart, addLocalDays(weekStart, 6), locale),
@@ -406,15 +436,20 @@ export function buildActivityCalendarViewModel(
 
   const primary = resolveActivityCalendarPrimaryRange(view, anchorDate, options.startOfWeek);
   const window = resolveActivityCalendarVisibleWindow(view, anchorDate, options.startOfWeek);
+
   const periodLabel = view === '30d'
     ? formatWeekRange(new Date(primary.startMs), addLocalDays(new Date(primary.endExclusiveMs), -1), locale)
     : formatMonthLabel(anchorDate, locale);
+
   const days: ActivityCalendarDayViewModel[] = [];
+
   for (let date = new Date(window.startMs); date.getTime() < window.endExclusiveMs; date = addLocalDays(date, 1)) {
     days.push(buildDayViewModel(date, eventsByDay,
       date.getTime() >= primary.startMs && date.getTime() < primary.endExclusiveMs, locale, now, options.activitiesComplete));
   }
+
   const months = [{ id: view === 'month' ? `${anchorDate.getFullYear()}-${`${anchorDate.getMonth() + 1}`.padStart(2, '0')}` : `30d-${formatActivityCalendarDateParam(anchorDate)}`, label: periodLabel, weekdays, days }];
+
   return { view, periodLabel, months, summary: buildActivityCalendarPeriodSummaryForMonths(months, options.summariesSettings) };
 }
 
@@ -427,6 +462,7 @@ export function formatActivityCalendarDuration(durationSeconds: number, unknown 
   if (!Number.isFinite(durationSeconds) || durationSeconds < 0 || (durationSeconds === 0 && unknown)) {
     return 'Duration unavailable';
   }
+
   if (durationSeconds < 60) {
     return durationSeconds === 0 ? '0m' : '<1m';
   }
@@ -434,9 +470,11 @@ export function formatActivityCalendarDuration(durationSeconds: number, unknown 
   const totalMinutes = Math.round(durationSeconds / 60);
   const hours = Math.floor(totalMinutes / 60);
   const minutes = totalMinutes % 60;
+
   if (!hours) {
     return `${minutes}m`;
   }
+
   return minutes ? `${hours}h ${minutes}m` : `${hours}h`;
 }
 
@@ -446,13 +484,17 @@ export function resolveActivityCalendarEventDurationSeconds(event: EventRead): n
 
 function resolveActivityCalendarEventStatValue(event: EventRead, dataType: string): number | null {
   const stat = event?.getStat?.(dataType);
+
   const rawValue = stat
     ? (stat as { getValue?: () => unknown }).getValue?.()
     : null;
+
   if (rawValue === null || rawValue === undefined || rawValue === '') {
     return null;
   }
+
   const numericValue = Number(rawValue);
+
   return Number.isFinite(numericValue) && numericValue >= 0 ? numericValue : null;
 }
 
@@ -461,12 +503,15 @@ export function resolveActivityCalendarEventLabel(event: EventRead): string {
     event?.name,
     event?.description,
   ];
+
   for (const candidate of candidateLabels) {
     const label = resolveTrainingEventDisplayLabel(candidate);
+
     if (label) {
       return label;
     }
   }
+
   return `${event?.getActivityTypesAsString?.() || ''}`.trim() || 'Activity';
 }
 
@@ -480,12 +525,14 @@ function buildMonthViewModel(
   activitiesComplete = true,
 ): ActivityCalendarMonthViewModel {
   const gridStart = startOfCalendarWeek(monthStart, startOfWeek);
+
   return {
     id: `${monthStart.getFullYear()}-${`${monthStart.getMonth() + 1}`.padStart(2, '0')}`,
     label: formatMonthLabel(monthStart, locale),
     weekdays,
     days: Array.from({ length: CALENDAR_MONTH_GRID_DAYS }, (_, dayIndex) => {
       const date = addLocalDays(gridStart, dayIndex);
+
       return buildDayViewModel(
         date,
         eventsByDay,
@@ -507,19 +554,23 @@ function buildDayViewModel(
   activitiesComplete = true,
 ): ActivityCalendarDayViewModel {
   const dateKey = formatActivityCalendarDateParam(date);
+
   const events = [...(eventsByDay.get(dateKey) || [])].sort((left, right) => (
     (resolveEventStartDate(left)?.getTime() || 0) - (resolveEventStartDate(right)?.getTime() || 0)
   ));
+
   const familyAccumulators = new Map<string, ActivityCalendarFamilyAccumulator>();
   events.forEach((event) => {
     const family = resolveEventFamilyIdentity(event);
     const durationSeconds = resolveActivityCalendarEventDurationSeconds(event);
+
     const accumulator = familyAccumulators.get(family.id) || {
       ...family,
       durationSeconds: 0,
       eventCount: 0,
       hasUnknownDuration: false,
     };
+
     accumulator.durationSeconds += durationSeconds || 0;
     accumulator.eventCount += 1;
     accumulator.hasUnknownDuration = accumulator.hasUnknownDuration || durationSeconds === null;
@@ -531,17 +582,22 @@ function buildDayViewModel(
     || right.eventCount - left.eventCount
     || left.label.localeCompare(right.label)
   ));
+
   let maximumConcentricSizePercent = 100;
+
   const families = sortedAccumulators.map<ActivityCalendarFamilySummary>((family) => {
     const sizePercent = calculateMarkerSizePercent(family.durationSeconds);
+
     const concentricSizePercent = Math.max(
       MIN_MARKER_SIZE_PERCENT,
       Math.min(sizePercent, maximumConcentricSizePercent),
     );
+
     maximumConcentricSizePercent = Math.max(
       MIN_MARKER_SIZE_PERCENT,
       concentricSizePercent - MIN_CONCENTRIC_SIZE_DIFFERENCE_PERCENT,
     );
+
     return {
       ...family,
       durationLabel: formatActivityCalendarDuration(family.durationSeconds, family.hasUnknownDuration),
@@ -550,18 +606,22 @@ function buildDayViewModel(
       compactDiameterPx: Math.round(4 + ((18 - 4) * concentricSizePercent / 100)),
     };
   });
+
   const totalDurationSeconds = families.reduce((total, family) => total + family.durationSeconds, 0);
   const hasUnknownDuration = families.some(family => family.hasUnknownDuration);
   const durationLabel = formatActivityCalendarDuration(totalDurationSeconds, hasUnknownDuration && totalDurationSeconds === 0);
+
   const dateLabel = getDateTimeFormatter(locale, {
     weekday: 'long',
     year: 'numeric',
     month: 'long',
     day: 'numeric',
   }).format(date);
+
   const familySummary = families
     .map(family => `${family.label} ${family.durationLabel}`)
     .join(', ');
+
   const activitySummary = !activitiesComplete
     ? `Activity coverage unknown${events.length ? `. ${events.length} observed ${events.length === 1 ? 'activity' : 'activities'}, observed duration ${durationLabel}` : ''}`
     : events.length
@@ -607,18 +667,22 @@ export function buildActivityCalendarPeriodSummary(
 
   events.forEach((event) => {
     const family = resolveEventFamilyIdentity(event);
+
     const accumulator = familyAccumulators.get(family.id) || {
       ...family,
       eventCount: 0,
       metrics: createActivityCalendarMetricAggregates(),
     };
+
     const metricValues: Record<ActivityCalendarVolumeMetric, number | null> = {
       duration: resolveActivityCalendarEventDurationSeconds(event),
       distance: resolveActivityCalendarEventStatValue(event, DataDistance.type),
       ascent: resolveActivityCalendarEventStatValue(event, DataAscent.type),
       descent: resolveActivityCalendarEventStatValue(event, DataDescent.type),
     };
+
     const elevationEligibility = resolveActivityCalendarElevationEligibility(event, elevationExclusions);
+
     const metricEligibility: Record<ActivityCalendarVolumeMetric, boolean> = {
       duration: true,
       distance: true,
@@ -677,10 +741,13 @@ function addActivityCalendarMetricValue(
   if (!eligible) {
     return;
   }
+
   aggregate.eligibleEventCount += 1;
+
   if (value === null) {
     return;
   }
+
   aggregate.recordedEventCount += 1;
   aggregate.value += value;
 }
@@ -690,6 +757,7 @@ function resolveActivityCalendarElevationEligibility(
   exclusions: ActivityCalendarElevationExclusions,
 ): Pick<Record<ActivityCalendarVolumeMetric, boolean>, 'ascent' | 'descent'> {
   const activityTypes = resolveEventActivityTypes(event);
+
   if (!activityTypes.length) {
     return { ascent: true, descent: true };
   }
@@ -721,28 +789,37 @@ function groupEventsByLocalDay(events: EventRead[]): Map<string, EventRead[]> {
   const eventsByDay = new Map<string, EventRead[]>();
   events.forEach((event) => {
     const startDate = resolveEventStartDate(event);
+
     if (!startDate) {
       return;
     }
+
     const key = formatActivityCalendarDateParam(startDate);
     eventsByDay.set(key, [...(eventsByDay.get(key) || []), event]);
   });
+
   return eventsByDay;
 }
 
 export function resolveEventStartDate(event: EventRead): Date | null {
   const rawStartDate = (event as { startDate?: unknown } | null)?.startDate;
+
   if (rawStartDate instanceof Date && isValidDate(rawStartDate)) {
     return rawStartDate;
   }
+
   if (typeof rawStartDate === 'number' || typeof rawStartDate === 'string') {
     const parsed = new Date(rawStartDate);
+
     return isValidDate(parsed) ? parsed : null;
   }
+
   if (rawStartDate && typeof (rawStartDate as { toDate?: () => unknown }).toDate === 'function') {
     const parsed = (rawStartDate as { toDate: () => unknown }).toDate();
+
     return parsed instanceof Date && isValidDate(parsed) ? parsed : null;
   }
+
   return null;
 }
 
@@ -751,6 +828,7 @@ export function resolveEventFamilyIdentity(event: EventRead): ActivityCalendarFa
   const activityTypes = resolveEventActivityTypes(event);
   activityTypes.forEach((activityType) => {
     const group = resolveActivityTypeGroup(activityType);
+
     if (group) {
       groups.add(group);
     }
@@ -766,6 +844,7 @@ export function resolveEventFamilyIdentity(event: EventRead): ActivityCalendarFa
   }
 
   const group = [...groups][0] || ActivityTypeGroups.UnspecifiedGroup;
+
   return {
     id: `${group}`,
     activityTypeGroup: group,
@@ -776,9 +855,11 @@ export function resolveEventFamilyIdentity(event: EventRead): ActivityCalendarFa
 
 function resolveEventActivityTypes(event: EventRead): ActivityTypes[] {
   const activityTypes = event?.getActivityTypesAsArray?.();
+
   if (!Array.isArray(activityTypes)) {
     return [];
   }
+
   return activityTypes
     .map(activityType => ActivityTypesHelper.resolveActivityType(activityType))
     .filter((activityType): activityType is ActivityTypes => !!activityType);
@@ -788,6 +869,7 @@ function resolveActivityTypeGroup(activityType: unknown): ActivityTypeGroup | nu
   if (activityType === ActivityTypes.Trekking) {
     return ActivityTypeGroups.OutdoorAdventuresGroup;
   }
+
   try {
     return ActivityTypesHelper.getActivityGroupForActivityType(activityType as ActivityTypes)
       || ActivityTypeGroups.UnspecifiedGroup;
@@ -800,7 +882,9 @@ function calculateMarkerSizePercent(durationSeconds: number): number {
   if (durationSeconds <= 0) {
     return MIN_MARKER_SIZE_PERCENT;
   }
+
   const ratio = Math.sqrt(Math.min(durationSeconds, MAX_MARKER_DURATION_SECONDS) / MAX_MARKER_DURATION_SECONDS);
+
   return MIN_MARKER_SIZE_PERCENT + ((100 - MIN_MARKER_SIZE_PERCENT) * ratio);
 }
 
@@ -811,8 +895,10 @@ function buildWeekdays(
   const normalizedStart = normalizeStartOfWeek(startOfWeek);
   const referenceSunday = new Date(2024, 0, 7);
   const formatter = getDateTimeFormatter(locale, { weekday: 'short' });
+
   return Array.from({ length: 7 }, (_, index) => {
     const dayOfWeek = (normalizedStart + index) % 7;
+
     return {
       label: formatter.format(addLocalDays(referenceSunday, dayOfWeek)),
       dayOfWeek,
@@ -832,11 +918,14 @@ function formatMonthLabel(date: Date, locale?: string): string {
 
 function formatWeekRange(start: Date, end: Date, locale?: string): string {
   const sameMonth = start.getMonth() === end.getMonth() && start.getFullYear() === end.getFullYear();
+
   const startLabel = getDateTimeFormatter(locale, sameMonth
     ? { month: 'short', day: 'numeric' }
     : { month: 'short', day: 'numeric', year: start.getFullYear() !== end.getFullYear() ? 'numeric' : undefined }
   ).format(start);
+
   const endLabel = getDateTimeFormatter(locale, { month: 'short', day: 'numeric', year: 'numeric' }).format(end);
+
   return `${startLabel} - ${endLabel}`;
 }
 
@@ -847,11 +936,13 @@ function startOfCalendarWeek(
   const normalizedDate = startOfLocalDay(date);
   const normalizedStart = normalizeStartOfWeek(startOfWeek);
   const dayOffset = (normalizedDate.getDay() - normalizedStart + 7) % 7;
+
   return addLocalDays(normalizedDate, -dayOffset);
 }
 
 function normalizeStartOfWeek(value: DaysOfTheWeek | number | null | undefined): number {
   const numericValue = Number(value);
+
   return Number.isInteger(numericValue) && numericValue >= 0 && numericValue <= 6
     ? numericValue
     : Number(DaysOfTheWeek.Monday);

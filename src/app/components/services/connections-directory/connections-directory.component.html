@@ -1,4 +1,4 @@
-<app-page-header title="Connections"
+<app-page-header title="Connections" titleId="connections-directory-title"
   [subtitle]="pro() ? 'Manage provider connections, imports and sync.' : 'Explore provider features with Pro. MCP access is free.'">
   <div pageHeaderTitleActions class="count" role="status">
     @if (checking()) { Checking connections… } @else { {{ connected() }} of {{ rows().length }} connected }

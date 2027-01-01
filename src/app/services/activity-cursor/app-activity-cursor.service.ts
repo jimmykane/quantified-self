@@ -15,17 +15,21 @@ export class AppActivityCursorService {
   public setCursor(cursor: ActivityCursorInterface) {
     // console.log('AppActivityCursorService: setCursor', cursor);
     const activityCursor = this.cursors.getValue().find(c => c.activityID === cursor.activityID);
+
     // If there is no current cursor then justs add it and return
     if (!activityCursor) {
       this.cursors.getValue().push(cursor);
       this.cursors.next(this.cursors.getValue());
+
       return;
     }
+
     // Noop if the cursor is the same
     if (activityCursor.time === cursor.time) {
       //
       return;
     }
+
     // Now update the time
     activityCursor.time = cursor.time;
     activityCursor.byChart = cursor.byChart;

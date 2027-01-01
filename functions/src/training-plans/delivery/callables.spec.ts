@@ -1,11 +1,16 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+
 const mocks = vi.hoisted(() => ({ enforceAppCheck: vi.fn(), runtime: vi.fn() }));
+
 vi.mock('firebase-functions/v2/https', () => ({
   HttpsError: class extends Error { constructor(public code: string, message: string) { super(message); } },
   onCall: (_options: unknown, handler: unknown) => handler,
 }));
+
 vi.mock('../../utils', () => ({ enforceAppCheck: mocks.enforceAppCheck }));
+
 vi.mock('./runtime', () => ({ productionDeliveryRuntime: mocks.runtime }));
+
 import { mutateTrainingProviderDelivery, previewTrainingProviderDelivery } from './commands';
 import { TrainingScheduleMutationError } from '../mutation';
 

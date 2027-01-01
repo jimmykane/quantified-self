@@ -11,6 +11,7 @@ describe('public reviewer R–R sample', () => {
     expect(REVIEWER_RR_BEATS.slice(0, 4).map(beat => [beat.time, beat.interval])).toEqual([
       [613, 613], [1324, 711], [1751, 427], [2696, 945],
     ]);
+
     for (const [index, beat] of REVIEWER_RR_BEATS.entries()) {
       expect(Object.keys(beat).sort()).toEqual(['classification', 'interval', 'segment', 'time']);
       expect(Number.isFinite(beat.time) && Number.isFinite(beat.interval)).toBe(true);
@@ -20,6 +21,7 @@ describe('public reviewer R–R sample', () => {
       expect(beat.segment).toBe(0);
       expect(['accepted', 'short', 'long', 'out-of-range', 'suspected-ectopic']).toContain(beat.classification);
     }
+
     expect(REVIEWER_RR_BEATS.filter(beat => beat.classification !== 'accepted')).toHaveLength(7);
     expect(Object.keys(REVIEWER_RR_SUMMARY).sort()).toEqual(['artifactPercentage', 'coveragePercentage', 'rmssd']);
   });

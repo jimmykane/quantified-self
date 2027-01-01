@@ -26,6 +26,7 @@ import { cleanupEventFile } from '../../../events/cleanup';
 // Exercise the real event-deletion handler against only this demo Firestore.
 // Storage is a synthetic empty bucket; neither ADC nor production data is used.
 const cleanupBinding = vi.hoisted(() => ({ db: null as Firestore | null }));
+
 vi.mock('firebase-admin', async importOriginal => {
   const actual = await importOriginal<typeof import('firebase-admin')>();
   const firestore = Object.assign(() => {
@@ -38,6 +39,7 @@ vi.mock('firebase-admin', async importOriginal => {
 
 describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('Wahoo worker with real Firestore and synthetic provider only', { timeout: 30_000 }, () => {
   const host = process.env.FIRESTORE_EMULATOR_HOST;
+
   if (host && !/^(127\.0\.0\.1|localhost):\d+$/.test(host)) throw new Error('Loopback required');
   const db = new Firestore({ projectId: 'demo-training-wahoo' }); const users: string[] = [];
   let uid: string; let runtime: DeliveryRuntime; let server: WahooHttpFixture; let now: number; let pro: boolean;
@@ -46,22 +48,31 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('Wahoo worker with real Fi
   const ledger = async () => (await user().collection(DELIVERY_LEDGER).get()).docs[0].data() as DeliveryLedgerV1;
   const drain = async () => { for (let i = 0; i < 100; i++) if (!await reconcileTrainingDeliveryPage(runtime, uid)) return; throw new Error('scan'); };
   const mark = async () => { await db.runTransaction(async tx => stageTrainingDeliveryReconciliation(tx, db, uid)); await drain(); };
+
   const command = async (action: TrainingDeliveryCommandV1['action'], timeZone = 'Europe/Helsinki', approvalDigest?: string) => {
     const setting = await user().collection('trainingDeliverySettings').doc('workout_w_wahoo').get();
+
     return trainingDeliveryCommand(runtime, uid, { schemaVersion: 1, mutationId: randomUUID(), scope: 'workout', scopeId: 'w', provider: 'wahoo',
       action, expectedScheduleRevision: 1, expectedScopeRevision: 1, expectedSettingsRevision: setting.data()?.revision ?? 0,
       ...(action === 'send' ? { timeZone } : {}), ...(approvalDigest ? { approvalDigest } : {}) }, false);
   };
-  const send = async () => { await command('send'); await drain(); const row = await ledger(); await processTrainingDelivery(runtime, uid, row.id); await drain(); return ledger(); };
+
+  const send = async () => { await command('send'); await drain(); const row = await ledger(); await processTrainingDelivery(runtime, uid, row.id); await drain();
+
+    return ledger(); };
+
   const absentPair = async () => {
     const accepted = await send();
     server.plans.clear(); server.workouts.clear(); server.calls.length = 0;
     await command('stop'); await drain(); vi.mocked(logger.info).mockClear();
+
     return accepted;
   };
+
   const checkpointFault = (phase: 'observation' | 'protection' | 'final', inject: () => Promise<void>) => {
     const run = db.runTransaction.bind(db); let injected = false;
     const interrupted = new Error('Synthetic aborted checkpoint boundary');
+
     return vi.spyOn(db, 'runTransaction').mockImplementation(async (callback, options) => {
       try {
         return await run(async tx => {
@@ -69,27 +80,33 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('Wahoo worker with real Fi
           const set = tx.set.bind(tx);
           vi.spyOn(tx, 'set').mockImplementation((ref, data, options) => {
             const value = data as Record<string, unknown>;
+
             if (ref.parent.id === 'attempts') {
               const progress = value.progress as Record<string, unknown> | undefined;
               target ||= phase === 'final' ? value.state === 'accepted'
                 : phase === 'protection' ? value.state === 'checkpoint' && value.artifact != null && !progress
                   : progress?.step === 'finished' && progress.removalOutcome === 'already_absent';
             }
+
             return options ? set(ref, data, options) : set(ref, data);
           });
           const result = await callback(tx);
+
           // Abort before injecting a competing write: an out-of-transaction write
           // inside a pessimistic transaction would wait on its own read locks.
           if (target && !injected) { injected = true; throw interrupted; }
+
           return result;
         }, options);
       } catch (error) {
         if (error !== interrupted) throw error;
         await inject();
+
         return run(callback, options);
       }
     });
   };
+
   const expectRemovalComplete = async (id: string) => {
     const row = await ledger();
     expect(row).toMatchObject({ desired: 'absent', actual: null, attempt: null, lease: null, retries: 0, retryAtMs: 0 });
@@ -106,6 +123,7 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('Wahoo worker with real Fi
     expect(diagnostics).toContainEqual(['[TrainingDelivery]', expect.objectContaining({ provider: 'wahoo', outcome: 'already_absent' })]);
     expect(JSON.stringify(diagnostics)).not.toContain(uid);
   };
+
   beforeEach(async () => {
     vi.mocked(logger.warn).mockClear(); vi.mocked(logger.info).mockClear(); cleanupBinding.db = db;
     uid = `wahoo-test-${randomUUID()}`; users.push(uid); now = Date.parse('2026-10-24T22:30:00Z'); pro = true;
@@ -124,13 +142,16 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('Wahoo worker with real Fi
     for (const id of users) {
       await db.recursiveDelete(db.collection('users').doc(id)); await db.recursiveDelete(db.collection('wahooAPIAccessTokens').doc(id));
       await db.recursiveDelete(db.collection('userDeletionTombstones').doc(id));
+
       for (const doc of (await db.collection(DELIVERY_QUEUE).where('uid', '==', id).get()).docs) await db.recursiveDelete(doc.ref);
     }
+
     await db.terminate();
   });
   it('reserves a new Plan identity once after each acknowledged Stop, preserving it through duplicate Send and edits', async () => {
     server.softDeletePlans = true;
     const original = await send(); const old = original.actual!;
+
     for (const generation of [1, 2]) {
       now += 1000; await command('stop'); await drain(); await processTrainingDelivery(runtime, uid, original.id); await drain();
       expect(await ledger()).toMatchObject({ actual: null, wahooPlanGeneration: generation });
@@ -148,15 +169,18 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('Wahoo worker with real Fi
       expect((await ledger()).wahooPlanGeneration).toBe(generation);
       expect(server.workouts.size).toBe(1);
     }
+
     expect(server.plans.get(old.ids.plan)?.deleted).toBe(true);
   });
   it.each([false, true])('rejects an explicit null ledger reservation before claiming or calling the provider (existing attempt=%s)', async existing => {
     await command('send'); await drain(); const row = await ledger();
     const ref = user().collection(DELIVERY_LEDGER).doc(row.id);
+
     const attempt: DeliveryOperation | null = existing ? { id: 'existing-null-reservation', kind: 'upsert',
       deliveryId: row.id, generation: row.desiredGeneration, connectionGeneration: 'connection', destinationKey: row.destinationKey,
       timeZone: row.timeZone, digest: row.desiredDigest, contentDigest: row.contentDigest, workout: wahooFixtureWorkout(),
       wahooPlanGeneration: 0, artifact: null, progress: null } : null;
+
     if (attempt) await ref.collection('attempts').doc(attempt.id).set({ operation: attempt, state: 'started', startedAtMs: now });
     await ref.update({ wahooPlanGeneration: null, attempt });
     await expect(processTrainingDelivery(runtime, uid, row.id)).rejects.toMatchObject({ kind: 'uncertain' });
@@ -173,6 +197,7 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('Wahoo worker with real Fi
         server.afterHandle = null; throw new WahooTrainingHttpError('uncertain', false);
       }
     };
+
     await processTrainingDelivery(runtime, uid, original.id);
     expect((await ledger()).attempt?.wahooPlanGeneration).toBe(1);
     await command('retry'); await drain(); await processTrainingDelivery(runtime, uid, original.id); await drain();
@@ -189,6 +214,7 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('Wahoo worker with real Fi
         server.afterHandle = null; throw new WahooTrainingHttpError('uncertain', false);
       }
     };
+
     await processTrainingDelivery(runtime, uid, original.id);
     expect((await ledger()).wahooPlanGeneration).toBeUndefined();
     await command('retry'); await drain(); server.calls.length = 0;
@@ -205,11 +231,13 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('Wahoo worker with real Fi
     now += 1000; accepted = await send();
     expect(accepted.wahooPlanGeneration).toBe(1);
     now += 1000; await command('stop'); await drain(); const row = await ledger();
+
     const operation: DeliveryOperation = { id: 'unreserved-remove', kind: 'remove', deliveryId: row.id,
       generation: row.desiredGeneration, connectionGeneration: 'connection', destinationKey: row.destinationKey,
       timeZone: row.timeZone, digest: row.desiredDigest, contentDigest: row.contentDigest, workout: null,
       artifact: null, progress: { version: 1, step: 'finished', state: 'accepted' },
       ...(reservation === undefined ? {} : { wahooPlanGeneration: reservation }) };
+
     // A recovered final acknowledgement has already retired its artifact. It
     // still must match the ledger reservation before accepting local withdrawal.
     const ref = user().collection(DELIVERY_LEDGER).doc(row.id);
@@ -230,17 +258,22 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('Wahoo worker with real Fi
     const legacy = { ...await ledger() }; delete legacy.wahooPlanGeneration;
     await ref.set(legacy);
     now += 1000; await command('send'); await drain();
+
     if (existing) {
       const row = await ledger();
+
       const operation = { id: 'legacy-send', kind: 'upsert', deliveryId: row.id, generation: row.desiredGeneration,
         connectionGeneration: 'connection', destinationKey: row.destinationKey, timeZone: row.timeZone,
         digest: row.desiredDigest, contentDigest: row.contentDigest, workout: wahooFixtureWorkout(), artifact: null, progress: null };
+
       await ref.update({ attempt: operation }); await ref.collection('attempts').doc(operation.id)
         .set({ operation, state: 'started', startedAtMs: now });
     }
+
     server.calls.length = 0; await processTrainingDelivery(runtime, uid, original.id); await drain();
     expect(await ledger()).toMatchObject({ status: 'delivered', wahooPlanGeneration: 1, actual: { ids: { planGeneration: '1' } } });
     expect(server.workouts.size).toBe(1);
+
     if (existing) expect((await ref.collection('attempts').doc('legacy-send').get()).data()?.state).toBe('not-accepted');
   });
   it('does not retry or replace a tombstone without withdrawal proof', async () => {
@@ -261,10 +294,12 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('Wahoo worker with real Fi
   });
   it.each([0, 1])('does not advance incarnation %s or touch completed recordings and links after Stop / Send', async generation => {
     let accepted = await send();
+
     if (generation) {
       await command('stop'); await drain(); await processTrainingDelivery(runtime, uid, accepted.id); await drain();
       accepted = await send();
     }
+
     const ids = accepted.actual!.ids;
     const eventRef = user().collection('events').doc('completed-recording'); await eventRef.set({ test: true });
     await retainWahooTrainingCompletion(db, uid, eventRef.id, {
@@ -283,9 +318,11 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('Wahoo worker with real Fi
     const accepted = await send(); const ids = accepted.actual!.ids;
     const eventRef = user().collection('events').doc('synthetic-recording');
     await eventRef.set({ test: true });
+
     const result = await retainWahooTrainingCompletion(db, uid, eventRef.id, {
       providerUserId: '123', connectionStateGeneration: 'connection', activeCredentialGeneration: 'credential', credential: null,
     }, ids.workout, ids.plan, ids.workoutToken!, '999', [{ id: 'synthetic-activity', startTimeMs: now }], now);
+
     expect(result.retained).toBe(true);
     server.plans.clear(); server.workouts.clear(); server.calls.length = 0;
     await mutateTrainingScheduleForUser(uid, { mutationId: randomUUID(), expectedRevisions: [
@@ -302,9 +339,11 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('Wahoo worker with real Fi
     expect((await user().collection('trainingActivityCompletionLinks').get()).empty).toBe(true);
     const row = await ledger(); expect(row).toMatchObject({ desired: 'absent', actual: { ids, completed: false } });
     expect(row.completionLinkId ?? null).toBeNull();
+
     const operation = { id: 'existing-remove', deliveryId: row.id, generation: row.desiredGeneration, kind: 'remove' as const,
       destinationKey: row.destinationKey, connectionGeneration: 'connection', timeZone: row.timeZone, digest: row.desiredDigest,
       contentDigest: row.contentDigest, workout: null, artifact: row.actual, progress: null };
+
     await user().collection(DELIVERY_LEDGER).doc(row.id).update({ attempt: operation, retries: 3, retryAtMs: 0 });
     await user().collection(DELIVERY_LEDGER).doc(row.id).collection('attempts').doc(operation.id)
       .set({ schemaVersion: 1, operation, state: 'started', startedAtMs: now });
@@ -334,6 +373,7 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('Wahoo worker with real Fi
         server.afterHandle = null; throw new WahooTrainingHttpError('uncertain', false);
       }
     };
+
     await processTrainingDelivery(runtime, uid, accepted.id);
     const interrupted = await ledger(); expect(interrupted).toMatchObject({ status: 'retrying', attempt: { progress: { step, state: 'started' } } });
     const callsBefore = server.calls.length; now = interrupted.retryAtMs + 1;
@@ -343,13 +383,16 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('Wahoo worker with real Fi
     expect(server.plans.size).toBe(0); expect(server.workouts.size).toBe(0);
     expect(server.calls.filter(call => call.method === 'DELETE')).toHaveLength(2);
     expect(server.calls.filter(call => call.method === 'POST')).toHaveLength(0);
+
     if (step === 'plan-remove') expect(server.calls.slice(callsBefore).every(call => call.method === 'GET')).toBe(true);
     expect((await db.collection(DELIVERY_QUEUE).doc(accepted.id).get()).exists).toBe(false);
   });
   it.each(['observation', 'final'] as const)('cannot log durable absence when the %s transaction fails; its retry converges', async phase => {
     const accepted = await absentPair();
     const spy = checkpointFault(phase, async () => { throw new Error('Synthetic checkpoint persistence failure'); });
+
     try { await processTrainingDelivery(runtime, uid, accepted.id); } finally { spy.mockRestore(); }
+
     const failed = await ledger(); expect(failed).toMatchObject({ status: 'retrying', retries: 1 });
     expect((await db.collection(DELIVERY_QUEUE).doc(accepted.id).get()).exists).toBe(true);
     expect(logger.warn).toHaveBeenCalledWith('[TrainingDelivery]', expect.objectContaining({ event: 'checkpoint_failed', provider: 'wahoo' }));
@@ -359,14 +402,18 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('Wahoo worker with real Fi
   it.each(['observation', 'final'] as const)('discards stale %s evidence rather than quarantining a newer lease, copy and queue', async phase => {
     const accepted = await absentPair(); const ref = user().collection(DELIVERY_LEDGER).doc(accepted.id);
     let newer: DeliveryLedgerV1; const job = { uid, kind: 'delivery', deliveryId: accepted.id, dueAtMs: now + 60_000, dispatchToken: 'new-worker' };
+
     const spy = checkpointFault(phase, async () => {
       const current = await ledger();
       newer = { ...current, actual: { ...accepted.actual!, ids: { ...accepted.actual!.ids, plan: '333', workout: '444', association: '444:333' } },
         status: 'pending', lease: { id: 'new-lease', expiresAtMs: now + 60_000 }, attempt: { ...current.attempt!, id: 'new-attempt' } };
       const batch = db.batch(); batch.set(ref, newer); batch.set(db.collection(DELIVERY_QUEUE).doc(accepted.id), job); await batch.commit();
     });
+
     try { await processTrainingDelivery(runtime, uid, accepted.id); } finally { spy.mockRestore(); }
+
     expect(await ledger()).toEqual(newer!); expect((await db.collection(DELIVERY_QUEUE).doc(accepted.id).get()).data()).toEqual(job);
+
     for (const attempt of (await ref.collection('attempts').get()).docs) expect((await attempt.ref.collection('lateAcceptances').get()).empty).toBe(true);
     expect(vi.mocked(logger.info).mock.calls).not.toContainEqual(['[TrainingDelivery]', expect.objectContaining({ outcome: 'already_absent' })]);
     expect(server.calls.every(call => call.method === 'GET')).toBe(true);
@@ -378,15 +425,19 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('Wahoo worker with real Fi
     const ref = user().collection(DELIVERY_LEDGER).doc(accepted.id);
     const job = { uid, kind: 'delivery', deliveryId: accepted.id, dueAtMs: now + 60_000, dispatchToken: 'new-worker' };
     let newer: DeliveryLedgerV1;
+
     const spy = checkpointFault('protection', async () => {
       const current = await ledger();
       newer = { ...current, actual: { ...accepted.actual!, ids: { ...accepted.actual!.ids, plan: '333', workout: '444', association: '444:333' } },
         status: 'pending', lease: { id: 'new-lease', expiresAtMs: now + 60_000 }, attempt: { ...current.attempt!, id: 'new-attempt' } };
       const batch = db.batch(); batch.set(ref, newer); batch.set(db.collection(DELIVERY_QUEUE).doc(accepted.id), job); await batch.commit();
     });
+
     try { await processTrainingDelivery(runtime, uid, accepted.id); } finally { spy.mockRestore(); }
+
     expect(await ledger()).toEqual(newer!);
     expect((await db.collection(DELIVERY_QUEUE).doc(accepted.id).get()).data()).toEqual(job);
+
     for (const attempt of (await ref.collection('attempts').get()).docs) expect((await attempt.ref.collection('lateAcceptances').get()).empty).toBe(true);
     expect(server.calls.every(call => call.method === 'GET')).toBe(true);
   });
@@ -395,22 +446,30 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('Wahoo worker with real Fi
       const accepted = await send(); await command('stop'); await drain();
       server.plans.clear(); server.workouts.get(accepted.actual!.ids.workout)!.workout_summary = { id: 999 };
       server.calls.length = 0;
+
       const spy = checkpointFault('protection', async () => {
         if (condition === 'authority') await user().collection('meta').doc(ServiceNames.WahooAPI).update({ connectionStateGeneration: 'new-authority' });
+
         if (condition === 'epoch') await user().collection('trainingDeliveryState').doc('current').set({ connectionEpochs: { wahoo: 1 } }, { merge: true });
+
         if (condition === 'lease-expired') now += 24 * 60 * 60_000;
       });
+
       try { await processTrainingDelivery(runtime, uid, accepted.id); } finally { spy.mockRestore(); }
+
       expect(await ledger()).toMatchObject({ actual: { ids: accepted.actual!.ids, completed: false }, attempt: { progress: null } });
       expect(server.calls.every(call => call.method === 'GET')).toBe(true);
     });
   it('keeps concurrently learned completion when protective readback observes a past Workout', async () => {
     const accepted = await send(); await command('stop'); await drain(); server.calls.length = 0;
     server.workouts.get(accepted.actual!.ids.workout)!.starts = '2026-10-24T10:00:00Z';
+
     const spy = checkpointFault('protection', async () => {
       await user().collection(DELIVERY_LEDGER).doc(accepted.id).update({ 'actual.completed': true });
     });
+
     try { await processTrainingDelivery(runtime, uid, accepted.id); } finally { spy.mockRestore(); }
+
     expect(await ledger()).toMatchObject({ actual: { ids: accepted.actual!.ids, completed: true, localDate: '2026-10-24' } });
     await drain(); expect(await ledger()).toMatchObject({ desired: 'preserve', status: 'completed' });
     expect(server.calls.every(call => call.method === 'GET')).toBe(true);
@@ -418,15 +477,23 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('Wahoo worker with real Fi
   it.each(['authority', 'epoch', 'lease-expired', 'tombstone', 'new-send', 'completed'] as const)(
     'does not persist absence after %s changes at the observation transaction boundary', async condition => {
       const accepted = await absentPair();
+
       const spy = checkpointFault('observation', async () => {
         if (condition === 'authority') await user().collection('meta').doc(ServiceNames.WahooAPI).update({ connectionStateGeneration: 'new-authority' });
+
         if (condition === 'epoch') await user().collection('trainingDeliveryState').doc('current').set({ connectionEpochs: { wahoo: 1 } }, { merge: true });
+
         if (condition === 'lease-expired') now += 24 * 60 * 60_000;
+
         if (condition === 'tombstone') await db.collection('userDeletionTombstones').doc(uid).set({ status: 'pending' });
+
         if (condition === 'new-send') await command('send');
+
         if (condition === 'completed') await user().collection(DELIVERY_LEDGER).doc(accepted.id).update({ 'actual.completed': true });
       });
+
       try { await processTrainingDelivery(runtime, uid, accepted.id); } finally { spy.mockRestore(); }
+
       expect((await ledger()).actual?.ids).toEqual(accepted.actual!.ids);
       expect(vi.mocked(logger.info).mock.calls).not.toContainEqual(['[TrainingDelivery]', expect.objectContaining({ outcome: 'already_absent' })]);
       expect(server.calls.every(call => call.method === 'GET')).toBe(true);
@@ -438,15 +505,19 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('Wahoo worker with real Fi
         server.afterHandle = null; throw new WahooTrainingHttpError('uncertain', false);
       }
     };
+
     await processTrainingDelivery(runtime, uid, accepted.id);
     const interrupted = await ledger(); expect(interrupted.attempt?.progress).toMatchObject({ step: 'workout-remove', state: 'started' });
     server.plans.clear(); server.calls.length = 0; now = interrupted.retryAtMs + 1;
+
     const spy = checkpointFault('observation', async () => {
       if (decision === 'completion') {
         await user().collection(DELIVERY_LEDGER).doc(accepted.id).update({ 'actual.completed': true });
       } else { await command('send'); await drain(); }
     });
+
     try { await processTrainingDelivery(runtime, uid, accepted.id); } finally { spy.mockRestore(); }
+
     if (decision === 'completion') {
       expect(await ledger()).toMatchObject({ actual: { ids: accepted.actual!.ids, completed: true } });
       expect(vi.mocked(logger.info).mock.calls).not.toContainEqual(['[TrainingDelivery]', expect.objectContaining({ outcome: 'already_absent' })]);
@@ -458,6 +529,7 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('Wahoo worker with real Fi
       await drain();
       expect((await db.collection(DELIVERY_QUEUE).doc(accepted.id).get()).exists).toBe(true);
     }
+
     expect(server.calls.every(call => call.method === 'GET')).toBe(true);
   });
   it('logs the removal safety check while retaining the copy and existing retry state', async () => {
@@ -508,10 +580,12 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('Wahoo worker with real Fi
     workout.structure.nodes = [{ kind: 'step', id: 'work', purpose: 'work', ending: { kind: 'time', seconds: 90 }, targets: [] }];
     await user().collection('scheduledWorkouts').doc('w').set(workout);
     const artifact = { ...sent.actual!, ids: { externalId: ids.externalId, workoutToken: ids.workoutToken, plan: ids.plan } };
+
     const operation: DeliveryOperation = { id: 'legacy-fractional', kind: 'upsert', deliveryId: sent.id,
       generation: sent.desiredGeneration, connectionGeneration: 'connection', destinationKey: sent.destinationKey,
       timeZone: sent.timeZone, digest: assessWahooDelivery(workout, sent.destinationKey, sent.timeZone).digest,
       contentDigest: sent.contentDigest, workout, artifact, progress: { version: 1, step: 'workout-create', state: 'rejected' } };
+
     await user().collection(DELIVERY_LEDGER).doc(sent.id).update({ actual: artifact, acceptedDigest: null, attempt: operation });
     server.calls.length = 0;
     await command('stop'); await drain();
@@ -595,12 +669,14 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('Wahoo worker with real Fi
       server.afterHandle = null; details.exercises[0].sets[0].externalLoadKg = 2.5;
       await ref.collection('strengthDetails').doc('current').set(details);
     } };
+
     await send(); expect(server.plans.size).toBe(1); expect(server.workouts.size).toBe(0);
   });
   it.each([ActivityTypes.Walking, ActivityTypes.Hiking, ActivityTypes.Swimming, ActivityTypes.OpenWaterSwimming,
     ActivityTypes.Rowing, ActivityTypes.IndoorRowing, ActivityTypes.StrengthTraining])(
     'recovers %s without duplicates, retains IDs after same-account reconnect and protects the exact linked completion on Stop', async sport => {
       const ref = user().collection('scheduledWorkouts').doc('w');
+
       if (sport === ActivityTypes.StrengthTraining) {
         const details = wahooFixtureStrengthDetails();
         await ref.update({ structure: projectStrengthWorkoutToV1(details) });
@@ -612,6 +688,7 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('Wahoo worker with real Fi
           throw new WahooTrainingHttpError('uncertain', false);
         }
       };
+
       const row = await send(); expect(row.status).toBe('retrying');
       await command('retry'); await drain(); await processTrainingDelivery(runtime, uid, row.id); await drain();
       const accepted = await ledger(); expect(accepted.status).toBe('delivered');
@@ -624,9 +701,11 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('Wahoo worker with real Fi
       expect(await ledger()).toMatchObject({ status: 'delivered', actual: { ids } });
       expect(server.calls.filter(call => call.method === 'POST')).toHaveLength(2);
       await user().collection('events').doc('recording').set({ test: true });
+
       const result = await retainWahooTrainingCompletion(db, uid, 'recording', {
         providerUserId: '123', connectionStateGeneration: 'reconnected', activeCredentialGeneration: 'reconnected', credential: null,
       }, ids.workout, ids.plan, ids.workoutToken!, '999', [{ id: 'activity', startTimeMs: now }], now);
+
       expect(result).toMatchObject({ retained: true, linkedWorkoutIds: ['w'] });
       expect((await user().collection('trainingWorkoutCompletions').doc('w').get()).data())
         .toMatchObject({ provider: 'wahoo', eventId: 'recording', activityId: 'activity', matchMethod: 'provider_marker' });
@@ -682,12 +761,14 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('Wahoo worker with real Fi
     server.afterHandle = async request => { if (request.method === 'POST' && request.path === path) {
       server.afterHandle = null; throw new WahooTrainingHttpError('uncertain', false);
     } };
+
     const row = await send(); expect(row.status).toBe('retrying');
     await command('retry'); await drain(); await processTrainingDelivery(runtime, uid, row.id); await drain();
     expect((await ledger()).status).toBe('delivered'); expect(server.calls.filter(call => call.method === 'POST')).toHaveLength(2);
   });
   it('does not turn provider application access errors into a reconnect loop', async () => {
     server.beforeHandle = async request => { if (request.method === 'POST') throw new WahooTrainingHttpError('provider_access', true); };
+
     const row = await send(); expect(row.status).toBe('provider_unavailable'); expect(row.blockedConnectionGeneration).toBeNull();
     expect(row.issues).toEqual([expect.stringContaining('Reconnecting may not resolve')]);
     const calls = server.calls.length; now = row.retryAtMs + 1; await mark(); await processTrainingDelivery(runtime, uid, row.id);
@@ -710,7 +791,9 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('Wahoo worker with real Fi
     server.afterHandle = async request => { if (request.method === 'POST' && request.path === '/v1/workouts') {
       server.afterHandle = null; throw new WahooTrainingHttpError('uncertain', false);
     } };
+
     const row = await send();
+
     if (status === 'completed') [...server.workouts.values()][0].workout_summary = { id: 42 };
     else now = Date.parse('2026-10-26T12:00:00Z');
     const writes = server.calls.filter(call => call.method !== 'GET').length;
@@ -723,11 +806,16 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('Wahoo worker with real Fi
   it.each(['stop', 'edit', 'deletion', 'disconnect'])('guards %s between Plan acceptance and Workout creation', async change => {
     server.afterHandle = async request => { if (request.method === 'POST' && request.path === '/v1/plans') {
       server.afterHandle = null;
+
       if (change === 'stop') await command('stop');
+
       if (change === 'edit') await user().collection('scheduledWorkouts').doc('w').update({ title: 'Changed mid-flight' });
+
       if (change === 'deletion') await db.collection('userDeletionTombstones').doc(uid).set({});
+
       if (change === 'disconnect') await user().collection('meta').doc(ServiceNames.WahooAPI).update({ connectionState: 'reconnect_required' });
     } };
+
     await send(); expect(server.workouts.size).toBe(0); expect(server.plans.size).toBe(1);
   });
   it('preserves on Pro loss, but explicit Stop removes owned future copies', async () => {

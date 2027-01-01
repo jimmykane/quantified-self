@@ -19,6 +19,7 @@ export {
   PUBLIC_FEATURE_PATHS,
   PUBLIC_GUIDE_PATHS,
 } from './public-seo-pages.paths';
+
 export type { PublicSeoPageKey } from './public-seo-pages.paths';
 
 export interface PublicSeoAction {
@@ -715,6 +716,11 @@ export const PUBLIC_SEO_PAGES: Record<PublicSeoPageKey, PublicSeoPage> = {
             icon: 'directions_run',
             title: 'Workout details and charts',
             copy: 'Find recent activities by sport or exact event tag, read their tags, compare recorded metrics, and inspect workout summaries, laps, swim lengths, MTB jumps, chart-ready data, and paginated detailed activity samples.',
+          },
+          {
+            icon: 'compare_arrows',
+            title: 'Device benchmark comparisons',
+            copy: 'Compare two to ten recording devices with measured agreement, signal coverage and focused intervals. Compatible MCP clients can also save a comparison from approved attached files. Independent read and create permissions apply, and comparison evidence uses zero Quantified Self Assistant credits.',
           },
           {
             icon: 'bedtime',

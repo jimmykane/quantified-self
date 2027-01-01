@@ -1,4 +1,4 @@
-// Shared presentation for compact table filters and the chart-style date menu.
+// Shared presentation for compact filters, period navigation and adjacent actions.
 @mixin text-button {
   --mat-button-text-label-text-color: var(--mat-sys-on-surface);
   --mat-button-text-state-layer-color: var(--mat-sys-on-surface);
@@ -6,6 +6,8 @@
   min-height: var(--qs-control-height);
   min-width: 0;
   max-width: 100%;
+  --mat-button-text-touch-target-size: var(--qs-filter-hit-size);
+  margin-block: calc((var(--qs-filter-hit-size) - var(--qs-control-height)) / 2);
   padding: 0 var(--space-2);
   border: 1px solid var(--mat-sys-outline);
   border-radius: var(--radius-sm);
@@ -24,7 +26,7 @@
     > mat-icon, > app-activity-type-icon { flex: 0 0 auto; }
   }
 
-  mat-icon { width: 18px; height: 18px; font-size: 18px; margin: 0; }
+  mat-icon { width: var(--qs-icon-size-md); height: var(--qs-icon-size-md); font-size: var(--qs-icon-size-md); margin: 0; }
   .table-filter-chevron { color: var(--mat-sys-on-surface-variant); }
 
   &.is-active {
@@ -34,5 +36,64 @@
     .table-filter-chevron { color: inherit; }
   }
 
-  @media (pointer: coarse) { min-height: var(--qs-tap-min); }
+}
+
+@mixin range-shell {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  min-width: 0;
+  max-width: 100%;
+  min-height: var(--qs-filter-hit-size);
+  border-radius: var(--radius-sm);
+
+  &::before {
+    position: absolute;
+    inset: calc((var(--qs-filter-hit-size) - var(--qs-control-height)) / 2) 0;
+    content: '';
+    border: 1px solid var(--mat-sys-outline);
+    border-radius: inherit;
+    pointer-events: none;
+  }
+}
+
+@mixin range-segment-divider {
+  position: relative;
+
+  &::after {
+    position: absolute;
+    inset: calc((var(--qs-filter-hit-size) - var(--qs-control-height)) / 2) 0;
+    content: '';
+    border-inline: 1px solid var(--mat-sys-outline-variant);
+    pointer-events: none;
+  }
+}
+
+@mixin icon-control {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  width: var(--qs-filter-hit-size);
+  height: var(--qs-filter-hit-size);
+  min-width: var(--qs-filter-hit-size);
+  min-height: var(--qs-filter-hit-size);
+  padding: 0;
+  --mat-icon-button-state-layer-size: var(--qs-filter-hit-size);
+  --mat-icon-button-touch-target-size: var(--qs-filter-hit-size);
+
+  mat-icon {
+    width: var(--qs-icon-size-md);
+    height: var(--qs-icon-size-md);
+    font-size: var(--qs-icon-size-md);
+    line-height: var(--qs-icon-size-md);
+    margin: 0;
+  }
+}
+
+@mixin search-field {
+  --mat-form-field-container-height: var(--qs-control-height);
+  --mat-form-field-container-vertical-padding: var(--space-2);
+  --mat-form-field-container-text-size: var(--qs-text-caption);
+  --mat-form-field-outlined-container-shape: var(--radius-sm);
 }

@@ -5,15 +5,15 @@
 }
 
 .signal-preview {
-  margin-top: 1rem;
+  margin-top: var(--space-4);
 }
 
 .signal-preview-note {
   display: flex;
   align-items: baseline;
   justify-content: space-between;
-  gap: 0.75rem;
-  margin-bottom: 0.6rem;
+  gap: var(--space-3);
+  margin-bottom: var(--space-2);
   color: var(--mat-sys-on-surface-variant);
 
   span {
@@ -32,7 +32,7 @@
 .signal-preview-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 1rem;
+  gap: var(--space-4);
 }
 
 .signal-preview-widget {
@@ -55,15 +55,15 @@
 .signal-preview-form-widget {
   grid-column: 1 / -1;
   min-width: 0;
-  padding: 0.75rem;
+  padding: var(--space-3);
 }
 
 .signal-preview-form-heading {
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
-  gap: 0.5rem;
-  margin-bottom: 0.35rem;
+  gap: var(--space-2);
+  margin-bottom: var(--space-1);
 
   h4,
   small {
@@ -79,7 +79,7 @@
   }
 
   small {
-    margin-top: 0.15rem;
+    margin-top: var(--space-0-5);
     color: var(--mat-sys-on-surface-variant);
     font-size: 0.65rem;
     line-height: 1.2;
@@ -114,7 +114,7 @@
   .signal-preview-note {
     align-items: flex-start;
     flex-direction: column;
-    gap: 0.2rem;
+    gap: var(--space-1);
 
     small {
       text-align: left;
@@ -126,7 +126,7 @@
   }
 
   .signal-preview-form-widget {
-    padding: 0.65rem;
+    padding: var(--space-3);
   }
 
   .signal-preview-form-chart {
@@ -134,8 +134,8 @@
   }
 }
 
-.signal-preview--hero { margin-top: 1rem; }
-.hero-training-heading { display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: .25rem .75rem; margin-bottom: .75rem; }
+.signal-preview--hero { margin-top: var(--space-4); }
+.hero-training-heading { display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: var(--space-1) var(--space-3); margin-bottom: var(--space-3); }
 .hero-training-heading h3 { margin: 0; font: var(--mat-sys-title-small); }
 .hero-training-heading span { color: var(--mat-sys-on-surface-variant); font: var(--mat-sys-label-small); }
 .hero-training-chart { height: 350px; min-width: 0; }
@@ -143,11 +143,11 @@
 .hero-summary {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: .75rem;
-  margin-top: 1rem;
+  gap: var(--space-3);
+  margin-top: var(--space-4);
 
   mat-card { min-width: 0; }
-  mat-card-content { display: grid; gap: .3rem; padding: .9rem; }
+  mat-card-content { display: grid; gap: var(--space-1); padding: var(--space-4); }
   .hero-summary-label { color: var(--mat-sys-on-surface-variant); font: var(--mat-sys-label-medium); }
   strong { font: 650 1.5rem/1.1 var(--qs-font-numeric); font-variant-numeric: tabular-nums; }
   small { color: var(--mat-sys-on-surface-variant); font: var(--mat-sys-label-small); }

@@ -15,11 +15,13 @@ import { ANDROID_NOTIFICATION_DEVICE } from '../notification-device-controls/not
 
 const push = { state: signal('disabled'), operation: signal<string | null>(null), canEnable: signal(true), canInvite: signal(true),
   enable: vi.fn() };
+
 const androidPush = { ...push, state: signal('disabled'), canEnable: signal(true), canInvite: signal(true), enable: vi.fn() };
 const invitation = { uid: signal<string | null>('owner'), due: signal(true), dueForAndroid: signal(true), saving: signal(false), choose: vi.fn() };
 const preferences = { isEnabled: vi.fn() };
 const config = { webPushActivitySyncEnabled: signal(true), androidActivitySyncEnabled: signal(false) };
 const haptics = { selection: vi.fn(), success: vi.fn(), error: vi.fn() };
+
 beforeEach(async () => {
   vi.clearAllMocks(); androidPush.state.set('disabled'); androidPush.canEnable.set(true);
   androidPush.enable.mockResolvedValue(true); androidPush.canInvite.set(true);
@@ -35,14 +37,18 @@ beforeEach(async () => {
     { provide: AndroidNotificationService, useValue: androidPush },
   ] }).compileComponents();
 });
+
 function render() {
   const fixture = TestBed.createComponent(NotificationOfferComponent);
   fixture.componentRef.setInput('ownerUid', 'owner'); fixture.detectChanges();
+
   return fixture;
 }
+
 function button(fixture, label: string): HTMLButtonElement {
   return Array.from(fixture.nativeElement.querySelectorAll('button')).find((element: HTMLElement) => element.textContent.includes(label)) as HTMLButtonElement;
 }
+
 describe('Dashboard notification invitation', () => {
   it('uses the native Dashboard offer after rollout even if the browser invitation was resolved', async () => {
     TestBed.overrideProvider(ANDROID_NOTIFICATION_DEVICE, { useValue: true });
@@ -76,12 +82,18 @@ describe('Dashboard notification invitation', () => {
   });
   it.each(['dismissed', 'category off', 'sender off', 'legacy permission', 'other dashboard', 'signed out'])('suppresses the dashboard offer for %s', reason => {
     if (reason === 'dismissed') invitation.due.set(false);
+
     if (reason === 'category off') preferences.isEnabled.mockReturnValue(false);
+
     if (reason === 'sender off') config.webPushActivitySyncEnabled.set(false);
+
     if (reason === 'legacy permission') push.canInvite.set(false);
+
     if (reason === 'signed out') invitation.uid.set(null);
     const fixture = render();
+
     if (reason === 'other dashboard') { fixture.componentRef.setInput('ownerUid', 'someone-else'); fixture.detectChanges(); }
+
     expect(fixture.nativeElement.querySelector('app-dashboard-action-prompt')).toBeNull();
     expect(push.enable).not.toHaveBeenCalled();
   });
@@ -94,7 +106,9 @@ describe('Dashboard notification invitation', () => {
   });
   it('keeps the offer stable while enabling and rejects repeated clicks', async () => {
     let finish!: () => void;
-    push.enable.mockImplementation(() => { push.operation.set('enable'); return new Promise<void>(resolve => { finish = resolve; }); });
+    push.enable.mockImplementation(() => { push.operation.set('enable');
+
+      return new Promise<void>(resolve => { finish = resolve; }); });
     const fixture = render(); button(fixture, 'Enable on this device').click(); fixture.detectChanges();
     expect(fixture.nativeElement.textContent).toContain('Enabling…');
     expect(button(fixture, 'Enabling…').disabled).toBe(true); await fixture.componentInstance.enable();
@@ -104,6 +118,7 @@ describe('Dashboard notification invitation', () => {
     let fail!: () => void;
     push.enable.mockImplementation(() => {
       push.operation.set('enable'); push.canEnable.set(false); push.canInvite.set(false);
+
       return new Promise<void>((_resolve, reject) => { fail = () => {
         push.operation.set(null); push.state.set('loading'); reject(new Error('Registration failed'));
       }; });

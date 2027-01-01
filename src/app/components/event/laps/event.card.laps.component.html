@@ -115,7 +115,7 @@
       <div mat-subheader>{{ metricGroup.label }}</div>
       @for (metric of metricGroup.metrics; track metric.type) {
       <mat-list-option class="lap-column-metric-option" [lines]="group.metricAvailability[metric.type]?.label ? 3 : 2" [value]="metric.type" [attr.aria-label]="metric.type === swolfColumn ? metric.label : metric.type">
-        <app-data-type-icon matListItemIcon [dataType]="metric.type" size="18px"></app-data-type-icon>
+        <app-data-type-icon matListItemIcon [dataType]="metric.type" size="var(--qs-icon-size-md)"></app-data-type-icon>
         <span matListItemTitle class="lap-column-metric-title">{{ metric.label }}</span>
         @if (group.metricAvailability[metric.type]?.label; as availabilityLabel) {
         <span matListItemLine class="lap-column-metric-status">{{ availabilityLabel }}</span>
@@ -139,7 +139,7 @@
       <div mat-subheader>{{ metricGroup.label }}</div>
       @for (metric of metricGroup.metrics; track metric.type) {
       <mat-list-option class="lap-column-metric-option" [lines]="group.metricAvailability[metric.type]?.label ? 3 : 2" [value]="metric.type" [attr.aria-label]="metric.type === swolfColumn ? metric.label : metric.type">
-        <app-data-type-icon matListItemIcon [dataType]="metric.type" size="18px"></app-data-type-icon>
+        <app-data-type-icon matListItemIcon [dataType]="metric.type" size="var(--qs-icon-size-md)"></app-data-type-icon>
         <span matListItemTitle class="lap-column-metric-title">{{ metric.label }}</span>
         @if (group.metricAvailability[metric.type]?.label; as availabilityLabel) {
         <span matListItemLine class="lap-column-metric-status">{{ availabilityLabel }}</span>
@@ -168,7 +168,7 @@
   <mat-tab [aria-label]="lapTableGroup.lapType">
     <ng-template matTabLabel>
       <span class="lap-tab-label">
-        <app-lap-type-icon aria-hidden="true" class="lap-tab-icon" [lapType]="lapTableGroup.lapType" size="20px"></app-lap-type-icon>
+        <app-lap-type-icon aria-hidden="true" class="lap-tab-icon" [lapType]="lapTableGroup.lapType" size="var(--qs-icon-size-lg)"></app-lap-type-icon>
         <span class="lap-tab-text">{{ lapTableGroup.lapType }}</span>
       </span>
     </ng-template>

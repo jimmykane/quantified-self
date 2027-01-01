@@ -12,9 +12,11 @@ const owner = { uid: 'owner', onboardingCompleted: true, acceptedTos: true, acce
 describe('Dashboard preference setup', () => {
   it('requires explicit incomplete setup and completed policies; does not reprompt legacy accounts', () => {
     expect(needsPreferencesSetup(owner)).toBe(true);
+
     for (const field of ['onboardingCompleted', 'acceptedTos', 'acceptedPrivacyPolicy', 'acceptedDataPolicy']) {
       expect(needsPreferencesSetup({ ...owner, [field]: false })).toBe(false);
     }
+
     expect(needsPreferencesSetup(null)).toBe(false);
     expect(needsPreferencesSetup({ ...owner, settings: { ...owner.settings, appSettings: {} } })).toBe(false);
     expect(needsPreferencesSetup({ ...owner, settings: { ...owner.settings, appSettings: {unitSetupCompleted: true} } })).toBe(false);

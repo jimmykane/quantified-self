@@ -3,6 +3,7 @@ import type { FirebaseStorage } from 'firebase/storage';
 import { FirebaseApp } from './app';
 
 export { getBytes, getMetadata, getStorage, ref } from 'firebase/storage';
+
 export type { FirebaseStorage as FirebaseStorageType } from 'firebase/storage';
 
 export const Storage = new InjectionToken<FirebaseStorage>('Storage');

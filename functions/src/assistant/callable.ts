@@ -70,6 +70,7 @@ interface AssistantCallableContext {
 
 const ASSISTANT_PRODUCTION_APP_BASE_URL = 'https://quantified-self.io';
 const ASSISTANT_GROUNDED_ANSWER_ATTEMPT_LIMIT = 2;
+
 const ASSISTANT_HOSTED_APP_ORIGINS = new Set([
   ASSISTANT_PRODUCTION_APP_BASE_URL,
   'https://beta.quantified-self.io',
@@ -110,6 +111,7 @@ export interface AssistantCallableDependencies {
 }
 
 import { assertAssistantLegalAccess } from './access';
+
 export { assertAssistantLegalAccess } from './access';
 
 const defaultDependencies: AssistantCallableDependencies = {
@@ -131,7 +133,9 @@ function requireAuthenticatedUid(context: AssistantCallableContext | undefined):
       'The function must be called while authenticated.',
     );
   }
+
   enforceAppCheck(context);
+
   return context.auth.uid;
 }
 
@@ -145,10 +149,13 @@ function parseGracePeriodUntilClaim(value: unknown): number | undefined {
   if (typeof value === 'number' && Number.isFinite(value)) {
     return value;
   }
+
   if (typeof value === 'string') {
     const parsedValue = Number(value);
+
     return Number.isFinite(parsedValue) ? parsedValue : undefined;
   }
+
   return undefined;
 }
 
@@ -156,10 +163,13 @@ function buildQuotaRoleContextFromCallableAuth(
   auth: AssistantCallableContext['auth'],
 ): AssistantUserRoleContext | null {
   const role = auth?.token?.stripeRole;
+
   if (typeof role !== 'string' || !role.trim()) {
     return null;
   }
+
   const gracePeriodUntil = parseGracePeriodUntilClaim(auth?.token?.gracePeriodUntil);
+
   return gracePeriodUntil === undefined
     ? { role }
     : { role, gracePeriodUntil };
@@ -177,17 +187,22 @@ export function resolveAssistantAppBaseUrl(
   context: AssistantCallableContext | undefined,
 ): string {
   const originHeader = `${context?.rawRequest?.get('origin') || ''}`.trim();
+
   if (!originHeader || originHeader.length > 200) {
     return ASSISTANT_PRODUCTION_APP_BASE_URL;
   }
+
   try {
     const parsed = new URL(originHeader);
+
     if (originHeader !== parsed.origin) {
       return ASSISTANT_PRODUCTION_APP_BASE_URL;
     }
+
     if (ASSISTANT_HOSTED_APP_ORIGINS.has(parsed.origin)) {
       return parsed.origin;
     }
+
     if (
       process.env.FUNCTIONS_EMULATOR === 'true'
       && (parsed.hostname === 'localhost' || parsed.hostname === '127.0.0.1')
@@ -199,6 +214,7 @@ export function resolveAssistantAppBaseUrl(
   } catch {
     // Fall back to production for missing or malformed client origins.
   }
+
   return ASSISTANT_PRODUCTION_APP_BASE_URL;
 }
 
@@ -212,58 +228,72 @@ function parseAssistantLocationAccess(value: unknown): AssistantLocationAccess {
   if (value === undefined) {
     return 'coordinate_free';
   }
+
   if (!isAssistantLocationAccess(value)) {
     throw new HttpsError(
       'invalid-argument',
       'locationAccess must be coordinate_free or precise_activity.',
     );
   }
+
   return value;
 }
 
 function parseOptionalDataAccess(value: unknown, name: string): boolean {
   if (value === undefined) return false;
+
   if (typeof value !== 'boolean') throw new HttpsError('invalid-argument', `${name} must be a boolean.`);
+
   return value;
 }
 
 function parseAssistantChatRequest(value: unknown): AssistantChatRequest {
   const data = asRecord(value);
+
   if (!isValidAssistantRequestId(data.requestId)) {
     throw new HttpsError(
       'invalid-argument',
       'requestId must be an opaque identifier containing 16 to 120 letters, numbers, hyphens, or underscores.',
     );
   }
+
   if (typeof data.message !== 'string') {
     throw new HttpsError('invalid-argument', 'message is required.');
   }
+
   const message = data.message.trim();
+
   if (!message || message.length > ASSISTANT_MAX_MESSAGE_CHARS) {
     throw new HttpsError(
       'invalid-argument',
       `message must contain 1 to ${ASSISTANT_MAX_MESSAGE_CHARS} characters.`,
     );
   }
+
   if (typeof data.timeZone !== 'string') {
     throw new HttpsError('invalid-argument', 'timeZone is required.');
   }
+
   const timeZone = data.timeZone.trim();
+
   if (!timeZone || timeZone.length > 80) {
     throw new HttpsError(
       'invalid-argument',
       'timeZone must be a valid IANA time zone of at most 80 characters.',
     );
   }
+
   if (!isValidIanaTimeZone(timeZone)) {
     throw new HttpsError(
       'invalid-argument',
       'timeZone must be a valid IANA time zone of at most 80 characters.',
     );
   }
+
   const conversationId = typeof data.conversationId === 'string'
     ? data.conversationId.trim()
     : data.conversationId;
+
   if (conversationId !== undefined
     && (typeof conversationId !== 'string'
       || conversationId.length < 1
@@ -273,6 +303,7 @@ function parseAssistantChatRequest(value: unknown): AssistantChatRequest {
       'conversationId must contain 1 to 120 characters.',
     );
   }
+
   const trainingPlansEnabled = parseOptionalDataAccess(data.trainingPlansEnabled, 'trainingPlansEnabled');
   const trainingPlanChangesEnabled = parseOptionalDataAccess(data.trainingPlanChangesEnabled, 'trainingPlanChangesEnabled');
   const trainingDeliveryEnabled = parseOptionalDataAccess(data.trainingDeliveryEnabled, 'trainingDeliveryEnabled');
@@ -281,12 +312,15 @@ function parseAssistantChatRequest(value: unknown): AssistantChatRequest {
   const measurementChangesEnabled = parseOptionalDataAccess(data.measurementChangesEnabled, 'measurementChangesEnabled');
   const trainingThresholdsEnabled = parseOptionalDataAccess(data.trainingThresholdsEnabled, 'trainingThresholdsEnabled');
   const timelineNotesEnabled = parseOptionalDataAccess(data.timelineNotesEnabled, 'timelineNotesEnabled');
+
   if ((trainingPlanChangesEnabled || trainingDeliveryEnabled) && !trainingPlansEnabled) {
     throw new HttpsError('invalid-argument', 'Training plans read access is required before enabling Training changes.');
   }
+
   if (timelineNoteChangesEnabled && !timelineNotesEnabled) {
     throw new HttpsError('invalid-argument', 'Timeline notes read access is required before enabling note changes.');
   }
+
   return {
     requestId: data.requestId,
     message,
@@ -310,18 +344,23 @@ function mapConversationStoreError(error: AssistantConversationStoreError): Http
   if (error.code === 'user_deleted') {
     return new HttpsError('permission-denied', 'The Assistant is unavailable for this account.');
   }
+
   if (error.code === 'turn_in_progress') {
     return new HttpsError('aborted', error.message, { reason: error.code });
   }
+
   if (error.code === 'request_id_conflict') {
     return new HttpsError('invalid-argument', error.message);
   }
+
   if (error.code === 'turn_cancelled') {
     return new HttpsError('cancelled', error.message);
   }
+
   if (error.code === 'cancellation_limit') {
     return new HttpsError('resource-exhausted', error.message);
   }
+
   return new HttpsError(
     'aborted',
     'The conversation changed. Reload it and try again.',
@@ -333,9 +372,11 @@ function mapAssistantError(error: unknown): HttpsError {
   if (error instanceof HttpsError) {
     return error;
   }
+
   if (error instanceof AssistantConversationStoreError) {
     return mapConversationStoreError(error);
   }
+
   return new HttpsError(
     'unavailable',
     'The Assistant could not answer right now. Please try again.',
@@ -370,11 +411,14 @@ function isRetryableGroundedAnswerError(error: unknown): boolean {
   if (error instanceof AssistantTrainingMetricsPreparingError) {
     return false;
   }
+
   if (error instanceof AssistantConversationStoreError) {
     return false;
   }
+
   if (!(error instanceof HttpsError)) {
     const genkitStatus = getGenkitErrorStatus(error);
+
     if (genkitStatus) {
       return genkitStatus === 'UNAVAILABLE'
         || genkitStatus === 'DEADLINE_EXCEEDED'
@@ -382,8 +426,10 @@ function isRetryableGroundedAnswerError(error: unknown): boolean {
         || genkitStatus === 'ABORTED'
         || genkitStatus === 'INTERNAL';
     }
+
     return true;
   }
+
   return error.code === 'unavailable'
     || error.code === 'deadline-exceeded'
     || error.code === 'internal';
@@ -395,6 +441,7 @@ function getGenkitErrorStatus(error: unknown): string | null {
     || typeof (error as Error & { status?: unknown }).status !== 'string') {
     return null;
   }
+
   return (error as Error & { status: string }).status;
 }
 
@@ -412,11 +459,13 @@ async function answerWithGroundedRetry(
       return await answer(input);
     } catch (error) {
       input.abortSignal.throwIfAborted();
+
       if (attempt >= ASSISTANT_GROUNDED_ANSWER_ATTEMPT_LIMIT
         || !canRetry()
         || !isRetryableGroundedAnswerError(error)) {
         throw error;
       }
+
       logger.warn('[Assistant] Retrying grounded response generation.', {
         attempt: attempt + 1,
         errorName: error instanceof Error ? error.name : 'unknown',
@@ -427,6 +476,7 @@ async function answerWithGroundedRetry(
       });
     }
   }
+
   throw new Error('The Assistant grounded response attempt limit was invalid.');
 }
 
@@ -438,9 +488,11 @@ async function buildExistingRequestResponse(
   dependencies: AssistantCallableDependencies,
 ): Promise<AssistantChatResponse> {
   assertRequestFingerprintMatchesInput(requestState, input);
+
   const quota = quotaRoleContext
     ? await dependencies.getQuotaStatus(uid, quotaRoleContext)
     : await dependencies.getQuotaStatus(uid);
+
   return {
     conversation: requestState.conversation,
     ...(input.timelineNotesEnabled ? { timelineNotesEnabled: true } : {}),
@@ -479,33 +531,43 @@ export async function runAssistantChat(
   let finalizedQuota: AssistantQuotaStatusResponse | null = null;
   let billableAttemptStarted = false;
   let finalizeQuotaPromise: Promise<AssistantQuotaStatusResponse> | null = null;
+
   const markBillableAttempt = async (): Promise<void> => {
     await turnObserver?.assertActive();
+
     if (!reservation && !finalizedQuota) {
       throw new Error('Assistant quota reservation was unavailable at the billable-work boundary.');
     }
+
     billableAttemptStarted = true;
   };
+
   const finalizeQuotaForBillableAttempt = async (): Promise<void> => {
     if (finalizedQuota) {
       return;
     }
+
     if (!reservation) {
       throw new Error('Assistant quota reservation was unavailable at the billable-work boundary.');
     }
+
     if (!finalizeQuotaPromise) {
       const activeReservation = reservation;
       finalizeQuotaPromise = dependencies.finalizeQuota(activeReservation).then(quota => {
         finalizedQuota = quota;
         reservation = null;
+
         return quota;
       });
     }
+
     await finalizeQuotaPromise;
   };
+
   try {
     await dependencies.assertLegalAccess(uid);
     const quotaRoleContext = resolveCallableQuotaRoleContext(context);
+
     const requestFingerprint = createAssistantRequestFingerprint(
       input.requestId,
       input.message,
@@ -519,12 +581,14 @@ export async function runAssistantChat(
       input.measurementChangesEnabled,
       input.trainingThresholdsEnabled,
     );
+
     const existingRequest = await dependencies.conversationStore.findRequestState(
       uid,
       input.conversationId,
       input.requestId,
       requestFingerprint,
     );
+
     if (existingRequest) {
       const existingResponse = await buildExistingRequestResponse(
         uid,
@@ -533,8 +597,10 @@ export async function runAssistantChat(
         quotaRoleContext,
         dependencies,
       );
+
       return existingResponse;
     }
+
     try {
       reservation = quotaRoleContext
         ? await dependencies.reserveQuota(uid, quotaRoleContext)
@@ -547,6 +613,7 @@ export async function runAssistantChat(
           input.requestId,
           requestFingerprint,
         );
+
         if (requestStateWhileReserving) {
           const existingResponse = await buildExistingRequestResponse(
             uid,
@@ -555,11 +622,14 @@ export async function runAssistantChat(
             quotaRoleContext,
             dependencies,
           );
+
           return existingResponse;
         }
       }
+
       throw error;
     }
+
     const turnStart = await dependencies.conversationStore.beginTurn(
       uid,
       input.conversationId,
@@ -575,10 +645,12 @@ export async function runAssistantChat(
       input.measurementChangesEnabled,
       input.trainingThresholdsEnabled,
     );
+
     if (turnStart.kind === 'replayed') {
       assertRequestFingerprintMatchesInput(turnStart, input);
       const quota = await dependencies.releaseQuota(reservation);
       reservation = null;
+
       return {
         conversation: turnStart.conversation,
         ...(input.timelineNotesEnabled ? { timelineNotesEnabled: true } : {}),
@@ -599,10 +671,12 @@ export async function runAssistantChat(
         pendingRequestId: null,
       };
     }
+
     if (turnStart.kind === 'pending') {
       assertRequestFingerprintMatchesInput(turnStart, input);
       const quota = await dependencies.releaseQuota(reservation);
       reservation = null;
+
       return {
         conversation: turnStart.conversation,
         ...(input.timelineNotesEnabled ? { timelineNotesEnabled: true } : {}),
@@ -623,6 +697,7 @@ export async function runAssistantChat(
         pendingRequestId: input.requestId,
       };
     }
+
     begunTurn = turnStart;
     turnObserver = dependencies.conversationStore.observeTurn(uid, begunTurn, controller);
     const notesConversationId = begunTurn.conversationId;
@@ -634,23 +709,29 @@ export async function runAssistantChat(
     const trainingPlansEnabled = begunTurn.trainingPlansEnabled === true;
     const trainingPlanChangesEnabled = begunTurn.trainingPlanChangesEnabled === true;
     const trainingDeliveryEnabled = begunTurn.trainingDeliveryEnabled === true;
+
     if (trainingPlansEnabled !== (input.trainingPlansEnabled === true)) {
       throw new AssistantConversationStoreError('conversation_changed', 'The Assistant data-access setting changed.');
     }
+
     if (timelineNotesEnabled !== (input.timelineNotesEnabled === true)) {
       throw new AssistantConversationStoreError('conversation_changed', 'The Assistant data-access setting changed.');
     }
+
     if (activityTagChangesEnabled !== (input.activityTagChangesEnabled === true)
       || timelineNoteChangesEnabled !== (input.timelineNoteChangesEnabled === true)
       || measurementChangesEnabled !== (input.measurementChangesEnabled === true)
       || trainingThresholdsEnabled !== (input.trainingThresholdsEnabled === true)) {
       throw new AssistantConversationStoreError('conversation_changed', 'The Assistant data-access setting changed.');
     }
+
     if (trainingPlanChangesEnabled !== (input.trainingPlanChangesEnabled === true)
       || trainingDeliveryEnabled !== (input.trainingDeliveryEnabled === true)) {
       throw new AssistantConversationStoreError('conversation_changed', 'The Assistant data-access setting changed.');
     }
+
     await turnObserver.assertActive();
+
     const result = await answerWithGroundedRetry(dependencies.answer, {
       uid,
       appBaseUrl: resolveAssistantAppBaseUrl(context),
@@ -691,11 +772,13 @@ export async function runAssistantChat(
         kind: 'activity_tags' | 'timeline_notes' | 'measurements' | 'thresholds',
       ) => {
         const current = await dependencies.conversationStore.getActiveConversationState(uid);
+
         const permitted = kind === 'activity_tags'
           ? current.activityTagChangesEnabled === true
           : kind === 'thresholds' ? current.trainingThresholdsEnabled === true
           : kind === 'measurements' ? current.measurementChangesEnabled === true
           : current.timelineNotesEnabled === true && current.timelineNoteChangesEnabled === true;
+
         if (current.conversation?.conversationId !== notesConversationId || !permitted) {
           throw new AssistantConversationStoreError('conversation_changed', 'The Assistant data-access setting changed.');
         }
@@ -704,21 +787,26 @@ export async function runAssistantChat(
       onBillableAttempt: markBillableAttempt,
       abortSignal: controller.signal,
     }, () => finalizeQuotaPromise === null || finalizedQuota !== null);
+
     await turnObserver.assertActive();
     // Finalize before committing the answer. The reservation holds capacity
     // throughout grounded work, but a pending Training build can still be
     // released without a compensating refund transaction.
     await finalizeQuotaForBillableAttempt();
+
     if (!finalizedQuota) {
       throw new Error('Assistant quota was not finalized for a completed answer.');
     }
+
     const createdAt = dependencies.now().toISOString();
+
     const userMessage: AssistantMessage = {
       id: input.requestId,
       role: 'user',
       text: input.message,
       createdAt,
     };
+
     const assistantMessage: AssistantMessage = {
       id: dependencies.createId(),
       role: 'assistant',
@@ -727,6 +815,7 @@ export async function runAssistantChat(
       evidence: result.evidence,
       ...(result.visuals?.length ? { visuals: result.visuals } : {}),
     };
+
     const completedTurn = await dependencies.conversationStore.completeTurn(
       uid,
       begunTurn,
@@ -735,7 +824,9 @@ export async function runAssistantChat(
       result.pendingTrainingProposal,
       result.pendingContentProposal,
     );
+
     begunTurn = null;
+
     return {
       conversation: completedTurn.conversation,
       quota: finalizedQuota,
@@ -755,6 +846,7 @@ export async function runAssistantChat(
     };
   } catch (error) {
     let failure: unknown = controller.signal.aborted ? controller.signal.reason : error;
+
     if (!(error instanceof AssistantTrainingMetricsPreparingError)
       && billableAttemptStarted
       && reservation
@@ -765,6 +857,7 @@ export async function runAssistantChat(
         failure = quotaError;
       }
     }
+
     if (begunTurn) {
       try {
         await dependencies.conversationStore.releaseTurn(uid, begunTurn);
@@ -774,6 +867,7 @@ export async function runAssistantChat(
         });
       }
     }
+
     if (reservation) {
       try {
         await dependencies.releaseQuota(reservation);
@@ -783,6 +877,7 @@ export async function runAssistantChat(
         });
       }
     }
+
     if (failure instanceof AssistantConversationStoreError && failure.code === 'turn_lost') {
       try {
         if (await dependencies.conversationStore.isTurnCancelled(uid, input.requestId)) {
@@ -792,13 +887,16 @@ export async function runAssistantChat(
         // The lost-lease error remains authoritative if cancellation lookup fails.
       }
     }
+
     if (failure instanceof AssistantTrainingMetricsPreparingError) {
       throw new HttpsError('unavailable', 'Training metrics are still preparing. Try again shortly.', {
         reason: 'training_metrics_preparing',
         retryAfterSeconds: failure.retryAfterSeconds,
       });
     }
+
     const mappedError = mapAssistantError(failure);
+
     if (mappedError.code === 'unavailable') {
       logger.error('[Assistant] Grounded response generation failed.', {
         errorName: failure instanceof Error ? failure.name : 'unknown',
@@ -808,6 +906,7 @@ export async function runAssistantChat(
         ...getAssistantRuntimeToolFailureDiagnostic(failure),
       });
     }
+
     throw mappedError;
   } finally {
     turnObserver?.dispose();
@@ -821,13 +920,16 @@ export async function runCancelAssistantChat(
 ): Promise<CancelAssistantChatResponse> {
   const uid = requireAuthenticatedUid(context);
   const { requestId, conversationId } = asRecord(value) as Partial<CancelAssistantChatRequest>;
+
   if (!isValidAssistantRequestId(requestId)) {
     throw new HttpsError('invalid-argument', 'A valid Assistant requestId is required.');
   }
+
   if (conversationId !== undefined
     && (typeof conversationId !== 'string' || !conversationId.trim() || conversationId.length > 120)) {
     throw new HttpsError('invalid-argument', 'conversationId must contain 1 to 120 characters.');
   }
+
   try {
     return await conversationStore.cancelTurn(uid, {
       requestId,
@@ -844,6 +946,7 @@ export async function runGetAssistantQuotaStatus(
 ): Promise<AssistantQuotaStatusResponse> {
   const uid = requireAuthenticatedUid(context);
   const quotaRoleContext = resolveCallableQuotaRoleContext(context);
+
   return quotaRoleContext
     ? getQuotaStatus(uid, quotaRoleContext)
     : getQuotaStatus(uid);
@@ -854,6 +957,7 @@ export async function runGetAssistantConversation(
   conversationStore: AssistantConversationStore = assistantConversationStore,
 ): Promise<GetAssistantConversationResponse> {
   const uid = requireAuthenticatedUid(context);
+
   try {
     return await conversationStore.getActiveConversationState(uid);
   } catch (error) {
@@ -877,19 +981,24 @@ export async function runResetAssistantConversation(
   const trainingPlansEnabled = parseOptionalDataAccess(data.trainingPlansEnabled, 'trainingPlansEnabled');
   const trainingPlanChangesEnabled = parseOptionalDataAccess(data.trainingPlanChangesEnabled, 'trainingPlanChangesEnabled');
   const trainingDeliveryEnabled = parseOptionalDataAccess(data.trainingDeliveryEnabled, 'trainingDeliveryEnabled');
+
   if ((trainingPlanChangesEnabled || trainingDeliveryEnabled) && !trainingPlansEnabled) {
     throw new HttpsError('invalid-argument', 'Training plans read access is required before enabling Training changes.');
   }
+
   if (timelineNoteChangesEnabled && !timelineNotesEnabled) {
     throw new HttpsError('invalid-argument', 'Timeline notes read access is required before enabling note changes.');
   }
+
   const conversationId = typeof data.conversationId === 'string' ? data.conversationId.trim() : data.conversationId;
+
   if ((conversationId !== undefined && conversationId !== null
     && (typeof conversationId !== 'string' || !conversationId || conversationId.length > 120))
     || ((timelineNotesEnabled || activityTagChangesEnabled || timelineNoteChangesEnabled || measurementChangesEnabled || trainingThresholdsEnabled || trainingPlansEnabled
       || trainingPlanChangesEnabled || trainingDeliveryEnabled) && conversationId === undefined)) {
     throw new HttpsError('invalid-argument', 'Provide the current conversationId or null before enabling optional data access.');
   }
+
   try {
     return {
       conversation: await conversationStore.resetConversation(uid, locationAccess, timelineNotesEnabled, conversationId,
@@ -922,13 +1031,16 @@ export async function runApplyAssistantTrainingProposal(
   const conversationId = typeof data.conversationId === 'string' ? data.conversationId.trim() : '';
   const permissionMode = data.permissionMode;
   const confirm = data.confirm;
+
   if (!proposalRef || proposalRef.length > 2048 || !conversationId || conversationId.length > 120
     || !['schedule', 'delivery', 'combined'].includes(`${permissionMode}`) || typeof confirm !== 'boolean') {
     throw new HttpsError('invalid-argument', 'A valid current Training proposal is required.');
   }
+
   const current = await conversationStore.getActiveConversationState(uid);
   const needsSchedule = permissionMode === 'schedule' || permissionMode === 'combined';
   const needsDelivery = permissionMode === 'delivery' || permissionMode === 'combined';
+
   if (current.conversation?.conversationId !== conversationId
     || current.pendingTrainingProposal?.proposalRef !== proposalRef
     || current.pendingTrainingProposal?.permissionMode !== permissionMode
@@ -937,12 +1049,16 @@ export async function runApplyAssistantTrainingProposal(
     || (needsDelivery && current.trainingDeliveryEnabled !== true)) {
     throw new HttpsError('aborted', 'The Assistant data-access setting changed. Review the proposal again.');
   }
+
   if (!confirm) {
     const result: ApplyAssistantTrainingProposalResponse = { status: 'dismissed', scheduleRevision: current.pendingTrainingProposal.scheduleRevision,
       changes: [], providers: [] };
+
     await conversationStore.clearTrainingProposal(uid, conversationId, proposalRef, result);
+
     return result;
   }
+
   const retainResult = async (result: ApplyAssistantTrainingProposalResponse) => {
     try {
       await conversationStore.clearTrainingProposal(uid, conversationId, proposalRef, result);
@@ -953,8 +1069,10 @@ export async function runApplyAssistantTrainingProposal(
         errorName: error instanceof Error ? error.name : 'unknown',
       });
     }
+
     return result;
   };
+
   try {
     const writeInput = {
       uid,
@@ -966,34 +1084,45 @@ export async function runApplyAssistantTrainingProposal(
       ] as string[],
       arguments: { proposalRef, permissionMode },
     };
+
     if (isPlanEnrollmentProposal(writeInput, proposalRef)) {
       if (permissionMode !== 'schedule') throw new HttpsError('invalid-argument','Enrollment needs plan change permission.');
       const { assistantPrivateTemplateAccess } = await import('../training-plans/plan-templates');
+
       if (await assistantPrivateTemplateAccess(uid,conversationId)) writeInput.scopes.push(MCP_OAUTH_SCOPES.PrivatePlanTemplatesRead);
       const result = await handleTemplateTool('apply_training_plan_enrollment', { ...writeInput, arguments: { proposalRef } });
+
       if (!('planRef' in result)) throw new HttpsError('internal','Invalid enrollment result.');
+
       return retainResult({ status: 'applied', scheduleRevision: result.scheduleRevision,
         changes: [{ index: 0, kind: 'enroll-plan', status: 'applied', message: 'Added the reviewed paused plan.' }], providers: [] });
     }
+
     if (isTrainingGoalProposal(writeInput, proposalRef)) {
       if (permissionMode !== 'schedule') throw new HttpsError('invalid-argument', 'Goal changes require Training change permission.');
       await applyTrainingGoalChange({ ...writeInput, arguments: { proposalRef } });
+
       return retainResult({ status: 'applied', scheduleRevision: current.pendingTrainingProposal.scheduleRevision,
         changes: [{ index: 0, kind: 'set-training-goal', status: 'applied', message: 'Calendar goal saved.' }], providers: [] });
     }
+
     if (isWorkoutLibraryProposalRef(writeInput, proposalRef)) {
       if (permissionMode !== 'schedule') {
         throw new HttpsError('invalid-argument', 'Saved-workout changes require plan write permission.');
       }
+
       const result = await applyLibraryProposal({ ...writeInput,
         arguments: { proposalRef, permissionMode: 'schedule' } });
+
       return retainResult({ status: result.status, scheduleRevision: result.scheduleRevision,
         changes: [{ index: 0, kind: result.kind, status: 'applied',
           message: result.kind === 'place'
             ? `${result.workoutRefs.length} workout${result.workoutRefs.length === 1 ? '' : 's'} added to the schedule.`
             : 'Saved workout library updated.' }], providers: [] });
     }
+
     const result = await applyProposal(writeInput);
+
     return retainResult({
       status: result.status,
       scheduleRevision: result.scheduleRevision,
@@ -1002,6 +1131,7 @@ export async function runApplyAssistantTrainingProposal(
     });
   } catch (error) {
     if (error instanceof HttpsError) throw error;
+
     if (error instanceof McpDataError) throw new HttpsError('failed-precondition', error.message);
     throw new HttpsError('internal', 'The Training proposal could not be applied safely.');
   }
@@ -1017,24 +1147,31 @@ export async function runApplyAssistantContentProposal(
   const data = asRecord(value) as Partial<ApplyAssistantContentProposalRequest>;
   const proposalRef = typeof data.proposalRef === 'string' ? data.proposalRef.trim() : '';
   const conversationId = typeof data.conversationId === 'string' ? data.conversationId.trim() : '';
+
   if (!proposalRef || proposalRef.length > 120 || !conversationId || conversationId.length > 120
     || typeof data.confirm !== 'boolean') {
     throw new HttpsError('invalid-argument', 'A valid current content proposal is required.');
   }
+
   let current;
+
   try {
     current = await conversationStore.getActiveConversationState(uid);
   } catch (error) {
     throw mapAssistantError(error);
   }
+
   const proposal = current.pendingContentProposal;
   const needsTags = proposal?.kind === 'update_event_tags';
   const needsThresholds = proposal?.kind === 'apply_training_threshold_change';
+
   const needsMeasurements = proposal?.kind === 'create_manual_measurement'
     || proposal?.kind === 'update_manual_measurement' || proposal?.kind === 'delete_manual_measurement';
+
   const needsNotes = proposal?.kind === 'create_timeline_note'
     || proposal?.kind === 'update_timeline_note'
     || proposal?.kind === 'delete_timeline_note';
+
   if (current.conversation?.conversationId !== conversationId
     || !proposal || proposal.proposalRef !== proposalRef
     || (needsTags && current.activityTagChangesEnabled !== true)
@@ -1044,14 +1181,17 @@ export async function runApplyAssistantContentProposal(
     || (needsNotes && (current.timelineNotesEnabled !== true || current.timelineNoteChangesEnabled !== true))) {
     throw new HttpsError('aborted', 'The Assistant data-access setting changed. Review the change again.');
   }
+
   if (!data.confirm) {
     try {
       await conversationStore.clearContentProposal(uid, conversationId, proposalRef);
     } catch (error) {
       throw mapAssistantError(error);
     }
+
     return { status: 'dismissed', kind: proposal.kind, message: 'Nothing was changed.' };
   }
+
   const writeInput = {
     uid,
     connectionId: `first-party-assistant-v1:${conversationId}`,
@@ -1064,7 +1204,9 @@ export async function runApplyAssistantContentProposal(
       : [MCP_OAUTH_SCOPES.TimelineNotesRead, MCP_OAUTH_SCOPES.TimelineNotesWrite],
     arguments: proposal.arguments,
   };
+
   let eventTagsChanged: boolean | null = null;
+
   try {
     switch (proposal.kind) {
       case 'apply_training_threshold_change':
@@ -1080,6 +1222,7 @@ export async function runApplyAssistantContentProposal(
         eventTagsChanged = result.changed;
         break;
       }
+
       case 'create_timeline_note':
         await dataService.createTimelineNote(writeInput);
         break;
@@ -1090,6 +1233,7 @@ export async function runApplyAssistantContentProposal(
         await dataService.deleteTimelineNote(writeInput);
         break;
     }
+
     try {
       await conversationStore.clearContentProposal(uid, conversationId, proposalRef);
     } catch (error) {
@@ -1100,6 +1244,7 @@ export async function runApplyAssistantContentProposal(
         errorName: error instanceof Error ? error.name : 'unknown',
       });
     }
+
     return {
       status: 'applied',
       kind: proposal.kind,
@@ -1118,6 +1263,7 @@ export async function runApplyAssistantContentProposal(
     };
   } catch (error) {
     if (error instanceof HttpsError) throw error;
+
     if (error instanceof McpDataError) throw new HttpsError('failed-precondition', error.message);
     throw new HttpsError('internal', 'The content proposal could not be applied safely.');
   }

@@ -7,6 +7,7 @@ import type { DashboardReadinessSignalsContext } from './dashboard-training-insi
 import type { ReadinessHrvRecentTrend } from '@shared/readiness';
 
 export type TrainingReadinessViewState = 'preparing' | 'empty' | 'ready' | 'unavailable';
+
 export type TrainingReadinessHistoryState = 'preparing' | 'updating' | 'empty' | 'ready' | 'unavailable';
 
 export interface TrainingReadinessMetricRowViewModel {
@@ -71,17 +72,21 @@ export function buildTrainingReadinessViewModel(
   const sourceText = 'The current score and backend-derived 14-day history use the same readiness formula. '
     + 'History reads a Form snapshot seed and a bounded sleep envelope, with the same 60-day HRV window applied at each daily cutoff; the browser does not load workout history. '
     + 'This is training context, not a medical score or workout prescription.';
+
   const history = buildTrainingReadinessHistoryViewModel(context, options);
+
   if (!context) {
     const isPreparing = options.isPreparing === true;
     const sleepEvidenceFailed = options.sleepEvidenceFailed === true;
     const loadEvidenceFailed = options.loadEvidenceFailed === true;
     const isUnavailable = !isPreparing && (sleepEvidenceFailed || loadEvidenceFailed);
+
     const unavailableDetailText = sleepEvidenceFailed && loadEvidenceFailed
       ? 'Current load and recorded sleep evidence could not be loaded. Refresh the page to retry.'
       : sleepEvidenceFailed
         ? 'Recorded sleep evidence could not be loaded, and no current load signals are available. Refresh the page to retry.'
         : 'Current load evidence could not be loaded, and no recent recorded sleep signals are available. Refresh the page to retry.';
+
     return {
       state: isPreparing ? 'preparing' : isUnavailable ? 'unavailable' : 'empty',
       label: isPreparing ? 'Preparing' : 'Unavailable',
@@ -108,24 +113,30 @@ export function buildTrainingReadinessViewModel(
   }
 
   const locale = options.locale;
+
   const hrv = buildReadinessHrvDisplay(context.hrvPersonalRange, options.unitSettings, options.hrvRecentTrend, {
     latestSleepAtMs: context.latestSleepAtMs,
     locale,
     nowMs: options.calculatedAtMs ?? Date.now(),
   });
+
   const loadParts = [
     context.form === null ? null : `Form ${formatSignedNumber(context.form, locale, 1)}`,
     context.rampRate === null ? null : `Ramp ${formatSignedNumber(context.rampRate, locale, 1)}`,
   ].filter((part): part is string => part !== null);
+
   const latestSleepText = context.latestSleepAtMs === null
     ? 'No eligible night ended in the last 48 hours.'
     : `Latest eligible night ended ${formatDateTime(context.latestSleepAtMs, locale)}.`;
+
   const loadFreshnessText = context.loadAtMs === null || context.loadAtMs === undefined
     ? 'Current derived Form and ramp rate.'
     : `Derived load state through ${formatUtcDate(context.loadAtMs, locale)}.`;
+
   const implication = buildTrainingImplication(context.label);
   const sleepEvidenceFailed = options.sleepEvidenceFailed === true;
   const loadEvidenceFailed = options.loadEvidenceFailed === true;
+
   const evidenceWarnings = [
     loadEvidenceFailed
       ? 'One or more current load snapshots could not be loaded.'
@@ -146,7 +157,7 @@ export function buildTrainingReadinessViewModel(
     confidenceText: `${capitalize(context.confidence)} confidence`,
     evidenceText: `${context.availableSignalCount}/${context.totalSignalCount} signals`,
     updatedText: Number.isFinite(options.calculatedAtMs)
-      ? `Calculated ${formatDateTime(options.calculatedAtMs as number, locale)}`
+      ? `Calculated ${formatDateTime(options.calculatedAtMs, locale)}`
       : 'Calculated from current evidence',
     detailText: evidenceWarnings.length
       ? `${evidenceWarnings.join(' ')} Refresh the page to retry.${options.isUpdating ? ' Other evidence is still updating.' : ''}`
@@ -205,7 +216,9 @@ function resolveRatioTone(ratio: number | null, lowerSupports: boolean): 'positi
   if (ratio === null || Math.abs(ratio - 1) < 0.03) {
     return 'neutral';
   }
+
   const supportive = lowerSupports ? ratio < 1 : ratio > 1;
+
   return supportive ? 'positive' : 'negative';
 }
 
@@ -229,8 +242,10 @@ function buildTrainingReadinessHistoryViewModel(
 > {
   const history = options.history || null;
   const historyStatus = `${options.historyStatus || ''}`;
+
   if (!history) {
     const unavailable = historyStatus === 'failed';
+
     return {
       historyState: unavailable ? 'unavailable' : 'preparing',
       historyStatusText: unavailable
@@ -245,26 +260,33 @@ function buildTrainingReadinessHistoryViewModel(
   }
 
   const referenceTimeMs = Number.isFinite(options.calculatedAtMs)
-    ? options.calculatedAtMs as number
+    ? options.calculatedAtMs
     : Date.now();
+
   const referenceDate = new Date(referenceTimeMs);
+
   const currentUtcDayMs = Date.UTC(
     referenceDate.getUTCFullYear(),
     referenceDate.getUTCMonth(),
     referenceDate.getUTCDate(),
   );
+
   const canReplaceCurrentDay = history.asOfDayMs === currentUtcDayMs && !!context;
+
   const points = history.points.map((point): TrainingReadinessTrendPointViewModel => {
     const useLiveCurrentContext = point.dayMs === history.asOfDayMs && canReplaceCurrentDay && !!context;
     const score = useLiveCurrentContext ? context.score : point.score;
     const statusLabel = useLiveCurrentContext ? context.label : point.label;
     const confidence = useLiveCurrentContext ? context.confidence : point.confidence;
+
     const availableSignalCount = useLiveCurrentContext
       ? context.availableSignalCount
       : point.availableSignalCount;
+
     const baselineEvidenceCount = useLiveCurrentContext
       ? context.baselineEvidenceCount
       : point.baselineEvidenceCount;
+
     return {
       dayMs: point.dayMs,
       score,
@@ -274,10 +296,12 @@ function buildTrainingReadinessHistoryViewModel(
       baselineEvidenceCount,
     };
   });
+
   const scoredDayCount = points.filter(point => point.score !== null).length;
   const refreshFailed = historyStatus === 'failed';
   const historyIsStale = history.asOfDayMs < currentUtcDayMs;
   const isUpdating = (historyStatus !== 'ready' || historyIsStale) && !refreshFailed;
+
   const historyState: TrainingReadinessHistoryState = refreshFailed
     ? 'unavailable'
     : isUpdating
@@ -313,12 +337,14 @@ function buildTrainingImplication(label: DashboardReadinessSignalsContext['label
       text: 'Review the drivers and how you feel before deciding how to train; this score does not choose a workout.',
     };
   }
+
   if (label === 'Recover') {
     return {
       title: 'Signals lean toward lower readiness',
       text: 'Use the weaker and missing drivers as context alongside how you feel, not as an automatic workout change.',
     };
   }
+
   return {
     title: 'Signals are mixed',
     text: 'Review the weaker and missing drivers before deciding how to train; the score is context, not an instruction.',
@@ -333,6 +359,7 @@ function formatRatio(value: number | null, locale?: string): string {
 
 function formatSignedNumber(value: number, locale?: string, maximumFractionDigits = 1, suffix = ''): string {
   const prefix = value > 0 ? '+' : '';
+
   return `${prefix}${formatNumber(value, locale, maximumFractionDigits)}${suffix}`;
 }
 
@@ -356,11 +383,12 @@ function formatUtcDate(value: number | null | undefined, locale?: string): strin
   if (!Number.isFinite(value)) {
     return '';
   }
+
   return getDateTimeFormatter(locale, {
     month: 'short',
     day: 'numeric',
     timeZone: 'UTC',
-  }).format(new Date(value as number));
+  }).format(new Date(value));
 }
 
 function capitalize(value: string): string {

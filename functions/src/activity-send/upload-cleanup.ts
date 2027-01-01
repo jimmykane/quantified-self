@@ -27,8 +27,8 @@ function parseReservation(data: admin.firestore.DocumentData | undefined, id: st
 
   if (data.path !== path || createHash('sha256').update(path).digest('hex') !== id) throw new Error('Invalid temporary upload cleanup path.');
 
-  return { userID: data.userID as string, batchID: data.batchID as string, rowID: data.rowID as string,
-    digest: data.digest as string, path, cleanupAfterMs: data.cleanupAfter.toMillis(), leaseUntilMs: data.leaseUntil?.toMillis() || 0 };
+  return { userID: data.userID, batchID: data.batchID, rowID: data.rowID,
+    digest: data.digest, path, cleanupAfterMs: data.cleanupAfter.toMillis(), leaseUntilMs: data.leaseUntil?.toMillis() || 0 };
 }
 
 /** Call only inside the upload's deletion-guarded source/quota transaction, before any Storage write. */

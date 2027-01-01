@@ -19,6 +19,7 @@ import {
 import { HealthWorkspaceSeries } from '../../helpers/health-workspace.helper';
 import { HealthMetricChartComponent } from './health-metric-chart.component';
 import { HealthMetricSeriesChartComponent } from './health-metric-series-chart.component';
+import { requireTestElement } from '../../test-support/dom-elements';
 
 @Component({
   selector: 'app-health-metric-series-chart',
@@ -80,7 +81,8 @@ describe('HealthMetricChartComponent', () => {
     fixture.componentRef.setInput('endTimeMs', 1);
     fixture.detectChanges();
     await fixture.whenStable();
-    return fixture.nativeElement as HTMLElement;
+
+    return requireTestElement(fixture.nativeElement, HTMLElement);
   }
 
   it('shows reported device attribution beside the chart metadata', async () => {
@@ -104,14 +106,17 @@ describe('HealthMetricChartComponent', () => {
   it('shows stability for multi-day overnight HRV only', async () => {
     const host = await render(null);
     const endTimeMs = Date.UTC(2026, 8, 13, 12);
+
     const overnight: HealthWorkspaceSeries = {
       ...series(null), id: 'overnight', unit: 'ms',
       metricId: HEALTH_METRIC_IDS.HeartRateVariability, semanticVariant: 'overnight_rmssd',
       points: [36, 44, 36, 44].map((value, index) => {
         const timestampMs = endTimeMs - index * 86_400_000;
+
         return { timestampMs, calendarDate: new Date(timestampMs).toISOString().slice(0, 10), value, qualityCode: null };
       }),
     };
+
     const window = { endTimeMs, endDate: '2026-09-13', dayCount: 14, readComplete: true };
     fixture.componentRef.setInput('series', [overnight]);
     fixture.componentRef.setInput('endTimeMs', endTimeMs);
@@ -253,8 +258,10 @@ describe('HealthMetricChartComponent', () => {
     const host = await render(null);
     const changed = vi.fn(); fixture.componentInstance.sourceSelected.subscribe(changed);
     const day = { ...series(null), id: 'day', metricId: HEALTH_METRIC_IDS.HeartRate, semanticVariant: 'activity_interval_average', alternateResolutionKey: 'daily' };
+
     const daily = { ...day, id: 'daily', semanticVariant: 'qs_daily_interval_mean', alternateResolutionKey: 'day',
       origin: HEALTH_VALUE_ORIGINS.QuantifiedSelfDerived, recordingMethod: HEALTH_RECORDING_METHODS.QuantifiedSelfCalculated };
+
     fixture.componentRef.setInput('selectedSourceKey', 'day'); fixture.componentRef.setInput('series', [daily]); fixture.detectChanges();
     expect(fixture.componentInstance.chosenKey()).toBe('daily');
     expect(host.querySelector('h3')?.textContent).toBe('Latest daily average');
@@ -267,8 +274,10 @@ describe('HealthMetricChartComponent', () => {
 
   it('uses flat shared rows while preserving source separation and status labels', async () => {
     const host = await render('Garmin Test');
+
     const second = { ...series(null), id: 'suunto-native', provider: HEALTH_PROVIDERS.SuuntoApp,
       sourceLabel: 'Suunto', nativeOnly: true, hasConflict: true };
+
     fixture.componentRef.setInput('series', [series('Garmin Test'), second]);
     fixture.detectChanges();
 
@@ -282,8 +291,10 @@ describe('HealthMetricChartComponent', () => {
 
   it('retains Sports Lib unit preferences in the compact row and its chart', async () => {
     const host = await render(null);
+
     const distance = { ...series(null), metricId: HEALTH_METRIC_IDS.Distance, unit: 'meter',
       points: [{ timestampMs: 0, calendarDate: '1970-01-01', value: 1609.344, qualityCode: null }] };
+
     const units = normalizeUserUnitSettings({ distanceUnits: DistanceUnits.Miles });
     fixture.componentRef.setInput('series', [distance]);
     fixture.componentRef.setInput('unitSettings', units);
@@ -291,6 +302,7 @@ describe('HealthMetricChartComponent', () => {
 
     const chart = fixture.debugElement.query(By.directive(HealthMetricSeriesChartStubComponent))
       .componentInstance as HealthMetricSeriesChartStubComponent;
+
     expect(host.querySelector('.health-chart-footer')?.textContent).toContain('mi');
     expect(host.querySelector('.health-chart-unit')?.textContent?.trim()).toBe('mi');
     expect(chart.unitSettings).toEqual(units);
@@ -299,11 +311,15 @@ describe('HealthMetricChartComponent', () => {
 
   it('opens one overnight HRV chart, compares only overnight sources and retains secondary or unavailable saved choices', async () => {
     const host = await render(null);
+
     const night = { ...series(null), id: 'night', metricId: HEALTH_METRIC_IDS.HeartRateVariability,
       semanticVariant: 'overnight_rmssd', unit: 'millisecond' };
+
     const other = { ...night, id: 'other-night', provider: HEALTH_PROVIDERS.SuuntoApp, sourceLabel: 'Suunto', semanticVariant: 'overnight_average' };
+
     const spot = { ...night, id: 'spot', semanticVariant: 'health_snapshot_rmssd',
       points: [{ ...night.points[0], timestampMs: 1, value: 70 }] };
+
     fixture.componentRef.setInput('series', [spot, night, other]); fixture.detectChanges();
     expect(fixture.componentInstance.renderedModels().map(chart => chart.model.series.id)).toEqual(['night']);
     expect(host.querySelector('button[aria-label="HRV measurement: Overnight HRV"]')).not.toBeNull();
@@ -325,8 +341,10 @@ describe('HealthMetricChartComponent', () => {
   });
   it('shows latest-night evidence while learning and never gives native HRV a nightly range', async () => {
     const host = await render(null);
+
     const night = { ...series(null), id: 'learning', metricId: HEALTH_METRIC_IDS.HeartRateVariability,
       semanticVariant: 'overnight_rmssd', unit: 'millisecond' };
+
     fixture.componentRef.setInput('series', [night]);
     fixture.componentRef.setInput('chartStatuses', { learning: { tone: 'neutral', label: 'Building personal range',
       detailText: '6/14 nights', observationDayCount: 6, requiredObservationDayCount: 14,
@@ -370,6 +388,7 @@ describe('HealthMetricChartComponent', () => {
 
     const chart = fixture.debugElement.query(By.directive(HealthMetricSeriesChartStubComponent))
       .componentInstance as HealthMetricSeriesChartStubComponent;
+
     expect(chart.statusOverlay).toMatchObject({
       pointStatuses: [{ timestampMs: 0, label: 'Within personal range', normalRange: { min: 30, max: 45 } }],
     });

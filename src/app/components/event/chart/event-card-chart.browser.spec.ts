@@ -17,6 +17,7 @@ interface Range {
 
 function sameRange(left: Range | null, right: Range | null): boolean {
   if (left === null || right === null) return left === right;
+
   return Math.abs(left.start - right.start) < 0.00001 && Math.abs(left.end - right.end) < 0.00001;
 }
 
@@ -97,10 +98,12 @@ it('zooms with a mouse or a finger and restores linked ranges after Previous in 
       const point = (fraction: number) => ({ x: Math.round(plot.x + fraction * plot.width), y: Math.round(plot.y) });
       await mouse('mouseMoved', point(start));
       await mouse('mousePressed', point(start));
+
       for (let step = 1; step <= 8; step++) {
         await mouse('mouseMoved', point(start + (end - start) * step / 8), true);
         await delay(22);
       }
+
       await mouse('mouseReleased', point(end));
     }
 
@@ -114,10 +117,12 @@ it('zooms with a mouse or a finger and restores linked ranges after Previous in 
     async function startPanFromZoom() {
       await openCharts(true);
       const plot = await plotBounds();
+
       const pinchPoints = (spread: number): [Point, Point] => [
         { x: plot.x + plot.width * (0.5 - spread), y: plot.y },
         { x: plot.x + plot.width * (0.5 + spread), y: plot.y },
       ];
+
       await touch('touchStart', ...pinchPoints(0.16));
       await touch('touchMove', ...pinchPoints(0.22));
       await touch('touchMove', ...pinchPoints(0.29));
@@ -132,8 +137,10 @@ it('zooms with a mouse or a finger and restores linked ranges after Previous in 
       await touch('touchMove', { x: x + 34, y });
       await waitFor(async () => {
         const panned = await range();
+
         return panned !== null && panned.start < beforePan.start;
       }, 'the one-finger pan to shift the view');
+
       return { beforePan, x, right, y };
     }
 
@@ -152,6 +159,7 @@ it('zooms with a mouse or a finger and restores linked ranges after Previous in 
     await waitFor(async () => {
       const ranges: Range[] = await evaluate(`[...document.querySelectorAll('${panel}')]
         .map(panel => ng.getComponent(panel).getVisibleXAxisRange())`);
+
       return ranges.length === 3 && ranges.every(view => sameRange(view, wide));
     }, 'all chart panels to show the restored range');
 
@@ -168,6 +176,7 @@ it('zooms with a mouse or a finger and restores linked ranges after Previous in 
     await waitFor(async () => {
       const ranges: Range[] = await evaluate(`[...document.querySelectorAll('${panel}')]
         .map(panel => ng.getComponent(panel).getVisibleXAxisRange())`);
+
       return ranges.length === 3 && ranges.every(view => sameRange(view, dragZoom));
     }, 'all chart panels to show the first mobile zoom');
     await undo();
@@ -185,6 +194,7 @@ it('zooms with a mouse or a finger and restores linked ranges after Previous in 
     await touch('touchEnd');
     await waitFor(async () => {
       const pinched = await range();
+
       return pinched !== null && width(pinched) < width(handoff.beforePan);
     }, 'the second finger to narrow the range');
     await undo();
@@ -199,6 +209,7 @@ it('zooms with a mouse or a finger and restores linked ranges after Previous in 
 
 it('exports the same fixed-size chart and vector download from desktop and phone layouts', async () => {
   const downloadDirectory = await mkdtemp(join(tmpdir(), 'qs-chart-download-'));
+
   try {
     await verifyChartExports(downloadDirectory);
   } finally {
@@ -229,6 +240,7 @@ async function verifyChartExports(downloadDirectory: string): Promise<void> {
         const point = { x: rect.x + rect.width / 2, y: rect.y + rect.height / 2 };
         return target.contains(document.elementFromPoint(point.x, point.y)) ? point : null;
       })()`), label || selector);
+
       if (phone) {
         await send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [point] });
         await send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
@@ -285,8 +297,10 @@ async function verifyChartExports(downloadDirectory: string): Promise<void> {
 
     async function captureDownload(format: 'PNG' | 'SVG') {
       await click(`${preview} button`, `Download ${format}`);
+
       const filename = await waitFor(async () => (await readdir(downloadDirectory))
         .find(name => name.endsWith('.' + format.toLowerCase())), `the ${format} download`);
+
       return readFile(join(downloadDirectory, filename));
     }
 
@@ -329,11 +343,13 @@ async function verifyChartExports(downloadDirectory: string): Promise<void> {
     assert.deepEqual(await evaluate('window.exportRenderCounts'), { started: 3, disposed: 3 });
 
     await open(true);
+
     const zoom = await evaluate(`(() => {
       const domain = ${chart}.xDomain;
       const span = domain.end - domain.start;
       return { start: domain.start + span / 4, end: domain.start + span / 2 };
     })()`);
+
     await evaluate(`${chart}.onZoomRangeChange(${JSON.stringify(zoom)})`);
     await waitFor(async () => sameRange(await evaluate(`${chart}.zoomRange`), zoom), 'the selected climb');
     await evaluate(`Object.defineProperties(navigator, {

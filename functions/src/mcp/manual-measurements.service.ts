@@ -15,8 +15,7 @@ import { decodeManualHealthMeasurementFields, saveManualHealthMeasurement, delet
 import { assertInputScopes, readAccessGeneration, assertConnectionAuthorityInTransaction,
   McpContentWriteError, type McpContentWriteInput } from './content-write.service';
 import { MCP_MANUAL_MEASUREMENT_INPUTS, MCP_MANUAL_MEASUREMENT_OUTPUTS, MCP_MANUAL_MEASUREMENT_UNITS,
-  MCP_MANUAL_MEASUREMENTS_SCOPE, type McpManualMeasurementTool,
-  type McpManualMeasurementWriteTool } from './manual-measurements.schemas';
+  MCP_MANUAL_MEASUREMENTS_SCOPE, type McpManualMeasurementTool } from './manual-measurements.schemas';
 
 export interface ManualMeasurementCodec {
   encode(kind: 'ref' | 'cursor', payload: Record<string, unknown>, uid: string, connectionId: string): string;
@@ -288,7 +287,7 @@ export async function runMcpManualMeasurement(
         if (input.assistantConversationId && !input.assistantProposalRef) invalid('Review and confirm this measurement change in QS first.');
 
         const transactionPrecondition = (transaction: admin.firestore.Transaction) =>
-          assertConnectionAuthorityInTransaction(deps, transaction, input, scopes, tool as McpManualMeasurementWriteTool);
+          assertConnectionAuthorityInTransaction(deps, transaction, input, scopes, tool);
 
         const writeDeps = { ...deps, transactionPrecondition };
 

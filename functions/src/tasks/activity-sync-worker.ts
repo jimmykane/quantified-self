@@ -281,10 +281,10 @@ export const processActivitySyncTask = onTaskDispatched<ActivitySyncTaskPayload>
         }
 
         try {
-            const processingQueueItem = Object.assign({
+            const processingQueueItem: ActivitySyncQueueItemInterface = Object.assign({
                 id: queueDoc.id,
                 ref: queueDoc.ref,
-            }, queueItem) as ActivitySyncQueueItemInterface;
+            }, queueItem);
 
             const taskTimestamp = getActivitySyncWorkerTaskTimestamp(processingQueueItem, request.id);
 

@@ -1,3 +1,5 @@
+import { publicSessionFixture } from '../../test-support/session-presentation';
+import { queryTestElements } from '../../test-support/dom-elements';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { RouterTestingModule } from '@angular/router/testing';
 import { NoopAnimationsModule } from '@angular/platform-browser/animations';
@@ -18,6 +20,7 @@ describe('IntegrationsHubPageComponent', () => {
         MatIconTestingModule,
       ],
       providers: [
+        publicSessionFixture(),
         { provide: AppEventService, useValue: { getEventMetaDataKeys: vi.fn() } },
       ],
     }).compileComponents();
@@ -48,9 +51,11 @@ describe('IntegrationsHubPageComponent', () => {
     expect(text).toContain('Send Suunto routes to Garmin');
     expect(text).toContain('sending Suunto routes to Garmin');
     expect(text).toContain('Activity sync, FIT uploads, and route delivery');
+
     const providerFlow = fixture.nativeElement.querySelector(
       'app-public-feature-preview[previewkey="provider-flow"]'
     );
+
     expect(providerFlow).toBeTruthy();
     expect(providerFlow.hasAttribute('data-nosnippet')).toBe(true);
   });
@@ -64,7 +69,7 @@ describe('IntegrationsHubPageComponent', () => {
   });
 
   it('should link to each provider integration page', () => {
-    const links = Array.from(fixture.nativeElement.querySelectorAll('a')) as HTMLAnchorElement[];
+    const links = queryTestElements(fixture.nativeElement, 'a', HTMLAnchorElement);
     const hrefs = links.map(link => link.getAttribute('href') ?? '');
 
     expect(hrefs).toContain('/integrations/garmin');

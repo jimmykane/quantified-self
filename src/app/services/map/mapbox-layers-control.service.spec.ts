@@ -13,6 +13,7 @@ import { MyTracksMapLayersControlComponent } from '../../components/map/my-track
 import { MapLayersMenuPanelComponent } from '../../components/map/shared/map-layers-menu-panel.component';
 import { MenuRadioListComponent } from '../../components/shared/menu-radio-list/menu-radio-list.component';
 import { MapboxLayersControlService } from './mapbox-layers-control.service';
+import { requireTestElement } from '../../test-support/dom-elements';
 
 describe('MapboxLayersControlService', () => {
   let service: MapboxLayersControlService;
@@ -75,7 +76,7 @@ describe('MapboxLayersControlService', () => {
     });
 
     const container = handle.control.onAdd({});
-    const button = container.querySelector('button[aria-label="Map layers"]') as HTMLButtonElement;
+    const button = requireTestElement(container.querySelector('button[aria-label="Map layers"]'), HTMLButtonElement);
     expect(button.disabled).toBe(false);
 
     handle.updateInputs({ disabled: true });
@@ -87,6 +88,7 @@ describe('MapboxLayersControlService', () => {
     const mapStyleChange = vi.fn();
     const is3DChange = vi.fn();
     const showJumpHeatmapChange = vi.fn();
+
     const handle = service.create({
       outputs: {
         mapStyleChange,

@@ -10,6 +10,7 @@ import { EChartsLoaderService } from '../../../services/echarts-loader.service';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { MatDialog } from '@angular/material/dialog';
 import { getLocalDateTimeFormatter } from '../../../helpers/date-time-format.helper';
+import { requireTestElement } from '../../../test-support/dom-elements';
 
 function createReparseQueueStats(
     enabled = false,
@@ -57,8 +58,8 @@ describe('AdminQueueStatsComponent', () => {
     let mockSnackBar: any;
     let mockDialog: any;
 
-    if (!(global as any).requestAnimationFrame) {
-        (global as any).requestAnimationFrame = (cb: FrameRequestCallback) => setTimeout(cb, 0);
+    if (!global.requestAnimationFrame) {
+        global.requestAnimationFrame = (cb: FrameRequestCallback) => setTimeout(cb, 0);
     }
 
     beforeEach(async () => {
@@ -121,8 +122,8 @@ describe('AdminQueueStatsComponent', () => {
 
         fixture = TestBed.createComponent(AdminQueueStatsComponent);
         component = fixture.componentInstance;
-        (component as any).snackBar = mockSnackBar;
-        (component as any).dialog = mockDialog;
+        component['snackBar'] = mockSnackBar;
+        component['dialog'] = mockDialog;
         fixture.detectChanges();
     });
 
@@ -751,9 +752,11 @@ describe('AdminQueueStatsComponent', () => {
             expect(mockEchartsService.setOption).toHaveBeenCalled();
             const optionArg = mockEchartsService.setOption.mock.calls.at(-1)?.[1];
             expect(optionArg.series[0].data).toEqual([2, 1, 0]);
+
             const manualReconciliationCard = Array.from(
-                (fixture.nativeElement as HTMLElement).querySelectorAll('mat-card')
+                requireTestElement(fixture.nativeElement, HTMLElement).querySelectorAll('mat-card')
             ).find(card => card.textContent?.includes('Manual Reconciliation (Sync)'));
+
             expect(manualReconciliationCard?.textContent).toContain('2');
         });
 
@@ -836,9 +839,11 @@ describe('AdminQueueStatsComponent', () => {
             expect(mockEchartsService.setOption).toHaveBeenCalled();
             const optionArg = mockEchartsService.setOption.mock.calls.at(-1)?.[1];
             expect(optionArg.series[0].data).toEqual([3, 1, 1]);
+
             const manualReconciliationCard = Array.from(
-                (fixture.nativeElement as HTMLElement).querySelectorAll('mat-card')
+                requireTestElement(fixture.nativeElement, HTMLElement).querySelectorAll('mat-card')
             ).find(card => card.textContent?.includes('Manual Reconciliation (Route Delivery)'));
+
             expect(manualReconciliationCard?.textContent).toContain('4');
         });
 
@@ -980,11 +985,13 @@ describe('AdminQueueStatsComponent', () => {
             const host: HTMLElement = fixture.nativeElement;
             expect(host.textContent).not.toContain('Cloud Tasks (All Queues)');
 
-            const cards = Array.from(host.querySelectorAll('.app-stat-card')) as HTMLElement[];
+            const cards = Array.from(host.querySelectorAll('.app-stat-card'));
+
             const readCardValue = (label: string): string | undefined => {
                 const card = cards.find((node) =>
                     node.querySelector('.app-stat-header span')?.textContent?.trim() === label
                 );
+
                 return card?.querySelector('.app-stat-value')?.textContent?.trim();
             };
 
@@ -1342,10 +1349,13 @@ describe('AdminQueueStatsComponent', () => {
             expect(host.textContent).toContain('Current Target Failures');
             expect(host.textContent).toContain('Historical Failures');
             expect(host.textContent).toContain('Superseded Jobs');
+
             const historicalCard = Array.from(host.querySelectorAll<HTMLElement>('mat-card'))
                 .find(card => card.textContent?.includes('Historical Failures'));
+
             const supersededCard = Array.from(host.querySelectorAll<HTMLElement>('mat-card'))
                 .find(card => card.textContent?.includes('Superseded Jobs'));
+
             expect(historicalCard?.textContent).toContain('N/A');
             expect(supersededCard?.textContent).toContain('N/A');
             expect(host.textContent).toContain('9.1.4');
@@ -1481,9 +1491,11 @@ describe('AdminQueueStatsComponent', () => {
             const host: HTMLElement = fixture.nativeElement;
             expect(host.textContent).toContain('Historical (17.1.1)');
             expect(host.textContent).toContain('Superseded by 17.1.2');
+
             const resolvedButtons = Array.from(
                 host.querySelectorAll<HTMLButtonElement>('button[aria-label="Resolved reparse outcome cannot be retried"]'),
             );
+
             expect(resolvedButtons).toHaveLength(2);
             expect(resolvedButtons.every(button => button.disabled)).toBe(true);
 
@@ -1538,7 +1550,7 @@ describe('AdminQueueStatsComponent', () => {
 
             fixture.detectChanges();
             const host: HTMLElement = fixture.nativeElement;
-            const retryButton = host.querySelector('button[aria-label="Retry failed reparse job on heavy queue"]') as HTMLButtonElement;
+            const retryButton = requireTestElement(host.querySelector('button[aria-label="Retry failed reparse job on heavy queue"]'), HTMLButtonElement);
             retryButton.click();
             fixture.detectChanges();
 
@@ -1700,8 +1712,10 @@ describe('AdminQueueStatsComponent', () => {
             expect(host.textContent).toContain('Training delivery job counts are unavailable');
             expect(host.textContent).toContain('Current workout delivery counts are unavailable');
             expect(host.textContent).toContain('Cloud Tasks');
+
             const cloudTasksCard = [...host.querySelectorAll('.app-stat-card')]
                 .find(card => card.textContent?.includes('Cloud Tasks'));
+
             expect(cloudTasksCard?.querySelector('.app-stat-value')?.textContent?.trim()).toBe('—');
             expect(host.textContent).not.toContain('0 delivered');
             component.queueView = 'all';
@@ -1751,10 +1765,12 @@ describe('AdminQueueStatsComponent', () => {
             const host: HTMLElement = fixture.nativeElement;
             expect(host.textContent).toContain('Cloud Tasks (Derived Ingress)');
             expect(host.textContent).toContain('Cloud Tasks (Derived Workers)');
-            const derivedCards = Array.from(host.querySelectorAll('.app-stat-card')) as HTMLElement[];
+            const derivedCards = Array.from(host.querySelectorAll('.app-stat-card'));
+
             const readDerivedCardValue = (label: string): string | undefined => derivedCards.find((card) =>
                 card.querySelector('.app-stat-header span')?.textContent?.trim() === label
             )?.querySelector('.app-stat-value')?.textContent?.trim();
+
             expect(readDerivedCardValue('Cloud Tasks (Derived Ingress)')).toBe('2');
             expect(readDerivedCardValue('Cloud Tasks (Derived Workers)')).toBe('7');
             expect(host.textContent).toContain('Coordinators (Queued)');

@@ -17,6 +17,7 @@ import { MatSnackBar } from '@angular/material/snack-bar';
 import { LoggerService } from '../../../services/logger.service';
 import { ActivityTypes, DataDistance, DataDuration, DistanceUnits, EventImporterJSON, FileType, Privacy } from '@sports-alliance/sports-lib';
 import { AppHapticsService } from '../../../services/app.haptics.service';
+import { requireTestElement } from '../../../test-support/dom-elements';
 
 const createActivity = (id: string, creatorName: string, serialNumber: string, swInfo = ''): any => ({
   getID: () => id,
@@ -47,20 +48,25 @@ describe('ActivitiesTogglesComponent', () => {
     },
     isActivitySelected: vi.fn((activity: any, selectedActivities: any[] = []) => {
       const activityID = activity?.getID?.();
+
       if (activityID) {
         return selectedActivities.some((selectedActivity) => selectedActivity?.getID?.() === activityID);
       }
+
       return selectedActivities.some((selectedActivity) => selectedActivity === activity);
     }),
     selectActivity: vi.fn((activity: any, selectedActivities: any[] = []) => {
       if (mockSelectionService.isActivitySelected(activity, selectedActivities)) {
         return false;
       }
+
       mockSelectionService.selectedActivities.select(activity);
+
       return true;
     }),
     deselectActivity: vi.fn((activity: any, selectedActivities: any[] = [], keepAtLeastOneSelected = false) => {
       const activityID = activity?.getID?.();
+
       const selectedActivityRef = activityID
         ? selectedActivities.find((selectedActivity) => selectedActivity?.getID?.() === activityID)
         : selectedActivities.find((selectedActivity) => selectedActivity === activity);
@@ -68,16 +74,20 @@ describe('ActivitiesTogglesComponent', () => {
       if (!selectedActivityRef) {
         return false;
       }
+
       if (keepAtLeastOneSelected && selectedActivities.length <= 1) {
         return false;
       }
+
       mockSelectionService.selectedActivities.deselect(selectedActivityRef);
+
       return true;
     }),
     toggleActivitySelection: vi.fn((activity: any, selectedActivities: any[] = [], keepAtLeastOneSelected = false) => {
       if (mockSelectionService.isActivitySelected(activity, selectedActivities)) {
         return mockSelectionService.deselectActivity(activity, selectedActivities, keepAtLeastOneSelected);
       }
+
       return mockSelectionService.selectActivity(activity, selectedActivities);
     }),
   };
@@ -93,7 +103,7 @@ describe('ActivitiesTogglesComponent', () => {
         distanceUnits: DistanceUnits.Miles,
       },
     },
-  } as any;
+  };
 
   beforeEach(async () => {
     vi.clearAllMocks();
@@ -133,7 +143,7 @@ describe('ActivitiesTogglesComponent', () => {
       isMerge: true,
       getActivities: () => [a1, a2],
       addStat: vi.fn(),
-    } as any;
+    };
 
     fixture.componentRef.setInput('event', event);
     fixture.componentRef.setInput('selectedActivities', [a1, a2]);
@@ -149,16 +159,21 @@ describe('ActivitiesTogglesComponent', () => {
       name: 'Timing controls', startDate: 0, endDate: 3600000, srcFileType: FileType.FIT,
       description: null, isMerge: false, privacy: Privacy.Private, stats: {}, activities: [],
     });
+
     const activities = [undefined, 0, 600].map((seconds, index) => {
       const activity = EventImporterJSON.getActivityFromJSON({
         name: null, startDate: 0, endDate: 3600000, type: ActivityTypes.Running,
         creator: { name: 'Synthetic', devices: [] }, powerMeter: false, trainer: false,
         stats: {}, streams: [], laps: [], intensityZones: [], events: [],
       });
+
       activity.setID(`timing-${index}`);
+
       if (seconds !== undefined) activity.setDuration(new DataDuration(seconds));
+
       return activity;
     });
+
     event.addActivities(activities);
     fixture.componentRef.setInput('event', event);
     fixture.componentRef.setInput('selectedActivities', activities);
@@ -167,10 +182,12 @@ describe('ActivitiesTogglesComponent', () => {
 
     expect(() => fixture.detectChanges()).not.toThrow();
     const rows = component.activityDisplayRows();
+
     for (const [index, seconds] of [undefined, 0, 600].entries()) {
       const row = rows.find(value => value.trackKey === `timing-${index}`);
       expect(row?.duration).toBe(seconds === undefined ? '' : new DataDuration(seconds).getDisplayValue());
     }
+
     expect(activities[0].getDuration()).toBeUndefined();
   });
 
@@ -183,7 +200,7 @@ describe('ActivitiesTogglesComponent', () => {
     const c2 = fixture2.componentInstance;
     const a1 = createActivity('a1', 'Garmin', '111');
     const a2 = createActivity('a2', 'Wahoo', '222');
-    const event = { getID: () => 'event-2', isMerge: true, getActivities: () => [a1, a2], addStat: vi.fn() } as any;
+    const event = { getID: () => 'event-2', isMerge: true, getActivities: () => [a1, a2], addStat: vi.fn() };
     fixture2.componentRef.setInput('event', event);
     fixture2.componentRef.setInput('selectedActivities', [a1, a2]);
     fixture2.componentRef.setInput('isOwner', false);
@@ -197,13 +214,14 @@ describe('ActivitiesTogglesComponent', () => {
 
   it('shows device names as primary labels for benchmark events', () => {
     const a1 = createActivity('a1', 'Garmin', '111', '21.19');
+
     const event = {
       getID: () => 'event-1',
       isMerge: false,
       hasBenchmark: true,
       getActivities: () => [a1],
       addStat: vi.fn(),
-    } as any;
+    };
 
     fixture.componentRef.setInput('event', event);
     fixture.componentRef.setInput('selectedActivities', [a1]);
@@ -217,13 +235,14 @@ describe('ActivitiesTogglesComponent', () => {
 
   it('shows activity type as primary label for non-merge non-benchmark events', () => {
     const a1 = createActivity('a1', 'Garmin', '111', '21.19');
+
     const event = {
       getID: () => 'event-1',
       isMerge: false,
       hasBenchmark: false,
       getActivities: () => [a1],
       addStat: vi.fn(),
-    } as any;
+    };
 
     fixture.componentRef.setInput('event', event);
     fixture.componentRef.setInput('selectedActivities', [a1]);
@@ -241,11 +260,26 @@ describe('ActivitiesTogglesComponent', () => {
     expect(fixture.nativeElement.textContent).toContain('6.22 mi');
   });
 
+  it('updates the selection outline state when the selected recording changes', () => {
+    const { a1, a2 } = setupInputs(false);
+    const chips = fixture.nativeElement.querySelectorAll('mat-chip-option');
+
+    fixture.componentRef.setInput('selectedActivities', [a1]);
+    fixture.detectChanges();
+    expect(chips[0].classList.contains('activity-chip--selected')).toBe(true);
+    expect(chips[1].classList.contains('activity-chip--selected')).toBe(false);
+
+    fixture.componentRef.setInput('selectedActivities', [a2]);
+    fixture.detectChanges();
+    expect(chips[0].classList.contains('activity-chip--selected')).toBe(false);
+    expect(chips[1].classList.contains('activity-chip--selected')).toBe(true);
+  });
+
   it('edit button click does not toggle activity selection', () => {
     setupInputs(true);
     const toggleSpy = vi.spyOn(component, 'toggleActivity');
 
-    const firstEditButton = fixture.nativeElement.querySelector('.chip-device-edit-button') as HTMLButtonElement;
+    const firstEditButton = requireTestElement(fixture.nativeElement.querySelector('.chip-device-edit-button'), HTMLButtonElement);
     firstEditButton.click();
 
     expect(toggleSpy).not.toHaveBeenCalled();
@@ -330,7 +364,7 @@ describe('ActivitiesTogglesComponent', () => {
       isMerge: true,
       getActivities: () => [noIdA, noIdB],
       addStat: vi.fn(),
-    } as any;
+    };
 
     fixture.componentRef.setInput('event', event);
     fixture.componentRef.setInput('selectedActivities', [noIdA]);

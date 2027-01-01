@@ -7,6 +7,7 @@ export function createSwimIntervalFixture(): ActivityInterface {
     ['idle', null, 0], ['idle', null, 0], ['active', 'butterfly', 8], ['idle', null, 0],
     ['active', 'freestyle', 12], ['active', 'breaststroke', 16],
   ];
+
   return EventImporterJSON.getActivityFromJSON({
     name: null, startDate: 0, endDate: 300000, type: ActivityTypes.Swimming,
     powerMeter: false, trainer: false, creator: { name: 'Suunto synthetic', devices: [] },

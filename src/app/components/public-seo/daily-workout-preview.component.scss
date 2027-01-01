@@ -5,12 +5,12 @@
   padding: clamp(0.75rem, 2vw, 1.25rem);
   @include surfaces.panel-surface(var(--radius-lg), var(--mat-sys-surface-container-low));
 }
-header { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 1rem; }
+header { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: var(--space-4); }
 h3, header p { margin: 0; }
 h3 { font: var(--mat-sys-title-large); }
 header p, .context, small { color: var(--mat-sys-on-surface-variant); font: var(--mat-sys-body-small); }
-.context { margin: 1rem 0; }
+.context { margin: var(--space-4) 0; }
 app-compact-row p { margin: 0; }
-.review { margin-top: 1rem; }
+.review { margin-top: var(--space-4); }
 .review p { font: var(--mat-sys-body-medium); }
 p, small { overflow-wrap: anywhere; }

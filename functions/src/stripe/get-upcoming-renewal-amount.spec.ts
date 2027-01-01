@@ -105,7 +105,7 @@ describe('getUpcomingRenewalAmount', () => {
                 }
             ]
         });
-        (mockStripeInstance.invoices as { createPreview: typeof mockCreatePreview }).createPreview = mockCreatePreview;
+        (mockStripeInstance.invoices).createPreview = mockCreatePreview;
 
         mockCreatePreview.mockResolvedValue({
             amount_due: 2500,

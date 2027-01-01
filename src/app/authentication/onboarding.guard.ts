@@ -22,13 +22,16 @@ export const onboardingGuard: CanMatchFn = (route, segments) => {
 
     const mapFormControlNameToUserProperty = (formControlName: string): string => {
         if (!formControlName) return '';
+
         return formControlName.replace(/^accept/, 'accepted');
     };
 
     const url = '/' + segments.map(segment => segment.path).join('/');
+
     const serviceSetup = url === '/services'
         ? serviceSetupFromReturnUrl(router.getCurrentNavigation()?.extractedUrl?.toString() ?? url)
         : null;
+
     const workspaceRestore = router.getCurrentNavigation()?.extras?.info instanceof AndroidWorkspaceRestoreNavigation;
 
     return combineLatest([
@@ -44,6 +47,7 @@ export const onboardingGuard: CanMatchFn = (route, segments) => {
             const hasActionableProfileFailure = 'uid' in profileReadState
                 && profileReadState.uid === firebaseUser.uid
                 && isActionableProfileReadState(profileReadState);
+
             if (hasActionableProfileFailure) {
                 return true;
             }
@@ -53,11 +57,13 @@ export const onboardingGuard: CanMatchFn = (route, segments) => {
             }
 
             const profileReadsIncomplete = userService.hasIncompleteProfileReads(firebaseUser.uid);
+
             if (profileReadsIncomplete) {
                 logger.warn('[OnboardingGuard] Waiting for the recovered user emission before evaluating onboarding.', {
                     uid: user.uid,
                 });
             }
+
             return !profileReadsIncomplete;
         }),
         take(1),
@@ -66,9 +72,11 @@ export const onboardingGuard: CanMatchFn = (route, segments) => {
                 && 'uid' in profileReadState
                 && profileReadState.uid === firebaseUser.uid
                 && isActionableProfileReadState(profileReadState);
+
             if (hasActionableProfileFailure) {
                 const returnUrl = workspaceRestore ? '/dashboard' : serviceSetup?.returnUrl ?? url;
                 authService.redirectUrl = returnUrl;
+
                 return router.createUrlTree(['/login'], {
                     queryParams: { returnUrl },
                 });
@@ -76,11 +84,13 @@ export const onboardingGuard: CanMatchFn = (route, segments) => {
 
             if (!firebaseUser || !user) {
                 logger.log('[OnboardingGuard] No user found, allowing (authGuard will handle login)');
+
                 return true; // Let authGuard handle unauthenticated users
             }
 
             const termsAccepted = REQUIRED_POLICY_CONSENT_FORM_CONTROL_NAMES.every(formControlName => {
                 const userProperty = mapFormControlNameToUserProperty(formControlName);
+
                 return (user as any)[userProperty] === true;
             });
 
@@ -111,14 +121,17 @@ export const onboardingGuard: CanMatchFn = (route, segments) => {
 
             if (!onboardingCompleted && !isOnboarding && !isPaymentSuccess && !isPricing && !isSubscriptions) {
                 logger.log(`[OnboardingGuard] Redirecting from /${path} to /onboarding because onboarding is NOT completed.`);
+
                 if (url === '/services') {
                     return router.createUrlTree(['/onboarding'], {
                         queryParams: { returnUrl: serviceSetup?.returnUrl ?? '/services' },
                     });
                 }
+
                 return router.createUrlTree(['/onboarding']);
             } else {
                 logger.log(`[OnboardingGuard] Allowing access to /${path}. (Completed: ${onboardingCompleted}, IsOnboarding: ${isOnboarding}, IsPaymentSuccess: ${isPaymentSuccess}, IsPricing: ${isPricing}, IsSubscriptions: ${isSubscriptions})`);
+
                 return true;
             }
         })

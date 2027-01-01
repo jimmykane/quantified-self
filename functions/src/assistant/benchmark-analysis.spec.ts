@@ -48,6 +48,12 @@ describe('group benchmark evidence', () => {
 
     expect(row.verdict).toBe('pass');
   });
+  it('keeps the private source manifest digest outside the model projection', () => {
+    const input = request();
+    const pinned = benchmarkRequestSchema.parse({ ...input, sourceDigest: 'a'.repeat(64) });
+
+    expect(benchmarkModelProjection(pinned)).toBe(benchmarkModelProjection(input));
+  });
   it('uses all six pairs on the common clock and focuses the same GNSS interval in the chart', () => {
     const input = request(), gps = input.evidence.metrics.find(metric => metric.type === 'GNSS separation')!;
     expect(gps.pairs).toHaveLength(6);

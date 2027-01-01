@@ -35,8 +35,10 @@ export interface EventResolverData {
 
 function getRouteDataValue<T>(route: ActivatedRouteSnapshot, key: string): T | undefined {
     let currentRoute: ActivatedRouteSnapshot | null = route;
+
     while (currentRoute) {
         const routeData = (currentRoute as { data?: Record<string, unknown> }).data;
+
         if (routeData && Object.prototype.hasOwnProperty.call(routeData, key)) {
             return routeData[key] as T;
         }
@@ -82,7 +84,9 @@ export const eventResolver: ResolveFn<EventResolverData> = (
         if (publicShare) {
             return of(publicFallback('missing_params'));
         }
+
         router.navigate(['/dashboard']);
+
         return EMPTY;
     }
 
@@ -104,20 +108,24 @@ export const eventResolver: ResolveFn<EventResolverData> = (
 
             if (user) {
                 const userChartDataTypes = getUserChartDataTypesToUse(user);
+
                 const nonUnitBasedDataTypes = getAppNonUnitBasedChartDataTypes(
                     user.settings.chartSettings.showAllData,
                     userChartDataTypes
                 );
+
                 nonUnitBasedDataTypes.forEach(t => {
                     if (!dataTypes.includes(t)) {
                         dataTypes.push(t);
                     }
                 })
+
                 const hasAltitudeChartType = nonUnitBasedDataTypes.some(t => [
                     DataAltitude.type,
                     DataGPSAltitude.type,
                     DataStrydAltitude.type,
                 ].includes(t));
+
                 if (hasAltitudeChartType) {
                     [DataGradeSmooth.type, DataGrade.type].forEach(t => {
                         if (!dataTypes.includes(t)) {
@@ -145,14 +153,17 @@ export const eventResolver: ResolveFn<EventResolverData> = (
                 if (publicShare) {
                     return publicFallback('not_found', user);
                 }
+
                 snackBar.open('Event not found', 'Close', { duration: 3000 });
                 router.navigate(['/dashboard']);
+
                 return null;
             }
         }),
         catchError((error) => {
             logger.error('Error resolving event:', error);
             let message = 'Error loading event';
+
             if (
                 error?.message?.includes('Missing or insufficient permissions')
                 || error?.code === 'permission-denied'
@@ -160,13 +171,16 @@ export const eventResolver: ResolveFn<EventResolverData> = (
             ) {
                 message = 'Event data unavailable: original source files are missing or invalid.';
             }
+
             if (publicShare) {
                 return of(publicFallback('unavailable'));
             }
+
             snackBar.open(message, 'Close', { duration: 5000 });
             router.navigate(['/dashboard']);
+
             return EMPTY;
         }),
-        map(result => result as EventResolverData)
+        map(result => result)
     );
 };

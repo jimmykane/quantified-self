@@ -25,6 +25,8 @@ import { AppWhatsNewService } from '../../services/app.whats-new.service';
 import { computed, signal } from '@angular/core';
 import { AppThemes, User } from '@sports-alliance/sports-lib';
 import { SYSTEM_THEME_PREFERENCE } from '../../models/app-theme-preference.type';
+import { requireTestElement } from '../../test-support/dom-elements';
+
 const TRAINING_PLANNING_NAVIGATION_ALLOWED_UID = 'planning-user';
 
 describe('SideNavComponent', () => {
@@ -129,6 +131,42 @@ describe('SideNavComponent', () => {
 
         fixture = TestBed.createComponent(SideNavComponent);
         component = fixture.componentInstance;
+    });
+
+    it('keeps public links mounted through loading and recovery, with account actions gated', () => {
+        mockUserService.user.mockReturnValue({ uid: 'previous-account' });
+        fixture.componentRef.setInput('accountStatus', 'loading');
+        fixture.detectChanges();
+        const view: HTMLElement = fixture.nativeElement;
+        const home = view.querySelector('a[href="/"]');
+        const compare = view.querySelector('a[href="/tools/compare"]');
+        const accountActions = 'a[href="/login"], a[href="/dashboard"], .sidenav-profile';
+        expect(home?.textContent).toContain('Home');
+        expect(compare?.textContent).toContain('Compare & benchmark');
+        expect(view.querySelector('[role=status]')?.textContent).toContain('Loading account');
+        expect(view.querySelector(accountActions)).toBeNull();
+
+        mockUserService.user.mockReturnValue(null);
+        fixture.componentRef.setInput('accountStatus', 'recovery');
+        fixture.detectChanges();
+        expect(view.querySelector('a[href="/"]')).toBe(home);
+        expect(view.querySelector('a[href="/tools/compare"]')).toBe(compare);
+        expect(view.querySelector(accountActions)).toBeNull();
+
+        fixture.componentRef.setInput('accountStatus', null);
+        fixture.detectChanges();
+        expect(view.querySelector('a[href="/login"]')?.textContent).toContain('Login');
+    });
+
+    it('offers retry in the drawer if account loading stalls', () => {
+        const retry = vi.fn();
+        component.retryAccount.subscribe(retry);
+        fixture.componentRef.setInput('accountStatus', 'recovery');
+        fixture.detectChanges();
+        const button = fixture.nativeElement.querySelector('mat-nav-list button');
+        expect(button.textContent).toContain('Retry loading account');
+        button.click();
+        expect(retry).toHaveBeenCalledOnce();
     });
 
     it('should create', () => {
@@ -441,6 +479,7 @@ describe('SideNavComponent', () => {
         });
 
         fixture.detectChanges();
+
         const trainingItem = fixture.debugElement
             .queryAll(By.css('a[mat-list-item]'))
             .find(item => item.nativeElement.textContent.includes('Training'));
@@ -479,12 +518,14 @@ describe('SideNavComponent', () => {
             ['sidenav-training-health-heading', ['Training', 'Plans', 'Health', 'Timeline notes', 'Assistant']],
             ['sidenav-explore-heading', ['Routes', 'My Tracks']],
         ] as const;
+
         for (const [headingId, expectedLabels] of expectedGroups) {
-            const group = fixture.nativeElement.querySelector(`[aria-labelledby="${headingId}"]`) as HTMLElement;
+            const group = requireTestElement(fixture.nativeElement.querySelector(`[aria-labelledby="${headingId}"]`), HTMLElement);
             expect(group.querySelector(`#${headingId}`)?.classList.contains('sidenav-section-header')).toBe(true);
             const rows = Array.from(group.children).filter(row => row.matches('mat-list-item, [mat-list-item]'));
             expect(rows.map(row => row.querySelector('span')?.textContent?.trim())).toEqual(expectedLabels);
         }
+
         expect(fixture.nativeElement.querySelector('.sidenav-subitem-guide, .sidenav-subitem')).toBeNull();
         expect(navigationItems).toHaveLength(12);
         healthItem!.nativeElement.click();
@@ -499,12 +540,14 @@ describe('SideNavComponent', () => {
             displayName: 'Athlete',
             email: 'athlete@example.com'
         });
+
         mockUserService.user = currentUser;
         fixture.detectChanges();
         expect(fixture.debugElement.query(By.css('[routerLink="/health"]'))).toBeTruthy();
         currentUser.set(null);
 
         fixture.detectChanges();
+
         const healthItem = fixture.debugElement
             .queryAll(By.css('a[mat-list-item]'))
             .find(item => item.nativeElement.textContent.includes('Health'));
@@ -557,7 +600,7 @@ describe('SideNavComponent', () => {
         expect(fixture.nativeElement.querySelector('#sidenav-overview-heading, #sidenav-training-health-heading, #sidenav-explore-heading')).toBeNull();
         mockUserService.user.mockReturnValue(new User('notes-owner'));
         fixture.detectChanges();
-        const link = fixture.nativeElement.querySelector('.sidenav-notes-item') as HTMLAnchorElement;
+        const link = requireTestElement(fixture.nativeElement.querySelector('.sidenav-notes-item'), HTMLAnchorElement);
         expect(link.tagName).toBe('A'); expect(link.getAttribute('href')).toBe('/health/compare');
         expect(link.hasAttribute('aria-haspopup')).toBe(false);
         expect(link.querySelector('mat-icon')?.textContent).toBe('edit_note');
@@ -573,7 +616,7 @@ describe('SideNavComponent', () => {
         await TestBed.inject(Router).navigateByUrl('/dashboard');
         fixture.detectChanges();
         expect(mockHapticsService.selection).not.toHaveBeenCalled();
-        (fixture.nativeElement.querySelector('.sidenav-notes-item') as HTMLAnchorElement).click();
+        requireTestElement(fixture.nativeElement.querySelector('.sidenav-notes-item'), HTMLAnchorElement).click();
         await fixture.whenStable();
         expect(TestBed.inject(Router).url).toBe('/health/compare');
         expect(mockSideNavService.close).toHaveBeenCalledOnce();
@@ -584,13 +627,15 @@ describe('SideNavComponent', () => {
     it('marks Timeline notes independently of Health while comparing and clears selection on other routes', async () => {
         mockUserService.user.mockReturnValue(new User('notes-owner')); fixture.detectChanges();
         const router = TestBed.inject(Router);
-        const health = fixture.nativeElement.querySelector('[routerlink="/health"]') as HTMLElement;
-        const notes = fixture.nativeElement.querySelector('.sidenav-notes-item') as HTMLElement;
+        const health = requireTestElement(fixture.nativeElement.querySelector('[routerlink="/health"]'), HTMLElement);
+        const notes = requireTestElement(fixture.nativeElement.querySelector('.sidenav-notes-item'), HTMLElement);
+
         for (const path of ['/health/compare', '/health/compare/' + 'a'.repeat(64), '/health/compare/' + 'b'.repeat(64) + '?view=history#chart']) {
             await router.navigateByUrl(path); await fixture.whenStable(); fixture.detectChanges();
             expect(notes.classList.contains('active')).toBe(true); expect(notes.getAttribute('aria-current')).toBe('page');
             expect(health.classList.contains('active')).toBe(false);
         }
+
         await router.navigateByUrl('/health?metric=sleep#chart'); await fixture.whenStable(); fixture.detectChanges();
         expect(health.classList.contains('active')).toBe(true); expect(notes.classList.contains('active')).toBe(false);
         await router.navigateByUrl('/dashboard'); await fixture.whenStable(); fixture.detectChanges();
@@ -602,8 +647,8 @@ describe('SideNavComponent', () => {
         mockUserService.user = vi.fn().mockReturnValue({ uid: TRAINING_PLANNING_NAVIGATION_ALLOWED_UID });
         fixture.detectChanges();
         const router = TestBed.inject(Router);
-        const trainingItem = fixture.nativeElement.querySelector('[routerlink="/training"]') as HTMLElement;
-        const plansItem = fixture.nativeElement.querySelector('[routerlink="/training/plans"]') as HTMLElement;
+        const trainingItem = requireTestElement(fixture.nativeElement.querySelector('[routerlink="/training"]'), HTMLElement);
+        const plansItem = requireTestElement(fixture.nativeElement.querySelector('[routerlink="/training/plans"]'), HTMLElement);
 
         await router.navigateByUrl('/training/plans/standalone?date=2026-08-03');
         await fixture.whenStable();
@@ -627,6 +672,7 @@ describe('SideNavComponent', () => {
         });
 
         fixture.detectChanges();
+
         const plansItem = fixture.debugElement
             .queryAll(By.css('a[mat-list-item]'))
             .find(item => item.nativeElement.textContent.includes('Plans'));
@@ -652,6 +698,7 @@ describe('SideNavComponent', () => {
         });
 
         fixture.detectChanges();
+
         const plansItem = fixture.debugElement
             .queryAll(By.css('a[mat-list-item]'))
             .find(item => item.nativeElement.textContent.includes('Plans'));

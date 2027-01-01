@@ -3,6 +3,7 @@ import { NoopAnimationsModule } from '@angular/platform-browser/animations';
 import { OverlayContainer } from '@angular/cdk/overlay';
 import { CompactSelectComponent } from './compact-select.component';
 import { AppHapticsService } from '../../../services/app.haptics.service';
+import { optionalTestElement } from '../../../test-support/dom-elements';
 
 async function setup() {
   const haptics = { selection: vi.fn() };
@@ -15,12 +16,15 @@ async function setup() {
   const changed = vi.fn(value => fixture.componentRef.setInput('value', value));
   fixture.componentInstance.selectionChange.subscribe(changed);
   const settle = async () => { fixture.detectChanges(); await fixture.whenStable(); fixture.detectChanges(); };
+
   await settle();
-  const trigger = fixture.nativeElement.querySelector('button') as HTMLButtonElement;
+  const trigger = optionalTestElement(fixture.nativeElement.querySelector('button'), HTMLButtonElement);
   const overlay = TestBed.inject(OverlayContainer).getContainerElement();
   const choices = () => Array.from(overlay.querySelectorAll<HTMLButtonElement>('[role="menuitemradio"]'));
+
   return { fixture, trigger, overlay, choices, changed, haptics, settle };
 }
+
 describe('compact select', () => {
   it('can omit the separate label in an existing header while retaining its accessible name', async () => {
     const c = await setup();

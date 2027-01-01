@@ -155,14 +155,14 @@ describe('Queue Integration Logic', () => {
         mockMoveToDeadLetterQueue.mockReset();
         mockShouldSkipQueueWorkForDeletedUser.mockReset();
         mockShouldSkipQueueWorkForDeletedUser.mockResolvedValue(false);
-        (requestHelper.get as any).mockReset();
-        (requestHelper.getBinaryResponse as any).mockReset();
+        vi.mocked(requestHelper.get).mockReset();
+        vi.mocked(requestHelper.getBinaryResponse).mockReset();
     });
 
     it('should move to Dead Letter Queue (fail fast) if no tokens are found', async () => {
         const { moveToDeadLetterQueue } = await import('./queue-utils');
 
-        (admin.firestore().collectionGroup as any).mockReturnValue({
+        vi.mocked(admin.firestore().collectionGroup, { partial: true }).mockReturnValue({
             where: vi.fn().mockReturnThis(),
             get: vi.fn().mockResolvedValue({ size: 0, docs: [] })
         });
@@ -185,7 +185,7 @@ describe('Queue Integration Logic', () => {
 
     it('should exit early and mark as processed on the first successful import', async () => {
         // Mock 2 tokens
-        (admin.firestore().collectionGroup as any).mockReturnValue({
+        vi.mocked(admin.firestore().collectionGroup, { partial: true }).mockReturnValue({
             where: vi.fn().mockReturnThis(),
             get: vi.fn().mockResolvedValue({
                 size: 2,
@@ -197,8 +197,8 @@ describe('Queue Integration Logic', () => {
         });
 
         // First token succeeds
-        (getTokenData as any).mockResolvedValueOnce({ accessToken: 'valid-1' });
-        (requestHelper.getBinaryResponse as any).mockResolvedValueOnce(createSyntheticFitResponse());
+        vi.mocked(getTokenData, { partial: true }).mockResolvedValueOnce({ accessToken: 'valid-1' });
+        vi.mocked(requestHelper.getBinaryResponse).mockResolvedValueOnce(createSyntheticFitResponse());
 
         const queueItem = {
             id: 'item-123',
@@ -218,7 +218,7 @@ describe('Queue Integration Logic', () => {
 
     it('should try subsequent tokens if the first one fails to refresh', async () => {
         // Mock 2 tokens
-        (admin.firestore().collectionGroup as any).mockReturnValue({
+        vi.mocked(admin.firestore().collectionGroup, { partial: true }).mockReturnValue({
             where: vi.fn().mockReturnThis(),
             get: vi.fn().mockResolvedValue({
                 size: 2,
@@ -230,10 +230,10 @@ describe('Queue Integration Logic', () => {
         });
 
         // First token refresh fails
-        (getTokenData as any).mockRejectedValueOnce(new Error('Refresh failed'));
+        vi.mocked(getTokenData).mockRejectedValueOnce(new Error('Refresh failed'));
         // Second token succeeds
-        (getTokenData as any).mockResolvedValueOnce({ accessToken: 'valid-2' });
-        (requestHelper.getBinaryResponse as any).mockResolvedValueOnce(createSyntheticFitResponse());
+        vi.mocked(getTokenData, { partial: true }).mockResolvedValueOnce({ accessToken: 'valid-2' });
+        vi.mocked(requestHelper.getBinaryResponse).mockResolvedValueOnce(createSyntheticFitResponse());
 
         const queueItem = {
             id: 'item-123',
@@ -253,7 +253,7 @@ describe('Queue Integration Logic', () => {
 
     it('should increment retry count if all tokens fail', async () => {
         // Mock 1 token
-        (admin.firestore().collectionGroup as any).mockReturnValue({
+        vi.mocked(admin.firestore().collectionGroup, { partial: true }).mockReturnValue({
             where: vi.fn().mockReturnThis(),
             get: vi.fn().mockResolvedValue({
                 size: 1,
@@ -262,7 +262,7 @@ describe('Queue Integration Logic', () => {
         });
 
         // All tokens fail
-        (getTokenData as any).mockRejectedValue(new Error('All Refresh failed'));
+        vi.mocked(getTokenData).mockRejectedValue(new Error('All Refresh failed'));
 
         const queueItem = {
             id: 'item-123',

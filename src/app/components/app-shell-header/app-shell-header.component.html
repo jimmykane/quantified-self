@@ -4,7 +4,7 @@
     <mat-icon class="larger_icon" aria-hidden="true">menu</mat-icon>
   </button>
 
-  <button mat-button type="button" class="brand-link" (click)="logoClick.emit()"
+  <button mat-button type="button" class="brand-link" data-brand-effects="lift tint" [disableRipple]="true" (click)="logoClick.emit()"
     [attr.aria-label]="authState === true ? 'Quantified Self Dashboard' : 'Quantified Self home'">
     <span class="brand-content">
       <mat-icon class="app-icon header-logo" svgIcon="logo" aria-hidden="true"></mat-icon>
@@ -35,10 +35,15 @@
     <ng-container *ngComponentOutlet="historyImportComponent()"></ng-container>
     }
 
-    @if (authState === null && !isDashboardRoute && !isLoginRoute) {
-    <button mat-flat-button class="right qs-mat-accent" disabled>
-      Loading
+    @if (accountRecovery() && !isLoginRoute) {
+    <button mat-stroked-button type="button" class="right" aria-label="Retry loading account" (click)="retryAccount.emit()">
+      Try again
     </button>
+    } @else if (authState === null && !isDashboardRoute && !isLoginRoute) {
+    <span class="account-status" role="status" aria-label="Loading account">
+      <mat-icon aria-hidden="true">hourglass_empty</mat-icon>
+      <span class="responsive-action-button--desktop">Loading account</span>
+    </span>
     }
     <app-processing-indicator class="right"></app-processing-indicator>
 
@@ -73,7 +78,7 @@
     }
 
     @if (authState === true && isAdminUser && !isAdminRoute && !isHandset) {
-    <button mat-icon-button type="button" class="right admin-button" matTooltip="Admin Dashboard" aria-label="Admin Dashboard"
+    <button mat-icon-button type="button" class="right admin-button qs-mat-primary" matTooltip="Admin Dashboard" aria-label="Admin Dashboard"
       (click)="adminClick.emit()">
       <mat-icon aria-hidden="true">admin_panel_settings</mat-icon>
     </button>

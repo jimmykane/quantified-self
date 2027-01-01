@@ -76,6 +76,7 @@ export class ServicesGarminComponent extends ServicesAbstractComponentDirective 
 
   async requestAndSetToken(params = this.route.snapshot.queryParamMap) {
     const { state, code } = this.getOAuthCallbackParameters(params);
+
     return this.userService.requestAndSetCurrentUserGarminAPIAccessToken(state, code);
   }
 
@@ -101,6 +102,7 @@ export class ServicesGarminComponent extends ServicesAbstractComponentDirective 
 
   get shouldShowConnectAction(): boolean {
     if (this.isLoading || this.connectionReadError) return false;
+
     return (this.reconnectRequested || !this.isConnectedToService() || this.isReconnectRequired || this.isDisconnectManualReviewRequired)
       && (!this.isDisconnectPending || this.isDisconnectManualReviewRequired);
   }
@@ -126,23 +128,27 @@ export class ServicesGarminComponent extends ServicesAbstractComponentDirective 
   get garminUserID(): string | undefined {
     const token = this.preferredGarminToken;
     const userID = `${token?.providerUserId || token?.userID || ''}`.trim();
+
     return userID || undefined;
   }
 
   get routeSendGarminUserID(): string | undefined {
     const token = this.preferredGarminRouteSendToken;
     const userID = `${token?.providerUserId || token?.userID || ''}`.trim();
+
     return userID || undefined;
   }
 
   get connectedAt(): string | number | Date | null {
     const value = this.preferredGarminToken?.connectedAtMs ?? this.preferredGarminToken?.dateCreated;
+
     return typeof value === 'string' || typeof value === 'number' || value instanceof Date ? value : null;
   }
 
   get routeSendConnectedAt(): string | number | Date | null {
     const value = this.preferredGarminRouteSendToken?.connectedAtMs
       ?? this.preferredGarminRouteSendToken?.dateCreated;
+
     return typeof value === 'string' || typeof value === 'number' || value instanceof Date ? value : null;
   }
 
@@ -156,28 +162,36 @@ export class ServicesGarminComponent extends ServicesAbstractComponentDirective 
     const timestamps = this.permissionLoadedTokens
       .map(token => {
         const projectedTimestampMs = Number(token.permissionsUpdatedAtMs);
+
         if (Number.isFinite(projectedTimestampMs)) return projectedTimestampMs;
         const legacyTimestampSeconds = Number(token.permissionsLastChangedAt);
+
         return Number.isFinite(legacyTimestampSeconds) ? legacyTimestampSeconds * 1000 : Number.NaN;
       })
       .filter(timestamp => Number.isFinite(timestamp));
+
     return timestamps.length ? Math.max(...timestamps) : undefined;
   }
 
   get missingPermissions(): string[] {
     const tokens = this.permissionLoadedTokens;
+
     if (!tokens.length) {
       return [];
     }
+
     const missingPermissions = new Set<string>();
+
     if (!this.hasTokenWithPermissions(GARMIN_ACTIVITY_HISTORY_REQUIRED_PERMISSIONS)) {
       this.bestMissingPermissionsFor(GARMIN_ACTIVITY_HISTORY_REQUIRED_PERMISSIONS)
         .forEach(permission => missingPermissions.add(permission));
     }
+
     if (!this.hasTokenWithPermissions(GARMIN_SLEEP_BACKFILL_REQUIRED_PERMISSIONS)) {
       this.bestMissingPermissionsFor(GARMIN_SLEEP_BACKFILL_REQUIRED_PERMISSIONS)
         .forEach(permission => missingPermissions.add(permission));
     }
+
     return GARMIN_REQUIRED_PERMISSIONS.filter(permission => missingPermissions.has(permission));
   }
 
@@ -263,7 +277,9 @@ export class ServicesGarminComponent extends ServicesAbstractComponentDirective 
     if ((!this.inPanel || changes?.initialActivitySyncDestination) && destination) {
       this.activeActivitySyncDestination = destination;
     }
+
     await super.ngOnChanges();
+
     if (this.connectionViewDestroyed) return;
     this.watchSuuntoConnectionState();
   }
@@ -283,6 +299,7 @@ export class ServicesGarminComponent extends ServicesAbstractComponentDirective 
         hasToken: false,
         serviceMeta: null,
       });
+
       return;
     }
 
@@ -305,6 +322,7 @@ export class ServicesGarminComponent extends ServicesAbstractComponentDirective 
 
   get isGarminToSuuntoRouteAvailableForUser(): boolean {
     const userID = `${this.user?.uid || ''}`.trim();
+
     return isActivitySyncRouteUIDAllowlisted(this.garminToSuuntoRouteID, userID);
   }
 
@@ -352,6 +370,7 @@ export class ServicesGarminComponent extends ServicesAbstractComponentDirective 
 
   private missingPermissionsForToken(token: { permissions: unknown[] }, requiredPermissions: readonly string[]): string[] {
     const permissionSet = new Set(getGarminPermissionsFromTokenLike(token));
+
     return requiredPermissions.filter(permission => !permissionSet.has(permission));
   }
 
@@ -362,22 +381,26 @@ export class ServicesGarminComponent extends ServicesAbstractComponentDirective 
 
     if (!this.isGarminToSuuntoRouteAvailableForUser) {
       this.snackBar.open('Activity sync is not available for this account.', undefined, { duration: 4000 });
+
       return;
     }
 
     if (enabled && this.isSuuntoReconnectRequired) {
       this.snackBar.open('Reconnect Suunto before turning on automatic activity sync.', undefined, { duration: 4000 });
+
       return;
     }
 
     if (enabled && (!this.isConnectedToService() || !this.isSuuntoConnected)) {
       this.snackBar.open('Connect Garmin and Suunto before turning on automatic activity sync.', undefined, { duration: 4000 });
+
       return;
     }
 
     if (enabled && this.missingActivityExport) return;
 
     this.isSavingSyncRoute = true;
+
     try {
       await this.userService.updateActivitySyncRouteSettings(this.user, {
         [this.garminToSuuntoRouteID]: enabled,

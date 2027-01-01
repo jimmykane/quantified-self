@@ -42,11 +42,13 @@ export class ActivityToggleComponent {
 
   durationDisplay = computed(() => {
     const duration = this.activity()?.getDuration?.();
+
     return `${duration?.getDisplayValue?.() ?? ''}`.trim();
   });
 
   distanceDisplay = computed(() => {
     const distance = this.activity()?.getDistance?.();
+
     if (!distance) {
       return '';
     }
@@ -61,6 +63,7 @@ export class ActivityToggleComponent {
 
   primaryLabel = computed(() => {
     const activity = this.activity();
+
     if (!activity) {
       return '';
     }
@@ -72,14 +75,17 @@ export class ActivityToggleComponent {
     const name = `${activity.creator?.name || ''}`.trim();
     const swInfo = `${activity.creator?.swInfo || ''}`.trim();
     const label = swInfo ? `${name} ${swInfo}` : name;
+
     return label || activity.type || '';
   });
 
-  onActivitySelect(event: MatSlideToggleChange, activity: ActivityInterface) {
+  onActivitySelect(event: Pick<MatSlideToggleChange, 'checked'>, activity: ActivityInterface) {
     if (event.checked) {
       this.selectActivity(activity);
+
       return;
     }
+
     this.deselectActivity(activity);
   }
 

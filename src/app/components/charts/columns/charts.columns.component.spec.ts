@@ -99,7 +99,7 @@ describe('ChartsColumnsComponent', () => {
     globalThis.requestAnimationFrame = vi.fn((callback: FrameRequestCallback) => {
       callback(0);
       return 1;
-    }) as unknown as typeof requestAnimationFrame;
+    });
     globalThis.cancelAnimationFrame = vi.fn();
 
     mockLoader = {
@@ -145,18 +145,21 @@ describe('ChartsColumnsComponent', () => {
     if (originalResizeObserver) {
       globalThis.ResizeObserver = originalResizeObserver;
     } else {
-      delete (globalThis as { ResizeObserver?: typeof ResizeObserver }).ResizeObserver;
+      delete (globalThis).ResizeObserver;
     }
+
     if (originalRequestAnimationFrame) {
       globalThis.requestAnimationFrame = originalRequestAnimationFrame;
     } else {
-      delete (globalThis as { requestAnimationFrame?: typeof requestAnimationFrame }).requestAnimationFrame;
+      delete (globalThis).requestAnimationFrame;
     }
+
     if (originalCancelAnimationFrame) {
       globalThis.cancelAnimationFrame = originalCancelAnimationFrame;
     } else {
-      delete (globalThis as { cancelAnimationFrame?: typeof cancelAnimationFrame }).cancelAnimationFrame;
+      delete (globalThis).cancelAnimationFrame;
     }
+
     document.body.classList.remove('dark-theme');
   });
 
@@ -217,6 +220,7 @@ describe('ChartsColumnsComponent', () => {
     // Use its headless text fallback; a fake context is cached even after getContext is restored.
     const canvasContext = vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null);
     let chart: ReturnType<typeof init> | undefined;
+
     try {
       chart = init(null, undefined, { renderer: 'svg', ssr: true, width: 640, height: 320 });
       const option = getLastOption();
@@ -271,9 +275,11 @@ describe('ChartsColumnsComponent', () => {
     await waitForChartStabilization();
 
     const option = getLastOption();
+
     const trendSeries = option.series.find((seriesEntry: { type?: string; name?: string }) => (
       seriesEntry.type === 'line' && seriesEntry.name === 'Trend'
     ));
+
     expect(trendSeries).toBeDefined();
     expect(trendSeries.lineStyle.type).toBe('dashed');
   });
@@ -320,9 +326,11 @@ describe('ChartsColumnsComponent', () => {
     await waitForChartStabilization();
 
     const option = getLastOption();
+
     const totalLabelSeries = option.series.find((seriesEntry: { name?: string }) => (
       seriesEntry.name === '__date_activity_totals__'
     ));
+
     const renderedLabel = totalLabelSeries.renderItem({}, {
       value: (dimension: number) => totalLabelSeries.data[0][dimension],
       coord: () => [100, 100],
@@ -425,12 +433,14 @@ describe('ChartsColumnsComponent', () => {
     await waitForChartStabilization();
 
     const option = getLastOption();
+
     const expectedValue = formatDashboardNumericValue(
       DataPaceAvg.type,
       422.3478623928474,
-      undefined as any,
+      undefined,
       component.userUnitSettings,
     );
+
     expect(option.graphic[0].children[1].style.text).toBe(expectedValue);
     expect(option.yAxis.axisLabel.formatter(422.3478623928474)).toBe(expectedValue);
   });
@@ -450,17 +460,19 @@ describe('ChartsColumnsComponent', () => {
     await waitForChartStabilization();
 
     const option = getLastOption();
+
     const expectedValue = formatDashboardNumericValue(
       DataDistance.type,
       10000,
-      undefined as any,
+      undefined,
       component.userUnitSettings,
     );
+
     expect(option.graphic[0].children[1].style.text).toBe(expectedValue);
     expect(option.yAxis.axisLabel.formatter(10000)).toBe(formatDashboardAxisNumericValue(
       DataDistance.type,
       10000,
-      undefined as any,
+      undefined,
       component.userUnitSettings,
       option.yAxis.max,
     ));
@@ -510,13 +522,16 @@ describe('ChartsColumnsComponent', () => {
     expect(option.yAxis.axisLabel.formatter(1500)).toBe('1.5k m');
     expect(option.yAxis.axisLabel.formatter(9000)).toBe('9k m');
     expect(option.yAxis.axisLabel.formatter(1500)).not.toBe('1.5 m');
+
     const totalLabelSeries = option.series.find((seriesEntry: { name?: string }) => (
       seriesEntry.name === '__date_activity_totals__'
     ));
+
     const renderedLabel = totalLabelSeries.renderItem({}, {
       value: (dimension: number) => totalLabelSeries.data[1][dimension],
       coord: () => [100, 100],
     });
+
     expect(renderedLabel.style.text).toBe('6.4k m');
     expect(renderedLabel.style.text).not.toBe('6.353 m');
   });
@@ -539,6 +554,7 @@ describe('ChartsColumnsComponent', () => {
 
   it('should enable the mobile axis drag handle for vertical date columns', async () => {
     const originalMatchMedia = window.matchMedia;
+
     const matchMediaSpy = vi.fn().mockImplementation(() => ({
       matches: true,
       media: '',
@@ -549,7 +565,8 @@ describe('ChartsColumnsComponent', () => {
       removeEventListener: vi.fn(),
       dispatchEvent: vi.fn(),
     }));
-    window.matchMedia = matchMediaSpy as unknown as typeof window.matchMedia;
+
+    window.matchMedia = matchMediaSpy;
 
     try {
       component.chartDataCategoryType = ChartDataCategoryTypes.DateType;
@@ -605,9 +622,11 @@ describe('ChartsColumnsComponent', () => {
     const option = getLastOption();
     expect(option.xAxis.data).toHaveLength(3);
     expect(option.series[0].data).toEqual([0, 10, 0]);
+
     const trendSeries = option.series.find((seriesEntry: { type?: string; name?: string }) => (
       seriesEntry.type === 'line' && seriesEntry.name === 'Trend'
     ));
+
     expect(trendSeries).toBeUndefined();
   });
 
@@ -617,6 +636,7 @@ describe('ChartsColumnsComponent', () => {
       && typeof (ActivityTypes as any)[key] === 'string'
       && `${(ActivityTypes as any)[key]}`.toLowerCase() !== 'unknown sport'
     ));
+
     const primaryAlias = activityTypeAliases[0];
     const secondaryAlias = activityTypeAliases[1] || activityTypeAliases[0];
     component.chartDataCategoryType = ChartDataCategoryTypes.DateType;
@@ -644,18 +664,22 @@ describe('ChartsColumnsComponent', () => {
     await waitForChartStabilization();
 
     const option = getLastOption();
+
     const stackedSeries = option.series.filter((seriesEntry: { stack?: string }) => (
       seriesEntry.stack === 'date-activity-stack'
     ));
+
     expect(stackedSeries.length).toBeGreaterThanOrEqual(2);
     expect(stackedSeries.every((seriesEntry: { type?: string; stack?: string; label?: { show?: boolean } }) => (
       seriesEntry.type === 'bar'
       && seriesEntry.stack === 'date-activity-stack'
       && seriesEntry.label?.show === false
     ))).toBe(true);
+
     const totalLabelSeries = option.series.find((seriesEntry: { name?: string }) => (
       seriesEntry.name === '__date_activity_totals__'
     ));
+
     expect(totalLabelSeries).toBeDefined();
     expect(totalLabelSeries.type).toBe('custom');
     expect(option.tooltip.trigger).toBe('axis');
@@ -667,6 +691,7 @@ describe('ChartsColumnsComponent', () => {
       && typeof (ActivityTypes as any)[key] === 'string'
       && `${(ActivityTypes as any)[key]}`.toLowerCase() !== 'unknown sport'
     ));
+
     const primaryAlias = activityTypeAliases[0];
     const secondaryAlias = activityTypeAliases[1] || activityTypeAliases[0];
     component.chartDataCategoryType = ChartDataCategoryTypes.DateType;
@@ -695,9 +720,11 @@ describe('ChartsColumnsComponent', () => {
     await waitForChartStabilization();
 
     const option = getLastOption();
+
     const stackedSeries = option.series.filter((seriesEntry: { stack?: string }) => (
       seriesEntry.stack === 'date-activity-stack'
     ));
+
     expect(stackedSeries).toHaveLength(0);
     expect(option.tooltip.trigger).toBe('item');
     const tooltipFormatter = option.tooltip.formatter as (params: { dataIndex: number }) => string;
@@ -713,6 +740,7 @@ describe('ChartsColumnsComponent', () => {
       && typeof (ActivityTypes as any)[key] === 'string'
       && `${(ActivityTypes as any)[key]}`.toLowerCase() !== 'unknown sport'
     ));
+
     const primaryAlias = activityTypeAliases[0];
     const secondaryAlias = activityTypeAliases[1] || activityTypeAliases[0];
     component.type = 'pyramids';
@@ -740,9 +768,11 @@ describe('ChartsColumnsComponent', () => {
     await waitForChartStabilization();
 
     const option = getLastOption();
+
     const segmentSeries = option.series.filter((seriesEntry: { name?: string }) => (
       seriesEntry.name !== 'Trend' && seriesEntry.name !== '__date_activity_totals__'
     ));
+
     expect(segmentSeries.length).toBeGreaterThanOrEqual(2);
     expect(segmentSeries.every((seriesEntry: { type?: string; renderItem?: unknown }) => (
       seriesEntry.type === 'custom' && typeof seriesEntry.renderItem === 'function'
@@ -750,9 +780,11 @@ describe('ChartsColumnsComponent', () => {
     expect(segmentSeries.every((seriesEntry: { tooltip?: { show?: boolean } }) => (
       seriesEntry.tooltip?.show !== false
     ))).toBe(true);
+
     const totalLabelSeries = option.series.find((seriesEntry: { name?: string }) => (
       seriesEntry.name === '__date_activity_totals__'
     ));
+
     expect(totalLabelSeries).toBeDefined();
     expect(totalLabelSeries.type).toBe('custom');
   });
@@ -787,6 +819,7 @@ describe('ChartsColumnsComponent', () => {
       && typeof (ActivityTypes as any)[key] === 'string'
       && `${(ActivityTypes as any)[key]}`.toLowerCase() !== 'unknown sport'
     ));
+
     const primaryAlias = activityTypeAliases[0];
     const secondaryAlias = activityTypeAliases[1] || activityTypeAliases[0];
     component.vertical = false;
@@ -817,15 +850,19 @@ describe('ChartsColumnsComponent', () => {
     expect(option.yAxis.type).toBe('category');
     const trendSeries = option.series.find((seriesEntry: { name?: string }) => seriesEntry.name === 'Trend');
     expect(trendSeries).toBeUndefined();
+
     const stackedSeries = option.series.filter((seriesEntry: { stack?: string }) => (
       seriesEntry.stack === 'date-activity-stack'
     ));
+
     expect(stackedSeries.every((seriesEntry: { type?: string; stack?: string }) => (
       seriesEntry.type === 'bar' && seriesEntry.stack === 'date-activity-stack'
     ))).toBe(true);
+
     const totalLabelSeries = option.series.find((seriesEntry: { name?: string }) => (
       seriesEntry.name === '__date_activity_totals__'
     ));
+
     expect(totalLabelSeries).toBeDefined();
     expect(totalLabelSeries.type).toBe('custom');
   });
@@ -836,6 +873,7 @@ describe('ChartsColumnsComponent', () => {
       && typeof (ActivityTypes as any)[key] === 'string'
       && `${(ActivityTypes as any)[key]}`.toLowerCase() !== 'unknown sport'
     ));
+
     const primaryAlias = activityTypeAliases[0];
     const secondaryAlias = activityTypeAliases[1] || activityTypeAliases[0];
     component.chartDataCategoryType = ChartDataCategoryTypes.DateType;
@@ -868,7 +906,7 @@ describe('ChartsColumnsComponent', () => {
     component.chartDataType = DataDistance.type;
     component.chartDataValueType = ChartDataValueTypes.Maximum;
 
-    const tooltipText = (component as any).formatDateActivityTooltip(
+    const tooltipText = component['formatDateActivityTooltip'](
       [
         {
           index: 0,
@@ -946,6 +984,7 @@ describe('ChartsColumnsComponent', () => {
       && typeof (ActivityTypes as any)[key] === 'string'
       && `${(ActivityTypes as any)[key]}`.toLowerCase() !== 'unknown sport'
     ));
+
     const primaryAlias = activityTypeAliases[0];
     const secondaryAlias = activityTypeAliases[1] || activityTypeAliases[0];
 
@@ -976,9 +1015,11 @@ describe('ChartsColumnsComponent', () => {
     await waitForChartStabilization();
 
     const option = getLastOption();
+
     const stackedSeries = option.series.filter((seriesEntry: { stack?: string }) => (
       seriesEntry.stack === 'date-activity-stack'
     ));
+
     expect(stackedSeries.length).toBeGreaterThan(0);
     expect(option.tooltip.trigger).toBe('axis');
   });
@@ -988,9 +1029,11 @@ describe('ChartsColumnsComponent', () => {
     await waitForChartStabilization();
 
     const option = getLastOption();
+
     const trendSeries = option.series.find((seriesEntry: { type?: string; name?: string }) => (
       seriesEntry.type === 'line' && seriesEntry.name === 'Trend'
     ));
+
     expect(trendSeries).toBeUndefined();
   });
 
@@ -1017,7 +1060,8 @@ describe('ChartsColumnsComponent', () => {
       Number.isNaN(Number(key))
       && typeof (ActivityTypes as any)[key] === 'string'
       && `${(ActivityTypes as any)[key]}`.toLowerCase() !== 'unknown sport'
-    )) as string;
+    ));
+
     const normalizedActivityType = (ActivityTypes as any)[activityTypeAlias] as ActivityTypes;
     component.data = [
       { type: activityTypeAlias, [ChartDataValueTypes.Total]: 10, count: 1 }

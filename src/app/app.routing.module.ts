@@ -12,7 +12,6 @@ import { onboardingGuard } from './authentication/onboarding.guard';
 import { adminGuard } from './authentication/admin.guard';
 import { pricingRedirectGuard } from './authentication/pricing-redirect.guard';
 import { releasesResolver } from './resolvers/releases.resolver';
-import { toolsCompareAuthResolver } from './resolvers/tools-compare-auth.resolver';
 import {
   LEGACY_WORKOUT_DATA_COMPARISON_PATHS,
   WORKOUT_DATA_COMPARISON_PATH,
@@ -29,6 +28,7 @@ import { HOME_SEO_DESCRIPTION, HOME_SEO_JSON_LD, HOME_SEO_TITLE } from './shared
 import { PUBLIC_ENTRY_REDIRECTS } from './shared/public-entry-redirects';
 
 const SEO_RESOLVED_KEYS = ['title', 'description', 'jsonLd'] as const;
+
 const PUBLIC_SEO_RESOLVED_KEYS = [
   ...SEO_RESOLVED_KEYS,
   'publicSeoPage',
@@ -45,7 +45,7 @@ function lazyRouteData<T extends object>(
   return Object.fromEntries(keys.map(key => [
     String(key),
     () => loadData().then(data => data[key]),
-  ])) as ResolveData;
+  ]));
 }
 
 function integrationHubRouteData(): ResolveData {
@@ -145,6 +145,7 @@ const topLevelRoutes: Routes = [
       const url = inject(Router).parseUrl(destination);
       url.queryParams = queryParams;
       url.fragment ??= fragment;
+
       return url;
     },
   })),
@@ -340,9 +341,6 @@ const topLevelRoutes: Routes = [
   {
     path: 'tools/compare',
     loadComponent: () => import('./components/tools/tools-compare-page.component').then(m => m.ToolsComparePageComponent),
-    resolve: {
-      toolsCompareAuth: toolsCompareAuthResolver,
-    },
     data: {
       shellHeader: ['Tools', 'Compare & benchmark'],
       title: 'Compare GPX Files Online | FIT & TCX',
@@ -374,9 +372,6 @@ const topLevelRoutes: Routes = [
   {
     path: 'tools/compare/saved',
     loadComponent: () => import('./components/tools/tools-compare-page.component').then(m => m.ToolsComparePageComponent),
-    resolve: {
-      toolsCompareAuth: toolsCompareAuthResolver,
-    },
     data: {
       shellHeader: ['Tools', 'Compare', 'Saved comparisons'],
       title: 'Saved File Comparisons',
@@ -809,9 +804,9 @@ const topLevelRoutes: Routes = [
     data: {
       shellHeader: ['Settings'],
       shellHeaderSections: {
-        account: 'Profile', profile: 'Profile', units: 'Units & formatting', dashboard: 'Dashboard',
-        training: 'Training load', 'workout-power': 'Workout power', charts: 'Charts', map: 'Maps',
-        notifications: 'Notifications', privacy: 'Privacy & emails', 'data-management': 'Data management',
+        account: 'Profile', profile: 'Profile', units: 'Customize units', dashboard: 'Charts & summaries',
+        training: 'Training load', 'workout-power': 'Workout power', charts: 'Charts & summaries', map: 'Maps',
+        notifications: 'Notifications', privacy: 'Account & privacy', 'data-management': 'Data management',
         'delete-account': 'Data management',
       },
       title: 'Settings', preload: true,

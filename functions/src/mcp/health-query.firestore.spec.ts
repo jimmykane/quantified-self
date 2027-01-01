@@ -48,7 +48,7 @@ describe('MCP Health Firestore adapter', () => {
     const revision = { order: 1, token: 'private-token', digest: 'private-digest' };
     let offset = 0;
     vi.spyOn(Query.prototype, 'get').mockImplementation(async () => {
-      const fields = select.mock.calls.at(-1) as string[];
+      const fields = select.mock.calls.at(-1);
 
       const docs = Array.from({ length: Math.min(32, count - offset) }, (_, i) => {
         const raw = {

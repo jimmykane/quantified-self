@@ -35,48 +35,56 @@ export function getDatesForDateRange(dateRange: DateRanges, startOfTheWeek: Days
         endDate: lastDayOfTheWeekDate
       };
     }
+
     case DateRanges.lastWeek: {
       return {
         startDate: firstDayOfLastWeekDate,
         endDate: lastDayOfLastWeekDate,
       }
     }
+
     case DateRanges.lastSevenDays: {
       return {
         startDate: new Date(new Date().getFullYear(), new Date().getMonth(), new Date().getDate() - 6),
         endDate: new Date(new Date().setHours(24, 0, 0, 0))
       }
     }
+
     case DateRanges.lastThirtyDays: {
       return {
         startDate: new Date(new Date().getFullYear(), new Date().getMonth(), new Date().getDate() - 29),
         endDate: new Date(new Date().setHours(24, 0, 0, 0))
       }
     }
+
     case DateRanges.thisMonth: {
       return {
         startDate: new Date(new Date().getFullYear(), new Date().getMonth(), 1),
         endDate: new Date(new Date().setHours(24, 0, 0, 0))
       }
     }
+
     case DateRanges.lastMonth: {
       return {
         startDate: new Date(new Date().getFullYear(), new Date().getMonth() - 1, 1),
         endDate: new Date(new Date(new Date().getFullYear(), new Date().getMonth(), 0).setHours(23, 59, 59, 999))
       }
     }
+
     case DateRanges.thisYear: {
       return {
         startDate: new Date(new Date().getFullYear(), 0, 1),
         endDate: new Date(new Date().setHours(24, 0, 0, 0))
       }
     }
+
     case DateRanges.lastYear: {
       return {
         startDate: new Date(new Date().getFullYear() - 1, 0, 1),
         endDate: new Date(new Date(new Date().getFullYear(), 0, 0).setHours(23, 59, 59, 999))
       }
     }
+
     default: {
       return {
         startDate: null,

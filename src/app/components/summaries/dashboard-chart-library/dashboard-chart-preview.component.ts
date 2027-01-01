@@ -7,6 +7,7 @@ import { DashboardPreviewInput, DashboardChartPreview, buildDashboardThumbnailPr
 import { DashboardChartTileViewModel, DashboardMapTileViewModel } from '../../../helpers/dashboard-tile-view-model.helper';
 import { buildActivityCalendarViewModel } from '../../../helpers/activity-calendar.helper';
 import { DASHBOARD_ACTIVITY_CALENDAR_CHART_TYPE, isDashboardKpiChartType, isDashboardHrvTrendChartType } from '../../../helpers/dashboard-special-chart-types';
+
 @Component({ selector: 'app-dashboard-chart-preview', standalone: false, templateUrl: './dashboard-chart-preview.component.html', styleUrls: ['./dashboard-chart-preview.component.css'] })
 export class DashboardChartPreviewComponent implements OnChanges, OnDestroy {
   private readonly locale = inject(LOCALE_ID);
@@ -20,6 +21,7 @@ export class DashboardChartPreviewComponent implements OnChanges, OnDestroy {
   @Output() performanceContextChange = new EventEmitter<string>();
   readonly performanceStatus = computed(() => {
     const model = this.preview();
+
     return model?.availability?.state === 'error' ? 'failed' as const : model?.loading ? 'building' as const : 'ready' as const;
   });
   readonly preview = signal<DashboardChartPreview | null>(null);
@@ -34,14 +36,19 @@ export class DashboardChartPreviewComponent implements OnChanges, OnDestroy {
   ngOnChanges(changes: SimpleChanges): void {
     if (!changes['user'] && !changes['tile'] && !changes['seed'] && !changes['thumbnail']) return;
     this.subscription.unsubscribe();
+
     if (!this.tile || !this.user) {
       this.preview.set(null);
+
       return;
     }
+
     if (this.thumbnail) {
       this.preview.set(buildDashboardThumbnailPreview(this.tile, this.seed));
+
       return;
     }
+
     this.subscription = this.data.watch(this.user, this.tile, this.seed).subscribe(preview => this.preview.set(preview));
   }
   ngOnDestroy(): void { this.subscription.unsubscribe(); }

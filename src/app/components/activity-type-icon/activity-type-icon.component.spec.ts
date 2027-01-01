@@ -18,6 +18,7 @@ describe('ActivityTypeIconComponent', () => {
 
   it('uses activity-family icons for Training discipline labels', () => {
     const component = new ActivityTypeIconComponent();
+
     const expectedIcons = new Map([
       ['Running', 'directions_run'],
       ['Cycling', 'directions_bike'],
@@ -143,10 +144,12 @@ describe('ActivityTypeIconComponent', () => {
       getActivityColor: vi.fn().mockReturnValue('#ff5500'),
       getColorForActivityTypeByActivityTypeGroup: vi.fn().mockReturnValue('#00aa00'),
     } as any;
+
     const activities = [
       { getID: () => 'a1' },
       { getID: () => 'a2' },
-    ] as any[];
+    ];
+
     const component = new ActivityTypeIconComponent(mockColorService);
     component.activityType = 'Run';
     component.activities = activities as any;
@@ -162,6 +165,7 @@ describe('ActivityTypeIconComponent', () => {
       getActivityColor: vi.fn(),
       getColorForActivityTypeByActivityTypeGroup: vi.fn().mockReturnValue('#22aa44'),
     } as any;
+
     const component = new ActivityTypeIconComponent(mockColorService);
     component.activityType = 'Run';
 

@@ -22,7 +22,7 @@ import {
 } from './service-connection-account-projection';
 
 function snapshot(id: string, data: Record<string, unknown>) {
-  return { id, data: () => data } as never;
+  return { id, data: () => data };
 }
 
 describe('service connection account projection', () => {

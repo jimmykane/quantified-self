@@ -214,7 +214,7 @@ export class TracksComponent implements OnInit, OnDestroy {
   private tripDetectionService = inject(MyTracksTripDetectionService);
   private tripLocationLabelService = inject(TripLocationLabelService);
   private myTracksPolylineCacheService = inject(MyTracksPolylineCacheService);
-  public readonly myTracksSettings = computed(() => this.userSettingsQuery.myTracksSettings() as AppMyTracksSettings);
+  public readonly myTracksSettings = computed(() => this.userSettingsQuery.myTracksSettings());
   public readonly selectedMyTracksStartDate = computed(() => this.dateFromTimestamp(this.myTracksSettings()?.startDate));
   public readonly selectedMyTracksEndDate = computed(() => this.dateFromTimestamp(this.myTracksSettings()?.endDate));
   public availableMyTracksActivityTypes: WritableSignal<ActivityTypes[] | null> = signal(null);
@@ -277,9 +277,10 @@ export class TracksComponent implements OnInit, OnDestroy {
 
     // Unified Reactive State: Combines Settings and Theme
     const viewState = computed(() => {
-      const myTracksSettings = this.userSettingsQuery.myTracksSettings() as AppMyTracksSettings;
-      const mapSettings = this.userSettingsQuery.mapSettings() as AppMapSettingsInterface;
+      const myTracksSettings: AppMyTracksSettings = this.userSettingsQuery.myTracksSettings();
+      const mapSettings: AppMapSettingsInterface = this.userSettingsQuery.mapSettings();
       const theme = this.themeService.appTheme();
+
       return { myTracksSettings, mapSettings, theme };
     });
 
@@ -294,7 +295,7 @@ export class TracksComponent implements OnInit, OnDestroy {
 
       // 1. Update Map Style via Synchronizer
       const mapStyle = this.mapStyleService.normalizeStyle(mapSettings?.mapStyle);
-      this.tracksMapManager.setMapStyle(mapStyle as MapStyleName);
+      this.tracksMapManager.setMapStyle(mapStyle);
       const resolved = this.mapStyleService.resolve(mapStyle, theme);
       synchronizer.update(resolved);
 
@@ -340,8 +341,8 @@ export class TracksComponent implements OnInit, OnDestroy {
     effect(() => {
       const map = this.mapSignal();
       const user = this.userSignal();
-      const mapSettings = this.userSettingsQuery.mapSettings() as AppMapSettingsInterface;
-      const myTracksSettings = this.userSettingsQuery.myTracksSettings() as AppMyTracksSettings;
+      const mapSettings: AppMapSettingsInterface = this.userSettingsQuery.mapSettings();
+      const myTracksSettings: AppMyTracksSettings = this.userSettingsQuery.myTracksSettings();
       const loading = this.isLoading();
 
       if (!map || !mapSettings || !myTracksSettings) {
@@ -371,7 +372,7 @@ export class TracksComponent implements OnInit, OnDestroy {
     try {
       // --- Constructor Style Injection ---
       // Resolve user's preferred style BEFORE creating the map.
-      const initialMapSettings = this.userSettingsQuery.mapSettings() as AppMapSettingsInterface;
+      const initialMapSettings: AppMapSettingsInterface = this.userSettingsQuery.mapSettings();
       const prefMapStyle = this.mapStyleService.normalizeStyle(initialMapSettings?.mapStyle);
       const initialTheme = this.themeService.appTheme();
       const resolved = this.mapStyleService.resolve(prefMapStyle, initialTheme);
@@ -384,6 +385,7 @@ export class TracksComponent implements OnInit, OnDestroy {
         center: [0, 20],
         style: initialStyleUrl // Pass user's preferred style directly
       };
+
       if (this.mapStyleService.isStandard(initialStyleUrl) && resolved.preset) {
         mapOptions.config = { basemap: { lightPreset: resolved.preset } };
       }
@@ -392,6 +394,7 @@ export class TracksComponent implements OnInit, OnDestroy {
       this.mapViewHandle = null;
       this.mapSignal.set(null);
       this.mapSynchronizer.set(undefined);
+
       const mapViewHandle = await this.myTracksMapViewFactory.initialize(
         this.tracksMapManager,
         this.mapDiv.nativeElement,
@@ -404,8 +407,10 @@ export class TracksComponent implements OnInit, OnDestroy {
           },
         },
       );
+
       if (this.destroyed) {
         mapViewHandle.destroy();
+
         return;
       }
 
@@ -422,8 +427,10 @@ export class TracksComponent implements OnInit, OnDestroy {
         this.zone.run(() => {
           if (!selection) {
             this.closeSelectedStartPointPopup();
+
             return;
           }
+
           this.searchPeekExpanded.set(false);
           this.detectedTripsPanelExpanded.set(false);
           this.selectedStartPoint.set(selection);
@@ -466,7 +473,8 @@ export class TracksComponent implements OnInit, OnDestroy {
   }
 
   public isJumpHeatmapEnabled(): boolean {
-    const settings = this.userSettingsQuery.myTracksSettings() as AppMyTracksSettings;
+    const settings: AppMyTracksSettings = this.userSettingsQuery.myTracksSettings();
+
     return settings?.showJumpHeatmap !== false;
   }
 
@@ -510,10 +518,12 @@ export class TracksComponent implements OnInit, OnDestroy {
     this.tracksMapManager.setStartMarkerSelectionHandler(null);
     this.unbindMapViewInteractionListeners();
     this.unbindStartPointPopupMapListeners();
+
     if (this.pendingStartPointPopupCorrectionRaf !== null && typeof cancelAnimationFrame === 'function') {
       cancelAnimationFrame(this.pendingStartPointPopupCorrectionRaf);
       this.pendingStartPointPopupCorrectionRaf = null;
     }
+
     this.destroyMapLayersControl();
     this.mapViewHandle?.destroy();
     this.mapViewHandle = null;
@@ -523,12 +533,13 @@ export class TracksComponent implements OnInit, OnDestroy {
   private attachMapLayersControl(map: any): void {
     if (this.mapLayersControlHandle) {
       this.syncMapLayersControlInputs();
+
       return;
     }
 
     this.mapLayersControlHandle = this.mapboxLayersControlService.create({
       outputs: {
-        mapStyleChange: (style) => this.setMapStyle(style as MapStyleName),
+        mapStyleChange: (style) => this.setMapStyle(style),
         is3DChange: (value) => this.onMyTracks3DToggle(value),
         showJumpHeatmapChange: (value) => this.onShowJumpHeatmapToggle(value),
       },
@@ -543,8 +554,8 @@ export class TracksComponent implements OnInit, OnDestroy {
       return;
     }
 
-    const mapSettings = this.userSettingsQuery.mapSettings() as AppMapSettingsInterface;
-    const myTracksSettings = this.userSettingsQuery.myTracksSettings() as AppMyTracksSettings;
+    const mapSettings: AppMapSettingsInterface = this.userSettingsQuery.mapSettings();
+    const myTracksSettings: AppMyTracksSettings = this.userSettingsQuery.myTracksSettings();
 
     this.mapLayersControlHandle.updateInputs({
       user: this.userSignal(),
@@ -596,6 +607,7 @@ export class TracksComponent implements OnInit, OnDestroy {
   private clearProgressAndCloseBottomSheet() {
     this.updateBufferProgress(0);
     this.updateTotalProgress(0);
+
     if (this.bottomSheet) {
       this.bottomSheet.dismiss()
     }
@@ -613,7 +625,9 @@ export class TracksComponent implements OnInit, OnDestroy {
     const events = await firstValueFrom(
       this.eventService.getEventsOnceBy(user, where, 'startDate', true, 0, { preferCache: false })
     );
+
     this.logger.log(`[TracksComponent] eventService.getEventsOnceBy returned ${events?.length || 0} events for promiseTime: ${promiseTime}`);
+
     return events || [];
   }
 
@@ -625,9 +639,12 @@ export class TracksComponent implements OnInit, OnDestroy {
     const events = await firstValueFrom(
       this.eventService.getEventDocumentsOnceBy(user, where, 'startDate', true, 0)
     );
+
     this.logger.log(`[TracksComponent] Home inference event query returned ${events?.length || 0} events for promiseTime: ${promiseTime}`);
+
     return (events || []).flatMap(document => {
       const input = projectTripDetectionInput(document);
+
       return input ? [input] : [];
     });
   }
@@ -641,8 +658,10 @@ export class TracksComponent implements OnInit, OnDestroy {
   ) {
     if (!user) {
       this.logger.warn('[TracksComponent] Skipping track load because user is undefined.');
+
       return;
     }
+
     const loadStartedAt = performance.now();
     const roundMs = (value: number): number => Number(value.toFixed(2));
     let eventsFetchDurationMs = 0;
@@ -654,6 +673,7 @@ export class TracksComponent implements OnInit, OnDestroy {
     let tripDetectionDurationMs = 0;
     let polylineCacheHitCount = 0;
     let polylineCacheMissCount = 0;
+
     const perEventPerformance: Array<{
       eventId: string;
       totalMs: number;
@@ -690,12 +710,14 @@ export class TracksComponent implements OnInit, OnDestroy {
     this.tracksMapManager.clearAllTracks();
     this.tracksMapManager.clearJumpHeatmap();
     this.clearProgressAndOpenBottomSheet();
+
     const dates = this.resolveMyTracksLoadDates(
       dateRange,
       user.settings?.unitSettings?.startOfTheWeek || DaysOfTheWeek.Monday,
       customStartTimestamp,
       customEndTimestamp,
     );
+
     const where = this.buildStartDateWhereClauses(
       dates.startDate?.getTime() ?? null,
       dates.endDate?.getTime() ?? null,
@@ -715,10 +737,12 @@ export class TracksComponent implements OnInit, OnDestroy {
       events = (events || []).filter((event) => !event.isMerge).filter((event) => event.getStat(DataStartPosition.type));
       this.eventsById = this.buildEventsByIdMap(events);
       this.availableMyTracksActivityTypes.set(this.getAvailableMyTracksActivityTypes(events));
+
       if (!events || !events.length) {
         if (!this.isCurrentLoad(promiseTime)) {
           return;
         }
+
         this.tracksMapManager.clearAllTracks();
         this.hasDetectedJumps.set(false);
         this.hasEvaluatedTripDetection.set(true);
@@ -737,6 +761,7 @@ export class TracksComponent implements OnInit, OnDestroy {
           mapCommitDurationMs: 0,
           tripDetectionDurationMs: 0,
         });
+
         return;
       }
 
@@ -759,10 +784,13 @@ export class TracksComponent implements OnInit, OnDestroy {
       if (!this.isCurrentLoad(promiseTime)) {
         return;
       }
+
       const earlyTripCandidates = this.collectTripDetectionInputsForCurrentRange(events, activityTypes);
+
       const earlyHomeInferenceCandidates = dateRange === DateRanges.all
         ? earlyTripCandidates
         : historicalHomeInferenceCandidates;
+
       const earlyTripDetectionStartedAt = performance.now();
       await this.updateDetectedTripsForCurrentLoad(
         earlyTripCandidates,
@@ -790,11 +818,13 @@ export class TracksComponent implements OnInit, OnDestroy {
         const chunkContexts = await Promise.all(eventsChunk.map(async (event: any) => {
           const context = await this.resolveLightweightEventContext(user, event, activityTypes);
           activitiesFetchDurationMs += context.activityFetchDurationMs;
+
           if (context.usedCompleteCache) {
             polylineCacheHitCount += 1;
           } else {
             polylineCacheMissCount += 1;
           }
+
           return context;
         }));
 
@@ -819,6 +849,7 @@ export class TracksComponent implements OnInit, OnDestroy {
       const mergedEarlyJumpHeatPoints = this.mergeJumpHeatPoints(earlyJumpHeatPoints);
 
       this.eventsById = this.buildEventsByIdMap(lightweightContexts.map((context) => context.currentEvent));
+
       if (mergedEarlyStartPoints.length > 0) {
         this.tracksMapManager.setActivityStartPoints(mergedEarlyStartPoints);
       } else {
@@ -834,10 +865,12 @@ export class TracksComponent implements OnInit, OnDestroy {
       }
 
       const correctedTripCandidates = this.collectTripDetectionInputsFromContexts(lightweightContexts, activityTypes);
+
       if (this.haveTripCandidatesChanged(earlyTripCandidates, correctedTripCandidates)) {
         const correctedHomeInferenceCandidates = dateRange === DateRanges.all
           ? correctedTripCandidates
           : historicalHomeInferenceCandidates;
+
         const correctedTripDetectionStartedAt = performance.now();
         await this.updateDetectedTripsForCurrentLoad(
           correctedTripCandidates,
@@ -882,17 +915,20 @@ export class TracksComponent implements OnInit, OnDestroy {
           let eventHydrationDurationMs = 0;
           const eventHydrationStartedAt = performance.now();
           const resolvedTrackData = await this.resolveTrackDataForEventContext(user, context);
+
           if (context.needsHydrationForPolylines) {
             eventHydrationDurationMs = performance.now() - eventHydrationStartedAt;
             streamsHydrationDurationMs += eventHydrationDurationMs;
           }
 
           this.logger.log(`[TracksComponent] Track data ready for event: ${context.eventId}, promiseTime: ${promiseTime}`);
+
           if (!this.isCurrentLoad(promiseTime)) {
             return;
           }
 
           const eventId = resolvedTrackData.fullEvent?.getID?.() || sourceEventId;
+
           if (eventId) {
             stagedEventsById.set(eventId, resolvedTrackData.fullEvent || context.currentEvent);
           }
@@ -949,6 +985,7 @@ export class TracksComponent implements OnInit, OnDestroy {
           promiseTime,
           currentPromiseTime: this.promiseTime,
         });
+
         return;
       }
 
@@ -957,11 +994,13 @@ export class TracksComponent implements OnInit, OnDestroy {
       this.eventsById = stagedEventsById;
 
       this.tracksMapManager.clearTrackLayers();
+
       if (addedTrackCount > 0) {
         this.tracksMapManager.setTracksFromPrepared(preparedTracks);
       }
 
       const mergedTrackStartPoints = this.mergeTrackStartPoints(mergedEarlyStartPoints, trackStartPoints);
+
       if (mergedTrackStartPoints.length > 0) {
         this.tracksMapManager.setActivityStartPoints(mergedTrackStartPoints);
         await this.waitForStartPointLayerReady();
@@ -971,11 +1010,14 @@ export class TracksComponent implements OnInit, OnDestroy {
 
       if (allCoordinates.length > 0 && !this.shouldPreserveMapViewForCurrentLoad) {
         await this.waitForMapRenderTick();
+
         if (this.isCurrentLoad(promiseTime) && !this.shouldPreserveMapViewForCurrentLoad) {
           this.fitBoundsToTracks(allCoordinates);
         }
       }
+
       const mergedJumpHeatPoints = this.mergeJumpHeatPoints(mergedEarlyJumpHeatPoints, jumpHeatPoints);
+
       if (mergedJumpHeatPoints.length > 0) {
         this.hasDetectedJumps.set(true);
         this.tracksMapManager.setJumpHeatPoints(mergedJumpHeatPoints);
@@ -983,10 +1025,13 @@ export class TracksComponent implements OnInit, OnDestroy {
         this.hasDetectedJumps.set(false);
         this.tracksMapManager.clearJumpHeatmap();
       }
+
       mapCommitDurationMs = performance.now() - mapCommitStartedAt;
+
       const reductionPercent = inputPointsTotal > 0
         ? Math.round((1 - (outputPointsTotal / inputPointsTotal)) * 1000) / 10
         : 0;
+
       this.logger.log('[TracksComponent] Track polyline simplification summary.', {
         tracksProcessed,
         tracksSimplified,
@@ -1010,6 +1055,7 @@ export class TracksComponent implements OnInit, OnDestroy {
       });
 
       const totalLoadDurationMs = performance.now() - loadStartedAt;
+
       const topSlowEvents = perEventPerformance
         .sort((a, b) => b.totalMs - a.totalMs)
         .slice(0, 5)
@@ -1025,9 +1071,11 @@ export class TracksComponent implements OnInit, OnDestroy {
           inputPoints: eventPerf.inputPoints,
           outputPoints: eventPerf.outputPoints,
         }));
+
       const avgEventDurationMs = perEventPerformance.length > 0
         ? perEventPerformance.reduce((sum, eventPerf) => sum + eventPerf.totalMs, 0) / perEventPerformance.length
         : 0;
+
       this.logger.info('[perf] my_tracks_load_pipeline', {
         promiseTime,
         dateRange: DateRanges[dateRange],
@@ -1051,6 +1099,7 @@ export class TracksComponent implements OnInit, OnDestroy {
         polylineCacheMissCount,
         topSlowEvents,
       });
+
       if (totalLoadDurationMs > 3000) {
         this.logger.warn('[TracksComponent] Slow my-tracks load detected.', {
           promiseTime,
@@ -1080,6 +1129,7 @@ export class TracksComponent implements OnInit, OnDestroy {
     const initialActivities = this.getEventActivities(event);
     const eventId = event?.getID?.();
     const cacheKey = await this.myTracksPolylineCacheService.resolveEventCacheKey(event, cacheOptions);
+
     const cachedPolylines = cacheKey
       ? await this.myTracksPolylineCacheService.getEventPolylines(cacheKey)
       : undefined;
@@ -1088,9 +1138,11 @@ export class TracksComponent implements OnInit, OnDestroy {
       if (cacheKey && eventId) {
         this.enqueueBackgroundActivityRefresh(user, eventId, cacheKey, cachedPolylines);
       }
+
       const lightweightTrackPolylines = initialActivities.length > 0
           ? this.myTracksPolylineCacheService.resolveTrackPolylines(initialActivities, cachedPolylines)
           : this.myTracksPolylineCacheService.resolveTrackPolylinesFromCache(cachedPolylines);
+
       const earlyOverlayData = this.collectOverlayDataFromResolvedTrackPolylines(
         lightweightTrackPolylines,
         event,
@@ -1119,6 +1171,7 @@ export class TracksComponent implements OnInit, OnDestroy {
 
     this.logger.log(`[TracksComponent] Fetching activities for event: ${eventId}, promiseTime: ${this.promiseTime}`);
     const eventActivitiesFetchStartedAt = performance.now();
+
     const fetchedActivities = eventId
       ? await firstValueFrom(this.eventService.getActivitiesOnceByEventWithOptions(
         user,
@@ -1126,24 +1179,30 @@ export class TracksComponent implements OnInit, OnDestroy {
         { preferCache: true, warmServer: false },
       ))
       : [];
+
     const activityFetchDurationMs = performance.now() - eventActivitiesFetchStartedAt;
+
     if (fetchedActivities.length > 0 && typeof event?.addActivities === 'function') {
       if (typeof event?.clearActivities === 'function') {
         event.clearActivities();
       }
+
       event.addActivities(fetchedActivities);
     }
 
     const lightweightActivities = fetchedActivities.length > 0
       ? fetchedActivities
       : initialActivities;
+
     const lightweightCachedPolylines = this.buildCachedTrackPolylinesWithMetadata(
       this.myTracksPolylineCacheService.extractTrackPolylines(lightweightActivities),
       lightweightActivities,
     );
+
     const lightweightTrackPolylines = lightweightActivities.length > 0
       ? this.myTracksPolylineCacheService.resolveTrackPolylines(lightweightActivities, lightweightCachedPolylines)
       : [];
+
     const earlyOverlayData = this.collectOverlayDataFromResolvedTrackPolylines(
       lightweightTrackPolylines,
       event,
@@ -1197,10 +1256,12 @@ export class TracksComponent implements OnInit, OnDestroy {
 
     const fullEvent = await this.hydrateTrackStreamsForEvent(user, context.currentEvent);
     const resolvedActivities = this.getEventActivities(fullEvent);
+
     const extractedPolylines = this.buildCachedTrackPolylinesWithMetadata(
       this.myTracksPolylineCacheService.extractTrackPolylines(resolvedActivities),
       resolvedActivities,
     );
+
     if (context.cacheKey && this.shouldPersistTrackData(fullEvent, context.sourceEvent, resolvedActivities)) {
       await this.myTracksPolylineCacheService.setEventPolylines(context.cacheKey, extractedPolylines);
     }
@@ -1228,12 +1289,14 @@ export class TracksComponent implements OnInit, OnDestroy {
         'attach_source_data',
         { metadataCacheTtlMs: TracksComponent.MY_TRACKS_METADATA_CACHE_TTL_MS },
       ).pipe(take(1)));
+
       return hydratedEvent || event;
     } catch (error) {
       this.logger.warn('[TracksComponent] Failed to hydrate activity streams from original files. Falling back to existing activities.', {
         eventId: event.getID?.(),
         error
       });
+
       return event;
     }
   }
@@ -1249,6 +1312,7 @@ export class TracksComponent implements OnInit, OnDestroy {
     cachedPolylines: CachedMyTracksEventPolylines | undefined,
   ): cachedPolylines is CachedMyTracksEventPolylines {
     const allowUnknownIdentity = activities.length === 0;
+
     return this.myTracksPolylineCacheService.hasMatchingActivityIdentity(activities, cachedPolylines, allowUnknownIdentity)
       && this.myTracksPolylineCacheService.hasCompleteTrackMetadata(cachedPolylines);
   }
@@ -1266,6 +1330,7 @@ export class TracksComponent implements OnInit, OnDestroy {
     activities: any[],
   ): CachedMyTracksEventPolylines {
     const resolvedTrackPolylines = this.myTracksPolylineCacheService.resolveTrackPolylines(activities, basePolylines);
+
     const trackActivities = resolvedTrackPolylines.reduce<CachedMyTracksActivityPolyline[]>((accumulator, resolvedTrackPolyline) => {
       const { activity, activityIndex, coordinates, cachedActivity } = resolvedTrackPolyline;
       const activityId = activity?.getID?.();
@@ -1286,6 +1351,7 @@ export class TracksComponent implements OnInit, OnDestroy {
         effortStatType: this.resolveActivityEffortMetric(activity).effortStatType || null,
         jumpHeatPoints: this.extractCachedJumpHeatPointsFromActivity(activity),
       });
+
       return accumulator;
     }, []);
 
@@ -1299,9 +1365,11 @@ export class TracksComponent implements OnInit, OnDestroy {
   private buildEventsByIdMap(events: any[]): Map<string, any> {
     return (events || []).reduce((accumulator, event) => {
       const eventId = event?.getID?.();
+
       if (eventId) {
         accumulator.set(eventId, event);
       }
+
       return accumulator;
     }, new Map<string, any>());
   }
@@ -1318,6 +1386,7 @@ export class TracksComponent implements OnInit, OnDestroy {
     return items.reduce((all: T[][], one: T, index: number) => {
       const chunkIndex = Math.floor(index / chunkSize);
       all[chunkIndex] = ([] as T[]).concat((all[chunkIndex] || []), one);
+
       return all;
     }, []);
   }
@@ -1331,6 +1400,7 @@ export class TracksComponent implements OnInit, OnDestroy {
       }
 
       const detectionInput = this.getTripDetectionInputFromEvent(event);
+
       if (detectionInput) {
         detectionCandidatesByEvent.set(detectionInput.eventId, detectionInput);
       }
@@ -1351,6 +1421,7 @@ export class TracksComponent implements OnInit, OnDestroy {
       }
 
       const detectionInput = this.getTripDetectionInputFromEvent(context.currentEvent || context.sourceEvent);
+
       if (detectionInput) {
         detectionCandidatesByEvent.set(detectionInput.eventId, detectionInput);
       }
@@ -1365,6 +1436,7 @@ export class TracksComponent implements OnInit, OnDestroy {
   ): boolean {
     const previousIds = [...new Set((previousCandidates || []).map((candidate) => candidate.eventId).filter(Boolean))]
       .sort();
+
     const nextIds = [...new Set((nextCandidates || []).map((candidate) => candidate.eventId).filter(Boolean))]
       .sort();
 
@@ -1397,6 +1469,7 @@ export class TracksComponent implements OnInit, OnDestroy {
         const jumpStats = hasCompleteCachedMetadata
           ? this.collectJumpHeatPointsFromCachedActivity(cachedActivity, jumpHeatPoints)
           : this.collectJumpHeatPointsFromActivity(activity, jumpHeatPoints);
+
         jumpsWithCoordinates += jumpStats.jumpsWithCoordinates;
         jumpsWithWeightMetrics += jumpStats.jumpsWithWeightMetrics;
 
@@ -1407,6 +1480,7 @@ export class TracksComponent implements OnInit, OnDestroy {
         const startPoint = hasCompleteCachedMetadata
           ? this.buildTrackStartPointFromCached(cachedActivity, eventId, coordinates[0], startDateInput)
           : this.buildTrackStartPoint(activity, eventId, coordinates[0], startDateInput);
+
         if (startPoint) {
           startPoints.push(startPoint);
         }
@@ -1439,6 +1513,7 @@ export class TracksComponent implements OnInit, OnDestroy {
   ): CollectedTrackRenderData {
     const eventId = resolvedTrackData.fullEvent?.getID?.() || sourceEvent?.getID?.();
     const startDateInput = resolvedTrackData.fullEvent?.startDate ?? sourceEvent?.startDate;
+
     const renderData: CollectedTrackRenderData = {
       preparedTracks: [],
       eventCoordinates: [],
@@ -1458,9 +1533,11 @@ export class TracksComponent implements OnInit, OnDestroy {
     this.filterResolvedTrackPolylinesByActivityTypes(resolvedTrackData.trackPolylines, activityTypes)
       .forEach(({ activity, coordinates, cachedActivity }) => {
         const hasCompleteCachedMetadata = this.isCachedActivityMetadataComplete(cachedActivity);
+
         const jumpStats = hasCompleteCachedMetadata
           ? this.collectJumpHeatPointsFromCachedActivity(cachedActivity, renderData.jumpHeatPoints)
           : this.collectJumpHeatPointsFromActivity(activity, renderData.jumpHeatPoints);
+
         renderData.jumpsWithCoordinates += jumpStats.jumpsWithCoordinates;
         renderData.jumpsWithWeightMetrics += jumpStats.jumpsWithWeightMetrics;
 
@@ -1473,15 +1550,18 @@ export class TracksComponent implements OnInit, OnDestroy {
         }
 
         const simplificationStartedAt = performance.now();
+
         const simplificationResult = this.polylineSimplificationService.simplifyVisvalingamWhyatt(
           normalizedCoordinates,
           this.resolveMyTracksSimplificationOptions(normalizedCoordinates.length, totalEventCount)
         );
+
         renderData.simplificationDurationMs += performance.now() - simplificationStartedAt;
 
         renderData.tracksProcessed += 1;
         renderData.inputPointsTotal += simplificationResult.inputPointCount;
         renderData.outputPointsTotal += simplificationResult.outputPointCount;
+
         if (simplificationResult.simplified) {
           renderData.tracksSimplified += 1;
         }
@@ -1490,6 +1570,7 @@ export class TracksComponent implements OnInit, OnDestroy {
           const startPoint = hasCompleteCachedMetadata
             ? this.buildTrackStartPointFromCached(cachedActivity, eventId, normalizedCoordinates[0], startDateInput)
             : this.buildTrackStartPoint(activity, eventId, normalizedCoordinates[0], startDateInput);
+
           if (startPoint) {
             renderData.startPoints.push(startPoint);
           }
@@ -1542,6 +1623,7 @@ export class TracksComponent implements OnInit, OnDestroy {
 
   private shouldHydrateTrackDataForActivities(activities: any[], activityTypes?: ActivityTypes[]): boolean {
     const matchingActivities = (activities || []).filter((activity) => this.activityMatchesRequestedActivityTypes(activity, activityTypes));
+
     if (matchingActivities.length === 0) {
       return false;
     }
@@ -1549,6 +1631,7 @@ export class TracksComponent implements OnInit, OnDestroy {
     return matchingActivities.some((activity) => {
       const activityId = activity?.getID?.();
       const exactCoordinates = this.getExactCoordinatesFromActivity(activity);
+
       return !(typeof activityId === 'string' && activityId.trim().length > 0 && exactCoordinates.length > 1);
     });
   }
@@ -1576,11 +1659,13 @@ export class TracksComponent implements OnInit, OnDestroy {
     (events || []).forEach((event) => {
       this.getEventActivityTypeValues(event).forEach((rawActivityType) => {
         const activityType = this.resolveSupportedActivityType(rawActivityType);
+
         if (activityType) {
           availableActivityTypes.add(activityType);
         }
       });
     });
+
     return Array.from(availableActivityTypes);
   }
 
@@ -1590,11 +1675,13 @@ export class TracksComponent implements OnInit, OnDestroy {
     const rawValue = typeof value === 'number' && Number.isFinite(value)
       ? (ActivityTypes as unknown as Record<number, unknown>)[value]
       : value;
+
     if (typeof rawValue !== 'string') {
       return null;
     }
 
     const candidate = rawValue.trim();
+
     if (!candidate) {
       return null;
     }
@@ -1615,6 +1702,7 @@ export class TracksComponent implements OnInit, OnDestroy {
         .map((activityType) => this.normalizeActivityTypeFilterValue(activityType))
         .filter((activityType): activityType is string => !!activityType)
     );
+
     const normalizedCandidateTypes = (candidateTypes || [])
       .map((activityType) => this.normalizeActivityTypeFilterValue(activityType))
       .filter((activityType): activityType is string => !!activityType);
@@ -1631,19 +1719,23 @@ export class TracksComponent implements OnInit, OnDestroy {
   ): string | null {
     if (typeof value === 'number' && Number.isFinite(value)) {
       const enumValue = (ActivityTypes as any)[value];
+
       if (typeof enumValue === 'string' && enumValue.trim().length > 0) {
         return enumValue.trim().toLowerCase();
       }
+
       return `${value}`;
     }
 
     if (typeof value === 'string') {
       const normalized = value.trim();
+
       if (normalized.length === 0) {
         return null;
       }
 
       const enumValue = (ActivityTypes as any)[normalized];
+
       if (typeof enumValue === 'string' && enumValue.trim().length > 0) {
         return enumValue.trim().toLowerCase();
       }
@@ -1670,6 +1762,7 @@ export class TracksComponent implements OnInit, OnDestroy {
     }
 
     let positionData: any[] = [];
+
     try {
       positionData = activity.getPositionData() || [];
     } catch {
@@ -1770,6 +1863,7 @@ export class TracksComponent implements OnInit, OnDestroy {
 
         if (!this.myTracksPolylineCacheService.hasMatchingActivityIdentity(refreshedActivities, cachedPolylines)) {
           await this.myTracksPolylineCacheService.deleteEventPolylines(cacheKey);
+
           return;
         }
 
@@ -1793,6 +1887,7 @@ export class TracksComponent implements OnInit, OnDestroy {
       && this.backgroundActivityRefreshQueue.length > 0
     ) {
       const nextRefresh = this.backgroundActivityRefreshQueue.shift();
+
       if (!nextRefresh) {
         return;
       }
@@ -1809,6 +1904,7 @@ export class TracksComponent implements OnInit, OnDestroy {
     const baseOptions = TracksComponent.MY_TRACKS_SIMPLIFICATION_OPTIONS;
     const baseKeepRatio = baseOptions.keepRatio ?? 1;
     const baseMinPointsToKeep = baseOptions.minPointsToKeep ?? 2;
+
     if (!Number.isFinite(inputPointCount) || inputPointCount <= 0) {
       return baseOptions;
     }
@@ -1833,6 +1929,7 @@ export class TracksComponent implements OnInit, OnDestroy {
     }
 
     const capRatio = maxPointsPerTrack / inputPointCount;
+
     const adaptiveKeepRatio = Math.max(
       TracksComponent.MY_TRACKS_SIMPLIFICATION_MIN_KEEP_RATIO,
       Math.min(effectiveKeepRatio, capRatio),
@@ -1855,6 +1952,7 @@ export class TracksComponent implements OnInit, OnDestroy {
     cachedActivity?: CachedMyTracksActivityPolyline,
   ): string {
     const activityId = activity?.getID?.();
+
     if (typeof activityId === 'string' && activityId.trim().length > 0) {
       return `id:${activityId}`;
     }
@@ -1903,6 +2001,7 @@ export class TracksComponent implements OnInit, OnDestroy {
 
     if (eventBasedCoordinates.length > 0) {
       this.fitBoundsToTracks(eventBasedCoordinates);
+
       return;
     }
 
@@ -1914,6 +2013,7 @@ export class TracksComponent implements OnInit, OnDestroy {
 
   public onDetectedHomeSelected(): void {
     const homeArea = this.detectedHomeArea();
+
     if (!homeArea) {
       return;
     }
@@ -1956,13 +2056,16 @@ export class TracksComponent implements OnInit, OnDestroy {
     direction: AppMyTracksTripSortDirection,
   ): MyTracksTripPanelItem[] {
     const directionMultiplier = direction === 'desc' ? -1 : 1;
+
     return [...trips].sort((left, right) => {
       const startDateDifference = left.startDate.getTime() - right.startDate.getTime();
+
       if (startDateDifference !== 0) {
         return startDateDifference * directionMultiplier;
       }
 
       const endDateDifference = left.endDate.getTime() - right.endDate.getTime();
+
       if (endDateDifference !== 0) {
         return endDateDifference * directionMultiplier;
       }
@@ -1990,11 +2093,13 @@ export class TracksComponent implements OnInit, OnDestroy {
   public openSelectedStartPointEvent(): void {
     const selected = this.selectedStartPoint();
     const userId = this.user?.uid;
+
     if (!selected?.eventId || !userId) {
       this.logger.warn('[TracksComponent] Unable to open selected start-point event.', {
         hasEventId: !!selected?.eventId,
         hasUserId: !!userId
       });
+
       return;
     }
 
@@ -2004,21 +2109,25 @@ export class TracksComponent implements OnInit, OnDestroy {
 
   public resolveStartPointEvent(startPoint: TrackStartSelection | null): any | null {
     if (!startPoint?.eventId) return null;
+
     return this.eventsById.get(startPoint.eventId) || null;
   }
 
   public getStartPointPopupContent(startPoint: TrackStartSelection | null): MapEventPopupContent | null {
     const event = this.resolveStartPointEvent(startPoint);
+
     if (!event) {
       return null;
     }
+
     return this.popupContentService.buildFromEvent(event);
   }
 
   private getTripDetectionInputFromEvent(event: any): TripDetectionInput | null {
     const eventId = event?.getID?.();
     const startPositionStat = event?.getStat?.(DataStartPosition.type) as DataStartPosition | undefined;
-    const startPosition = startPositionStat?.getValue?.() as DataPositionInterface | undefined;
+    const startPosition: DataPositionInterface | undefined = startPositionStat?.getValue?.();
+
     if (!eventId || !startPosition) return null;
 
     const latitudeDegrees = startPosition.latitudeDegrees;
@@ -2074,12 +2183,14 @@ export class TracksComponent implements OnInit, OnDestroy {
     if (dateRange === DateRanges.custom) {
       const startDate = this.dateFromTimestamp(customStartTimestamp);
       const endDate = this.dateFromTimestamp(customEndTimestamp);
+
       if (startDate && endDate) {
         return { startDate, endDate };
       }
 
       this.logger.warn('[TracksComponent] Custom date range missing bounds; falling back to default MyTracks date range.');
       const fallbackRange = getDatesForDateRange(DateRanges.lastThirtyDays, startOfTheWeek);
+
       return {
         startDate: fallbackRange.startDate ?? null,
         endDate: fallbackRange.endDate ?? null,
@@ -2087,6 +2198,7 @@ export class TracksComponent implements OnInit, OnDestroy {
     }
 
     const range = getDatesForDateRange(dateRange, startOfTheWeek);
+
     return {
       startDate: range.startDate ?? null,
       endDate: range.endDate ?? null,
@@ -2111,11 +2223,12 @@ export class TracksComponent implements OnInit, OnDestroy {
 
   private dateFromTimestamp(timestamp: number | null | undefined): Date | null {
     const normalizedTimestamp = this.normalizeTimestamp(timestamp);
+
     return normalizedTimestamp === null ? null : new Date(normalizedTimestamp);
   }
 
   private normalizeTimestamp(timestamp: number | null | undefined): number | null {
-    return Number.isFinite(timestamp) ? timestamp as number : null;
+    return Number.isFinite(timestamp) ? timestamp : null;
   }
 
   private async getHomeInferenceCandidatesForCurrentLoad(
@@ -2126,6 +2239,7 @@ export class TracksComponent implements OnInit, OnDestroy {
     promiseTime: number,
   ): Promise<TripDetectionInput[]> {
     const anchorTimestamp = this.resolveHomeInferenceAnchorTimestamp(selectedRangeEndDate, currentRangeEvents);
+
     if (anchorTimestamp === null) {
       return [];
     }
@@ -2149,6 +2263,7 @@ export class TracksComponent implements OnInit, OnDestroy {
 
     const latestStartTimestamp = (currentRangeEvents || []).reduce((latestTimestamp, event) => {
       const startTimestamp = this.toTimestamp(event?.startDate);
+
       return startTimestamp !== null
         ? Math.max(latestTimestamp, startTimestamp)
         : latestTimestamp;
@@ -2162,6 +2277,7 @@ export class TracksComponent implements OnInit, OnDestroy {
   private toTimestamp(value: Date | number | string | undefined): number | null {
     if (value instanceof Date) {
       const timestamp = value.getTime();
+
       return Number.isFinite(timestamp) ? timestamp : null;
     }
 
@@ -2171,6 +2287,7 @@ export class TracksComponent implements OnInit, OnDestroy {
 
     if (typeof value === 'string') {
       const timestamp = Date.parse(value);
+
       return Number.isFinite(timestamp) ? timestamp : null;
     }
 
@@ -2188,13 +2305,17 @@ export class TracksComponent implements OnInit, OnDestroy {
       promiseTime,
       currentPromiseTime: this.promiseTime
     });
+
     const detectionResult = this.tripDetectionService.detectTripsWithContext(candidates, {
       homeInferenceInputs: homeInferenceCandidates,
     });
+
     const detectedTrips = detectionResult.trips;
     const detectedHomeArea: DetectedHomeArea | null = detectionResult.homeArea;
+
     const viewModels = await Promise.all(detectedTrips.map(async (trip) => {
       const coordinateCandidates = this.collectTripLocationCandidates(trip);
+
       const location = await (
         coordinateCandidates.length > 0
           ? this.tripLocationLabelService.resolveTripLocationFromCandidates(coordinateCandidates)
@@ -2213,6 +2334,7 @@ export class TracksComponent implements OnInit, OnDestroy {
         currentPromiseTime: this.promiseTime,
         detectedTripCount: viewModels.length
       });
+
       return;
     }
 
@@ -2255,11 +2377,13 @@ export class TracksComponent implements OnInit, OnDestroy {
 
     trip.eventIds.forEach((eventId) => {
       const event = this.eventsById.get(eventId);
+
       if (!event) {
         return;
       }
 
       const tripDetectionInput = this.getTripDetectionInputFromEvent(event);
+
       if (!tripDetectionInput) {
         return;
       }
@@ -2281,18 +2405,21 @@ export class TracksComponent implements OnInit, OnDestroy {
   private resolveActiveDetectedTrip(): MyTracksTripPanelItem | null {
     const detectedTrips = this.detectedTrips();
     const hoveredTripId = this.hoveredDetectedTripId();
+
     if (hoveredTripId === TracksComponent.HOME_PANEL_ENTRY_ID) {
       return null;
     }
 
     if (hoveredTripId) {
       const hoveredTrip = detectedTrips.find((trip) => trip.tripId === hoveredTripId);
+
       if (hoveredTrip) {
         return hoveredTrip;
       }
     }
 
     const selectedTripId = this.selectedDetectedTripId();
+
     if (selectedTripId === TracksComponent.HOME_PANEL_ENTRY_ID) {
       return null;
     }
@@ -2362,6 +2489,7 @@ export class TracksComponent implements OnInit, OnDestroy {
       }
 
       jumpsWithCoordinates++;
+
       if (point.hangTime === null && point.distance === null) {
         return;
       }
@@ -2388,12 +2516,15 @@ export class TracksComponent implements OnInit, OnDestroy {
       const jumpData = activityEvent instanceof DataJumpEvent ? activityEvent.jumpData : activityEvent?.jumpData;
       const lat = this.getNumericJumpStatValue(jumpData?.position_lat);
       const lng = this.getNumericJumpStatValue(jumpData?.position_long);
+
       if (lat === null || lng === null) {
         return;
       }
+
       if (Math.abs(lat) > 90 || Math.abs(lng) > 180) {
         return;
       }
+
       cachedJumpHeatPoints.push({
         lng,
         lat,
@@ -2401,14 +2532,17 @@ export class TracksComponent implements OnInit, OnDestroy {
         distance: this.getNumericJumpStatValue(jumpData?.distance),
       });
     });
+
     return cachedJumpHeatPoints;
   }
 
   private getNumericJumpStatValue(stat: any): number | null {
     const value = stat?.getValue?.();
+
     if (typeof value === 'number' && Number.isFinite(value)) {
       return value;
     }
+
     return null;
   }
 
@@ -2421,13 +2555,17 @@ export class TracksComponent implements OnInit, OnDestroy {
     if (!Array.isArray(startCoordinate) || startCoordinate.length < 2) return null;
     const lng = Number(startCoordinate[0]);
     const lat = Number(startCoordinate[1]);
+
     if (!Number.isFinite(lng) || !Number.isFinite(lat)) return null;
+
     if (Math.abs(lng) > 180 || Math.abs(lat) > 90) return null;
 
     const activityId = activity?.getID?.();
+
     if (!eventId || !activityId) return null;
 
     let startDate: number | null = null;
+
     if (typeof startDateInput === 'number' && Number.isFinite(startDateInput)) {
       startDate = startDateInput;
     } else if (startDateInput instanceof Date && Number.isFinite(startDateInput.getTime())) {
@@ -2463,10 +2601,13 @@ export class TracksComponent implements OnInit, OnDestroy {
     if (!Array.isArray(startCoordinate) || startCoordinate.length < 2) return null;
     const lng = Number(startCoordinate[0]);
     const lat = Number(startCoordinate[1]);
+
     if (!Number.isFinite(lng) || !Number.isFinite(lat)) return null;
+
     if (Math.abs(lng) > 180 || Math.abs(lat) > 90) return null;
 
     let startDate: number | null = null;
+
     if (typeof startDateInput === 'number' && Number.isFinite(startDateInput)) {
       startDate = startDateInput;
     } else if (startDateInput instanceof Date && Number.isFinite(startDateInput.getTime())) {
@@ -2493,29 +2634,41 @@ export class TracksComponent implements OnInit, OnDestroy {
 
   private getActivityTypeValue(activity: any): ActivityTypes | string | number | null {
     const rawType = activity?.type;
+
     if (typeof rawType === 'string' && rawType.length > 0) return rawType;
+
     if (typeof rawType === 'number' && Number.isFinite(rawType)) return rawType;
+
     return null;
   }
 
   private resolveActivityTypeLabel(activity: any): string {
     const rawType = this.getActivityTypeValue(activity);
+
     if (typeof rawType === 'string' && rawType.length > 0) return rawType;
+
     if (typeof rawType === 'number' && ActivityTypes[rawType]) return String(ActivityTypes[rawType]);
+
     return 'Activity';
   }
 
   private formatActivityDurationLabel(activity: any): string {
     const durationStat = activity?.getDuration?.();
+
     if (!durationStat?.getDisplayValue) return '-';
+
     try {
       const value = durationStat.getDisplayValue(false, false);
+
       if (value === undefined || value === null || value === '') return '-';
+
       return String(value);
     } catch {
       try {
         const value = durationStat.getDisplayValue();
+
         if (value === undefined || value === null || value === '') return '-';
+
         return String(value);
       } catch {
         return '-';
@@ -2525,23 +2678,29 @@ export class TracksComponent implements OnInit, OnDestroy {
 
   private formatActivityDistanceLabel(activity: any): string {
     const distanceStat = activity?.getDistance?.();
+
     if (!distanceStat?.getDisplayValue) return '-';
     const value = distanceStat.getDisplayValue();
     const unit = distanceStat.getDisplayUnit?.();
+
     if (value === undefined || value === null || value === '') return '-';
+
     return `${value}${unit ? ` ${unit}` : ''}`.trim();
   }
 
   private getNumericActivityStatValue(stat: any): number | null {
     const value = stat?.getValue?.();
+
     if (typeof value === 'number' && Number.isFinite(value) && value >= 0) {
       return value;
     }
+
     return null;
   }
 
   private resolveActivityEffortMetric(activity: any): Pick<TrackStartPoint, 'effortLabel' | 'effortDisplayLabel' | 'effortStatType'> {
     const preferredType = resolvePreferredSpeedDerivedAverageTypeForActivity(activity?.type);
+
     const candidateTypes = [
       preferredType,
       ...resolvePreferredSpeedDerivedAverageTypesForActivity(activity?.type),
@@ -2551,6 +2710,7 @@ export class TracksComponent implements OnInit, OnDestroy {
     ].filter((type): type is string => typeof type === 'string' && type.length > 0);
 
     const orderedTypes = [...new Set(candidateTypes).values()];
+
     const unitSettings = typeof this.userSettingsQuery.unitSettings === 'function'
       ? this.userSettingsQuery.unitSettings()
       : undefined;
@@ -2558,9 +2718,11 @@ export class TracksComponent implements OnInit, OnDestroy {
     for (const statType of orderedTypes) {
       const stat = activity?.getStat?.(statType);
       const display = resolvePrimaryUnitAwareDisplayStat(stat, unitSettings, statType);
+
       if (!display || !display.value) {
         continue;
       }
+
       return {
         effortLabel: this.isPaceDerivedStatType(statType) ? 'Pace' : 'Speed',
         effortDisplayLabel: `${display.value}${display.unit ? ` ${display.unit}` : ''}`.trim(),
@@ -2569,6 +2731,7 @@ export class TracksComponent implements OnInit, OnDestroy {
     }
 
     const fallbackType = preferredType || DataSpeedAvg.type;
+
     return {
       effortLabel: this.isPaceDerivedStatType(fallbackType) ? 'Pace' : 'Speed',
       effortDisplayLabel: '-',
@@ -2614,6 +2777,7 @@ export class TracksComponent implements OnInit, OnDestroy {
 
   private bindStartPointPopupMapListeners(map: any): void {
     this.unbindStartPointPopupMapListeners();
+
     if (!map?.on) return;
     this.startPointPopupRepositionHandler = () => {
       if (!this.selectedStartPoint()) return;
@@ -2630,6 +2794,7 @@ export class TracksComponent implements OnInit, OnDestroy {
   ): void {
     this.unbindMapViewInteractionListeners();
     const container = map?.getContainer?.();
+
     if (!container) {
       return;
     }
@@ -2654,29 +2819,36 @@ export class TracksComponent implements OnInit, OnDestroy {
   private unbindStartPointPopupMapListeners(): void {
     if (!this.startPointPopupRepositionHandler) return;
     const map = this.tracksMapManager.getMap();
+
     if (map?.off) {
       ['move', 'zoom', 'rotate', 'pitch', 'resize'].forEach((eventName) => {
         map.off(eventName, this.startPointPopupRepositionHandler);
       });
     }
+
     this.startPointPopupRepositionHandler = null;
   }
 
   private updateSelectedStartPointScreenPosition(): void {
     const selected = this.selectedStartPoint();
     const map = this.tracksMapManager.getMap();
+
     if (!selected || !map?.project) {
       this.selectedStartPointScreen.set(null);
+
       return;
     }
 
     const projected = map.project([selected.lng, selected.lat]);
     const x = Math.round(Number(projected?.x));
     const y = Math.round(Number(projected?.y));
+
     if (!Number.isFinite(x) || !Number.isFinite(y)) {
       this.selectedStartPointScreen.set(null);
+
       return;
     }
+
     const position = resolvePopupAnchorPosition({ x, y }, this.mapDiv?.nativeElement, {
       preferredWidthPx: TracksComponent.START_POINT_POPUP_WIDTH_ESTIMATE_PX,
       preferredHeightPx: TracksComponent.START_POINT_POPUP_HEIGHT_ESTIMATE_PX,
@@ -2686,10 +2858,13 @@ export class TracksComponent implements OnInit, OnDestroy {
       minHeightPx: 120,
       preferAbove: true,
     });
+
     if (!position) {
       this.selectedStartPointScreen.set(null);
+
       return;
     }
+
     this.selectedStartPointScreen.set(position);
     this.scheduleStartPointPopupViewportCorrection();
   }
@@ -2709,6 +2884,7 @@ export class TracksComponent implements OnInit, OnDestroy {
     const current = this.selectedStartPointScreen();
     const mapElement = this.mapDiv?.nativeElement;
     const popupElement = this.trackStartPopupAnchor?.nativeElement;
+
     if (!this.selectedStartPoint() || !current || !mapElement || !popupElement) {
       return;
     }
@@ -2719,6 +2895,7 @@ export class TracksComponent implements OnInit, OnDestroy {
       popupElement,
       TracksComponent.START_POINT_POPUP_MARGIN_PX
     );
+
     if (corrected) {
       this.selectedStartPointScreen.set(corrected);
     }
@@ -2728,6 +2905,7 @@ export class TracksComponent implements OnInit, OnDestroy {
     if (!selection) return;
     this.onMapViewInteraction();
     const map = this.tracksMapManager.getMap();
+
     if (!map?.easeTo) return;
     const target: [number, number] = [selection.lng, selection.lat];
     const MIN_ZOOM_ON_SELECT = 11;
@@ -2757,6 +2935,7 @@ export class TracksComponent implements OnInit, OnDestroy {
     }
 
     const mediaQuery = window.matchMedia?.('(min-width: 641px)');
+
     if (mediaQuery) {
       return mediaQuery.matches;
     }
@@ -2766,12 +2945,14 @@ export class TracksComponent implements OnInit, OnDestroy {
 
   private waitForMapRenderTick(): Promise<void> {
     const map = this.tracksMapManager.getMap();
+
     if (!map?.once) {
       return Promise.resolve();
     }
 
     return new Promise<void>((resolve) => {
       let settled = false;
+
       const done = () => {
         if (settled) return;
         settled = true;
@@ -2782,6 +2963,7 @@ export class TracksComponent implements OnInit, OnDestroy {
         map.once('render', done);
       } catch {
         done();
+
         return;
       }
 
@@ -2813,24 +2995,28 @@ export class TracksComponent implements OnInit, OnDestroy {
     if (!map?.getLayer) {
       return Promise.resolve();
     }
+
     if (hasStartLayer()) {
       return this.waitForMapRenderTick();
     }
 
     return new Promise<void>((resolve) => {
       let settled = false;
+
       const cleanup = () => {
         if (!map?.off) return;
         map.off('styledata', checkReady);
         map.off('render', checkReady);
         map.off('idle', checkReady);
       };
+
       const done = () => {
         if (settled) return;
         settled = true;
         cleanup();
         resolve();
       };
+
       const checkReady = () => {
         if (hasStartLayer()) {
           done();
@@ -2842,6 +3028,7 @@ export class TracksComponent implements OnInit, OnDestroy {
         map.on('render', checkReady);
         map.on('idle', checkReady);
       }
+
       checkReady();
       setTimeout(done, timeoutMs);
     });

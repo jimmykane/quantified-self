@@ -59,12 +59,14 @@ export class AppRemoteConfigService {
         // Admin? Bypass.
         if (isAdmin) {
             this.logger.log('[RemoteConfig] Admin user - bypassing maintenance mode');
+
             return false;
         }
 
         // URL bypass?
         if (this.isBypassEnabled()) {
             this.logger.log('[RemoteConfig] URL bypass enabled');
+
             return false;
         }
 
@@ -85,8 +87,10 @@ export class AppRemoteConfigService {
     constructor() {
         if (isolatedEmulatorsFor(environment.firebase.projectId)) {
             this._configLoaded.set(true);
+
             return;
         }
+
         // Set minimum fetch interval:
         // - Production: 1 hour (3,600,000ms) - balance between freshness and throttle limits
         // - Dev/Beta: 5 minutes (300,000ms) - faster updates for testing
@@ -141,6 +145,7 @@ export class AppRemoteConfigService {
                 this.webPushDeliveryEnabled.set(false);
                 this.webPushPublicKey.set('');
             }
+
             this.updateMaintenanceState();
             this._configLoaded.set(true);
         }

@@ -23,7 +23,9 @@ function sourceRevision(existing: Record<string, unknown>): number {
 export function completeBenchmarkSourceWrite(existing: Record<string, unknown>): Record<string, unknown> {
     if (existing.benchmarkSourceWritePending !== true) return {};
     const revision = sourceRevision(existing) + 1;
+
     if (!Number.isSafeInteger(revision)) throw new Error('Benchmark source revision is exhausted.');
+
     return { benchmarkSourceRevision: revision, benchmarkSourceWritePending: false };
 }
 
@@ -37,6 +39,7 @@ export function preserveBenchmarkMetadataOnReparse(
     // Keep the previous generation until every source write and stale deletion has completed.
     result.benchmarkSourceRevision = sourceRevision(existing);
     result.benchmarkSourceWritePending = true;
+
     for (const field of COMPARISON_FIELDS) {
         if (Object.prototype.hasOwnProperty.call(existing, field)) result[field] = existing[field];
     }
@@ -44,13 +47,17 @@ export function preserveBenchmarkMetadataOnReparse(
     const remap = (report: Record<string, unknown>): Record<string, unknown> => {
         const reference = typeof report.referenceId === 'string' ? report.referenceId : '';
         const test = typeof report.testId === 'string' ? report.testId : '';
+
         const resolveID = (id: string) => {
             const mapped = identity.activityIDRemap.get(id);
+
             return mapped && identity.currentActivityIDs.has(mapped) ? mapped : undefined;
         };
+
         const referenceId = resolveID(reference);
         const testId = resolveID(test);
         const resolved = !!referenceId && !!testId && referenceId !== testId;
+
         return {
             ...report,
             ...(resolved ? { referenceId, testId } : {}),
@@ -61,20 +68,27 @@ export function preserveBenchmarkMetadataOnReparse(
 
     if (isRecord(existing.benchmarkResults)) {
         const reports: Record<string, unknown> = Object.create(null);
+
         for (const [oldKey, value] of Object.entries(existing.benchmarkResults)) {
             if (!isRecord(value)) {
                 reports[oldKey] = value;
                 continue;
             }
+
             const report = remap(value);
+
             let key = report.activityLinksResolved
                 ? getBenchmarkPairKey(report.referenceId as string, report.testId as string) : oldKey;
+
             // Preserve every historical entry even if an older document contains duplicate pair aliases.
             while (Object.prototype.hasOwnProperty.call(reports, key)) key = `historical:${key}`;
             reports[key] = report;
         }
+
         result.benchmarkResults = reports;
     }
+
     if (isRecord(existing.benchmarkResult)) result.benchmarkResult = remap(existing.benchmarkResult);
+
     return result;
 }

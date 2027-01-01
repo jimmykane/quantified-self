@@ -34,11 +34,14 @@ export class LoggerService {
 
     error(message: any, ...optionalParams: any[]) {
         const errorString = [message, ...optionalParams].map(arg => String(arg)).join(' ');
+
         if (LoggerService.IGNORED_ERRORS.some(ignored => errorString.includes(ignored))) {
             return;
         }
+
         console.error(message, ...optionalParams);
         const error = [message, ...optionalParams].find(arg => arg instanceof Error);
+
         if (error) {
             Sentry.captureException(error);
         }

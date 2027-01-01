@@ -21,6 +21,7 @@ describe('Policy consent fields', () => {
       expect(copy).toContain('not automatically deleted due to');
       expect(copy).not.toMatch(/\bBasic\b/i);
     }
+
     const data = POLICY_CONTENT.find(policy => policy.id === 'data')!.content.join(' ');
     expect(data).toContain('Unconfirmed warning delivery prevents deletion');
     expect(data).toContain('changed sign-in address requires a fresh warning period');
@@ -39,6 +40,7 @@ describe('Built-in Assistant policy', () => {
   it('exempts separately authorized manual measurements from the MCP no-write boundary', () => {
     const content = CONNECTED_SERVICES_POLICY_SECTION.topics
       .find(candidate => candidate.id === POLICIES_MCP_CLIENTS_FRAGMENT)!.content.join(' ');
+
     expect(content).toContain('imported Health or Sleep records');
     expect(content).toContain('measurements:write');
     expect(content).toContain('manual entries only');
@@ -52,6 +54,7 @@ describe('Built-in Assistant policy', () => {
   it('discloses deletion cleanup as an explicit approved choice under both existing Training grants', () => {
     const external = CONNECTED_SERVICES_POLICY_SECTION.topics
       .find(candidate => candidate.id === POLICIES_MCP_CLIENTS_FRAGMENT)?.content.join(' ') ?? '';
+
     expect(external).toContain('both Training change permissions');
     expect(external).toContain('older, uncompleted copies');
     expect(external).toContain('explicit choice appears in the deletion preview');
@@ -63,8 +66,10 @@ describe('Built-in Assistant policy', () => {
   it('discloses separate optional notes consent, full text and retained client copies', () => {
     const assistant = CONNECTED_SERVICES_POLICY_SECTION.topics
       .find(candidate => candidate.id === POLICIES_AI_AND_PROCESSORS_FRAGMENT)?.content.join(' ') ?? '';
+
     const external = CONNECTED_SERVICES_POLICY_SECTION.topics
       .find(candidate => candidate.id === POLICIES_MCP_CLIENTS_FRAGMENT)?.content.join(' ') ?? '';
+
     expect(assistant).toContain('Timeline notes');
     expect(assistant).toContain('Timeline notes, Timeline note changes, and Activity tag changes are off by default');
     expect(external).toContain('The separate Change events grant');
@@ -84,6 +89,7 @@ describe('Built-in Assistant policy', () => {
   it('documents the bounded MCP-backed Gemini context, exclusions, and retention', () => {
     const topic = CONNECTED_SERVICES_POLICY_SECTION.topics
       .find(candidate => candidate.id === POLICIES_AI_AND_PROCESSORS_FRAGMENT);
+
     const content = topic?.content.join(' ') || '';
 
     expect(CONNECTED_SERVICES_POLICY_SECTION.summary).toContain('built-in Assistant');
@@ -146,6 +152,7 @@ describe('COROS connected-service policy', () => {
   it('documents COROS Health collection, retention, active account, destinations, and echo protection', () => {
     const topic = CONNECTED_SERVICES_POLICY_SECTION.topics
       .find(candidate => candidate.id === POLICIES_COROS_DATA_FRAGMENT);
+
     const content = topic?.content.join(' ') || '';
 
     expect(topic?.title).toBe('COROS Data');
@@ -178,6 +185,7 @@ describe('MCP client access policy', () => {
   it('documents scope, redaction, credential, revocation, and recipient-retention boundaries', () => {
     const topic = CONNECTED_SERVICES_POLICY_SECTION.topics
       .find(candidate => candidate.id === POLICIES_MCP_CLIENTS_FRAGMENT);
+
     const content = topic?.content.join(' ') || '';
 
     expect(topic?.title).toBe('MCP Client Access');
@@ -273,6 +281,7 @@ describe('Garmin and Suunto manual route delivery policy', () => {
   it('documents selected GPX/FIT route delivery and the destination conversion behavior', () => {
     const garminContent = CONNECTED_SERVICES_POLICY_SECTION.topics
       .find(candidate => candidate.id === POLICIES_GARMIN_DATA_FRAGMENT)?.content.join(' ') || '';
+
     const suuntoContent = CONNECTED_SERVICES_POLICY_SECTION.topics
       .find(candidate => candidate.id === POLICIES_SUUNTO_DATA_FRAGMENT)?.content.join(' ') || '';
 
@@ -289,6 +298,7 @@ describe('Suunto Health policy', () => {
   it('states the collection, separation, retention, and deletion boundaries', () => {
     const topic = CONNECTED_SERVICES_POLICY_SECTION.topics
       .find(item => item.id === POLICIES_SUUNTO_DATA_FRAGMENT);
+
     const content = topic?.content.join(' ') || '';
 
     expect(content).toContain('Connected accounts can also import available 24/7');

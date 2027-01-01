@@ -19,6 +19,7 @@ describe('chart list thumbnail shapes', () => {
   it.each(catalog.map(entry => [entry.definition.id, entry] as const))('renders a bounded, non-interactive example for %s', (_id, entry) => {
     const preview = buildDashboardThumbnailPreview(entry.tile, { tiles: [] });
     expect(preview.source).toBe('example');
+
     for (const dark of [false, true]) {
       const option = buildDashboardChartThumbnailOption(preview, dark);
       expect(option.animation).toBe(false);
@@ -71,7 +72,7 @@ describe('chart list thumbnail shapes', () => {
     const template = tile.intensityDistribution!.weeks[0];
     tile.intensityDistribution!.weeks = Array.from({ length: 30 }, (_, index) => ({ ...template, weekStartMs: index * 7 * 86400000, easySeconds: index }));
     tile.displaySettings = { ...tile.displaySettings, derivedChartRange: '8w' };
-    const series = buildDashboardChartThumbnailOption(preview, false).series as SeriesOption[];
+    const series = buildDashboardChartThumbnailOption(preview, false).series;
     expect(series[0].data).toEqual([22, 23, 24, 25, 26, 27, 28, 29]);
   });
   it('preserves activity stacks for date columns', () => {
@@ -84,21 +85,26 @@ describe('chart list thumbnail shapes', () => {
   it('uses the loaded KPI trend instead of an unrelated synthetic shape', () => {
     const tile = catalog.find(entry => entry.definition.id === 'kpi-acwr')!.tile;
     const trend8Weeks = [{ time: 1, value: 1.4 }, { time: 2, value: null }, { time: 3, value: .8 }];
+
     const preview = buildDashboardThumbnailPreview(tile, { tiles: [], derivedMetrics: {
       acwr: { ratio: .8, acuteLoad7: 80, chronicLoad28: 100, latestDayMs: 3, trend8Weeks },
     } });
+
     expect(preview.source).toBe('user');
-    const series = buildDashboardChartThumbnailOption(preview, false).series as SeriesOption[];
+    const series = buildDashboardChartThumbnailOption(preview, false).series;
     expect(series[0].data).toEqual([[1, 1.4], [2, null], [3, .8]]);
     expect(series[0].type).toBe('bar');
   });
   it.each([false, true])('uses the tile’s semantic colors in theme dark=%s', dark => {
     const acwr = buildDashboardExamplePreview(catalog.find(entry => entry.definition.id === 'kpi-acwr')!.tile);
     const chart = acwr.tile as import('./dashboard-tile-view-model.helper').DashboardChartTileViewModel;
+
     const latestColor = (preview: typeof acwr) => {
       const series = (buildDashboardChartThumbnailOption(preview, dark).series as import('echarts').BarSeriesOption[])[0];
+
       return (series.itemStyle!.color as (params: { dataIndex: number }) => string)({ dataIndex: series.data!.length - 1 });
     };
+
     const color = () => latestColor(acwr);
     chart.acwr!.ratio = 1.5; expect(color()).toBe('#c62828');
     chart.acwr!.ratio = 1; expect(color()).toBe('#1b7f38');
@@ -134,11 +140,13 @@ describe('chart list thumbnail shapes', () => {
   });
   it.each([{ trend8Weeks: [] }, { trend8Weeks: [{ time: 1, value: null }] }])('keeps real headline data without inventing a trend: %j', ({ trend8Weeks }) => {
     const tile = catalog.find(entry => entry.definition.id === 'kpi-acwr')!.tile;
+
     const preview = buildDashboardThumbnailPreview(tile, { tiles: [], derivedMetrics: {
       acwr: { ratio: .8, acuteLoad7: 80, chronicLoad28: 100, latestDayMs: 3, trend8Weeks },
     } });
+
     expect(preview.source).toBe('user');
-    const series = buildDashboardChartThumbnailOption(preview, false).series as SeriesOption[];
+    const series = buildDashboardChartThumbnailOption(preview, false).series;
     expect(series).toEqual([]);
   });
 });

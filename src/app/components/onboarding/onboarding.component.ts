@@ -104,21 +104,31 @@ export class OnboardingComponent implements OnInit, OnChanges {
 
     private readonly completionTarget = computed(() => {
         const target = this.returnTarget();
+
         if (this.hasReturnDestination()) return target;
+
         if (this.needsAnalysisPlan()) return { ...target, path: '/subscriptions', label: 'plans' };
+
         if (this.startChoice() === 'compare') return { ...target, path: '/tools/compare', label: 'Compare' };
+
         if (this.startChoice() === 'sync') return { ...target, path: '/services', label: 'Connections', syncSetup: true };
+
         return this.startChoice() === 'connect'
             ? { ...target, path: '/services', label: 'Connections' } : target;
     });
 
     private readonly trackingFlow = computed<OnboardingFlow>(() => {
         const target = this.completionTarget();
+
         if (target.syncSetup) return 'sync';
+
         if (this.isCompareFlow()) return 'compare';
+
         if (this.hasReturnDestination()) return 'other';
         const choice = this.startChoice();
+
         if (choice === 'analyze' || choice === 'upload' || choice === 'connect') return 'analyze';
+
         return choice === 'explore' ? 'explore' : 'other';
     });
 
@@ -155,6 +165,7 @@ export class OnboardingComponent implements OnInit, OnChanges {
     private updateForm() {
         let user = this.user || {} as User;
         const accountChanged = this.formUserId !== user.uid;
+
         if (accountChanged) {
             if (this.formUserId) {
                 this.hasNavigatedSetup = false;
@@ -163,17 +174,21 @@ export class OnboardingComponent implements OnInit, OnChanges {
                 this.errorMessage.set('');
                 this.expandedPolicyId = null;
             }
+
             this.savedConsent = null;
             this.trackedSelections.clear();
             this.hasPaidMembership.set(false);
             this.canFinish = false;
             this.formUserId = user.uid;
         }
+
         this.hasProMembership.set(AppUserAccess.hasProAccess(user, (user as AppUserInterface).admin === true));
         this.hasPaidMembership.set(AppUserAccess.hasPaidAccessUser(user, (user as AppUserInterface).admin === true));
+
         if (this.savedConsent) {
             const acknowledged = Object.entries(this.savedConsent.values).every(([key, value]) =>
                 (user as AppUserInterface)[key] === value);
+
             if (acknowledged) this.savedConsent = null;
             else {
                 // Overlay only until the saved values arrive. Never mutate the shared auth snapshot.
@@ -187,6 +202,7 @@ export class OnboardingComponent implements OnInit, OnChanges {
             this.policies.forEach(policy => {
                 if (policy.formControlName) {
                     const initialValue = this.getPolicyValue(policy, user) === true;
+
                     if (policy.isOptional) {
                         group[policy.formControlName] = [initialValue];
                     } else {
@@ -200,6 +216,7 @@ export class OnboardingComponent implements OnInit, OnChanges {
                 if (policy.formControlName) {
                     const newValue = this.getPolicyValue(policy, user) === true;
                     const control = this.termsFormGroup.get(policy.formControlName);
+
                     // Only update if value is different AND control is not dirty (user hasn't touched it)
                     // This prevents backend latency from reverting user selection
                     if (control && !control.dirty && control.value !== newValue) {
@@ -216,6 +233,7 @@ export class OnboardingComponent implements OnInit, OnChanges {
         else if (policy.formControlName === 'acceptTrackingPolicy') return user.acceptedTrackingPolicy;
         else if (policy.formControlName === 'acceptTos') return (user as any).acceptedTos;
         else if (policy.formControlName === 'acceptMarketingPolicy') return (user as any).acceptedMarketingPolicy;
+
         return false;
     }
 
@@ -233,17 +251,24 @@ export class OnboardingComponent implements OnInit, OnChanges {
         if (!this.user || this.isLoading || this.advancing) return;
         this.advancing = true;
         const user = this.user;
+
         try {
             const isSubscribed = this.hasPaidMembership();
+
             if (this.destroyRef.destroyed || this.user !== user || this.isLoading) return;
+
             const termsAccepted = this.policies.filter(p => !p.isOptional).every(policy =>
                 (user as AppUserInterface)[this.mapFormControlNameToUserProperty(policy.formControlName || '')] === true);
+
             this.hasPaidMembership.set(isSubscribed);
             this.canFinish = isSubscribed || (user as AppUserInterface).onboardingCompleted === true;
+
             if (!termsAccepted) return;
+
             // Resume saved setup on arrival, but never interrupt a deliberate
             // step change or tour with a late/background account check.
             if (this.hasNavigatedSetup) return;
+
             if (this.canFinish) {
                 await this.finishOnboarding();
             } else if (this.hasReturnDestination() || this.startChoice()) {
@@ -254,6 +279,7 @@ export class OnboardingComponent implements OnInit, OnChanges {
             this.errorMessage.set('We couldn’t check your account. Continue to try again.');
         } finally {
             this.advancing = false;
+
             if (!this.destroyRef.destroyed && this.user !== user) void this.checkAndAdvance();
         }
     }
@@ -268,6 +294,7 @@ export class OnboardingComponent implements OnInit, OnChanges {
     nextChapter() {
         if (this.isLoading) return;
         this.haptics.selection();
+
         if (this.chapterIndex() < this.chapters.length - 1) {
             this.chapterIndex.update(index => index + 1);
             this.focusStep();
@@ -310,16 +337,20 @@ export class OnboardingComponent implements OnInit, OnChanges {
         if (this.isLoading) return;
         const alreadySelected = this.startChoice() === 'explore';
         this.chooseStart('explore');
+
         if (alreadySelected) this.haptics.selection();
         this.moveTo('privacy');
     }
 
     back() {
         if (this.isLoading) return;
+
         if (this.stage() === 'privacy' && this.hasReturnDestination() && this.isCompareFlow()) {
             void this.navigateAfterOnboarding();
+
             return;
         }
+
         this.haptics.selection();
         const previous = this.stage() === 'privacy' && !this.hasReturnDestination() ? 'start' : 'intro';
         this.moveTo(previous);
@@ -344,11 +375,13 @@ export class OnboardingComponent implements OnInit, OnChanges {
         // e.g. acceptPrivacyPolicy -> acceptedPrivacyPolicy
         // e.g. acceptTos -> acceptedTos
         if (!formControlName) return '';
+
         return formControlName.replace(/^accept/, 'accepted');
     }
 
     private trackSelection(): void {
         const flow = this.trackingFlow();
+
         if (!this.trackedSelections.has(flow) && this.analyticsService.logOnboardingFlow(flow, 'selected')) {
             this.trackedSelections.add(flow);
         }
@@ -359,10 +392,13 @@ export class OnboardingComponent implements OnInit, OnChanges {
 
     async onTermsSubmit() {
         if (this.isLoading || !this.user || !this.isCurrentUser(this.user.uid)) return;
+
         if (!this.termsFormGroup.valid) {
             this.termsFormGroup.markAllAsTouched();
+
             return;
         }
+
         this.isLoading = true;
         this.loadingLabel.set('Saving your choices…');
         this.hasNavigatedSetup = true;
@@ -379,9 +415,11 @@ export class OnboardingComponent implements OnInit, OnChanges {
         });
         this.termsFormGroup.disable({ emitEvent: false });
         let choicesSaved = false;
+
         try {
             await this.userService.createOrUpdateUser(user, { completeOnboarding: true });
             choicesSaved = true;
+
             if (this.destroyRef.destroyed || this.user?.uid !== user.uid) return;
             // Auth may emit an older profile while the consent write is in flight.
             // Keep the completed setup visible until the confirmed profile reaches this view.
@@ -393,12 +431,15 @@ export class OnboardingComponent implements OnInit, OnChanges {
             const navigated = await this.navigateAfterOnboarding(true, true, submittedValues, firstSetup);
 
             if (!navigated) throw new Error('Account setup saved but navigation was cancelled.');
+
             if (this.authService.currentUser?.uid === user.uid) this.haptics.success();
         } catch (error) {
             if (!this.isCurrentUser(user.uid)) return;
+
             if (!choicesSaved && user.acceptedTrackingPolicy === true) {
                 this.analyticsService.logOnboardingFlow(this.trackingFlow(), 'failed', { failureStage: 'save' });
             }
+
             this.logger.error('Error updating user terms:', error);
             this.errorMessage.set(choicesSaved
                 ? 'Your choices are saved, but we couldn’t open the next page. Please try again.'
@@ -417,6 +458,7 @@ export class OnboardingComponent implements OnInit, OnChanges {
 
     async finishOnboarding() {
         if (!this.user || this.isLoading || this.completing || !this.isCurrentUser(this.user.uid)) return;
+
         if (!this.policies.filter(policy => !policy.isOptional).every(policy =>
             (this.user as AppUserInterface)[this.mapFormControlNameToUserProperty(policy.formControlName || '')] === true)) return;
         this.completing = true;
@@ -425,24 +467,31 @@ export class OnboardingComponent implements OnInit, OnChanges {
         const user = this.user;
         const alreadyCompleted = (user as AppUserInterface).onboardingCompleted === true;
         let choicesSaved = false;
+
         try {
             // A recovered existing account may still be on /onboarding. Leave
             // without rewriting its profile or repeating completion analytics.
             if (alreadyCompleted) {
                 if (!await this.navigateAfterOnboarding()) throw new Error('Navigation was cancelled.');
+
                 return;
             }
+
             // Mark onboarding as completed in the database (ensures consistency)
             if (!this.isCurrentUser(user.uid)) return;
             await this.userService.updateUserProperties(user, { onboardingCompleted: true });
             choicesSaved = true;
+
             if (!this.isCurrentUser(user.uid)) return;
 
             const navigated = await this.navigateAfterOnboarding(true, true);
+
             if (!navigated) throw new Error('Account setup saved but navigation was cancelled.');
+
             if (this.authService.currentUser?.uid === user.uid) this.haptics.success();
         } catch (error) {
             if (!this.isCurrentUser(user.uid)) return;
+
             if (!choicesSaved && !alreadyCompleted) this.analyticsService.logOnboardingFlow(this.trackingFlow(), 'failed', { failureStage: 'save' });
             this.logger.error('Error completing onboarding:', error);
             this.errorMessage.set('We couldn’t finish setting up your account. Please try again.');
@@ -462,6 +511,7 @@ export class OnboardingComponent implements OnInit, OnChanges {
         const uid = this.user.uid;
         const flow = this.trackingFlow();
         let failureStage: 'profile' | 'navigation' = 'profile';
+
         try {
             if (waitForSavedProfile) {
                 this.loadingLabel.set('Finishing setup…');
@@ -479,20 +529,26 @@ export class OnboardingComponent implements OnInit, OnChanges {
                     timeout(10_000),
                     takeUntilDestroyed(this.destroyRef),
                 ));
+
                 if (!this.isCurrentUser(uid)) return false;
             }
+
             const target = this.completionTarget();
             this.loadingLabel.set(this.needsSyncPlan() ? 'Opening Pro plans…' : `Opening ${target.label}…`);
             let path = target.path;
+
             let destination: OnboardingDestination = this.isCompareFlow()
                 ? target.path === '/tools/compare/saved' ? 'saved_comparisons' : 'compare' : 'dashboard';
+
             let queryParams: Record<string, string> | undefined;
+
             if (target.syncSetup && !AppUserAccess.hasProAccess(this.user, (this.user as AppUserInterface)?.admin === true)) {
                 path = '/subscriptions';
                 destination = 'pro_plans';
                 queryParams = { setup: 'sync' };
             } else if (target.priceId || target.path === '/subscriptions') {
                 destination = 'membership';
+
                 if (target.priceId) queryParams = { priceId: target.priceId };
                 else if (this.needsAnalysisPlan()) queryParams = { setup: 'analyze' };
             } else if (target.path === '/mcp/authorize') {
@@ -500,11 +556,13 @@ export class OnboardingComponent implements OnInit, OnChanges {
                 queryParams = { request_id: target.requestId };
             } else if (target.path === '/services') {
                 destination = 'connections';
+
                 if (target.serviceName || target.syncSetup) queryParams = {
                     ...(target.serviceName ? { serviceName: target.serviceName } : {}),
                     ...(target.syncSetup ? { setup: 'sync' } : {}),
                 };
             }
+
             if (recordCompletion) {
                 // Retry the bounded choice only after the saved profile has established consent.
                 // No events are queued or transmitted for people who decline analytics.
@@ -518,43 +576,55 @@ export class OnboardingComponent implements OnInit, OnChanges {
                 this.analyticsService.logEvent('onboarding_step', { step_index: 1, step_label: 'Legal consent',
                     onboarding_goal: flow, destination });
             }
+
             failureStage = 'navigation';
             const navigated = await (queryParams ? this.router.navigate([path], { queryParams }) : this.router.navigate([path]));
+
             if (this.authService.currentUser?.uid !== uid) return false;
             // A guard can resolve navigation successfully while redirecting back to setup or login.
             const actualUrl = new URL(this.router.url, 'https://onboarding.invalid');
+
             const reached = navigated && actualUrl.pathname === path
                 && Object.entries(queryParams ?? {}).every(([key, value]) => actualUrl.searchParams.get(key) === value);
+
             if (recordCompletion) {
                 this.analyticsService.logOnboardingFlow(flow, reached ? 'destination_reached' : 'failed', {
                     destination, ...(!reached ? { failureStage } : {}),
                 });
+
                 if (reached) this.analyticsService.logEvent('tutorial_complete', { onboarding_goal: flow, destination });
             }
+
             return reached;
         } catch (error) {
             if (recordCompletion && submittedConsent?.acceptedTrackingPolicy !== false && this.authService.currentUser?.uid === uid
                 && !(failureStage === 'profile' && this.destroyRef.destroyed)) {
                 this.analyticsService.logOnboardingFlow(flow, 'failed', { failureStage });
             }
+
             throw error;
         }
     }
 
     togglePolicyDetails(policyId: string) {
         this.haptics.selection();
+
         if (this.expandedPolicyId === policyId) {
             this.expandedPolicyId = null;
+
             return;
         }
+
         this.expandedPolicyId = policyId;
     }
 
     onPolicyCheckboxChange(policyId: string, checked: boolean) {
         this.haptics.selection();
+
         if (!checked) {
             return;
         }
+
         if (this.expandedPolicyId === policyId) {
             this.expandedPolicyId = null;
         }

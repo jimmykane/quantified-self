@@ -169,6 +169,7 @@ describe('suunto-route-catch-up.helper', () => {
         { dateCreated: 1700000000000, userName: 'alpha' },
       ],
     });
+
     const reversed = buildSuuntoRouteCatchUpPromptSource({
       connected: true,
       reconnectRequired: false,

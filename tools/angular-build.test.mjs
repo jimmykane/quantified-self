@@ -21,6 +21,7 @@ test('missing or invalid CI identity fails instead of labelling a build with a s
   assert.throws(() => readBuildMetadata({ environment, git: () => { throw Error('not a checkout'); } }), /Cannot verify/);
   assert.throws(() => readBuildMetadata({ environment, git: () => 'private invalid value' }), /Invalid build commit/);
   assert.throws(() => readBuildMetadata({ environment, git: () => commit + '\n' }), /Invalid build commit/);
+
   for (const field of ['GITHUB_RUN_ID', 'GITHUB_RUN_ATTEMPT']) {
     assert.throws(() => readBuildMetadata({ environment: { ...environment, [field]: undefined }, git: git() }), /Invalid GitHub build run/);
     assert.throws(() => readBuildMetadata({ environment: { ...environment, [field]: 'private invalid value' }, git: git() }), /Invalid GitHub build run/);
@@ -39,6 +40,7 @@ test('passes quoted constants as literal Angular arguments without a shell or so
   const metadata = { commit, run: '123456.2', dirty: true };
   assert.deepEqual(angularBuildArguments(['--configuration', 'production'], metadata), ['build', '--configuration', 'production',
     `--define=QS_BUILD_COMMIT="${commit}"`, '--define=QS_BUILD_RUN="123456.2"', '--define=QS_BUILD_DIRTY=true']);
+
   for (const name of ['COMMIT', 'RUN', 'DIRTY']) {
     for (const override of [`QS_BUILD_${name}=false`, `--define=QS_BUILD_${name}=false`]) {
       assert.throws(() => angularBuildArguments([override], metadata), /cannot be overridden/);
@@ -50,6 +52,7 @@ test('the installed Angular CLI accepts all definitions without mistaking them f
   const result = spawnSync(process.execPath, ['node_modules/@angular/cli/bin/ng.js',
     ...angularBuildArguments(['--configuration', 'production', '--help'], { commit, run: '123456.2', dirty: false })],
   { cwd: new URL('../', import.meta.url), encoding: 'utf8' });
+
   assert.equal(result.status, 0, result.stderr);
   assert.match(result.stdout, /--define/);
   assert.doesNotMatch(result.stderr, /Unknown arguments|does not exist/);
@@ -57,10 +60,12 @@ test('the installed Angular CLI accepts all definitions without mistaking them f
 
 test('all npm Hosting builds use the same metadata entry point and keep release/source-map identity', () => {
   const { scripts } = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
+
   for (const name of ['build', 'build-beta:output', 'build-production:output']) {
     assert.match(scripts[name], /node tools\/angular-build\.mjs/);
     assert.doesNotMatch(scripts[name], /\bng build\b/);
   }
+
   assert.match(scripts['test:workflows'], /angular-build\.test\.mjs/);
   assert.match(scripts['sentry:upload-sourcemaps'], /--release/);
   assert.doesNotMatch(scripts['sentry:upload-sourcemaps'], /--dist/);
@@ -68,9 +73,11 @@ test('all npm Hosting builds use the same metadata entry point and keep release/
 
 test('esbuild inlines the build constants into the actual Sentry-tag helper', () => {
   const source = readFileSync(new URL('../src/app/helpers/sentry-build-tags.helper.ts', import.meta.url), 'utf8');
+
   const { code } = transformSync(source, { loader: 'ts', format: 'cjs', define: {
     QS_BUILD_COMMIT: JSON.stringify(commit), QS_BUILD_RUN: '"123456.2"', QS_BUILD_DIRTY: 'false',
   } });
+
   const module = { exports: {} };
   runInNewContext(code, { module, exports: module.exports });
   assert.deepEqual(JSON.parse(JSON.stringify(module.exports.getSentryBuildTags())), {

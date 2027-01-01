@@ -190,13 +190,13 @@ describe('route-delivery-sync/dispatcher', () => {
 
   it('runs the probe even when native queue depth fails, preserving the scheduler error', async () => {
     const error = new Error('original'); mockGetCloudTaskQueueDepthForQueue.mockRejectedValueOnce(error);
-    await expect(dispatchRouteDeliverySyncQueue({} as never)).rejects.toBe(error);
+    await expect(dispatchRouteDeliverySyncQueue({})).rejects.toBe(error);
     expect(mockObserveRouteQueues).toHaveBeenCalledOnce();
     expect(events().map(([, fields]) => [fields.event, fields.outcome])).toEqual([['dispatch_run', 'failed']]);
   });
   it('probe failure is unavailable, not a failed dispatch or a scheduler retry', async () => {
     mockObserveRouteQueues.mockRejectedValueOnce(new Error('observation'));
-    await expect(dispatchRouteDeliverySyncQueue({} as never)).resolves.toBeUndefined();
+    await expect(dispatchRouteDeliverySyncQueue({})).resolves.toBeUndefined();
     expect(mockRecordRouteQueuesUnavailable).toHaveBeenCalledOnce();
     expect(events().map(([, fields]) => [fields.event, fields.outcome])).toEqual([['dispatch_run', 'completed']]);
   });

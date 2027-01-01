@@ -40,10 +40,12 @@ export class AppLocaleService {
 
     const normalizedPreference = normalizeAppFormatLocalePreference(preference);
     let storedPreference: string | null;
+
     try {
       storedPreference = this.storage.getItem(APP_FORMAT_LOCALE_STORAGE_KEY);
     } catch {
       this.logger.warn('[AppLocaleService] Regional format was saved but browser storage is unavailable.');
+
       return 'storage-unavailable';
     }
 
@@ -53,6 +55,7 @@ export class AppLocaleService {
 
     if (!storeAppFormatLocalePreference(normalizedPreference, this.storage)) {
       this.logger.warn('[AppLocaleService] Regional format was saved but browser storage is unavailable.');
+
       return 'storage-unavailable';
     }
 
@@ -69,6 +72,7 @@ export class AppLocaleService {
   public pauseAccountReconciliation(userId: string): () => void {
     const pause = { userId };
     this.accountReconciliationPauses.add(pause);
+
     return () => { this.accountReconciliationPauses.delete(pause); };
   }
 
@@ -79,11 +83,13 @@ export class AppLocaleService {
 
     const preference = normalizeAppFormatLocalePreference(user.settings?.appSettings?.formatLocale);
     const result = this.cachePreference(preference);
+
     if (result === 'unchanged') {
       this.clearReloadGuard(user.uid);
     } else if (result === 'updated' && this.claimReload(user.uid, preference)) {
       this.reload();
     }
+
     return result;
   }
 
@@ -98,27 +104,37 @@ export class AppLocaleService {
 
   private claimReload(userId: string, preference: AppFormatLocalePreference): boolean {
     const guardValue = JSON.stringify({ userId, preference });
+
     try {
       const sessionStorage = this.windowService.windowRef.sessionStorage;
+
       if (!sessionStorage) {
         this.logger.warn('[AppLocaleService] Regional format cache changed, but a guarded reload is unavailable.');
+
         return false;
       }
+
       if (this.reloadGuardBelongsToUser(
         sessionStorage.getItem(APP_FORMAT_LOCALE_RELOAD_GUARD_KEY),
         userId,
       )) {
         this.logger.warn('[AppLocaleService] Prevented a repeated regional format reload.');
+
         return false;
       }
+
       sessionStorage.setItem(APP_FORMAT_LOCALE_RELOAD_GUARD_KEY, guardValue);
+
       if (sessionStorage.getItem(APP_FORMAT_LOCALE_RELOAD_GUARD_KEY) !== guardValue) {
         this.logger.warn('[AppLocaleService] Regional format cache changed, but the reload guard could not be verified.');
+
         return false;
       }
+
       return true;
     } catch {
       this.logger.warn('[AppLocaleService] Regional format cache changed, but the reload guard is unavailable.');
+
       return false;
     }
   }
@@ -126,6 +142,7 @@ export class AppLocaleService {
   private clearReloadGuard(userId: string): void {
     try {
       const sessionStorage = this.windowService.windowRef.sessionStorage;
+
       if (sessionStorage && this.reloadGuardBelongsToUser(
         sessionStorage.getItem(APP_FORMAT_LOCALE_RELOAD_GUARD_KEY),
         userId,
@@ -142,6 +159,7 @@ export class AppLocaleService {
 
     try {
       const parsed = JSON.parse(value) as { userId?: unknown };
+
       return parsed?.userId === userId;
     } catch {
       // Accept the previous guard representation during a rolling upgrade.

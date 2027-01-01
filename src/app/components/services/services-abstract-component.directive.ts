@@ -16,10 +16,11 @@ import {
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { MatDialog, MatDialogRef } from '@angular/material/dialog';
 import { LoggerService } from '../../services/logger.service';
+import { reportConnectionMetadata } from '../../services/connection-metadata';
 import { HttpClient } from '@angular/common/http';
-import { firstValueFrom, Subscription, timeout } from 'rxjs';
+import { EMPTY, firstValueFrom, Subscription } from 'rxjs';
 import { ActivatedRoute, ParamMap, Router } from '@angular/router';
-import { distinctUntilChanged, tap } from 'rxjs/operators';
+import { catchError, distinctUntilChanged, tap } from 'rxjs/operators';
 import { ServiceNames } from '@sports-alliance/sports-lib';
 import { AppFileService } from '../../services/app.file.service';
 import { AppWindowService } from '../../services/app.window.service';
@@ -126,6 +127,7 @@ export abstract class ServicesAbstractComponentDirective implements OnDestroy, O
   async ngOnChanges() {
     if (this.connectionViewDestroyed) return;
     this.connectionReadError = false;
+
     if (this.connectionViewUserId !== this.user?.uid) {
       this.connectionViewUserId = this.user?.uid;
       this.connectionViewRevision++;
@@ -145,21 +147,39 @@ export abstract class ServicesAbstractComponentDirective implements OnDestroy, O
       this.onServiceDataChanged();
       this.emitConnectionState();
     }
+
     this.isLoading = false;
 
     // Only user can change
     if (this.serviceDataSubscription) {
       this.serviceDataSubscription.unsubscribe()
     }
+
     // Noop if no user
     if (!this.user) {
       return;
     }
+
     this.isLoading = true;
     const isCurrentView = this.captureConnectionView();
+    let stage: 'initial' | 'live' = 'initial';
+
+    const showReadError = () => {
+      this.isLoading = false;
+      this.connectionReadError = true;
+
+      if (this.guided) this.connectionStateChanged.emit(false);
+      this.emitDirectoryStatus();
+    };
+
     this.serviceDataSubscription = this.userService
       .getUserMetaForService(this.user, this.serviceName, { waitForServer: true }).pipe(
-      timeout({ first: 15_000 }),
+      // The service has already diagnosed read failures. Only processing errors reach the subscriber.
+      catchError(() => {
+        if (isCurrentView()) showReadError();
+
+        return EMPTY;
+      }),
       distinctUntilChanged((previous, current) => equal(previous, current)),
       tap((metadata) => {
         if (!isCurrentView()) return;
@@ -168,37 +188,50 @@ export abstract class ServicesAbstractComponentDirective implements OnDestroy, O
         this.serviceMeta = metadata;
         this.onServiceDataChanged();
         this.emitConnectionState();
+        stage = 'live';
       }),
     ).subscribe({ next: async () => {
       if (!isCurrentView()) return;
+
       // Only the main connection view owns OAuth completion. A tools dialog is
       // a second instance of this provider and must only observe its metadata.
       if (!this.showConnectionSummary) {
         this.isLoading = false;
+
         return;
       }
+
       const serviceName = this.route.snapshot.queryParamMap.get('serviceName');
       const shouldConnect = this.route.snapshot.queryParamMap.get('connect');
       const hasOAuthCallback = ['code', 'state', 'error'].some(key => this.route.snapshot.queryParamMap.get(key) != null);
+
       if (!serviceName || serviceName !== this.serviceName) {
         this.isLoading = false;
+
         return;
       }
+
       // Some providers drop static redirect-uri query parameters after an
       // external identity-provider sign-in. A returned OAuth code and state
       // identify the callback. Denied/incomplete returns still need the existing
       // validation and clean-URL failure path without a token exchange.
       if (!shouldConnect && !hasOAuthCallback) {
         this.isLoading = false;
+
         return;
       }
+
       if (this.isConnecting) {
         return;
       }
+
       const callbackParams = this.route.snapshot.queryParamMap;
+
       const isCurrentCallback = () => ['serviceName', 'connect', 'code', 'state', 'error']
         .every(key => this.route.snapshot.queryParamMap.get(key) === callbackParams.get(key));
+
       this.isConnecting = true;
+
       try {
         // An explicit refusal ends this attempt before token exchange. The finally block still clears the callback.
         if (callbackParams.get('error') === 'access_denied') {
@@ -213,7 +246,9 @@ export abstract class ServicesAbstractComponentDirective implements OnDestroy, O
         }
 
         const completion = await this.requestAndSetToken(callbackParams);
+
         if (!isCurrentView()) return;
+
         if (
           completion?.connected !== true
           || completion.outcome !== SERVICE_OAUTH_COMPLETION_OUTCOMES.Connected
@@ -227,8 +262,10 @@ export abstract class ServicesAbstractComponentDirective implements OnDestroy, O
               { duration: 10000 },
             );
             this.hapticsService.success();
+
             return;
           }
+
           if (completion?.outcome === SERVICE_OAUTH_COMPLETION_OUTCOMES.DisconnectRecoveryPending) {
             this.forceConnected = false;
             this.connectionStateChanged.emit(false);
@@ -238,10 +275,13 @@ export abstract class ServicesAbstractComponentDirective implements OnDestroy, O
               { duration: 10000 },
             );
             this.hapticsService.error();
+
             return;
           }
+
           throw new Error(`${this.getPartnerDisplayName()} did not confirm that the connection was saved.`);
         }
+
         this.analyticsService.logEvent('connected_to_service', { serviceName: this.serviceName });
         this.forceConnected = true;
 
@@ -258,6 +298,7 @@ export abstract class ServicesAbstractComponentDirective implements OnDestroy, O
         if (!isCurrentView()) return;
         const status = e?.status;
         const code = `${e?.code || ''}`;
+
         if (this.serviceName === ServiceNames.SuuntoApp
           && (code === 'functions/failed-precondition' || code === 'failed-precondition')
           && e?.details?.reason === SUUNTO_OAUTH_RESTART_REQUIRED_REASON) {
@@ -265,9 +306,11 @@ export abstract class ServicesAbstractComponentDirective implements OnDestroy, O
         } else {
           this.logger.error(e);
         }
+
         const errorText = [e?.error, e?.message, e?.details]
           .filter(value => typeof value === 'string')
           .join(' ');
+
         let message: string;
 
         if (status === 502 || code === 'functions/unavailable' || code === 'unavailable') {
@@ -289,6 +332,7 @@ export abstract class ServicesAbstractComponentDirective implements OnDestroy, O
       } finally {
         if (isCurrentView()) {
           this.isLoading = false;
+
           try {
             // Live metadata must not consume this callback again before its URL is cleared.
             // A completed callback must not replace navigation the user made in the meantime.
@@ -323,13 +367,8 @@ export abstract class ServicesAbstractComponentDirective implements OnDestroy, O
       }
     }, error: () => {
       if (!isCurrentView()) return;
-      this.isLoading = false;
-      this.connectionReadError = true;
-
-      if (this.guided) this.connectionStateChanged.emit(false);
-      this.emitDirectoryStatus();
-      this.logger.error('Service connection status unavailable', { serviceName: this.serviceName },
-        new Error('Service connection status unavailable'));
+      reportConnectionMetadata(this.logger, this.serviceName, { stage, source: 'processing', outcome: 'failed' });
+      showReadError();
     } });
   }
 
@@ -358,6 +397,7 @@ export abstract class ServicesAbstractComponentDirective implements OnDestroy, O
     }
 
     this.reconnectRequested = true;
+
     if (!this.showConnectionSummary) {
       void this.router.navigate(['/services'], {queryParams: {serviceName: this.serviceName, reconnect: '1'}});
     }
@@ -421,21 +461,27 @@ export abstract class ServicesAbstractComponentDirective implements OnDestroy, O
     if (this.connectionViewDestroyed || this.isConnecting || this.isDisconnecting || this.isLoading) {
       return;
     }
+
     if (!this.canConnectServiceWithCurrentAccess) {
       this.triggerUpsell('connection_card', 'connection');
+
       return;
     }
+
     this.hapticsService.selection();
     this.isConnecting = true;
     const isCurrentView = this.captureConnectionView();
+
     try {
       this.analyticsService.logEvent('service_connect_start', { service_name: this.serviceName });
+
       const tokenAndURI = await this.userService.getCurrentUserServiceTokenAndRedirectURI(
         this.serviceName,
         this.importRecentHistory,
         this.importHistoryRange,
         isCurrentView,
       );
+
       if (!isCurrentView()) return;
 
       if (this.guidedSetup) {
@@ -482,18 +528,24 @@ export abstract class ServicesAbstractComponentDirective implements OnDestroy, O
 
   async deauthorizeService(_event): Promise<boolean> {
     if (this.connectionViewDestroyed || this.isConnecting || this.isDisconnecting || this.isLoading) return false;
+
     if (!this.hasProAccess && !this.canDisconnectWithoutProAccess) {
       this.triggerUpsell();
+
       return false;
     }
+
     this.hapticsService.selection();
     const isCurrentView = this.captureConnectionView();
     // Lock before opening the dialog so duplicate clicks and reconnect cannot overlap confirmation.
     this.isDisconnecting = true;
+
     try {
       const shouldContinue = await this.confirmDisconnectWithRouteImpact();
+
       if (!isCurrentView() || !shouldContinue) return false;
       await this.userService.deauthorizeService(this.serviceName, isCurrentView);
+
       if (!isCurrentView()) return false;
       this.forceConnected = false;
       this.emitConnectionState();
@@ -502,6 +554,7 @@ export abstract class ServicesAbstractComponentDirective implements OnDestroy, O
       });
       this.hapticsService.success();
       this.analyticsService.logEvent('disconnected_from_service', { serviceName: this.serviceName });
+
       return true;
     } catch (e: any) {
       if (!isCurrentView()) return false;
@@ -520,6 +573,7 @@ export abstract class ServicesAbstractComponentDirective implements OnDestroy, O
         duration: 2000,
       });
       this.hapticsService.error();
+
       return false;
     } finally {
       if (isCurrentView()) this.isDisconnecting = false;
@@ -530,6 +584,7 @@ export abstract class ServicesAbstractComponentDirective implements OnDestroy, O
   private captureConnectionView(): () => boolean {
     const revision = this.connectionViewRevision;
     const userId = this.user?.uid;
+
     return () => !this.connectionViewDestroyed
       && revision === this.connectionViewRevision
       && userId === this.user?.uid;
@@ -541,6 +596,7 @@ export abstract class ServicesAbstractComponentDirective implements OnDestroy, O
 
   get activeSyncRouteUsageLabel(): string {
     const activeRouteCount = this.activeSyncRoutesUsingService.length;
+
     return activeRouteCount === 1
       ? 'Used by automatic sync'
       : `Used by ${activeRouteCount} automatic sync connections`;
@@ -561,12 +617,14 @@ export abstract class ServicesAbstractComponentDirective implements OnDestroy, O
 
   protected getOAuthCallbackParameters(params: ParamMap): { state: string; code: string } {
     const partnerName = this.getPartnerDisplayName();
+
     if (params.get('error')) {
       throw new Error(`${partnerName} authorization was not completed.`);
     }
 
     const state = params.get('state');
     const code = params.get('code');
+
     if (!state || !code) {
       throw new Error(`${partnerName} authorization callback is missing state or code.`);
     }
@@ -587,6 +645,7 @@ export abstract class ServicesAbstractComponentDirective implements OnDestroy, O
 
   private get activeActivitySyncRoutesUsingService(): ActivitySyncRoute[] {
     const routeSettings = this.user?.settings?.serviceSyncSettings?.activitySyncRoutes;
+
     if (!routeSettings) {
       return [];
     }
@@ -596,12 +655,14 @@ export abstract class ServicesAbstractComponentDirective implements OnDestroy, O
         route.sourceServiceName === this.serviceName ||
         route.destinationServiceName === this.serviceName
       );
+
       return routeUsesCurrentService && routeSettings[route.id]?.enabled === true;
     });
   }
 
   private get activeRouteDeliverySyncRoutesUsingService(): RouteDeliverySyncRoute[] {
     const routeSettings = this.user?.settings?.serviceSyncSettings?.routeDeliverySyncRoutes;
+
     if (!routeSettings) {
       return [];
     }
@@ -611,6 +672,7 @@ export abstract class ServicesAbstractComponentDirective implements OnDestroy, O
         route.sourceServiceName === this.serviceName ||
         route.destinationServiceName === this.serviceName
       );
+
       return routeUsesCurrentService && routeSettings[route.id]?.enabled === true;
     });
   }
@@ -621,15 +683,19 @@ export abstract class ServicesAbstractComponentDirective implements OnDestroy, O
 
   private buildDisconnectImpactMessageHtml(routes: ServiceSyncRouteImpact[]): string {
     const isSingleRoute = routes.length === 1;
+
     const heading = isSingleRoute
       ? 'Disconnecting now will turn off this automatic sync:'
       : `Disconnecting now will turn off ${routes.length} automatic sync connections:`;
+
     const routeListHtml = routes.map((route) => `<li><strong>${this.formatRouteLabel(route)}</strong></li>`).join('');
+
     return `${heading}<ul>${routeListHtml}</ul>Automatic sync will stop until you reconnect and re-enable the route${isSingleRoute ? '' : 's'}.`;
   }
 
   private async confirmDisconnectWithRouteImpact(): Promise<boolean> {
     const impactedRoutes = this.activeSyncRoutesUsingService;
+
     if (impactedRoutes.length === 0 || !this.dialog) {
       return true;
     }
@@ -645,6 +711,7 @@ export abstract class ServicesAbstractComponentDirective implements OnDestroy, O
     });
 
     this.disconnectConfirmation = dialogRef;
+
     try {
       return await firstValueFrom(dialogRef.afterClosed()) === true;
     } finally {
@@ -658,6 +725,7 @@ export abstract class ServicesAbstractComponentDirective implements OnDestroy, O
     this.disconnectConfirmation?.close(false);
     this.disconnectConfirmation = undefined;
     this.reconnectRouteSubscription?.unsubscribe();
+
     if (this.serviceDataSubscription) {
       this.serviceDataSubscription.unsubscribe();
     }

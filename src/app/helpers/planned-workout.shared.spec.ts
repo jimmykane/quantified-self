@@ -83,7 +83,9 @@ describe('Suunto pool-only measured presentation shared with compatibility', () 
   it('adds SWOLF only after reserving the countdown and instructions', () => {
     const input = parseWorkoutStructureV1({ version: 1, sport: ActivityTypes.Swimming,
       nodes: [{ ...step, note: 'Aim 30-40 cycles/min' }] });
+
     const block = input.nodes[0];
+
     if (block.kind !== 'step') throw new Error('Expected a step');
     expect(suuntoGuideOptionalReadingsV1(block, input.sport)).toEqual(['pace', 'strokeRate', 'swolf']);
     expect(suuntoGuideOptionalReadingsV1(block, input.sport, false)).toEqual(['pace', 'strokeRate', 'heartRate']);
@@ -93,21 +95,26 @@ describe('Suunto pool-only measured presentation shared with compatibility', () 
   it('preserves target counterpart priority instead of forcing SWOLF into a full screen', () => {
     const input = parseWorkoutStructureV1({ version: 1, sport: ActivityTypes.Swimming, nodes: [{ ...step,
       note: 'Keep it easy', targets: [{ kind: 'heart-rate', mode: 'absolute', minimumBpm: 120, maximumBpm: 140 }] }] });
+
     const block = input.nodes[0];
+
     if (block.kind !== 'step') throw new Error('Expected a step');
     expect(suuntoGuideOptionalReadingsV1(block, input.sport)).toEqual(['heartRate', 'pace']);
   });
   it('keeps open-water defaults and excludes non-pool SWOLF averaging', () => {
     const block = parseWorkoutStructureV1({ version: 1, sport: ActivityTypes.OpenWaterSwimming, nodes: [step] }).nodes[0];
+
     if (block.kind !== 'step') throw new Error('Expected a step');
     expect(suuntoGuideOptionalReadingsV1(block, ActivityTypes.OpenWaterSwimming)).toEqual(['pace', 'strokeRate', 'heartRate']);
     expect(isSuuntoGuideManualLapAverageV1('swolf', ActivityTypes.Swimming)).toBe(true);
+
     for (const sport of [ActivityTypes.OpenWaterSwimming, ActivityTypes.Rowing, ActivityTypes.IndoorRowing])
       expect(isSuuntoGuideManualLapAverageV1('swolf', sport)).toBe(false);
   });
   it('keeps long manual instructions text-only for current and historical field selection', () => {
     const block = parseWorkoutStructureV1({ version: 1, sport: ActivityTypes.Swimming,
       nodes: [{ ...step, ending: { kind: 'manual' }, note: 'Stay relaxed and focus on a smooth consistent stroke throughout this set' }] }).nodes[0];
+
     if (block.kind !== 'step') throw new Error('Expected a step');
     expect(suuntoGuideOptionalReadingsV1(block, ActivityTypes.Swimming)).toEqual([]);
     expect(suuntoGuideOptionalReadingsV1(block, ActivityTypes.Swimming, false)).toEqual([]);
@@ -152,6 +159,7 @@ describe('planned workout v1 contract', () => {
       poolLength: { meters: 25, presentation: 'meters' },
       nodes: [{ kind: 'step', id: 'length', purpose: 'work', ending: { kind: 'distance', meters: 25 }, targets: [] }],
     });
+
     expect(deserializeWorkoutStructureV1(serializeWorkoutStructureV1(pool))).toEqual(pool);
     expect(toFirestoreWorkoutStructureV1(pool)).toEqual(pool);
     expect(parseWorkoutStructureV1(COMPLETE_STRUCTURE_INPUT)).not.toHaveProperty('poolLength');
@@ -307,6 +315,7 @@ describe('planned workout v1 contract', () => {
       ending: { kind: 'time', seconds: 1 },
       targets: [],
     }));
+
     expectValidationIssue({ version: 1, sport: ActivityTypes.Running, nodes }, 'limit_exceeded', '$.nodes');
 
     expectValidationIssue({
@@ -470,13 +479,16 @@ describe('planned workout formatting', () => {
       distanceUnits: DistanceUnits.Miles,
       swimPaceUnits: [SwimPaceUnits.MinutesPer100Yard],
     });
+
     expect(formatWorkoutEndingV1({ kind: 'distance', meters: 100 }, yards, undefined, sport))
       .toBe('100 m');
+
     const target = {
       kind: 'speed', mode: 'absolute', presentation: 'pace',
       minimumMetersPerSecond: 100 / 120,
       maximumMetersPerSecond: 100 / 90,
     } as const;
+
     expect(formatWorkoutTargetV1(target, undefined, undefined, sport))
       .toBe('01:30–02:00 min/100m');
     expect(formatWorkoutTargetV1(target, yards, undefined, sport))
@@ -486,8 +498,10 @@ describe('planned workout formatting', () => {
   it.each([ActivityTypes.Rowing, ActivityTypes.IndoorRowing, ActivityTypes.VirtualRowing])('renders %s as a 500 m split across distance settings', sport => {
     const imperial = normalizeUserUnitSettings({ distanceUnits: DistanceUnits.Miles });
     const ending = { kind: 'distance', meters: 500 } as const;
+
     const target = { kind: 'speed', mode: 'absolute', presentation: 'pace',
       minimumMetersPerSecond: 500 / 120, maximumMetersPerSecond: 500 / 105 } as const;
+
     for (const units of [undefined, imperial]) {
       expect(formatWorkoutEndingV1(ending, units, undefined, sport)).toBe('500.0 m');
       expect(formatWorkoutTargetV1(target, units, undefined, sport)).toBe('01m 45s–02m 00s / 500.0 m');
@@ -499,11 +513,13 @@ describe('planned workout formatting', () => {
 describe('bounded early-Lap endings', () => {
   const recipe = (ending: unknown) => ({ version: 1, sport: ActivityTypes.Running,
     nodes: [{ kind: 'step', id: 'work', purpose: 'work', ending, targets: [] }] });
+
   it.each([undefined, false, true])('preserves optional permission %s and exact numeric limits', allowEarlyLap => {
     for (const ending of [{ kind: 'time', seconds: 90.123 }, { kind: 'distance', meters: 1609.344 }]) {
       const input = recipe({ ...ending, ...(allowEarlyLap === undefined ? {} : { allowEarlyLap }) });
       expect(deserializeWorkoutStructureV1(serializeWorkoutStructureV1(input))).toEqual(input);
       const parsed = parseWorkoutStructureV1(input).nodes[0];
+
       if (parsed.kind === 'step') expect(formatWorkoutEndingV1(parsed.ending).includes('or Lap')).toBe(allowEarlyLap === true);
     }
   });
@@ -519,17 +535,21 @@ describe('bounded early-Lap endings', () => {
 
 describe('explicit Garmin power averaging', () => {
   const power = { kind: 'power', mode: 'absolute', minimumWatts: 150, maximumWatts: 200 } as const;
+
   const recipe = (target: unknown) => ({ version: 1, sport: ActivityTypes.Running, nodes: [
     { kind: 'repeat', id: 'set', count: 2, steps: [
       { kind: 'step', id: 'work', purpose: 'work', ending: { kind: 'time', seconds: 60 }, targets: [target] },
     ] },
   ] });
+
   it.each([3, 10, 30] as const)('round-trips %i seconds without changing bounds or unit-aware values', seconds => {
     const target = { ...power, garminPowerAveragingSeconds: seconds };
     expect(deserializeWorkoutStructureV1(serializeWorkoutStructureV1(recipe(target)))).toEqual(recipe(target));
+
     for (const units of [undefined, normalizeUserUnitSettings({ distanceUnits: DistanceUnits.Miles })]) {
       expect(formatWorkoutTargetV1(target, units)).toBe(`${formatWorkoutTargetV1(power, units)} · Garmin ${seconds}-second average`);
     }
+
     expect(parseWorkoutStructureV1(recipe(power))).toEqual(recipe(power));
   });
   it.each([undefined, null, 0, 1, 5, 10.5, '10', true, NaN, Infinity])('rejects an explicit invalid window %s', seconds => {

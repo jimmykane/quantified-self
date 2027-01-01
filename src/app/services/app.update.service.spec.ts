@@ -97,7 +97,7 @@ describe('AppUpdateService', () => {
             type: 'VERSION_READY',
             currentVersion: { hash: 'v1-current', appData: {} },
             latestVersion: { hash: 'v1-latest', appData: {} }
-        } as VersionReadyEvent);
+        });
 
         expect(snackBarMock.open).toHaveBeenCalledWith(
             'There is a new version available',
@@ -112,7 +112,7 @@ describe('AppUpdateService', () => {
             type: 'VERSION_READY',
             currentVersion: { hash: 'v1-current', appData: {} },
             latestVersion: { hash: 'v1-latest', appData: {} }
-        } as VersionReadyEvent);
+        });
 
         // Wait for async operations
         await new Promise(resolve => setTimeout(resolve, 10));
@@ -163,6 +163,7 @@ describe('AppUpdateService', () => {
 
     it('does not retry when no update is returned', async () => {
         vi.useFakeTimers();
+
         const retryUpdatesMock = {
             ...swUpdateMock,
             checkForUpdate: vi.fn().mockResolvedValue(false),
@@ -214,11 +215,11 @@ describe('AppUpdateService', () => {
         await Promise.resolve();
         swUpdateMock.checkForUpdate.mockClear();
 
-        const failedUpdate = {
+        const failedUpdate: VersionEvent = {
             type: 'VERSION_INSTALLATION_FAILED',
             version: { hash: 'failed-version', appData: {} },
             error: 'Not Found',
-        } as VersionEvent;
+        };
 
         versionUpdatesSubject.next(failedUpdate);
         await vi.advanceTimersByTimeAsync(30_000);
@@ -232,11 +233,11 @@ describe('AppUpdateService', () => {
     });
 
     it('should not show snackbar more than once for the same version hash in one app runtime', () => {
-        const event = {
+        const event: VersionReadyEvent = {
             type: 'VERSION_READY',
             currentVersion: { hash: 'v1-current', appData: {} },
             latestVersion: { hash: 'v1-latest', appData: {} }
-        } as VersionReadyEvent;
+        };
 
         versionUpdatesSubject.next(event);
         versionUpdatesSubject.next(event);
@@ -249,13 +250,13 @@ describe('AppUpdateService', () => {
             type: 'VERSION_READY',
             currentVersion: { hash: 'v1-current', appData: {} },
             latestVersion: { hash: 'v1-latest', appData: {} }
-        } as VersionReadyEvent);
+        });
 
         versionUpdatesSubject.next({
             type: 'VERSION_READY',
             currentVersion: { hash: 'v1-latest', appData: {} },
             latestVersion: { hash: 'v2-latest', appData: {} }
-        } as VersionReadyEvent);
+        });
 
         expect(snackBarMock.open).toHaveBeenCalledTimes(2);
     });
@@ -267,7 +268,7 @@ describe('AppUpdateService', () => {
             type: 'VERSION_READY',
             currentVersion: { hash: 'v1-current', appData: {} },
             latestVersion: { hash: 'v1-latest', appData: {} }
-        } as VersionReadyEvent);
+        });
 
         expect(snackBarMock.open).toHaveBeenCalledTimes(1);
         expect(mockWindow.localStorage.getItem).not.toHaveBeenCalled();
@@ -276,11 +277,13 @@ describe('AppUpdateService', () => {
 
     it('should allow the same version to be offered again after activation fails', async () => {
         const activationError = new Error('Activation failed');
-        const event = {
+
+        const event: VersionReadyEvent = {
             type: 'VERSION_READY',
             currentVersion: { hash: 'v1-current', appData: {} },
             latestVersion: { hash: 'v1-latest', appData: {} }
-        } as VersionReadyEvent;
+        };
+
         swUpdateMock.activateUpdate.mockRejectedValueOnce(activationError);
 
         versionUpdatesSubject.next(event);

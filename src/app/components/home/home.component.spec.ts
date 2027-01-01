@@ -1,3 +1,4 @@
+import { publicSessionFixture } from '../../test-support/session-presentation';
 import { ComponentFixture, DeferBlockBehavior, DeferBlockState, TestBed } from '@angular/core/testing';
 import { Component, signal } from '@angular/core';
 import { AppThemes } from '@sports-alliance/sports-lib';
@@ -22,6 +23,7 @@ import { HomeComponent } from './home.component';
 import { FEATURED_PRESS_PUBLICATIONS, HOME_ADDITIONAL_PRESS_PUBLICATIONS, REVIEWER_PRESS_PUBLICATIONS } from '../press/press-publications.content';
 import { AppThemeService } from '../../services/app.theme.service';
 import { TerrainComponent, TERRAIN_RENDERER_LOADER } from '../shared/terrain/terrain.component';
+import { requireTestElement, queryTestElements } from '../../test-support/dom-elements';
 
 @Component({ standalone: true, template: '<p>Destination</p>' })
 class HomeDestinationStub {}
@@ -33,13 +35,17 @@ describe('HomeComponent', () => {
   let location: SpyLocation;
   const selection = vi.fn();
 
+  let account: ReturnType<typeof publicSessionFixture>;
+
   beforeEach(async () => {
+    account = publicSessionFixture();
     userSubject = new BehaviorSubject<{ uid: string } | null>(null);
     selection.mockClear();
     await TestBed.configureTestingModule({
       deferBlockBehavior: DeferBlockBehavior.Manual,
       imports: [HomeComponent, RouterTestingModule.withRoutes([]), MatIconTestingModule, NoopAnimationsModule],
       providers: [
+        account,
         { provide: AppAuthService, useValue: { user$: userSubject.asObservable() } },
         { provide: AppHapticsService, useValue: { selection } },
         { provide: AppAnalyticsService, useValue: { logToolCompareEntry: vi.fn() } },
@@ -64,6 +70,16 @@ describe('HomeComponent', () => {
     fixture.detectChanges();
   }
 
+  it('keeps the home content and suppresses all sign-in actions while the session resolves', () => {
+    account.useValue.guest.set(false);
+    renderHome();
+    expect(fixture.nativeElement.querySelector('h1')).not.toBeNull();
+    expect(fixture.nativeElement.querySelector('a[href="/login"]')).toBeNull();
+    account.useValue.guest.set(true);
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('.membership-grid a[href="/login"]')).not.toBeNull();
+  });
+
   it('shows the featured publication links and the public press page link', () => {
     renderHome();
     const root: HTMLElement = fixture.nativeElement;
@@ -84,7 +100,7 @@ describe('HomeComponent', () => {
 
   it('links guests to the public plan comparisons before previews load', () => {
     renderHome();
-    const catalog = fixture.nativeElement.querySelector('#home-plans app-public-training-catalog') as HTMLElement;
+    const catalog = requireTestElement(fixture.nativeElement.querySelector('#home-plans app-public-training-catalog'), HTMLElement);
     const links = Array.from(catalog.querySelectorAll('a'));
     expect(links.map(link => link.getAttribute('href'))).toEqual([
       '/features/training-plans#plan-first-run', '/features/training-plans#plan-first-ride',
@@ -104,7 +120,7 @@ describe('HomeComponent', () => {
 
   it('yields the pending Home section scroll to a restored catalog link', () => {
     renderHome();
-    const section = fixture.nativeElement.querySelector('#home-plans') as HTMLElement;
+    const section = requireTestElement(fixture.nativeElement.querySelector('#home-plans'), HTMLElement);
     section.scrollIntoView = vi.fn();
     const catalog = fixture.debugElement.query(By.directive(PublicTrainingCatalogComponent)).componentInstance as PublicTrainingCatalogComponent;
     location.go('/#home-plans');
@@ -133,7 +149,7 @@ describe('HomeComponent', () => {
 
   it('pairs the branded hero with a deferred chart preview and retains the detailed Training overview', async () => {
     renderHome();
-    const hero = fixture.nativeElement.querySelector('.hero-section') as HTMLElement;
+    const hero = requireTestElement(fixture.nativeElement.querySelector('.hero-section'), HTMLElement);
     expect(hero.querySelector('h1')?.textContent).toBe('All your training data. Across your devices. Under your control.');
     expect(hero.querySelector('.brand-name')?.textContent).toBe('Quantified Self');
     const terrain = fixture.debugElement.query(By.directive(TerrainComponent));
@@ -145,7 +161,7 @@ describe('HomeComponent', () => {
     expect(hero.textContent).toContain('Sample data');
     expect(hero.querySelector('#hero-preview-title')?.textContent).toBe('Training load and recovery');
     expect(hero.querySelector('.preview-placeholder--hero')).toBeTruthy();
-    const training = fixture.nativeElement.querySelector('#home-training') as HTMLElement;
+    const training = requireTestElement(fixture.nativeElement.querySelector('#home-training'), HTMLElement);
     expect(training.textContent).toContain('Sample data');
     expect(training.querySelector('.preview-placeholder--training')).toBeTruthy();
     expect(training.querySelector('app-training-summary-cards')).toBeNull();
@@ -165,6 +181,7 @@ describe('HomeComponent', () => {
 
   it('links only to existing public discovery, membership and onboarding destinations', () => {
     renderHome();
+
     const paths = Array.from(fixture.nativeElement.querySelectorAll('a[href]'))
       .map((link: Element) => link.getAttribute('href')!);
 
@@ -174,12 +191,29 @@ describe('HomeComponent', () => {
 
     expect(paths).toEqual(expect.arrayContaining(newLinks));
     expect(paths.every(path => newLinks.includes(path) || path === '/login' || path === '/integrations' || path === '/pricing'
-      || path === '/help' || path === '/help#data-and-privacy'
+      || path === '/help' || path === '/help#data-and-privacy' || path === 'https://github.com/jimmykane/quantified-self'
       || path === '/guides/sync-wahoo-to-suunto' || path === '/guides/wahoo-garmin-training-data'
       || fixture.componentInstance.features.some(feature => path === '#home-' + feature.id)
       || path.startsWith('/features/'))).toBe(true);
     expect(paths).not.toContain('/demo');
     expect(fixture.nativeElement.querySelector('nav[aria-label="Homepage features"]')).toBeTruthy();
+  });
+
+  it('states the privacy commitments in the ownership section and links to the existing public Help article', () => {
+    renderHome();
+    vi.spyOn(router, 'navigateByUrl').mockResolvedValue(true);
+    const section: HTMLElement = fixture.nativeElement.querySelector('.sovereignty-section');
+
+    expect(section.textContent).toContain('We never sell your data.');
+    expect(section.textContent).toContain('Frankfurt, Germany');
+    expect(section.textContent).toContain('Activity database');
+    expect(section.textContent).toContain('activity and health data is stored encrypted in the European Union');
+    const helpLink = section.querySelector<HTMLAnchorElement>('a[href="/help#data-and-privacy"]')!;
+    const sourceLink = section.querySelector<HTMLAnchorElement>('a[href="https://github.com/jimmykane/quantified-self"]')!;
+    expect(sourceLink.rel).toContain('noopener');
+    expect(selection).not.toHaveBeenCalled();
+    helpLink.click();
+    expect(selection).toHaveBeenCalledExactlyOnceWith();
   });
 
   it('takes visitors straight to Compare and records the homepage entry', () => {
@@ -200,7 +234,7 @@ describe('HomeComponent', () => {
 
   it('exposes every supported provider logo and its name to assistive technology', () => {
     renderHome();
-    const providerIntro = fixture.nativeElement.querySelector('.hero-section .provider-compatibility') as HTMLElement;
+    const providerIntro = requireTestElement(fixture.nativeElement.querySelector('.hero-section .provider-compatibility'), HTMLElement);
     expect(providerIntro.querySelector('h2')?.textContent).toBe('Bring It In. Keep It Moving.');
     expect(providerIntro.querySelector('.provider-compatibility__copy')?.textContent)
       .toBe('Pro brings new activities into one history automatically and lets you send them along supported sync paths. Connect Garmin, Suunto, COROS, or Wahoo; you choose which services exchange activities.');
@@ -208,13 +242,14 @@ describe('HomeComponent', () => {
     expect(logos.map(logo => logo.getAttribute('aria-label'))).toEqual(['Garmin', 'Suunto', 'COROS', 'Wahoo']);
     expect(logos.every(logo => logo.getAttribute('aria-hidden') === 'false')).toBe(true);
     expect(providerIntro.querySelector('.logos-container')).toBeNull();
-    const visual = fixture.nativeElement.querySelector('.hero-visual') as HTMLElement;
+    const visual = requireTestElement(fixture.nativeElement.querySelector('.hero-visual'), HTMLElement);
     expect(visual.querySelector('.hero-provider-wires')?.getAttribute('aria-hidden')).toBe('true');
     expect(visual.querySelector('app-public-feature-preview')).toBeTruthy();
     const borderTraces = Array.from(visual.querySelectorAll('.hero-product .hero-border-glow'));
     expect(borderTraces).toHaveLength(2);
     expect(borderTraces.every(trace => trace.getAttribute('aria-hidden') === 'true')).toBe(true);
     expect(visual.querySelector('.hero-connection-port')).toBeNull();
+
     for (const svg of visual.querySelectorAll('.hero-provider-wires')) {
       expect(svg.getAttribute('aria-hidden')).toBe('true');
       expect(svg.querySelectorAll('.hero-connection')).toHaveLength(4);
@@ -226,6 +261,7 @@ describe('HomeComponent', () => {
       expect(endpoint).toBeTruthy();
       expect(Array.from(svg.querySelectorAll('.hero-connection-track')).slice(0, 4)
         .every(path => path.getAttribute('d')?.endsWith(endpoint))).toBe(true);
+
       for (const connection of svg.querySelectorAll('.hero-connection')) {
         const branch = connection.querySelector('.hero-connection-track')!.getAttribute('d');
         const pulse = connection.querySelector('.hero-connection-pulse')!;
@@ -234,13 +270,14 @@ describe('HomeComponent', () => {
         expect(pulse.getAttribute('pathLength')).toBe('100');
       }
     }
+
     expect(visual.getAttribute('aria-label')).toContain('flow into Quantified Self');
   });
 
   it('lets visitors pause and resume decorative motion with one haptic per action', () => {
     renderHome();
-    const visual = fixture.nativeElement.querySelector('.hero-visual') as HTMLElement;
-    const toggle = visual.querySelector('.hero-motion-toggle') as HTMLButtonElement;
+    const visual = requireTestElement(fixture.nativeElement.querySelector('.hero-visual'), HTMLElement);
+    const toggle = requireTestElement(visual.querySelector('.hero-motion-toggle'), HTMLButtonElement);
     expect(toggle.getAttribute('aria-label')).toBe('Pause hero animation');
     const terrain = fixture.debugElement.query(By.directive(TerrainComponent)).componentInstance as TerrainComponent;
     expect(terrain.motionPaused()).toBe(false);
@@ -261,6 +298,7 @@ describe('HomeComponent', () => {
 
   it('suspends offscreen and hidden-page motion without overriding the visitor pause choice', async () => {
     const observers: { callback: IntersectionObserverCallback; targets: Element[]; disconnect: ReturnType<typeof vi.fn> }[] = [];
+
     class ViewportObserver {
       readonly targets: Element[] = [];
       readonly disconnect = vi.fn();
@@ -268,24 +306,28 @@ describe('HomeComponent', () => {
       constructor(readonly callback: IntersectionObserverCallback) { observers.push(this); }
       observe(target: Element): void { this.targets.push(target); }
     }
+
     Object.assign(ViewportObserver.prototype, { disconnect: vi.fn(), unobserve: vi.fn() });
     vi.stubGlobal('IntersectionObserver', ViewportObserver);
     const visibility = vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('visible');
     const removeListener = vi.spyOn(document, 'removeEventListener');
+
     try {
       renderHome();
       await fixture.whenStable();
-      const visual = fixture.nativeElement.querySelector('.hero-visual') as HTMLElement;
+      const visual = requireTestElement(fixture.nativeElement.querySelector('.hero-visual'), HTMLElement);
       const observer = observers.find(item => item.targets.includes(visual))!;
       expect(observer).toBeTruthy();
+
       const intersect = (isIntersecting: boolean) => {
         observer.callback([{ target: visual, isIntersecting } as IntersectionObserverEntry], {} as IntersectionObserver);
         fixture.detectChanges();
       };
+
       expect(fixture.componentInstance.heroMotionSuspended()).toBe(true);
       intersect(true);
       expect(visual.classList.contains('hero-motion-suspended')).toBe(false);
-      const toggle = visual.querySelector('.hero-motion-toggle') as HTMLButtonElement;
+      const toggle = requireTestElement(visual.querySelector('.hero-motion-toggle'), HTMLButtonElement);
       toggle.click();
       intersect(false);
       expect(visual.classList.contains('hero-motion-suspended')).toBe(true);
@@ -316,11 +358,11 @@ describe('HomeComponent', () => {
 
   it('leads with signup, keeps Starter access explicit and leaves pricing in membership', () => {
     renderHome();
-    const hero = fixture.nativeElement.querySelector('.hero-section') as HTMLElement;
+    const hero = requireTestElement(fixture.nativeElement.querySelector('.hero-section'), HTMLElement);
     expect(hero.querySelector('.hero-subtitle')?.textContent).toBe('Bring Garmin, Suunto, COROS and Wahoo workouts into one dashboard. Compare GPS tracks, monitor training load and control what AI tools can read via MCP.');
     expect(hero.querySelector('.hero-access-note')?.textContent).toContain('manual uploads and training analysis on free Starter');
     expect(hero.querySelector('.hero-access-note')?.textContent).toContain('Provider connections and automatic sync require Pro');
-    const integrations = fixture.nativeElement.querySelector('#home-integrations') as HTMLElement;
+    const integrations = requireTestElement(fixture.nativeElement.querySelector('#home-integrations'), HTMLElement);
     expect(hero.textContent).toContain('you choose which services exchange activities');
     expect(integrations.querySelector('.integration-actions a[href="/login"]')?.textContent).toContain('Get Started');
     expect(integrations.querySelector('a[href="/pricing"]')).toBeNull();
@@ -372,6 +414,7 @@ describe('HomeComponent', () => {
 
   it('retains every shared product visual and detailed feature section', () => {
     renderHome();
+
     const sections = Array.from(fixture.nativeElement.querySelectorAll('.landing-page > section'))
       .map((section: Element) => section.className);
 
@@ -396,14 +439,14 @@ describe('HomeComponent', () => {
     expect(copy).toContain('Curated, KPI, Custom, and Map tiles');
     expect(copy).toContain('aerobic durability, and cadence versus power');
     expect(copy).toContain('blood pressure, weight, body composition');
-    const health = fixture.nativeElement.querySelector('#home-health') as HTMLElement;
+    const health = requireTestElement(fixture.nativeElement.querySelector('#home-health'), HTMLElement);
     expect(health.textContent).toContain('What Changed Around Your Note?');
     expect(health.textContent).toContain('matching 7, 14, or 28-day windows');
     expect(health.textContent).toContain('Observed differences, not cause and effect');
     expect(health.querySelector('.preview-placeholder--note-comparison')).toBeTruthy();
     expect(health.querySelector('app-health-note-comparison-preview')).toBeNull();
     expect(copy).toContain('reference and test devices');
-    const comparisonCopy = fixture.nativeElement.querySelector('#home-comparisons .section-heading') as HTMLElement;
+    const comparisonCopy = requireTestElement(fixture.nativeElement.querySelector('#home-comparisons .section-heading'), HTMLElement);
     expect(comparisonCopy.textContent).toContain('R–R intervals and heart rate variability (HRV)');
     expect(comparisonCopy.closest('[data-nosnippet]')).toBeNull();
     expect(copy).toContain('location access remains separate');
@@ -433,7 +476,7 @@ describe('HomeComponent', () => {
 
   it('opens and closes FAQ answers with one feedback owner and valid control targets', () => {
     renderHome();
-    const buttons = Array.from(fixture.nativeElement.querySelectorAll('.faq-row button')) as HTMLButtonElement[];
+    const buttons = queryTestElements(fixture.nativeElement, '.faq-row button', HTMLButtonElement);
     expect(buttons.every(button => button.getAttribute('aria-expanded') === 'false')).toBe(true);
     expect(buttons.every(button => !!fixture.nativeElement.querySelector('#' + button.getAttribute('aria-controls')))).toBe(true);
     buttons[0].click();
@@ -449,7 +492,7 @@ describe('HomeComponent', () => {
     fixture.detectChanges();
     expect(fixture.componentInstance.expandedFaq()).toBeNull();
     expect(selection).toHaveBeenCalledTimes(3);
-    const workoutAnswer = fixture.nativeElement.querySelector('#home-faq-devices') as HTMLElement;
+    const workoutAnswer = requireTestElement(fixture.nativeElement.querySelector('#home-faq-devices'), HTMLElement);
     expect(workoutAnswer.textContent).toContain('send compatible planned workouts to Garmin, Suunto, COROS, or Wahoo');
     fixture.componentInstance.toggleFaq('invalid');
     expect(selection).toHaveBeenCalledTimes(3);
@@ -457,14 +500,16 @@ describe('HomeComponent', () => {
 
   it('keeps every feature visible with direct jump links rather than selection controls', () => {
     renderHome();
-    const links = Array.from(fixture.nativeElement.querySelectorAll('.home-navigation a')) as HTMLAnchorElement[];
+    const links = queryTestElements(fixture.nativeElement, '.home-navigation a', HTMLAnchorElement);
     expect(links.map(link => link.getAttribute('href')))
       .toEqual(fixture.componentInstance.features.map(feature => '#home-' + feature.id));
+
     for (const feature of fixture.componentInstance.features) {
-      const section = fixture.nativeElement.querySelector('#home-' + feature.id) as HTMLElement;
+      const section = requireTestElement(fixture.nativeElement.querySelector('#home-' + feature.id), HTMLElement);
       expect(section.hidden).toBe(false);
       expect(section.hasAttribute('hidden')).toBe(false);
     }
+
     expect(fixture.nativeElement.querySelector('mat-tab-nav-panel')).toBeNull();
     expect(fixture.nativeElement.querySelector('mat-select')).toBeNull();
     expect(selection).not.toHaveBeenCalled();
@@ -474,10 +519,10 @@ describe('HomeComponent', () => {
     'jumps directly to %s without hiding or replacing any shared preview', async id => {
       renderHome();
       const previews = Array.from(fixture.nativeElement.querySelectorAll('app-public-feature-preview'));
-      const target = fixture.nativeElement.querySelector('#home-' + id) as HTMLElement;
+      const target = requireTestElement(fixture.nativeElement.querySelector('#home-' + id), HTMLElement);
       const scrollIntoView = vi.fn();
       target.scrollIntoView = scrollIntoView;
-      const heading = fixture.nativeElement.querySelector('#' + target.getAttribute('aria-labelledby')) as HTMLElement;
+      const heading = requireTestElement(fixture.nativeElement.querySelector('#' + target.getAttribute('aria-labelledby')), HTMLElement);
       expect(target.contains(heading)).toBe(true);
       const focus = vi.spyOn(heading, 'focus');
       fixture.nativeElement.querySelector(`.home-navigation a[href="#home-${id}"]`).click();
@@ -520,8 +565,8 @@ describe('HomeComponent', () => {
   it('moves focus into the chosen feature so keyboard navigation continues from that section', async () => {
     renderHome();
     document.body.appendChild(fixture.nativeElement);
-    const link = fixture.nativeElement.querySelector('.home-navigation a[href="#home-health"]') as HTMLAnchorElement;
-    const heading = fixture.nativeElement.querySelector('#home-health-title') as HTMLElement;
+    const link = requireTestElement(fixture.nativeElement.querySelector('.home-navigation a[href="#home-health"]'), HTMLAnchorElement);
+    const heading = requireTestElement(fixture.nativeElement.querySelector('#home-health-title'), HTMLElement);
     const scrollIntoView = vi.fn();
     fixture.nativeElement.querySelector('#home-health').scrollIntoView = scrollIntoView;
     link.focus();

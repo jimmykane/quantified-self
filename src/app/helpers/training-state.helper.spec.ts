@@ -28,6 +28,7 @@ describe('resolveTrainingStateClassification', () => {
       fitness: 105.5,
       fatigue: 112.1,
     };
+
     const tooltip = resolveTrainingStateInfoTooltip(input);
     const info = buildTrainingStateInfo(input);
 

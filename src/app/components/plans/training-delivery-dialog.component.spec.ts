@@ -26,18 +26,23 @@ import { WahooRouteAccessReconnectDialogComponent } from '../wahoo-route-access-
 import type { TrainingDeliverySummary } from '../../helpers/training-delivery-summary.helper';
 import { GARMIN_WORKOUT_NOT_FOUND_ISSUE } from '@shared/training-provider-delivery';
 import { TrainingWorkoutDuplicateService } from '../../services/training-workout-duplicate.service';
+import { requireTestElement, optionalTestElement } from '../../test-support/dom-elements';
 
 describe('Training provider delivery controls', () => {
   const user = signal<{ uid: string } | null>({ uid: 'owner' });
   const user$ = new BehaviorSubject<{ uid: string } | null>({ uid: 'owner' });
   let close: ReturnType<typeof vi.fn>;
+
   let service: { anyReady: () => boolean; isReady: ReturnType<typeof vi.fn>; isSetupAvailable: ReturnType<typeof vi.fn>; watchPresence: ReturnType<typeof vi.fn>;
     watchScope: ReturnType<typeof vi.fn>; createMutationId: ReturnType<typeof vi.fn>; preview: ReturnType<typeof vi.fn>; mutate: ReturnType<typeof vi.fn>; check: ReturnType<typeof vi.fn> };
+
   let haptics: { selection: ReturnType<typeof vi.fn>; success: ReturnType<typeof vi.fn>; error: ReturnType<typeof vi.fn> };
+
   const status = { schemaVersion: 1, id: 'delivery', workoutId: 'w', planId: null, provider: 'garmin',
     status: 'needs_attention', differsFromQS: true, hasRemoteCopy: true, timeZone: 'Europe/Helsinki',
     approvalDigest: null, issues: [], updatedAtMs: 1,
     lastAttemptAtMs: Date.parse('2026-09-10T10:00:00Z'), lastAcceptedAtMs: null, retryCount: 1, nextRetryAtMs: null };
+
   beforeEach(async () => {
     user.set({ uid: 'owner' }); user$.next(user()); close = vi.fn();
     haptics = { selection: vi.fn(), success: vi.fn(), error: vi.fn() };
@@ -53,9 +58,11 @@ describe('Training provider delivery controls', () => {
       { provide: MatIconRegistry, useFactory: () => {
         const sanitizer = inject(DomSanitizer);
         const registry = new MatIconRegistry(null, sanitizer, document, inject(ErrorHandler));
+
         for (const provider of ['garmin', 'coros', 'wahoo', 'suunto']) {
           registry.addSvgIconLiteral(provider, sanitizer.bypassSecurityTrustHtml(readFileSync(`src/assets/logos/${provider}.svg`, 'utf8')));
         }
+
         return registry;
       } },
       { provide: MAT_FORM_FIELD_DEFAULT_OPTIONS, useValue: { appearance: 'outline' } },
@@ -72,10 +79,12 @@ describe('Training provider delivery controls', () => {
   });
   it('opens the parent plan sync settings without enabling or sending anything', async () => {
     const plans = TestBed.inject(TrainingPlansService);
+
     const schedule = { state: { revision: 3 }, plans: [{ id: 'parent', name: 'Build plan', lifecycle: 'active' }], workouts: [{
       schemaVersion: 1, id: 'w', planId: 'parent', title: 'Morning run', revision: 2, localDate: '2026-09-10', lifecycle: 'planned',
       createdAtMs: 1, updatedAtMs: 1, structure: { version: 1, sport: ActivityTypes.Running, nodes: [] },
     }] };
+
     vi.spyOn(plans, 'watchSchedule').mockReturnValue(of(schedule) as never);
     const fixture = TestBed.createComponent(TrainingDeliveryDialogComponent);
     const open = vi.spyOn((fixture.componentInstance as unknown as { dialog: MatDialog }).dialog, 'open').mockReturnValue({} as never);
@@ -109,7 +118,7 @@ describe('Training provider delivery controls', () => {
       expect(icon.nativeElement.querySelector('svg')).not.toBeNull();
       expect(component.showTooltip).toBe(false);
       expect(component.iconWidth).toBe(48); expect(component.iconHeight).toBe(16);
-      const manage = icon.nativeElement.closest('app-compact-row')?.querySelector('button[compactRowAction]') as HTMLButtonElement;
+      const manage = requireTestElement(icon.nativeElement.closest('app-compact-row')?.querySelector('button[compactRowAction]'), HTMLButtonElement);
       expect(manage.textContent?.trim()).toBe('Manage');
       expect(manage.getAttribute('aria-label')).toBe(`Manage ${fixture.componentInstance.rows()[index].displayLabel} sync`);
     });
@@ -162,10 +171,13 @@ describe('Training provider delivery controls', () => {
     service.watchScope.mockReturnValue(of({ settings: [], statuses: [{ ...status, provider, status: 'completed', lastAcceptedAtMs: 1 }] }));
     let finishDuplicate: (() => void) | undefined;
     const duplicateFinished = new Promise<void>(resolve => { finishDuplicate = resolve; });
+
     const duplicate = vi.fn(async () => {
       await duplicateFinished;
+
       return { kind: 'duplicated-workout', workoutId: 'fresh-workout', localDate: '2026-10-20', planId: null };
     });
+
     TestBed.overrideProvider(TrainingWorkoutDuplicateService, { useValue: { duplicate } });
     const fixture = TestBed.createComponent(TrainingDeliveryDialogComponent); fixture.detectChanges();
     const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
@@ -220,8 +232,8 @@ describe('Training provider delivery controls', () => {
       plans: [{ id: 'p', name: 'Winter build', revision: 2, lifecycle: 'active' }],
       workouts: [{ id: 'w', planId: 'p', title: 'Morning run', localDate: '2026-09-10', revision: 2 }] }) } });
     const fixture = TestBed.createComponent(TrainingDeliveryDialogComponent); fixture.detectChanges();
-    const garmin = (fixture.nativeElement.querySelector('button[aria-label="Manage Garmin Connect sync"]') as HTMLElement).closest('app-compact-row')!;
-    const suunto = (fixture.nativeElement.querySelector('button[aria-label="Manage Suunto App sync"]') as HTMLElement).closest('app-compact-row')!;
+    const garmin = requireTestElement(fixture.nativeElement.querySelector('button[aria-label="Manage Garmin Connect sync"]'), HTMLElement).closest('app-compact-row')!;
+    const suunto = requireTestElement(fixture.nativeElement.querySelector('button[aria-label="Manage Suunto App sync"]'), HTMLElement).closest('app-compact-row')!;
     expect(garmin.textContent).toContain('Sync enabled');
     expect(garmin.querySelector('.delivery-provider-state')?.classList).toContain('delivery-provider-state--enabled');
     expect(garmin.textContent).toContain('Sent · automatic checking unavailable');
@@ -234,6 +246,7 @@ describe('Training provider delivery controls', () => {
   it('leads with live upcoming plan status and keeps earlier workouts secondary', () => {
     const planSummaries = signal([{ provider: 'wahoo', planFocus: { totalWorkouts: 3, syncedWorkouts: 3,
       earlierWorkouts: 2, label: 'All 3 upcoming workouts synced', detail: '2 earlier workouts' } }] as TrainingDeliverySummary[]);
+
     TestBed.overrideProvider(MAT_DIALOG_DATA, { useValue: {
       scope: 'plan', id: 'p', title: 'Winter build', planSummaries,
     } });
@@ -248,7 +261,7 @@ describe('Training provider delivery controls', () => {
     TestBed.overrideProvider(TrainingPlansService, { useValue: { watchSchedule: () => of({ state: { revision: 3 },
       plans: [{ id: 'p', name: 'Winter build', revision: 2, lifecycle: 'active' }], workouts: [] }) } });
     const fixture = TestBed.createComponent(TrainingDeliveryDialogComponent); fixture.detectChanges();
-    const wahoo = (fixture.nativeElement.querySelector('button[aria-label="Manage Wahoo sync"]') as HTMLElement).closest('app-compact-row')!;
+    const wahoo = requireTestElement(fixture.nativeElement.querySelector('button[aria-label="Manage Wahoo sync"]'), HTMLElement).closest('app-compact-row')!;
     expect(wahoo.textContent).toContain('All 3 upcoming workouts synced · 2 earlier workouts');
     expect(wahoo.textContent).not.toContain('mixed delivery states');
     planSummaries.set([{ provider: 'wahoo', planFocus: { totalWorkouts: 3, syncedWorkouts: 2,
@@ -268,14 +281,14 @@ describe('Training provider delivery controls', () => {
       { ...status, id: 'suunto-delivery', provider: 'suunto' }] }));
     fixture = TestBed.createComponent(TrainingDeliveryDialogComponent); fixture.detectChanges();
     expect(fixture.nativeElement.querySelector('.delivery-provider-overview')).not.toBeNull();
-    const manage = fixture.nativeElement.querySelector('button[aria-label="Manage Suunto App sync"]') as HTMLButtonElement;
+    const manage = requireTestElement(fixture.nativeElement.querySelector('button[aria-label="Manage Suunto App sync"]'), HTMLButtonElement);
     manage.click(); fixture.detectChanges(); await fixture.whenStable(); fixture.detectChanges();
     expect(fixture.nativeElement.querySelector('.delivery-provider-overview')).toBeNull();
     expect(fixture.nativeElement.querySelector('h2').textContent).toContain('Suunto');
     expect(document.activeElement).toBe(fixture.nativeElement.querySelector('.delivery-dialog-title'));
     expect(fixture.nativeElement.textContent).toContain('All services');
     expect(haptics.selection).toHaveBeenCalledTimes(1);
-    (fixture.nativeElement.querySelector('.delivery-provider-back') as HTMLButtonElement).click(); fixture.detectChanges();
+    requireTestElement(fixture.nativeElement.querySelector('.delivery-provider-back'), HTMLButtonElement).click(); fixture.detectChanges();
     await fixture.whenStable(); fixture.detectChanges();
     expect(fixture.nativeElement.querySelector('.delivery-provider-overview')).not.toBeNull();
     expect(document.activeElement).toBe(fixture.nativeElement.querySelector('[data-delivery-provider="suunto"]'));
@@ -319,10 +332,12 @@ describe('Training provider delivery controls', () => {
     service.isReady.mockImplementation(provider => provider === 'suunto' || provider === 'garmin');
     service.watchScope.mockReturnValue(of({ settings: [], statuses: [status, { ...status, id: 'suunto', provider: 'suunto' }] }));
     TestBed.overrideProvider(MAT_DIALOG_DATA, { useValue: { scope: 'workout', id: 'w', title: 'Workout', selectedProvider: 'suunto' } });
+
     const recipe = (sport: ActivityTypes) => ({ state: { revision: 3 }, plans: [], workouts: [{ id: 'w', planId: null,
       revision: 2, lifecycle: 'planned', structure: { version: 1, sport, nodes: [
         { kind: 'step', id: 'work', purpose: 'work', ending: { kind: 'time', seconds: 60 }, targets: [] },
       ] } }] });
+
     const schedule$ = new BehaviorSubject(recipe(ActivityTypes.Swimming));
     TestBed.overrideProvider(TrainingPlansService, { useValue: {
       watchSchedule: () => schedule$, watchWorkoutCompletions: () => of([]),
@@ -341,10 +356,12 @@ describe('Training provider delivery controls', () => {
     TestBed.overrideProvider(MAT_DIALOG_DATA, { useValue: {
       scope: 'workout', id: 'w', title: 'Morning run', selectedProvider: 'suunto',
     } });
+
     const scope$ = new BehaviorSubject({ settings: [], statuses: [
       status,
       { ...status, id: 'suunto-delivery', provider: 'suunto' },
     ] });
+
     service.watchScope.mockReturnValue(scope$);
     const fixture = TestBed.createComponent(TrainingDeliveryDialogComponent); fixture.detectChanges();
     expect(fixture.nativeElement.querySelector('h2').textContent).toContain('Suunto App');
@@ -467,17 +484,18 @@ describe('Training provider delivery controls', () => {
     expect(fixture.nativeElement.textContent).not.toContain('A provider copy exists');
     expect(fixture.nativeElement.querySelectorAll('.delivery-status-label')).toHaveLength(1);
     expect(fixture.nativeElement.querySelector('.delivery-provider-settings').textContent).not.toContain('today and the next six days');
-    const guidance = fixture.nativeElement.querySelector('#delivery-guidance-details') as HTMLElement;
+    const guidance = requireTestElement(fixture.nativeElement.querySelector('#delivery-guidance-details'), HTMLElement);
     expect(guidance.hidden).toBe(true); expect(guidance.textContent).toContain('today and the next six days');
-    const review = fixture.nativeElement.querySelector('button[aria-label="Review workout changes for Suunto"]') as HTMLButtonElement | null;
+    const review = optionalTestElement(fixture.nativeElement.querySelector('button[aria-label="Review workout changes for Suunto"]'), HTMLButtonElement);
     expect(review).toBeNull();
+
     if (!paused) expect(fixture.nativeElement.textContent).toContain('Retry workout sync');
     expect(fixture.nativeElement.querySelector('.delivery-actions').textContent).not.toContain('Stop workout sync');
     expect(service.preview).not.toHaveBeenCalled(); expect(service.mutate).not.toHaveBeenCalled();
     expect(haptics.selection).not.toHaveBeenCalled();
-    const more = fixture.nativeElement.querySelector('button[aria-label="More Suunto workout sync actions"]') as HTMLButtonElement;
+    const more = requireTestElement(fixture.nativeElement.querySelector('button[aria-label="More Suunto workout sync actions"]'), HTMLButtonElement);
     more.click(); fixture.detectChanges(); await fixture.whenStable();
-    const exclude = document.querySelector('[role="menuitem"]') as HTMLButtonElement;
+    const exclude = requireTestElement(document.querySelector('[role="menuitem"]'), HTMLButtonElement);
     expect(exclude.textContent?.trim()).toBe('Exclude from plan sync');
     expect(document.querySelector('[role="menu"]')?.classList.contains('qs-menu-panel')).toBe(true);
     exclude.click(); fixture.detectChanges(); await fixture.whenStable(); fixture.detectChanges();
@@ -489,7 +507,7 @@ describe('Training provider delivery controls', () => {
     expect(haptics.selection).toHaveBeenCalledTimes(2);
     fixture.componentInstance.cancelReview(); fixture.detectChanges();
     fixture.componentInstance.phase.set('saving'); fixture.detectChanges();
-    expect((fixture.nativeElement.querySelector('button[aria-label="More Suunto workout sync actions"]') as HTMLButtonElement).disabled).toBe(true);
+    expect(requireTestElement(fixture.nativeElement.querySelector('button[aria-label="More Suunto workout sync actions"]'), HTMLButtonElement).disabled).toBe(true);
   });
   it('keeps legacy mapping warnings visible and offers refresh without a separate approval', async () => {
     service.isReady.mockImplementation(provider => provider === 'suunto');
@@ -515,7 +533,7 @@ describe('Training provider delivery controls', () => {
       verifications: [{ id: status.id, canCheck: true, state: 'present', lastCheckedAtMs: 2000, missing: false }] }));
     const fixture = TestBed.createComponent(TrainingDeliveryDialogComponent); fixture.detectChanges();
     fixture.componentInstance.showProvider('garmin'); fixture.detectChanges();
-    const button = [...fixture.nativeElement.querySelectorAll('button')] as HTMLButtonElement[];
+    const button = [...fixture.nativeElement.querySelectorAll('button')];
     expect(button.some(item => item.textContent?.trim() === 'Check Garmin')).toBe(true);
     expect(fixture.nativeElement.textContent).toContain('Last sent'); expect(fixture.nativeElement.textContent).toContain('Last checked');
     expect(fixture.nativeElement.textContent).toContain('does not confirm a device download');
@@ -567,11 +585,13 @@ describe('Training provider delivery controls', () => {
   ] as const)('uses the existing $scope $action review when COROS is made available in the fixture', async test => {
     const scopeId = test.scope === 'plan' ? 'p' : 'w';
     TestBed.overrideProvider(MAT_DIALOG_DATA, { useValue: { scope: test.scope, id: scopeId, title: 'COROS fixture' } });
+
     if (test.scope === 'plan') {
       TestBed.overrideProvider(TrainingPlansService, { useValue: { watchSchedule: () => of({ state: { revision: 3 },
         plans: [{ id: 'p', revision: 2, lifecycle: 'active' }], workouts: [],
       }), watchWorkoutCompletions: () => of([]) } });
     }
+
     service.isReady.mockImplementation(provider => provider === 'coros');
     service.isVisible.mockImplementation(provider => provider === 'coros');
     service.watchScope.mockReturnValue(of({
@@ -593,12 +613,16 @@ describe('Training provider delivery controls', () => {
     button!.click();
     await fixture.whenStable();
     fixture.detectChanges();
+
     const command = expect.objectContaining({ provider: 'coros', scope: test.scope, scopeId, action: test.action,
       expectedScheduleRevision: 3, expectedScopeRevision: 2, expectedSettingsRevision: test.existing ? 4 : 0 });
+
     expect(service.preview).toHaveBeenCalledWith(command, expect.any(Function));
     expect(service.mutate).not.toHaveBeenCalled();
+
     const confirmation = Array.from(fixture.nativeElement.querySelectorAll('mat-dialog-actions button') as NodeListOf<HTMLButtonElement>)
       .find(item => item.textContent?.trim() === test.confirm);
+
     expect(confirmation?.disabled).toBe(false);
     confirmation!.click();
     await fixture.whenStable();
@@ -859,7 +883,7 @@ describe('Training provider delivery controls', () => {
     expect(service.mutate).not.toHaveBeenCalled(); expect(haptics.selection).not.toHaveBeenCalled();
     expect(fixture.nativeElement.textContent).not.toContain('Preview change');
     expect(fixture.nativeElement.querySelector('#delivery-time-zone').hidden).toBe(true);
-    const consent = fixture.nativeElement.querySelector('mat-dialog-actions button[mat-flat-button]') as HTMLButtonElement;
+    const consent = requireTestElement(fixture.nativeElement.querySelector('mat-dialog-actions button[mat-flat-button]'), HTMLButtonElement);
     expect(Array.from(fixture.nativeElement.querySelectorAll('mat-dialog-actions button') as NodeListOf<HTMLButtonElement>)
       .map(button => button.textContent?.trim())).toEqual(['Cancel', scope === 'plan' ? 'Enable plan sync' : 'Send workout']);
     expect(consent.textContent?.trim()).toBe(scope === 'plan' ? 'Enable plan sync' : 'Send workout');
@@ -911,6 +935,7 @@ describe('Training provider delivery controls', () => {
     await component.review(); await component.confirm();
     expect(service.preview).not.toHaveBeenCalled(); expect(service.mutate).not.toHaveBeenCalled();
     vi.useFakeTimers();
+
     try {
       component.updateTimeZone(' Europe/Helsinki '); await vi.advanceTimersByTimeAsync(450);
       expect(service.preview).not.toHaveBeenCalled(); expect(component.hasSettingsChanges()).toBe(false);
@@ -954,8 +979,10 @@ describe('Training provider delivery controls', () => {
     expect(component.editingSettings()).toBe(true); expect(component.canConfirm()).toBe(false);
     await component.confirm(); expect(service.preview).not.toHaveBeenCalled(); expect(service.mutate).not.toHaveBeenCalled();
     component.cancelReview(); fixture.detectChanges();
+
     const review = Array.from(fixture.nativeElement.querySelectorAll('.delivery-actions button') as NodeListOf<HTMLButtonElement>)
       .find(button => button.textContent?.trim() === 'Review sync setup');
+
     expect(review).toBeDefined(); review!.click(); fixture.detectChanges(); await fixture.whenStable();
     expect(component.editingSettings()).toBe(false); expect(component.confirmLabel()).toBe('Send workout');
     expect(service.preview).toHaveBeenCalledOnce(); expect(component.canConfirm()).toBe(true);
@@ -963,8 +990,10 @@ describe('Training provider delivery controls', () => {
   });
   it.each(['settings', 'schedule', 'workout'] as const)('blocks an already previewed replacement after a live %s change', async changed => {
     const setting = { provider: 'garmin', enabled: true, revision: 1, timeZone: 'Europe/Helsinki' };
+
     const view$ = new BehaviorSubject({ settings: [setting], statuses: [{ ...status, issues: [GARMIN_WORKOUT_NOT_FOUND_ISSUE] }],
       verifications: [{ id: status.id, state: 'unknown', canCheck: true }] });
+
     const schedule$ = new BehaviorSubject({ state: { revision: 3 }, plans: [], workouts: [{ id: 'w', planId: null, revision: 2, lifecycle: 'planned' }] });
     service.watchScope.mockReturnValue(view$);
     TestBed.overrideProvider(TrainingPlansService, { useValue: { watchSchedule: () => schedule$ } });
@@ -973,6 +1002,7 @@ describe('Training provider delivery controls', () => {
     const fixture = TestBed.createComponent(TrainingDeliveryDialogComponent); fixture.detectChanges();
     const component = fixture.componentInstance; await component.begin('garmin', 'replace'); fixture.detectChanges();
     const reviewed = component.preview(); expect(component.canConfirm()).toBe(true);
+
     if (changed === 'settings') view$.next({ ...view$.value, settings: [{ ...setting, revision: 2 }] });
     else schedule$.next({ ...schedule$.value, ...(changed === 'schedule' ? { state: { revision: 4 } }
       : { workouts: [{ ...schedule$.value.workouts[0], revision: 3 }] }) });
@@ -999,8 +1029,10 @@ describe('Training provider delivery controls', () => {
   });
   it('replays an uncertain replacement with its original command after live revision echoes', async () => {
     const setting = { provider: 'garmin', enabled: true, revision: 1, timeZone: 'Europe/Helsinki' };
+
     const view$ = new BehaviorSubject({ settings: [setting], statuses: [{ ...status, issues: [GARMIN_WORKOUT_NOT_FOUND_ISSUE] }],
       verifications: [{ id: status.id, state: 'unknown', canCheck: true }] });
+
     const schedule$ = new BehaviorSubject({ state: { revision: 3 }, plans: [], workouts: [{ id: 'w', planId: null, revision: 2, lifecycle: 'planned' }] });
     service.watchScope.mockReturnValue(view$);
     TestBed.overrideProvider(TrainingPlansService, { useValue: { watchSchedule: () => schedule$ } });
@@ -1059,11 +1091,16 @@ describe('Training provider delivery controls', () => {
     const fixture = TestBed.createComponent(TrainingDeliveryDialogComponent); fixture.detectChanges();
     const component = fixture.componentInstance; await component.begin('garmin', 'send'); service.preview.mockClear();
     vi.useFakeTimers();
+
     try {
       component.updateTimeZone('Europe/Berlin');
+
       if (action === 'cancel') component.cancelReview();
+
       if (action === 'destroy') fixture.destroy();
+
       if (action === 'account change') { user.set(null); user$.next(null); fixture.detectChanges(); }
+
       await vi.advanceTimersByTimeAsync(450);
       expect(service.preview).not.toHaveBeenCalled(); expect(service.mutate).not.toHaveBeenCalled();
     } finally { vi.useRealTimers(); }
@@ -1071,8 +1108,10 @@ describe('Training provider delivery controls', () => {
   it('uses one footer and never offers Cancel after saving has started', async () => {
     service.isSetupAvailable.mockImplementation(provider => provider === 'garmin');
     const fixture = TestBed.createComponent(TrainingDeliveryDialogComponent); fixture.detectChanges();
+
     const labels = () => Array.from(fixture.nativeElement.querySelectorAll('mat-dialog-actions button') as NodeListOf<HTMLButtonElement>)
       .map(button => button.textContent?.trim());
+
     expect(labels()).toEqual(['Close']);
     await fixture.componentInstance.begin('garmin', 'send'); fixture.detectChanges();
     expect(labels()).toEqual(['Cancel', 'Send workout']);
@@ -1093,9 +1132,11 @@ describe('Training provider delivery controls', () => {
   });
   it.each(GARMIN_GENERIC_WORKOUT_SPORTS_V1)('shows %s Generic and device limits during ordinary Send consent', async sport => {
     service.isSetupAvailable.mockImplementation(provider => provider === 'garmin');
+
     const assessment = assessPlannedWorkoutProviderMappingV1('garmin', { version: 1, sport, nodes: [
       { kind: 'step', id: 'work', purpose: 'work', ending: { kind: 'time', seconds: 300 }, targets: [] },
     ] });
+
     service.preview.mockResolvedValue({ ...(await service.preview()), warningCount: 1, approvalRequiredCount: 1,
       workoutCompatibility: assessment.level, issues: assessment.issues.map(issue => issue.message), approvalDigest: 'current-generic-digest' });
     const fixture = TestBed.createComponent(TrainingDeliveryDialogComponent); fixture.detectChanges();
@@ -1152,6 +1193,7 @@ describe('Training provider delivery controls', () => {
     service.preview.mockResolvedValue({ ...(await service.preview()), warningCount });
     const fixture = TestBed.createComponent(TrainingDeliveryDialogComponent); fixture.detectChanges();
     await fixture.componentInstance.begin('garmin', 'send'); fixture.detectChanges();
+
     if (warningCount) expect(fixture.nativeElement.textContent).toContain(`${warningCount} ${warningCount === 1 ? 'workout has' : 'workouts have'} provider adjustments`);
     else expect(fixture.nativeElement.textContent).not.toContain('workouts need review');
   });
@@ -1179,13 +1221,15 @@ describe('Training provider delivery controls', () => {
   });
   it('uses surface-free disclosures with controlled regions and one feedback owner', () => {
     const fixture = TestBed.createComponent(TrainingDeliveryDialogComponent); fixture.detectChanges();
+
     for (const id of ['delivery-attempt-delivery', 'delivery-guidance-details']) {
-      const button = fixture.nativeElement.querySelector('button[aria-controls="' + id + '"]') as HTMLButtonElement;
-      const region = fixture.nativeElement.querySelector('#' + id) as HTMLElement;
+      const button = requireTestElement(fixture.nativeElement.querySelector('button[aria-controls="' + id + '"]'), HTMLButtonElement);
+      const region = requireTestElement(fixture.nativeElement.querySelector('#' + id), HTMLElement);
       expect(button.getAttribute('aria-expanded')).toBe('false'); expect(region.hidden).toBe(true);
       button.click(); fixture.detectChanges();
       expect(button.getAttribute('aria-expanded')).toBe('true'); expect(region.hidden).toBe(false);
     }
+
     expect(haptics.selection).toHaveBeenCalledTimes(2);
     expect(fixture.nativeElement.querySelector('mat-expansion-panel')).toBeNull();
   });
@@ -1224,12 +1268,14 @@ describe('Training provider delivery controls', () => {
     const response = await service.preview();
     const fixture = TestBed.createComponent(TrainingDeliveryDialogComponent); fixture.detectChanges();
     const component = fixture.componentInstance;
+
     if (phase === 'saving') await component.begin('garmin', 'stop');
     let resolve!: (value: unknown) => void;
     service[phase === 'saving' ? 'mutate' : 'preview'].mockImplementationOnce(() => new Promise(done => { resolve = done; }));
     const pending = phase === 'saving' ? component.confirm() : component.begin('garmin', 'stop');
     fixture.destroy(); resolve(response); await pending;
     expect(haptics.success).not.toHaveBeenCalled(); expect(haptics.error).not.toHaveBeenCalled();
+
     if (phase === 'preview') expect(component.preview()).toBeNull();
   });
   it('reports a preview timeout as read-only and distinguishes saving from delivery success', async () => {
@@ -1330,7 +1376,7 @@ describe('Training provider delivery controls', () => {
     expect(fixture.nativeElement.textContent).not.toContain('Resume workout sync');
     expect(fixture.nativeElement.textContent).not.toContain('Sync off');
     expect(haptics.selection).not.toHaveBeenCalled();
-    (fixture.nativeElement.querySelector('button[aria-controls="delivery-attempt-delivery"]') as HTMLElement).click();
+    requireTestElement(fixture.nativeElement.querySelector('button[aria-controls="delivery-attempt-delivery"]'), HTMLElement).click();
     expect(haptics.selection).toHaveBeenCalledOnce();
   });
   it.each(['send', 'stop'] as const)('shows permission repair with zero mapping warnings when reviewing %s', async action => {
@@ -1421,8 +1467,10 @@ describe('Training provider delivery controls', () => {
   });
   it('does not offer Resume again after consent resumes while its old stopped status is still reconciling', () => {
     service.isReady.mockImplementation(provider => provider === 'garmin');
+
     const view$ = new BehaviorSubject({ settings: [{ provider: 'garmin', enabled: false, suppressed: true,
       associationPlanId: 'p', timeZone: 'Europe/Helsinki' }], statuses: [{ ...status, planId: 'p', status: 'stopped', hasRemoteCopy: false }] });
+
     service.watchScope.mockReturnValue(view$);
     TestBed.overrideProvider(TrainingPlansService, { useValue: { watchSchedule: () => of({ state: { revision: 3 },
       plans: [], workouts: [{ id: 'w', planId: 'p', revision: 2 }] }) } });
@@ -1439,8 +1487,10 @@ describe('Training provider delivery controls', () => {
     TestBed.overrideProvider(MAT_DIALOG_DATA, { useValue: { scope: 'history', id: 'current', title: 'All provider deliveries' } });
     service.watchScope.mockReturnValue(of({ settings: [], statuses: [{ ...status, workoutId: 'deleted' }] }));
     const fixture = TestBed.createComponent(TrainingDeliveryDialogComponent); fixture.detectChanges();
+
     const details = Array.from(fixture.nativeElement.querySelectorAll('button') as NodeListOf<HTMLButtonElement>)
       .find(button => button.getAttribute('aria-label') === 'Sync details for workout: Deleted workout');
+
     expect(details).toBeDefined(); details!.click();
     expect(open).toHaveBeenCalledWith(TrainingDeliveryDialogComponent,
       expect.objectContaining({ data: { scope: 'workout', id: 'deleted', title: 'Deleted workout', selectedProvider: 'garmin',
@@ -1526,11 +1576,14 @@ describe('Training provider delivery controls', () => {
   it('renders the Material dialog shell and permits recovery without Pro without granting consent', async () => {
     TestBed.overrideProvider(MatDialog, { useFactory: () => new MatDialog() });
     service.isReady.mockImplementation(provider => provider === 'garmin');
+
     let ref = TestBed.inject(MatDialog).open(TrainingDeliveryDialogComponent, {
       data: { scope: 'workout', id: 'w', title: 'Morning run — September training' }, width: '640px', maxWidth: '95vw',
     });
+
     TestBed.inject(ApplicationRef).tick();
     await TestBed.inject(ApplicationRef).whenStable();
+
     // Vite's unit-test transform omits component SCSS. Compile those same source styles
     // only for the optional browser artifact, scoped to their real custom-element hosts.
     const qaCss = process.env.TRAINING_DELIVERY_QA_DIR ? [
@@ -1540,23 +1593,28 @@ describe('Training provider delivery controls', () => {
       ['app-suunto-swimming-guide-settings', 'src/app/components/plans/suunto-swimming-guide-settings.component.scss'],
     ].map(([host, file]) => {
       const sass = createRequire(createRequire(import.meta.url).resolve('@angular/build/package.json'))('sass');
+
       return sass.compileString(`${host} { ${readFileSync(file, 'utf8').replace(/:host\(([^)]+)\)/g, '&$1').replace(/:host/g, '&')} }`).css;
     }).join('\n') : '';
+
     const render = (name: string) => {
       TestBed.inject(ApplicationRef).tick();
       ref.componentRef!.changeDetectorRef.detectChanges();
+
       // Optional synthetic DOM artifacts for desktop/mobile browser QA. No provider transport,
       // credentials, live data, or browser-selected production mode is involved.
       if (process.env.TRAINING_DELIVERY_QA_DIR) {
         const body = document.body.cloneNode(true) as HTMLElement;
         // Match the running app; pre-hydration global styles intentionally hide font icons.
         body.classList.add('app-hydrated');
+
         if (name.endsWith('-dark')) body.classList.add('dark-theme');
         document.querySelectorAll('input').forEach((input, index) => body.querySelectorAll('input')[index].setAttribute('value', input.value));
         writeFileSync(join(process.env.TRAINING_DELIVERY_QA_DIR, `${name}.html`),
           `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Training delivery QA</title><link rel="stylesheet" href="styles.css">${Array.from(document.head.querySelectorAll('style')).map(style => style.outerHTML).join('')}<style>${qaCss}</style></head>${body.outerHTML}</html>`);
       }
     };
+
     render('delivery-status'); render('delivery-status-dark');
     expect(document.querySelector('[role="dialog"]')).not.toBeNull();
     expect(document.querySelector('[role="dialog"]')?.classList.contains('mdc-dialog--open')).toBe(true);
@@ -1602,8 +1660,10 @@ describe('Training provider delivery controls', () => {
     expect(ref.componentInstance.confirmLabel()).toBe('Enable plan sync');
     expect(ref.componentInstance.canConfirm()).toBe(true); expect(ref.componentInstance.busy()).toBe(false);
     ref.componentInstance.toggleTimeZone(); render('plan-time-zone'); ref.close();
+
     const planStatuses = [{ ...status, planId: 'p', status: 'delivered', differsFromQS: false, lastAcceptedAtMs: status.lastAttemptAtMs },
       { ...status, id: 'second', workoutId: 'second', planId: 'p', status: 'pending', differsFromQS: false, lastAcceptedAtMs: null }];
+
     service.isReady.mockImplementation(provider => provider === 'garmin' || provider === 'suunto');
     service.watchScope.mockImplementation((_uid, scope, id) => of({
       settings: scope === 'plan' ? [{ provider: 'garmin', enabled: true, timeZone: 'Europe/Helsinki' }] : [],
@@ -1647,6 +1707,7 @@ describe('Training provider delivery controls', () => {
     });
     await TestBed.inject(ApplicationRef).whenStable(); render('delivery-history-many'); render('delivery-history-many-dark');
     expect(document.querySelectorAll('.delivery-status--summary')).toHaveLength(25); ref.close();
+
     for (const state of ['present', 'checking', 'restoring', 'deferred', 'unknown', 'unsupported']) {
       service.watchScope.mockReturnValue(of({ settings: [], statuses: [{ ...status, status: 'delivered', lastAcceptedAtMs: status.lastAttemptAtMs }],
         verifications: [{ id: status.id, state, canCheck: state !== 'unsupported', missing: state === 'restoring',
@@ -1656,6 +1717,7 @@ describe('Training provider delivery controls', () => {
       });
       await TestBed.inject(ApplicationRef).whenStable(); render(`verification-${state}`); render(`verification-${state}-dark`); ref.close();
     }
+
     service.isReady.mockImplementation(provider => provider === 'suunto');
     const previousSchedule = vi.mocked(TestBed.inject(TrainingPlansService).watchSchedule).getMockImplementation()!;
     vi.mocked(TestBed.inject(TrainingPlansService).watchSchedule).mockReturnValue(of({ state: { revision: 3 }, plans: [], workouts: [
@@ -1684,9 +1746,9 @@ describe('Training provider delivery controls', () => {
     expect(document.body.textContent).not.toContain('Last checked:');
     expect(document.querySelector('.delivery-list')?.getAttribute('aria-label')).toBe('Suunto workout delivery records');
     expect(ref.componentInstance.swimmingGuideStructure()?.sport).toBe(ActivityTypes.Swimming);
-    (document.querySelector('app-suunto-swimming-guide-settings > button[aria-controls]') as HTMLButtonElement).click();
+    requireTestElement(document.querySelector('app-suunto-swimming-guide-settings > button[aria-controls]'), HTMLButtonElement).click();
     TestBed.inject(ApplicationRef).tick();
-    const availabilityToggle = document.querySelector('button[aria-controls$="-availability"]') as HTMLButtonElement;
+    const availabilityToggle = requireTestElement(document.querySelector('button[aria-controls$="-availability"]'), HTMLButtonElement);
     availabilityToggle.click();
     render('suunto-swim-fields'); render('suunto-swim-fields-dark');
     expect(document.getElementById(availabilityToggle.getAttribute('aria-controls')!)?.hasAttribute('hidden')).toBe(false);
@@ -1725,7 +1787,7 @@ describe('Training provider delivery controls', () => {
       data: { scope: 'workout', id: 'w', title: 'Winter endurance workout' }, width: '640px', maxWidth: '95vw',
     });
     await TestBed.inject(ApplicationRef).whenStable(); render('suunto-review'); render('suunto-review-dark');
-    const menuButton = document.querySelector('button[aria-label="More Suunto workout sync actions"]') as HTMLButtonElement;
+    const menuButton = requireTestElement(document.querySelector('button[aria-label="More Suunto workout sync actions"]'), HTMLButtonElement);
     menuButton.focus();
     menuButton.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', keyCode: 13, bubbles: true }));
     // JSDOM does not synthesize the native click following a keyboard activation.
@@ -1733,7 +1795,7 @@ describe('Training provider delivery controls', () => {
     await TestBed.inject(ApplicationRef).whenStable(); render('suunto-review-menu'); render('suunto-review-menu-dark');
     expect(document.querySelector('[role="menuitem"]')?.textContent).toContain('Exclude from plan sync');
     expect(document.activeElement?.getAttribute('role')).toBe('menuitem');
-    (document.querySelector('[role="menuitem"]') as HTMLButtonElement).click();
+    requireTestElement(document.querySelector('[role="menuitem"]'), HTMLButtonElement).click();
     await TestBed.inject(ApplicationRef).whenStable(); render('suunto-exclude'); render('suunto-exclude-dark');
     expect(ref.componentInstance.draft()?.action).toBe('stop');
     ref.close();

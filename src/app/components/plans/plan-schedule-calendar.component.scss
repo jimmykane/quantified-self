@@ -1,3 +1,5 @@
+@use '../../../styles/table-filters' as filters;
+
 :host {
   display: block;
   min-width: 0;
@@ -27,6 +29,7 @@
 }
 
 .calendar-navigation-actions { margin-inline-start: auto; }
+.calendar-navigation-actions button[mat-icon-button] { @include filters.icon-control; }
 
 .calendar-navigation-actions button:focus-visible,
 .calendar-workout:focus-visible {
@@ -68,7 +71,7 @@
   left: 50%;
   width: 18px;
   height: 2px;
-  border-radius: 2px 2px 0 0;
+  border-radius: var(--radius-xs) var(--radius-xs) 0 0;
   background: var(--plan-calendar-color);
   content: '';
   transform: translateX(-50%);
@@ -166,7 +169,7 @@
 
 .calendar-boundary {
   display: block;
-  padding: 0 6px var(--space-1);
+  padding: 0 var(--space-2) var(--space-1);
   color: var(--plan-calendar-color);
   font: var(--mat-sys-label-small);
   overflow-wrap: anywhere;
@@ -182,7 +185,7 @@
 .calendar-workout {
   min-width: 0;
   max-width: 100%;
-  padding-inline: 6px;
+  padding-inline: var(--space-2);
   justify-content: flex-start;
 }
 

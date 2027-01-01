@@ -23,12 +23,14 @@ describe('Production Training delivery rollout', () => {
     vi.clearAllMocks();
     vi.restoreAllMocks();
   });
+
   const inspection: InspectionRequest = {
     destinationKey: 'fixture-destination', connectionGeneration: 'fixture-generation',
     artifact: { ids: { guide: 'fixture-guide', externalId: 'fixture-external', owner: 'Quantified Self' },
       localDate: '2026-09-17', completed: false },
     timeZone: 'Europe/Helsinki', cursor: null,
   };
+
   const strength: StrengthWorkoutDetailsV1 = {
     version: 1, workoutId: 'fixture-strength-workout', revision: 1, exercises: [
       { id: 'squat', name: 'Squat', sets: [
@@ -40,6 +42,7 @@ describe('Production Training delivery rollout', () => {
       ] },
     ],
   };
+
   const strengthWorkout: ScheduledWorkoutV1 = {
     schemaVersion: 1, id: strength.workoutId, planId: null, title: 'Strength session', localDate: '2026-09-17',
     lifecycle: 'planned', revision: 1, createdAtMs: 1, updatedAtMs: 1,
@@ -74,13 +77,16 @@ describe('Production Training delivery rollout', () => {
   it('binds exact current/legacy Suunto diagnostic classification without credentials or provider I/O', () => {
     const owner = 'Fixture application';
     vi.stubEnv('SUUNTOAPP_GUIDE_OWNER', owner);
+
     for (const key of ['SUUNTOAPP_CLIENT_ID', 'SUUNTOAPP_CLIENT_SECRET', 'SUUNTOAPP_SUBSCRIPTION_KEY']) vi.stubEnv(key, undefined);
     const fetcher = vi.fn(); vi.stubGlobal('fetch', fetcher);
     const transport = runtime.transport('suunto', 'owner')!;
+
     const operation: DeliveryOperation = { id: 'fixture-attempt', kind: 'upsert', deliveryId: 'fixture-delivery', generation: 1,
       destinationKey: inspection.destinationKey, connectionGeneration: inspection.connectionGeneration, timeZone: inspection.timeZone,
       workout: strengthWorkout, strength, suuntoWeightUnits: WeightUnits.Pounds, artifact: null, progress: null, contentDigest: 'fixture-content',
       digest: transport.assess(strengthWorkout, inspection.destinationKey, inspection.timeZone, strength, WeightUnits.Pounds).digest };
+
     expect(transport.diagnosticMappingVersion?.(operation)).toBe('suunto-guides-v16');
     operation.digest = assessSuuntoGuideV7ForRecovery(strengthWorkout, inspection.destinationKey, inspection.timeZone, owner, strength).digest;
     expect(transport.diagnosticMappingVersion?.(operation)).toBe('suunto-guides-v7');
@@ -154,10 +160,12 @@ describe('Production Training delivery rollout', () => {
     expect(assessment).toMatchObject({ level: 'degraded', requiresApproval: false });
     const changed = structuredClone(timed); changed.exercises[0].sets[0].externalLoadKg = 2.5;
     expect(transport.assess(workout, inspection.destinationKey, inspection.timeZone, changed).digest).not.toBe(assessment.digest);
+
     for (const invalid of [undefined, null, { ...timed, workoutId: 'foreign' },
       { ...timed, exercises: [{ ...timed.exercises[0], name: 'Changed' }] }]) {
       expect(transport.assess(workout, inspection.destinationKey, inspection.timeZone, invalid).level).toBe('unsupported');
     }
+
     expect(fetcher).not.toHaveBeenCalled();
   });
 
@@ -177,9 +185,11 @@ describe('Production Training delivery rollout', () => {
     vi.stubEnv('SUUNTOAPP_SUBSCRIPTION_KEY', 'fixture-existing-api-key');
     vi.stubEnv('SUUNTOAPP_GUIDES_SUBSCRIPTION_KEY', legacyKey);
     vi.mocked(authorizeSuuntoGuideRequest).mockResolvedValue({ accessToken: 'fixture-user-token', account: 'fixture-account' });
+
     const fetcher = vi.fn()
       .mockResolvedValueOnce(new Response(null, { status: 404 }))
       .mockResolvedValueOnce(new Response(JSON.stringify({ error: null, payload: [] }), { status: 200 }));
+
     vi.stubGlobal('fetch', fetcher);
     const guard = vi.fn(async () => {});
     const transport = runtime.transport('suunto', 'owner')!;
@@ -188,6 +198,7 @@ describe('Production Training delivery rollout', () => {
       artifacts: [{ key: 'guide', state: 'unknown', authoritative: false }],
     });
     expect(fetcher).toHaveBeenCalledTimes(2);
+
     for (const path of ['/v2/guides/files/fixture-guide', '/v2/guides/items?offset=0&limit=50']) {
       expect(fetcher).toHaveBeenCalledWith(`https://cloudapi.suunto.com${path}`, expect.objectContaining({
         redirect: 'error', headers: expect.objectContaining({
@@ -195,6 +206,7 @@ describe('Production Training delivery rollout', () => {
         }),
       }));
     }
+
     expect(authorizeSuuntoGuideRequest).toHaveBeenCalledWith(runtime.db, 'owner', inspection, false);
     expect(guard).toHaveBeenCalled();
   });
@@ -213,6 +225,7 @@ describe('Production Training delivery rollout', () => {
   });
   it('binds Suunto with the configured application name without reading API credentials or making requests', () => {
     vi.stubEnv('SUUNTOAPP_GUIDE_OWNER', 'Fixture application');
+
     for (const key of ['SUUNTOAPP_CLIENT_ID', 'SUUNTOAPP_CLIENT_SECRET', 'SUUNTOAPP_SUBSCRIPTION_KEY']) vi.stubEnv(key, undefined);
     const fetcher = vi.fn();
     vi.stubGlobal('fetch', fetcher);
@@ -240,6 +253,7 @@ describe('Production Training delivery rollout', () => {
     vi.mocked(authorizeSuuntoGuideRequest).mockResolvedValue({ accessToken: 'fixture-user-token', account: 'fixture-account' });
     const now = Date.parse('2026-09-16T12:00:00Z');
     vi.spyOn(Date, 'now').mockReturnValue(now);
+
     const workout: ScheduledWorkoutV1 = {
       schemaVersion: 1, id: 'fixture-workout', planId: null, title: 'Easy run', localDate: '2026-09-17',
       lifecycle: 'planned', revision: 1, createdAtMs: now, updatedAtMs: now,
@@ -247,21 +261,26 @@ describe('Production Training delivery rollout', () => {
         { kind: 'step', id: 'run', purpose: 'work', ending: { kind: 'time', seconds: 600 }, targets: [] },
       ] },
     };
+
     const externalId = guideExternalId(inspection.destinationKey, workout.id);
+
     const fetcher = vi.fn().mockResolvedValue(new Response(JSON.stringify({ error: null, payload: {
       id: 'fixture-guide', username: 'fixture-account', owner,
       externalId, localDate: workout.localDate, pinned: false,
     } }), { status: 201 }));
+
     vi.stubGlobal('fetch', fetcher);
     const transport = runtime.transport('suunto', 'owner')!;
     const assessment = transport.assess(workout, inspection.destinationKey, inspection.timeZone);
     expect(assessment.level).toBe('exact');
+
     const operation: DeliveryOperation = {
       id: 'fixture-attempt', kind: 'upsert', deliveryId: 'fixture-delivery', generation: 1,
       destinationKey: inspection.destinationKey, connectionGeneration: inspection.connectionGeneration,
       timeZone: inspection.timeZone, workout, artifact: null, progress: null,
       contentDigest: 'fixture-content', digest: assessment.digest,
     };
+
     const checkpoint = vi.fn(async () => {});
     const artifact = await transport.execute(operation, checkpoint, vi.fn(async () => {}));
     expect(fetcher).toHaveBeenCalledTimes(1);
@@ -275,6 +294,7 @@ describe('Production Training delivery rollout', () => {
 
   it('constructs every admitted adapter for an authenticated owner', () => {
     vi.stubEnv('SUUNTOAPP_GUIDE_OWNER', 'Fixture application');
+
     for (const provider of PLANNED_WORKOUT_PROVIDER_IDS) {
       const transport = runtime.transport(provider, 'owner');
       expect(transport?.mappingVersion).toBeTruthy();
@@ -296,12 +316,14 @@ describe('Production Training delivery rollout', () => {
 
   it('never binds any transport without an authenticated owner identity', () => {
       vi.stubEnv('SUUNTOAPP_GUIDE_OWNER', 'Fixture application');
+
       for (const provider of PLANNED_WORKOUT_PROVIDER_IDS) expect(runtime.transport(provider, '')).toBeNull();
   });
 
   it.each(['another-user', ' owner', 'owner '])(
     'binds every admitted provider transport for another authenticated identity %s', uid => {
       vi.stubEnv('SUUNTOAPP_GUIDE_OWNER', 'Fixture application');
+
       for (const provider of PLANNED_WORKOUT_PROVIDER_IDS) {
         expect(runtime.transport(provider, uid)).not.toBeNull();
       }

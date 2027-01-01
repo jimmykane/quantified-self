@@ -20,11 +20,13 @@ export function buildTrainingBuildGuidance(
 ): TrainingCardGuidanceViewModel | null {
   const current = source?.current;
   const benchmark = source?.benchmark;
+
   if (!current || !benchmark) {
     return null;
   }
 
   const conclusionText = buildBuildConclusion(current.durationSeconds, benchmark.durationSeconds);
+
   const evidenceText = buildBuildEvidence(
     current.activityCount,
     benchmark.activityCount,
@@ -32,8 +34,10 @@ export function buildTrainingBuildGuidance(
     benchmark.trainingStressScoreEventCount,
     loadPolicy,
   );
+
   const hasComparableIntensity = current.intensitySourceEventCount >= 3
     && benchmark.intensitySourceEventCount >= 3;
+
   const timeDifferenceRatio = benchmark.durationSeconds > 0
     ? Math.abs(current.durationSeconds - benchmark.durationSeconds) / benchmark.durationSeconds
     : 0;
@@ -59,8 +63,10 @@ export function buildTrainingMixGuidance(
       nextStepText: null,
     };
   }
+
   const currentTotal = resolveZoneSeconds(summary.current28d);
   const baselineTotal = resolveZoneSeconds(summary.baseline28d);
+
   if (currentTotal <= 0 || baselineTotal <= 0) {
     return {
       conclusionText: `There is not enough recorded zone time to compare ${label.toLowerCase()} intensity with your usual mix.`,
@@ -75,9 +81,11 @@ export function buildTrainingMixGuidance(
   const currentEasy = summary.current28d.easySeconds / currentTotal;
   const baselineEasy = summary.baseline28d.easySeconds / baselineTotal;
   const easyDifference = currentEasy - baselineEasy;
+
   const largestDifference = Math.abs(hardDifference) >= Math.abs(easyDifference)
     ? { label: 'hard', value: hardDifference }
     : { label: 'easy', value: easyDifference };
+
   const isMeaningfullyDifferent = Math.abs(largestDifference.value) >= 0.08;
 
   return {
@@ -102,6 +110,7 @@ export function buildTrainingLoadGuidance(
       : form < 0
         ? 'Recent fatigue is currently higher than your longer-term fitness level.'
         : 'Recent fatigue and longer-term fitness are currently balanced.';
+
   const hasForecast = forecastForm !== null;
 
   return {
@@ -117,10 +126,13 @@ function buildBuildConclusion(currentSeconds: number, benchmarkSeconds: number):
   if (benchmarkSeconds <= 0) {
     return `This build contains ${formatSleepDuration(currentSeconds)} of recorded training time.`;
   }
+
   const ratio = currentSeconds / benchmarkSeconds;
+
   if (Math.abs(ratio - 1) < 0.05) {
     return `This build has a similar amount of training time to the historical reference.`;
   }
+
   return ratio > 1
     ? `This build is longer so far: ${formatSleepDuration(currentSeconds)} of training versus ${formatSleepDuration(benchmarkSeconds)} in the reference.`
     : `This build is shorter so far: ${formatSleepDuration(currentSeconds)} of training versus ${formatSleepDuration(benchmarkSeconds)} in the reference.`;
@@ -134,12 +146,15 @@ function buildBuildEvidence(
   loadPolicy: TrainingSportLoadPolicy,
 ): string {
   const workoutText = `${formatCount(currentWorkoutCount, 'current')} and ${formatCount(benchmarkWorkoutCount, 'reference')}`;
+
   if (loadPolicy === 'volume-only') {
     return `Evidence quality: ${workoutText}; TSS is intentionally omitted for this context.`;
   }
+
   if (currentTssWorkoutCount === 0 && benchmarkTssWorkoutCount === 0) {
     return `Evidence quality: ${workoutText}; neither window has recorded TSS.`;
   }
+
   return `Evidence quality: ${workoutText}; TSS is available for ${formatCount(currentTssWorkoutCount, 'current')} and ${formatCount(benchmarkTssWorkoutCount, 'reference')}.`;
 }
 

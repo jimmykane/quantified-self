@@ -6,12 +6,12 @@
 .garmin-permissions p {
   color: var(--mat-sys-on-surface-variant);
   font: var(--mat-sys-body-small);
-  margin: 0 0 0.5rem;
+  margin: 0 0 var(--space-2);
 }
 
 .garmin-permissions h3 {
   font: var(--mat-sys-title-small);
-  margin: 0 0 0.25rem;
+  margin: 0 0 var(--space-1);
 }
 
 .garmin-permissions__account {

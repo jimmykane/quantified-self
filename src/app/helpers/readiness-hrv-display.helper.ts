@@ -20,25 +20,34 @@ export function buildReadinessHrvDisplay(
   const format = (value: number | null | undefined) => {
     if (value === null || value === undefined) return '—';
     const display = formatCanonicalHealthMetricSportsLibValue(HEALTH_METRIC_IDS.HeartRateVariability, value, unitSettings);
+
     return display ? [display.value, display.unit].filter(Boolean).join(' ') : '—';
   };
+
   const valueText = format(range?.currentAverage);
   const latestText = buildLatestHrvText(range, format, options);
+
   if (!range || !range.normalRange) {
     const statusText = !range ? 'No current HRV' : range.reason === 'building_baseline'
       ? `Building range · ${range.observationDayCount}/14 nights`
       : `Not enough recent HRV · ${range.currentObservationDayCount}/3 nights`;
+
     return { valueText, statusText, rangeStatusText: statusText, trend: null, rangeText: '60-day personal range', latestText, tone: 'neutral' as const };
   }
+
   const lower = formatCanonicalHealthMetricSportsLibValue(HEALTH_METRIC_IDS.HeartRateVariability, Math.max(0, range.normalRange.min), unitSettings)!;
   const upper = formatCanonicalHealthMetricSportsLibValue(HEALTH_METRIC_IDS.HeartRateVariability, range.normalRange.max, unitSettings)!;
+
   const rangeValue = lower.unit === upper.unit ? `${lower.value}–${upper.value} ${upper.unit}`
     : `${format(Math.max(0, range.normalRange.min))}–${format(range.normalRange.max)}`;
+
   const direction = range.currentAverage < range.normalRange.min ? 'Below' : 'Above';
   const rangeStatus = range.reason === 'within_range' ? 'Within range' : `${direction} range`;
+
   const statusText = recentTrend
     ? `${rangeStatus} · ${recentTrend}`
     : range.reason === 'within_range' ? 'Within personal range' : `${direction} personal range`;
+
   return { valueText, statusText, rangeStatusText: recentTrend ? rangeStatus : statusText, trend: recentTrend,
     rangeText: `60-day range ${rangeValue}`,
     latestText, tone: range.tone === 'caution' ? 'neutral' as const : range.tone };
@@ -53,5 +62,6 @@ function buildLatestHrvText(
   const nowMs = Number.isFinite(options.nowMs) ? options.nowMs! : Date.now();
   const relativeDay = formatDashboardRelativeDay(range.latestAtMs, { nowMs, locale: options.locale });
   const value = format(range.latestMs);
+
   return `Latest HRV ${value} · ${relativeDay}`;
 }

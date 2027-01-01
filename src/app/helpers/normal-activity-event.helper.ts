@@ -14,6 +14,7 @@ export function isNormalActivityEvent<T extends object | null | undefined>(event
     benchmarkResult?: unknown;
     benchmarkDevices?: unknown;
   };
+
   return record.isMerge !== true
     && record.hasBenchmark !== true
     && !record.benchmarkResults

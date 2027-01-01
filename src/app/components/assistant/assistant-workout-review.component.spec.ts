@@ -93,6 +93,7 @@ describe('AssistantWorkoutReviewComponent', () => {
   });
   it('renders all 25 operation reviews and can export an isolated synthetic layout fixture', async () => {
     const html: string[] = [];
+
     for (let index = 0; index < 25; index++) {
       const value = workoutReviewFixture(); value.index = index;
       value.after!.structure.nodes[0].steps[1].ending = { kind: 'time', seconds: 75 };
@@ -104,6 +105,7 @@ describe('AssistantWorkoutReviewComponent', () => {
       expect(fixture.nativeElement.querySelector('.changes-list').hidden).toBe(true);
       html.push(fixture.nativeElement.outerHTML);
     }
+
     expect(haptics.selection).not.toHaveBeenCalled();
     writeSyntheticReviewFixture('assistant-review.html', html.join(''));
   });
@@ -111,10 +113,13 @@ describe('AssistantWorkoutReviewComponent', () => {
 
 function writeSyntheticReviewFixture(fileName: string, html: string): void {
   const directory = process.env.QS_ASSISTANT_REVIEW_FIXTURE_DIR;
+
   if (directory) {
     mkdirSync(directory, { recursive: true });
+
     const localStyles = readFileSync('src/app/components/assistant/assistant-workout-review.component.scss', 'utf8').replace(':host', '.fixture > div')
       + readFileSync('src/app/components/plans/workout-profile.component.scss', 'utf8').replace(':host', 'app-workout-profile');
+
     const styles = Array.from(document.querySelectorAll('style')).map(style => style.outerHTML).join('') + `<style>${localStyles}</style>`;
     writeFileSync(`${directory}/${fileName}`, `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="icon" href="data:,"><link rel="stylesheet" href="/styles.css">${styles}<style>body{margin:0}.fixture{max-width:980px;margin:auto;padding:16px;box-sizing:border-box}</style></head><body><main class="fixture"><h1>Review Training changes</h1>${html}<p>Nothing changes until you apply this proposal.</p><button class="mdc-button mat-mdc-button" type="button">Apply changes</button><button class="mdc-button mat-mdc-button" type="button">Dismiss</button></main></body></html>`);
   }

@@ -6,9 +6,12 @@ import type { TimelineNoteChartContext } from '../../helpers/timeline-notes-char
 
 const note: TimelineNote = { id: 'a', category: 'sickness', title: 'Private', startDate: '2026-10-21', endDate: '2026-10-24',
   timeZone: 'UTC', revision: 1, createdAtMs: 1, updatedAtMs: 1 };
+
 let clockSpy: ReturnType<typeof vi.spyOn>;
 let visibilitySpy: ReturnType<typeof vi.spyOn>;
+
 afterEach(() => { TestBed.resetTestingModule(); vi.useRealTimers(); clockSpy?.mockRestore(); visibilitySpy?.mockRestore(); });
+
 describe('Active sickness note', () => {
   it('uses verified bounded current notes rather than partial chart history and registers a live range resolver', () => {
     clockSpy = vi.spyOn(Date, 'now').mockReturnValue(Date.UTC(2026, 9, 24, 23, 59));
@@ -85,8 +88,10 @@ describe('Active sickness note', () => {
   it.each([false, true])('does not re-register reads, restart its clock or replace unchanged active notes on minute ticks or same-owner refreshes (live range=%s)', liveRange => {
     vi.useFakeTimers(); vi.setSystemTime(Date.UTC(2026, 9, 24, 12));
     const setInterval = vi.spyOn(window, 'setInterval');
+
     const context: TimelineNoteChartContext = { ownerUid: 'owner', notes: [note], reportRange: vi.fn(), select: vi.fn(),
       ...(liveRange ? { currentNotes: [note], reportCurrentRange: vi.fn() } : {}) };
+
     const report = liveRange ? context.reportCurrentRange : context.reportRange;
     const fixture = TestBed.createComponent(ActiveSicknessNoteComponent);
     fixture.componentRef.setInput('context', context); fixture.detectChanges(); vi.advanceTimersByTime(0);

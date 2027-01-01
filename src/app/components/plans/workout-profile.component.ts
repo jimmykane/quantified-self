@@ -39,12 +39,15 @@ export class WorkoutProfileComponent {
   readonly repeatPasses = signal<Record<string, number>>({});
   private readonly displayRepeatPasses = computed(() => {
     const structure = this.structure();
+
     if (!structure || workoutProfileOccurrenceCount(structure) <= WORKOUT_PROFILE_EXPANSION_BUDGET) return {};
     const preferences = this.repeatPasses();
+
     return Object.fromEntries(structure.nodes.flatMap(node => {
       if (node.kind === 'step') return [];
       const requested = preferences[node.id];
       const pass = Number.isInteger(requested) && requested >= 1 && requested <= node.count ? requested : 1;
+
       return [[node.id, pass]];
     }));
   }, { equal: (a, b) => Object.keys(a).length === Object.keys(b).length && Object.keys(a).every(id => a[id] === b[id]) });
@@ -52,6 +55,7 @@ export class WorkoutProfileComponent {
   readonly isStrength = computed(() => this.structure()?.sport === ActivityTypes.StrengthTraining);
   readonly model = computed(() => {
     if (!this.expanded() || !this.structure() || this.isStrength()) return null;
+
     try {
       // Remembering a selected pass should not rebuild unchanged profile content.
       return buildWorkoutProfile(this.structure(), this.unitSettings(), this.locale, this.displayRepeatPasses());
@@ -68,6 +72,7 @@ export class WorkoutProfileComponent {
   readonly summary = computed(() => {
     const targets = this.metric() ? `${this.metricLabels()[this.metric()]} target ranges.`
       : this.steps().some(step => step.targets.length) ? 'No finite target ranges to plot.' : 'No targets prescribed.';
+
     return `${this.model()?.occurrenceCount ?? 0} step occurrences. Equal widths show step order, not time or distance. ${targets} Use the step buttons for details.`;
   });
 
@@ -100,7 +105,11 @@ export class WorkoutProfileComponent {
       const dark = this.theme.darkTheme();
       this.contextKey();
       const generation = ++this.renderGeneration;
-      if (!host || !model) { this.chartHost.dispose(); return; }
+
+      if (!host || !model) { this.chartHost.dispose();
+
+        return; }
+
       void this.chartHost.init(host, resolveEChartsThemeName(dark)).then(chart => {
         if (!chart || generation !== this.renderGeneration) return;
         chart.off('click', this.onChartClick);
@@ -122,35 +131,44 @@ export class WorkoutProfileComponent {
 
   selectStep(step: WorkoutProfileOccurrence): void {
     const canonical = this.model()?.occurrences.find(s => s.occurrenceKey === step.occurrenceKey);
+
     if (!canonical || this.selectedKey() === canonical.occurrenceKey) return;
     this.selectedKey.set(canonical.occurrenceKey);
+
     if (canonical.repeatId && this.repeatPasses()[canonical.repeatId] !== canonical.iteration) {
       this.repeatPasses.update(passes => ({ ...passes, [canonical.repeatId]: canonical.iteration }));
     }
+
     this.stepSelected.emit({ occurrenceKey: canonical.occurrenceKey, stepId: canonical.stepId, repeatId: canonical.repeatId, iteration: canonical.iteration });
     this.haptics.selection();
   }
 
   selectRepeatPass(id: string, pass: number): void {
     const repeat = this.model()?.repeats.find(r => r.id === id);
+
     if (!repeat || repeat.iteration === pass || !repeat.passes.includes(pass)) return;
     const selected = this.selected();
     this.repeatPasses.update(value => ({ ...value, [id]: pass }));
+
     if (selected?.repeatId === id) {
       const next = this.model()?.occurrences.find(s => s.stepId === selected.stepId && s.repeatId === id);
+
       if (next) {
         this.selectedKey.set(next.occurrenceKey);
         this.stepSelected.emit({ occurrenceKey: next.occurrenceKey, stepId: next.stepId, repeatId: next.repeatId, iteration: next.iteration });
       }
     }
+
     this.haptics.selection();
   }
 
   onStepKeydown(event: KeyboardEvent, index: number): void {
     const count = this.steps().length;
+
     const next = event.key === 'ArrowRight' || event.key === 'ArrowDown' ? Math.min(index + 1, count - 1)
       : event.key === 'ArrowLeft' || event.key === 'ArrowUp' ? Math.max(index - 1, 0)
         : event.key === 'Home' ? 0 : event.key === 'End' ? count - 1 : null;
+
     if (next === null) return;
     event.preventDefault();
     this.selectStep(this.steps()[next]);
@@ -162,6 +180,7 @@ export class WorkoutProfileComponent {
       || !('occurrenceKey' in event.data) || typeof event.data.occurrenceKey !== 'string') return;
     const key = event.data.occurrenceKey;
     const step = this.model()?.occurrences.find(s => s.occurrenceKey === key);
+
     if (step) this.selectStep(step);
   };
 }

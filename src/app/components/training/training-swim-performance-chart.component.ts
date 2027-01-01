@@ -83,8 +83,10 @@ export class TrainingSwimPerformanceChartComponent implements AfterViewInit, OnC
   ngOnChanges(changes: SimpleChanges): void {
     if (changes.timelineNotes && Object.keys(changes).length === 1) {
       this.chartHost.updateTimelineNotes(this.timelineNotes);
+
       return;
     }
+
     if (changes.performance || changes.status || changes.darkTheme || changes.unitSettings || changes.timelineNotes) {
       void this.refresh();
     }
@@ -97,13 +99,17 @@ export class TrainingSwimPerformanceChartComponent implements AfterViewInit, OnC
   private async refresh(): Promise<void> {
     this.view = buildTrainingSwimPerformanceViewModel(this.performance, this.unitSettings);
     this.updateEmptyState();
+
     if (!this.chartDiv?.nativeElement) {
       return;
     }
+
     const chart = await this.chartHost.init(this.chartDiv.nativeElement, resolveEChartsThemeName(this.darkTheme));
+
     if (!chart) {
       return;
     }
+
     this.chartHost.hideTooltip();
     this.chartHost.setTimelineNotes(this.timelineNotes, { bucketDays: 7 });
     this.chartHost.setOption(this.buildOption(), ECHARTS_CARTESIAN_IMMEDIATE_UPDATE_SETTINGS);
@@ -113,21 +119,28 @@ export class TrainingSwimPerformanceChartComponent implements AfterViewInit, OnC
   private updateEmptyState(): void {
     this.isUpdating = this.status === 'missing' || isDerivedMetricPendingStatus(this.status);
     this.showEmpty = this.status === 'failed' || !this.view.hasPace;
+
     if (this.isUpdating) {
       this.emptyTitle = 'Swimming pace is updating';
       this.emptyHint = 'Building the 12-week pool and open-water comparison.';
+
       return;
     }
+
     if (this.status === 'failed') {
       this.emptyTitle = 'Swimming pace is unavailable';
       this.emptyHint = 'Refresh to request another derived snapshot.';
+
       return;
     }
+
     if (this.view.hasSessions) {
       this.emptyTitle = 'No explicit swim pace yet';
       this.emptyHint = 'These swims have no stored Average Swim Pace; rests are not used to estimate it.';
+
       return;
     }
+
     this.emptyTitle = 'No swimming workouts yet';
     this.emptyHint = 'Pool and open-water pace appear after eligible swims are available.';
   }
@@ -136,6 +149,7 @@ export class TrainingSwimPerformanceChartComponent implements AfterViewInit, OnC
     if (!this.view.hasPace) {
       return { animation: false, tooltip: { show: false }, xAxis: [], yAxis: [], series: [] };
     }
+
     const style = buildDashboardEChartsStyleTokens(this.darkTheme, this.chartDiv.nativeElement.clientWidth || 0);
     const isMobileTooltipViewport = isEChartsMobileTooltipViewport();
     const pointsByTime = new Map<number, { pool: typeof this.view.pool[number] | null; open: typeof this.view.openWater[number] | null }>();
@@ -145,9 +159,11 @@ export class TrainingSwimPerformanceChartComponent implements AfterViewInit, OnC
       entry.open = point;
       pointsByTime.set(point.weekStartMs, entry);
     });
+
     const paceValue = (value: number | null): number | null => value === null
       ? null
       : value * (this.view.usesYards ? 0.9144 : 1);
+
     return {
       animation: false,
       backgroundColor: 'transparent',
@@ -162,10 +178,13 @@ export class TrainingSwimPerformanceChartComponent implements AfterViewInit, OnC
         ...buildDashboardEChartsTooltipChrome(style),
         formatter: (params: Array<{ data?: [number, number | null]; seriesName?: string }>) => {
           const time = params?.[0]?.data?.[0];
+
           if (!Number.isFinite(time)) {
             return '';
           }
-          const week = pointsByTime.get(time as number);
+
+          const week = pointsByTime.get(time);
+
           const rows = [
             { label: 'Pool', point: week?.pool || null },
             { label: 'Open water', point: week?.open || null },
@@ -173,13 +192,15 @@ export class TrainingSwimPerformanceChartComponent implements AfterViewInit, OnC
             if (!row.point) {
               return [];
             }
+
             return [{
               label: row.label,
               value: `${formatTrainingSwimPace(row.point.paceSeconds, this.view.usesYards)} · ${row.point.distanceText} · ${row.point.activityCount} swim ${row.point.activityCount === 1 ? 'workout' : 'workouts'}`,
             }];
           });
+
           return renderDashboardEChartsTooltipCard(style, {
-            title: formatDashboardWeekRangeLabel(time as number, undefined, 'UTC'),
+            title: formatDashboardWeekRangeLabel(time, undefined, 'UTC'),
             rows,
           });
         },

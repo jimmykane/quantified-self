@@ -74,6 +74,7 @@ describe('map-search-scope-overlay.utils', () => {
       },
       radiusKm: 50,
     });
+
     const bboxCoordinates = resolveMapSearchScopeFitCoordinates({
       mode: 'bbox',
       bbox: {
@@ -93,6 +94,7 @@ describe('map-search-scope-overlay.utils', () => {
   it('upserts and removes overlay layers and source', () => {
     const layerState = new Set<string>();
     const sourceState = new Map<string, any>();
+
     const map = {
       getLayer: vi.fn((id: string) => (layerState.has(id) ? { id } : null)),
       addLayer: vi.fn((layer: any) => {
@@ -124,7 +126,7 @@ describe('map-search-scope-overlay.utils', () => {
     });
 
     expect(featureCollection).not.toBeNull();
-    upsertMapSearchScopeOverlay(map as any, {
+    upsertMapSearchScopeOverlay(map, {
       sourceId: 'scope-source',
       fillLayerId: 'scope-fill',
       outlineLayerId: 'scope-outline',
@@ -139,7 +141,7 @@ describe('map-search-scope-overlay.utils', () => {
     expect(map.addLayer).toHaveBeenCalledWith(expect.objectContaining({ id: 'scope-fill' }));
     expect(map.addLayer).toHaveBeenCalledWith(expect.objectContaining({ id: 'scope-outline' }));
 
-    removeMapSearchScopeOverlay(map as any, 'scope-source', 'scope-fill', 'scope-outline');
+    removeMapSearchScopeOverlay(map, 'scope-source', 'scope-fill', 'scope-outline');
     expect(map.removeLayer).toHaveBeenCalledWith('scope-outline');
     expect(map.removeLayer).toHaveBeenCalledWith('scope-fill');
     expect(map.removeSource).toHaveBeenCalledWith('scope-source');

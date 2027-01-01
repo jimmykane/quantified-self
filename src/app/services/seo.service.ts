@@ -100,9 +100,11 @@ export class SeoService implements OnDestroy {
 
     private updateSocialImageTags(image: unknown, imageAlt: unknown) {
         const resolvedImage = this.resolveSocialImage(image);
+
         const resolvedAlt = typeof imageAlt === 'string' && imageAlt.trim()
             ? imageAlt.trim()
             : DEFAULT_SOCIAL_IMAGE_ALT;
+
         this.metaService.updateTag({ property: 'og:type', content: 'website' });
         this.metaService.updateTag({ property: 'og:image', content: resolvedImage });
         this.metaService.updateTag({ property: 'og:image:alt', content: resolvedAlt });
@@ -115,8 +117,10 @@ export class SeoService implements OnDestroy {
         if (typeof image !== 'string' || !image.trim()) {
             return DEFAULT_SOCIAL_IMAGE_URL;
         }
+
         try {
             const parsed = new URL(image.trim(), PRODUCTION_CANONICAL_ORIGIN);
+
             return parsed.protocol === 'https:'
                 ? parsed.toString()
                 : DEFAULT_SOCIAL_IMAGE_URL;
@@ -128,6 +132,7 @@ export class SeoService implements OnDestroy {
     private updateRobotsTag(robots: unknown) {
         if (typeof robots === 'string' && robots.trim()) {
             this.metaService.updateTag({ name: 'robots', content: robots });
+
             return;
         }
 
@@ -181,12 +186,14 @@ export class SeoService implements OnDestroy {
     private normalizeCanonicalPath(path: string): string {
         const normalized = path.startsWith('/') ? path : `/${path}`;
         const pathWithoutTrailingSlash = normalized === '/' ? normalized : normalized.replace(/\/+$/, '');
+
         return pathWithoutTrailingSlash || '/';
     }
 
     private getConfiguredCanonicalOrigin(): string {
         try {
             const configuredOrigin = new URL(environment.appUrl).origin;
+
             return this.isLocalCanonicalOrigin(configuredOrigin)
                 ? PRODUCTION_CANONICAL_ORIGIN
                 : configuredOrigin;
@@ -198,6 +205,7 @@ export class SeoService implements OnDestroy {
     private isLocalCanonicalOrigin(origin: string): boolean {
         try {
             const hostname = new URL(origin).hostname;
+
             return hostname === 'localhost' ||
                 hostname === '127.0.0.1' ||
                 hostname === '[::1]' ||
@@ -229,11 +237,13 @@ export class SeoService implements OnDestroy {
         }
 
         let script = this.doc.querySelector('script[type="application/ld+json"]');
+
         if (!script) {
             script = this.doc.createElement('script');
             script.setAttribute('type', 'application/ld+json');
             this.doc.head.appendChild(script);
         }
+
         script.textContent = JSON.stringify(data);
     }
 
@@ -243,6 +253,7 @@ export class SeoService implements OnDestroy {
         }
 
         const script = this.doc.querySelector('script[type="application/ld+json"]');
+
         if (script) {
             this.doc.head.removeChild(script);
         }

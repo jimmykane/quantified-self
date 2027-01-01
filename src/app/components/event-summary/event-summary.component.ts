@@ -152,9 +152,11 @@ export class EventSummaryComponent implements OnChanges {
   openEditDetails() {
     if (!this.isOwner || !this.user || !this.event?.getID?.()) return;
     this.hapticsService.selection();
+
     const ref = this.bottomSheet.open(EventDetailsSummaryBottomSheetComponent, {
       data: { event: this.event, user: this.user }
     });
+
     ref.afterDismissed().pipe(take(1), takeUntilDestroyed(this.destroyRef)).subscribe(saved => {
       if (!saved) return;
       this.rebuildTemplateState(); this.cd.markForCheck();
@@ -174,26 +176,31 @@ export class EventSummaryComponent implements OnChanges {
 
   get hasDevices(): boolean {
     this.ensureTemplateState();
+
     return this.hasDevicesValue;
   }
 
   get showDeviceChip(): boolean {
     this.ensureTemplateState();
+
     return this.showDeviceChipValue;
   }
 
   get deviceChipLabel(): string {
     this.ensureTemplateState();
+
     return this.deviceChipLabelValue;
   }
 
   get deviceChipTooltip(): string {
     this.ensureTemplateState();
+
     return this.deviceChipTooltipValue;
   }
 
   get deviceSourceSuppressedLabels(): readonly string[] {
     this.ensureTemplateState();
+
     return this.deviceSourceSuppressedLabelsValue;
   }
 
@@ -203,6 +210,7 @@ export class EventSummaryComponent implements OnChanges {
 
   get eventTags(): string[] {
     this.ensureTemplateState();
+
     return this.eventTagsValue;
   }
 
@@ -210,11 +218,13 @@ export class EventSummaryComponent implements OnChanges {
     if (!this.isOwner || !this.user || !this.event?.getID?.()) {
       return;
     }
+
     this.hapticsService.selection();
     const targetEvent = this.event;
     const targetEventID = targetEvent.getID();
     const targetUser = this.user;
     const originalTags = this.eventTags;
+
     const dialogRef = this.dialog.open(EventTagsDialogComponent, {
       width: 'min(34rem, calc(100vw - 32px))',
       maxWidth: 'calc(100vw - 32px)',
@@ -224,11 +234,14 @@ export class EventSummaryComponent implements OnChanges {
         save: async (tags: string[]) => {
           const savedTags = await this.eventTagService.saveTags(targetUser, targetEvent, tags, originalTags);
           this.applySavedTagsToCurrentEvent(targetEventID, savedTags);
+
           return savedTags;
         },
       },
     });
+
     const savedTags = await firstValueFrom(dialogRef.afterClosed());
+
     if (!Array.isArray(savedTags)) {
       return;
     }
@@ -238,6 +251,7 @@ export class EventSummaryComponent implements OnChanges {
     if (this.event?.getID?.() !== targetEventID) {
       return;
     }
+
     this.event.tags = savedTags;
     delete this.event.benchmarkReviewTags;
     this.rebuildTemplateState();
@@ -246,11 +260,13 @@ export class EventSummaryComponent implements OnChanges {
 
   get heroStats(): string[] {
     this.ensureTemplateState();
+
     return this.heroStatsValue;
   }
 
   get eventActivitiesCount(): number {
     this.ensureTemplateState();
+
     return this.eventActivitiesCountValue;
   }
 
@@ -297,12 +313,14 @@ export class EventSummaryComponent implements OnChanges {
 
   get mainActivityType(): string {
     this.ensureTemplateState();
+
     return this.mainActivityTypeValue;
   }
 
   get heroSummaryMetrics(): SummaryPrimaryInfoMetric[] {
     this.ensureTemplateState();
     const summary = this.event ?? this.preview;
+
     return this.heroStatsValue.map(statType =>
       buildHeroMetric(statType, summary?.getStat(statType), this.unitSettings, this.eventActivityTypesValue)
     );
@@ -317,6 +335,7 @@ export class EventSummaryComponent implements OnChanges {
 
   get benchmarkCount(): number {
     this.ensureTemplateState();
+
     return this.benchmarkCountValue;
   }
 
@@ -327,55 +346,68 @@ export class EventSummaryComponent implements OnChanges {
   getStatValue(statType: string): string {
     this.ensureTemplateState();
     const cachedStat = this.heroStatLookup.get(statType);
+
     if (cachedStat) {
       return cachedStat.value;
     }
+
     const stat = this.event?.getStat(statType);
     const unitAware = resolvePrimaryUnitAwareDisplayStat(stat, this.unitSettings, statType, this.eventActivityTypesValue);
+
     return unitAware ? unitAware.value : '--';
   }
 
   getStatUnit(statType: string): string {
     this.ensureTemplateState();
     const cachedStat = this.heroStatLookup.get(statType);
+
     if (cachedStat) {
       return cachedStat.unit;
     }
+
     const stat = this.event?.getStat(statType);
     const unitAware = resolvePrimaryUnitAwareDisplayStat(stat, this.unitSettings, statType, this.eventActivityTypesValue);
+
     return unitAware ? unitAware.unit : '';
   }
 
   get feeling(): Feelings | null {
     this.ensureTemplateState();
+
     return this.feelingValue;
   }
 
   get feelingLabel(): string {
     this.ensureTemplateState();
+
     return this.feelingLabelValue;
   }
 
   get rpe(): RPEBorgCR10SCale | null {
     this.ensureTemplateState();
+
     return this.rpeValue;
   }
 
   get rpeLabel(): string {
     this.ensureTemplateState();
+
     return this.rpeLabelValue;
   }
 
   get feelingIcon(): string {
     this.ensureTemplateState();
+
     return this.feelingIconValue;
   }
 
   private rebuildTemplateState(): void {
     const activities = this.event?.getActivities?.() ?? [];
+
     const selectedActivities = this.selectedActivities?.length
       ? this.selectedActivities
       : activities;
+
     this.eventActivitiesCountValue = activities.length;
     this.eventActivityTypesValue = this.event
       ? activities.map(activity => activity.type)
@@ -436,11 +468,13 @@ export class EventSummaryComponent implements OnChanges {
         unit: unitAware ? unitAware.unit : '',
       });
     });
+
     return lookup;
   }
 
   private resolveFeelingIcon(feeling: Feelings | null): string {
     if (feeling === null) return '';
+
     const iconMap: { [key: number]: string } = {
       [Feelings.Excellent]: 'sentiment_very_satisfied',
       [Feelings['Very Good']]: 'sentiment_satisfied',
@@ -448,6 +482,7 @@ export class EventSummaryComponent implements OnChanges {
       [Feelings.Average]: 'sentiment_neutral',
       [Feelings.Poor]: 'sentiment_dissatisfied',
     };
+
     return iconMap[feeling] || '';
   }
 
@@ -455,6 +490,7 @@ export class EventSummaryComponent implements OnChanges {
     const uniqueDeviceNames = new Set<string>();
     activities.forEach((activity) => {
       const deviceName = this.resolveActivityDeviceName(activity);
+
       if (deviceName) {
         uniqueDeviceNames.add(deviceName);
       }
@@ -467,16 +503,19 @@ export class EventSummaryComponent implements OnChanges {
     const creatorName = `${activity?.creator?.name || ''}`.trim();
     const swInfo = `${activity?.creator?.swInfo || ''}`.trim();
     const creatorLabel = swInfo ? `${creatorName} ${swInfo}`.trim() : creatorName;
+
     if (creatorLabel) {
       return creatorLabel;
     }
 
     const creatorDevices = activity?.creator?.devices;
+
     if (Array.isArray(creatorDevices) && creatorDevices.length > 0) {
       const groupedDeviceName = this.eventDevicesService
         .getDeviceGroups(activity)
         .map((group) => `${group.displayName || ''}`.trim())
         .find((name) => !!name);
+
       if (groupedDeviceName) {
         return groupedDeviceName;
       }
@@ -491,11 +530,13 @@ export class EventSummaryComponent implements OnChanges {
 
   private hasActivityDeviceDetails(activity: ActivityInterface): boolean {
     const creatorDevices = activity?.creator?.devices;
+
     return Array.isArray(creatorDevices) && creatorDevices.length > 0;
   }
 
   private getEventDeviceNamesAsString(): string {
-    const sourceEvent = this.event as AppEventInterface & { getDeviceNamesAsString?: () => string };
+    const sourceEvent: AppEventInterface & { getDeviceNamesAsString?: () => string } = this.event;
+
     if (!sourceEvent || typeof sourceEvent.getDeviceNamesAsString !== 'function') {
       return '';
     }

@@ -9,6 +9,7 @@ describe('dashboard tile presentation', () => {
     for (const entry of getDashboardChartCatalog()) {
       expect(hasDashboardTileSettings(entry.tile), entry.definition.id).toBe((['custom', 'map', 'health'].includes(entry.definition.category) || ['curated-sleep','curated-hrv','curated-critical-power','curated-w-prime','curated-maximum-power','curated-durability'].includes(entry.definition.id)));
     }
+
     expect(hasDashboardTileSettings(null)).toBe(false);
     expect(hasDashboardTileSettings({ type: TileTypes.Chart, chartType: 'FutureRenderer' })).toBe(false);
   });
@@ -29,6 +30,7 @@ describe('dashboard tile presentation', () => {
     for (const tile of [null, undefined, {}, { type: 'FutureRenderer' as TileTypes }]) {
       expect(resolveDashboardTilePresentation(tile).kind).toBe('tile');
     }
+
     expect(resolveDashboardTileCollectionPresentation([]).kind).toBe('tile');
   });
 

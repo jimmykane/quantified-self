@@ -22,6 +22,7 @@ describe('WorkoutTimeInputComponent', () => {
     await TestBed.configureTestingModule({ imports: [Host] }).compileComponents();
     const fixture = TestBed.createComponent(Host);
     fixture.detectChanges(); await fixture.whenStable(); fixture.detectChanges();
+
     return fixture;
   }
 
@@ -47,11 +48,13 @@ describe('WorkoutTimeInputComponent', () => {
     fixture.detectChanges(); await fixture.whenStable(); fixture.detectChanges();
     expect(fixture.nativeElement.querySelector('.duration-summary').textContent).toContain('Rest for 15 seconds');
     expect(fixture.nativeElement.querySelector('.duration-summary').textContent).toContain('Next: Work · 50 m');
+
     for (const [part, value] of [['minutes', '15'], ['seconds', '0']]) {
       const input: HTMLInputElement = fixture.nativeElement.querySelector(`[data-duration-part="${part}"]`);
       input.value = value; input.dispatchEvent(new Event('input', { bubbles: true }));
       fixture.detectChanges(); await fixture.whenStable(); fixture.detectChanges();
     }
+
     expect(fixture.componentInstance.value()).toBe(15);
     expect(fixture.nativeElement.querySelector('.duration-summary').textContent).toContain('Rest for 15 minutes');
     expect(fixture.nativeElement.querySelector('.duration-warning').textContent).toContain('previous rest is 15 seconds');

@@ -132,6 +132,7 @@ export class AppPaymentService {
      */
     async appendCheckoutSession(price: string | StripePrice, successUrl?: string, cancelUrl?: string, canRedirect?: () => boolean, onProgress?: (status: 'updating') => void): Promise<void> {
         const user = this.auth.currentUser;
+
         if (!user) {
             throw new Error('User must be authenticated to create a checkout session.');
         }
@@ -156,9 +157,11 @@ export class AppPaymentService {
         const checkoutInput = this.resolveCheckoutInput(price);
         const offeredTrialPeriodDays = this.resolveOfferedTrialPeriodDays(price);
         const offerRevision = typeof price === 'string' ? 0 : price.trialPolicyRevision ?? 0;
+
         if (checkoutInput.mode === 'subscription') {
             const policy = await getBillingTrialPolicyFromFirestore(this.firestore);
             this.assertCheckoutUserStillCurrent(userId);
+
             if (offerRevision !== policy.revision) throw new CheckoutStartError(BILLING_OFFER_CHANGED_MESSAGE);
         }
 
@@ -172,14 +175,17 @@ export class AppPaymentService {
         this.assertCheckoutUserStillCurrent(userId);
         const trialPeriodDays = subscriptions.hasHistory ? null : offeredTrialPeriodDays;
         const shouldExitCheckout = await this.handleExistingActiveSubscriptions(userId, subscriptions.hasActiveSubscription);
+
         if (shouldExitCheckout) {
             return;
         }
+
         this.assertCheckoutUserStillCurrent(userId);
 
         this.logger.log('Creating checkout session for price:', checkoutInput.priceId, 'mode:', checkoutInput.mode);
         const checkoutSessionsRef = collection(this.firestore, `customers/${userId}/checkout_sessions`);
         const sessionPayload = this.buildCheckoutSessionPayload(checkoutInput, userId, successUrl, cancelUrl, trialPeriodDays);
+
         if (checkoutInput.mode === 'subscription') sessionPayload.trial_policy_revision = offerRevision;
         const sessionDoc = doc(checkoutSessionsRef);
         const checkoutSessionDocId = sessionDoc.id;
@@ -189,13 +195,16 @@ export class AppPaymentService {
             this.logger.log('Checkout session created with ID:', checkoutSessionDocId);
         } catch (error) {
             this.logger.error('Error creating checkout doc:', error);
+
             if (typeof error === 'object' && error !== null && 'code' in error && error.code === 'permission-denied') {
                 throw new CheckoutStartError('Checkout could not start. Refresh Membership to review the current offers and try again.');
             }
+
             throw error;
         }
 
         let session: CheckoutSessionDocumentData;
+
         try {
             session = await this.waitForCheckoutSessionUpdate(userId, checkoutSessionDocId, status => {
                 if (this.auth.currentUser?.uid === userId && canRedirect?.() !== false) onProgress?.(status);
@@ -203,12 +212,16 @@ export class AppPaymentService {
         } catch (error) {
             this.logger.error('Error waiting for checkout session URL:', error);
             const errorName = error instanceof Error ? error.name : '';
+
             if (errorName === 'TimeoutError') {
                 throw new CheckoutStartError('Checkout is taking longer than expected. Please try again. If the problem continues, contact support.');
             }
+
             throw new CheckoutStartError('An error occurred starting the payment. Please try again.');
         }
+
         this.assertCheckoutUserStillCurrent(userId);
+
         if (canRedirect?.() === false) {
             return;
         }
@@ -216,20 +229,25 @@ export class AppPaymentService {
         if (session.error) {
             const errorMessage = this.getCheckoutErrorMessage(session.error);
             const code = typeof session.error === 'object' ? session.error.code : undefined;
+
             if (code === 'checkout_completed' || code === 'checkout_expired' || code === 'checkout_replaced') {
                 this.logger.log('Checkout selection changed:', code);
+
                 if (code === 'checkout_completed' && checkoutInput.mode === 'subscription') {
                     await this.runPreCheckoutLinkCheck(user, userId);
                     this.assertCheckoutUserStillCurrent(userId);
                 }
+
                 throw new CheckoutStartError(errorMessage);
             }
+
             this.logger.error('Stripe billing returned an error:', session.error);
 
             if (errorMessage.includes('No such customer') && attempt < this.maxCheckoutRetryAttempts) {
                 this.logger.log('Detected stale Stripe customer ID. Clearing and retrying...');
                 await this.functionsService.call<void, { success: boolean, cleaned: boolean }>('cleanupStripeCustomer');
                 await this.appendCheckoutSessionWithAttempt(price, userId, successUrl, cancelUrl, user, attempt + 1, canRedirect, onProgress);
+
                 return;
             }
 
@@ -276,6 +294,7 @@ export class AppPaymentService {
         }
 
         const normalizedTrialDays = metadataTrialDays.trim();
+
         if (!/^[1-9]\d*$/.test(normalizedTrialDays)) {
             return null;
         }
@@ -290,6 +309,7 @@ export class AppPaymentService {
         try {
             const result = await this.functionsService.call<void, { linked: boolean, role?: string }>('linkExistingStripeCustomer');
             this.assertCheckoutUserStillCurrent(userId);
+
             if (!result.data.linked || result.data.role !== 'pro') {
                 return;
             }
@@ -302,6 +322,7 @@ export class AppPaymentService {
             if (error instanceof Error && error.message.startsWith('SUBSCRIPTION_RESTORED:')) {
                 throw error;
             }
+
             this.logger.warn('Pre-checkout link check failed, proceeding with checkout:', error);
         }
     }
@@ -316,9 +337,12 @@ export class AppPaymentService {
             const snapshot = await getDocsFromServer(checkHistory
                 ? query(subscriptionsRef, limit(this.checkoutSubscriptionReadLimit))
                 : activeQuery);
+
             this.assertCheckoutUserStillCurrent(userId);
+
             let hasActiveSubscription = snapshot.docs.some(subscription => {
                 const status = subscription.data().status;
+
                 return status === 'active' || status === 'trialing';
             });
 
@@ -346,6 +370,7 @@ export class AppPaymentService {
 
         try {
             this.logger.warn('User already has an active subscription. Opening management dialog.');
+
             const dialogRef = this.dialog.open(ConfirmationDialogComponent, {
                 data: {
                     title: 'Active Subscription',
@@ -356,12 +381,14 @@ export class AppPaymentService {
             });
 
             const confirmed = !!(await firstValueFrom(dialogRef.afterClosed().pipe(take(1))));
+
             if (!confirmed) {
                 throw new Error(this.userCancelledPortalMessage);
             }
 
             this.assertCheckoutUserStillCurrent(userId);
             await this.manageSubscriptions(userId);
+
             return true;
         } catch (error) {
             if (error instanceof Error && error.message === this.userCancelledPortalMessage) {
@@ -399,6 +426,7 @@ export class AppPaymentService {
 
         if (checkoutInput.mode === 'subscription') {
             payload.payment_method_collection = 'if_required';
+
             if (trialPeriodDays) {
                 payload.trial_period_days = trialPeriodDays;
             }
@@ -411,6 +439,7 @@ export class AppPaymentService {
         const sessionRef = doc(this.firestore, `customers/${userId}/checkout_sessions/${checkoutSessionDocId}`);
         let reportedServerReadFailure = false;
         let reportedUpdating = false;
+
         // A server read also recovers sessions when the live Firestore listener misses a billing update.
         const serverUpdates$ = timer(5000, 10000).pipe(
             mergeMap(() => from(this.readCheckoutSessionFromServer(userId, checkoutSessionDocId)).pipe(
@@ -418,20 +447,24 @@ export class AppPaymentService {
                     if (!this.isRecoverableFirestoreReadError(error)) {
                         return throwError(() => error);
                     }
+
                     if (!reportedServerReadFailure) {
                         reportedServerReadFailure = true;
                         this.logger.warn('[AppPaymentService] Checkout session server read failed; retrying.', {
                             code: this.getErrorCode(error),
                         });
                     }
+
                     return EMPTY;
                 })
             ), 1)
         );
+
         const session = await firstValueFrom(
             merge(docData(sessionRef), serverUpdates$).pipe(
                 tap(sessionData => {
                     const data = sessionData as CheckoutSessionDocumentData | undefined;
+
                     if (data?.status === 'updating' && !data.url && !data.error && !reportedUpdating) {
                         reportedUpdating = true;
                         onProgress?.('updating');
@@ -439,17 +472,20 @@ export class AppPaymentService {
                 }),
                 filter((sessionData): sessionData is CheckoutSessionDocumentData => {
                     const data = sessionData as CheckoutSessionDocumentData | null | undefined;
+
                     return !!data && (!!data.url || !!data.error);
                 }),
                 take(1),
                 timeout(this.checkoutSessionWaitMs)
             )
         );
+
         return session;
     }
 
     private async assertBillingAvailable(): Promise<void> {
         const snapshot = await getDocFromServer(doc(this.firestore, 'configuration/stripeBilling'));
+
         if (snapshot.data()?.requestsEnabled !== true) {
             throw new CheckoutStartError('Billing is temporarily unavailable. Your existing subscription continues normally. Please try again later.');
         }
@@ -461,6 +497,7 @@ export class AppPaymentService {
         const liteFirestore = getFirestore(this.firestore.app);
         const sessionRef = liteDoc(liteFirestore, `customers/${userId}/checkout_sessions/${checkoutSessionDocId}`);
         const sessionSnapshot = await getDoc(sessionRef);
+
         return sessionSnapshot.data() as CheckoutSessionDocumentData | undefined;
     }
 
@@ -485,6 +522,7 @@ export class AppPaymentService {
      */
     getUserSubscriptions(): Observable<(StripeSubscription & { role?: string })[]> {
         const user = this.auth.currentUser;
+
         if (!user) {
             return from([[]]);
         }
@@ -536,8 +574,10 @@ export class AppPaymentService {
                         code: this.getErrorCode(tokenError),
                         retryCount,
                     });
+
                     return of(null);
                 }
+
                 return throwError(() => tokenError);
             }),
             switchMap(() => this.waitForSubscriptionRetryDelay(user, error, retryDelayMs))
@@ -558,6 +598,7 @@ export class AppPaymentService {
 
     private isRecoverableFirestoreReadError(error: unknown): boolean {
         const code = this.getErrorCode(error);
+
         return this.isPermissionDenied(error)
             || code === 'unauthenticated'
             || code === 'firestore/unauthenticated'
@@ -575,11 +616,13 @@ export class AppPaymentService {
 
     private isPermissionDenied(error: unknown): boolean {
         const code = this.getErrorCode(error);
+
         return code === 'permission-denied' || code === 'firestore/permission-denied';
     }
 
     private isSubscriptionAuthenticationReadError(error: unknown): boolean {
         const code = this.getErrorCode(error);
+
         return this.isPermissionDenied(error)
             || code === 'unauthenticated'
             || code === 'firestore/unauthenticated';
@@ -587,11 +630,13 @@ export class AppPaymentService {
 
     private getErrorCode(error: unknown): string | null {
         const code = (error as { code?: unknown } | null)?.code;
+
         return typeof code === 'string' ? code : null;
     }
 
     async hasPaidSubscriptionHistory(): Promise<boolean | null> {
         const user = this.auth.currentUser;
+
         if (!user) {
             return false;
         }
@@ -603,9 +648,11 @@ export class AppPaymentService {
 
         try {
             const snapshot = await getDocsFromServer(historyQuery);
+
             return snapshot.docs.length > 0;
         } catch (error) {
             this.logger.warn('Could not verify subscription history. Suppressing trial messaging until the read recovers.', error);
+
             return null;
         }
     }
@@ -617,9 +664,11 @@ export class AppPaymentService {
 
         try {
             const result = await this.functionsService.call<void, unknown>('getUpcomingRenewalAmount');
+
             return this.normalizeUpcomingRenewalAmountResult(result.data);
         } catch (error) {
             this.logger.warn('Could not fetch upcoming renewal amount. Falling back to unavailable state.', error);
+
             return { status: 'unavailable' };
         }
     }
@@ -630,6 +679,7 @@ export class AppPaymentService {
         }
 
         const status = (raw as { status?: unknown }).status;
+
         if (status === 'no_upcoming_charge') {
             return { status: 'no_upcoming_charge' };
         }
@@ -644,6 +694,7 @@ export class AppPaymentService {
 
         const amountMinor = (raw as { amountMinor?: unknown }).amountMinor;
         const currency = (raw as { currency?: unknown }).currency;
+
         if (typeof amountMinor !== 'number' || !Number.isFinite(amountMinor) || typeof currency !== 'string' || !currency.trim()) {
             return { status: 'unavailable' };
         }
@@ -660,9 +711,11 @@ export class AppPaymentService {
      */
     async manageSubscriptions(expectedUserId?: string, setup?: 'sync'): Promise<void> {
         const userId = expectedUserId ?? this.auth.currentUser?.uid;
+
         if (!userId) {
             throw new Error('User must be authenticated to manage subscriptions.');
         }
+
         this.assertCheckoutUserStillCurrent(userId);
         await this.assertBillingAvailable();
         this.assertCheckoutUserStillCurrent(userId);
@@ -686,9 +739,11 @@ export class AppPaymentService {
             const result = await this.functionsService.call<void, { success: boolean, role: string }>('restoreUserClaims');
             // Force token refresh to pick up new claims
             const user = this.auth.currentUser;
+
             if (user) {
                 await user.getIdToken(true);
             }
+
             return result.data.role;
         } catch (error) {
             this.logger.error('Error restoring purchases:', error);

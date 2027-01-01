@@ -32,6 +32,7 @@ function buildFormPayload(
     ...entry,
     activityCount: entry.activityCount ?? 1,
   }));
+
   return {
     payloadVersion: DERIVED_FORM_PAYLOAD_VERSION,
     dayBoundary: 'UTC',
@@ -139,6 +140,7 @@ describe('DashboardDerivedMetricsService', () => {
         status: 'ready', schemaVersion: DERIVED_METRIC_SCHEMA_VERSION, payload: {},
       })).toBe('stale');
     }
+
     for (const kind of [DERIVED_METRIC_KINDS.IntensityDistribution, DERIVED_METRIC_KINDS.EasyPercent,
       DERIVED_METRIC_KINDS.HardPercent, DERIVED_METRIC_KINDS.TrainingSummary, DERIVED_METRIC_KINDS.Acwr]) {
       expect(service['resolveSnapshotStatus'](kind, {
@@ -190,6 +192,7 @@ describe('DashboardDerivedMetricsService', () => {
     const recovery$ = new BehaviorSubject({ status: 'building', updatedAtMs: nowMs - 100 });
     hoisted.docDataMock.mockReturnValueOnce(form$).mockReturnValueOnce(recovery$).mockReturnValueOnce(summary$);
     const keys: string[] = [];
+
     const subscription = service.watch({ uid: 'owner' }, {
       metricKinds: [DERIVED_METRIC_KINDS.Form, DERIVED_METRIC_KINDS.RecoveryNow, DERIVED_METRIC_KINDS.TrainingSummary],
     }).subscribe(state => keys.push(state.trainingSnapshotKey!));
@@ -282,6 +285,7 @@ describe('DashboardDerivedMetricsService', () => {
 
   it('marks projection-sensitive snapshots stale when asOfDayMs is behind today and keeps backend payload values', async () => {
     vi.useFakeTimers();
+
     try {
       vi.setSystemTime(new Date(Date.UTC(2026, 3, 28, 12, 0, 0)));
       const uid = 'user-1';
@@ -291,6 +295,7 @@ describe('DashboardDerivedMetricsService', () => {
       }));
       hoisted.docDataMock.mockImplementation((docRef: { path?: string } | undefined) => {
         const path = `${docRef?.path || ''}`;
+
         if (path.endsWith('/form')) {
           return of({
             status: 'ready',
@@ -302,6 +307,7 @@ describe('DashboardDerivedMetricsService', () => {
             ]),
           });
         }
+
         if (path.endsWith('/form_now')) {
           return of({
             status: 'ready',
@@ -314,6 +320,7 @@ describe('DashboardDerivedMetricsService', () => {
             },
           });
         }
+
         if (path.endsWith('/form_plus_7d')) {
           return of({
             status: 'ready',
@@ -327,6 +334,7 @@ describe('DashboardDerivedMetricsService', () => {
             },
           });
         }
+
         if (path.endsWith('/freshness_forecast')) {
           return of({
             status: 'ready',
@@ -348,6 +356,7 @@ describe('DashboardDerivedMetricsService', () => {
             },
           });
         }
+
         return of(undefined);
       });
 
@@ -485,6 +494,7 @@ describe('DashboardDerivedMetricsService', () => {
           },
         });
       }
+
       return of(undefined);
     });
 
@@ -498,6 +508,7 @@ describe('DashboardDerivedMetricsService', () => {
     const uid = 'user-1';
     const today = new Date();
     const asOfDayMs = Date.UTC(today.getUTCFullYear(), today.getUTCMonth(), today.getUTCDate());
+
     const validPayload = {
       dayBoundary: 'UTC',
       asOfDayMs,
@@ -507,6 +518,7 @@ describe('DashboardDerivedMetricsService', () => {
         { discipline: 'cycling', ftpSetting: null, importedVo2Max: null, referenceVo2Max: null },
       ],
     };
+
     hoisted.docMock.mockImplementation((_firestore, ...segments: string[]) => ({ path: segments.join('/') }));
     hoisted.docDataMock.mockReturnValue(of({
       status: 'ready',
@@ -520,7 +532,7 @@ describe('DashboardDerivedMetricsService', () => {
 
     expect(state.trainingCapacityStatus).toBe('ready');
     expect(state.trainingCapacity?.disciplines.map(item => item.discipline)).toEqual(['running', 'cycling']);
-    expect((service as any).resolveSnapshotStatus(DERIVED_METRIC_KINDS.TrainingCapacity, {
+    expect(service['resolveSnapshotStatus'](DERIVED_METRIC_KINDS.TrainingCapacity, {
       status: 'ready',
       schemaVersion: DERIVED_METRIC_SCHEMA_VERSION,
       payload: { ...validPayload, disciplines: validPayload.disciplines.slice(0, 1) },
@@ -531,11 +543,13 @@ describe('DashboardDerivedMetricsService', () => {
     const uid = 'user-1';
     const today = new Date();
     const asOfDayMs = Date.UTC(today.getUTCFullYear(), today.getUTCMonth(), today.getUTCDate());
+
     const unavailableComponent = {
       status: 'insufficient-evidence',
       reason: 'no-evidence',
       value: null,
     };
+
     const current = {
       effectiveDayMs: asOfDayMs,
       status: 'insufficient-evidence',
@@ -574,6 +588,7 @@ describe('DashboardDerivedMetricsService', () => {
         maximumPowerLeaveOneOutSpreadRatio: null,
       },
     };
+
     const validPayload = {
       dayBoundary: 'UTC',
       asOfDayMs,
@@ -604,6 +619,7 @@ describe('DashboardDerivedMetricsService', () => {
         },
       }],
     };
+
     hoisted.docMock.mockImplementation((_firestore, ...segments: string[]) => ({ path: segments.join('/') }));
     hoisted.docDataMock.mockReturnValue(of({
       status: 'ready',
@@ -617,7 +633,7 @@ describe('DashboardDerivedMetricsService', () => {
 
     expect(state.trainingPowerSystemsStatus).toBe('ready');
     expect(state.trainingPowerSystems?.activityTypes[0].activityType).toBe('Rowing');
-    expect((service as any).resolveSnapshotStatus(DERIVED_METRIC_KINDS.TrainingPowerSystems, {
+    expect(service['resolveSnapshotStatus'](DERIVED_METRIC_KINDS.TrainingPowerSystems, {
       status: 'ready',
       schemaVersion: DERIVED_METRIC_SCHEMA_VERSION,
       payload: {
@@ -639,6 +655,7 @@ describe('DashboardDerivedMetricsService', () => {
     const asOfDayMs = Date.UTC(today.getUTCFullYear(), today.getUTCMonth(), today.getUTCDate());
     const currentWeekStartMs = asOfDayMs - (((today.getUTCDay() + 6) % 7) * 24 * 60 * 60 * 1000);
     const firstWeekStartMs = currentWeekStartMs - (11 * 7 * 24 * 60 * 60 * 1000);
+
     const weeks = Array.from({ length: 12 }, (_, index) => firstWeekStartMs + index * 7 * 24 * 60 * 60 * 1000)
       .flatMap(weekStartMs => ([
         {
@@ -650,10 +667,12 @@ describe('DashboardDerivedMetricsService', () => {
           averagePaceSecondsPer100m: null, paceActivityCount: 0, swolf: null, swolfLengthCount: 0,
         },
       ]));
+
     const validPayload = {
       dayBoundary: 'UTC', asOfDayMs, weekCount: 12, excludesMergedEvents: true,
       swolfContext: { stroke: 'freestyle', poolLengthMeters: 25 }, weeks,
     };
+
     hoisted.docMock.mockImplementation((_firestore, ...segments: string[]) => ({ path: segments.join('/') }));
     hoisted.docDataMock.mockReturnValue(of({
       status: 'ready', schemaVersion: DERIVED_METRIC_SCHEMA_VERSION, payload: validPayload,
@@ -665,7 +684,7 @@ describe('DashboardDerivedMetricsService', () => {
 
     expect(state.trainingSwimPerformanceStatus).toBe('ready');
     expect(state.trainingSwimPerformance?.weeks).toHaveLength(24);
-    expect((service as any).resolveSnapshotStatus(DERIVED_METRIC_KINDS.TrainingSwimPerformance, {
+    expect(service['resolveSnapshotStatus'](DERIVED_METRIC_KINDS.TrainingSwimPerformance, {
       status: 'ready', schemaVersion: DERIVED_METRIC_SCHEMA_VERSION,
       payload: { ...validPayload, weeks: validPayload.weeks.slice(0, 23) },
     })).toBe('stale');
@@ -673,9 +692,11 @@ describe('DashboardDerivedMetricsService', () => {
 
   it('marks a ready build comparison stale when its current window is from yesterday', () => {
     vi.useFakeTimers();
+
     try {
       vi.setSystemTime(new Date(Date.UTC(2026, 3, 28, 12, 0, 0)));
-      const status = (service as any).resolveSnapshotStatus(DERIVED_METRIC_KINDS.TrainingBuildComparison, {
+
+      const status = service['resolveSnapshotStatus'](DERIVED_METRIC_KINDS.TrainingBuildComparison, {
         status: 'ready',
         schemaVersion: DERIVED_METRIC_SCHEMA_VERSION,
         payload: {
@@ -695,9 +716,11 @@ describe('DashboardDerivedMetricsService', () => {
 
   it('marks an incomplete ready build comparison snapshot as stale', () => {
     vi.useFakeTimers();
+
     try {
       vi.setSystemTime(new Date(Date.UTC(2026, 6, 13, 12, 0, 0)));
-      const status = (service as any).resolveSnapshotStatus(DERIVED_METRIC_KINDS.TrainingBuildComparison, {
+
+      const status = service['resolveSnapshotStatus'](DERIVED_METRIC_KINDS.TrainingBuildComparison, {
         status: 'ready',
         schemaVersion: DERIVED_METRIC_SCHEMA_VERSION,
         payload: {
@@ -717,9 +740,11 @@ describe('DashboardDerivedMetricsService', () => {
 
   it('rebuilds a ready build comparison snapshot whose picker candidates lack activity summaries', () => {
     vi.useFakeTimers();
+
     try {
       vi.setSystemTime(new Date(Date.UTC(2026, 6, 13, 12, 0, 0)));
-      const status = (service as any).resolveSnapshotStatus(DERIVED_METRIC_KINDS.TrainingBuildComparison, {
+
+      const status = service['resolveSnapshotStatus'](DERIVED_METRIC_KINDS.TrainingBuildComparison, {
         status: 'ready',
         schemaVersion: DERIVED_METRIC_SCHEMA_VERSION,
         payload: {
@@ -857,6 +882,7 @@ describe('DashboardDerivedMetricsService', () => {
     const nowMs = Date.now();
     const now = new Date(nowMs);
     const asOfDayMs = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate());
+
     const points = Array.from({ length: 14 }, (_, index) => ({
       dayMs: asOfDayMs - ((13 - index) * 24 * 60 * 60 * 1000),
       score: 65,
@@ -875,6 +901,7 @@ describe('DashboardDerivedMetricsService', () => {
       minimumHeartRateRatio: null,
       overnightHeartRateRatio: null,
     }));
+
     const payload = {
       formulaVersion: READINESS_FORMULA_VERSION,
       evidenceVersion: READINESS_EVIDENCE_VERSION,
@@ -884,6 +911,7 @@ describe('DashboardDerivedMetricsService', () => {
       historyDays: 14,
       points,
     };
+
     hoisted.docMock.mockImplementation((_firestore, ...segments: string[]) => ({ path: segments.join('/') }));
     hoisted.docDataMock
       .mockReturnValueOnce(of({
@@ -908,9 +936,11 @@ describe('DashboardDerivedMetricsService', () => {
     const validState = await firstValueFrom(service.watch({ uid }, {
       metricKinds: [DERIVED_METRIC_KINDS.TrainingReadiness],
     }));
+
     const invalidState = await firstValueFrom(service.watch({ uid }, {
       metricKinds: [DERIVED_METRIC_KINDS.TrainingReadiness],
     }));
+
     const outdatedState = await firstValueFrom(service.watch({ uid }, {
       metricKinds: [DERIVED_METRIC_KINDS.TrainingReadiness],
     }));
@@ -927,10 +957,12 @@ describe('DashboardDerivedMetricsService', () => {
     const uid = 'user-1';
     const now = new Date();
     const asOfDayMs = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate());
+
     const points = Array.from({ length: 28 }, (_, index) => ({
       dayMs: asOfDayMs - ((27 - index) * 24 * 60 * 60 * 1000),
       weightKg: index === 27 ? 70.2 : null,
     }));
+
     const payload = {
       dayBoundary: 'UTC',
       asOfDayMs,
@@ -957,6 +989,7 @@ describe('DashboardDerivedMetricsService', () => {
         recordedDayCount7d: 4, recordedDayCount28d: 8, points,
       }],
     };
+
     hoisted.docMock.mockImplementation((_firestore, ...segments: string[]) => ({ path: segments.join('/') }));
     hoisted.docDataMock
       .mockReturnValueOnce(of({
@@ -969,6 +1002,7 @@ describe('DashboardDerivedMetricsService', () => {
     const validState = await firstValueFrom(service.watch({ uid }, {
       metricKinds: [DERIVED_METRIC_KINDS.BodyWeightTrend],
     }));
+
     const invalidState = await firstValueFrom(service.watch({ uid }, {
       metricKinds: [DERIVED_METRIC_KINDS.BodyWeightTrend],
     }));
@@ -984,6 +1018,7 @@ describe('DashboardDerivedMetricsService', () => {
     mockFunctionsService.call.mockImplementationOnce(() => new Promise((resolve) => {
       resolveDashboardProbe = resolve;
     }));
+
     const dashboardState: DashboardDerivedMetricsState = {
       ...createMissingState(),
       formStatus: 'ready', recoveryNowStatus: 'ready', acwrStatus: 'ready', rampRateStatus: 'ready',
@@ -992,6 +1027,7 @@ describe('DashboardDerivedMetricsService', () => {
       freshnessForecastStatus: 'ready', intensityDistributionStatus: 'ready', efficiencyTrendStatus: 'ready',
       trainingSummaryStatus: 'ready', powerCurveStatus: 'ready',
     };
+
     const trainingState: DashboardDerivedMetricsState = {
       ...dashboardState,
       trainingBuildComparisonStatus: 'missing',

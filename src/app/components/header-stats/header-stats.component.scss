@@ -22,7 +22,7 @@ section.grid {
   flex-direction: row;
   align-items: flex-start;
   justify-content: flex-start;
-  padding: 10px var(--space-3);
+  padding: var(--space-3) var(--space-3);
   min-width: 0;
   box-sizing: border-box;
   align-self: stretch;
@@ -264,8 +264,8 @@ section.condensed {
 
 /* Chip Styles */
 .stat-chip {
-  --mdc-chip-elevated-container-color: transparent !important;
-  --mdc-chip-label-text-color: var(--mat-sys-on-surface);
+  --mat-chip-elevated-container-color: transparent;
+  --mat-chip-label-text-color: var(--mat-sys-on-surface);
   border: 1px solid var(--mat-sys-outline-variant);
   font-weight: 400;
 }

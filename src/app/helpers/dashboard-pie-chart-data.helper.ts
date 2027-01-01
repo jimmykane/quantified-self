@@ -32,12 +32,14 @@ function parseDateValue(item: any): number | null {
 
   for (const candidate of dateCandidates) {
     const asNumber = Number(candidate);
+
     if (Number.isFinite(asNumber)) {
       return asNumber;
     }
 
     if (candidate instanceof Date || typeof candidate === 'string' || typeof candidate === 'number') {
       const asDate = new Date(candidate);
+
       if (Number.isFinite(asDate.getTime())) {
         return asDate.getTime();
       }
@@ -49,9 +51,11 @@ function parseDateValue(item: any): number | null {
 
 function withPercentages(slices: DashboardPieSlice[]): DashboardPieSlice[] {
   const total = slices.reduce((sum, slice) => sum + slice.value, 0);
+
   if (total <= 0) {
     return slices.map(slice => ({ ...slice, percent: 0 }));
   }
+
   return slices.map(slice => ({
     ...slice,
     percent: (slice.value / total) * 100
@@ -62,7 +66,8 @@ export function buildDashboardPieChartData(input: BuildDashboardPieChartDataInpu
   const safeData = Array.isArray(input.data) ? input.data : [];
   const valueType = input.chartDataValueType;
   const categoryType = input.chartDataCategoryType;
-  const thresholdPercent = Number.isFinite(input.thresholdPercent as number)
+
+  const thresholdPercent = Number.isFinite(input.thresholdPercent)
     ? Number(input.thresholdPercent)
     : 7;
 
@@ -72,6 +77,7 @@ export function buildDashboardPieChartData(input: BuildDashboardPieChartDataInpu
 
   const normalized = safeData.reduce((slices: DashboardPieSlice[], item) => {
     const value = Number(item?.[valueType]);
+
     if (!Number.isFinite(value) || value <= 0) {
       return slices;
     }
@@ -90,6 +96,7 @@ export function buildDashboardPieChartData(input: BuildDashboardPieChartDataInpu
       dateValue,
       rawItems: [item]
     });
+
     return slices;
   }, []);
 
@@ -109,6 +116,7 @@ export function buildDashboardPieChartData(input: BuildDashboardPieChartDataInpu
         dateValue: null,
         rawItems: groupedSlices.flatMap(slice => slice.rawItems)
       };
+
       slices = withPercentages([...largeSlices, otherSlice]);
     }
   }
@@ -128,7 +136,9 @@ export function getDashboardPieSliceDisplayLabel(
     if (slice.dateValue === null || slice.dateValue === undefined) {
       return slice.label;
     }
+
     return formatDashboardDateByInterval(slice.dateValue, chartDataTimeInterval || TimeIntervals.Daily);
   }
+
   return slice.label;
 }

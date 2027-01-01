@@ -3,7 +3,9 @@ import { TileTypes, type TileSettingsInterface } from '@sports-alliance/sports-l
 import { DERIVED_METRIC_KINDS as M } from '@shared/derived-metrics';
 import * as C from './dashboard-special-chart-types';
 import { dashboardTileMetricKinds } from './dashboard-derived-dependencies.helper';
+
 const tile = (chartType: string) => ({ type: TileTypes.Chart, chartType } as TileSettingsInterface);
+
 describe('dashboard snapshot dependencies', () => {
   it.each([
     [C.DASHBOARD_LOAD_STATUS_KPI_CHART_TYPE, [M.FormNow, M.Form, M.RampRate]],

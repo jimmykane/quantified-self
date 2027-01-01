@@ -12,6 +12,7 @@ try {
   const revision = execFileSync('git', ['rev-parse', 'HEAD'], { cwd: root, encoding: 'utf8' }).trim();
   assertSuiteCoverage(discoverEmulatorSpecs(functionsRoot));
   const files = suiteFiles('delivery');
+
   if (command === 'plan') {
     assert.equal(args.length, 2, 'Usage: plan <history.json> <plan.json>');
     const plan = createPlan(files, readHistory(args[0]), revision);
@@ -27,6 +28,7 @@ try {
     const result = mergeReports(plan, reports, functionsRoot, revision, files);
     writeJson(args[2], result.history);
     console.log(JSON.stringify(result.summary));
+
     if (result.summary.warning) console.warn(result.summary.warning);
   }
 } catch (error) {

@@ -21,6 +21,7 @@ import { resolveRouteWaypointPresentation } from './route-waypoint-presentation.
 describe('route detail helpers', () => {
   it('builds segment views from parsed route data and keeps Firestore segment IDs', () => {
     const routeDocument = createRouteDocument();
+
     const parsedRoute = createRoute({
       id: null,
       name: 'Parsed Segment',
@@ -65,6 +66,7 @@ describe('route detail helpers', () => {
         streamTypes: [],
       }],
     };
+
     const parsedRoute = createRoute({
       id: 'stored-segment-1',
       name: 'Parsed Segment',
@@ -96,6 +98,7 @@ describe('route detail helpers', () => {
         [DataGradeMax.type]: 18,
       },
     };
+
     const metrics = buildRouteSummaryMetrics(routeDocument, null);
 
     expect(metrics.map(metric => metric.label)).toEqual(['Distance', 'Ascent', 'Descent', 'Min grade', 'Max grade', 'Points']);
@@ -111,6 +114,7 @@ describe('route detail helpers', () => {
     const routeDocument = {
       ...createRouteDocument(),
     };
+
     const segments = buildRouteSegmentDetailViews(routeDocument, createRouteFile([
       createRoute({
         id: 'stored-segment-1',
@@ -206,6 +210,7 @@ describe('route detail helpers', () => {
 
   it('keeps turn instructions visible in waypoint display views', () => {
     const routeDocument = createRouteDocument();
+
     const segments = buildRouteSegmentDetailViews(routeDocument, createRouteFile([
       createRoute({
         id: 'stored-segment-1',
@@ -215,6 +220,7 @@ describe('route detail helpers', () => {
         stats: {},
       }),
     ]), null);
+
     const waypoints: RouteWaypointDetailView[] = [
       createWaypoint('Sharp right', 'Sharp_right_turn', 0),
       createWaypoint('Aid station', 'aid_station', 0),
@@ -235,6 +241,7 @@ describe('route detail helpers', () => {
 
   it('builds waypoint display views with segment and presentation colors', () => {
     const routeDocument = createRouteDocument();
+
     const segments = buildRouteSegmentDetailViews(routeDocument, createRouteFile([
       createRoute({
         id: 'stored-segment-1',
@@ -244,6 +251,7 @@ describe('route detail helpers', () => {
         stats: {},
       }),
     ]), null);
+
     const waypoints: RouteWaypointDetailView[] = [
       createWaypoint('Segment aid station', 'water', 0),
       createWaypoint('Global summit', 'peak', null),
@@ -270,6 +278,7 @@ describe('route detail helpers', () => {
 
   it('does not render shaping points as visible waypoint display rows', () => {
     const routeDocument = createRouteDocument();
+
     const segments = buildRouteSegmentDetailViews(routeDocument, createRouteFile([
       createRoute({
         id: 'stored-segment-1',
@@ -279,6 +288,7 @@ describe('route detail helpers', () => {
         stats: {},
       }),
     ]), null);
+
     const waypoints: RouteWaypointDetailView[] = [
       createWaypoint('Shaping point', '26', 0),
       createWaypoint('Aid station', 'aid_station', 0),

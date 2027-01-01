@@ -37,7 +37,11 @@ describe('PreferencesSetupDialogComponent', () => {
     ] });
     TestBed.overrideProvider(MatDialog, { useValue: { open: vi.fn().mockReturnValue({ afterClosed: () => of(undefined) }) } });
   });
-  async function render() { const fixture = TestBed.createComponent(PreferencesSetupDialogComponent); fixture.detectChanges(); await fixture.whenStable(); return fixture; }
+
+  async function render() { const fixture = TestBed.createComponent(PreferencesSetupDialogComponent); fixture.detectChanges(); await fixture.whenStable();
+
+    return fixture; }
+
   it('renders saved values with real compact controls and changes only accepted choices', async () => {
     const fixture = await render(); const component = fixture.componentInstance;
     expect(fixture.nativeElement.textContent).toContain('Pounds (lb)'); expect(fixture.nativeElement.textContent).toContain('Sunday');

@@ -67,8 +67,11 @@ import type {
 export { normalizeEventLapType } from './event-lap-type.helper';
 
 export type EventChartPoint = TrackChartPoint;
+
 export type EventChartZoneColorPiece = TrackChartZoneColorPiece;
+
 export type EventChartPanelSeries = TrackChartPanelSeries;
+
 export type EventChartPanelModel = TrackChartPanelModel;
 
 export interface EventLegendItem {
@@ -120,7 +123,7 @@ export interface BuildEventChartPanelsInput {
   showAllData: boolean;
   dataTypesToUse: string[];
   userUnitSettings: UserUnitSettingsInterface;
-  eventColorService: AppEventColorService;
+  eventColorService: Partial<Pick<AppEventColorService, 'getActivityColor' | 'getColorForZoneHex'>>;
   colorIntensityZoneLines?: boolean;
 }
 
@@ -177,20 +180,24 @@ const EVENT_ZOOM_OVERVIEW_BUCKET_COUNT = 96;
 const EVENT_ZOOM_OVERVIEW_MAX_SAMPLES_PER_SERIES = 720;
 const PACE_MIN_MOVING_SPEED_MPS = 0.5;
 const PACE_MAX_DISPLAY_SECONDS = 1800;
+
 const NEVER_RENDER_STREAM_TYPES = new Set<string>([
   DataDuration.type,
   XAxisTypes.Time,
   XAxisTypes.Duration,
 ]);
+
 const ALL_KNOWN_UNIT_VARIANTS = new Set<string>(
   Object.values((DynamicDataLoader as unknown as { dataTypeUnitGroups?: Record<string, Record<string, unknown>> })
     .dataTypeUnitGroups ?? {})
     .flatMap((group) => Object.keys(group || {}))
 );
+
 export const EVENT_CHART_INTENSITY_ZONE_LINE_DATA_TYPES = [
   DataHeartRate.type,
   DataPower.type,
 ] as const;
+
 export const EVENT_CHART_INTENSITY_ZONE_LOWER_LIMIT_KEYS = [
   'zone2LowerLimit',
   'zone3LowerLimit',
@@ -199,19 +206,24 @@ export const EVENT_CHART_INTENSITY_ZONE_LOWER_LIMIT_KEYS = [
   'zone6LowerLimit',
   'zone7LowerLimit',
 ] as const;
+
 const EVENT_CHART_INTENSITY_ZONE_LINE_DATA_TYPE_SET = new Set<string>(EVENT_CHART_INTENSITY_ZONE_LINE_DATA_TYPES);
+
 export const EVENT_CHART_ALTITUDE_GRADE_COLOR_STREAM_TYPES = [
   DataGradeSmooth.type,
   DataGrade.type,
 ] as const;
+
 const EVENT_CHART_ALTITUDE_STREAM_TYPE_SET = new Set<string>([
   DataAltitude.type,
   DataGPSAltitude.type,
   DataStrydAltitude.type,
 ]);
+
 const MIN_INTENSITY_ZONE_LOWER_LIMIT_COUNT = 2;
 
 type ActivityIntensityZone = ActivityInterface['intensityZones'][number];
+
 export type EventChartNumericValues = number[] | Float64Array;
 
 interface ActivityNumericCache {
@@ -266,6 +278,7 @@ export function buildEventChartPanels(input: BuildEventChartPanelsInput): EventC
 
 export function createEventChartPanelBuildSnapshot(input: BuildEventChartPanelsInput): EventChartPanelBuildSnapshotInput {
   const selectedActivities = Array.isArray(input.selectedActivities) ? input.selectedActivities : [];
+
   return {
     lineContinuity: resolveEventLineContinuity(input.lineContinuity),
     selectedActivities: selectedActivities.map((activity) => snapshotEventChartActivity(activity, input)),
@@ -297,11 +310,13 @@ export function buildEventChartPanelsFromSnapshot(input: EventChartPanelBuildSna
 
 function buildEventChartPanelsFromActivities(input: BuildEventChartPanelsCoreInput): EventChartPanelModel[] {
   const selectedActivities = Array.isArray(input.selectedActivities) ? input.selectedActivities : [];
+
   if (!selectedActivities.length) {
     return [];
   }
 
   const panelsMap = new Map<string, EventChartPanelModel>();
+
   const preferredDataTypeOrder = buildPreferredDataTypeOrder(
     input.dataTypesToUse,
     input.userUnitSettings,
@@ -311,6 +326,7 @@ function buildEventChartPanelsFromActivities(input: BuildEventChartPanelsCoreInp
   selectedActivities.forEach((activity) => {
     const streams = dedupeByType(activity.getAllStreams() || []);
     const activityCache = createActivityNumericCache(activity, streams);
+
     if (!streams.length) {
       return;
     }
@@ -325,16 +341,19 @@ function buildEventChartPanelsFromActivities(input: BuildEventChartPanelsCoreInp
 
     allowedStreams.forEach((stream) => {
       const pointResult = toSeriesPoints(activity, stream, input.xAxisType, activityCache, input.lineContinuity);
+
       if (!pointResult.pointCount) {
         return;
       }
 
       const streamDataClass = DynamicDataLoader.getDataClassFromDataType(stream.type);
+
       const displayName = normalizeUnitDerivedTypeLabel(
         stream.type,
         streamDataClass.displayType || streamDataClass.type,
         { manufacturer: activity.creator?.manufacturer, surface: 'stream' }
       );
+
       // Metric distance uses Sports Lib's value-dependent m/Km display. Its axis
       // includes the unit on each tick, so a fixed '(m)' heading would be misleading.
       const unit = hasEventChartValueDependentUnit(stream.type) ? ''
@@ -354,15 +373,19 @@ function buildEventChartPanelsFromActivities(input: BuildEventChartPanelsCoreInp
       }
 
       const panel = panelsMap.get(stream.type) as EventChartPanelModel;
+
       if (panel.displayName !== displayName) {
         panel.displayName = getEnduranceMetricLabel(stream.type, { surface: 'picker' }) ?? panel.displayName;
       }
+
       panel.minX = Math.min(panel.minX, pointResult.minX);
       panel.maxX = Math.max(panel.maxX, pointResult.maxX);
       const activityID = activity.getID() || '';
+
       const zoneColorPieces = input.colorIntensityZoneLines === true
         ? buildIntensityZoneColorPieces(activity, stream.type, input.zoneColors)
         : [];
+
       const gradeColorData = buildAltitudeGradeColorData(activity, stream, input.xAxisType, activityCache);
       panel.series.push({
         id: `${activityID}::${stream.type}`,
@@ -389,10 +412,12 @@ function buildEventChartPanelsFromActivities(input: BuildEventChartPanelsCoreInp
   const panels = [...panelsMap.values()]
     .map((panel) => {
       const seriesCount = panel.series.length;
+
       const recoloredSeries = panel.series.map((series, index) => ({
         ...series,
         color: resolveEventSeriesColor(panel.colorGroupKey, index, seriesCount),
       }));
+
       return enrichPanelDomain({
         ...panel,
         series: recoloredSeries,
@@ -403,8 +428,9 @@ function buildEventChartPanelsFromActivities(input: BuildEventChartPanelsCoreInp
   return panels;
 }
 
-function buildEventChartZoneColorMap(eventColorService: Pick<AppEventColorService, 'getColorForZoneHex'>): Record<string, string> {
+function buildEventChartZoneColorMap(eventColorService: Partial<Pick<AppEventColorService, 'getColorForZoneHex'>>): Record<string, string> {
   const colors: Record<string, string> = {};
+
   if (typeof eventColorService?.getColorForZoneHex !== 'function') {
     return colors;
   }
@@ -413,6 +439,7 @@ function buildEventChartZoneColorMap(eventColorService: Pick<AppEventColorServic
     const zone = `Zone ${zoneNumber}`;
     colors[zone] = eventColorService.getColorForZoneHex(zone);
   }
+
   return colors;
 }
 
@@ -422,14 +449,18 @@ function snapshotEventChartActivity(
 ): EventChartActivitySnapshot {
   const streams: EventChartStreamSnapshot[] = [];
   const streamTypes = new Set<string>();
+
   const selectedStreamTypes = input.showAllData
     ? null
     : buildEventChartSnapshotStreamTypeSet(input, activity.type);
+
   const appendStream = (stream: StreamInterface | null | undefined, preserveDuplicateType: boolean) => {
     const streamType = `${stream?.type || ''}`;
+
     if (!streamType || (!preserveDuplicateType && streamTypes.has(streamType))) {
       return;
     }
+
     streamTypes.add(streamType);
     streams.push({
       type: streamType,
@@ -447,6 +478,7 @@ function snapshotEventChartActivity(
   const supplementalStreamTypes = selectedStreamTypes === null
     ? [XAxisTypes.Time, DataDistance.type, DataStrydDistance.type, DataSpeed.type]
     : [...selectedStreamTypes];
+
   supplementalStreamTypes.forEach((streamType) => {
     appendStream(getActivityStreamByType(activity, streamType, allStreams), false);
   });
@@ -467,8 +499,10 @@ function buildEventChartSnapshotStreamTypeSet(
   activityType: unknown,
 ): Set<string> {
   const streamTypes = new Set<string>();
+
   const appendExpandedType = (streamType: string | null | undefined) => {
     const normalizedType = `${streamType || ''}`;
+
     if (!normalizedType) {
       return;
     }
@@ -487,6 +521,7 @@ function buildEventChartSnapshotStreamTypeSet(
   };
 
   streamTypes.add(XAxisTypes.Time);
+
   if (input.xAxisType === XAxisTypes.Distance) {
     streamTypes.add(DataDistance.type);
     streamTypes.add(DataStrydDistance.type);
@@ -522,6 +557,7 @@ function getDerivedStreamDependencyTypes(dataType: string): string[] {
 function createSnapshotActivity(snapshot: EventChartActivitySnapshot): ActivityInterface {
   const streams = (snapshot.streams || []).map((stream) => createSnapshotStream(stream));
   const streamsByType = new Map(streams.map((stream) => [stream.type, stream]));
+
   return {
     type: snapshot.activityType,
     startDate: new Date(snapshot.startTimeMs),
@@ -535,6 +571,7 @@ function createSnapshotActivity(snapshot: EventChartActivitySnapshot): ActivityI
 
 function createSnapshotStream(snapshot: EventChartStreamSnapshot): StreamInterface {
   const values = toNullableNumberArray(snapshot.values);
+
   return {
     type: snapshot.type,
     getData: () => values,
@@ -544,8 +581,10 @@ function createSnapshotStream(snapshot: EventChartStreamSnapshot): StreamInterfa
 export function hasEventChartIntensityZoneData(activities: ActivityInterface[]): boolean {
   return (activities || []).some(activity => {
     const streamTypes = new Set((activity.getAllStreams?.() || []).map(stream => stream.type));
+
     return EVENT_CHART_INTENSITY_ZONE_LINE_DATA_TYPES.some(type => {
       const zones = activity.intensityZones?.find(zone => zone?.type === type);
+
       return streamTypes.has(type) && !!zones && readIntensityZoneLowerLimits(zones).length > 0;
     });
   });
@@ -562,11 +601,13 @@ function buildIntensityZoneColorPieces(
 
   const intensityZones = activity.intensityZones
     ?.find((zone) => zone?.type === streamType);
+
   if (!intensityZones) {
     return [];
   }
 
   const lowerLimits = readIntensityZoneLowerLimits(intensityZones);
+
   if (!lowerLimits.length) {
     return [];
   }
@@ -605,6 +646,7 @@ function buildAltitudeGradeColorData(
 
   for (const sourceType of EVENT_CHART_ALTITUDE_GRADE_COLOR_STREAM_TYPES) {
     const values = buildAlignedGradeColorValues(activity, targetStream, sourceType, xAxisType, activityCache);
+
     if (values) {
       return { values, sourceType };
     }
@@ -622,6 +664,7 @@ function buildAlignedGradeColorValues(
 ): Float64Array | null {
   const targetValues = getStreamNumericValues(targetStream, activityCache);
   const sourceValues = getActivityStreamNumericValues(activity, sourceType, activityCache);
+
   if (!targetValues.length || !sourceValues.length) {
     return null;
   }
@@ -649,15 +692,18 @@ function buildDistanceAlignedGradeColorValues(
   for (let index = 0; index < length; index += 1) {
     const x = distanceValues[index];
     const time = absoluteTimes[index];
+
     if (!Number.isFinite(x) || !Number.isFinite(time)) {
       continue;
     }
 
     const sourceValue = sourceValues[index];
     gradeValues[pointCount] = Number.isFinite(sourceValue) ? sourceValue : Number.NaN;
+
     if (Number.isFinite(sourceValue)) {
       finiteSourceCount += 1;
     }
+
     pointCount += 1;
   }
 
@@ -681,20 +727,24 @@ function buildTimeAlignedGradeColorValues(
   for (let index = 0; index < length; index += 1) {
     const seconds = timeValues[index];
     const absoluteTime = absoluteTimes[index];
+
     if (!Number.isFinite(seconds)) {
       continue;
     }
 
     const x = xAxisType === XAxisTypes.Time ? absoluteTime : seconds;
+
     if (!Number.isFinite(x)) {
       continue;
     }
 
     const sourceValue = sourceValues[index];
     gradeValues[pointCount] = Number.isFinite(sourceValue) ? sourceValue : Number.NaN;
+
     if (Number.isFinite(sourceValue)) {
       finiteSourceCount += 1;
     }
+
     pointCount += 1;
   }
 
@@ -723,6 +773,7 @@ export function collectEventChartPanelTransferables(panels: EventChartPanelModel
       appendFloat64ArrayTransferable(transferables, series.lineValues);
       appendFloat64ArrayTransferable(transferables, series.timeValues);
       appendFloat64ArrayTransferable(transferables, series.gradeColorValues);
+
       if (series.lineSegmentIds?.buffer instanceof ArrayBuffer) transferables.push(series.lineSegmentIds.buffer);
     });
   });
@@ -742,6 +793,7 @@ export function getEventChartSeriesPointCount(series: EventChartPanelSeries | nu
   const declaredPointCount = Number(series?.pointCount ?? 0);
   const packedPointCount = Math.floor((series?.lineValues?.length ?? 0) / 2);
   const timePointCount = series?.timeValues?.length ?? 0;
+
   if (!Number.isFinite(declaredPointCount) || declaredPointCount <= 0 || !packedPointCount || !timePointCount) {
     return Array.isArray(series?.points) ? series.points.length : 0;
   }
@@ -757,6 +809,7 @@ function hasPackedEventChartSeriesData(series: EventChartPanelSeries | null | un
   const declaredPointCount = Number(series?.pointCount ?? 0);
   const packedPointCount = Math.floor((series?.lineValues?.length ?? 0) / 2);
   const timePointCount = series?.timeValues?.length ?? 0;
+
   return !!series
     && series.lineValues instanceof Float64Array
     && series.timeValues instanceof Float64Array
@@ -768,6 +821,7 @@ function hasPackedEventChartSeriesData(series: EventChartPanelSeries | null | un
 
 export function getEventChartSeriesPackedLineValues(series: EventChartPanelSeries): Float64Array | null {
   const pointCount = getEventChartSeriesPointCount(series);
+
   if (!hasPackedEventChartSeriesData(series) || !pointCount) {
     return null;
   }
@@ -785,6 +839,7 @@ function getLegacyEventChartPoint(series: EventChartPanelSeries | null | undefin
   }
 
   const point = series.points[Math.trunc(index)];
+
   return point && Number.isFinite(point.x) ? point : null;
 }
 
@@ -807,10 +862,12 @@ export function getEventChartSeriesY(series: EventChartPanelSeries, index: numbe
 
   if (!hasPackedEventChartSeriesData(series)) {
     const value = getLegacyEventChartPoint(series, index)?.y;
+
     return typeof value === 'number' && Number.isFinite(value) ? value : null;
   }
 
   const value = series.lineValues[(Math.trunc(index) * 2) + 1];
+
   return Number.isFinite(value) ? value : null;
 }
 
@@ -821,29 +878,36 @@ export function buildEventRecordedLineValues(series: EventChartPanelSeries): Flo
   const values = new Float64Array(count * 4);
   let offset = 0;
   let previousIndex = -1;
+
   for (let index = 0; index < count; index++) {
     const x = getEventChartSeriesX(series, index);
+
     if (!Number.isFinite(x)) {
       previousIndex = -1;
       continue;
     }
+
     const y = getEventChartSeriesY(series, index);
+
     if (y === null) continue;
 
     if (offset && (previousIndex < 0 || !canConnectEventChartPoints(series, previousIndex, index))) {
       values[offset++] = x;
       values[offset++] = Number.NaN;
     }
+
     values[offset++] = x;
     values[offset++] = y;
     previousIndex = index;
   }
+
   return values.slice(0, offset);
 }
 
 /** Untimed routes and calculated windows can declare their own connection policy. */
 export function getEventChartLineGapPolicy(series: EventChartPanelSeries): 'recorded-time' | 'adjacent' | 'connect' | 'none' {
   if (series.lineGapPolicy) return series.lineGapPolicy;
+
   // Retain Battery's sparse display in Continuous; explicit gap choices apply to it too.
   return `${series.streamType || ''}`.toLowerCase().includes('battery')
     && resolveEventLineContinuity(series.lineContinuity).mode === 'continuous' ? 'connect' : 'recorded-time';
@@ -851,10 +915,14 @@ export function getEventChartLineGapPolicy(series: EventChartPanelSeries): 'reco
 
 export function canConnectEventChartPoints(series: EventChartPanelSeries, left: number, right: number): boolean {
   const policy = getEventChartLineGapPolicy(series);
+
   if (policy === 'none') return false;
+
   if (policy === 'adjacent') return right === left + 1;
+
   if (policy === 'connect') return true;
   const segments = getEventChartLineSegments(series);
+
   return left >= 0 && right > left && segments[left] > 0 && segments[left] === segments[right];
 }
 
@@ -867,22 +935,27 @@ const legacyLineSegments = new WeakMap<EventChartPanelSeries, {
 
 function getEventChartLineSegments(series: EventChartPanelSeries): Uint32Array {
   const count = getEventChartSeriesPointCount(series);
+
   if (series.lineSegmentIds?.length === count) return series.lineSegmentIds;
   const settings = resolveEventLineContinuity(series.lineContinuity);
   const key = `${settings.mode}:${settings.maxGapSeconds}`;
   const cached = legacyLineSegments.get(series);
+
   if (cached?.lineValues === series.lineValues && cached?.timeValues === series.timeValues
     && cached?.points === series.points && cached?.count === count && cached?.key === key) return cached.segments;
   const times = new Float64Array(count);
   const values = new Float64Array(count);
+
   for (let index = 0; index < count; index++) {
     const validX = Number.isFinite(getEventChartSeriesX(series, index));
     times[index] = validX ? getEventChartSeriesTime(series, index) : Number.NaN;
     // A bad coordinate is a hard barrier, even if it also has no metric value.
     values[index] = validX ? getEventChartSeriesY(series, index) ?? Number.NaN : 0;
   }
+
   const segments = buildEventLineSegments(times, values, settings);
   legacyLineSegments.set(series, { lineValues: series.lineValues, timeValues: series.timeValues, points: series.points, count, key, segments });
+
   return segments;
 }
 
@@ -904,6 +977,7 @@ export function getEventChartSeriesGradeColorValue(series: EventChartPanelSeries
   }
 
   const value = series.gradeColorValues?.[Math.trunc(index)];
+
   return Number.isFinite(value) ? value as number : null;
 }
 
@@ -913,6 +987,7 @@ export function getEventChartSeriesPoint(series: EventChartPanelSeries, index: n
   }
 
   const normalizedIndex = Math.trunc(index);
+
   return {
     x: getEventChartSeriesX(series, normalizedIndex),
     y: getEventChartSeriesY(series, normalizedIndex),
@@ -923,9 +998,11 @@ export function getEventChartSeriesPoint(series: EventChartPanelSeries, index: n
 export function eventChartSeriesToPoints(series: EventChartPanelSeries): EventChartPoint[] {
   const pointCount = getEventChartSeriesPointCount(series);
   const points = new Array<EventChartPoint>(pointCount);
+
   for (let index = 0; index < pointCount; index += 1) {
     points[index] = getEventChartSeriesPoint(series, index) as EventChartPoint;
   }
+
   return points;
 }
 
@@ -954,6 +1031,7 @@ function findFirstEventChartSeriesPointByX(
   while (low < high) {
     const mid = Math.floor((low + high) / 2);
     const midX = getEventChartSeriesX(series, mid);
+
     if (exclusive ? midX <= xValue : midX < xValue) {
       low = mid + 1;
     } else {
@@ -977,6 +1055,7 @@ function readIntensityZoneLowerLimits(intensityZones: ActivityIntensityZone): nu
 
   for (const key of EVENT_CHART_INTENSITY_ZONE_LOWER_LIMIT_KEYS) {
     const rawLimit = intensityZones[key];
+
     if (isMissingIntensityZoneLowerLimit(rawLimit)) {
       foundMissingBoundary = true;
       continue;
@@ -987,6 +1066,7 @@ function readIntensityZoneLowerLimits(intensityZones: ActivityIntensityZone): nu
     }
 
     const limit = toFiniteIntensityZoneLowerLimit(rawLimit);
+
     if (limit === null) {
       return [];
     }
@@ -1011,6 +1091,7 @@ function toFiniteIntensityZoneLowerLimit(value: unknown): number | null {
   }
 
   const limit = typeof value === 'number' ? value : Number(value);
+
   return Number.isFinite(limit) ? limit : null;
 }
 
@@ -1019,18 +1100,21 @@ export function hasEventChartableData(
   xAxisType: XAxisTypes
 ): boolean {
   const safeActivities = Array.isArray(activities) ? activities : [];
+
   return safeActivities.some((activity) => canActivityRenderEventChart(activity, xAxisType));
 }
 
 export function buildEventLegendItems(
   activities: ActivityInterface[],
-  eventColorService: AppEventColorService,
+  eventColorService: Pick<AppEventColorService, 'getActivityColor'>,
   colorScopeActivities?: ActivityInterface[]
 ): EventLegendItem[] {
   const safeActivities = Array.isArray(activities) ? activities : [];
+
   const colorScope = Array.isArray(colorScopeActivities) && colorScopeActivities.length > 0
     ? colorScopeActivities
     : safeActivities;
+
   return safeActivities.map((activity) => ({
     activityID: activity.getID() || '',
     label: activity.creator?.name || activity.getID() || 'Activity',
@@ -1051,6 +1135,7 @@ export function buildEventZoomOverviewData(
   }
 
   const span = normalizedDomain.end - normalizedDomain.start;
+
   if (!Number.isFinite(span) || span <= 0) {
     return [
       [normalizedDomain.start, 0],
@@ -1063,26 +1148,33 @@ export function buildEventZoomOverviewData(
 
   for (let panelIndex = 0; panelIndex < panels.length; panelIndex += 1) {
     const panel = panels[panelIndex];
+
     for (let seriesIndex = 0; seriesIndex < panel.series.length; seriesIndex += 1) {
       const series = panel.series[seriesIndex];
       const pointCount = getEventChartSeriesPointCount(series);
+
       if (!pointCount) {
         continue;
       }
 
       const stride = Math.max(1, Math.ceil(pointCount / EVENT_ZOOM_OVERVIEW_MAX_SAMPLES_PER_SERIES));
+
       for (let pointIndex = 0; pointIndex < pointCount; pointIndex += stride) {
         const xValue = getEventChartSeriesX(series, pointIndex);
+
         if (!Number.isFinite(xValue) || xValue < normalizedDomain.start || xValue > normalizedDomain.end) {
           continue;
         }
 
         const ratio = span === 0 ? 0 : (xValue - normalizedDomain.start) / span;
+
         const bucketIndex = Math.min(
           safeBucketCount - 1,
           Math.max(0, Math.floor(ratio * (safeBucketCount - 1)))
         );
+
         buckets[bucketIndex] += 1;
+
         if (buckets[bucketIndex] > maxBucketValue) {
           maxBucketValue = buckets[bucketIndex];
         }
@@ -1100,6 +1192,7 @@ export function buildEventZoomOverviewData(
   return buckets.map((count, index) => {
     const xValue = normalizedDomain.start + ((span * index) / (safeBucketCount - 1));
     const normalizedCount = Math.sqrt(count / maxBucketValue);
+
     return [xValue, normalizedCount] as [number, number];
   });
 }
@@ -1109,7 +1202,7 @@ export function buildEventLapMarkers(input: {
   allActivities: ActivityInterface[];
   xAxisType: XAxisTypes;
   lapTypes: LapTypes[];
-  eventColorService: AppEventColorService;
+  eventColorService: Pick<AppEventColorService, 'getActivityColor'>;
   userUnitSettings?: UserUnitSettingsInterface | null;
 }): EventChartLapMarker[] {
   const markers: EventChartLapMarker[] = [];
@@ -1117,27 +1210,34 @@ export function buildEventLapMarkers(input: {
   input.selectedActivities.forEach((activity) => {
     const nominalDistanceDisplay = getNominalSwimDistanceDisplayContext(activity);
     const activityCache = createActivityNumericCache(activity);
+
     const lapDistanceLookup = input.xAxisType === XAxisTypes.Distance
       ? createLapDistanceLookup(activity, activityCache)
       : null;
+
     const laps = activity.getLaps() || [];
+
     if (!laps.length) {
       return;
     }
+
     const swimAnalytics = isSwimmingActivityType(activity.type) ? getSwimLapAnalytics(activity, input.userUnitSettings) : null;
 
     laps.forEach((lap, index) => {
       const contextLabel = getEventLapContextLabel(activity, lap, input.allActivities);
+
       if (!isEventLapEndpointInActivity(activity, lap) || (index === laps.length - 1 && !contextLabel)) {
         return;
       }
 
       const normalizedLapType = normalizeEventLapType(lap.type);
+
       if (!isEventLapTypeAllowed(normalizedLapType, input.lapTypes || [])) {
         return;
       }
 
       const xValue = resolveLapAxisValue(activity, lap, input.xAxisType, activityCache, lapDistanceLookup);
+
       if (!Number.isFinite(xValue)) {
         return;
       }
@@ -1165,7 +1265,7 @@ export function buildEventSwimLengthMarkers(input: {
   selectedActivities: ActivityInterface[];
   allActivities: ActivityInterface[];
   xAxisType: XAxisTypes;
-  eventColorService: AppEventColorService;
+  eventColorService: Pick<AppEventColorService, 'getActivityColor'>;
   userUnitSettings?: UserUnitSettingsInterface | null;
 }): EventChartSwimLengthMarker[] {
   const markers: EventChartSwimLengthMarker[] = [];
@@ -1173,18 +1273,22 @@ export function buildEventSwimLengthMarkers(input: {
   input.selectedActivities.forEach((activity) => {
     const swimLengths = getActivitySwimLengths(activity);
     const nominalDistanceDisplay = getNominalSwimDistanceDisplayContext(activity);
+
     if (!swimLengths.length) {
       return;
     }
 
     const activityCache = createActivityNumericCache(activity);
+
     const distanceLookup = input.xAxisType === XAxisTypes.Distance
       ? createLapDistanceLookup(activity, activityCache)
       : null;
+
     const activityColor = input.eventColorService.getActivityColor(input.allActivities, activity);
 
     swimLengths.forEach((swimLength) => {
       const xValue = resolveSwimLengthAxisValue(activity, swimLength, input.xAxisType, activityCache, distanceLookup);
+
       if (!Number.isFinite(xValue)) {
         return;
       }
@@ -1220,8 +1324,10 @@ function getSwimLengthTimelineStart(
   const end = length.endDate.getTime();
   const activityStart = activity.startDate?.getTime();
   const activityEnd = activity.endDate?.getTime();
+
   if (![start, end, activityStart, activityEnd].every(Number.isFinite)
     || end <= start || start < activityStart || end > activityEnd) return {};
+
   return { timelineStartXValue: axis === XAxisTypes.Time ? start : (start - activityStart) / 1000 };
 }
 
@@ -1234,22 +1340,27 @@ function getFilteredStreams(input: {
 }): StreamInterface[] {
   // Empty placeholders must not block derivation or conversion from actual recorded values.
   const recordedStreams = input.streams.filter(hasFiniteStreamData);
+
   const allowedDataTypes = input.showAllData
     ? null
     : resolveEventChartConfiguredDataTypes(input.dataTypesToUse, input.userUnitSettings, [input.activityType]);
+
   const allowedDataTypeSet = allowedDataTypes ? new Set(allowedDataTypes) : null;
 
   const recordedUnitTypes = getEventChartUnitTypes(
     recordedStreams.map(stream => stream.type), input.userUnitSettings, !input.showAllData,
   );
+
   const configuredTypes = input.showAllData
     ? resolveEventChartConfiguredDataTypes(input.dataTypesToUse, input.userUnitSettings, [input.activityType])
     : [];
+
   const whitelistedUnitTypes = [...new Set([...recordedUnitTypes, ...configuredTypes])];
   const whitelistedUnitTypeSet = new Set(whitelistedUnitTypes);
 
   // Convert recorded metrics first. Derived pace must not replace a recorded pace's values or gaps.
   const convertedStreams = createMissingEventChartUnitStreams(recordedStreams, whitelistedUnitTypes);
+
   const generatedStreams = ActivityUtilities
     .createUnitStreamsFromStreams(
       recordedStreams.filter(stream => !retainEventChartSourceValues(stream.type)).concat(convertedStreams),
@@ -1260,6 +1371,7 @@ function getFilteredStreams(input: {
         includeUnitVariants: true,
       }
     );
+
   const mergedStreams = generatedStreams.concat(convertedStreams, recordedStreams);
   const deduplicated = dedupeByType(mergedStreams);
 
@@ -1278,6 +1390,7 @@ function getFilteredStreams(input: {
       }
 
       if (stream.type === DataLatitudeDegrees.type || stream.type === DataLongitudeDegrees.type) return false;
+
       return retainEventChartSourceValues(stream.type)
         || (DynamicDataLoader.getUnitBasedDataTypesFromDataType(stream.type, input.userUnitSettings) ?? [stream.type])
           .includes(stream.type);
@@ -1288,9 +1401,11 @@ function getFilteredStreams(input: {
 function dedupeByType(streams: StreamInterface[]): StreamInterface[] {
   // Normal activities have one stream per type. Avoid scanning their samples just to confirm that.
   const seenTypes = new Set<string>();
+
   if (streams.every(stream => {
     if (!stream?.type || seenTypes.has(stream.type)) return false;
     seenTypes.add(stream.type);
+
     return true;
   })) return streams;
 
@@ -1305,12 +1420,14 @@ function dedupeByType(streams: StreamInterface[]): StreamInterface[] {
 
   streams.forEach((stream, sourceIndex) => {
     const streamType = `${stream?.type || ''}`;
+
     if (!streamType) {
       return;
     }
 
     const { finiteCount, dataLength } = getStreamQualityMetrics(stream);
     const existing = streamsByType.get(streamType);
+
     if (!existing) {
       streamsByType.set(streamType, {
         stream,
@@ -1318,11 +1435,13 @@ function dedupeByType(streams: StreamInterface[]): StreamInterface[] {
         dataLength,
         sourceIndex,
       });
+
       return;
     }
 
     const hasBetterFiniteCoverage = finiteCount > existing.finiteCount;
     const hasSameFiniteCoverageButMoreData = finiteCount === existing.finiteCount && dataLength > existing.dataLength;
+
     const isTieButLaterSource = finiteCount === existing.finiteCount
       && dataLength === existing.dataLength
       && sourceIndex > existing.sourceIndex;
@@ -1344,13 +1463,16 @@ function dedupeByType(streams: StreamInterface[]): StreamInterface[] {
 
 function getStreamQualityMetrics(stream: StreamInterface): { finiteCount: number; dataLength: number } {
   const rawData = stream?.getData?.();
+
   if (!isNumericValueArrayLike(rawData) || rawData.length === 0) {
     return { finiteCount: 0, dataLength: 0 };
   }
 
   let finiteCount = 0;
+
   for (let index = 0; index < rawData.length; index += 1) {
     const numericValue = toNumericValueOrNaN(rawData[index] as unknown);
+
     if (Number.isFinite(numericValue)) {
       finiteCount += 1;
     }
@@ -1364,6 +1486,7 @@ function getStreamQualityMetrics(stream: StreamInterface): { finiteCount: number
 
 function canActivityRenderEventChart(activity: ActivityInterface, xAxisType: XAxisTypes): boolean {
   const streams = activity?.getAllStreams?.() || [];
+
   if (!streams.length) {
     return false;
   }
@@ -1386,10 +1509,13 @@ export function getEventChartDistanceStream(
 ): StreamInterface | null {
   const streams = knownStreams ?? activity?.getAllStreams?.() ?? [];
   const distance = getActivityStreamByType(activity, DataDistance.type, streams);
+
   if (hasFiniteStreamData(distance)) {
     return distance;
   }
+
   const stryd = getActivityStreamByType(activity, DataStrydDistance.type, streams);
+
   return hasFiniteStreamData(stryd) ? stryd : null;
 }
 
@@ -1404,9 +1530,11 @@ function getActivityStreamByType(
 
   const hasKnownStreams = (knownStreams instanceof Map && knownStreams.size > 0)
     || (Array.isArray(knownStreams) && knownStreams.length > 0);
+
   const streamFromKnown = knownStreams instanceof Map
     ? (knownStreams.get(streamType) || null)
     : (Array.isArray(knownStreams) ? knownStreams.find((stream) => stream?.type === streamType) || null : null);
+
   if (streamFromKnown) {
     return streamFromKnown;
   }
@@ -1421,6 +1549,7 @@ function getActivityStreamByType(
   if (typeof activity.getStream === 'function') {
     try {
       const stream = activity.getStream(streamType);
+
       if (stream) {
         return stream;
       }
@@ -1430,11 +1559,13 @@ function getActivityStreamByType(
   }
 
   const streams = Array.isArray(knownStreams) ? knownStreams : activity.getAllStreams?.() || [];
+
   return streams.find((stream) => stream?.type === streamType) || null;
 }
 
 function isEventChartableRawStream(stream: StreamInterface | undefined | null): boolean {
   const streamType = `${stream?.type || ''}`;
+
   if (!streamType || NEVER_RENDER_STREAM_TYPES.has(streamType)) {
     return false;
   }
@@ -1450,6 +1581,7 @@ function isEventChartableRawStream(stream: StreamInterface | undefined | null): 
 
 function hasFiniteStreamData(stream: StreamInterface | undefined | null): boolean {
   const values = stream?.getData?.();
+
   if (!isNumericValueArrayLike(values)) {
     return false;
   }
@@ -1471,6 +1603,7 @@ export function resolveEventChartConfiguredDataTypes(
 ): string[] {
   const canonicalDataTypes = getAppCanonicalChartDataTypes();
   const selectedDataTypeSet = new Set(dataTypesToUse || []);
+
   const canonicalSelectedDataTypes = canonicalDataTypes
     .filter((dataType) => selectedDataTypeSet.has(dataType))
     .concat(
@@ -1478,10 +1611,13 @@ export function resolveEventChartConfiguredDataTypes(
         .filter((dataType) => !canonicalDataTypes.includes(dataType))
         .sort((left, right) => left.localeCompare(right))
     );
+
   const orderedSelectedDataTypes = applyEventChartCanonicalOrderOverride(canonicalSelectedDataTypes);
   const resolvedDataTypes: string[] = [];
+
   const usesSwimPace = activityTypes.some((activityType) => {
     const canonicalActivityType = ActivityTypesHelper.resolveActivityType(activityType);
+
     return canonicalActivityType !== null
       && ActivityTypesHelper.getActivityGroupForActivityType(canonicalActivityType) === ActivityTypeGroups.SwimmingGroup;
   });
@@ -1490,6 +1626,7 @@ export function resolveEventChartConfiguredDataTypes(
     const logicalDataTypes = dataType === DataPace.type && usesSwimPace
       ? [DataPace.type, DataSwimPace.type]
       : [dataType];
+
     const resolvedTypes = getEventChartUnitTypes(logicalDataTypes, userUnitSettings, true).concat(logicalDataTypes);
 
     resolvedTypes.forEach((resolvedType) => {
@@ -1512,6 +1649,7 @@ function buildPreferredDataTypeOrder(
   const order = new Map<string, number>();
   resolveEventChartConfiguredDataTypes(dataTypesToUse, userUnitSettings, activityTypes)
     .forEach((dataType, index) => order.set(dataType, index));
+
   return order;
 }
 
@@ -1527,9 +1665,11 @@ function comparePanelsByPreference(
     if (leftIndex === undefined) {
       return 1;
     }
+
     if (rightIndex === undefined) {
       return -1;
     }
+
     if (leftIndex !== rightIndex) {
       return leftIndex - rightIndex;
     }
@@ -1546,17 +1686,21 @@ function toSeriesPoints(
   lineContinuity?: EventLineContinuitySettings,
 ): EventChartSeriesPointResult {
   const streamValues = getStreamNumericValues(stream, activityCache);
+
   if (!streamValues.length) {
     return createEmptySeriesPointResult();
   }
 
   const shouldTreatAsPace = isEventPaceStreamType(stream.type);
+
   const speedValues = shouldTreatAsPace
     ? getActivityStreamNumericValues(activity, DataSpeed.type, activityCache)
     : null;
+
   const metricValues = shouldTreatAsPace
     ? Float64Array.from(streamValues, (value, index) => getRenderablePaceValue(value, speedValues, index) ?? Number.NaN)
     : streamValues;
+
   // Learn sampling from the whole metric, before the Distance axis omits coordinates.
   const sourceSegments = buildEventLineSegments(
     getActivityAbsoluteTimes(activity, activityCache), metricValues, resolveEventLineContinuity(lineContinuity),
@@ -1566,6 +1710,7 @@ function toSeriesPoints(
     const distanceValues = getActivityDistanceValues(activity, activityCache);
     const absoluteTimes = getActivityAbsoluteTimes(activity, activityCache);
     const length = Math.min(streamValues.length, distanceValues.length, absoluteTimes.length);
+
     // Distance can be recorded less often than the metric. Learn its cadence
     // independently so ordinary missing coordinates do not force a line break,
     // while Detect/Custom still respect gaps in either source stream.
@@ -1582,39 +1727,49 @@ function toSeriesPoints(
     let pointCount = 0;
     let minX = Number.POSITIVE_INFINITY;
     let maxX = Number.NEGATIVE_INFINITY;
+
     for (let index = 0; index < length; index += 1) {
       const y = shouldTreatAsPace
         ? getRenderablePaceValue(streamValues[index], speedValues, index)
         : streamValues[index];
+
       const x = distanceValues[index];
       const time = absoluteTimes[index];
+
       if (!Number.isFinite(x) || !Number.isFinite(time)) {
         continue;
       }
+
       const writeOffset = pointCount * 2;
       lineValues[writeOffset] = x;
       lineValues[writeOffset + 1] = typeof y === 'number' && Number.isFinite(y) ? y : Number.NaN;
       pointTimes[pointCount] = time;
+
       if (sourceSegments[index]) {
         if (previousDistanceSegment !== distanceSegments[index] || previousSourceSegment !== sourceSegments[index]) segment++;
         pointSegments[pointCount] = segment;
         previousSourceSegment = sourceSegments[index];
         previousDistanceSegment = distanceSegments[index];
       }
+
       pointCount += 1;
+
       if (x < minX) {
         minX = x;
       }
+
       if (x > maxX) {
         maxX = x;
       }
     }
+
     return { ...normalizeSeriesPointResult(lineValues, pointTimes, pointCount, minX, maxX),
       lineSegmentIds: pointSegments.slice(0, pointCount) };
   }
 
   const preserveEnduranceGaps = ['Stamina', 'Potential Stamina', 'Estimated Sustainable Distance',
     'Estimated Sustainable Distance in miles'].includes(stream.type);
+
   const timeValues = getActivityTimeValues(activity, activityCache);
   const absoluteTimes = getActivityAbsoluteTimes(activity, activityCache);
   const length = Math.min(streamValues.length, timeValues.length, absoluteTimes.length);
@@ -1629,12 +1784,14 @@ function toSeriesPoints(
     const y = shouldTreatAsPace
       ? getRenderablePaceValue(streamValues[index], speedValues, index)
       : streamValues[index];
+
     // Canonical streams use a one-second grid. Preserve an empty position even when
     // every sensor was absent there, so the chart cannot connect across an endurance gap.
     // This supplies a null marker only; it never invents a reading or moves an observation.
     const gap = preserveEnduranceGaps && !Number.isFinite(y) && !Number.isFinite(timeValues[index]);
     const seconds = gap ? index : timeValues[index];
     const time = gap ? activity.startDate.getTime() + index * 1000 : absoluteTimes[index];
+
     if (!Number.isFinite(seconds)) {
       continue;
     }
@@ -1642,6 +1799,7 @@ function toSeriesPoints(
     const x = xAxisType === XAxisTypes.Time
       ? time
       : seconds;
+
     if (!Number.isFinite(x)) {
       continue;
     }
@@ -1652,9 +1810,11 @@ function toSeriesPoints(
     pointTimes[pointCount] = time;
     pointSegments[pointCount] = sourceSegments[index];
     pointCount += 1;
+
     if (x < minX) {
       minX = x;
     }
+
     if (x > maxX) {
       maxX = x;
     }
@@ -1704,6 +1864,7 @@ function getRenderablePaceValue(
 
   if (isNumericValueArrayLike(speedValues) && index < speedValues.length) {
     const speedValue = speedValues[index];
+
     if (!Number.isFinite(speedValue) || speedValue <= PACE_MIN_MOVING_SPEED_MPS) {
       return null;
     }
@@ -1722,9 +1883,11 @@ function toNumericArray(data: unknown): EventChartNumericValues {
   }
 
   const values = new Array<number>(data.length);
+
   for (let index = 0; index < data.length; index += 1) {
     values[index] = toNumericValueOrNaN(data[index]);
   }
+
   return values;
 }
 
@@ -1738,18 +1901,22 @@ function toFloat64NumericArray(data: unknown): Float64Array {
   }
 
   const values = new Float64Array(data.length);
+
   for (let index = 0; index < data.length; index += 1) {
     values[index] = toNumericValueOrNaN(data[index]);
   }
+
   return values;
 }
 
 function toNullableNumberArray(values: Float64Array): Array<number | null> {
   const normalizedValues = new Array<number | null>(values.length);
+
   for (let index = 0; index < values.length; index += 1) {
     const value = values[index];
     normalizedValues[index] = Number.isFinite(value) ? value : null;
   }
+
   return normalizedValues;
 }
 
@@ -1773,6 +1940,7 @@ function toNumericValueOrNaN(value: unknown): number {
 
   if (typeof value === 'string') {
     const trimmedValue = value.trim();
+
     return trimmedValue.length > 0 ? Number(trimmedValue) : Number.NaN;
   }
 
@@ -1787,14 +1955,17 @@ function resolveLapAxisValue(
   lapDistanceLookup: LapDistanceLookup | null = null
 ): number {
   const lapEndIndex = resolveLapEndIndex(activity, lap);
+
   if (lapEndIndex !== null) {
     const indexedAxisValue = resolveLapAxisValueFromIndex(activity, lapEndIndex, xAxisType, activityCache);
+
     if (Number.isFinite(indexedAxisValue)) {
       return indexedAxisValue;
     }
   }
 
   const lapEndTimeMs = lap.endDate?.getTime();
+
   if (!Number.isFinite(lapEndTimeMs)) {
     return Number.NaN;
   }
@@ -1808,6 +1979,7 @@ function resolveLapAxisValue(
   }
 
   const lookup = lapDistanceLookup ?? createLapDistanceLookup(activity);
+
   if (!lookup || !lookup.absoluteTimes.length) {
     return Number.NaN;
   }
@@ -1827,6 +1999,7 @@ function resolveSwimLengthAxisValue(
   distanceLookup: LapDistanceLookup | null = null
 ): number {
   const endTimeMs = swimLength.endDate?.getTime();
+
   if (!Number.isFinite(endTimeMs)) {
     return Number.NaN;
   }
@@ -1840,6 +2013,7 @@ function resolveSwimLengthAxisValue(
   }
 
   const lookup = distanceLookup ?? createLapDistanceLookup(activity, activityCache);
+
   if (!lookup || !lookup.absoluteTimes.length) {
     return Number.NaN;
   }
@@ -1857,6 +2031,7 @@ function resolveLapEndIndex(activity: ActivityInterface, lap: LapInterface): num
   }
 
   const index = lap.getEndIndex(activity);
+
   if (!Number.isFinite(index)) {
     return null;
   }
@@ -1888,17 +2063,20 @@ function getFiniteValueNearIndex(values: EventChartNumericValues, index: number)
 
   const clampedIndex = Math.min(values.length - 1, Math.max(0, Math.trunc(index)));
   const directValue = values[clampedIndex];
+
   if (Number.isFinite(directValue)) {
     return directValue;
   }
 
   for (let offset = 1; offset < values.length; offset += 1) {
     const backwardIndex = clampedIndex - offset;
+
     if (backwardIndex >= 0 && Number.isFinite(values[backwardIndex])) {
       return values[backwardIndex];
     }
 
     const forwardIndex = clampedIndex + offset;
+
     if (forwardIndex < values.length && Number.isFinite(values[forwardIndex])) {
       return values[forwardIndex];
     }
@@ -1913,12 +2091,15 @@ function createActivityNumericCache(
 ): ActivityNumericCache {
   const streams = Array.isArray(knownStreams) ? knownStreams : activity.getAllStreams?.() || [];
   const streamByType = new Map<string, StreamInterface>();
+
   for (let index = 0; index < streams.length; index += 1) {
     const stream = streams[index];
     const streamType = `${stream?.type || ''}`;
+
     if (!streamType || streamByType.has(streamType)) {
       continue;
     }
+
     streamByType.set(streamType, stream);
   }
 
@@ -1943,27 +2124,35 @@ function buildLapTooltipDetails(
 
   const rejected = getRejectedSwimTiming(lap);
   const duration = rejected?.timerTime !== undefined ? null : lap.getDuration?.();
+
   if (rejected) appendTextDetail(details, 'Timing', SWIM_TIMING_UNAVAILABLE_REASON);
   const durationValue = formatLapDataValue(duration, { compactDuration: true });
+
   if (durationValue) {
     details.push({ label: 'Duration', value: durationValue });
   }
 
   const rawDistance = lap.getDistance?.();
+
   const distanceStat = nominalDistanceDisplayMeters !== undefined && rawDistance
     ? createSwimDistanceDisplayStat(Number(rawDistance.getValue()), unitSettings, nominalDistanceDisplayMeters)
     : resolveSummaryDisplayStat(rawDistance, DataDistance.type, [activityType], unitSettings);
+
   const distanceValue = formatLapDataValue(distanceStat, undefined, unitSettings);
+
   if (distanceValue) {
     details.push({ label: 'Distance', value: distanceValue });
   }
 
   const swimming = isSwimmingActivityType(activityType);
   const averagePaceOrSpeed = swimming ? swimAnalytics?.pace : lap.getStat(DataPaceAvg.type) || lap.getStat(DataSpeedAvg.type);
+
   const averagePaceOrSpeedLabel = swimming ? 'Avg Swim Pace' : averagePaceOrSpeed && averagePaceOrSpeed.getType() === DataPaceAvg.type
     ? 'Avg Pace'
     : 'Avg Speed';
+
   const averagePaceOrSpeedValue = formatLapDataValue(averagePaceOrSpeed, undefined, unitSettings);
+
   if (averagePaceOrSpeedValue) {
     details.push({ label: averagePaceOrSpeedLabel, value: averagePaceOrSpeedValue });
   }
@@ -1973,6 +2162,7 @@ function buildLapTooltipDetails(
   appendLapDetail(details, 'Ascent', lap.getStat(DataAscent.type), unitSettings);
   appendLapDetail(details, 'Descent', lap.getStat(DataDescent.type), unitSettings);
   const averageStrokeRate = lap.getStat(DataStrokeRateAvg.type);
+
   if (averageStrokeRate) {
     appendLapDetail(details, 'Avg Stroke Rate', averageStrokeRate);
   } else {
@@ -1991,6 +2181,7 @@ function buildSwimLengthTooltipDetails(
 
   appendTextDetail(details, 'Lap', formatNullableInteger(swimLength.lapIndex));
   const seconds = resolveSwimTiming(swimLength).duration;
+
   if (getRejectedSwimTiming(swimLength)) appendTextDetail(details, 'Timing', SWIM_TIMING_UNAVAILABLE_REASON);
   appendLapDetail(details, 'Duration', seconds === null ? null : new DataDuration(seconds), unitSettings, { compactDuration: true });
   const distance = getSwimLengthDistance(swimLength);
@@ -2022,6 +2213,7 @@ function appendLapDetail(
   options?: { compactDuration?: boolean }
 ): void {
   const value = formatLapDataValue(data, options, unitSettings);
+
   if (!value) {
     return;
   }
@@ -2051,12 +2243,14 @@ function formatLapDataValue(
   }
 
   const rawValue = data.getValue?.();
+
   if (typeof rawValue === 'number' && !Number.isFinite(rawValue)) {
     return '';
   }
 
   if (data.getType?.() === DataDuration.type) {
     const duration = data as DataDuration;
+
     return `${duration.getDisplayValue(false, true, false, options?.compactDuration === true)}`.trim();
   }
 
@@ -2064,12 +2258,14 @@ function formatLapDataValue(
     const unitAwareValue = resolveUnitAwareDisplayStat(data, unitSettings, {
       stripRepeatedUnit: true,
     })?.text;
+
     if (unitAwareValue) {
       return normalizeDisplayUnitText(unitAwareValue);
     }
   }
 
   const displayValue = `${data.getDisplayValue?.() ?? ''}`.trim();
+
   if (!displayValue) {
     return '';
   }
@@ -2110,18 +2306,21 @@ function formatSwimLengthLabel(value: string | null | undefined): string {
 
 function isIdleSwimLength(swimLength: AppSwimLength): boolean {
   const type = `${swimLength.type || ''}`.toLowerCase();
+
   return type.includes('idle') || type.includes('rest');
 }
 
 function getStreamNumericValues(stream: StreamInterface, cache: ActivityNumericCache): EventChartNumericValues {
   const streamType = `${stream?.type || ''}`;
   const cached = cache.streamValuesByType.get(streamType);
+
   if (cached) {
     return cached;
   }
 
   const values = toNumericArray(stream?.getData?.());
   cache.streamValuesByType.set(streamType, values);
+
   return values;
 }
 
@@ -2131,12 +2330,14 @@ function getActivityStreamNumericValues(
   cache: ActivityNumericCache
 ): EventChartNumericValues {
   const cached = cache.streamValuesByType.get(streamType);
+
   if (cached) {
     return cached;
   }
 
   const values = toNumericArray(getActivityStreamByType(activity, streamType, cache.streamByType)?.getData?.());
   cache.streamValuesByType.set(streamType, values);
+
   return values;
 }
 
@@ -2146,6 +2347,7 @@ function getActivityTimeValues(activity: ActivityInterface, cache: ActivityNumer
   }
 
   cache.timeValues = getActivityStreamNumericValues(activity, XAxisTypes.Time, cache);
+
   return cache.timeValues;
 }
 
@@ -2156,6 +2358,7 @@ function getActivityDistanceValues(activity: ActivityInterface, cache: ActivityN
 
   const distanceStream = getEventChartDistanceStream(activity, cache.streamByType);
   cache.distanceValues = distanceStream ? getStreamNumericValues(distanceStream, cache) : [];
+
   return cache.distanceValues;
 }
 
@@ -2167,6 +2370,7 @@ function getActivityAbsoluteTimes(activity: ActivityInterface, cache: ActivityNu
   const startTimeMs = Number.isFinite(cache.startTimeMs) ? cache.startTimeMs : activity.startDate.getTime();
   const timeValues = getActivityTimeValues(activity, cache);
   const absoluteTimes = new Float64Array(timeValues.length);
+
   for (let index = 0; index < timeValues.length; index += 1) {
     const seconds = timeValues[index];
     absoluteTimes[index] = Number.isFinite(seconds)
@@ -2175,6 +2379,7 @@ function getActivityAbsoluteTimes(activity: ActivityInterface, cache: ActivityNu
   }
 
   cache.absoluteTimeValues = absoluteTimes;
+
   return cache.absoluteTimeValues;
 }
 
@@ -2185,15 +2390,18 @@ function createLapDistanceLookup(
   const absoluteTimes = getActivityAbsoluteTimes(activity, activityCache);
   const distanceValues = getActivityDistanceValues(activity, activityCache);
   const length = Math.min(absoluteTimes.length, distanceValues.length);
+
   if (!length) {
     return null;
   }
 
   const filteredTimes: number[] = [];
   const filteredDistances: number[] = [];
+
   for (let index = 0; index < length; index += 1) {
     const time = absoluteTimes[index];
     const distance = distanceValues[index];
+
     if (!Number.isFinite(time) || !Number.isFinite(distance)) {
       continue;
     }
@@ -2219,6 +2427,7 @@ function isMonotonicAscending(values: number[]): boolean {
       return false;
     }
   }
+
   return true;
 }
 
@@ -2232,18 +2441,22 @@ function findClosestMonotonicIndex(values: number[], target: number): number {
   }
 
   const lastIndex = values.length - 1;
+
   if (target >= values[lastIndex]) {
     return lastIndex;
   }
 
   let low = 0;
   let high = lastIndex;
+
   while (low <= high) {
     const mid = Math.floor((low + high) / 2);
     const current = values[mid];
+
     if (current === target) {
       return mid;
     }
+
     if (current < target) {
       low = mid + 1;
     } else {
@@ -2253,6 +2466,7 @@ function findClosestMonotonicIndex(values: number[], target: number): number {
 
   const upper = Math.min(lastIndex, low);
   const lower = Math.max(0, upper - 1);
+
   return Math.abs(values[upper] - target) < Math.abs(values[lower] - target)
     ? upper
     : lower;
@@ -2265,8 +2479,10 @@ function findClosestLinearIndex(values: number[], target: number): number {
 
   let closestIndex = 0;
   let smallestDelta = Number.POSITIVE_INFINITY;
+
   for (let index = 0; index < values.length; index += 1) {
     const delta = Math.abs(target - values[index]);
+
     if (delta < smallestDelta) {
       smallestDelta = delta;
       closestIndex = index;

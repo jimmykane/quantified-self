@@ -5,6 +5,7 @@ import { buildPlanScheduleMonth, resolvePlanScheduleDate } from './plan-schedule
 describe('plan schedule calendar', () => {
   const plan = { id: 'plan', startLocalDate: '2026-09-09', endLocalDate: '2026-10-06' };
   const options = { today: '2026-09-12', locale: 'en-US' };
+
   const workout = (id: string, lifecycle: ScheduledWorkoutV1['lifecycle'] = 'planned', planId: string | null = 'plan'): ScheduledWorkoutV1 => ({
     schemaVersion: 1, id, planId, localDate: '2026-09-12', lifecycle, title: id,
     structure: { version: 1, sport: ActivityTypes.Running, nodes: [] }, revision: 1, createdAtMs: 1, updatedAtMs: 1,
@@ -45,6 +46,7 @@ describe('plan schedule calendar', () => {
   it('isolates the selected plan, excludes deleted workouts, and retains skipped/multiple workouts without totals', () => {
     const month = buildPlanScheduleMonth(plan, [workout('b'), workout('a', 'skipped'), workout('c'),
       workout('deleted', 'deleted'), workout('standalone', 'planned', null), workout('other', 'planned', 'other')], options.today, options);
+
     const day = month.days.find(item => item.selected)!;
     expect(day.entries.map(entry => entry.id)).toEqual(['a', 'b', 'c']);
     expect(day.visibleEntries).toHaveLength(2);
@@ -77,6 +79,7 @@ describe('plan schedule calendar', () => {
   it.each([0, 1, 2, 3, 4, 5, 6])('aligns headers and actual weekends across a year boundary for week start %s', startOfWeek => {
     const year = { id: 'plan', startLocalDate: '2026-12-21', endLocalDate: '2027-01-17' };
     const labels = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+
     for (const date of ['2026-12-31', '2027-01-01']) {
       const month = buildPlanScheduleMonth(year, [], date, { ...options, startOfWeek });
       expect(month.weekStartLabel).toBe(labels[startOfWeek]);
@@ -88,6 +91,7 @@ describe('plan schedule calendar', () => {
         expect(day.weekday).toBe(weekday.label);
         expect(day.isWeekend).toBe(weekday.isWeekend);
       });
+
       if (date === '2027-01-01') {
         expect(month.days.find(day => day.localDate === '2027-01-01')?.isWeekend).toBe(false);
         expect(month.days.find(day => day.localDate === '2027-01-02')?.isWeekend).toBe(true);
@@ -105,6 +109,7 @@ describe('plan schedule calendar', () => {
   it('keeps same-day previews in the detail list order, independent of creation time and input order', () => {
     const entries = [{ ...workout('c'), createdAtMs: 1 }, { ...workout('a'), createdAtMs: 3 },
       { ...workout('b'), createdAtMs: 2 }];
+
     const day = buildPlanScheduleMonth(plan, entries, options.today, options).days.find(item => item.selected)!;
     expect(day.entries.map(entry => entry.id)).toEqual(['a', 'b', 'c']);
     expect(day.visibleEntries.map(entry => entry.id)).toEqual(['a', 'b']);
@@ -116,9 +121,11 @@ describe('plan schedule calendar', () => {
     const year = { id: 'plan', startLocalDate: '2026-09-09', endLocalDate: '2027-09-09' };
     const dates = [year.startLocalDate, '2026-12-31', '2027-01-01', year.endLocalDate];
     const entries = dates.map(localDate => ({ ...workout(localDate), localDate }));
+
     const selections = [year.startLocalDate, '2026-10-01', '2026-11-01', '2026-12-01',
       '2027-01-01', '2027-02-01', '2027-03-01', '2027-04-01', '2027-05-01', '2027-06-01',
       '2027-07-01', '2027-08-01', '2027-09-01'];
+
     selections.forEach((selection, index) => {
       const month = buildPlanScheduleMonth(year, entries, selection, options);
       expect(month.previousDate).toBe(selections[index - 1] ?? null);
@@ -127,6 +134,7 @@ describe('plan schedule calendar', () => {
       expect(month.days.length % 7).toBe(0);
       expect(new Set(month.days.map(day => day.localDate)).size).toBe(month.days.length);
       expect(month.days.find(day => day.selected)?.localDate).toBe(selection);
+
       for (const day of month.days) {
         expect(day.inRange).toBe(day.localDate >= year.startLocalDate && day.localDate <= year.endLocalDate);
         expect(day.entries.map(entry => entry.localDate)).toEqual(dates.filter(date => date === day.localDate));
