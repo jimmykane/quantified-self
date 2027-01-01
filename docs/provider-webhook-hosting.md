@@ -1,6 +1,6 @@
 # Permanent provider webhook Hosting
 
-`webhooks.quantified-self.io` is the permanent partner-facing hostname. The dedicated Firebase Hosting target `webhooks` is configured in `firebase.webhooks.json` and uses the existing HTTP Functions in the `quantified-self-io` project. The initial London (`europe-west2`) configuration establishes the permanent paths for existing providers. This [Frankfurt backend migration](backend-region-migration.md) targets Frankfurt (`europe-west3`) for all ten rewrites. Deploy this configuration only after the destination receivers and workers are ready. The normal production, beta and developer-site builds publish their own targets independently.
+`webhooks.quantified-self.io` is the permanent partner-facing hostname. The dedicated Firebase Hosting target `webhooks` is configured in `firebase.webhooks.json` and uses the existing HTTP Functions in the `quantified-self-io` project. All ten rewrites now target Frankfurt (`europe-west3`), following the completed [backend migration](backend-region-migration.md). Deploy this configuration only after the destination receivers and workers are ready. The normal production, beta and developer-site builds publish their own targets independently.
 
 ## Routes
 
