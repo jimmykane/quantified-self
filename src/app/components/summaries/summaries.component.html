@@ -56,12 +56,13 @@
     </div>
     }
   </app-page-header>
-  <div class="dashboard-today-welcome">
+  <div class="dashboard-today-welcome" [class.dashboard-today-surface]="showTodaySummary">
   <p class="dashboard-summary-status"
     [class.dashboard-summary-status--warning]="derivedMetricsBanner?.type === 'warning'"
     [attr.role]="derivedMetricsBanner ? (derivedMetricsBanner.type === 'warning' ? 'alert' : 'status') : null" aria-atomic="true">
     @if (showTodaySummary && isOwnerDashboard && todayGreeting && !derivedMetricsBanner) {
       <app-dashboard-daily-briefing [user]="user" [signals]="dashboardGlanceSignals" [greeting]="todayGreeting"
+        [background]="todaySettings.greetingBackground ?? 'ridges'"
         [detailsExpanded]="currentTodayDetailsExpanded()" (detailsToggle)="currentTodayDetailsExpanded.set(!currentTodayDetailsExpanded())" />
     } @else {
       <span class="dashboard-summary-message">
@@ -79,14 +80,14 @@
       </span>
     }
   </p>
-  </div>
-  </div>
-  }
   @if (showTodaySummary) {
   <app-dashboard-today [darkTheme]="darkTheme" [account]="$any(user)" [owner]="isOwnerDashboard" [expanded]="currentTodayDetailsExpanded()"
     [focusReadiness]="todayReadinessFocused" [settings]="todaySettings" [readiness]="dashboardTodayReadiness" [trainingState]="dashboardTodayTrainingState"
     [localDate]="todayRestDate" [timelineNotes]="timelineNotes()" [sleepRevision]="dailyWorkoutSuggestionSleepRevision"
     [sleepKey]="dailyWorkoutSuggestionSleepKey" [trainingKey]="dailyWorkoutSuggestionTrainingKey" (customize)="customizeToday()" />
+  }
+  </div>
+  </div>
   }
   @if (showActions && library.busy()) { <mat-progress-bar mode="indeterminate" aria-label="Saving dashboard"></mat-progress-bar> }
   @if (showActions && library.error() && !library.activeLane()) { <p role="alert">{{ library.error() }}</p> }

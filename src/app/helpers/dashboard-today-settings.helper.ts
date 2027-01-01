@@ -95,6 +95,9 @@ export function normalizeDashboardTodaySettings(
 
   if (source.version !== 1) return legacy;
 
+  // Keep the original layout shape for Ridges and older dashboards.
+  if (source.greetingBackground === 'contours') legacy.greetingBackground = 'contours';
+
   for (const key of [
     'trainingState',
     'readiness',

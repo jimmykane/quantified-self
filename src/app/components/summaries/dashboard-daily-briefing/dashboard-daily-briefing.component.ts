@@ -1,5 +1,5 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
-import type { AppUserInterface } from '../../../models/app-user.interface';
+import type { AppUserInterface, DashboardTodayBackground } from '../../../models/app-user.interface';
 import { AppUserService } from '../../../services/app.user.service';
 import { buildDashboardDailyBriefing } from '../../../helpers/dashboard-daily-briefing.helper';
 import type { HealthChangeSignal } from '../../../helpers/health-change-summary.helper';
@@ -17,6 +17,7 @@ export class DashboardDailyBriefingComponent {
   readonly user = input.required<AppUserInterface>();
   readonly signals = input.required<readonly HealthChangeSignal[]>();
   readonly greeting = input('');
+  readonly background = input<DashboardTodayBackground>('ridges');
   readonly detailsExpanded = input(true);
   readonly detailsId = input('dashboard-today-details');
   readonly detailsToggle = output<void>();

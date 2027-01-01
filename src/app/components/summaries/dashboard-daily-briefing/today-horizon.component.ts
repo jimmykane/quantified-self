@@ -1,5 +1,6 @@
 import { DOCUMENT } from '@angular/common';
-import { afterNextRender, ChangeDetectionStrategy, Component, DestroyRef, inject, signal } from '@angular/core';
+import { afterNextRender, ChangeDetectionStrategy, Component, DestroyRef, inject, input, signal } from '@angular/core';
+import type { DashboardTodayBackground } from '../../../models/app-user.interface';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { EMPTY, fromEvent, interval, startWith, switchMap } from 'rxjs';
 
@@ -29,17 +30,23 @@ function horizonAt(now: Date) {
   styleUrl: './today-horizon.component.scss',
   host: {
     'aria-hidden': 'true',
+    '[class.contours]': 'background() === "contours"',
+    '[class.preview]': 'preview()',
     '[style.--dusk]': 'sky().dusk + "%"',
     '[style.--night]': 'sky().night + "%"',
   },
 })
 export class TodayHorizonComponent {
+  readonly background = input<DashboardTodayBackground>('ridges');
+  readonly preview = input(false);
+  readonly offsets = Array.from({ length: 19 }, (_, i) => i * 6);
   readonly sky = signal(horizonAt(new Date()));
 
   constructor() {
     const document = inject(DOCUMENT);
     const destroy = inject(DestroyRef);
     afterNextRender(() => {
+      if (this.preview()) return;
       fromEvent(document, 'visibilitychange').pipe(
         startWith(null),
         switchMap(() => document.visibilityState === 'hidden' ? EMPTY : interval(60_000).pipe(startWith(0))),

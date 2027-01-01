@@ -102,6 +102,12 @@ describe('Dashboard daily briefing', () => {
       fixture.detectChanges();
       expect(position()).toBeGreaterThan(beforeNoon);
       expect(orb.querySelector('circle')).not.toBeNull();
+      expect(host.querySelector('.topography')).toBeNull();
+      fixture.componentRef.setInput('background', 'contours');
+      fixture.detectChanges();
+      expect(host.querySelector('.topography')).not.toBeNull();
+      expect(host.querySelector('.orb')).toBe(orb);
+      expect(host.querySelector('.water')).toBeNull();
       const noon = parseFloat(orb.style.top);
       visibility.mockReturnValue('hidden');
       document.dispatchEvent(new Event('visibilitychange'));
@@ -118,6 +124,10 @@ describe('Dashboard daily briefing', () => {
       fixture.detectChanges();
       expect(orb.querySelector('circle')).toBeNull();
       expect(orb.querySelector('path')).not.toBeNull();
+      fixture.componentRef.setInput('background', 'ridges');
+      fixture.detectChanges();
+      expect(host.querySelector('.water')).not.toBeNull();
+      expect(host.querySelector('.topography')).toBeNull();
       expect(haptics.selection).not.toHaveBeenCalled();
       const horizon: TodayHorizonComponent = fixture.debugElement.query(By.directive(TodayHorizonComponent)).componentInstance;
       const lastScene = horizon.sky();

@@ -85,8 +85,7 @@ export class DashboardTodayComponent {
   readonly primarySleep = computed(() => {
     const { trainingState, readiness, metrics } = this.settings();
 
-    return trainingState && readiness && (metrics[0] === 'load' && metrics[1] === 'sleep'
-      || metrics[0] === 'sleep' && !metrics.includes('load'));
+    return trainingState && readiness && metrics.length === 2 && metrics[0] === 'load' && metrics[1] === 'sleep';
   });
   readonly metrics = computed(() => this.primarySleep()
     ? this.settings().metrics.filter(id => id !== 'sleep')

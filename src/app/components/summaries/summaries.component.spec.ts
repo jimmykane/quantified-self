@@ -2008,6 +2008,8 @@ describe('SummariesComponent', () => {
     const welcome = host.querySelector('.dashboard-today-welcome')!;
     const summary = welcome.querySelector('app-dashboard-daily-briefing')!;
     expect(welcome.querySelector('.dashboard-today-greeting')).not.toBeNull();
+    expect(welcome.classList.contains('dashboard-today-surface')).toBe(true);
+    expect(welcome.contains(panel)).toBe(true);
     expect(panel.querySelector('app-dashboard-daily-briefing')).toBeNull();
     expect(panel.hasAttribute('hidden')).toBe(false);
     const button = summary.querySelector<HTMLButtonElement>('button')!;
@@ -2033,15 +2035,19 @@ describe('SummariesComponent', () => {
   });
 
   it('restores visible Today details when the dashboard owner changes without feedback or persistence', async () => {
-    const user = { uid: 'owner-user', settings: { dashboardSettings: { tiles: [], showTodaySummary: true } } };
+    const today = { ...defaultDashboardTodaySettings(), greetingBackground: 'contours' as const };
+    const user = { uid: 'owner-user', settings: { dashboardSettings: { tiles: [], showTodaySummary: true, today } } };
     fixture.componentRef.setInput('user', user); fixture.componentRef.setInput('eventUser', user);
     mockUserService.user.set(user); fixture.detectChanges();
+    const host = requireTestElement(fixture.nativeElement, HTMLElement);
+    expect(host.querySelector('.topography')).not.toBeNull();
     component.todayDetailsExpanded.set(false); fixture.detectChanges();
-    const next = { ...user, uid: 'next-owner' };
+    const next = { uid: 'next-owner', settings: { dashboardSettings: { tiles: [], showTodaySummary: true } } };
     mockUserService.user.set(next);
     fixture.componentRef.setInput('user', next); fixture.componentRef.setInput('eventUser', next); fixture.detectChanges();
     expect(component.todayDetailsExpanded()).toBe(true);
-    expect(requireTestElement(fixture.nativeElement, HTMLElement).querySelector<HTMLElement>('.dashboard-current-state-row')?.hidden).toBe(false);
+    expect(host.querySelector('.topography')).toBeNull();
+    expect(host.querySelector<HTMLElement>('.dashboard-current-state-row')?.hidden).toBe(false);
     expect(TestBed.inject(AppHapticsService).selection).not.toHaveBeenCalled();
     expect(mockUserService.updateUserProperties).not.toHaveBeenCalled();
   });
@@ -2815,7 +2821,8 @@ describe('SummariesComponent', () => {
       expect(host.querySelector('.dashboard-readiness-recovery-indicator')).not.toBeNull();
       // Confirmed missing readings compact. The reserved height stays in place through loading.
       expect(host.querySelectorAll('.dashboard-today-metrics .no-reading')).toHaveLength(2);
-      expect(host.querySelector('.dashboard-current-state-top')?.classList.contains('pending')).toBe(true);
+      expect(host.querySelector('.dashboard-current-state-top')?.classList.contains('pending')).toBe(false);
+      expect(host.querySelector('.dashboard-today-metrics .dashboard-today-load + .dashboard-today-sleep')).not.toBeNull();
       const compactLayout = reservations();
       expect(compactLayout.map(item => item.sizing)).toEqual(pendingLayout.map(item => item.sizing));
       expect(compactLayout[0]).toEqual(pendingLayout[0]);
@@ -4674,10 +4681,11 @@ describe('SummariesComponent', () => {
     fixture.detectChanges();
     const nativeElement = requireTestElement(fixture.nativeElement, HTMLElement);
     const status = nativeElement.querySelector('.dashboard-summary-status');
-    const summaryHeading = status?.closest('.dashboard-summary-heading');
+    const surface = status?.closest('.dashboard-today-surface');
     const today = nativeElement.querySelector('.dashboard-current-state-row');
     expect(status).not.toBeNull();
-    expect(summaryHeading?.nextElementSibling).toBe(today?.closest('app-dashboard-today'));
+    expect(surface).not.toBeNull();
+    expect(status?.nextElementSibling).toBe(today?.closest('app-dashboard-today'));
     expect(nativeElement.querySelector('.derived-metrics-banner')).toBeNull();
   });
 

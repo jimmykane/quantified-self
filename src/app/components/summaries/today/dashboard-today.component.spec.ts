@@ -147,6 +147,17 @@ describe('Today readings', () => {
     fixture.detectChanges();
     expect(host.querySelector<HTMLElement>('#today-detail-sleep')?.hidden).toBe(true);
     expect(Array.from(host.querySelectorAll('dt .reading-label'), el => el.textContent)).toEqual(['Sleep', 'Load']);
+    fixture.componentRef.setInput('settings', { ...settings, metrics: ['load', 'sleep', 'weight'] });
+    fixture.detectChanges();
+    expect(host.querySelector('.dashboard-current-state-top .dashboard-today-sleep')).toBeNull();
+    expect(Array.from(host.querySelectorAll('.dashboard-today-metrics > div > dt'),
+      el => (el.querySelector('.reading-label') ?? el).textContent.trim())).toEqual(['Load', 'Sleep', 'Weight']);
+    fixture.componentRef.setInput('readiness', { ...readiness, score: null, sleepScore: null });
+    fixture.detectChanges();
+    expect(host.querySelector('.dashboard-current-state-top.pending')).toBeNull();
+    fixture.componentRef.setInput('settings', settings);
+    fixture.detectChanges();
+    expect(host.querySelector('.dashboard-current-state-top.pending .dashboard-today-sleep')).not.toBeNull();
     expect(haptics.selection).toHaveBeenCalledTimes(2);
   });
 

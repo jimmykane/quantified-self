@@ -5,6 +5,17 @@
       Choose the information shown in Today. Your selections do not affect
       Readiness calculations.
     </p>
+    <h3 id="today-background-label">Greeting background</h3>
+    <mat-radio-group class="today-backgrounds" aria-labelledby="today-background-label"
+      [value]="draft().greetingBackground ?? 'ridges'" [disabled]="saving()"
+      (change)="selectBackground($event.value)">
+      @for (background of backgrounds; track background.id) {
+        <mat-radio-button [value]="background.id">
+          <span class="today-background-preview"><app-today-horizon [background]="background.id" [preview]="true" /></span>
+          {{ background.label }}
+        </mat-radio-button>
+      }
+    </mat-radio-group>
     <p class="today-editor-hint">Data availability is shown for each metric. You can select metrics without data.</p>
     <h3>Summaries</h3>
     <p class="today-editor-hint">Detailed summaries displayed above the metrics.</p>
@@ -125,7 +136,7 @@
       Restore defaults
     </button>
     <p class="today-editor-hint">
-      Defaults are Training state, Readiness, Load and Sleep. Select Save changes to apply.
+      Defaults are Training state, Readiness, Load and Sleep. The default background is Ridges. Select Save changes to apply.
     </p>
   </div>
   @if (error()) {

@@ -6789,6 +6789,10 @@ Selecting either line toggles the mounted Today details. The control exposes its
 retains a keyboard focus outline and gives one selection haptic per tap. Details start open and reset when
 the owner changes. A separate decorative landscape follows the browser clock, with daylight from 06:00 to
 18:00. It updates once per minute while visible and catches up on return without requesting location.
+The greeting and readings share one surface with inset dividers. Customize Today stores the optional
+`greetingBackground: 'contours'` choice in the existing Today layout. Missing or unknown values use
+Ridges. Both illustrations share the same clock, and the editor shows static previews. The background
+does not affect the metric selection, data dependencies or assessment logic.
 
 In the starter layout, Sleep joins Training state and Readiness. Other metric orders use the saved sequence.
 The score and status stay visible when the user closes the corresponding scale or explanation. Load columns

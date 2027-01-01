@@ -74,12 +74,46 @@ svg, .orbit, .water {
   stroke-width: 2;
 }
 
+:host(.contours) {
+  --land: color-mix(in srgb, var(--mat-sys-surface) 85%, var(--zenith));
+  --contour: var(--qs-status-info);
+  background: linear-gradient(var(--zenith), color-mix(in srgb, var(--zenith) 70%, var(--edge)));
+}
+
+:host(.contours) .orb circle {
+  mask-image: linear-gradient(to bottom, black 57%, transparent 57%),
+    repeating-linear-gradient(to bottom, black 0 6%, transparent 6% 9%);
+}
+
+.topography {
+  .lake, g path:first-child { fill: var(--land); }
+  .ripples { stroke: var(--contour); stroke-width: 1; opacity: 0.26; }
+  .foothills { --contour: color-mix(in srgb, var(--qs-theme-success), var(--mat-sys-on-surface)); }
+  g path {
+    fill: none;
+    stroke: var(--contour);
+    stroke-width: 0.75;
+    stroke-opacity: 0.42;
+    vector-effect: non-scaling-stroke;
+  }
+  g path:nth-child(5n + 1) { stroke-opacity: 0.75; stroke-width: 1; }
+  g path:first-child { stroke-opacity: 1; stroke-width: 1.25; }
+  .summit path:first-child { stroke: color-mix(in srgb, var(--contour), var(--light)); }
+}
+
+:host(.preview) {
+  .orb { width: 14%; }
+  .topography g path { vector-effect: none; stroke-width: 2; }
+}
+
 // Reserve the lower part of a phone header for the orbit, even with multi-line greetings.
 @container (max-width: #{bp.$bp-max-480}) {
-  .orbit, svg:not(.stars, .orb) {
-    top: auto;
-    height: 7rem;
-  }
+  :host(:not(.preview)) {
+    .orbit, svg:not(.stars, .orb) {
+      top: auto;
+      height: 7rem;
+    }
 
-  .water { top: auto; height: 2.17rem; }
+    .water { top: auto; height: 2.17rem; }
+  }
 }

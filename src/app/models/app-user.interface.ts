@@ -237,8 +237,11 @@ export interface AppDashboardSettingsInterface extends UserDashboardSettingsInte
 
 export type DashboardTodayMetricId = 'load' | 'sleep' | 'hrv' | 'overnight-hr' | 'weight' | 'tss' | 'ascent' | 'duration' | 'distance' | 'activities' | 'steps';
 
+export type DashboardTodayBackground = 'ridges' | 'contours';
+
 export interface AppDashboardTodaySettings {
     version: 1;
+    greetingBackground?: DashboardTodayBackground;
     trainingState: boolean;
     readiness: boolean;
     recovery: boolean;

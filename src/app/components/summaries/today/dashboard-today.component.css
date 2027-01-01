@@ -2,33 +2,33 @@
   display: block;
   min-width: 0;
   container-type: inline-size;
-  --line: 1px solid var(--qs-glass-panel-border, var(--mat-sys-outline-variant));
+  --divider: color-mix(in srgb, var(--mat-sys-on-surface) 17%, transparent);
+  --line: 1px solid var(--divider);
   --inset: clamp(var(--space-4), 3cqi, 2.5rem);
 }
 
 .dashboard-today-card {
   min-width: 0;
-  margin-bottom: var(--space-3);
 }
 
 .dashboard-current-state-row:not([hidden]) {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: var(--space-3);
 }
 
 .dashboard-current-state-row > *,
 .dashboard-today-card > app-daily-workout-suggestion:not(:empty) {
-  background: var(--qs-surface-raised, var(--mat-sys-surface-container-low));
-  border: var(--line);
-  border-radius: var(--radius-md);
   overflow-wrap: anywhere;
+}
+
+.dashboard-current-state-row > * + *,
+.dashboard-current-state-row:not([hidden], :empty) + app-daily-workout-suggestion:not(:empty) {
+  background: linear-gradient(var(--divider), var(--divider)) center top / calc(100% - 2 * var(--inset)) 1px no-repeat;
 }
 
 .dashboard-today-card > app-daily-workout-suggestion:not(:empty) {
   display: block;
   padding-inline: var(--space-3);
-  margin-top: var(--space-3);
 }
 
 dl, dd { margin: 0; }
@@ -59,24 +59,22 @@ dl, dd { margin: 0; }
 .dashboard-current-state-primary .reading-toggle { justify-self: start; }
 .dashboard-current-state-primary .reading-heading { font-size: var(--qs-text-caption); }
 
-.dashboard-current-state-primary + .dashboard-current-state-primary::before {
+.dashboard-current-state-primary + .dashboard-current-state-primary::before,
+.pending .dashboard-training-state-primary::after,
+.dashboard-today-metrics > div::before {
   content: '';
   position: absolute;
   inset: var(--space-2) auto var(--space-2) 0;
-  border-left: var(--line);
-  transform: skewX(-11deg);
+  width: 1px;
+  background: linear-gradient(transparent, var(--divider) 22% 78%, transparent);
+  pointer-events: none;
 }
 
 .dashboard-current-state-top.pending .dashboard-training-state-primary { grid-row: span 2; align-content: center; }
 .pending .dashboard-current-state-primary:not(:first-child) { min-block-size: 0; }
 .pending .dashboard-current-state-primary:not(:first-child)::before { display: none; }
 .pending .dashboard-training-state-primary::after {
-  content: '';
-  position: absolute;
-  inset: var(--space-2) var(--space-6) var(--space-2) auto;
-  border-right: var(--line);
-  transform: skewX(-11deg);
-  pointer-events: none;
+  inset-inline: auto 0;
 }
 
 .reading-heading, .dashboard-today-extra dt {
@@ -231,9 +229,22 @@ button.reading-toggle {
 }
 
 .dashboard-today-metrics > div {
-  flex: 1 1 30%;
+  flex: 1 1 24%;
   padding-block: var(--space-2) var(--space-4);
-  outline: var(--line);
+}
+
+@container (min-width: 769px) and (max-width: 1040px) {
+  .dashboard-today-metrics > div { flex-basis: 46%; }
+}
+
+/* The first row and column clip their outside edges, including when custom metrics wrap. */
+.dashboard-today-metrics > div::before { left: -1px; }
+.dashboard-today-metrics > div::after {
+  content: '';
+  position: absolute;
+  inset: -1px var(--inset) auto;
+  border-top: var(--line);
+  pointer-events: none;
 }
 
 .dashboard-today-metrics > .dashboard-today-extra {
@@ -253,7 +264,6 @@ button.reading-toggle {
 
 .dashboard-today-metrics > div.no-reading {
   min-block-size: 0;
-  flex-basis: 46%;
   padding-block: var(--space-2);
 }
 .no-reading .range-caption, .no-reading .dashboard-today-overnight-hr-value { display: none; }
@@ -356,7 +366,7 @@ button.reading-toggle {
 
 @container (max-width: 768px) {
   .dashboard-current-state-top { grid-auto-flow: row; padding-block: 0; min-block-size: 0; }
-  .dashboard-current-state-primary, .dashboard-current-state-primary .dashboard-today-sleep {
+  .dashboard-current-state-primary, .dashboard-today-sleep {
     display: grid;
     grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
     align-items: center;
@@ -369,16 +379,23 @@ button.reading-toggle {
     margin-inline: var(--inset);
   }
 
-  .dashboard-current-state-primary + .dashboard-current-state-primary { border-top: var(--line); }
-  .dashboard-current-state-primary + .dashboard-current-state-primary::before { display: none; }
+  .dashboard-current-state-primary + .dashboard-current-state-primary::before,
+  .pending .dashboard-current-state-primary:not(:first-child)::before {
+    display: block;
+    inset: 0 0 auto;
+    height: 1px;
+    width: auto;
+    background: linear-gradient(90deg, transparent, var(--divider) 10% 90%, transparent);
+  }
   .dashboard-current-state-top.pending .dashboard-training-state-primary { grid-row: auto; }
   .pending .dashboard-training-state-primary::after { display: none; }
   .dashboard-current-state-primary .dashboard-today-sleep, .dashboard-current-state-primary [id],
   app-current-plan-rest-day, app-active-sickness-note { grid-column: 1 / -1; }
   .dashboard-current-state-primary .reading-heading { font-size: var(--qs-text-micro); min-height: 1.5rem; text-transform: none; letter-spacing: normal; }
   .dashboard-current-state-primary .pace-state, .dashboard-readiness-primary-value,
-  .dashboard-current-state-primary .dashboard-today-sleep-value, .dashboard-training-state-primary > strong {
+  .dashboard-today-sleep .dashboard-today-sleep-value, .dashboard-training-state-primary > strong {
     grid-area: 1 / 2 / 3;
+    align-self: center;
     justify-self: end;
     justify-content: end;
     text-align: end;
@@ -386,18 +403,21 @@ button.reading-toggle {
   }
 
   .dashboard-current-state-primary .pace-state { font-size: clamp(1.125rem, 4.4cqi, 1.5rem); }
-  .dashboard-current-state-primary .pace-score { font-size: 1.875rem; }
+  .dashboard-current-state-primary .pace-score, .dashboard-today-sleep .pace-score { font-size: 1.875rem; }
   .dashboard-current-state-primary strong, .dashboard-today-sleep-duration { font-size: var(--qs-text-body); }
 
   .dashboard-today-metrics > div:not(.dashboard-today-extra) {
-    display: grid;
     flex-basis: 100%;
-    grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
-    column-gap: var(--space-4);
     min-block-size: 0;
   }
 
-  .dashboard-today-metrics > div > * { grid-column: 1; }
+  .dashboard-today-metrics > div:has(.dashboard-today-history-bars, .heart-plot, .range-plot) {
+    display: grid;
+    grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
+    column-gap: var(--space-4);
+  }
+
+  .dashboard-today-metrics > div > :not(.dashboard-today-sleep-value) { grid-column: 1; }
   .dashboard-today-metrics > div > :is(.dashboard-today-history-bars, .range-plot, .heart-plot) {
     grid-area: 1 / 2 / 5;
     align-self: center;
@@ -408,13 +428,20 @@ button.reading-toggle {
 }
 
 @container (max-width: 480px) {
-  .dashboard-today-metrics > div:not(.dashboard-today-extra) { display: block; }
+  .dashboard-today-metrics > div:has(.dashboard-today-history-bars, .heart-plot, .range-plot) {
+    grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+    column-gap: var(--space-2);
+  }
   .dashboard-today-metrics > div.no-reading:not(.dashboard-today-extra) { flex-basis: 46%; }
-  .no-reading .reading-heading { text-transform: none; letter-spacing: normal; }
+  .dashboard-today-metrics .reading-heading { text-transform: none; letter-spacing: normal; }
+  .dashboard-today-load-value, .dashboard-hrv-status, .dashboard-today-overnight-hr-value { gap: var(--space-1) var(--space-2); }
   .dashboard-today-metrics:has(.dashboard-today-extra ~ .dashboard-today-extra) > .dashboard-today-extra { flex-basis: 100%; }
   .dashboard-today-history-bars, .heart-plot, .range-plot { block-size: 2rem; margin-block: var(--space-2); }
   .dashboard-current-state-primary .reading-heading { gap: var(--space-0-5); text-align: start; }
   button.reading-toggle { min-width: 0; }
+}
+@container (max-width: 350px) {
+  .dashboard-today-metrics > div:has(.dashboard-today-history-bars, .heart-plot, .range-plot) { display: block; }
 }
 .dashboard-today-empty { padding: var(--space-4); }
 .dashboard-today-empty p { font: var(--mat-sys-title-small); margin: 0 0 var(--space-1); }

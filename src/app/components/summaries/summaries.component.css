@@ -7,10 +7,6 @@
   margin: 0 0 var(--space-3);
 }
 
-.dashboard-summary-heading--with-recovery {
-  margin-bottom: 0;
-}
-
 .dashboard-summary-header {
   container-type: inline-size;
   margin: 0;
@@ -39,8 +35,27 @@
   --qs-today-briefing-height: clamp(9.75rem, 16.3cqi, 13rem);
 }
 
+.dashboard-today-surface {
+  --qs-today-skyline: color-mix(in srgb, var(--mat-sys-surface), var(--qs-status-info) 9%);
+  --qs-today-base: color-mix(in srgb, var(--mat-sys-surface), var(--qs-status-info) 4%);
+  margin-top: var(--space-3);
+  border: 1px solid var(--mat-sys-outline-variant);
+  border-radius: var(--radius-lg);
+  background: linear-gradient(var(--qs-today-skyline) 32%, var(--qs-today-base) 85%);
+}
+
+.dashboard-today-surface .dashboard-summary-status {
+  margin: 0;
+  min-height: 0;
+}
+
+.dashboard-today-surface .dashboard-summary-status[role] {
+  padding: var(--space-3) var(--space-4);
+}
+
 .dashboard-summary-heading--with-recovery .dashboard-summary-status[role='status'] {
-  min-block-size: calc(var(--qs-today-briefing-height) + 2 * var(--space-3));
+  min-block-size: var(--qs-today-briefing-height);
+  box-sizing: border-box;
 }
 
 .dashboard-summary-status app-dashboard-daily-briefing {
@@ -49,7 +64,11 @@
 }
 
 @container (max-width: 480px) {
-  .dashboard-summary-status { --qs-today-briefing-height: 11rem; }
+  .dashboard-summary-status { --qs-today-briefing-height: 12rem; }
+}
+
+@container (max-width: 320px) {
+  .dashboard-summary-status { --qs-today-briefing-height: 13.125rem; }
 }
 
 .dashboard-summary-message {

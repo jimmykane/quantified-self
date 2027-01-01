@@ -9,6 +9,17 @@ describe('Today configuration', () => {
       recovery: false, suggestion: false, recordedActivities: false, metrics: ['load', 'sleep'] });
     expect(normalizeDashboardTodaySettings({ version: 1, metrics: ['load'] }).metrics).toEqual(['load']);
   });
+  it('only stores the alternate greeting and keeps the same data dependencies', () => {
+    const defaults = defaultDashboardTodaySettings();
+    const contours = { ...defaults, greetingBackground: 'contours' };
+    const normalized = normalizeDashboardTodaySettings(contours);
+    expect(normalized).toEqual(contours);
+    expect(dashboardTodayDependencies(normalized)).toEqual(dashboardTodayDependencies(defaults));
+
+    for (const greetingBackground of ['ridges', null, false, 'unknown', { id: 'contours' }]) {
+      expect(normalizeDashboardTodaySettings({ ...defaults, greetingBackground })).toEqual(defaults);
+    }
+  });
   it.each([
     null, [], false, {},
     { version: 2, recovery: true },

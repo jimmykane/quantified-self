@@ -10,6 +10,22 @@
   overflow: auto;
   min-height: 0;
 }
+.today-backgrounds {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-5);
+  margin-bottom: var(--space-4);
+}
+.today-background-preview {
+  display: block;
+  position: relative;
+  width: clamp(5.5rem, 50vw - 7rem, 9rem);
+  height: 3rem;
+  margin-bottom: var(--space-1);
+  overflow: hidden;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--mat-sys-outline-variant);
+}
 h3,
 h4 {
   font: var(--mat-sys-title-small);
