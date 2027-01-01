@@ -59,7 +59,7 @@
     "commerce_description": "Quantified Self connects existing free or paid accounts. The plugin does not offer products, initiate purchases, process payments, or promote subscription upgrades. Access to features follows the connected account’s existing entitlement."
   },
   "publication": {
-    "release_notes": "Add device benchmark workflows for comparing recorded measurements between devices and inspecting measured evidence, coverage, and freshness. A separate permission enables creating device comparisons from selected attachments with explicit approval.",
+    "release_notes": "Add access to saved native Quantified Self AI reports for device comparisons. Ordinary measured analysis and viewing existing reports remain free. Generating a new native report requires the Create device comparisons permission and explicit approval for one Assistant credit.",
     "countries": []
   }
 }
