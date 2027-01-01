@@ -35,6 +35,7 @@ import { FieldValue } from 'firebase-admin/firestore';
 import * as logger from 'firebase-functions/logger';
 import { ALLOWED_CORS_ORIGINS, enforceAppCheck } from '../shared/callable-policy';
 import { getStripe } from './client';
+import { getGraceDeadlineMillis, hasProSubscription } from './subscription-state';
 import { FUNCTIONS_MANIFEST } from '../../../shared/functions-manifest';
 import { FUNCTION_SECRET_BINDINGS } from '../secrets';
 import { getUserDeletionGuardState, getUserDeletionGuardStateInTransaction } from '../shared/user-deletion-guard';
@@ -437,7 +438,7 @@ export async function reconcileClaims(uid: string): Promise<{ role: string }> {
         .get();
 
     if (!snapshot.empty) {
-        role = snapshot.docs.some(doc => doc.data().role === 'pro') ? 'pro' : 'free';
+        role = hasProSubscription(snapshot.docs) ? 'pro' : 'free';
         logger.info(`[reconcileClaims] Local subscription found for ${uid}. Role: ${role}`);
     } else {
         // Fallback: Recover the server-bound customer, or match a verified email.
@@ -472,7 +473,8 @@ export async function reconcileClaims(uid: string): Promise<{ role: string }> {
             // Check for grace period in system status
             const systemDoc = await systemStatusRef.get();
             const systemData = systemDoc.data();
-            gracePeriodUntil = systemData?.gracePeriodUntil ? Math.floor(systemData.gracePeriodUntil.toMillis()) : undefined;
+            const deadline = getGraceDeadlineMillis(systemData?.gracePeriodUntil);
+            gracePeriodUntil = deadline !== null && deadline > Date.now() ? deadline : undefined;
         } catch (error) {
             logger.error(`[reconcileClaims] Failed to read users/${uid}/system/status while reconciling claims.`, error);
             throw error;

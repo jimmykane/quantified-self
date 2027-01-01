@@ -1,5 +1,6 @@
 import { FUNCTIONS_REGION } from '../../../shared/functions-manifest';
 import { hasComplimentaryPro } from '../../../shared/complimentary-pro';
+import { getGraceDeadlineMillis, hasProSubscription } from '../stripe/subscription-state';
 import { onSchedule } from 'firebase-functions/v2/scheduler';
 import * as admin from 'firebase-admin';
 import { FieldPath, Timestamp } from 'firebase-admin/firestore';
@@ -85,21 +86,20 @@ const PENDING_DISCONNECT_COLLECTIONS: ReadonlyArray<PendingDisconnectCollectionC
 
 async function hasTemporaryServiceEntitlement(uid: string): Promise<boolean> {
   const systemDoc = await admin.firestore().doc(`users/${uid}/system/status`).get();
-  const gracePeriodUntil = systemDoc.data()?.gracePeriodUntil as FirebaseFirestore.Timestamp | undefined;
+  const systemData = systemDoc.data();
 
-  return hasComplimentaryPro(systemDoc.data()) || !!gracePeriodUntil && gracePeriodUntil.toMillis() > Timestamp.now().toMillis();
+  const gracePeriodUntil = getGraceDeadlineMillis(systemData?.gracePeriodUntil)
+    ?? getGraceDeadlineMillis(systemData?.scheduledGracePeriodUntil);
+
+  return hasComplimentaryPro(systemData) || gracePeriodUntil !== null && gracePeriodUntil > Date.now();
 }
 
 async function hasActiveProSubscription(uid: string): Promise<boolean> {
   const activeSubSnapshot = await admin.firestore().collection(`customers/${uid}/subscriptions`)
     .where('status', 'in', ['active', 'trialing'])
-    .orderBy('created', 'desc')
-    .limit(1)
     .get();
 
-  const subscription = activeSubSnapshot.empty ? null : activeSubSnapshot.docs[0].data();
-
-  return subscription?.role === 'pro';
+  return hasProSubscription(activeSubSnapshot.docs);
 }
 
 async function shouldKeepConnectionForCurrentEntitlement(uid: string): Promise<boolean> {

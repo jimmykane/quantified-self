@@ -693,6 +693,15 @@ describe('Stripe email recovery ownership', () => {
         expectNoAcquisition();
     });
 
+    it.each([Date.now() - 60_000, 'invalid'])('omits expired or invalid grace claims (%s) while retaining other claims', async gracePeriodUntil => {
+        systemStatusData.gracePeriodUntil = gracePeriodUntil;
+        mockAuth.getUser.mockResolvedValue({ email: 'test@example.com', emailVerified: false,
+            customClaims: { admin: true, gracePeriodUntil: Date.now() - 60_000 } });
+
+        expect(await reconcileClaims('user1')).toEqual({ role: 'free' });
+        expect(mockSetCustomUserClaims).toHaveBeenCalledWith('user1', { admin: true, stripeRole: 'free' });
+    });
+
     it.each([
         ['customer', { firebaseUID: 'other-user' }],
         ['customer', { linkedToUid: 'other-user' }],

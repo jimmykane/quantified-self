@@ -2,11 +2,13 @@ import { FUNCTIONS_REGION } from '../../../shared/functions-manifest';
 import { roleWithComplimentaryPro } from '../../../shared/complimentary-pro';
 import { onSchedule } from 'firebase-functions/v2/scheduler';
 import * as admin from 'firebase-admin';
-import { FieldPath, FieldValue, Timestamp } from 'firebase-admin/firestore';
+import { FieldPath, Timestamp } from 'firebase-admin/firestore';
 import * as logger from 'firebase-functions/logger';
 import { deauthorizeServiceForSubscriptionEnforcement } from '../OAuth2';
 import { ServiceNames } from '@sports-alliance/sports-lib';
 import { reconcileClaims } from '../stripe/claims';
+import { activeSubscriptionGraceState, getGraceDeadline, hasProSubscription, newGracePeriodState } from '../stripe/subscription-state';
+import { getUserDeletionGuardStateInTransaction } from '../shared/user-deletion-guard';
 import { TokenNotFoundError } from '../utils';
 import {
     isServiceDisconnectPendingForUser,
@@ -18,7 +20,7 @@ import { COROSAPI_ACCESS_TOKENS_COLLECTION_NAME } from '../coros/constants';
 import { GARMIN_API_TOKENS_COLLECTION_NAME } from '../garmin/constants';
 import { GOOGLE_HEALTH_TOKENS } from '../google-health/constants';
 import { WAHOO_API_ACCESS_TOKENS_COLLECTION_NAME } from '../wahoo/constants';
-import { GRACE_PERIOD_DAYS } from '../../../shared/limits';
+import { calculateGracePeriodEnd } from '../../../shared/limits';
 import { FUNCTION_SECRET_BINDINGS } from '../secrets';
 
 const USER_PROCESS_BATCH_SIZE = 10;
@@ -136,37 +138,82 @@ async function getConnectedUserIds(): Promise<Set<string>> {
     return userIDs;
 }
 
-async function getUserEntitlementState(uid: string): Promise<{
-    activeRole: string;
-    hasActiveSubscription: boolean;
-    retiredBasic: boolean;
-    gracePeriodUntil?: FirebaseFirestore.Timestamp;
-}> {
+async function getUserEntitlementState(uid: string, transaction?: FirebaseFirestore.Transaction) {
+    const db = admin.firestore();
+    const systemRef = db.doc(`users/${uid}/system/status`);
+
+    const activeSubscriptionsQuery = db.collection(`customers/${uid}/subscriptions`)
+        .where('status', 'in', ['active', 'trialing']);
+
     const [systemDoc, activeSubSnapshot] = await Promise.all([
-        admin.firestore().doc(`users/${uid}/system/status`).get(),
-        admin.firestore().collection(`customers/${uid}/subscriptions`)
-            .where('status', 'in', ['active', 'trialing'])
-            .get()
+        transaction ? transaction.get(systemRef) : systemRef.get(),
+        transaction ? transaction.get(activeSubscriptionsQuery) : activeSubscriptionsQuery.get(),
     ]);
 
     const systemData = systemDoc.data();
-    const gracePeriodUntil = systemData?.gracePeriodUntil as FirebaseFirestore.Timestamp | undefined;
-    const hasActiveSubscription = !activeSubSnapshot.empty && activeSubSnapshot.docs.some(doc => doc.data().role === 'pro');
+    const activeSubscriptions = activeSubSnapshot.docs;
+    const hasActiveSubscription = hasProSubscription(activeSubscriptions);
 
     return {
-        activeRole: roleWithComplimentaryPro(hasActiveSubscription ? 'pro' : 'free', systemData),
+        systemData,
+        activeSubscriptions,
         hasActiveSubscription,
-        retiredBasic: systemData?.basicRetirementCompleted === true,
-        gracePeriodUntil
+        isPro: roleWithComplimentaryPro(hasActiveSubscription ? 'pro' : 'free', systemData) === 'pro',
     };
 }
 
-function isGracePeriodActive(gracePeriodUntil?: FirebaseFirestore.Timestamp): boolean {
-    if (!gracePeriodUntil) {
-        return false;
+type EntitlementState = Awaited<ReturnType<typeof getUserEntitlementState>>;
+
+type EnforcementPlan = {
+    action: 'skip' | 'reconcile' | 'disconnect';
+    update?: FirebaseFirestore.DocumentData;
+};
+
+function planEnforcement(
+    state: EntitlementState,
+    hasConnectedServices: boolean,
+    hasPaidHistory: boolean,
+    userExists: boolean,
+): EnforcementPlan {
+    const { systemData, activeSubscriptions, hasActiveSubscription, isPro } = state;
+
+    if (isPro) {
+        // A missed renewal event may have left an old grace deadline behind.
+        // Recompute only when grace state already exists; ordinary Pro users need no write.
+        if (userExists && hasActiveSubscription && (systemData?.gracePeriodUntil !== undefined
+            || systemData?.scheduledGracePeriodUntil !== undefined || systemData?.lastDowngradedAt !== undefined)) {
+            const { update } = activeSubscriptionGraceState(systemData, activeSubscriptions);
+
+            if (update) return { action: 'reconcile', update };
+        }
+
+        return { action: 'skip' };
     }
 
-    return gracePeriodUntil.toMillis() > Timestamp.now().toMillis();
+    const gracePeriodUntil = getGraceDeadline(systemData?.gracePeriodUntil);
+    const now = Date.now();
+
+    if (gracePeriodUntil) {
+        if (gracePeriodUntil.toMillis() > now) return { action: 'reconcile' };
+        // Keep the expired deadline as evidence this downgrade already received grace.
+        // Clearing it would initialize a new grace period on the next daily run.
+
+        return { action: hasConnectedServices ? 'disconnect' : 'skip' };
+    }
+
+    const scheduledDeadline = getGraceDeadline(systemData?.scheduledGracePeriodUntil);
+    const eligibleForFallback = systemData?.basicRetirementCompleted !== true && (hasConnectedServices || hasPaidHistory);
+
+    if (userExists && (scheduledDeadline || eligibleForFallback)) {
+        const update = newGracePeriodState(systemData, Timestamp.fromDate(calculateGracePeriodEnd(now)));
+
+        return {
+            action: update.gracePeriodUntil.toMillis() > now || !hasConnectedServices ? 'reconcile' : 'disconnect',
+            update,
+        };
+    }
+
+    return { action: hasConnectedServices ? 'disconnect' : 'skip' };
 }
 
 function isAuthUserNotFoundError(error: unknown): boolean {
@@ -273,17 +320,15 @@ async function reconcileClaimsWithMissingAuthCleanup(uid: string, hasConnectedSe
     }
 }
 
-async function ensureAuthUserExistsForFailSafe(uid: string, hasConnectedServices: boolean): Promise<boolean> {
+async function getAuthUserForEnforcement(uid: string, hasConnectedServices: boolean): Promise<admin.auth.UserRecord | null> {
     try {
-        await admin.auth().getUser(uid);
-
-        return true;
+        return await admin.auth().getUser(uid);
     } catch (error) {
         if (!isAuthUserNotFoundError(error)) {
             throw error;
         }
 
-        logger.warn(`[enforceSubscriptionLimits] Auth user ${uid} not found before fail-safe grace write. Cleaning orphaned Firestore roots.`);
+        logger.warn(`[enforceSubscriptionLimits] Auth user ${uid} not found before enforcement. Cleaning orphaned Firestore roots.`);
 
         if (hasConnectedServices) {
             await deauthorizeConnectedServicesBestEffort(uid);
@@ -291,83 +336,66 @@ async function ensureAuthUserExistsForFailSafe(uid: string, hasConnectedServices
 
         await cleanupOrphanedUserRoots(uid);
 
-        return false;
+        return null;
     }
 }
 
 async function processUser(uid: string, hasConnectedServices: boolean, hasPaidHistory: boolean, userExists: boolean) {
-    const { activeRole, hasActiveSubscription, retiredBasic, gracePeriodUntil } = await getUserEntitlementState(uid);
-    const isPro = activeRole === 'pro';
+    const db = admin.firestore();
+    const state = await getUserEntitlementState(uid);
+    let plan = planEnforcement(state, hasConnectedServices, hasPaidHistory, userExists);
 
-    // 3. Handle Grace Period & Fail-safe (Only if NOT Pro)
-    if (!isPro) {
-        if (isGracePeriodActive(gracePeriodUntil)) {
-            logger.info(`User ${uid} in grace period until ${gracePeriodUntil!.toDate().toISOString()}. Skipping cleanup.`);
-            // Ensure claims are synced so backend checks recognize the grace period
-            // This prevents "soft-lock" where a user has a grace period doc but missing Auth claims
-            await reconcileClaimsWithMissingAuthCleanup(uid, hasConnectedServices);
+    if (userExists && (plan.update || plan.action === 'disconnect')) {
+        let authUser: admin.auth.UserRecord | null | undefined;
 
-            return;
+        try {
+            authUser = await getAuthUserForEnforcement(uid, hasConnectedServices);
+
+            if (!authUser) return;
+        } catch (error) {
+            if (plan.update) throw error;
+            logger.error(`Error reading claims for ${uid}`, error);
         }
 
-        if (userExists && !retiredBasic && !gracePeriodUntil && (hasConnectedServices || (!hasActiveSubscription && hasPaidHistory))) {
-            const authUserExists = await ensureAuthUserExistsForFailSafe(uid, hasConnectedServices);
+        // Only accounts requiring a state change or disconnection pay for a re-read.
+        // Recheck the latest subscription set, status and deletion guard together.
+        plan = await db.runTransaction(async transaction => {
+            const [guard, latestState] = await Promise.all([
+                getUserDeletionGuardStateInTransaction(db, transaction, uid),
+                getUserEntitlementState(uid, transaction),
+            ]);
 
-            if (!authUserExists) {
-                return;
+            if (guard.shouldSkip) return { action: 'skip' };
+
+            const latestPlan = planEnforcement(latestState, hasConnectedServices, hasPaidHistory, true);
+
+            if (latestPlan.update) {
+                if (!authUser) return { action: 'skip' };
+                transaction.set(db.doc(`users/${uid}/system/status`), latestPlan.update, { merge: true });
             }
 
-            // FAIL-SAFE: Trigger might have failed. Initialize grace period now.
-            const newGracePeriodUntil = Timestamp.fromDate(
-                new Date(Date.now() + GRACE_PERIOD_DAYS * 24 * 60 * 60 * 1000)
-            );
+            return latestPlan;
+        });
 
-            logger.info(`FAIL-SAFE: No grace period found for non-pro user ${uid}. Initializing to ${newGracePeriodUntil.toDate().toISOString()}.`);
-            await admin.firestore().doc(`users/${uid}/system/status`).set({
-                gracePeriodUntil: newGracePeriodUntil,
-                lastDowngradedAt: FieldValue.serverTimestamp()
-            }, { merge: true });
-
-            // Ensure claims are synced so backend checks recognize the grace period
-            await reconcileClaimsWithMissingAuthCleanup(uid, hasConnectedServices);
-
-            return; // Skip cleanup for this run, let them have their 30 days
-        }
-    }
-
-    // 4. Disconnect Services & Clear Claims (Strict enforcement)
-    if (hasConnectedServices && !isPro) {
-        logger.info(`Disconnecting services and clearing claims for user ${uid} (No active pro status and grace period expired).`);
-
-        if (userExists) {
-            // Clear stale grace period state and preserve unrelated claims such as admin.
+        if (plan.action === 'disconnect' && authUser) {
             try {
-                await admin.firestore().doc(`users/${uid}/system/status`).set({
-                    gracePeriodUntil: FieldValue.delete(),
-                    lastDowngradedAt: FieldValue.delete()
-                }, { merge: true });
-            } catch (e) {
-                logger.error(`Error clearing grace period state for ${uid}`, e);
-            }
-
-            try {
-                const user = await admin.auth().getUser(uid);
-                const nextClaims = { ...(user.customClaims || {}), stripeRole: 'free' } as Record<string, unknown>;
-                delete nextClaims.gracePeriodUntil;
-                await admin.auth().setCustomUserClaims(uid, nextClaims);
-            } catch (e) {
-                if (isAuthUserNotFoundError(e)) {
+                const { gracePeriodUntil: _expiredGrace, ...claims } = authUser.customClaims ?? {};
+                await admin.auth().setCustomUserClaims(uid, { ...claims, stripeRole: 'free' });
+            } catch (error) {
+                if (isAuthUserNotFoundError(error)) {
                     logger.warn(`[enforceSubscriptionLimits] Auth user ${uid} not found while clearing claims. Cleaning orphaned Firestore roots.`);
                     await cleanupOrphanedUserRoots(uid);
                 } else {
-                    logger.error(`Error clearing claims for ${uid}`, e);
+                    logger.error(`Error clearing claims for ${uid}`, error);
                 }
             }
-        } else {
-            logger.info(`User ${uid} has connected services but no users/{uid} document. Skipping status/claims updates and deauthorizing services.`);
         }
+    }
 
-        // Disconnect sync
+    if (plan.action === 'reconcile') {
+        await reconcileClaimsWithMissingAuthCleanup(uid, hasConnectedServices);
+    } else if (plan.action === 'disconnect') {
+        logger.info(`Disconnecting services for user ${uid} (No active pro status and grace period expired).`);
         await deauthorizeConnectedServicesBestEffort(uid);
     }
 

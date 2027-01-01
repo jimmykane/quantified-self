@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import * as admin from 'firebase-admin';
 import { Timestamp } from 'firebase-admin/firestore';
+import type { ScheduledEvent } from 'firebase-functions/v2/scheduler';
 
 // Mock dependencies using vi.hoisted for top-level access
 const {
@@ -21,6 +22,7 @@ const {
         collection: vi.fn(),
         doc: vi.fn(),
         recursiveDelete: vi.fn().mockResolvedValue(undefined),
+        runTransaction: vi.fn(),
     };
 
     return {
@@ -83,6 +85,7 @@ vi.mock('../service-disconnect-pending', () => ({
 import { enforceSubscriptionLimits } from './enforce-subscription-limits';
 import * as OAuth2 from '../OAuth2';
 import * as Claims from '../stripe/claims';
+import * as DeletionGuard from '../shared/user-deletion-guard';
 
 import { ServiceNames } from '@sports-alliance/sports-lib';
 import { GARMIN_API_TOKENS_COLLECTION_NAME } from '../garmin/constants';
@@ -94,6 +97,16 @@ describe('enforceSubscriptionLimits', () => {
         vi.clearAllMocks();
 
         mockGetUser.mockResolvedValue({ customClaims: {} });
+        mockFirestoreInstance.runTransaction.mockImplementation(async <Result>(callback: (transaction: {
+            get: (ref: { get: () => Promise<FirebaseFirestore.DocumentSnapshot | FirebaseFirestore.QuerySnapshot> }) => Promise<FirebaseFirestore.DocumentSnapshot | FirebaseFirestore.QuerySnapshot>;
+            set: (ref: { set: (data: FirebaseFirestore.DocumentData, options: FirebaseFirestore.SetOptions) => void }, data: FirebaseFirestore.DocumentData, options: FirebaseFirestore.SetOptions) => void;
+        }) => Promise<Result>) => callback({
+            get: ref => ref.get(),
+            set: (ref, data, options) => ref.set(data, options),
+        }));
+        vi.spyOn(DeletionGuard, 'getUserDeletionGuardStateInTransaction').mockResolvedValue({
+            userExists: true, deletionInProgress: false, shouldSkip: false,
+        });
         mockIsServiceDisconnectPendingForUser.mockResolvedValue(false);
         mockMarkServiceDisconnectPending.mockResolvedValue(undefined);
         deauthorizeServiceSpy = vi.spyOn(OAuth2, 'deauthorizeServiceForSubscriptionEnforcement').mockResolvedValue({
@@ -328,6 +341,179 @@ describe('enforceSubscriptionLimits', () => {
         expect(Claims.reconcileClaims).toHaveBeenCalledWith('user1');
     });
 
+    const runScan = async () => {
+        // SAFETY: the existing onSchedule mock returns the original event handler directly.
+        const handler = enforceSubscriptionLimits as typeof enforceSubscriptionLimits & ((event: ScheduledEvent) => Promise<void>);
+        await handler({ scheduleTime: new Date().toISOString() });
+    };
+
+    interface GraceScanStatus {
+        gracePeriodUntil?: Timestamp;
+        scheduledGracePeriodUntil?: Timestamp | string | number | { seconds: string };
+        lastDowngradedAt?: string;
+        complimentaryProUntil?: number;
+        basicRetirementCompleted?: boolean;
+    }
+
+    interface ActiveSubscriptionFixture {
+        role: string;
+        status: 'active' | 'trialing';
+        cancel_at_period_end?: boolean;
+        current_period_end?: number;
+    }
+
+    function setupGraceScan(systemData: GraceScanStatus, subscriptions: ActiveSubscriptionFixture[] = []) {
+        let connected = true;
+        const systemDoc = mockDoc(systemData);
+        systemDoc.set.mockImplementation(async (update: FirebaseFirestore.DocumentData) => {
+            Object.assign(systemData, update);
+
+            if (update.gracePeriodUntil === 'DELETE_SENTINEL') delete systemData.gracePeriodUntil;
+
+            if (update.scheduledGracePeriodUntil === 'DELETE_SENTINEL') delete systemData.scheduledGracePeriodUntil;
+
+            if (update.lastDowngradedAt === 'DELETE_SENTINEL') delete systemData.lastDowngradedAt;
+        });
+        const subscriptionQuery = mockQuery(subscriptions.map((sub, index) => ({ id: `sub-${index}`, data: () => sub })));
+        mockFirestoreInstance.collection.mockImplementation((path: string) => {
+            if (path === GARMIN_API_TOKENS_COLLECTION_NAME) return mockQuery(connected ? [{ id: 'user1' }] : []);
+
+            if (path === 'users') return mockQuery([mockUserDoc('user1', { hasSubscribedOnce: true })]);
+
+            if (path.includes('subscriptions')) return subscriptionQuery;
+
+            return mockQuery([]);
+        });
+        mockFirestoreInstance.doc.mockImplementation((path: string) => path === 'users/user1/system/status' ? systemDoc : mockDoc({}));
+
+        return { systemDoc, subscriptionQuery, disconnect: () => { connected = false; } };
+    }
+
+    it('promotes the promised future deadline once and preserves it on the next scan', async () => {
+        const deadline = new Date(Date.now() + 10 * 86_400_000);
+        const status: GraceScanStatus = { scheduledGracePeriodUntil: Timestamp.fromDate(deadline) };
+        const { systemDoc } = setupGraceScan(status);
+
+        await runScan();
+        expect(systemDoc.set).toHaveBeenCalledExactlyOnceWith({
+            gracePeriodUntil: expect.anything(),
+            scheduledGracePeriodUntil: 'DELETE_SENTINEL',
+            lastDowngradedAt: 'SERVER_TIMESTAMP',
+        }, { merge: true });
+        expect(status.gracePeriodUntil?.toMillis()).toBe(deadline.getTime());
+        expect(Claims.reconcileClaims).toHaveBeenCalledWith('user1');
+        expect(deauthorizeServiceSpy).not.toHaveBeenCalled();
+        expect(DeletionGuard.getUserDeletionGuardStateInTransaction).toHaveBeenCalledTimes(1);
+
+        await runScan();
+        expect(systemDoc.set).toHaveBeenCalledTimes(1);
+        expect(mockFirestoreInstance.runTransaction).toHaveBeenCalledTimes(1);
+    });
+
+    it('enforces an expired promised deadline immediately and never starts another grace period', async () => {
+        const deadline = new Date(Date.now() - 10_000);
+        const status: GraceScanStatus = { scheduledGracePeriodUntil: Timestamp.fromDate(deadline) };
+        const { systemDoc, disconnect } = setupGraceScan(status);
+
+        await runScan();
+        expect(systemDoc.set).toHaveBeenCalledTimes(1);
+        expect(status.gracePeriodUntil?.toMillis()).toBe(deadline.getTime());
+        expect(status.scheduledGracePeriodUntil).toBeUndefined();
+        expect(deauthorizeServiceSpy).toHaveBeenCalledWith('user1', ServiceNames.GarminAPI);
+        expect(mockSetCustomUserClaims).toHaveBeenCalledWith('user1', { stripeRole: 'free' });
+
+        disconnect();
+        await runScan();
+        expect(systemDoc.set).toHaveBeenCalledTimes(1);
+        expect(mockFirestoreInstance.runTransaction).toHaveBeenCalledTimes(1);
+        expect(Claims.reconcileClaims).not.toHaveBeenCalled();
+    });
+
+    it.each(['invalid', Number.MAX_SAFE_INTEGER, { seconds: '' }])('falls back to 30 days when the scheduled deadline is malformed (%s)', async scheduledGracePeriodUntil => {
+        const status: GraceScanStatus = { scheduledGracePeriodUntil };
+        setupGraceScan(status);
+        const before = Date.now();
+        await runScan();
+        const deadline = status.gracePeriodUntil?.toMillis();
+        expect(deadline).toBeGreaterThanOrEqual(before + 30 * 86_400_000);
+        expect(deadline).toBeLessThanOrEqual(Date.now() + 30 * 86_400_000);
+        expect(status.scheduledGracePeriodUntil).toBeUndefined();
+        expect(deauthorizeServiceSpy).not.toHaveBeenCalled();
+    });
+
+    it('clears stale grace state when any Pro subscription continues, regardless of query order', async () => {
+        const status = {
+            scheduledGracePeriodUntil: Timestamp.fromDate(new Date(Date.now() - 10_000)),
+            gracePeriodUntil: Timestamp.fromDate(new Date(Date.now() - 20_000)),
+        };
+
+        const { systemDoc } = setupGraceScan(status, [
+            { role: 'basic', status: 'active' },
+            { role: 'pro', status: 'active', cancel_at_period_end: true, current_period_end: Date.now() + 86_400_000 },
+            { role: 'pro', status: 'trialing', cancel_at_period_end: false },
+        ]);
+
+        await runScan();
+        expect(systemDoc.set).toHaveBeenCalledExactlyOnceWith({
+            gracePeriodUntil: 'DELETE_SENTINEL',
+            scheduledGracePeriodUntil: 'DELETE_SENTINEL',
+            lastDowngradedAt: 'DELETE_SENTINEL',
+        }, { merge: true });
+        expect(deauthorizeServiceSpy).not.toHaveBeenCalled();
+        expect(Claims.reconcileClaims).toHaveBeenCalledWith('user1');
+    });
+
+    it('does not rewrite a valid scheduled deadline while paid access is still ending', async () => {
+        const periodEnd = Date.now() + 86_400_000;
+        const deadline = Timestamp.fromDate(new Date(periodEnd + 30 * 86_400_000));
+
+        const { systemDoc } = setupGraceScan({ scheduledGracePeriodUntil: deadline }, [
+            { role: 'pro', status: 'active', cancel_at_period_end: true, current_period_end: periodEnd },
+        ]);
+
+        await runScan();
+        expect(systemDoc.set).not.toHaveBeenCalled();
+        expect(mockFirestoreInstance.runTransaction).not.toHaveBeenCalled();
+        expect(deauthorizeServiceSpy).not.toHaveBeenCalled();
+    });
+
+    it('protects complimentary Pro without rewriting a scheduled grace deadline', async () => {
+        const { systemDoc } = setupGraceScan({
+            complimentaryProUntil: Date.now() + 86_400_000,
+            scheduledGracePeriodUntil: Timestamp.fromDate(new Date(Date.now() - 10_000)),
+        });
+
+        await runScan();
+        expect(systemDoc.set).not.toHaveBeenCalled();
+        expect(mockFirestoreInstance.runTransaction).not.toHaveBeenCalled();
+        expect(deauthorizeServiceSpy).not.toHaveBeenCalled();
+    });
+
+    it('rechecks entitlement before promoting an expired deadline if renewal races the scan', async () => {
+        const deadline = Timestamp.fromDate(new Date(Date.now() - 10_000));
+        const { systemDoc, subscriptionQuery } = setupGraceScan({ scheduledGracePeriodUntil: deadline });
+        subscriptionQuery.get.mockResolvedValueOnce({ docs: [], empty: true }).mockResolvedValueOnce({
+            docs: [{ id: 'renewed', data: () => ({ role: 'pro', status: 'active', cancel_at_period_end: false }) }], empty: false,
+        });
+        await runScan();
+        expect(systemDoc.set).toHaveBeenCalledExactlyOnceWith({
+            gracePeriodUntil: 'DELETE_SENTINEL', scheduledGracePeriodUntil: 'DELETE_SENTINEL', lastDowngradedAt: 'DELETE_SENTINEL',
+        }, { merge: true });
+        expect(deauthorizeServiceSpy).not.toHaveBeenCalled();
+        expect(mockSetCustomUserClaims).not.toHaveBeenCalled();
+    });
+
+    it.each([true, false])('does not write or disconnect when the deletion guard skips the account (root exists: %s)', async userExists => {
+        const { systemDoc } = setupGraceScan({ scheduledGracePeriodUntil: Timestamp.fromDate(new Date(Date.now() - 10_000)) });
+        vi.mocked(DeletionGuard.getUserDeletionGuardStateInTransaction).mockResolvedValueOnce({
+            userExists, deletionInProgress: userExists, shouldSkip: true,
+        });
+        await runScan();
+        expect(systemDoc.set).not.toHaveBeenCalled();
+        expect(deauthorizeServiceSpy).not.toHaveBeenCalled();
+        expect(Claims.reconcileClaims).not.toHaveBeenCalled();
+    });
+
     it('should skip fail-safe writes and clean orphaned roots when auth user is missing', async () => {
         mockGetUser.mockRejectedValueOnce({ code: 'auth/user-not-found' });
 
@@ -396,10 +582,7 @@ describe('enforceSubscriptionLimits', () => {
         expect(deauthorizeServiceSpy).toHaveBeenCalledWith('user1', ServiceNames.COROSAPI);
         expect(deauthorizeServiceSpy).toHaveBeenCalledWith('user1', ServiceNames.GarminAPI);
         expect(mockSetCustomUserClaims).toHaveBeenCalledWith('user1', { stripeRole: 'free' });
-        expect(systemDoc.set).toHaveBeenCalledWith({
-            gracePeriodUntil: 'DELETE_SENTINEL',
-            lastDowngradedAt: 'DELETE_SENTINEL'
-        }, { merge: true });
+        expect(systemDoc.set).not.toHaveBeenCalled();
         expect(mockRecursiveDelete).not.toHaveBeenCalled();
     });
 
@@ -727,7 +910,7 @@ describe('enforceSubscriptionLimits', () => {
         expect(deauthorizeServiceSpy).toHaveBeenCalledWith('user1', ServiceNames.COROSAPI);
     });
 
-    it('should continue when clearing grace-period state or claims fails', async () => {
+    it('should continue disconnection when reading expired grace claims fails', async () => {
         const pastDate = new Date(Date.now() - 100000);
 
         const systemDoc = {
@@ -735,7 +918,7 @@ describe('enforceSubscriptionLimits', () => {
                 exists: true,
                 data: () => ({ gracePeriodUntil: Timestamp.fromDate(pastDate) })
             }),
-            set: vi.fn().mockRejectedValue(new Error('system set failed')),
+            set: vi.fn().mockResolvedValue({}),
             update: vi.fn().mockResolvedValue({}),
             ref: { id: 'status' }
         };
@@ -763,7 +946,7 @@ describe('enforceSubscriptionLimits', () => {
         const wrapped = enforceSubscriptionLimits as any;
         await wrapped({});
 
-        expect(systemDoc.set).toHaveBeenCalled();
+        expect(systemDoc.set).not.toHaveBeenCalled();
         expect(deauthorizeServiceSpy).toHaveBeenCalledWith('user1', ServiceNames.SuuntoApp);
         expect(deauthorizeServiceSpy).toHaveBeenCalledWith('user1', ServiceNames.COROSAPI);
         expect(deauthorizeServiceSpy).toHaveBeenCalledWith('user1', ServiceNames.GarminAPI);
@@ -840,10 +1023,7 @@ describe('enforceSubscriptionLimits', () => {
             someOtherClaim: 'keep-me',
             stripeRole: 'free'
         });
-        expect(systemDoc.set).toHaveBeenCalledWith({
-            gracePeriodUntil: 'DELETE_SENTINEL',
-            lastDowngradedAt: 'DELETE_SENTINEL'
-        }, { merge: true });
+        expect(systemDoc.set).not.toHaveBeenCalled();
     });
 
     it('should fall back to empty claims when the auth user has no custom claims', async () => {

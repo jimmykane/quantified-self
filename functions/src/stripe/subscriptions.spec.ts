@@ -274,7 +274,7 @@ describe('onSubscriptionUpdated', () => {
 
             expect(deleteSpy).toHaveBeenCalledTimes(1);
             expect(mockReconcileClaims).toHaveBeenCalledTimes(2);
-            expect(setSpy).toHaveBeenCalled();
+            expect(setSpy).not.toHaveBeenCalled();
         });
 
         it('should skip processing if the user is marked for deletion', async () => {
@@ -458,6 +458,18 @@ describe('onSubscriptionUpdated', () => {
 
             // setSpy should not be called for grace period since it already exists
             expect(setSpy).not.toHaveBeenCalled();
+        });
+
+        it('preserves an expired grace deadline on a delayed duplicate cancellation event', async () => {
+            setupUserExists(true, { gracePeriodUntil: new Date(Date.now() - 1000) });
+            setupSubscriptionsQuery(false);
+            mockReconcileClaims.mockResolvedValue({ role: 'free' });
+
+            await onSubscriptionUpdated(createMockEvent('user123', 'sub456',
+                { status: 'active', role: 'pro' }, { status: 'canceled', role: 'pro' }));
+
+            expect(setSpy).not.toHaveBeenCalled();
+            expect(mockClearServiceDisconnectPending).not.toHaveBeenCalled();
         });
 
         it('should clear gracePeriodUntil if active subscription is found', async () => {
@@ -736,8 +748,8 @@ describe('onSubscriptionUpdated', () => {
 
             await onSubscriptionUpdated(event as any);
 
-            // Should clear grace period (subscription is active)
-            expect(setSpy).toHaveBeenCalled();
+            // There is no stale grace state to clear.
+            expect(setSpy).not.toHaveBeenCalled();
             expect(mockReconcileClaims).toHaveBeenCalledTimes(2);
         });
     });
@@ -920,7 +932,7 @@ describe('onSubscriptionUpdated', () => {
 
             const event = createMockEvent(uid, subId, beforeData, afterData);
 
-            setupUserExists(true);
+            setupUserExists(true, { gracePeriodUntil: new Date(Date.now() - 1000) });
             setupSubscriptionsQuery(true);
             setupDeletionMarkerSequence(false, false, true);
             mockReconcileClaims.mockResolvedValue({ role: 'pro' });
