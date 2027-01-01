@@ -10,7 +10,7 @@ import { toObservable, toSignal } from '@angular/core/rxjs-interop';
 import { Observable, Subject, from, firstValueFrom, of, combineLatest, defer, distinctUntilChanged, forkJoin, merge, NEVER, throwError, timer } from 'rxjs';
 import { StripeRole } from '../models/stripe-role.model';
 import { User } from '@sports-alliance/sports-lib';
-import { catchError, filter, finalize, map, take, takeUntil, switchMap, shareReplay, retry, startWith, tap, timeout } from 'rxjs/operators';
+import { catchError, filter, finalize, map, take, takeUntil, switchMap, share, shareReplay, retry, startWith, tap, timeout } from 'rxjs/operators';
 import { Auth, authState, user } from 'app/firebase/auth';
 import type { FirebaseUserType } from 'app/firebase/auth';
 import { HttpClient } from '@angular/common/http';
@@ -23,9 +23,10 @@ import { AppCheckReadinessService } from './app-check-readiness.service';
 import { AppCheckDiagnosticsService } from './app-check-diagnostics.service';
 import type { AppCheckOperationAttempt } from './app-check-diagnostics.service';
 import { AppCheckFailureDetails, appCheckFailureDetails } from '../helpers/app-check-error.helper';
+import { ConnectionOwnerChanged, watchConnectionMetadata } from './connection-metadata';
 import { AccountStartupDiagnostics, AccountStartupStage, ProfileDocumentKind } from '../helpers/account-startup-diagnostics.helper';
 import { mergeUserProfileDocuments, UserProfileVerificationService } from './user-profile-verification.service';
-import { Firestore, doc, docData, setDoc, updateDoc, runTransaction } from 'app/firebase/firestore';
+import { Firestore, type DocumentReference, doc, docData, setDoc, updateDoc, runTransaction } from 'app/firebase/firestore';
 import { AppFunctionsService } from './app.functions.service';
 import { FunctionName } from '@shared/functions-manifest';
 import { googleHealthRedirectUri } from '@shared/google-health';
@@ -255,6 +256,10 @@ export class AppUserService implements OnDestroy {
   private profileReadGeneration = 0;
   private profilePublicationGeneration = 0;
   private lastPublishedProfileRead: { uid: string; generation: number } | null = null;
+  private readonly pendingConnectionChecks = new Map<ServiceNames, {
+    owner: FirebaseUserType;
+    read$: Observable<AppUserServiceMetaInterface | undefined>;
+  }>();
   private readonly corosBindingStateRequests = new Map<string, Promise<COROSBindingStateResult>>();
   private readonly profileReadStateSignal = signal<AppUserProfileReadState>({ status: 'initializing' });
 
@@ -1387,15 +1392,70 @@ export class AppUserService implements OnDestroy {
 
   public getUserMetaForService(
     user: Pick<User, 'uid'>,
-    serviceName: string,
+    serviceName: ServiceNames,
     options?: { waitForServer: boolean },
   ): Observable<AppUserServiceMetaInterface | undefined> {
-    const metaDoc = doc(this.firestore, 'users', user.uid, 'meta', serviceName);
-    const metadata = options?.waitForServer ? docData(metaDoc, { waitForServer: true }) : docData(metaDoc);
+    const uid = user.uid;
+    // SAFETY: Each provider key addresses its server-owned metadata projection under the current user.
+    const metaDoc = doc(this.firestore, 'users', uid, 'meta', serviceName) as DocumentReference<AppUserServiceMetaInterface>;
 
-    return metadata.pipe(map((d) => {
-      return d as AppUserServiceMetaInterface | undefined;
-    }));
+    if (!options?.waitForServer) return docData(metaDoc);
+
+    return defer(() => {
+      const owner = this.auth.currentUser;
+
+      const assertCurrent = () => {
+        if (!owner || owner.uid !== uid || this.auth.currentUser !== owner) {
+          throw new ConnectionOwnerChanged();
+        }
+      };
+
+      return watchConnectionMetadata(
+        serviceName,
+        onSnapshotMetadata => docData(metaDoc, { waitForServer: true, onSnapshotMetadata }).pipe(tap(() => assertCurrent())),
+        () => {
+          assertCurrent();
+
+          return this.verifyConnectionMetadata(owner, serviceName, assertCurrent);
+        },
+        this.logger,
+      );
+    });
+  }
+
+  private verifyConnectionMetadata(
+    owner: FirebaseUserType,
+    provider: ServiceNames,
+    assertCurrent: () => void,
+  ): Observable<AppUserServiceMetaInterface | undefined> {
+    // The account panel and a tool may be open together. Share only the pending
+    // request for this exact session, never an old result or a previous retry.
+    const pending = this.pendingConnectionChecks.get(provider);
+
+    if (pending?.owner === owner) return pending.read$;
+
+    // As with account verification, use the same Firebase app but bypass the watch and local cache.
+    const read$ = from(import('firebase/firestore/lite')).pipe(
+      switchMap(({ getFirestore, doc, getDoc }) => {
+        assertCurrent();
+
+        return getDoc(doc(getFirestore(this.firestore.app), 'users', owner.uid, 'meta', provider));
+      }),
+      map(snapshot => {
+        assertCurrent();
+
+        // SAFETY: The Lite reference uses the same owner and provider metadata path as the typed listener.
+        return snapshot.data() as AppUserServiceMetaInterface | undefined;
+      }),
+      finalize(() => {
+        if (this.pendingConnectionChecks.get(provider)?.read$ === read$) this.pendingConnectionChecks.delete(provider);
+      }),
+      share(),
+    );
+
+    this.pendingConnectionChecks.set(provider, { owner, read$ });
+
+    return read$;
   }
 
   public watchSuuntoRouteCatchUpPromptContext(user: User | null | undefined): Observable<SuuntoRouteCatchUpPromptContext> {
