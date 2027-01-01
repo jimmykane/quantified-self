@@ -133,6 +133,24 @@ describe('SideNavComponent', () => {
         component = fixture.componentInstance;
     });
 
+    it('keeps guest and account links out of pending web navigation', () => {
+        fixture.componentRef.setInput('accountStatus', 'loading');
+        fixture.detectChanges();
+        expect(fixture.nativeElement.querySelector('[role=status]')?.textContent).toContain('Loading account');
+        expect(fixture.nativeElement.querySelector('a[href="/login"], a[href="/dashboard"]')).toBeNull();
+    });
+
+    it('offers retry in the drawer if account loading stalls', () => {
+        const retry = vi.fn();
+        component.retryAccount.subscribe(retry);
+        fixture.componentRef.setInput('accountStatus', 'recovery');
+        fixture.detectChanges();
+        const button = fixture.nativeElement.querySelector('mat-nav-list button');
+        expect(button.textContent).toContain('Retry loading account');
+        button.click();
+        expect(retry).toHaveBeenCalledOnce();
+    });
+
     it('should create', () => {
         expect(component).toBeTruthy();
     });

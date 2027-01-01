@@ -42,6 +42,19 @@ describe('AppShellHeaderComponent', () => {
     component = fixture.componentInstance;
   });
 
+  it('keeps account checks neutral and offers an explicit retry on failure', () => {
+    const retry = vi.fn();
+    component.retryAccount.subscribe(retry);
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('[role=status]')?.textContent).toContain('Loading account');
+    expect(fixture.nativeElement.textContent).not.toContain('Login or Register');
+    fixture.componentRef.setInput('accountRecovery', true);
+    fixture.detectChanges();
+    fixture.nativeElement.querySelector('[aria-label="Retry loading account"]').click();
+    expect(retry).toHaveBeenCalledOnce();
+    expect(fixture.nativeElement.textContent).not.toContain('Login or Register');
+  });
+
   it('names the navigation trigger and exposes whether its drawer is open', () => {
     fixture.detectChanges();
     const trigger = fixture.nativeElement.querySelector('button[aria-label="Main navigation"]');

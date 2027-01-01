@@ -1,4 +1,9 @@
 <mat-nav-list aria-label="Main navigation">
+  @if (accountStatus() === 'recovery' && !androidBeta) {
+  <button mat-list-item type="button" (click)="retryAccount.emit()">Retry loading account</button>
+  } @else if (accountStatus() && !androidBeta) {
+  <p class="sidenav-status" role="status">Loading account…</p>
+  } @else {
   @let signedIn = !!user;
   <div [attr.role]="signedIn ? 'group' : null" [attr.aria-labelledby]="signedIn ? 'sidenav-overview-heading' : null">
     @if (signedIn) {
@@ -88,6 +93,7 @@
     </a>
     }
   }
+  }
 </mat-nav-list>
 
 <mat-action-list class="sidenav-utilities" aria-label="Support and account actions">
@@ -124,7 +130,7 @@
     <div class="sidenav-menu-detail">App version {{ appVersion }}</div>
   </mat-menu>
 
-  @if (user; as currentUser) {
+  @if (!accountStatus() && user; as currentUser) {
   <button mat-list-item type="button" class="sidenav-menu-trigger sidenav-profile" [class.active]="accountActive.isActive"
     [matMenuTriggerFor]="accountMenu" #accountTrigger="matMenuTrigger" (menuOpened)="selectionFeedback()"
     [attr.aria-label]="'Account: ' + (currentUser.displayName || 'Welcome!') + (currentUser.email ? ', ' + currentUser.email : '')">

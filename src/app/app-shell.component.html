@@ -48,7 +48,8 @@
   <!-- New Header Layout -->
   @if (showNavigation()) {
   <app-shell-header [bannerHeight]="bannerHeight" [class.app-shell-header--hidden]="headerHidden"
-    [authState]="authState" [context]="headerContext()" [isDashboardRoute]="isDashboardRoute" [isLoginRoute]="isLoginRoute"
+    [authState]="session.headerAuth()" [accountRecovery]="session.recovery()" (retryAccount)="reloadStartup()"
+    [context]="headerContext()" [isDashboardRoute]="isDashboardRoute" [isLoginRoute]="isLoginRoute"
     [isAdminRoute]="isAdminRoute" [isHandset]="isHandset()"
     [showUploadActivities]="showUploadActivities()" [isAdminUser]="isAdminUser()" [sidenavOpen]="sidenavOpen()"
     [unreadWhatsNewCount]="unreadWhatsNewCount"
@@ -64,7 +65,9 @@
     <mat-sidenav #sidenav id="app-navigation" [mode]="'over'" [fixedInViewport]="true" [fixedTopGap]="layoutTopOffsetPx"
       [autoFocus]="false" (openedStart)="sidenavOpen.set(true)" (closedStart)="sidenavOpen.set(false)">
       @defer (on idle; when sidenav.opened) {
-      <app-sidenav [showAdminLink]="isHandset() && authState === true && isAdminUser()"></app-sidenav>
+      <app-sidenav [accountStatus]="session.recovery() ? 'recovery' : session.pending() ? 'loading' : null"
+        (retryAccount)="reloadStartup()"
+        [showAdminLink]="isHandset() && authState === true && isAdminUser()"></app-sidenav>
       } @error {
       <app-deferred-load-error area="navigation" />
       }

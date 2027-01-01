@@ -42,20 +42,18 @@ import { AppUserInterface } from './models/app-user.interface';
 import { AppUserAccess } from './helpers/user-access.helper';
 import { readShellHeaderContext } from './helpers/shell-header-context.helper';
 import { ShellNavigationEffectsService } from './services/shell-navigation-effects.service';
+import { APP_STARTUP_TIMEOUT_MS, SessionPresentationService } from './services/session-presentation.service';
 import { markErrorForExplicitRecovery } from './services/global-error-handler.service';
 import { handleAndroidBackOverlay, hasAndroidBackOverlay, isAndroidWebView, updateAndroidWebBack } from './helpers/android-webview.helper';
 import { ANDROID_SHELL_STARTUP, ANDROID_STARTUP_SCREEN_ID, showAndroidStartupRecovery } from './helpers/android-startup-screen';
 import {
   hasAngularServerContext,
-  isAuthSensitivePublicStartupDocument,
-  isAuthSensitivePublicStartupPath,
   isPublicStartupDocument,
 } from './shared/public-startup-route';
 
 export const APP_SHELL_HEADER_HEIGHT_PX = 64;
 const APP_SHELL_BANNER_HEIGHT_WOBBLE_TOLERANCE_PX = 2;
 const APP_SHELL_HEADER_VISIBILITY_TOGGLE_DELTA_PX = 24;
-const APP_STARTUP_TIMEOUT_MS = 15_000;
 
 @Component({
   selector: 'app-shell',
@@ -103,7 +101,7 @@ export class AppShellComponent implements OnInit, OnDestroy {
   private startupUrl: string | null = null;
   private startupTimeout: ReturnType<typeof setTimeout> | null = null;
   private startupReloadTimeout: ReturnType<typeof setTimeout> | null = null;
-  private readonly renderPublicShellWhileAuthPendingSignal = signal(false);
+  readonly session = inject(SessionPresentationService);
   private readonly currentUrlSignal = signal('');
   private readonly isOnboardingRouteComputed = computed(() => this.currentUrlSignal().includes('onboarding'));
   private readonly isDashboardRouteComputed = computed(() => this.currentUrlSignal().includes('/dashboard'));
@@ -206,7 +204,7 @@ export class AppShellComponent implements OnInit, OnDestroy {
   }
 
   get renderPublicShellWhileAuthPending(): boolean {
-    return this.renderPublicShellWhileAuthPendingSignal();
+    return !this.showInitialLoader && this.authState === null;
   }
 
   get isOnboardingRoute(): boolean {
@@ -282,20 +280,9 @@ export class AppShellComponent implements OnInit, OnDestroy {
     // this.afa.setAnalyticsCollectionEnabled(true)
     this.iconService.registerIcons();
 
-    if (this.isBrowser && this.shouldUsePublicStartupState()) {
-      if (this.shouldUseAuthSensitivePublicStartupState()) {
-        this.renderPublicShellWhileAuthPendingSignal.set(true);
-      } else {
-        this.authState = false;
-      }
-
-      this.showInitialLoader = false;
-    }
+    if (!this.isBrowser || this.shouldUsePublicStartupState()) this.showInitialLoader = false;
 
     if (!this.isBrowser) {
-      this.authState = false;
-      this.showInitialLoader = false;
-
       return;
     }
 
@@ -423,10 +410,6 @@ export class AppShellComponent implements OnInit, OnDestroy {
 
           this.localeService.reconcileAccountPreference(user);
           this.authState = !!user;
-
-          if (this.renderPublicShellWhileAuthPendingSignal()) {
-            this.renderPublicShellWhileAuthPendingSignal.set(false);
-          }
 
           this.currentUser = user;
           this.shellNavigationEffectsService.setHistoryAccount(user?.uid ?? null);
@@ -562,10 +545,6 @@ export class AppShellComponent implements OnInit, OnDestroy {
     }
 
     this.currentUrlSignal.set(currentUrl);
-
-    if (this.renderPublicShellWhileAuthPendingSignal() && !isAuthSensitivePublicStartupPath(currentUrl)) {
-      this.renderPublicShellWhileAuthPendingSignal.set(false);
-    }
   }
 
   public onLogoClick() {
@@ -820,7 +799,7 @@ export class AppShellComponent implements OnInit, OnDestroy {
   }
 
   public reloadStartup(): void {
-    if (!this.startupStalled() || this.startupReloading()) return;
+    if (this.startupReloading() || (!this.startupStalled() && !this.session.recovery())) return;
     this.startupReloading.set(true);
     this.hapticsService.selection();
     // Navigation can be cancelled by the browser; allow another explicit try.
@@ -831,7 +810,7 @@ export class AppShellComponent implements OnInit, OnDestroy {
     const location = this.windowService.windowRef.location;
 
     // The router can restore the previous URL after an initial navigation error.
-    if (this.startupUrl && this.startupUrl !== location.href) {
+    if (this.startupStalled() && this.startupUrl && this.startupUrl !== location.href) {
       location.replace(this.startupUrl);
     } else {
       location.reload();
@@ -859,10 +838,6 @@ export class AppShellComponent implements OnInit, OnDestroy {
 
   private shouldUsePublicStartupState(): boolean {
     return hasAngularServerContext(this.documentRef) || isPublicStartupDocument(this.documentRef);
-  }
-
-  private shouldUseAuthSensitivePublicStartupState(): boolean {
-    return isAuthSensitivePublicStartupDocument(this.documentRef);
   }
 
   private async startActivitySendTracking(uid: string): Promise<void> {
