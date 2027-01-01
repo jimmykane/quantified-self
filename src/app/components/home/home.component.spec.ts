@@ -20,7 +20,7 @@ import { ShellNavigationEffectsService } from '../../services/shell-navigation-e
 import { PublicTrainingCatalogComponent } from '../public-seo/public-training-catalog.component';
 import { PublicFeaturePreviewComponent } from '../public-seo/public-feature-preview.component';
 import { HomeComponent } from './home.component';
-import { FEATURED_PRESS_PUBLICATIONS, HOME_ADDITIONAL_PRESS_PUBLICATIONS, REVIEWER_PRESS_PUBLICATIONS } from '../press/press-publications.content';
+import { FEATURED_PRESS_PUBLICATIONS, REVIEWER_PRESS_PUBLICATIONS } from '../press/press-publications.content';
 import { AppThemeService } from '../../services/app.theme.service';
 import { TerrainComponent, TERRAIN_RENDERER_LOADER } from '../shared/terrain/terrain.component';
 import { requireTestElement, queryTestElements } from '../../test-support/dom-elements';
@@ -80,21 +80,21 @@ describe('HomeComponent', () => {
     expect(fixture.nativeElement.querySelector('.membership-grid a[href="/login"]')).not.toBeNull();
   });
 
-  it('shows the featured publication links and the public press page link', () => {
+  it('shows press coverage in the hero and reviewer section without interrupting the training journey', () => {
     renderHome();
     const root: HTMLElement = fixture.nativeElement;
-    const section = root.querySelector<HTMLElement>('.home-press')!;
-    const links = Array.from(section.querySelectorAll<HTMLAnchorElement>('.home-press-logos a'));
-    expect(links.map(link => link.getAttribute('href'))).toEqual([...FEATURED_PRESS_PUBLICATIONS, ...HOME_ADDITIONAL_PRESS_PUBLICATIONS].map(reference => reference.url));
+    expect(root.querySelector('.home-press')).toBeNull();
+    expect(root.querySelector('.hero-section')?.nextElementSibling).toBe(root.querySelector('.home-benefits'));
     const heroLinks = Array.from(root.querySelectorAll<HTMLAnchorElement>('.hero-press-logos a'));
     expect(heroLinks.map(link => link.getAttribute('href'))).toEqual(FEATURED_PRESS_PUBLICATIONS.map(reference => reference.url));
     const reviewerLinks = Array.from(root.querySelectorAll<HTMLAnchorElement>('.reviewer-press .home-press-logos a'));
     expect(reviewerLinks.map(link => link.getAttribute('href'))).toEqual(REVIEWER_PRESS_PUBLICATIONS.map(reference => reference.url));
-    expect(links.every(link => link.target === '_blank' && link.rel === 'noopener noreferrer')).toBe(true);
-    expect(section.querySelector('a[href="/press"]')?.textContent).toContain('See all press and mentions');
+    expect([...heroLinks, ...reviewerLinks].every(link => link.target === '_blank' && link.rel === 'noopener noreferrer')).toBe(true);
+    expect(root.querySelector('.hero-press a[href="/press"]')?.textContent).toContain('All coverage');
+    expect(root.querySelector('.reviewer-press a[href="/press"]')?.textContent).toContain('Read the coverage');
     expect(selection).not.toHaveBeenCalled();
-    links[0].addEventListener('click', event => event.preventDefault());
-    links[0].click();
+    heroLinks[0].addEventListener('click', event => event.preventDefault());
+    heroLinks[0].click();
     expect(selection).toHaveBeenCalledTimes(1);
   });
 
@@ -187,7 +187,7 @@ describe('HomeComponent', () => {
 
     const newLinks = ['/tools/compare', '/guides/sync-garmin-to-suunto', '/guides/sync-garmin-to-wahoo',
       '/guides/strava-to-garmin', '/guides/strava-to-coros', '/press',
-      ...[...FEATURED_PRESS_PUBLICATIONS, ...HOME_ADDITIONAL_PRESS_PUBLICATIONS, ...REVIEWER_PRESS_PUBLICATIONS].map(reference => reference.url)];
+      ...[...FEATURED_PRESS_PUBLICATIONS, ...REVIEWER_PRESS_PUBLICATIONS].map(reference => reference.url)];
 
     expect(paths).toEqual(expect.arrayContaining(newLinks));
     expect(paths.every(path => newLinks.includes(path) || path === '/login' || path === '/integrations' || path === '/pricing'
@@ -418,7 +418,7 @@ describe('HomeComponent', () => {
     const sections = Array.from(fixture.nativeElement.querySelectorAll('.landing-page > section'))
       .map((section: Element) => section.className);
 
-    expect(sections).toEqual(['hero-section', 'home-press', 'home-benefits', 'feature-section training-section',
+    expect(sections).toEqual(['hero-section', 'home-benefits', 'feature-section training-section',
       'feature-section workouts-section', 'feature-section training-plans-section', 'feature-section health-section',
       'feature-section ai-insights-section', 'feature-section footprint-section', 'feature-section analysis-section',
       'integrations-section', 'getting-started-section', 'membership-section', 'sovereignty-section', 'faq-section', 'final-cta-section']);

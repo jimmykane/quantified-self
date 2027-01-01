@@ -104,17 +104,6 @@
     </div>
   </section>
 
-  <section class="home-press" aria-labelledby="home-press-title">
-    <h2 id="home-press-title">As featured in</h2>
-    <ul class="home-press-logos">
-      <ng-container [ngTemplateOutlet]="publicationLinks" [ngTemplateOutletContext]="{ $implicit: featuredPress }" />
-    </ul>
-    <ul class="home-press-logos home-press-more" aria-label="More publications">
-      <ng-container [ngTemplateOutlet]="publicationLinks" [ngTemplateOutletContext]="{ $implicit: additionalPress }" />
-    </ul>
-    <a mat-button routerLink="/press">See all press and mentions <mat-icon iconPositionEnd>arrow_forward</mat-icon></a>
-  </section>
-
   <section class="home-benefits" aria-label="Connect, understand and improve your training">
     <app-compact-row layout="journey" icon="link" title="Connect" titleId="home-benefit-connect" [headingLevel]="2" [showDivider]="false"
       summary="Bring your training activities together across supported devices and files. Keep your original data accessible and under your control."></app-compact-row>

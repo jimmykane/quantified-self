@@ -18,7 +18,7 @@ jobs:
     runs-on: ubuntu-latest
     env:
       QS_PLUGIN_CHANGE_BASE: ${{ github.event_name == 'push' && github.event.before || github.event_name == 'pull_request' && github.event.pull_request.base.sha || '' }}
-      QS_PLUGIN_RELEASE_BASE: ${{ github.event_name == 'push' && github.event.before || github.event_name == 'pull_request' && github.base_ref == 'main' && github.event.pull_request.base.sha || '' }}
+      QS_PLUGIN_RELEASE_BASE: ${{ github.event_name == 'push' && github.event.before || github.event_name == 'pull_request' && github.event.pull_request.base.sha || '' }}
     steps:
       - uses: actions/checkout@v4
         with:

@@ -1135,9 +1135,12 @@ archives on plugin-related PRs to `develop` or `main` and after corresponding pu
 manually from GitHub Actions. CI installs the isolated plugin tools and invokes the tracked public packager directly.
 Download the ZIP from the successful run's artifact. The plugin version comes from
 `plugin.template.json` independently of the web app version. Update its semantic version and the release notes when
-changing public package content. The workflow checks that the version increases against the previous `main` package
-on release PRs and pushes when the package sources, icon, public generator, icon validator or shared plugin registry
-module change.
+changing public package content. The submission workflow checks for a version increase against the target base on
+every PR to `develop` or `main` and against the previous commit on pushes to `main` when the package sources,
+icon, public generator, icon validator or shared plugin registry module change. The required reusable test gate
+runs the same validation, including internal feature-branch pushes that provide PR test coverage. Those pushes
+compare the complete branch against its merge base with `develop`; protected-branch pushes use the previous
+commit. Package changes therefore require a version increase before they can pass the required feature checks.
 The workflow does not contact the OpenAI portal or deploy any Functions or Hosting.
 
 For metadata, icon or skill updates, use the existing plugin listing in OpenAI Platform to upload the new ZIP,
