@@ -3446,6 +3446,8 @@ recording/source counts and whether the same comparison already existed. Existin
 through the app. Retry uncertain creation after checking saved comparisons, using the same attachments.
 
 Reads, external AI interpretation and attachment creation consume zero QS Assistant credits and trigger no QS model call.
+The comparison status describes measured evidence. With `includeSavedInterpretation: true`, a non-null saved interpretation
+confirms an available compatible native report; a null value means no such report is available.
 An explicit request to generate the native Quantified Self AI report may use `generate_benchmark_analysis` after native per-call
 approval. It uses the exact current comparison and snapshot references, the existing QS model and the existing legal, source,
 lease and credit store. Reuse a matching current saved report free of charge. If the current overview has no saved interpretation,

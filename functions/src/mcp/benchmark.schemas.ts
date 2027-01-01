@@ -73,7 +73,7 @@ export const BENCHMARK_OUTPUTS = {
   get_benchmark_comparison: z.strictObject({ comparisonRef: reference.describe('Exact comparisonRef from list_benchmark_comparisons.'), status, snapshotRef: reference.nullable(),
     startTime: instant.nullable(), preparedAtMs: count.nullable(), reference: alias.nullable(), clock: z.strictObject({ durationSeconds: z.number().positive(), stepSeconds: count, expectedCommonClockSampleCount: count.describe('Expected observation slots on the common time grid, regardless of available readings.') }).nullable(),
     devices: z.array(device).max(10), metrics: z.array(metricSummary).max(16), findings: z.array(finding).max(40),
-    savedInterpretation: savedInterpretation.nullable() }),
+    savedInterpretation: savedInterpretation.nullable().describe('When requested, a non-null value confirms the saved native report compatible with the selected evidence. Null means no compatible report is available.') }),
   get_benchmark_metric: z.strictObject({ comparisonRef: reference, snapshotRef: reference, status: z.enum(['current', 'historical']),
     metric: metricSummary, pairs: z.array(pair).max(45), findings: z.array(finding).max(40), strongestWindows: z.array(window).max(45),
     requestedInterval: interval.nullable(), pairStatisticsScope: z.literal('full_common_clock'), intervalEvidence: z.enum(['stored_strongest_windows', 'matching_stored_windows', 'unavailable']),
