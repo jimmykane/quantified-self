@@ -16,6 +16,15 @@ test('uses a disposable profile and mock credential storage for headless Chrome'
   assert.ok(argumentsForChrome.includes('--use-mock-keychain'));
 });
 
+test('emulates a desktop pointer only for browser fixtures that request one', () => {
+  const profile = '/synthetic-chrome-profile';
+  const defaultArguments = chromeLaunchArguments(profile);
+  const desktopArguments = chromeLaunchArguments(profile, { desktopPointer: true });
+
+  assert.ok(!defaultArguments.some(argument => argument.startsWith('--blink-settings=')));
+  assert.ok(desktopArguments.includes('--blink-settings=primaryHoverType=2,availableHoverTypes=2,primaryPointerType=4,availablePointerTypes=4'));
+});
+
 test('enables software WebGL only for browser fixtures that request it', () => {
   const profile = '/synthetic-chrome-profile';
   const defaultArguments = chromeLaunchArguments(profile);

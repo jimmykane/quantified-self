@@ -7,12 +7,21 @@ import { waitFor, withAngularBrowser } from '../../../../tools/angular-browser-t
 it('keeps the route context, navigation actions and grace-period banner usable without growing the toolbar', async () => {
   const root = 'app-shell-header-layout-browser';
   await withAngularBrowser(new URL('./app-shell-header-layout.browser.ts', import.meta.url), root, async ({ send, evaluate, url, version }) => {
-    for (const [width, dark] of [[320, true], [390, false], [960, true], [1280, false]] as const) {
+    // Disabling touch emulation restores the host's pointer, which can be absent on Linux CI.
+    // Exercise the configured desktop pointer before switching to touch.
+    for (const [width, dark] of [[960, true], [1280, false], [320, true], [390, false]] as const) {
       const mobile = width < 960;
       await send('Emulation.setDeviceMetricsOverride', { width, height: 800, mobile, deviceScaleFactor: 1 });
-      await send('Emulation.setTouchEmulationEnabled', { enabled: mobile, maxTouchPoints: 1 });
+
+      if (mobile) {
+        await send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 1 });
+      }
+
       await send('Page.navigate', { url });
       await waitFor(() => evaluate('!!document.querySelector(".route-title")'), 'route context');
+
+      const pointer = mobile ? '(hover: none) and (pointer: coarse)' : '(hover: hover) and (pointer: fine)';
+      assert.ok(await evaluate(`matchMedia('${pointer}').matches`), `Expected ${pointer} at ${width}px`);
       await evaluate(`document.body.classList.toggle('dark-theme', ${dark}); document.fonts.ready.then(() => true)`);
       await waitFor(() => evaluate('!!document.querySelector(".mobile-context-logo svg")'), 'brand mark loads');
 
@@ -71,31 +80,75 @@ it('keeps the route context, navigation actions and grace-period banner usable w
       assert.ok(initial.titleFits && initial.buttonsFit && initial.pageFits, `Idle toolbar fits at ${width}px`);
 
       if (!mobile) {
-        const actionState = (selector: string) => evaluate(`(() => {
-          const button = document.querySelector(${JSON.stringify(selector)});
+        const brandState = () => evaluate(`(() => {
+          const button = document.querySelector('.brand-link');
           const bounds = button.getBoundingClientRect();
-          const css = getComputedStyle(button);
+          const logo = button.querySelector('.header-logo').getBoundingClientRect();
+          const wordmark = button.querySelector('.brand-wordmark');
+          const text = getComputedStyle(wordmark);
           const layer = getComputedStyle(button.querySelector('.mat-mdc-button-persistent-ripple'), '::before');
-          return { x: bounds.left + bounds.width / 2, y: bounds.top + bounds.height / 2,
-            background: css.backgroundColor, stateColor: layer.backgroundColor, opacity: layer.opacity,
-            rippleColor: css.getPropertyValue(button.matches('.brand-link') ? '--mat-button-text-ripple-color' : '--mat-icon-button-ripple-color').trim() };
+          return {
+            x: bounds.left + bounds.width / 2, y: bounds.top + bounds.height / 2,
+            effects: button.dataset.brandEffects, hovered: button.matches(':hover'),
+            background: getComputedStyle(button).backgroundColor, layer: layer.backgroundColor,
+            logoWidth: logo.width, logoCenter: logo.top + logo.height / 2,
+            textLeft: wordmark.getBoundingClientRect().left, gradient: text.backgroundImage,
+            color: text.color, clip: text.backgroundClip,
+            moving: button.getAnimations({ subtree: true }).some(animation => animation.playState === 'running'),
+          };
         })()`);
 
-        const brand = await actionState('.brand-link');
-        const menu = await actionState('.hamburger-link');
+        const idle = await brandState();
+        const transparent = 'rgba(0, 0, 0, 0)';
+        const variants = ['lift', 'tint', 'lift tint'];
 
-        assert.equal(brand.background, 'rgba(0, 0, 0, 0)');
-        assert.equal(brand.opacity, '0');
-        assert.equal(brand.stateColor, menu.stateColor, 'Brand and neutral toolbar actions use the same interaction shade');
-        assert.ok(brand.rippleColor && brand.rippleColor === menu.rippleColor, 'Brand and menu use the same pressed ripple shade');
+        assert.ok(variants.includes(idle.effects));
+        assert.equal(idle.background, transparent);
+        assert.equal(idle.gradient, 'none');
+        assert.notEqual(idle.color, transparent);
+        await send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'no-preference' }] });
+        await send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: idle.x, y: idle.y });
 
-        await send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: brand.x, y: brand.y });
-        await waitFor(async () => (await actionState('.brand-link')).opacity === '0.08', 'brand hover state');
-        await send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: menu.x, y: menu.y });
-        await waitFor(async () => (await actionState('.hamburger-link')).opacity === '0.08', 'menu hover state');
+        for (const effects of variants) {
+          await evaluate(`document.querySelector('.brand-link').dataset.brandEffects = ${JSON.stringify(effects)}`);
+
+          const hover = await waitFor(async () => {
+            const state = await brandState();
+
+            return state.hovered && !state.moving && state;
+          }, `settled ${effects} hover`);
+
+          assert.equal(hover.background, transparent);
+          assert.equal(hover.layer, transparent);
+          assert.equal(hover.textLeft, idle.textLeft);
+          assert.equal(hover.logoWidth > idle.logoWidth, effects.includes('lift'));
+          assert.equal(hover.logoCenter < idle.logoCenter, effects.includes('lift'));
+          assert.equal(hover.gradient.startsWith('linear-gradient'), effects.includes('tint'));
+          assert.equal(hover.color, effects.includes('tint') ? transparent : idle.color);
+          assert.equal(hover.clip, effects.includes('tint') ? 'text' : idle.clip);
+        }
+
+        await send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] });
+        await waitFor(async () => (await brandState()).logoWidth === idle.logoWidth, 'reduced motion keeps the logo still');
+        assert.equal((await brandState()).logoCenter, idle.logoCenter);
+        await send('Emulation.setEmulatedMedia', { features: [{ name: 'forced-colors', value: 'active' }] });
+        await waitFor(async () => (await brandState()).gradient === 'none', 'forced colors use the system text color');
+        assert.notEqual((await brandState()).color, transparent);
+        await send('Emulation.setEmulatedMedia', { features: [] });
+        await evaluate(`document.querySelector('.brand-link').dataset.brandEffects = ${JSON.stringify(idle.effects)}`);
+
+        const menu = await evaluate(`(() => {
+          const bounds = document.querySelector('.hamburger-link').getBoundingClientRect();
+          return { x: bounds.left + bounds.width / 2, y: bounds.top + bounds.height / 2 };
+        })()`);
+
+        const menuOpacity = () => evaluate(`getComputedStyle(document.querySelector('.hamburger-link .mat-mdc-button-persistent-ripple'), '::before').opacity`);
+
+        await send('Input.dispatchMouseEvent', { type: 'mouseMoved', ...menu });
+        await waitFor(async () => (await menuOpacity()) === '0.08', 'menu hover state');
         await send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: width / 2, y: 200 });
-        await waitFor(async () => (await actionState('.brand-link')).opacity === '0' &&
-          (await actionState('.hamburger-link')).opacity === '0', 'toolbar returns to its idle surface');
+        await waitFor(async () => !(await brandState()).moving && (await menuOpacity()) === '0', 'toolbar returns to idle');
+        assert.deepEqual(await brandState(), idle);
       }
 
       await evaluate('document.querySelector("#toggle-route-read").click()');
@@ -242,5 +295,5 @@ it('keeps the route context, navigation actions and grace-period banner usable w
     await send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
     await waitFor(() => evaluate('location.pathname === "/" && document.querySelector(".route-title").textContent.trim() === "Home"'), 'Home shortcut navigates from Help to the home route');
     console.log(`${version} verified the signed-out 320px Home shortcut and one-tap navigation from Help`);
-  });
+  }, { desktopPointer: true });
 }, 120_000);

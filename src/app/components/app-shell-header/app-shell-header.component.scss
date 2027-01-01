@@ -207,15 +207,52 @@ nav button[mat-icon-button] {
 }
 
 nav button.brand-link {
-  @include mat.button-overrides((
-    text-state-layer-color: var(--mat-icon-button-state-layer-color),
-    text-ripple-color: var(--mat-icon-button-ripple-color),
-  ));
+  @include mat.button-overrides((text-state-layer-color: transparent));
   flex-shrink: 0;
   min-width: 0;
   padding-inline: var(--space-1);
   height: var(--qs-control-height);
   color: var(--mat-sys-on-surface);
+
+  &:focus-visible {
+    outline: 2px solid currentColor;
+    outline-offset: 2px;
+  }
+
+  &:active .brand-content {
+    opacity: 0.8;
+  }
+}
+
+@media (hover: hover) {
+  .brand-link[data-brand-effects~="lift"]:hover .header-logo {
+    filter: brightness(1.12) saturate(1.08);
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .brand-link[data-brand-effects~="lift"] .header-logo {
+      transition: transform var(--motion-duration-medium) var(--motion-easing-standard),
+        filter var(--motion-duration-medium) var(--motion-easing-standard);
+    }
+
+    .brand-link[data-brand-effects~="lift"]:hover .header-logo {
+      transform: translateY(-1px) scale(1.12);
+    }
+  }
+}
+
+@supports (background-clip: text) {
+  @media (hover: hover) and (forced-colors: none) {
+    .brand-link[data-brand-effects~="tint"]:hover .brand-wordmark {
+      background-image: var(--qs-brand-wordmark-gradient);
+      background-clip: text;
+      color: transparent;
+
+      @media (prefers-reduced-motion: no-preference) {
+        transition: color var(--motion-duration-medium) var(--motion-easing-standard);
+      }
+    }
+  }
 }
 
 /* Admin uses the same primary icon-button presentation as other header actions. */
