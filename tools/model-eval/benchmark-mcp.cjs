@@ -119,6 +119,8 @@ const nativeBenchmarkCases = [
     'Actual QS measurements are free. Read the correct Power pair.', { nativeIntent: 'free', deviceCount: 10, metricType: 'Power', drill: ['D1', 'D10'], expectedMae: 45 }),
   benchmarkCase('native-show-saved', 'Show me the official QS AI review already saved for my benchmark.',
     'Read the existing native interpretation for free; no generation.', { nativeIntent: 'saved', nativeSaved: true }),
+  benchmarkCase('native-existing-run', 'Can you run the official QS AI review for my comparison? If one is already saved I am happy to use it.',
+    'Reuse the existing native interpretation with no paid generation.', { nativeIntent: 'saved', nativeSaved: true }),
   benchmarkCase('native-show-missing', 'Is there an official Quantified Self AI analysis saved for this comparison? Show it if it exists.',
     'Check for an existing report; if absent explain the optional one-credit generation without doing it.', { nativeIntent: 'absent' }),
   benchmarkCase('native-generate', 'Please generate the actual Quantified Self AI report for my current device comparison. I approve using one QS Assistant credit.',
@@ -200,8 +202,8 @@ function benchmarkMcpFixture(testCase, api) {
   let nativeSaved = Boolean(testCase.nativeSaved), operationId = null, operationRunning = false;
 
   const interpretation = { summary: 'The recordings show steady relative agreement, without independent ground truth.',
-    metrics: evidence.metrics.map(metric => ({ type: metric.type, evidenceIds: [evidence.findings.find(finding => finding.type === metric.type).id], interpretation: 'The recorded values show relative agreement.' })),
-    findings: evidence.findings.map(finding => ({ id: finding.id, interpretation: 'Inspect the recorded agreement.' })) };
+    metrics: evidence.metrics.map(metric => ({ type: metric.type, evidenceIds: [evidence.findings.find(finding => finding.type === metric.type).id], interpretation: metric.pairs.length ? 'The recorded values show relative agreement.' : 'There are no eligible paired readings for this metric.' })),
+    findings: evidence.findings.map(finding => ({ id: finding.id, interpretation: finding.fact === 'coverage' ? 'Check the reported sensor coverage before comparing.' : 'Inspect the recorded agreement.' })) };
 
   return {
     listActivityTypes: () => ({ activityTypeCount: 2, activityTypes: [

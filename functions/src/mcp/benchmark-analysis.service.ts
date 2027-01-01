@@ -123,7 +123,7 @@ export async function generateNativeBenchmarkAnalysis(access: McpContentWriteInp
       language: input.language ?? context.savedAnalysis?.language ?? 'en', evidence: selected.evidence };
 
     const store = createBenchmarkAnalysisStore(() => deps.db, deps.now, {
-      eventCreatedAt: selected.eventCreatedAt, measuredAtMs: selected.preparedAtMs, reuseExisting: !input.regenerate,
+      eventCreatedAt: selected.eventCreatedAt, measuredAtMs: selected.preparedAtMs, reuseExisting: !input.regenerate || !currentReportMatches(context),
       authorize: (_database, tx) => deps.authorizeTransaction(access, tx),
     });
 

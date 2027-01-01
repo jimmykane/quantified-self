@@ -233,6 +233,9 @@ describe.skipIf(!host)('Benchmark analysis persisted admission', () => {
       const request = { ...access, arguments: { comparisonRef, snapshotRef: before.snapshotRef, mutationId: randomUUID() } };
       const lookup = (mutationId: string) => ({ ...access, arguments: { comparisonRef, mutationId } });
       await expect(generateNativeBenchmarkAnalysis({ ...request, scopes: ['benchmarks:read'] }, deps)).rejects.toThrow('permissions are required');
+      await expect(getNativeBenchmarkAnalysisStatus({ ...lookup(request.arguments.mutationId), scopes: ['benchmarks:read'] }, deps)).rejects.toThrow('permissions are required');
+      await expect(generateNativeBenchmarkAnalysis({ ...request, uid: 'another-owner' }, deps)).rejects.toThrow();
+      await expect(getNativeBenchmarkAnalysisStatus({ ...lookup(request.arguments.mutationId), connectionId: 'another-connection' }, deps)).rejects.toThrow();
       expect(await getNativeBenchmarkAnalysisStatus(lookup(request.arguments.mutationId), deps)).toMatchObject({ status: 'not_found', creditCost: null });
       expect(generate).not.toHaveBeenCalled();
 

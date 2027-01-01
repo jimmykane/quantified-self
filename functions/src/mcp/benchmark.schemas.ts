@@ -34,7 +34,7 @@ export const BENCHMARK_INPUTS = {
     snapshotRef: reference.describe('Exact current snapshotRef from the comparison overview; historical evidence cannot be used.'),
     mutationId: z.uuid().describe('Fresh UUID for this explicitly approved native QS generation. Preserve it for status checks and retries of this operation.'),
     language: z.enum(['en', 'sl']).optional().describe('Omit unless the user requests a report language.'),
-    regenerate: z.boolean().optional().describe('True only when the user explicitly requests replacing an existing current native QS report with a fresh one-credit generation.'),
+    regenerate: z.boolean().optional().describe('Omit or false if savedInterpretation is null, including requests to run or generate a report. True only to explicitly replace an existing current saved report for one credit.'),
   }),
   get_benchmark_analysis_status: z.strictObject({ comparisonRef: reference, mutationId: z.uuid().describe('Exact mutationId used for the native QS generation request.') }),
   create_benchmark_comparison: z.strictObject({ files: z.array(fileSchema).min(2).max(10), deviceLabels: z.array(z.string().trim().min(1).max(80).refine(label => safeBenchmarkDeviceLabel(label) !== null).nullable()).min(2).max(10).optional().describe('Omit unless the user explicitly supplied device labels; one entry per file.'), title: z.string().trim().min(1).max(120).optional().describe('Omit unless the user explicitly supplied a title. Quantified Self provides a default.') }),
