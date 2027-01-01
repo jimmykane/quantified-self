@@ -349,7 +349,9 @@ missing. This recovers a first deployment that failed before tagging, even when 
 version. An existing tag for an unchanged version is preserved; tags are never moved. Remote lookup failures block
 tagging. This workflow does not publish a GitHub release.
 Functions deployment remains available through the separate `Deploy Functions (manual)` workflow,
-which tests a commit contained in `main` before deploying Functions. Firestore rules/indexes and Storage rules require
+which tests a commit contained in `main` before deploying Functions. For a selective deployment,
+supply the [deployed baseline and reviewed targets](firebase-tooling.md#selective-functions-deployments).
+Firestore rules/indexes and Storage rules require
 a separately approved manual deployment.
 
 The [developer portal](developer-portal.md#hosting) has its own workflow. Pushing changes to

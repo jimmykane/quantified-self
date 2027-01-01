@@ -37,7 +37,10 @@ try {
   if (actual !== version) throw new Error(`Firebase CLI ${version} is required; found ${actual}. Run npm run firebase:tools with your selected Node version.`);
 
   if (args[0] === '--install' || args.length === 1 && args[0] === '--version') console.log(actual);
-  else run('firebase', args);
+  else if (args[0] === 'deploy') {
+    const { runDeploy } = await import('./entrypoint-receipt.mjs');
+    await runDeploy(args, env => run('firebase', args, { env }));
+  } else run('firebase', args);
 } catch (error) {
   console.error(error.message);
   process.exitCode = 1;

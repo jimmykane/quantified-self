@@ -7,6 +7,15 @@ on:
         description: Full commit SHA already merged into main. Leave blank to deploy the latest main commit.
         required: false
         type: string
+      deployed_commit:
+        description: For a selective deployment, the full SHA last deployed across the Functions fleet.
+        required: false
+        type: string
+      approved_targets:
+        description: Use functions for all, or the exact functions:NAME list from npm run functions:scope.
+        required: true
+        default: functions
+        type: string
 
 concurrency:
   group: production-functions-deploy
@@ -66,6 +75,41 @@ jobs:
       - uses: actions/checkout@v4
         with:
           ref: ${{ needs.resolve.outputs.commit }}
+          fetch-depth: 0
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            functions/package-lock.json
+
+      - name: Install shared dependencies
+        run: npm ci
+
+      - name: Install Firebase Tools
+        run: npm run firebase:tools
+
+      - name: Install Functions
+        working-directory: functions
+        run: npm ci
+
+      - name: Verify approved Functions scope
+        env:
+          DEPLOYED_COMMIT: ${{ inputs.deployed_commit }}
+          APPROVED_TARGETS: ${{ inputs.approved_targets }}
+        run: |
+          set -euo pipefail
+          if [[ "$APPROVED_TARGETS" == functions && -z "$DEPLOYED_COMMIT" ]]; then
+            exit 0
+          fi
+          planned="$(node tools/functions-scope.mjs "$DEPLOYED_COMMIT")"
+          if [[ -z "$planned" || "$planned" != "$APPROVED_TARGETS" ]]; then
+            echo "The reviewed targets must exactly match the calculated Functions scope." >&2
+            exit 1
+          fi
 
       - name: Authenticate to Google Cloud
         uses: google-github-actions/auth@v3
@@ -75,19 +119,7 @@ jobs:
           create_credentials_file: true
           export_environment_variables: true
 
-      - name: Setup Node
-        uses: actions/setup-node@v4
-        with:
-          node-version: "22"
-
-      - name: Install Firebase Tools
-        run: npm run firebase:tools
-
-      - name: Install and build Functions
-        working-directory: functions
-        run: |
-          npm ci
-          npm run build
-
       - name: Deploy Functions
-        run: npm run firebase -- deploy --only functions
+        env:
+          APPROVED_TARGETS: ${{ inputs.approved_targets }}
+        run: npm run firebase -- deploy --only "$APPROVED_TARGETS" --project quantified-self-io
