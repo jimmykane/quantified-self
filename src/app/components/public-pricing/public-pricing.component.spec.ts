@@ -140,6 +140,28 @@ describe('PublicPricingComponent', () => {
         expect(fixture.nativeElement.querySelector('button[data-price-id]:enabled')).not.toBeNull();
     });
 
+    it('opens membership when another tab signs in after the guest catalog has loaded', () => {
+        fixture.detectChanges();
+        const view: HTMLElement = fixture.nativeElement;
+        expect(view.querySelector('button[data-plan-role]')).not.toBeNull();
+
+        account.useValue.guest.set(false);
+        fixture.detectChanges();
+        expect(view.querySelector('.plan-cta')).toBeNull();
+
+        account.useValue.ready.set(true);
+        fixture.detectChanges();
+        expect(view.querySelectorAll('a.plan-cta[href="/subscriptions"]')).toHaveLength(2);
+        expect(view.querySelector('button[data-price-id]')).toBeNull();
+        expect(router.navigate).not.toHaveBeenCalled();
+
+        account.useValue.ready.set(false);
+        account.useValue.guest.set(true);
+        fixture.detectChanges();
+        expect(view.querySelector('a.plan-cta')).toBeNull();
+        expect(view.querySelector('button[data-plan-role]:enabled')).not.toBeNull();
+    });
+
     it('renders the signed-out catalog without membership or authentication providers', () => {
         fixture.detectChanges();
 
