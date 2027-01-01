@@ -667,7 +667,8 @@ describe('Firebase Hosting configuration', () => {
     // Homepage uses fictional build/recovery blocks and arriving data pulses that travel around the card border.
     // The same-day homepage update adds the connected Connect / Understand / Improve journey and repairs release flow animation.
     // The hero preview now names the charts: Training load and recovery (2026-11-10).
-    expect(sitemapLastmodForUrl(`${siteOrigin}/`)).toBe('2026-12-31');
+    // The homepage consolidates general press coverage into the hero.
+    expect(sitemapLastmodForUrl(`${siteOrigin}/`)).toBe('2027-01-01');
     expect(sitemapLastmodForUrl(`${siteOrigin}/press`)).toBe('2026-12-29');
     expect(sitemapLastmodForUrl(`${siteOrigin}/features/health`)).toBe('2026-10-15');
     expect(sitemapLastmodForUrl(`${siteOrigin}/features`)).toBe('2026-12-06');

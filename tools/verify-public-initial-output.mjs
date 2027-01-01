@@ -468,8 +468,12 @@ function assertPrerenderedDocuments() {
       assertHomeFlowAnimations(documentRef);
       assertPublicSnapshotMetadata(documentRef, route, HOME_PRERENDER_METADATA);
 
-      if (!documentRef.querySelector('.home-press a[href="/press"]')) {
-        throw new Error('Prerendered homepage is missing its press page link.');
+      if (!documentRef.querySelector('.hero-press a[href="/press"]') || !documentRef.querySelector('.reviewer-press a[href="/press"]')) {
+        throw new Error('Prerendered homepage is missing the hero or reviewer press page link.');
+      }
+
+      if (documentRef.querySelector('.home-press')) {
+        throw new Error('Prerendered homepage contains a duplicate press section.');
       }
     }
 
