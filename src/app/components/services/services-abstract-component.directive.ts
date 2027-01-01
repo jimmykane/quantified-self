@@ -16,10 +16,11 @@ import {
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { MatDialog, MatDialogRef } from '@angular/material/dialog';
 import { LoggerService } from '../../services/logger.service';
+import { reportConnectionMetadata } from '../../services/connection-metadata';
 import { HttpClient } from '@angular/common/http';
-import { firstValueFrom, Subscription, timeout } from 'rxjs';
+import { EMPTY, firstValueFrom, Subscription } from 'rxjs';
 import { ActivatedRoute, ParamMap, Router } from '@angular/router';
-import { distinctUntilChanged, tap } from 'rxjs/operators';
+import { catchError, distinctUntilChanged, tap } from 'rxjs/operators';
 import { ServiceNames } from '@sports-alliance/sports-lib';
 import { AppFileService } from '../../services/app.file.service';
 import { AppWindowService } from '../../services/app.window.service';
@@ -161,9 +162,24 @@ export abstract class ServicesAbstractComponentDirective implements OnDestroy, O
 
     this.isLoading = true;
     const isCurrentView = this.captureConnectionView();
+    let stage: 'initial' | 'live' = 'initial';
+
+    const showReadError = () => {
+      this.isLoading = false;
+      this.connectionReadError = true;
+
+      if (this.guided) this.connectionStateChanged.emit(false);
+      this.emitDirectoryStatus();
+    };
+
     this.serviceDataSubscription = this.userService
       .getUserMetaForService(this.user, this.serviceName, { waitForServer: true }).pipe(
-      timeout({ first: 15_000 }),
+      // The service has already diagnosed read failures. Only processing errors reach the subscriber.
+      catchError(() => {
+        if (isCurrentView()) showReadError();
+
+        return EMPTY;
+      }),
       distinctUntilChanged((previous, current) => equal(previous, current)),
       tap((metadata) => {
         if (!isCurrentView()) return;
@@ -172,6 +188,7 @@ export abstract class ServicesAbstractComponentDirective implements OnDestroy, O
         this.serviceMeta = metadata;
         this.onServiceDataChanged();
         this.emitConnectionState();
+        stage = 'live';
       }),
     ).subscribe({ next: async () => {
       if (!isCurrentView()) return;
@@ -350,13 +367,8 @@ export abstract class ServicesAbstractComponentDirective implements OnDestroy, O
       }
     }, error: () => {
       if (!isCurrentView()) return;
-      this.isLoading = false;
-      this.connectionReadError = true;
-
-      if (this.guided) this.connectionStateChanged.emit(false);
-      this.emitDirectoryStatus();
-      this.logger.error('Service connection status unavailable', { serviceName: this.serviceName },
-        new Error('Service connection status unavailable'));
+      reportConnectionMetadata(this.logger, this.serviceName, { stage, source: 'processing', outcome: 'failed' });
+      showReadError();
     } });
   }
 

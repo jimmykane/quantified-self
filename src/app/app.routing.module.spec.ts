@@ -12,7 +12,6 @@ import { authGuard } from './authentication/app.auth.guard';
 import { assistantGuard } from './authentication/assistant.guard';
 import { onboardingGuard } from './authentication/onboarding.guard';
 import { pricingRedirectGuard } from './authentication/pricing-redirect.guard';
-import { toolsCompareAuthResolver } from './resolvers/tools-compare-auth.resolver';
 import { lazyPublicPricingJsonLdResolver } from './resolvers/lazy-route.resolver';
 import { PUBLIC_FEATURE_PATHS, PUBLIC_GUIDE_PATHS } from './components/public-seo/public-seo-pages.paths';
 import { TRAINING_PLANS_SEO_CONTENT } from './components/public-seo/training-plans-page.content';
@@ -660,7 +659,7 @@ describe('AppRoutingModule routes', () => {
 
     expect(compareRoute).toBeTruthy();
     expect(compareRoute?.canMatch).toBeUndefined();
-    expect(compareRoute?.resolve).toEqual({ toolsCompareAuth: toolsCompareAuthResolver });
+    expect(compareRoute?.resolve).toBeUndefined();
     expect(compareRoute?.loadComponent).toBeTypeOf('function');
     expect(compareRoute?.data?.['title']).toBe('Compare GPX Files Online | FIT & TCX');
     expect(compareRoute?.data?.['description']).not.toMatch(/trusted by device reviewers/i);
@@ -681,7 +680,7 @@ describe('AppRoutingModule routes', () => {
     expect(compareFeatureList).toContain('Review GNSS, heart-rate, and altitude benchmark metrics');
 
     expect(savedRoute).toBeTruthy();
-    expect(savedRoute?.resolve).toEqual({ toolsCompareAuth: toolsCompareAuthResolver });
+    expect(savedRoute?.resolve).toBeUndefined();
     expect(savedRoute?.data?.['defaultTab']).toBe('saved');
     expect(savedRoute?.data?.['robots']).toBe('noindex, follow');
   });

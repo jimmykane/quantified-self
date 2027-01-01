@@ -60,6 +60,7 @@ export class AppShellHeaderComponent {
 
     return context ? [...context.parents, context.title].join(' / ') : '';
   });
+  readonly accountRecovery = input(false);
   readonly sidenavOpen = input(false);
   readonly unreadWhatsNewCount = input(0);
   readonly isUpdateAvailable = input(false);
@@ -74,6 +75,7 @@ export class AppShellHeaderComponent {
   @Output() whatsNewClick = new EventEmitter<void>();
   @Output() dashboardClick = new EventEmitter<void>();
   @Output() adminClick = new EventEmitter<void>();
+  @Output() retryAccount = new EventEmitter<void>();
   @Output() loginClick = new EventEmitter<void>();
   @Output() heightChanged = new EventEmitter<number>();
 

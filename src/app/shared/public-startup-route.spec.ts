@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { PRERENDERED_PUBLIC_ROUTES } from '../app.routes.server';
 import {
-  isAuthSensitivePublicStartupPath,
   isPublicContentPath,
   isPublicStartupPath,
   isRouteLoaderSuppressedStartupPath,
@@ -72,10 +71,9 @@ describe('public-startup-route', () => {
     expect(isRouteLoaderSuppressedStartupPath('/share/comparison/user-1/event-1')).toBe(false);
   });
 
-  it('marks compare routes as auth-sensitive public startup paths', () => {
-    expect(isAuthSensitivePublicStartupPath('/tools/compare')).toBe(true);
-    expect(isAuthSensitivePublicStartupPath('/tools/compare/saved')).toBe(true);
-    expect(isAuthSensitivePublicStartupPath('/features/fit-gpx-tcx-file-analyzer')).toBe(false);
+  it('keeps both comparison routes public while account controls are pending', () => {
+    expect(isPublicStartupPath('/tools/compare?from=test')).toBe(true);
+    expect(isPublicStartupPath('/tools/compare/saved')).toBe(true);
   });
 
   it('provides hydration while the server render serializes prerendered documents', () => {

@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component, DestroyRef, computed, effect, injec
 import { DatePipe, NgTemplateOutlet } from '@angular/common';
 import { SelectionModel } from '@angular/cdk/collections';
 import { BreakpointObserver } from '@angular/cdk/layout';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { MatButtonModule } from '@angular/material/button';
 import { MatCardModule } from '@angular/material/card';
@@ -39,7 +39,7 @@ import {
 import { AppEventInterface, BenchmarkResult, getBenchmarkPairKey } from '@shared/app-event.interface';
 import { resolveUnitAwareDisplayStat } from '@shared/unit-aware-display';
 import { isSupportedActivityFileBaseExtension } from '@shared/activity-file-formats';
-import { firstValueFrom, distinctUntilChanged, map } from 'rxjs';
+import { firstValueFrom, distinctUntilChanged, filter, map, switchMap, take, tap } from 'rxjs';
 
 import { RR_METRICS } from '../../constants/rr-metrics';
 import { buildRRStatSummary, formatBenchmarkRRValue } from '../../helpers/benchmark-rr.helper';
@@ -67,7 +67,7 @@ import {
   SavedBenchmarkComparisonsPage,
 } from '../../services/app.tools-comparison.service';
 import { LoggerService } from '../../services/logger.service';
-import { ToolsCompareAuthResolverData } from '../../resolvers/tools-compare-auth.resolver';
+import { SessionPresentationService } from '../../services/session-presentation.service';
 import { AppEventColorService } from '../../services/color/app.event.color.service';
 import { AppColors } from '../../services/color/app.colors';
 import { AppDeviceColorPreferenceService } from '../../services/color/app-device-color-preference.service';
@@ -356,7 +356,8 @@ export class ToolsComparePageComponent implements OnInit {
     tags: 'sell',
     actions: 'more_horiz',
   } as const;
-  private readonly resolvedAuthState = this.route.snapshot.data['toolsCompareAuth'] as ToolsCompareAuthResolverData | undefined;
+  readonly session = inject(SessionPresentationService);
+  private readonly sessionState$ = toObservable(this.session.state);
   readonly showSavedComparisonsFirst = signal(this.route.snapshot.data['defaultTab'] === 'saved');
   readonly sampleOpen = signal(false);
   readonly guestSignInRedirectUrl = computed(() => this.showSavedComparisonsFirst() ? '/tools/compare/saved' : '/tools/compare');
@@ -366,23 +367,10 @@ export class ToolsComparePageComponent implements OnInit {
   private loadedComparisonPages = new Map<number, AppEventInterface[]>();
   private comparisonPageCursors = new Map<number, EventQueryCursor | null>([[0, null]]);
   private comparisonLoadGeneration = 0;
-  readonly authResolved = signal<boolean>(this.resolvedAuthState?.authResolved ?? true);
-  readonly firebaseSignedIn = signal(this.resolvedAuthState?.signedIn === true);
-  readonly isAuthResolving = computed(() => !this.authResolved());
-  readonly isSignedInProfileLoading = computed(() =>
-    this.authResolved()
-    && this.firebaseSignedIn()
-    && !this.currentUser(),
-  );
-  readonly showGuestExperience = computed(() =>
-    this.authResolved()
-    && !this.firebaseSignedIn()
-    && !this.currentUser(),
-  );
-  readonly showSignedInWorkspace = computed(() =>
-    this.firebaseSignedIn()
-    || !!this.currentUser(),
-  );
+  readonly showPublicOverview = computed(() => !this.showSavedComparisonsFirst() || this.session.guest());
+  readonly isSignedInProfileLoading = computed(() => this.session.state() === 'loading-profile' || !this.currentUser());
+  readonly showSignedInWorkspace = computed(() => this.session.ready()
+    || (this.session.state() === 'loading-profile' && !this.currentUser()));
   readonly needsAccountSetup = computed(() => {
     const profile = this.userService.profileReadState();
 
@@ -587,10 +575,15 @@ export class ToolsComparePageComponent implements OnInit {
     this.route.data.pipe(
       map(data => data['defaultTab'] === 'saved'),
       distinctUntilChanged(),
+      tap(savedFirst => this.showSavedComparisonsFirst.set(savedFirst)),
+      switchMap(savedFirst => this.sessionState$.pipe(
+        filter(state => state !== 'checking' && state !== 'recovery'),
+        take(1),
+        map(state => ({ savedFirst, signedIn: state !== 'signed-out' })),
+      )),
       takeUntilDestroyed(this.destroyRef),
-    ).subscribe(savedFirst => {
-      this.showSavedComparisonsFirst.set(savedFirst);
-      this.analyticsService.logToolCompareView(savedFirst ? 'saved' : 'new', this.firebaseSignedIn());
+    ).subscribe(({ savedFirst, signedIn }) => {
+      this.analyticsService.logToolCompareView(savedFirst ? 'saved' : 'new', signedIn);
     });
 
     this.breakpointObserver
@@ -613,8 +606,6 @@ export class ToolsComparePageComponent implements OnInit {
         const nextUserID = user?.uid ?? null;
         const authScopeChanged = previousUserID !== nextUserID;
 
-        this.authResolved.set(true);
-        this.firebaseSignedIn.set(!!user);
         this.currentUser.set(user);
 
         if (authScopeChanged) {
@@ -642,7 +633,7 @@ export class ToolsComparePageComponent implements OnInit {
   }
 
   onSampleRendered(): void {
-    if (this.showGuestExperience() && this.sampleOpen()) {
+    if (this.session.guest() && this.sampleOpen()) {
       this.analyticsService.logToolCompareSample('rendered');
     }
   }

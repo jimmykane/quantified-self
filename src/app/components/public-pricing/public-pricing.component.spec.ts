@@ -1,3 +1,4 @@
+import { publicSessionFixture } from '../../test-support/session-presentation';
 import { Component, signal, type WritableSignal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
@@ -98,7 +99,10 @@ describe('PublicPricingComponent', () => {
     const seo = { updateRouteJsonLd: vi.fn() };
     let haptics: { selection: ReturnType<typeof vi.fn> };
 
+    let account: ReturnType<typeof publicSessionFixture>;
+
     beforeEach(async () => {
+        account = publicSessionFixture();
         seo.updateRouteJsonLd.mockClear();
         paymentService = { getProducts: vi.fn().mockReturnValue(of(PAID_PRODUCTS)), usingPublishedPrices: signal(false) };
         haptics = { selection: vi.fn() };
@@ -106,6 +110,7 @@ describe('PublicPricingComponent', () => {
         await TestBed.configureTestingModule({
             imports: [PublicPricingComponent],
             providers: [
+                account,
                 { provide: PublicPricingCatalogService, useValue: paymentService },
                 { provide: SeoService, useValue: seo },
                 provideRouter([]),
@@ -121,6 +126,40 @@ describe('PublicPricingComponent', () => {
 
         router = { navigate: vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true) };
         fixture = TestBed.createComponent(PublicPricingComponent);
+    });
+
+    it('keeps public prices visible but prevents a login redirect during session restoration', () => {
+        account.useValue.guest.set(false);
+        fixture.detectChanges();
+        expect(fixture.nativeElement.querySelector('.price-amount')).not.toBeNull();
+        expect(fixture.nativeElement.querySelector('button[data-price-id]:enabled')).toBeNull();
+        fixture.componentInstance.continueToMembership('price_pro_monthly');
+        expect(router.navigate).not.toHaveBeenCalled();
+        account.useValue.guest.set(true);
+        fixture.detectChanges();
+        expect(fixture.nativeElement.querySelector('button[data-price-id]:enabled')).not.toBeNull();
+    });
+
+    it('opens membership when another tab signs in after the guest catalog has loaded', () => {
+        fixture.detectChanges();
+        const view: HTMLElement = fixture.nativeElement;
+        expect(view.querySelector('button[data-plan-role]')).not.toBeNull();
+
+        account.useValue.guest.set(false);
+        fixture.detectChanges();
+        expect(view.querySelector('.plan-cta')).toBeNull();
+
+        account.useValue.ready.set(true);
+        fixture.detectChanges();
+        expect(view.querySelectorAll('a.plan-cta[href="/subscriptions"]')).toHaveLength(2);
+        expect(view.querySelector('button[data-price-id]')).toBeNull();
+        expect(router.navigate).not.toHaveBeenCalled();
+
+        account.useValue.ready.set(false);
+        account.useValue.guest.set(true);
+        fixture.detectChanges();
+        expect(view.querySelector('a.plan-cta')).toBeNull();
+        expect(view.querySelector('button[data-plan-role]:enabled')).not.toBeNull();
     });
 
     it('renders the signed-out catalog without membership or authentication providers', () => {
@@ -425,6 +464,7 @@ describe('Public pricing navigation feedback', () => {
         haptics = { selection: vi.fn() };
         vi.spyOn(window, 'scrollTo').mockImplementation(() => {});
         await TestBed.configureTestingModule({ providers: [
+            publicSessionFixture(),
             provideRouter([
                 { path: 'pricing', component: PublicPricingComponent },
                 ...['login', 'help', ...PUBLIC_PRICING_SHARED_FEATURES.map(feature => feature.path.slice(1))]

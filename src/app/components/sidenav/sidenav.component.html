@@ -1,5 +1,5 @@
 <mat-nav-list aria-label="Main navigation">
-  @let signedIn = !!user;
+  @let signedIn = !!user && (androidBeta || !accountStatus());
   <div [attr.role]="signedIn ? 'group' : null" [attr.aria-labelledby]="signedIn ? 'sidenav-overview-heading' : null">
     @if (signedIn) {
     <div id="sidenav-overview-heading" class="sidenav-section-header">Overview</div>
@@ -80,6 +80,10 @@
       } @else {
       <p class="sidenav-status" role="status">Loading account…</p>
       }
+    } @else if (accountStatus() === 'recovery') {
+    <button mat-list-item type="button" (click)="retryAccount.emit()">Retry loading account</button>
+    } @else if (accountStatus() === 'loading') {
+    <p class="sidenav-status" role="status">Loading account…</p>
     } @else {
     <a mat-list-item class="sidenav-route-link" routerLinkActive="active" ariaCurrentWhenActive="page"
       routerLink="/login" (click)="sideNav.close()">
@@ -124,7 +128,7 @@
     <div class="sidenav-menu-detail">App version {{ appVersion }}</div>
   </mat-menu>
 
-  @if (user; as currentUser) {
+  @if (!accountStatus() && user; as currentUser) {
   <button mat-list-item type="button" class="sidenav-menu-trigger sidenav-profile" [class.active]="accountActive.isActive"
     [matMenuTriggerFor]="accountMenu" #accountTrigger="matMenuTrigger" (menuOpened)="selectionFeedback()"
     [attr.aria-label]="'Account: ' + (currentUser.displayName || 'Welcome!') + (currentUser.email ? ', ' + currentUser.email : '')">

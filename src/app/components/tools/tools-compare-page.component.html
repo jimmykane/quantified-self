@@ -1,14 +1,6 @@
 <main class="tools-compare-page qs-workspace-page" aria-label="Compare and benchmark">
-  @if (isAuthResolving()) {
-  <section class="auth-check-panel" aria-label="Checking account">
-    <mat-card appearance="outlined" class="state-card auth-state-card">
-      <mat-card-content>
-        <mat-progress-spinner diameter="28" mode="indeterminate"></mat-progress-spinner>
-        <span>Checking account</span>
-      </mat-card-content>
-    </mat-card>
-  </section>
-  } @else if (showGuestExperience()) {
+  @if (!showSignedInWorkspace()) {
+  @if (showPublicOverview()) {
   <section class="hero-section" aria-labelledby="tools-compare-title">
     <p class="eyebrow">Tools / Compare</p>
     <h1 id="tools-compare-title">Compare GPX files online</h1>
@@ -16,35 +8,57 @@
       Overlay GPS tracks on one map and compare distance, elevation and other recorded data. Use two or more files from the same run, ride or workout to see where your devices disagree.
     </p>
   </section>
-
-  <section class="guest-sign-in-panel" aria-labelledby="tools-compare-sign-in-title">
+  }
+  <section [class.guest-sign-in-panel]="session.guest()" [class.auth-check-panel]="!session.guest()"
+    aria-labelledby="tools-compare-account-title">
     <mat-card appearance="outlined" class="guest-auth-card">
       <mat-card-header>
         <div mat-card-avatar class="tool-avatar">
+          @if (session.guest()) {
           <mat-icon>lock</mat-icon>
+          } @else if (session.recovery()) {
+          <mat-icon>cloud_off</mat-icon>
+          } @else {
+          <mat-progress-spinner diameter="28" mode="indeterminate"></mat-progress-spinner>
+          }
         </div>
-        <mat-card-title id="tools-compare-sign-in-title">Sign in to compare files</mat-card-title>
+        <mat-card-title id="tools-compare-account-title" role="status">
+          @if (session.guest()) {
+          Sign in to compare files
+          } @else if (session.recovery()) {
+          Couldn’t load your account. Check your connection and try again.
+          } @else {
+          Checking account
+          }
+        </mat-card-title>
+        @if (showPublicOverview()) {
         <mat-card-subtitle>File comparison is available on Starter</mat-card-subtitle>
+        }
       </mat-card-header>
 
+      @if (showPublicOverview()) {
       <mat-card-content>
         <p class="guest-auth-copy">
-          Create a free account or sign in to upload your recordings. Uploads and new comparisons use your activity allowance.
+          Uploading recordings requires an account. Uploads and new comparisons use your activity allowance.
         </p>
         <div class="guest-auth-actions">
+          @if (session.guest()) {
           <button mat-flat-button class="qs-mat-primary" type="button" (click)="signIn(guestSignInRedirectUrl(), 'guest_cta')">
             <mat-icon>login</mat-icon>
             Sign In
           </button>
+          }
           <button mat-stroked-button type="button" appHapticTap aria-controls="comparison-sample"
             [attr.aria-expanded]="sampleOpen()" (click)="toggleSample()">
             {{ sampleOpen() ? 'Hide sample comparison' : 'Show sample comparison' }}
           </button>
         </div>
       </mat-card-content>
+      }
     </mat-card>
   </section>
 
+  @if (showPublicOverview()) {
   <div id="comparison-sample" [hidden]="!sampleOpen()">
     @if (sampleOpen()) {
     <section class="guest-workflow-panel" aria-labelledby="comparison-sample-title">
@@ -129,7 +143,8 @@
       </a>
     </div>
   </section>
-  } @else if (showSignedInWorkspace()) {
+  }
+  } @else {
   <section class="signed-in-workspace" aria-labelledby="tools-compare-workspace-title">
     <app-page-header
       class="workspace-header"
@@ -152,7 +167,7 @@
     </app-page-header>
 
     @if (isSignedInProfileLoading()) {
-    <div class="profile-loading-state" aria-label="Loading account">
+    <div class="profile-loading-state" role="status" aria-label="Loading account">
       <mat-progress-spinner diameter="22" mode="indeterminate"></mat-progress-spinner>
       <span>Loading your account</span>
     </div>

@@ -99,7 +99,7 @@ export const TOOLS_COMPARE_PRERENDER_METADATA = {
   visibleCopy: [
     'Overlay GPS tracks on one map and compare distance, elevation and other recorded data. Use two or more files from the same run, ride or workout to see where your devices disagree.',
     'File comparison is available on Starter',
-    'Create a free account or sign in to upload your recordings. Uploads and new comparisons use your activity allowance.',
+    'Uploading recordings requires an account. Uploads and new comparisons use your activity allowance.',
     'Show sample comparison',
     'Compare Garmin and Suunto GPS tracks',
     'How to compare two GPX files',
