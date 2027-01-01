@@ -16,18 +16,17 @@
 .event-table-numeric-column { text-align: end; font-variant-numeric: tabular-nums; }
 .event-table-numeric-column .event-table-column-heading { justify-content: flex-end; flex: 1; }
 
-// Totals follow the activity scroll region in normal page flow.
+// Totals share the table's surface and stay outside its horizontal scroll region.
 .activity-totals {
-  @include surfaces.panel-surface;
   min-width: 0;
-  margin: var(--space-3) var(--space-3) 0;
+  border-block: 1px solid var(--mat-sys-outline-variant);
   color: var(--mat-sys-on-surface);
 }
 
 .activity-total-toggle {
   @include mat.button-overrides((
     text-container-height: auto,
-    text-container-shape: var(--radius-md),
+    text-container-shape: 0,
     text-horizontal-padding: var(--space-3),
   ));
   display: grid;
@@ -43,7 +42,7 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: var(--space-3);
+  gap: var(--space-2);
   min-width: 0;
 
   mat-icon {
@@ -53,9 +52,11 @@
 }
 
 .activity-total-heading {
-  display: grid;
+  display: flex;
   flex: 1 1 auto;
-  gap: var(--space-0-5);
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-0-5) var(--space-2);
   min-width: 0;
   white-space: normal;
 }
@@ -68,16 +69,13 @@
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: var(--space-2);
   margin: 0;
+  text-align: end;
+  font-variant-numeric: tabular-nums;
 }
 
 .activity-total-overall {
   border-top: 1px solid var(--mat-sys-outline-variant);
   padding: var(--space-3);
-
-  .activity-total-metric + .activity-total-metric {
-    border-inline-start: 1px solid var(--mat-sys-outline-variant);
-    padding-inline-start: var(--space-2);
-  }
 }
 
 .activity-total-metric {
@@ -105,16 +103,15 @@
   font-weight: 600;
 }
 
-.activity-total-details { padding: 0 var(--space-3); }
+.activity-total-details { border-top: 1px solid var(--mat-sys-outline-variant); }
 .activity-total-details[hidden] { display: none; }
-.activity-total-breakdown-heading { margin: 0; padding-block: var(--space-2) var(--space-1); font: var(--mat-sys-label-medium); color: var(--mat-sys-on-surface-variant); }
-.activity-total-column-headings { font: var(--mat-sys-label-small); color: var(--mat-sys-on-surface-variant); padding-bottom: var(--space-1); }
-.activity-total-column-headings, .activity-total-sport-metrics { margin-inline-start: calc(var(--qs-icon-size-lg) + var(--space-2)); }
+.activity-total-breakdown-heading { margin: 0; padding: var(--space-2) var(--space-3) var(--space-1); font: var(--mat-sys-label-medium); color: var(--mat-sys-on-surface-variant); }
+.activity-total-column-headings { font: var(--mat-sys-label-small); color: var(--mat-sys-on-surface-variant); padding: 0 var(--space-3) var(--space-1); }
 .activity-total-sports { list-style: none; padding: 0; margin: 0; }
-.activity-total-sport { display: grid; gap: var(--space-1); padding-block: var(--space-2); border-top: 1px solid var(--mat-sys-outline-variant); min-width: 0; }
+.activity-total-sport { display: grid; gap: var(--space-1); padding: var(--space-2) var(--space-3); border-top: 1px solid var(--mat-sys-outline-variant); min-width: 0; }
 .activity-total-sport-heading { display: flex; align-items: center; gap: var(--space-2); min-width: 0; }
 .activity-total-sport-heading app-activity-type-icon { display: flex; flex-shrink: 0; width: var(--qs-icon-size-lg); }
-.activity-total-name { flex: 1; min-width: 0; font: var(--mat-sys-body-medium); font-weight: 500; overflow-wrap: anywhere; }
+.activity-total-name { flex: 1; min-width: 0; font: var(--mat-sys-body-medium); font-family: var(--qs-font-numeric); overflow-wrap: anywhere; }
 .activity-total-sport-heading .activity-total-count { flex-shrink: 0; }
 
 /* Consolidated and cleaned up styles for event table */
@@ -550,8 +547,6 @@ mat-icon {
     max-height: none;
     scroll-margin-block-start: calc(var(--qs-layout-top-offset, 64px) + var(--space-2));
   }
-
-  .activity-totals { margin-inline: 0; }
 
   table.mat-mdc-table {
     min-width: 100%;
