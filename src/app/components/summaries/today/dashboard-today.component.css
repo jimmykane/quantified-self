@@ -308,7 +308,11 @@ button.reading-toggle {
 }
 
 .dashboard-today-history-bars > span {
-  background: color-mix(in srgb, var(--qs-status-info) 50%, transparent);
+  /* The lighter surface needs more blue for 3:1 contrast on historical days. */
+  background: light-dark(
+    color-mix(in srgb, var(--qs-status-info) 72%, transparent),
+    color-mix(in srgb, var(--qs-status-info) 50%, transparent)
+  );
   border-radius: var(--space-0-5);
   flex: 1 1 0;
   min-block-size: 3px;
