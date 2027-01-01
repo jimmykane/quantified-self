@@ -2594,7 +2594,7 @@ describe('Firestore Security Rules', () => {
                 await assertSucceeds(db.collection(`users/${userId}/events`).doc(eventId).update({ hasBenchmark: true }));
             });
 
-            it.each(['benchmarkAnalysis', 'benchmarkEvidence'])('keeps %s private even on a public comparison and server-writable only', async metadata => {
+            it.each(['benchmarkAnalysis', 'benchmarkEvidence', 'benchmarkNativeReuse'])('keeps %s private even on a public comparison and server-writable only', async metadata => {
                 const path = `users/${userId}/events/${eventId}/metaData/${metadata}`;
                 await testEnv.withSecurityRulesDisabled(async context => {
                     const db = context.firestore();

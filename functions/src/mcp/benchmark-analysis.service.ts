@@ -49,11 +49,11 @@ function requestIdForOperation(access: McpContentWriteInput, eventId: string, mu
 type EvidenceContext = Awaited<ReturnType<typeof readBenchmarkContext>>;
 
 async function contextFor(access: McpContentWriteInput, eventId: string, deps: NativeAnalysisDependencies): Promise<EvidenceContext> {
-  return readBenchmarkContext(access, eventId, { db: deps.db, authorize: () => deps.authorize(access) });
+  return readBenchmarkContext(access, eventId, { db: deps.db, authorize: () => deps.authorize(access) }, true);
 }
 
 function operationStatus(context: EvidenceContext, comparisonRef: string, mutationId: string, requestId: string, now: number): BenchmarkNativeAnalysisStatus {
-  const operation = classifyBenchmarkAnalysisOperation(context.analysisState, context.eventCreatedAt, requestId, now);
+  const operation = classifyBenchmarkAnalysisOperation(context.analysisState, context.nativeReuseState, context.eventCreatedAt, requestId, now);
 
   return { comparisonRef, mutationId, ...operation, savedReportCurrent: operation.savedReportAvailable && currentReportMatches(context),
     creditCost: operation.status === 'saved' ? 1 : operation.status === 'failed' || operation.status === 'reused' ? 0 : null };

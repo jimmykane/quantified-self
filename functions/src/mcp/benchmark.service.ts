@@ -153,8 +153,8 @@ async function listComparisons(access: BenchmarkAccess, input: z.infer<typeof BE
   return { comparisons, nextCursor, scanComplete: complete, includesLegacy: filter.includesLegacy };
 }
 
-export async function readBenchmarkContext(access: BenchmarkAccess, eventId: string, deps: BenchmarkReadDependencies) {
-  return readBenchmarkEvidenceContext(deps.db, access.uid, eventId, () => deps.authorize(access));
+export async function readBenchmarkContext(access: BenchmarkAccess, eventId: string, deps: BenchmarkReadDependencies, includeNativeReuse = false) {
+  return readBenchmarkEvidenceContext(deps.db, access.uid, eventId, () => deps.authorize(access), includeNativeReuse);
 }
 
 async function getComparison(access: BenchmarkAccess, input: z.infer<typeof BENCHMARK_INPUTS.get_benchmark_comparison>, deps: BenchmarkReadDependencies): Promise<z.infer<typeof BENCHMARK_OUTPUTS.get_benchmark_comparison>> {

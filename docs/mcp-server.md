@@ -3454,7 +3454,8 @@ lease and credit store. Reuse a matching current saved report free of charge. If
 omit `regenerate` or set it false. Use `regenerate: true` only for an explicitly requested replacement of a current saved report.
 Every successful new generation costs one QS Assistant credit, atomically charged with the saved private report. A repeated
 operation UUID with a retained receipt cannot charge again during the seven-day receipt retention period. Free reuse also
-records a terminal zero-credit receipt, which remains reusable for status checks even if a later report replaces it. The owner, original
+records a terminal zero-credit receipt in separate owner-private MCP metadata, retaining status even if a later app report
+replaces it. Existing app callables can continue reading and writing their original receipt format. The owner, original
 OAuth grant, prepared evidence version and saved report identity are checked transactionally at admission and finalization.
 A changed reference or alignment during generation prevents a new save and charge. Revoking the connection during generation
 prevents publication and settles the failed operation’s existing lease so the owner can start another report. Generation is

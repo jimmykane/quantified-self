@@ -13,9 +13,15 @@ import { finalizeAssistantQuotaReservationInTransaction, type AssistantQuotaRese
 
 const RECEIPT_RETENTION_MS = 7 * 86_400_000;
 
-interface Receipt { id: string; fingerprint: string; createdAtMs: number; status: 'running' | 'done' | 'failed' | 'reused'; reportRequestId?: string; }
+interface Receipt { id: string; fingerprint: string; createdAtMs: number; status: 'running' | 'done' | 'failed'; }
 
-const receiptSchema = z.strictObject({ id: z.string(), fingerprint: z.string(), createdAtMs: z.number(), status: z.enum(['running', 'done', 'failed', 'reused']), reportRequestId: z.string().optional() });
+const receiptSchema = z.strictObject({ id: z.string(), fingerprint: z.string(), createdAtMs: z.number(), status: z.enum(['running', 'done', 'failed']) });
+// Older app callables strictly parse and overwrite benchmarkAnalysis. Keep MCP-only reuse receipts in a separate leaf.
+
+const reuseReceiptSchema = z.strictObject({ id: z.string(), fingerprint: z.string(), createdAtMs: z.number(), reportSignature: z.string().regex(/^[a-f0-9]{64}$/) });
+const reuseStateSchema = z.object({ eventCreatedAt: z.number(), receipts: z.array(reuseReceiptSchema).max(128) });
+
+type ReuseReceipt = z.infer<typeof reuseReceiptSchema>;
 
 const pendingSchema = z.strictObject({ id: z.string(), token: z.string(), startedAtMs: z.number(), eventCreatedAt: z.number(), sourceRevision: z.number().int().nonnegative(),
   sourceDigest: z.string().regex(/^[a-f0-9]{64}$/).optional() });
@@ -35,17 +41,27 @@ export interface BenchmarkAnalysisStore {
   finish(uid: string, request: BenchmarkAnalysisRequest, token: string, response: null): Promise<void>;
 }
 
-export function classifyBenchmarkAnalysisOperation(value: FirebaseFirestore.DocumentData | undefined, eventCreatedAt: number, requestId: string, now: number) {
+function reportSignature(saved: BenchmarkSavedAnalysis | null): string | null {
+  return saved ? createHash('sha256').update(JSON.stringify(saved)).digest('hex') : null;
+}
+
+export function classifyBenchmarkAnalysisOperation(value: FirebaseFirestore.DocumentData | undefined, reuseValue: FirebaseFirestore.DocumentData | undefined,
+  eventCreatedAt: number, requestId: string, now: number) {
   const state = stateSchema.safeParse(value);
+  const reuseState = reuseStateSchema.safeParse(reuseValue);
+  const result = state.success && state.data.eventCreatedAt === eventCreatedAt ? state.data.result : null;
+
+  const reused = reuseState.success && reuseState.data.eventCreatedAt === eventCreatedAt
+    ? reuseState.data.receipts.find(item => item.id === requestId && item.createdAtMs > now - RECEIPT_RETENTION_MS) : undefined;
+
+  if (reused) return { status: 'reused' as const, savedReportAvailable: reportSignature(result) === reused.reportSignature };
 
   if (!state.success || state.data.eventCreatedAt !== eventCreatedAt) return { status: 'not_found' as const, savedReportAvailable: false };
   const receipt = state.data.receipts.find(item => item.id === requestId && item.createdAtMs > now - RECEIPT_RETENTION_MS);
 
   if (!receipt) return { status: 'not_found' as const, savedReportAvailable: false };
 
-  if (receipt.status === 'done') return { status: 'saved' as const, savedReportAvailable: state.data.result?.requestId === requestId };
-
-  if (receipt.status === 'reused') return { status: 'reused' as const, savedReportAvailable: !!receipt.reportRequestId && state.data.result?.requestId === receipt.reportRequestId };
+  if (receipt.status === 'done') return { status: 'saved' as const, savedReportAvailable: result?.requestId === requestId };
 
   if (receipt.status === 'failed') return { status: 'failed' as const, savedReportAvailable: false };
   const pending = state.data.pending;
@@ -76,20 +92,21 @@ function reusableReport(saved: BenchmarkSavedAnalysis | null, request: Benchmark
     && JSON.stringify(saved.activityIds) === JSON.stringify(request.activityIds) && JSON.stringify(saved.evidence) === JSON.stringify(request.evidence);
 }
 
-function appendReuseReceipt(state: State, request: BenchmarkAnalysisRequest, fingerprint: string, now: number, saved: BenchmarkSavedAnalysis): void {
-  if (state.receipts.length >= 128) throw new HttpsError('resource-exhausted', 'Too many recent analyses. Try again later.');
-  state.receipts.push({ id: request.requestId, fingerprint, createdAtMs: now, status: 'reused', reportRequestId: saved.requestId });
+function appendReuseReceipt(receipts: ReuseReceipt[], request: BenchmarkAnalysisRequest, fingerprint: string, now: number, saved: BenchmarkSavedAnalysis): void {
+  if (receipts.length >= 128) throw new HttpsError('resource-exhausted', 'Too many recent reuse operations. Try again later.');
+  receipts.push({ id: request.requestId, fingerprint, createdAtMs: now, reportSignature: createHash('sha256').update(JSON.stringify(saved)).digest('hex') });
 }
 
 export function createBenchmarkAnalysisStore(db: () => FirebaseFirestore.Firestore = () => admin.firestore(), clock = Date.now,
   fence?: BenchmarkAnalysisFence): BenchmarkAnalysisStore & { recordReuse(uid: string, request: BenchmarkAnalysisRequest): Promise<void> } {
   async function transaction<T>(uid: string, request: BenchmarkAnalysisRequest,
-    action: (state: State, eventCreatedAt: number, now: number, sourceDigest: string, activityUpdateMs: number) => { value: T; write?: boolean },
+    action: (state: State, reuseReceipts: ReuseReceipt[], eventCreatedAt: number, now: number, sourceDigest: string, activityUpdateMs: number) => { value: T; write?: boolean; writeReuse?: boolean },
     beforeWrite?: (database: FirebaseFirestore.Firestore, tx: FirebaseFirestore.Transaction) => Promise<void>,
     snapshotCheck: 'strict' | 'allow-reuse' = 'strict'): Promise<T> {
     const database = db();
     const event = database.doc(`users/${uid}/events/${request.eventId}`);
     const metadata = event.collection('metaData').doc('benchmarkAnalysis');
+    const reuseMetadata = event.collection('metaData').doc('benchmarkNativeReuse');
 
     return database.runTransaction(async tx => {
       const now = clock();
@@ -133,11 +150,16 @@ export function createBenchmarkAnalysisStore(db: () => FirebaseFirestore.Firesto
         result: previous.result, pending: previous.pending, receipts: previous.receipts.filter(item => item.createdAtMs > now - RECEIPT_RETENTION_MS),
       } : { result: null, pending: null, receipts: [] };
 
+      let reuseReceipts: ReuseReceipt[] = [];
+
       if (fence) {
         const [prepared] = await tx.getAll(event.collection('metaData').doc('benchmarkEvidence'), { fieldMask: [] });
+        const reuseSnapshot = await tx.get(reuseMetadata);
+        const previousReuse = reuseSnapshot.exists ? reuseStateSchema.parse(reuseSnapshot.data()) : undefined;
+        reuseReceipts = previousReuse?.eventCreatedAt === eventCreatedAt ? previousReuse.receipts.filter(item => item.createdAtMs > now - RECEIPT_RETENTION_MS) : [];
         const preparedVersion = prepared.updateTime ?? null;
         const samePrepared = preparedVersion === null ? fence.preparedUpdateTime === null : fence.preparedUpdateTime?.isEqual(preparedVersion) === true;
-        const savedSignature = state.result ? createHash('sha256').update(JSON.stringify(state.result)).digest('hex') : null;
+        const savedSignature = reportSignature(state.result);
         const reusable = snapshotCheck === 'allow-reuse' && reusableReport(state.result, request, activityUpdateMs, fence);
 
         if (!samePrepared || (savedSignature !== fence.savedResultSignature && !reusable)) {
@@ -145,7 +167,7 @@ export function createBenchmarkAnalysisStore(db: () => FirebaseFirestore.Firesto
         }
       }
 
-      const result = action(state, eventCreatedAt, now, sourceDigest, activityUpdateMs);
+      const result = action(state, reuseReceipts, eventCreatedAt, now, sourceDigest, activityUpdateMs);
 
       if (result.write) {
         const value = { ...state, eventCreatedAt, updatedAt: Timestamp.fromMillis(now) };
@@ -157,6 +179,8 @@ export function createBenchmarkAnalysisStore(db: () => FirebaseFirestore.Firesto
         await beforeWrite?.(database, tx);
         tx.set(metadata, value);
       }
+
+      if (result.writeReuse) tx.set(reuseMetadata, { eventCreatedAt, receipts: reuseReceipts, updatedAt: Timestamp.fromMillis(now) });
 
       return result.value;
     });
@@ -190,25 +214,33 @@ export function createBenchmarkAnalysisStore(db: () => FirebaseFirestore.Firesto
   }
 
   return {
-    recordReuse: (uid, request) => transaction(uid, request, (state, _eventCreatedAt, now, _sourceDigest, activityUpdateMs) => {
-      if (state.receipts.some(item => item.id === request.requestId)) return { value: undefined };
+    recordReuse: (uid, request) => transaction(uid, request, (state, reuseReceipts, _eventCreatedAt, now, _sourceDigest, activityUpdateMs) => {
+      if (state.receipts.some(item => item.id === request.requestId) || reuseReceipts.some(item => item.id === request.requestId)) return { value: undefined };
       const saved = state.result;
 
       if (!reusableReport(saved, request, activityUpdateMs, fence)) throw new HttpsError('failed-precondition', 'The saved comparison report changed. Read the comparison again.');
-      appendReuseReceipt(state, request, createHash('sha256').update(JSON.stringify(benchmarkRequestSchema.parse(request))).digest('hex'), now, saved);
+      appendReuseReceipt(reuseReceipts, request, createHash('sha256').update(JSON.stringify(benchmarkRequestSchema.parse(request))).digest('hex'), now, saved);
 
-      return { value: undefined, write: true };
+      return { value: undefined, writeReuse: true };
     }, undefined, 'allow-reuse'),
-    begin: (uid, request) => transaction<{ token: string; eventCreatedAt: number; fingerprint: string } | { response: BenchmarkSavedAnalysis }>(uid, request, (state, eventCreatedAt, now, sourceDigest, activityUpdateMs) => {
+    begin: (uid, request) => transaction<{ token: string; eventCreatedAt: number; fingerprint: string } | { response: BenchmarkSavedAnalysis }>(uid, request, (state, reuseReceipts, eventCreatedAt, now, sourceDigest, activityUpdateMs) => {
       const fingerprint = createHash('sha256').update(JSON.stringify(request)).digest('hex');
+      const reused = reuseReceipts.find(item => item.id === request.requestId);
+
+      if (reused) {
+        if (reused.fingerprint !== fingerprint) throw new HttpsError('invalid-argument', 'This request belongs to different evidence.');
+
+        if (state.result && reportSignature(state.result) === reused.reportSignature) return { value: { response: state.result } };
+
+        throw new HttpsError('failed-precondition', 'This request cannot be replayed. Generate again for a new analysis.', { reason: BENCHMARK_TERMINAL_RECEIPT_REASON });
+      }
+
       const receipt = state.receipts.find(item => item.id === request.requestId);
 
       if (receipt) {
         if (receipt.fingerprint !== fingerprint) throw new HttpsError('invalid-argument', 'This request belongs to different evidence.');
 
-        if (state.result && (state.result.requestId === request.requestId || (receipt.status === 'reused' && state.result.requestId === receipt.reportRequestId))) {
-          return { value: { response: state.result } };
-        }
+        if (state.result?.requestId === request.requestId) return { value: { response: state.result } };
 
         if (state.pending?.id === request.requestId && now - state.pending.startedAtMs < BENCHMARK_ANALYSIS_LEASE_MS) {
           throw new HttpsError('aborted', 'The analysis is still running. Check its status again shortly.');
@@ -221,9 +253,9 @@ export function createBenchmarkAnalysisStore(db: () => FirebaseFirestore.Firesto
       const saved = state.result;
 
       if (reusableReport(saved, request, activityUpdateMs, fence)) {
-        appendReuseReceipt(state, request, fingerprint, now, saved);
+        appendReuseReceipt(reuseReceipts, request, fingerprint, now, saved);
 
-        return { value: { response: saved }, write: true };
+        return { value: { response: saved }, writeReuse: true };
       }
 
       if (state.pending && state.pending.sourceRevision === request.sourceRevision
@@ -237,13 +269,13 @@ export function createBenchmarkAnalysisStore(db: () => FirebaseFirestore.Firesto
 
       return { value: { token, eventCreatedAt, fingerprint }, write: true };
     }, undefined, 'allow-reuse'),
-    assertActive: (uid, request, token) => transaction(uid, request, (state, eventCreatedAt, now, sourceDigest) => {
+    assertActive: (uid, request, token) => transaction(uid, request, (state, _reuseReceipts, eventCreatedAt, now, sourceDigest) => {
       requireActive(state, request, token, eventCreatedAt, now, sourceDigest);
 
       return { value: undefined };
     }),
     finish: (uid, request, token, response, reservation?: AssistantQuotaReservation) => response === null
-      ? settleFailure(uid, request, token) : transaction(uid, request, (state, eventCreatedAt, now, sourceDigest) => {
+      ? settleFailure(uid, request, token) : transaction(uid, request, (state, _reuseReceipts, eventCreatedAt, now, sourceDigest) => {
         if (!reservation || reservation.userID !== uid) throw new HttpsError('internal', 'Analysis allowance is unavailable.');
 
         requireActive(state, request, token, eventCreatedAt, now, sourceDigest);
