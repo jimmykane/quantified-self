@@ -1,4 +1,5 @@
-import { ChangeDetectionStrategy, Component } from '@angular/core';
+import { SessionPresentationService } from '../../services/session-presentation.service';
+import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { MatButtonModule } from '@angular/material/button';
 import { MatCardModule } from '@angular/material/card';
@@ -23,5 +24,6 @@ import { PublicFeaturePreviewComponent } from '../public-seo/public-feature-prev
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class IntegrationsHubPageComponent {
+  readonly session = inject(SessionPresentationService);
   readonly integrationCards = INTEGRATION_HUB_CARDS;
 }

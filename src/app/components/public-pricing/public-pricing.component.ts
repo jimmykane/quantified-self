@@ -1,3 +1,4 @@
+import { SessionPresentationService } from '../../services/session-presentation.service';
 import { CommonModule } from '@angular/common';
 import { Component, inject, signal } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
@@ -88,6 +89,7 @@ const PUBLIC_PLAN_COPY: Record<PublicPlanRole, { title: string; subtitle: string
     styleUrls: ['./public-pricing.component.scss'],
 })
 export class PublicPricingComponent {
+    readonly session = inject(SessionPresentationService);
     private readonly pricingCatalogService = inject(PublicPricingCatalogService);
     private readonly logger = inject(LoggerService);
     private readonly router = inject(Router);
@@ -115,6 +117,8 @@ export class PublicPricingComponent {
     );
 
     continueToMembership(priceId?: string): void {
+        if (!this.session.guest()) return;
+
         void this.router.navigate(['/login'], {
             queryParams: { returnUrl: priceId ? membershipReturnUrl(priceId) : '/dashboard' },
         });

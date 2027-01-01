@@ -19,7 +19,9 @@
       <h1 id="home-title">All your training data. <span>Across your devices. </span><span class="highlight-text">Under your control.</span></h1>
       <p class="hero-subtitle">Bring Garmin, Suunto, COROS and Wahoo workouts into one dashboard. Compare GPS tracks, monitor training load and control what AI tools can read via MCP.</p>
       <div class="hero-actions" data-nosnippet>
+        @if (session.guest()) {
         <a mat-flat-button class="qs-mat-primary" routerLink="/login">Get Started Free <mat-icon iconPositionEnd>arrow_forward</mat-icon></a>
+        }
         <a mat-stroked-button routerLink="/features/training-analysis">Explore Training Analysis <mat-icon iconPositionEnd>monitoring</mat-icon></a>
       </div>
       <p class="hero-access-note">Start with manual uploads and training analysis on free Starter. Provider connections and automatic sync require Pro.</p>
@@ -275,7 +277,9 @@
   <section id="home-integrations" class="integrations-section" aria-labelledby="home-integration-details-title">
     <h2 id="home-integration-details-title" class="cdk-visually-hidden" tabindex="-1">Integrations</h2>
     <div class="integration-actions" data-nosnippet>
+      @if (session.guest()) {
       <a mat-flat-button class="qs-mat-primary" routerLink="/login">Get Started <mat-icon iconPositionEnd>arrow_forward</mat-icon></a>
+      }
       <a mat-stroked-button routerLink="/integrations">Explore integrations <mat-icon iconPositionEnd>arrow_forward</mat-icon></a>
     </div>
     <div class="compact-row-stack integration-details">
@@ -329,7 +333,9 @@
         <mat-card appHomeReveal appearance="outlined">
           <mat-card-header><h3 mat-card-title>{{ membership.name }}</h3><mat-card-subtitle>{{ membership.label }}</mat-card-subtitle></mat-card-header>
           <mat-card-content><p>{{ membership.copy }}</p><ul>@for (feature of membership.features; track feature) { <li>{{ feature }}</li> }</ul></mat-card-content>
+          @if (membership.route !== '/login' || session.guest()) {
           <mat-card-actions><a mat-stroked-button [routerLink]="membership.route">{{ membership.action }}</a></mat-card-actions>
+          }
         </mat-card>
       }
     </div>
@@ -382,6 +388,8 @@
   <section class="final-cta-section" aria-labelledby="home-next-title">
     <h2 appHomeReveal id="home-next-title">Your next training chapter starts here.</h2>
     <p>Bring your history together. Understand today. Plan what comes next.</p>
+    @if (session.guest()) {
     <a mat-flat-button class="qs-mat-primary" routerLink="/login">Get Started <mat-icon iconPositionEnd>arrow_forward</mat-icon></a>
+    }
   </section>
 </div>

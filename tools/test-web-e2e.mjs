@@ -304,6 +304,42 @@ async function checkCorosSleepSwitch({ db, uid, send, evaluate, url, awaitUi, vi
   await send('Emulation.setTimezoneOverride', { timezoneId: '' });
 }
 
+export async function checkPublicSessionStartup({ send, evaluate, url, awaitUi }) {
+  // Delay only Firebase's persisted-session lookup, leaving the page and its assets online.
+  await send('Network.enable');
+
+  try {
+    await send('Network.emulateNetworkConditionsByRule', {
+      offline: false,
+      matchedNetworkConditions: [{
+        urlPattern: demoUrl('auth', '/identitytoolkit.googleapis.com/v1/accounts:lookup*'),
+        latency: 5500,
+        downloadThroughput: -1,
+        uploadThroughput: -1,
+      }],
+    });
+    await evaluate("localStorage.removeItem('qsReturningUser')");
+    await send('Page.navigate', { url: new URL('tools/compare/saved', url).href });
+    await awaitUi(`location.pathname === '/tools/compare/saved' && performance.now() > 3200 &&
+      document.querySelector('.auth-check-panel [role=status]')?.innerText.includes('Checking account')`,
+      'visible account status on a slow direct visit to saved comparisons');
+    assert.equal(await evaluate(`!!document.querySelector('app-shell-header [role=status]') &&
+      !document.querySelector('.guest-sign-in-panel, .signed-in-workspace, app-shell-header [aria-label="Login or Register"]') &&
+      !document.querySelector('app-shell-header').innerText.includes('Login or Register')`), true, 'Neutral public shell during restoration');
+    await awaitUi(`document.querySelector('.custom-header.is-authenticated') &&
+      !!document.querySelector('.signed-in-workspace') && !document.querySelector('.auth-check-panel, .guest-sign-in-panel')`,
+      'saved comparisons after session restoration');
+  } finally {
+    await send('Network.emulateNetworkConditionsByRule', { offline: false, matchedNetworkConditions: [] });
+    await send('Network.disable');
+  }
+
+  await send('Page.navigate', { url: new URL('tools/compare', url).href });
+  await awaitUi(`location.pathname === '/tools/compare' && document.querySelector('.custom-header.is-authenticated') &&
+    !!document.querySelector('.signed-in-workspace') && !document.querySelector('.guest-sign-in-panel, app-shell-header .account-status')`,
+    'signed-in Compare after a direct navigation');
+}
+
 async function runBrowser(directory, account, fixture, signal, onboarding, starterDb) {
   const origins = services.map(service => demoUrl(service, ''));
   origins.push('http://localhost:' + demoConfig.emulators.functions.port);
@@ -383,6 +419,7 @@ async function runBrowser(directory, account, fixture, signal, onboarding, start
       const historyStability = '30-day stability 10,0% · 14 of 30 nights';
       await awaitUi(visibleText('.dashboard-readiness-hrv', recentStability), 'Today HRV stability before today’s sleep sync');
       await awaitUi(visibleText('app-dashboard-health-chart', recentStability), 'the dashboard HRV tile with computed stability');
+      await checkPublicSessionStartup({ send, evaluate, url, awaitUi });
       await send('Page.navigate', { url: new URL('health?metric=heart_rate_variability', url).href });
       await awaitUi(visibleText('app-health-metric-chart', historyStability), 'the desktop HRV history summary');
 

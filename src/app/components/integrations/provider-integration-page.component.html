@@ -18,10 +18,14 @@
     <p class="hero-copy">{{ page.heroCopy }}</p>
 
     <div class="hero-actions" aria-label="Primary actions">
+      @if (session.ready()) {
+      <a mat-flat-button class="qs-mat-primary" routerLink="/services">Open Connections</a>
+      } @else if (session.guest()) {
       <a mat-flat-button class="qs-mat-primary" routerLink="/login">
         Get Started Free
         <mat-icon iconPositionEnd>arrow_forward</mat-icon>
       </a>
+      }
       <a mat-stroked-button routerLink="/pricing">
         View Membership
       </a>
@@ -122,9 +126,13 @@
       <p>{{ page.closingCopy }}</p>
     </div>
     <div class="closing-actions">
+      @if (session.ready()) {
+      <a mat-flat-button class="qs-mat-primary" routerLink="/services">Open Connections</a>
+      } @else if (session.guest()) {
       <a mat-flat-button class="qs-mat-primary" routerLink="/login">
         Start Setup
       </a>
+      }
       <a mat-stroked-button routerLink="/integrations">
         All Integrations
       </a>

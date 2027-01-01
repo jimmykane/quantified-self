@@ -1,3 +1,4 @@
+import { publicSessionFixture } from '../../test-support/session-presentation';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ActivatedRoute, Router } from '@angular/router';
 import { RouterTestingModule } from '@angular/router/testing';
@@ -14,7 +15,10 @@ describe('ProviderIntegrationPageComponent', () => {
   let routeStub: { snapshot: { data: { integrationProvider: IntegrationProviderKey } } };
   const selection = vi.fn();
 
+  let account: ReturnType<typeof publicSessionFixture>;
+
   beforeEach(async () => {
+    account = publicSessionFixture();
     selection.mockClear();
     routeStub = {
       snapshot: {
@@ -32,6 +36,7 @@ describe('ProviderIntegrationPageComponent', () => {
         MatIconTestingModule,
       ],
       providers: [
+        account,
         { provide: ActivatedRoute, useValue: routeStub },
         { provide: AppEventService, useValue: { getEventMetaDataKeys: vi.fn() } },
         { provide: AppHapticsService, useValue: { selection } },
@@ -46,6 +51,17 @@ describe('ProviderIntegrationPageComponent', () => {
 
     return fixture;
   }
+
+  it('shows connection actions in place of both login links after account startup', () => {
+    account.useValue.guest.set(false);
+    const fixture = renderProvider('garmin');
+    const root: HTMLElement = fixture.nativeElement;
+    expect(root.querySelector('a[href="/login"], a[href="/services"]')).toBeNull();
+    account.useValue.ready.set(true);
+    fixture.detectChanges();
+    expect(root.querySelectorAll('a[href="/services"]')).toHaveLength(2);
+    expect(root.querySelector('a[href="/login"]')).toBeNull();
+  });
 
   it('should render Garmin integration and dashboard search intent', () => {
     const fixture = renderProvider('garmin');

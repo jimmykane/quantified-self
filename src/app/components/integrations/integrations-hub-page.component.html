@@ -11,10 +11,14 @@
       You can start free with manual file uploads and analysis; provider permissions and compatibility still apply.
     </p>
     <div class="hero-actions" aria-label="Primary actions">
+      @if (session.ready()) {
+      <a mat-flat-button class="qs-mat-primary" routerLink="/services">Open Connections</a>
+      } @else if (session.guest()) {
       <a mat-flat-button class="qs-mat-primary" routerLink="/login">
         Get Started Free
         <mat-icon iconPositionEnd>arrow_forward</mat-icon>
       </a>
+      }
       <a mat-stroked-button [routerLink]="['/help']" fragment="service-connections">
         Support Details
       </a>

@@ -171,6 +171,15 @@ nav button[mat-stroked-button] {
   justify-content: center;
 }
 
+.account-status {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding-inline: var(--space-2);
+  color: var(--mat-sys-on-surface-variant);
+  font: var(--mat-sys-body-medium);
+}
+
 .responsive-action-button {
   gap: var(--space-2);
 }

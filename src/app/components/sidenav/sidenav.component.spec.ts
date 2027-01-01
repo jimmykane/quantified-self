@@ -133,6 +133,42 @@ describe('SideNavComponent', () => {
         component = fixture.componentInstance;
     });
 
+    it('keeps public links mounted through loading and recovery, with account actions gated', () => {
+        mockUserService.user.mockReturnValue({ uid: 'previous-account' });
+        fixture.componentRef.setInput('accountStatus', 'loading');
+        fixture.detectChanges();
+        const view: HTMLElement = fixture.nativeElement;
+        const home = view.querySelector('a[href="/"]');
+        const compare = view.querySelector('a[href="/tools/compare"]');
+        const accountActions = 'a[href="/login"], a[href="/dashboard"], .sidenav-profile';
+        expect(home?.textContent).toContain('Home');
+        expect(compare?.textContent).toContain('Compare & benchmark');
+        expect(view.querySelector('[role=status]')?.textContent).toContain('Loading account');
+        expect(view.querySelector(accountActions)).toBeNull();
+
+        mockUserService.user.mockReturnValue(null);
+        fixture.componentRef.setInput('accountStatus', 'recovery');
+        fixture.detectChanges();
+        expect(view.querySelector('a[href="/"]')).toBe(home);
+        expect(view.querySelector('a[href="/tools/compare"]')).toBe(compare);
+        expect(view.querySelector(accountActions)).toBeNull();
+
+        fixture.componentRef.setInput('accountStatus', null);
+        fixture.detectChanges();
+        expect(view.querySelector('a[href="/login"]')?.textContent).toContain('Login');
+    });
+
+    it('offers retry in the drawer if account loading stalls', () => {
+        const retry = vi.fn();
+        component.retryAccount.subscribe(retry);
+        fixture.componentRef.setInput('accountStatus', 'recovery');
+        fixture.detectChanges();
+        const button = fixture.nativeElement.querySelector('mat-nav-list button');
+        expect(button.textContent).toContain('Retry loading account');
+        button.click();
+        expect(retry).toHaveBeenCalledOnce();
+    });
+
     it('should create', () => {
         expect(component).toBeTruthy();
     });

@@ -16,7 +16,8 @@ Honor requested providers, features, time windows and exclusions. Resolve one UT
 Use `Europe/Helsinki` for report times and include the date when the window crosses midnight.
 
 For deployment checks, use release metadata when available. For a Functions update, find the target and timestamp using
-`gcloud functions list --project=quantified-self-io --regions=europe-west2,europe-west3 --format='json(name,state,status,updateTime,environment)'`.
+`gcloud functions list --project=quantified-self-io --regions=europe-west3 --format='json(name,state,status,updateTime,environment)'`.
+For historical migration investigations, include the former London region (`europe-west2`) in the log scope as needed.
 Verify the named function's state with `gcloud functions describe` and, for Gen 2, the Cloud Run revision receiving traffic.
 Name the deployment or update used as the baseline. Ask for the target if several plausible releases fit. If access prevents
 identifying a deployment, state the gap and report any useful time-bounded checks you can verify.

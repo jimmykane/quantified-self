@@ -35,10 +35,15 @@
     <ng-container *ngComponentOutlet="historyImportComponent()"></ng-container>
     }
 
-    @if (authState === null && !isDashboardRoute && !isLoginRoute) {
-    <button mat-flat-button class="right qs-mat-accent" disabled>
-      Loading
+    @if (accountRecovery() && !isLoginRoute) {
+    <button mat-stroked-button type="button" class="right" aria-label="Retry loading account" (click)="retryAccount.emit()">
+      Try again
     </button>
+    } @else if (authState === null && !isDashboardRoute && !isLoginRoute) {
+    <span class="account-status" role="status" aria-label="Loading account">
+      <mat-icon aria-hidden="true">hourglass_empty</mat-icon>
+      <span class="responsive-action-button--desktop">Loading account</span>
+    </span>
     }
     <app-processing-indicator class="right"></app-processing-indicator>
 

@@ -58,6 +58,7 @@ interface RouterStateFixture {
 
 @Component({ selector: 'app-sidenav', template: '<button type="button">Navigation contents</button>', standalone: false })
 class NavigationContentsFixture implements OnDestroy {
+    readonly accountStatus = input<'loading' | 'recovery' | null>(null);
     readonly showAdminLink = input(false);
     constructor() { navigationLifecycle.created(); }
     ngOnDestroy() { navigationLifecycle.destroyed(); }
@@ -722,7 +723,7 @@ describe('AppShellComponent', () => {
         const publicFixture = TestBed.createComponent(AppShellComponent);
         const publicComponent = publicFixture.componentInstance;
 
-        expect(publicComponent.authState).toBe(false);
+        expect(publicComponent.authState).toBeNull();
         expect(publicComponent.showInitialLoader).toBe(false);
 
         publicFixture.destroy();
@@ -734,7 +735,7 @@ describe('AppShellComponent', () => {
         const publicFixture = TestBed.createComponent(AppShellComponent);
         const publicComponent = publicFixture.componentInstance;
 
-        expect(publicComponent.authState).toBe(false);
+        expect(publicComponent.authState).toBeNull();
         expect(publicComponent.showInitialLoader).toBe(false);
 
         publicFixture.destroy();
@@ -766,7 +767,7 @@ describe('AppShellComponent', () => {
         publicFixture.destroy();
     });
 
-    it('should leave compare auth-pending shell mode after navigating away', () => {
+    it('keeps the public shell mounted when the router starts at home or moves to another public page', () => {
         window.history.pushState({}, '', '/tools/compare');
 
         const compareFixture = TestBed.createComponent(AppShellComponent);
@@ -775,7 +776,9 @@ describe('AppShellComponent', () => {
 
         compareComponent['syncCurrentRouteState']();
 
-        expect(compareComponent.renderPublicShellWhileAuthPending).toBe(false);
+        expect(compareComponent.renderPublicShellWhileAuthPending).toBe(true);
+        compareFixture.detectChanges();
+        expect(compareFixture.nativeElement.querySelector('router-outlet')).not.toBeNull();
 
         compareFixture.destroy();
     });

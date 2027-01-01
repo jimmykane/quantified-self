@@ -1,3 +1,4 @@
+import { SessionPresentationService } from '../../services/session-presentation.service';
 import { Component, OnInit, DestroyRef, ElementRef, PLATFORM_ID, afterEveryRender, afterNextRender, inject, signal } from '@angular/core';
 import { DOCUMENT, Location, NgTemplateOutlet, isPlatformBrowser } from '@angular/common';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
@@ -60,6 +61,7 @@ interface HomeFeatureHistory {
   } }],
 })
 export class HomeComponent implements OnInit {
+  readonly session = inject(SessionPresentationService);
   private readonly authService = inject(AppAuthService);
   private readonly router = inject(Router);
   private readonly destroyRef = inject(DestroyRef);
