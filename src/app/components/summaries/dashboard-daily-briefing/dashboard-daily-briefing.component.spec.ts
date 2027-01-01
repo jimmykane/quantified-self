@@ -86,8 +86,39 @@ describe('Dashboard daily briefing', () => {
     fixture.componentRef.setInput('user', owner); fixture.detectChanges(); expect(host.querySelector('[aria-label="At a glance"]')).not.toBeNull();
     authenticated.set(null); fixture.detectChanges(); expect(host.querySelector('[aria-label="At a glance"]')).toBeNull();
   });
+  it('updates both scenes when the device time zone changes without reloading Today', () => {
+    vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'] });
+    const visibility = vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('visible');
+    const options = Intl.DateTimeFormat().resolvedOptions();
+    const zone = vi.spyOn(Intl.DateTimeFormat.prototype, 'resolvedOptions');
+
+    try {
+      vi.setSystemTime(new Date('2027-01-01T15:40:00Z'));
+      zone.mockReturnValue({ ...options, timeZone: 'Europe/Athens' });
+      const { fixture, host } = render();
+      fixture.componentRef.setInput('greeting', 'Good afternoon, Morgan');
+      fixture.detectChanges();
+      expect(host.querySelector('.orb path')).not.toBeNull();
+      fixture.componentRef.setInput('background', 'contours');
+      fixture.detectChanges();
+      expect(host.querySelector('.orb path')).not.toBeNull();
+      zone.mockReturnValue({ ...options, timeZone: 'America/New_York' });
+      vi.advanceTimersByTime(60_000);
+      fixture.detectChanges();
+      expect(host.querySelector('.orb circle')).not.toBeNull();
+    } finally {
+      visibility.mockRestore();
+      zone.mockRestore();
+      vi.useRealTimers();
+    }
+  });
+
   it('tracks local daylight, catches up after a hidden tab and releases the decorative clock', () => {
-    vi.useFakeTimers();
+    vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'] });
+
+    const zone = vi.spyOn(Intl.DateTimeFormat.prototype, 'resolvedOptions')
+      .mockReturnValue({ ...Intl.DateTimeFormat().resolvedOptions(), timeZone: 'UTC' });
+
     const visibility = vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('visible');
 
     try {
@@ -138,6 +169,7 @@ describe('Dashboard daily briefing', () => {
       expect(horizon.sky()).toBe(lastScene);
     } finally {
       visibility.mockRestore();
+      zone.mockRestore();
       vi.useRealTimers();
     }
   });

@@ -29,10 +29,13 @@ $gold: light.$tertiary-palette;
   --bank: color-mix(in srgb, var(--near) 60%, #{map.get($l, 10)});
   --water: #{light-dark(map.get($l, secondary, 70), map.get($d, 40))};
   --light: #{light-dark(map.get($gold, 80), map.get($gold, 90))};
+  --amber: color-mix(in srgb, var(--light) 65%, var(--mat-sys-error));
+  --glow: radial-gradient(ellipse 32% 80% at var(--sun-x) 63%,
+    color-mix(in srgb, transparent, var(--amber) min(var(--dusk), 100% - var(--night))), transparent);
   position: absolute;
   inset: 0;
   pointer-events: none;
-  background: linear-gradient(var(--zenith), var(--edge) 69%);
+  background: var(--glow), linear-gradient(var(--zenith), var(--edge) 69%);
 }
 
 svg, .orbit, .water {
@@ -77,7 +80,7 @@ svg, .orbit, .water {
 :host(.contours) {
   --land: color-mix(in srgb, var(--mat-sys-surface) 85%, var(--zenith));
   --contour: var(--qs-status-info);
-  background: linear-gradient(var(--zenith), color-mix(in srgb, var(--zenith) 70%, var(--edge)));
+  background: var(--glow), linear-gradient(var(--zenith), color-mix(in srgb, var(--zenith) 70%, var(--edge)));
 }
 
 :host(.contours) .orb circle {

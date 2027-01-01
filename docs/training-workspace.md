@@ -6787,8 +6787,17 @@ no frontend deployment, migration or receipt reset is required.
 The owner-only **At a glance** places the greeting and assessment sentence in one Material button.
 Selecting either line toggles the mounted Today details. The control exposes its expanded state and target,
 retains a keyboard focus outline and gives one selection haptic per tap. Details start open and reset when
-the owner changes. A separate decorative landscape follows the browser clock, with daylight from 06:00 to
-18:00. It updates once per minute while visible and catches up on return without requesting location.
+the owner changes. The decorative landscape checks the device time zone once per visible minute and
+on return. It estimates sunrise, sunset and twilight locally using the zone’s representative coordinates
+and [USNO solar equations](https://aa.usno.navy.mil/faq/sun_approx). No location permission, workout
+coordinates or remote lookups are needed. It follows the solar elevation through polar day and night.
+Unknown zones and fixed offsets retain the local 06:00–18:00 illustration.
+
+`src/app/helpers/time-zone-coordinates.json` contains public-domain [IANA tzdb](https://www.iana.org/time-zones)
+2026f coordinates. To refresh, convert the per-country `zone.tab` signed degrees, minutes and optional seconds
+to [latitude, longitude] in decimal degrees, round to two decimals, then include geographic links from
+`tzdata.zi` only where the alias has no coordinates of its own. Sort entries by zone identifier.
+
 The greeting and readings share one surface with inset dividers. Customize Today stores the optional
 `greetingBackground: 'contours'` choice in the existing Today layout. Missing or unknown values use
 Ridges. Both illustrations share the same clock, and the editor shows static previews. The background
