@@ -237,6 +237,10 @@ The command accepts only project and region selectors. It has no apply mode, no 
 
 ## Complete production deployment
 
+For a limited release, use the [selective deployment guide](firebase-tooling.md#selective-functions-deployments).
+The dry run and live command below can [share entrypoint verification](firebase-tooling.md#local-entrypoint-verification)
+when the build and scope match. Both still check deployment files and secret bindings.
+
 Use the [pinned Firebase CLI](firebase-tooling.md) for local commands and CI. Run `npm run firebase:tools` after selecting the intended Node version.
 
 Confirm all managed names have an enabled version, run the complete local verification suite, and deploy every repository-defined Function in one command:

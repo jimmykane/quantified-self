@@ -43,7 +43,7 @@ describe('Function secret deployment safety', () => {
     expect(firebaseConfig.functions?.predeploy).toEqual([
       'npm --prefix "$RESOURCE_DIR" run build',
       'node "$RESOURCE_DIR/lib/functions/src/scripts/check-deployment-files.js" "$RESOURCE_DIR"',
-      'node "$RESOURCE_DIR/lib/functions/src/scripts/check-entrypoint-loading.js"',
+      'node tools/functions-predeploy.mjs',
       'node "$RESOURCE_DIR/lib/functions/src/scripts/check-secret-bindings.js"',
     ]);
     expect(firebaseConfig.functions?.ignore).toEqual(expect.arrayContaining([

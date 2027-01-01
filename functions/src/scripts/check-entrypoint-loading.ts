@@ -1,6 +1,9 @@
-import { spawnSync } from 'node:child_process';
+import { execFile } from 'node:child_process';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { resolve } from 'node:path';
-import { isDeepStrictEqual } from 'node:util';
+import { isDeepStrictEqual, promisify } from 'node:util';
+import { PROBE_LIMIT, runProbes } from './entrypoint-probes';
 
 import {
   loadOptimizedFunctionTarget,
@@ -587,7 +590,9 @@ function probe(targetArgument: string): void {
   process.stdout.write(`${JSON.stringify(result)}\n`);
 }
 
-function runProbe(target: string, discoveryMode: DiscoveryMode = 'none'): ProbeResult {
+const execute = promisify(execFile);
+
+async function runProbe(target: string, discoveryMode: DiscoveryMode = 'none'): Promise<ProbeResult> {
   const env: NodeJS.ProcessEnv = {
     ...process.env,
     GCLOUD_PROJECT: process.env.GCLOUD_PROJECT || 'quantified-self-io',
@@ -608,15 +613,11 @@ function runProbe(target: string, discoveryMode: DiscoveryMode = 'none'): ProbeR
     env.FUNCTIONS_MANIFEST_OUTPUT_PATH = '/tmp/functions.yaml';
   }
 
-  const child = spawnSync(process.execPath, [__filename, '--probe', target], {
+  const child = await execute(process.execPath, [__filename, '--probe', target], {
     cwd: resolve(__dirname, '..', '..', '..', '..'),
     env,
     encoding: 'utf8',
   });
-
-  if (child.status !== 0) {
-    throw new Error(`Entrypoint probe failed for ${target}: ${child.stderr || child.stdout}`);
-  }
 
   return JSON.parse(child.stdout.trim()) as ProbeResult;
 }
@@ -625,21 +626,20 @@ function assert(condition: unknown, message: string): asserts condition {
   if (!condition) throw new Error(message);
 }
 
-function checkSecretBindingsWithInheritedTarget(target: string): void {
+async function checkSecretBindingsWithInheritedTarget(target: string): Promise<void> {
   const env: NodeJS.ProcessEnv = { ...process.env, FUNCTION_TARGET: target };
   // Exercise the standalone predeploy check without letting the caller's
   // discovery mode hide an inherited-target regression.
   delete env.FUNCTIONS_CONTROL_API;
   delete env.FUNCTIONS_MANIFEST_OUTPUT_PATH;
 
-  const child = spawnSync(process.execPath, [resolve(__dirname, 'check-secret-bindings.js')], {
+  await execute(process.execPath, [resolve(__dirname, 'check-secret-bindings.js')], {
     cwd: resolve(__dirname, '..', '..', '..', '..'),
     env,
     encoding: 'utf8',
+  }).catch(error => {
+    throw new Error(`Secret-binding validation failed with inherited ${target}: ${error.message}`);
   });
-
-  assert(child.status === 0,
-    `Secret-binding validation failed with inherited ${target}: ${child.stderr || child.stdout}`);
 }
 
 async function loadFirebaseManifest(): Promise<DiscoveredStack> {
@@ -667,8 +667,8 @@ async function loadFirebaseManifest(): Promise<DiscoveredStack> {
   return runtimeLoader.loadStack(functionsDirectory);
 }
 
-function verifyFullDiscovery(): ProbeResult {
-  const discovery = runProbe(NO_TARGET);
+async function verifyFullDiscovery(): Promise<ProbeResult> {
+  const discovery = await runProbe(NO_TARGET);
   assert(discovery.matchesFullEntrypoint, 'Discovery exports do not match the complete entrypoint.');
   assert(!discovery.exports.includes('garminWebhookProbe'), 'The retired Garmin probe is still exported.');
   assert(
@@ -685,8 +685,8 @@ function verifyFullDiscovery(): ProbeResult {
   return discovery;
 }
 
-function verifyDiscoveryOverrides(discovery: ProbeResult): void {
-  const unknown = runProbe(UNKNOWN_TARGET);
+async function verifyDiscoveryOverrides(discovery: ProbeResult): Promise<void> {
+  const unknown = await runProbe(UNKNOWN_TARGET);
   assert(unknown.matchesFullEntrypoint, 'An unknown runtime target did not use the complete entrypoint.');
   assert(
     arraysEqual(discovery.exports, unknown.exports),
@@ -711,7 +711,7 @@ function verifyDiscoveryOverrides(discovery: ProbeResult): void {
     assert(OPTIMIZED_FUNCTION_TARGETS.includes(target), `${target} is missing its isolated loader.`);
   }
 
-  for (const target of [
+  await runProbes([
     canaryTarget,
     'generateDayWorkout', 'generateBenchmarkAnalysis', 'prepareBenchmarkEvidence', 'assistantChat', 'cancelAssistantChat', 'getMcpAuthorizationRequest', 'deleteSelf', 'wahooAPIWebhook',
     'getGoogleHealthAPIAuthRequestTokenRedirectURI', 'requestAndSetGoogleHealthAPIAccessToken', 'deauthorizeGoogleHealthAPI', 'addGoogleHealthAPIHistoryToQueue',
@@ -727,9 +727,9 @@ function verifyDiscoveryOverrides(discovery: ProbeResult): void {
     'listUsers',
     'scheduleAdminDashboardSnapshot',
     'grantAdminSubscriptionGift',
-  ]) {
+  ], async target => {
     for (const discoveryMode of ['control-api', 'manifest-output'] as const) {
-      const guardedDiscovery = runProbe(target, discoveryMode);
+      const guardedDiscovery = await runProbe(target, discoveryMode);
       assert(
         guardedDiscovery.matchesFullEntrypoint
           && arraysEqual(discovery.exports, guardedDiscovery.exports),
@@ -739,12 +739,12 @@ function verifyDiscoveryOverrides(discovery: ProbeResult): void {
         discovery.isolatedRuntimeContracts),
       `Firebase ${discoveryMode} discovery changed runtime metadata with inherited ${target}.`);
     }
-  }
+  });
 }
 
-function verifyIsolatedTargets(discovery: ProbeResult): void {
-  for (const target of OPTIMIZED_FUNCTION_TARGETS) {
-    const optimized = runProbe(target);
+async function verifyIsolatedTargets(discovery: ProbeResult): Promise<void> {
+  await runProbes(OPTIMIZED_FUNCTION_TARGETS, async target => {
+    const optimized = await runProbe(target);
     assert(
       arraysEqual(optimized.exports, [target]),
       `${target} exposed unexpected exports: ${optimized.exports.join(', ')}`,
@@ -762,11 +762,11 @@ function verifyIsolatedTargets(discovery: ProbeResult): void {
       optimized.forbiddenModules.length === 0,
       `${target} loaded unrelated modules: ${optimized.forbiddenModules.join(', ')}`,
     );
-  }
+  });
 }
 
 async function verifySecretBindingsAndManifest(discovery: ProbeResult): Promise<void> {
-  for (const target of [
+  await runProbes([
     'generateDayWorkout', 'generateBenchmarkAnalysis', 'prepareBenchmarkEvidence', 'assistantChat', 'cancelAssistantChat', 'getMcpAuthorizationRequest', 'deleteSelf', 'wahooAPIWebhook',
     'getGoogleHealthAPIAuthRequestTokenRedirectURI', 'requestAndSetGoogleHealthAPIAccessToken', 'deauthorizeGoogleHealthAPI', 'addGoogleHealthAPIHistoryToQueue',
     'processMailOutbox', 'sendRegistrationWelcomeEmail', 'saveTimelineNote', 'deleteTimelineNote',
@@ -779,9 +779,7 @@ async function verifySecretBindingsAndManifest(discovery: ProbeResult): Promise<
     ...Object.keys(INGESTION_TARGET_METADATA),
     ...Object.keys(SCHEDULED_MAINTENANCE_TARGET_METADATA),
     ...Object.keys(ADMIN_TARGET_METADATA),
-  ]) {
-    checkSecretBindingsWithInheritedTarget(target);
-  }
+  ], checkSecretBindingsWithInheritedTarget);
 
   const stack = await loadFirebaseManifest();
   const endpointNames = Object.keys(stack.endpoints).sort();
@@ -1259,11 +1257,11 @@ function parseShard(args: readonly string[]): CheckShard {
 
 async function check(): Promise<void> {
   const shard = parseShard(process.argv.slice(2));
-  const discovery = verifyFullDiscovery();
+  const discovery = await verifyFullDiscovery();
 
-  if (shard !== 'isolated') verifyDiscoveryOverrides(discovery);
+  if (shard !== 'isolated') await verifyDiscoveryOverrides(discovery);
 
-  if (shard !== 'discovery') verifyIsolatedTargets(discovery);
+  if (shard !== 'discovery') await verifyIsolatedTargets(discovery);
 
   if (shard !== 'isolated') await verifySecretBindingsAndManifest(discovery);
 
@@ -1279,7 +1277,10 @@ async function check(): Promise<void> {
 if (process.argv[2] === '--probe') {
   probe(process.argv[3] || NO_TARGET);
 } else {
-  check().catch(error => {
+  const cache = mkdtempSync(resolve(tmpdir(), 'qs-entrypoint-'));
+  process.env.NODE_COMPILE_CACHE = cache;
+  console.log(`Checking entrypoints with up to ${PROBE_LIMIT} concurrent probes.`);
+  check().finally(() => rmSync(cache, { recursive: true, force: true })).catch(error => {
     console.error(error);
     process.exitCode = 1;
   });
