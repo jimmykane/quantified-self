@@ -1,3 +1,4 @@
+import { publicSessionFixture } from '../../test-support/session-presentation';
 import { ComponentFixture, DeferBlockBehavior, DeferBlockState, TestBed } from '@angular/core/testing';
 import { Component, signal } from '@angular/core';
 import { AppThemes } from '@sports-alliance/sports-lib';
@@ -34,13 +35,17 @@ describe('HomeComponent', () => {
   let location: SpyLocation;
   const selection = vi.fn();
 
+  let account: ReturnType<typeof publicSessionFixture>;
+
   beforeEach(async () => {
+    account = publicSessionFixture();
     userSubject = new BehaviorSubject<{ uid: string } | null>(null);
     selection.mockClear();
     await TestBed.configureTestingModule({
       deferBlockBehavior: DeferBlockBehavior.Manual,
       imports: [HomeComponent, RouterTestingModule.withRoutes([]), MatIconTestingModule, NoopAnimationsModule],
       providers: [
+        account,
         { provide: AppAuthService, useValue: { user$: userSubject.asObservable() } },
         { provide: AppHapticsService, useValue: { selection } },
         { provide: AppAnalyticsService, useValue: { logToolCompareEntry: vi.fn() } },
@@ -64,6 +69,16 @@ describe('HomeComponent', () => {
     fixture = TestBed.createComponent(HomeComponent);
     fixture.detectChanges();
   }
+
+  it('keeps the home content and suppresses all sign-in actions while the session resolves', () => {
+    account.useValue.guest.set(false);
+    renderHome();
+    expect(fixture.nativeElement.querySelector('h1')).not.toBeNull();
+    expect(fixture.nativeElement.querySelector('a[href="/login"]')).toBeNull();
+    account.useValue.guest.set(true);
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('.membership-grid a[href="/login"]')).not.toBeNull();
+  });
 
   it('shows the featured publication links and the public press page link', () => {
     renderHome();

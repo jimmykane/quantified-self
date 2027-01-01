@@ -620,7 +620,7 @@ describe('Firebase Hosting configuration', () => {
   });
 
   it('records the GPX comparison copy update in sitemap', () => {
-    expect(sitemapLastmodForUrl(`${siteOrigin}/tools/compare`)).toBe('2026-12-17');
+    expect(sitemapLastmodForUrl(`${siteOrigin}/tools/compare`)).toBe('2027-01-01');
   });
 
   it('records the route-delivery feature launch and the newer guide setup fix in sitemap', () => {
@@ -663,7 +663,7 @@ describe('Firebase Hosting configuration', () => {
     expect(sitemapLastmodForUrl(`${siteOrigin}/help`)).toBe('2026-12-31');
     // Inactivity policy extends the cutoff for new warnings and preserves existing notice deadlines.
     expect(sitemapLastmodForUrl(`${siteOrigin}/policies`)).toBe('2026-12-31');
-    expect(sitemapLastmodForUrl(`${siteOrigin}/tools`)).toBe('2026-11-20');
+    expect(sitemapLastmodForUrl(`${siteOrigin}/tools`)).toBe('2027-01-01');
     // Homepage uses fictional build/recovery blocks and arriving data pulses that travel around the card border.
     // The same-day homepage update adds the connected Connect / Understand / Improve journey and repairs release flow animation.
     // The hero preview now names the charts: Training load and recovery (2026-11-10).
@@ -688,7 +688,7 @@ describe('Firebase Hosting configuration', () => {
     expect(sitemapLastmodForUrl(`${siteOrigin}/features/workout-data-comparison`)).toBe('2026-12-06');
     expect(sitemapLastmodForUrl(`${siteOrigin}/features/supported-activities`)).toBe('2026-10-17');
     expect(sitemapLastmodForUrl(`${siteOrigin}/guides`)).toBe('2026-12-17');
-    expect(sitemapLastmodForUrl(`${siteOrigin}/guides/compare-garmin-suunto-gps`)).toBe('2026-12-17');
+    expect(sitemapLastmodForUrl(`${siteOrigin}/guides/compare-garmin-suunto-gps`)).toBe('2027-01-01');
     expect(sitemapLastmodForUrl(`${siteOrigin}/guides/garmin-data-chatgpt`)).toBe('2026-11-26');
     // Strava guide review clarifies destination-specific setup, local/saved sends and Garmin’s individual-export guidance.
     expect(sitemapLastmodForUrl(`${siteOrigin}/guides/strava-to-suunto`)).toBe('2026-11-01');

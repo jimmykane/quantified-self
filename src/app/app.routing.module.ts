@@ -12,7 +12,6 @@ import { onboardingGuard } from './authentication/onboarding.guard';
 import { adminGuard } from './authentication/admin.guard';
 import { pricingRedirectGuard } from './authentication/pricing-redirect.guard';
 import { releasesResolver } from './resolvers/releases.resolver';
-import { toolsCompareAuthResolver } from './resolvers/tools-compare-auth.resolver';
 import {
   LEGACY_WORKOUT_DATA_COMPARISON_PATHS,
   WORKOUT_DATA_COMPARISON_PATH,
@@ -342,9 +341,6 @@ const topLevelRoutes: Routes = [
   {
     path: 'tools/compare',
     loadComponent: () => import('./components/tools/tools-compare-page.component').then(m => m.ToolsComparePageComponent),
-    resolve: {
-      toolsCompareAuth: toolsCompareAuthResolver,
-    },
     data: {
       shellHeader: ['Tools', 'Compare & benchmark'],
       title: 'Compare GPX Files Online | FIT & TCX',
@@ -376,9 +372,6 @@ const topLevelRoutes: Routes = [
   {
     path: 'tools/compare/saved',
     loadComponent: () => import('./components/tools/tools-compare-page.component').then(m => m.ToolsComparePageComponent),
-    resolve: {
-      toolsCompareAuth: toolsCompareAuthResolver,
-    },
     data: {
       shellHeader: ['Tools', 'Compare', 'Saved comparisons'],
       title: 'Saved File Comparisons',

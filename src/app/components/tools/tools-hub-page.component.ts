@@ -1,3 +1,4 @@
+import { SessionPresentationService } from '../../services/session-presentation.service';
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { MatButtonModule } from '@angular/material/button';
@@ -25,6 +26,7 @@ interface ToolCard {
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class ToolsHubPageComponent {
+  readonly session = inject(SessionPresentationService);
   private analyticsService = inject(AppAnalyticsService);
 
 

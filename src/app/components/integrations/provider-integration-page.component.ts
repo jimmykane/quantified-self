@@ -1,3 +1,4 @@
+import { SessionPresentationService } from '../../services/session-presentation.service';
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { MatButtonModule } from '@angular/material/button';
@@ -23,6 +24,7 @@ import { AppChartSharedModule } from '../../modules/app-chart-shared.module';
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class ProviderIntegrationPageComponent {
+  readonly session = inject(SessionPresentationService);
   private readonly route = inject(ActivatedRoute);
 
   readonly page = getProviderIntegrationPage(this.route.snapshot.data['integrationProvider']);

@@ -45,7 +45,6 @@ const events = Array.from({ length: 25 }, (_, comparisonIndex) => {
 });
 
 const requests = signal(0);
-const routeData = { toolsCompareAuth: { authResolved: true, signedIn: true } };
 
 @Component({
   selector: 'app-comparison-navigation-layout-browser',
@@ -58,8 +57,8 @@ class ComparisonNavigationLayoutBrowserFixture {
 
 @NgModule({
   imports: [BrowserModule, BenchmarkModule, ToolsComparePageComponent, RouterModule.forRoot([
-    { path: 'tools/compare', loadComponent: () => Promise.resolve(ToolsComparePageComponent), data: routeData },
-    { path: 'tools/compare/saved', loadComponent: () => Promise.resolve(ToolsComparePageComponent), data: { ...routeData, defaultTab: 'saved' } },
+    { path: 'tools/compare', loadComponent: () => Promise.resolve(ToolsComparePageComponent) },
+    { path: 'tools/compare/saved', loadComponent: () => Promise.resolve(ToolsComparePageComponent), data: { defaultTab: 'saved' } },
     { path: '**', redirectTo: 'tools/compare' },
   ])],
   declarations: [ComparisonNavigationLayoutBrowserFixture],
@@ -67,7 +66,7 @@ class ComparisonNavigationLayoutBrowserFixture {
     { provide: RouteReuseStrategy, useClass: ComparisonRouteReuseStrategy },
     { provide: MAT_ICON_DEFAULT_OPTIONS, useValue: { fontSet: 'material-symbols-rounded' } },
     { provide: AppAuthService, useValue: { user$: of(user) } },
-    { provide: AppUserService, useValue: { profileReadState: signal({ status: 'ready', uid: user.uid, profileExists: true }) } },
+    { provide: AppUserService, useValue: { user: signal(user), profileReadState: signal({ status: 'ready', uid: user.uid, profileExists: true }) } },
     { provide: AppToolsComparisonService, useValue: {
       validateFiles: () => null,
       getBenchmarkComparisonCount: () => of(events.length),

@@ -473,6 +473,11 @@ function assertPrerenderedDocuments() {
       }
     }
 
+    if (documentRef.querySelector('.guest-sign-in-panel, app-shell-header [aria-label="Login or Register"], a[href^="/login"], .plan-cta')
+      || documentRef.querySelector('app-shell-header')?.textContent.includes('Login or Register')) {
+      throw new Error(`Prerendered ${route} must wait for confirmed sign-out before offering guest actions.`);
+    }
+
     assertDocumentValue(route, 'title', documentRef.title);
     assertDocumentValue(
       route,
@@ -732,6 +737,11 @@ function assertPricingDocument(documentRef) {
 
 function assertToolsCompareDocument(documentRef) {
   assertPublicSnapshotMetadata(documentRef, '/tools/compare', TOOLS_COMPARE_PRERENDER_METADATA);
+
+  if (documentRef.querySelector('.guest-sign-in-panel, .signed-in-workspace')
+    || !documentRef.querySelector('.auth-check-panel [role="status"]')) {
+    throw new Error('Prerendered Compare must wait for the account before choosing a workspace or sign-in action.');
+  }
 
   if (!documentRef.querySelector('a[href="/guides/compare-garmin-suunto-gps"]')
     || !documentRef.querySelector('button[aria-controls="comparison-sample"][aria-expanded="false"]')
