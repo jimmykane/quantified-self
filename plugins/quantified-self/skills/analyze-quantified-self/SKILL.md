@@ -70,7 +70,11 @@ rules, permissions, and coverage distinct until they are aligned for comparison.
 
 - Route hardware device comparisons to the Activity skill's dedicated benchmark workflow. `benchmarks:read` exposes
   measured comparison evidence; `benchmarks:write` additionally permits explicit, approval-gated creation from user
-  attachments. Preserve current/historical evidence and use individual activity samples only with their separate grant.
+  attachments and native QS AI report generation. Interpret measured evidence directly for ordinary analysis and deeper questions.
+  Read existing QS reports for free. A non-null saved interpretation confirms that a compatible report is available. Generate
+  a native report only when explicitly requested and approved for one Assistant credit; regenerate only when the user asks
+  to replace an existing report. Preserve current/historical evidence and use individual activity samples only with their
+  separate grant.
 
 - If a comparison needs the Health chart's personal HRV range, discover its dedicated shared-calculation capability.
   It needs both `health:read` and `sleep:read`; never estimate the band from downsampled Health points. Preserve source

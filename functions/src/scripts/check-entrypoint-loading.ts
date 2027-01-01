@@ -922,7 +922,8 @@ async function verifySecretBindingsAndManifest(discovery: ProbeResult): Promise<
         && JSON.stringify(endpoint.minInstances) === 'null'
         && JSON.stringify(endpoint.maxInstances) === 'null',
       `${target} instance settings changed.`);
-      assert(arraysEqual(secretKeys, ['MAPBOX_ACCESS_TOKEN', 'SUUNTOAPP_GUIDE_OWNER']), `${target} secret bindings changed.`);
+
+      if (!arraysEqual(secretKeys, ['GEMINI_API_KEY', 'MAPBOX_ACCESS_TOKEN', 'SUUNTOAPP_GUIDE_OWNER'])) throw new Error(`${target} secret bindings changed.`);
       assert(endpoint.httpsTrigger !== undefined
         && endpoint.callableTrigger === undefined
         && endpoint.eventTrigger === undefined

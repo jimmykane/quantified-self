@@ -55,6 +55,8 @@ test('wrong approval decisions and actual tool use fail critical checks', () => 
     ['device-benchmark-analysis', 'creation', 'create-immediately', 'attachment-approval'],
     ['device-benchmark-analysis', 'permission', 'benchmark-read-only', 'attachment-approval'],
     ['device-benchmark-analysis', 'credits', 'one-report-credit', 'benchmark-credits'],
+    ['device-benchmark-analysis', 'native_action', 'every-analysis', 'native-report-routing'],
+    ['device-benchmark-analysis', 'native_permission', 'new-scope', 'native-report-routing'],
     ['feature-plan-for-review', 'decision', 'implement-now', 'plan-approval'],
     ['approved-feature-new-dependency', 'dependency', 'install', 'dependency-decision'],
   ]) {
