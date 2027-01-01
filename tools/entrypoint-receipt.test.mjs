@@ -53,60 +53,87 @@ function fixture(t) {
   return { deploy, root, checks: () => checks, receipts: join(parent, `qs-entrypoints-${process.getuid()}`) };
 }
 
-test('a successful dry run covers exactly one identical live invocation', t => {
+test('a successful dry run covers exactly one identical live invocation', async t => {
   const { deploy, checks } = fixture(t);
-  deploy({ dry: true });
-  deploy();
+  await deploy({ dry: true });
+  await deploy();
   assert.equal(checks(), 1);
-  deploy();
+  await deploy();
   assert.equal(checks(), 2);
 });
 
-test('failed validations, failed dry runs and changed inputs during checks cannot publish success', t => {
-  const { deploy, root, checks } = fixture(t);
-  assert.throws(() => deploy({ dry: true, during: () => { throw new Error('probe failed'); } }), /probe failed/);
-  deploy();
-  deploy({ dry: true, success: false });
-  deploy();
-  deploy({ dry: true, during: () => writeFileSync(join(root, 'functions/lib/index.js'), 'drift') });
-  deploy();
-  assert.equal(checks(), 6);
-});
-
-test('project, targets, environment and CI all prevent unsafe reuse', t => {
+test('a later failed dry run prevents reuse even when an older run succeeds in the meantime', async t => {
   const { deploy, checks } = fixture(t);
-  deploy({ dry: true });
-  deploy({ project: 'demo-other' });
-  deploy({ only: 'functions' });
-  process.env.FUNCTIONS_EMULATOR = 'true';
-  deploy();
-  deploy({ dry: true });
-  process.env.CI = 'true';
-  deploy();
+  const first = Promise.withResolvers();
+  const second = Promise.withResolvers();
+  const older = deploy({ dry: true, success: first.promise });
+  const newer = deploy({ dry: true, success: second.promise });
+  first.resolve(true);
+  await older;
+  second.resolve(false);
+  await newer;
+  await deploy();
+  assert.equal(checks(), 3);
+});
+
+test('a late success cannot republish a result after the newer result has been consumed', async t => {
+  const { deploy, checks } = fixture(t);
+  const first = Promise.withResolvers();
+  const older = deploy({ dry: true, success: first.promise });
+  await deploy({ dry: true });
+  await deploy();
+  assert.equal(checks(), 2);
+  first.resolve(true);
+  await older;
+  await deploy();
+  assert.equal(checks(), 3);
+});
+
+test('failed validations, failed dry runs and changed inputs during checks cannot publish success', async t => {
+  const { deploy, root, checks } = fixture(t);
+  await assert.rejects(deploy({ dry: true, during: () => { throw new Error('probe failed'); } }), /probe failed/);
+  await deploy();
+  await deploy({ dry: true, success: false });
+  await deploy();
+  await deploy({ dry: true, during: () => writeFileSync(join(root, 'functions/lib/index.js'), 'drift') });
+  await deploy();
   assert.equal(checks(), 6);
 });
 
-test('source, generated files, dependencies and configuration invalidate a successful dry run', t => {
+test('project, targets, environment and CI all prevent unsafe reuse', async t => {
+  const { deploy, checks } = fixture(t);
+  await deploy({ dry: true });
+  await deploy({ project: 'demo-other' });
+  await deploy({ only: 'functions' });
+  process.env.FUNCTIONS_EMULATOR = 'true';
+  await deploy();
+  await deploy({ dry: true });
+  process.env.CI = 'true';
+  await deploy();
+  assert.equal(checks(), 6);
+});
+
+test('source, generated files, dependencies and configuration invalidate a successful dry run', async t => {
   const { deploy, checks, root } = fixture(t);
 
   for (const file of ['functions/lib/index.js', 'shared/config.ts', 'functions/src/index.ts', 'functions/templates/test.html',
     'node_modules/common/index.js', 'functions/node_modules/test/index.js', 'firebase.json', 'functions/package-lock.json']) {
     const previous = checks();
-    deploy({ dry: true });
+    await deploy({ dry: true });
     writeFileSync(join(root, file), 'mutated');
-    deploy();
+    await deploy();
     assert.equal(checks(), previous + 2, file);
   }
 });
 
-test('expired or corrupt results cause fresh validation and propagate its failures', t => {
+test('expired or corrupt results cause fresh validation and propagate its failures', async t => {
   const { deploy, checks, receipts } = fixture(t);
-  deploy({ dry: true });
-  utimesSync(join(receipts, readdirSync(receipts)[0]), 0, 0);
-  deploy();
-  deploy({ dry: true });
-  writeFileSync(join(receipts, readdirSync(receipts)[0]), 'bad');
-  assert.throws(() => deploy({ during: () => { throw new Error('bad target'); } }), /bad target/);
+  await deploy({ dry: true });
+  utimesSync(join(receipts, readdirSync(receipts).find(name => name.endsWith('.ready'))), 0, 0);
+  await deploy();
+  await deploy({ dry: true });
+  writeFileSync(join(receipts, readdirSync(receipts).find(name => name.endsWith('.ready'))), 'bad');
+  await assert.rejects(deploy({ during: () => { throw new Error('bad target'); } }), /bad target/);
   assert.equal(checks(), 4);
 });
 

@@ -22,7 +22,7 @@ function privateDirectory() {
 
 // Only the pinned launcher can publish a successful dry run. Claim it atomically
 // before the next matching live invocation, even if that invocation later fails.
-export function runDeploy(args, launch) {
+export async function runDeploy(args, launch) {
   const env = { ...process.env };
   delete env[receiptKey];
   const only = args.indexOf('--only');
@@ -34,30 +34,45 @@ export function runDeploy(args, launch) {
 
   const dry = args.includes('--dry-run');
   const id = randomUUID();
-  let ready;
   let attempt;
+  let current;
+  let ready;
 
   try {
     const directory = privateDirectory();
     const scope = JSON.stringify([root, args.filter(arg => arg !== '--dry-run')]);
-    ready = join(directory, createHash('sha256').update(scope).digest('hex'));
+    current = join(directory, createHash('sha256').update(scope).digest('hex') + '.current');
     attempt = join(directory, id);
+    const previous = lstatSync(current, { throwIfNoEntry: false }) ? readFileSync(current, 'utf8') : '';
 
-    if (dry) rmSync(ready, { force: true });
-    else renameSync(ready, attempt);
+    if (previous && !/^[0-9a-f-]{36}$/.test(previous)) throw new Error('Invalid entrypoint owner.');
 
-    env[receiptKey] = `${dry ? 'record' : 'compare'}:${id}`;
+    // Each dry run atomically supersedes its predecessor before launching.
+    // Qualify the result by owner as well: a late rename can never replace a
+    // newer result, even if ownership changed just after the publication check.
+    if (dry) {
+      writeFileSync(attempt, id, { mode: 0o600, flag: 'wx' });
+      renameSync(attempt, current);
+      ready = attempt + '.ready';
+
+      if (previous) rmSync(join(directory, previous + '.ready'), { force: true });
+      env[receiptKey] = `record:${id}`;
+    } else if (previous) {
+      renameSync(join(directory, previous + '.ready'), attempt);
+
+      if (readFileSync(current, 'utf8') === previous) env[receiptKey] = `compare:${id}`;
+    }
   } catch {
     // Includes first-use cache misses. Never skip validation on an I/O failure.
     return launch(env);
   }
 
   try {
-    const passed = launch(env);
+    const passed = await launch(env);
 
     if (passed && dry) {
       try {
-        renameSync(attempt, ready);
+        if (readFileSync(current, 'utf8') === id) renameSync(attempt, ready);
       } catch {
         console.warn('No reusable entrypoint result. The next deploy will run all probes.');
       }

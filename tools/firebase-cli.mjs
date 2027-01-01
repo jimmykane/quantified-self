@@ -39,7 +39,7 @@ try {
   if (args[0] === '--install' || args.length === 1 && args[0] === '--version') console.log(actual);
   else if (args[0] === 'deploy') {
     const { runDeploy } = await import('./entrypoint-receipt.mjs');
-    runDeploy(args, env => run('firebase', args, { env }));
+    await runDeploy(args, env => run('firebase', args, { env }));
   } else run('firebase', args);
 } catch (error) {
   console.error(error.message);
