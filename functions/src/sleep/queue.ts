@@ -613,6 +613,7 @@ function compactQueuePayload(input: AddSleepSyncQueueItemInput): Partial<SleepSy
         healthTrigger: input.healthTrigger,
         suuntoHealthWebhookFeedMask: input.suuntoHealthWebhookFeedMask,
         dispatchAfterMs: input.dispatchAfterMs,
+        suuntoHealthDispatchIngressId: input.lateArrivalKey,
         suuntoHealthTokenCredentialGeneration: input.suuntoHealthTokenCredentialGeneration,
         suuntoHealthRootOAuthCredentialGeneration:
             input.suuntoHealthRootOAuthCredentialGeneration,
@@ -1001,12 +1002,16 @@ async function writeSleepQueueItemIfUserActive(
             !current.userID || current.userID === userID
         ) ? getActiveRevisionProcessingLease(current, nowMs) : null;
 
+        const openSuuntoWebhookBucket = input.lateArrivalKey !== undefined
+            && current?.dispatchAfterMs !== undefined
+            && current.dispatchAfterMs > Date.now();
+
         // Concurrent exact webhook deliveries share the already-created live
         // revision instead of replacing its Cloud Task identity.
         if (input.dispatchImmediately
             && current
             && (current as { processed?: boolean }).processed !== true
-            && current.dispatchedToCloudTask == null
+            && (current.dispatchedToCloudTask == null || openSuuntoWebhookBucket)
             && !activeLease
             && isSameQueuePayload(current, queuePayload)) {
             const combinedFeedMask = (current.suuntoHealthWebhookFeedMask || 0)
@@ -1023,7 +1028,11 @@ async function writeSleepQueueItemIfUserActive(
             return {
                 queueRevision: currentRevision,
                 dateCreated: Number(current.dateCreated),
-                shouldDispatchImmediately: true,
+                // Distinct Suunto ingresses may merge before the first enqueue marks
+                // the row. Only its admitting ingress retries immediate dispatch.
+                shouldDispatchImmediately: current.dispatchedToCloudTask == null
+                    && (input.lateArrivalKey === undefined || !current.suuntoHealthDispatchIngressId
+                        || current.suuntoHealthDispatchIngressId === input.lateArrivalKey),
                 coalesced: input.lateArrivalKey !== undefined,
             };
         }

@@ -226,6 +226,7 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('derived workout reuse / r
         await terminalImport();
         await Promise.all([flushPendingDerivedMetricsAfterHistory(uid, historyId, 1),
             markDerivedMetricsDirtyAndMaybeQueue(uid, [DERIVED_METRIC_KINDS.Form], { background: true, incrementEventMutationVersion: true })]);
+        await flushPendingDerivedMetricsAfterHistory(uid, historyId, 1, { repairOnly: true });
         const next = (await coordinator().get()).data()!;
         expect(next).toMatchObject({ status: 'queued', generation: waiting.generation + 1,
             eventMutationVersion: 3, workoutInputsVersion: 3 });
@@ -271,13 +272,15 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('derived workout reuse / r
         expect((await coordinator().get()).data()).toEqual(before);
     });
 
-    it('retries failed completion flush enqueue from the same terminal event', async () => {
+    it('retries failed completion flush enqueue from the receipt event', async () => {
         const { claim } = await warm(); await completeDerivedMetricsProcessing(uid, claim.generation, claim);
         await activeImport(); await markDerivedMetricsDirtyAndMaybeQueue(uid, kinds, { background: true });
-        await terminalImport(); mocks.enqueue.mockRejectedValueOnce(new Error('synthetic outage'));
-        await expect(flushPendingDerivedMetricsAfterHistory(uid, historyId, 1)).rejects.toThrow('derived_metrics_history_flush_enqueue_failed');
-        const before = (await coordinator().get()).data()!;
+        await terminalImport();
         await flushPendingDerivedMetricsAfterHistory(uid, historyId, 1);
+        mocks.enqueue.mockRejectedValueOnce(new Error('synthetic outage'));
+        await expect(flushPendingDerivedMetricsAfterHistory(uid, historyId, 1, { repairOnly: true })).rejects.toThrow('derived_metrics_history_flush_enqueue_failed');
+        const before = (await coordinator().get()).data()!;
+        await flushPendingDerivedMetricsAfterHistory(uid, historyId, 1, { repairOnly: true });
         expect((await coordinator().get()).data()).toEqual(before);
         expect(mocks.enqueue).toHaveBeenLastCalledWith(uid, before.generation);
         expect((await db.doc(`connectionHistoryImports/${historyId}`).get()).data()?.derivedMetricsFlush)
@@ -295,6 +298,7 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('derived workout reuse / r
         await terminalImport(); await flushPendingDerivedMetricsAfterHistory(uid, historyId, 1);
 
         if (path === 'completed rebuild') {
+            await flushPendingDerivedMetricsAfterHistory(uid, historyId, 1, { repairOnly: true });
             const pending = (await coordinator().get()).data()!;
             const worker = processDerivedMetricsTask as unknown as (request: unknown) => Promise<void>;
             await worker({ data: { uid, generation: pending.generation } });
@@ -341,6 +345,8 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('derived workout reuse / r
         const before = (await coordinator().get()).data();
         await flushPendingDerivedMetricsAfterHistory(uid, historyId, 1);
         expect((await coordinator().get()).data()).toEqual(before);
+        expect(mocks.enqueue).not.toHaveBeenCalled();
+        await flushPendingDerivedMetricsAfterHistory(uid, historyId, 1, { repairOnly: true });
         expect(mocks.enqueue).toHaveBeenCalledExactlyOnceWith(uid, queued.generation);
     });
 
@@ -354,21 +360,24 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('derived workout reuse / r
         const after = (await coordinator().get()).data()!;
         expect(after).toMatchObject({ generation: before.generation + 1, eventMutationVersion: before.eventMutationVersion,
             workoutInputsVersion: before.workoutInputsVersion });
-        expect(mocks.enqueue.mock.calls.length).toBeGreaterThan(0);
-        expect(mocks.enqueue.mock.calls.every(call => call[1] === after.generation)).toBe(true);
+        expect(mocks.enqueue).not.toHaveBeenCalled();
+        await Promise.all([flushPendingDerivedMetricsAfterHistory(uid, historyId, 1, { repairOnly: true }),
+            flushPendingDerivedMetricsAfterHistory(uid, historyId, 1)]);
+        expect(mocks.enqueue).toHaveBeenCalledExactlyOnceWith(uid, after.generation);
     }, 30_000);
 
     it('does not repair a completion enqueue after its task has already claimed the generation', async () => {
         const { claim } = await warm(); await completeDerivedMetricsProcessing(uid, claim.generation, claim);
         await activeImport(); await markDerivedMetricsDirtyAndMaybeQueue(uid, kinds, { background: true });
         await terminalImport();
+        await flushPendingDerivedMetricsAfterHistory(uid, historyId, 1);
         mocks.enqueue.mockImplementationOnce(async (...args: unknown[]) => {
             expect(await startDerivedMetricsProcessing(uid, Number(args[1]))).not.toBeNull();
             throw new Error('synthetic lost enqueue response');
         });
-        await expect(flushPendingDerivedMetricsAfterHistory(uid, historyId, 1)).rejects.toThrow('derived_metrics_history_flush_enqueue_failed');
+        await expect(flushPendingDerivedMetricsAfterHistory(uid, historyId, 1, { repairOnly: true })).rejects.toThrow('derived_metrics_history_flush_enqueue_failed');
         const before = (await coordinator().get()).data(); const calls = mocks.enqueue.mock.calls.length;
-        await flushPendingDerivedMetricsAfterHistory(uid, historyId, 1);
+        await flushPendingDerivedMetricsAfterHistory(uid, historyId, 1, { repairOnly: true });
         expect((await coordinator().get()).data()).toEqual(before);
         expect(mocks.enqueue).toHaveBeenCalledTimes(calls);
     });
@@ -377,8 +386,9 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('derived workout reuse / r
         const { claim } = await warm(); await completeDerivedMetricsProcessing(uid, claim.generation, claim);
         await activeImport(); await markDerivedMetricsDirtyAndMaybeQueue(uid, kinds, { background: true });
         await terminalImport();
+        await flushPendingDerivedMetricsAfterHistory(uid, historyId, 1);
         mocks.enqueue.mockRejectedValueOnce(new Error('synthetic outage'));
-        await expect(flushPendingDerivedMetricsAfterHistory(uid, historyId, 1)).rejects.toThrow('derived_metrics_history_flush_enqueue_failed');
+        await expect(flushPendingDerivedMetricsAfterHistory(uid, historyId, 1, { repairOnly: true })).rejects.toThrow('derived_metrics_history_flush_enqueue_failed');
         const before = (await coordinator().get()).data()!;
         mocks.enqueue.mockClear();
         await flushPendingDerivedMetricsAfterHistory(uid, historyId, 1, { repairOnly: true });

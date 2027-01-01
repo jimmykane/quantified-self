@@ -914,6 +914,7 @@ describe('sleep queue', () => {
             await addSleepSyncQueueItem(input);
             expect(hoisted.docSet).toHaveBeenCalledWith(expect.objectContaining({
                 dispatchAfterMs,
+                suuntoHealthDispatchIngressId: input.lateArrivalKey,
             }), { merge: false });
             expect(hoisted.enqueueSleepSyncTask).toHaveBeenCalledWith(
                 expect.any(String), Date.now(), 180,
@@ -936,7 +937,12 @@ describe('sleep queue', () => {
         }
     });
 
-    it('unions feed masks without replacing an undispatched webhook queue revision', async () => {
+    it.each([
+        { owner: 'a'.repeat(64), markedDuringAdmission: false, shouldDispatch: false, scenario: 'another ingress owns dispatch' },
+        { owner: 'b'.repeat(64), markedDuringAdmission: false, shouldDispatch: true, scenario: 'the admitting ingress retries' },
+        { owner: undefined, markedDuringAdmission: false, shouldDispatch: true, scenario: 'a legacy row has no dispatch owner' },
+        { owner: 'a'.repeat(64), markedDuringAdmission: true, shouldDispatch: false, scenario: 'the original dispatch marker wins the race' },
+    ])('unions feed masks on the same revision when $scenario', async ({ owner, markedDuringAdmission, shouldDispatch }) => {
         const createdAtMs = Date.now() - 1_000;
 
         const input = {
@@ -954,20 +960,35 @@ describe('sleep queue', () => {
             suuntoHealthWebhookFeedMask: 2 as const,
         };
 
-        hoisted.docGet.mockResolvedValue({ exists: true, data: () => ({
+        const existing = {
             ...input, suuntoHealthWebhookFeedMask: 1,
+            suuntoHealthDispatchIngressId: owner,
             dateCreated: createdAtMs, queueRevision: 'original',
             processed: false, dispatchedToCloudTask: null,
+        };
+
+        hoisted.docGet.mockResolvedValueOnce({ exists: true, data: () => existing });
+        hoisted.docGet.mockResolvedValue({ exists: true, data: () => ({
+            ...existing, dispatchedToCloudTask: markedDuringAdmission ? Date.now() : null,
         }) });
 
         await addSleepSyncQueueItem(input);
 
+        expect(hoisted.docGet).toHaveBeenCalledTimes(2);
+        expect(hoisted.runTransaction).toHaveBeenCalledOnce();
         expect(hoisted.docSet).not.toHaveBeenCalled();
+        expect(hoisted.transactionUpdate).toHaveBeenCalledTimes(1);
         expect(hoisted.docUpdate).toHaveBeenCalledWith({ suuntoHealthWebhookFeedMask: 3 });
-        expect(hoisted.enqueueSleepSyncTask).toHaveBeenCalledWith(
-            expect.any(String), createdAtMs, expect.any(Number),
-            expect.objectContaining({ queueRevision: 'original' }),
-        );
+
+        if (shouldDispatch) {
+            expect(hoisted.enqueueSleepSyncTask).toHaveBeenCalledExactlyOnceWith(
+                expect.any(String), createdAtMs, expect.any(Number),
+                expect.objectContaining({ queueRevision: 'original' }),
+            );
+        } else {
+            expect(hoisted.enqueueSleepSyncTask).not.toHaveBeenCalled();
+            expect(hoisted.markQueueItemDispatchedIfUserActive).not.toHaveBeenCalled();
+        }
     });
 
     it('does not add a transaction for a duplicate notification already in the feed mask', async () => {

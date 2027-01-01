@@ -7044,14 +7044,13 @@ Terminal delivery is consumed once per run revision using the private `derivedMe
 history run. Its first transaction also checks that the provider's current projected run still matches and is terminal.
 The receipt commits atomically with the coordinator decision, including a null generation when there is no pending
 work or the current worker owns the follow-up. A clean completion records no new coordinator or calculation task.
-Duplicate delivery can only re-enqueue its recorded, still-unclaimed queued/failed generation at the stored deadline;
-it cannot promote later pending work, increment generations or reset the task's retry budget. A first delivery after
-a newer same-provider import starts is ignored. This handles failed/lost enqueue responses and concurrent duplicates.
-The receipt is one bounded field on the retained run, excluded from public history projections and MCP. Its update
-preserves the run revision, progress clock and TTL. The existing trigger treats that one receipt-bearing update as
-an enqueue-repair notification. It may repair only the matching persisted receipt; it cannot admit new completion
-work or write another receipt. Null/unchanged receipts and other terminal-to-terminal updates remain no-ops, so this
-notification cannot recurse. Existing history retention and account cleanup cover the receipt.
+Repeated terminal deliveries reuse the same committed decision without attempting another enqueue. A first delivery
+after a newer same-provider import starts is ignored. The receipt is one bounded field on the retained run, excluded
+from public history projections and MCP. Its update preserves the run revision, progress clock and TTL. The existing
+retry-enabled trigger for that receipt-bearing update owns task creation and retries only the matching, still-unclaimed
+queued/failed generation at its stored deadline. It cannot admit new completion work, promote later generations,
+reset the task retry budget or write another receipt. Null/unchanged receipts and other terminal-to-terminal updates
+remain no-ops. Existing history retention and account cleanup cover the receipt.
 
 Even without a terminal event, the final dirty generation remains scheduled at a fixed deadline and runs without a new
 source write. Concurrent imports share one account coordinator; another provider's active checkpoint can retain the
