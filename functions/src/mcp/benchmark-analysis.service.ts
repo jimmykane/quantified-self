@@ -56,18 +56,11 @@ function operationStatus(context: EvidenceContext, comparisonRef: string, mutati
   const operation = classifyBenchmarkAnalysisOperation(context.analysisState, context.eventCreatedAt, requestId, now);
 
   return { comparisonRef, mutationId, ...operation, savedReportCurrent: operation.savedReportAvailable && currentReportMatches(context),
-    creditCost: operation.status === 'saved' ? 1 : operation.status === 'failed' ? 0 : null };
+    creditCost: operation.status === 'saved' ? 1 : operation.status === 'failed' || operation.status === 'reused' ? 0 : null };
 }
 
 function withInterpretation(status: BenchmarkNativeAnalysisStatus, context: EvidenceContext): BenchmarkNativeAnalysisResult {
   return { ...status, savedInterpretation: status.savedReportCurrent ? context.savedAnalysis?.interpretation ?? null : null };
-}
-
-function reusedResult(comparisonRef: string, mutationId: string, context: EvidenceContext, expectedRequestId?: string): BenchmarkNativeAnalysisResult {
-  const available = !!context.savedAnalysis && (expectedRequestId === undefined || context.savedAnalysis.requestId === expectedRequestId);
-
-  return withInterpretation({ comparisonRef, mutationId, status: 'reused', creditCost: 0,
-    savedReportAvailable: available, savedReportCurrent: available && currentReportMatches(context) }, context);
 }
 
 function translateError(error: Error): never {
@@ -116,8 +109,6 @@ export async function generateNativeBenchmarkAnalysis(access: McpContentWriteInp
       throw new McpDataError('invalid_request', 'Current comparison evidence is required. Read the comparison again or prepare its evidence in Quantified Self.');
     }
 
-    if (!input.regenerate && currentReportMatches(context, input.language)) return reusedResult(input.comparisonRef, input.mutationId, context);
-
     const request: BenchmarkAnalysisRequest = { eventId, requestId, activityIds: selected.activityIds, sourceRevision: selected.sourceRevision,
       sourceDigest: selected.sourceDigest, reference: selected.reference, autoAlignTime: selected.autoAlignTime,
       language: input.language ?? context.savedAnalysis?.language ?? 'en', evidence: selected.evidence };
@@ -128,14 +119,28 @@ export async function generateNativeBenchmarkAnalysis(access: McpContentWriteInp
       authorize: (_database, tx) => deps.authorizeTransaction(access, tx),
     });
 
-    const result = await deps.generate(access.uid, request, store, AbortSignal.timeout(GENERATION_DEADLINE_MS));
-    const after = await contextFor(access, eventId, deps);
-    await after.assertStable(true);
+    const readResult = async () => {
+      const after = await contextFor(access, eventId, deps);
+      await after.assertStable(true);
 
-    if (result.requestId !== requestId) return reusedResult(input.comparisonRef, input.mutationId, after, result.requestId);
-    const status = operationStatus(after, input.comparisonRef, input.mutationId, requestId, deps.now());
+      return withInterpretation(operationStatus(after, input.comparisonRef, input.mutationId, requestId, deps.now()), after);
+    };
 
-    return withInterpretation(status, after);
+    try {
+      if (!input.regenerate && currentReportMatches(context, input.language)) await store.recordReuse(access.uid, request);
+      else await deps.generate(access.uid, request, store, AbortSignal.timeout(GENERATION_DEADLINE_MS));
+    } catch (error) {
+      // A parallel execution of the same operation may have settled its receipt after our initial read.
+      if (error instanceof HttpsError && (error.code === 'aborted' || error.code === 'failed-precondition')) {
+        const settled = await readResult();
+
+        if (settled.status === 'reused' || settled.status === 'saved') return settled;
+      }
+
+      throw error;
+    }
+
+    return await readResult();
   } catch (error) { return translateError(error instanceof Error ? error : new Error('Native benchmark analysis failed.')); }
 }
 

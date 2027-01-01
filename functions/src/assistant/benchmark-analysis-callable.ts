@@ -11,8 +11,10 @@ import { ASSISTANT_MODEL_NAME } from './model';
 import { benchmarkModelProjection, generateBenchmarkInterpretation } from './benchmark-analysis-model';
 import { createBenchmarkAnalysisStore, type BenchmarkAnalysisStore } from './benchmark-analysis-store';
 
+const defaultStore: BenchmarkAnalysisStore = createBenchmarkAnalysisStore();
+
 const dependencies = {
-  store: createBenchmarkAnalysisStore(), legal: assertAssistantLegalAccess, now: Date.now,
+  store: defaultStore, legal: assertAssistantLegalAccess, now: Date.now,
   reserve: reserveAssistantQuotaForRequest, release: releaseAssistantQuotaReservation,
   generate: generateBenchmarkInterpretation,
 };

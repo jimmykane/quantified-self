@@ -4,7 +4,7 @@ import * as admin from 'firebase-admin';
 import { Timestamp } from 'firebase-admin/firestore';
 import { HttpsError } from 'firebase-functions/v2/https';
 import {
-  BENCHMARK_ANALYSIS_LEASE_MS, BENCHMARK_ANALYSIS_MAX_BYTES, BENCHMARK_TERMINAL_RECEIPT_REASON, benchmarkSavedAnalysisSchema, type BenchmarkAnalysisRequest, type BenchmarkSavedAnalysis,
+  BENCHMARK_ANALYSIS_LEASE_MS, BENCHMARK_ANALYSIS_MAX_BYTES, BENCHMARK_TERMINAL_RECEIPT_REASON, benchmarkRequestSchema, benchmarkSavedAnalysisSchema, type BenchmarkAnalysisRequest, type BenchmarkSavedAnalysis,
 } from '../../../shared/benchmark-analysis';
 import { isBenchmarkAnalysisEvent } from '../../../shared/event-classification';
 import { benchmarkSourceDigest, validateBenchmarkTotals } from '../events/benchmark-evidence-store';
@@ -13,9 +13,9 @@ import { finalizeAssistantQuotaReservationInTransaction, type AssistantQuotaRese
 
 const RECEIPT_RETENTION_MS = 7 * 86_400_000;
 
-interface Receipt { id: string; fingerprint: string; createdAtMs: number; status: 'running' | 'done' | 'failed'; }
+interface Receipt { id: string; fingerprint: string; createdAtMs: number; status: 'running' | 'done' | 'failed' | 'reused'; reportRequestId?: string; }
 
-const receiptSchema = z.strictObject({ id: z.string(), fingerprint: z.string(), createdAtMs: z.number(), status: z.enum(['running', 'done', 'failed']) });
+const receiptSchema = z.strictObject({ id: z.string(), fingerprint: z.string(), createdAtMs: z.number(), status: z.enum(['running', 'done', 'failed', 'reused']), reportRequestId: z.string().optional() });
 
 const pendingSchema = z.strictObject({ id: z.string(), token: z.string(), startedAtMs: z.number(), eventCreatedAt: z.number(), sourceRevision: z.number().int().nonnegative(),
   sourceDigest: z.string().regex(/^[a-f0-9]{64}$/).optional() });
@@ -45,6 +45,8 @@ export function classifyBenchmarkAnalysisOperation(value: FirebaseFirestore.Docu
 
   if (receipt.status === 'done') return { status: 'saved' as const, savedReportAvailable: state.data.result?.requestId === requestId };
 
+  if (receipt.status === 'reused') return { status: 'reused' as const, savedReportAvailable: !!receipt.reportRequestId && state.data.result?.requestId === receipt.reportRequestId };
+
   if (receipt.status === 'failed') return { status: 'failed' as const, savedReportAvailable: false };
   const pending = state.data.pending;
   const active = pending?.id === requestId && now - pending.startedAtMs < BENCHMARK_ANALYSIS_LEASE_MS;
@@ -67,19 +69,24 @@ export interface BenchmarkAnalysisFence {
   authorize: (db: FirebaseFirestore.Firestore, tx: FirebaseFirestore.Transaction) => Promise<void>;
 }
 
-function reusableReport(saved: BenchmarkSavedAnalysis | null, request: BenchmarkAnalysisRequest, fence?: BenchmarkAnalysisFence): saved is BenchmarkSavedAnalysis {
-  return !!fence?.reuseExisting && !!saved && saved.generatedAtMs >= fence.measuredAtMs
+function reusableReport(saved: BenchmarkSavedAnalysis | null, request: BenchmarkAnalysisRequest, activityUpdateMs: number, fence?: BenchmarkAnalysisFence): saved is BenchmarkSavedAnalysis {
+  return !!fence?.reuseExisting && !!saved && saved.generatedAtMs >= activityUpdateMs
     && saved.sourceDigest === request.sourceDigest && saved.sourceRevision === request.sourceRevision && saved.language === request.language
     && saved.reference === request.reference && saved.autoAlignTime === request.autoAlignTime
     && JSON.stringify(saved.activityIds) === JSON.stringify(request.activityIds) && JSON.stringify(saved.evidence) === JSON.stringify(request.evidence);
 }
 
+function appendReuseReceipt(state: State, request: BenchmarkAnalysisRequest, fingerprint: string, now: number, saved: BenchmarkSavedAnalysis): void {
+  if (state.receipts.length >= 128) throw new HttpsError('resource-exhausted', 'Too many recent analyses. Try again later.');
+  state.receipts.push({ id: request.requestId, fingerprint, createdAtMs: now, status: 'reused', reportRequestId: saved.requestId });
+}
+
 export function createBenchmarkAnalysisStore(db: () => FirebaseFirestore.Firestore = () => admin.firestore(), clock = Date.now,
-  fence?: BenchmarkAnalysisFence): BenchmarkAnalysisStore {
+  fence?: BenchmarkAnalysisFence): BenchmarkAnalysisStore & { recordReuse(uid: string, request: BenchmarkAnalysisRequest): Promise<void> } {
   async function transaction<T>(uid: string, request: BenchmarkAnalysisRequest,
-    action: (state: State, eventCreatedAt: number, now: number, sourceDigest: string) => { value: T; write?: boolean },
+    action: (state: State, eventCreatedAt: number, now: number, sourceDigest: string, activityUpdateMs: number) => { value: T; write?: boolean },
     beforeWrite?: (database: FirebaseFirestore.Firestore, tx: FirebaseFirestore.Transaction) => Promise<void>,
-    snapshotCheck: 'strict' | 'allow-reuse' | 'cleanup' = 'strict'): Promise<T> {
+    snapshotCheck: 'strict' | 'allow-reuse' = 'strict'): Promise<T> {
     const database = db();
     const event = database.doc(`users/${uid}/events/${request.eventId}`);
     const metadata = event.collection('metaData').doc('benchmarkAnalysis');
@@ -113,7 +120,9 @@ export function createBenchmarkAnalysisStore(db: () => FirebaseFirestore.Firesto
         throw new HttpsError('failed-precondition', 'The comparison source changed. Reload the recordings.');
       }
 
-      if (fence && (eventCreatedAt !== fence.eventCreatedAt || activities.some(activity => (activity.updateTime?.toMillis() ?? Infinity) > fence.measuredAtMs))) {
+      const activityUpdateMs = Math.max(...activities.map(activity => activity.updateTime?.toMillis() ?? Infinity));
+
+      if (fence && (eventCreatedAt !== fence.eventCreatedAt || activityUpdateMs > fence.measuredAtMs)) {
         throw new HttpsError('failed-precondition', 'The comparison evidence changed. Read the comparison again.');
       }
 
@@ -124,20 +133,19 @@ export function createBenchmarkAnalysisStore(db: () => FirebaseFirestore.Firesto
         result: previous.result, pending: previous.pending, receipts: previous.receipts.filter(item => item.createdAtMs > now - RECEIPT_RETENTION_MS),
       } : { result: null, pending: null, receipts: [] };
 
-      // Failed attempts can clear their active lease after the approved evidence is replaced.
-      if (fence && snapshotCheck !== 'cleanup') {
+      if (fence) {
         const [prepared] = await tx.getAll(event.collection('metaData').doc('benchmarkEvidence'), { fieldMask: [] });
         const preparedVersion = prepared.updateTime ?? null;
         const samePrepared = preparedVersion === null ? fence.preparedUpdateTime === null : fence.preparedUpdateTime?.isEqual(preparedVersion) === true;
         const savedSignature = state.result ? createHash('sha256').update(JSON.stringify(state.result)).digest('hex') : null;
-        const reusable = snapshotCheck === 'allow-reuse' && reusableReport(state.result, request, fence);
+        const reusable = snapshotCheck === 'allow-reuse' && reusableReport(state.result, request, activityUpdateMs, fence);
 
         if (!samePrepared || (savedSignature !== fence.savedResultSignature && !reusable)) {
           throw new HttpsError('failed-precondition', 'The approved comparison evidence changed. Read the comparison again.');
         }
       }
 
-      const result = action(state, eventCreatedAt, now, sourceDigest);
+      const result = action(state, eventCreatedAt, now, sourceDigest, activityUpdateMs);
 
       if (result.write) {
         const value = { ...state, eventCreatedAt, updatedAt: Timestamp.fromMillis(now) };
@@ -154,15 +162,53 @@ export function createBenchmarkAnalysisStore(db: () => FirebaseFirestore.Firesto
     });
   }
 
+  async function settleFailure(uid: string, request: BenchmarkAnalysisRequest, token: string): Promise<void> {
+    const database = db();
+    const event = database.doc(`users/${uid}/events/${request.eventId}`);
+    const metadata = event.collection('metaData').doc('benchmarkAnalysis');
+
+    await database.runTransaction(async tx => {
+      const now = clock();
+      const guard = await getUserDeletionGuardStateInTransaction(database, tx, uid, now);
+
+      if (guard.shouldSkip) return;
+      const [eventSnapshot, stateSnapshot] = await tx.getAll(event, metadata);
+      const eventCreatedAt = eventSnapshot.createTime?.toMillis();
+      const source = eventSnapshot.data();
+      const state = stateSchema.safeParse(stateSnapshot.data());
+
+      if (!source || eventCreatedAt === undefined || !isBenchmarkAnalysisEvent(source)
+        || !state.success || state.data.eventCreatedAt !== eventCreatedAt) return;
+      const pending = state.data.pending;
+      const receipt = state.data.receipts.find(item => item.id === request.requestId && item.status === 'running');
+
+      // A revoked grant or changed source cannot save a report, but the original lease owner can settle its failed attempt.
+      if (!receipt || pending?.id !== request.requestId || pending.token !== token || pending.eventCreatedAt !== eventCreatedAt) return;
+      receipt.status = 'failed';
+      tx.update(metadata, { pending: null, receipts: state.data.receipts, updatedAt: Timestamp.fromMillis(now) });
+    });
+  }
+
   return {
-    begin: (uid, request) => transaction<{ token: string; eventCreatedAt: number; fingerprint: string } | { response: BenchmarkSavedAnalysis }>(uid, request, (state, eventCreatedAt, now, sourceDigest) => {
+    recordReuse: (uid, request) => transaction(uid, request, (state, _eventCreatedAt, now, _sourceDigest, activityUpdateMs) => {
+      if (state.receipts.some(item => item.id === request.requestId)) return { value: undefined };
+      const saved = state.result;
+
+      if (!reusableReport(saved, request, activityUpdateMs, fence)) throw new HttpsError('failed-precondition', 'The saved comparison report changed. Read the comparison again.');
+      appendReuseReceipt(state, request, createHash('sha256').update(JSON.stringify(benchmarkRequestSchema.parse(request))).digest('hex'), now, saved);
+
+      return { value: undefined, write: true };
+    }, undefined, 'allow-reuse'),
+    begin: (uid, request) => transaction<{ token: string; eventCreatedAt: number; fingerprint: string } | { response: BenchmarkSavedAnalysis }>(uid, request, (state, eventCreatedAt, now, sourceDigest, activityUpdateMs) => {
       const fingerprint = createHash('sha256').update(JSON.stringify(request)).digest('hex');
       const receipt = state.receipts.find(item => item.id === request.requestId);
 
       if (receipt) {
         if (receipt.fingerprint !== fingerprint) throw new HttpsError('invalid-argument', 'This request belongs to different evidence.');
 
-        if (state.result?.requestId === request.requestId) return { value: { response: state.result } };
+        if (state.result && (state.result.requestId === request.requestId || (receipt.status === 'reused' && state.result.requestId === receipt.reportRequestId))) {
+          return { value: { response: state.result } };
+        }
 
         if (state.pending?.id === request.requestId && now - state.pending.startedAtMs < BENCHMARK_ANALYSIS_LEASE_MS) {
           throw new HttpsError('aborted', 'The analysis is still running. Check its status again shortly.');
@@ -174,8 +220,10 @@ export function createBenchmarkAnalysisStore(db: () => FirebaseFirestore.Firesto
 
       const saved = state.result;
 
-      if (reusableReport(saved, request, fence)) {
-        return { value: { response: saved } };
+      if (reusableReport(saved, request, activityUpdateMs, fence)) {
+        appendReuseReceipt(state, request, fingerprint, now, saved);
+
+        return { value: { response: saved }, write: true };
       }
 
       if (state.pending && state.pending.sourceRevision === request.sourceRevision
@@ -194,24 +242,24 @@ export function createBenchmarkAnalysisStore(db: () => FirebaseFirestore.Firesto
 
       return { value: undefined };
     }),
-    finish: (uid, request, token, response, reservation?: AssistantQuotaReservation) => transaction(uid, request, (state, eventCreatedAt, now, sourceDigest) => {
-      if (response && (!reservation || reservation.userID !== uid)) throw new HttpsError('internal', 'Analysis allowance is unavailable.');
+    finish: (uid, request, token, response, reservation?: AssistantQuotaReservation) => response === null
+      ? settleFailure(uid, request, token) : transaction(uid, request, (state, eventCreatedAt, now, sourceDigest) => {
+        if (!reservation || reservation.userID !== uid) throw new HttpsError('internal', 'Analysis allowance is unavailable.');
 
-      requireActive(state, request, token, eventCreatedAt, now, sourceDigest);
+        requireActive(state, request, token, eventCreatedAt, now, sourceDigest);
 
-      if (response && response.sourceDigest !== request.sourceDigest) throw new HttpsError('internal', 'Analysis source verification is unavailable.');
+        if (response.sourceDigest !== request.sourceDigest) throw new HttpsError('internal', 'Analysis source verification is unavailable.');
 
-      const receipt = state.receipts.find(item => item.id === request.requestId);
+        const receipt = state.receipts.find(item => item.id === request.requestId);
 
-      if (!receipt) throw new HttpsError('aborted', 'Analysis expired.');
-      receipt.status = response ? 'done' : 'failed';
+        if (!receipt) throw new HttpsError('aborted', 'Analysis expired.');
+        receipt.status = 'done';
+        state.result = response;
+        state.pending = null;
 
-      if (response) state.result = response;
-      state.pending = null;
-
-      return { value: undefined, write: true };
-    }, reservation && response ? async (database, tx) => {
-      await finalizeAssistantQuotaReservationInTransaction(database, tx, reservation);
-    } : undefined, response ? 'strict' : 'cleanup'),
+        return { value: undefined, write: true };
+      }, reservation ? async (database, tx) => {
+        await finalizeAssistantQuotaReservationInTransaction(database, tx, reservation);
+      } : undefined),
   };
 }

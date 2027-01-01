@@ -241,18 +241,41 @@ describe.skipIf(!host)('Benchmark analysis persisted admission', () => {
       expect(await getNativeBenchmarkAnalysisStatus(lookup(request.arguments.mutationId), deps)).toMatchObject({ status: 'not_found', creditCost: null });
       expect(generate).not.toHaveBeenCalled();
 
-      const result = await generateNativeBenchmarkAnalysis(request, deps);
+      const concurrentRequest = { ...request, arguments: { ...request.arguments, mutationId: randomUUID() } };
+      const concurrentGate = { entered: () => {}, release: () => {} };
+      const entered = new Promise<void>(resolve => { concurrentGate.entered = resolve; });
+      const release = new Promise<void>(resolve => { concurrentGate.release = resolve; });
+
+      const concurrent = generateNativeBenchmarkAnalysis(concurrentRequest, { ...deps, generate: async (...args) => {
+        concurrentGate.entered();
+        await release;
+
+        return deps.generate(...args);
+      } });
+
+      await entered;
+      const result = await generateNativeBenchmarkAnalysis(request, deps).finally(() => concurrentGate.release());
       expect(result).toMatchObject({ status: 'saved', creditCost: 1, savedReportAvailable: true, savedReportCurrent: true });
+      expect(await concurrent).toMatchObject({ status: 'reused', creditCost: 0, savedReportAvailable: true, savedReportCurrent: true });
+      expect(await getNativeBenchmarkAnalysisStatus(lookup(concurrentRequest.arguments.mutationId), deps)).toMatchObject({ status: 'reused', creditCost: 0 });
       expect(result.savedInterpretation).not.toBeNull();
       expect((await overview()).savedInterpretation).toEqual(result.savedInterpretation);
       expect(await getNativeBenchmarkAnalysisStatus(lookup(request.arguments.mutationId), deps)).toMatchObject({ status: 'saved', creditCost: 1 });
       expect(await generateNativeBenchmarkAnalysis(request, deps)).toMatchObject({ status: 'saved', creditCost: 1 });
-      expect(await generateNativeBenchmarkAnalysis({ ...request, arguments: { ...request.arguments, mutationId: randomUUID() } }, deps)).toMatchObject({ status: 'reused', creditCost: 0 });
+      const reused = { ...request, arguments: { ...request.arguments, mutationId: randomUUID(), language: 'en' } };
+      expect(await generateNativeBenchmarkAnalysis(reused, deps)).toMatchObject({ status: 'reused', creditCost: 0 });
+      expect(await getNativeBenchmarkAnalysisStatus(lookup(reused.arguments.mutationId), deps)).toMatchObject({ status: 'reused', creditCost: 0 });
       expect(generate).toHaveBeenCalledOnce();
       expect(await allowance.getAssistantQuotaStatus(uid)).toMatchObject({ successfulRequestCount: 1, activeRequestCount: 0 });
 
-      const regenerate = { ...request, arguments: { ...request.arguments, mutationId: randomUUID(), regenerate: true } };
+      const regenerate = { ...request, arguments: { ...request.arguments, mutationId: randomUUID(), regenerate: true, language: 'sl' } };
       expect(await generateNativeBenchmarkAnalysis(regenerate, deps)).toMatchObject({ status: 'saved', creditCost: 1 });
+
+      for (const reusedRequest of [reused, concurrentRequest]) {
+        expect(await getNativeBenchmarkAnalysisStatus(lookup(reusedRequest.arguments.mutationId), deps)).toMatchObject({ status: 'reused', creditCost: 0, savedReportAvailable: false });
+        expect(await generateNativeBenchmarkAnalysis(reusedRequest, deps)).toMatchObject({ status: 'reused', creditCost: 0, savedReportAvailable: false });
+      }
+
       expect(generate).toHaveBeenCalledTimes(2);
       const reportDoc = event.collection('metaData').doc('benchmarkAnalysis');
       const previousReport = (await reportDoc.get()).get('result');
@@ -299,6 +322,21 @@ describe.skipIf(!host)('Benchmark analysis persisted admission', () => {
       await expect(generateNativeBenchmarkAnalysis({ ...request, arguments: { comparisonRef, snapshotRef: refreshed.snapshotRef, mutationId: randomUUID() } }, deps)).rejects.toThrow();
       expect(await allowance.getAssistantQuotaStatus(uid)).toMatchObject({ successfulRequestCount: 2, activeRequestCount: 0 });
       await expect(getNativeBenchmarkAnalysisStatus(lookup(regenerate.arguments.mutationId), deps)).rejects.toThrow();
+      expect((await reportDoc.get()).get('pending')).toBeNull();
+
+      const ownerStore = createBenchmarkAnalysisStore(() => db);
+
+      const ownerRequest: BenchmarkAnalysisRequest = { eventId, requestId: randomUUID(), activityIds, sourceRevision: input.sourceRevision,
+        sourceDigest: benchmarkSourceDigest({ originalFiles: [{ path: 'synthetic-source', generation: '2' }] }), reference: input.reference,
+        autoAlignTime: input.autoAlignTime, language: 'en', evidence: input.evidence };
+
+      const ownerResult = await runGenerateBenchmarkAnalysis(ownerRequest, { auth: { uid }, app: {} }, {
+        store: ownerStore, legal: vi.fn(), now: Date.now, reserve: allowance.reserveAssistantQuotaForRequest,
+        release: allowance.releaseAssistantQuotaReservation, generate,
+      });
+
+      expect(ownerResult.requestId).toBe(ownerRequest.requestId);
+      expect(await allowance.getAssistantQuotaStatus(uid)).toMatchObject({ successfulRequestCount: 3, activeRequestCount: 0 });
     } finally { await db.recursiveDelete(user); }
   }, 30_000);
 
