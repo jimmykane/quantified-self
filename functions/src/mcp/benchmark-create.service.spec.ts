@@ -10,8 +10,17 @@ describe('benchmark attachment download', () => {
     }
   });
 
+  it.each(['files.oaiusercontent.com', 'sdmntprdenmarkeast.oaiusercontent.com', 'sdmntprnortheu.oaiusercontent.com',
+    'sdmntprwestus2.oaiusercontent.com'])('accepts verified ChatGPT file origin %s', hostname => {
+    const url = `https://${hostname}/files/synthetic/raw?token=synthetic`;
+    expect(benchmarkDownloadUrl(url).href).toBe(url);
+  });
   it.each(['http://files.oaiusercontent.com/a', 'https://files.oaiusercontent.com.evil.example/a', 'https://127.0.0.1/a',
-    'https://files.oaiusercontent.com:444/a', 'https://user@files.oaiusercontent.com/a'])('rejects unapproved attachment URL %s', url => {
+    'https://files.oaiusercontent.com:444/a', 'https://user@files.oaiusercontent.com/a', 'https://oaiusercontent.com/a',
+    'https://web-sandbox.oaiusercontent.com/a', 'https://sdmntprdenmarkeast.oaiusercontent.com.evil.example/a',
+    'https://child.sdmntprdenmarkeast.oaiusercontent.com/a', 'https://sdmntprdenmarkeast.oaiusercontent.com:444/a',
+    'https://user@sdmntprdenmarkeast.oaiusercontent.com/a', 'https://sdmntprdenmarkeast.oaiusercontent.com/a#fragment',
+    'http://sdmntprnortheu.oaiusercontent.com/a', 'https://sdmntpr.oaiusercontent.com/a'])('rejects unapproved attachment URL %s', url => {
     expect(() => benchmarkDownloadUrl(url)).toThrow('supported client file upload');
   });
   it('logs only bounded provider host and URL shape without signed paths, credentials or arbitrary hosts', () => {
@@ -30,10 +39,19 @@ describe('benchmark attachment download', () => {
     });
     expect(JSON.stringify(info.mock.calls)).not.toMatch(/secret-user|secret-password|private-file|private-token|private-fragment|private-host|private\/path/);
   });
-  it('accepts host attachments without following redirects', async () => {
+  it.each(['files.oaiusercontent.com', 'sdmntprdenmarkeast.oaiusercontent.com', 'sdmntprnortheu.oaiusercontent.com'])('downloads %s attachments without following redirects', async hostname => {
+    const attachment = { ...file, download_url: `https://${hostname}/files/synthetic/raw?token=synthetic` };
     const request = vi.fn(async () => new Response(new Uint8Array([1, 2, 3])));
-    expect(await downloadBenchmarkFile(file, 3, new AbortController().signal, request)).toEqual(Buffer.from([1, 2, 3]));
-    expect(request).toHaveBeenCalledWith(new URL(file.download_url), expect.objectContaining({ redirect: 'error' }));
+    expect(await downloadBenchmarkFile(attachment, 3, new AbortController().signal, request)).toEqual(Buffer.from([1, 2, 3]));
+    expect(request).toHaveBeenCalledWith(new URL(attachment.download_url), expect.objectContaining({ redirect: 'error' }));
+  });
+  it('logs only a safe diagnostic if the provider refuses the download', async () => {
+    const log = vi.fn();
+    const response = async () => new Response('private-response-body', { status: 403 });
+    const signal = new AbortController().signal;
+    await expect(downloadBenchmarkFile(file, 10, signal, response, log)).rejects.toThrow('recording is unavailable');
+    expect(log).toHaveBeenCalledWith('[MCP Benchmark] Attachment download failed', { reason: 'response_unavailable', statusCode: 403 });
+    expect(JSON.stringify(log.mock.calls)).not.toMatch(/private-response-body|file-1|token/);
   });
   it('bounds actual response bytes and rejects oversized declared lengths', async () => {
     const signal = new AbortController().signal;

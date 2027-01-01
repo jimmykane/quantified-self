@@ -14,6 +14,7 @@ const MAX_DECOMPRESSED_BYTES = 64 * 1024 * 1024;
 const MAX_SELECTED_SAMPLES = 2_000_000;
 const MAX_PARSE_MS = 60_000;
 const FILE_HOST = 'files.oaiusercontent.com';
+const REGIONAL_FILE_HOST = /^sdmntpr[a-z][a-z0-9]{1,30}\.oaiusercontent\.com$/;
 const scopes = [BENCHMARK_READ_SCOPE, BENCHMARK_WRITE_SCOPE];
 let uploadInProgress = false;
 
@@ -35,7 +36,9 @@ function attachmentDiagnosticHost(hostname: string): string {
 export function benchmarkDownloadUrl(value: string, logRejection: typeof logger.info = logger.info): URL {
   const url = new URL(value);
 
-  if (url.protocol !== 'https:' || url.hostname !== FILE_HOST || url.port || url.username || url.password || url.hash) {
+  const supportedHost = url.hostname === FILE_HOST || REGIONAL_FILE_HOST.test(url.hostname);
+
+  if (url.protocol !== 'https:' || !supportedHost || url.port || url.username || url.password || url.hash) {
     const scheme = ['https:', 'http:', 'file:', 'blob:', 'data:'].includes(url.protocol) ? url.protocol : 'other';
 
     // Only bounded provider hostnames and URL shape flags are logged, never full URLs or file identifiers.
@@ -60,15 +63,19 @@ function fileExtension(file: FileInput): string | undefined {
 }
 
 export async function downloadBenchmarkFile(file: FileInput, maximumBytes: number, signal: AbortSignal,
-  request: typeof fetch = fetch): Promise<Buffer> {
+  request: typeof fetch = fetch, logDiagnostic: typeof logger.info = logger.info): Promise<Buffer> {
   if (maximumBytes <= 0) throw new McpDataError('query_too_large', 'Comparison files exceed the upload limit.');
-  const url = benchmarkDownloadUrl(file.download_url);
+  const url = benchmarkDownloadUrl(file.download_url, logDiagnostic);
   let response: Response;
 
   try { response = await request(url, { signal, redirect: 'error', headers: { 'accept-encoding': 'identity' } }); }
-  catch { throw new McpDataError('detail_not_available', 'The attached recording could not be downloaded. Attach it again.'); }
+  catch {
+    logDiagnostic('[MCP Benchmark] Attachment download failed', { reason: 'fetch_failed', timedOut: signal.aborted });
+    throw new McpDataError('detail_not_available', 'The attached recording could not be downloaded. Attach it again.');
+  }
 
   if (!response.ok || !response.body) {
+    logDiagnostic('[MCP Benchmark] Attachment download failed', { reason: 'response_unavailable', statusCode: response.status });
     await response.body?.cancel().catch(() => undefined);
     throw new McpDataError('detail_not_available', 'The attached recording is unavailable. Attach it again.');
   }
@@ -157,6 +164,7 @@ export async function createBenchmarkFromFiles(access: McpContentWriteInput): Pr
           maxSelectedSamples: MAX_SELECTED_SAMPLES, maxParseMs: MAX_PARSE_MS, detectMissingExtension: true, fileLabels: input.deviceLabels, authorize: (_db, tx) => assertConnectionAuthorityInTransaction(authority, tx, access, scopes) });
 
       await authorize();
+      logger.info('[MCP Benchmark] Comparison created', { recordingCount: result.activitiesCount, sourceFileCount: result.sourceFilesCount, alreadyExists: result.alreadyExists });
 
       return { comparisonRef: benchmarkComparisonRef(access, result.eventId), recordingCount: result.activitiesCount,
         sourceFileCount: result.sourceFilesCount, alreadyExists: result.alreadyExists };
