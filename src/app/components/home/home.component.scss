@@ -40,9 +40,7 @@
 .landing-page p { color: var(--mat-sys-on-surface-variant); line-height: 1.65; }
 .home-navigation { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--space-1); padding-block: var(--space-2) var(--space-4); }
 .home-navigation a { font-family: 'QS Home Navigation', sans-serif; }
-.home-press { text-align: center; padding-block: var(--space-4); }
-.home-press h2, .hero-press-heading, .reviewer-press p { font: var(--mat-sys-body-small); color: var(--mat-sys-on-surface-variant); }
-.home-press h2 { margin-bottom: var(--space-2); }
+.hero-press-heading, .reviewer-press p { font: var(--mat-sys-body-small); color: var(--mat-sys-on-surface-variant); }
 .home-press-logos {
   display: flex;
   flex-wrap: wrap;
@@ -56,14 +54,14 @@
 .home-press-logos li { flex: 0 1 var(--press-mark-width, 150px); min-width: 0; }
 .home-press-logos a { display: flex; align-items: center; justify-content: var(--press-mark-alignment, center); text-decoration: none; }
 .home-press-logos a:hover { opacity: .8; }
-.home-press-more, .reviewer-press .home-press-logos { --press-mark-width: 125px; --press-mark-height: 24px; --press-mark-font-size: .9375rem; margin-top: var(--space-3); }
+.reviewer-press .home-press-logos { --press-mark-width: 125px; --press-mark-height: 24px; --press-mark-font-size: .9375rem; margin-top: var(--space-3); }
 .hero-press { margin-top: var(--space-2); }
 .hero-press-heading { display: flex; align-items: center; justify-content: space-between; }
 .hero-press-logos { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--space-2); --press-mark-alignment: left; --press-mark-width: 115px; --press-mark-height: 23px; --press-mark-font-size: .9375rem; }
 .reviewer-press { text-align: center; }
 @media (max-width: 799.98px) {
   .home-press-logos { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-2); }
-  .home-press-more, .reviewer-press .home-press-logos { grid-template-columns: repeat(3, minmax(0, 1fr)); --press-mark-height: 20px; --press-mark-font-size: .875rem; --press-symbol-label-size: .75rem; }
+  .reviewer-press .home-press-logos { grid-template-columns: repeat(3, minmax(0, 1fr)); --press-mark-height: 20px; --press-mark-font-size: .875rem; --press-symbol-label-size: .75rem; }
 }
 .home-benefits {
   --benefits-gap: var(--space-12);
