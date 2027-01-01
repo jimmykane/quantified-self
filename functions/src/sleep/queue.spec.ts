@@ -1019,6 +1019,59 @@ describe('sleep queue', () => {
         expect(hoisted.docUpdate).not.toHaveBeenCalled();
     });
 
+    it.each(['undispatched', 'dispatched', 'processing', 'processed', 'processed during admission'] as const)(
+        'preserves the admitting ingress row when it retries after the bucket closes: %s', async state => {
+            const createdAtMs = Date.now() - 180_000;
+
+            const input = {
+                type: 'suunto_health_poll' as const,
+                provider: 'SuuntoApp' as const,
+                userID: 'test-user-uid',
+                providerUserId: 'suunto-user-1',
+                rangeStartMs: 1_777_392_000_000,
+                rangeEndMs: 1_777_478_400_000,
+                healthTrigger: 'webhook' as const,
+                suuntoHealthWebhookFeedMask: 1 as const,
+                dedupeKey: 'suunto-health-webhook:closed-bucket',
+                dispatchImmediately: true,
+                dispatchAfterMs: Date.now() - 1_000,
+                lateArrivalKey: 'a'.repeat(64),
+            };
+
+            const row = {
+                ...input, suuntoHealthDispatchIngressId: input.lateArrivalKey,
+                dateCreated: createdAtMs, queueRevision: 'original',
+                processed: state === 'processed',
+                dispatchedToCloudTask: state === 'dispatched' ? createdAtMs : null,
+                processingOwner: state === 'processing' ? 'worker' : undefined,
+                processingRevision: state === 'processing' ? 'original' : undefined,
+                processingLeaseExpiresAt: state === 'processing' ? Date.now() + 60_000 : undefined,
+            };
+
+            hoisted.docGet.mockResolvedValueOnce({ exists: true, data: () => row });
+            hoisted.docGet.mockResolvedValue({ exists: true, data: () => ({
+                ...row, processed: state === 'processed during admission' || row.processed,
+            }) });
+
+            await addSleepSyncQueueItem(input);
+
+            expect(new Set(hoisted.docIdValues).size).toBe(1);
+            expect(hoisted.docSet).not.toHaveBeenCalled();
+            expect(hoisted.transactionUpdate).not.toHaveBeenCalled();
+
+            if (state === 'undispatched') {
+                expect(hoisted.docGet).toHaveBeenCalledTimes(2);
+                expect(hoisted.enqueueSleepSyncTask).toHaveBeenCalledExactlyOnceWith(
+                    expect.any(String), createdAtMs, 1,
+                    expect.objectContaining({ queueRevision: 'original' }),
+                );
+            } else {
+                expect(hoisted.enqueueSleepSyncTask).not.toHaveBeenCalled();
+                expect(hoisted.docGet).toHaveBeenCalledTimes(state === 'processed during admission' ? 2 : 1);
+            }
+        },
+    );
+
     it('does not merge a feed mask after account deletion starts', async () => {
         const input = {
             type: 'suunto_health_poll' as const,
@@ -1149,7 +1202,9 @@ describe('sleep queue', () => {
             };
 
             hoisted.docGet
-                .mockResolvedValueOnce({ exists: true, data: () => ({ processed: false }) })
+                .mockResolvedValueOnce({ exists: true, data: () => ({
+                    ...input, suuntoHealthDispatchIngressId: 'b'.repeat(64), processed: false,
+                }) })
                 .mockResolvedValueOnce({ exists: false, data: () => undefined });
             await addSleepSyncQueueItem(input);
             expect(hoisted.docIdValues[0]).not.toBe(hoisted.docIdValues[1]);

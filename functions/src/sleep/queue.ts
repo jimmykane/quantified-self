@@ -1006,18 +1006,21 @@ async function writeSleepQueueItemIfUserActive(
             && current?.dispatchAfterMs !== undefined
             && current.dispatchAfterMs > Date.now();
 
-        // Concurrent exact webhook deliveries share the already-created live
-        // revision instead of replacing its Cloud Task identity.
-        if (input.dispatchImmediately
-            && current
-            && (current as { processed?: boolean }).processed !== true
+        const ownsDispatch = input.lateArrivalKey !== undefined
+            && current?.suuntoHealthDispatchIngressId === input.lateArrivalKey;
+
+        const canCoalesce = current !== null && !current.processed
             && (current.dispatchedToCloudTask == null || openSuuntoWebhookBucket)
-            && !activeLease
+            && !activeLease;
+
+        // Concurrent exact webhook deliveries share the live revision. The
+        // admitting ingress may also retry after its bucket closes.
+        if (input.dispatchImmediately && current && (canCoalesce || ownsDispatch)
             && isSameQueuePayload(current, queuePayload)) {
             const combinedFeedMask = (current.suuntoHealthWebhookFeedMask || 0)
                 | (queuePayload.suuntoHealthWebhookFeedMask || 0);
 
-            if (combinedFeedMask !== (current.suuntoHealthWebhookFeedMask || 0)) {
+            if (canCoalesce && combinedFeedMask !== (current.suuntoHealthWebhookFeedMask || 0)) {
                 transaction.update(docRef, { suuntoHealthWebhookFeedMask: combinedFeedMask });
             }
 
@@ -1028,11 +1031,8 @@ async function writeSleepQueueItemIfUserActive(
             return {
                 queueRevision: currentRevision,
                 dateCreated: Number(current.dateCreated),
-                // Distinct Suunto ingresses may merge before the first enqueue marks
-                // the row. Only its admitting ingress retries immediate dispatch.
-                shouldDispatchImmediately: current.dispatchedToCloudTask == null
-                    && (input.lateArrivalKey === undefined || !current.suuntoHealthDispatchIngressId
-                        || current.suuntoHealthDispatchIngressId === input.lateArrivalKey),
+                shouldDispatchImmediately: canCoalesce && current.dispatchedToCloudTask == null
+                    && (input.lateArrivalKey === undefined || !current.suuntoHealthDispatchIngressId || ownsDispatch),
                 coalesced: input.lateArrivalKey !== undefined,
             };
         }
@@ -1282,7 +1282,16 @@ export async function addSleepSyncQueueItem(input: AddSleepSyncQueueItemInput): 
         const existingQueueItem = existingSnapshot.exists ? existingSnapshot.data() as Partial<SleepSyncQueueItemInterface> : null;
         const queueAdmissionNowMs = Date.now();
 
-        if (existingQueueItem && input.lateArrivalKey && (
+        const ownsExistingDispatch = existingQueueItem && input.lateArrivalKey !== undefined
+            && existingQueueItem.suuntoHealthDispatchIngressId === input.lateArrivalKey
+            && isSameQueuePayload(existingQueueItem, queuePayload);
+
+        if (ownsExistingDispatch && (existingQueueItem.processed || existingQueueItem.dispatchedToCloudTask
+            || getActiveRevisionProcessingLease(existingQueueItem, queueAdmissionNowMs))) {
+            return docRef;
+        }
+
+        if (existingQueueItem && input.lateArrivalKey && !ownsExistingDispatch && (
             input.dispatchAfterMs! <= queueAdmissionNowMs
             || (existingQueueItem as { processed?: boolean }).processed === true
             || getActiveRevisionProcessingLease(existingQueueItem, queueAdmissionNowMs) !== null
