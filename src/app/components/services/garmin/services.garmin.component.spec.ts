@@ -245,7 +245,7 @@ describe('ServicesGarminComponent', () => {
                 { provide: AppHapticsService, useValue: haptics },
                 { provide: AppWindowService, useValue: { currentDomain: 'http://localhost', windowRef: { location: { href: '' } } } },
                 { provide: AppDeepLinkService, useValue: { openGarminConnectApp: vi.fn() } },
-                { provide: LoggerService, useValue: { error: vi.fn(), log: vi.fn() } },
+                { provide: LoggerService, useValue: { error: vi.fn(), log: vi.fn(), captureMessage: vi.fn() } },
                 { provide: AppAnalyticsService, useValue: mockAnalyticsService },
                 { provide: ActivatedRoute, useValue: mockActivatedRoute },
                 { provide: Router, useValue: mockRouter },
@@ -316,13 +316,52 @@ describe('ServicesGarminComponent', () => {
         expect(mockUserService.requestAndSetCurrentUserGarminAPIAccessToken).not.toHaveBeenCalled();
     });
 
+    it.each(['initial', 'lite', 'live'])('reports a redacted %s metadata processing failure and allows Retry', async scenario => {
+        vi.useFakeTimers();
+
+        try {
+            const logger = TestBed.inject(LoggerService);
+            const listener = new Subject<import('../../../models/app-user.interface').AppUserServiceMetaInterface | undefined>();
+            const verify = new Subject<undefined>();
+            mockUserService.getUserMetaForService.mockReturnValueOnce(watchConnectionMetadata(
+                component.serviceName, () => listener, () => verify, logger,
+            )).mockReturnValueOnce(of({ connectionAccounts: [{ providerUserId: 'retry' }] }));
+            component.user = new User('private-owner');
+            await component.ngOnChanges();
+
+            if (scenario === 'lite') vi.advanceTimersByTime(10_000);
+
+            if (scenario === 'live') listener.next({
+                connectionState: 'connected', didLastHistoryImport: 0, processedActivitiesFromLastHistoryImportCount: 0,
+            });
+            vi.spyOn(component, 'isConnectedToService').mockImplementationOnce(() => { throw new Error('private-detail'); });
+            (scenario === 'lite' ? verify : listener).next(undefined);
+            fixture.detectChanges();
+            expect(component.connectionReadError).toBe(true);
+            const reports = vi.mocked(logger.captureMessage).mock.calls;
+            expect(reports.filter(([, context]) => context.level === 'error')).toEqual([
+                ['Service connection status unavailable', expect.objectContaining({
+                    fingerprint: ['connection-metadata', component.serviceName, scenario === 'live' ? 'live' : 'initial',
+                        'processing', 'failed', 'unknown'],
+                })],
+            ]);
+            expect(JSON.stringify(reports)).not.toMatch(/private-|recovered/);
+            expect(fixture.nativeElement.textContent).toContain('Retry');
+            component.retryConnectionRead();
+            expect(component.isConnectedToService()).toBe(true);
+            expect(component.connectionReadError).toBe(false);
+            expect(mockUserService.requestAndSetCurrentUserGarminAPIAccessToken).not.toHaveBeenCalled();
+        } finally { vi.useRealTimers(); }
+    });
+
     it('bounds a stalled metadata read without showing a disconnected account or starting OAuth', async () => {
         vi.useFakeTimers();
 
         try {
             const verify = vi.fn(() => new Subject<undefined>());
+            const logger = TestBed.inject(LoggerService);
             mockUserService.getUserMetaForService.mockReturnValue(watchConnectionMetadata(
-                component.serviceName, () => new Subject<undefined>(), verify, { captureMessage: vi.fn() },
+                component.serviceName, () => new Subject<undefined>(), verify, logger,
             ));
             component.user = { uid: 'owner', settings: {} } as typeof component.user;
             await component.ngOnChanges();
@@ -331,6 +370,7 @@ describe('ServicesGarminComponent', () => {
             expect(component.isLoading).toBe(true);
             vi.advanceTimersByTime(5_000); fixture.detectChanges();
             expect(component.connectionReadError).toBe(true);
+            expect(logger.captureMessage).toHaveBeenCalledOnce();
             expect(component.isLoading).toBe(false);
             expect(fixture.nativeElement.textContent).not.toContain('Not connected');
             expect(mockUserService.requestAndSetCurrentUserGarminAPIAccessToken).not.toHaveBeenCalled();

@@ -660,11 +660,14 @@ and session. The first server result, including a confirmed missing document, se
 supersedes the pending read. After Lite succeeds the original listener continues delivering updates. Ordinary
 cache-enabled consumers keep their existing behavior.
 
-An explicit listener error bypasses the fallback. A failed verification or 15 seconds without confirmation shows
-**Status unavailable** with **Retry**. Retrying reads metadata without initiating a new authorization. Sentry groups
-failures and slow-read recoveries by provider, stage, source, outcome and allowlisted error code. The connection
-diagnostics include elapsed time and snapshot state. Keep account identifiers, document contents and raw errors
-out of these fields. Provider APIs, queue monitoring and MCP contracts are unchanged.
+An explicit listener error or a Lite access denial ends the check immediately. Other Lite failures leave the
+listener active until the original 15-second deadline. If neither read confirms the status, the view shows
+**Status unavailable** with **Retry**. Retrying reads metadata without initiating a new authorization.
+
+Sentry records slow reads as metadata confirmations. A separate `processing` failure identifies a view that
+could not apply the metadata. Read diagnostics include the provider, stage, source, elapsed time, last snapshot
+state and any allowlisted fallback error code. Keep account identifiers, document contents and raw errors out
+of these fields. Provider APIs, queue monitoring and MCP contracts are unchanged.
 
 Connections feature cards keep one title, description and action. They do not repeat a promotional checkmark line or a generic cooldown duration. History import keeps actual last-requested and next-available dates together as quiet metadata, with activity and Sleep/Health timings separate. A request date is not a completed-delivery date. Existing pending/error states, provider limits, eligibility checks and exact expiry timers remain unchanged; presentation reuses already-loaded metadata without new provider reads or mutations. Monitoring and MCP contracts are unchanged.
 

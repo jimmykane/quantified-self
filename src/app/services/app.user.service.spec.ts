@@ -2342,9 +2342,9 @@ describe('AppUserService', () => {
             expect(verificationSDK.doc).toHaveBeenCalledExactlyOnceWith('lite', 'users', owner.uid, 'meta', ServiceNames.SuuntoApp);
             expect(verificationSDK.getDoc).toHaveBeenCalledExactlyOnceWith('users/u1/meta/Suunto app');
             expect(next).toHaveBeenCalledExactlyOnceWith(value);
-            expect(report).toHaveBeenCalledExactlyOnceWith('Service connection status recovered', expect.objectContaining({
+            expect(report).toHaveBeenCalledExactlyOnceWith('Service connection metadata confirmed', expect.objectContaining({
                 level: 'info',
-                fingerprint: ['connection-metadata', ServiceNames.SuuntoApp, 'initial', 'lite', 'recovered', 'ok'],
+                fingerprint: ['connection-metadata', ServiceNames.SuuntoApp, 'initial', 'lite', 'confirmed', 'ok'],
                 contexts: { connectionRead: { elapsedMs: 10_000, fallbackStarted: true, lastSnapshot: 'cache' } },
             }));
             expect(JSON.stringify(report.mock.calls)).not.toContain('private-account');
@@ -2386,7 +2386,7 @@ describe('AppUserService', () => {
             expect(next).toHaveBeenCalledExactlyOnceWith(connected);
             expect(error).toHaveBeenCalledWith(expect.objectContaining({ code: 'cancelled' }));
             expect(report).toHaveBeenCalledOnce();
-            expect(report).toHaveBeenCalledWith('Service connection status recovered', expect.any(Object));
+            expect(report).toHaveBeenCalledWith('Service connection metadata confirmed', expect.any(Object));
         });
 
         it.each(['resolve', 'reject'])('gives a live missing snapshot priority over a late Lite %s', async action => {
@@ -2402,7 +2402,7 @@ describe('AppUserService', () => {
             await vi.advanceTimersByTimeAsync(10_000);
             expect(next).toHaveBeenCalledExactlyOnceWith(undefined);
             expect(error).not.toHaveBeenCalled();
-            expect(report).toHaveBeenCalledExactlyOnceWith('Service connection status recovered', expect.objectContaining({
+            expect(report).toHaveBeenCalledExactlyOnceWith('Service connection metadata confirmed', expect.objectContaining({
                 tags: expect.objectContaining({ connection_source: 'listener' }),
             }));
         });
@@ -2451,12 +2451,54 @@ describe('AppUserService', () => {
             expect(next).toHaveBeenCalledExactlyOnceWith(connected);
         });
 
-        it('redacts unrecognized Lite errors and tolerates a failing diagnostics reporter', async () => {
+        it.each([
+            [new FirebaseError('firestore/unavailable', 'private-account'), 'unavailable'],
+            [new TypeError('private-module-url'), 'unknown'],
+        ] as const)('keeps listening after a failed Lite read (%s) and accepts a result at 12 seconds', async (failure, code) => {
+            const pending = new Subject<never>();
+            verificationSDK.getDoc.mockReturnValueOnce(firstValueFrom(pending));
+            watch().subscribe({ next, error });
+            await vi.advanceTimersByTimeAsync(10_100);
+            pending.error(failure);
+            await vi.advanceTimersByTimeAsync(1_900);
+            expect(listener.observed).toBe(true);
+            expect(report).not.toHaveBeenCalled();
+            listener.next(connected);
+            expect(next).toHaveBeenCalledExactlyOnceWith(connected);
+            expect(report).toHaveBeenCalledExactlyOnceWith('Service connection metadata confirmed', expect.objectContaining({
+                fingerprint: ['connection-metadata', ServiceNames.GarminAPI, 'initial', 'listener', 'confirmed', 'ok'],
+                contexts: { connectionRead: expect.objectContaining({ elapsedMs: 12_000, fallbackErrorCode: code }) },
+            }));
+            expect(JSON.stringify(report.mock.calls)).not.toContain('private-');
+            await vi.advanceTimersByTimeAsync(10_000);
+            listener.next(undefined);
+            expect(next).toHaveBeenLastCalledWith(undefined);
+            expect(error).not.toHaveBeenCalled();
+            expect(verificationSDK.getDoc).toHaveBeenCalledOnce();
+        });
+
+        it.each(['permission-denied', 'unauthenticated'])('stops immediately when Lite reports %s', async code => {
+            const failure = new FirebaseError('firestore/' + code, 'private-account');
+            verificationSDK.getDoc.mockRejectedValue(failure);
+            watch().subscribe({ next, error });
+            await vi.advanceTimersByTimeAsync(10_000);
+            expect(error).toHaveBeenCalledExactlyOnceWith(failure);
+            expect(listener.observed).toBe(false);
+            expect(report).toHaveBeenCalledExactlyOnceWith('Service connection status unavailable', expect.objectContaining({
+                tags: expect.objectContaining({ connection_source: 'lite', connection_code: code }),
+            }));
+        });
+
+        it('keeps the original deadline after a Lite failure and redacts errors even if reporting throws', async () => {
             const failure = new FirebaseError('private-code', 'private-account');
             verificationSDK.getDoc.mockRejectedValue(failure);
             report.mockImplementation(() => { throw new Error('telemetry failed'); });
             watch().subscribe({ next, error });
-            await vi.advanceTimersByTimeAsync(10_000);
+            await vi.advanceTimersByTimeAsync(14_999);
+            expect(error).not.toHaveBeenCalled();
+            expect(report).not.toHaveBeenCalled();
+            await vi.advanceTimersByTimeAsync(1);
+            expect(listener.observed).toBe(false);
             expect(error).toHaveBeenCalledExactlyOnceWith(failure);
             expect(report).toHaveBeenCalledExactlyOnceWith('Service connection status unavailable', expect.objectContaining({
                 tags: expect.objectContaining({ connection_code: 'unknown', connection_source: 'lite' }),
