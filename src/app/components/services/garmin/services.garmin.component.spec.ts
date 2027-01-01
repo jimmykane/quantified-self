@@ -31,6 +31,7 @@ import { AppFileService } from '../../../services/app.file.service';
 import { Analytics } from 'app/firebase/analytics';
 import { AppEventService } from '../../../services/app.event.service';
 import { AppAuthService } from '../../../authentication/app.auth.service';
+import { watchConnectionMetadata } from '../../../services/connection-metadata';
 import { AppUserService } from '../../../services/app.user.service';
 import { AppWindowService } from '../../../services/app.window.service';
 import { AppDeepLinkService } from '../../../services/app.deeplink.service';
@@ -319,10 +320,16 @@ describe('ServicesGarminComponent', () => {
         vi.useFakeTimers();
 
         try {
-            mockUserService.getUserMetaForService.mockReturnValue(new Subject());
+            const verify = vi.fn(() => new Subject<undefined>());
+            mockUserService.getUserMetaForService.mockReturnValue(watchConnectionMetadata(
+                component.serviceName, () => new Subject<undefined>(), verify, { captureMessage: vi.fn() },
+            ));
             component.user = { uid: 'owner', settings: {} } as typeof component.user;
             await component.ngOnChanges();
-            vi.advanceTimersByTime(15_000); fixture.detectChanges();
+            vi.advanceTimersByTime(10_000);
+            expect(verify).toHaveBeenCalledOnce();
+            expect(component.isLoading).toBe(true);
+            vi.advanceTimersByTime(5_000); fixture.detectChanges();
             expect(component.connectionReadError).toBe(true);
             expect(component.isLoading).toBe(false);
             expect(fixture.nativeElement.textContent).not.toContain('Not connected');

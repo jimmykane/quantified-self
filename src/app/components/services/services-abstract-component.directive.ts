@@ -17,7 +17,7 @@ import { MatSnackBar } from '@angular/material/snack-bar';
 import { MatDialog, MatDialogRef } from '@angular/material/dialog';
 import { LoggerService } from '../../services/logger.service';
 import { HttpClient } from '@angular/common/http';
-import { firstValueFrom, Subscription, timeout } from 'rxjs';
+import { firstValueFrom, Subscription } from 'rxjs';
 import { ActivatedRoute, ParamMap, Router } from '@angular/router';
 import { distinctUntilChanged, tap } from 'rxjs/operators';
 import { ServiceNames } from '@sports-alliance/sports-lib';
@@ -163,7 +163,6 @@ export abstract class ServicesAbstractComponentDirective implements OnDestroy, O
     const isCurrentView = this.captureConnectionView();
     this.serviceDataSubscription = this.userService
       .getUserMetaForService(this.user, this.serviceName, { waitForServer: true }).pipe(
-      timeout({ first: 15_000 }),
       distinctUntilChanged((previous, current) => equal(previous, current)),
       tap((metadata) => {
         if (!isCurrentView()) return;
@@ -355,8 +354,6 @@ export abstract class ServicesAbstractComponentDirective implements OnDestroy, O
 
       if (this.guided) this.connectionStateChanged.emit(false);
       this.emitDirectoryStatus();
-      this.logger.error('Service connection status unavailable', { serviceName: this.serviceName },
-        new Error('Service connection status unavailable'));
     } });
   }
 

@@ -653,10 +653,18 @@ Training settings editors and public contracts; there are no new MCP tools, acti
 
 ### Connection feature cards
 
-Provider connection overviews derive account summaries and lifecycle state from one server-confirmed metadata
-snapshot. A cached missing document must not settle the connection as disconnected. Provider widgets show a bounded
-read failure with Retry instead of Connect when verification fails; retry observes metadata without starting OAuth.
-This presentation change adds no provider calls, writes, MCP surface or queue-monitoring changes.
+Provider connection overviews wait for the first server-confirmed snapshot of the owner's provider metadata.
+Cached absence and pending writes keep the status unresolved. After 10 seconds, one independent Firestore Lite read
+uses the same app, Auth session and App Check. Concurrent views share a pending verification for the same provider
+and session. The first server result, including a confirmed missing document, settles the check. A listener result
+supersedes the pending read. After Lite succeeds the original listener continues delivering updates. Ordinary
+cache-enabled consumers keep their existing behavior.
+
+An explicit listener error bypasses the fallback. A failed verification or 15 seconds without confirmation shows
+**Status unavailable** with **Retry**. Retrying reads metadata without initiating a new authorization. Sentry groups
+failures and slow-read recoveries by provider, stage, source, outcome and allowlisted error code. The connection
+diagnostics include elapsed time and snapshot state. Keep account identifiers, document contents and raw errors
+out of these fields. Provider APIs, queue monitoring and MCP contracts are unchanged.
 
 Connections feature cards keep one title, description and action. They do not repeat a promotional checkmark line or a generic cooldown duration. History import keeps actual last-requested and next-available dates together as quiet metadata, with activity and Sleep/Health timings separate. A request date is not a completed-delivery date. Existing pending/error states, provider limits, eligibility checks and exact expiry timers remain unchanged; presentation reuses already-loaded metadata without new provider reads or mutations. Monitoring and MCP contracts are unchanged.
 
