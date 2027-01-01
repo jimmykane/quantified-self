@@ -115,8 +115,16 @@ jobs:
         env:
           QS_CHATGPT_APP_ID: plugin_asdk_app_ci_fixture
           QS_PLUGIN_CACHEBUSTER: ci-${{ github.sha }}
+          QS_PLUGIN_RELEASE_BASE: ${{ github.event.pull_request.base.sha || ((github.ref == 'refs/heads/develop' || github.ref == 'refs/heads/main') && github.event.before) || '' }}
         run: |
           npm run plugin:tools
+          # Internal feature PRs use the required push checks. Compare their complete
+          # branch against its develop merge base rather than the previous push.
+          if [ -z "$QS_PLUGIN_RELEASE_BASE" ] && [ "$GITHUB_EVENT_NAME" = 'push' ]; then
+            QS_PLUGIN_RELEASE_BASE="$(git merge-base HEAD origin/develop)"
+            export QS_PLUGIN_RELEASE_BASE
+          fi
+          node tools/quantified-self-plugin/submission-tool.mjs
           npm --prefix tools/quantified-self-plugin test
           npm run plugin:validate
           git diff --exit-code

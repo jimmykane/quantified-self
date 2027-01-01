@@ -23,6 +23,7 @@ interface EvidenceCandidate {
   sourceRevision: number;
   activityIds: string[];
   reference: number | null;
+  autoAlignTime: boolean;
   evidence: BenchmarkEvidence;
   windows: BenchmarkMetricWindows[];
   sourceDigest: string | null;
@@ -42,11 +43,8 @@ function fromPrepared(eventId: string, value: BenchmarkEvidenceSnapshot | undefi
   return { ...snapshot, signature: digest(snapshot), interpretation: null };
 }
 
-function fromSaved(value: BenchmarkSavedAnalysis | undefined): (EvidenceCandidate & { savedAnalysis: BenchmarkSavedAnalysis }) | null {
-  const parsed = benchmarkSavedAnalysisSchema.safeParse(value);
-
-  if (!parsed.success) return null;
-  const saved = parsed.data;
+function fromSaved(saved: BenchmarkSavedAnalysis | null): (EvidenceCandidate & { savedAnalysis: BenchmarkSavedAnalysis }) | null {
+  if (!saved) return null;
 
   try { validateBenchmarkDomain(saved); validateBenchmarkInterpretation(saved.interpretation, saved.evidence); } catch { return null; }
 
@@ -64,14 +62,15 @@ function fromSaved(value: BenchmarkSavedAnalysis | undefined): (EvidenceCandidat
   return { ...saved, preparedAtMs: saved.generatedAtMs, windows, sourceDigest: saved.sourceDigest ?? null, signature: digest(saved), savedAnalysis: saved };
 }
 
-export async function readBenchmarkEvidenceContext(db: FirebaseFirestore.Firestore, uid: string, eventId: string, authorize: () => Promise<void>) {
+export async function readBenchmarkEvidenceContext(db: FirebaseFirestore.Firestore, uid: string, eventId: string, authorize: () => Promise<void>, includeNativeReuse = false) {
   const event = db.doc(`users/${uid}/events/${eventId}`);
   const prepared = event.collection('metaData').doc('benchmarkEvidence');
   const analysis = event.collection('metaData').doc('benchmarkAnalysis');
+  const reuseRefs = includeNativeReuse ? [event.collection('metaData').doc('benchmarkNativeReuse')] : [];
 
-  const [[parent], [preparedDoc, analysisDoc]] = await Promise.all([
+  const [[parent], [preparedDoc, analysisDoc, reuseDoc]] = await Promise.all([
     db.getAll(event, { fieldMask: ['startDate', 'mergeType', 'isMerge', 'benchmarkSourceRevision', 'benchmarkSourceWritePending', 'originalFiles', 'originalFile'] }),
-    db.getAll(prepared, analysis),
+    db.getAll(prepared, analysis, ...reuseRefs),
   ]);
 
   const data = parent.data(), created = parent.createTime?.toMillis();
@@ -79,7 +78,8 @@ export async function readBenchmarkEvidenceContext(db: FirebaseFirestore.Firesto
   if (!data || !created || !isBenchmarkAnalysisEvent(data)) throw new BenchmarkEvidenceReadError('unavailable', 'The benchmark comparison is unavailable.');
   const pending = data.benchmarkSourceWritePending === true;
   let candidates: EvidenceCandidate[] = [];
-  const saved = fromSaved(analysisDoc.data()?.result);
+  const storedSaved = benchmarkSavedAnalysisSchema.safeParse(analysisDoc.data()?.result).data ?? null;
+  const saved = fromSaved(storedSaved);
   const preparedCandidate = fromPrepared(eventId, preparedDoc.data()?.result);
 
   if (!pending) {
@@ -107,31 +107,33 @@ export async function readBenchmarkEvidenceContext(db: FirebaseFirestore.Firesto
     return !!activity && (activity.updateTime?.toMillis() ?? Infinity) <= candidate.preparedAtMs;
   }));
 
-  const latest = available[0] ?? candidates[0] ?? null;
+  const eligible = available.length ? available : candidates;
+  const latest = eligible[0] ?? null;
 
-  const sameEvidence = (a: EvidenceCandidate, b: EvidenceCandidate) => a.sourceRevision === b.sourceRevision
+  const sameEvidence = (a: EvidenceCandidate, b: EvidenceCandidate) => a.sourceRevision === b.sourceRevision && a.sourceDigest === b.sourceDigest
     && JSON.stringify(a.activityIds) === JSON.stringify(b.activityIds) && a.reference === b.reference
-    && digest(a.evidence) === digest(b.evidence);
+    && a.autoAlignTime === b.autoAlignTime && digest(a.evidence) === digest(b.evidence);
   // Retain the fuller pair-window snapshot when an equivalent paid result exists.
 
-  const selected = latest && preparedCandidate && (available.length ? available : candidates).includes(preparedCandidate)
+  const selected = latest && preparedCandidate && eligible.includes(preparedCandidate)
     && sameEvidence(preparedCandidate, latest) ? preparedCandidate : latest;
 
   const current = selected && available.includes(selected) ? selected : undefined;
 
   const status = pending ? 'write_pending' as const : current ? 'current' as const : selected ? 'historical' as const : 'needs_preparation' as const;
 
-  const compatibleAnalysis = candidates.find(candidate => candidate.interpretation && selected && sameEvidence(candidate, selected));
+  const compatibleAnalysis = eligible.find(candidate => candidate.interpretation && selected && sameEvidence(candidate, selected));
   const savedReportCurrent = !!saved && available.includes(saved);
 
   const assertStable = async (includeSavedReport = false) => {
-    const [afterParent, afterPrepared, afterAnalysis] = await db.getAll(event, prepared, analysis, { fieldMask: [] });
+    const [afterParent, afterPrepared, afterAnalysis, afterReuse] = await db.getAll(event, prepared, analysis, ...reuseRefs, { fieldMask: [] });
 
     const same = (before: FirebaseFirestore.DocumentSnapshot, after: FirebaseFirestore.DocumentSnapshot) => before.exists === after.exists
       && (!before.updateTime || !after.updateTime ? before.updateTime === after.updateTime
         : before.updateTime.isEqual(after.updateTime));
 
-    if (!same(parent, afterParent) || !same(preparedDoc, afterPrepared) || !same(analysisDoc, afterAnalysis)) throw new BenchmarkEvidenceReadError('changed', 'The comparison changed. Read it again.');
+    if (!same(parent, afterParent) || !same(preparedDoc, afterPrepared) || !same(analysisDoc, afterAnalysis)
+      || (reuseDoc && (!afterReuse || !same(reuseDoc, afterReuse)))) throw new BenchmarkEvidenceReadError('changed', 'The comparison changed. Read it again.');
 
     const currentActivityIds = [...(current?.activityIds ?? [])];
 
@@ -146,7 +148,9 @@ export async function readBenchmarkEvidenceContext(db: FirebaseFirestore.Firesto
     await authorize();
   };
 
-  return { data, selected, status, linked, compatibleAnalysis, savedReportCurrent,
+  return { data, selected, status, linked, compatibleAnalysis, savedReportCurrent, eventCreatedAt: created, analysisState: analysisDoc.data(),
+    preparedUpdateTime: preparedDoc.updateTime ?? null, nativeReuseState: reuseDoc?.data(),
+    savedResultSignature: storedSaved?.eventCreatedAt === created ? saved?.signature ?? digest(storedSaved) : null,
     savedAnalysis: saved?.eventCreatedAt === created ? saved.savedAnalysis : null, assertStable };
 }
 

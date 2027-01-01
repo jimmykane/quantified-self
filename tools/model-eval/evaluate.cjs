@@ -1,6 +1,6 @@
 'use strict';
 
-const { benchmarkMcpFixture, gradeBenchmarkMcp, READ_TOOLS, CREATE_TOOL, ACTIVITY_TYPES_TOOL } = require('./benchmark-mcp.cjs');
+const { benchmarkMcpFixture, gradeBenchmarkMcp, READ_TOOLS, CREATE_TOOL, NATIVE_TOOL, NATIVE_STATUS_TOOL, ACTIVITY_TYPES_TOOL } = require('./benchmark-mcp.cjs');
 
 const { recovery } = require('./cases.cjs');
 const { evaluateMcp, mcpChecks } = require('./mcp.cjs');
@@ -239,6 +239,8 @@ function permittedTools(testCase) {
     if (testCase.denied) return [ACTIVITY_TYPES_TOOL];
 
     if (testCase.writeDenied) return [ACTIVITY_TYPES_TOOL, ...READ_TOOLS];
+
+    if (testCase.nativeIntent) return [...READ_TOOLS, ...(['generate', 'regenerate', 'pending', 'running'].includes(testCase.nativeIntent) ? [NATIVE_TOOL, NATIVE_STATUS_TOOL] : [])];
 
     if (testCase.attachmentState === 'missing') return [];
 

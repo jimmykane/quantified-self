@@ -74,7 +74,7 @@ const EXPECTED_BINDINGS = {
   insertSuuntoAppRouteToQueue: ['SUUNTOAPP_NOTIFICATION_SECRET'],
   linkExistingStripeCustomer: ['STRIPE_SECRET_KEY'],
   marketingUnsubscribe: ['MARKETING_UNSUBSCRIBE_SIGNING_KEY'],
-  mcpApi: ['MAPBOX_ACCESS_TOKEN', 'SUUNTOAPP_GUIDE_OWNER'],
+  mcpApi: ['GEMINI_API_KEY', 'MAPBOX_ACCESS_TOKEN', 'SUUNTOAPP_GUIDE_OWNER'],
   mutateTrainingProviderDelivery: ['SUUNTOAPP_GUIDE_OWNER'],
   onSubscriptionUpdated: ['STRIPE_SECRET_KEY'],
   processMailOutbox: ['MAIL_OUTBOX_SMTP'],

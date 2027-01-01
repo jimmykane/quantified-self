@@ -18,6 +18,43 @@ const workflow = file => load(readFileSync(resolve(root, '.github/workflows', fi
 const testing = workflow('testing.yaml');
 const shared = workflow('_run-tests.yml');
 
+test('public plugin version checks cover feature PRs and their required push gate', () => {
+  const packaging = workflow('publicPluginSubmission.yml').jobs.package;
+  const validation = shared.jobs.unit_tests.steps.find(step => step.name === 'Validate local Quantified Self plugin');
+
+  assert.ok(validation);
+  assert.equal(packaging.env.QS_PLUGIN_RELEASE_BASE, packaging.env.QS_PLUGIN_CHANGE_BASE);
+  assert.ok(shared.jobs.run_tests.needs.includes('unit_tests'));
+  assert.equal(validation.if, undefined);
+  assert.equal(validation['continue-on-error'], undefined);
+  assert.match(validation.run, /QS_PLUGIN_RELEASE_BASE="\$\(git merge-base HEAD origin\/develop\)"/);
+  assert.match(validation.run, /^node tools\/quantified-self-plugin\/submission-tool\.mjs$/m);
+
+  for (const baseRef of ['develop', 'main']) {
+    const github = {
+      event_name: 'pull_request',
+      base_ref: baseRef,
+      event: { pull_request: { base: { sha: 'pr-base' } } },
+    };
+
+    assert.equal(evaluate(packaging.env.QS_PLUGIN_RELEASE_BASE, github), 'pr-base');
+    assert.equal(evaluate(validation.env.QS_PLUGIN_RELEASE_BASE, github), 'pr-base');
+  }
+
+  const event = { pull_request: { base: { sha: '' } }, before: 'previous-commit' };
+
+  for (const branch of ['develop', 'main']) {
+    const github = { event_name: 'push', event, ref: `refs/heads/${branch}` };
+
+    assert.equal(evaluate(packaging.env.QS_PLUGIN_RELEASE_BASE, github), 'previous-commit');
+    assert.equal(evaluate(validation.env.QS_PLUGIN_RELEASE_BASE, github), 'previous-commit');
+  }
+
+  assert.equal(evaluate(validation.env.QS_PLUGIN_RELEASE_BASE, {
+    event_name: 'push', event, ref: 'refs/heads/codex/feature',
+  }), '');
+});
+
 test('checks demo monitoring and runs the isolated Admin lifecycle once', () => {
   const tests = Object.values(shared.jobs).flatMap(job => job.steps.filter(step => step.run?.includes('test:demo-account')));
   assert.equal(tests.length, 1);

@@ -9,10 +9,12 @@ import { assertAssistantLegalAccess } from './access';
 import { reserveAssistantQuotaForRequest, releaseAssistantQuotaReservation, type AssistantQuotaReservation } from './quota';
 import { ASSISTANT_MODEL_NAME } from './model';
 import { benchmarkModelProjection, generateBenchmarkInterpretation } from './benchmark-analysis-model';
-import { createBenchmarkAnalysisStore } from './benchmark-analysis-store';
+import { createBenchmarkAnalysisStore, type BenchmarkAnalysisStore } from './benchmark-analysis-store';
+
+const defaultStore: BenchmarkAnalysisStore = createBenchmarkAnalysisStore();
 
 const dependencies = {
-  store: createBenchmarkAnalysisStore(), legal: assertAssistantLegalAccess, now: Date.now,
+  store: defaultStore, legal: assertAssistantLegalAccess, now: Date.now,
   reserve: reserveAssistantQuotaForRequest, release: releaseAssistantQuotaReservation,
   generate: generateBenchmarkInterpretation,
 };
@@ -36,14 +38,23 @@ export async function runGenerateBenchmarkAnalysis(input: BenchmarkAnalysisReque
   deps: typeof dependencies = dependencies): Promise<BenchmarkSavedAnalysis> {
   if (!context.auth?.uid) throw new HttpsError('unauthenticated', 'Sign in to generate an analysis.');
   enforceAppCheck(context);
-  const uid = context.auth.uid;
+
+  return generateBenchmarkAnalysisForOwner(context.auth.uid, input, {}, deps);
+}
+
+export async function generateBenchmarkAnalysisForOwner(uid: string, input: BenchmarkAnalysisRequest,
+  options: { store?: BenchmarkAnalysisStore; abortSignal?: AbortSignal } = {}, deps: typeof dependencies = dependencies): Promise<BenchmarkSavedAnalysis> {
+  const store = options.store ?? deps.store;
+  const { abortSignal } = options;
   let request, payload;
 
   try { request = validateBenchmarkRequest(benchmarkRequestSchema.parse(input)); payload = benchmarkModelProjection(request); }
   catch { throw new HttpsError('invalid-argument', 'Invalid or oversized benchmark evidence.'); }
 
+  abortSignal?.throwIfAborted();
   await deps.legal(uid);
-  const started = await deps.store.begin(uid, request);
+  abortSignal?.throwIfAborted();
+  const started = await store.begin(uid, request);
 
   if ('response' in started) return started.response;
   let reservation: AssistantQuotaReservation | undefined;
@@ -53,12 +64,14 @@ export async function runGenerateBenchmarkAnalysis(input: BenchmarkAnalysisReque
   const start = deps.now();
 
   try {
+    abortSignal?.throwIfAborted();
     reservation = await deps.reserve(uid);
     phase = 'source';
-    await deps.store.assertActive(uid, request, started.token);
+    await store.assertActive(uid, request, started.token);
     let interpretation;
 
     for (let attempt = 0; attempt < 2; attempt++) {
+      abortSignal?.throwIfAborted();
       attempts++;
       phase = 'model';
 
@@ -66,15 +79,15 @@ export async function runGenerateBenchmarkAnalysis(input: BenchmarkAnalysisReque
         interpretation = validateBenchmarkInterpretation(benchmarkInterpretationSchema.parse(await deps.generate(request, payload, usage => {
           if (usage.available) meteredAttempts++;
           inputTokens += usage.inputTokens; outputTokens += usage.outputTokens; thoughtsTokens += usage.thoughtsTokens;
-        }, attempt === 1)), request.evidence);
+        }, attempt === 1, abortSignal)), request.evidence);
         break;
       } catch (error) {
         try { logger.warn('[BenchmarkAnalysis] Interpretation attempt rejected.', { attempt: attempt + 1, reason: error instanceof Error ? benchmarkFailureReason(error) : 'unclassified' }); }
         catch { /* Diagnostics cannot affect the request result. */ }
 
-        if (attempt === 1) throw error;
+        if (attempt === 1 || abortSignal?.aborted) throw error;
         phase = 'source';
-        await deps.store.assertActive(uid, request, started.token);
+        await store.assertActive(uid, request, started.token);
       }
     }
 
@@ -88,8 +101,9 @@ export async function runGenerateBenchmarkAnalysis(input: BenchmarkAnalysisReque
     // Older clients can still save a paid report without claiming their evidence is current for MCP.
     if (request.sourceDigest) response.sourceDigest = request.sourceDigest;
 
+    abortSignal?.throwIfAborted();
     phase = 'save';
-    await deps.store.finish(uid, request, started.token, response, reservation);
+    await store.finish(uid, request, started.token, response, reservation);
     charged = true;
 
     return response;
@@ -97,7 +111,7 @@ export async function runGenerateBenchmarkAnalysis(input: BenchmarkAnalysisReque
     failure = error instanceof Error ? benchmarkFailureReason(error) : 'unclassified';
 
     if (reservation && !charged) await deps.release(reservation).catch(() => undefined);
-    await deps.store.finish(uid, request, started.token, null).catch(() => undefined);
+    await store.finish(uid, request, started.token, null).catch(() => undefined);
 
     if (error instanceof HttpsError) throw error;
     throw new HttpsError('unavailable', attempts > 0 ? 'The analysis could not finish. Check its status or generate again.' : 'Analysis could not start. Try again.');
