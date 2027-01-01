@@ -39,7 +39,7 @@ export const MCP_SCOPE_CONTENT: Record<McpScope, {
   description: string;
 }> = {
   'benchmarks:read': { title: 'Device comparisons', description: 'Read saved device benchmark measurements, time alignment, sensor coverage and optional saved interpretations. Original files, GPS coordinates and private source details are excluded.' },
-  'benchmarks:write': { title: 'Create device comparisons', description: 'Create a private device comparison from two to ten files you attach and approve in the client. Existing comparison upload limits apply. Requires Device comparisons read access and spends no Assistant credits.' },
+  'benchmarks:write': { title: 'Create device comparisons', description: 'Create a private device comparison from two to ten files you attach and approve in the client. Existing comparison upload limits apply and creation is free. Also permits explicit native QS AI report generation or regeneration after client approval. A successfully saved new report costs one Assistant credit. Requires Device comparisons read access.' },
   'training-thresholds:read': {
     title: 'Training thresholds',
     description: 'Read current or dated FTP, threshold/resting/maximum HR, HR formula, CSS and running threshold pace settings by sport family. These are manual Training calibration settings, not daily Health readings; valid file calibration takes precedence. This does not grant Health measurement history or private activity metadata.',

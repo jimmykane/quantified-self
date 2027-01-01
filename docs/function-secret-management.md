@@ -30,7 +30,7 @@ required; deploying this additional binding/endpoint still requires separate dep
 | Google Health webhook | `GOOGLE_HEALTH_WEBHOOK_AUTHORIZATION` binds only to `googleHealthAPIWebhook`. Use the complete Authorization header value. Configure the exact automatic exercise subscription name separately as `GOOGLE_HEALTH_WEBHOOK_SUBSCRIPTION`. Verify the subscriber configuration before activation. |
 | Wahoo | `WAHOOAPI_CLIENT_ID`, `WAHOOAPI_CLIENT_SECRET`, `WAHOOAPI_WEBHOOK_TOKEN`, `WAHOOAPI_ALLOWED_FILE_HOSTS` |
 | Stripe | `STRIPE_SECRET_KEY`, `STRIPE_ADMIN_BILLING_KEY`, `STRIPE_BILLING_KEY`, `STRIPE_BILLING_WEBHOOK_SECRET` |
-| Built-in Assistant | `GEMINI_API_KEY` |
+| Built-in Assistant and explicitly approved MCP native benchmark analysis (`mcpApi`) | `GEMINI_API_KEY` |
 | Browser Web Push | `WEB_PUSH_VAPID_KEYPAIR` |
 | Backend geocoding | `MAPBOX_ACCESS_TOKEN` |
 | Marketing unsubscribe | `MARKETING_UNSUBSCRIBE_SIGNING_KEY` |

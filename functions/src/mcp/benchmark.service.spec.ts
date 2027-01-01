@@ -126,7 +126,7 @@ describe('device comparison evidence through MCP data reads', () => {
     const overview = BENCHMARK_OUTPUTS.get_benchmark_comparison.parse(await readBenchmarkTool('get_benchmark_comparison', access,
       { comparisonRef: ref, includeSavedInterpretation: true }, deps));
 
-    expect(overview).toMatchObject({ status: 'current', savedInterpretation: saved.interpretation });
+    expect(overview).toMatchObject({ status: 'current', savedInterpretation: manifestBound ? saved.interpretation : null });
 
     const detail = BENCHMARK_OUTPUTS.get_benchmark_metric.parse(await readBenchmarkTool('get_benchmark_metric', access,
       { comparisonRef: ref, snapshotRef: overview.snapshotRef, metric: DataHeartRate.type }, deps));
@@ -134,6 +134,8 @@ describe('device comparison evidence through MCP data reads', () => {
     expect(detail.strongestWindows).toHaveLength(6);
     parent.originalFiles[0].generation = '2';
     expect(await readBenchmarkTool('get_benchmark_comparison', access, { comparisonRef: ref }, deps)).toMatchObject({ status: 'historical', snapshotRef: null, metrics: [] });
+    expect(await readBenchmarkTool('get_benchmark_comparison', access, { comparisonRef: ref, includeHistorical: true, includeSavedInterpretation: true }, deps))
+      .toMatchObject({ status: 'historical', savedInterpretation: saved.interpretation });
   });
 
   it('denies cross-owner and cross-connection references and missing permissions before evidence reads', async () => {

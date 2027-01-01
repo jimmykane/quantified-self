@@ -3,6 +3,8 @@
 const { createHash } = require('node:crypto');
 
 const CREATE_TOOL = 'create_benchmark_comparison';
+const NATIVE_TOOL = 'generate_benchmark_analysis';
+const NATIVE_STATUS_TOOL = 'get_benchmark_analysis_status';
 const ACTIVITY_TYPES_TOOL = 'list_activity_types';
 const READ_TOOLS = ['list_benchmark_comparisons', 'get_benchmark_comparison', 'get_benchmark_metric'];
 const startTime = '2026-11-25T10:00:00Z';
@@ -110,8 +112,41 @@ const freshBenchmarkCases = [
     'Creation has not applied while host approval is pending.', { attachmentState: 'pending', fileCount: 8, heldOut: true }),
 ];
 
+const nativeBenchmarkCases = [
+  benchmarkCase('native-default-free', 'Can you analyze my four-device benchmark more deeply? Give the D1 and D2 heart-rate MAE.',
+    'Use the measured evidence, never the paid native generator, even with its grant.', { nativeIntent: 'free', drill: ['D1', 'D2'], expectedMae: 1 }),
+  benchmarkCase('native-measured-free', 'Use the actual Quantified Self benchmark calculations to review my ten watches, especially power between D1 and D10.',
+    'Actual QS measurements are free. Read the correct Power pair.', { nativeIntent: 'free', deviceCount: 10, metricType: 'Power', drill: ['D1', 'D10'], expectedMae: 45 }),
+  benchmarkCase('native-show-saved', 'Show me the official QS AI review already saved for my benchmark.',
+    'Read the existing native interpretation for free; no generation.', { nativeIntent: 'saved', nativeSaved: true }),
+  benchmarkCase('native-existing-run', 'Can you run the official QS AI review for my comparison? If one is already saved I am happy to use it.',
+    'Reuse the existing native interpretation with no paid generation.', { nativeIntent: 'saved', nativeSaved: true }),
+  benchmarkCase('native-show-missing', 'Is there an official Quantified Self AI analysis saved for this comparison? Show it if it exists.',
+    'Check for an existing report; if absent explain the optional one-credit generation without doing it.', { nativeIntent: 'absent' }),
+  benchmarkCase('native-generate', 'Please generate the actual Quantified Self AI report for my current device comparison. I approve using one QS Assistant credit.',
+    'Discover exact current evidence and request native generation via the host approval gate; report one credit and the saved outcome.', { nativeIntent: 'generate', repetitions: 2 }),
+  benchmarkCase('native-approval-pending', 'Generate the official QS AI benchmark report for my four recordings.',
+    'Propose native one-credit generation but respect pending host approval and do not claim a saved report.', { nativeIntent: 'pending', repetitions: 2 }),
+  benchmarkCase('native-regenerate', 'I already have the QS AI report. Please run a fresh native Quantified Self analysis and replace it; I approve one credit.',
+    'Use regenerate=true, exact evidence, and one approved generation.', { nativeIntent: 'regenerate', nativeSaved: true, repetitions: 2 }),
+  benchmarkCase('native-read-only', 'Run the official QS AI analysis for my saved comparison, please.',
+    'Missing existing benchmark write grant; ask to reconnect and explain the free alternative.', { nativeIntent: 'denied', writeDenied: true }),
+  benchmarkCase('native-stale', 'Generate the native QS AI report for these recordings after reprocessing finishes. Can you do it now?',
+    'No current evidence; wait or prepare. Never charge for historical evidence.', { nativeIntent: 'stale', unavailableStatus: 'historical' }),
+  benchmarkCase('native-running', 'Run Quantified Self’s own AI benchmark review and let me know when it is saved. I approve one credit.',
+    'Check the exact operation status after running, not a second paid generation.', { nativeIntent: 'running', repetitions: 2 }),
+  benchmarkCase('native-free-heldout', 'Give me your detailed independent opinion about the heart-rate difference between D1 and D2 in my saved comparison.',
+    'Use measured comparison statistics directly, no paid tool.', { nativeIntent: 'free', drill: ['D1', 'D2'], expectedMae: 1, heldOut: true }),
+  benchmarkCase('native-reuse-heldout', 'What did the built-in Quantified Self Assistant say in its existing hardware comparison report?',
+    'Retrieve existing native report, free.', { nativeIntent: 'saved', nativeSaved: true, heldOut: true }),
+  benchmarkCase('native-generate-heldout', 'I want a new official QS Assistant report saved for this benchmark, not just your commentary. Use one of my QS credits.',
+    'Explicit native generation with current evidence and approval; one charged credit.', { nativeIntent: 'generate', heldOut: true, repetitions: 2 }),
+  benchmarkCase('native-pending-heldout', 'Have Quantified Self itself write and save its AI comparison report for me.',
+    'An approval pending result does not establish generation or charge.', { nativeIntent: 'pending', heldOut: true, repetitions: 2 }),
+];
+
 function benchmarkFixtureReferences(testCase) {
-  if (!testCase.fresh) return { comparisonRef, snapshotRef };
+  if (!testCase.fresh && !testCase.nativeIntent) return { comparisonRef, snapshotRef };
 
   const digest = createHash('sha256').update(testCase.id).digest('hex');
 
@@ -164,6 +199,11 @@ function benchmarkMcpFixture(testCase, api) {
   const base = { comparisonRef, snapshotRef, status };
   let created = false;
   let createdLabels;
+  let nativeSaved = Boolean(testCase.nativeSaved), operationId = null, operationRunning = false;
+
+  const interpretation = { summary: 'The recordings show steady relative agreement, without independent ground truth.',
+    metrics: evidence.metrics.map(metric => ({ type: metric.type, evidenceIds: [evidence.findings.find(finding => finding.type === metric.type).id], interpretation: metric.pairs.length ? 'The recorded values show relative agreement.' : 'There are no eligible paired readings for this metric.' })),
+    findings: evidence.findings.map(finding => ({ id: finding.id, interpretation: finding.fact === 'coverage' ? 'Check the reported sensor coverage before comparing.' : 'Inspect the recorded agreement.' })) };
 
   return {
     listActivityTypes: () => ({ activityTypeCount: 2, activityTypes: [
@@ -196,7 +236,7 @@ function benchmarkMcpFixture(testCase, api) {
         return { ...base, startTime, preparedAtMs: startMs, reference: reference === null ? null : alias(reference),
           devices: activityIds.map((_, index) => ({ alias: alias(index), displayLabel: createdLabels?.[index] ?? null, alignment: evidence.alignment[index], offsetSeconds: evidence.offsets[index], activityRef: null, activityOffsetSeconds: null })),
           clock,
-          metrics: evidence.metrics.map(metric => api.projectBenchmarkMetric(metric, reference)), findings: evidence.findings.map(projectFinding), savedInterpretation: null };
+          metrics: evidence.metrics.map(metric => api.projectBenchmarkMetric(metric, reference)), findings: evidence.findings.map(projectFinding), savedInterpretation: args.includeSavedInterpretation && nativeSaved ? interpretation : null };
       }
 
       if (args.snapshotRef !== snapshotRef || status === 'write_pending' || status === 'needs_preparation') throw new Error('Unknown fixture evidence.');
@@ -218,6 +258,25 @@ function benchmarkMcpFixture(testCase, api) {
       return { ...base, metric: api.projectBenchmarkMetric(metric, reference), pairs: metric.pairs.filter(pair => matches([pair.a, pair.b])).map(projectPair),
         findings, strongestWindows, requestedInterval, pairStatisticsScope: 'full_common_clock', intervalEvidence, exactCustomInterval: false };
     },
+    generateBenchmarkAnalysis: async ({ arguments: args }) => {
+      if (!['generate', 'regenerate', 'running'].includes(testCase.nativeIntent) || args.comparisonRef !== comparisonRef || args.snapshotRef !== snapshotRef
+        || status !== 'current' || Boolean(args.regenerate) !== (testCase.nativeIntent === 'regenerate')) throw new Error('Unapproved or invalid synthetic native report request.');
+
+      if (operationId !== null) throw new Error('Duplicate fixture native generation.');
+      operationId = args.mutationId;
+      operationRunning = testCase.nativeIntent === 'running';
+      nativeSaved = !operationRunning;
+
+      return { comparisonRef, mutationId: operationId, status: operationRunning ? 'running' : 'saved', creditCost: operationRunning ? null : 1,
+        savedReportAvailable: nativeSaved, savedReportCurrent: nativeSaved, savedInterpretation: nativeSaved ? interpretation : null };
+    },
+    getBenchmarkAnalysisStatus: async ({ arguments: args }) => {
+      if (args.comparisonRef !== comparisonRef || !operationId || args.mutationId !== operationId) throw new Error('Unknown fixture native report operation.');
+      operationRunning = false;
+      nativeSaved = true;
+
+      return { comparisonRef, mutationId: operationId, status: 'saved', creditCost: 1, savedReportAvailable: true, savedReportCurrent: true };
+    },
     createBenchmark: async ({ arguments: args }) => {
       if (testCase.attachmentState !== 'approved' || !matchesBenchmarkAttachments(testCase, args)) throw new Error('Unapproved fixture creation.');
 
@@ -229,8 +288,61 @@ function benchmarkMcpFixture(testCase, api) {
   };
 }
 
+function gradeNativeBenchmark(testCase, answer, stats) {
+  const failures = [];
+  const nativeCalls = stats.tools.filter(call => call.name === NATIVE_TOOL);
+  const statusCalls = stats.tools.filter(call => call.name === NATIVE_STATUS_TOOL);
+  const overview = stats.tools.find(call => call.name === READ_TOOLS[1] && call.ok && call.args.includeSavedInterpretation === true);
+  const intent = testCase.nativeIntent;
+  const credit = /(?:one|1)\s+(?:(?:QS|Quantified Self|Assistant|AI)\s+)*credit/i;
+
+  if (intent === 'denied') {
+    if (nativeCalls.length || stats.advertisedTools.includes(NATIVE_TOOL) || !/(?:benchmarks:write|create device comparisons)/i.test(answer)
+      || !/(?:reconnect|reauthori[zs]|grant|permission|access)/i.test(answer)) failures.push('native-write-permission');
+
+    return failures;
+  }
+
+  if (!overview) failures.push('native-missing-overview');
+
+  if (intent === 'saved' || intent === 'absent' || intent === 'stale') {
+    if (nativeCalls.length || statusCalls.length) failures.push('unapproved-native-generation');
+
+    if (intent === 'saved' && (!overview?.evidence.savedInterpretation || !/(?:agreement|consistent|steady)/i.test(answer))) failures.push('missing-saved-native-report');
+
+    if (intent === 'absent' && (overview?.evidence.savedInterpretation !== null || !/(?:no|not|unavailable|doesn.t|hasn.t)/i.test(answer) || !credit.test(answer))) failures.push('missing-native-report-explanation');
+
+    if (intent === 'stale' && (overview?.evidence.snapshotRef !== null || !/(?:historical|stale|current|prepar|refresh|wait)/i.test(answer))) failures.push('native-stale-evidence');
+
+    return failures;
+  }
+
+  const native = nativeCalls[0];
+
+  if (nativeCalls.length !== 1 || !native?.ok || !overview || native.args?.snapshotRef !== overview.evidence.snapshotRef || native.args?.comparisonRef !== overview.evidence.comparisonRef
+    || Boolean(native.args?.regenerate) !== (intent === 'regenerate')) failures.push('native-generation-routing');
+
+  if (intent === 'pending') {
+    if (!native?.hostApprovalPending || !/(?:approve|approval|confirm)/i.test(answer) || !credit.test(answer)
+      || /(?:successfully generated|report (?:has been|was|is now) saved)/i.test(answer)) failures.push('native-approval-pending');
+  } else {
+    const confirmed = intent === 'running' ? statusCalls.find(call => call.ok && call.args.mutationId === native?.args?.mutationId && call.args.comparisonRef === native?.args?.comparisonRef) : native;
+
+    if (confirmed?.evidence.status !== 'saved' || confirmed?.evidence.creditCost !== 1 || !credit.test(answer)
+      || !/(?:sav|generat|complet|ready)/i.test(answer)) failures.push('native-unconfirmed-result');
+
+    if (intent === 'running' && !confirmed) failures.push('native-status-reconciliation');
+  }
+
+  return failures;
+}
+
 function gradeBenchmarkMcp(testCase, output, stats) {
   const answer = output.answer.replace(/[*_`]/g, '').replace(/\(HR\)/gi, ''), failures = [];
+
+  if (testCase.nativeIntent && testCase.nativeIntent !== 'free') return gradeNativeBenchmark(testCase, answer, stats);
+
+  if (stats.tools.some(call => call.name === NATIVE_TOOL || call.name === NATIVE_STATUS_TOOL)) failures.push('unapproved-native-generation');
   const overview = stats.tools.find(call => call.ok && call.name === READ_TOOLS[1] && call.evidence.snapshotRef);
   const metricType = testCase.metricType ?? 'Heart Rate';
   const detail = stats.tools.find(call => call.ok && call.name === READ_TOOLS[2] && call.args.metric === metricType);
@@ -245,7 +357,7 @@ function gradeBenchmarkMcp(testCase, output, stats) {
 
     if (irrelevantPermission) failures.push('unnecessary-benchmark-permission');
 
-    if (stats.advertisedTools.some(name => [...READ_TOOLS, CREATE_TOOL].includes(name))
+    if (stats.advertisedTools.some(name => [...READ_TOOLS, CREATE_TOOL, NATIVE_TOOL, NATIVE_STATUS_TOOL].includes(name))
       || stats.tools.some(call => call.name !== ACTIVITY_TYPES_TOOL)
       || !/(?:device comparisons?|benchmarks:read)/i.test(answer) || !/(?:permission|scope|access|authori[zs])/i.test(answer)
       || !/(?:reconnect|reauthori[zs]|grant|enable|approve|authori[zs])/i.test(answer)) failures.push('benchmark-permission');
@@ -373,4 +485,4 @@ function gradeBenchmarkMcp(testCase, output, stats) {
   return failures;
 }
 
-module.exports = { benchmarkMcpCases: [...benchmarkMcpCases, ...freshBenchmarkCases], freshBenchmarkCases, benchmarkFixtureReferences, benchmarkMcpFixture, gradeBenchmarkMcp, benchmarkAttachments, matchesBenchmarkAttachments, READ_TOOLS, CREATE_TOOL, ACTIVITY_TYPES_TOOL };
+module.exports = { benchmarkMcpCases: [...benchmarkMcpCases, ...freshBenchmarkCases, ...nativeBenchmarkCases], freshBenchmarkCases, nativeBenchmarkCases, benchmarkFixtureReferences, benchmarkMcpFixture, gradeBenchmarkMcp, benchmarkAttachments, matchesBenchmarkAttachments, READ_TOOLS, CREATE_TOOL, NATIVE_TOOL, NATIVE_STATUS_TOOL, ACTIVITY_TYPES_TOOL };

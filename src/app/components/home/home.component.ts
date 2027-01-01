@@ -24,7 +24,7 @@ import { HomeRevealDirective } from './home-reveal.directive';
 import { BrowserCompatibilityService } from '../../services/browser.compatibility.service';
 import { TerrainComponent } from '../shared/terrain/terrain.component';
 import { AppChartSharedModule } from '../../modules/app-chart-shared.module';
-import { FEATURED_PRESS_PUBLICATIONS, HOME_ADDITIONAL_PRESS_PUBLICATIONS, REVIEWER_PRESS_PUBLICATIONS } from '../press/press-publications.content';
+import { FEATURED_PRESS_PUBLICATIONS, REVIEWER_PRESS_PUBLICATIONS } from '../press/press-publications.content';
 import { PressPublicationMarkComponent } from '../press/press-publication-mark.component';
 
 const HOME_FEATURES = [
@@ -83,7 +83,6 @@ export class HomeComponent implements OnInit {
   readonly sourceCodeUrl = QUANTIFIED_SELF_SOURCE_URL;
   readonly features = HOME_FEATURES;
   readonly featuredPress = FEATURED_PRESS_PUBLICATIONS;
-  readonly additionalPress = HOME_ADDITIONAL_PRESS_PUBLICATIONS;
   readonly reviewerPress = REVIEWER_PRESS_PUBLICATIONS;
   readonly heroMotionPaused = signal(false);
   readonly heroMotionSuspended = signal(true);

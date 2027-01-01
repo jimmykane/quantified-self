@@ -7111,6 +7111,16 @@ export function createMcpDataService(
 
       return createBenchmarkFromFiles(input);
     },
+    async generateBenchmarkAnalysis(input: import('./content-write.service').McpContentWriteInput) {
+      const { generateNativeBenchmarkAnalysis } = await import('./benchmark-analysis.service');
+
+      return generateNativeBenchmarkAnalysis(input);
+    },
+    async getBenchmarkAnalysisStatus(input: import('./content-write.service').McpContentWriteInput) {
+      const { getNativeBenchmarkAnalysisStatus } = await import('./benchmark-analysis.service');
+
+      return getNativeBenchmarkAnalysisStatus(input);
+    },
     listActivityTypes() {
       const activityTypes = ActivityTypesHelper
         .getActivityTypesAsUniqueArray()

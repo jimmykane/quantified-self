@@ -613,6 +613,7 @@ function compactQueuePayload(input: AddSleepSyncQueueItemInput): Partial<SleepSy
         healthTrigger: input.healthTrigger,
         suuntoHealthWebhookFeedMask: input.suuntoHealthWebhookFeedMask,
         dispatchAfterMs: input.dispatchAfterMs,
+        suuntoHealthDispatchIngressId: input.lateArrivalKey,
         suuntoHealthTokenCredentialGeneration: input.suuntoHealthTokenCredentialGeneration,
         suuntoHealthRootOAuthCredentialGeneration:
             input.suuntoHealthRootOAuthCredentialGeneration,
@@ -838,6 +839,7 @@ interface SleepQueueWriteResult {
     dateCreated: number;
     shouldDispatchImmediately: boolean;
     coalesced?: boolean;
+    lateFollowupRef?: admin.firestore.DocumentReference;
 }
 
 async function prepareGarminHealthQueueAdmission(
@@ -932,6 +934,7 @@ async function writeSleepQueueItemIfUserActive(
     input: AddSleepSyncQueueItemInput,
     userID: string,
     nowMs: number,
+    isOriginalQueue: boolean,
 ): Promise<SleepQueueWriteResult> {
     const db = admin.firestore();
     const proposedQueueRevision = crypto.randomUUID();
@@ -1001,18 +1004,36 @@ async function writeSleepQueueItemIfUserActive(
             !current.userID || current.userID === userID
         ) ? getActiveRevisionProcessingLease(current, nowMs) : null;
 
-        // Concurrent exact webhook deliveries share the already-created live
-        // revision instead of replacing its Cloud Task identity.
-        if (input.dispatchImmediately
-            && current
-            && (current as { processed?: boolean }).processed !== true
-            && current.dispatchedToCloudTask == null
-            && !activeLease
-            && isSameQueuePayload(current, queuePayload)) {
+        const openSuuntoWebhookBucket = input.lateArrivalKey !== undefined
+            && current?.dispatchAfterMs !== undefined
+            && current.dispatchAfterMs > Date.now();
+
+        const canCoalesce = current !== null && !current.processed
+            && (current.dispatchedToCloudTask == null || openSuuntoWebhookBucket)
+            && !activeLease;
+
+        const matchingPayload = input.dispatchImmediately === true && current !== null
+            && (canCoalesce || input.lateArrivalKey !== undefined)
+            && isSameQueuePayload(current, queuePayload);
+
+        const ownsDispatch = matchingPayload && input.lateArrivalKey !== undefined
+            && current?.suuntoHealthDispatchIngressId === input.lateArrivalKey;
+
+        // The worker can claim the original bucket after the admission pre-read.
+        // A distinct ingress then needs its own row, without touching the claim.
+        const lateFollowupRef = input.dispatchImmediately && isOriginalQueue && current && !ownsDispatch && input.lateArrivalKey
+            && ((input.dispatchAfterMs !== undefined && input.dispatchAfterMs <= Date.now()) || current.processed || activeLease)
+            ? queueCollection().doc(await lateSuuntoHealthWebhookQueueId(input, queueId, input.lateArrivalKey))
+            : undefined;
+
+        // Concurrent exact webhook deliveries share the live revision. The
+        // admitting ingress may also retry after its bucket closes.
+        if (!lateFollowupRef && input.dispatchImmediately && current && (canCoalesce || ownsDispatch)
+            && matchingPayload) {
             const combinedFeedMask = (current.suuntoHealthWebhookFeedMask || 0)
                 | (queuePayload.suuntoHealthWebhookFeedMask || 0);
 
-            if (combinedFeedMask !== (current.suuntoHealthWebhookFeedMask || 0)) {
+            if (canCoalesce && combinedFeedMask !== (current.suuntoHealthWebhookFeedMask || 0)) {
                 transaction.update(docRef, { suuntoHealthWebhookFeedMask: combinedFeedMask });
             }
 
@@ -1023,30 +1044,42 @@ async function writeSleepQueueItemIfUserActive(
             return {
                 queueRevision: currentRevision,
                 dateCreated: Number(current.dateCreated),
-                shouldDispatchImmediately: true,
+                shouldDispatchImmediately: canCoalesce && current.dispatchedToCloudTask == null
+                    && (input.lateArrivalKey === undefined || !current.suuntoHealthDispatchIngressId || ownsDispatch),
                 coalesced: input.lateArrivalKey !== undefined,
             };
         }
 
-        transaction.set(docRef, {
-            id: queueId,
+        const retainedLease = lateFollowupRef ? null : activeLease;
+
+        const newQueueItem = {
+            id: lateFollowupRef?.id ?? queueId,
             dateCreated: nowMs,
             queueRevision: proposedQueueRevision,
             retryCount: 0,
             processed: false,
-            dispatchedToCloudTask: activeLease
+            dispatchedToCloudTask: retainedLease
                 ? Number(current?.dispatchedToCloudTask)
                     || PROVIDER_OPERATION_IN_FLIGHT_QUEUE_DISPATCH_MARKER
                 : null,
             expireAt: getExpireAtTimestamp(TTL_CONFIG.QUEUE_ITEM_IN_DAYS),
             ...queuePayload,
-            ...(activeLease || {}),
-        }, { merge: false });
+            ...(retainedLease || {}),
+        };
+
+        if (lateFollowupRef) {
+            // Create-if-absent preserves any racing follow-up. A collision
+            // retries via the ingress's existing deterministic lookup.
+            transaction.create(lateFollowupRef, newQueueItem);
+        } else {
+            transaction.set(docRef, newQueueItem, { merge: false });
+        }
 
         return {
             queueRevision: proposedQueueRevision,
             dateCreated: nowMs,
-            shouldDispatchImmediately: !activeLease,
+            shouldDispatchImmediately: !retainedLease,
+            lateFollowupRef,
         };
     });
 }
@@ -1109,16 +1142,24 @@ async function mergeScheduledSuuntoWebhookFeedMask(
     });
 }
 
+function lateSuuntoHealthWebhookQueueId(
+    input: AddSleepSyncQueueItemInput,
+    originalQueueId: string,
+    lateArrivalKey: string,
+): Promise<string> {
+    return generateIDFromParts([
+        input.provider, input.type, input.providerUserId,
+        input.dedupeKey || originalQueueId, 'late', lateArrivalKey,
+    ]);
+}
+
 async function resolveLateSuuntoHealthWebhookRef(
     input: AddSleepSyncQueueItemInput,
     originalQueueId: string,
     queuePayload: Partial<SleepSyncQueueItemInterface>,
     lateArrivalKey: string,
 ): Promise<{ queueId: string; docRef: admin.firestore.DocumentReference; reused: boolean }> {
-    const queueId = await generateIDFromParts([
-        input.provider, input.type, input.providerUserId,
-        input.dedupeKey || originalQueueId, 'late', lateArrivalKey,
-    ]);
+    const queueId = await lateSuuntoHealthWebhookQueueId(input, originalQueueId, lateArrivalKey);
 
     const docRef = queueCollection().doc(queueId);
     const snapshot = await docRef.get();
@@ -1231,6 +1272,8 @@ export async function addSleepSyncQueueItem(input: AddSleepSyncQueueItemInput): 
         input.dedupeKey || input.callbackURL || `${input.rangeStartMs || ''}:${input.rangeEndMs || ''}:${nowMs}`,
     ]);
 
+    const originalQueueId = queueId;
+
     const userID = await resolveFirebaseUserIDForSleepQueueInput(input, queueId);
     await assertSleepQueueUserCanReceiveWork(input, userID, queueId, `sleep_sync_queue_before_write:${input.provider}`);
 
@@ -1273,7 +1316,16 @@ export async function addSleepSyncQueueItem(input: AddSleepSyncQueueItemInput): 
         const existingQueueItem = existingSnapshot.exists ? existingSnapshot.data() as Partial<SleepSyncQueueItemInterface> : null;
         const queueAdmissionNowMs = Date.now();
 
-        if (existingQueueItem && input.lateArrivalKey && (
+        const ownsExistingDispatch = existingQueueItem && input.lateArrivalKey !== undefined
+            && existingQueueItem.suuntoHealthDispatchIngressId === input.lateArrivalKey
+            && isSameQueuePayload(existingQueueItem, queuePayload);
+
+        if (ownsExistingDispatch && (existingQueueItem.processed || existingQueueItem.dispatchedToCloudTask
+            || getActiveRevisionProcessingLease(existingQueueItem, queueAdmissionNowMs))) {
+            return docRef;
+        }
+
+        if (existingQueueItem && input.lateArrivalKey && !ownsExistingDispatch && (
             input.dispatchAfterMs! <= queueAdmissionNowMs
             || (existingQueueItem as { processed?: boolean }).processed === true
             || getActiveRevisionProcessingLease(existingQueueItem, queueAdmissionNowMs) !== null
@@ -1357,7 +1409,13 @@ export async function addSleepSyncQueueItem(input: AddSleepSyncQueueItemInput): 
         queuePayloadInput,
         userID,
         nowMs,
+        queueId === originalQueueId,
     );
+
+    if (writeResult.lateFollowupRef) {
+        docRef = writeResult.lateFollowupRef;
+        queueId = docRef.id;
+    }
 
     if (writeResult.coalesced) {
         logger.info('[HealthSync][Suunto] Coalesced webhook refetch.', {

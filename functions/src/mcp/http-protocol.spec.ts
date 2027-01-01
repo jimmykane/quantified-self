@@ -555,10 +555,10 @@ describe('MCP Function protocol compatibility', () => {
       expect(info).not.toHaveBeenCalled();
     });
 
-  it('denies benchmark creation with the read grant alone', async () => {
+  it.each(['create_benchmark_comparison', 'generate_benchmark_analysis', 'get_benchmark_analysis_status'])('denies %s with the read grant alone', async name => {
     authenticateBearer.mockResolvedValueOnce({ scopes: [MCP_OAUTH_SCOPES.BenchmarksRead] });
 
-    const response = await post(modernRequest('tools/call', { name: 'create_benchmark_comparison', arguments: {} }));
+    const response = await post(modernRequest('tools/call', { name, arguments: {} }));
 
     expect(response.status).toBe(403);
     expect(response.headers.get('www-authenticate')).toContain('benchmarks:write');
