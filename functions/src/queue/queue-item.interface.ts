@@ -254,6 +254,8 @@ export interface SleepSyncQueueItemInterface extends QueueItemInterface {
   suuntoHealthWebhookFeedMask?: 1 | 2 | 3;
   /** Earliest dispatch for a coalesced Suunto Health webhook refetch. */
   dispatchAfterMs?: number;
+  /** Durable ingress that owns immediate dispatch of a coalesced Suunto Health row. */
+  suuntoHealthDispatchIngressId?: string;
   /** Webhook-only fence captured from the server-owned Suunto account binding. */
   suuntoHealthTokenCredentialGeneration?: string | null;
   /** Webhook-only fence captured from the current Suunto token-root OAuth revision. */

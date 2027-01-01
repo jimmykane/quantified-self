@@ -6670,8 +6670,10 @@ export async function markDerivedMetricsDirtyAndMaybeQueue(
             const receipt = current.derivedMetricsFlush;
 
             if (receipt?.revision === completedHistory.revision) {
-                // A lost enqueue response may repair only this event's exact,
-                // still-unclaimed generation. Never promote a later generation.
+                // Only the receipt event dispatches its exact, still-unclaimed
+                // generation. Repeated terminal events must not race it.
+                if (!completedHistory.repairOnly) return;
+
                 if (Number.isSafeInteger(receipt.generation) && receipt.generation > 0 && receipt.generation === coordinator.generation
                     && coordinator.dirtyMetricKinds.length
                     && (coordinator.status === 'queued' || coordinator.status === 'failed')) {
@@ -6826,7 +6828,11 @@ export async function markDerivedMetricsDirtyAndMaybeQueue(
         };
     }
 
-    if (shouldEnqueue && generationToQueue !== null) {
+    // History completion already writes a durable receipt in the same
+    // transaction. Its retry-enabled Firestore event owns task creation.
+    const dispatchNow = shouldEnqueue && (!options?.completedHistory || options.completedHistory.repairOnly === true);
+
+    if (dispatchNow && generationToQueue !== null) {
         try {
             await dispatch(uid, generationToQueue, notBeforeMs);
         } catch (error) {
@@ -6854,7 +6860,7 @@ export async function markDerivedMetricsDirtyAndMaybeQueue(
 
     return {
         accepted: true,
-        queued: shouldEnqueue,
+        queued: dispatchNow,
         generation: generationToQueue,
         metricKinds,
     };
