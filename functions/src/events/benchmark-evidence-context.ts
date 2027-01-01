@@ -43,11 +43,8 @@ function fromPrepared(eventId: string, value: BenchmarkEvidenceSnapshot | undefi
   return { ...snapshot, signature: digest(snapshot), interpretation: null };
 }
 
-function fromSaved(value: BenchmarkSavedAnalysis | undefined): (EvidenceCandidate & { savedAnalysis: BenchmarkSavedAnalysis }) | null {
-  const parsed = benchmarkSavedAnalysisSchema.safeParse(value);
-
-  if (!parsed.success) return null;
-  const saved = parsed.data;
+function fromSaved(saved: BenchmarkSavedAnalysis | null): (EvidenceCandidate & { savedAnalysis: BenchmarkSavedAnalysis }) | null {
+  if (!saved) return null;
 
   try { validateBenchmarkDomain(saved); validateBenchmarkInterpretation(saved.interpretation, saved.evidence); } catch { return null; }
 
@@ -80,7 +77,8 @@ export async function readBenchmarkEvidenceContext(db: FirebaseFirestore.Firesto
   if (!data || !created || !isBenchmarkAnalysisEvent(data)) throw new BenchmarkEvidenceReadError('unavailable', 'The benchmark comparison is unavailable.');
   const pending = data.benchmarkSourceWritePending === true;
   let candidates: EvidenceCandidate[] = [];
-  const saved = fromSaved(analysisDoc.data()?.result);
+  const storedSaved = benchmarkSavedAnalysisSchema.safeParse(analysisDoc.data()?.result).data ?? null;
+  const saved = fromSaved(storedSaved);
   const preparedCandidate = fromPrepared(eventId, preparedDoc.data()?.result);
 
   if (!pending) {
@@ -108,21 +106,22 @@ export async function readBenchmarkEvidenceContext(db: FirebaseFirestore.Firesto
     return !!activity && (activity.updateTime?.toMillis() ?? Infinity) <= candidate.preparedAtMs;
   }));
 
-  const latest = available[0] ?? candidates[0] ?? null;
+  const eligible = available.length ? available : candidates;
+  const latest = eligible[0] ?? null;
 
-  const sameEvidence = (a: EvidenceCandidate, b: EvidenceCandidate) => a.sourceRevision === b.sourceRevision
+  const sameEvidence = (a: EvidenceCandidate, b: EvidenceCandidate) => a.sourceRevision === b.sourceRevision && a.sourceDigest === b.sourceDigest
     && JSON.stringify(a.activityIds) === JSON.stringify(b.activityIds) && a.reference === b.reference
-    && digest(a.evidence) === digest(b.evidence);
+    && a.autoAlignTime === b.autoAlignTime && digest(a.evidence) === digest(b.evidence);
   // Retain the fuller pair-window snapshot when an equivalent paid result exists.
 
-  const selected = latest && preparedCandidate && (available.length ? available : candidates).includes(preparedCandidate)
+  const selected = latest && preparedCandidate && eligible.includes(preparedCandidate)
     && sameEvidence(preparedCandidate, latest) ? preparedCandidate : latest;
 
   const current = selected && available.includes(selected) ? selected : undefined;
 
   const status = pending ? 'write_pending' as const : current ? 'current' as const : selected ? 'historical' as const : 'needs_preparation' as const;
 
-  const compatibleAnalysis = candidates.find(candidate => candidate.interpretation && selected && sameEvidence(candidate, selected));
+  const compatibleAnalysis = eligible.find(candidate => candidate.interpretation && selected && sameEvidence(candidate, selected));
   const savedReportCurrent = !!saved && available.includes(saved);
 
   const assertStable = async (includeSavedReport = false) => {
@@ -148,6 +147,8 @@ export async function readBenchmarkEvidenceContext(db: FirebaseFirestore.Firesto
   };
 
   return { data, selected, status, linked, compatibleAnalysis, savedReportCurrent, eventCreatedAt: created, analysisState: analysisDoc.data(),
+    preparedUpdateTime: preparedDoc.updateTime ?? null,
+    savedResultSignature: storedSaved?.eventCreatedAt === created ? saved?.signature ?? digest(storedSaved) : null,
     savedAnalysis: saved?.eventCreatedAt === created ? saved.savedAnalysis : null, assertStable };
 }
 

@@ -55,7 +55,7 @@ async function contextFor(access: McpContentWriteInput, eventId: string, deps: N
 function operationStatus(context: EvidenceContext, comparisonRef: string, mutationId: string, requestId: string, now: number): BenchmarkNativeAnalysisStatus {
   const operation = classifyBenchmarkAnalysisOperation(context.analysisState, context.eventCreatedAt, requestId, now);
 
-  return { comparisonRef, mutationId, ...operation, savedReportCurrent: operation.savedReportAvailable && context.savedReportCurrent,
+  return { comparisonRef, mutationId, ...operation, savedReportCurrent: operation.savedReportAvailable && currentReportMatches(context),
     creditCost: operation.status === 'saved' ? 1 : operation.status === 'failed' ? 0 : null };
 }
 
@@ -67,7 +67,7 @@ function reusedResult(comparisonRef: string, mutationId: string, context: Eviden
   const available = !!context.savedAnalysis && (expectedRequestId === undefined || context.savedAnalysis.requestId === expectedRequestId);
 
   return withInterpretation({ comparisonRef, mutationId, status: 'reused', creditCost: 0,
-    savedReportAvailable: available, savedReportCurrent: available && context.savedReportCurrent }, context);
+    savedReportAvailable: available, savedReportCurrent: available && currentReportMatches(context) }, context);
 }
 
 function translateError(error: Error): never {
@@ -123,7 +123,8 @@ export async function generateNativeBenchmarkAnalysis(access: McpContentWriteInp
       language: input.language ?? context.savedAnalysis?.language ?? 'en', evidence: selected.evidence };
 
     const store = createBenchmarkAnalysisStore(() => deps.db, deps.now, {
-      eventCreatedAt: selected.eventCreatedAt, measuredAtMs: selected.preparedAtMs, reuseExisting: !input.regenerate || !currentReportMatches(context),
+      eventCreatedAt: selected.eventCreatedAt, measuredAtMs: selected.preparedAtMs, preparedUpdateTime: context.preparedUpdateTime,
+      savedResultSignature: context.savedResultSignature, reuseExisting: !input.regenerate || !currentReportMatches(context),
       authorize: (_database, tx) => deps.authorizeTransaction(access, tx),
     });
 

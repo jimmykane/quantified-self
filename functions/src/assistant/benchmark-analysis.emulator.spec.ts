@@ -178,7 +178,7 @@ describe.skipIf(!host)('Benchmark analysis persisted admission', () => {
 
       await saveBenchmarkEvidence(uid, refreshedEvidence, 'app', { db, expectedDigest: benchmarkSourceDigest({ originalFiles: originalFiles('3') }) });
       expect(await readOwnerBenchmarkEvidenceState(uid, input.eventId, db)).toMatchObject({ status: 'current', savedReportCurrent: false, result: saved });
-      expect(await overview()).toMatchObject({ status: 'current' });
+      expect(await overview()).toMatchObject({ status: 'current', savedInterpretation: null });
 
       await expect(runGenerateBenchmarkAnalysis({ ...verified, requestId: randomUUID() }, auth, deps)).rejects.toMatchObject({ code: 'failed-precondition' });
       expect(deps.reserve).toHaveBeenCalledTimes(3);
@@ -194,9 +194,11 @@ describe.skipIf(!host)('Benchmark analysis persisted admission', () => {
     const source = { mergeType: 'benchmark', benchmarkSourceRevision: 0, originalFiles: [{ path: 'synthetic-source', generation: '1' }], startDate: 1_800_000_000_000 };
     const activityIds = ['d1', 'd2'];
 
-    const input = prepareBenchmarkEvidence({ eventId, activityIds, sourceRevision: 0, reference: null, autoAlignTime: false },
-      activityIds.map((_, device) => ({ startMs: source.startDate, endMs: source.startDate + 120_000, indexAt: time => (time - source.startDate) / 1000,
-        streams: { 'Heart Rate': Array.from({ length: 121 }, (_, i) => 100 + i + device) }, totals: {}, quality: [] })));
+    const recordings = activityIds.map((_, device) => ({ startMs: source.startDate, endMs: source.startDate + 120_000,
+      indexAt: (time: number) => (time - source.startDate) / 1000, streams: { 'Heart Rate': Array.from({ length: 121 }, (_, i) => 100 + i + device) }, totals: {}, quality: [] }));
+
+    const prepare = (reference: number | null, autoAlignTime: boolean) => prepareBenchmarkEvidence({ eventId, activityIds, sourceRevision: 0, reference, autoAlignTime }, recordings);
+    const input = prepare(null, false);
 
     const scopes = ['benchmarks:read', 'benchmarks:write'];
     const connection = user.collection('mcpConnections').doc('synthetic-native-connection');
@@ -252,12 +254,43 @@ describe.skipIf(!host)('Benchmark analysis persisted admission', () => {
       const regenerate = { ...request, arguments: { ...request.arguments, mutationId: randomUUID(), regenerate: true } };
       expect(await generateNativeBenchmarkAnalysis(regenerate, deps)).toMatchObject({ status: 'saved', creditCost: 1 });
       expect(generate).toHaveBeenCalledTimes(2);
+      const reportDoc = event.collection('metaData').doc('benchmarkAnalysis');
+      const previousReport = (await reportDoc.get()).get('result');
+      const model = generate.getMockImplementation()!;
+      const changedRequest = { ...regenerate, arguments: { ...regenerate.arguments, mutationId: randomUUID() } };
+      generate.mockImplementationOnce(async modelRequest => {
+        await saveBenchmarkEvidence(uid, prepare(0, true), 'app', { db, expectedDigest: benchmarkSourceDigest(source) });
+
+        return model(modelRequest);
+      });
+      await expect(generateNativeBenchmarkAnalysis(changedRequest, deps)).rejects.toThrow('approved comparison evidence changed');
+      expect(await allowance.getAssistantQuotaStatus(uid)).toMatchObject({ successfulRequestCount: 2, activeRequestCount: 0 });
+      expect((await reportDoc.get()).get('result')).toEqual(previousReport);
+      expect(await getNativeBenchmarkAnalysisStatus(lookup(changedRequest.arguments.mutationId), deps)).toMatchObject({ status: 'failed', creditCost: 0 });
+      const changedOverview = await overview();
+      expect(changedOverview.reference).toBe('D1');
+      expect(changedOverview.savedInterpretation).toBeNull();
+      expect(changedOverview.snapshotRef).not.toBe(before.snapshotRef);
+      expect(await getNativeBenchmarkAnalysisStatus(lookup(regenerate.arguments.mutationId), deps)).toMatchObject({
+        status: 'saved', creditCost: 1, savedReportAvailable: true, savedReportCurrent: false,
+      });
+
+      const beforeAdmission = { ...request, arguments: { ...request.arguments, snapshotRef: changedOverview.snapshotRef, mutationId: randomUUID() } };
+      await expect(generateNativeBenchmarkAnalysis(beforeAdmission, { ...deps, generate: async (...args) => {
+        await saveBenchmarkEvidence(uid, input, 'app', { db, expectedDigest: benchmarkSourceDigest(source) });
+
+        return deps.generate(...args);
+      } })).rejects.toThrow('approved comparison evidence changed');
+      expect(generate).toHaveBeenCalledTimes(3);
+      expect(await allowance.getAssistantQuotaStatus(uid)).toMatchObject({ successfulRequestCount: 2, activeRequestCount: 0 });
+      expect((await reportDoc.get()).get('result')).toEqual(previousReport);
+
       await event.update({ originalFiles: [{ path: 'synthetic-source', generation: '2' }] });
       await expect(generateNativeBenchmarkAnalysis({ ...regenerate, arguments: { ...regenerate.arguments, mutationId: randomUUID() } }, deps)).rejects.toThrow('Current comparison evidence is required');
-      expect(generate).toHaveBeenCalledTimes(2);
+      expect(generate).toHaveBeenCalledTimes(3);
       await saveBenchmarkEvidence(uid, input, 'app', { db, expectedDigest: benchmarkSourceDigest({ originalFiles: [{ path: 'synthetic-source', generation: '2' }] }) });
       const refreshed = await overview();
-      const model = generate.getMockImplementation()!;
+      expect(refreshed.savedInterpretation).toBeNull();
       generate.mockImplementationOnce(async modelRequest => {
         await connection.update({ revokedAtMs: Date.now() });
 

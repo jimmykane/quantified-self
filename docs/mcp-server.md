@@ -3453,7 +3453,9 @@ approval. It uses the exact current comparison and snapshot references, the exis
 lease and credit store. Reuse a matching current saved report free of charge. If the current overview has no saved interpretation,
 omit `regenerate` or set it false. Use `regenerate: true` only for an explicitly requested replacement of a current saved report.
 Every successful new generation costs one QS Assistant credit, atomically charged with the saved private report. A repeated
-operation UUID with a retained receipt cannot charge again during the seven-day receipt retention period. The owner and original OAuth grant are checked at admission and finalization. Generation is
+operation UUID with a retained receipt cannot charge again during the seven-day receipt retention period. The owner, original
+OAuth grant, prepared evidence version and saved report identity are checked transactionally at admission and finalization.
+A changed reference or alignment during generation prevents a new save and charge. Generation is
 bounded to a 90-second deadline within the existing MCP request runtime; an uncertain reply is reconciled with
 `get_benchmark_analysis_status` and the same comparison reference and operation UUID. If host approval is still pending,
 execution has not started and no operation status check is needed. Only a confirmed `saved` operation
