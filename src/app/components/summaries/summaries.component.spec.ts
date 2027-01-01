@@ -58,6 +58,7 @@ import {
   TimeIntervals,
 } from '@sports-alliance/sports-lib';
 import { AppThemeService } from '../../services/app.theme.service';
+import { EChartsLoaderService } from '../../services/echarts-loader.service';
 import { LoggerService } from '../../services/logger.service';
 import { AppUserService } from '../../services/app.user.service';
 import { createDashboardDerivedMetricsMissingState, DashboardDerivedMetricsService, type DashboardDerivedMetricsState } from '../../services/dashboard-derived-metrics.service';
@@ -236,6 +237,7 @@ describe('SummariesComponent', () => {
         { provide: AppEventService, useValue: mockEventService },
         { provide: AppRouteService, useValue: mockRouteService },
 
+        { provide: EChartsLoaderService, useValue: { init: vi.fn().mockResolvedValue(null), dispose: vi.fn() } },
         { provide: LoggerService, useValue: mockLogger },
         { provide: MatDialog, useValue: mockDialog },
         { provide: MatBottomSheet, useValue: mockBottomSheet },
@@ -1305,6 +1307,9 @@ describe('SummariesComponent', () => {
     expect(dashboardHeader?.querySelector('.qs-page-header__actions')?.textContent?.trim()).toBe('');
     expect(dashboardHeader?.querySelector('.dashboard-section-actions')).not.toBeNull();
     expect(dashboardHeader?.querySelector('[aria-label="Dashboard options"]')).not.toBeNull();
+    const customize = vi.spyOn(component, 'customizeToday').mockResolvedValue();
+    dashboardHeader?.querySelector<HTMLButtonElement>('.dashboard-today-customize')?.click();
+    expect(customize).toHaveBeenCalledOnce();
     expect(dashboardHeader?.textContent).not.toContain('Dashboard manager');
     expect(dashboardHeader?.querySelector('.dashboard-kpi-lane')).toBeNull();
     const kpiSection = nativeElement.querySelector('.dashboard-kpi-section');
@@ -2105,7 +2110,7 @@ describe('SummariesComponent', () => {
     fixture.detectChanges();
     const summary = requireTestElement(fixture.nativeElement, HTMLElement).querySelector('app-dashboard-daily-briefing')!;
     expect(summary.querySelector('h2')).toBeNull();
-    expect(summary.querySelector('[role="status"]')?.textContent).toBe('training state is Balanced, readiness is Ready, and 7-day HRV is within your usual range.');
+    expect(summary.querySelector('[role="status"]')?.textContent).toBe('Training state is Balanced, readiness is Ready, and 7-day HRV is within your usual range.');
     expect(summary.querySelector('[role="status"]')?.textContent).not.toContain('/100');
     expect(summary.querySelectorAll('button')).toHaveLength(1);
     expect(summary.querySelector('.health-change-scope')).toBeNull();
@@ -2129,7 +2134,7 @@ describe('SummariesComponent', () => {
     }, { label: 'Balanced', caption: 'Stable load', scalePosition: 2, scaleTone: 'positive' }, 'available');
     fixture.detectChanges();
     const summary = requireTestElement(fixture.nativeElement, HTMLElement).querySelector('app-dashboard-daily-briefing')!;
-    expect(summary.querySelector('[role="status"]')?.textContent).toBe(`training state is Balanced, readiness is ${label}, and 7-day HRV is within your usual range.`);
+    expect(summary.querySelector('[role="status"]')?.textContent).toBe(`Training state is Balanced, readiness is ${label}, and 7-day HRV is within your usual range.`);
     expect(summary.querySelectorAll('button')).toHaveLength(1);
     expect(summary.querySelector('#dashboard-today-changes-details')).toBeNull();
     expect(summary.querySelector('dl')).toBeNull();
@@ -2213,7 +2218,7 @@ describe('SummariesComponent', () => {
     expect(hrvRange?.querySelector('.metric-indicator-range-marker')?.getAttribute('data-tone')).toBe('positive');
 
     const overnightHeartRate = [...nativeElement.querySelectorAll('.dashboard-current-state-row dl > div')]
-      .find(element => element.querySelector('dt')?.textContent?.trim() === 'Overnight HR');
+      .find(element => element.querySelector('.reading-label')?.textContent === 'Overnight HR');
 
     expect(overnightHeartRate?.getAttribute('data-cue-tone')).toBe('positive');
     expect(overnightHeartRate?.querySelector('.dashboard-direction-cue')?.getAttribute('aria-label')).toContain('Below your usual level');
@@ -2222,14 +2227,14 @@ describe('SummariesComponent', () => {
       .toBe('Average sleep heart rate: 48 bpm');
     expect(overnightHeartRate?.querySelector('.dashboard-overnight-hr-kind')?.textContent).toBe('avg');
     expect(overnightHeartRate?.textContent).toContain('Calculated by QS from Garmin samples');
-    expect(overnightHeartRate?.querySelector('.dashboard-today-history-bars')?.getAttribute('aria-label'))
+    expect(overnightHeartRate?.querySelector('app-today-history-line')?.getAttribute('aria-label'))
       .toBe('Overnight heart rate for the latest 7 eligible nights');
-    expect(overnightHeartRate?.querySelectorAll('.dashboard-today-history-bars > span')).toHaveLength(7);
-    expect(overnightHeartRate?.querySelector('.dashboard-today-history-bars > span.current')?.getAttribute('data-tone'))
-      .toBe('positive');
+    const history = component.dashboardTodayReadiness.overnightHeartRateBars;
+    expect(history).toHaveLength(7);
+    expect(history.at(-1)).toMatchObject({ current: true, tone: 'positive' });
 
     const sleep = [...nativeElement.querySelectorAll('.dashboard-current-state-row dl > div')]
-      .find(element => element.querySelector('dt')?.textContent?.trim() === 'Sleep');
+      .find(element => element.querySelector('.reading-label')?.textContent === 'Sleep');
 
     expect(sleep?.querySelector('small')?.textContent?.trim()).toBe('Today');
 
@@ -2401,7 +2406,7 @@ describe('SummariesComponent', () => {
       expect(native.querySelector('.dashboard-readiness-hrv app-metric-indicator')).toBeNull();
     }
 
-    expect(native.querySelector('.dashboard-today-load-value')?.textContent).toContain('-1.7 /');
+    expect(native.querySelector('.dashboard-today-load-value')?.textContent).toContain('-1.7 Form');
     expect(native.querySelector('.dashboard-today-load')?.getAttribute('data-cue-tone'))
       .toBe(scenario.label === 'Recover' ? 'negative' : 'positive');
     expect(native.querySelector('.dashboard-today-load-value [role=img]')?.getAttribute('aria-label')).toContain('ramp');
@@ -2596,7 +2601,7 @@ describe('SummariesComponent', () => {
     it('preserves compact metric order, expands one summary and allows an empty Today', () => {
       component.user.settings.dashboardSettings.today = component.todaySettings = { ...defaultDashboardTodaySettings(), readiness: false, metrics: ['sleep', 'load'] };
       let host = render();
-      expect(Array.from(host.querySelectorAll('.dashboard-current-state-row dt')).map(element => element.textContent.trim())).toEqual(['Sleep', 'Load']);
+      expect(Array.from(host.querySelectorAll('.dashboard-current-state-row dt .reading-label')).map(element => element.textContent.trim())).toEqual(['Sleep', 'Load']);
       expect(host.querySelector('.dashboard-current-state-top')?.classList.contains('single-summary')).toBe(true);
       component.user.settings.dashboardSettings.today = component.todaySettings = { ...component.todaySettings, trainingState: false, metrics: [] };
       host = render();
@@ -2762,7 +2767,7 @@ describe('SummariesComponent', () => {
       const readiness = host.querySelector<HTMLElement>('.dashboard-readiness-primary')!;
       const scoreSlot = readiness.querySelector('.dashboard-readiness-score')!;
       const training = host.querySelector<HTMLElement>('.dashboard-training-state-primary')!;
-      const drivers = [...host.querySelectorAll<HTMLElement>('.dashboard-current-state-row dl > div')];
+      const drivers = [...host.querySelectorAll<HTMLElement>('.dashboard-current-state-row dl.dashboard-current-state-primary, .dashboard-today-metrics > div')];
 
       const reservedTopAndRecoveryHeight = () => {
         const top = host.querySelector<HTMLElement>('.dashboard-current-state-top')!;
@@ -2784,6 +2789,8 @@ describe('SummariesComponent', () => {
       expect(getComputedStyle(host.querySelector<HTMLElement>('.dashboard-readiness-recovery-band')!).boxSizing).toBe('border-box');
       expect(getComputedStyle(readiness).alignContent).toBe('start');
       expect(scoreSlot.querySelector('[aria-label="Loading readiness"]')).not.toBeNull();
+      expect(host.querySelector('.dashboard-readiness-hrv')?.textContent).toContain('Loading HRV…');
+      expect(host.querySelector('.dashboard-today-overnight-hr')?.textContent).toContain('Loading overnight HR…');
 
       load$.next({ ...loadState, recoveryNow: { totalSeconds: 7_200, endTimeMs: nowMs }, recoveryNowStatus: 'ready' });
       sleep$.next(nights);
@@ -2806,13 +2813,18 @@ describe('SummariesComponent', () => {
       expect(component.dashboardGlanceSignals.find(signal => signal.id === 'training-load')?.state).toBe('available');
       expect(readiness.querySelector('.dashboard-readiness-method[role="status"]')?.textContent).toContain('Sleep could not be loaded');
       expect(host.querySelector('.dashboard-readiness-recovery-indicator')).not.toBeNull();
-      expect(reservations()).toEqual(pendingLayout);
+      // Confirmed missing readings compact. The reserved height stays in place through loading.
+      expect(host.querySelectorAll('.dashboard-today-metrics .no-reading')).toHaveLength(2);
+      expect(host.querySelector('.dashboard-current-state-top')?.classList.contains('pending')).toBe(true);
+      const compactLayout = reservations();
+      expect(compactLayout.map(item => item.sizing)).toEqual(pendingLayout.map(item => item.sizing));
+      expect(compactLayout[0]).toEqual(pendingLayout[0]);
 
       load$.next(loadState);
       vi.advanceTimersToNextFrame();
       render();
       expect(host.querySelector('.dashboard-readiness-recovery-indicator')).toBeNull();
-      expect(reservations()).toEqual(pendingLayout);
+      expect(reservations()).toEqual(compactLayout);
       expect(readiness.querySelector('.dashboard-readiness-score')).toBe(scoreSlot);
       expect(TestBed.inject(AppHapticsService).selection).not.toHaveBeenCalled();
     });

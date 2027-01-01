@@ -793,6 +793,8 @@ describe('help.content', () => {
     const dashboard = HELP_SECTIONS.find(section => section.id === 'getting-started')!.content;
     expect(dashboard).toContain('**history columns**');
     expect(dashboard).toContain('past zero-load scenarios');
+    expect(dashboard).toContain('Select a label with a chevron');
+    expect(dashboard).toContain('only when there are at least two readings');
     expect(dashboard).toContain('**Awaiting today’s sleep**');
     expect(dashboard).toContain('withholds the readiness score and confidence');
     expect(dashboard).toContain('**Last available** with their date');
@@ -1469,12 +1471,12 @@ describe('help.content', () => {
     expect(health).toContain('**All** starts with **Your recent Health** in this order');
     expect(health).toContain('**Your recovery** appears above the existing metrics');
     expect(health).toContain('Dashboard **Today** uses a compact **At a glance** instead: one sentence');
-    expect(health).toContain('It continues your greeting as one sentence, with each assessment phrase in its own status color and no separate line, status dot or card');
+    expect(health).toContain('It appears below the greeting, with each assessment phrase in its own status color');
     expect(health).not.toContain('At a glance is currently hidden');
     expect(health).toContain('does not consume your AI quota');
     expect(health).toContain('A green phrase stays green when another phrase needs attention');
     expect(health).toContain('On Health, comparison counts and outside-range readings stay visible');
-    expect(health).toContain('Dashboard **At a glance** continues the greeting in one sentence');
+    expect(health).toContain('Dashboard **At a glance** summarizes the day in one sentence below the greeting');
     expect(health).toContain('Missing or unavailable evidence takes priority over a reassuring HRV result');
     expect(health).toContain('Select the sentence to show or hide Today’s Training state, Readiness, scores and supporting context');
     expect(health).toContain('those details start open alongside the sentence');

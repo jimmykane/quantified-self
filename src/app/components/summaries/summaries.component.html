@@ -30,6 +30,12 @@
       @if (showActions && isOwnerDashboard) {
       <app-dashboard-chart-library [user]="$any(user)" lane="section:activityOverview" [allSections]="true" [hideEntryAction]="user?.settings?.dashboardSettings?.tiles?.length === 0 && !tiles.length && !showTodaySummary" [seed]="previewInput" [timelineNotes]="timelineNotes()" [darkTheme]="darkTheme" (pickerClosed)="onChartPickerClosed()" />
       <app-timeline-notes-workspace [ownerUid]="user?.uid" />
+      @if (showTodaySummary) {
+        <button mat-stroked-button type="button" class="dashboard-today-customize"
+          [disabled]="library.busy()" (click)="customizeToday()">
+          <mat-icon>tune</mat-icon>Customize Today
+        </button>
+      }
       <button mat-icon-button appHapticTap aria-label="Dashboard options" [matMenuTriggerFor]="dashboardOptions" [disabled]="library.busy()"><mat-icon>more_horiz</mat-icon></button>
       <mat-menu #dashboardOptions="matMenu" class="qs-menu-panel">
         @if (dashboardRefreshAvailable) {
@@ -77,7 +83,7 @@
   </div>
   }
   @if (showTodaySummary) {
-  <app-dashboard-today [account]="$any(user)" [owner]="isOwnerDashboard" [expanded]="currentTodayDetailsExpanded()"
+  <app-dashboard-today [darkTheme]="darkTheme" [account]="$any(user)" [owner]="isOwnerDashboard" [expanded]="currentTodayDetailsExpanded()"
     [focusReadiness]="todayReadinessFocused" [settings]="todaySettings" [readiness]="dashboardTodayReadiness" [trainingState]="dashboardTodayTrainingState"
     [localDate]="todayRestDate" [timelineNotes]="timelineNotes()" [sleepRevision]="dailyWorkoutSuggestionSleepRevision"
     [sleepKey]="dailyWorkoutSuggestionSleepKey" [trainingKey]="dailyWorkoutSuggestionTrainingKey" (customize)="customizeToday()" />

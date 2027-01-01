@@ -1,5 +1,7 @@
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
+import { TodayHorizonComponent } from './today-horizon.component';
 import { DashboardDailyBriefingComponent } from './dashboard-daily-briefing.component';
 import { AppUserService } from '../../../services/app.user.service';
 import { AppHapticsService } from '../../../services/app.haptics.service';
@@ -37,15 +39,15 @@ describe('Dashboard daily briefing', () => {
     expect(host.querySelector('button')?.getAttribute('aria-label')).toBe('Hide Today details: Readiness is Mixed.');
     expect(haptics.selection).not.toHaveBeenCalled();
   });
-  it('joins the greeting and assessment in one continuous sentence with no separate row or status icon', () => {
+  it('keeps the landscape and separate greeting inside the same accessible disclosure', () => {
     const { fixture, host, haptics } = render();
     fixture.componentRef.setInput('greeting', 'Good morning, Morgan'); fixture.detectChanges();
     const button = host.querySelector('button')!;
-    expect(button.textContent?.trim()).toBe('Good morning, Morgan — readiness is Mixed.');
+    expect(host.querySelector('app-today-horizon')?.getAttribute('aria-hidden')).toBe('true');
     expect(button.querySelector('.dashboard-today-greeting')?.textContent).toBe('Good morning, Morgan');
-    expect(button.querySelector('[role=status]')?.textContent).toBe('readiness is Mixed.');
+    expect(button.querySelector('[role=status]')?.textContent).toBe('Readiness is Mixed.');
     expect(host.querySelector('section, p, br, mat-icon, .dashboard-briefing-dot')).toBeNull();
-    expect(button.getAttribute('aria-label')).toBe('Hide Today details: Good morning, Morgan — readiness is Mixed.');
+    expect(button.getAttribute('aria-label')).toBe('Hide Today details: Good morning, Morgan — Readiness is Mixed.');
     expect(haptics.selection).not.toHaveBeenCalled();
   });
   it('renders green, caution and unavailable phrases independently in the same sentence', () => {
@@ -61,7 +63,7 @@ describe('Dashboard daily briefing', () => {
       .filter(phrase => phrase.dataset.tone !== 'neutral');
 
     expect(phrases().map(phrase => phrase.dataset.tone)).toEqual(['positive', 'caution', 'positive']);
-    expect(host.querySelector('[role=status]')?.textContent).toBe('training state is Balanced, readiness is Mixed, and 7-day HRV is within your usual range.');
+    expect(host.querySelector('[role=status]')?.textContent).toBe('Training state is Balanced, readiness is Mixed, and 7-day HRV is within your usual range.');
     fixture.componentRef.setInput('signals', [
       { ...evidence[0], id: 'training-load', state: 'available', summaryText: 'Training state is Balanced' },
       { ...evidence[0], state: 'unavailable', summaryText: 'Readiness is unavailable' },
@@ -84,6 +86,52 @@ describe('Dashboard daily briefing', () => {
     fixture.componentRef.setInput('user', owner); fixture.detectChanges(); expect(host.querySelector('[aria-label="At a glance"]')).not.toBeNull();
     authenticated.set(null); fixture.detectChanges(); expect(host.querySelector('[aria-label="At a glance"]')).toBeNull();
   });
+  it('tracks local daylight, catches up after a hidden tab and releases the decorative clock', () => {
+    vi.useFakeTimers();
+    const visibility = vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('visible');
+
+    try {
+      vi.setSystemTime(new Date(2027, 0, 1, 11, 59));
+      const { fixture, host, haptics, authenticated } = render();
+      fixture.componentRef.setInput('greeting', 'Good morning, Morgan');
+      fixture.detectChanges();
+      const orb = host.querySelector<SVGElement>('.orb')!;
+      const position = () => parseFloat(orb.style.left);
+      const beforeNoon = position();
+      vi.advanceTimersByTime(60_000);
+      fixture.detectChanges();
+      expect(position()).toBeGreaterThan(beforeNoon);
+      expect(orb.querySelector('circle')).not.toBeNull();
+      const noon = parseFloat(orb.style.top);
+      visibility.mockReturnValue('hidden');
+      document.dispatchEvent(new Event('visibilitychange'));
+      vi.setSystemTime(new Date(2027, 0, 1, 17));
+      vi.advanceTimersByTime(60_000);
+      fixture.detectChanges();
+      expect(parseFloat(orb.style.top)).toBe(noon);
+      visibility.mockReturnValue('visible');
+      document.dispatchEvent(new Event('visibilitychange'));
+      fixture.detectChanges();
+      expect(parseFloat(orb.style.top)).toBeGreaterThan(noon);
+      vi.setSystemTime(new Date(2027, 0, 1, 23, 59));
+      vi.advanceTimersByTime(60_000);
+      fixture.detectChanges();
+      expect(orb.querySelector('circle')).toBeNull();
+      expect(orb.querySelector('path')).not.toBeNull();
+      expect(haptics.selection).not.toHaveBeenCalled();
+      const horizon: TodayHorizonComponent = fixture.debugElement.query(By.directive(TodayHorizonComponent)).componentInstance;
+      const lastScene = horizon.sky();
+      authenticated.set(null);
+      fixture.detectChanges();
+      expect(host.querySelector('app-today-horizon')).toBeNull();
+      vi.advanceTimersByTime(60_000);
+      expect(horizon.sky()).toBe(lastScene);
+    } finally {
+      visibility.mockRestore();
+      vi.useRealTimers();
+    }
+  });
+
   it('updates from Today assessment resets without keeping a stale caution message', () => {
     const { fixture, host, haptics } = render();
     fixture.componentRef.setInput('signals', evidence.map(signal => ({ ...signal, state: 'loading' }))); fixture.detectChanges();

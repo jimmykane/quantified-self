@@ -1,151 +1,121 @@
 @let dashboardTodayReadiness = readiness();
-@let dashboardTodayTrainingState = trainingState();
+@let state = trainingState();
 @let isOwnerDashboard = owner();
 @let user = account();
 @let todayRestDate = localDate();
+@let pending = !dashboardTodayReadiness.loading && dashboardTodayReadiness.score === null;
+
+<ng-template #heading let-key let-icon="icon" let-label="label" let-static="static">
+  @if (static) {
+    <span class="reading-heading"><mat-icon aria-hidden="true">{{ icon }}</mat-icon><span class="reading-label">{{ label }}</span></span>
+  } @else {
+    <button mat-button type="button" class="reading-toggle" [attr.aria-expanded]="detail() === key"
+      [attr.aria-controls]="'today-detail-' + key" (click)="toggleDetail(key)">
+      <span class="reading-heading"><mat-icon aria-hidden="true">{{ icon }}</mat-icon><span class="reading-label">{{ label }}</span>
+        <mat-icon aria-hidden="true">{{ detail() === key ? 'expand_less' : 'expand_more' }}</mat-icon>
+      </span>
+    </button>
+  }
+</ng-template>
+
+<ng-template #score let-text>
+  @let parts = text.split('/');
+  <span class="pace-score">{{ parts[0] }}@if (parts.length > 1) {<span>/{{ parts[1] }}</span>}</span>
+</ng-template>
+
+<ng-template #sleep>
+  <div class="dashboard-today-sleep" [class.has-score]="dashboardTodayReadiness.sleepScore !== null">
+    <dt>
+      <ng-container *ngTemplateOutlet="heading; context: { $implicit: 'sleep', label: 'Sleep', icon: 'bedtime',
+        static: dashboardTodayReadiness.sleepScore === null }" />
+    </dt>
+    <dd class="dashboard-today-sleep-value">
+      @if (dashboardTodayReadiness.sleepScore !== null) {
+        <ng-container *ngTemplateOutlet="score; context: { $implicit: dashboardTodayReadiness.sleepText }" />
+      }
+      @if (dashboardTodayReadiness.sleepDurationText; as duration) {
+        <span class="dashboard-today-sleep-duration" role="img" [attr.aria-label]="'Sleep duration: ' + duration">{{ duration }}</span>
+      }
+    </dd>
+    <dd><small>{{ dashboardTodayReadiness.sleepContextText }}</small></dd>
+    @if (dashboardTodayReadiness.sleepScore !== null) {
+      <dd id="today-detail-sleep" [hidden]="detail() !== 'sleep'">
+        <app-metric-indicator label="Sleep score" [value]="dashboardTodayReadiness.sleepScore" [compact]="true" />
+      </dd>
+    }
+  </div>
+</ng-template>
+
 <div [class.dashboard-today-card]="!isOwnerDashboard || expanded()">
-  <section
-    id="dashboard-today-details"
-    class="dashboard-current-state-row"
-    aria-label="Today overview"
-    [hidden]="isOwnerDashboard && !expanded()"
-    [style.--qs-today-sleep-base]="todaySleepBaseColor"
-    [class.has-recovery]="settings().recovery"
-  >
+  <section id="dashboard-today-details" class="dashboard-current-state-row" aria-label="Today overview"
+    [hidden]="isOwnerDashboard && !expanded()" [style.--qs-today-sleep-base]="todaySleepBaseColor">
     @if (settings().trainingState || settings().readiness) {
-      <div
-        class="dashboard-current-state-top"
-        [class.single-summary]="
-          !settings().trainingState || !settings().readiness
-        "
-      >
+      <div class="dashboard-current-state-top" [class.single-summary]="!settings().trainingState || !settings().readiness"
+        [class.pending]="pending && primarySleep()">
         @if (settings().trainingState) {
-          <div
-            class="dashboard-current-state-primary dashboard-training-state-primary"
-            [attr.data-cue-tone]="dashboardTodayTrainingState.scaleTone"
-          >
-            <span>Training state</span>
-            <strong>{{ dashboardTodayTrainingState.label }}</strong>
-            <small class="dashboard-training-state-caption"
-              >{{
-                (sicknessContext.hasActiveSickness() ||
-                  restContext.isRestDay()) &&
-                dashboardTodayTrainingState.label === 'Fresh'
-                  ? 'Low training load'
-                  : dashboardTodayTrainingState.caption
-              }}
-              · TSS only</small
-            >
-            <app-current-plan-rest-day
-              #restContext
-              [ownerUid]="isOwnerDashboard ? user?.uid : null"
-              [localDate]="todayRestDate"
-            />
-            <app-active-sickness-note
-              #sicknessContext
-              [context]="isOwnerDashboard ? timelineNotes() : null"
-            />
-            <div
-              class="dashboard-training-state-scale"
-              role="img"
-              [attr.aria-label]="
-                'Training state: ' + dashboardTodayTrainingState.label
-              "
-            >
-              @for (
-                segment of dashboardTodayTrainingStateScaleSegments;
-                track segment
-              ) {
-                <span
-                  aria-hidden="true"
-                  [class.reached]="
-                    dashboardTodayTrainingState.scalePosition !== null &&
-                    segment < dashboardTodayTrainingState.scalePosition
-                  "
-                  [class.active]="
-                    segment === dashboardTodayTrainingState.scalePosition
-                  "
-                  [attr.data-tone]="
-                    segment === dashboardTodayTrainingState.scalePosition
-                      ? dashboardTodayTrainingState.scaleTone
-                      : null
-                  "
-                ></span>
-              }
-            </div>
-            <div
-              class="dashboard-training-state-scale-labels"
-              aria-hidden="true"
-            >
-              <small>Lower load</small><small>Stable</small
-              ><small>High strain</small>
+          <div class="dashboard-current-state-primary dashboard-training-state-primary" [attr.data-cue-tone]="state.scaleTone">
+            <ng-container *ngTemplateOutlet="heading; context: { $implicit: 'training', label: 'Training state',
+              icon: 'landscape', static: state.scalePosition === null }" />
+            <strong [class.pace-state]="state.scalePosition !== null">{{ state.label }}</strong>
+            <small class="dashboard-training-state-caption">
+              {{ (sicknessContext.hasActiveSickness() || restContext.isRestDay()) && state.label === 'Fresh'
+                ? 'Low training load' : state.caption }} · TSS only
+            </small>
+            <app-current-plan-rest-day #restContext [ownerUid]="isOwnerDashboard ? user?.uid : null" [localDate]="todayRestDate" />
+            <app-active-sickness-note #sicknessContext [context]="isOwnerDashboard ? timelineNotes() : null" />
+            <div id="today-detail-training" [hidden]="detail() !== 'training' || state.scalePosition === null">
+              <div class="dashboard-training-state-scale" role="img" [attr.aria-label]="'Training state: ' + state.label">
+                @for (segment of dashboardTodayTrainingStateScaleSegments; track segment) {
+                  <span aria-hidden="true" [class.reached]="state.scalePosition !== null && segment < state.scalePosition"
+                    [class.active]="segment === state.scalePosition"
+                    [attr.data-tone]="segment === state.scalePosition ? state.scaleTone : null"></span>
+                }
+              </div>
+              <div class="dashboard-training-state-scale-labels" aria-hidden="true">
+                <small>Lower load</small><small>Stable</small><small>High strain</small>
+              </div>
             </div>
           </div>
         }
         @if (settings().readiness) {
-          <div
-            #readinessTarget
-            class="dashboard-current-state-primary dashboard-readiness-primary"
-            role="group"
-            aria-label="Readiness"
-            [attr.tabindex]="focusReadiness() ? -1 : null"
-            [attr.aria-busy]="dashboardTodayReadiness.loading"
-            [attr.data-cue-tone]="dashboardTodayReadiness.scoreTone"
-          >
-            <span>Readiness</span>
+          <div #readinessTarget class="dashboard-current-state-primary dashboard-readiness-primary"
+            role="group" aria-label="Readiness" [attr.tabindex]="focusReadiness() ? -1 : null"
+            [attr.aria-busy]="dashboardTodayReadiness.loading" [attr.data-cue-tone]="dashboardTodayReadiness.scoreTone">
+            <ng-container *ngTemplateOutlet="heading; context: { $implicit: 'readiness', label: 'Readiness', icon: 'bolt',
+              static: dashboardTodayReadiness.score === null }" />
             <div class="dashboard-readiness-primary-value">
-              <strong>{{ dashboardTodayReadiness.label }}</strong>
-              <b>{{ dashboardTodayReadiness.scoreText }}</b>
-            </div>
-            <div class="dashboard-readiness-score">
-              @if (dashboardTodayReadiness.loading) {
-                <mat-progress-bar
-                  mode="indeterminate"
-                  aria-label="Loading readiness"
-                ></mat-progress-bar>
-              } @else if (dashboardTodayReadiness.score !== null) {
-                <app-metric-indicator
-                  class="dashboard-readiness-score-indicator"
-                  label="Readiness"
-                  [value]="dashboardTodayReadiness.score"
-                  [tone]="dashboardTodayReadiness.scoreTone"
-                  [showThresholds]="true"
-                ></app-metric-indicator>
+              @if (dashboardTodayReadiness.score !== null) {
+                <ng-container *ngTemplateOutlet="score; context: { $implicit: dashboardTodayReadiness.scoreText }" />
               }
+              <strong>{{ dashboardTodayReadiness.label }}</strong>
             </div>
             @if (dashboardTodayReadiness.loading) {
               <small>Waiting for load and sleep data</small>
-            } @else {
-              <small
-                class="dashboard-readiness-method"
-                [attr.role]="
-                  dashboardTodayReadiness.warningText ||
-                  dashboardTodayReadiness.awaitingSleep
-                    ? 'status'
-                    : null
-                "
-                >{{
-                  dashboardTodayReadiness.warningText ||
-                    (dashboardTodayReadiness.awaitingSleep
-                      ? 'Today’s readiness will appear after sleep syncs.'
-                      : 'Load + sleep signals · Freshness stays TSS-only')
-                }}</small
-              >
-              @if (dashboardTodayReadiness.score !== null) {
-                <small
-                  >{{ dashboardTodayReadiness.confidenceText }} ·
-                  {{ dashboardTodayReadiness.evidenceText }}</small
-                >
-                <app-metric-indicator
-                  variant="segments"
-                  label="Available readiness signals"
-                  [value]="dashboardTodayReadiness.availableSignalCount"
-                  [total]="4"
-                  [tone]="dashboardTodayReadiness.scoreTone"
-                ></app-metric-indicator>
-              }
+            } @else if (dashboardTodayReadiness.score !== null) {
+              <small>{{ dashboardTodayReadiness.confidenceText }} · {{ dashboardTodayReadiness.evidenceText }}</small>
             }
+            <div class="dashboard-readiness-score" id="today-detail-readiness"
+              [hidden]="dashboardTodayReadiness.score !== null && detail() !== 'readiness'">
+              @if (dashboardTodayReadiness.loading) {
+                <mat-progress-bar mode="indeterminate" aria-label="Loading readiness" />
+              } @else {
+                <small class="dashboard-readiness-method"
+                  [attr.role]="dashboardTodayReadiness.warningText || dashboardTodayReadiness.awaitingSleep ? 'status' : null">
+                  {{ dashboardTodayReadiness.warningText || (dashboardTodayReadiness.awaitingSleep
+                    ? 'Today’s readiness will appear after sleep syncs.' : 'Load + sleep signals · Freshness stays TSS-only') }}
+                </small>
+                @if (dashboardTodayReadiness.score !== null) {
+                  <app-metric-indicator label="Readiness" [value]="dashboardTodayReadiness.score"
+                    [tone]="dashboardTodayReadiness.scoreTone" [showThresholds]="true" />
+                  <app-metric-indicator variant="segments" label="Available readiness signals"
+                    [value]="dashboardTodayReadiness.availableSignalCount" [total]="4" [tone]="dashboardTodayReadiness.scoreTone" />
+                }
+              }
+            </div>
           </div>
+        }
+        @if (primarySleep()) {
+          <dl class="dashboard-current-state-primary"><ng-container *ngTemplateOutlet="sleep" /></dl>
         }
       </div>
     }
@@ -183,251 +153,126 @@
         >
       </div>
     }
-    @if (settings().metrics.length) {
-      <dl
-        [style.--today-metric-columns]="
-          settings().metrics.length < 4 ? settings().metrics.length : 4
-        "
-      >
-        @for (metric of settings().metrics; track metric) {
+    @if (metrics().length) {
+      <dl class="dashboard-today-metrics">
+        @for (metric of metrics(); track metric) {
           @switch (metric) {
             @case ('load') {
-              <div
-                class="dashboard-today-load"
-                [attr.data-cue-tone]="dashboardTodayTrainingState.scaleTone"
-              >
-                <dt>Load</dt>
+              @let bars = dashboardTodayReadiness.loadBars;
+              <div class="dashboard-today-load" [attr.data-cue-tone]="state.scaleTone">
+                <dt><ng-container *ngTemplateOutlet="heading; context: { $implicit: 'load', label: 'Load', icon: 'bar_chart',
+                  static: bars.length < 2 }" /></dt>
                 <dd class="dashboard-today-load-value">
                   @if (dashboardTodayReadiness.rampCue; as cue) {
-                    <span>{{ dashboardTodayReadiness.formText }} /</span>
-                    <span
-                      class="dashboard-direction-cue dashboard-ramp-direction"
-                      [class.is-flat]="cue.icon === 'trending_flat'"
-                      role="img"
-                      [attr.aria-label]="
-                        cue.label + ': ' + dashboardTodayReadiness.rampText
-                      "
-                    >
-                      <mat-icon aria-hidden="true">{{ cue.icon }}</mat-icon
-                      >{{ dashboardTodayReadiness.rampText }}
+                    <span>{{ dashboardTodayReadiness.formText }} <span class="unit">Form</span></span>
+                    <span class="dashboard-direction-cue dashboard-ramp-direction" [class.is-flat]="cue.icon === 'trending_flat'"
+                      role="img" [attr.aria-label]="cue.label + ': ' + dashboardTodayReadiness.rampText">
+                      <mat-icon aria-hidden="true">{{ cue.icon }}</mat-icon>{{ dashboardTodayReadiness.rampText }}
+                      <span class="unit">Ramp</span>
                     </span>
                   } @else {
                     {{ dashboardTodayReadiness.loadText }}
                   }
                 </dd>
-                <div class="dashboard-today-history-slot">
-                  @if (dashboardTodayReadiness.loadBars.length) {
-                    <!-- A static seven-day summary stays semantic HTML so Today paints with its data;
-               two ECharts hosts would add delayed canvases and pointer handlers for seven noninteractive values. -->
-                    <div
-                      class="dashboard-today-history-bars"
-                      role="img"
-                      [attr.aria-label]="
-                        'Daily training load for the latest ' +
-                        dashboardTodayReadiness.loadBars.length +
-                        ' days'
-                      "
-                    >
-                      @for (
-                        bar of dashboardTodayReadiness.loadBars;
-                        track bar.key
-                      ) {
-                        <span
-                          aria-hidden="true"
-                          [class.current]="bar.current"
-                          [class.zero]="bar.zero"
-                          [attr.data-tone]="bar.tone"
-                          [style.height.%]="bar.heightPercent"
-                        ></span>
-                      }
-                    </div>
-                  }
-                </div>
-                <small>Form / ramp</small>
-              </div>
-            }
-            @case ('sleep') {
-              <div
-                class="dashboard-today-sleep"
-                [class.has-score]="dashboardTodayReadiness.sleepScore !== null"
-              >
-                <dt>Sleep</dt>
-                <dd class="dashboard-today-sleep-value">
-                  <span>{{ dashboardTodayReadiness.sleepText }}</span>
-                  @if (dashboardTodayReadiness.sleepDurationText; as duration) {
-                    <span
-                      class="dashboard-today-sleep-duration"
-                      role="img"
-                      [attr.aria-label]="'Sleep duration: ' + duration"
-                      >{{ duration }}</span
-                    >
-                  }
+                @if (bars.length > 1) {
+                  <!-- Keep the existing immediate, noninteractive seven-day marks. A lazy chart
+                       would leave this above-the-fold summary blank during hydration. -->
+                  <dd class="dashboard-today-history-bars" role="img"
+                    [attr.aria-label]="'Daily training load for the latest ' + bars.length + ' days'">
+                    @for (bar of bars; track bar.key) {
+                      <span aria-hidden="true" [class.current]="bar.current" [class.zero]="bar.zero"
+                        [attr.data-tone]="bar.tone" [style.height.%]="bar.heightPercent"></span>
+                    }
+                  </dd>
+                }
+                <dd><small>{{ bars.length > 1 ? 'Last ' + bars.length + ' days' : 'Form / ramp' }}</small></dd>
+                <dd id="today-detail-load" [hidden]="detail() !== 'load' || bars.length < 2">
+                  <small>Form · Training balance</small><small>Ramp · 7-day fitness change</small>
                 </dd>
-                <div class="dashboard-today-history-slot">
-                  <app-metric-indicator
-                    label="Sleep score"
-                    [value]="dashboardTodayReadiness.sleepScore"
-                    [compact]="true"
-                  ></app-metric-indicator>
-                </div>
-                <small>{{ dashboardTodayReadiness.sleepContextText }}</small>
               </div>
             }
+            @case ('sleep') { <ng-container *ngTemplateOutlet="sleep" /> }
             @case ('hrv') {
-              <div
-                class="dashboard-readiness-hrv"
-                [attr.data-cue-tone]="dashboardTodayReadiness.hrvCueTone"
-              >
-                <dt>HRV · 7-day average</dt>
-                <dd>{{ dashboardTodayReadiness.hrvText }}</dd>
-                <div class="dashboard-hrv-status">
-                  <small>{{
-                    dashboardTodayReadiness.hrvRangeStatusText
-                  }}</small>
+              @let indicator = dashboardTodayReadiness.hrvRangeIndicator;
+              @let hasDetail = dashboardTodayReadiness.hrvLatestText || dashboardTodayReadiness.hrvStabilityText;
+              @let missing = !indicator && !hasDetail && pending && !dashboardTodayReadiness.hrvCue
+                && (dashboardTodayReadiness.hrvText === '--' || dashboardTodayReadiness.hrvText === '—');
+              <div class="dashboard-readiness-hrv" [class.no-reading]="missing"
+                [attr.data-cue-tone]="dashboardTodayReadiness.hrvCueTone">
+                <dt><ng-container *ngTemplateOutlet="heading; context: { $implicit: 'hrv', label: 'HRV · 7-day average',
+                  icon: 'ecg_heart', static: !hasDetail }" /></dt>
+                <dd class="dashboard-hrv-status">
+                  @if (!missing) { {{ dashboardTodayReadiness.hrvText }} }
                   @if (dashboardTodayReadiness.hrvCue; as cue) {
-                    <span
-                      class="dashboard-direction-cue dashboard-hrv-direction"
-                      [attr.data-hrv-trend]="cue.label"
-                      ><mat-icon aria-hidden="true">{{ cue.icon }}</mat-icon
-                      >{{ cue.label }}</span
-                    >
+                    <span class="dashboard-direction-cue dashboard-hrv-direction" [attr.data-hrv-trend]="cue.label">
+                      <mat-icon aria-hidden="true">{{ cue.icon }}</mat-icon>{{ cue.label }}
+                    </span>
                   }
-                </div>
-                @if (dashboardTodayReadiness.hrvRangeIndicator; as indicator) {
-                  <app-metric-indicator
-                    variant="range"
-                    label="HRV"
-                    [value]="indicator.value"
-                    [min]="indicator.min"
-                    [max]="indicator.max"
-                    [rangeMin]="indicator.rangeMin"
-                    [rangeMax]="indicator.rangeMax"
-                    [valueText]="dashboardTodayReadiness.hrvText"
-                    [rangeText]="dashboardTodayReadiness.hrvRangeText"
-                    [tone]="dashboardTodayReadiness.hrvCueTone"
-                    [compact]="true"
-                  ></app-metric-indicator>
+                  <small>{{ dashboardTodayReadiness.loading ? 'Loading HRV…' : dashboardTodayReadiness.hrvRangeStatusText }}</small>
+                </dd>
+                @if (indicator) {
+                  <dd class="range-plot">
+                    <app-metric-indicator variant="range" label="HRV" [value]="indicator.value" [min]="indicator.min" [max]="indicator.max"
+                      [rangeMin]="indicator.rangeMin" [rangeMax]="indicator.rangeMax" [valueText]="dashboardTodayReadiness.hrvText"
+                      [rangeText]="dashboardTodayReadiness.hrvRangeText" [tone]="dashboardTodayReadiness.hrvCueTone" />
+                  </dd>
                 }
-                <small>{{ dashboardTodayReadiness.hrvRangeText }}</small>
-                @if (dashboardTodayReadiness.hrvLatestText) {
-                  <small>{{ dashboardTodayReadiness.hrvLatestText }}</small>
-                }
-                @if (dashboardTodayReadiness.hrvStabilityText; as stability) {
-                  <small>{{ stability }}</small>
-                }
+                <dd class="range-caption"><small>{{ dashboardTodayReadiness.hrvRangeText }}</small></dd>
+                <dd id="today-detail-hrv" [hidden]="detail() !== 'hrv'">
+                  @if (dashboardTodayReadiness.hrvLatestText) { <small>{{ dashboardTodayReadiness.hrvLatestText }}</small> }
+                  @if (dashboardTodayReadiness.hrvStabilityText; as stability) { <small>{{ stability }}</small> }
+                </dd>
               </div>
             }
             @case ('overnight-hr') {
-              <div
-                class="dashboard-today-overnight-hr"
-                [attr.data-cue-tone]="
-                  dashboardTodayReadiness.overnightHeartRateTone
-                "
-              >
-                <dt>Overnight HR</dt>
+              @let history = dashboardTodayReadiness.overnightHeartRateBars;
+              <div class="dashboard-today-overnight-hr"
+                [class.no-reading]="!history.length && !dashboardTodayReadiness.overnightHeartRateReadingText && !dashboardTodayReadiness.overnightHeartRateCue && pending"
+                [attr.data-cue-tone]="dashboardTodayReadiness.overnightHeartRateTone">
+                <dt><ng-container *ngTemplateOutlet="heading; context: { $implicit: 'overnight-hr', label: 'Overnight HR',
+                  icon: 'monitor_heart', static: history.length < 2 }" /></dt>
                 <dd class="dashboard-today-overnight-hr-value">
-                  @if (
-                    dashboardTodayReadiness.overnightHeartRateReadingText;
-                    as reading
-                  ) {
-                    <span
-                      class="dashboard-overnight-hr-reading"
-                      role="img"
-                      [attr.aria-label]="
-                        (dashboardTodayReadiness.overnightHeartRateReadingKind ===
-                        'avg'
-                          ? 'Average'
-                          : 'Minimum') +
-                        ' sleep heart rate: ' +
-                        reading
-                      "
-                    >
-                      {{ reading }}
-                      <span
-                        class="dashboard-overnight-hr-kind"
-                        aria-hidden="true"
-                        >{{
-                          dashboardTodayReadiness.overnightHeartRateReadingKind
-                        }}</span
-                      >
+                  @if (dashboardTodayReadiness.overnightHeartRateReadingText; as reading) {
+                    <span class="dashboard-overnight-hr-reading" role="img"
+                      [attr.aria-label]="(dashboardTodayReadiness.overnightHeartRateReadingKind === 'avg'
+                        ? 'Average' : 'Minimum') + ' sleep heart rate: ' + reading">
+                      {{ reading }} <span class="dashboard-overnight-hr-kind unit" aria-hidden="true">{{ dashboardTodayReadiness.overnightHeartRateReadingKind }}</span>
                     </span>
                   }
                   @if (dashboardTodayReadiness.overnightHeartRateCue; as cue) {
-                    <span
-                      class="dashboard-direction-cue"
-                      role="img"
-                      [attr.aria-label]="
-                        cue.label +
-                        ': ' +
-                        dashboardTodayReadiness.overnightHeartRateText
-                      "
-                    >
-                      <mat-icon aria-hidden="true">{{ cue.icon }}</mat-icon
-                      >{{ dashboardTodayReadiness.overnightHeartRateText }}
+                    <span class="dashboard-direction-cue" role="img"
+                      [attr.aria-label]="cue.label + ': ' + dashboardTodayReadiness.overnightHeartRateText">
+                      <mat-icon aria-hidden="true">{{ cue.icon }}</mat-icon>{{ dashboardTodayReadiness.overnightHeartRateText }}
                     </span>
-                  } @else if (
-                    !dashboardTodayReadiness.overnightHeartRateReadingText
-                  ) {
+                  } @else if (!dashboardTodayReadiness.overnightHeartRateReadingText) {
                     {{ dashboardTodayReadiness.overnightHeartRateText }}
                   }
                 </dd>
-                <div class="dashboard-today-history-slot">
-                  @if (dashboardTodayReadiness.overnightHeartRateBars.length) {
-                    <div
-                      class="dashboard-today-history-bars"
-                      role="img"
-                      [attr.aria-label]="
-                        'Overnight heart rate for the latest ' +
-                        dashboardTodayReadiness.overnightHeartRateBars.length +
-                        ' eligible nights'
-                      "
-                    >
-                      @for (
-                        bar of dashboardTodayReadiness.overnightHeartRateBars;
-                        track bar.key
-                      ) {
-                        <span
-                          aria-hidden="true"
-                          [class.current]="bar.current"
-                          [class.zero]="bar.zero"
-                          [attr.data-tone]="bar.tone"
-                          [style.height.%]="bar.heightPercent"
-                        ></span>
-                      }
-                    </div>
-                  } @else {
-                    <app-metric-indicator
-                      variant="deviation"
-                      label="Overnight heart rate"
-                      [value]="
-                        dashboardTodayReadiness.overnightHeartRateDeviationPercent
-                      "
-                      [tone]="dashboardTodayReadiness.overnightHeartRateTone"
-                      [compact]="true"
-                    ></app-metric-indicator>
-                  }
-                </div>
-                <small>{{
-                  dashboardTodayReadiness.overnightHeartRateCue?.label ||
-                    'Comparison unavailable'
-                }}</small>
-                <small class="dashboard-readiness-night-context">{{
-                  dashboardTodayReadiness.overnightHeartRateContextText
-                }}</small>
+                @if (history.length > 1) {
+                  <dd class="heart-plot">
+                    <app-today-history-line [points]="history" [darkTheme]="darkTheme()"
+                      [attr.aria-label]="'Overnight heart rate for the latest ' + history.length + ' eligible nights'" />
+                  </dd>
+                } @else if (dashboardTodayReadiness.overnightHeartRateDeviationPercent !== null) {
+                  <dd><app-metric-indicator variant="deviation" label="Overnight heart rate"
+                    [value]="dashboardTodayReadiness.overnightHeartRateDeviationPercent"
+                    [tone]="dashboardTodayReadiness.overnightHeartRateTone" [compact]="true" /></dd>
+                }
+                <dd><small>{{ dashboardTodayReadiness.loading ? 'Loading overnight HR…'
+                    : dashboardTodayReadiness.overnightHeartRateCue?.label || 'Comparison unavailable' }}</small>
+                  <small class="dashboard-readiness-night-context">{{ dashboardTodayReadiness.overnightHeartRateContextText }}</small>
+                </dd>
+                <dd id="today-detail-overnight-hr" [hidden]="detail() !== 'overnight-hr' || history.length < 2">
+                  <small>History · Last {{ history.length }} eligible nights</small>
+                </dd>
               </div>
             }
             @default {
               @let value = data.metrics()[metric];
-              <div
-                class="dashboard-today-extra"
-                [attr.data-today-metric]="metric"
-              >
+              <div class="dashboard-today-extra" [attr.data-today-metric]="metric">
                 <dt>{{ labels[metric] }}</dt>
                 <dd>{{ value?.value || '—' }}</dd>
-                <small
-                  [attr.role]="value?.status === 'error' ? 'status' : null"
-                  >{{ value?.detail || 'Loading…' }}</small
-                >
+                <dd><small [attr.role]="value?.status === 'error' ? 'status' : null">{{ value?.detail || 'Loading…' }}</small></dd>
               </div>
             }
           }

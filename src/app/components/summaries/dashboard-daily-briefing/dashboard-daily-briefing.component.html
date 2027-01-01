@@ -1,12 +1,13 @@
 @if (owner()) {
   <span role="group" aria-label="At a glance" [attr.data-tone]="briefing().tone">
+    @if (greeting()) { <app-today-horizon /> }
     <button mat-button [disableRipple]="true" type="button" class="dashboard-briefing-action"
       [attr.aria-label]="(detailsExpanded() ? 'Hide' : 'Show') + ' Today details: ' + fullSentence()"
       [attr.aria-expanded]="detailsExpanded()" [attr.aria-controls]="detailsId()" (click)="toggleDetails()">
       @if (greeting()) {
-        <span class="dashboard-today-greeting">{{ greeting() }}</span><span aria-hidden="true"> — </span>
+        <span class="dashboard-today-greeting">{{ greeting() }}</span>
       }
-      <span class="dashboard-briefing-sentence" role="status" aria-atomic="true">@for (part of sentenceParts(); track $index) {<span class="dashboard-briefing-phrase" [attr.data-tone]="part.tone">{{ part.text }}</span>}</span>
+      <span class="dashboard-briefing-sentence" role="status" aria-atomic="true">@for (part of briefing().parts; track $index) {<span class="dashboard-briefing-phrase" [attr.data-tone]="part.tone">{{ part.text }}</span>}</span>
     </button>
   </span>
 }

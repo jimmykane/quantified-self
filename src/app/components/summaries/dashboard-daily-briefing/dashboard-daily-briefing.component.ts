@@ -5,10 +5,11 @@ import { buildDashboardDailyBriefing } from '../../../helpers/dashboard-daily-br
 import type { HealthChangeSignal } from '../../../helpers/health-change-summary.helper';
 import { MatButtonModule } from '@angular/material/button';
 import { AppHapticsService } from '../../../services/app.haptics.service';
+import { TodayHorizonComponent } from './today-horizon.component';
 
 /** Owner-only presentation of already-loaded Today assessments; no independent readers or clock. */
 @Component({
-  selector: 'app-dashboard-daily-briefing', standalone: true, imports: [MatButtonModule],
+  selector: 'app-dashboard-daily-briefing', standalone: true, imports: [MatButtonModule, TodayHorizonComponent],
   templateUrl: './dashboard-daily-briefing.component.html', styleUrl: './dashboard-daily-briefing.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
@@ -23,10 +24,7 @@ export class DashboardDailyBriefingComponent {
   private readonly haptics = inject(AppHapticsService);
   readonly owner = computed(() => this.user()?.uid && this.users.user()?.uid === this.user().uid ? this.user().uid : null);
   readonly briefing = computed(() => buildDashboardDailyBriefing(this.signals()));
-  readonly sentenceParts = computed(() => this.briefing().parts.map((part, index) => this.greeting() && index === 0
-    ? { ...part, text: part.text.charAt(0).toLowerCase() + part.text.slice(1) } : part));
-  readonly sentence = computed(() => this.sentenceParts().map(part => part.text).join(''));
-  readonly fullSentence = computed(() => this.greeting() ? `${this.greeting()} — ${this.sentence()}` : this.sentence());
+  readonly fullSentence = computed(() => [this.greeting(), this.briefing().headline].filter(Boolean).join(' — '));
 
   toggleDetails(): void {
     if (!this.owner()) return;

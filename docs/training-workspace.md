@@ -6784,14 +6784,16 @@ no frontend deployment, migration or receipt reset is required.
 
 #### Dashboard daily briefing
 
-The owner-only **At a glance** continues the **Today** greeting in one sentence and one Material text button. The
-greeting stays neutral and each assessment phrase takes its own existing status color. Both are inline, separated by an em dash,
-with natural wrapping and no separate row, status dot, chevron, heading or card. The button opens Training state, Readiness,
-scores and source context below it. The sentence and mounted details both start visible. Selecting the sentence
-collapses or reopens the details; they reset to open on owner changes, without persistence.
-The control exposes its expanded state and target, preserves live status text, and owns one selection haptic per tap.
-Its ripple and filled interaction state are disabled through Material’s public APIs; keyboard focus retains a neutral outline.
-The sentence wraps naturally on phones. Saved chart configuration stays unchanged; hiding Today also unmounts the sentence.
+The owner-only **At a glance** places the greeting and assessment sentence in one Material button.
+Selecting either line toggles the mounted Today details. The control exposes its expanded state and target,
+retains a keyboard focus outline and gives one selection haptic per tap. Details start open and reset when
+the owner changes. A separate decorative landscape follows the browser clock, with daylight from 06:00 to
+18:00. It updates once per minute while visible and catches up on return without requesting location.
+
+In the starter layout, Sleep joins Training state and Readiness. Other metric orders use the saved sequence.
+The score and status stay visible when the user closes the corresponding scale or explanation. Load columns
+and the Overnight HR line use the existing normalized histories and require at least two readings.
+Missing sleep compacts the affected rows while preserving prior dates, availability and error messages.
 
 `dashboard-daily-briefing.component.ts` only presents the existing `dashboardGlanceSignals` and keeps the actual
 authenticated-owner fence. It starts no Calendar, Training-plan, completion or Timeline-note readers and no timer.
@@ -6801,8 +6803,8 @@ removed; planned sessions, weekly link counts and note titles are not added to t
 
 `dashboard-daily-briefing.helper.ts` composes at most three clauses: Training state, Readiness and one relevant supporting
 Sleep, seven-day HRV or overnight-HR signal. Supporting evidence prioritizes unavailable data, attention/outside-range
-assessments, missing evidence and loading before an ordinary HRV range result. All detailed metrics remain below
-the greeting and are visible until the user collapses them.
+assessments, missing evidence and loading before an ordinary HRV range result. The existing readings remain below
+the greeting. The label controls reveal supporting detail without fetching more data.
 It does not infer causes, prescribe training, add thresholds or introduce a new score. Seven-day HRV is explicitly named
 so it cannot be confused with the latest nightly value. Missing today's sleep remains pending, not a positive assessment.
 

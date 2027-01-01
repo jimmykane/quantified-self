@@ -12,7 +12,13 @@
 }
 
 .dashboard-summary-header {
+  container-type: inline-size;
   margin: 0;
+}
+
+/* Narrow headers keep the same editor in Dashboard options. */
+@container (max-width: 959.98px) {
+  .dashboard-section-actions .dashboard-today-customize { display: none; }
 }
 
 .dashboard-summary-status {
@@ -27,14 +33,14 @@
   min-height: 1.5em;
 }
 
-/* Keep the owner greeting slot steady from the update banner through hydrated assessments.
-   Reserve wrapping space using the actual header width, including when a sidebar is open. */
+/* Keep the owner greeting slot steady while the initial dashboard update runs. */
 .dashboard-today-welcome {
   container-type: inline-size;
+  --qs-today-briefing-height: clamp(9.75rem, 16.3cqi, 13rem);
 }
 
-.dashboard-summary-heading--with-recovery .dashboard-summary-status {
-  min-block-size: max(48px, var(--today-assessment-reserve, 2lh));
+.dashboard-summary-heading--with-recovery .dashboard-summary-status[role='status'] {
+  min-block-size: calc(var(--qs-today-briefing-height) + 2 * var(--space-3));
 }
 
 .dashboard-summary-status app-dashboard-daily-briefing {
@@ -42,16 +48,8 @@
   min-width: 0;
 }
 
-@container (max-width: 639px) {
-  .dashboard-summary-status { --today-assessment-reserve: 3lh; }
-}
-
-@container (max-width: 399px) {
-  .dashboard-summary-status { --today-assessment-reserve: 4lh; }
-}
-
-@container (max-width: 319px) {
-  .dashboard-summary-status { --today-assessment-reserve: 5lh; }
+@container (max-width: 480px) {
+  .dashboard-summary-status { --qs-today-briefing-height: 11rem; }
 }
 
 .dashboard-summary-message {
@@ -85,10 +83,6 @@
 .dashboard-derived-metrics-retry { margin-right: var(--space-2); }
 
 @media (max-width: 600px) {
-  .dashboard-summary-heading {
-    margin-bottom: var(--space-3);
-  }
-
   .dashboard-summary-header .dashboard-derived-metrics-retry {
     align-items: center;
     display: inline-flex;

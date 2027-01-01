@@ -7,9 +7,11 @@ import {
   effect,
   inject,
   input,
+  linkedSignal,
   output,
   viewChild,
 } from '@angular/core';
+import { NgTemplateOutlet } from '@angular/common';
 import { Router, RouterLink } from '@angular/router';
 import { AppUserService } from '../../../services/app.user.service';
 import { AppHapticsService } from '../../../services/app.haptics.service';
@@ -34,6 +36,7 @@ import type {
   DashboardTodayReadinessViewModel,
   DashboardTodayTrainingStateViewModel,
 } from './dashboard-today-view';
+import { TodayHistoryLineComponent } from './today-history-line.component';
 
 @Component({
   selector: 'app-dashboard-today',
@@ -41,6 +44,8 @@ import type {
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     RouterLink,
+    NgTemplateOutlet,
+    TodayHistoryLineComponent,
     CalendarActivityRowComponent,
     MatIconModule,
     MatButtonModule,
@@ -58,6 +63,7 @@ export class DashboardTodayComponent {
   readonly account = input<AppUserInterface | null>(null);
   readonly owner = input(false);
   readonly expanded = input(true);
+  readonly darkTheme = input(false);
   readonly focusReadiness = input(false);
   private readonly readinessTarget = viewChild<ElementRef<HTMLElement>>('readinessTarget');
   readonly settings = input.required<AppDashboardTodaySettings>();
@@ -75,6 +81,20 @@ export class DashboardTodayComponent {
   readonly labels = Object.fromEntries(
     DASHBOARD_TODAY_METRICS.map((item) => [item.id, item.label])
   );
+  // Only lift Sleep out of the starter sequence. A custom ordering stays intact.
+  readonly primarySleep = computed(() => {
+    const { trainingState, readiness, metrics } = this.settings();
+
+    return trainingState && readiness && (metrics[0] === 'load' && metrics[1] === 'sleep'
+      || metrics[0] === 'sleep' && !metrics.includes('load'));
+  });
+  readonly metrics = computed(() => this.primarySleep()
+    ? this.settings().metrics.filter(id => id !== 'sleep')
+    : this.settings().metrics);
+  readonly detail = linkedSignal({
+    source: () => [this.account()?.uid, this.localDate(), this.settings(), this.expanded()],
+    computation: (): string | null => null,
+  });
   readonly data = inject(DashboardTodayDataService);
   private readonly users = inject(AppUserService);
   private readonly router = inject(Router);
@@ -89,6 +109,11 @@ export class DashboardTodayComponent {
     return state.ownerUid === this.account()?.uid && state.date === this.localDate() ? state : null;
   });
   readonly fullDayRoute = computed(() => ['/calendar/day', this.localDate()]);
+
+  toggleDetail(key: string): void {
+    this.detail.update(active => active === key ? null : key);
+    this.haptics.selection();
+  }
 
   prepareActivityNavigation(): void {
     this.navigation.prepareReturn(this.router.url, this.localDate());
