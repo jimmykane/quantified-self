@@ -14,6 +14,7 @@ vi.mock('../web-push/morning-check-in-admission', () => ({ notifyMorningCheckInA
 const hoisted = vi.hoisted(() => ({
     docGet: vi.fn(),
     docSet: vi.fn(),
+    transactionCreate: vi.fn(),
     docUpdate: vi.fn(),
     docIdValues: [] as string[],
     batchSet: vi.fn(),
@@ -384,6 +385,7 @@ describe('sleep queue', () => {
         hoisted.allowedUserIDs.splice(0, hoisted.allowedUserIDs.length, 'test-user-uid');
         hoisted.docGet.mockResolvedValue({ exists: false, data: () => undefined });
         hoisted.docSet.mockResolvedValue(undefined);
+        hoisted.transactionCreate.mockReset();
         hoisted.batchCommit.mockResolvedValue(undefined);
         hoisted.tokenRootGet.mockResolvedValue({ docs: [], empty: true });
         hoisted.collectionGroupGet.mockResolvedValue({ docs: [], empty: true });
@@ -1181,6 +1183,115 @@ describe('sleep queue', () => {
             vi.useRealTimers();
         }
     });
+
+    it.each(['claimed', 'processed', 'bucket closed', 'follow-up already created'] as const)(
+        'creates only the distinct late follow-up when the admission race is %s', async state => {
+            vi.useFakeTimers();
+            const nowMs = Date.parse('2026-09-26T11:02:00.000Z');
+
+            vi.setSystemTime(nowMs);
+
+            try {
+                const input = {
+                    type: 'suunto_health_poll' as const,
+                    provider: 'SuuntoApp' as const,
+                    userID: 'test-user-uid',
+                    providerUserId: 'suunto-user-1',
+                    rangeStartMs: 1_777_392_000_000,
+                    rangeEndMs: 1_777_478_400_000,
+                    healthTrigger: 'webhook' as const,
+                    suuntoHealthWebhookFeedMask: 2 as const,
+                    dedupeKey: 'suunto-health-webhook:bucket',
+                    dispatchImmediately: true,
+                    dispatchAfterMs: nowMs + 180_000,
+                    lateArrivalKey: 'b'.repeat(64),
+                };
+
+                const original = {
+                    ...input, suuntoHealthWebhookFeedMask: 1,
+                    suuntoHealthDispatchIngressId: 'a'.repeat(64),
+                    dateCreated: nowMs - 1_000, queueRevision: 'claimed-original',
+                    retryCount: 4, processed: false, dispatchedToCloudTask: null,
+                };
+
+                const claimed = state === 'claimed' || state === 'follow-up already created';
+
+                const current = {
+                    ...original, processed: state === 'processed',
+                    processingOwner: claimed ? 'worker' : undefined,
+                    processingRevision: claimed ? original.queueRevision : undefined,
+                    processingLeaseExpiresAt: claimed ? nowMs + 600_000 : undefined,
+                };
+
+                hoisted.docGet.mockResolvedValueOnce({ exists: true, data: () => original });
+                hoisted.docGet.mockResolvedValue({ exists: true, data: () => current });
+
+                const runTransaction = hoisted.runTransaction.getMockImplementation();
+
+                if (!runTransaction) throw new Error('Missing Firestore transaction test fixture.');
+
+                hoisted.runTransaction.mockImplementationOnce(runner => runTransaction((transaction: admin.firestore.Transaction) => runner({
+                    ...transaction, create: hoisted.transactionCreate,
+                })));
+
+                if (state === 'bucket closed') {
+                    hoisted.getUserDeletionGuardStateInTransaction.mockImplementationOnce(async () => {
+                        vi.setSystemTime(input.dispatchAfterMs);
+
+                        return { shouldSkip: false };
+                    });
+                }
+
+                if (state === 'follow-up already created') {
+                    hoisted.transactionCreate.mockImplementationOnce(() => {
+                        throw Object.assign(new Error('ALREADY_EXISTS'), { code: 6 });
+                    });
+
+                    await expect(addSleepSyncQueueItem(input)).rejects.toThrow('ALREADY_EXISTS');
+                    expect(hoisted.enqueueSleepSyncTask).not.toHaveBeenCalled();
+                } else {
+                    await addSleepSyncQueueItem(input);
+                }
+
+                const [originalId, followupId] = hoisted.docIdValues;
+
+                expect(followupId).not.toBe(originalId);
+                expect(hoisted.docGet).toHaveBeenCalledTimes(2);
+                expect(hoisted.runTransaction).toHaveBeenCalledOnce();
+                expect(hoisted.docSet).not.toHaveBeenCalled();
+                expect(hoisted.transactionUpdate).not.toHaveBeenCalled();
+                expect(hoisted.transactionCreate).toHaveBeenCalledExactlyOnceWith(
+                    expect.objectContaining({ id: followupId }),
+                    expect.objectContaining({
+                        id: followupId, retryCount: 0, processed: false, dispatchedToCloudTask: null,
+                        suuntoHealthWebhookFeedMask: 2, suuntoHealthDispatchIngressId: input.lateArrivalKey,
+                    }),
+                );
+
+                if (state !== 'follow-up already created') {
+                    expect(hoisted.enqueueSleepSyncTask).toHaveBeenCalledExactlyOnceWith(
+                        followupId, nowMs, expect.any(Number),
+                        expect.objectContaining({ queueRevision: expect.any(String) }),
+                    );
+                    expect(hoisted.markQueueItemDispatchedIfUserActive).toHaveBeenCalledWith(
+                        expect.objectContaining({ queueItemId: followupId }),
+                    );
+                } else {
+                    hoisted.docGet.mockResolvedValueOnce({ exists: true, data: () => current });
+                    hoisted.docGet.mockResolvedValueOnce({ exists: true, data: () => input });
+
+                    const reused = await addSleepSyncQueueItem(input);
+
+                    expect(reused.id).toBe(followupId);
+                    expect(hoisted.transactionCreate).toHaveBeenCalledOnce();
+                    expect(hoisted.docSet).not.toHaveBeenCalled();
+                    expect(hoisted.enqueueSleepSyncTask).not.toHaveBeenCalled();
+                }
+            } finally {
+                vi.useRealTimers();
+            }
+        },
+    );
 
     it('queues a distinct deterministic follow-up for a webhook arriving after its bucket starts', async () => {
         vi.useFakeTimers();

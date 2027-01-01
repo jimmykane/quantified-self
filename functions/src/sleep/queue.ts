@@ -839,6 +839,7 @@ interface SleepQueueWriteResult {
     dateCreated: number;
     shouldDispatchImmediately: boolean;
     coalesced?: boolean;
+    lateFollowupRef?: admin.firestore.DocumentReference;
 }
 
 async function prepareGarminHealthQueueAdmission(
@@ -933,6 +934,7 @@ async function writeSleepQueueItemIfUserActive(
     input: AddSleepSyncQueueItemInput,
     userID: string,
     nowMs: number,
+    isOriginalQueue: boolean,
 ): Promise<SleepQueueWriteResult> {
     const db = admin.firestore();
     const proposedQueueRevision = crypto.randomUUID();
@@ -1006,17 +1008,28 @@ async function writeSleepQueueItemIfUserActive(
             && current?.dispatchAfterMs !== undefined
             && current.dispatchAfterMs > Date.now();
 
-        const ownsDispatch = input.lateArrivalKey !== undefined
-            && current?.suuntoHealthDispatchIngressId === input.lateArrivalKey;
-
         const canCoalesce = current !== null && !current.processed
             && (current.dispatchedToCloudTask == null || openSuuntoWebhookBucket)
             && !activeLease;
 
+        const matchingPayload = input.dispatchImmediately === true && current !== null
+            && (canCoalesce || input.lateArrivalKey !== undefined)
+            && isSameQueuePayload(current, queuePayload);
+
+        const ownsDispatch = matchingPayload && input.lateArrivalKey !== undefined
+            && current?.suuntoHealthDispatchIngressId === input.lateArrivalKey;
+
+        // The worker can claim the original bucket after the admission pre-read.
+        // A distinct ingress then needs its own row, without touching the claim.
+        const lateFollowupRef = input.dispatchImmediately && isOriginalQueue && current && !ownsDispatch && input.lateArrivalKey
+            && ((input.dispatchAfterMs !== undefined && input.dispatchAfterMs <= Date.now()) || current.processed || activeLease)
+            ? queueCollection().doc(await lateSuuntoHealthWebhookQueueId(input, queueId, input.lateArrivalKey))
+            : undefined;
+
         // Concurrent exact webhook deliveries share the live revision. The
         // admitting ingress may also retry after its bucket closes.
-        if (input.dispatchImmediately && current && (canCoalesce || ownsDispatch)
-            && isSameQueuePayload(current, queuePayload)) {
+        if (!lateFollowupRef && input.dispatchImmediately && current && (canCoalesce || ownsDispatch)
+            && matchingPayload) {
             const combinedFeedMask = (current.suuntoHealthWebhookFeedMask || 0)
                 | (queuePayload.suuntoHealthWebhookFeedMask || 0);
 
@@ -1037,25 +1050,36 @@ async function writeSleepQueueItemIfUserActive(
             };
         }
 
-        transaction.set(docRef, {
-            id: queueId,
+        const retainedLease = lateFollowupRef ? null : activeLease;
+
+        const newQueueItem = {
+            id: lateFollowupRef?.id ?? queueId,
             dateCreated: nowMs,
             queueRevision: proposedQueueRevision,
             retryCount: 0,
             processed: false,
-            dispatchedToCloudTask: activeLease
+            dispatchedToCloudTask: retainedLease
                 ? Number(current?.dispatchedToCloudTask)
                     || PROVIDER_OPERATION_IN_FLIGHT_QUEUE_DISPATCH_MARKER
                 : null,
             expireAt: getExpireAtTimestamp(TTL_CONFIG.QUEUE_ITEM_IN_DAYS),
             ...queuePayload,
-            ...(activeLease || {}),
-        }, { merge: false });
+            ...(retainedLease || {}),
+        };
+
+        if (lateFollowupRef) {
+            // Create-if-absent preserves any racing follow-up. A collision
+            // retries via the ingress's existing deterministic lookup.
+            transaction.create(lateFollowupRef, newQueueItem);
+        } else {
+            transaction.set(docRef, newQueueItem, { merge: false });
+        }
 
         return {
             queueRevision: proposedQueueRevision,
             dateCreated: nowMs,
-            shouldDispatchImmediately: !activeLease,
+            shouldDispatchImmediately: !retainedLease,
+            lateFollowupRef,
         };
     });
 }
@@ -1118,16 +1142,24 @@ async function mergeScheduledSuuntoWebhookFeedMask(
     });
 }
 
+function lateSuuntoHealthWebhookQueueId(
+    input: AddSleepSyncQueueItemInput,
+    originalQueueId: string,
+    lateArrivalKey: string,
+): Promise<string> {
+    return generateIDFromParts([
+        input.provider, input.type, input.providerUserId,
+        input.dedupeKey || originalQueueId, 'late', lateArrivalKey,
+    ]);
+}
+
 async function resolveLateSuuntoHealthWebhookRef(
     input: AddSleepSyncQueueItemInput,
     originalQueueId: string,
     queuePayload: Partial<SleepSyncQueueItemInterface>,
     lateArrivalKey: string,
 ): Promise<{ queueId: string; docRef: admin.firestore.DocumentReference; reused: boolean }> {
-    const queueId = await generateIDFromParts([
-        input.provider, input.type, input.providerUserId,
-        input.dedupeKey || originalQueueId, 'late', lateArrivalKey,
-    ]);
+    const queueId = await lateSuuntoHealthWebhookQueueId(input, originalQueueId, lateArrivalKey);
 
     const docRef = queueCollection().doc(queueId);
     const snapshot = await docRef.get();
@@ -1239,6 +1271,8 @@ export async function addSleepSyncQueueItem(input: AddSleepSyncQueueItemInput): 
         input.providerUserId,
         input.dedupeKey || input.callbackURL || `${input.rangeStartMs || ''}:${input.rangeEndMs || ''}:${nowMs}`,
     ]);
+
+    const originalQueueId = queueId;
 
     const userID = await resolveFirebaseUserIDForSleepQueueInput(input, queueId);
     await assertSleepQueueUserCanReceiveWork(input, userID, queueId, `sleep_sync_queue_before_write:${input.provider}`);
@@ -1375,7 +1409,13 @@ export async function addSleepSyncQueueItem(input: AddSleepSyncQueueItemInput): 
         queuePayloadInput,
         userID,
         nowMs,
+        queueId === originalQueueId,
     );
+
+    if (writeResult.lateFollowupRef) {
+        docRef = writeResult.lateFollowupRef;
+        queueId = docRef.id;
+    }
 
     if (writeResult.coalesced) {
         logger.info('[HealthSync][Suunto] Coalesced webhook refetch.', {
