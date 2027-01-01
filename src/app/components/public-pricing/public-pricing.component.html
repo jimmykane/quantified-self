@@ -13,7 +13,7 @@
     } @else if (usingPublishedPrices()) {
       <p class="catalog-status" role="status" data-published-pricing>
         <mat-icon aria-hidden="true">info</mat-icon>
-        Showing published prices. Sign in to review current offers.
+        Showing published prices. @if (session.guest()) {Sign in to review current offers.}
       </p>
     }
     @if (catalog.showBillingSelector) {
@@ -55,7 +55,9 @@
                   } @else if (plan.role === 'free') {
                     <p class="trial-offer-copy">No card needed.</p>
                   }
-                  @if (plan.role === 'pro') {
+                  @if (!session.guest()) {
+                    <button mat-stroked-button type="button" disabled [attr.data-price-id]="price.id">Review plan</button>
+                  } @else if (plan.role === 'pro') {
                     <button mat-flat-button type="button" class="plan-cta qs-mat-primary" [attr.data-plan-role]="plan.role" [attr.data-price-id]="price.id" [attr.aria-label]="plan.title + ': Get Started, ' + price.ctaLabel" (click)="continueToMembership(price.id)">Get Started</button>
                   } @else {
                     <button mat-stroked-button type="button" class="plan-cta" [attr.data-plan-role]="plan.role" [attr.data-price-id]="price.id" [attr.aria-label]="plan.title + ': ' + price.ctaLabel" (click)="continueToMembership()">Start Free</button>

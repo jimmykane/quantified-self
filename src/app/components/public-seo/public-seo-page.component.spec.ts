@@ -1,3 +1,4 @@
+import { publicSessionFixture } from '../../test-support/session-presentation';
 import { DeferBlockState, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { Subject } from 'rxjs';
@@ -18,7 +19,10 @@ describe('PublicSeoPageComponent', () => {
   let routeStub: { snapshot: { data: { publicSeoPage: PublicSeoPage } } };
   const selection = vi.fn();
 
+  let account: ReturnType<typeof publicSessionFixture>;
+
   beforeEach(async () => {
+    account = publicSessionFixture();
     selection.mockClear();
     routeStub = {
       snapshot: {
@@ -36,11 +40,25 @@ describe('PublicSeoPageComponent', () => {
         MatIconTestingModule,
       ],
       providers: [
+        account,
         { provide: ActivatedRoute, useValue: routeStub },
         { provide: AppHapticsService, useValue: { selection } },
       ],
     }).compileComponents();
 
+  });
+
+  it('keeps public links during startup and replaces account actions once the profile is ready', () => {
+    account.useValue.guest.set(false);
+    const fixture = TestBed.createComponent(PublicSeoPageComponent);
+    fixture.detectChanges();
+    const root: HTMLElement = fixture.nativeElement;
+    expect(root.querySelector('a[href="/login"], a[href="/dashboard"]')).toBeNull();
+    expect(root.querySelector('a[href="/tools/compare"]')).not.toBeNull();
+    account.useValue.ready.set(true);
+    fixture.detectChanges();
+    expect(root.querySelector('a[href="/login"]')).toBeNull();
+    expect(root.querySelector('a[href="/dashboard"]')?.textContent).toContain('Dashboard');
   });
 
   it('renders page content, sections, FAQ items, and CTAs from route data', () => {

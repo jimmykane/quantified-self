@@ -15,7 +15,7 @@
     </div>
 
     <div class="action-row" aria-label="Primary actions">
-      @for (action of page.actions; track action.label) {
+      @for (action of actions(); track action.label) {
       @if (action.variant === 'flat') {
       <a mat-flat-button appHapticTap class="qs-mat-primary" [routerLink]="action.routerLink" [queryParams]="action.queryParams ?? null" [fragment]="action.fragment ?? null">
         {{ action.label }}
@@ -140,7 +140,7 @@
       <p>{{ page.closingCopy }}</p>
     </div>
     <div class="action-row closing-actions" aria-label="Closing actions">
-      @for (action of page.closingActions; track action.label) {
+      @for (action of closingActions(); track action.label) {
       @if (action.variant === 'flat') {
       <a mat-flat-button appHapticTap class="qs-mat-primary" [routerLink]="action.routerLink" [queryParams]="action.queryParams ?? null" [fragment]="action.fragment ?? null">
         {{ action.label }}

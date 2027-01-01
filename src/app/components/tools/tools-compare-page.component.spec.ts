@@ -150,8 +150,15 @@ describe('ToolsComparePageComponent', () => {
   let fixture: ComponentFixture<ToolsComparePageComponent>;
   let component: ToolsComparePageComponent;
   let userSubject: BehaviorSubject<User | null>;
+  const profileUser = signal<User | null>(null);
   let profileReadState: WritableSignal<AppUserProfileReadState>;
   let routerNavigateSpy: ReturnType<typeof vi.spyOn>;
+
+  function seedWorkspace(user: User): void {
+    profileUser.set(user);
+    profileReadState.set({ status: 'ready', uid: user.uid, profileExists: true });
+    component.currentUser.set(user);
+  }
 
   let eventServiceMock: {
     deleteAllEventData: ReturnType<typeof vi.fn>;
@@ -240,7 +247,11 @@ describe('ToolsComparePageComponent', () => {
 
   beforeEach(async () => {
     userSubject = new BehaviorSubject<User | null>(null);
-    profileReadState = signal<AppUserProfileReadState>({ status: 'ready', uid: 'user-1', profileExists: true });
+    profileReadState = signal<AppUserProfileReadState>({ status: 'signed-out' });
+    userSubject.subscribe(user => {
+      profileUser.set(user);
+      profileReadState.set(user ? { status: 'ready', uid: user.uid, profileExists: true } : { status: 'signed-out' });
+    });
     authServiceMock = {
       user$: userSubject.asObservable(),
       redirectUrl: null,
@@ -375,7 +386,7 @@ describe('ToolsComparePageComponent', () => {
           provide: AppAuthService,
           useValue: authServiceMock,
         },
-        { provide: AppUserService, useValue: { profileReadState } },
+        { provide: AppUserService, useValue: { profileReadState, user: profileUser } },
         { provide: AppToolsComparisonService, useValue: comparisonServiceMock },
         { provide: AppAnalyticsService, useValue: analyticsServiceMock },
         { provide: AppBenchmarkFlowService, useValue: benchmarkFlowServiceMock },
@@ -404,6 +415,7 @@ describe('ToolsComparePageComponent', () => {
     fixture = TestBed.createComponent(ToolsComparePageComponent);
     component = fixture.componentInstance;
     overlayContainer = TestBed.inject(OverlayContainer);
+    fixture.detectChanges();
     fixture.detectChanges();
   });
 
@@ -455,20 +467,36 @@ describe('ToolsComparePageComponent', () => {
     expect(fixture.nativeElement.textContent).not.toContain('Sign in to view saved comparisons.');
   });
 
-  it('renders a neutral auth state before the route auth resolver completes', () => {
-    component.authResolved.set(false);
-    component.firebaseSignedIn.set(false);
+  it('keeps prerendered instructions and a neutral status until Firebase resolves', () => {
+    profileReadState.set({ status: 'initializing' });
     fixture.detectChanges();
 
     const text = fixture.nativeElement.textContent;
     expect(text).toContain('Checking account');
+    expect(text).toContain('Show sample comparison');
+    expect(fixture.nativeElement.querySelector('.guest-sign-in-panel')).toBeNull();
+    expect(text).toContain('How to compare two GPX files');
     expect(text).not.toContain('Sign in to compare files');
     expect(text).not.toContain('New comparison');
   });
 
+  it('shows a status on direct Saved visits including recovery, without exposing guest actions', () => {
+    component.showSavedComparisonsFirst.set(true);
+    profileReadState.set({ status: 'initializing' });
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('[role=status]')?.textContent).toContain('Checking account');
+    profileReadState.set({ status: 'error', uid: 'user-1', code: 'unavailable' });
+    fixture.detectChanges();
+    expect(fixture.nativeElement.textContent).toContain('Couldn’t load your account');
+    expect(fixture.nativeElement.querySelector('.guest-sign-in-panel')).toBeNull();
+    expect(comparisonServiceMock.getBenchmarkComparisonPage).not.toHaveBeenCalled();
+    userSubject.next(new User('user-1'));
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('.signed-in-workspace')).not.toBeNull();
+  });
+
   it('renders the signed-in workspace while the app user profile is loading', () => {
-    component.authResolved.set(true);
-    component.firebaseSignedIn.set(true);
+    profileReadState.set({ status: 'loading', uid: 'user-1' });
     fixture.detectChanges();
 
     const text = fixture.nativeElement.textContent;
@@ -487,8 +515,7 @@ describe('ToolsComparePageComponent', () => {
   });
 
   it('returns to the guest experience when auth signs out before the app user profile loads', () => {
-    component.authResolved.set(true);
-    component.firebaseSignedIn.set(true);
+    profileReadState.set({ status: 'loading', uid: 'user-1' });
     fixture.detectChanges();
 
     expect(fixture.nativeElement.textContent).toContain('Loading your account');
@@ -496,7 +523,7 @@ describe('ToolsComparePageComponent', () => {
     userSubject.next(null);
     fixture.detectChanges();
 
-    expect(component.firebaseSignedIn()).toBe(false);
+    expect(component.session.guest()).toBe(true);
     expect(fixture.nativeElement.textContent).toContain('Sign in to compare files');
     expect(fixture.nativeElement.textContent).not.toContain('Loading your account');
   });
@@ -902,8 +929,8 @@ describe('ToolsComparePageComponent', () => {
 
   it.each([false, true])('preserves the comparison destination during account setup (saved first: %s)', async savedFirst => {
     component.showSavedComparisonsFirst.set(savedFirst);
-    profileReadState.set({ status: 'ready', uid: 'user-1', profileExists: false });
     userSubject.next(new User('user-1'));
+    profileReadState.set({ status: 'ready', uid: 'user-1', profileExists: false });
     fixture.detectChanges();
 
     expect(component.needsAccountSetup()).toBe(true);
@@ -948,8 +975,8 @@ describe('ToolsComparePageComponent', () => {
   });
 
   it('does not upload or stage files for a missing profile even if the disabled controls are bypassed', async () => {
-    profileReadState.set({ status: 'ready', uid: 'user-1', profileExists: false });
     userSubject.next(new User('user-1'));
+    profileReadState.set({ status: 'ready', uid: 'user-1', profileExists: false });
     const files = [new File(['a'], 'a.fit'), new File(['b'], 'b.fit')];
     component.onFilesSelected({ target: { files, value: 'selected' } } as unknown as Event);
     expect(component.selectedFiles()).toEqual([]);
@@ -966,8 +993,8 @@ describe('ToolsComparePageComponent', () => {
   });
 
   it('allows comparison creation after account setup provides a saved profile', async () => {
-    profileReadState.set({ status: 'ready', uid: 'user-1', profileExists: false });
     userSubject.next(new User('user-1'));
+    profileReadState.set({ status: 'ready', uid: 'user-1', profileExists: false });
     expect(component.uploadControlsDisabled()).toBe(true);
 
     profileReadState.set({ status: 'ready', uid: 'user-1', profileExists: true });
@@ -1507,8 +1534,7 @@ describe('ToolsComparePageComponent', () => {
   });
 
   it('filters and paginates server-ordered previous comparison rows', async () => {
-    component.authResolved.set(true);
-    component.firebaseSignedIn.set(true);
+    profileReadState.set({ status: 'loading', uid: 'user-1' });
     component.comparisons.set([
       makeComparisonEvent('new-ready', {
         title: 'New ready',
@@ -1584,8 +1610,7 @@ describe('ToolsComparePageComponent', () => {
   });
 
   it('marks public saved comparisons as shared and filters loaded rows by shared text', () => {
-    component.authResolved.set(true);
-    component.firebaseSignedIn.set(true);
+    profileReadState.set({ status: 'loading', uid: 'user-1' });
     component.comparisons.set([
       makeComparisonEvent('public-comparison', {
         title: 'Public comparison',
@@ -1619,9 +1644,7 @@ describe('ToolsComparePageComponent', () => {
 
   it('renders shared state cells for saved comparison rows', () => {
     const user = new User('user-1');
-    component.authResolved.set(true);
-    component.firebaseSignedIn.set(true);
-    component.currentUser.set(user);
+    seedWorkspace(user);
     component.comparisons.set([
       makeComparisonEvent('public-comparison', {
         title: 'Public comparison',
@@ -2129,9 +2152,7 @@ describe('ToolsComparePageComponent', () => {
     eventColorServiceMock.getActivityColor.mockImplementation((_activities, activity) =>
       activity?.getID?.() === 'activity-1' ? '#FF00FF' : '#16B4EA',
     );
-    component.authResolved.set(true);
-    component.firebaseSignedIn.set(true);
-    component.currentUser.set(user);
+    seedWorkspace(user);
     component.comparisons.set([
       makeComparisonEvent('long-course', {
         title: 'Long course',
@@ -2212,9 +2233,7 @@ describe('ToolsComparePageComponent', () => {
       title: 'Untagged comparison',
     });
 
-    component.authResolved.set(true);
-    component.firebaseSignedIn.set(true);
-    component.currentUser.set(user);
+    seedWorkspace(user);
     component.comparisons.set([firmwareEvent, routeEvent, untaggedEvent]);
     fixture.detectChanges();
 
@@ -2319,9 +2338,7 @@ describe('ToolsComparePageComponent', () => {
 
   it('renders dashboard-style icons in previous comparison table headers', () => {
     const user = new User('user-1');
-    component.authResolved.set(true);
-    component.firebaseSignedIn.set(true);
-    component.currentUser.set(user);
+    seedWorkspace(user);
     component.comparisons.set([
       makeComparisonEvent('header-icons', {
         title: 'Header icons',
@@ -3201,9 +3218,7 @@ describe('ToolsComparePageComponent', () => {
   });
 
   it('shows original comparison filenames in the files cell tooltip', () => {
-    component.authResolved.set(true);
-    component.firebaseSignedIn.set(true);
-    component.currentUser.set(new User('user-1'));
+    seedWorkspace(new User('user-1'));
     component.comparisons.set([
       makeComparisonEvent('files-tooltip', {
         title: 'Files tooltip',
@@ -3223,9 +3238,7 @@ describe('ToolsComparePageComponent', () => {
   });
 
   it('renders saved comparison row actions as a menu like routes', async () => {
-    component.authResolved.set(true);
-    component.firebaseSignedIn.set(true);
-    component.currentUser.set(new User('user-1'));
+    seedWorkspace(new User('user-1'));
     component.comparisons.set([
       makeComparisonEvent('ready-comparison', {
         title: 'Ready comparison',
@@ -3287,9 +3300,7 @@ describe('ToolsComparePageComponent', () => {
   });
 
   it('disables dense table tooltips in touch table mode without removing native titles', () => {
-    component.authResolved.set(true);
-    component.firebaseSignedIn.set(true);
-    component.currentUser.set(new User('user-1'));
+    seedWorkspace(new User('user-1'));
     component.comparisons.set([
       makeComparisonEvent('tooltip-mode', {
         title: 'Tooltip mode comparison',

@@ -1634,6 +1634,14 @@ its live activity summaries after activation. Signed-in activity and route detai
 summary before hydrating the source file for the map and charts. Retry source failures inside the detail page. Public
 activity and comparison links use their existing resolver and error handling.
 
+Public routes render their content while the browser restores the session. Use `SessionPresentationService`
+for account controls. The static document and first render start in `checking`. Show guest actions only after
+`AppUserService.profileReadState()` reports `signed-out`. A missing profile value alone can mean a read is
+pending or failed. Account controls require a ready profile with a matching UID. Compare keeps its public
+instructions and sample available during startup and opens the saved tab directly without an auth resolver.
+An actionable profile failure or 15 seconds of waiting exposes a manual retry for the current page. A late
+result still updates the UI. The service does not grant access or replace route guards.
+
 On the web, the shell stores `qsReturningUser=1` in local storage after a confirmed profile and clears it
 only when Firebase Auth confirms sign-out. A profile or claims read failure reveals the page and preserves
 the hint for the next visit. This flag controls presentation only. On a direct visit to `/` without a query or fragment,

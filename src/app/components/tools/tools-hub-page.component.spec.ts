@@ -1,3 +1,4 @@
+import { publicSessionFixture } from '../../test-support/session-presentation';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { describe, expect, it, vi } from 'vitest';
 import { NoopAnimationsModule } from '@angular/platform-browser/animations';
@@ -15,9 +16,11 @@ describe('ToolsHubPageComponent', () => {
 
     const haptics = { selection: vi.fn() };
 
+    const account = publicSessionFixture();
     TestBed.configureTestingModule({
       imports: [ToolsHubPageComponent, RouterTestingModule.withRoutes([]), NoopAnimationsModule],
       providers: [
+        account,
         { provide: AppAnalyticsService, useValue: analyticsServiceMock },
         { provide: AppHapticsService, useValue: haptics },
       ],
@@ -50,6 +53,11 @@ describe('ToolsHubPageComponent', () => {
     expect(benchmarks.textContent).toContain('Open Saved Comparisons');
     expect(text).toContain('Sign in');
     expect(text).toContain('activity allowance');
+    account.useValue.guest.set(false);
+    account.useValue.ready.set(true);
+    fixture.detectChanges();
+    expect(fixture.nativeElement.textContent).not.toContain('Sign in to upload');
+    expect(fixture.nativeElement.textContent).toContain('activity allowance');
     expect(text).not.toContain('Roadmap');
     expect(text).not.toContain('Learn More');
     expect(haptics.selection).not.toHaveBeenCalled();

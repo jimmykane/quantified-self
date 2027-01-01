@@ -9,7 +9,7 @@ export const GARMIN_SUUNTO_COMPARISON_GUIDE: PublicSeoPage = {
   description: 'Compare Garmin and Suunto FIT or GPX files from the same run. Overlay GPS tracks, find distance differences and check heart rate when both watches recorded it.',
   h1: 'How to compare Garmin and Suunto GPS tracks',
   intro: 'Your Garmin says 10.02 km and your Suunto says 10.14 km. Where did the extra 120 metres come from? Start with two recordings of the same run and look for the first place the tracks split.',
-  accessNote: 'File comparison is included in the free Starter plan. Sign in to upload your recordings. Uploads and new comparisons count toward your activity allowance.',
+  accessNote: 'File comparison is included in the free Starter plan. Uploads require an account. Uploads and new comparisons count toward your activity allowance.',
   chips: ['Garmin', 'Suunto', 'GPX', 'FIT', 'GPS drift'],
   actions: [
     { label: 'Compare files', routerLink: '/tools/compare', variant: 'flat', icon: 'arrow_forward' },
@@ -38,7 +38,7 @@ export const GARMIN_SUUNTO_COMPARISON_GUIDE: PublicSeoPage = {
   ],
   howToSteps: [
     'Export one timestamped activity from each device for the same workout.',
-    'Sign in to Compare files, select both recordings and create the comparison.',
+    'Open Compare files, select both recordings and create the comparison.',
     'In the benchmark report, choose one recording as the reference and the other as the test. Check the time alignment.',
     'Trace the route on the map, then compare distance, elevation and any sensor readings the two recordings share.',
   ],

@@ -1,3 +1,4 @@
+import { publicSessionFixture } from '../../test-support/session-presentation';
 import { queryTestElements } from '../../test-support/dom-elements';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { RouterTestingModule } from '@angular/router/testing';
@@ -19,6 +20,7 @@ describe('IntegrationsHubPageComponent', () => {
         MatIconTestingModule,
       ],
       providers: [
+        publicSessionFixture(),
         { provide: AppEventService, useValue: { getEventMetaDataKeys: vi.fn() } },
       ],
     }).compileComponents();
