@@ -230,7 +230,7 @@ The one-time production migration is complete and its write-capable tooling has 
 ```bash
 npm --prefix functions run secrets:audit-deployed -- \
   --project=quantified-self-io \
-  --regions=europe-west2,europe-west3
+  --region=europe-west3
 ```
 
 The command accepts only project and region selectors. It has no apply mode, no deploy subprocess, no source-archive reuse, and no Secret Manager write path. If it reports drift, investigate the deployment source and prepare a separately reviewed remediation; do not restore dotenv or Runtime Config credentials.
@@ -250,7 +250,7 @@ npm run firebase -- deploy --only functions --dry-run --project quantified-self-
 npm run firebase -- deploy --only functions --project quantified-self-io
 npm --prefix functions run secrets:audit-deployed -- \
   --project=quantified-self-io \
-  --regions=europe-west2,europe-west3
+  --region=europe-west3
 ```
 
 The non-dry-run Firebase command requires explicit production approval. Firebase submits all Functions from one command, but updates are not transactionally atomic. If an endpoint update fails, correct the binding or deployment error and rerun the complete Functions deployment; do not switch to an improvised mixture of secret and `.env` configuration. The final audit must report no repository endpoint with a managed credential in ordinary environment variables, no missing or extra Secret Manager binding, and no repository endpoint missing from the deployed region.

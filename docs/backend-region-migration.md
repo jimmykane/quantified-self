@@ -1,5 +1,15 @@
 # Backend migration to Frankfurt
 
+## Current production region
+
+The migration completed on 2027-01-01. The Quantified Self Functions, Cloud Tasks and scheduled producers run in Frankfurt (`europe-west3`). All London Functions, task queues and legacy scheduler jobs targeting London were retired. Production, beta and the dedicated webhook Hosting site route to Frankfurt.
+
+Use the shared [Functions region manifest](../shared/functions-manifest.ts) for new Functions and follow the current [Functions release checks](function-secret-management.md#complete-production-deployment). The temporary London guard deployment tooling has been retired. The account deletion, route cleanup and Suunto fan-out safeguards remain part of the production Functions.
+
+The following sections preserve the original migration plan and rollback procedure for historical reference. Any future regional recovery requires a newly approved deployment plan.
+
+## Original migration plan
+
 Move the Quantified Self Functions and Cloud Tasks in London (`europe-west2`) to Frankfurt (`europe-west3`) in the existing `quantified-self-io` project. The maintainer chose an online cutover with the application available throughout. Reserve half a day for deployment, internal routing changes and checks after a rehearsal. Complete provider registration changes before booking the cutover window. Use application maintenance mode only as an explicitly approved fallback if a live transition cannot be verified. The actual duration depends on deployment quotas and queued work.
 
 Firestore is already in Frankfurt, the primary Storage bucket is in the EU multi-region, and the original-file and debug bucket configuration stays in place. Keep the Firebase project, Auth accounts, provider tokens, Firestore data and paths, Storage objects, function names, secrets, triggers, runtime settings and user permissions. There is no user-data export/import or provider reauthorization step.
@@ -141,12 +151,7 @@ Provider QA after the change needs a consenting owned test account and a fresh p
 
    - Prepare a London deployment build in an isolated checkout of the approved signed migration revision. Set `FUNCTIONS_REGION` to `europe-west2` in [`shared/functions-manifest.ts`](../shared/functions-manifest.ts) as the sole source change. Record the signed source revision and tree, the reviewed one-line patch, and the compiled package digest together. Pin that London package for the deployment. Keep the approved migration checkout for the Frankfurt package.
    - Build Functions and inspect the compiled Firebase discovery manifest for each package. Require the exact three exports above to declare only `europe-west2` in the London package and only `europe-west3` in the Frankfurt package. Compare the trigger generation, event filters, retry settings, runtime options, and secret bindings against the captured deployment metadata. Run the local duplicate-delivery and recovery tests before releasing either package.
-   - From the verified London package, use the [scoped London command](../tools/deploy-london-event-guards.mjs). It uses the pinned Firebase CLI, the exact three-function filter and [`firebase.london-event-guards.json`](../firebase.london-event-guards.json). The predeploy hooks build Functions, check upload files and secret bindings, and verify the three guarded exports target London. Require this exact dry run to pass before applying:
-
-     ```bash
-     node tools/deploy-london-event-guards.mjs --dry-run
-     node tools/deploy-london-event-guards.mjs --deploy
-     ```
+   - The completed London guard deployment used the [archived scoped deployment command](https://github.com/jimmykane/quantified-self/blob/4b86101c35c4c342e72c8699e8334c8b274568bc/tools/deploy-london-event-guards.mjs) and [archived Firebase configuration](https://github.com/jimmykane/quantified-self/blob/4b86101c35c4c342e72c8699e8334c8b274568bc/firebase.london-event-guards.json). The predeploy hooks built Functions, checked upload files and secret bindings, and verified the three guarded exports targeted London. The verified London package passed the scoped dry run before deployment.
 
      Decline any deletion prompt. Read back the three active London versions, confirm the deployed guard code matches the pinned package, and verify event routing and active Cloud Run traffic where applicable. Allow the previous versions' maximum configured invocation time to elapse after the guarded versions take over and confirm old invocations have drained. Hold the Frankfurt triggers until this evidence is recorded.
    - From the verified Frankfurt package, dry-run and apply the same three-function filter with the default Frankfurt predeploy configuration. In the interactive Firebase prompt, decline deletion of the London copies. Verify Frankfurt source, runtime and event routing.
