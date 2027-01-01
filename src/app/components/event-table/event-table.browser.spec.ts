@@ -183,6 +183,11 @@ it('keeps expanded activity totals within the viewport and scrolls the page inde
             outside: !wrapper.contains(panel), collapsed: button.getAttribute('aria-expanded'),
             contentWidth: rect(content).width, buttonWidth: rect(button).width,
             buttonHeight: rect(button).height, iconAlignment: Math.abs(rect(icons[0]).top - rect(icons[1]).top),
+            edgeAlignment: Math.max(Math.abs(rect(panel).left - rect(wrapper).left), Math.abs(rect(panel).right - rect(wrapper).right)),
+            surface: getComputedStyle(panel).backgroundColor, panelRadius: getComputedStyle(panel).borderRadius,
+            buttonRadius: getComputedStyle(button).borderRadius,
+            dividerColor: getComputedStyle(panel).borderTopColor,
+            rowDividerColor: getComputedStyle(wrapper.querySelector('td[mat-cell]')).borderBottomColor,
             tableOverflow: wrapper.scrollWidth > wrapper.clientWidth,
             tableScrollTop: wrapper.scrollTop, pageScrollTop: document.scrollingElement.scrollTop,
             top: rect(wrapper).top, bottom: Math.min(rect(wrapper).bottom, innerHeight),
@@ -194,6 +199,11 @@ it('keeps expanded activity totals within the viewport and scrolls the page inde
         assert.ok(collapsed.outside && collapsed.collapsed === 'false');
         assert.ok(collapsed.buttonHeight >= 48 && collapsed.buttonWidth - collapsed.contentWidth <= 32 && collapsed.iconAlignment <= 1,
           `Full-width aligned disclosure at ${width}px: ${JSON.stringify(collapsed)}`);
+        assert.ok(collapsed.edgeAlignment <= 1, `Totals spans the activity table at ${width}px`);
+        assert.equal(collapsed.surface, 'rgba(0, 0, 0, 0)');
+        assert.equal(collapsed.panelRadius, '0px');
+        assert.equal(collapsed.buttonRadius, '0px');
+        assert.equal(collapsed.dividerColor, collapsed.rowDividerColor);
 
         if (mobile) {
           assert.ok(collapsed.tableOverflow, 'Wide activity columns remain available');
@@ -246,9 +256,24 @@ it('keeps expanded activity totals within the viewport and scrolls the page inde
           const details = panel.querySelector('.activity-total-details');
           const readings = Array.from(panel.querySelectorAll('.activity-total-metric dd'));
           const rect = panel.getBoundingClientRect();
+          const columns = Array.from(panel.querySelectorAll('.activity-total-column-headings > span'), heading => heading.getBoundingClientRect());
+          const metricsAlign = [...panel.querySelectorAll('dl.activity-total-metrics')].every(grid =>
+            [...grid.children].every((cell, index) => {
+              const bounds = cell.getBoundingClientRect();
+              return Math.abs(bounds.left - columns[index].left) <= 1 && Math.abs(bounds.right - columns[index].right) <= 1
+                && getComputedStyle(cell).textAlign === 'end';
+            }));
           return {
             sportCount: details.querySelectorAll('.activity-total-sport').length,
             readingCount: readings.length,
+            metricsAlign,
+            sportFont: getComputedStyle(details.querySelector('.activity-total-name')).fontFamily,
+            activityFont: getComputedStyle(wrapper.querySelector('.activity-type-text')).fontFamily,
+            sportDividerColor: getComputedStyle(details.querySelector('.activity-total-sport')).borderTopColor,
+            rowEdgesAlign: [...details.querySelectorAll('.activity-total-sport')].every(row => {
+              const bounds = row.getBoundingClientRect();
+              return Math.abs(bounds.left - rect.left) <= 1 && Math.abs(bounds.right - rect.right) <= 1;
+            }),
             fits: document.documentElement.scrollWidth <= innerWidth + 1 && rect.left >= 0 && rect.right <= innerWidth + 1
               && readings.every(element => element.scrollWidth <= element.clientWidth + 1),
             panelScroll: panel.scrollHeight - panel.clientHeight,
@@ -261,6 +286,9 @@ it('keeps expanded activity totals within the viewport and scrolls the page inde
         assert.equal(expanded.sportCount, 10);
         assert.ok(expanded.readingCount >= 33 && expanded.fits && expanded.panelScroll <= 1 && expanded.detailsScroll <= 1,
           `All readings fit without a nested totals scroll region at ${width}px: ${JSON.stringify(expanded)}`);
+        assert.ok(expanded.metricsAlign && expanded.rowEdgesAlign, `Totals and sport readings share the same column and row edges at ${width}px`);
+        assert.equal(expanded.sportFont, expanded.activityFont);
+        assert.equal(expanded.sportDividerColor, collapsed.rowDividerColor);
 
         if (mobile) {
           await swipe(Math.round(width / 2), 730, Math.round(width / 2), 430);
