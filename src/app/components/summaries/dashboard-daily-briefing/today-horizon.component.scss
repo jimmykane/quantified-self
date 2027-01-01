@@ -1,4 +1,5 @@
 @use 'sass:map';
+@use '@angular/material' as mat;
 @use '../../../../styles/breakpoints' as bp;
 @use '../../../../styles/theme-colors-light' as light;
 @use '../../../../styles/theme-colors-dark' as dark;
@@ -83,6 +84,35 @@ svg, .orbit, .water {
   background: var(--glow), linear-gradient(var(--zenith), color-mix(in srgb, var(--zenith) 70%, var(--edge)));
 }
 
+:host(.ridgeline) {
+  --sky: color-mix(in srgb, var(--mat-sys-surface) 86%, var(--zenith));
+  --rose: #{light-dark(map.get(mat.$rose-palette, 50), map.get(mat.$rose-palette, 60))};
+  --coral: #{light-dark(map.get(mat.$red-palette, 60), map.get(mat.$red-palette, 70))};
+  background: var(--glow), linear-gradient(var(--sky), color-mix(in srgb, var(--sky) 86%, var(--edge)));
+
+  .orb:has(circle) {
+    background: linear-gradient(#{map.get($gold, 80)}, var(--coral) 52%, var(--rose));
+    clip-path: circle(48%);
+    fill: transparent;
+  }
+
+  .glint { stroke: color-mix(in srgb, var(--coral), var(--edge) var(--night)); }
+}
+
+.ridgeline-mesh {
+  position: absolute;
+  inset: 0 0 0 22%;
+  background: linear-gradient(110deg,
+    #{light-dark(map.get(mat.$cyan-palette, 60), map.get(mat.$cyan-palette, 80))} 17%,
+    #{light-dark(map.get(mat.$azure-palette, 40), map.get(mat.$azure-palette, 70))} 34%,
+    #{light-dark(map.get(mat.$violet-palette, 40), map.get(mat.$violet-palette, 70))} 46%,
+    var(--rose) 55%, var(--coral) 70%, var(--rose));
+  mask: url('./ridgeline.svg') center / 100% 100% no-repeat;
+}
+
+:host(.preview) .ridgeline-mesh { left: 0; }
+
+:host(.ridgeline) .orb:has(circle),
 :host(.contours) .orb circle {
   mask-image: linear-gradient(to bottom, black 57%, transparent 57%),
     repeating-linear-gradient(to bottom, black 0 6%, transparent 6% 9%);
@@ -112,11 +142,13 @@ svg, .orbit, .water {
 // Reserve the lower part of a phone header for the orbit, even with multi-line greetings.
 @container (max-width: #{bp.$bp-max-480}) {
   :host(:not(.preview)) {
-    .orbit, svg:not(.stars, .orb) {
+    .orbit, .ridgeline-mesh, svg:not(.stars, .orb) {
       top: auto;
       height: 7rem;
     }
 
+    .ridgeline-mesh { left: 0; height: 6.5rem; }
     .water { top: auto; height: 2.17rem; }
   }
+  :host(.ridgeline:not(.preview)) .stars { top: auto; height: 7rem; }
 }

@@ -2047,6 +2047,7 @@ describe('SummariesComponent', () => {
     fixture.componentRef.setInput('user', next); fixture.componentRef.setInput('eventUser', next); fixture.detectChanges();
     expect(component.todayDetailsExpanded()).toBe(true);
     expect(host.querySelector('.topography')).toBeNull();
+    expect(host.querySelector('.ridgeline-mesh')).not.toBeNull();
     expect(host.querySelector<HTMLElement>('.dashboard-current-state-row')?.hidden).toBe(false);
     expect(TestBed.inject(AppHapticsService).selection).not.toHaveBeenCalled();
     expect(mockUserService.updateUserProperties).not.toHaveBeenCalled();

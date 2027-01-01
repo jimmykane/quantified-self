@@ -1,4 +1,5 @@
 @use '../../../../styles/icon-primitives' as icons;
+@use '../../../../styles/breakpoints' as bp;
 
 .today-editor {
   display: flex;
@@ -13,18 +14,27 @@
 .today-backgrounds {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--space-2) var(--space-5);
+  gap: var(--space-2) var(--space-3);
   margin-bottom: var(--space-4);
 }
 .today-background-preview {
   display: block;
   position: relative;
-  width: clamp(5.5rem, 50vw - 7rem, 9rem);
+  width: 8rem;
   height: 3rem;
   margin-bottom: var(--space-1);
   overflow: hidden;
   border-radius: var(--radius-sm);
   border: 1px solid var(--mat-sys-outline-variant);
+}
+@media (max-width: #{bp.$bp-max-640}) {
+  .today-backgrounds { flex-direction: column; }
+  .today-background-preview {
+    display: inline-block;
+    width: clamp(5rem, 30vw, 8rem);
+    margin: 0 var(--space-2) 0 0;
+    vertical-align: middle;
+  }
 }
 h3,
 h4 {

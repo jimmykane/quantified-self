@@ -9,14 +9,17 @@ describe('Today configuration', () => {
       recovery: false, suggestion: false, recordedActivities: false, metrics: ['load', 'sleep'] });
     expect(normalizeDashboardTodaySettings({ version: 1, metrics: ['load'] }).metrics).toEqual(['load']);
   });
-  it('only stores the alternate greeting and keeps the same data dependencies', () => {
+  it.each(['ridges', 'contours'])('preserves %s without changing data dependencies', greetingBackground => {
     const defaults = defaultDashboardTodaySettings();
-    const contours = { ...defaults, greetingBackground: 'contours' };
-    const normalized = normalizeDashboardTodaySettings(contours);
-    expect(normalized).toEqual(contours);
+    const saved = { ...defaults, greetingBackground };
+    const normalized = normalizeDashboardTodaySettings(saved);
+    expect(normalized).toEqual(saved);
     expect(dashboardTodayDependencies(normalized)).toEqual(dashboardTodayDependencies(defaults));
+  });
+  it('uses Ridgeline for the default and invalid backgrounds without adding a setting', () => {
+    const defaults = defaultDashboardTodaySettings();
 
-    for (const greetingBackground of ['ridges', null, false, 'unknown', { id: 'contours' }]) {
+    for (const greetingBackground of [undefined, 'ridgeline', null, false, 'unknown', { id: 'contours' }]) {
       expect(normalizeDashboardTodaySettings({ ...defaults, greetingBackground })).toEqual(defaults);
     }
   });

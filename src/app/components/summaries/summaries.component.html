@@ -62,7 +62,7 @@
     [attr.role]="derivedMetricsBanner ? (derivedMetricsBanner.type === 'warning' ? 'alert' : 'status') : null" aria-atomic="true">
     @if (showTodaySummary && isOwnerDashboard && todayGreeting && !derivedMetricsBanner) {
       <app-dashboard-daily-briefing [user]="user" [signals]="dashboardGlanceSignals" [greeting]="todayGreeting"
-        [background]="todaySettings.greetingBackground ?? 'ridges'"
+        [background]="todaySettings.greetingBackground"
         [detailsExpanded]="currentTodayDetailsExpanded()" (detailsToggle)="currentTodayDetailsExpanded.set(!currentTodayDetailsExpanded())" />
     } @else {
       <span class="dashboard-summary-message">

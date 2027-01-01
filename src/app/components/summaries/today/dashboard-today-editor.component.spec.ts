@@ -122,14 +122,16 @@ describe('Customize Today', () => {
     expect(ref.close).toHaveBeenCalledExactlyOnceWith(false);
     expect(persistence.save).not.toHaveBeenCalled();
   });
-  it('previews both greetings, keeps changes in the draft and saves only the selected artwork', async () => {
+  it('previews all greetings, keeps changes in the draft and saves only the selected artwork', async () => {
     const original = defaultDashboardTodaySettings();
     user.settings.dashboardSettings.today = original;
     const fixture = render(), editor = fixture.componentInstance;
     const host = requireTestElement(fixture.nativeElement, HTMLElement);
     const choose = (value: string) => host.querySelector<HTMLInputElement>(`input[value="${value}"]`)!;
-    expect(host.querySelectorAll('app-today-horizon.preview')).toHaveLength(2);
-    expect(choose('ridges').checked).toBe(true);
+    expect(host.querySelectorAll('app-today-horizon.preview')).toHaveLength(3);
+    expect(host.querySelector('app-today-horizon.preview .ridgeline-mesh')).not.toBeNull();
+    expect(choose('ridgeline').checked).toBe(true);
+    editor.selectBackground('ridgeline');
     expect(haptics.selection).not.toHaveBeenCalled();
     choose('contours').click(); fixture.detectChanges();
     expect(choose('contours').checked).toBe(true);
@@ -140,6 +142,9 @@ describe('Customize Today', () => {
     expect(editor.hasChanges()).toBe(true);
     expect(editor.isDefault()).toBe(false);
     choose('ridges').click(); fixture.detectChanges();
+    expect(editor.draft().greetingBackground).toBe('ridges');
+    expect(editor.hasChanges()).toBe(true);
+    choose('ridgeline').click(); fixture.detectChanges();
     expect(editor.hasChanges()).toBe(false);
     choose('contours').click(); fixture.detectChanges();
     await editor.save();
@@ -148,13 +153,25 @@ describe('Customize Today', () => {
     expect(user.settings.dashboardSettings.today).toEqual(today);
     expect(haptics.success).toHaveBeenCalledOnce();
   });
-  it('restores Ridges without overwriting the saved artwork on cancel', () => {
+  it('clears a saved Ridges preference when choosing Ridgeline without resetting metrics', async () => {
+    const layout = defaultDashboardTodaySettings();
+    layout.metrics = ['weight', 'load'];
+    const saved = { ...layout, greetingBackground: 'ridges' as const };
+    user.settings.dashboardSettings.today = saved;
+    const fixture = render(), editor = fixture.componentInstance;
+    expect(editor.selectedBackground()).toBe('ridges');
+    editor.selectBackground('ridgeline');
+    await editor.save();
+    expect(persistence.save).toHaveBeenCalledExactlyOnceWith('owner', expect.objectContaining({ today: saved }), { today: layout });
+    expect(user.settings.dashboardSettings.today).toEqual(layout);
+  });
+  it('restores Ridgeline without overwriting the saved artwork on cancel', () => {
     user.settings.dashboardSettings.today = { ...defaultDashboardTodaySettings(), greetingBackground: 'contours' };
     const fixture = render(), editor = fixture.componentInstance;
     const host = requireTestElement(fixture.nativeElement, HTMLElement);
     expect(host.querySelector<HTMLInputElement>('input[value="contours"]')?.checked).toBe(true);
     editor.reset(); fixture.detectChanges();
-    expect(host.querySelector<HTMLInputElement>('input[value="ridges"]')?.checked).toBe(true);
+    expect(host.querySelector<HTMLInputElement>('input[value="ridgeline"]')?.checked).toBe(true);
     editor.cancel();
     expect(user.settings.dashboardSettings.today.greetingBackground).toBe('contours');
     expect(persistence.save).not.toHaveBeenCalled();
@@ -236,7 +253,7 @@ describe('Customize Today', () => {
     expect(editor.isDefault()).toBe(true);
     expect(save().disabled).toBe(false);
     expect(fixture.nativeElement.textContent).toContain(
-      'Defaults are Training state, Readiness, Load and Sleep.'
+      'Defaults are Training state, Readiness, Load and Sleep. The default background is Ridgeline.'
     );
     const count = haptics.selection.mock.calls.length;
     editor.reset();

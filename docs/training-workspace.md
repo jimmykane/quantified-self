@@ -6799,8 +6799,10 @@ to [latitude, longitude] in decimal degrees, round to two decimals, then include
 `tzdata.zi` only where the alias has no coordinates of its own. Sort entries by zone identifier.
 
 The greeting and readings share one surface with inset dividers. Customize Today stores the optional
-`greetingBackground: 'contours'` choice in the existing Today layout. Missing or unknown values use
-Ridges. Both illustrations share the same clock, and the editor shows static previews. The background
+`greetingBackground` choice in the existing Today layout. Ridges (`ridges`) and Contour lines
+(`contours`) persist explicitly. Ridgeline is the default, so selecting it removes the preference.
+Missing or unknown values also use Ridgeline. All three illustrations share the same clock, and
+the editor shows static previews. The background
 does not affect the metric selection, data dependencies or assessment logic.
 
 In the starter layout, Sleep joins Training state and Readiness. Other metric orders use the saved sequence.

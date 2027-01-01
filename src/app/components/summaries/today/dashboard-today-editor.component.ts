@@ -35,6 +35,7 @@ import type {
 } from '../../../models/app-user.interface';
 import {
   DASHBOARD_TODAY_METRICS,
+  DEFAULT_TODAY_BACKGROUND,
   defaultDashboardTodaySettings,
   normalizeDashboardTodaySettings,
 } from '../../../helpers/dashboard-today-settings.helper';
@@ -90,6 +91,7 @@ export class DashboardTodayEditorComponent {
     this.baseline.today
   );
   readonly draft = signal(this.initial);
+  readonly selectedBackground = computed(() => this.draft().greetingBackground ?? DEFAULT_TODAY_BACKGROUND);
   readonly hasChanges = computed(() => !equal(this.draft(), this.initial));
   readonly isDefault = computed(() =>
     equal(this.draft(), defaultDashboardTodaySettings())
@@ -99,6 +101,7 @@ export class DashboardTodayEditorComponent {
   readonly saving = signal(false);
   readonly error = signal('');
   readonly backgrounds = [
+    { id: DEFAULT_TODAY_BACKGROUND, label: 'Ridgeline' },
     { id: 'ridges', label: 'Ridges' },
     { id: 'contours', label: 'Contour lines' },
   ] as const;
@@ -136,7 +139,7 @@ export class DashboardTodayEditorComponent {
     return ids.map((id) => this.catalog.find((row) => row.id === id)!);
   }
   selectBackground(background: DashboardTodayBackground): void {
-    if (this.saving() || (this.draft().greetingBackground ?? 'ridges') === background) return;
+    if (this.saving() || this.selectedBackground() === background) return;
     this.haptics.selection();
     this.draft.update(value => normalizeDashboardTodaySettings({ ...value, greetingBackground: background }));
   }

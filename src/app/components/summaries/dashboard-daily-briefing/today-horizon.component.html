@@ -16,7 +16,13 @@
     }
   </svg>
 </span>
-@if (background() === 'contours') {
+@if (background() === 'ridgeline') {
+  <span class="ridgeline-mesh"></span>
+  <svg viewBox="0 0 1000 168" preserveAspectRatio="none">
+    <path class="glint" [attr.transform]="'translate(' + scene.x * 10 + ' 0)'" [attr.opacity]="scene.reflection"
+      d="M-19 130h38m-32 4h27m-34 4h37m-30 4h23m-28 4h30m-20 4h17m-23 4h23m-18 4h13m-11 4h9"/>
+  </svg>
+} @else if (background() === 'contours') {
   <svg class="topography" viewBox="0 0 1000 168" preserveAspectRatio="none">
     <g class="summit">
       @for (offset of offsets; track offset) {

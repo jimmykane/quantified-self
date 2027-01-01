@@ -56,6 +56,12 @@ app-today-horizon::after {
   pointer-events: none;
 }
 
+@container (min-width: #{bp.$bp-medium-min}) {
+  app-today-horizon.ridgeline::after {
+    background: linear-gradient(90deg, var(--mist) 43%, transparent 61%);
+  }
+}
+
 .dashboard-today-greeting {
   display: block;
   font: var(--mat-sys-title-large);

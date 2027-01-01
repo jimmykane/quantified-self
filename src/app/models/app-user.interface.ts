@@ -237,7 +237,7 @@ export interface AppDashboardSettingsInterface extends UserDashboardSettingsInte
 
 export type DashboardTodayMetricId = 'load' | 'sleep' | 'hrv' | 'overnight-hr' | 'weight' | 'tss' | 'ascent' | 'duration' | 'distance' | 'activities' | 'steps';
 
-export type DashboardTodayBackground = 'ridges' | 'contours';
+export type DashboardTodayBackground = 'ridgeline' | 'ridges' | 'contours';
 
 export interface AppDashboardTodaySettings {
     version: 1;

@@ -4,6 +4,7 @@ import type { DashboardTodayBackground } from '../../../models/app-user.interfac
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { EMPTY, fromEvent, interval, startWith, switchMap } from 'rxjs';
 import { todayHorizonAt } from '../../../helpers/dashboard-today-daylight.helper';
+import { DEFAULT_TODAY_BACKGROUND } from '../../../helpers/dashboard-today-settings.helper';
 
 function currentSky() {
   // Resolve on each visible tick so travel doesn't require a dashboard reload.
@@ -25,6 +26,7 @@ function currentSky() {
   styleUrl: './today-horizon.component.scss',
   host: {
     'aria-hidden': 'true',
+    '[class.ridgeline]': 'background() === "ridgeline"',
     '[class.contours]': 'background() === "contours"',
     '[class.preview]': 'preview()',
     '[style.--dusk]': 'sky().dusk + "%"',
@@ -33,7 +35,9 @@ function currentSky() {
   },
 })
 export class TodayHorizonComponent {
-  readonly background = input<DashboardTodayBackground>('ridges');
+  readonly background = input<DashboardTodayBackground, DashboardTodayBackground | undefined>(
+    DEFAULT_TODAY_BACKGROUND, { transform: value => value ?? DEFAULT_TODAY_BACKGROUND }
+  );
   readonly preview = input(false);
   readonly offsets = Array.from({ length: 19 }, (_, i) => i * 6);
   readonly sky = signal(currentSky());

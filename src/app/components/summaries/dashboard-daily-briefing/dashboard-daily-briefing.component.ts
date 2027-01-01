@@ -17,7 +17,7 @@ export class DashboardDailyBriefingComponent {
   readonly user = input.required<AppUserInterface>();
   readonly signals = input.required<readonly HealthChangeSignal[]>();
   readonly greeting = input('');
-  readonly background = input<DashboardTodayBackground>('ridges');
+  readonly background = input<DashboardTodayBackground>();
   readonly detailsExpanded = input(true);
   readonly detailsId = input('dashboard-today-details');
   readonly detailsToggle = output<void>();

@@ -7,7 +7,7 @@
     </p>
     <h3 id="today-background-label">Greeting background</h3>
     <mat-radio-group class="today-backgrounds" aria-labelledby="today-background-label"
-      [value]="draft().greetingBackground ?? 'ridges'" [disabled]="saving()"
+      [value]="selectedBackground()" [disabled]="saving()"
       (change)="selectBackground($event.value)">
       @for (background of backgrounds; track background.id) {
         <mat-radio-button [value]="background.id">
@@ -136,7 +136,7 @@
       Restore defaults
     </button>
     <p class="today-editor-hint">
-      Defaults are Training state, Readiness, Load and Sleep. The default background is Ridges. Select Save changes to apply.
+      Defaults are Training state, Readiness, Load and Sleep. The default background is Ridgeline. Select Save changes to apply.
     </p>
   </div>
   @if (error()) {

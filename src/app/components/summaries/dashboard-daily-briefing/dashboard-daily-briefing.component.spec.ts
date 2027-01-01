@@ -86,7 +86,7 @@ describe('Dashboard daily briefing', () => {
     fixture.componentRef.setInput('user', owner); fixture.detectChanges(); expect(host.querySelector('[aria-label="At a glance"]')).not.toBeNull();
     authenticated.set(null); fixture.detectChanges(); expect(host.querySelector('[aria-label="At a glance"]')).toBeNull();
   });
-  it('updates both scenes when the device time zone changes without reloading Today', () => {
+  it('updates all scenes when the device time zone changes without reloading Today', () => {
     vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'] });
     const visibility = vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('visible');
     const options = Intl.DateTimeFormat().resolvedOptions();
@@ -98,10 +98,13 @@ describe('Dashboard daily briefing', () => {
       const { fixture, host } = render();
       fixture.componentRef.setInput('greeting', 'Good afternoon, Morgan');
       fixture.detectChanges();
-      expect(host.querySelector('.orb path')).not.toBeNull();
-      fixture.componentRef.setInput('background', 'contours');
-      fixture.detectChanges();
-      expect(host.querySelector('.orb path')).not.toBeNull();
+
+      for (const background of ['ridges', 'contours', 'ridgeline']) {
+        fixture.componentRef.setInput('background', background);
+        fixture.detectChanges();
+        expect(host.querySelector('.orb path')).not.toBeNull();
+      }
+
       zone.mockReturnValue({ ...options, timeZone: 'America/New_York' });
       vi.advanceTimersByTime(60_000);
       fixture.detectChanges();
@@ -133,10 +136,12 @@ describe('Dashboard daily briefing', () => {
       fixture.detectChanges();
       expect(position()).toBeGreaterThan(beforeNoon);
       expect(orb.querySelector('circle')).not.toBeNull();
+      expect(host.querySelector('.ridgeline-mesh')).not.toBeNull();
       expect(host.querySelector('.topography')).toBeNull();
       fixture.componentRef.setInput('background', 'contours');
       fixture.detectChanges();
       expect(host.querySelector('.topography')).not.toBeNull();
+      expect(host.querySelector('.ridgeline-mesh')).toBeNull();
       expect(host.querySelector('.orb')).toBe(orb);
       expect(host.querySelector('.water')).toBeNull();
       const noon = parseFloat(orb.style.top);
