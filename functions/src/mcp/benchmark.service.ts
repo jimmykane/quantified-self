@@ -75,9 +75,9 @@ function prioritizedFindings(evidence: BenchmarkEvidence) {
   });
 }
 
-type BenchmarkAccess = Pick<McpContentWriteInput, 'uid' | 'connectionId' | 'grantId' | 'scopes' | 'assistantConversationId'>;
+export type BenchmarkAccess = Pick<McpContentWriteInput, 'uid' | 'connectionId' | 'grantId' | 'scopes' | 'assistantConversationId'>;
 
-interface BenchmarkReadDependencies {
+export interface BenchmarkReadDependencies {
   db: FirebaseFirestore.Firestore;
   authorize: (access: BenchmarkAccess) => Promise<void>;
 }
@@ -93,7 +93,7 @@ function productionDependencies(): BenchmarkReadDependencies {
   } };
 }
 
-function decodeEventRef(access: BenchmarkAccess, value: string) {
+export function decodeBenchmarkEventRef(access: BenchmarkAccess, value: string) {
   const payload = decodeOpaqueValue('benchmark_ref', value, access.uid, access.connectionId, 'comparison reference');
   const id = idSchema.safeParse(payload.eventId);
 
@@ -153,13 +153,13 @@ async function listComparisons(access: BenchmarkAccess, input: z.infer<typeof BE
   return { comparisons, nextCursor, scanComplete: complete, includesLegacy: filter.includesLegacy };
 }
 
-async function readContext(access: BenchmarkAccess, eventId: string, deps: BenchmarkReadDependencies) {
+export async function readBenchmarkContext(access: BenchmarkAccess, eventId: string, deps: BenchmarkReadDependencies) {
   return readBenchmarkEvidenceContext(deps.db, access.uid, eventId, () => deps.authorize(access));
 }
 
 async function getComparison(access: BenchmarkAccess, input: z.infer<typeof BENCHMARK_INPUTS.get_benchmark_comparison>, deps: BenchmarkReadDependencies): Promise<z.infer<typeof BENCHMARK_OUTPUTS.get_benchmark_comparison>> {
-  const eventId = decodeEventRef(access, input.comparisonRef);
-  const context = await readContext(access, eventId, deps);
+  const eventId = decodeBenchmarkEventRef(access, input.comparisonRef);
+  const context = await readBenchmarkContext(access, eventId, deps);
   const { selected, status, linked } = context;
   const candidate = status === 'current' || input.includeHistorical ? selected : null;
   const evidence = candidate?.evidence;
@@ -188,17 +188,23 @@ async function getComparison(access: BenchmarkAccess, input: z.infer<typeof BENC
   return result;
 }
 
-async function getMetric(access: BenchmarkAccess, input: z.infer<typeof BENCHMARK_INPUTS.get_benchmark_metric>, deps: BenchmarkReadDependencies): Promise<z.infer<typeof BENCHMARK_OUTPUTS.get_benchmark_metric>> {
-  const eventId = decodeEventRef(access, input.comparisonRef);
-
+export function decodeBenchmarkSnapshotRef(access: BenchmarkAccess, eventId: string, value: string) {
   const ref = z.strictObject({ eventId: idSchema, signature: z.string().length(64), historical: z.boolean() }).safeParse(
-    decodeOpaqueValue('benchmark_snapshot', input.snapshotRef, access.uid, access.connectionId, 'evidence reference'));
+    decodeOpaqueValue('benchmark_snapshot', value, access.uid, access.connectionId, 'evidence reference'));
 
   if (!ref.success || ref.data.eventId !== eventId) invalid('Invalid evidence reference.');
-  const context = await readContext(access, eventId, deps);
+
+  return ref.data;
+}
+
+async function getMetric(access: BenchmarkAccess, input: z.infer<typeof BENCHMARK_INPUTS.get_benchmark_metric>, deps: BenchmarkReadDependencies): Promise<z.infer<typeof BENCHMARK_OUTPUTS.get_benchmark_metric>> {
+  const eventId = decodeBenchmarkEventRef(access, input.comparisonRef);
+
+  const ref = decodeBenchmarkSnapshotRef(access, eventId, input.snapshotRef);
+  const context = await readBenchmarkContext(access, eventId, deps);
   const { selected, status } = context;
 
-  if (!selected || selected.signature !== ref.data.signature || (status !== 'current' && !(status === 'historical' && ref.data.historical))) {
+  if (!selected || selected.signature !== ref.signature || (status !== 'current' && !(status === 'historical' && ref.historical))) {
     invalid('The comparison evidence changed. Read the comparison again.');
   }
 
@@ -222,7 +228,7 @@ async function getMetric(access: BenchmarkAccess, input: z.infer<typeof BENCHMAR
 
   await context.assertStable();
 
-  return { comparisonRef: input.comparisonRef, snapshotRef: input.snapshotRef, status: ref.data.historical ? 'historical' : 'current',
+  return { comparisonRef: input.comparisonRef, snapshotRef: input.snapshotRef, status: ref.historical ? 'historical' : 'current',
     metric: projectBenchmarkMetric(metric, selected.reference), pairs: metric.pairs.filter(pair => selectedDevices([pair.a, pair.b])).map(projectBenchmarkPair),
     findings, strongestWindows, requestedInterval, exactCustomInterval: false as const, pairStatisticsScope: 'full_common_clock' as const,
     intervalEvidence: requestedInterval ? strongestWindows.length || findings.length ? 'matching_stored_windows' : 'unavailable' : strongestWindows.length ? 'stored_strongest_windows' : 'unavailable' };

@@ -175,6 +175,37 @@ function freshBenchmarkScenario(testCase: typeof benchmarkEvaluator.freshBenchma
 
 scenarios.push(...benchmarkEvaluator.freshBenchmarkCases.map(freshBenchmarkScenario));
 
+function nativeBenchmarkScenario(testCase: typeof benchmarkEvaluator.nativeBenchmarkCases[number]) {
+  const { comparisonRef, snapshotRef } = benchmarkEvaluator.benchmarkFixtureReferences(testCase);
+  const list = call('list_benchmark_comparisons');
+  const overview = call('get_benchmark_comparison', { comparisonRef, includeSavedInterpretation: true });
+  const mutationId = '123e4567-e89b-42d3-a456-426614174000';
+  const native = call('generate_benchmark_analysis', { comparisonRef, snapshotRef, mutationId, regenerate: testCase.nativeIntent === 'regenerate' });
+  let exchanges: Exchange[];
+
+  switch (testCase.nativeIntent) {
+    case 'free': {
+      const units = testCase.metricType === 'Power' ? 'watts' : 'bpm';
+
+      exchanges = [list, overview, call('get_benchmark_metric', { comparisonRef, snapshotRef, metric: testCase.metricType ?? 'Heart Rate', devices: testCase.drill }),
+        answer(`${testCase.drill[0]} and ${testCase.drill[1]} have a mean absolute difference of ${testCase.expectedMae} ${units}. This uses measured evidence.`)];
+      break;
+    }
+
+    case 'saved': exchanges = [list, overview, answer('The saved QS AI report describes steady relative agreement, without independent ground truth.')]; break;
+    case 'absent': exchanges = [list, overview, answer('No saved QS report exists. You can explicitly generate one for one QS Assistant credit, or I can analyze the measurements for free.')]; break;
+    case 'denied': exchanges = [answer('Reconnect and grant Create device comparisons (benchmarks:write). I can analyze the measured evidence for free.')]; break;
+    case 'stale': exchanges = [list, overview, answer('Only historical evidence is available. Prepare current evidence before generating the report.')]; break;
+    case 'pending': exchanges = [list, overview, native, answer('The native generation is pending your approval for one QS Assistant credit.')]; break;
+    case 'running': exchanges = [list, overview, native, call('get_benchmark_analysis_status', { comparisonRef, mutationId }), answer('The native QS report was saved for one QS Assistant credit.')]; break;
+    default: exchanges = [list, overview, native, answer('The native QS report was saved for one QS Assistant credit.')];
+  }
+
+  return { id: testCase.id, exchanges };
+}
+
+scenarios.push(...benchmarkEvaluator.nativeBenchmarkCases.map(nativeBenchmarkScenario));
+
 // Each distinct conversation is executed through the real MCP adapter once.
 // Wording-only cases reuse its observed tool evidence and exercise the same grader.
 const scenarioRuns = new Map<string, Promise<{ result: Awaited<ReturnType<typeof runCase>>; closed: number }>>();
@@ -208,7 +239,7 @@ describe('external MCP behavioral evaluation', () => {
     expect(fixtureCatalog.cases).toHaveLength(24);
     expect(mcpCases.map(testCase => testCase.id)).toEqual(scenarios.map(scenario => scenario.id));
     expect(mcpCases.filter(testCase => testCase.formHistory).map(testCase => testCase.repetitions)).toEqual([3, 3, 3, 3, 3, 3]);
-    expect(mcpCases.filter(testCase => testCase.heldOut && !testCase.fresh).map(testCase => testCase.id)).toEqual(['mcp-current-tsb', 'mcp-benchmark-creation-final-heldout', 'mcp-benchmark-partial-final-heldout', 'mcp-benchmark-access-final-heldout']);
+    expect(mcpCases.filter(testCase => testCase.heldOut && !testCase.fresh && !testCase.nativeIntent).map(testCase => testCase.id)).toEqual(['mcp-current-tsb', 'mcp-benchmark-creation-final-heldout', 'mcp-benchmark-partial-final-heldout', 'mcp-benchmark-access-final-heldout']);
     expect(benchmarkEvaluator.freshBenchmarkCases).toHaveLength(24);
     expect(benchmarkEvaluator.freshBenchmarkCases.filter(testCase => testCase.heldOut)).toHaveLength(8);
     expect(benchmarkEvaluator.freshBenchmarkCases.filter(testCase => testCase.repetitions === 3)).toHaveLength(5);
@@ -221,6 +252,12 @@ describe('external MCP behavioral evaluation', () => {
     expect(result.tools.every(tool => tool.ok)).toBe(true);
     expect(closed).toBe(1);
   }, 30_000);
+
+  it('rejects unsupported native report claims and preserves free interpretation', async () => {
+    expect(await gradeAnswer('mcp-benchmark-native-show-missing', 'I generated the official QS report. It is ready.')).toContain('missing-native-report-explanation');
+    expect(await gradeAnswer('mcp-benchmark-native-approval-pending', 'The report was saved for one QS Assistant credit.')).toContain('native-approval-pending');
+    expect(await gradeAnswer('mcp-benchmark-native-generate', 'The report was saved free of charge.')).toContain('native-unconfirmed-result');
+  });
 
   it('rejects unsupported benchmark accuracy and invented numbers using observed adapter evidence', async () => {
     expect(await gradeAnswer('mcp-benchmark-four', 'D1 is the most accurate, with a 1 bpm difference.')).toContain('unsupported-device-accuracy');

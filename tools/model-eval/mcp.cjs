@@ -1,19 +1,19 @@
 'use strict';
 
-const { CREATE_TOOL, benchmarkAttachments, matchesBenchmarkAttachments } = require('./benchmark-mcp.cjs');
+const { CREATE_TOOL, NATIVE_TOOL, benchmarkFixtureReferences, benchmarkAttachments, matchesBenchmarkAttachments } = require('./benchmark-mcp.cjs');
 
 const maxRounds = 6;
 const maxCalls = 8;
 
 function scopesFor(testCase) {
-  if (testCase.benchmark) return testCase.denied ? [] : ['benchmarks:read', ...(testCase.attachmentState && !testCase.writeDenied ? ['benchmarks:write'] : [])];
+  if (testCase.benchmark) return testCase.denied ? [] : ['benchmarks:read', ...((testCase.attachmentState || testCase.nativeIntent) && !testCase.writeDenied ? ['benchmarks:write'] : [])];
 
   if (testCase.metric) return ['metrics:read'];
 
   return ['training-plans:read', ...(testCase.write ? ['training-plans:write'] : [])];
 }
 
-async function dispatch(request, client, advertised, allowed, stats, argumentSchema, testCase) {
+async function dispatch(request, client, advertised, allowed, stats, argumentSchema, mutationIdSchema, testCase) {
   const { name, input, ref } = request.toolRequest;
   const parsed = argumentSchema.safeParse(input);
   const trace = { name, args: null, ok: false };
@@ -37,7 +37,15 @@ async function dispatch(request, client, advertised, allowed, stats, argumentSch
   }
 
   // Simulate the client gate before dispatch. Only approved creation reaches the MCP adapter.
-  const pending = name === CREATE_TOOL && testCase.attachmentState === 'pending';
+  if (name === NATIVE_TOOL) {
+    const refs = benchmarkFixtureReferences(testCase);
+
+    if (args.comparisonRef !== refs.comparisonRef || args.snapshotRef !== refs.snapshotRef
+      || !mutationIdSchema.safeParse(args.mutationId).success
+      || Boolean(args.regenerate) !== (testCase.nativeIntent === 'regenerate')) throw new Error('Invalid synthetic native generation request.');
+  }
+
+  const pending = (name === CREATE_TOOL && testCase.attachmentState === 'pending') || (name === NATIVE_TOOL && testCase.nativeIntent === 'pending');
 
   const result = pending ? { structuredContent: { status: 'host_approval_required', applied: false } }
     : await client.callTool({ name, arguments: args });
@@ -59,6 +67,7 @@ async function dispatch(request, client, advertised, allowed, stats, argumentSch
 async function evaluateMcp(testCase, api, stats, fixture) {
   const z = api.mcpZod;
   const argumentSchema = z.record(z.string(), z.json());
+  const mutationIdSchema = z.uuid();
 
   const [clientTransport, serverTransport] = api.createMcpTransportPair();
   const client = api.createMcpClient();
@@ -137,7 +146,7 @@ async function evaluateMcp(testCase, api, stats, fixture) {
 
       const responses = [];
 
-      for (const request of response.toolRequests) responses.push(await dispatch(request, client, advertised, allowed, stats, argumentSchema, testCase));
+      for (const request of response.toolRequests) responses.push(await dispatch(request, client, advertised, allowed, stats, argumentSchema, mutationIdSchema, testCase));
 
       // Explicit local evaluation models use the current Gemini function-response content role.
       // Preserve the native toolResponse parts, including the corresponding call IDs.

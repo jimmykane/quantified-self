@@ -35,13 +35,38 @@ export interface BenchmarkAnalysisStore {
   finish(uid: string, request: BenchmarkAnalysisRequest, token: string, response: null): Promise<void>;
 }
 
+export function classifyBenchmarkAnalysisOperation(value: FirebaseFirestore.DocumentData | undefined, eventCreatedAt: number, requestId: string, now: number) {
+  const state = stateSchema.safeParse(value);
+
+  if (!state.success || state.data.eventCreatedAt !== eventCreatedAt) return { status: 'not_found' as const, savedReportAvailable: false };
+  const receipt = state.data.receipts.find(item => item.id === requestId && item.createdAtMs > now - RECEIPT_RETENTION_MS);
+
+  if (!receipt) return { status: 'not_found' as const, savedReportAvailable: false };
+
+  if (receipt.status === 'done') return { status: 'saved' as const, savedReportAvailable: state.data.result?.requestId === requestId };
+
+  if (receipt.status === 'failed') return { status: 'failed' as const, savedReportAvailable: false };
+  const pending = state.data.pending;
+  const active = pending?.id === requestId && now - pending.startedAtMs < BENCHMARK_ANALYSIS_LEASE_MS;
+
+  return { status: active ? 'running' as const : 'expired' as const, savedReportAvailable: false };
+}
+
 function requireActive(state: State, request: BenchmarkAnalysisRequest, token: string, eventCreatedAt: number, now: number, sourceDigest: string): void {
   if (state.pending?.id !== request.requestId || state.pending.token !== token || state.pending.eventCreatedAt !== eventCreatedAt || state.pending.sourceRevision !== request.sourceRevision
     || (state.pending.sourceDigest !== undefined && state.pending.sourceDigest !== sourceDigest)
     || now - state.pending.startedAtMs >= BENCHMARK_ANALYSIS_LEASE_MS) throw new HttpsError('aborted', 'Analysis expired. Generate again.');
 }
 
-export function createBenchmarkAnalysisStore(db: () => FirebaseFirestore.Firestore = () => admin.firestore(), clock = Date.now): BenchmarkAnalysisStore {
+export interface BenchmarkAnalysisFence {
+  eventCreatedAt: number;
+  measuredAtMs: number;
+  reuseExisting: boolean;
+  authorize: (db: FirebaseFirestore.Firestore, tx: FirebaseFirestore.Transaction) => Promise<void>;
+}
+
+export function createBenchmarkAnalysisStore(db: () => FirebaseFirestore.Firestore = () => admin.firestore(), clock = Date.now,
+  fence?: BenchmarkAnalysisFence): BenchmarkAnalysisStore {
   async function transaction<T>(uid: string, request: BenchmarkAnalysisRequest,
     action: (state: State, eventCreatedAt: number, now: number, sourceDigest: string) => { value: T; write?: boolean },
     beforeWrite?: (database: FirebaseFirestore.Firestore, tx: FirebaseFirestore.Transaction) => Promise<void>): Promise<T> {
@@ -54,6 +79,8 @@ export function createBenchmarkAnalysisStore(db: () => FirebaseFirestore.Firesto
       const guard = await getUserDeletionGuardStateInTransaction(database, tx, uid, now);
 
       if (guard.shouldSkip) throw new HttpsError('permission-denied', 'Analysis is unavailable for this account.');
+
+      if (fence) await fence.authorize(database, tx);
 
       const [eventSnapshot, stateSnapshot, ...activities] = await tx.getAll(event, metadata,
         ...request.activityIds.map(id => database.doc(`users/${uid}/activities/${id}`)));
@@ -74,6 +101,10 @@ export function createBenchmarkAnalysisStore(db: () => FirebaseFirestore.Firesto
 
       if (request.sourceDigest !== undefined && request.sourceDigest !== sourceDigest) {
         throw new HttpsError('failed-precondition', 'The comparison source changed. Reload the recordings.');
+      }
+
+      if (fence && (eventCreatedAt !== fence.eventCreatedAt || activities.some(activity => (activity.updateTime?.toMillis() ?? Infinity) > fence.measuredAtMs))) {
+        throw new HttpsError('failed-precondition', 'The comparison evidence changed. Read the comparison again.');
       }
 
       validateBenchmarkTotals(request, activities);
@@ -116,6 +147,15 @@ export function createBenchmarkAnalysisStore(db: () => FirebaseFirestore.Firesto
 
         throw new HttpsError('failed-precondition', 'This request cannot be replayed. Generate again for a new analysis.',
           { reason: BENCHMARK_TERMINAL_RECEIPT_REASON });
+      }
+
+      const saved = state.result;
+
+      if (fence?.reuseExisting && saved && saved.generatedAtMs >= fence.measuredAtMs
+        && saved.sourceDigest === request.sourceDigest && saved.sourceRevision === request.sourceRevision && saved.language === request.language
+        && saved.reference === request.reference && saved.autoAlignTime === request.autoAlignTime
+        && JSON.stringify(saved.activityIds) === JSON.stringify(request.activityIds) && JSON.stringify(saved.evidence) === JSON.stringify(request.evidence)) {
+        return { value: { response: saved } };
       }
 
       if (state.pending && state.pending.sourceRevision === request.sourceRevision

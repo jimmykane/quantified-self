@@ -4,7 +4,9 @@ import { BENCHMARK_ALIGNMENT_STATES, BENCHMARK_METRIC_TYPES, benchmarkFindingKin
 
 export const BENCHMARK_READ_TOOLS = ['list_benchmark_comparisons', 'get_benchmark_comparison', 'get_benchmark_metric'] as const;
 export const BENCHMARK_CREATE_TOOL = 'create_benchmark_comparison' as const;
-export const BENCHMARK_TOOLS = [...BENCHMARK_READ_TOOLS, BENCHMARK_CREATE_TOOL] as const;
+export const BENCHMARK_GENERATE_TOOL = 'generate_benchmark_analysis' as const;
+export const BENCHMARK_ANALYSIS_STATUS_TOOL = 'get_benchmark_analysis_status' as const;
+export const BENCHMARK_TOOLS = [...BENCHMARK_READ_TOOLS, BENCHMARK_CREATE_TOOL, BENCHMARK_GENERATE_TOOL, BENCHMARK_ANALYSIS_STATUS_TOOL] as const;
 export const BENCHMARK_READ_SCOPE = 'benchmarks:read';
 export const BENCHMARK_WRITE_SCOPE = 'benchmarks:write';
 
@@ -27,6 +29,14 @@ export const BENCHMARK_INPUTS = {
   get_benchmark_metric: z.strictObject({ comparisonRef: reference.describe('Exact comparisonRef of the selected comparison.'),
     snapshotRef: reference.describe('Required exact non-null snapshotRef returned by get_benchmark_comparison. Obtain it from that tool first; never reuse comparisonRef or invent a latest reference.'), metric,
     devices: z.array(alias).min(1).max(10).optional(), fromSeconds: z.number().nonnegative().optional(), toSeconds: z.number().positive().optional() }),
+  generate_benchmark_analysis: z.strictObject({
+    comparisonRef: reference.describe('Exact comparisonRef of a saved comparison.'),
+    snapshotRef: reference.describe('Exact current snapshotRef from the comparison overview; historical evidence cannot be used.'),
+    mutationId: z.uuid().describe('Fresh UUID for this explicitly approved native QS generation. Preserve it for status checks and retries of this operation.'),
+    language: z.enum(['en', 'sl']).optional().describe('Omit unless the user requests a report language.'),
+    regenerate: z.boolean().optional().describe('True only when the user explicitly requests replacing an existing current native QS report with a fresh one-credit generation.'),
+  }),
+  get_benchmark_analysis_status: z.strictObject({ comparisonRef: reference, mutationId: z.uuid().describe('Exact mutationId used for the native QS generation request.') }),
   create_benchmark_comparison: z.strictObject({ files: z.array(fileSchema).min(2).max(10), deviceLabels: z.array(z.string().trim().min(1).max(80).refine(label => safeBenchmarkDeviceLabel(label) !== null).nullable()).min(2).max(10).optional().describe('Omit unless the user explicitly supplied device labels; one entry per file.'), title: z.string().trim().min(1).max(120).optional().describe('Omit unless the user explicitly supplied a title. Quantified Self provides a default.') }),
 } as const;
 
@@ -53,6 +63,11 @@ const savedInterpretation = z.strictObject({ summary: z.string().min(1).max(900)
 
 const summary = z.strictObject({ comparisonRef: reference, startTime: instant, recordingCount: count.nullable(), sourceWritePending: z.boolean() });
 
+const nativeAnalysisStatus = z.strictObject({ comparisonRef: reference, mutationId: z.uuid(),
+  status: z.enum(['saved', 'reused', 'running', 'failed', 'expired', 'not_found']),
+  creditCost: z.union([z.literal(0), z.literal(1)]).nullable().describe('QS Assistant credits charged for this operation. Null while its outcome is unconfirmed.'),
+  savedReportAvailable: z.boolean(), savedReportCurrent: z.boolean() });
+
 export const BENCHMARK_OUTPUTS = {
   list_benchmark_comparisons: z.strictObject({ comparisons: z.array(summary).max(25), nextCursor: reference.nullable(), scanComplete: z.boolean(), includesLegacy: z.boolean() }),
   get_benchmark_comparison: z.strictObject({ comparisonRef: reference.describe('Exact comparisonRef from list_benchmark_comparisons.'), status, snapshotRef: reference.nullable(),
@@ -64,6 +79,8 @@ export const BENCHMARK_OUTPUTS = {
     requestedInterval: interval.nullable(), pairStatisticsScope: z.literal('full_common_clock'), intervalEvidence: z.enum(['stored_strongest_windows', 'matching_stored_windows', 'unavailable']),
     exactCustomInterval: z.literal(false) }),
   create_benchmark_comparison: z.strictObject({ comparisonRef: reference, recordingCount: count, sourceFileCount: count, alreadyExists: z.boolean() }),
+  generate_benchmark_analysis: nativeAnalysisStatus.extend({ savedInterpretation: savedInterpretation.nullable() }),
+  get_benchmark_analysis_status: nativeAnalysisStatus,
 } as const;
 
 export type BenchmarkToolName = typeof BENCHMARK_TOOLS[number];
@@ -71,3 +88,7 @@ export type BenchmarkToolName = typeof BENCHMARK_TOOLS[number];
 export type BenchmarkReadResult = z.infer<typeof BENCHMARK_OUTPUTS[typeof BENCHMARK_READ_TOOLS[number]]>;
 
 export type BenchmarkCreateResult = z.infer<typeof BENCHMARK_OUTPUTS.create_benchmark_comparison>;
+
+export type BenchmarkNativeAnalysisResult = z.infer<typeof BENCHMARK_OUTPUTS.generate_benchmark_analysis>;
+
+export type BenchmarkNativeAnalysisStatus = z.infer<typeof BENCHMARK_OUTPUTS.get_benchmark_analysis_status>;

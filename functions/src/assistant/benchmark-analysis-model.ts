@@ -162,7 +162,7 @@ export function completeBenchmarkInterpretation(parsed: PartialBenchmarkInterpre
 }
 
 export async function generateBenchmarkInterpretation(request: BenchmarkAnalysisRequest, payload: string,
-  onUsage?: (usage: BenchmarkModelUsage) => void, correction = false): Promise<BenchmarkInterpretation> {
+  onUsage?: (usage: BenchmarkModelUsage) => void, correction = false, abortSignal?: AbortSignal): Promise<BenchmarkInterpretation> {
   const middleware: ModelMiddleware = async (input, next) => {
     const response = await next(input);
     const usage = response.usage;
@@ -184,7 +184,7 @@ export async function generateBenchmarkInterpretation(request: BenchmarkAnalysis
     prompt: payload,
     // JSON mode keeps the provider from constraining an intentionally tolerant draft schema.
     output: { format: 'json', jsonSchema: partialInterpretationJSONSchema, constrained: false },
-    config: { maxOutputTokens: 4096, temperature: 0.2 }, use: [middleware],
+    config: { maxOutputTokens: 4096, temperature: 0.2 }, use: [middleware], abortSignal,
   });
 
   return completeBenchmarkInterpretation(partialInterpretationSchema.parse(response.output), request);

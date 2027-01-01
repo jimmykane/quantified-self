@@ -614,6 +614,10 @@ function createFixtureDataService(
         findings: [], strongestWindows: [], requestedInterval: null, pairStatisticsScope: 'full_common_clock', intervalEvidence: 'stored_strongest_windows', exactCustomInterval: false };
     }),
     createBenchmark: vi.fn().mockResolvedValue({ comparisonRef: 'opaque-comparison', recordingCount: 2, sourceFileCount: 2, alreadyExists: false }),
+    generateBenchmarkAnalysis: vi.fn().mockResolvedValue({ comparisonRef: 'opaque-comparison', mutationId: '123e4567-e89b-42d3-a456-426614174000', status: 'saved',
+      creditCost: 1, savedReportAvailable: true, savedReportCurrent: true, savedInterpretation: null }),
+    getBenchmarkAnalysisStatus: vi.fn().mockResolvedValue({ comparisonRef: 'opaque-comparison', mutationId: '123e4567-e89b-42d3-a456-426614174000', status: 'saved',
+      creditCost: 1, savedReportAvailable: true, savedReportCurrent: true }),
     trainingThresholds: vi.fn(async (tool: string) => {
       const thresholds = { functionalThresholdPower: { value: 220, unit: 'watt', displayValue: '220', displayUnit: 'watt' },
         lactateThresholdHR: { value: 165, unit: 'bpm', displayValue: '165', displayUnit: 'bpm' },
@@ -1489,6 +1493,8 @@ const successfulToolArguments: Record<
   get_benchmark_metric: { comparisonRef: 'opaque-comparison', snapshotRef: 'opaque-evidence', metric: 'Heart Rate' },
   create_benchmark_comparison: { files: [{ file_id: 'file-1', file_name: 'device1.fit', download_url: 'https://files.oaiusercontent.com/file-1' },
     { file_id: 'file-2', file_name: 'device2.fit', download_url: 'https://files.oaiusercontent.com/file-2' }] },
+  generate_benchmark_analysis: { comparisonRef: 'opaque-comparison', snapshotRef: 'opaque-evidence', mutationId: '123e4567-e89b-42d3-a456-426614174000' },
+  get_benchmark_analysis_status: { comparisonRef: 'opaque-comparison', mutationId: '123e4567-e89b-42d3-a456-426614174000' },
   get_training_thresholds: { family: 'running' },
   preview_training_threshold_change: { policyRef: 'opaque-threshold-policy', mutationId: '123e4567-e89b-42d3-a456-426614174000', changes: { runningPace: { paceSeconds: 270, distanceUnit: 'km' },
     lactateThresholdHR: 165, restingHeartRate: 55, maxHeartRate: 190, hrAlgorithm: 'BANISTER' } },
@@ -2279,11 +2285,21 @@ describe.each<FixtureTransport>(['in-memory', 'legacy-http', 'modern-http'])('MC
     const readTools = (await read.client.listTools()).tools;
     expect(readTools.map(tool => tool.name)).toEqual(expect.arrayContaining(['list_benchmark_comparisons', 'get_benchmark_comparison', 'get_benchmark_metric']));
     expect(readTools.map(tool => tool.name)).not.toContain('create_benchmark_comparison');
+    expect(readTools.map(tool => tool.name)).not.toContain('generate_benchmark_analysis');
+    expect(readTools.map(tool => tool.name)).not.toContain('get_benchmark_analysis_status');
     expect(readTools.find(tool => tool.name === 'get_benchmark_comparison')?.inputSchema.properties?.includeHistorical).toMatchObject({ description: expect.stringContaining('explicitly requests previous or historical') });
     expect(readTools.find(tool => tool.name === 'get_benchmark_metric')?.inputSchema.properties?.snapshotRef).toMatchObject({ description: expect.stringContaining('Required exact non-null snapshotRef') });
     const write = await connectFixtureServer(dataService, [MCP_OAUTH_SCOPES.BenchmarksRead, MCP_OAUTH_SCOPES.BenchmarksWrite]);
     connections.push(write);
-    const create = (await write.client.listTools()).tools.find(tool => tool.name === 'create_benchmark_comparison');
+    const writeTools = (await write.client.listTools()).tools;
+    const create = writeTools.find(tool => tool.name === 'create_benchmark_comparison');
+    const generate = writeTools.find(tool => tool.name === 'generate_benchmark_analysis');
+    const status = writeTools.find(tool => tool.name === 'get_benchmark_analysis_status');
+
+    expect(generate?.title).toContain('1 Assistant credit');
+    expect(generate?.annotations).toMatchObject({ readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: true });
+    expect(status?.annotations).toMatchObject({ readOnlyHint: true, idempotentHint: true });
+    expect(write.client.getInstructions()).toContain('General requests such as analyze, review, investigate further or compare these devices mean free external analysis.');
     expect(read.client.getInstructions()).toContain('Use only the read-only tools');
     expect(read.client.getInstructions()).toContain('lacks Create device comparisons (benchmarks:write)');
     expect(read.client.getInstructions()).toContain('For write_pending, ask them to wait for processing');
@@ -2387,7 +2403,7 @@ describe.each<FixtureTransport>(['in-memory', 'legacy-http', 'modern-http'])('MC
     ].includes(tool.name));
 
     expect(Buffer.byteLength(JSON.stringify(explicitLocationTools), 'utf8')).toBeLessThan(12 * 1024);
-    const benchmarkTools = tools.filter(tool => ['list_benchmark_comparisons', 'get_benchmark_comparison', 'get_benchmark_metric', 'create_benchmark_comparison'].includes(tool.name));
+    const benchmarkTools = tools.filter(tool => ['list_benchmark_comparisons', 'get_benchmark_comparison', 'get_benchmark_metric', 'create_benchmark_comparison', 'generate_benchmark_analysis', 'get_benchmark_analysis_status'].includes(tool.name));
     expect(Buffer.byteLength(JSON.stringify(benchmarkTools), 'utf8')).toBeLessThan(32 * 1024);
     expect(Buffer.byteLength(JSON.stringify(tools.filter(tool => !planTools.includes(tool) && !planWriteTools.includes(tool)
       && !healthTools.includes(tool) && !noteTools.includes(tool) && !sampleTools.includes(tool)

@@ -17,7 +17,16 @@ then focus on the relevant metric, device pair and measured elapsed interval. If
 inspect the metric's available peer pairs to establish which other devices can still be compared. Preserve coverage,
 canonical units, alignment, nulls and evidence freshness. Agreement describes relative consistency; accuracy requires
 independent ground truth. If source processing is pending, wait; if current evidence needs preparation, direct the owner to the comparison analysis settings and the free Prepare comparison evidence action. If the user explicitly selects two to ten attachments, discover the create capability and native client approval. If creation access is missing, ask the user to reconnect with Create device comparisons while retaining Device comparisons. Never invent file references or device model labels. Check saved comparisons after an uncertain
-creation reply. This workflow consumes zero QS Assistant credits.
+creation reply. Reading measurements, independent analysis and attachment creation use zero QS Assistant credits.
+For hardware reviews, interpret the measured evidence yourself by default, including ordinary requests to analyze, review,
+compare, or investigate more. If asked to show or discuss the existing native Quantified Self AI report, request its saved
+interpretation from the overview. Reuse an existing current report for free. Generate a native QS AI report only on an explicit
+request to run the Quantified Self AI analysis, with the existing Create device comparisons grant and native approval that a
+successful new report uses one Assistant credit. Regenerate only for an explicit fresh-report request. Never trigger paid
+analysis merely because files were attached, evidence needs preparation, or a finer measurement is requested. Use the actual
+advertised paid generation tool with the exact current evidence reference and a durable operation ID; if pending or uncertain,
+read the operation's status using the same ID before any retry. Report the actual status and confirmed credit cost. An approval
+request is not a saved report. Ordinary follow-ups remain free.
 
 1. Find the target activity and retain its opaque activity reference. Discover canonical activity types when the user
    names a sport, then apply the server-side activity-type filter. For “latest” or “last,” omit date selectors and

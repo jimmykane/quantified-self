@@ -1,6 +1,7 @@
 import { benchmarkComparisonRef, readBenchmarkTool } from '../mcp/benchmark.service';
 import { BENCHMARK_OUTPUTS } from '../mcp/benchmark.schemas';
-import { readAccessGeneration } from '../mcp/content-write.service';
+import { assertConnectionAuthorityInTransaction, readAccessGeneration, type McpContentWriteInput } from '../mcp/content-write.service';
+import { generateNativeBenchmarkAnalysis, getNativeBenchmarkAnalysisStatus } from '../mcp/benchmark-analysis.service';
 import { prepareBenchmarkEvidence } from '../../../shared/benchmark-evidence-snapshot';
 import { benchmarkSourceDigest, saveBenchmarkEvidence } from '../events/benchmark-evidence-store';
 import { readOwnerBenchmarkEvidenceState } from '../events/benchmark-evidence-context';
@@ -10,8 +11,8 @@ import { randomUUID } from 'node:crypto';
 import { analyzeBenchmarkGroup } from '../../../shared/benchmark-group-evidence';
 import { BENCHMARK_TERMINAL_RECEIPT_REASON, validateBenchmarkRequest, type BenchmarkAnalysisRequest } from '../../../shared/benchmark-analysis';
 import fixtures from '../../../tools/model-eval/benchmark.cjs';
-import { createBenchmarkAnalysisStore } from './benchmark-analysis-store';
-import { runGenerateBenchmarkAnalysis } from './benchmark-analysis-callable';
+import { createBenchmarkAnalysisStore, type BenchmarkAnalysisStore } from './benchmark-analysis-store';
+import { generateBenchmarkAnalysisForOwner, runGenerateBenchmarkAnalysis } from './benchmark-analysis-callable';
 import { createAssistantQuota } from './quota';
 
 const host = process.env.FIRESTORE_EMULATOR_HOST;
@@ -184,6 +185,84 @@ describe.skipIf(!host)('Benchmark analysis persisted admission', () => {
       expect(deps.generate).toHaveBeenCalledTimes(3);
       const refreshed = await store.begin(uid, { ...verified, requestId: randomUUID(), sourceDigest: benchmarkSourceDigest({ originalFiles: originalFiles('3') }) });
       expect('token' in refreshed).toBe(true);
+    } finally { await db.recursiveDelete(user); }
+  }, 30_000);
+
+  it('uses the existing native store and quota for MCP generation, reuses reports, and fences stale or revoked requests', async () => {
+    const uid = `native-mcp-${randomUUID()}`, user = db.doc(`users/${uid}`), eventId = 'comparison';
+    const event = user.collection('events').doc(eventId);
+    const source = { mergeType: 'benchmark', benchmarkSourceRevision: 0, originalFiles: [{ path: 'synthetic-source', generation: '1' }], startDate: 1_800_000_000_000 };
+    const activityIds = ['d1', 'd2'];
+
+    const input = prepareBenchmarkEvidence({ eventId, activityIds, sourceRevision: 0, reference: null, autoAlignTime: false },
+      activityIds.map((_, device) => ({ startMs: source.startDate, endMs: source.startDate + 120_000, indexAt: time => (time - source.startDate) / 1000,
+        streams: { 'Heart Rate': Array.from({ length: 121 }, (_, i) => 100 + i + device) }, totals: {}, quality: [] })));
+
+    const scopes = ['benchmarks:read', 'benchmarks:write'];
+    const connection = user.collection('mcpConnections').doc('synthetic-native-connection');
+    const access = { uid, connectionId: connection.id, grantId: 'native-grant', scopes, arguments: {} };
+    const comparisonRef = benchmarkComparisonRef(access, eventId);
+    const authority = { db, now: Date.now };
+
+    const allowance = createAssistantQuota({ db: () => db, getUserRoleAndGracePeriod: async () => ({ role: 'free' }),
+      getActiveSubscriptionPeriod: async () => null, isGracePeriodActive: () => false });
+
+    const generate = vi.fn(async (request: BenchmarkAnalysisRequest) => ({ summary: 'Synthetic agreement',
+      metrics: request.evidence.metrics.map(metric => ({ type: metric.type,
+        evidenceIds: [request.evidence.findings.find(item => item.type === metric.type)!.id], interpretation: 'Compare measurements.' })),
+      findings: request.evidence.findings.map(item => ({ id: item.id, interpretation: 'Inspect the evidence.' })) }));
+
+    const deps = { ...authority, authorize: async (caller: McpContentWriteInput) => { await readAccessGeneration(authority, caller, scopes); },
+      authorizeTransaction: (caller: McpContentWriteInput, tx: FirebaseFirestore.Transaction) => assertConnectionAuthorityInTransaction(authority, tx, caller, scopes),
+      generate: (owner: string, request: BenchmarkAnalysisRequest, store: BenchmarkAnalysisStore, abortSignal: AbortSignal) => generateBenchmarkAnalysisForOwner(owner, request, { store, abortSignal },
+        { store, legal: vi.fn(), now: Date.now, reserve: allowance.reserveAssistantQuotaForRequest, release: allowance.releaseAssistantQuotaReservation, generate }) };
+
+    const readDeps = { db, authorize: async () => { await deps.authorize(access); } };
+
+    const overview = async () => BENCHMARK_OUTPUTS.get_benchmark_comparison.parse(await readBenchmarkTool('get_benchmark_comparison',
+      { ...access, arguments: { comparisonRef, includeSavedInterpretation: true } }, readDeps));
+
+    try {
+      await user.set({});
+      await event.set(source);
+      await connection.set({ status: 'active', grantId: access.grantId, scopes });
+      await Promise.all(activityIds.map(id => user.collection('activities').doc(id).set({ eventID: eventId })));
+      await saveBenchmarkEvidence(uid, input, 'app', { db, expectedDigest: benchmarkSourceDigest(source) });
+      const before = await overview();
+      expect(before.savedInterpretation).toBeNull();
+      const request = { ...access, arguments: { comparisonRef, snapshotRef: before.snapshotRef, mutationId: randomUUID() } };
+      const lookup = (mutationId: string) => ({ ...access, arguments: { comparisonRef, mutationId } });
+      await expect(generateNativeBenchmarkAnalysis({ ...request, scopes: ['benchmarks:read'] }, deps)).rejects.toThrow('permissions are required');
+      expect(await getNativeBenchmarkAnalysisStatus(lookup(request.arguments.mutationId), deps)).toMatchObject({ status: 'not_found', creditCost: null });
+      expect(generate).not.toHaveBeenCalled();
+
+      const result = await generateNativeBenchmarkAnalysis(request, deps);
+      expect(result).toMatchObject({ status: 'saved', creditCost: 1, savedReportAvailable: true, savedReportCurrent: true });
+      expect(result.savedInterpretation).not.toBeNull();
+      expect((await overview()).savedInterpretation).toEqual(result.savedInterpretation);
+      expect(await getNativeBenchmarkAnalysisStatus(lookup(request.arguments.mutationId), deps)).toMatchObject({ status: 'saved', creditCost: 1 });
+      expect(await generateNativeBenchmarkAnalysis(request, deps)).toMatchObject({ status: 'saved', creditCost: 1 });
+      expect(await generateNativeBenchmarkAnalysis({ ...request, arguments: { ...request.arguments, mutationId: randomUUID() } }, deps)).toMatchObject({ status: 'reused', creditCost: 0 });
+      expect(generate).toHaveBeenCalledOnce();
+      expect(await allowance.getAssistantQuotaStatus(uid)).toMatchObject({ successfulRequestCount: 1, activeRequestCount: 0 });
+
+      const regenerate = { ...request, arguments: { ...request.arguments, mutationId: randomUUID(), regenerate: true } };
+      expect(await generateNativeBenchmarkAnalysis(regenerate, deps)).toMatchObject({ status: 'saved', creditCost: 1 });
+      expect(generate).toHaveBeenCalledTimes(2);
+      await event.update({ originalFiles: [{ path: 'synthetic-source', generation: '2' }] });
+      await expect(generateNativeBenchmarkAnalysis({ ...regenerate, arguments: { ...regenerate.arguments, mutationId: randomUUID() } }, deps)).rejects.toThrow('Current comparison evidence is required');
+      expect(generate).toHaveBeenCalledTimes(2);
+      await saveBenchmarkEvidence(uid, input, 'app', { db, expectedDigest: benchmarkSourceDigest({ originalFiles: [{ path: 'synthetic-source', generation: '2' }] }) });
+      const refreshed = await overview();
+      const model = generate.getMockImplementation()!;
+      generate.mockImplementationOnce(async modelRequest => {
+        await connection.update({ revokedAtMs: Date.now() });
+
+        return model(modelRequest);
+      });
+      await expect(generateNativeBenchmarkAnalysis({ ...request, arguments: { comparisonRef, snapshotRef: refreshed.snapshotRef, mutationId: randomUUID() } }, deps)).rejects.toThrow();
+      expect(await allowance.getAssistantQuotaStatus(uid)).toMatchObject({ successfulRequestCount: 2, activeRequestCount: 0 });
+      await expect(getNativeBenchmarkAnalysisStatus(lookup(regenerate.arguments.mutationId), deps)).rejects.toThrow();
     } finally { await db.recursiveDelete(user); }
   }, 30_000);
 

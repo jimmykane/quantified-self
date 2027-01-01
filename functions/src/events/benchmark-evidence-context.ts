@@ -23,6 +23,7 @@ interface EvidenceCandidate {
   sourceRevision: number;
   activityIds: string[];
   reference: number | null;
+  autoAlignTime: boolean;
   evidence: BenchmarkEvidence;
   windows: BenchmarkMetricWindows[];
   sourceDigest: string | null;
@@ -146,7 +147,7 @@ export async function readBenchmarkEvidenceContext(db: FirebaseFirestore.Firesto
     await authorize();
   };
 
-  return { data, selected, status, linked, compatibleAnalysis, savedReportCurrent,
+  return { data, selected, status, linked, compatibleAnalysis, savedReportCurrent, eventCreatedAt: created, analysisState: analysisDoc.data(),
     savedAnalysis: saved?.eventCreatedAt === created ? saved.savedAnalysis : null, assertStable };
 }
 

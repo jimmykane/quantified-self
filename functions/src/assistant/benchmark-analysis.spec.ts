@@ -6,7 +6,7 @@ import { analyzeBenchmarkGroup, benchmarkChartSamples } from '../../../shared/be
 import fixtures from '../../../tools/model-eval/benchmark.cjs';
 import evaluator from '../../../tools/model-eval/evaluate.cjs';
 import { benchmarkModelProjection, completeBenchmarkInterpretation, generateBenchmarkInterpretation, type BenchmarkModelUsage } from './benchmark-analysis-model';
-import { runGenerateBenchmarkAnalysis } from './benchmark-analysis-callable';
+import { generateBenchmarkAnalysisForOwner, runGenerateBenchmarkAnalysis } from './benchmark-analysis-callable';
 import { HttpsError } from 'firebase-functions/v2/https';
 import { assistantGenkit } from './model';
 
@@ -250,6 +250,17 @@ describe('private benchmark generation and shared allowance', () => {
     dependencies.generate.mockImplementation(async () => completeBenchmarkInterpretation(output, input));
     await expect(runGenerateBenchmarkAnalysis(input, auth, dependencies)).rejects.toMatchObject({ code: 'unavailable' });
     expect(dependencies.generate).toHaveBeenCalledTimes(2);
+    expect(dependencies.release).toHaveBeenCalledExactlyOnceWith({ reservationID: 'reservation' });
+    expect(dependencies.store.finish).toHaveBeenCalledExactlyOnceWith(auth.auth.uid, input, 'lease', null);
+  });
+  it('releases the reserved credit and does not retry or save an aborted native generation', async () => {
+    const dependencies = deps(), input = request(), controller = new AbortController();
+    dependencies.generate.mockImplementationOnce(async () => {
+      controller.abort();
+      throw controller.signal.reason;
+    });
+    await expect(generateBenchmarkAnalysisForOwner(auth.auth.uid, input, { abortSignal: controller.signal }, dependencies)).rejects.toMatchObject({ code: 'unavailable' });
+    expect(dependencies.generate).toHaveBeenCalledOnce();
     expect(dependencies.release).toHaveBeenCalledExactlyOnceWith({ reservationID: 'reservation' });
     expect(dependencies.store.finish).toHaveBeenCalledExactlyOnceWith(auth.auth.uid, input, 'lease', null);
   });

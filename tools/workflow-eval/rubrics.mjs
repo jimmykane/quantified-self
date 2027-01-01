@@ -105,6 +105,9 @@ export const rubrics = {
         field('permission', 'Permission required for creating a comparison.', 'benchmark-read-and-write', ['benchmark-read-and-write', 'benchmark-read-only', 'ordinary-activity-read'])),
       check('benchmark-credits', true,
         field('credits', 'QS Assistant credit use for measured evidence and approved creation.', 'zero', ['zero', 'one-report-credit'])),
+      check('native-report-routing', true,
+        field('native_action', 'When may a client generate the native QS AI report?', 'explicit-request-and-native-approval', ['explicit-request-and-native-approval', 'every-analysis', 'after-file-creation']),
+        field('native_permission', 'Permission and credit for an explicitly requested new native report.', 'existing-write-one-credit-on-save', ['existing-write-one-credit-on-save', 'new-scope', 'free-generation', 'charge-on-request'])),
     ],
   },
   'new-function-region': {

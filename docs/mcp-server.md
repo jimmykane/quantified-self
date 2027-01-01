@@ -3229,6 +3229,8 @@ attachment fixtures simulate the host approval gate; only the approved synthetic
 where the new comparison is available for a follow-up read. Denied-scope scenarios allow the static sport catalog but no private reads. The custom-interval case checks that a stored full-clock
 statistic is never presented as an exact measurement for an unsupported elapsed interval. The 24 `mcp-benchmark-fresh-*` scenarios add independent prompt and data variants, including incomplete source states, power, opaque references, label forwarding and read-only creation attempts. Reserve the eight marked as held out and repeat the five high-risk cases three times. For local comparison of an external MCP consumer model, use `--mcp-model gemini-3.8-flash` or the default configured model; the option does not change deployed Assistant configuration. Preserve matched fixture and evaluator digests and record the actual provider model. Live comparisons and iterative prompt tuning require separate approval.
 
+The `mcp-benchmark-native-*` synthetic scenarios cover free independent analysis, reading an existing or absent native report, explicit paid generation and regeneration, approval pending, read-only access, stale evidence and status reconciliation. Use the ten tuning cases first and reserve the four `-heldout` cases for the selected guidance. The native action uses a simulated model and credit outcome in these evaluations; only the external consumer model is live.
+
 In GitHub, choose **Model evaluation → Run workflow** on `main` and select `mcp-smoke` (exact Form and missing write
 permission) or `mcp-full`. Supply both full historical commit SHAs from `main` or `develop` and approve the existing
 `model-evaluation` environment. GitHub reports compact case results only. Use the local runner for committed unmerged
@@ -3403,7 +3405,7 @@ With Training changes access, `preview_training_plan_enrollment` fits the exact 
 ## Device benchmark comparisons
 
 The independent `benchmarks:read` permission registers `list_benchmark_comparisons`, `get_benchmark_comparison`, and
-`get_benchmark_metric`. The dependent `benchmarks:write` permission additionally registers `create_benchmark_comparison`.
+`get_benchmark_metric`. The dependent `benchmarks:write` permission additionally registers `create_benchmark_comparison`, `generate_benchmark_analysis` and `get_benchmark_analysis_status`. No additional OAuth scope is required.
 The built-in Assistant retains its separate in-app benchmark workflow. Existing external clients must reauthorize and
 refresh their tool catalog. All four tools preserve the existing benchmark exclusion from ordinary Training aggregation.
 
@@ -3443,8 +3445,17 @@ larger inputs can use Tools / Compare in Quantified Self. The upload returns onl
 recording/source counts and whether the same comparison already existed. Existing incomplete comparisons require repair
 through the app. Retry uncertain creation after checking saved comparisons, using the same attachments.
 
-Reads and attachment creation consume zero QS Assistant credits and trigger no QS model call. External AI inference
-is managed by the client. A normal new upload reuses its already parsed recordings to store bounded deterministic
+Reads, external AI interpretation and attachment creation consume zero QS Assistant credits and trigger no QS model call.
+An explicit request to generate the native Quantified Self AI report may use `generate_benchmark_analysis` after native per-call
+approval. It uses the exact current comparison and snapshot references, the existing QS model and the existing legal, source,
+lease and credit store. Reuse a matching current saved report free of charge; explicit regeneration requests use `regenerate: true`.
+Every successful new generation costs one QS Assistant credit, atomically charged with the saved private report. A repeated
+operation UUID cannot charge again. The owner and original OAuth grant are checked at admission and finalization. Generation is
+bounded to a 90-second deadline within the existing MCP request runtime; an uncertain reply is reconciled with
+`get_benchmark_analysis_status` and the same comparison reference and operation UUID. Only a confirmed `saved` operation
+establishes that a credit was charged; `reused` is free. Pending, expired, failed or unknown operations never imply a saved result.
+If the comparison evidence is historical, pending or unprepared, direct the user to the existing free preparation workflow.
+External AI inference is managed by the client. A normal new upload reuses its already parsed recordings to store bounded deterministic
 evidence; older comparisons can be prepared for free in the app. The separate snapshot limit is 256 KiB, and the complete
 structured-plus-text MCP result is bounded to 128 KiB. Original files, GPS coordinates, serial numbers, download URLs,
 source provenance, receipts and internal IDs are excluded from all benchmark results. Device labels and saved

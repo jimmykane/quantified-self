@@ -110,8 +110,7 @@ production startup latency, billable CPU, memory, invocation counts and errors o
 
 `mcpApi` loads directly from `mcp/server`, without the full entrypoint, Genkit, BigQuery or unrelated admin handlers.
 Its existing Gen 2 HTTP endpoint remains in `europe-west3` with 1 GiB memory, a 120-second timeout, concurrency 4,
-unchanged instance settings and only `MAPBOX_ACCESS_TOKEN` / `SUUNTOAPP_GUIDE_OWNER` secrets. This isolates startup;
-it does not change MCP/OAuth behavior or keep a paid instance warm. Production deployment remains separately approved.
+unchanged instance settings and `MAPBOX_ACCESS_TOKEN`, `SUUNTOAPP_GUIDE_OWNER` and `GEMINI_API_KEY` secrets. The existing AI credential is used only by the explicitly approved native benchmark generation path. Genkit remains lazily loaded; ordinary reads keep the same startup boundary and do not keep a paid instance warm. Production deployment remains separately approved.
 
 ## Ingestion worker isolation
 
