@@ -12,6 +12,7 @@ import { DashboardTodayDataService, type TodayRecordedActivities } from '../../.
 import { AppUserService } from '../../../services/app.user.service';
 import { AppHapticsService } from '../../../services/app.haptics.service';
 import { AppEventColorService } from '../../../services/color/app.event.color.service';
+import { AppColors } from '../../../services/color/app.colors';
 import { CalendarDayDetailsNavigationService } from '../../../services/calendar-day-details-navigation.service';
 import { defaultDashboardTodaySettings } from '../../../helpers/dashboard-today-settings.helper';
 import type { AppUserInterface } from '../../../models/app-user.interface';
@@ -107,7 +108,7 @@ describe('Today recorded activities', () => {
 });
 
 describe('Today readings', () => {
-  it('promotes sleep once, keeps custom order, and resets local details without another read', () => {
+  function createReadings() {
     const haptics = { selection: vi.fn() };
     const data = { connect: vi.fn(), metrics: signal({}) };
     TestBed.configureTestingModule({ imports: [DashboardTodayComponent], providers: [
@@ -118,6 +119,35 @@ describe('Today readings', () => {
     TestBed.overrideComponent(DashboardTodayComponent, { set: { providers: [{ provide: DashboardTodayDataService, useValue: data }] } });
     const fixture = TestBed.createComponent(DashboardTodayComponent);
     const host = requireTestElement(fixture.nativeElement, HTMLElement);
+
+    return { fixture, host, haptics, data };
+  }
+
+  it('keeps the heart rate palette independent of the comparison and follows theme changes', () => {
+    const { fixture, host } = createReadings();
+    const readiness = { overnightHeartRateReadingText: '58 bpm', overnightHeartRateTone: 'positive', overnightHeartRateBars: [] };
+    fixture.componentRef.setInput('settings', { ...defaultDashboardTodaySettings(), trainingState: false,
+      readiness: false, metrics: ['overnight-hr'] });
+    fixture.componentRef.setInput('readiness', readiness);
+    fixture.componentRef.setInput('trainingState', {});
+    fixture.componentRef.setInput('localDate', '2027-01-01');
+    fixture.detectChanges();
+
+    const row = requireTestElement(host.querySelector('.dashboard-today-overnight-hr'), HTMLElement);
+    expect(row.style.getPropertyValue('--qs-today-hr-base')).toBe(AppColors.Red);
+    expect(row.dataset.cueTone).toBe('positive');
+    fixture.componentRef.setInput('readiness', { ...readiness, overnightHeartRateTone: 'negative' });
+    fixture.detectChanges();
+    expect(row.style.getPropertyValue('--qs-today-hr-base')).toBe(AppColors.Red);
+    expect(row.dataset.cueTone).toBe('negative');
+    fixture.componentRef.setInput('darkTheme', true);
+    fixture.detectChanges();
+    expect(row.style.getPropertyValue('--qs-today-hr-base')).toBe(AppColors.LightestRed);
+    expect(row.dataset.cueTone).toBe('negative');
+  });
+
+  it('promotes sleep once, keeps custom order, and resets local details without another read', () => {
+    const { fixture, host, haptics, data } = createReadings();
     const settings = defaultDashboardTodaySettings();
 
     const readiness = { score: 0, scoreText: '0/100', label: 'Recover', sleepScore: 0, sleepText: '0/100',

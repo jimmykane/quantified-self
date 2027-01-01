@@ -76,7 +76,7 @@ export class DashboardTodayComponent {
   readonly sleepKey = input<string | null>(null);
   readonly trainingKey = input<string | null>(null);
   readonly customize = output<void>();
-  readonly todaySleepBaseColor = AppColors.Purple;
+  readonly colors = AppColors;
   readonly dashboardTodayTrainingStateScaleSegments = [0, 1, 2, 3, 4, 5];
   readonly labels = Object.fromEntries(
     DASHBOARD_TODAY_METRICS.map((item) => [item.id, item.label])

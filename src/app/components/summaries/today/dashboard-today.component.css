@@ -272,6 +272,9 @@ button.reading-toggle {
 
 .dashboard-today-extra dt { min-height: 0; letter-spacing: normal; text-transform: none; }
 .dashboard-today-extra dd:first-of-type { font-size: 1.25rem; font-weight: 600; }
+.dashboard-today-extra dd.has-reading {
+  color: color-mix(in srgb, var(--qs-today-extra-base) 55%, var(--mat-sys-on-surface));
+}
 .dashboard-today-extra dd:last-of-type { margin-inline-start: auto; }
 .dashboard-today-extra small { margin: 0; }
 
@@ -305,7 +308,7 @@ button.reading-toggle {
 }
 
 .dashboard-today-history-bars > span {
-  background: var(--mat-sys-outline);
+  background: color-mix(in srgb, var(--qs-status-info) 50%, transparent);
   border-radius: var(--space-0-5);
   flex: 1 1 0;
   min-block-size: 3px;
@@ -324,7 +327,7 @@ button.reading-toggle {
 .dashboard-current-state-row [data-cue-tone='negative'] { --qs-today-cue-color: var(--mat-sys-error); }
 .dashboard-current-state-row .dashboard-training-state-primary[data-cue-tone='positive'],
 .dashboard-current-state-row .dashboard-today-load[data-cue-tone='positive'] { --qs-today-cue-color: var(--qs-status-info); }
-.dashboard-training-state-primary > strong, .dashboard-readiness-primary-value,
+.dashboard-training-state-primary > strong, .dashboard-readiness-primary-value, .dashboard-today-load-value,
 .dashboard-readiness-hrv, .dashboard-today-overnight-hr,
 .dashboard-today-sleep.has-score { color: var(--qs-today-cue-color); }
 
@@ -334,8 +337,14 @@ button.reading-toggle {
 }
 
 .dashboard-readiness-hrv {
-  --qs-metric-indicator-range-color: color-mix(in srgb, var(--qs-today-positive) 30%, var(--mat-sys-surface-container));
+  --qs-metric-indicator-range-color: color-mix(in srgb, var(--qs-today-positive) 48%, var(--mat-sys-surface-container));
   --qs-range-edge: 2px solid var(--qs-today-positive);
+}
+
+/* Red identifies heart rate. Its deviation and direction keep the assessment colour. */
+.dashboard-today-overnight-hr:has(.dashboard-overnight-hr-reading, .heart-plot) .reading-heading mat-icon:first-child,
+.dashboard-overnight-hr-reading, .heart-plot {
+  color: color-mix(in srgb, var(--qs-today-hr-base) var(--qs-today-hr-share), var(--mat-sys-on-surface));
 }
 
 .dashboard-direction-cue {

@@ -48,7 +48,8 @@
 
 <div [class.dashboard-today-card]="!isOwnerDashboard || expanded()">
   <section id="dashboard-today-details" class="dashboard-current-state-row" aria-label="Today overview"
-    [hidden]="isOwnerDashboard && !expanded()" [style.--qs-today-sleep-base]="todaySleepBaseColor">
+    [hidden]="isOwnerDashboard && !expanded()" [style.--qs-today-sleep-base]="colors.Purple"
+    [style.--qs-today-extra-base]="colors.PurpleBlue">
     @if (settings().trainingState || settings().readiness) {
       <div class="dashboard-current-state-top" [class.single-summary]="!settings().trainingState || !settings().readiness"
         [class.pending]="pending && primarySleep()">
@@ -227,6 +228,8 @@
             @case ('overnight-hr') {
               @let history = dashboardTodayReadiness.overnightHeartRateBars;
               <div class="dashboard-today-overnight-hr"
+                [style.--qs-today-hr-base]="darkTheme() ? colors.LightestRed : colors.Red"
+                [style.--qs-today-hr-share]="darkTheme() ? '80%' : '68%'"
                 [class.no-reading]="!history.length && !dashboardTodayReadiness.overnightHeartRateReadingText && !dashboardTodayReadiness.overnightHeartRateCue && pending"
                 [attr.data-cue-tone]="dashboardTodayReadiness.overnightHeartRateTone">
                 <dt><ng-container *ngTemplateOutlet="heading; context: { $implicit: 'overnight-hr', label: 'Overnight HR',
@@ -271,7 +274,7 @@
               @let value = data.metrics()[metric];
               <div class="dashboard-today-extra" [attr.data-today-metric]="metric">
                 <dt>{{ labels[metric] }}</dt>
-                <dd>{{ value?.value || '—' }}</dd>
+                <dd [class.has-reading]="value?.status === 'ready'">{{ value?.value || '—' }}</dd>
                 <dd><small [attr.role]="value?.status === 'error' ? 'status' : null">{{ value?.detail || 'Loading…' }}</small></dd>
               </div>
             }
