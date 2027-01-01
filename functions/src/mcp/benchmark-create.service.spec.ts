@@ -14,6 +14,22 @@ describe('benchmark attachment download', () => {
     'https://files.oaiusercontent.com:444/a', 'https://user@files.oaiusercontent.com/a'])('rejects unapproved attachment URL %s', url => {
     expect(() => benchmarkDownloadUrl(url)).toThrow('supported client file upload');
   });
+  it('logs only bounded provider host and URL shape without signed paths, credentials or arbitrary hosts', () => {
+    const info = vi.fn();
+    expect(() => benchmarkDownloadUrl('https://secret-user:secret-password@chatgpt.com:444/private-file?token=private-token#private-fragment', info)).toThrow('supported client file upload');
+    expect(info).toHaveBeenLastCalledWith('[MCP Benchmark] Attachment URL rejected', {
+      scheme: 'https:', host: 'chatgpt.com', hasNonDefaultPort: true, hasCredentials: true, hasFragment: true,
+    });
+    expect(() => benchmarkDownloadUrl('https://private-host.example/private-file?token=private-token', info)).toThrow('supported client file upload');
+    expect(info).toHaveBeenLastCalledWith('[MCP Benchmark] Attachment URL rejected', {
+      scheme: 'https:', host: 'unrecognized', hasNonDefaultPort: false, hasCredentials: false, hasFragment: false,
+    });
+    expect(() => benchmarkDownloadUrl('file:///private/path/to/device.fit', info)).toThrow('supported client file upload');
+    expect(info).toHaveBeenLastCalledWith('[MCP Benchmark] Attachment URL rejected', {
+      scheme: 'file:', host: 'none', hasNonDefaultPort: false, hasCredentials: false, hasFragment: false,
+    });
+    expect(JSON.stringify(info.mock.calls)).not.toMatch(/secret-user|secret-password|private-file|private-token|private-fragment|private-host|private\/path/);
+  });
   it('accepts host attachments without following redirects', async () => {
     const request = vi.fn(async () => new Response(new Uint8Array([1, 2, 3])));
     expect(await downloadBenchmarkFile(file, 3, new AbortController().signal, request)).toEqual(Buffer.from([1, 2, 3]));

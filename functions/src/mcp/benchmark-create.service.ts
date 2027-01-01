@@ -1,4 +1,5 @@
 import * as admin from 'firebase-admin';
+import * as logger from 'firebase-functions/logger';
 import { z } from 'zod';
 import { isSupportedActivityFileBaseExtension } from '../../../shared/activity-file-formats';
 import { getToolComparisonBaseExtension } from '../../../shared/tool-comparison-id';
@@ -18,10 +19,33 @@ let uploadInProgress = false;
 
 type FileInput = z.infer<typeof BENCHMARK_INPUTS.create_benchmark_comparison>['files'][number];
 
-export function benchmarkDownloadUrl(value: string): URL {
+function attachmentDiagnosticHost(hostname: string): string {
+  if (!hostname) return 'none';
+
+  const providerHost = /^(?:[a-z][a-z0-9-]{0,20}\.)*(?:openai\.com|chatgpt\.com|oaiusercontent\.com|oaistatic\.com|openaiusercontent\.com)$/;
+  const azureProviderHost = /^oai[a-z0-9]{0,21}\.blob\.core\.windows\.net$/;
+
+  if (hostname.length <= 96 && (providerHost.test(hostname) || azureProviderHost.test(hostname))) return hostname;
+
+  if (hostname === 'storage.googleapis.com') return hostname;
+
+  return 'unrecognized';
+}
+
+export function benchmarkDownloadUrl(value: string, logRejection: typeof logger.info = logger.info): URL {
   const url = new URL(value);
 
   if (url.protocol !== 'https:' || url.hostname !== FILE_HOST || url.port || url.username || url.password || url.hash) {
+    const scheme = ['https:', 'http:', 'file:', 'blob:', 'data:'].includes(url.protocol) ? url.protocol : 'other';
+
+    // Only bounded provider hostnames and URL shape flags are logged, never full URLs or file identifiers.
+    logRejection('[MCP Benchmark] Attachment URL rejected', {
+      scheme,
+      host: attachmentDiagnosticHost(url.hostname),
+      hasNonDefaultPort: Boolean(url.port),
+      hasCredentials: Boolean(url.username || url.password),
+      hasFragment: Boolean(url.hash),
+    });
     throw new McpDataError('invalid_request', 'Attach recordings using a supported client file upload. External download links are unavailable.');
   }
 
