@@ -270,6 +270,17 @@ describe.skipIf(!host)('Benchmark analysis persisted admission', () => {
       expect(await allowance.getAssistantQuotaStatus(uid)).toMatchObject({ successfulRequestCount: 1, activeRequestCount: 0 });
 
       const reportDoc = event.collection('metaData').doc('benchmarkAnalysis');
+      const englishReport = (await reportDoc.get()).get('result');
+
+      for (const regenerate of [undefined, false]) {
+        const languageRequest = { ...request, arguments: { ...request.arguments, mutationId: randomUUID(), language: 'sl', regenerate } };
+        await expect(generateNativeBenchmarkAnalysis(languageRequest, deps)).rejects.toThrow('Explicitly approve replacement with regenerate=true');
+        expect(await getNativeBenchmarkAnalysisStatus(lookup(languageRequest.arguments.mutationId), deps)).toMatchObject({ status: 'not_found', creditCost: null });
+      }
+
+      expect((await reportDoc.get()).get('result')).toEqual(englishReport);
+      expect(await allowance.getAssistantQuotaStatus(uid)).toMatchObject({ successfulRequestCount: 1, activeRequestCount: 0 });
+      expect(generate).toHaveBeenCalledOnce();
       const reuseDoc = event.collection('metaData').doc('benchmarkNativeReuse');
       const reuseBeforeApp = (await reuseDoc.get()).data();
       // The previous app callable strictly parsed this metadata and replaced the entire document on save.

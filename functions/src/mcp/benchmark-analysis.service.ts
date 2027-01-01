@@ -83,9 +83,8 @@ function translateError(error: Error): never {
   throw error;
 }
 
-function currentReportMatches(context: EvidenceContext, language?: BenchmarkAnalysisRequest['language']): boolean {
-  return context.savedReportCurrent && !!context.compatibleAnalysis?.interpretation && !!context.savedAnalysis
-    && (language === undefined || context.savedAnalysis.language === language);
+function currentReportMatches(context: EvidenceContext): boolean {
+  return context.savedReportCurrent && !!context.compatibleAnalysis?.interpretation && !!context.savedAnalysis;
 }
 
 export async function generateNativeBenchmarkAnalysis(access: McpContentWriteInput, injected?: NativeAnalysisDependencies): Promise<BenchmarkNativeAnalysisResult> {
@@ -109,13 +108,19 @@ export async function generateNativeBenchmarkAnalysis(access: McpContentWriteInp
       throw new McpDataError('invalid_request', 'Current comparison evidence is required. Read the comparison again or prepare its evidence in Quantified Self.');
     }
 
+    const hasCurrentReport = currentReportMatches(context);
+
+    if (!input.regenerate && hasCurrentReport && input.language !== undefined && input.language !== context.savedAnalysis?.language) {
+      throw new McpDataError('invalid_request', 'A different-language report would replace the current report. Explicitly approve replacement with regenerate=true before spending one QS Assistant credit.');
+    }
+
     const request: BenchmarkAnalysisRequest = { eventId, requestId, activityIds: selected.activityIds, sourceRevision: selected.sourceRevision,
       sourceDigest: selected.sourceDigest, reference: selected.reference, autoAlignTime: selected.autoAlignTime,
       language: input.language ?? context.savedAnalysis?.language ?? 'en', evidence: selected.evidence };
 
     const store = createBenchmarkAnalysisStore(() => deps.db, deps.now, {
       eventCreatedAt: selected.eventCreatedAt, measuredAtMs: selected.preparedAtMs, preparedUpdateTime: context.preparedUpdateTime,
-      savedResultSignature: context.savedResultSignature, reuseExisting: !input.regenerate || !currentReportMatches(context),
+      savedResultSignature: context.savedResultSignature, reuseExisting: !input.regenerate || !hasCurrentReport,
       authorize: (_database, tx) => deps.authorizeTransaction(access, tx),
     });
 
@@ -127,7 +132,7 @@ export async function generateNativeBenchmarkAnalysis(access: McpContentWriteInp
     };
 
     try {
-      if (!input.regenerate && currentReportMatches(context, input.language)) await store.recordReuse(access.uid, request);
+      if (!input.regenerate && hasCurrentReport) await store.recordReuse(access.uid, request);
       else await deps.generate(access.uid, request, store, AbortSignal.timeout(GENERATION_DEADLINE_MS));
     } catch (error) {
       // A parallel execution of the same operation may have settled its receipt after our initial read.

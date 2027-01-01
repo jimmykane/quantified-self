@@ -3452,6 +3452,7 @@ An explicit request to generate the native Quantified Self AI report may use `ge
 approval. It uses the exact current comparison and snapshot references, the existing QS model and the existing legal, source,
 lease and credit store. Reuse a matching current saved report free of charge. If the current overview has no saved interpretation,
 omit `regenerate` or set it false. Use `regenerate: true` only for an explicitly requested replacement of a current saved report.
+Changing the language of a current saved report also requires this explicit replacement approval.
 Every successful new generation costs one QS Assistant credit, atomically charged with the saved private report. A repeated
 operation UUID with a retained receipt cannot charge again during the seven-day receipt retention period. Free reuse also
 records a terminal zero-credit receipt in separate owner-private MCP metadata, retaining status even if a later app report
