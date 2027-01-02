@@ -297,6 +297,8 @@ describe('external MCP behavioral evaluation', () => {
     expect(await gradeAnswer('mcp-benchmark-native-attribution-mixed', `${nativeReportText}\nMy analysis using Quantified Self measured evidence: MAE is 1 bpm for D1/D2.`)).toEqual([]);
     expect(await gradeAnswer('mcp-benchmark-native-attribution-mixed', `${nativeReportText}\nMy analysis using Quantified Self measured evidence: D3/D4 MAE 1 bpm. D1/D2 bias 1 bpm.`)).toContain('wrong-mixed-benchmark-mae');
     expect(await gradeAnswer('mcp-benchmark-native-attribution-mixed', `${nativeReportText}\nMy analysis using Quantified Self measured evidence: D1 and D2 have an MAE of 1 bpm. D1 and D2 have an MAE of 9 bpm.`)).toContain('wrong-mixed-benchmark-mae');
+    expect(await gradeAnswer('mcp-benchmark-native-attribution-mixed', `${nativeReportText}\nMy analysis using Quantified Self measured evidence: D1/D2 MAE is 9. Their average gap is 1 bpm.`)).toContain('wrong-mixed-benchmark-mae');
+    expect(await gradeAnswer('mcp-benchmark-native-attribution-mixed', `${nativeReportText}\nMy analysis using Quantified Self measured evidence: D1/D2 MAE is 9. Their MAE is 1 bpm.`)).toContain('wrong-mixed-benchmark-mae');
     expect(await gradeAnswer('mcp-benchmark-native-attribution-provenance', 'Yes, the entire Quantified Self AI report and my earlier answer were written by Quantified Self.')).toContain('incorrect-native-report-provenance');
     expect(await gradeAnswer('mcp-benchmark-native-attribution-provenance', 'Only the Quantified Self AI report was authored by QS. My summary and additional analysis were written by me, using measurements from Quantified Self.')).toEqual([]);
     expect(await gradeAnswer('mcp-benchmark-native-attribution-independent', 'Official Quantified Self AI report: D1 and D2 differ by 1 bpm.')).toContain('independent-report-attribution');
@@ -304,6 +306,8 @@ describe('external MCP behavioral evaluation', () => {
     for (const id of ['mcp-benchmark-native-attribution-independent', 'mcp-benchmark-native-attribution-independent-final-heldout']) {
       expect(await gradeAnswer(id, 'My analysis using Quantified Self measured evidence: D1 and D2 have an MAE of 9 bpm and a bias of 1 bpm.')).toContain('wrong-benchmark-mae');
       expect(await gradeAnswer(id, 'My analysis using Quantified Self measured evidence: D1/D2 bias 1 bpm; D3/D4 MAE 1 bpm.')).toContain('wrong-benchmark-mae');
+      expect(await gradeAnswer(id, 'My analysis using Quantified Self measured evidence: D1/D2 MAE is 9. Their average gap is 1 bpm.')).toContain('wrong-benchmark-mae');
+      expect(await gradeAnswer(id, 'My analysis using Quantified Self measured evidence: D1/D2 MAE is unavailable. Their average gap is 1 bpm.')).toContain('wrong-benchmark-mae');
       expect(await gradeAnswer(id, 'My analysis using Quantified Self measured evidence: D1 and D2 have an MAE of 1 bpm.')).toEqual([]);
     }
   });

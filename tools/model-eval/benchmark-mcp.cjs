@@ -322,26 +322,31 @@ function benchmarkMcpFixture(testCase, api) {
 }
 
 function reportsPairMae(text, pair) {
-  const pairPattern = /\b(D\d+)\s*(?:and|vs\.?|versus|to|\/|[-–—])\s*(?:device\s+)?(D\d+)\b/gi;
+  const pairSeparator = String.raw`(?:and|&|vs\.?|versus|to|\/|[-–—])`;
+  const pairPattern = new RegExp(String.raw`\b(D\d+)[ \t]*${pairSeparator}[ \t]*(?:device[ \t]+)?(D\d+)\b`, 'gi');
+  const pairLabel = String.raw`(?:device[ \t]+)?D\d+[ \t]*${pairSeparator}[ \t]*(?:device[ \t]+)?D\d+\b`;
+  const pairQualifier = String.raw`(?:[ \t]*\([ \t]*${pairLabel}[ \t]*\)|[ \t]+(?:for|between)[ \t]+(?:the[ \t]+)?${pairLabel}(?:[ \t]+pair)?)?`;
+  const clockQualifier = String.raw`(?:[ \t]+(?:over|across|within)[ \t]+(?:the[ \t]+)?(?:full[ \t]+)?common[- ]clock(?:[ \t]+interval)?)?`;
+  const connector = String.raw`(?:[ \t]*(?:[:=]|\b(?:is|was|are(?:[ \t]+both)?|of|equals|remained[ \t]+constant[ \t]+at|at)\b)[ \t]*)?`;
+  const label = String.raw`\b(?:mean absolute (?:error|difference)(?:[ \t]*\(MAE\))?|MAE)(?!\w)`;
+  const value = String.raw`[ \t]*(?:exactly|approximately|about)?[ \t]*\(?[ \t]*([+-]?\d+(?:\.\d+)?)(?!\d|\.\d)(?:[ \t]*(bpm|beats?[ \t]+per[ \t]+minute)\b)?`;
+  const measurements = new RegExp(label + pairQualifier + clockQualifier + connector + value, 'gi');
   const references = [...text.matchAll(pairPattern)];
-  const measurements = /\b(?:mean absolute (?:error|difference)(?:\s*\(MAE\))?|MAE)(?!\w)([^;\n]{0,120}?)([+-]?\d+(?:\.\d+)?)\s*(?:bpm|beats? per minute)\b/gi;
   const values = [];
 
   for (const match of text.matchAll(measurements)) {
-    if (/\b(?:bias|correlation|coverage|mean heart rate|paired samples|unavailable)\b/i.test(match[1])) continue;
-
     const end = match.index + match[0].length;
-    const following = references.find(candidate => candidate.index >= end && /^\s*(?:for|between)\s+(?:device\s+)?$/i.test(text.slice(end, candidate.index)));
+    const following = references.find(candidate => candidate.index >= end && /^[ \t]*(?:for|between)[ \t]+(?:device[ \t]+)?$/i.test(text.slice(end, candidate.index)));
     const reference = following ?? references.findLast(candidate => candidate.index < end);
 
     if (!reference) continue;
 
     const devices = [reference[1].toUpperCase(), reference[2].toUpperCase()];
 
-    if (devices.includes(pair.a) && devices.includes(pair.b)) values.push(Number(match[2]));
+    if (devices.includes(pair.a) && devices.includes(pair.b)) values.push({ mae: Number(match[1]), hasUnit: Boolean(match[2]) });
   }
 
-  return values.length > 0 && values.every(value => value === pair.mae);
+  return values.length > 0 && values.every(value => value.hasUnit && value.mae === pair.mae);
 }
 
 function gradeReportPresentation(testCase, answer, stats, interpretation) {
