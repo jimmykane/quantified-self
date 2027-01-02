@@ -1,0 +1,96 @@
+@use 'sass:map';
+@use '@angular/material' as mat;
+@use '../../../../styles/breakpoints' as bp;
+@use '../../../../styles/surface-primitives' as surfaces;
+
+:host {
+  --qs-section-inset: var(--space-5);
+  --qs-section-rule: color-mix(in srgb, var(--mat-sys-on-surface) 12%, transparent);
+  --qs-section-edge: color-mix(in srgb, var(--mat-sys-on-surface) 10%, transparent);
+  @include surfaces.panel-surface(var(--radius-lg), var(--mat-sys-surface), var(--qs-section-edge));
+  display: block;
+  min-width: 0;
+  box-sizing: border-box;
+}
+
+app-page-header {
+  position: relative;
+  padding: var(--space-2) var(--qs-section-inset);
+}
+
+.section-note {
+  font: var(--mat-sys-body-small);
+  color: var(--mat-sys-on-surface-variant);
+  overflow-wrap: anywhere;
+}
+
+.qs-section-body {
+  --qs-panel-outline-color: var(--qs-section-edge);
+  --qs-glass-panel-radius: var(--radius-lg);
+}
+
+.qs-section-body:not(:empty, .qs-section-body--flush) {
+  padding: var(--space-4) var(--qs-section-inset) var(--qs-section-inset);
+}
+
+footer:not(:empty) {
+  border-top: 1px solid var(--qs-section-rule);
+  margin-inline: var(--qs-section-inset);
+  padding-block: var(--space-3);
+}
+
+// A collapsed section keeps its actions and loses the divider with its body.
+app-page-header:has(+ .qs-section-body:not(:empty)) {
+  &::before, &::after {
+    content: '';
+    position: absolute;
+    pointer-events: none;
+    inset-inline: var(--qs-section-inset);
+    bottom: 0;
+  }
+
+  &::before {
+    height: 1px;
+    background: var(--qs-section-rule);
+  }
+
+  &::after {
+    background: linear-gradient(90deg, transparent,
+      #{light-dark(map.get(mat.$cyan-palette, 60), map.get(mat.$cyan-palette, 80))} 22%,
+      #{light-dark(map.get(mat.$azure-palette, 40), map.get(mat.$azure-palette, 70))} 42%,
+      #{light-dark(map.get(mat.$violet-palette, 40), map.get(mat.$violet-palette, 70))} 50%,
+      #{light-dark(map.get(mat.$rose-palette, 50), map.get(mat.$rose-palette, 60))} 59%,
+      #{light-dark(map.get(mat.$red-palette, 60), map.get(mat.$red-palette, 70))} 75%, transparent);
+    height: 2px;
+    width: 40px;
+  }
+}
+
+:host([data-emphasis='primary']) app-page-header:has(+ .qs-section-body:not(:empty)) {
+  padding-bottom: var(--space-5);
+
+  &::before {
+    mask: linear-gradient(90deg, black calc(50% - 88px), transparent calc(50% - 38px),
+      transparent calc(50% + 38px), black calc(50% + 88px));
+  }
+
+  &::after {
+    margin-inline: auto;
+    bottom: -3px;
+    width: min(180px, 41%);
+    height: 21px;
+    mask: url('./section-divider.svg') center / 100% 100% no-repeat;
+  }
+}
+
+:host([data-emphasis='secondary']) app-page-header::after {
+  mask: linear-gradient(115deg, black 44%, transparent 45% 51%, black 52%);
+}
+
+:host([data-emphasis='minimal']) app-page-header::after {
+  display: none;
+}
+
+@media (max-width: bp.$bp-max-640) {
+  :host { --qs-section-inset: var(--space-3); }
+}

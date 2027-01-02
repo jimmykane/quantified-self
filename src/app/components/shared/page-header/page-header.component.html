@@ -1,5 +1,6 @@
 <header
   class="qs-page-header"
+  [class.qs-page-header--section]="variant() === 'section'"
   [class.qs-page-header--compact]="variant() === 'compact'"
   [class.qs-page-header--status]="!!status()"
   [class.qs-page-header--warning]="status() === 'warning'"

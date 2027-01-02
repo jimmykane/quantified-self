@@ -12,6 +12,9 @@ it('scrolls saved route rows with the page and keeps wide columns keyboard acces
       await send('Emulation.setTouchEmulationEnabled', { enabled: width < 500, maxTouchPoints: 1 });
 
       const layout = await evaluate(`(() => {
+        const panel = document.querySelector('.routes-map-panel');
+        const mapHeader = panel.querySelector('app-page-header');
+        const accent = getComputedStyle(mapHeader, '::after');
         const shell = document.querySelector('.route-table-shell');
         shell.scrollIntoView({ block: 'start' });
         const rect = shell.getBoundingClientRect();
@@ -25,6 +28,9 @@ it('scrolls saved route rows with the page and keeps wide columns keyboard acces
         const shadedHeader = getComputedStyle(header).backgroundColor === getComputedStyle(swatch).backgroundColor;
         swatch.remove();
         return {
+          namedSection: panel.getAttribute('aria-labelledby') === mapHeader.querySelector('h2').id,
+          accentVisible: accent.content !== 'none' && accent.display !== 'none' && parseFloat(accent.height) > 0,
+          accentPointerEvents: accent.pointerEvents,
           height: shell.clientHeight, contentHeight: shell.scrollHeight,
           width: shell.clientWidth, contentWidth: shell.scrollWidth,
           pageWidth: document.documentElement.scrollWidth,
@@ -41,6 +47,8 @@ it('scrolls saved route rows with the page and keeps wide columns keyboard acces
         };
       })()`);
 
+      assert.ok(layout.namedSection && layout.accentVisible, 'The map has a labelled heading and a visible section accent');
+      assert.equal(layout.accentPointerEvents, 'none', 'The accent cannot intercept map or header actions');
       assert.ok(layout.height >= layout.contentHeight - 1, 'All rows are in the page flow');
       assert.ok(layout.contentWidth > layout.width, 'Horizontal column overflow is available');
       assert.ok(layout.pageWidth <= width + 1, 'The viewport does not overflow horizontally');
@@ -69,6 +77,15 @@ it('scrolls saved route rows with the page and keeps wide columns keyboard acces
       await send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'ArrowRight', code: 'ArrowRight', windowsVirtualKeyCode: 39 });
       await send('Input.dispatchKeyEvent', { type: 'keyUp', key: 'ArrowRight', code: 'ArrowRight', windowsVirtualKeyCode: 39 });
       await waitFor(() => evaluate('document.querySelector(".route-table-shell").scrollLeft > 0'), 'horizontal keyboard scrolling');
+      await evaluate(`(() => {
+        const input = document.querySelector('input[type="search"]');
+        input.value = 'no-matching-saved-route';
+        input.dispatchEvent(new Event('input'));
+        return true;
+      })()`);
+      await waitFor(() => evaluate('!!document.querySelector(".empty-routes") && !document.querySelector(".routes-map-panel")'), 'filtered empty state');
+      await evaluate(`document.querySelector('[aria-label="Clear route filter"]').click(); true`);
+      await waitFor(() => evaluate('!!document.querySelector(".routes-map-panel h2") && document.querySelectorAll(".route-table-row").length === 25'), 'restored map section and table');
       console.log(`${version} verified page-owned route scrolling at ${width}px`);
     }
   });

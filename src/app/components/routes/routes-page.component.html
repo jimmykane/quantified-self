@@ -91,14 +91,9 @@
       </div>
       </div>
       @if (routes.length > 0) {
-      <section class="routes-map-panel" aria-labelledby="routes-map-title">
-        <header class="routes-map-header">
-          <div>
-            <h2 id="routes-map-title">Route map</h2>
-            <p>Showing preview-ready routes from the loaded and filtered table results.</p>
-          </div>
-          <span class="routes-map-result-count">{{ routes.length }} table {{ routes.length === 1 ? 'result' : 'results' }}</span>
-        </header>
+      <app-section class="routes-map-panel" heading="Route map" headingId="routes-map-title" emphasis="primary"
+        subtitle="Showing preview-ready routes from the loaded and filtered table results."
+        note="{{ routes.length }} table {{ routes.length === 1 ? 'result' : 'results' }}">
         <div class="routes-map-stage">
           <app-route-preview-map
             [routes]="routeMapRoutes()"
@@ -108,7 +103,7 @@
             analyticsSource="routes_page_map">
           </app-route-preview-map>
         </div>
-      </section>
+      </app-section>
       <section class="route-table-shell" tabindex="0" aria-label="Saved routes">
       @if (selectedRouteCount() > 0) {
       <div class="route-selection-toolbar" aria-live="polite">

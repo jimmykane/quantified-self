@@ -32,6 +32,7 @@ import {
 } from '../../services/dashboard-derived-metrics.service';
 import { TrainingWorkspaceComponent } from './training-workspace.component';
 import { TrainingMetricTextComponent } from './training-metric-text.component';
+import { SectionComponent } from '../shared/section/section.component';
 import { PageHeaderComponent } from '../shared/page-header/page-header.component';
 import { MetricIndicatorComponent } from '../shared/metric-indicator/metric-indicator.component';
 import { TrainingSummaryCardsComponent } from '../shared/training-summary/training-summary-cards.component';
@@ -208,6 +209,7 @@ describe('TrainingWorkspaceComponent', () => {
         MatMenuModule,
         MatTooltipModule,
         PageHeaderComponent,
+        SectionComponent,
         TrainingSummaryCardsComponent,
         ActiveSicknessNoteComponent,
         CurrentPlanRestDayStubComponent,
@@ -302,7 +304,9 @@ describe('TrainingWorkspaceComponent', () => {
       expect(template).not.toMatch(new RegExp(`<[^>]+mat-stroked-button[^>]+class="${actionClass}"`, 's'));
     }
 
-    expect(element.textContent).toContain('Compared with your usual 28 days');
+    expect(element.querySelectorAll('.training-section[data-emphasis="primary"]')).toHaveLength(1);
+    expect(element.querySelector('.training-status .qs-page-header--section #training-status-title')?.textContent)
+      .toBe('Compared with your usual 28 days');
     expect(element.querySelector('app-training-summary-cards')).toBeTruthy();
     expect(element.querySelector('app-training-metric-grid .training-load-metrics')).toBeTruthy();
     expect(element.querySelector('.training-readiness-method')?.textContent).toContain('Freshness stays TSS-only');
@@ -449,12 +453,12 @@ describe('TrainingWorkspaceComponent', () => {
     expect(styles).not.toContain('margin: -12px 0 0;');
   });
 
-  it('uses one divider between destination navigation and the first Training section', () => {
+  it('uses the section frame as the only divider below destination navigation', () => {
     const stylePath = resolve(process.cwd(), 'src/app/components/training/training-workspace.component.scss');
     const styles = readFileSync(stylePath, 'utf8');
 
     expect(styles).toContain('.training-destination-navigation { display: grid; gap: var(--space-2); margin: 0;');
-    expect(styles).toContain('.training-destination-navigation + .training-section { border-top: 0; }');
+    expect(styles.match(/\.training-destination-navigation \{[^}]+/u)?.[0]).not.toContain('border-bottom');
   });
 
   it('uses compact swipeable Material buttons while the all-sports icon remains fixed', () => {

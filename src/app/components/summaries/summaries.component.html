@@ -108,15 +108,13 @@
     </div>
   }
   @if (kpiLaneTiles.length) {
-  <section class="dashboard-kpi-section" aria-label="KPIs">
+  <app-section flush class="dashboard-kpi-section" aria-label="KPIs"
+    [heading]="showActions && isOwnerDashboard ? 'KPIs' : null" headingId="dashboard-kpis-title">
     @if (showActions && isOwnerDashboard) {
-    <div class="dashboard-section-header dashboard-main-section-header">
-      <h2>KPIs</h2>
-      <div class="dashboard-section-actions">
+      <div sectionActions class="dashboard-section-actions">
         <ng-container [ngTemplateOutlet]="sectionVisibilityAction" [ngTemplateOutletContext]="{ lane: 'kpi', label: 'KPIs', visible: !hiddenSectionLanes.includes('kpi') }" />
         <ng-container [ngTemplateOutlet]="sectionAddAction" [ngTemplateOutletContext]="{ lane: 'kpi' }" />
       </div>
-    </div>
     }
     @if (kpiLaneTiles.length && !hiddenSectionLanes.includes('kpi')) {
     <div
@@ -182,7 +180,7 @@
       }
     </div>
     }
-  </section>
+  </app-section>
   }
   @if (otherGridSections.length) {
   <div class="dashboard-main-sections">
@@ -195,30 +193,26 @@
 }
 
 <ng-template #dashboardSection let-section>
-    <section class="dashboard-main-section" [attr.aria-labelledby]="'dashboard-section-' + section.id">
-      <div class="dashboard-section-header dashboard-main-section-header">
-        <div class="dashboard-section-title-block">
-          <mat-icon aria-hidden="true">{{ section.icon }}</mat-icon>
-          <div class="dashboard-section-title-copy">
-            <h2 [id]="'dashboard-section-' + section.id">{{ section.label }}</h2>
-          </div>
-        </div>
-      @if (section.id === 'calendar') {
-        @if (showActions && isOwnerDashboard) {
+    <app-section flush class="dashboard-main-section"
+      [heading]="section.label" [headingId]="'dashboard-section-' + section.id" [icon]="section.icon"
+      [emphasis]="section.id === 'calendar' ? 'primary' : 'secondary'">
+      <ng-container sectionActions>
+        @if (section.id === 'calendar') {
+          @if (showActions && isOwnerDashboard) {
+            <div class="dashboard-section-actions">
+              <ng-container [ngTemplateOutlet]="sectionVisibilityAction" [ngTemplateOutletContext]="{ lane: 'section:calendar', label: section.label, visible: showCalendar }" />
+              <a mat-button appHapticTap routerLink="/calendar" [queryParams]="calendarNavigationState || { view: 'month', date: calendarSelectedDateKey }" aria-label="Open calendar for the selected day">
+                <span>Open</span><mat-icon iconPositionEnd aria-hidden="true">arrow_forward</mat-icon>
+              </a>
+            </div>
+          }
+        } @else if (showActions && isOwnerDashboard) {
           <div class="dashboard-section-actions">
-            <ng-container [ngTemplateOutlet]="sectionVisibilityAction" [ngTemplateOutletContext]="{ lane: 'section:calendar', label: section.label, visible: showCalendar }" />
-            <a mat-button appHapticTap routerLink="/calendar" [queryParams]="calendarNavigationState || { view: 'month', date: calendarSelectedDateKey }" aria-label="Open calendar for the selected day">
-              <span>Open</span><mat-icon iconPositionEnd aria-hidden="true">arrow_forward</mat-icon>
-            </a>
+            <ng-container [ngTemplateOutlet]="sectionVisibilityAction" [ngTemplateOutletContext]="{ lane: 'section:' + section.id, label: section.label, visible: !hiddenSectionLanes.includes('section:' + section.id) }" />
+            <ng-container [ngTemplateOutlet]="sectionAddAction" [ngTemplateOutletContext]="{ lane: 'section:' + section.id }" />
           </div>
         }
-      } @else if (showActions && isOwnerDashboard) {
-        <div class="dashboard-section-actions">
-          <ng-container [ngTemplateOutlet]="sectionVisibilityAction" [ngTemplateOutletContext]="{ lane: 'section:' + section.id, label: section.label, visible: !hiddenSectionLanes.includes('section:' + section.id) }" />
-          <ng-container [ngTemplateOutlet]="sectionAddAction" [ngTemplateOutletContext]="{ lane: 'section:' + section.id }" />
-        </div>
-      }
-      </div>
+      </ng-container>
       @if (section.tiles.length && !hiddenSectionLanes.includes('section:' + section.id)) {
       <app-dashboard-tile-board
         cdkDropList
@@ -320,7 +314,7 @@
         }
       </app-dashboard-tile-board>
       }
-    </section>
+    </app-section>
 </ng-template>
 
 <ng-template #sectionVisibilityAction let-lane="lane" let-label="label" let-visible="visible">

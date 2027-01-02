@@ -67,6 +67,7 @@ import type { SleepSession } from '@shared/sleep';
 import { AppSleepService } from '../../services/app.sleep.service';
 import { AppEventService } from '../../services/app.event.service';
 import { AppRouteService } from '../../services/app.route.service';
+import { SectionComponent } from '../shared/section/section.component';
 import { PageHeaderComponent } from '../shared/page-header/page-header.component';
 import * as dashboardTileViewModelHelper from '../../helpers/dashboard-tile-view-model.helper';
 import {
@@ -213,7 +214,7 @@ describe('SummariesComponent', () => {
 
     await TestBed.configureTestingModule({
       declarations: [SummariesComponent, DashboardTileBoardComponent, DashboardTileCellComponent],
-      imports: [DashboardTodayComponent, AppChartSharedModule, TimelineNotesWorkspaceComponent, ActiveSicknessNoteComponent, CurrentPlanRestDayComponent, PageHeaderComponent, MetricIndicatorComponent, DashboardDailyBriefingComponent, MatMenuModule, MatProgressSpinnerModule, NoopAnimationsModule, RouterModule],
+      imports: [DashboardTodayComponent, AppChartSharedModule, TimelineNotesWorkspaceComponent, ActiveSicknessNoteComponent, CurrentPlanRestDayComponent, PageHeaderComponent, SectionComponent, MetricIndicatorComponent, DashboardDailyBriefingComponent, MatMenuModule, MatProgressSpinnerModule, NoopAnimationsModule, RouterModule],
       schemas: [NO_ERRORS_SCHEMA],
       providers: [provideRouter([]),
         { provide: ActivityCalendarService, useValue: { watchSummaryEvents: vi.fn(() => of({ events: [], complete: true })) } },
@@ -850,6 +851,10 @@ describe('SummariesComponent', () => {
     expect(todayIndex).toBeLessThan(calendarIndex);
     expect(calendarIndex).toBeLessThan(kpiIndex);
     const calendarSection = root.querySelector('[aria-labelledby="dashboard-section-calendar"]');
+    expect(calendarSection?.getAttribute('data-emphasis')).toBe('primary');
+    expect(root.querySelectorAll('app-section[data-emphasis="primary"]')).toHaveLength(1);
+    expect(root.querySelector('.dashboard-kpi-section')?.getAttribute('data-emphasis')).toBe('secondary');
+    expect(calendarSection?.querySelector('.qs-section-body--flush app-dashboard-tile-board')).not.toBeNull();
     expect(calendarSection?.querySelector('h2')?.textContent?.trim()).toBe('Calendar');
     expect(calendarSection?.querySelector('a[routerLink="/calendar"] span')?.textContent).toBe('Open');
     expect(calendarSection?.querySelector('app-dashboard-chart-library')).toBeNull();
@@ -1327,14 +1332,14 @@ describe('SummariesComponent', () => {
       .map(heading => heading.textContent?.trim());
 
     expect(sectionHeadings).toEqual(['Calendar', 'Activity Overview', 'Routes & Maps']);
-    const sectionTitleBlocks = nativeElement.querySelectorAll('.dashboard-section-title-block');
+    const sectionTitleBlocks = nativeElement.querySelectorAll('.dashboard-main-section .qs-page-header__title-row');
     expect(sectionTitleBlocks).toHaveLength(3);
     expect(dashboardHeader?.querySelector('app-dashboard-chart-library')).not.toBeNull();
     expect(nativeElement.querySelectorAll('app-dashboard-chart-library')).toHaveLength(1);
     expect(nativeElement.querySelectorAll('.dashboard-main-section > app-dashboard-chart-library')).toHaveLength(0);
     sectionTitleBlocks.forEach(block => {
       expect(block.querySelector(':scope > mat-icon')?.getAttribute('aria-hidden')).toBe('true');
-      expect(block.querySelector(':scope > .dashboard-section-title-copy > h2')).not.toBeNull();
+      expect(block.querySelector(':scope > h2')).not.toBeNull();
     });
     const boards = nativeElement.querySelectorAll('app-dashboard-tile-board');
     expect(boards).toHaveLength(2);
@@ -1399,29 +1404,6 @@ describe('SummariesComponent', () => {
     const charts = requireTestElement(fixture.nativeElement, HTMLElement).querySelectorAll('app-tile-chart');
     expect(charts).toHaveLength(1);
     expect((charts[0] as any).aerobicCapacity).toBe(aerobicCapacity);
-  });
-
-  it('keeps intent section headings compact against the shared dashboard header style', () => {
-    const stylePath = resolve(process.cwd(), 'src/app/components/summaries/summaries.component.css');
-    const styles = readFileSync(stylePath, 'utf8');
-
-    expect(styles).toContain('.dashboard-section-header.dashboard-main-section-header h2');
-    expect(styles).toContain('font-size: 1rem;');
-  });
-
-  it('keeps section icons beside their titles at every breakpoint without shrinking the icons', () => {
-    const styles = readFileSync(resolve(process.cwd(), 'src/app/components/summaries/summaries.component.css'), 'utf8');
-    const titleRowRules = [...styles.matchAll(/\.dashboard-section-title-block\s*\{([^}]+)\}/g)];
-
-    expect(titleRowRules).toHaveLength(1);
-    expect(titleRowRules[0][1]).toContain('display: flex;');
-    expect(titleRowRules[0][1]).toContain('align-items: center;');
-    expect(titleRowRules[0][1]).toContain('flex-direction: row;');
-    expect(titleRowRules[0][1]).toContain('flex-wrap: nowrap;');
-    expect(titleRowRules[0][1]).toContain('gap: var(--space-2);');
-    expect(titleRowRules[0][1]).toContain('min-width: 0;');
-    expect(styles.match(/\.dashboard-section-title-block > mat-icon\s*\{([^}]+)\}/)?.[1])
-      .toContain('flex: 0 0 auto;');
   });
 
   it('keeps narrow derived-status actions compact and accessibly named', () => {

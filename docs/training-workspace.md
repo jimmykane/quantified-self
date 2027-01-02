@@ -7350,6 +7350,9 @@ semantics.
 ## Page Sections and Calculations
 
 The sections retain the following relative order when their destination renders them.
+The [shared section frame](design-system.md#framed-workspace-sections) gives primary emphasis to the overview comparison,
+a sport’s Best Build (or training mix when Best Build is unavailable), or the Other Power capacity section.
+The workspace still owns the visibility rules, sport selector, notes and chart states.
 
 ### 1. Compared With Your Usual 28 Days
 

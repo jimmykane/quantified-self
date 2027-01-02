@@ -240,6 +240,22 @@ For CSS typography, use `--qs-font-numeric` for the standard Barlow Condensed st
 
 Use the existing shared components for page headings, compact rows, loading overlays, deferred errors and status content. Component-specific geometry and semantic states stay close to the consuming feature. The global Sass entry point controls theme and stylesheet ordering, with shared modules defining presentation.
 
+### Framed workspace sections
+
+Use the standalone `SectionComponent` (also exported by `SharedModule`) on an `app-section` region for a related heading, actions and content. Keep the route title in its existing `app-page-header`. Inside the frame, the shared page header uses its `section` variant with an `h2`. Supply a unique `headingId` for the label association.
+
+```html
+<app-section heading="Calendar" headingId="dashboard-calendar" emphasis="primary">
+  <a sectionActions mat-button appHapticTap routerLink="/calendar">Open</a>
+  <app-activity-calendar-tile [user]="user" />
+</app-section>
+```
+
+- Pick one primary section by meaning. Other sections default to secondary. Use `minimal` for an unaccented rule. The visual treatment belongs to `shared/section/section.component.scss`. Replace `section-divider.svg` there to change the primary silhouette without editing consumers. Keep the accent decorative and independent of theme and metric state.
+- Use `icon`, `eyebrow`, `subtitle` and `note` for context. Project controls with `sectionActions` and optional footer content with `sectionFooter`. The caller owns disclosure, data and events. An empty body leaves the header accessible and hides the rule. A headerless view needs an accessible label on the section.
+- Use `flush` for a board that supplies its own spacing. Its direct glass panel shares the frame. Tables keep their scroll owner. Avoid additional section borders, gradients or heading styles in route CSS.
+- Dashboard uses Calendar as the primary section and keeps the landscape exclusive to Today. Routes uses the map section. Training follows the active destination. Other page headers, controls, dialogs and sheets retain their own presentation.
+
 ## Page layout: focused pages
 
 Settings, Connections (`/services`) and Assistant use one centred column, `--qs-page-width-focused` (800px), with 24px (`--space-6`) top spacing and the shared page title style: `--mat-sys-headline-small`, weight 600, line height 1.2, matching `<app-page-header>`. Before this, the three pages used 800, 760 and 920px columns and 24, 32 and 28px titles, so the title jumped between them.

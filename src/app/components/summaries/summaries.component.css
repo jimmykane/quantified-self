@@ -95,8 +95,9 @@
   color: var(--mat-sys-error);
 }
 
+.dashboard-calendar-section,
 .dashboard-kpi-section {
-  margin: 0 0 var(--space-3);
+  margin-bottom: var(--space-4);
 }
 
 .dashboard-derived-metrics-retry { margin-right: var(--space-2); }
@@ -124,35 +125,6 @@
 .dashboard-main-sections {
   display: grid;
   gap: var(--space-4);
-}
-
-.dashboard-main-section {
-  min-width: 0;
-}
-
-.dashboard-section-header.dashboard-main-section-header {
-  min-height: 40px;
-  margin-bottom: var(--space-2);
-}
-
-.dashboard-main-section-header > app-dashboard-chart-library {
-  margin-inline-start: auto;
-  white-space: nowrap;
-  flex: 0 0 auto;
-}
-
-.dashboard-section-header.dashboard-main-section-header h2 {
-  font-size: 1rem;
-}
-
-.dashboard-section-header {
-  align-items: center;
-  color: var(--mat-sys-on-surface);
-  display: flex;
-  gap: var(--space-2);
-  justify-content: space-between;
-  margin: 0 0 var(--space-3);
-  min-width: 0;
 }
 
 .dashboard-today-calendar-button {
@@ -194,32 +166,6 @@
   }
 }
 
-.dashboard-section-title-block {
-  align-items: center;
-  display: flex;
-  flex-direction: row;
-  flex-wrap: nowrap;
-  gap: var(--space-2);
-  min-width: 0;
-}
-
-.dashboard-section-title-block > mat-icon {
-  flex: 0 0 auto;
-}
-
-.dashboard-section-title-copy {
-  display: grid;
-  gap: 0.1rem;
-  min-width: 0;
-}
-
-.dashboard-section-header h2 {
-  font-size: 1.25rem;
-  font-weight: 600;
-  line-height: 1.2;
-  margin: 0;
-}
-
 .dashboard-section-actions {
   align-items: center;
   display: flex;
@@ -229,10 +175,6 @@
 
 .dashboard-section-add-label-compact {
   display: none;
-}
-
-.dashboard-section-divider {
-  margin: 0 0 var(--space-5);
 }
 
 .dashboard-kpi-lane {
@@ -342,7 +284,7 @@ app-tile-map {
   overflow: visible;
 }
 
-section {
+.pie {
   margin-bottom: var(--space-5);
   margin-top: var(--space-3);
 }
@@ -369,11 +311,6 @@ section {
   .dashboard-section-add-label-compact {
     display: inline;
   }
-
-  .dashboard-section-header {
-    gap: var(--space-3);
-  }
-
 
   .dashboard-kpi-lane {
     grid-template-columns: minmax(0, 1fr);

@@ -199,14 +199,9 @@
     <div class="training-loading" role="status"><mat-spinner diameter="28"></mat-spinner></div>
   } @else {
     @if (isOverviewDestination) {
-    <section class="training-section training-status" aria-labelledby="training-status-title">
-      <div class="training-section-heading">
-        <div>
-          <p>Your training, in context</p>
-          <h2 id="training-status-title">Compared with your usual 28 days</h2>
-        </div>
-        <span class="training-section-note">All training</span>
-      </div>
+    <app-section class="training-section training-status" headingId="training-status-title" emphasis="primary"
+      eyebrow="Your training, in context" heading="Compared with your usual 28 days"
+      note="All training">
       <app-training-summary-cards [cards]="trainingSummaryCards" ariaLabel="Current Training comparison"
         [stateCaptionOverride]="(sicknessContext.hasActiveSickness() || restContext.isRestDay()) && trainingStatus.stateLabel === 'Fresh' ? 'Low training load' : null">
         @if (useTrainingStateDetailsDialog()) {
@@ -406,18 +401,14 @@
           </section>
         </article>
       </div>
-    </section>
+    </app-section>
     }
 
-    @if (isSportDestination && hasVisibleTrainingCapability('best-build')) {
-    <section class="training-section" aria-labelledby="training-build-title">
-      <div class="training-section-heading">
-        <div>
-          <p>Historical reference</p>
-          <h2 id="training-build-title">Best build vs now</h2>
-        </div>
-        <span class="training-section-note">{{ trainingDestinationScopeLabel }} · Sleep follows the same date windows and is not sport-filtered</span>
-      </div>
+    @let showBestBuild = isSportDestination && hasVisibleTrainingCapability('best-build');
+    @if (showBestBuild) {
+    <app-section class="training-section" headingId="training-build-title" emphasis="primary"
+      eyebrow="Historical reference" heading="Best build vs now"
+      note="{{ trainingDestinationScopeLabel }} · Sleep follows the same date windows and is not sport-filtered">
       <div class="training-build-grid">
         @for (card of trainingBuildCards; track card.discipline) {
           <article class="training-build-card qs-glass-card-panel">
@@ -536,18 +527,13 @@
           <p class="training-empty-state">No benchmark card is available for {{ trainingDestinationLabel }} yet.</p>
         }
       </div>
-    </section>
+    </app-section>
     }
 
     @if (isOverviewDestination) {
-    <section class="training-section training-explanation-section" aria-labelledby="training-insights-title">
-      <div class="training-section-heading">
-        <div>
-          <p>What drove this</p>
-          <h2 id="training-insights-title">Load, contributors, and rhythm</h2>
-        </div>
-        <span class="training-section-note">Current 28 days / median of the prior three blocks</span>
-      </div>
+    <app-section class="training-section training-explanation-section" headingId="training-insights-title"
+      eyebrow="What drove this" heading="Load, contributors, and rhythm"
+      note="Current 28 days / median of the prior three blocks">
       <div class="training-insights-grid">
         @if (derivedState.trainingExplanationStatus === 'failed') {
           <p class="training-empty-state">Training drivers are unavailable right now. Refresh to request another snapshot.</p>
@@ -593,16 +579,11 @@
           </div>
         }
       </div>
-    </section>
+    </app-section>
 
-    <section class="training-section" aria-labelledby="load-trajectory-title">
-      <div class="training-section-heading">
-        <div>
-          <p>Load trajectory</p>
-          <h2 id="load-trajectory-title">How your load is changing</h2>
-        </div>
-        <span class="training-section-note">TSS-backed workouts only</span>
-      </div>
+    <app-section class="training-section" headingId="load-trajectory-title"
+      eyebrow="Load trajectory" heading="How your load is changing"
+      note="TSS-backed workouts only">
       <div class="training-card-guidance training-card-guidance--section">
         <p><strong>What this means:</strong>&nbsp;{{ trainingLoadGuidance.conclusionText }}</p>
         <small>{{ trainingLoadGuidance.evidenceText }}</small>
@@ -651,18 +632,14 @@
           ariaLabel="Training load metrics"
         ></app-training-metric-grid>
       </div>
-    </section>
+    </app-section>
     }
 
     @if (!isOtherPowerDestination) {
-    <section class="training-section" aria-labelledby="training-mix-title">
-      <div class="training-section-heading">
-        <div>
-          <p>{{ isOverviewDestination ? 'Training mix' : trainingDestinationLabel + ' analysis' }}</p>
-          <h2 id="training-mix-title">{{ isOverviewDestination ? 'Where your effort is going' : 'Current 28 days vs usual' }}</h2>
-        </div>
-        <span class="training-section-note">{{ isOverviewDestination ? 'All training · intensity uses all eligible zone data' : trainingDestinationScopeLabel }}</span>
-      </div>
+    <app-section class="training-section" headingId="training-mix-title"
+      [emphasis]="isSportDestination && !showBestBuild ? 'primary' : 'secondary'"
+      eyebrow="{{ isOverviewDestination ? 'Training mix' : trainingDestinationLabel + ' analysis' }}" heading="{{ isOverviewDestination ? 'Where your effort is going' : 'Current 28 days vs usual' }}"
+      note="{{ isOverviewDestination ? 'All training · intensity uses all eligible zone data' : trainingDestinationScopeLabel }}">
       <div
         class="training-mix-grid"
         [class.training-mix-grid--overview]="isOverviewDestination"
@@ -716,17 +693,15 @@
           </article>
         }
       </div>
-    </section>
+    </app-section>
     }
 
     @if (isPowerSystemsSectionVisible) {
-    <section class="training-section training-power-systems-section" aria-labelledby="training-power-systems-title">
-      <div class="training-section-heading training-power-systems-heading">
-        <div>
-          <p>Power systems</p>
-          <h2 id="training-power-systems-title">42-day rolling capacity</h2>
-        </div>
-        <span class="training-section-note">{{ isOtherPowerDestination ? 'Other power activities' : trainingDestinationScopeLabel }}</span>
+    <app-section class="training-section training-power-systems-section" headingId="training-power-systems-title"
+      [emphasis]="isOtherPowerDestination ? 'primary' : 'secondary'"
+      eyebrow="Power systems" heading="42-day rolling capacity"
+      note="{{ isOtherPowerDestination ? 'Other power activities' : trainingDestinationScopeLabel }}">
+      <ng-container sectionActions>
         @if (trainingPowerSystemsActivityTypes.length > 1) {
           <mat-form-field appearance="outline" subscriptSizing="dynamic" class="training-power-systems-selector">
             <mat-label>Activity type</mat-label>
@@ -739,7 +714,7 @@
             </mat-select>
           </mat-form-field>
         }
-      </div>
+      </ng-container>
 
       @if (derivedState.trainingPowerSystemsStatus === 'failed') {
         <article class="training-chart-state training-chart-state-wide qs-glass-card-panel" role="status">
@@ -824,18 +799,13 @@
           </div>
         </article>
       }
-    </section>
+    </app-section>
     }
 
     @if (isPerformanceSectionVisible) {
-    <section class="training-section" aria-labelledby="performance-title">
-      <div class="training-section-heading">
-        <div>
-          <p>Performance markers</p>
-          <h2 id="performance-title">Settings vs recent evidence</h2>
-        </div>
-        <span class="training-section-note">{{ trainingDestinationScopeLabel }} · imported source and observation timing stay visible</span>
-      </div>
+    <app-section class="training-section" headingId="performance-title"
+      eyebrow="Performance markers" heading="Settings vs recent evidence"
+      note="{{ trainingDestinationScopeLabel }} · imported source and observation timing stay visible">
       <div class="training-performance-grid">
         @if (isCapacityVisible) {
           @if (derivedState.trainingCapacityStatus === 'failed') {
@@ -1062,7 +1032,7 @@
           }
         }
       </div>
-    </section>
+    </app-section>
     }
 
   }
