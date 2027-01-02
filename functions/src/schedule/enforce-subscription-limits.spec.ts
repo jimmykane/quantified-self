@@ -1130,7 +1130,7 @@ describe('enforceSubscriptionLimits', () => {
         const pastDate = new Date(Date.now() - 100000);
         const systemDoc = mockDoc({ gracePeriodUntil: Timestamp.fromDate(pastDate) });
 
-        mockGetUser.mockRejectedValueOnce({ code: 'auth/user-not-found' });
+        mockGetUser.mockResolvedValueOnce({ customClaims: {} }).mockRejectedValueOnce({ code: 'auth/user-not-found' });
 
         mockFirestoreInstance.collection.mockImplementation((path: string) => {
             if (path === GARMIN_API_TOKENS_COLLECTION_NAME) return mockQuery([{ id: 'user1' }]);
@@ -1156,6 +1156,28 @@ describe('enforceSubscriptionLimits', () => {
         expect(mockRecursiveDelete).toHaveBeenCalledTimes(2);
         expect(deauthorizeServiceSpy).toHaveBeenCalledWith('user1', ServiceNames.SuuntoApp);
         expect(deauthorizeServiceSpy).toHaveBeenCalledWith('user1', ServiceNames.COROSAPI);
+        expect(deauthorizeServiceSpy).toHaveBeenCalledWith('user1', ServiceNames.GarminAPI);
+    });
+
+    it('refreshes Auth claims after the expiry transaction to preserve concurrent claim changes', async () => {
+        const deadline = Timestamp.fromDate(new Date(Date.now() - 10_000));
+        setupGraceScan({ gracePeriodUntil: deadline });
+        mockGetUser.mockResolvedValue({
+            customClaims: { admin: true, gracePeriodUntil: deadline.toMillis(), feature: 'old', removed: true },
+        });
+        vi.mocked(DeletionGuard.getUserDeletionGuardStateInTransaction).mockImplementationOnce(async () => {
+            mockGetUser.mockResolvedValue({
+                customClaims: { admin: false, gracePeriodUntil: deadline.toMillis(), feature: 'updated', added: true },
+            });
+
+            return { userExists: true, deletionInProgress: false, shouldSkip: false };
+        });
+
+        await runScan();
+        expect(mockGetUser).toHaveBeenCalledTimes(2);
+        expect(mockSetCustomUserClaims).toHaveBeenCalledExactlyOnceWith('user1', {
+            admin: false, feature: 'updated', added: true, stripeRole: 'free',
+        });
         expect(deauthorizeServiceSpy).toHaveBeenCalledWith('user1', ServiceNames.GarminAPI);
     });
 

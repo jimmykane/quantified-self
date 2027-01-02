@@ -328,9 +328,11 @@ async function reconcileClaimsWithMissingAuthCleanup(uid: string, hasConnectedSe
     }
 }
 
-async function getAuthUserForEnforcement(uid: string, hasConnectedServices: boolean): Promise<admin.auth.UserRecord | null> {
+async function ensureAuthUserExistsForEnforcement(uid: string, hasConnectedServices: boolean): Promise<boolean> {
     try {
-        return await admin.auth().getUser(uid);
+        await admin.auth().getUser(uid);
+
+        return true;
     } catch (error) {
         if (!isAuthUserNotFoundError(error)) {
             throw error;
@@ -344,7 +346,7 @@ async function getAuthUserForEnforcement(uid: string, hasConnectedServices: bool
 
         await cleanupOrphanedUserRoots(uid);
 
-        return null;
+        return false;
     }
 }
 
@@ -354,12 +356,12 @@ async function processUser(uid: string, hasConnectedServices: boolean, hasPaidHi
     let plan = planEnforcement(state, hasConnectedServices, hasPaidHistory, userExists);
 
     if (userExists && (plan.update || plan.action === 'disconnect')) {
-        let authUser: admin.auth.UserRecord | null | undefined;
+        let authUserExists = false;
 
         try {
-            authUser = await getAuthUserForEnforcement(uid, hasConnectedServices);
+            authUserExists = await ensureAuthUserExistsForEnforcement(uid, hasConnectedServices);
 
-            if (!authUser) return;
+            if (!authUserExists) return;
         } catch (error) {
             if (plan.update) throw error;
             logger.error(`Error reading claims for ${uid}`, error);
@@ -378,15 +380,17 @@ async function processUser(uid: string, hasConnectedServices: boolean, hasPaidHi
             const latestPlan = planEnforcement(latestState, hasConnectedServices, hasPaidHistory, true);
 
             if (latestPlan.update) {
-                if (!authUser) return { action: 'skip' };
+                if (!authUserExists) return { action: 'skip' };
                 transaction.set(db.doc(`users/${uid}/system/status`), latestPlan.update, { merge: true });
             }
 
             return latestPlan;
         });
 
-        if (plan.action === 'disconnect' && authUser) {
+        if (plan.action === 'disconnect' && authUserExists) {
             try {
+                // The transaction may have waited or retried. Preserve claims as they exist at the write boundary.
+                const authUser = await admin.auth().getUser(uid);
                 const { gracePeriodUntil: _expiredGrace, ...claims } = authUser.customClaims ?? {};
                 await admin.auth().setCustomUserClaims(uid, { ...claims, stripeRole: 'free' });
             } catch (error) {
