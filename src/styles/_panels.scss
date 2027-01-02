@@ -16,6 +16,12 @@
     0 12px 28px -4px color-mix(in srgb, var(--mat-sys-shadow) 10%, transparent);
 }
 
+// Recompute at the theme boundary so dividers and frames use the local ink.
+:root, .dark-theme {
+  --qs-section-edge: color-mix(in srgb, var(--qs-section-ink) 14%, transparent);
+  --qs-section-rule: color-mix(in srgb, var(--qs-section-ink) 12%, transparent);
+}
+
 /* Make Material cards default to glass tokens unless explicitly opted out. */
 .mat-mdc-card:not(.qs-card-plain):not(.qs-overlay-flat):not(.mat-mdc-dialog-surface):not(.mat-mdc-dialog-container) {
   --mat-card-elevated-container-shape: var(--qs-glass-panel-radius);

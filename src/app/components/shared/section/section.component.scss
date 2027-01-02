@@ -5,9 +5,7 @@
 
 :host {
   --qs-section-inset: var(--space-5);
-  --qs-section-rule: color-mix(in srgb, var(--mat-sys-on-surface) 12%, transparent);
-  --qs-section-edge: color-mix(in srgb, var(--mat-sys-on-surface) 10%, transparent);
-  @include surfaces.panel-surface(var(--radius-lg), var(--mat-sys-surface), var(--qs-section-edge));
+  @include surfaces.section-surface;
   display: block;
   min-width: 0;
   box-sizing: border-box;
@@ -25,8 +23,8 @@ app-page-header {
 }
 
 .qs-section-body {
-  --qs-panel-outline-color: var(--qs-section-edge);
-  --qs-glass-panel-radius: var(--radius-lg);
+  --qs-glass-panel-bg: var(--qs-section-surface);
+  --qs-glass-panel-border: var(--qs-section-rule);
 }
 
 .qs-section-body:not(:empty, .qs-section-body--flush) {

@@ -223,6 +223,10 @@ section.component-container {
     #{color.mix(map.get(app-light-colors.$primary-palette, secondary, 40), map.get(mat.$cyan-palette, 35), 60%)},
     #{map.get(app-light-colors.$primary-palette, neutral, 24)} 48%,
     #{color.mix(map.get(mat.$rose-palette, 40), map.get(mat.$magenta-palette, secondary, 40), 35%)});
+  // Separate the section surface from the route canvas, even when Material's surface is translucent.
+  --qs-section-canvas: #{color.mix(map.get(app-dark-colors.$primary-palette, neutral, 96), map.get(app-dark-colors.$primary-palette, neutral-variant, 98), 55%)};
+  --qs-section-surface: #{map.get(app-light-colors.$primary-palette, neutral, 100)};
+  --qs-section-ink: #{color.mix(map.get(app-light-colors.$primary-palette, neutral, 10), map.get(app-light-colors.$primary-palette, 40), 82%)};
   // Semantic text colors retain their meaning and contrast when the app accent changes theme.
   --qs-status-info: #{map.get(app-light-colors.$primary-palette, 40)};
   --qs-status-positive: #{map.get(mat.$green-palette, 40)};
@@ -247,6 +251,9 @@ section.component-container {
 
 .dark-theme {
   --qs-theme-primary: #607d8b;
+  --qs-section-canvas: #{color.mix(map.get(app-dark-colors.$primary-palette, neutral, 4), map.get(app-dark-colors.$primary-palette, neutral-variant, 10), 70%)};
+  --qs-section-surface: #{color.mix(map.get(app-dark-colors.$primary-palette, neutral, 10), map.get(app-light-colors.$primary-palette, neutral, 10), 40%)};
+  --qs-section-ink: #{color.mix(map.get(app-dark-colors.$primary-palette, neutral, 96), map.get(app-dark-colors.$tertiary-palette, 80), 82%)};
   --qs-brand-wordmark-gradient: linear-gradient(102deg,
     #{color.mix(map.get(app-dark-colors.$primary-palette, 80), map.get(app-dark-colors.$tertiary-palette, 90))},
     #{map.get(app-dark-colors.$primary-palette, neutral, 90)} 48%,

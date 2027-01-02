@@ -7,7 +7,6 @@
 
 :host {
   display: block;
-  background: var(--mat-sys-surface);
   color: var(--mat-sys-on-surface);
 }
 
@@ -33,8 +32,7 @@
 
 .routes-summary {
   align-items: stretch;
-  background: var(--mat-sys-surface-container-low);
-  @include surfaces.panel-frame(var(--radius-sm));
+  @include surfaces.section-surface;
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-3);

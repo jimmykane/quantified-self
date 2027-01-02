@@ -242,6 +242,8 @@ Use the existing shared components for page headings, compact rows, loading over
 
 ### Framed workspace sections
 
+Add `data-section-page` to the route’s `.qs-workspace-page` to give the page and its surrounding gutters the same canvas. The shared `section-surface` mixin gives sections and adjacent summaries an opaque fill, a perimeter and a shadow. Use `--qs-section-rule` for internal dividers and keep `--qs-section-edge` for the perimeter.
+
 Use the standalone `SectionComponent` (also exported by `SharedModule`) on an `app-section` region for a related heading, actions and content. Keep the route title in its existing `app-page-header`. Inside the frame, the shared page header uses its `section` variant with an `h2`. Supply a unique `headingId` for the label association.
 
 ```html

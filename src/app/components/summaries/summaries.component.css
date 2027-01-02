@@ -36,10 +36,11 @@
 }
 
 .dashboard-today-surface {
-  --qs-today-skyline: color-mix(in srgb, var(--mat-sys-surface), var(--qs-status-info) 9%);
-  --qs-today-base: color-mix(in srgb, var(--mat-sys-surface), var(--qs-status-info) 4%);
+  --qs-today-skyline: color-mix(in srgb, var(--qs-section-surface), var(--qs-status-info) 9%);
+  --qs-today-base: var(--qs-section-surface);
   margin-top: var(--space-3);
-  border: 1px solid var(--mat-sys-outline-variant);
+  border: 1px solid var(--qs-section-edge);
+  box-shadow: var(--qs-header-card-shadow);
   border-radius: var(--radius-lg);
   background: linear-gradient(var(--qs-today-skyline) 32%, var(--qs-today-base) 85%);
 }

@@ -14,6 +14,8 @@ it('scrolls saved route rows with the page and keeps wide columns keyboard acces
       const layout = await evaluate(`(() => {
         const panel = document.querySelector('.routes-map-panel');
         const mapHeader = panel.querySelector('app-page-header');
+        const section = getComputedStyle(panel);
+        const workspace = panel.closest('.qs-workspace-page');
         const accent = getComputedStyle(mapHeader, '::after');
         const shell = document.querySelector('.route-table-shell');
         shell.scrollIntoView({ block: 'start' });
@@ -28,6 +30,11 @@ it('scrolls saved route rows with the page and keeps wide columns keyboard acces
         const shadedHeader = getComputedStyle(header).backgroundColor === getComputedStyle(swatch).backgroundColor;
         swatch.remove();
         return {
+          canvas: getComputedStyle(workspace).backgroundColor,
+          surface: section.backgroundColor,
+          summarySurface: getComputedStyle(workspace.querySelector('.routes-summary')).backgroundColor,
+          sectionFrame: section.borderTopWidth,
+          sectionEdge: section.borderTopColor,
           namedSection: panel.getAttribute('aria-labelledby') === mapHeader.querySelector('h2').id,
           accentVisible: accent.content !== 'none' && accent.display !== 'none' && parseFloat(accent.height) > 0,
           accentPointerEvents: accent.pointerEvents,
@@ -47,6 +54,10 @@ it('scrolls saved route rows with the page and keeps wide columns keyboard acces
         };
       })()`);
 
+      assert.notEqual(layout.surface, layout.canvas, 'The map stands out from the page background');
+      assert.equal(layout.surface, layout.summarySurface, 'The map and summary share a surface');
+      assert.equal(layout.sectionFrame, '1px');
+      assert.notEqual(layout.sectionEdge, 'rgba(0, 0, 0, 0)', 'The section frame has a visible edge');
       assert.ok(layout.namedSection && layout.accentVisible, 'The map has a labelled heading and a visible section accent');
       assert.equal(layout.accentPointerEvents, 'none', 'The accent cannot intercept map or header actions');
       assert.ok(layout.height >= layout.contentHeight - 1, 'All rows are in the page flow');

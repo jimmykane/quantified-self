@@ -18,6 +18,18 @@
     }
   }
 
+  // Keep the surrounding canvas consistent beyond the workspace max-width.
+  mat-sidenav-content:has(.qs-workspace-page[data-section-page]),
+  .qs-workspace-page[data-section-page] {
+    background: var(--qs-section-canvas);
+  }
+
+  .qs-workspace-page[data-section-page] {
+    --qs-panel-outline-color: var(--qs-section-edge);
+    --qs-glass-panel-bg: var(--qs-section-surface);
+    --qs-glass-panel-radius: var(--radius-lg);
+  }
+
   // A fast route can render while the Material navigation drawer is still closing.
   .app-sidenav-container.mat-drawer-transition > .mat-drawer-backdrop:not(.mat-drawer-shown) {
     transition: none;
