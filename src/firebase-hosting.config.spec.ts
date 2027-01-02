@@ -483,7 +483,7 @@ describe('Firebase Hosting configuration', () => {
     // Help describes Android workspace navigation and Activity sharing.
     // Getting Started covers guided Connections and Compare.
     // Getting Started puts Send activities in Overview and the installed version in Help & support.
-    expect(sitemapLastmodForUrl(`${siteOrigin}/help`)).toBe('2027-01-01');
+    expect(sitemapLastmodForUrl(`${siteOrigin}/help`)).toBe('2027-01-02');
   });
 
   it('rewrites only known CSR app routes so unknown URLs can fall through to 404.html', () => {
@@ -660,7 +660,7 @@ describe('Firebase Hosting configuration', () => {
     // Help describes Android workspace navigation and Activity sharing.
     // Getting Started covers guided Connections and Compare.
     // Getting Started puts Send activities in Overview and the installed version in Help & support.
-    expect(sitemapLastmodForUrl(`${siteOrigin}/help`)).toBe('2027-01-01');
+    expect(sitemapLastmodForUrl(`${siteOrigin}/help`)).toBe('2027-01-02');
     // Inactivity policy extends the cutoff for new warnings and preserves existing notice deadlines.
     expect(sitemapLastmodForUrl(`${siteOrigin}/policies`)).toBe('2027-01-01');
     expect(sitemapLastmodForUrl(`${siteOrigin}/tools`)).toBe('2027-01-01');
@@ -764,7 +764,7 @@ describe('Firebase Hosting configuration', () => {
     // Help describes Android workspace navigation and Activity sharing.
     // Getting Started covers guided Connections and Compare.
     // Getting Started puts Send activities in Overview and the installed version in Help & support.
-    expect(sitemapLastmodForUrl(`${siteOrigin}/help`)).toBe('2027-01-01');
+    expect(sitemapLastmodForUrl(`${siteOrigin}/help`)).toBe('2027-01-02');
     expect(sitemapLastmodForUrl(`${siteOrigin}/policies`)).toBe('2027-01-01');
     expect(sitemapLastmodForUrl(`${siteOrigin}/privacy`)).toBe('2027-01-01');
     expect(sitemapLastmodForUrl(`${siteOrigin}/terms`)).toBe('2027-01-01');

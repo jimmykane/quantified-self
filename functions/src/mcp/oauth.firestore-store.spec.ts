@@ -1422,25 +1422,55 @@ describe('Firestore MCP OAuth store', () => {
     expect([...cleanup.documents.values()].flat()).toEqual([]);
   });
 
+  const readScopes = Object.values(MCP_OAUTH_SCOPES).filter(scope => scope.endsWith(':read'));
+  const writeScopes = Object.values(MCP_OAUTH_SCOPES).filter(scope => scope.endsWith(':write'));
+
   it.each([
+    ...writeScopes.map(scope => ({
+      name: `a demo grant containing ${scope}`,
+      userExists: true,
+      tombstoneExists: false,
+      demoAccount: { state: 'ready', expires: 10_000 },
+      scopes: [...readScopes, scope],
+    })),
+    {
+      name: 'a demo at its exact expiry',
+      userExists: true,
+      tombstoneExists: false,
+      demoAccount: { state: 'ready', expires: 5_000 },
+      scopes: readScopes,
+    },
+    {
+      name: 'a demo being populated',
+      userExists: true,
+      tombstoneExists: false,
+      demoAccount: { state: 'writing', expires: 10_000 },
+      scopes: readScopes,
+    },
     {
       name: 'an active account-deletion tombstone',
       userExists: true,
       tombstoneExists: true,
+      demoAccount: undefined,
+      scopes: [MCP_OAUTH_SCOPES.MetricsRead],
     },
     {
       name: 'a missing user root',
       userExists: false,
       tombstoneExists: false,
+      demoAccount: undefined,
+      scopes: [MCP_OAUTH_SCOPES.MetricsRead],
     },
   ])('rejects bearer state writes for $name', async ({
     userExists,
     tombstoneExists,
+    demoAccount,
+    scopes,
   }) => {
     const transaction = {
       get: vi.fn(async (ref: FakeDocumentReference) => {
         if (ref.path === 'users/user-1') {
-          return fakeSnapshot(userExists);
+          return fakeSnapshot(userExists, { demoAccount });
         }
 
         if (ref.path === 'userDeletionTombstones/user-1') {
@@ -1468,7 +1498,7 @@ describe('Firestore MCP OAuth store', () => {
       uid: 'user-1',
       connectionId: 'connection-1',
       clientId: 'https://client.example/mcp.json',
-      scopes: [MCP_OAUTH_SCOPES.MetricsRead],
+      scopes,
       audience: 'https://quantified-self.io/mcp',
       createdAtMs: 1,
       expiresAtMs: 10_000,
@@ -1649,11 +1679,14 @@ describe('Firestore MCP OAuth store', () => {
     expect(transaction.update).not.toHaveBeenCalled();
   });
 
-  it('repairs a stale pending TTL when recording authorized activity', async () => {
+  it.each([
+    { account: 'ordinary', demoAccount: undefined, scopes: [MCP_OAUTH_SCOPES.MetricsRead] },
+    { account: 'ready demo', demoAccount: { state: 'ready', expires: 10_000 }, scopes: readScopes },
+  ])('records authorized activity and clears stale pending TTLs for $account accounts', async ({ demoAccount, scopes }) => {
     const transaction = {
       get: vi.fn(async (ref: FakeDocumentReference) => {
         if (ref.path === 'users/user-1') {
-          return fakeSnapshot(true);
+          return fakeSnapshot(true, { demoAccount });
         }
 
         if (ref.path === 'userDeletionTombstones/user-1') {
@@ -1669,7 +1702,7 @@ describe('Firestore MCP OAuth store', () => {
             connectionId: 'connection-1',
             clientId: TEST_CLIENT_ID,
             status: 'pending',
-            scopes: [MCP_OAUTH_SCOPES.MetricsRead],
+            scopes,
             lastUsedAtMs: 4_000,
             revokedAtMs: null,
           });
@@ -1698,7 +1731,7 @@ describe('Firestore MCP OAuth store', () => {
       uid: 'user-1',
       connectionId: 'connection-1',
       clientId: 'https://client.example/mcp.json',
-      scopes: [MCP_OAUTH_SCOPES.MetricsRead],
+      scopes,
       audience: 'https://quantified-self.io/mcp',
       createdAtMs: 4_000,
       expiresAtMs: 10_000,

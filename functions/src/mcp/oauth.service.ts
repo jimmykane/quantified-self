@@ -631,9 +631,13 @@ function toMcpConnectionSummary(connection: McpConnection): McpConnectionSummary
   };
 }
 
+const DEMO_READ_SCOPES = new Set<string>(
+  Object.values(MCP_OAUTH_SCOPES).filter(scope => scope.endsWith(':read')),
+);
+
 function demoDenied(guard: Pick<UserDeletionGuardState, 'demo'>, scopes: readonly string[], now: number) {
   return !!guard.demo && (!canReadDemoSources(guard.demo, now)
-    || scopes.some(scope => scope !== 'metrics:read' && scope !== 'sleep:read'));
+    || scopes.some(scope => !DEMO_READ_SCOPES.has(scope)));
 }
 
 export function buildFirestoreMcpOAuthStore(): McpOAuthStore {

@@ -66,7 +66,7 @@
         @else if (retryAction === 'reset') { Finish clearing the previous synthetic data and generating a new season. }
         @else { Continue the last operation from its saved checkpoints. }
       }
-      @default { Only empty, verified Starter accounts qualify. Demo data is synthetic. MCP access is limited to metrics and sleep reads. }
+      @default { Only empty, verified Starter accounts qualify. Demo data is synthetic. Testers can approve any read-only MCP permission. }
     }
   </p>
   @if (error()) { <p role="alert">{{ error() }}</p> }
