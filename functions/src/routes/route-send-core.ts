@@ -675,6 +675,10 @@ export function buildRouteSendFailureResult(
   destinationServiceName: ServiceNames,
   error: unknown,
 ): SendRouteToServiceItemResult {
+  if (error instanceof Error && error.name === 'ProviderOperationStillInFlightError') {
+    return { routeId, destinationServiceName, status: 'failure', reason: 'PROVIDER_ERROR', message: 'This route is already being sent. Try again shortly.' };
+  }
+
   if (error instanceof RouteSendItemError) {
     return {
       routeId,

@@ -1,5 +1,6 @@
 import * as admin from 'firebase-admin';
 import * as logger from 'firebase-functions/logger';
+import { ServiceNames } from '@sports-alliance/sports-lib';
 
 import {
   FirestoreRouteJSON,
@@ -19,6 +20,7 @@ import {
   UserDeletionGuardReadError,
 } from '../shared/user-deletion-guard';
 import { isRoutePreviewReady } from '../shared/route-preview-ready';
+import { buildRouteDeliverySourceRevisionKeyForRouteSource } from '../route-delivery-sync/revision';
 
 export const ROUTE_SERVER_OWNED_FIELDS = [
   'id',
@@ -42,6 +44,7 @@ export const ROUTE_SERVER_OWNED_FIELDS = [
   'preview',
   'previewReady',
   'sourceSummary',
+  'qsDeliveryRevision',
   'syncedDestinationServiceNames',
   'deliverySummaries',
 ] as const;
@@ -314,7 +317,7 @@ export function buildRouteDocumentForWrite(params: BuildRouteDocumentForWritePar
     ? toRouteSourceSummary(params.sourceMetadata)
     : normalizeRouteSourceSummary(existingRouteDocument?.sourceSummary);
 
-  return {
+  const routeDocument: FirestoreRouteJSON = {
     ...getUserOwnedRouteFields(existingRouteDocument),
     ...params.parsedPayload,
     id: params.routeId,
@@ -333,6 +336,10 @@ export function buildRouteDocumentForWrite(params: BuildRouteDocumentForWritePar
     ),
     deliverySummaries: normalizeRouteDeliverySummaries(existingRouteDocument?.deliverySummaries),
   };
+
+  if (existingRouteDocument?.qsDeliveryRevision) routeDocument.qsDeliveryRevision = existingRouteDocument.qsDeliveryRevision;
+
+  return routeDocument;
 }
 
 export function getRouteSourceMetadataRef(
@@ -427,14 +434,31 @@ export async function setRouteDeliveryMetadata(
       return false;
     }
 
+    // SAFETY: this existing owner-scoped document is written by the route persistence path.
+    const routeDocument = routeSnapshot.data() as FirestoreRouteJSON;
+
+    if (params.deliveryMetadata.sourceRevisionKey && routeDocument.sourceSummary?.sourceServiceName === ServiceNames.SuuntoApp) {
+      const currentRevision = buildRouteDeliverySourceRevisionKeyForRouteSource({
+        sourceServiceName: ServiceNames.SuuntoApp,
+        sourceSummary: routeDocument.sourceSummary,
+        routeImportedAt: routeDocument.importedAt,
+        fallbackRouteID: params.routeID,
+        qsDeliveryRevision: routeDocument.qsDeliveryRevision,
+      });
+
+      if (params.deliveryMetadata.sourceRevisionKey !== currentRevision) {
+        const existingDelivery = await transaction.get(deliveryRef);
+
+        if (existingDelivery.get('status') === 'success' && existingDelivery.get('sourceRevisionKey') === currentRevision) return true;
+      }
+    }
+
     transaction.set(deliveryRef, {
       ...params.deliveryMetadata,
       updatedAt: new Date(),
     }, { merge: true });
 
     if (params.deliveryMetadata.status === 'success') {
-      const routeDocument = routeSnapshot.data() as FirestoreRouteJSON;
-
       const syncedDestinationServiceNames = mergeSyncedDestinationServiceNames(
         routeDocument.syncedDestinationServiceNames,
         `${params.deliveryMetadata.serviceName}`,

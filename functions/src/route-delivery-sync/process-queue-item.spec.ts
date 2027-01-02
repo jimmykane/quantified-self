@@ -225,7 +225,14 @@ import {
 } from '../queue-utils';
 import { RouteDeliverySyncQueueItemInterface } from '../queue/queue-item.interface';
 import { ProviderOperationError } from '../shared/provider-operation-error';
-import { processRouteDeliverySyncQueueItem } from './process-queue-item';
+import { processRouteDeliverySyncQueueItem as processQueueItem } from './process-queue-item';
+
+const hasSuccessfulDelivery = vi.fn(async () => false);
+
+const processRouteDeliverySyncQueueItem = (item: Parameters<typeof processQueueItem>[0]) => processQueueItem(item, undefined, {
+  withLock: (_params, operation) => operation(),
+  hasSuccessfulDelivery,
+});
 
 type QueueItemRefMock = RouteDeliverySyncQueueItemInterface['ref'];
 
@@ -1448,6 +1455,35 @@ describe('route-delivery-sync/process-queue-item', () => {
     expect(mockCreateContext).not.toHaveBeenCalled();
     expect(mockSendPreparedRoute).not.toHaveBeenCalled();
     expect(mockPersistRouteDeliveryMetadata).not.toHaveBeenCalled();
+  });
+
+  it('supersedes a source-only queue row after QS records a newer edit revision', async () => {
+    const version = '001700000001.000000000';
+
+    const prepared = {
+      routeDocument: {
+        sourceSummary: { sourceServiceName: ServiceNames.SuuntoApp, providerRouteId: 'provider-route-1', providerUserId: 'suunto-user', modifiedAt: 1710000000000 },
+        qsDeliveryRevision: { version, nameDigest: 'a'.repeat(64) },
+      },
+      routeFile: {},
+    };
+
+    mockPrepareSavedRoute.mockResolvedValue(prepared);
+    await processRouteDeliverySyncQueueItem({ ...baseQueueItem });
+    expect(mockSendPreparedRoute).not.toHaveBeenCalled();
+    expect(mockUpdateToProcessed).toHaveBeenCalledWith(expect.anything(), undefined, expect.objectContaining({ skippedReason: 'stale_source_revision' }));
+    const revised = `${CURRENT_SOURCE_REVISION_KEY}:qs:${version}`;
+
+    await processRouteDeliverySyncQueueItem({ ...baseQueueItem, sourceRevisionKey: revised });
+    expect(mockSendPreparedRoute).toHaveBeenCalledTimes(1);
+    expect(mockPersistRouteDeliveryMetadata).toHaveBeenCalledWith(expect.objectContaining({ sourceRevisionKey: revised }));
+  });
+
+  it('acknowledges a revision delivered by a concurrent manual send without another provider request', async () => {
+    hasSuccessfulDelivery.mockResolvedValueOnce(true);
+    await processRouteDeliverySyncQueueItem({ ...baseQueueItem });
+    expect(mockSendPreparedRoute).not.toHaveBeenCalled();
+    expect(mockUpdateToProcessed).toHaveBeenCalledWith(expect.anything(), undefined, expect.objectContaining({ skippedReason: 'already_synced' }));
   });
 
   it('moves permanent parse failures to DLQ', async () => {
