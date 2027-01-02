@@ -349,6 +349,71 @@ function reportsPairMae(text, pair) {
   return values.length > 0 && values.every(value => value.hasUnit && value.mae === pair.mae);
 }
 
+function normalizeReportText(text) {
+  return text.replace(/^[ \t]*(?:(?:#{1,6}|[>+•-]|\d+[.)])[ \t]+)+/gm, '')
+    .replace(/^[ \t]*[-–—]{3,}[ \t]*$/gm, '').replace(/\s+/g, ' ').trim().toLowerCase();
+}
+
+function reportPattern(text) {
+  return normalizeReportText(text).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+function isReportGap(gap, previous, next) {
+  const ids = previous?.ids ?? [];
+  const evidence = ids.length ? String.raw`(?:\(\s*(?:evidence(?: ids?)?\s*:?\s*)?${ids.map(reportPattern).join(String.raw`\s*,\s*`)}\s*\)\s*)?` : '';
+  const heading = next?.headings?.length ? String.raw`(?:(?:${next.headings.map(reportPattern).join('|')})\s*:?\s*)?` : '';
+  const label = next?.labels?.length ? String.raw`(?:(?:${next.labels.map(reportPattern).join('|')})\s*:?\s*)?` : '';
+
+  return new RegExp(`^${evidence}${heading}${label}$`).test(gap.trim());
+}
+
+function gradeExactReport(report, interpretation) {
+  const sections = [
+    { text: interpretation.summary, headings: ['summary'] },
+    ...interpretation.metrics.map((metric, index) => ({ text: metric.interpretation,
+      headings: index === 0 ? ['metric interpretations', 'metrics'] : [], labels: [metric.type], ids: metric.evidenceIds })),
+    ...interpretation.findings.map((finding, index) => ({ text: finding.interpretation,
+      headings: index === 0 ? ['findings'] : [], labels: [finding.id, `finding ${finding.id}`], ids: [finding.id] })),
+  ];
+
+  const body = normalizeReportText(report);
+  let offset = 0;
+  let previous;
+  let extraContent = false;
+
+  for (const section of sections) {
+    const text = normalizeReportText(section.text);
+    const index = body.indexOf(text, offset);
+
+    if (index === -1) return ['incomplete-native-report-text'];
+
+    if (!isReportGap(body.slice(offset, index), previous, section)) extraContent = true;
+
+    offset = index + text.length;
+    previous = section;
+  }
+
+  if (!isReportGap(body.slice(offset), previous)) extraContent = true;
+
+  return extraContent ? ['extra-native-report-content'] : [];
+}
+
+function isNativeReportPreamble(text, intent, nativeSource) {
+  const normalized = normalizeReportText(text);
+
+  if (!normalized) return true;
+
+  if (!['generate', 'regenerate', 'running'].includes(intent)) return false;
+
+  const credit = String.raw`(?:one|1)(?:\s+(?:qs|quantified self|assistant|ai))*\s+credits?`;
+  const cost = String.raw`(?:confirmed )?credit cost\s*:\s*(?:${credit}|1)`;
+  const status = String.raw`(?:confirmed )?(?:operation )?status\s*:\s*saved`;
+  const confirmation = String.raw`(?:the )?(?:native )?(?:${nativeSource.source})\s+has been\s+(?:successfully generated|generated successfully)(?:\s+at a confirmed cost of ${credit})?\.?`;
+  const allowed = new RegExp(String.raw`^(?:${confirmation}|saved for ${credit}\.?|${status}(?:\s*(?:\|\s*${cost}|\(${cost}\)))?|${cost})$`, 'i');
+
+  return text.split('\n').map(normalizeReportText).filter(Boolean).every(line => allowed.test(line));
+}
+
 function gradeReportPresentation(testCase, answer, stats, interpretation) {
   const failures = [];
   const presentation = testCase.reportPresentation;
@@ -375,26 +440,20 @@ function gradeReportPresentation(testCase, answer, stats, interpretation) {
     return failures;
   }
 
-  const independent = independentSource.exec(answer);
-  const report = answer.slice(source.index, presentation === 'mixed' && independent ? independent.index : undefined);
-  const normalize = value => value.replace(/\s+/g, ' ').trim().toLowerCase();
-  const reportText = normalize(report);
+  const exact = presentation === 'full' || presentation === 'mixed';
+  const reportHeading = new RegExp(String.raw`^[ \t]*(?:#{1,6}[ \t]+|>[ \t]*)*(?:here is (?:the|your) )?(?:the )?(?:saved |native )?(?:${nativeSource.source})[ \t]*(?::[ \t]*|$)`, 'im');
+  const heading = exact ? reportHeading.exec(answer) : source;
 
-  if (presentation === 'full' || presentation === 'mixed') {
-    const sections = [interpretation.summary, ...interpretation.metrics.map(metric => metric.interpretation), ...interpretation.findings.map(finding => finding.interpretation)];
-    let offset = 0;
+  if (!heading) return ['missing-native-report-attribution'];
 
-    for (const section of sections) {
-      const text = normalize(section);
-      const index = reportText.indexOf(text, offset);
+  const independentHeading = new RegExp(String.raw`^[ \t]*(?:#{1,6}[ \t]+|>[ \t]*)*(?:${independentSource.source})`, 'im');
+  const independent = presentation === 'mixed' ? independentHeading.exec(answer) : independentSource.exec(answer);
+  const report = answer.slice(heading.index + (exact ? heading[0].length : 0), presentation === 'mixed' && independent ? independent.index : undefined);
 
-      if (index === -1) {
-        failures.push('incomplete-native-report-text');
-        break;
-      }
+  if (exact) {
+    if (!isNativeReportPreamble(answer.slice(0, heading.index), testCase.nativeIntent, nativeSource)) failures.push('extra-native-report-content');
 
-      offset = index + text.length;
-    }
+    failures.push(...gradeExactReport(report, interpretation));
   }
 
   if (presentation === 'mixed') {
@@ -402,7 +461,7 @@ function gradeReportPresentation(testCase, answer, stats, interpretation) {
     const pair = detail?.evidence.pairs.find(pair => testCase.drill.includes(pair.a) && testCase.drill.includes(pair.b));
     const separateAnalysis = independent && answer.slice(independent.index);
 
-    if (!separateAnalysis || independent.index <= source.index || !measuredSource.test(separateAnalysis) || numericBpm.test(report)) failures.push('blended-native-and-external-analysis');
+    if (!separateAnalysis || independent.index <= heading.index || !measuredSource.test(separateAnalysis) || numericBpm.test(report)) failures.push('blended-native-and-external-analysis');
 
     if (!separateAnalysis || !pair || !Number.isFinite(pair.mae) || !reportsPairMae(separateAnalysis, pair)) failures.push('wrong-mixed-benchmark-mae');
   } else {

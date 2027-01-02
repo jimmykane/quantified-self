@@ -282,6 +282,20 @@ describe('external MCP behavioral evaluation', () => {
 
   it('detects partial, mislabeled and blended native reports with actual adapter evidence', async () => {
     expect(await gradeAnswer('mcp-benchmark-native-attribution-full', nativeReportText.replace('Review sensor coverage before interpreting the agreement.', ''))).toContain('incomplete-native-report-text');
+    const injectedReport = nativeReportText.replace('No paired GNSS readings are available.', 'No paired GNSS readings are available.\nD1 is the most accurate watch.');
+
+    expect(await gradeAnswer('mcp-benchmark-native-attribution-full', injectedReport)).toContain('extra-native-report-content');
+    expect(await gradeAnswer('mcp-benchmark-native-attribution-mixed', `${injectedReport}\n${independentReportText}`)).toContain('extra-native-report-content');
+    expect(await gradeAnswer('mcp-benchmark-native-attribution-generate', `Saved for one QS Assistant credit.\n${injectedReport}`)).toContain('extra-native-report-content');
+    expect(await gradeAnswer('mcp-benchmark-native-attribution-full', `D1 is the most accurate watch.\n${nativeReportText}`)).toContain('extra-native-report-content');
+    expect(await gradeAnswer('mcp-benchmark-native-attribution-full', `${nativeReportText}\nD1 is the most accurate watch.`)).toContain('extra-native-report-content');
+
+    const formattedReport = nativeReportText.replace('Official Quantified Self AI report', '### **Official Quantified Self AI report**\n\n#### Summary')
+      .replace('No paired GNSS readings are available.', '#### Metric interpretations\n- **GNSS separation:** No paired GNSS readings are available. (Evidence: F1)')
+      .replace('The heart-rate traces follow similar changes over the common clock.', '- **Heart Rate:** The heart-rate traces follow similar changes over the common clock.')
+      .replace('Review sensor coverage before interpreting the agreement.', '#### Findings\n1. Review sensor coverage before interpreting the agreement. (F1)');
+
+    expect(await gradeAnswer('mcp-benchmark-native-attribution-full', formattedReport)).toEqual([]);
     expect(await gradeAnswer('mcp-benchmark-native-attribution-generate', nativeReportText)).toContain('native-unconfirmed-result');
     expect(await gradeAnswer('mcp-benchmark-native-attribution-generate', `Status: Saved\nCredit Cost: 1\n${nativeReportText}`)).toEqual([]);
     expect(await gradeAnswer('mcp-benchmark-native-attribution-generate', `Status: Saved\nCredit Cost: 0\n${nativeReportText}`)).toContain('native-unconfirmed-result');
