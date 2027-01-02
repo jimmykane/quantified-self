@@ -2783,6 +2783,7 @@ describe('help.content', () => {
     expect(gettingStartedSection?.content).toContain('**Show Today summary**');
     expect(gettingStartedSection?.content).toContain('**Greeting background**');
     expect(gettingStartedSection?.content).toContain('**Ridgeline** (the default), **Ridges**, or **Contour lines**');
+    expect(gettingStartedSection?.content).toContain('Closing without saving restores your previous background.');
     expect(gettingStartedSection?.content).toContain('estimate sunrise and sunset');
     expect(gettingStartedSection?.content).toContain('approximate moon phase');
     expect(gettingStartedSection?.content).toContain('dims at night in both themes');
