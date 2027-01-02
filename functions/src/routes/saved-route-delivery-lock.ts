@@ -5,7 +5,7 @@ import * as logger from 'firebase-functions/logger';
 import { ServiceNames } from '@sports-alliance/sports-lib';
 import { getUserDeletionGuardStateInTransaction } from '../shared/user-deletion-guard';
 import { ROUTE_DELIVERY_SYNC_QUEUE_COLLECTION_NAME } from '../route-delivery-sync/constants';
-import { PROVIDER_OPERATION_IN_FLIGHT_LEASE_MS, ProviderOperationStillInFlightError } from '../queue-utils';
+import { PROVIDER_OPERATION_IN_FLIGHT_LEASE_MS, PROVIDER_OPERATION_IN_FLIGHT_QUEUE_DISPATCH_MARKER, ProviderOperationStillInFlightError } from '../queue-utils';
 import { RouteSendItemError, RouteSendSkippedForDeletedUserError } from './route-send-core';
 
 const UPDATABLE_DESTINATIONS = new Set([ServiceNames.GarminAPI, ServiceNames.WahooAPI, ServiceNames.COROSAPI]);
@@ -47,8 +47,14 @@ export async function withSavedRouteDeliveryLock<T>(params: {
         if (previousQueueID.success && previousQueueID.data !== params.queueItemID) {
             const previousQueue = await transaction.get(db.collection(ROUTE_DELIVERY_SYNC_QUEUE_COLLECTION_NAME).doc(previousQueueID.data));
 
+            // The previous worker may have released its lease after an acceptance
+            // receipt write failed. The durable queue claim still owns that provider operation.
+            const previousProviderOperationPending = previousQueue.get('dispatchedToCloudTask') === PROVIDER_OPERATION_IN_FLIGHT_QUEUE_DISPATCH_MARKER
+                || Number(previousQueue.get('destinationDeliveryAcceptedAt') || 0) > 0
+                || !!previousQueue.get('destinationProviderRouteId');
+
             if (previousQueue.exists && (previousQueue.get('resultStatus') === 'manual_reconciliation_required'
-                || (existingOwner && previousQueue.get('processed') !== true))) {
+                || ((existingOwner || previousProviderOperationPending) && previousQueue.get('processed') !== true))) {
                 throw new ProviderOperationStillInFlightError(params.queueItemID || params.routeID, startedAt);
             }
         }

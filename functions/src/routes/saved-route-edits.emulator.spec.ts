@@ -10,6 +10,7 @@ import { setRouteDeliveryMetadata, getRouteDeliveryMetadataRef } from './route-p
 import { ROUTE_DELIVERY_SYNC_ROUTE_IDS } from '../../../shared/route-delivery-sync-routes';
 import { SUUNTOAPP_ACCESS_TOKENS_COLLECTION_NAME } from '../suunto/constants';
 import { ROUTE_DELIVERY_SYNC_QUEUE_COLLECTION_NAME } from '../route-delivery-sync/constants';
+import { PROVIDER_OPERATION_IN_FLIGHT_QUEUE_DISPATCH_MARKER } from '../queue-utils';
 
 vi.unmock('firebase-admin');
 
@@ -93,6 +94,24 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('saved-route edit admissio
         expect(enqueue).toHaveBeenCalledTimes(2);
     });
 
+    it('uses the protected matching source receipt for a legacy saved route missing the account in its summary', async () => {
+        const before = route('A');
+        const after = route('B');
+        const source = routeRef.collection('metaData').doc('source');
+
+        if (!before.sourceSummary || !after.sourceSummary) throw new Error('Expected seeded Suunto provenance');
+        before.sourceSummary.providerUserId = null;
+        after.sourceSummary.providerUserId = null;
+        await routeRef.set(after);
+        await source.set({ sourceServiceName: ServiceNames.SuuntoApp, providerRouteId, providerUserId });
+        await admit(before, after);
+        expect(enqueue).toHaveBeenCalledWith(expect.objectContaining({ sourceProviderUserId: providerUserId, sourceRevisionKey: expect.stringContaining(version) }));
+        enqueue.mockClear();
+        await source.update({ providerRouteId: 'other-route' });
+        await admit(before, after);
+        expect(enqueue).not.toHaveBeenCalled();
+    });
+
     it('does not enqueue a pending source disconnect', async () => {
         await db.doc(`users/${userID}/meta/${ServiceNames.SuuntoApp}`).update({ connectionState: 'disconnect_pending' });
         await admit(route('A'), route('B'));
@@ -132,6 +151,24 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('saved-route edit admissio
         await expect(withSavedRouteDeliveryLock({ ...params, queueItemID: 'queue-new' }, async () => 'new')).rejects.toMatchObject({ name: 'ProviderOperationStillInFlightError' });
         await expect(withSavedRouteDeliveryLock(params, async () => 'reconciled')).resolves.toBe('reconciled');
         await expect(withSavedRouteDeliveryLock({ ...params, queueItemID: 'queue-new' }, async () => 'new')).resolves.toBe('new');
+    });
+
+    it.each([
+        { destinationDeliveryAcceptedAt: 1700000000000 },
+        { dispatchedToCloudTask: PROVIDER_OPERATION_IN_FLIGHT_QUEUE_DISPATCH_MARKER },
+        { destinationProviderRouteId: 'accepted-course' },
+    ])('blocks newer and manual sends until the previous released lease reconciles provider state %j', async providerState => {
+        const params = { userID, routeID, destination: ServiceNames.GarminAPI, queueItemID: `acceptance-${userID}` };
+        const previous = db.collection(ROUTE_DELIVERY_SYNC_QUEUE_COLLECTION_NAME).doc(params.queueItemID);
+
+        await withSavedRouteDeliveryLock(params, async () => { await previous.set({ processed: false, ...providerState }); });
+        const send = vi.fn(async () => 'new');
+
+        await expect(withSavedRouteDeliveryLock({ ...params, queueItemID: 'queue-new' }, send)).rejects.toMatchObject({ name: 'ProviderOperationStillInFlightError' });
+        await expect(withSavedRouteDeliveryLock({ ...params, queueItemID: undefined }, send)).rejects.toMatchObject({ name: 'ProviderOperationStillInFlightError' });
+        expect(send).not.toHaveBeenCalled();
+        await withSavedRouteDeliveryLock(params, async () => { await previous.update({ processed: true, resultStatus: 'success' }); });
+        await expect(withSavedRouteDeliveryLock({ ...params, queueItemID: 'queue-new' }, send)).resolves.toBe('new');
     });
 
     it('preserves a previous ambiguous provider result for manual reconciliation across newer revisions', async () => {

@@ -1,10 +1,12 @@
 import * as admin from 'firebase-admin';
 import { onDocumentUpdated } from 'firebase-functions/v2/firestore';
 import { ServiceNames } from '@sports-alliance/sports-lib';
+import { z } from 'zod';
 import { FUNCTIONS_REGION } from '../../../shared/functions-manifest';
 import type { FirestoreRouteJSON } from '../../../shared/app-route.interface';
 import { getUserDeletionGuardStateInTransaction } from '../shared/user-deletion-guard';
 import { observeRouteDispatch } from '../routes/monitoring';
+import { getRouteSourceMetadataRef } from '../routes/route-persistence';
 import { enqueueRouteDeliverySyncJobsForImportedRoute } from './enqueue-imported-route';
 import { captureCurrentSuuntoRouteDeliverySourceLifecycle } from './source-lifecycle';
 import {
@@ -59,18 +61,31 @@ export async function enqueueSavedRouteNameEdit(params: {
         const existing = readQSRouteDeliveryRevision(current.qsDeliveryRevision);
 
         if (existing && existing.version > version) return null;
+
+        const providerRouteId = current.sourceSummary?.providerRouteId;
+        let providerUserId = current.sourceSummary?.providerUserId;
+
+        // Older saved routes may predate the summary's provider account field.
+        // The server-owned source receipt can establish the same route's account.
+        if (!providerUserId && providerRouteId) {
+            const source = await transaction.get(getRouteSourceMetadataRef(db, userID, routeID));
+            const account = z.string().trim().min(1).safeParse(source.get('providerUserId'));
+
+            if (source.get('sourceServiceName') === ServiceNames.SuuntoApp
+                && source.get('providerRouteId') === providerRouteId && account.success) providerUserId = account.data;
+        }
+
         // Retry admission after a queue/dispatch failure with the identical revision.
         const revision = existing?.version === version ? existing : { version, nameDigest };
 
         if (revision !== existing) transaction.update(routeRef, { qsDeliveryRevision: revision });
 
-        return { ...current, qsDeliveryRevision: revision };
+        return { route: { ...current, qsDeliveryRevision: revision }, providerUserId, providerRouteId };
     }));
 
     if (!admitted) return;
 
-    const providerUserId = admitted.sourceSummary?.providerUserId;
-    const providerRouteId = admitted.sourceSummary?.providerRouteId;
+    const { route, providerUserId, providerRouteId } = admitted;
 
     if (!providerUserId || !providerRouteId) return;
 
@@ -87,10 +102,10 @@ export async function enqueueSavedRouteNameEdit(params: {
         sourceLifecycleFence: lifecycle.fence,
         sourceRevisionKey: buildRouteDeliverySourceRevisionKeyForRouteSource({
             sourceServiceName: ServiceNames.SuuntoApp,
-            sourceSummary: admitted.sourceSummary,
-            routeImportedAt: admitted.importedAt,
+            sourceSummary: route.sourceSummary,
+            routeImportedAt: route.importedAt,
             fallbackRouteID: routeID,
-            qsDeliveryRevision: admitted.qsDeliveryRevision,
+            qsDeliveryRevision: route.qsDeliveryRevision,
         }),
     });
 }
