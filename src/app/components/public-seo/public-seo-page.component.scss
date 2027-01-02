@@ -13,7 +13,7 @@
 }
 
 .hero-section,
-.content-section {
+.content-section:not([data-section-frame]) {
   @include publicLayout.section-spacing;
 }
 
@@ -91,10 +91,6 @@ h3 {
   margin-bottom: var(--space-5);
 }
 
-.compact-row-stack {
-  border-top: 1px solid var(--mat-sys-outline-variant);
-}
-
 .section-preview {
   display: block;
   max-width: 64rem;
@@ -103,6 +99,7 @@ h3 {
 
 .faq-list {
   display: grid;
+  overflow-wrap: anywhere;
   gap: var(--space-4);
 }
 

@@ -8,12 +8,8 @@
   @include publicLayout.page-shell;
 }
 
-.hero-section,
-.content-section {
-  @include publicLayout.section-spacing;
-}
-
 .hero-section {
+  @include publicLayout.section-spacing;
   @include publicLayout.hero-layout;
 }
 
@@ -22,17 +18,12 @@
 }
 
 h1,
-h2,
 p {
   margin-top: 0;
 }
 
 h1 {
   @include publicLayout.hero-title;
-}
-
-h2 {
-  @include publicLayout.section-title;
 }
 
 .hero-copy,
@@ -48,22 +39,9 @@ h2 {
   @include publicLayout.action-row;
 }
 
-.section-heading {
-  max-width: 46rem;
-  margin-bottom: var(--space-5);
-}
-
-.tools-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(18rem, 1fr));
-  gap: var(--space-4);
-}
-
 .tool-card {
   display: grid;
   grid-template-rows: auto 1fr auto;
-  border-radius: var(--radius-sm);
-  background: var(--mat-sys-surface-container-low);
 }
 
 .tool-card mat-card-header {
@@ -94,10 +72,6 @@ h2 {
 
   h1 {
     font-size: 2.55rem;
-  }
-
-  h2 {
-    font-size: 1.85rem;
   }
 
   .hero-actions a {

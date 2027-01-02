@@ -1,6 +1,6 @@
-<main class="mcp-authorization">
-  <mat-card appearance="outlined" class="mcp-authorization__card">
-    <mat-card-header>
+<main data-section-page class="mcp-authorization">
+  <mat-card data-section-frame appearance="outlined" class="mcp-authorization__card">
+    <mat-card-header data-section-divider="primary">
       <mat-card-title>Connect an MCP client</mat-card-title>
     <mat-card-subtitle>Choose exactly what this client may access or change.</mat-card-subtitle>
     </mat-card-header>
@@ -57,7 +57,7 @@
         }
 
         <section class="mcp-authorization__permissions" aria-labelledby="mcp-permissions-title">
-          <h2 id="mcp-permissions-title">Requested permissions</h2>
+          <h2 data-section-divider="secondary" id="mcp-permissions-title">Requested permissions</h2>
           @for (option of scopeOptions(); track option.scope) {
             <mat-checkbox
               [checked]="option.selected"

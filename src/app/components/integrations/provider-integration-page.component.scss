@@ -11,7 +11,7 @@
 }
 
 .hero-section,
-.content-section {
+.content-section:not([data-section-frame]) {
   @include publicLayout.section-spacing;
 }
 
@@ -83,18 +83,6 @@ h3 {
 
 .section-heading p {
   margin-bottom: 0;
-}
-
-.card-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr));
-  gap: var(--space-4);
-}
-
-.integration-card {
-  height: 100%;
-  border-radius: var(--radius-sm);
-  background: var(--mat-sys-surface-container-low);
 }
 
 .integration-card mat-card-header {
@@ -175,7 +163,7 @@ h3 {
   }
 
   .hero-section,
-  .content-section {
+  .content-section:not([data-section-frame]) {
     padding: var(--space-6) 0;
   }
 

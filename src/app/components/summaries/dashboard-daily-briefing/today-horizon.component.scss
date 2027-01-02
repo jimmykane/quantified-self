@@ -146,6 +146,16 @@ svg, .orbit, .water {
   .topography g path { vector-effect: none; stroke-width: 2; }
 }
 
+// A still illustration for entry pages, independent of the dashboard clock subscription.
+:host(.preview.ridgeline.entry-panorama) {
+  display: block;
+  position: relative;
+  inset: auto;
+  height: clamp(6rem, 24vw, 9rem);
+  background: transparent;
+  .orb { width: min(8%, 3rem); }
+}
+
 // Reserve the lower part of a phone header for the orbit, even with multi-line greetings.
 @container (max-width: #{bp.$bp-xsmall-max}) {
   :host(:not(.preview)) {

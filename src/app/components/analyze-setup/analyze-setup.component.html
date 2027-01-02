@@ -1,5 +1,5 @@
-<main class="qs-workspace-page" aria-labelledby="setup-title">
-  <mat-card appearance="outlined" class="guide qs-glass-card-panel">
+<main data-section-page class="qs-workspace-page" aria-labelledby="setup-title">
+  <mat-card data-section-frame appearance="outlined" class="guide qs-glass-card-panel">
     <aside aria-hidden="true">
       <app-terrain />
       <div class="art-copy">
@@ -14,7 +14,7 @@
           <a mat-button routerLink="/subscriptions" (click)="haptics.selection()"><mat-icon>check_circle</mat-icon>Pro active</a>
         }
       </header>
-      <h1 id="setup-title" aria-live="polite">{{ title() }}</h1>
+      <h1 data-section-divider="primary" id="setup-title" aria-live="polite">{{ title() }}</h1>
       @if (choosing()) {
         <p>{{ pro() ? 'Choose your fitness service. You’ll review permissions before connecting.' :
           'Choose a service for automatic imports with Pro, or upload a file for free.' }}</p>

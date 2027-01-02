@@ -1,5 +1,4 @@
 @use '../../../../styles/breakpoints' as bp;
-@use '../../../../styles/surface-primitives' as surfaces;
 
 :host {
     display: block;
@@ -13,10 +12,9 @@
 }
 
 .maintenance-panel {
-    --mat-expansion-container-background-color: var(--mat-sys-surface-container-lowest);
+    --mat-expansion-container-background-color: var(--qs-section-surface);
     --mat-expansion-container-elevation-shadow: none;
-    @include surfaces.panel-frame(var(--radius-md));
-    box-shadow: none;
+    --qs-divider-inset: var(--space-4);
 }
 
 .maintenance-header-title {

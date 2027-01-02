@@ -1,3 +1,4 @@
+import { SectionComponent } from '../../shared/section/section.component';
 import { Component, OnDestroy, OnInit, computed, inject, signal } from '@angular/core';
 import {
     AdminService,
@@ -45,6 +46,7 @@ interface AdminDashboardOverview {
     styleUrls: ['./admin-dashboard.component.scss'],
     standalone: true,
     imports: [
+        SectionComponent,
         CommonModule,
         MatIconModule,
         MatProgressSpinnerModule,

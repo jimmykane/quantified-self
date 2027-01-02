@@ -10,7 +10,7 @@ import { MatCheckboxModule } from '@angular/material/checkbox';
 import { User } from '@sports-alliance/sports-lib';
 import { AppUserService } from '../../services/app.user.service';
 import { AppAuthService } from '../../authentication/app.auth.service';
-import { MatCardModule } from '@angular/material/card';
+import { SectionComponent } from '../shared/section/section.component';
 import { MatDividerModule } from '@angular/material/divider';
 import { MatIconModule } from '@angular/material/icon';
 import { MatRadioModule } from '@angular/material/radio';
@@ -25,7 +25,7 @@ import { AppUserInterface } from '../../models/app-user.interface';
 import { onboardingReturnTarget, onboardingStart, OnboardingStart } from '../../helpers/onboarding-navigation.helper';
 import { filter, firstValueFrom, of, take, timeout } from 'rxjs';
 import { AppUserAccess } from '../../helpers/user-access.helper';
-import { TerrainComponent } from '../shared/terrain/terrain.component';
+import { TodayHorizonComponent } from '../summaries/dashboard-daily-briefing/today-horizon.component';
 import { SyncCompatibilityComponent } from '../shared/sync-compatibility/sync-compatibility.component';
 
 @Component({
@@ -34,12 +34,12 @@ import { SyncCompatibilityComponent } from '../shared/sync-compatibility/sync-co
     imports: [
         CommonModule,
         BackDismissDirective,
-        TerrainComponent,
+        TodayHorizonComponent,
         SyncCompatibilityComponent,
         MatButtonModule,
         ReactiveFormsModule,
         MatCheckboxModule,
-        MatCardModule,
+        SectionComponent,
         MatDividerModule,
         MatIconModule,
         MatRadioModule,

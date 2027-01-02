@@ -27,6 +27,31 @@
   @include bp.max-640 { padding-inline: var(--space-3); }
 }
 
+// Keep public heroes and closing calls to action independent of workspace gutters.
+[data-section-page='public'] {
+  app-section, section[data-section-frame='inset'] {
+    margin-block: var(--space-5);
+  }
+}
+
+// Material cards share one perimeter. A partial final row fills the available width.
+[data-section-page] [data-section-grid] {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1px;
+  background: var(--qs-section-rule);
+
+  > mat-card {
+    flex: 1 1 18rem;
+    min-width: 0;
+    border: 0;
+    border-radius: 0;
+    background: var(--qs-section-surface);
+    box-shadow: none;
+    overflow-wrap: anywhere;
+  }
+}
+
 // Match the shared section heading without replacing native controls or focus targets.
 [data-section-frame='inset'] [data-section-divider] h2,
 [data-section-frame='inset'] h2[data-section-divider],

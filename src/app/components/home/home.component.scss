@@ -124,7 +124,7 @@
 .provider-compatibility h2 { margin: 0; }
 .provider-compatibility .logos-container { margin-block: var(--space-4); }
 .provider-compatibility__copy { margin: 0; font: var(--mat-sys-body-small); line-height: 1.65; }
-.feature-section { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-4); padding-block: var(--space-8); border-bottom: 1px solid var(--mat-sys-outline-variant); }
+.feature-section { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-4); }
 .feature-section, .integrations-section { scroll-margin-top: calc(var(--qs-visible-top-offset, 64px) + 16px); }
 .feature-copy > p:not(.eyebrow) { margin: 0 0 var(--space-4); }
 .compact-row-stack { margin-block: var(--space-3); }
@@ -147,7 +147,6 @@
 .getting-started-steps h3 { font: var(--mat-sys-title-medium); }
 .getting-started-steps p { font: var(--mat-sys-body-medium); }
 .membership-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-4); margin-top: var(--space-6); text-align: left; }
-.membership-grid mat-card { background: var(--mat-sys-surface-container-lowest); }
 .membership-grid mat-card-content { flex: 1; }
 .membership-grid ul { padding-left: var(--space-4); color: var(--mat-sys-on-surface-variant); font: var(--mat-sys-body-medium); line-height: 1.8; }
 .membership-grid mat-card-actions { padding: var(--space-4); }

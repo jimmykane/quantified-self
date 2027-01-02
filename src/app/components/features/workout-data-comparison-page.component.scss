@@ -11,7 +11,7 @@
 }
 
 .hero-section,
-.content-section {
+.content-section:not([data-section-frame]) {
   @include publicLayout.section-spacing;
 }
 
@@ -136,7 +136,7 @@ h3 {
   }
 
   .hero-section,
-  .content-section {
+  .content-section:not([data-section-frame]) {
     padding: var(--space-6) 0;
   }
 

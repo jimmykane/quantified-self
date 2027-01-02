@@ -1,6 +1,3 @@
-import { signal } from '@angular/core';
-import { AppThemeService } from '../../services/app.theme.service';
-import { TERRAIN_RENDERER_LOADER } from '../shared/terrain/terrain.component';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { OnboardingComponent } from './onboarding.component';
 import { AppUserService } from '../../services/app.user.service';
@@ -121,8 +118,6 @@ describe('OnboardingComponent', () => {
                 NoopAnimationsModule
             ],
             providers: [
-                { provide: AppThemeService, useValue: { appTheme: signal('normal') } },
-                { provide: TERRAIN_RENDERER_LOADER, useValue: () => Promise.reject(new Error('Static artwork in onboarding tests')) },
                 { provide: AppUserService, useValue: mockUserService },
                 { provide: ShellNavigationEffectsService, useValue: navigationEffects },
                 { provide: AppHapticsService, useValue: { selection: vi.fn(), success: vi.fn(), error: vi.fn() } },
@@ -162,6 +157,17 @@ describe('OnboardingComponent', () => {
         button.click();
         fixture.detectChanges();
     };
+
+    it('keeps the setup choices and chapter heading inside the shared panorama', async () => {
+        await setupComponent(true);
+        const root = fixture.nativeElement;
+        expect(root.querySelector('app-section [data-section-divider="primary"] app-today-horizon')).toBeTruthy();
+        expect(root.querySelectorAll('mat-radio-button')).toHaveLength(3);
+        component.showIntro();
+        fixture.detectChanges();
+        expect(root.querySelectorAll('app-today-horizon')).toHaveLength(1);
+        expect(root.querySelector('#field-guide-title')?.textContent).toContain(component.chapter().title);
+    });
 
     it.each([0, 1, 2])('can skip intro chapter %s without accepting consent or choosing a plan', async chapter => {
         await setupComponent(true);

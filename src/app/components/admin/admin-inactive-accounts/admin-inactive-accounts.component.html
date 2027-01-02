@@ -1,4 +1,4 @@
-<main class="qs-workspace-page" aria-labelledby="inactive-accounts-title">
+<main data-section-page class="qs-workspace-page" aria-labelledby="inactive-accounts-title">
   <app-page-header title="Inactive accounts" titleId="inactive-accounts-title" eyebrow="Administration" leadingIcon="person_off" />
   <div class="toolbar mode-toolbar">
     @if (data()) {
@@ -16,7 +16,7 @@
   @if (overviewLoading()) { <p role="status" class="secondary">Loading retention settings and scan status…</p> }
   @if (data(); as snapshot) {
     @if (!snapshot.settingsValid) { <p class="feedback error" role="alert">Stored settings are invalid. An operator must review them before this form can save changes.</p> }
-    <section id="retention-settings" [hidden]="!editing()" aria-label="Edit retention settings">
+    <section data-section-frame="inset" id="retention-settings" [hidden]="!editing()" aria-label="Edit retention settings">
       @if (editing()) {
         @if (conflict()) { <p class="feedback error" role="alert">Settings changed while you were editing. Reset changes to load the current values.</p> }
         <app-compact-select label="Processing mode" [value]="mode()" [options]="modes" [disabled]="overviewLoading() || saving()" (selectionChange)="changeMode($event)" />
@@ -42,8 +42,8 @@
         </div>
       }
     </section>
-    <section aria-labelledby="retention-status" class="section scan-summary">
-      <h2 id="retention-status">Scan status</h2>
+    <section data-section-frame="inset" aria-labelledby="retention-status" class="section scan-summary">
+      <h2 data-section-divider="primary" id="retention-status">Scan status</h2>
       <p class="scan-state" role="status"><strong>{{ scanLabels[snapshot.scanStatus] || 'Status unavailable' }}</strong>
         <span>{{ scanDescriptions[snapshot.scanStatus] }}</span>
         @if (snapshot.scanStatus === 'complete' && snapshot.lastScanCompletedAt !== null) { {{ snapshot.lastScanCompletedAt | date:'medium' }} }
@@ -78,8 +78,8 @@
         <p>The daily check can queue one final reminder during the last seven days if the account still qualifies. The reminder uses the original deletion deadline.</p>
       </mat-expansion-panel>
     </section>
-    <section aria-labelledby="retention-accounts" class="section">
-      <div class="section-heading"><h2 id="retention-accounts">Accounts</h2>
+    <section data-section-frame="inset" aria-labelledby="retention-accounts" class="section">
+      <div data-section-divider="secondary" class="section-heading"><h2 id="retention-accounts">Accounts</h2>
         <app-compact-select label="View" [value]="view()" [options]="views" [disabled]="accountsLoading() || overviewLoading() || saving()" (selectionChange)="changeView($event)" />
       </div>
       @if (snapshot.lastCompletedDryRun; as report) {

@@ -90,17 +90,6 @@ h2 {
   line-height: 1.6;
 }
 
-.guest-workflow-grid {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: var(--space-3);
-}
-
-.workflow-card {
-  border-radius: var(--radius-sm);
-  background: var(--mat-sys-surface-container-low);
-}
-
 .workflow-card mat-card-header {
   align-items: center;
 }
@@ -144,7 +133,6 @@ h2 {
   min-width: 0;
 }
 
-.guest-auth-card,
 .state-card {
   border-radius: var(--radius-sm);
   background: var(--mat-sys-surface-container-low);
@@ -307,10 +295,6 @@ h2 {
 
 @media (max-width: 760px) {
   .upload-composer {
-    grid-template-columns: 1fr;
-  }
-
-  .guest-workflow-grid {
     grid-template-columns: 1fr;
   }
 }

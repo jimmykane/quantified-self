@@ -10,7 +10,7 @@ h2 { margin: 0 0 var(--space-3); font-size: clamp(1.55rem, 3vw, 2.25rem); line-h
 h3 { margin: 0; font: var(--mat-sys-title-medium); }
 p, figcaption { color: var(--mat-sys-on-surface-variant); line-height: 1.58; }
 .intro { max-width: 49rem; font-size: 1.2rem; }
-section { padding-block: clamp(1.5rem, 4vw, 3rem); border-top: 1px solid var(--mat-sys-outline-variant); }
+section:not([data-section-frame]) { padding-block: clamp(1.5rem, 4vw, 3rem); border-top: 1px solid var(--mat-sys-outline-variant); }
 .case-study, .chat-example { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.65fr); align-items: start; gap: var(--space-8); }
 figure { margin: 0; }
 figure a, .setup-shot { display: block; }
