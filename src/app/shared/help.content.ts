@@ -1409,7 +1409,7 @@ The app accepts these file types for manual activity upload:
 
 The public [Workout File Analyzer](/features/fit-gpx-tcx-file-analyzer) page explains how FIT, GPX, TCX, JSON, and SML activity uploads can be analyzed with maps, charts, statistics, exports, source-file context, and reprocessing. The public [Workout Data Comparison](/features/workout-data-comparison) page explains how those files can be compared with provider activities, sports devices, and benchmark reports. The public [FIT and GPX Route Files](/features/fit-gpx-route-files) page explains saved FIT course and GPX route/track uploads, original-file retention, downloads, and route limits.
 
-**Routes** opens with all loaded routes that match your filters and have a map preview. Choose **Route preview** to focus on the first one, or select a thumbnail to focus on a specific route. **Next route** cycles through the previews. **All routes** returns to the full map. Checkboxes select routes for bulk actions.
+**Routes** opens with the first route in the filtered list that has a preview. Choose **Next route** to cycle through previews or select a thumbnail to focus on a specific route. The layers button (**All routes**) shows all matching previews together. Choose **Route preview** to return to a single route. Checkboxes select routes for bulk actions.
 
 On phones, the compact list shows the route name, distance, ascent, sport and date. Choose **Full table** to sort by other columns or see file details, then **Compact list** to switch back. If the map cannot load, you can still use the saved routes below it. Choose **Retry** to load the map again.
 

@@ -18,7 +18,7 @@ import {
 } from '@angular/core';
 import { Router } from '@angular/router';
 import type { Map as MapboxMap } from 'mapbox-gl';
-import { User } from '@sports-alliance/sports-lib';
+import { AppThemes, User } from '@sports-alliance/sports-lib';
 import type { FirestoreRouteJSON } from '@shared/app-route.interface';
 import {
   buildRoutePreviewMapTracks,
@@ -237,6 +237,8 @@ export class RoutePreviewMapComponent extends MapAbstractDirective implements Af
       }
 
       this.mapInstance.set(map);
+      // Only fade the map canvas. Markers, controls and attribution stay fully visible.
+      map.getCanvas().style.maskImage = 'var(--featured-map-mask, none)';
 
       // A failed root style request emits an error after construction, before a stylesheet exists.
       // Source, tile and imported-style errors can recover without replacing the map.
@@ -373,11 +375,14 @@ export class RoutePreviewMapComponent extends MapAbstractDirective implements Af
       });
     }
 
+    const theme = this.appTheme();
+    const featuredColor = theme === AppThemes.Dark ? AppColors.LightBlue : AppColors.DeepBlue;
+
     return this.cachedRouteTracks
       .map(track => ({
         ...track,
-        strokeColor: this.mapStyleService.adjustColorForTheme(
-          this.featured && this.cachedRouteTracks.length === 1 ? AppColors.Blue : track.strokeColor, this.appTheme()),
+        strokeColor: this.featured && this.cachedRouteTracks.length === 1
+          ? featuredColor : this.mapStyleService.adjustColorForTheme(track.strokeColor, theme),
       }));
   }
 

@@ -1070,8 +1070,9 @@ contracts are unchanged; these are event-view calculations.
 Workspace page headers use the shared content and action slots, with wrapping context and subtitles at narrow widths.
 The Training scope picker keeps its accessible viewing announcement and saved shortcuts. Visually, the current
 sport and timeframe carry the scope. Activity tables, Dashboard charts, Health, Routes and Saved comparisons use
-one compact outlined control family, with 40px visible filter buttons and 48px touch targets. Date navigation groups
-use a single outer outline. The chart controls have a dedicated row at narrow widths so chart titles remain readable.
+one compact control family, with 40px visible filter buttons and 48px touch targets. Standalone date navigation
+groups use a single outer outline. Dashboard chart and map tiles use `filters.range-shell($outlined: false)`
+to match adjacent icon actions. Chart controls have a dedicated row at narrow widths so chart titles remain readable.
 My Tracks offers its existing calendar-week, calendar-month, rolling, year, all-date and custom-date choices in the shared date menu.
 Searchable sport, device and tag choices retain their full labels and searchable dialogs.
 Connections, Assistant, the Training plan library and saved-route detail use the shared page header.

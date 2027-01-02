@@ -2,7 +2,7 @@
 
 .tile-event-filters {
   --chart-range-selector-border: 0;
-  @include filters.range-shell;
+  @include filters.range-shell($outlined: false);
 }
 
 .tile-event-filter-button {

@@ -23,11 +23,27 @@ it('scrolls saved route rows with the page and keeps wide columns keyboard acces
       const allRoutes = () => evaluate(`!!document.querySelector('.routes-map-stage--all') &&
         !document.querySelector('.route-preview-button[aria-pressed="true"]')`);
 
-      const togglePreview = () => evaluate(`document.querySelector('.routes-map-panel app-page-header button').click()`);
+      const mapToggle = "document.querySelector('.routes-map-panel app-page-header button')";
 
-      assert.ok(await allRoutes(), 'Routes opens with the full map and no highlighted thumbnail');
+      const pressToggle = async (code: 'Enter' | 'Space') => {
+        await evaluate(`${mapToggle}.focus(); true`);
+        const key = code === 'Enter' ? { key: 'Enter', windowsVirtualKeyCode: 13 } : { key: ' ', windowsVirtualKeyCode: 32 };
+        const text = code === 'Enter' ? '\r' : ' ';
+        await send('Input.dispatchKeyEvent', { type: 'keyDown', code, ...key, text, unmodifiedText: text });
+        await send('Input.dispatchKeyEvent', { type: 'keyUp', code, ...key });
+      };
+
+      assert.ok(await evaluate(`document.querySelector('.routes-map-panel h3').textContent.includes('Synthetic route 25')
+        && document.querySelector('.route-preview-button').getAttribute('aria-pressed') === 'true'
+        && !document.querySelector('.route-table-row input:checked')`), 'the first preview opens independently of bulk selection');
+      assert.ok(await evaluate(`document.querySelector('.routes-summary app-page-header input[type="search"]')
+        && !!document.querySelector('.routes-summary .qs-page-header__title-row app-upload-routes')`),
+        'search and upload share the saved routes header');
 
       await waitFor(() => evaluate('!!document.querySelector(".routes-map-stage--status button")'), 'offline map retry');
+      await pressToggle('Enter');
+      await waitFor(allRoutes, 'the full map is still available');
+      assert.ok(await evaluate(`document.activeElement === ${mapToggle}`), 'map toggle keeps focus after Enter');
       assert.equal(await evaluate("document.querySelector('.routes-map-panel .section-note').textContent.trim()"), '24 of 25 routes with previews');
       assert.ok(await evaluate("document.querySelector('.routes-map-stage').offsetHeight < 130"));
       await evaluate("window.firstRetry = document.querySelector('.routes-map-stage button'); window.firstRetry.click(); true");
@@ -51,9 +67,10 @@ it('scrolls saved route rows with the page and keeps wide columns keyboard acces
         await waitFor(() => evaluate("!document.querySelector('.route-table--compact')"), 'full columns available on phones');
       }
 
-      await togglePreview();
+      await pressToggle('Space');
       await waitFor(() => evaluate(`document.querySelector('.route-preview-button').getAttribute('aria-pressed') === 'true'`), 'first route preview');
-      await togglePreview();
+      assert.ok(await evaluate(`document.activeElement === ${mapToggle}`), 'map toggle keeps focus after Space');
+      await evaluate(`${mapToggle}.click()`);
       await waitFor(allRoutes, 'return to the full map');
       await evaluate(`document.querySelector('.route-table-shell').scrollIntoView({ block: 'start' })`);
       await evaluate(`document.querySelectorAll('.route-preview-button')[1].click()`);
@@ -166,6 +183,12 @@ it('scrolls saved route rows with the page and keeps wide columns keyboard acces
     await evaluate('document.querySelector(".routes-map-stage--status button").click()');
     await waitFor(() => evaluate(`!!document.querySelector('.route-preview-map[data-attempt="2"][data-ready="true"]')`),
       'Retry creates a fresh map and renders route lines on its local style');
+    assert.ok(await evaluate(`(() => {
+      const map = document.querySelector('.route-preview-map');
+      return getComputedStyle(map.querySelector('canvas')).maskImage.includes('linear-gradient')
+        && getComputedStyle(map).maskImage === 'none'
+        && getComputedStyle(map.querySelector('.mapboxgl-ctrl-bottom-left')).maskImage === 'none';
+    })()`), 'only the rendered map fades, leaving controls and attribution visible');
     assert.equal(await evaluate('document.querySelectorAll(".route-table-row").length'), 25);
   }, { softwareWebGL: true });
 }, 90_000);

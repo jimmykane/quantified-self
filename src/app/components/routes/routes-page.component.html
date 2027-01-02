@@ -1,24 +1,7 @@
 @if (user(); as currentUser) {
 <main class="routes-page qs-workspace-page" data-section-page aria-labelledby="routes-page-title">
+  <h1 class="cdk-visually-hidden" id="routes-page-title">Routes</h1>
   <section class="routes-workspace">
-    <app-page-header
-      class="routes-header"
-      title="Routes"
-      titleId="routes-page-title"
-      leadingIcon="route"
-      eyebrow="Explore"
-      subtitle="Saved FIT and GPX route files with original source downloads.">
-      <div pageHeaderActions class="routes-header-actions">
-        <app-upload-routes
-          [user]="currentUser"
-          [promptAction]="true"
-          [showUploadIcon]="true"
-          (routeUploadComplete)="refreshRouteCount()"
-          uploadLabel="Upload route">
-        </app-upload-routes>
-      </div>
-    </app-page-header>
-
     @if (suuntoRouteCatchUpPrompt(); as prompt) {
     <section class="routes-prompt" aria-label="Import existing Suunto routes prompt">
       <app-dashboard-action-prompt
@@ -48,21 +31,18 @@
     }
 
     @let routes = routes$ | async;
-    @if (listState() !== 'ready' || !routes) {
-      <app-detail-load-status heading="Saved routes" icon="route" [compact]="true"
-        [failed]="listState() === 'error'"
-        [message]="listState() === 'error' ? 'Could not load saved routes.' : 'Loading saved routes…'"
-        (retry)="retryList()" />
-    } @else {
-      @if (routes.length > 0) {
+    @let ready = listState() === 'ready' && !!routes;
+    @if (ready && routes.length > 0) {
       @let preview = featuredRoute();
       <app-section #mapSection id="route-preview" tabindex="-1" class="routes-map-panel" [heading]="preview ? 'Route preview' : 'Route map'" icon="map"
         headingId="routes-map-title" emphasis="primary" flush
         [note]="preview ? null : previewableRoutes().length + ' of ' + routes.length + (routes.length === 1 ? ' route with a preview' : ' routes with previews')">
         <ng-container sectionActions>
           @if (previewableRoutes().length) {
-            <button mat-button appHapticTap type="button" (click)="showAllRoutes.set(!showAllRoutes())">
-              {{ preview ? 'All routes' : 'Route preview' }}
+            @let mapAction = preview ? 'All routes' : 'Route preview';
+            <button mat-icon-button appHapticTap type="button" [attr.aria-label]="mapAction" [matTooltip]="mapAction"
+              (click)="showAllRoutes.set(!!preview)">
+              <mat-icon>{{ preview ? 'layers' : 'route' }}</mat-icon>
             </button>
             @if (preview && previewableRoutes().length > 1) {
               <button mat-button type="button" (click)="nextRoute()">
@@ -77,7 +57,12 @@
             { label: 'Ascent', value: preview.ascent.label },
             { label: 'Descent', value: preview.descent.label }
           ] : []">
-          <span featuredLabel>{{ preview?.activityTypes }}</span>
+          <span featuredLabel class="route-preview-sport">
+            @if (preview?.activityTypeSummaries?.[0]; as sport) {
+              <app-activity-type-icon [activityType]="sport.activityTypeIconValue" size="var(--qs-icon-size-lg)" />
+            }
+            {{ preview?.activityTypes }}
+          </span>
           <div featuredCaption>
             @if (preview) {
               {{ preview.sourceServiceLabel || preview.fileType }}
@@ -105,44 +90,57 @@
           </div>
         </app-featured-summary>
       </app-section>
-      }
+    }
 
     <app-section class="routes-summary" heading="Saved routes" headingId="saved-routes-title" icon="route" flush>
-      <span sectionActions class="summary-label">
-        {{ loadedRouteCount() }} saved {{ loadedRouteCount() === 1 ? 'route' : 'routes' }}
-      </span>
-    @if (loadedRouteCount() > 0) {
+      <ng-container sectionActions>
+        @if (ready && loadedRouteCount() > 0) {
+          <div class="comparison-table-controls">
+            <mat-form-field appearance="outline" class="filter-field" subscriptSizing="dynamic">
+              <mat-icon matPrefix>search</mat-icon>
+              <input
+                matInput
+                type="search"
+                placeholder="Search routes" aria-label="Search routes"
+                [value]="routeFilter()"
+                (input)="updateRouteFilter($any($event.target).value)">
+              @if (routeFilter()) {
+              <button matSuffix mat-icon-button type="button" aria-label="Clear route filter" (click)="updateRouteFilter('')">
+                <mat-icon>close</mat-icon>
+              </button>
+              }
+            </mat-form-field>
+            <span class="summary-label">{{ routeResultSummary() }}</span>
+            <app-compact-select class="facet-filter-field" label="Source" [hideLabel]="true" [options]="routeFileTypeFilterChoices()"
+                [value]="routeFileTypeFilter()" [disabled]="routeFileTypeFilterOptions().length === 0" (selectionChange)="updateRouteFileTypeFilter($event ?? '')" />
+            <app-activity-filter-picker class="facet-filter-field" label="Activity type" allLabel="All sports" searchLabel="Search activity type" [textButton]="true" triggerIcon="directions_run"
+                [multiple]="false" [options]="routeActivityTypeFilterChoices()" [selectedValues]="[routeActivityTypeFilter()]"
+                [disabled]="routeActivityTypeFilterOptions().length === 0" (selectionChange)="updateRouteActivityTypeFilter($event[0] ?? '')" />
+            @if (routes.length) {
+              @let viewLabel = fullTable() ? 'Compact list' : 'Full table';
+              <button mat-icon-button appHapticTap type="button" class="route-layout-toggle"
+                [matTooltip]="viewLabel" [attr.aria-label]="viewLabel" (click)="fullTable.set(!fullTable())">
+                <mat-icon>{{ fullTable() ? 'view_list' : 'table_chart' }}</mat-icon>
+              </button>
+            }
+          </div>
+        }
+      </ng-container>
+      <div sectionTitleActions class="routes-header-actions">
+        <app-upload-routes
+          [user]="currentUser"
+          [promptAction]="true"
+          (routeUploadComplete)="refreshRouteCount()"
+          uploadLabel="Upload">
+        </app-upload-routes>
+      </div>
+    @if (!ready) {
+      <app-detail-load-status heading="Saved routes" icon="route" [compact]="true"
+        [failed]="listState() === 'error'"
+        [message]="listState() === 'error' ? 'Could not load saved routes.' : 'Loading saved routes…'"
+        (retry)="retryList()" />
+    } @else if (loadedRouteCount() > 0) {
     <section class="routes-table-panel" aria-label="Saved routes table">
-      <div class="comparison-table-controls">
-      <mat-form-field appearance="outline" class="filter-field" subscriptSizing="dynamic">
-        <mat-label>Filter loaded routes</mat-label>
-        <input
-          matInput
-          type="search"
-          [value]="routeFilter()"
-          (input)="updateRouteFilter($any($event.target).value)">
-        @if (routeFilter()) {
-        <button matSuffix mat-icon-button type="button" aria-label="Clear route filter" (click)="updateRouteFilter('')">
-          <mat-icon>close</mat-icon>
-        </button>
-        }
-      </mat-form-field>
-      <app-compact-select class="facet-filter-field" label="Source" [hideLabel]="true" [options]="routeFileTypeFilterChoices()"
-          [value]="routeFileTypeFilter()" [disabled]="routeFileTypeFilterOptions().length === 0" (selectionChange)="updateRouteFileTypeFilter($event ?? '')" />
-      <app-activity-filter-picker class="facet-filter-field" label="Activity type" allLabel="All types" searchLabel="Search activity type" [textButton]="true" triggerIcon="directions_run"
-          [multiple]="false" [options]="routeActivityTypeFilterChoices()" [selectedValues]="[routeActivityTypeFilter()]"
-          [disabled]="routeActivityTypeFilterOptions().length === 0" (selectionChange)="updateRouteActivityTypeFilter($event[0] ?? '')" />
-      <div class="comparison-table-actions">
-        @if (routeFilterActive()) {
-          <span class="result-summary">{{ routeResultSummary() }}</span>
-        }
-        @if (routes.length) {
-          <button mat-button appHapticTap type="button" class="route-layout-toggle" (click)="fullTable.set(!fullTable())">
-            {{ fullTable() ? 'Compact list' : 'Full table' }}
-          </button>
-        }
-      </div>
-      </div>
       @if (routes.length > 0) {
       <section class="route-table-shell" tabindex="0" aria-label="Saved routes">
       @if (selectedRouteCount() > 0) {
@@ -645,7 +643,6 @@
     </section>
     }
     </app-section>
-    }
   </section>
 </main>
 }

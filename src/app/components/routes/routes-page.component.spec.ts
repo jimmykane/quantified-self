@@ -65,19 +65,19 @@ describe('RoutesPageComponent', () => {
 
         expect(template).toContain('class="routes-table-panel"');
         expect(template).toContain('class="comparison-table-controls"');
-        expect(template).toContain('Filter loaded routes');
+        expect(template).toContain('aria-label="Search routes"');
         expect(template).toContain('(input)="updateRouteFilter($any($event.target).value)"');
         expect(template).toContain("(selectionChange)=\"updateRouteFileTypeFilter($event ?? '')\"");
         expect(template).toContain("(selectionChange)=\"updateRouteActivityTypeFilter($event[0] ?? '')\"");
         expect(template).toContain('{{ routeResultSummary() }}');
-        expect(template).toContain('{{ loadedRouteCount() }}');
+        expect(template).toContain('loadedRouteCount() > 0');
         expect(template).toContain('class="routes-map-panel"');
         expect(template).toContain('<app-route-preview-map');
         expect(template).toContain('[routes]="mapPreview()"');
         expect(template).toContain('[mapStyle]="currentUser.settings?.mapSettings?.mapStyle || \'default\'"');
         expect(template).toContain('analyticsSource="routes_page_map"');
         expect(template).toContain('No loaded routes match this filter');
-        expect(styles).toContain('.routes-table-panel');
+        expect(styles).toContain('.routes-summary .comparison-table-controls');
         expect(styles).toContain('.routes-map-stage');
         expect(styles).toContain('height: clamp(22rem, 46vh, 32rem);');
         expect(styles).toContain("@use '../../../styles/table-controls' as tableControls;");
@@ -89,15 +89,15 @@ describe('RoutesPageComponent', () => {
         expect(sharedTableControls).toContain('.result-summary');
     });
 
-    it('uses the shared route header icon', () => {
+    it('names the page without repeating the toolbar above the preview and keeps the saved routes icon', () => {
         const template = readFileSync(
             resolve(process.cwd(), 'src/app/components/routes/routes-page.component.html'),
             'utf8',
         );
 
-        expect(template).toContain('title="Routes"');
-        expect(template).toContain('titleId="routes-page-title"');
-        expect(template).toContain('leadingIcon="route"');
+        expect(template).toContain('aria-labelledby="routes-page-title"');
+        expect(template).toContain('id="routes-page-title">Routes</h1>');
+        expect(template).toContain('headingId="saved-routes-title" icon="route"');
     });
 
     it('renders route type cells with the compare icon and label structure', () => {
@@ -565,6 +565,28 @@ describe('RoutesPageComponent', () => {
         expect(hapticsServiceMock.selection).toHaveBeenCalledOnce();
     });
 
+    it('starts on the first usable preview and keeps routes without geometry in the list', async () => {
+        const olderFormat = {
+            ...route, id: 'legacy', name: 'Legacy course', createdAt: new Date('2026-01-03T00:00:00.000Z'),
+            previewReady: false, preview: undefined,
+        };
+
+        routeServiceMock.getAllRoutes.mockReturnValueOnce(of([olderFormat, route]));
+        await component.ngOnInit();
+        const rows = await firstValueFrom(component.routes$!);
+
+        expect(rows.map(row => row.route.id)).toEqual(['legacy', route.id]);
+        expect(component.featuredRoute()?.route.id).toBe(route.id);
+        component.updateRouteFilter('Legacy course');
+        expect(await firstValueFrom(component.routes$!)).toHaveLength(1);
+        expect(component.featuredRoute()).toBeUndefined();
+        expect(component.previewableRoutes()).toHaveLength(0);
+        component.updateRouteFilter('');
+        expect(await firstValueFrom(component.routes$!)).toHaveLength(2);
+        expect(component.featuredRoute()?.route.id).toBe(route.id);
+        expect(component.selectedRouteIDs()).toEqual([]);
+    });
+
     it('applies saved Routes filters and sort before subscribing to the first restored list read', async () => {
         const history = TestBed.inject(ShellNavigationEffectsService);
 
@@ -575,6 +597,7 @@ describe('RoutesPageComponent', () => {
         const getOptions = vi.spyOn(history, 'workspaceListReadOptions').mockReturnValue({ preferFirstServerSnapshotMs: 2000 });
         routeServiceMock.getAllRoutes.mockImplementationOnce(() => {
             expect(component.routeFilter()).toBe('loop');
+            expect(component.showAllRoutes()).toBe(true);
             expect(component.routeFileTypeFilter()).toBe('gpx');
             expect(component.routeSortActive()).toBe('name');
             expect(component.routeSortDirection()).toBe('asc');
@@ -1351,9 +1374,8 @@ describe('RoutesPageComponent', () => {
 
         expect(routes.map(item => item.route.id)).toEqual(['route-2', 'route-1']);
         expect(component.routeMapRoutes().map(item => item.id)).toEqual(['route-2', 'route-1']);
-        expect(component.featuredRoute()).toBeUndefined();
-        expect(component.mapPreview()).toEqual([cyclingRoute, route]);
-        component.showAllRoutes.set(false);
+        expect(component.featuredRoute()?.route.id).toBe('route-2');
+        expect(hapticsServiceMock.selection).not.toHaveBeenCalled();
         expect(component.mapPreview()).toEqual([cyclingRoute]);
         component.nextRoute();
         expect(component.featuredRoute()?.route.id).toBe('route-1');

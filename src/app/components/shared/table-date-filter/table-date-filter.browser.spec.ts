@@ -74,9 +74,10 @@ it('keeps date selector and Next period boundary taps separate above 768px', asy
       console.log(`${version} verified ${coarse ? 'touch' : 'mouse'} date-range and Next divider taps at 1024px`);
     }
 
-    for (const width of [320, 390]) {
-      await send('Emulation.setDeviceMetricsOverride', { width, height: 768, mobile: true, deviceScaleFactor: 1 });
-      await send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 1 });
+    for (const width of [320, 390, 1024]) {
+      const mobile = width < 500;
+      await send('Emulation.setDeviceMetricsOverride', { width, height: 768, mobile, deviceScaleFactor: 1 });
+      await send('Emulation.setTouchEmulationEnabled', { enabled: mobile, maxTouchPoints: 1 });
       await send('Page.navigate', { url });
       await waitFor(() => evaluate('!!document.querySelector(".tile-event-filters .activity-picker-compact-trigger")'), 'chart and table filter groups');
 
@@ -89,14 +90,16 @@ it('keeps date selector and Next period boundary taps separate above 768px', asy
         });
         return { table: getComputedStyle(table, '::before').borderTopWidth, chart: getComputedStyle(chart, '::before').borderTopWidth,
           segmentBorders: ['borderInlineStartWidth', 'borderInlineEndWidth'].map(property => getComputedStyle(table.querySelector('.table-date-choice'), '::after')[property]),
-          tableRadius: getComputedStyle(table, '::before').borderTopLeftRadius, chartRadius: getComputedStyle(chart, '::before').borderTopLeftRadius,
+          tableRadius: getComputedStyle(table, '::before').borderTopLeftRadius,
+          chartTrigger: getComputedStyle(chart.querySelector('.chart-range-selector-button')).borderTopWidth,
           touches, width: chart.getBoundingClientRect().width, viewport: innerWidth };
       })()`);
 
-      assert.deepEqual([layout.table, layout.chart], ['1px', '1px']);
+      assert.deepEqual([layout.table, layout.chart, layout.chartTrigger], ['1px', '0px', '0px'],
+        'The table keeps its outline while the tile toolbar and range trigger are borderless');
       assert.deepEqual(layout.segmentBorders, ['1px', '1px'], 'The period choice retains both segment dividers');
-      assert.deepEqual([layout.tableRadius, layout.chartRadius], ['8px', '8px']);
-      assert.ok(layout.touches.every(height => height >= 48), 'Every chart filter has a full touch target');
+      assert.equal(layout.tableRadius, '8px');
+      assert.ok(layout.touches.every(height => height >= (mobile ? 48 : 40)), 'Every chart filter has a full target');
       assert.ok(layout.width <= layout.viewport, 'Chart filters fit on a narrow phone');
     }
   });

@@ -10,6 +10,7 @@ import { SectionComponent } from './section.component';
   template: `
     <app-section [heading]="heading" headingId="example-title" aria-label="Example"
       [emphasis]="emphasis" icon="calendar_month" note="This month" flush>
+      <a sectionTitleActions href="/calendar">Open calendar</a>
       <button sectionActions type="button" (click)="open = !open">{{ open ? 'Hide' : 'Show' }}</button>
       @if (open) { <p>Contents</p> }
       <span sectionFooter>Updated today</span>
@@ -40,6 +41,7 @@ describe('SectionComponent', () => {
     expect(title.textContent).toBe('Calendar');
     expect(section.querySelector('header mat-icon')?.getAttribute('aria-hidden')).toBe('true');
     expect(section.querySelector('header .section-note')?.textContent).toBe('This month');
+    expect(section.querySelector('.qs-page-header__title-row a')?.textContent).toBe('Open calendar');
     expect(section.querySelector('footer span')?.textContent).toBe('Updated today');
     const body = requireTestElement(section.querySelector('.qs-section-body--flush'), HTMLElement);
     expect(body.textContent?.trim()).toBe('Contents');
