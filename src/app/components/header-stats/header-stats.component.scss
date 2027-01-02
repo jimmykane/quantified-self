@@ -5,12 +5,13 @@
 :host {
   display: block;
   width: 100%;
+  container: stats / inline-size;
 }
 
 /* Grid Container */
 section.grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(15rem, 100%), 1fr));
   gap: var(--space-3);
   padding: var(--header-stats-padding, var(--space-2) 0);
   align-items: stretch;
@@ -90,7 +91,6 @@ section.grid {
   line-height: 1.2;
   max-width: 100%;
   white-space: normal;
-  overflow-wrap: anywhere;
   font-family: var(--qs-font-numeric);
   font-variant-numeric: tabular-nums;
 }
@@ -166,8 +166,7 @@ section.grid {
 
 .stat-value-cell {
   min-width: 0;
-  white-space: normal;
-  overflow-wrap: anywhere;
+  white-space: nowrap;
 }
 
 .stat-values-unit-prefix {
@@ -278,7 +277,7 @@ section.condensed {
 /* Desktop Styles (Medium and up) */
 @include bp.medium-and-up {
   section.grid {
-    grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(min(12rem, 100%), 1fr));
     column-gap: var(--space-3);
     /* More breathing room on desktop */
   }
@@ -287,8 +286,7 @@ section.condensed {
 /* Mobile Styles (XSmall) */
 @include bp.xsmall {
   section.grid {
-    grid-template-columns: repeat(2, 1fr);
-    /* Force 2 columns on mobile */
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: var(--space-2);
   }
 
@@ -331,9 +329,9 @@ section.condensed {
     font-size: 0.5rem;
   }
 
-  // Temporary: keep composite cards same width behavior as desktop on mobile.
-  .stat-item--composite {
-    grid-column: auto;
-    min-width: 0;
-  }
+}
+
+// Keep average, minimum and maximum on one row as text grows or the parent narrows.
+@container stats (max-width: 18rem) {
+  .stat-item--composite { grid-column: 1 / -1; }
 }

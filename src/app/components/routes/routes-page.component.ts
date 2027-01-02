@@ -517,6 +517,8 @@ export class RoutesPageComponent implements OnInit {
 
         return `${loaded} route${loaded === 1 ? '' : 's'}`;
     });
+    readonly mapFailed = signal(false);
+    readonly fullTable = signal(false);
     readonly routeColumns = [
         'select',
         'preview',
@@ -566,6 +568,7 @@ export class RoutesPageComponent implements OnInit {
             const saved = this.navigationHistory.getRestoredListState('routes', user.uid);
 
             if (saved && this.isRouteSortColumn(saved.sort)) {
+                this.fullTable.set(saved.fullTable ?? false);
                 this.previewId.set(saved.previewId);
                 this.showAllRoutes.set(!saved.previewId);
                 this.routeFilter.set(saved.text);
@@ -580,6 +583,7 @@ export class RoutesPageComponent implements OnInit {
             const detachHistory = this.navigationHistory.registerHistoryState(() => ({
                 routes: {
                     previewId: this.featuredRoute()?.route.id,
+                    fullTable: this.fullTable(),
                     text: this.routeFilter(),
                     fileType: this.routeFileTypeFilter(),
                     activityType: this.routeActivityTypeFilter(),

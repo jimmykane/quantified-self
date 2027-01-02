@@ -5,6 +5,7 @@ export type DashboardAssessmentTone = 'neutral' | 'positive' | 'caution' | 'erro
 export interface DashboardAssessmentSignal extends HealthChangeSignal {
   /** Existing assessment color; availability alone does not make a neutral Training state positive. */
   tone?: DashboardAssessmentTone;
+  awaitingSleep?: boolean;
 }
 
 /** Already-assessed and already-formatted Today presentation; this helper does not calculate a score or threshold. */
@@ -92,7 +93,7 @@ export function buildDashboardGlanceSignals(
         ? `training state is ${training.label}` : loadStatus,
       detailText: hasLoadAssessment ? [training.caption, view.loadText.includes('--') ? '' : `Form / ramp ${view.loadText}`, training.contextText].filter(Boolean).join(' · ')
         : loadState === 'loading' ? 'Waiting for the current derived load assessment.' : 'No current derived load assessment is available.' },
-    { id: 'sleep', label: 'Sleep', sourceLabel: sleep?.sourceLabel || 'No eligible current sleep source', state: sleepState,
+    { id: 'sleep', label: 'Sleep', awaitingSleep: view.awaitingSleep, sourceLabel: sleep?.sourceLabel || 'No eligible current sleep source', state: sleepState,
       statusText: sleepState === 'recorded' ? view.sleepText === '--' ? 'Recorded sleep · no score' : `Sleep score ${view.sleepText}` : sleepText,
       detailText: [sleep?.detailText,
         view.awaitingSleep && view.sleepText !== '--' ? `Last available sleep score ${view.sleepText}` : '',

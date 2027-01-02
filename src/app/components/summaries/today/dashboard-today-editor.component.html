@@ -11,8 +11,10 @@
       (change)="selectBackground($event.value)">
       @for (background of backgrounds; track background.id) {
         <mat-radio-button [value]="background.id">
-          <span class="today-background-preview"><app-today-horizon [background]="background.id" [preview]="true" /></span>
-          {{ background.label }}
+          <span class="today-background-choice">
+            <span class="today-background-preview"><app-today-horizon [background]="background.id" [preview]="true" /></span>
+            <span>{{ background.label }}</span>
+          </span>
         </mat-radio-button>
       }
     </mat-radio-group>

@@ -17,7 +17,7 @@
   height: 44px;
   justify-content: center;
   overflow: hidden;
-  width: 76px;
+  width: var(--route-thumbnail-width, 76px);
 
   @include bp.medium-and-up {
     height: 36px;

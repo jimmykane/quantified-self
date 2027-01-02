@@ -1,6 +1,6 @@
 import { Component, OnDestroy, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { ActivatedRoute, RouterModule } from '@angular/router';
+import { ActivatedRoute, Router, RouterModule } from '@angular/router';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { Subject } from 'rxjs';
@@ -9,7 +9,7 @@ import { takeUntil } from 'rxjs/operators';
 import { AdminService, QueueStats } from '../../../services/admin.service';
 import { LoggerService } from '../../../services/logger.service';
 import { AdminQueueStatsComponent, AdminQueueStatsView } from '../admin-queue-stats/admin-queue-stats.component';
-import { AppChartSharedModule } from '../../../modules/app-chart-shared.module';
+import { CompactSelectComponent } from '../../shared/compact-select/compact-select.component';
 
 import { PageHeaderComponent } from '../../shared/page-header/page-header.component';
 
@@ -24,7 +24,7 @@ import { PageHeaderComponent } from '../../shared/page-header/page-header.compon
         RouterModule,
         MatButtonModule,
         MatIconModule,
-        AppChartSharedModule,
+        CompactSelectComponent,
         AdminQueueStatsComponent
     ]
 })
@@ -36,12 +36,52 @@ export class AdminQueueMonitorComponent implements OnInit, OnDestroy {
     pageTitle = 'Queue Monitoring';
     pageSubtitle = 'Operational health for ingestion, Training delivery, route delivery, imports, reparse, and derived metrics';
 
+    readonly queues = [
+        {
+            value: 'workout', label: 'Workout Queue', icon: 'fitness_center', path: '/admin/queues/workout',
+            subtitle: 'Monitor ingestion queue throughput, lag, retries, and provider health',
+        },
+        {
+            value: 'activity-sync', label: 'Activity Sync Queue', icon: 'published_with_changes', path: '/admin/queues/activity-sync',
+            subtitle: 'Monitor cross-service activity sync queue depth',
+        },
+        {
+            value: 'training-delivery', label: 'Training Delivery Queue', icon: 'event_repeat', path: '/admin/queues/training-delivery',
+            subtitle: 'Monitor planned-workout delivery jobs, retries, failures, and remote-check work',
+        },
+        {
+            value: 'route-delivery-sync', label: 'Route Delivery Sync Queue', icon: 'directions', path: '/admin/queues/route-delivery-sync',
+            subtitle: 'Monitor saved route delivery sync from Quantified Self to destination providers',
+        },
+        {
+            value: 'route-sync', label: 'Route Sync Queue', icon: 'sync_alt', path: '/admin/queues/route-sync',
+            subtitle: 'Monitor provider route import queue depth, skips, retries, and failure diagnostics',
+        },
+        {
+            value: 'sleep-sync', label: 'Sleep & Health Sync Queue', icon: 'hotel', path: '/admin/queues/sleep-sync',
+            subtitle: 'Monitor Sleep and Health sync queue depth, provider disablement, retries, and failures',
+        },
+        {
+            value: 'reparse', label: 'Event Reparse Queue', icon: 'autorenew', path: '/admin/queues/reparse',
+            subtitle: 'Monitor event sports-lib reparse jobs, checkpoint progress, and failure diagnostics',
+        },
+        {
+            value: 'route-reparse', label: 'Route Reparse Queue', icon: 'route', path: '/admin/queues/route-reparse',
+            subtitle: 'Monitor route sports-lib reparse jobs, checkpoint progress, and failure diagnostics',
+        },
+        {
+            value: 'derived', label: 'Derived Metrics Queue', icon: 'monitor_heart', path: '/admin/queues/derived-metrics',
+            subtitle: 'Monitor ingress coalescing, snapshot workers, coordinator status, and failure diagnostics',
+        },
+    ] as const;
+
     private readonly destroy$ = new Subject<void>();
     private queueStatsRequestSequence = 0;
 
     constructor(
         private readonly adminService: AdminService,
         private readonly logger: LoggerService,
+        private readonly router: Router,
         private readonly route: ActivatedRoute
     ) { }
 
@@ -55,90 +95,22 @@ export class AdminQueueMonitorComponent implements OnInit, OnDestroy {
         this.destroy$.complete();
     }
 
+    selectQueue(value: AdminQueueStatsView): void {
+        const queue = this.queues.find(option => option.value === value);
+
+        // The shell supplies selection feedback on successful navigation.
+        if (queue && value !== this.queueView) void this.router.navigateByUrl(queue.path);
+    }
+
     private configureView(): void {
         const rawView = this.route.snapshot.data['queueView'];
+        const active = this.queues.find(queue => queue.value === rawView);
 
-        if (
-            rawView === 'workout' ||
-            rawView === 'activity-sync' ||
-            rawView === 'training-delivery' ||
-            rawView === 'route-delivery-sync' ||
-            rawView === 'route-sync' ||
-            rawView === 'sleep-sync' ||
-            rawView === 'reparse' ||
-            rawView === 'route-reparse' ||
-            rawView === 'derived'
-        ) {
-            this.queueView = rawView;
-        } else {
-            this.queueView = 'all';
-        }
+        if (!active) return;
 
-        if (this.queueView === 'workout') {
-            this.pageTitle = 'Workout Queue';
-            this.pageSubtitle = 'Monitor ingestion queue throughput, lag, retries, and provider health';
-
-            return;
-        }
-
-        if (this.queueView === 'reparse') {
-            this.pageTitle = 'Event Reparse Queue';
-            this.pageSubtitle = 'Monitor event sports-lib reparse jobs, checkpoint progress, and failure diagnostics';
-
-            return;
-        }
-
-        if (this.queueView === 'route-reparse') {
-            this.pageTitle = 'Route Reparse Queue';
-            this.pageSubtitle = 'Monitor route sports-lib reparse jobs, checkpoint progress, and failure diagnostics';
-
-            return;
-        }
-
-        if (this.queueView === 'activity-sync') {
-            this.pageTitle = 'Activity Sync Queue';
-            this.pageSubtitle = 'Monitor cross-service activity sync queue depth';
-
-            return;
-        }
-
-        if (this.queueView === 'training-delivery') {
-            this.pageTitle = 'Training Delivery Queue';
-            this.pageSubtitle = 'Monitor planned-workout delivery jobs, retries, failures, and remote-check work';
-
-            return;
-        }
-
-        if (this.queueView === 'route-delivery-sync') {
-            this.pageTitle = 'Route Delivery Sync Queue';
-            this.pageSubtitle = 'Monitor saved route delivery sync from Quantified Self to destination providers';
-
-            return;
-        }
-
-        if (this.queueView === 'route-sync') {
-            this.pageTitle = 'Route Sync Queue';
-            this.pageSubtitle = 'Monitor provider route import queue depth, skips, retries, and failure diagnostics';
-
-            return;
-        }
-
-        if (this.queueView === 'sleep-sync') {
-            this.pageTitle = 'Sleep & Health Sync Queue';
-            this.pageSubtitle = 'Monitor Sleep and Health sync queue depth, provider disablement, retries, and failures';
-
-            return;
-        }
-
-        if (this.queueView === 'derived') {
-            this.pageTitle = 'Derived Metrics Queue';
-            this.pageSubtitle = 'Monitor ingress coalescing, snapshot workers, coordinator status, and failure diagnostics';
-
-            return;
-        }
-
-        this.pageTitle = 'Queue Monitoring';
-        this.pageSubtitle = 'Operational health for ingestion, Training delivery, route delivery, imports, reparse, and derived metrics';
+        this.queueView = active.value;
+        this.pageTitle = active.label;
+        this.pageSubtitle = active.subtitle;
     }
 
     fetchQueueStats(): void {

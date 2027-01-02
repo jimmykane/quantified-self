@@ -17,6 +17,7 @@
 
 .assistant-page {
   width: 100%;
+  container: assistant / size;
   /* border-box: add the side padding so the content column matches the other focused pages. */
   max-width: calc(var(--qs-page-width-focused) + 2 * var(--space-6));
   height: 100%;
@@ -32,6 +33,7 @@
   flex-direction: column;
   height: 100%;
   padding: var(--space-2);
+  overflow-y: auto;
 }
 
 .assistant-header {
@@ -105,7 +107,7 @@ p {
   flex-direction: column;
   gap: var(--space-3);
   min-height: 0;
-  overflow: hidden;
+  overflow-y: auto;
 }
 
 .assistant-loading {
@@ -581,7 +583,7 @@ p {
 }
 
 // Keep the conversation and composer usable on short landscape screens.
-@media (max-height: 480px) and (orientation: landscape) {
+@media (max-height: 480px) {
   .assistant-page { padding-block: var(--space-1) calc(var(--space-1) + var(--qs-safe-bottom)); }
 
   .assistant-header {
@@ -619,6 +621,18 @@ p {
     button { grid-column: 2; grid-row: 1 / span 2; }
     .assistant-plan-hint { grid-column: 1 / -1; }
   }
+}
+
+.assistant-access-compact { display: none; }
+
+// Use the usable space below the toolbar, including when a keyboard resizes the WebView.
+@container assistant (max-height: 12rem) or ((max-width: 28rem) and (max-height: 19rem)) {
+  .assistant-workspace .assistant-header[data-section-divider] { padding-block-end: 0; gap: 0; }
+  .assistant-access-title, .assistant-access-status { display: none; }
+  .assistant-access-compact { display: inline; }
+  .assistant-chat { min-height: 6rem; }
+  .assistant-composer-dock { max-height: 75%; overflow-y: auto; }
+  .composer-shell { padding-block: 0; }
 }
 
 @media (max-width: 430px) {

@@ -596,7 +596,7 @@ describe('RoutesPageComponent', () => {
         const history = TestBed.inject(ShellNavigationEffectsService);
 
         const saved = vi.spyOn(history, 'getRestoredListState').mockReturnValue({
-            text: '', fileType: '', activityType: '', sort: 'name', direction: 'asc', previewId: route.id,
+            text: '', fileType: '', activityType: '', sort: 'name', direction: 'asc', previewId: route.id, fullTable: true,
         });
 
         const capture = vi.spyOn(history, 'registerHistoryState');
@@ -606,7 +606,8 @@ describe('RoutesPageComponent', () => {
             await component.ngOnInit();
             await firstValueFrom(component.routes$!);
             expect(component.featuredRoute()?.route.id).toBe(route.id);
-            expect(capture.mock.calls[0][0]().routes?.previewId).toBe(route.id);
+            expect(component.fullTable()).toBe(true);
+            expect(capture.mock.calls[0][0]().routes).toMatchObject({ previewId: route.id, fullTable: true });
             expect(hapticsServiceMock.selection).not.toHaveBeenCalled();
         } finally { saved.mockRestore(); capture.mockRestore(); }
     });

@@ -29,12 +29,13 @@
 }
 @media (max-width: #{bp.$bp-max-640}) {
   .today-backgrounds { flex-direction: column; }
-  .today-background-preview {
-    display: inline-block;
-    width: clamp(5rem, 30vw, 8rem);
-    margin: 0 var(--space-2) 0 0;
-    vertical-align: middle;
+  .today-background-choice {
+    display: grid;
+    grid-template-columns: minmax(0, clamp(4rem, 26vw, 8rem)) minmax(min-content, 1fr);
+    gap: var(--space-2);
+    align-items: center;
   }
+  .today-background-preview { width: 100%; margin: 0; }
 }
 h3,
 h4 {

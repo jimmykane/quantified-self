@@ -23,6 +23,8 @@
 
 .routes-header-actions {
   display: flex;
+  // Keep the list at its restored position while the upload allowance resolves.
+  min-block-size: var(--qs-control-height);
   justify-content: flex-end;
 }
 
@@ -384,6 +386,21 @@
   @include typography.supporting-text;
 }
 
+.route-layout-toggle, .route-compact-details { display: none; }
+
+.routes-map-stage.routes-map-stage--status {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  padding: var(--space-3) var(--qs-section-inset);
+  height: auto;
+  min-height: 0;
+  color: var(--mat-sys-on-surface-variant);
+  font: var(--mat-sys-body-medium);
+}
+
 @include bp.max-768 {
   .route-selection-toolbar {
     align-items: stretch;
@@ -401,6 +418,64 @@
 
   .route-table-shell {
     --route-table-min-width: 1060px;
+  }
+
+  .route-layout-toggle { display: inline-flex; }
+  .routes-table-panel .comparison-table-actions {
+    width: auto;
+    flex: 1 1 auto;
+    flex-direction: row;
+    justify-content: flex-end;
+    align-items: center;
+    .result-summary { margin-inline-end: auto; width: auto; }
+  }
+
+  .route-table.route-table--compact {
+    --route-thumbnail-width: var(--qs-tap-min);
+    min-width: 0;
+    table-layout: fixed;
+
+    :is(th, td):not(.mat-column-select, .mat-column-preview, .mat-column-name, .mat-column-actions),
+    .route-file-type, .route-header-label--actions, .mat-column-preview .route-header-label > span { display: none; }
+    .mat-column-preview .route-header-label { justify-content: center; }
+
+    :is(.mat-column-select, .mat-column-preview, .mat-column-actions) {
+      width: var(--qs-tap-min);
+      min-width: 0;
+      padding-inline: 0;
+      text-align: center;
+    }
+
+    .mat-column-name {
+      width: auto;
+      min-width: 0;
+      max-width: none;
+      white-space: normal;
+      padding: var(--space-2);
+    }
+
+    .route-title-cell {
+      font: var(--mat-sys-title-small);
+      white-space: normal;
+      overflow-wrap: anywhere;
+    }
+
+    .route-compact-details {
+      display: grid;
+      gap: var(--space-1);
+      font: var(--mat-sys-body-small);
+      color: var(--mat-sys-on-surface-variant);
+      overflow-wrap: anywhere;
+    }
+
+    .route-compact-values {
+      display: flex;
+      gap: 0 var(--space-3);
+      flex-wrap: wrap;
+      font: 600 1rem/1.2 var(--qs-font-numeric);
+      color: var(--mat-sys-on-surface);
+      font-variant-numeric: tabular-nums;
+    }
   }
 
 }

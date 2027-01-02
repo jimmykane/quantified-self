@@ -63,5 +63,15 @@ it('shows exact weekly workload totals when hovering the chart without changing 
         return Math.abs(chart.clientWidth - chart.querySelector('canvas').offsetWidth) <= 1;
       })()`), `Chart fits its new width at ${width}px`);
     }
+
+    const readable = await evaluate(`(() => {
+      document.documentElement.style.fontSize = '21px';
+      const group = document.querySelector('mat-button-toggle-group');
+      const labels = [...group.querySelectorAll('button')];
+      return labels.length === 2 && labels.every(label => label.scrollWidth <= label.clientWidth + 1)
+        && group.scrollWidth <= group.clientWidth + 1;
+    })()`);
+
+    assert.ok(readable, 'Both collection choices fit at 320px with large text');
   });
 }, 90_000);

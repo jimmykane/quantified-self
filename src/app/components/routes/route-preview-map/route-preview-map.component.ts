@@ -14,6 +14,7 @@ import {
   effect,
   computed,
   signal,
+  output,
 } from '@angular/core';
 import { Router } from '@angular/router';
 import { User } from '@sports-alliance/sports-lib';
@@ -71,6 +72,7 @@ export class RoutePreviewMapComponent extends MapAbstractDirective implements Af
   }
 
   public apiLoaded = signal(false);
+  readonly loadFailed = output<void>();
   public mapLoadFailed = false;
   public noMapData = false;
   public selectedRoute = signal<FirestoreRouteJSON | null>(null);
@@ -294,7 +296,10 @@ export class RoutePreviewMapComponent extends MapAbstractDirective implements Af
     } catch (error) {
       this.cleanupFailedMapInitialization(createdMap || this.mapInstance());
       this.logger.error('[RoutePreviewMapComponent] Failed to initialize Mapbox map.', error);
+
+      if (this.destroyed) return;
       this.mapLoadFailed = true;
+      this.loadFailed.emit();
       this.apiLoaded.set(true);
       this.changeDetectorRef.markForCheck();
     }

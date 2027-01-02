@@ -5,7 +5,7 @@ import { Router } from '@angular/router';
 import { AppEventService } from '../../services/app.event.service';
 import { take, filter } from 'rxjs/operators';
 import { AppUserInterface } from '../../models/app-user.interface';
-import { Subject, Subscription, firstValueFrom } from 'rxjs';
+import { Subscription, firstValueFrom } from 'rxjs';
 import { DateRanges, ActivityTypes, DataPaceAvg, DataSpeedAvg, DataSwimPaceAvg, DaysOfTheWeek } from '@sports-alliance/sports-lib';
 import { resolveCompatibleActivityType } from '@shared/activity-type-compatibility';
 import { DataStartPosition } from '@sports-alliance/sports-lib';
@@ -15,9 +15,6 @@ import { getDatesForDateRange } from '../../helpers/date-range-helper';
 import { AppFileService } from '../../services/app.file.service';
 import { DataLatitudeDegrees } from '@sports-alliance/sports-lib';
 import { DataLongitudeDegrees } from '@sports-alliance/sports-lib';
-import { MatBottomSheet } from '@angular/material/bottom-sheet';
-import { MyTracksProgressComponent } from './progress/tracks.progress';
-import { Overlay } from '@angular/cdk/overlay';
 import { AppAnalyticsService } from '../../services/app.analytics.service';
 import { AppUserService } from '../../services/app.user.service';
 import { WhereFilterOp } from 'firebase/firestore';
@@ -177,8 +174,8 @@ export class TracksComponent implements OnInit, OnDestroy {
     DateRanges.custom,
     DateRanges.all
   ]
-  bufferProgress = new Subject<number>();
-  totalProgress = new Subject<number>();
+  readonly bufferProgress = signal(0);
+  readonly totalProgress = signal(100);
 
   public user: AppUserInterface | undefined;
 
@@ -253,8 +250,6 @@ export class TracksComponent implements OnInit, OnDestroy {
     private router: Router,
     private zone: NgZone,
     private fileService: AppFileService,
-    private bottomSheet: MatBottomSheet,
-    private overlay: Overlay,
     private userService: AppUserService,
     private themeService: AppThemeService,
     private mapStyleService: MapStyleService,
@@ -514,7 +509,6 @@ export class TracksComponent implements OnInit, OnDestroy {
   public ngOnDestroy() {
     this.destroyed = true;
     this.unsubscribeFromAll()
-    this.bottomSheet.dismiss();
     this.tracksMapManager.setStartMarkerSelectionHandler(null);
     this.unbindMapViewInteractionListeners();
     this.unbindStartPointPopupMapListeners();
@@ -586,30 +580,6 @@ export class TracksComponent implements OnInit, OnDestroy {
       this.eventsSubscription.unsubscribe();
       // No need to re-initialize eventsSubscription here, as it's a parent for all component-level subscriptions
       // and will be fully disposed on ngOnDestroy.
-    }
-  }
-
-  private clearProgressAndOpenBottomSheet() {
-    this.updateBufferProgress(0);
-    this.updateTotalProgress(0);
-    this.bottomSheet.open(MyTracksProgressComponent, {
-      data: {
-        totalProgress: this.totalProgress,
-        bufferProgress: this.bufferProgress,
-      },
-      disableClose: true,
-      hasBackdrop: false,
-      closeOnNavigation: true,
-      scrollStrategy: this.overlay.scrollStrategies.reposition(),
-    });
-  }
-
-  private clearProgressAndCloseBottomSheet() {
-    this.updateBufferProgress(0);
-    this.updateTotalProgress(0);
-
-    if (this.bottomSheet) {
-      this.bottomSheet.dismiss()
     }
   }
 
@@ -709,7 +679,8 @@ export class TracksComponent implements OnInit, OnDestroy {
     this.closeSelectedStartPointPopup();
     this.tracksMapManager.clearAllTracks();
     this.tracksMapManager.clearJumpHeatmap();
-    this.clearProgressAndOpenBottomSheet();
+    this.bufferProgress.set(0);
+    this.totalProgress.set(0);
 
     const dates = this.resolveMyTracksLoadDates(
       dateRange,
@@ -779,7 +750,7 @@ export class TracksComponent implements OnInit, OnDestroy {
         return;
       }
 
-      this.updateBufferProgress(100);
+      this.bufferProgress.set(100);
 
       if (!this.isCurrentLoad(promiseTime)) {
         return;
@@ -975,7 +946,8 @@ export class TracksComponent implements OnInit, OnDestroy {
           });
 
           count++;
-          this.updateTotalProgress(Math.ceil((count / lightweightContexts.length) * 100));
+
+          if (this.isCurrentLoad(promiseTime)) this.totalProgress.set(Math.ceil((count / lightweightContexts.length) * 100));
         }));
       }
 
@@ -1115,7 +1087,7 @@ export class TracksComponent implements OnInit, OnDestroy {
       this.logger.error('Error loading tracks', e);
     } finally {
       if (this.isCurrentLoad(promiseTime)) {
-        this.clearProgressAndCloseBottomSheet();
+        this.totalProgress.set(100);
       }
     }
   }
@@ -2453,14 +2425,6 @@ export class TracksComponent implements OnInit, OnDestroy {
   private clearScroll(map: any) {
     this.scrolled = false;
     map.on('movestart', this.onMoveStart);
-  }
-
-  private updateBufferProgress(value: number) {
-    this.bufferProgress.next(value)
-  }
-
-  private updateTotalProgress(value: number) {
-    this.totalProgress.next(value);
   }
 
   private collectJumpHeatPointsFromActivity(activity: any, jumpHeatPoints: JumpHeatPoint[]): JumpHeatCollectionStats {

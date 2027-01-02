@@ -20,6 +20,9 @@
   }
 
   <div #mapDiv id="map"></div>
+  @if (totalProgress() < 100) {
+    <app-my-tracks-progress-info [totalProgress]="totalProgress()" [bufferProgress]="bufferProgress()" />
+  }
   @if (selectedStartPoint(); as startPoint) {
   @if (selectedStartPointScreen(); as startPointScreen) {
   @if (getStartPointPopupContent(startPoint); as popupContent) {

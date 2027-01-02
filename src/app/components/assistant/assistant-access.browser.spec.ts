@@ -39,5 +39,59 @@ it('keeps Assistant read and change permissions legible beside the landscape cha
         assert.ok(layout.visible && layout.composerFits, JSON.stringify({ width, height, access, layout }));
       }
     }
+
+    for (const [width, height, size] of [[640, 220, 16], [320, 350, 21]]) {
+      await send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: true });
+      await evaluate(`(() => {
+        const input = document.querySelector('.composer-input');
+        input.value = 'How was my run?';
+        input.dispatchEvent(new Event('input', { bubbles: true }));
+        input.focus();
+        return true;
+      })()`);
+      await waitFor(() => evaluate("!document.querySelector('.composer-submit').disabled"), 'enabled Send button');
+
+      const usable = await evaluate(`(() => {
+        document.documentElement.style.fontSize = '${size}px';
+        const input = document.querySelector('.composer-input');
+        input.focus();
+        const workspace = document.querySelector('.assistant-workspace').getBoundingClientRect();
+        const access = document.querySelector('.assistant-access-compact');
+        return access.offsetHeight > 0 && access.textContent.includes('Read + changes')
+          && document.querySelector('.assistant-empty-state').clientHeight > 12
+          && [input, document.querySelector('.composer-submit')].every(control => {
+            const box = control.getBoundingClientRect();
+            return box.top >= workspace.top && box.bottom <= workspace.bottom &&
+              control.contains(document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2));
+          });
+      })()`);
+
+      assert.ok(usable, `Access and composer reachable at ${width} × ${height}`);
+    }
+
+    // Rotate with the Android keyboard open, 130% text, and a multiline draft.
+    await evaluate(`(() => {
+      const input = document.querySelector('.composer-input');
+      input.value = 'How was my run?' + String.fromCharCode(10) + 'Compare last week.';
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+      document.documentElement.style.setProperty('--qs-effective-top-offset', '64px');
+      document.body.querySelector(':scope > main').style.paddingTop = '64px';
+      return true;
+    })()`);
+    await send('Emulation.setDeviceMetricsOverride', { width: 866, height: 127, deviceScaleFactor: 1, mobile: true });
+    await waitFor(() => evaluate(`(() => {
+      const input = document.querySelector('.composer-input');
+      const button = document.querySelector('.composer-submit');
+      const workspace = document.querySelector('.assistant-workspace').getBoundingClientRect();
+      return document.activeElement === input && input.value.endsWith('Compare last week.') && !button.disabled
+        && input.scrollHeight > input.clientHeight && [input, button].every(control => {
+          const box = control.getBoundingClientRect();
+          return box.top >= workspace.top && box.bottom <= workspace.bottom + 1
+            && control.contains(document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2));
+        });
+    })()`), 'focused draft and Send stay visible with the keyboard open after rotation');
+    await send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 1, mobile: true });
+    await waitFor(() => evaluate(`document.activeElement?.value?.endsWith('Compare last week.') &&
+      document.activeElement.clientHeight > 40`), 'returning to portrait restores multiline editing');
   });
 }, 120_000);

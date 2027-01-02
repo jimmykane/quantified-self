@@ -4,7 +4,7 @@ import { waitFor, withAngularBrowser } from '../../../../tools/angular-browser-t
 
 it('scrolls saved route rows with the page and keeps wide columns keyboard accessible', async () => {
   await withAngularBrowser(new URL('./routes-page.browser.ts', import.meta.url), 'app-routes-page-browser-fixture', async ({ send, evaluate, url, version }) => {
-    for (const [width, dark] of [[390, true], [1280, false]] as const) {
+    for (const [width, dark] of [[320, false], [390, true], [1280, false]] as const) {
       await send('Emulation.setDeviceMetricsOverride', { width, height: 844, mobile: width < 500, deviceScaleFactor: 1 });
       await send('Page.navigate', { url: url + '?retry' });
       await waitFor(() => evaluate('!!document.querySelector("app-detail-load-status button")'), 'offline retry');
@@ -14,13 +14,43 @@ it('scrolls saved route rows with the page and keeps wide columns keyboard acces
       await evaluate(`document.body.classList.toggle('dark-theme', ${dark}); document.fonts.ready.then(() => true)`);
       await send('Emulation.setTouchEmulationEnabled', { enabled: width < 500, maxTouchPoints: 1 });
 
+      assert.ok(await evaluate(`(() => {
+        const actions = document.querySelector('.routes-header-actions');
+        const button = actions.querySelector('button');
+        return button.offsetHeight > 0 && parseFloat(getComputedStyle(actions).minBlockSize) >= button.offsetHeight;
+      })()`), 'the upload slot reserves the button height before the upload allowance resolves');
+
       const allRoutes = () => evaluate(`!!document.querySelector('.routes-map-stage--all') &&
         !document.querySelector('.route-preview-button[aria-pressed="true"]')`);
 
       const togglePreview = () => evaluate(`document.querySelector('.routes-map-panel app-page-header button').click()`);
 
       assert.ok(await allRoutes(), 'Routes opens with the full map and no highlighted thumbnail');
-      assert.equal(await evaluate(`document.querySelector('.routes-map-panel .section-note').textContent.trim()`), '24 of 25 routes on map');
+
+      await waitFor(() => evaluate('!!document.querySelector(".routes-map-stage--status button")'), 'offline map retry');
+      assert.equal(await evaluate("document.querySelector('.routes-map-panel .section-note').textContent.trim()"), '24 of 25 routes with previews');
+      assert.ok(await evaluate("document.querySelector('.routes-map-stage').offsetHeight < 130"));
+      await evaluate("window.firstRetry = document.querySelector('.routes-map-stage button'); window.firstRetry.click(); true");
+      await waitFor(() => evaluate("!window.firstRetry.isConnected && !!document.querySelector('.routes-map-stage button')"), 'a fresh map tried to load');
+
+      if (width < 500) {
+        const compact = await evaluate(`(() => {
+          const shell = document.querySelector('.route-table-shell');
+          const row = shell.querySelector('.route-table-row');
+          const summary = row.querySelector('.route-compact-details');
+          const actions = row.querySelector('.route-actions-cell button').getBoundingClientRect();
+          return shell.scrollWidth <= shell.clientWidth + 1 && summary.offsetHeight > 0
+            && summary.textContent.includes('Running') && summary.textContent.includes('120') && summary.textContent.includes('10.00')
+            && actions.right <= shell.getBoundingClientRect().right + 1 && actions.width >= 40;
+        })()`);
+
+        assert.ok(compact, 'Distance, ascent, activity and menu fit in the mobile list');
+        const headersFit = await evaluate("Array.from(document.querySelectorAll('.route-table th')).every(cell => cell.scrollWidth <= cell.clientWidth + 1)");
+        assert.ok(headersFit, 'Mobile column headers fit');
+        await evaluate("document.querySelector('.route-layout-toggle').click(); true");
+        await waitFor(() => evaluate("!document.querySelector('.route-table--compact')"), 'full columns available on phones');
+      }
+
       await togglePreview();
       await waitFor(() => evaluate(`document.querySelector('.route-preview-button').getAttribute('aria-pressed') === 'true'`), 'first route preview');
       await togglePreview();

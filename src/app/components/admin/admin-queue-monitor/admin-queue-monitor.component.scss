@@ -10,12 +10,13 @@
     flex-wrap: wrap;
     margin-block: var(--space-4) var(--space-6);
 
+    app-compact-select { display: none; }
+
     @include bp.xsmall {
         flex-direction: column;
         width: 100%;
 
-        button {
-            width: 100%;
-        }
+        .queue-link { display: none; }
+        app-compact-select { display: flex; max-width: 100%; }
     }
 }

@@ -2930,6 +2930,8 @@ describe('help.content', () => {
     expect(uploadsSection?.content).toContain('**Reconnect Wahoo** dialog');
     expect(uploadsSection?.content).toContain('successful delivery updates the destination badge');
     expect(uploadsSection?.content).toContain('parsed points and streams are not saved back to Firestore');
+    expect(uploadsSection?.content).toContain('Choose **Full table** to sort by other columns');
+    expect(uploadsSection?.content).toContain('Choose **Retry** to load the map again');
     expect(uploadsSection?.content).toContain('lightweight encoded route preview for route-table thumbnails, the Routes page map, and dashboard route maps');
     expect(uploadsSection?.content).toContain('Routes page map follows the current table filters using saved-route documents only');
     expect(uploadsSection?.content).toContain('does not load activity events or parse original route files');

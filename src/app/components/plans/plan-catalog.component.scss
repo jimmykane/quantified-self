@@ -7,8 +7,15 @@
 :host { display: block; color: var(--mat-sys-on-surface); }
 h2 { margin: var(--space-1) 0 0; }
 h3 { font: var(--mat-sys-title-medium); }
-nav { display: flex; flex-wrap: wrap; gap: var(--space-1); margin-block: var(--space-3); }
+nav { container: collections / inline-size; display: flex; flex-wrap: wrap; gap: var(--space-1); margin-block: var(--space-3); }
 .layout { display: grid; grid-template-columns: minmax(21rem, 1fr) minmax(0, 2fr); gap: var(--space-6); align-items: start; }
+@container collections (max-width: 16rem) {
+  mat-button-toggle-group { display: grid; width: 100%; }
+  mat-button-toggle + mat-button-toggle {
+    border-inline-start: 0;
+    border-top: 1px solid var(--mat-sys-outline);
+  }
+}
 aside { min-width: 0; }
 .desktop-choices { padding-block: 0; }
 .choice mat-icon { display: block; color: var(--qs-status-info); }

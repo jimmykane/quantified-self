@@ -310,6 +310,10 @@ it('uses the responsive Settings directory, scoped saves, profile dialog, and no
 
       assert.deepEqual(powerLayout, { count: 6, noEmptySubscript: true, fits: true });
       await capture('after-workout-power');
+      await activate('button[aria-label="Back to settings"]');
+      await waitFor(() => evaluate("location.search === '' && !document.querySelector('.mat-drawer-opened')"), 'directory restored');
+      await evaluate('history.back(); true');
+      await waitFor(() => evaluate("location.pathname === '/'"), 'one Back leaves Settings after repeated edits');
 
       console.log(`${version} verified Settings at ${width}px in ${dark ? 'dark' : 'light'} mode`);
     }

@@ -18,7 +18,8 @@
     <button class="assistant-explore-trigger" mat-button type="button"
       [disabled]="loadingConversation() || !!conversationLoadError() || sending() || resetting() || proposalActionInProgress()" (click)="openExploreSheet()">
       <mat-icon>auto_awesome</mat-icon>
-      Examples &amp; data access
+      <span class="assistant-access-compact">Data access · {{ compactAccessLabel() }}</span>
+      <span class="assistant-access-title">Examples &amp; data access</span>
       @if (preciseActivityLocationsEnabled()) {
         <span class="assistant-access-status assistant-location-status">
           <mat-icon aria-hidden="true">location_on</mat-icon>
@@ -326,7 +327,7 @@
         <section class="composer-shell">
           <form class="composer" (submit)="handleComposerSubmit($event)">
             <textarea class="composer-input" rows="1" aria-label="Ask about your data or create a training plan"
-              cdkTextareaAutosize cdkAutosizeMinRows="1" cdkAutosizeMaxRows="5"
+              cdkTextareaAutosize cdkAutosizeMinRows="1" [cdkAutosizeMaxRows]="composerMaxRows()"
               [maxlength]="maxMessageChars" [formControl]="promptControl" [readonly]="sending() || resetting() || proposalActionInProgress()"
               [placeholder]="composerPlaceholder" (keydown)="handleComposerKeydown($event)"></textarea>
             <span class="assistant-icon-action">

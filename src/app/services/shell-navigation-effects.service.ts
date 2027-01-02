@@ -26,6 +26,7 @@ interface HistoryListState {
   eventTable?: { search: string; page: number; tags: string[]; untagged: boolean };
   routes?: {
     previewId?: string;
+    fullTable?: boolean;
     text: string;
     fileType: string;
     activityType: string;

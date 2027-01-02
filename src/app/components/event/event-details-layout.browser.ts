@@ -10,7 +10,7 @@ import {
 import { getDefaultUserUnitSettings } from '@shared/unit-aware-display';
 import { MaterialModule } from '../../modules/material.module';
 import { SharedModule } from '../../modules/shared.module';
-import { handleAndroidBackOverlay } from '../../helpers/android-webview.helper';
+import { connectAndroidBack } from '../../services/android-back';
 import { AppActivityCursorService } from '../../services/activity-cursor/app-activity-cursor.service';
 import { AppAnalyticsService } from '../../services/app.analytics.service';
 import { AppHapticsService } from '../../services/app.haptics.service';
@@ -77,7 +77,6 @@ class OfflineMarker {
 
 @Component({
   selector: 'app-event-details-layout-browser', standalone: false,
-  host: { '(window:qs-android-back)': 'onAndroidBack($event)' },
   template: `
     <app-event-performance-charts [activities]="activities" [hasIntensity]="true" [hasPowerCurve]="true"
       [darkTheme]="dark()" />
@@ -113,12 +112,8 @@ class EventDetailsLayoutBrowserFixture {
   readonly activities = this.event.getActivities();
 
   constructor() {
+    connectAndroidBack(window, signal(false), () => false);
     this.activities.forEach((activity, index) => activity.setID(`device-${index}`));
-  }
-
-  onAndroidBack(event: Event): void {
-    // The production Android shell delegates its overlay Back action to this same handler.
-    handleAndroidBackOverlay(document, event);
   }
 }
 

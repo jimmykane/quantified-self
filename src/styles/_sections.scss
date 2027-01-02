@@ -106,6 +106,9 @@ mat-card-header[data-section-divider='secondary'] {
   mask: linear-gradient(115deg, black 44%, transparent 45% 51%, black 52%);
 }
 
+// Nested headings keep the rule, leaving the color accent on the enclosing section.
+:is(app-section, [data-section-frame]) :is(app-section, [data-section-frame]) [data-section-divider='secondary']::after,
+[data-section-grid] [data-section-divider='secondary']::after,
 [data-section-divider='minimal']::after {
   display: none;
 }
