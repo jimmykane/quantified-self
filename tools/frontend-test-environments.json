@@ -1,6 +1,7 @@
 {
   "node": [
     "src/app/components/app-shell-header/app-shell-header-layout.browser.spec.ts",
+    "src/app/components/assistant/assistant-access.browser.spec.ts",
     "src/app/components/benchmark/benchmark-analysis.browser.spec.ts",
     "src/app/components/calendar/calendar-page/calendar-day-alignment.browser.spec.ts",
     "src/app/components/dashboard/dashboard-refresh.spec.ts",

@@ -61,6 +61,13 @@ p {
 
 .assistant-explore-trigger {
   justify-self: start;
+  min-width: 0;
+  max-width: 100%;
+  min-height: var(--qs-tap-min);
+  height: auto;
+  padding-block: var(--space-1);
+  white-space: normal;
+  text-align: start;
   gap: var(--space-2);
   color: var(--mat-sys-on-surface-variant);
 }
@@ -74,18 +81,21 @@ p {
 
 .assistant-access-status {
   display: inline-flex;
+  max-width: 100%;
+  vertical-align: middle;
   align-items: center;
   gap: var(--space-1);
-  margin-left: var(--space-0-5);
-  color: var(--mat-sys-primary);
-  font-size: 0.75rem;
+  margin-inline-start: var(--space-0-5);
+  color: var(--mat-sys-on-surface-variant);
+  font: var(--mat-sys-body-small);
+  letter-spacing: normal;
   line-height: 1.2;
 }
 
 .assistant-access-status mat-icon {
   width: var(--qs-icon-size-xs);
   height: var(--qs-icon-size-xs);
-  color: currentColor;
+  color: var(--mat-sys-primary);
   font-size: var(--qs-icon-size-xs);
 }
 
@@ -591,29 +601,23 @@ p {
 }
 
 @media (max-height: 480px) and (min-width: bp.$bp-small-min) {
-  .assistant-header,
-  .assistant-empty-state {
-    grid-template-columns: minmax(0, 1fr) auto;
+  .assistant-header {
+    grid-template-columns: auto minmax(0, 1fr);
     align-items: center;
     column-gap: var(--space-3);
   }
 
+  .assistant-explore-trigger { justify-self: end; }
+
   .assistant-empty-state {
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    column-gap: var(--space-3);
     justify-items: start;
     text-align: start;
 
     button { grid-column: 2; grid-row: 1 / span 2; }
     .assistant-plan-hint { grid-column: 1 / -1; }
-  }
-}
-
-@media (max-width: 430px), (max-height: 480px) and (orientation: landscape) {
-  .assistant-access-status {
-    font-size: 0;
-  }
-
-  .assistant-access-status mat-icon {
-    margin: 0;
   }
 }
 
