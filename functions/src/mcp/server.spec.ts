@@ -1429,6 +1429,7 @@ describe('MCP HTTP scope enforcement', () => {
       );
 
       expect(applyTool?.annotations).toEqual({
+        title: 'Apply previewed Training changes',
         readOnlyHint: false,
         destructiveHint: true,
         idempotentHint: true,
@@ -1495,7 +1496,7 @@ describe('MCP HTTP scope enforcement', () => {
       try {
         await client.connect(transport);
         const statusTool = (await client.listTools()).tools.find(tool => tool.name === 'get_training_change_status');
-        expect(statusTool?.annotations).toEqual({ readOnlyHint: true, destructiveHint: false,
+        expect(statusTool?.annotations).toEqual({ title: 'Read Training change status', readOnlyHint: true, destructiveHint: false,
           idempotentHint: true, openWorldHint: false });
         const args = { proposalRef, permissionMode: 'schedule' };
         await expect(client.callTool({ name: 'apply_training_changes', arguments: args })).rejects.toThrow('reply lost');
