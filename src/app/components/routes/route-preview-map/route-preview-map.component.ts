@@ -17,6 +17,7 @@ import {
   output,
 } from '@angular/core';
 import { Router } from '@angular/router';
+import type { Map as MapboxMap } from 'mapbox-gl';
 import { User } from '@sports-alliance/sports-lib';
 import type { FirestoreRouteJSON } from '@shared/app-route.interface';
 import {
@@ -211,8 +212,6 @@ export class RoutePreviewMapComponent extends MapAbstractDirective implements Af
       return;
     }
 
-    let createdMap: any | null = null;
-
     try {
       const resolvedStyle = this.mapStyleService.resolve(this.mapStyle, this.appTheme());
       const initialCamera = this.resolveInitialCamera();
@@ -228,7 +227,6 @@ export class RoutePreviewMapComponent extends MapAbstractDirective implements Af
       }
 
       const map = await this.mapboxLoader.createMap(mapElement, mapOptions);
-      createdMap = map;
 
       if (this.destroyed) {
         if (map?.remove) {
@@ -237,17 +235,24 @@ export class RoutePreviewMapComponent extends MapAbstractDirective implements Af
 
         return;
       }
+
+      this.mapInstance.set(map);
+
+      // A failed root style request emits an error after construction, before a stylesheet exists.
+      // Source, tile and imported-style errors can recover without replacing the map.
+      const onError = (event?: { error: unknown; style?: unknown; tile?: unknown; source?: unknown }) => {
+        if (this.destroyed || this.mapInstance() !== map || this.mapReady || map.style?.stylesheet) return;
+
+        if (!event?.style || event.style !== map.style || event.tile || event.source) return;
+        this.zone.run(() => this.failMapInitialization(map));
+      };
+
+      this.mapLifecycleHandlers.push({ eventName: 'error', handler: onError });
+      map.on('error', onError);
 
       const mapboxgl = await this.mapboxLoader.loadMapbox();
 
-      if (this.destroyed) {
-        if (map?.remove) {
-          map.remove();
-        }
-
-        return;
-      }
-
+      if (this.destroyed || this.mapInstance() !== map) return;
       this.mapManager.setMap(map, mapboxgl);
       this.mapboxAutoResizeService.bind(map, {
         container: mapElement,
@@ -289,23 +294,25 @@ export class RoutePreviewMapComponent extends MapAbstractDirective implements Af
         map.on(eventName, handler);
       });
 
-      this.mapInstance.set(map);
       this.mapStyleSynchronizer.set(this.mapStyleService.createSynchronizer(map, resolvedStyle));
-      createdMap = null;
       applyReadyState();
     } catch (error) {
-      this.cleanupFailedMapInitialization(createdMap || this.mapInstance());
       this.logger.error('[RoutePreviewMapComponent] Failed to initialize Mapbox map.', error);
-
-      if (this.destroyed) return;
-      this.mapLoadFailed = true;
-      this.loadFailed.emit();
-      this.apiLoaded.set(true);
-      this.changeDetectorRef.markForCheck();
+      this.failMapInitialization(this.mapInstance());
     }
   }
 
-  private cleanupFailedMapInitialization(map: any | null): void {
+  private failMapInitialization(map: MapboxMap | null): void {
+    this.cleanupFailedMapInitialization(map);
+
+    if (this.destroyed || this.mapLoadFailed) return;
+    this.mapLoadFailed = true;
+    this.apiLoaded.set(true);
+    this.loadFailed.emit();
+    this.changeDetectorRef.markForCheck();
+  }
+
+  private cleanupFailedMapInitialization(map: MapboxMap | null): void {
     if (!map) {
       return;
     }

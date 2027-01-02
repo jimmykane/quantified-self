@@ -160,5 +160,12 @@ it('scrolls saved route rows with the page and keeps wide columns keyboard acces
       await waitFor(() => evaluate('!!document.querySelector(".routes-map-panel h2") && document.querySelectorAll(".route-table-row").length === 25'), 'restored map section and table');
       console.log(`${version} verified page-owned route scrolling at ${width}px`);
     }
-  });
+
+    await send('Page.navigate', { url: url + '?styleFailure' });
+    await waitFor(() => evaluate('!!document.querySelector(".routes-map-stage--status button")'), 'Retry after the initial style request fails');
+    await evaluate('document.querySelector(".routes-map-stage--status button").click()');
+    await waitFor(() => evaluate(`!!document.querySelector('.route-preview-map[data-attempt="2"][data-ready="true"]')`),
+      'Retry creates a fresh map and renders route lines on its local style');
+    assert.equal(await evaluate('document.querySelectorAll(".route-table-row").length'), 25);
+  }, { softwareWebGL: true });
 }, 90_000);

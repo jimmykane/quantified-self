@@ -22,14 +22,16 @@ describe('RoutePreviewMapComponent', () => {
   let analyticsMock: { logSavedRouteAction: ReturnType<typeof vi.fn> };
   let routerMock: { navigate: ReturnType<typeof vi.fn> };
 
-  let mapMock: {
-    remove: ReturnType<typeof vi.fn>;
-    on: ReturnType<typeof vi.fn>;
-    off: ReturnType<typeof vi.fn>;
-    addControl: ReturnType<typeof vi.fn>;
-    isStyleLoaded: ReturnType<typeof vi.fn>;
-  };
+  const createMapMock = (style: { stylesheet?: object } = {}) => ({
+    style,
+    remove: vi.fn(),
+    on: vi.fn(),
+    off: vi.fn(),
+    addControl: vi.fn(),
+    isStyleLoaded: vi.fn(() => true),
+  });
 
+  let mapMock: ReturnType<typeof createMapMock>;
   let rectSpy: ReturnType<typeof vi.spyOn>;
 
   beforeEach(async () => {
@@ -44,13 +46,7 @@ describe('RoutePreviewMapComponent', () => {
       y: 0,
       toJSON: () => ({}),
     });
-    mapMock = {
-      remove: vi.fn(),
-      on: vi.fn(),
-      off: vi.fn(),
-      addControl: vi.fn(),
-      isStyleLoaded: vi.fn(() => true),
-    };
+    mapMock = createMapMock();
     mapboxLoaderMock = {
       createMap: vi.fn().mockImplementation(() => new Promise(resolve => {
         createMapResolve = resolve;
@@ -369,9 +365,9 @@ describe('RoutePreviewMapComponent', () => {
     await Promise.resolve();
 
     const componentLifecycleCalls = mapMock.on.mock.calls
-      .filter(([eventName]) => ['style.import.load', 'styledata', 'idle', 'load'].includes(eventName));
+      .filter(([eventName]) => ['style.import.load', 'styledata', 'idle', 'load', 'error'].includes(eventName));
 
-    expect(componentLifecycleCalls).toHaveLength(4);
+    expect(componentLifecycleCalls).toHaveLength(5);
 
     fixture.destroy();
 
@@ -379,6 +375,52 @@ describe('RoutePreviewMapComponent', () => {
       expect(mapMock.off).toHaveBeenCalledWith(eventName, handler);
     });
     expect(mapMock.remove).toHaveBeenCalledTimes(1);
+  });
+
+  it('releases the map and reports a failed initial style once, ignoring stale events', async () => {
+    const failed = vi.fn();
+    fixture.componentInstance.loadFailed.subscribe(failed);
+    mapMock.isStyleLoaded.mockReturnValue(false);
+    fixture.detectChanges();
+    createMapResolve(mapMock);
+    await Promise.resolve();
+    await Promise.resolve();
+    const onError = mapMock.on.mock.calls.find(([name]) => name === 'error')?.[1];
+    const event = { error: new Error('Style unavailable'), style: mapMock.style };
+
+    onError(event);
+    onError(event);
+    expect(failed).toHaveBeenCalledOnce();
+    expect(mapMock.remove).toHaveBeenCalledOnce();
+    expect(mapMock.off).toHaveBeenCalledWith('error', onError);
+    expect(mapboxAutoResizeMock.unbind).toHaveBeenCalledWith(mapMock);
+    expect(fixture.componentInstance.apiLoaded()).toBe(true);
+    expect(fixture.componentInstance.mapLoadFailed).toBe(true);
+  });
+
+  it('keeps waiting through recoverable resource errors and keeps a ready map', async () => {
+    const failed = vi.fn();
+    fixture.componentInstance.loadFailed.subscribe(failed);
+    mapMock.isStyleLoaded.mockReturnValue(false);
+    fixture.detectChanges();
+    createMapResolve(mapMock);
+    await Promise.resolve();
+    await Promise.resolve();
+    const onError = mapMock.on.mock.calls.find(([name]) => name === 'error')?.[1];
+    const event = { error: new Error('Resource unavailable'), style: mapMock.style };
+
+    onError({ ...event, tile: {} });
+    onError({ ...event, source: {} });
+    onError({ ...event, style: {} });
+    mapMock.style.stylesheet = {};
+    onError(event);
+    expect(fixture.componentInstance.apiLoaded()).toBe(false);
+    mapMock.isStyleLoaded.mockReturnValue(true);
+    mapMock.on.mock.calls.find(([name]) => name === 'load')?.[1]();
+    expect(fixture.componentInstance.apiLoaded()).toBe(true);
+    onError({ ...event, tile: {} });
+    expect(failed).not.toHaveBeenCalled();
+    expect(mapMock.remove).not.toHaveBeenCalled();
   });
 
   it('waits until styledata returns before rendering the initially ready map', async () => {

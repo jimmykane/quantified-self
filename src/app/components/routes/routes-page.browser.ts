@@ -1,4 +1,4 @@
-import { ApplicationRef, Component, DoBootstrap, NgModule, signal } from '@angular/core';
+import { ApplicationRef, Component, DoBootstrap, Injectable, NgModule, signal } from '@angular/core';
 import { MAT_ICON_DEFAULT_OPTIONS } from '@angular/material/icon';
 import { BrowserModule, platformBrowser } from '@angular/platform-browser';
 import { RouterModule } from '@angular/router';
@@ -23,6 +23,31 @@ import { LoggerService } from '../../services/logger.service';
 import { MapboxLoaderService } from '../../services/mapbox-loader.service';
 import { ShellNavigationEffectsService } from '../../services/shell-navigation-effects.service';
 import { RoutesPageComponent } from './routes-page.component';
+
+// Let Mapbox load a missing local style on the first attempt, then render the saved lines on Retry.
+@Injectable()
+class OfflineRouteMapLoader extends MapboxLoaderService {
+  private attempts = 0;
+
+  override async createMap(container: HTMLElement) {
+    if (!new URLSearchParams(location.search).has('styleFailure')) throw new Error('Offline fixture');
+    const attempt = ++this.attempts;
+
+    const map = await super.createMap(container, {
+      testMode: true,
+      style: attempt === 1 ? new URL('missing-style.json', location.href).href : {
+        version: 8, sources: {}, layers: [{ id: 'background', type: 'background', paint: { 'background-color': '#203540' } }],
+      },
+    });
+
+    container.dataset['attempt'] = String(attempt);
+    map.on('idle', () => {
+      if (map.queryRenderedFeatures().some(feature => feature.layer.type === 'line')) container.dataset['ready'] = 'true';
+    });
+
+    return map;
+  }
+}
 
 let failFirstRead = new URLSearchParams(location.search).has('retry');
 
@@ -94,9 +119,8 @@ class RoutesPageBrowserFixture {}
     { provide: AppRouteSendService, useValue: {} },
     { provide: AppRouteUploadService, useValue: {} },
     { provide: AppThemeService, useValue: { appTheme: signal(AppThemes.Normal) } },
-    // The table fixture deliberately exercises the offline map fallback without a Mapbox connection.
-    { provide: MapboxLoaderService, useValue: { createMap: async () => { throw new Error('Offline fixture'); } } },
-    { provide: LoggerService, useValue: { warn: console.warn, error: console.warn, log: console.log } },
+    { provide: MapboxLoaderService, useClass: OfflineRouteMapLoader },
+    { provide: LoggerService, useValue: { warn: console.warn, error: console.warn, log: console.log, info: console.info } },
     { provide: ShellNavigationEffectsService, useValue: {
       getRestoredListState: () => undefined,
       registerHistoryState: () => () => undefined,
