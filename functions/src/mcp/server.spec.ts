@@ -201,12 +201,13 @@ describe('MCP HTTP scope enforcement', () => {
       await client.connect(clientTransport);
       expect(client.getInstructions()).toContain('Quantified Self AI report heading');
       expect(client.getInstructions()).toContain('Preserve the wording and all sections');
+      expect(client.getInstructions()).toContain('explicitly state the confirmed operation status and credit cost on a separate line');
       expect(client.getInstructions()).toContain('label your independent analysis in your own voice');
       const { tools } = await client.listTools();
       expect(tools.find(tool => tool.name === 'get_benchmark_comparison')?.description).toContain('keep supplemental measured evidence or independent analysis separately attributed');
       const generate = tools.find(tool => tool.name === 'generate_benchmark_analysis');
 
-      if (write) expect(generate?.description).toContain('present the returned savedInterpretation as the official Quantified Self AI report');
+      if (write) expect(generate?.description).toContain('state the operation status and actual credit cost before presenting the returned savedInterpretation as the official Quantified Self AI report');
       else expect(generate).toBeUndefined();
     } finally {
       await client.close();

@@ -31,7 +31,8 @@ advertised paid generation tool with the exact current evidence reference and a 
 approval. If host approval is pending or declined, stop and report that execution has not started. Check the operation status
 only after an executed generation returns running or its execution outcome is uncertain, using the same ID before any retry.
 Report the actual status and confirmed credit cost. Ordinary follow-ups remain free. When showing the native report, explicitly label it
-Quantified Self AI report and preserve the original summary, metric interpretations and findings in order. Label any requested
+Quantified Self AI report and preserve the original summary, metric interpretations and findings in order. For native
+generation, state the confirmed status and actual credit cost on a separate line before presenting the report. Label any requested
 summary or translation. Keep additional measured figures, device labels and client interpretations outside the native report.
 Only add those when requested, after the report, with separate headings identifying Quantified Self measured evidence and your
 own analysis. Attribute ordinary independent reviews to yourself and the underlying measurements to Quantified Self.
