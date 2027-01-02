@@ -126,8 +126,13 @@ it('uses the responsive Settings directory, scoped saves, profile dialog, and no
           sections: [...document.querySelectorAll('.settings-group')].map(group => {
             const style = getComputedStyle(group);
             const heading = group.querySelector('app-page-header');
-            return { framed: style.borderTopWidth === '1px' && style.backgroundColor !== getComputedStyle(group.closest('main')).backgroundColor,
-              notch: getComputedStyle(heading, '::after').maskImage.startsWith('url(') };
+            const accent = getComputedStyle(heading, '::after');
+            return {
+              framed: style.borderTopWidth === '1px' && style.backgroundColor !== getComputedStyle(group.closest('main')).backgroundColor,
+              emphasis: heading.dataset.sectionDivider,
+              strip: accent.width === '40px' && accent.height === '2px' && accent.backgroundImage.startsWith('linear-gradient(')
+                && !accent.maskImage.startsWith('url(') && getComputedStyle(heading, '::before').maskImage === 'none',
+            };
           }),
           profileTop: rect(profile).top,
           profileBottom: rect(profile).bottom,
@@ -151,8 +156,10 @@ it('uses the responsive Settings directory, scoped saves, profile dialog, and no
       })()`);
 
       assert.deepEqual(layout.sections, [
-        { framed: true, notch: true }, { framed: true, notch: false }, { framed: true, notch: false },
-      ], 'Each directory has a distinct surface and only Preferences carries the primary notch');
+        { framed: true, emphasis: 'primary', strip: true },
+        { framed: true, emphasis: 'secondary', strip: true },
+        { framed: true, emphasis: 'secondary', strip: true },
+      ], 'Each directory has a framed surface and a thin colour strip over a continuous rule');
       assert.ok(layout.profileTop >= 0 && layout.profileBottom < layout.innerHeight, `Identity fits on the first screen at ${width}px`);
       assert.ok(layout.editBottom <= layout.themeTop && layout.editHeight >= 47, 'Edit profile is above preferences and has a full tap target');
       assert.ok(layout.pageWidth <= layout.innerWidth + 1, 'Settings fits the viewport');

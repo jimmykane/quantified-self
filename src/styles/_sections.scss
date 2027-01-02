@@ -68,20 +68,7 @@ mat-card-header[data-section-divider] {
 }
 
 [data-section-divider='primary']:not(:has(+ .qs-section-body:empty)) {
-  padding-block-end: var(--space-6);
-
-  &::before {
-    mask: linear-gradient(90deg, black calc(50% - 88px), transparent calc(50% - 38px),
-      transparent calc(50% + 38px), black calc(50% + 88px));
-  }
-
-  &::after {
-    margin-inline: auto;
-    bottom: -3px;
-    width: min(180px, 41%);
-    height: 21px;
-    mask: url('../app/components/shared/section/section-divider.svg') center / 100% 100% no-repeat;
-  }
+  padding-block-end: var(--space-3);
 }
 
 // Leave space below headings that own their controls instead of using app-section.
