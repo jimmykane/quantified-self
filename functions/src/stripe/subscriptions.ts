@@ -42,13 +42,13 @@ import { basicRetirementPath } from './complimentary-pro';
 import { invalidateInactivityWarning } from '../users/inactivity-cancellation';
 import { onDocumentWritten } from 'firebase-functions/v2/firestore';
 import * as admin from 'firebase-admin';
-import { FieldValue, Timestamp } from 'firebase-admin/firestore';
+import { Timestamp } from 'firebase-admin/firestore';
 import * as logger from 'firebase-functions/logger';
 import { ServiceNames } from '@sports-alliance/sports-lib';
 import { reconcileClaims } from './claims';
 import { checkAndSendSubscriptionEmails } from './email-triggers';
 import {
-    GRACE_PERIOD_DAYS,
+    calculateGracePeriodEnd,
 } from '../../../shared/limits';
 import {
     clearServiceDisconnectPending,
@@ -57,7 +57,9 @@ import {
 import { getUserDeletionGuardStateInTransaction } from '../shared/user-deletion-guard';
 import { FUNCTION_SECRET_BINDINGS } from '../secrets';
 import {
-    getCanonicalEndingSubscription,
+    activeSubscriptionGraceState,
+    getGraceDeadline,
+    newGracePeriodState,
     getGracePeriodUntilFromSubscriptionPeriodEnd,
     getTimestampMillis,
 } from './subscription-state';
@@ -284,7 +286,7 @@ export const onSubscriptionUpdated = onDocumentWritten({
     const fallbackGracePeriodUntil = getGracePeriodUntilFromSubscriptionPeriodEnd(
         eventCancellationSubscription,
     ) || Timestamp.fromDate(
-        new Date(Date.now() + GRACE_PERIOD_DAYS * 24 * 60 * 60 * 1000)
+        calculateGracePeriodEnd(Date.now())
     );
 
     const gracePeriodResult = await firestore.runTransaction(async (transaction) => {
@@ -310,16 +312,11 @@ export const onSubscriptionUpdated = onDocumentWritten({
             ? [] : latestActiveSnapshot.docs.filter(doc => doc.data().role !== 'basic');
 
         if (currentSubscriptions.length > 0) {
-            const scheduledGracePeriodUntil = getCanonicalEndingSubscription(
-                currentSubscriptions,
-            )?.scheduledGracePeriodUntil || null;
+            const { scheduledGracePeriodUntil, update } = activeSubscriptionGraceState(systemDoc.data(), currentSubscriptions);
 
-            transaction.set(systemStatusRef, {
-                gracePeriodUntil: FieldValue.delete(),
-                scheduledGracePeriodUntil: scheduledGracePeriodUntil
-                    || FieldValue.delete(),
-                lastDowngradedAt: FieldValue.delete(),
-            }, { merge: true });
+            if (update) {
+                transaction.set(systemStatusRef, update, { merge: true });
+            }
 
             return {
                 status: 'active' as const,
@@ -327,7 +324,7 @@ export const onSubscriptionUpdated = onDocumentWritten({
             };
         }
 
-        const existingGracePeriodUntil = systemDoc.data()?.gracePeriodUntil;
+        const existingGracePeriodUntil = getGraceDeadline(systemDoc.data()?.gracePeriodUntil);
 
         if (existingGracePeriodUntil) {
             return {
@@ -336,19 +333,10 @@ export const onSubscriptionUpdated = onDocumentWritten({
             };
         }
 
-        const scheduledGracePeriodUntilMs = getTimestampMillis(systemDoc.data()?.scheduledGracePeriodUntil);
+        const update = newGracePeriodState(systemDoc.data(), fallbackGracePeriodUntil);
+        transaction.set(systemStatusRef, update, { merge: true });
 
-        const gracePeriodUntil = scheduledGracePeriodUntilMs === null
-            ? fallbackGracePeriodUntil
-            : Timestamp.fromDate(new Date(scheduledGracePeriodUntilMs));
-
-        transaction.set(systemStatusRef, {
-            gracePeriodUntil,
-            scheduledGracePeriodUntil: FieldValue.delete(),
-            lastDowngradedAt: FieldValue.serverTimestamp()
-        }, { merge: true });
-
-        return { status: 'set' as const, gracePeriodUntil };
+        return { status: 'set' as const, gracePeriodUntil: update.gracePeriodUntil };
     });
 
     if (gracePeriodResult.status === 'skip-deleted-user') {
