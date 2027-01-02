@@ -90,6 +90,8 @@ import * as DeletionGuard from '../shared/user-deletion-guard';
 import { ServiceNames } from '@sports-alliance/sports-lib';
 import { GARMIN_API_TOKENS_COLLECTION_NAME } from '../garmin/constants';
 
+const { Timestamp: ActualTimestamp } = await vi.importActual<typeof import('firebase-admin/firestore')>('firebase-admin/firestore');
+
 describe('enforceSubscriptionLimits', () => {
     let deauthorizeServiceSpy: any;
 
@@ -368,20 +370,23 @@ describe('enforceSubscriptionLimits', () => {
     function setupGraceScan(systemData: GraceScanStatus, subscriptions: ActiveSubscriptionFixture[] = []) {
         let connected = true;
         let currentSubscriptions = subscriptions;
-        let revision = Date.now();
+        // Firestore revisions can advance within one millisecond, while toMillis() floors them.
+        const revisionSeconds = Math.floor(Date.now() / 1000);
+        let revision = 0;
+        const revisionTimestamp = () => new ActualTimestamp(revisionSeconds, revision * 1000);
         const systemDoc = mockDoc(systemData);
         systemDoc.get.mockImplementation(async () => ({
             exists: true,
-            updateTime: Timestamp.fromDate(new Date(revision)),
+            updateTime: revisionTimestamp(),
             data: () => ({ ...systemData }),
         }));
         systemDoc.set.mockImplementation(async (update: FirebaseFirestore.DocumentData) => {
             revision++;
             Object.assign(systemData, update);
 
-            if (update.claimsUpdatedAt === 'SERVER_TIMESTAMP') systemData.claimsUpdatedAt = Timestamp.fromDate(new Date(revision));
+            if (update.claimsUpdatedAt === 'SERVER_TIMESTAMP') systemData.claimsUpdatedAt = revisionTimestamp();
 
-            if (update.claimsReconciliationPendingAt === 'SERVER_TIMESTAMP') systemData.claimsReconciliationPendingAt = Timestamp.fromDate(new Date(revision));
+            if (update.claimsReconciliationPendingAt === 'SERVER_TIMESTAMP') systemData.claimsReconciliationPendingAt = revisionTimestamp();
 
             if (update.claimsReconciliationPendingAt === 'DELETE_SENTINEL') delete systemData.claimsReconciliationPendingAt;
 
@@ -395,7 +400,7 @@ describe('enforceSubscriptionLimits', () => {
         subscriptionQuery.get.mockImplementation(async () => ({
             empty: currentSubscriptions.length === 0,
             docs: currentSubscriptions.map((sub, index) => ({ id: `sub-${index}`, data: () => sub })),
-            readTime: Timestamp.fromDate(new Date(revision)),
+            readTime: revisionTimestamp(),
         }));
         mockFirestoreInstance.collection.mockImplementation((path: string) => {
             if (path === GARMIN_API_TOKENS_COLLECTION_NAME) return mockQuery(connected ? [{ id: 'user1' }] : []);
@@ -417,7 +422,7 @@ describe('enforceSubscriptionLimits', () => {
         });
 
         return {
-            systemDoc, subscriptionQuery, disconnect: () => { connected = false; },
+            systemDoc, subscriptionQuery, revisionTimestamp, disconnect: () => { connected = false; },
             renew: (nextSubscriptions: ActiveSubscriptionFixture[]) => { currentSubscriptions = nextSubscriptions; },
         };
     }
@@ -546,7 +551,7 @@ describe('enforceSubscriptionLimits', () => {
                 claimsUpdatedAt: Timestamp.fromDate(new Date(Date.now() - 20_000)),
             };
 
-            const { systemDoc, renew } = setupGraceScan(status, [{ role: 'basic', status: 'active' }]);
+            const { systemDoc, renew, revisionTimestamp } = setupGraceScan(status, [{ role: 'basic', status: 'active' }]);
             // Use the real Auth reconciliation for both the older event and the daily scan.
             vi.mocked(Claims.reconcileClaims).mockRestore();
             const freeStarted = Promise.withResolvers<void>();
@@ -579,6 +584,7 @@ describe('enforceSubscriptionLimits', () => {
 
                 role = claims.stripeRole;
             });
+            const oldRevision = revisionTimestamp();
             const older = Claims.reconcileClaims('user1');
             await Promise.race([freeStarted.promise, older.then(() => { throw new Error('Free reconciliation did not pause'); })]);
             let renewalScan: Promise<void> | undefined;
@@ -593,6 +599,9 @@ describe('enforceSubscriptionLimits', () => {
                     await renewalScan;
                 }
 
+                const newerRevision = revisionTimestamp();
+                expect(newerRevision.toMillis()).toBe(oldRevision.toMillis());
+                expect(newerRevision.nanoseconds).toBeGreaterThan(oldRevision.nanoseconds);
                 expect(status.gracePeriodUntil).toBeUndefined();
                 expect(status.claimsReconciliationPendingAt !== undefined).toBe(renewal !== 'completed');
             } finally {

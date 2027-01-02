@@ -526,7 +526,12 @@ export async function reconcileClaims(uid: string): Promise<{ role: string }> {
                 const roleReadAt = snapshot.readTime;
                 const latestStatusUpdatedAt = latestStatusDoc.updateTime;
 
-                if (latestStatusUpdatedAt && roleReadAt && latestStatusUpdatedAt.toMillis() > roleReadAt.toMillis()) {
+                const statusIsNewer = latestStatusUpdatedAt && roleReadAt && (
+                    latestStatusUpdatedAt.seconds > roleReadAt.seconds
+                    || (latestStatusUpdatedAt.seconds === roleReadAt.seconds && latestStatusUpdatedAt.nanoseconds > roleReadAt.nanoseconds)
+                );
+
+                if (statusIsNewer) {
                     // Advance the pending revision even when work is already pending.
                     // A concurrent reconciliation may still try to acknowledge its earlier Auth write.
                     transaction.set(systemStatusRef, {
