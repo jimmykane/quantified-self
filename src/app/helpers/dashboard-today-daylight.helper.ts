@@ -1,3 +1,4 @@
+import { moonPhaseAt } from './moon-phase.helper';
 import coordinates from './time-zone-coordinates.json';
 
 // IANA tzdb 2026f zone.tab and links, in decimal degrees. Keep the principal
@@ -47,6 +48,14 @@ function solarPosition(now: Date, latitude: number, longitude: number) {
 }
 
 export function todayHorizonAt(now: Date, timeZone: string) {
+  const horizon = daylightAt(now, timeZone);
+  const lunar = horizon.moon ? moonPhaseAt(now) : null;
+
+  // Keep the reflection visible for a crescent and let it fade at new moon.
+  return { ...horizon, lunar, moonlight: lunar ? Math.sqrt(lunar.illumination) : 1 };
+}
+
+function daylightAt(now: Date, timeZone: string) {
   const point = Object.hasOwn(locations, timeZone) ? locations[timeZone] : undefined;
 
   if (!point) {

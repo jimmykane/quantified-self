@@ -49,13 +49,12 @@ svg, .orbit, .water {
 .stars { fill: var(--mat-sys-on-surface); }
 
 .orb {
+  position: absolute;
   width: clamp(2rem, 8cqi, 3.5rem);
-  height: auto;
+  aspect-ratio: 1;
   transform: translate(-50%, -50%);
   fill: var(--light);
 }
-
-.orb path { fill: #{light-dark(map.get($l, secondary, 40), map.get($d, 95))}; }
 
 .water {
   top: 69%;

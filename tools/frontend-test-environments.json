@@ -168,6 +168,7 @@
     "src/app/helpers/membership-selection.helper.spec.ts",
     "src/app/helpers/metric-history-chart.helper.spec.ts",
     "src/app/helpers/metric-semantics.helper.spec.ts",
+    "src/app/helpers/moon-phase.helper.spec.ts",
     "src/app/helpers/notification-invitation.helper.spec.ts",
     "src/app/helpers/number-format.helper.spec.ts",
     "src/app/helpers/onboarding-navigation.helper.spec.ts",

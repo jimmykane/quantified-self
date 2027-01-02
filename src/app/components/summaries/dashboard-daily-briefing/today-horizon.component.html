@@ -15,17 +15,17 @@
   @if (ridgeline) {
     <span class="ridgeline-mesh"></span>
     <svg viewBox="0 0 1000 168" preserveAspectRatio="none">
-      <path class="glint" [attr.transform]="'translate(' + orbX * 10 + ' 0)'"
+      <path class="glint" [attr.stroke-opacity]="scene.moonlight" [attr.transform]="'translate(' + orbX * 10 + ' 0)'"
         d="M-32 119h64M-26 123h54M-28 127h54M-20 131h43M-22 135h42M-14 139h31M-17 143h32M-12 147h22M-10 151h22M-8 155h13M-4 159h9"/>
     </svg>
   }
-  <svg class="orb" viewBox="-27 -27 54 54" [style.left.%]="orbX" [style.top.%]="orbY">
-    @if (scene.moon) {
-      <path d="M9-26A27 27 0 1 0 26 9 23 23 0 0 1 9-26Z" />
+  <span class="orb" [style.left.%]="orbX" [style.top.%]="orbY">
+    @if (scene.lunar; as phase) {
+      <app-moon-phase [phase]="phase" />
     } @else {
-      <circle r="26" />
+      <svg viewBox="-27 -27 54 54"><circle r="26" /></svg>
     }
-  </svg>
+  </span>
 </span>
 @if (background() === 'contours') {
   <svg class="topography" viewBox="0 0 1000 168" preserveAspectRatio="none">
@@ -43,7 +43,7 @@
     </g>
     <path class="lake" d="M0 123H1000V168H0Z"/>
     <path class="ripples" d="M0 124H1000M0 128H1000M0 132H1000M0 136H1000M0 140H1000M0 144H1000M0 148H1000M0 152H1000M0 156H1000M0 160H1000M0 164H1000"/>
-    <path class="glint" [attr.transform]="'translate(' + scene.x * 10 + ' 0)'" [attr.opacity]="scene.reflection"
+    <path class="glint" [attr.stroke-opacity]="scene.moonlight" [attr.transform]="'translate(' + scene.x * 10 + ' 0)'" [attr.opacity]="scene.reflection"
       d="M-22 124h44m-38 4h34m-39 4h42m-28 4h20m-23 4h28m-22 4h20m-18 4h16m-23 4h27m-21 4h20m-17 4h12m-12 4h13"/>
     <g class="shore">
       @for (offset of offsets; track offset) {
@@ -61,7 +61,7 @@
 <span class="water"></span>
 <svg viewBox="0 0 1000 168" preserveAspectRatio="none">
   <path class="ripples" d="M766 124h17m31-3h22m97 4h35m-207 9h48m41-4h33m43 9h12m-258 16h48m19-8h32m47 9h60m-91-12h14m100 7h34m-260-21h13"/>
-  <path class="glint" [attr.transform]="'translate(' + scene.x * 10 + ' 0)'" [attr.opacity]="scene.reflection"
+  <path class="glint" [attr.stroke-opacity]="scene.moonlight" [attr.transform]="'translate(' + scene.x * 10 + ' 0)'" [attr.opacity]="scene.reflection"
     d="M-21 118h43m-38 5h31m-24 6h25m-29 6h20m-10 7h12m-21 8h17m-12 9h9"/>
   <path fill="var(--near)" d="M0 81 44 89 73 82 86 83 122 67 181 94 207 91 235 99 266 94 319 69 335 78 346 77 383 99 411 100 430 94 463 84 483 89 505 76 536 85 547 82 575 94 598 92 627 104 644 106 665 116 704 120 750 122 709 125 659 127 631 131 584 133 633 137 712 140 690 143 609 147 565 151 515 153 631 157 689 161 717 168H0Z"/>
   <path fill="var(--bank)" d="M0 136 47 129 93 138 117 136 166 144 202 142 246 149 311 153 355 158 430 160 491 168H0ZM1000 135 981 141 960 144 936 148 912 148 889 151 946 154 958 156 930 159 883 162 849 168H1000Z"/>

@@ -118,6 +118,51 @@ describe('Dashboard daily briefing', () => {
     }
   });
 
+  it('refreshes the moon and its reflection on every background when Today becomes visible', () => {
+    vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'] });
+    const visibility = vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('visible');
+
+    const zone = vi.spyOn(Intl.DateTimeFormat.prototype, 'resolvedOptions')
+      .mockReturnValue({ ...Intl.DateTimeFormat().resolvedOptions(), timeZone: 'Europe/Amsterdam' });
+
+    try {
+      const { fixture, host } = render();
+      fixture.componentRef.setInput('greeting', 'Good evening, Morgan');
+
+      const show = (instant: string) => {
+        vi.setSystemTime(new Date(instant));
+        document.dispatchEvent(new Event('visibilitychange'));
+        fixture.detectChanges();
+      };
+
+      const reflection = () => Number(host.querySelector('.glint')?.getAttribute('stroke-opacity'));
+
+      for (const background of ['ridges', 'contours', 'ridgeline']) {
+        fixture.componentRef.setInput('background', background);
+        show('2027-01-02T20:00Z');
+        const disc = host.querySelector('.orb')!;
+        const face = disc.querySelector('path')!;
+        expect(face.getAttribute('transform')).toBe('scale(-1 1)');
+        show('2027-01-07T20:00Z');
+        expect(reflection()).toBeLessThan(0.01);
+        show('2027-01-15T20:00Z');
+        expect(face.hasAttribute('transform')).toBe(false);
+        const quarter = face.getAttribute('d');
+        show('2027-01-22T20:00Z');
+        expect(face.getAttribute('d')).not.toBe(quarter);
+        expect(reflection()).toBeGreaterThan(0.99);
+        show('2027-01-23T12:00Z');
+        expect(disc.querySelector('circle')).not.toBeNull();
+        expect(disc.querySelector('path')).toBeNull();
+        expect(reflection()).toBe(1);
+      }
+    } finally {
+      visibility.mockRestore();
+      zone.mockRestore();
+      vi.useRealTimers();
+    }
+  });
+
   it('keeps the Ridgeline sun and reflection together over open water from morning to sunset', () => {
     vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'] });
 
@@ -137,7 +182,7 @@ describe('Dashboard daily briefing', () => {
         document.dispatchEvent(new Event('visibilitychange'));
         fixture.detectChanges();
 
-        const sun = host.querySelector<SVGElement>('.orb:has(circle)')!;
+        const sun = host.querySelector<HTMLElement>('.orb:has(circle)')!;
         const x = parseFloat(sun.style.left);
         const glint = host.querySelector('.orbit .glint')?.getAttribute('transform');
 
@@ -167,7 +212,7 @@ describe('Dashboard daily briefing', () => {
       const { fixture, host, haptics, authenticated } = render();
       fixture.componentRef.setInput('greeting', 'Good morning, Morgan');
       fixture.detectChanges();
-      const orb = host.querySelector<SVGElement>('.orb')!;
+      const orb = host.querySelector<HTMLElement>('.orb')!;
       const position = () => parseFloat(orb.style.left);
       const beforeNoon = position();
       vi.advanceTimersByTime(60_000);

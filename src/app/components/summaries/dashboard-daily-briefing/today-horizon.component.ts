@@ -5,6 +5,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { EMPTY, fromEvent, interval, startWith, switchMap } from 'rxjs';
 import { todayHorizonAt } from '../../../helpers/dashboard-today-daylight.helper';
 import { DEFAULT_TODAY_BACKGROUND } from '../../../helpers/dashboard-today-settings.helper';
+import { MoonPhaseComponent } from '../../shared/moon-phase/moon-phase.component';
 
 function currentSky() {
   // Resolve on each visible tick so travel doesn't require a dashboard reload.
@@ -21,6 +22,7 @@ function currentSky() {
 
 @Component({
   selector: 'app-today-horizon',
+  imports: [MoonPhaseComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './today-horizon.component.html',
   styleUrl: './today-horizon.component.scss',
