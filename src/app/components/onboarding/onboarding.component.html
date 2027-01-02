@@ -39,7 +39,9 @@
                         <span>{{ chapterIndex() + 1 }} of {{ chapters.length }}</span>
                     </div>
                     <div class="onboarding-actions intro-actions">
-                        @if (chapterIndex() > 0) { <button mat-button type="button" (click)="previousChapter()">Back</button> }
+                        @if (chapterIndex() > 0) {
+                            <button mat-button type="button" (click)="previousChapter()" (appBackDismiss)="previousChapter()">Back</button>
+                        }
                         <button mat-flat-button type="button" class="next-action qs-mat-primary" (click)="nextChapter()">{{ chapterIndex() === chapters.length - 1 ? 'Continue setup' : 'Next' }} <mat-icon iconPositionEnd>arrow_forward</mat-icon></button>
                     </div>
                 </section>
@@ -82,7 +84,7 @@
                             @if (isCompareFlow()) {
                                 <p class="setup-note">@if (!hasPaidMembership()) { Starter is free. } Uploads and new comparisons count toward your activity limit.</p>
                             }
-                            <form [formGroup]="termsFormGroup" class="onboarding-form" (ngSubmit)="onTermsSubmit()">
+                            <form [formGroup]="termsFormGroup" class="onboarding-form" (ngSubmit)="onTermsSubmit()" (appBackDismiss)="back()">
                                 <div class="policy-list">
                                     @for (policy of policies; track policy.id; let last = $last) {
                                         <section class="policy-item">

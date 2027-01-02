@@ -20,6 +20,7 @@ import { AppPaymentService } from '../../services/app.payment.service';
 import { MatDialog } from '@angular/material/dialog';
 import { By } from '@angular/platform-browser';
 import { PricingComponent } from '../pricing/pricing.component';
+import { BackLayers } from '../../services/android-back';
 import { ShellNavigationEffectsService } from '../../services/shell-navigation-effects.service';
 import { requireTestElement } from '../../test-support/dom-elements';
 
@@ -173,6 +174,42 @@ describe('OnboardingComponent', () => {
         expect(mockUserService.createOrUpdateUser).not.toHaveBeenCalled();
         expect(mockUserService.setFreeTier).not.toHaveBeenCalled();
         expect(mockPaymentService.getProducts).not.toHaveBeenCalled();
+    });
+
+    it('gives Android Back one tour chapter at a time and releases it on the first chapter', async () => {
+        await setupComponent(true);
+        const layers = TestBed.inject(BackLayers);
+
+        expect(layers.dismissTop()).toBe(false);
+        clickButton('Take a quick tour');
+        clickButton('Next');
+        clickButton('Next');
+
+        for (const chapter of [1, 0]) {
+            expect(layers.dismissTop()).toBe(true);
+            fixture.detectChanges();
+            expect(component.chapterIndex()).toBe(chapter);
+        }
+
+        expect(layers.dismissTop()).toBe(false);
+        expect(mockUserService.createOrUpdateUser).not.toHaveBeenCalled();
+    });
+
+    it('keeps unsaved choices when Android Back returns to the starting point', async () => {
+        await setupComponent(true);
+        component.chooseStart('analyze');
+        component.continueFromStart();
+        setRequiredPoliciesAccepted();
+        fixture.detectChanges();
+        const layers = TestBed.inject(BackLayers);
+
+        expect(layers.dismissTop()).toBe(true);
+        fixture.detectChanges();
+        expect(component.stage()).toBe('start');
+        expect(component.startChoice()).toBe('analyze');
+        expect(component.termsFormGroup.valid).toBe(true);
+        expect(layers.dismissTop()).toBe(false);
+        expect(mockUserService.createOrUpdateUser).not.toHaveBeenCalled();
     });
 
     it('takes the full tour forward and back with focus on the new heading', async () => {
@@ -377,10 +414,13 @@ describe('OnboardingComponent', () => {
         expect(mockPaymentService.appendCheckoutSession).not.toHaveBeenCalled();
     });
 
-    it('lets a direct Compare visitor go back without saving any account choices', async () => {
+    it.each(['button', 'Android Back'])('lets a direct Compare visitor go back without saving any account choices via %s', async via => {
         routeSnapshot.queryParamMap = convertToParamMap({ returnUrl: '/tools/compare/saved' });
         await setupComponent(true);
-        clickButton('Back');
+
+        if (via === 'button') clickButton('Back');
+        else expect(TestBed.inject(BackLayers).dismissTop()).toBe(true);
+
         await fixture.whenStable();
         expect(mockRouter.navigate).toHaveBeenCalledWith(['/tools/compare/saved']);
         // Route changes get their selection feedback from the shell.
@@ -488,6 +528,9 @@ describe('OnboardingComponent', () => {
         expect(fixture.nativeElement.querySelector('button[type="submit"]').disabled).toBe(true);
         expect(fixture.nativeElement.querySelector('mat-spinner')).toBeTruthy();
         expect(component.termsFormGroup.disabled).toBe(true);
+        expect(TestBed.inject(BackLayers).dismissTop()).toBe(true);
+        expect(component.stage()).toBe('privacy');
+        expect(mockRouter.navigate).not.toHaveBeenCalled();
         resolveSave();
         await saving;
         expect(component.termsFormGroup.enabled).toBe(true);

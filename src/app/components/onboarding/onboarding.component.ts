@@ -15,6 +15,7 @@ import { MatDividerModule } from '@angular/material/divider';
 import { MatIconModule } from '@angular/material/icon';
 import { MatRadioModule } from '@angular/material/radio';
 import { AppHapticsService } from '../../services/app.haptics.service';
+import { BackDismissDirective } from '../../directives/back-dismiss.directive';
 import { FIELD_GUIDE_CHAPTERS } from './onboarding-tour';
 import { POLICY_CONTENT, PolicyItem } from '../../shared/policies.content';
 import { LoggerService } from '../../services/logger.service';
@@ -32,6 +33,7 @@ import { SyncCompatibilityComponent } from '../shared/sync-compatibility/sync-co
     standalone: true,
     imports: [
         CommonModule,
+        BackDismissDirective,
         TerrainComponent,
         SyncCompatibilityComponent,
         MatButtonModule,
