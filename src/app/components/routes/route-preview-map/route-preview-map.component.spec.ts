@@ -24,6 +24,7 @@ describe('RoutePreviewMapComponent', () => {
 
   const createMapMock = (style: { stylesheet?: object } = {}) => ({
     style,
+    getCanvas: vi.fn().mockReturnValue(document.createElement('canvas')),
     remove: vi.fn(),
     on: vi.fn(),
     off: vi.fn(),

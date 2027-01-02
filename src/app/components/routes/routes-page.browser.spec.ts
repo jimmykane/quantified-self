@@ -23,7 +23,15 @@ it('scrolls saved route rows with the page and keeps wide columns keyboard acces
       const allRoutes = () => evaluate(`!!document.querySelector('.routes-map-stage--all') &&
         !document.querySelector('.route-preview-button[aria-pressed="true"]')`);
 
-      const togglePreview = () => evaluate(`document.querySelector('.routes-map-panel app-page-header button').click()`);
+      const mapToggle = "document.querySelector('.routes-map-panel app-page-header button')";
+
+      const pressToggle = async (code: 'Enter' | 'Space') => {
+        await evaluate(`${mapToggle}.focus(); true`);
+        const key = code === 'Enter' ? { key: 'Enter', windowsVirtualKeyCode: 13 } : { key: ' ', windowsVirtualKeyCode: 32 };
+        const text = code === 'Enter' ? '\r' : ' ';
+        await send('Input.dispatchKeyEvent', { type: 'keyDown', code, ...key, text, unmodifiedText: text });
+        await send('Input.dispatchKeyEvent', { type: 'keyUp', code, ...key });
+      };
 
       assert.ok(await evaluate(`document.querySelector('.routes-map-panel h3').textContent.includes('Synthetic route 25')
         && document.querySelector('.route-preview-button').getAttribute('aria-pressed') === 'true'
@@ -33,8 +41,9 @@ it('scrolls saved route rows with the page and keeps wide columns keyboard acces
         'search and upload share the saved routes header');
 
       await waitFor(() => evaluate('!!document.querySelector(".routes-map-stage--status button")'), 'offline map retry');
-      await togglePreview();
+      await pressToggle('Enter');
       await waitFor(allRoutes, 'the full map is still available');
+      assert.ok(await evaluate(`document.activeElement === ${mapToggle}`), 'map toggle keeps focus after Enter');
       assert.equal(await evaluate("document.querySelector('.routes-map-panel .section-note').textContent.trim()"), '24 of 25 routes with previews');
       assert.ok(await evaluate("document.querySelector('.routes-map-stage').offsetHeight < 130"));
       await evaluate("window.firstRetry = document.querySelector('.routes-map-stage button'); window.firstRetry.click(); true");
@@ -58,9 +67,10 @@ it('scrolls saved route rows with the page and keeps wide columns keyboard acces
         await waitFor(() => evaluate("!document.querySelector('.route-table--compact')"), 'full columns available on phones');
       }
 
-      await togglePreview();
+      await pressToggle('Space');
       await waitFor(() => evaluate(`document.querySelector('.route-preview-button').getAttribute('aria-pressed') === 'true'`), 'first route preview');
-      await togglePreview();
+      assert.ok(await evaluate(`document.activeElement === ${mapToggle}`), 'map toggle keeps focus after Space');
+      await evaluate(`${mapToggle}.click()`);
       await waitFor(allRoutes, 'return to the full map');
       await evaluate(`document.querySelector('.route-table-shell').scrollIntoView({ block: 'start' })`);
       await evaluate(`document.querySelectorAll('.route-preview-button')[1].click()`);

@@ -237,6 +237,8 @@ export class RoutePreviewMapComponent extends MapAbstractDirective implements Af
       }
 
       this.mapInstance.set(map);
+      // Only fade the map canvas. Markers, controls and attribution stay fully visible.
+      map.getCanvas().style.maskImage = 'var(--featured-map-mask, none)';
 
       // A failed root style request emits an error after construction, before a stylesheet exists.
       // Source, tile and imported-style errors can recover without replacing the map.

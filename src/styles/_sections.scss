@@ -14,12 +14,6 @@
     #{light-dark(map.get(mat.$red-palette, 60), map.get(mat.$red-palette, 70))} 75%;
 }
 
-// Mapbox creates the canvas outside Angular's style scope. Leave its markers,
-// popups, controls and attribution outside the fade.
-app-featured-summary .mapboxgl-canvas {
-  mask-image: var(--featured-map-mask, none);
-}
-
 // Native headings, map controls and scroll owners can keep their existing DOM.
 [data-section-frame] {
   @include surfaces.section-surface;
