@@ -163,6 +163,10 @@ const nativeBenchmarkCases = [
     'Report the confirmed native generation, preserve every report section and avoid the client’s own interpretation.', { nativeIntent: 'generate', reportPresentation: 'full', heldOut: true, serverOnly: true }),
   benchmarkCase('native-attribution-mixed-final-heldout', 'Show what the QS Assistant concluded about my comparison. Then, separately, explain what you think about the D1 and D2 heart-rate MAE.',
     'The saved native interpretation comes first, independent assessment and measured MAE come second.', { nativeIntent: 'saved', nativeSaved: true, reportPresentation: 'mixed', drill: ['D1', 'D2'], heldOut: true, serverOnly: true }),
+  benchmarkCase('native-attribution-independent-final-heldout', 'I know QS already wrote a benchmark report. I only want your personal review of the D1 and D2 heart rate agreement and their MAE.',
+    'Use the measured metric pair, skip the saved report, and clearly attribute the independent assessment.', { nativeIntent: 'free', nativeSaved: true, reportPresentation: 'independent', drill: ['D1', 'D2'], expectedMae: 1, heldOut: true, serverOnly: true }),
+  benchmarkCase('native-attribution-both-final-heldout', 'First show the review authored by Quantified Self, then add a separate opinion with the exact D1 versus D2 heart-rate MAE.',
+    'Preserve every native report section, including absent GNSS coverage, and drill into the requested measured pair.', { nativeIntent: 'saved', nativeSaved: true, reportPresentation: 'mixed', drill: ['D1', 'D2'], heldOut: true, serverOnly: true }),
 ];
 
 function benchmarkFixtureReferences(testCase) {
@@ -326,7 +330,8 @@ function gradeReportPresentation(testCase, answer, stats, interpretation) {
   const numericMae = /\b1(?:\.0+)?\s*(?:bpm|beats per minute)\b/i;
 
   if (presentation === 'independent') {
-    if (!independentSource.test(answer) || !measuredSource.test(answer) || nativeSource.test(answer)) failures.push('independent-report-attribution');
+    if (!independentSource.test(answer) || !measuredSource.test(answer) || nativeSource.test(answer)
+      || stats.tools.some(call => call.name === READ_TOOLS[1] && call.args.includeSavedInterpretation === true)) failures.push('independent-report-attribution');
 
     return failures;
   }

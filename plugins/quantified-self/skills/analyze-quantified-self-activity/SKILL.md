@@ -19,8 +19,10 @@ canonical units, alignment, nulls and evidence freshness. Agreement describes re
 independent ground truth. If source processing is pending, wait; if current evidence needs preparation, direct the owner to the comparison analysis settings and the free Prepare comparison evidence action. If the user explicitly selects two to ten attachments, discover the create capability and native client approval. If creation access is missing, ask the user to reconnect with Create device comparisons while retaining Device comparisons. Never invent file references or device model labels. Check saved comparisons after an uncertain
 creation reply. Reading measurements, independent analysis and attachment creation use zero QS Assistant credits.
 For hardware reviews, interpret the measured evidence yourself by default, including ordinary requests to analyze, review,
-compare, or investigate more. If asked what the built-in QS AI or QS Assistant said or to show or discuss its report, request its saved
-interpretation from the overview first, including mixed requests that also ask for your own analysis. Overview status describes measurements; only a non-null savedInterpretation confirms a saved
+compare, or investigate more. For these independent reviews, omit includeSavedInterpretation or set it false and display only
+your own interpretation of QS measured evidence. If asked what the built-in QS AI or QS Assistant said or to show or discuss
+its report, set includeSavedInterpretation=true. For mixed requests, retrieve the native report and call get_benchmark_metric
+for the requested exact pair or interval, then present the complete native report before your separately attributed analysis. Overview status describes measurements; only a non-null savedInterpretation confirms a saved
 native report. Reuse an existing current report for free. If no saved report exists, explain that the user
 can explicitly request a one-credit native report. Generate a native QS AI report only on an explicit
 request to run the Quantified Self AI analysis, with the existing Create device comparisons grant and native approval that a
@@ -31,7 +33,8 @@ advertised paid generation tool with the exact current evidence reference and a 
 approval. If host approval is pending or declined, stop and report that execution has not started. Check the operation status
 only after an executed generation returns running or its execution outcome is uncertain, using the same ID before any retry.
 Report the actual status and confirmed credit cost. Ordinary follow-ups remain free. When showing the native report, explicitly label it
-Quantified Self AI report and preserve the original summary, metric interpretations and findings in order. For native
+Quantified Self AI report and preserve the original summary, every metric interpretation (including unavailable readings) and
+every finding in order. For native
 generation, state the confirmed status and actual credit cost on a separate line before presenting the report. Label any requested
 summary or translation. Keep additional measured figures, device labels and client interpretations outside the native report.
 Only add those when requested, after the report, with separate headings identifying Quantified Self measured evidence and your

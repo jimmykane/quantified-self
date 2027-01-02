@@ -200,8 +200,8 @@ describe('MCP HTTP scope enforcement', () => {
       await server.connect(serverTransport);
       await client.connect(clientTransport);
       expect(client.getInstructions()).toContain('Quantified Self AI report heading');
-      expect(client.getInstructions()).toContain('When the user asks what the built-in QS AI or QS Assistant said');
-      expect(client.getInstructions()).toContain('Preserve the wording and all sections');
+      expect(client.getInstructions()).toContain('Existing native report (including what the built-in QS AI or QS Assistant said)');
+      expect(client.getInstructions()).toContain('including metric sections with unavailable readings');
       expect(client.getInstructions()).toContain('explicitly state the confirmed operation status and credit cost on a separate line');
       expect(client.getInstructions()).toContain('label your independent analysis in your own voice');
       const { tools } = await client.listTools();
