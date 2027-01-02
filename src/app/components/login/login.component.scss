@@ -57,29 +57,6 @@
     gap: var(--space-3);
 }
 
-.login-privacy {
-    display: grid;
-    justify-items: center;
-    gap: var(--space-2);
-    border-block-start: 1px solid var(--mat-sys-outline-variant);
-    padding-block-start: var(--space-4);
-    text-align: center;
-    font: var(--mat-sys-body-small);
-    color: var(--mat-sys-on-surface-variant);
-}
-
-.login-privacy__title {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: var(--space-2);
-    color: var(--mat-sys-on-surface);
-}
-
-.login-privacy__title img { flex: none; border-radius: var(--radius-xs); }
-.login-privacy p { margin: 0; }
-.login-privacy a { color: var(--mat-sys-primary); }
-
 .profile-read-error {
     align-items: center;
     display: flex;
