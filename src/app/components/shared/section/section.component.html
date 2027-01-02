@@ -1,6 +1,7 @@
 @if (heading()) {
   <app-page-header [attr.data-section-divider]="emphasis()" variant="section" [headingLevel]="2" [title]="heading()" [titleId]="headingId()"
     [eyebrow]="eyebrow()" [subtitle]="subtitle()" [leadingIcon]="icon()">
+    <ng-container pageHeaderTitleActions><ng-content select="[sectionTitleActions]" /></ng-container>
     <ng-container pageHeaderActions>
       @if (note()) { <span class="section-note">{{ note() }}</span> }
       <ng-content select="[sectionActions]" />

@@ -17,8 +17,10 @@
   min-width: 0;
 }
 
-.routes-header {
-  padding: var(--space-3) 0 var(--space-1);
+.route-preview-sport {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
 }
 
 .routes-header-actions {
@@ -47,13 +49,11 @@
 }
 
 .routes-summary .comparison-table-controls {
-  padding: var(--space-3) var(--qs-section-inset) 0;
-}
-
-.routes-table-panel {
-  display: grid;
-  gap: var(--space-3);
   min-width: 0;
+  max-width: 100%;
+  justify-content: flex-start;
+
+  .filter-field { flex-basis: 12rem; }
 }
 
 .routes-map-panel {
@@ -78,7 +78,7 @@
 }
 
 .routes-map-stage {
-  background: var(--mat-sys-surface-container-lowest);
+  background: var(--qs-section-surface);
   height: clamp(16rem, 32vh, 22rem);
   min-width: 0;
   overflow: hidden;
@@ -420,15 +420,7 @@
     --route-table-min-width: 1060px;
   }
 
-  .route-layout-toggle { display: inline-flex; }
-  .routes-table-panel .comparison-table-actions {
-    width: auto;
-    flex: 1 1 auto;
-    flex-direction: row;
-    justify-content: flex-end;
-    align-items: center;
-    .result-summary { margin-inline-end: auto; width: auto; }
-  }
+  .route-layout-toggle { display: inline-flex; margin-inline-start: auto; }
 
   .route-table.route-table--compact {
     --route-thumbnail-width: var(--qs-tap-min);

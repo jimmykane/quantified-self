@@ -265,7 +265,7 @@ export class RoutesPageComponent implements OnInit {
     readonly routeFileTypeFilterOptions = signal<RouteFilterOption[]>([]);
   readonly routeFileTypeFilterChoices = computed(() => [{ value: '', label: 'All sources' }, ...this.routeFileTypeFilterOptions()]);
     readonly routeActivityTypeFilterOptions = signal<RouteFilterOption[]>([]);
-  readonly routeActivityTypeFilterChoices = computed(() => [{ value: '', label: 'All types' }, ...this.routeActivityTypeFilterOptions()]);
+    readonly routeActivityTypeFilterChoices = computed(() => [{ value: '', label: 'All sports' }, ...this.routeActivityTypeFilterOptions()]);
     readonly routeSortActive = signal<RouteSortColumn>('date');
     readonly routeSortDirection = signal<SortDirection>('desc');
     readonly selectedRouteIDs = signal<string[]>([]);
@@ -327,7 +327,7 @@ export class RoutesPageComponent implements OnInit {
     readonly routeFilterActive = computed(() => this.isRouteFilterActive());
     readonly routeMapRoutes = computed(() => this.visibleRouteViewModels().map(item => item.route));
     readonly previewableRoutes = computed(() => this.visibleRouteViewModels().filter(item => item.hasPreview));
-    readonly showAllRoutes = signal(true);
+    readonly showAllRoutes = signal(false);
     private readonly mapSection = viewChild<SectionComponent>('mapSection');
     private readonly previewId = signal<string | undefined>(undefined);
     readonly featuredRoute = computed(() => {

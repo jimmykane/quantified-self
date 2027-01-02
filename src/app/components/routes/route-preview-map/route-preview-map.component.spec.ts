@@ -169,9 +169,12 @@ describe('RoutePreviewMapComponent', () => {
     component.featured = true;
     component.renderRoutePreviews(false);
     expect(render).toHaveBeenLastCalledWith(
-      [expect.objectContaining({ strokeColor: AppColors.Blue, positions: normal[0].positions })],
+      [expect.objectContaining({ strokeColor: AppColors.DeepBlue, positions: normal[0].positions })],
       expect.objectContaining({ strokeWidth: 4.5 }),
     );
+    component.appTheme.set(AppThemes.Dark);
+    expect(component.buildTracks()[0].strokeColor).toBe(AppColors.LightBlue);
+    component.appTheme.set(AppThemes.Normal);
     component.featured = false;
     component.renderRoutePreviews(false);
     expect(render).toHaveBeenLastCalledWith(normal, expect.objectContaining({ strokeWidth: 2.75 }));

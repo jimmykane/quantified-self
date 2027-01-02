@@ -86,10 +86,15 @@
 }
 
 @media (max-width: 599.98px) {
-  /* Extend only the owner's panorama through the workspace gutters. */
+  /* Match the phone workspace gutters without changing the controls inside each board. */
+  .dashboard-today-surface,
+  .dashboard-main-sections,
+  .dashboard-kpi-section {
+    margin-inline: calc(-1 * var(--space-3));
+  }
+
   .dashboard-summary-heading--with-recovery .dashboard-today-surface {
     --qs-today-inset: var(--space-5);
-    margin-inline: calc(-1 * var(--space-3));
     border: 0;
     border-radius: 0 0 var(--radius-lg) var(--radius-lg);
     box-shadow: none;

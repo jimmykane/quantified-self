@@ -68,6 +68,13 @@ dd {
   min-width: 0;
 }
 
+// Keep chart labels, points and controls at full contrast above the tint.
+.summary:not(.summary--map) .summary-visual {
+  background: radial-gradient(ellipse closest-side,
+    color-mix(in srgb, var(--featured-title-color, var(--qs-status-info)) 10%, transparent),
+    transparent);
+}
+
 .summary-visual:only-child, .summary-copy:has(+ .summary-visual:empty) {
   grid-column: 1 / -1;
 }
@@ -78,15 +85,25 @@ dd {
 
 .summary--map {
   gap: 0;
+  --featured-map-mask: linear-gradient(transparent, black min(4rem, 24%));
+  --featured-title-font: var(--mat-sys-headline-medium);
 
   .summary-copy {
     padding: var(--qs-section-inset);
+  }
+
+  .summary-copy + .summary-visual {
+    --featured-map-mask: linear-gradient(to right, transparent, black min(9rem, 28%));
   }
 }
 
 @container (max-width: 44rem) {
   .summary { grid-template-columns: minmax(0, 1fr); }
+  .summary--map { --featured-title-font: var(--mat-sys-headline-small); }
   .summary--map .summary-visual { grid-row: 1; }
+  .summary--map .summary-copy + .summary-visual {
+    --featured-map-mask: linear-gradient(transparent, black 22%, black 84%, transparent);
+  }
   h3 { font: var(--featured-title-font, var(--mat-sys-title-large)); font-weight: 600; }
 }
 
