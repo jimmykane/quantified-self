@@ -1,7 +1,8 @@
-import { DestroyRef, Injectable, inject } from '@angular/core';
+import { computed, DestroyRef, Injectable, inject, signal } from '@angular/core';
 import { MatDialog } from '@angular/material/dialog';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { firstValueFrom } from 'rxjs';
+import type { DashboardTodayEditorComponent } from '../components/summaries/today/dashboard-today-editor.component';
 import type { AppUserInterface } from '../models/app-user.interface';
 import { AppUserService } from './app.user.service';
 import { AppHapticsService } from './app.haptics.service';
@@ -14,6 +15,12 @@ export class DashboardTodayEditorService {
   private readonly haptics = inject(AppHapticsService);
   private readonly snackBar = inject(MatSnackBar);
   private readonly logger = inject(LoggerService);
+  private readonly activeEditor = signal<DashboardTodayEditorComponent | null>(null);
+  readonly previewBackground = computed(() => {
+    const editor = this.activeEditor();
+
+    return editor && editor.user.uid === this.users.user()?.uid ? editor.selectedBackground() : undefined;
+  });
   private opening = false;
   async open(user: AppUserInterface, origin: DestroyRef): Promise<boolean> {
     if (origin.destroyed || this.opening || !user?.uid || this.users.user()?.uid !== user.uid)
@@ -40,10 +47,12 @@ export class DashboardTodayEditorService {
       const removeDestroy = origin.onDestroy(() => ref.close(false));
 
       try {
+        this.activeEditor.set(ref.componentInstance);
         const saved = await firstValueFrom(ref.afterClosed());
 
         return saved === true && isCurrent();
       } finally {
+        this.activeEditor.set(null);
         removeDestroy();
       }
     } catch (error) {

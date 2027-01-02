@@ -483,6 +483,7 @@ describe('Firebase Hosting configuration', () => {
     // Help describes Android workspace navigation and Activity sharing.
     // Getting Started covers guided Connections and Compare.
     // Getting Started puts Send activities in Overview and the installed version in Help & support.
+    // Getting Started explains how to preview a Today background and discard the change.
     expect(sitemapLastmodForUrl(`${siteOrigin}/help`)).toBe('2027-01-02');
   });
 

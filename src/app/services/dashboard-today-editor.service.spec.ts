@@ -4,7 +4,7 @@ import { MatDialog } from '@angular/material/dialog';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { of, Subject } from 'rxjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { AppUserInterface } from '../models/app-user.interface';
+import type { AppUserInterface, DashboardTodayBackground } from '../models/app-user.interface';
 import { AppHapticsService } from './app.haptics.service';
 import { AppUserService } from './app.user.service';
 import { DashboardTodayEditorService } from './dashboard-today-editor.service';
@@ -38,6 +38,23 @@ describe('Today editor launcher', () => {
     origin = TestBed.inject(DestroyRef);
   });
 
+  it.each([false, undefined, true])('previews only the open owner draft and clears it on close (%s)', async (result) => {
+    const closed = new Subject<boolean | undefined>();
+    const selectedBackground = signal<DashboardTodayBackground>('ridges');
+    dialog.open.mockReturnValue({ componentInstance: { user: owner, selectedBackground }, afterClosed: () => closed });
+    const service = TestBed.inject(DashboardTodayEditorService);
+    expect(service.previewBackground()).toBeUndefined();
+    const pending = service.open(owner, origin);
+    await vi.waitFor(() => expect(service.previewBackground()).toBe('ridges'));
+    selectedBackground.set('contours');
+    expect(service.previewBackground()).toBe('contours');
+    selectedBackground.set('ridgeline');
+    expect(service.previewBackground()).toBe('ridgeline');
+    closed.next(result);
+    expect(await pending).toBe(result === true);
+    expect(service.previewBackground()).toBeUndefined();
+  });
+
   it('rejects other accounts silently without opening the dialog', async () => {
     users.user.set(null);
     expect(await TestBed.inject(DashboardTodayEditorService).open(owner, origin)).toBe(false);
@@ -61,12 +78,17 @@ describe('Today editor launcher', () => {
 
   it('opens once while pending and ignores a saved result after the account changes', async () => {
     const closed = new Subject<boolean>();
-    dialog.open.mockReturnValue({ afterClosed: () => closed });
+    dialog.open.mockReturnValue({
+      componentInstance: { user: owner, selectedBackground: signal('contours') },
+      afterClosed: () => closed,
+    });
     const service = TestBed.inject(DashboardTodayEditorService);
     const pending = service.open(owner, origin);
     expect(await service.open(owner, origin)).toBe(false);
     await vi.waitFor(() => expect(dialog.open).toHaveBeenCalledOnce());
+    expect(service.previewBackground()).toBe('contours');
     users.user.set({ uid: 'other' } as AppUserInterface);
+    expect(service.previewBackground()).toBeUndefined();
     closed.next(true);
     expect(await pending).toBe(false);
     expect(haptics.selection).toHaveBeenCalledOnce();

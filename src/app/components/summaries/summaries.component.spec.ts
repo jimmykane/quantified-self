@@ -2020,6 +2020,33 @@ describe('SummariesComponent', () => {
     expect(mockUserService.updateUserProperties).not.toHaveBeenCalled();
   });
 
+  it('previews the draft on the existing greeting and restores the saved scene on dismissal', async () => {
+    const today = { ...defaultDashboardTodaySettings(), greetingBackground: 'contours' as const };
+    const user = { uid: 'owner-user', settings: { dashboardSettings: { tiles: [], showTodaySummary: true, today } } };
+    fixture.componentRef.setInput('user', user);
+    fixture.componentRef.setInput('eventUser', user);
+    mockUserService.user.set(user);
+    fixture.detectChanges();
+    const host = requireTestElement(fixture.nativeElement, HTMLElement);
+    const horizon = host.querySelector('app-dashboard-daily-briefing app-today-horizon')!;
+    expect(horizon.classList.contains('contours')).toBe(true);
+
+    const closed = new Subject<boolean | undefined>();
+    const selectedBackground = signal('contours');
+    mockDialog.open.mockReturnValueOnce({ componentInstance: { user, selectedBackground }, afterClosed: () => closed });
+    const editing = component.customizeToday();
+    await vi.waitFor(() => expect(mockDialog.open).toHaveBeenCalledOnce());
+    selectedBackground.set('ridgeline');
+    fixture.detectChanges();
+    expect(horizon.querySelector('.ridgeline-mesh')).not.toBeNull();
+    expect(component.todaySettings.greetingBackground).toBe('contours');
+    closed.next(undefined);
+    await editing;
+    fixture.detectChanges();
+    expect(horizon.classList.contains('contours')).toBe(true);
+    expect(mockUserService.updateUserProperties).not.toHaveBeenCalled();
+  });
+
   it('restores visible Today details when the dashboard owner changes without feedback or persistence', async () => {
     const today = { ...defaultDashboardTodaySettings(), greetingBackground: 'contours' as const };
     const user = { uid: 'owner-user', settings: { dashboardSettings: { tiles: [], showTodaySummary: true, today } } };

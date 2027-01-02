@@ -7,6 +7,18 @@
   max-height: calc(100dvh - 48px);
   min-height: 0;
 }
+// Keep the selected scene visible when the dialog covers the dashboard.
+[mat-dialog-title] {
+  isolation: isolate;
+  overflow: hidden;
+
+  app-today-horizon {
+    z-index: -1;
+    inset-inline-start: max(60%, 9.5em);
+    inset-block-end: 2px;
+    mask-image: linear-gradient(to right, transparent, black 38%);
+  }
+}
 .today-editor-content {
   overflow: auto;
   min-height: 0;

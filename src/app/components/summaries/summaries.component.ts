@@ -425,7 +425,7 @@ export class SummariesComponent extends LoadingAbstractDirective implements OnIn
   public showTodaySummary = true;
   public todayReadinessFocused = false;
   public todaySettings = normalizeDashboardTodaySettings(undefined);
-  private readonly todayEditor = inject(DashboardTodayEditorService);
+  protected readonly todayEditor = inject(DashboardTodayEditorService);
   private readonly destroyRef = inject(DestroyRef);
   async customizeToday(): Promise<void> {
     if (this.isOwnerDashboard

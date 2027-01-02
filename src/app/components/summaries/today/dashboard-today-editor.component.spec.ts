@@ -128,13 +128,15 @@ describe('Customize Today', () => {
     const fixture = render(), editor = fixture.componentInstance;
     const host = requireTestElement(fixture.nativeElement, HTMLElement);
     const choose = (value: string) => host.querySelector<HTMLInputElement>(`input[value="${value}"]`)!;
-    expect(host.querySelectorAll('app-today-horizon.preview')).toHaveLength(3);
-    expect(host.querySelector('app-today-horizon.preview .ridgeline-mesh')).not.toBeNull();
+    expect(host.querySelectorAll('.today-backgrounds app-today-horizon.preview')).toHaveLength(3);
+    const preview = host.querySelector('[mat-dialog-title] app-today-horizon')!;
+    expect(preview.querySelector('.ridgeline-mesh')).not.toBeNull();
     expect(choose('ridgeline').checked).toBe(true);
     editor.selectBackground('ridgeline');
     expect(haptics.selection).not.toHaveBeenCalled();
     choose('contours').click(); fixture.detectChanges();
     expect(choose('contours').checked).toBe(true);
+    expect(preview.classList.contains('contours')).toBe(true);
     editor.selectBackground('contours');
     expect(haptics.selection).toHaveBeenCalledOnce();
     expect(user.settings.dashboardSettings.today).toEqual(original);
@@ -142,6 +144,8 @@ describe('Customize Today', () => {
     expect(editor.hasChanges()).toBe(true);
     expect(editor.isDefault()).toBe(false);
     choose('ridges').click(); fixture.detectChanges();
+    expect(preview.classList.contains('contours')).toBe(false);
+    expect(preview.querySelector('.ridgeline-mesh')).toBeNull();
     expect(editor.draft().greetingBackground).toBe('ridges');
     expect(editor.hasChanges()).toBe(true);
     choose('ridgeline').click(); fixture.detectChanges();
