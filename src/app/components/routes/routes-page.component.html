@@ -55,11 +55,11 @@
         [note]="preview ? null : routes.length + (routes.length === 1 ? ' table result' : ' table results')"
         [subtitle]="preview ? null : 'Showing preview-ready routes from the loaded and filtered table results.'">
         <ng-container sectionActions>
-          @if (previewableRoutes().length > 1) {
+          @if (previewableRoutes().length) {
             <button mat-button appHapticTap type="button" (click)="showAllRoutes.set(!showAllRoutes())">
               {{ preview ? 'All routes' : 'Route preview' }}
             </button>
-            @if (preview) {
+            @if (preview && previewableRoutes().length > 1) {
               <button mat-button type="button" (click)="nextRoute()">
                 Next route <mat-icon iconPositionEnd>chevron_right</mat-icon>
               </button>

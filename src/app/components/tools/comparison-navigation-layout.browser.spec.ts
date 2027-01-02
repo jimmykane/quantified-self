@@ -77,6 +77,9 @@ it('keeps the comparison tab strip and loaded workspace stable while switching s
         const path = saved ? '/tools/compare/saved' : '/tools/compare';
         await waitFor(() => evaluate(`location.pathname === ${JSON.stringify(path)} && document.querySelector('nav a[href="' + ${JSON.stringify(path)} + '"]')?.getAttribute('aria-selected') === 'true'`), 'selected comparison route');
 
+        assert.equal(await evaluate('document.querySelector("app-public-footer").offsetHeight'), 0,
+          'Signed-in comparisons end at the workspace, without a public footer');
+
         const state = await evaluate(`(() => {
           const panel = document.querySelector('.comparison-panel');
           return { firstPanel: panel.firstElementChild.className, uploadVisible: document.querySelector('.upload-panel').getBoundingClientRect().height > 0, sameUpload: document.querySelector('.upload-panel') === comparisonBaseline.upload,
@@ -198,5 +201,10 @@ it('keeps the comparison tab strip and loaded workspace stable while switching s
 
       console.log(`${version} verified stable comparison tabs and retained workspace at ${width}px (${frames.length} rendered frames)`);
     }
+
+    await send('Page.navigate', { url: `${url}?guest` });
+    await waitFor(() => evaluate('!!document.querySelector(".guest-sign-in-panel")'), 'guest comparison page');
+    assert.ok(await evaluate('document.querySelector("app-public-footer").offsetHeight > 0'),
+      'Guests keep the public site footer');
   });
 }, 120_000);

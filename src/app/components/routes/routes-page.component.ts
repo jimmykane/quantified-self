@@ -325,10 +325,9 @@ export class RoutesPageComponent implements OnInit {
     readonly routeFilterActive = computed(() => this.isRouteFilterActive());
     readonly routeMapRoutes = computed(() => this.visibleRouteViewModels().map(item => item.route));
     readonly previewableRoutes = computed(() => this.visibleRouteViewModels().filter(item => item.hasPreview));
-    readonly showAllRoutes = signal(false);
+    readonly showAllRoutes = signal(true);
     private readonly previewSelection = linkedSignal(() => this.previewableRoutes().at(0));
-    readonly featuredRoute = computed(() => this.showAllRoutes() && this.previewableRoutes().length > 1
-        ? undefined : this.previewSelection());
+    readonly featuredRoute = computed(() => this.showAllRoutes() ? undefined : this.previewSelection());
     readonly mapPreview = computed(() => {
         const item = this.featuredRoute();
 

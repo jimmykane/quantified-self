@@ -11,6 +11,16 @@ it('scrolls saved route rows with the page and keeps wide columns keyboard acces
       await evaluate(`document.body.classList.toggle('dark-theme', ${dark}); document.fonts.ready.then(() => true)`);
       await send('Emulation.setTouchEmulationEnabled', { enabled: width < 500, maxTouchPoints: 1 });
 
+      const allRoutes = () => evaluate(`!!document.querySelector('.routes-map-stage--all') &&
+        !document.querySelector('.route-preview-button[aria-pressed="true"]')`);
+
+      const togglePreview = () => evaluate(`document.querySelector('.routes-map-panel app-page-header button').click()`);
+
+      assert.ok(await allRoutes(), 'Routes opens with the full map and no highlighted thumbnail');
+      await togglePreview();
+      await waitFor(() => evaluate(`document.querySelector('.route-preview-button').getAttribute('aria-pressed') === 'true'`), 'first route preview');
+      await togglePreview();
+      await waitFor(allRoutes, 'return to the full map');
       await evaluate(`document.querySelectorAll('.route-preview-button')[1].click()`);
       await waitFor(() => evaluate(`document.querySelectorAll('.route-preview-button')[1].getAttribute('aria-pressed') === 'true'`), 'thumbnail preview');
       assert.equal(await evaluate(`document.querySelectorAll('.route-table-row input:checked').length`), 0);

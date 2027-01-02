@@ -1313,6 +1313,9 @@ describe('RoutesPageComponent', () => {
 
         expect(routes.map(item => item.route.id)).toEqual(['route-2', 'route-1']);
         expect(component.routeMapRoutes().map(item => item.id)).toEqual(['route-2', 'route-1']);
+        expect(component.featuredRoute()).toBeUndefined();
+        expect(component.mapPreview()).toEqual([cyclingRoute, route]);
+        component.showAllRoutes.set(false);
         expect(component.mapPreview()).toEqual([cyclingRoute]);
         component.nextRoute();
         expect(component.featuredRoute()?.route.id).toBe('route-1');
@@ -1343,7 +1346,10 @@ describe('RoutesPageComponent', () => {
         expect(routes.map(item => item.route.id)).toEqual(['route-2']);
         expect(component.routeMapRoutes().map(item => item.id)).toEqual(['route-2']);
         expect(component.mapPreview()).toEqual([cyclingRoute]);
+        expect(component.featuredRoute()).toBeUndefined();
+        component.showAllRoutes.set(false);
         expect(component.featuredRoute()?.route.id).toBe('route-2');
+        component.showAllRoutes.set(true);
         expect(component.routeResultSummary()).toBe('1 of 2 loaded routes');
         expect(component.routeFilterActive()).toBe(true);
         expect(analyticsServiceMock.logSavedRouteAction).toHaveBeenCalledWith('filter', {
@@ -1356,6 +1362,7 @@ describe('RoutesPageComponent', () => {
         routes = await firstValueFrom(component.routes$!);
 
         expect(routes.map(item => item.route.id)).toEqual(['route-2', 'route-1']);
+        expect(component.mapPreview()).toEqual([cyclingRoute, route]);
         expect(analyticsServiceMock.logSavedRouteAction).toHaveBeenCalledWith('filter', {
             status: 'cleared',
             filterActive: false,
