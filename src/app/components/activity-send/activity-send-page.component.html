@@ -1,4 +1,4 @@
-<main class="qs-workspace-page activity-send-page" aria-labelledby="activity-send-title">
+<main data-section-page class="qs-workspace-page activity-send-page" aria-labelledby="activity-send-title">
   <app-page-header title="Send activities" titleId="activity-send-title">
     <a pageHeaderActions mat-button routerLink="/services" appHapticTap><mat-icon>hub</mat-icon>Manage connections</a>
   </app-page-header>
@@ -13,26 +13,29 @@
       <button mat-button [disabled]="actionPending()" (click)="clearSelection()">Choose dates instead</button>
     </section>
   }
-  <section class="send-setup" aria-label="Choose destination and source" [attr.aria-busy]="changingSetup()">
-    <div class="destination-choice">
-      <span id="activity-destination-label">Destination @if (changingSetup()) { <span role="status">· Updating options…</span> }</span>
-      <mat-radio-group #destinationChoices="matRadioGroup" class="provider-options" aria-labelledby="activity-destination-label" [value]="provider()" (change)="chooseProvider($event.value)" [disabled]="actionPending()">
-        @for (option of providerOptions; track option) {
-          <mat-radio-button class="provider-option" [class.provider-option-selected]="destinationChoices.value === option" [value]="option">
-            {{ option === 'coros' ? 'COROS' : option === 'suunto' ? 'Suunto app' : 'Wahoo' }}
-          </mat-radio-button>
-        }
-      </mat-radio-group>
-    </div>
-    @if (provider()) {
-      <div class="source-choice">
-        <span id="activity-source-label">Activity source</span>
-        <mat-button-toggle-group aria-labelledby="activity-source-label" [value]="source()" (change)="chooseSource($event.value)" [disabled]="actionPending() || sends.batch()?.state === 'confirmed'">
-          <mat-button-toggle value="files">Local files</mat-button-toggle><mat-button-toggle value="saved">Saved activities</mat-button-toggle>
-        </mat-button-toggle-group>
+  <app-section emphasis="primary" heading="Choose destination and source" headingId="send-setup-title" icon="send"
+    [attr.aria-busy]="changingSetup()">
+    <div class="send-setup">
+      <div class="destination-choice">
+        <span id="activity-destination-label">Destination @if (changingSetup()) { <span role="status">· Updating options…</span> }</span>
+        <mat-radio-group #destinationChoices="matRadioGroup" class="provider-options" aria-labelledby="activity-destination-label" [value]="provider()" (change)="chooseProvider($event.value)" [disabled]="actionPending()">
+          @for (option of providerOptions; track option) {
+            <mat-radio-button class="provider-option" [class.provider-option-selected]="destinationChoices.value === option" [value]="option">
+              {{ option === 'coros' ? 'COROS' : option === 'suunto' ? 'Suunto app' : 'Wahoo' }}
+            </mat-radio-button>
+          }
+        </mat-radio-group>
       </div>
-    }
-  </section>
+      @if (provider()) {
+        <div class="source-choice">
+          <span id="activity-source-label">Activity source</span>
+          <mat-button-toggle-group aria-labelledby="activity-source-label" [value]="source()" (change)="chooseSource($event.value)" [disabled]="actionPending() || sends.batch()?.state === 'confirmed'">
+            <mat-button-toggle value="files">Local files</mat-button-toggle><mat-button-toggle value="saved">Saved activities</mat-button-toggle>
+          </mat-button-toggle-group>
+        </div>
+      }
+    </div>
+  </app-section>
   @if (!users.hasProAccessSignal()) {
     <section class="pro-callout" aria-label="Pro required"><p>Sending activities is a Pro feature. Your previous results remain available.</p><a mat-flat-button routerLink="/subscriptions" appHapticTap>Explore Pro</a></section>
   }
@@ -69,7 +72,7 @@
     @if (transfer()) { <div role="status" aria-live="polite">Preparing {{ transfer().name }} · {{ transfer().progress }}%<mat-progress-bar mode="determinate" [value]="transfer().progress"></mat-progress-bar></div> }
     @if (busy() && !transfer() && push.operation() !== 'enable' && notificationPreferences.saving() !== 'activity_delivery') { <div role="status"><mat-progress-bar mode="indeterminate"></mat-progress-bar><p>Checking your selection…</p></div> }
     @if (sends.batch(); as batch) {
-      <section class="send-review" aria-label="Activity send review">
+      <section data-section-frame="inset" class="send-review" aria-label="Activity send review">
         <h2>{{ batch.state === 'draft' ? 'Review before sending' : 'Delivery results' }}</h2>
         <p class="review-summary">{{ batch.accountLabel }} ·
           @if (batch.state === 'draft') {
@@ -162,12 +165,12 @@
       </section>
     }
   }
-  <section aria-label="Recent sends"><h2>Recent sends</h2>
+  <app-section heading="Recent sends" headingId="recent-sends-title" icon="history">
     @for (batch of recentForProvider(); track batch.id) {
       <button mat-button class="recent-send" [disabled]="actionPending()" (click)="openBatch(batch.id, batch.provider)">{{ batch.provider === 'coros' ? 'COROS' : batch.provider === 'suunto' ? 'Suunto' : 'Wahoo' }} · {{ batch.createdAt | date:'medium' }} · @if (batch.state === 'draft') { Draft · {{ batch.total }} activities } @else { {{ batch.finished }}/{{ batch.total }} processed }</button>
     } @empty {
       @if (sends.loadingRecent()) { <p role="status">Loading recent sends… Check your connection if this takes a moment.</p> }
       @else if (!sends.readError()) { <p>No sends for this destination in your recent history.</p> }
     }
-  </section>
+  </app-section>
 </main>

@@ -123,6 +123,12 @@ it('uses the responsive Settings directory, scoped saves, profile dialog, and no
         const theme = document.querySelector('.settings-theme-control');
         const rect = element => element.getBoundingClientRect();
         return {
+          sections: [...document.querySelectorAll('.settings-group')].map(group => {
+            const style = getComputedStyle(group);
+            const heading = group.querySelector('app-page-header');
+            return { framed: style.borderTopWidth === '1px' && style.backgroundColor !== getComputedStyle(group.closest('main')).backgroundColor,
+              notch: getComputedStyle(heading, '::after').maskImage.startsWith('url(') };
+          }),
           profileTop: rect(profile).top,
           profileBottom: rect(profile).bottom,
           editBottom: rect(edit).bottom,
@@ -144,6 +150,9 @@ it('uses the responsive Settings directory, scoped saves, profile dialog, and no
         };
       })()`);
 
+      assert.deepEqual(layout.sections, [
+        { framed: true, notch: true }, { framed: true, notch: false }, { framed: true, notch: false },
+      ], 'Each directory has a distinct surface and only Preferences carries the primary notch');
       assert.ok(layout.profileTop >= 0 && layout.profileBottom < layout.innerHeight, `Identity fits on the first screen at ${width}px`);
       assert.ok(layout.editBottom <= layout.themeTop && layout.editHeight >= 47, 'Edit profile is above preferences and has a full tap target');
       assert.ok(layout.pageWidth <= layout.innerWidth + 1, 'Settings fits the viewport');

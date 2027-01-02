@@ -71,6 +71,7 @@
 }
 
 .peek-panel.position-top {
+  box-sizing: border-box;
   flex-direction: column;
   width: 100%;
   transform-origin: center top;

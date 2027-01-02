@@ -14,10 +14,11 @@ import { AppChartSharedModule } from '../../modules/app-chart-shared.module';
 import { AppHapticsService } from '../../services/app.haptics.service';
 import { AppTimelineNotesService } from '../../services/app.timeline-notes.service';
 import { PageHeaderComponent } from '../shared/page-header/page-header.component';
+import { SectionComponent } from '../shared/section/section.component';
 
 @Component({
   selector: 'app-timeline-note-comparisons-page', standalone: true,
-  imports: [RouterLink, MatButtonModule, MatIconModule, MatListModule, MatProgressBarModule, AppChartSharedModule, PageHeaderComponent],
+  imports: [RouterLink, MatButtonModule, MatIconModule, MatListModule, MatProgressBarModule, AppChartSharedModule, PageHeaderComponent, SectionComponent],
   templateUrl: './timeline-note-comparisons-page.component.html',
   styleUrl: './timeline-note-comparisons-page.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,

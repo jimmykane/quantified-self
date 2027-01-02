@@ -1,4 +1,4 @@
-<main class="tools-compare-page qs-workspace-page" aria-label="Compare and benchmark">
+<main [attr.data-section-page]="showSignedInWorkspace() ? '' : null" class="tools-compare-page qs-workspace-page" aria-label="Compare and benchmark">
   @if (!showSignedInWorkspace()) {
   @if (showPublicOverview()) {
   <section class="hero-section" aria-labelledby="tools-compare-title">
@@ -147,7 +147,7 @@
   } @else {
   <section class="signed-in-workspace" aria-labelledby="tools-compare-workspace-title">
     <app-page-header
-      class="workspace-header"
+      class="workspace-header" data-section-divider="primary"
       title="Compare &amp; benchmark"
       titleId="tools-compare-workspace-title"
       leadingIcon="compare_arrows">
@@ -278,7 +278,7 @@
     </ng-template>
 
     <ng-template #savedComparisonsPanelTemplate>
-    <section class="workspace-panel saved-panel" aria-label="Saved benchmark comparisons">
+    <section data-section-frame="inset" class="workspace-panel saved-panel" aria-label="Saved benchmark comparisons">
       @if (showSavedComparisonsFirst() && needsAccountSetup()) {
       <mat-card appearance="outlined" class="comparison-tool-card">
         <mat-card-content>

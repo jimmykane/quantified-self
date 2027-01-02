@@ -16,7 +16,7 @@
   min-width: 0;
 }
 
-.workout-library { padding-block: var(--space-4); }
+.workout-library .workout-list-heading { margin-block: 0; }
 .library-placement {
   border-top: 1px solid var(--mat-sys-outline-variant);
   padding-block: var(--space-5);
@@ -121,6 +121,7 @@
   color: var(--mat-sys-on-surface-variant);
 }
 
+.plans-header-actions,
 .plans-view-navigation { flex-wrap: wrap; }
 
 .plans-view-navigation,
@@ -316,12 +317,12 @@
   padding-block: var(--space-4);
 }
 
-.workout-library .workout-empty-state > mat-icon,
+.workout-empty-state > mat-icon,
 .workout-library .workout-empty-state > mat-spinner {
   flex: 0 0 24px;
 }
 
-.workout-library .workout-empty-state > span,
+.workout-empty-state > span,
 .library-status-copy {
   min-width: 0;
   overflow-wrap: anywhere;
@@ -349,7 +350,6 @@
 }
 
 .plans-empty-state .plans-header-actions {
-  flex-wrap: wrap;
   justify-content: center;
 }
 

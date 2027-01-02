@@ -66,8 +66,8 @@ mat-sidenav {
   width: 300px;
   min-width: 300px;
   max-width: 360px;
-  background: var(--mat-sidenav-container-background-color);
-  border-right: 1px solid var(--mat-sys-outline-variant);
+  background: var(--qs-section-surface);
+  border-inline-end: 1px solid var(--qs-section-edge);
 
   // Hide scrollbar completely - sidenav should fit content
   .mat-drawer-inner-container {
@@ -84,12 +84,6 @@ mat-sidenav {
   }
 }
 
-/* Dark Theme Overrides */
-:host-context(.dark-theme) {
-  mat-sidenav {
-    border-right: 1px solid var(--mat-sys-outline-variant);
-  }
-}
 
 /* Theme transition overlay */
 .theme-reveal-overlay {

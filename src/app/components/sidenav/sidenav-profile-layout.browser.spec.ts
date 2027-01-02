@@ -14,6 +14,19 @@ it('aligns the account content with navigation rows and keeps the account menu r
       await evaluate(`document.body.classList.toggle('dark-theme', ${dark}); document.fonts.ready.then(() => true)`);
       await evaluate('new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve(true))))');
 
+      await evaluate(`document.querySelector('a[href="/dashboard"]').click()`);
+      await waitFor(() => evaluate(`!!document.querySelector('a[href="/dashboard"][aria-current="page"]')`), 'active dashboard link');
+
+      const active = await evaluate(`(() => {
+        const link = document.querySelector('a[href="/dashboard"]');
+        const style = getComputedStyle(link);
+        return { accent: style.backgroundImage, radius: parseFloat(style.borderRadius),
+          height: link.getBoundingClientRect().height, current: document.querySelectorAll('mat-nav-list [aria-current="page"]').length };
+      })()`);
+
+      assert.equal(active.current, 1);
+      assert.ok(active.accent.includes('linear-gradient') && active.radius > 0 && active.height >= 48, 'Inset active link retains its touch area');
+
       const layout = await evaluate(`(() => {
         const profile = document.querySelector('.sidenav-profile');
         profile.scrollIntoView({ block: 'center', behavior: 'instant' });

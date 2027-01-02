@@ -1,4 +1,4 @@
-<main class="qs-workspace-page" aria-labelledby="note-comparisons-title">
+<main data-section-page class="qs-workspace-page" aria-labelledby="note-comparisons-title">
   <app-page-header titleId="note-comparisons-title" title="Note comparisons" leadingIcon="compare_arrows"
     subtitle="Choose a saved note to compare your recorded sleep, nightly HRV and resting heart rate.">
     <div pageHeaderActions>
@@ -8,8 +8,8 @@
     </div>
   </app-page-header>
   @if (managerError()) { <p class="notes-error" role="alert">{{ managerError() }}</p> }
-  <section class="comparison-notes" aria-labelledby="saved-comparison-notes-title" [attr.aria-busy]="loading()">
-    <h2 id="saved-comparison-notes-title">Choose a note</h2>
+  <app-section class="comparison-notes" heading="Choose a note" headingId="saved-comparison-notes-title"
+    emphasis="primary" icon="edit_note" [attr.aria-busy]="loading()">
     <p class="notes-meta">Each comparison uses matching before-and-after windows and keeps sources separate. Observed differences do not prove cause and effect.</p>
     <p class="notes-meta">Ongoing notes work too. We compare 7, 14 or 28 days before the note’s start with the first days after it—not the latest days of an ongoing note. You need recorded readings on both sides; connecting a device later may not provide that older history.</p>
     @if (loading()) {
@@ -39,5 +39,5 @@
         <button mat-button type="button" appHapticTap [disabled]="loading() || !hasOlder()" (click)="older()">Older</button>
       </nav>
     }
-  </section>
+  </app-section>
 </main>

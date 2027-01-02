@@ -242,7 +242,7 @@ Use the existing shared components for page headings, compact rows, loading over
 
 ### Framed workspace sections
 
-Add `data-section-page` to the route’s `.qs-workspace-page` to give the page and its surrounding gutters the same canvas. The shared `section-surface` mixin gives sections and adjacent summaries an opaque fill, a perimeter and a shadow. Use `--qs-section-rule` for internal dividers and keep `--qs-section-edge` for the perimeter.
+Add `data-section-page` to the existing workspace root to give the page and its surrounding gutters the same canvas. The shared `section-surface` mixin gives sections and adjacent summaries an opaque fill, a perimeter and a shadow. Use `--qs-section-rule` for internal dividers and keep `--qs-section-edge` for the perimeter.
 
 Use the standalone `SectionComponent` (also exported by `SharedModule`) on an `app-section` region for a related heading, actions and content. Keep the route title in its existing `app-page-header`. Inside the frame, the shared page header uses its `section` variant with an `h2`. Supply a unique `headingId` for the label association.
 
@@ -253,10 +253,11 @@ Use the standalone `SectionComponent` (also exported by `SharedModule`) on an `a
 </app-section>
 ```
 
-- Pick one primary section by meaning. Other sections default to secondary. Use `minimal` for an unaccented rule. The visual treatment belongs to `shared/section/section.component.scss`. Replace `section-divider.svg` there to change the primary silhouette without editing consumers. Keep the accent decorative and independent of theme and metric state.
+- Pick one primary section by meaning. Other sections default to secondary. Use `minimal` for an unaccented rule. The shared rules live in `src/styles/_sections.scss`. Replace `src/app/components/shared/section/section-divider.svg` to change the primary silhouette without editing consumers. The active navigation link uses the same `--qs-section-spectrum` stops. Keep the accent decorative and independent of theme and metric state.
 - Use `icon`, `eyebrow`, `subtitle` and `note` for context. Project controls with `sectionActions` and optional footer content with `sectionFooter`. The caller owns disclosure, data and events. An empty body leaves the header accessible and hides the rule. A headerless view needs an accessible label on the section.
 - Use `flush` for a board that supplies its own spacing. Its direct glass panel shares the frame. Tables keep their scroll owner. Avoid additional section borders, gradients or heading styles in route CSS.
-- Dashboard uses Calendar as the primary section and keeps the landscape exclusive to Today. Routes uses the map section. Training follows the active destination. Other page headers, controls, dialogs and sheets retain their own presentation.
+- Prefer `app-section` for standard regions. When a screen needs its existing DOM for focus, scroll ownership or specialised controls, use `data-section-frame="inset"` on the container and `data-section-divider="primary"` or `"secondary"` on its visible heading. A bare `data-section-frame` keeps the container’s own padding. Avoid nesting frames around an already framed panel.
+- Dashboard uses Calendar as the primary section and keeps the landscape exclusive to Today. Routes uses the map section. Training follows the active destination. My Tracks keeps the full map viewport and frames its existing peek panels. Keep route guards, active links, drawers, dialogs and sheets in their existing owners.
 
 ## Page layout: focused pages
 

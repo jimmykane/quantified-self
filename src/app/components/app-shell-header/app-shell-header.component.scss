@@ -38,9 +38,8 @@
   box-sizing: border-box;
   /* Standard toolbar height; safe-area tokens are 0 outside the iOS app shell. */
   padding: calc(var(--space-2) + var(--qs-safe-top)) calc(var(--space-4) + var(--qs-safe-right)) var(--space-2) calc(var(--space-4) + var(--qs-safe-left));
-  background-color: var(--mat-sys-surface-container-lowest);
-  box-shadow: 0 2px 4px color-mix(in srgb, var(--mat-sys-on-surface) 8%, transparent);
-  /* Subtle shadow for depth */
+  background-color: var(--qs-section-surface);
+  box-shadow: inset 0 -1px var(--qs-section-rule);
   position: fixed;
   top: 0;
   left: 0;

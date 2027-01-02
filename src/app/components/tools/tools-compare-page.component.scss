@@ -133,7 +133,7 @@ h2 {
 }
 
 .workspace-header {
-  padding: var(--space-3) 0 var(--space-1);
+  padding-top: var(--space-3);
 }
 
 .workspace-header-actions {
@@ -155,7 +155,6 @@ h2 {
   min-width: 0;
 }
 
-.comparison-tool-card,
 .guest-auth-card,
 .state-card {
   border-radius: var(--radius-sm);

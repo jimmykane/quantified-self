@@ -1,5 +1,6 @@
-<main #assistantPage class="assistant-page qs-workspace-page" aria-labelledby="assistant-title">
-  <div class="assistant-header">
+<div data-section-page #assistantPage class="assistant-page qs-workspace-page">
+<main class="assistant-workspace" data-section-frame aria-labelledby="assistant-title">
+  <div class="assistant-header" data-section-divider="primary">
     <app-page-header title="Assistant" titleId="assistant-title" variant="compact">
       <div pageHeaderActions class="assistant-header-actions">
         <a mat-icon-button routerLink="/help" fragment="ai-insights" aria-label="Assistant help" matTooltip="Assistant help">
@@ -354,3 +355,4 @@
     }
   </section>
 </main>
+</div>

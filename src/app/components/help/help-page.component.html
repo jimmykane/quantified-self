@@ -1,4 +1,4 @@
-<div class="help-page">
+<div class="help-page" data-section-page>
   <header class="docs-hero" [class.docs-hero--compact]="isArticleOpen()">
     <p class="mat-label-large">Quantified Self Support</p>
     <h1 class="mat-display-small hero-title">How can we help?</h1>
@@ -30,7 +30,7 @@
         </button>
 
         <mat-card appearance="outlined" class="article-card" id="help-section-content">
-          <mat-card-header>
+          <mat-card-header data-section-divider="primary">
             <div mat-card-avatar class="section-avatar">
               <mat-icon>{{ selectedSection().icon }}</mat-icon>
             </div>
@@ -74,7 +74,7 @@
 
       <aside class="article-aside">
         <mat-card appearance="outlined" class="support-card">
-          <mat-card-header>
+          <mat-card-header data-section-divider="secondary">
             <div mat-card-avatar class="section-avatar">
               <mat-icon>support_agent</mat-icon>
             </div>
@@ -129,7 +129,7 @@
 
     @if (hasSearchQuery()) {
       <section class="search-results" aria-live="polite">
-        <div class="section-heading">
+        <div class="section-heading" data-section-divider="primary">
           <p class="mat-label-large">Search results</p>
           <h2 class="mat-headline-small">Documentation matching “{{ searchQuery() }}”</h2>
         </div>
@@ -161,8 +161,8 @@
       </section>
     } @else {
       <div class="documentation-grid">
-        <section class="documentation-section" aria-labelledby="browse-documentation-title">
-          <div class="section-heading">
+        <section class="documentation-section" data-section-frame="inset" aria-labelledby="browse-documentation-title">
+          <div class="section-heading" data-section-divider="primary">
             <p class="mat-label-large">Documentation</p>
             <h2 id="browse-documentation-title" class="mat-headline-small">Browse documentation</h2>
             <p class="mat-body-large">Start with the topic closest to what you are trying to do.</p>
@@ -184,7 +184,7 @@
 
         <aside class="documentation-aside">
           <mat-card appearance="outlined" class="popular-guides-card">
-            <mat-card-header>
+            <mat-card-header data-section-divider="secondary">
               <mat-card-title>Popular guides</mat-card-title>
               <mat-card-subtitle>Common places to start.</mat-card-subtitle>
             </mat-card-header>
@@ -201,7 +201,7 @@
           </mat-card>
 
           <mat-card appearance="outlined" class="support-card">
-            <mat-card-header>
+            <mat-card-header data-section-divider="secondary">
               <div mat-card-avatar class="section-avatar">
                 <mat-icon>support_agent</mat-icon>
               </div>

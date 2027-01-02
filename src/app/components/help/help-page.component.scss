@@ -63,7 +63,8 @@
 .quick-action,
 .topic-card {
   --mat-button-outlined-container-shape: var(--radius-md);
-  --mat-button-outlined-outline-color: var(--mat-sys-outline-variant);
+  --mat-button-outlined-outline-color: var(--qs-section-edge);
+  background-color: var(--qs-section-surface);
   width: 100%;
   min-height: 5.5rem;
   height: auto;

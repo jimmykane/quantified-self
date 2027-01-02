@@ -65,8 +65,6 @@
   min-height: 52px;
   gap: var(--space-2);
   margin-bottom: 0;
-  border-top: 1px solid var(--mat-sys-outline-variant);
-  border-bottom: 1px solid var(--mat-sys-outline-variant);
 }
 
 .calendar-period-navigation button[mat-icon-button] { @include filters.icon-control; }
@@ -197,8 +195,6 @@
 
 .calendar-family-volume {
   margin-top: var(--space-6);
-  padding-top: var(--space-5);
-  border-top: 1px solid var(--mat-sys-outline-variant);
 }
 
 .calendar-family-volume-heading {
@@ -315,7 +311,6 @@
   .calendar-period-summary-value {
     font-size: 20px;
   }
-
 }
 
 @media (max-width: 420px) {
@@ -355,6 +350,7 @@
 
 .calendar-page--day .calendar-selected-day {
   padding: var(--space-2) 0 0;
+  background: var(--qs-section-surface);
   // Keep the shared day gutters while enclosing the entire day context.
   @include surfaces.panel-frame($outline-offset: var(--space-1));
 }

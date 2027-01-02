@@ -15,8 +15,6 @@
 }
 
 .assistant-page {
-  display: flex;
-  flex-direction: column;
   width: 100%;
   /* border-box: add the side padding so the content column matches the other focused pages. */
   max-width: calc(var(--qs-page-width-focused) + 2 * var(--space-6));
@@ -28,11 +26,18 @@
   box-sizing: border-box;
 }
 
+.assistant-workspace {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  padding: var(--space-2);
+}
+
 .assistant-header {
   display: grid;
   flex: 0 0 auto;
   gap: var(--space-1);
-  padding: 0 0 var(--space-2);
+  margin-bottom: var(--space-3);
 }
 
 .assistant-header-actions,

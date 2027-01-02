@@ -1,5 +1,5 @@
-<section aria-labelledby="health-overview-title">
-  <header class="health-overview-heading">
+<section [attr.data-section-frame]="exampleOnly() ? null : 'inset'" aria-labelledby="health-overview-title">
+  <header class="health-overview-heading" [attr.data-section-divider]="exampleOnly() ? null : 'primary'">
     <h2 id="health-overview-title" tabindex="-1">Your overview</h2>
     <p class="health-overview-caption"><span>{{ exampleOnly() ? 'Fictional sample readings · Last 30 days' : 'Latest recorded readings' }}</span>
       <span class="health-overview-save-status" role="status" aria-live="polite">

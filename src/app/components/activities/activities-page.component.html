@@ -1,4 +1,4 @@
-<main class="qs-workspace-page activities-page" aria-labelledby="activities-title">
+<main data-section-page class="qs-workspace-page activities-page" aria-labelledby="activities-title">
   <app-page-header title="Activities" titleId="activities-title" leadingIcon="list_alt" subtitle="Find activities by date, sport or tag.">
     <button pageHeaderTitleActions mat-icon-button aria-label="Refresh activities" (click)="refresh()"
       [disabled]="loading() || catalogLoading() || !user()">
@@ -24,36 +24,38 @@
       </div>
     }
     @for (tableUser of tableUsers(); track tableUser.uid) {
-      <app-event-table [pageLayout]="true" [restoreListOnBack]="true" [user]="tableUser" [events]="filteredEvents()" [showActions]="true" presentation="dashboard"
-        [isLoading]="loading()" [showTagFilter]="false"
-        [filterContext]="filterContext()" [preserveSearchOnFilterChange]="true" [hideGeneratedNames]="true"
-        [emptyMessage]="emptyMessage()" [emptyHint]="emptyHint()"
-        [hasLoadError]="historyError()"
-        (eventsChange)="onEventsChange($event)">
-        <div event-table-filters class="activity-explorer-filters">
-          <app-table-date-filter [options]="periods" [value]="period()" customValue="custom" allValue="all"
-            [rangeForm]="customDateForm" [startDate]="rangeDates()?.startDate || null" [endDate]="rangeDates()?.endDate || null"
-            [disabled]="loading()" [navigation]="true" [navigationEnabled]="!!historyRange()" [nextPeriodEnabled]="nextPeriodEnabled()" [currentPeriod]="isCurrentPeriod()"
-            (rangeShift)="navigateRange($event)" (currentPeriodRequested)="goToCurrentPeriod()"
-            (selectionChange)="selectPeriod($event)" (applied)="applyCustomRange()" (cancelled)="cancelCustomRange()"
-            (cleared)="clearCustomRange()" (calendarOpened)="onCustomPickerOpened()"></app-table-date-filter>
-          <app-activity-filter-picker label="Sports" allLabel="All sports" searchLabel="Search sports" [textButton]="true" triggerIcon="directions_run"
-            [disabled]="loading()"
-            [options]="sportOptions()" [selectedValues]="selectedSports()" [shortcuts]="sportShortcuts()"
-            (selectionChange)="selectSports($event)"></app-activity-filter-picker>
-          <app-activity-filter-picker label="Tags" allLabel="All tags" searchLabel="Search tags" [textButton]="true" triggerIcon="sell"
-            [disabled]="loading()"
-            [options]="tagOptions()" [selectedValues]="tagFilterValues()" [loading]="catalogLoading()"
-            (selectionChange)="selectTagFilters($event)"></app-activity-filter-picker>
-          @if (hasMergedEvents()) {
-            <app-merged-activities-toggle [checked]="includeMergedEvents()" [disabled]="loading()" hint=""
-              (checkedChange)="selectMergedEvents($event)"></app-merged-activities-toggle>
-          }
-        </div>
-        <button event-table-empty-action mat-button type="button" (click)="openDateFilter()">
-          <mat-icon aria-hidden="true">date_range</mat-icon>Change dates
-        </button>
-      </app-event-table>
+      <app-section heading="Activity log" headingId="activity-log-title" icon="list_alt" emphasis="primary">
+        <app-event-table [pageLayout]="true" [restoreListOnBack]="true" [user]="tableUser" [events]="filteredEvents()" [showActions]="true" presentation="dashboard"
+          [isLoading]="loading()" [showTagFilter]="false"
+          [filterContext]="filterContext()" [preserveSearchOnFilterChange]="true" [hideGeneratedNames]="true"
+          [emptyMessage]="emptyMessage()" [emptyHint]="emptyHint()"
+          [hasLoadError]="historyError()"
+          (eventsChange)="onEventsChange($event)">
+          <div event-table-filters class="activity-explorer-filters">
+            <app-table-date-filter [options]="periods" [value]="period()" customValue="custom" allValue="all"
+              [rangeForm]="customDateForm" [startDate]="rangeDates()?.startDate || null" [endDate]="rangeDates()?.endDate || null"
+              [disabled]="loading()" [navigation]="true" [navigationEnabled]="!!historyRange()" [nextPeriodEnabled]="nextPeriodEnabled()" [currentPeriod]="isCurrentPeriod()"
+              (rangeShift)="navigateRange($event)" (currentPeriodRequested)="goToCurrentPeriod()"
+              (selectionChange)="selectPeriod($event)" (applied)="applyCustomRange()" (cancelled)="cancelCustomRange()"
+              (cleared)="clearCustomRange()" (calendarOpened)="onCustomPickerOpened()"></app-table-date-filter>
+            <app-activity-filter-picker label="Sports" allLabel="All sports" searchLabel="Search sports" [textButton]="true" triggerIcon="directions_run"
+              [disabled]="loading()"
+              [options]="sportOptions()" [selectedValues]="selectedSports()" [shortcuts]="sportShortcuts()"
+              (selectionChange)="selectSports($event)"></app-activity-filter-picker>
+            <app-activity-filter-picker label="Tags" allLabel="All tags" searchLabel="Search tags" [textButton]="true" triggerIcon="sell"
+              [disabled]="loading()"
+              [options]="tagOptions()" [selectedValues]="tagFilterValues()" [loading]="catalogLoading()"
+              (selectionChange)="selectTagFilters($event)"></app-activity-filter-picker>
+            @if (hasMergedEvents()) {
+              <app-merged-activities-toggle [checked]="includeMergedEvents()" [disabled]="loading()" hint=""
+                (checkedChange)="selectMergedEvents($event)"></app-merged-activities-toggle>
+            }
+          </div>
+          <button event-table-empty-action mat-button type="button" (click)="openDateFilter()">
+            <mat-icon aria-hidden="true">date_range</mat-icon>Change dates
+          </button>
+        </app-event-table>
+      </app-section>
     }
   }
 </main>

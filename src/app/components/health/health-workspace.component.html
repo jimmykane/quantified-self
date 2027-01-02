@@ -3,7 +3,7 @@
   <app-dashboard-chart-library [user]="user" lane="section:health" [seed]="dashboardSeed()" [hideEntryAction]="true" [darkTheme]="isDarkTheme()" [providerFilter]="selectedProviders()" [timelineNotes]="timelineNotes.context()" />
 }
 }
-<main class="health-workspace qs-workspace-page" aria-labelledby="health-title">
+<main data-section-page class="health-workspace qs-workspace-page" aria-labelledby="health-title">
   <app-page-header
     variant="route"
     title="Health"
@@ -98,9 +98,9 @@
       <mat-icon aria-hidden="true">arrow_back</mat-icon>Back to overview
     </button>
 
-  <section class="health-explorer" aria-label="Measurement history">
+  <section data-section-frame="inset" class="health-explorer" aria-label="Measurement history">
       <article class="health-detail" aria-labelledby="health-detail-title">
-        <header class="health-detail-header">
+        <header class="health-detail-header" data-section-divider="primary">
           <div class="health-detail-heading">
             <h2 #metricDetail id="health-detail-title" tabindex="-1">
               <button mat-button type="button" class="health-mobile-metric-title"

@@ -46,11 +46,6 @@
   @include typography.supporting-text;
 }
 
-.health-explorer {
-  border-top: 1px solid var(--mat-sys-outline-variant);
-  padding-top: var(--space-3);
-}
-
 .health-mobile-metric-title {
   display: inline-flex;
   --mat-button-text-container-height: auto;
