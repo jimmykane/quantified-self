@@ -6802,8 +6802,9 @@ The greeting and readings share one surface with inset dividers. Customize Today
 `greetingBackground` choice in the existing Today layout. Ridges (`ridges`) and Contour lines
 (`contours`) persist explicitly. Ridgeline is the default, so selecting it removes the preference.
 Missing or unknown values also use Ridgeline. All three illustrations share the same clock, and
-the editor shows static previews. The background
-does not affect the metric selection, data dependencies or assessment logic.
+the editor shows static previews. Ridgeline keeps the sun, moon and reflection aligned over the lake
+at every viewport size and omits the sunrise and sunset glow. The background does not affect the
+metric selection, data dependencies or assessment logic.
 
 In the starter layout, Sleep joins Training state and Readiness. Other metric orders use the saved sequence.
 The score and status stay visible when the user closes the corresponding scale or explanation. Load columns

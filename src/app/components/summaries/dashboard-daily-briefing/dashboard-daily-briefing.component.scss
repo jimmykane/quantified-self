@@ -117,5 +117,7 @@ app-today-horizon::after {
     background: linear-gradient(to bottom, var(--mist) calc(100% - 7rem), transparent calc(100% - 4.75rem));
   }
 
+  app-today-horizon.ridgeline::after { display: none; }
+
   .dashboard-today-greeting { font-size: var(--mat-sys-title-medium-size); }
 }

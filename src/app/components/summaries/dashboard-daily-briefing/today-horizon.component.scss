@@ -88,7 +88,9 @@ svg, .orbit, .water {
   --sky: color-mix(in srgb, var(--mat-sys-surface) 86%, var(--zenith));
   --rose: #{light-dark(map.get(mat.$rose-palette, 50), map.get(mat.$rose-palette, 60))};
   --coral: #{light-dark(map.get(mat.$red-palette, 60), map.get(mat.$red-palette, 70))};
-  background: var(--glow), linear-gradient(var(--sky), color-mix(in srgb, var(--sky) 86%, var(--edge)));
+  background: linear-gradient(var(--sky), var(--mat-sys-surface));
+
+  .orb { width: clamp(1.5rem, 8cqi, 3.5rem); }
 
   .orb:has(circle) {
     background: linear-gradient(#{map.get($gold, 80)}, var(--coral) 52%, var(--rose));
@@ -96,12 +98,15 @@ svg, .orbit, .water {
     fill: transparent;
   }
 
-  .glint { stroke: color-mix(in srgb, var(--coral), var(--edge) var(--night)); }
+  .glint {
+    stroke: color-mix(in srgb, var(--coral), var(--edge) var(--night));
+    opacity: 0.75;
+  }
 }
 
 .ridgeline-mesh {
   position: absolute;
-  inset: 0 0 0 22%;
+  inset: 0;
   background: linear-gradient(110deg,
     #{light-dark(map.get(mat.$cyan-palette, 60), map.get(mat.$cyan-palette, 80))} 17%,
     #{light-dark(map.get(mat.$azure-palette, 40), map.get(mat.$azure-palette, 70))} 34%,
@@ -110,7 +115,9 @@ svg, .orbit, .water {
   mask: url('./ridgeline.svg') center / 100% 100% no-repeat;
 }
 
-:host(.preview) .ridgeline-mesh { left: 0; }
+@container (width > #{bp.$bp-max-480}) {
+  :host(.ridgeline:not(.preview)) .orbit { left: 22%; width: 78%; }
+}
 
 :host(.ridgeline) .orb:has(circle),
 :host(.contours) .orb circle {
@@ -142,13 +149,14 @@ svg, .orbit, .water {
 // Reserve the lower part of a phone header for the orbit, even with multi-line greetings.
 @container (max-width: #{bp.$bp-max-480}) {
   :host(:not(.preview)) {
-    .orbit, .ridgeline-mesh, svg:not(.stars, .orb) {
+    .orbit, > svg:not(.stars) {
       top: auto;
       height: 7rem;
     }
 
-    .ridgeline-mesh { left: 0; height: 6.5rem; }
     .water { top: auto; height: 2.17rem; }
   }
-  :host(.ridgeline:not(.preview)) .stars { top: auto; height: 7rem; }
+  :host(.ridgeline:not(.preview)) {
+    .orbit, .stars { top: auto; height: 6.25rem; }
+  }
 }

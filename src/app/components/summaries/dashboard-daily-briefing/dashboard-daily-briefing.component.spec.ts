@@ -116,6 +116,42 @@ describe('Dashboard daily briefing', () => {
     }
   });
 
+  it('keeps the Ridgeline sun and reflection together over open water from morning to sunset', () => {
+    vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'] });
+
+    const zone = vi.spyOn(Intl.DateTimeFormat.prototype, 'resolvedOptions')
+      .mockReturnValue({ ...Intl.DateTimeFormat().resolvedOptions(), timeZone: 'Europe/Amsterdam' });
+
+    const visibility = vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('visible');
+
+    try {
+      const { fixture, host } = render();
+      fixture.componentRef.setInput('greeting', 'Good morning, Morgan');
+      fixture.detectChanges();
+      let previousX = 71;
+
+      for (const time of ['08:03', '11:45', '15:29']) {
+        vi.setSystemTime(new Date(`2027-01-02T${time}:00Z`));
+        document.dispatchEvent(new Event('visibilitychange'));
+        fixture.detectChanges();
+
+        const sun = host.querySelector<SVGElement>('.orb:has(circle)')!;
+        const x = parseFloat(sun.style.left);
+        const glint = host.querySelector('.orbit .glint')?.getAttribute('transform');
+
+        expect(x).toBeGreaterThan(previousX);
+        expect(x).toBeLessThan(80);
+        expect(parseFloat(sun.style.top)).toBeLessThan(45);
+        expect(parseFloat(glint!.slice('translate('.length))).toBeCloseTo(x * 10);
+        previousX = x;
+      }
+    } finally {
+      visibility.mockRestore();
+      zone.mockRestore();
+      vi.useRealTimers();
+    }
+  });
+
   it('tracks local daylight, catches up after a hidden tab and releases the decorative clock', () => {
     vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'] });
 
@@ -141,6 +177,7 @@ describe('Dashboard daily briefing', () => {
       fixture.componentRef.setInput('background', 'contours');
       fixture.detectChanges();
       expect(host.querySelector('.topography')).not.toBeNull();
+      expect(position()).toBeCloseTo(77.5);
       expect(host.querySelector('.ridgeline-mesh')).toBeNull();
       expect(host.querySelector('.orb')).toBe(orb);
       expect(host.querySelector('.water')).toBeNull();

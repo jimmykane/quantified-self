@@ -1,4 +1,8 @@
 @let scene = sky();
+@let ridgeline = background() === 'ridgeline';
+<!-- Fit the arc between the two shores of ridgeline.svg, leaving room for the full disc. -->
+@let orbX = ridgeline ? 72 + scene.phase * 7 : scene.x;
+@let orbY = ridgeline ? 25 + scene.drop * 18 : scene.y;
 <svg class="stars" viewBox="0 0 1000 168" preserveAspectRatio="none" [attr.opacity]="scene.night / 100">
   <circle cx="87" cy="27" r="1.6"/><circle cx="312" cy="24" r="1.4"/>
   <circle cx="464" cy="41" r="1.1"/><circle cx="545" cy="24" r="1.9"/>
@@ -8,7 +12,14 @@
   <circle cx="940" cy="62" r="1.1"/><circle cx="965" cy="37" r="1.6"/>
 </svg>
 <span class="orbit">
-  <svg class="orb" viewBox="-27 -27 54 54" [style.left.%]="scene.x" [style.top.%]="scene.y">
+  @if (ridgeline) {
+    <span class="ridgeline-mesh"></span>
+    <svg viewBox="0 0 1000 168" preserveAspectRatio="none">
+      <path class="glint" [attr.transform]="'translate(' + orbX * 10 + ' 0)'"
+        d="M-32 119h64M-26 123h54M-28 127h54M-20 131h43M-22 135h42M-14 139h31M-17 143h32M-12 147h22M-10 151h22M-8 155h13M-4 159h9"/>
+    </svg>
+  }
+  <svg class="orb" viewBox="-27 -27 54 54" [style.left.%]="orbX" [style.top.%]="orbY">
     @if (scene.moon) {
       <path d="M9-26A27 27 0 1 0 26 9 23 23 0 0 1 9-26Z" />
     } @else {
@@ -16,13 +27,7 @@
     }
   </svg>
 </span>
-@if (background() === 'ridgeline') {
-  <span class="ridgeline-mesh"></span>
-  <svg viewBox="0 0 1000 168" preserveAspectRatio="none">
-    <path class="glint" [attr.transform]="'translate(' + scene.x * 10 + ' 0)'" [attr.opacity]="scene.reflection"
-      d="M-19 130h38m-32 4h27m-34 4h37m-30 4h23m-28 4h30m-20 4h17m-23 4h23m-18 4h13m-11 4h9"/>
-  </svg>
-} @else if (background() === 'contours') {
+@if (background() === 'contours') {
   <svg class="topography" viewBox="0 0 1000 168" preserveAspectRatio="none">
     <g class="summit">
       @for (offset of offsets; track offset) {
@@ -47,7 +52,7 @@
       }
     </g>
   </svg>
-} @else {
+} @else if (!ridgeline) {
 <svg viewBox="0 0 1000 168" preserveAspectRatio="none">
   <path fill="var(--distant)" d="M0 74 28 59 42 60 81 30 93 35 103 32 141 52 157 47 188 63 213 57 238 69 271 48 294 54 327 34 352 49 367 48 420 75 440 72 493 94 516 97 551 78 564 78 608 52 618 54 642 33 658 43 664 43 683 58 696 61 718 79 735 86 765 100 785 101 803 106 835 116H0Z"/>
   <path fill="var(--middle)" d="M0 47 35 65 67 72 92 85 115 73 128 74 154 61 171 64 200 47 227 60 246 62 267 77 289 79 324 94 358 83 369 85 418 58 427 59 445 45 467 61 477 62 498 75 513 78 548 95 570 91 603 69 618 73 634 65 657 77 672 79 693 88 708 88 721 96 744 100 764 110 790 115 807 117H0Z"/>

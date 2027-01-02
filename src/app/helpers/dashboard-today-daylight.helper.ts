@@ -75,5 +75,5 @@ function scene(phase: number, drop: number, moon: boolean, dusk: number, night: 
   const sunX = moon ? acrossSky(1 - phase) : x;
   const y = 38 + drop * (55 + 22 * phase);
 
-  return { moon, x, sunX, y: 100 * y / 168, dusk: dusk * 100, night: night * 100, reflection: clamp((x - 67) / 10) };
+  return { moon, phase, drop, x, sunX, y: 100 * y / 168, dusk: dusk * 100, night: night * 100, reflection: clamp((x - 67) / 10) };
 }
