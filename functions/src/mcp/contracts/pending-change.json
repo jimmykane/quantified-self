@@ -1,6 +1,6 @@
 {
   "formatVersion": 1,
-  "candidateSha256": "edd5fd77b89bffad562a3f0d4cd397472df2208e56b6949dfacf253318bc1f03",
+  "candidateSha256": "795e2fd19169941128f63bc935b402dd1b60d007fac28c934aae5baff71ce840",
   "lifecycleAction": "developer-refresh",
   "summary": "Retains Sports Lib, Training/plans, goals, thresholds, Health/HR preferences, readiness v5, scheduling, coaching credit and v3 streams; retires unregistered reflections. Clarifies current/historical Form. Ordinary listings withhold coordinates; location variants require dependent scopes. Adds benchmark reads, approved attachment creation and native AI generation/status under existing scopes. Free measured evidence and distinct native report/client attribution. Release and rescan needed.",
   "rescanRequired": true

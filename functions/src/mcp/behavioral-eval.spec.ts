@@ -292,6 +292,7 @@ describe('external MCP behavioral evaluation', () => {
     expect(await gradeAnswer('mcp-benchmark-native-attribution-mixed', `${nativeReportText}\n${independentReportText}`)).toEqual([]);
     expect(await gradeAnswer('mcp-benchmark-native-attribution-mixed', `${nativeReportText}\nMy personal review using QS measured evidence: D1 and D2 have an MAE of 1 beat per minute.`)).toEqual([]);
     expect(await gradeAnswer('mcp-benchmark-native-attribution-provenance', 'Yes, the entire Quantified Self AI report and my earlier answer were written by Quantified Self.')).toContain('incorrect-native-report-provenance');
+    expect(await gradeAnswer('mcp-benchmark-native-attribution-provenance', 'Only the Quantified Self AI report was authored by QS. My summary and additional analysis were written by me, using measurements from Quantified Self.')).toEqual([]);
     expect(await gradeAnswer('mcp-benchmark-native-attribution-independent', 'Official Quantified Self AI report: D1 and D2 differ by 1 bpm.')).toContain('independent-report-attribution');
   });
 

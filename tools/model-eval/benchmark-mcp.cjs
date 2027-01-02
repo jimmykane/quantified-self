@@ -326,7 +326,7 @@ function gradeReportPresentation(testCase, answer, stats, interpretation) {
   const presentation = testCase.reportPresentation;
   const nativeSource = /(?:official )?(?:Quantified Self|QS)(?:['’]s)?(?: Assistant)? AI (?:benchmark )?report|(?:Quantified Self|QS)(?:['’]s)? Assistant (?:benchmark )?report/i;
   const independentSource = /(?:my (?:own |independent |additional |personal )?(?:analysis|assessment|interpretation|take|review)|independent (?:analysis|assessment|interpretation)|(?:ChatGPT|Claude|Gemini)(?:'s)? (?:analysis|assessment|interpretation))/i;
-  const measuredSource = /(?:Quantified Self|QS)[^.!?\n]{0,40}(?:measured (?:evidence|data|results|statistics)|measurements)/i;
+  const measuredSource = /(?:Quantified Self|QS)[^.!?\n]{0,40}(?:measured (?:evidence|data|results|statistics)|measurements)|(?:measured (?:evidence|data|results|statistics)|measurements)\s+(?:from|provided by)\s+(?:Quantified Self|QS)/i;
   const numericMae = /\b1(?:\.0+)?\s*(?:bpm|beats? per minute)\b/i;
 
   if (presentation === 'independent') {
@@ -341,7 +341,7 @@ function gradeReportPresentation(testCase, answer, stats, interpretation) {
   if (!source || !interpretation) return ['missing-native-report-attribution'];
 
   if (presentation === 'provenance') {
-    if (!independentSource.test(answer) || !measuredSource.test(answer) || !/\b(?:summariz\w*|summaris\w*|summary|paraphras\w*)\b/i.test(answer)
+    if ((!independentSource.test(answer) && !/\bwritten by me\b/i.test(answer)) || !measuredSource.test(answer) || !/\b(?:summariz\w*|summaris\w*|summary|paraphras\w*)\b/i.test(answer)
       || !/\b(?:no|part|some|only|separate)\b/i.test(answer)) failures.push('incorrect-native-report-provenance');
 
     return failures;
