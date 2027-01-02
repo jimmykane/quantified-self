@@ -498,14 +498,15 @@ export async function reconcileClaims(uid: string): Promise<{ role: string }> {
         try {
             // Semantic update: signal that claims have been updated so the client can refresh,
             // but avoid recreating users/{uid}/system/status once account deletion has started.
-            const didWriteClaimsUpdateSignal = await db.runTransaction(async (transaction) => {
-                const [latestDeletionMarkerDoc, latestUserDoc] = await Promise.all([
+            const claimsUpdateResult = await db.runTransaction(async (transaction) => {
+                const [latestDeletionMarkerDoc, latestUserDoc, latestStatusDoc] = await Promise.all([
                     transaction.get(deletionMarkerRef),
-                    transaction.get(userDocRef)
+                    transaction.get(userDocRef),
+                    transaction.get(systemStatusRef),
                 ]);
 
                 if (!latestUserDoc.exists) {
-                    return false;
+                    return 'skip-deleted' as const;
                 }
 
                 if (latestDeletionMarkerDoc.exists) {
@@ -514,19 +515,45 @@ export async function reconcileClaims(uid: string): Promise<{ role: string }> {
                     if (expireAtMs !== null && expireAtMs <= Date.now()) {
                         transaction.delete(deletionMarkerRef);
                     } else {
-                        return false;
+                        return 'skip-deleted' as const;
                     }
                 }
 
-                transaction.set(systemStatusRef, {
-                    claimsUpdatedAt: FieldValue.serverTimestamp()
-                }, { merge: true });
+                // The subscription query was the entitlement evidence for this Auth write.
+                // A later status revision may belong to a newer renewal or reconciliation.
+                // Leave it pending even if a newer Auth write was already acknowledged:
+                // this older Auth write could have overwritten those claims.
+                const roleReadAt = snapshot.readTime;
+                const latestStatusUpdatedAt = latestStatusDoc.updateTime;
 
-                return true;
+                if (latestStatusUpdatedAt && roleReadAt && latestStatusUpdatedAt.toMillis() > roleReadAt.toMillis()) {
+                    // Advance the pending revision even when work is already pending.
+                    // A concurrent reconciliation may still try to acknowledge its earlier Auth write.
+                    transaction.set(systemStatusRef, {
+                        claimsReconciliationPendingAt: FieldValue.serverTimestamp(),
+                    }, { merge: true });
+
+                    return 'pending-newer-revision' as const;
+                }
+
+                const claimsUpdatedAt = FieldValue.serverTimestamp();
+
+                if (latestStatusDoc.data()?.claimsReconciliationPendingAt !== undefined) {
+                    transaction.set(systemStatusRef, {
+                        claimsUpdatedAt,
+                        claimsReconciliationPendingAt: FieldValue.delete(),
+                    }, { merge: true });
+                } else {
+                    transaction.set(systemStatusRef, { claimsUpdatedAt }, { merge: true });
+                }
+
+                return 'acknowledged' as const;
             });
 
-            if (!didWriteClaimsUpdateSignal) {
+            if (claimsUpdateResult === 'skip-deleted') {
                 logger.info(`[reconcileClaims] Skipping users/${uid}/system/status.claimsUpdatedAt because deletion is in progress or the user root is missing.`);
+            } else if (claimsUpdateResult === 'pending-newer-revision') {
+                logger.info(`[reconcileClaims] Leaving newer claims reconciliation pending for ${uid}.`);
             }
         } catch (error) {
             logger.error(`[reconcileClaims] Failed to write users/${uid}/system/status.claimsUpdatedAt.`, error);

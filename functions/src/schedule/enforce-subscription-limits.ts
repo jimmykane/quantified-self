@@ -176,6 +176,7 @@ function planEnforcement(
     userExists: boolean,
 ): EnforcementPlan {
     const { systemData, activeSubscriptions, hasActiveSubscription, isPro } = state;
+    const claimsPending = userExists && systemData?.claimsReconciliationPendingAt !== undefined;
 
     if (isPro) {
         // A missed renewal event may have left an old grace deadline behind.
@@ -188,7 +189,7 @@ function planEnforcement(
         }
 
         // A previous renewal committed its grace cleanup but has not finished Auth reconciliation.
-        if (userExists && hasActiveSubscription && systemData?.claimsUpdatedAt === null) return { action: 'reconcile' };
+        if (claimsPending && hasActiveSubscription) return { action: 'reconcile' };
 
         return { action: 'skip' };
     }
@@ -201,7 +202,9 @@ function planEnforcement(
         // Keep the expired deadline as evidence this downgrade already received grace.
         // Clearing it would initialize a new grace period on the next daily run.
 
-        return { action: hasConnectedServices ? 'disconnect' : 'skip' };
+        if (hasConnectedServices) return { action: 'disconnect' };
+
+        return { action: claimsPending ? 'reconcile' : 'skip' };
     }
 
     const scheduledDeadline = getGraceDeadline(systemData?.scheduledGracePeriodUntil);
@@ -216,7 +219,9 @@ function planEnforcement(
         };
     }
 
-    return { action: hasConnectedServices ? 'disconnect' : 'skip' };
+    if (hasConnectedServices) return { action: 'disconnect' };
+
+    return { action: claimsPending ? 'reconcile' : 'skip' };
 }
 
 function isAuthUserNotFoundError(error: unknown): boolean {

@@ -3,7 +3,7 @@ import { Auth } from 'app/firebase/auth';
 import { Firestore } from 'app/firebase/firestore';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { AppUserInterface } from '../models/app-user.interface';
-import { UserProfileVerificationService } from './user-profile-verification.service';
+import { mergeUserProfileDocuments, UserProfileVerificationService } from './user-profile-verification.service';
 import { AppUserUtilities } from '../utils/app.user.utilities';
 import { loadUserSettingsUtilities } from '../helpers/user-settings.loader';
 import { FirebaseError } from 'firebase/app';
@@ -37,6 +37,18 @@ describe('UserProfileVerificationService', () => {
       { provide: Firestore, useValue: { app } },
     ] });
     service = TestBed.inject(UserProfileVerificationService);
+  });
+
+  it('keeps internal claims recovery state out of the editable profile', async () => {
+    const user = { uid: 'u1', claimsReconciliationPendingAt: { seconds: 100, nanoseconds: 0 } };
+
+    const profile = await mergeUserProfileDocuments('u1', {
+      user,
+      system: { stripeRole: 'pro', claimsReconciliationPendingAt: { seconds: 123, nanoseconds: 0 } },
+    });
+
+    expect(profile).toMatchObject({ uid: 'u1', stripeRole: 'pro' });
+    expect(profile).not.toHaveProperty('claimsReconciliationPendingAt');
   });
 
   it('adds no reads for a complete profile', async () => {

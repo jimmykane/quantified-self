@@ -97,6 +97,7 @@ describe('enforceSubscriptionLimits', () => {
         vi.clearAllMocks();
 
         mockGetUser.mockResolvedValue({ customClaims: {} });
+        mockSetCustomUserClaims.mockReset().mockResolvedValue(undefined);
         mockFirestoreInstance.runTransaction.mockImplementation(async <Result>(callback: (transaction: {
             get: (ref: { get: () => Promise<FirebaseFirestore.DocumentSnapshot | FirebaseFirestore.QuerySnapshot> }) => Promise<FirebaseFirestore.DocumentSnapshot | FirebaseFirestore.QuerySnapshot>;
             set: (ref: { set: (data: FirebaseFirestore.DocumentData, options: FirebaseFirestore.SetOptions) => void }, data: FirebaseFirestore.DocumentData, options: FirebaseFirestore.SetOptions) => void;
@@ -353,7 +354,8 @@ describe('enforceSubscriptionLimits', () => {
         lastDowngradedAt?: string;
         complimentaryProUntil?: number;
         basicRetirementCompleted?: boolean;
-        claimsUpdatedAt?: Timestamp | null;
+        claimsUpdatedAt?: Timestamp;
+        claimsReconciliationPendingAt?: Timestamp;
     }
 
     interface ActiveSubscriptionFixture {
@@ -365,9 +367,23 @@ describe('enforceSubscriptionLimits', () => {
 
     function setupGraceScan(systemData: GraceScanStatus, subscriptions: ActiveSubscriptionFixture[] = []) {
         let connected = true;
+        let currentSubscriptions = subscriptions;
+        let revision = Date.now();
         const systemDoc = mockDoc(systemData);
+        systemDoc.get.mockImplementation(async () => ({
+            exists: true,
+            updateTime: Timestamp.fromDate(new Date(revision)),
+            data: () => ({ ...systemData }),
+        }));
         systemDoc.set.mockImplementation(async (update: FirebaseFirestore.DocumentData) => {
+            revision++;
             Object.assign(systemData, update);
+
+            if (update.claimsUpdatedAt === 'SERVER_TIMESTAMP') systemData.claimsUpdatedAt = Timestamp.fromDate(new Date(revision));
+
+            if (update.claimsReconciliationPendingAt === 'SERVER_TIMESTAMP') systemData.claimsReconciliationPendingAt = Timestamp.fromDate(new Date(revision));
+
+            if (update.claimsReconciliationPendingAt === 'DELETE_SENTINEL') delete systemData.claimsReconciliationPendingAt;
 
             if (update.gracePeriodUntil === 'DELETE_SENTINEL') delete systemData.gracePeriodUntil;
 
@@ -375,7 +391,12 @@ describe('enforceSubscriptionLimits', () => {
 
             if (update.lastDowngradedAt === 'DELETE_SENTINEL') delete systemData.lastDowngradedAt;
         });
-        const subscriptionQuery = mockQuery(subscriptions.map((sub, index) => ({ id: `sub-${index}`, data: () => sub })));
+        const subscriptionQuery = mockQuery([]);
+        subscriptionQuery.get.mockImplementation(async () => ({
+            empty: currentSubscriptions.length === 0,
+            docs: currentSubscriptions.map((sub, index) => ({ id: `sub-${index}`, data: () => sub })),
+            readTime: Timestamp.fromDate(new Date(revision)),
+        }));
         mockFirestoreInstance.collection.mockImplementation((path: string) => {
             if (path === GARMIN_API_TOKENS_COLLECTION_NAME) return mockQuery(connected ? [{ id: 'user1' }] : []);
 
@@ -383,11 +404,22 @@ describe('enforceSubscriptionLimits', () => {
 
             if (path.includes('subscriptions')) return subscriptionQuery;
 
+            if (path === 'userDeletionTombstones') return { doc: () => mockDoc({}) };
+
             return mockQuery([]);
         });
-        mockFirestoreInstance.doc.mockImplementation((path: string) => path === 'users/user1/system/status' ? systemDoc : mockDoc({}));
+        mockFirestoreInstance.doc.mockImplementation((path: string) => {
+            if (path === 'users/user1/system/status') return systemDoc;
 
-        return { systemDoc, subscriptionQuery, disconnect: () => { connected = false; } };
+            if (path === 'users/user1') return mockDoc({ hasSubscribedOnce: true });
+
+            return mockDoc({});
+        });
+
+        return {
+            systemDoc, subscriptionQuery, disconnect: () => { connected = false; },
+            renew: (nextSubscriptions: ActiveSubscriptionFixture[]) => { currentSubscriptions = nextSubscriptions; },
+        };
     }
 
     it('promotes the promised future deadline once and preserves it on the next scan', async () => {
@@ -459,7 +491,7 @@ describe('enforceSubscriptionLimits', () => {
             gracePeriodUntil: 'DELETE_SENTINEL',
             scheduledGracePeriodUntil: 'DELETE_SENTINEL',
             lastDowngradedAt: 'DELETE_SENTINEL',
-            claimsUpdatedAt: null,
+            claimsReconciliationPendingAt: 'SERVER_TIMESTAMP',
         }, { merge: true });
         expect(deauthorizeServiceSpy).not.toHaveBeenCalled();
         expect(Claims.reconcileClaims).toHaveBeenCalledWith('user1');
@@ -481,6 +513,7 @@ describe('enforceSubscriptionLimits', () => {
         reconcile.mockImplementationOnce(async () => {
             // Successful reconciliation publishes the claimsUpdatedAt timestamp.
             status.claimsUpdatedAt = Timestamp.now();
+            delete status.claimsReconciliationPendingAt;
 
             return { role: 'pro' };
         });
@@ -488,19 +521,110 @@ describe('enforceSubscriptionLimits', () => {
         await runScan();
         expect(status.gracePeriodUntil).toBeUndefined();
         expect(status.lastDowngradedAt).toBeUndefined();
-        expect(status.claimsUpdatedAt).toBeNull();
+        expect(status.claimsReconciliationPendingAt).toBeDefined();
         expect(reconcile).toHaveBeenCalledTimes(1);
         expect(systemDoc.set).toHaveBeenCalledTimes(1);
 
         await runScan();
         expect(reconcile).toHaveBeenCalledTimes(2);
-        expect(status.claimsUpdatedAt).not.toBeNull();
+        expect(status.claimsReconciliationPendingAt).toBeUndefined();
         expect(systemDoc.set).toHaveBeenCalledTimes(1);
         expect(mockFirestoreInstance.runTransaction).toHaveBeenCalledTimes(1);
 
         await runScan();
         expect(reconcile).toHaveBeenCalledTimes(2);
         expect(systemDoc.set).toHaveBeenCalledTimes(1);
+        expect(deauthorizeServiceSpy).not.toHaveBeenCalled();
+    });
+
+    it.each(['failed', 'completed', 'acknowledgement delayed'])(
+        'keeps a newer renewal pending when an older Free Auth write resumes (renewal: %s)',
+        async renewal => {
+            const status: GraceScanStatus = {
+                gracePeriodUntil: Timestamp.fromDate(new Date(Date.now() - 10_000)),
+                lastDowngradedAt: 'SERVER_TIMESTAMP',
+                claimsUpdatedAt: Timestamp.fromDate(new Date(Date.now() - 20_000)),
+            };
+
+            const { systemDoc, renew } = setupGraceScan(status, [{ role: 'basic', status: 'active' }]);
+            // Use the real Auth reconciliation for both the older event and the daily scan.
+            vi.mocked(Claims.reconcileClaims).mockRestore();
+            const freeStarted = Promise.withResolvers<void>();
+            const resumeFree = Promise.withResolvers<void>();
+            const paidAckStarted = Promise.withResolvers<void>();
+            const resumePaidAck = Promise.withResolvers<void>();
+            let failPaidWrite = renewal === 'failed';
+            let holdPaidAck = renewal === 'acknowledgement delayed';
+            let role = 'free';
+            mockSetCustomUserClaims.mockImplementation(async (_uid: string, claims: { stripeRole: string }) => {
+                if (claims.stripeRole === 'free') {
+                    freeStarted.resolve();
+                    await resumeFree.promise;
+                } else if (failPaidWrite) {
+                    failPaidWrite = false;
+                    throw new Error('Transient renewal Auth failure');
+                } else if (holdPaidAck) {
+                    holdPaidAck = false;
+                    const readStatus = systemDoc.get.getMockImplementation();
+
+                    if (!readStatus) throw new Error('Missing status reader');
+
+                    systemDoc.get.mockImplementationOnce(async () => {
+                        paidAckStarted.resolve();
+                        await resumePaidAck.promise;
+
+                        return readStatus();
+                    });
+                }
+
+                role = claims.stripeRole;
+            });
+            const older = Claims.reconcileClaims('user1');
+            await Promise.race([freeStarted.promise, older.then(() => { throw new Error('Free reconciliation did not pause'); })]);
+            let renewalScan: Promise<void> | undefined;
+
+            try {
+                renew([{ role: 'pro', status: 'active', cancel_at_period_end: false }]);
+                renewalScan = runScan();
+
+                if (renewal === 'acknowledgement delayed') {
+                    await Promise.race([paidAckStarted.promise, renewalScan.then(() => { throw new Error('Paid acknowledgement did not pause'); })]);
+                } else {
+                    await renewalScan;
+                }
+
+                expect(status.gracePeriodUntil).toBeUndefined();
+                expect(status.claimsReconciliationPendingAt !== undefined).toBe(renewal !== 'completed');
+            } finally {
+                resumeFree.resolve();
+                await older;
+                resumePaidAck.resolve();
+                await renewalScan;
+            }
+
+            expect(role).toBe('free');
+            expect(status.claimsReconciliationPendingAt).toBeDefined();
+            const writesBeforeRetry = systemDoc.set.mock.calls.length;
+            await runScan();
+            expect(role).toBe('pro');
+            expect(status.claimsReconciliationPendingAt).toBeUndefined();
+            expect(systemDoc.set).toHaveBeenCalledTimes(writesBeforeRetry + 1);
+            await runScan();
+            expect(systemDoc.set).toHaveBeenCalledTimes(writesBeforeRetry + 1);
+            expect(deauthorizeServiceSpy).not.toHaveBeenCalled();
+        },
+    );
+
+    it('repairs pending claims for an expired account without connected services', async () => {
+        const { systemDoc, disconnect } = setupGraceScan({
+            gracePeriodUntil: Timestamp.fromDate(new Date(Date.now() - 10_000)),
+            claimsReconciliationPendingAt: Timestamp.now(),
+        });
+
+        disconnect();
+        await runScan();
+        expect(Claims.reconcileClaims).toHaveBeenCalledWith('user1');
+        expect(systemDoc.set).not.toHaveBeenCalled();
         expect(deauthorizeServiceSpy).not.toHaveBeenCalled();
     });
 
@@ -538,7 +662,7 @@ describe('enforceSubscriptionLimits', () => {
         });
         await runScan();
         expect(systemDoc.set).toHaveBeenCalledExactlyOnceWith({
-            gracePeriodUntil: 'DELETE_SENTINEL', scheduledGracePeriodUntil: 'DELETE_SENTINEL', lastDowngradedAt: 'DELETE_SENTINEL', claimsUpdatedAt: null,
+            gracePeriodUntil: 'DELETE_SENTINEL', scheduledGracePeriodUntil: 'DELETE_SENTINEL', lastDowngradedAt: 'DELETE_SENTINEL', claimsReconciliationPendingAt: 'SERVER_TIMESTAMP',
         }, { merge: true });
         expect(deauthorizeServiceSpy).not.toHaveBeenCalled();
         expect(mockSetCustomUserClaims).not.toHaveBeenCalled();

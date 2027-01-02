@@ -486,7 +486,7 @@ describe('onSubscriptionUpdated', () => {
                 gracePeriodUntil: 'DELETE_SENTINEL',
                 scheduledGracePeriodUntil: 'DELETE_SENTINEL',
                 lastDowngradedAt: 'DELETE_SENTINEL',
-                claimsUpdatedAt: null,
+                claimsReconciliationPendingAt: 'SERVER_TIMESTAMP',
             }, { merge: true });
 
             // Should call reconcileClaims twice (initial + after clearing grace period)
@@ -518,7 +518,7 @@ describe('onSubscriptionUpdated', () => {
                 gracePeriodUntil: 'DELETE_SENTINEL',
                 scheduledGracePeriodUntil: expect.anything(),
                 lastDowngradedAt: 'DELETE_SENTINEL',
-                claimsUpdatedAt: null,
+                claimsReconciliationPendingAt: 'SERVER_TIMESTAMP',
             }), { merge: true });
             const scheduledWrite = setSpy.mock.calls[0][0].scheduledGracePeriodUntil;
             expect(scheduledWrite.toDate()).toEqual(new Date('2026-02-14T12:00:00.000Z'));
@@ -549,7 +549,7 @@ describe('onSubscriptionUpdated', () => {
                 gracePeriodUntil: 'DELETE_SENTINEL',
                 scheduledGracePeriodUntil: 'DELETE_SENTINEL',
                 lastDowngradedAt: 'DELETE_SENTINEL',
-                claimsUpdatedAt: null,
+                claimsReconciliationPendingAt: 'SERVER_TIMESTAMP',
             }, { merge: true });
         });
 
@@ -999,7 +999,7 @@ describe('onSubscriptionUpdated', () => {
                 gracePeriodUntil: 'DELETE_SENTINEL',
                 scheduledGracePeriodUntil: 'DELETE_SENTINEL',
                 lastDowngradedAt: 'DELETE_SENTINEL',
-                claimsUpdatedAt: null,
+                claimsReconciliationPendingAt: 'SERVER_TIMESTAMP',
             }, { merge: true });
 
             // Should reconcile claims twice

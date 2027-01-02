@@ -354,8 +354,7 @@ describe('reconcileClaims', () => {
         expect(mockSet).not.toHaveBeenCalled();
     });
 
-    it('publishes the renewal claims timestamp only after Auth reconciliation succeeds', async () => {
-        systemStatusData.claimsUpdatedAt = null;
+    it('publishes the claims timestamp only after Auth reconciliation succeeds', async () => {
         mockGet.mockResolvedValue({ empty: false, docs: [{ data: () => ({ status: 'active', role: 'pro' }) }] });
         mockSetCustomUserClaims.mockRejectedValueOnce(new Error('Transient Auth failure'));
 

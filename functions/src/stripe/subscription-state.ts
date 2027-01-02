@@ -110,8 +110,8 @@ export function activeSubscriptionGraceState(
             gracePeriodUntil: FieldValue.delete(),
             scheduledGracePeriodUntil: scheduledGracePeriodUntil ?? FieldValue.delete(),
             lastDowngradedAt: FieldValue.delete(),
-            // Reconciliation publishes a new timestamp only after Auth claims succeed.
-            claimsUpdatedAt: null,
+            // Renewals must remain retryable until Auth acknowledges this status revision.
+            claimsReconciliationPendingAt: FieldValue.serverTimestamp(),
         }
         : null;
 
