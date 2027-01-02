@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const lazy = vi.hoisted(() => ({ loaded: vi.fn(), handle: vi.fn().mockResolvedValue(undefined),
     guard: vi.fn().mockResolvedValue({ shouldSkip: true, userExists: false, deletionInProgress: true }) }));
@@ -21,12 +21,101 @@ beforeEach(async () => {
     triggers = await import('./derived-metrics.trigger');
 });
 
+afterEach(() => vi.useRealTimers());
+
 const write = (before: unknown, after: unknown) => ({ params: { uid: 'owner', eventId: 'workout' }, data: {
     before: { exists: before !== undefined, data: () => before },
     after: { exists: after !== undefined, data: () => after },
 } });
 
+const healthWrite = (id: string, source = 'firestore-source') => ({
+    ...write(undefined, { metricIds: ['body_weight'] }), id, source,
+    params: { uid: 'owner', sourceRecordId: 'health-record' },
+});
+
+type SourceTrigger = typeof triggers.onDashboardDerivedMetricsHealthWrite | typeof triggers.onDashboardDerivedMetricsEventWrite;
+
+type HealthWriteFixture = ReturnType<typeof healthWrite>;
+
+type FixtureTrigger = SourceTrigger & ((input: HealthWriteFixture) => Promise<void>);
+
+function invokeTrigger(trigger: SourceTrigger, event: HealthWriteFixture): Promise<void> {
+    // SAFETY: The Firestore test fixture exposes the raw handler, which accepts this event fixture.
+    return (trigger as FixtureTrigger)(event);
+}
+
 describe('lazy derived source triggers', () => {
+    it('skips an exact successful Health event redelivered five minutes later', async () => {
+        vi.useFakeTimers();
+        vi.setSystemTime(0);
+
+        const event = healthWrite('health-write');
+        await invokeTrigger(triggers.onDashboardDerivedMetricsHealthWrite, event);
+        vi.setSystemTime(5 * 60_000);
+        await invokeTrigger(triggers.onDashboardDerivedMetricsHealthWrite, event);
+
+        expect(lazy.handle).toHaveBeenCalledExactlyOnceWith(event, 'health');
+
+        const newWrite = healthWrite('new-write');
+        await invokeTrigger(triggers.onDashboardDerivedMetricsHealthWrite, newWrite);
+        expect(lazy.handle).toHaveBeenCalledTimes(2);
+        expect(lazy.handle).toHaveBeenLastCalledWith(newWrite, 'health');
+    });
+
+    it('expires successful event IDs after fifteen minutes without extending on hits', async () => {
+        vi.useFakeTimers();
+        vi.setSystemTime(0);
+
+        const event = healthWrite('expiring-write');
+        await invokeTrigger(triggers.onDashboardDerivedMetricsHealthWrite, event);
+        vi.setSystemTime(15 * 60_000 - 1);
+        await invokeTrigger(triggers.onDashboardDerivedMetricsHealthWrite, event);
+        expect(lazy.handle).toHaveBeenCalledOnce();
+
+        vi.setSystemTime(15 * 60_000);
+        await invokeTrigger(triggers.onDashboardDerivedMetricsHealthWrite, event);
+        expect(lazy.handle).toHaveBeenCalledTimes(2);
+    });
+
+    it('does not remember an unsuccessful delivery', async () => {
+        const event = healthWrite('retryable-write');
+        const failure = new Error('task enqueue unavailable');
+
+        lazy.handle.mockRejectedValueOnce(failure);
+        await expect(invokeTrigger(triggers.onDashboardDerivedMetricsHealthWrite, event)).rejects.toBe(failure);
+        await invokeTrigger(triggers.onDashboardDerivedMetricsHealthWrite, event);
+        await invokeTrigger(triggers.onDashboardDerivedMetricsHealthWrite, event);
+
+        expect(lazy.handle).toHaveBeenCalledTimes(2);
+    });
+
+    it('does not conflate an event ID across sources or trigger kinds', async () => {
+        const event = healthWrite('source-scoped');
+        const otherSource = healthWrite('source-scoped', 'other-firestore-source');
+
+        await invokeTrigger(triggers.onDashboardDerivedMetricsHealthWrite, event);
+        await invokeTrigger(triggers.onDashboardDerivedMetricsHealthWrite, otherSource);
+        await invokeTrigger(triggers.onDashboardDerivedMetricsEventWrite, event);
+
+        expect(lazy.handle).toHaveBeenCalledTimes(3);
+        expect(lazy.handle).toHaveBeenLastCalledWith(event, 'event');
+    });
+
+    it('limits retained event IDs to 1024 and safely rehandles an evicted delivery', async () => {
+        const first = healthWrite('event-0');
+
+        await invokeTrigger(triggers.onDashboardDerivedMetricsHealthWrite, first);
+
+        for (let index = 1; index <= 1024; index++) {
+            await invokeTrigger(triggers.onDashboardDerivedMetricsHealthWrite, healthWrite(`event-${index}`));
+        }
+
+        await invokeTrigger(triggers.onDashboardDerivedMetricsHealthWrite, healthWrite('event-1024'));
+        expect(lazy.handle).toHaveBeenCalledTimes(1025);
+        await invokeTrigger(triggers.onDashboardDerivedMetricsHealthWrite, first);
+        expect(lazy.handle).toHaveBeenCalledTimes(1026);
+    });
+
     it('does not load the handler for empty, irrelevant or preparation-only deliveries', async () => {
         await (triggers.onDashboardDerivedMetricsEventWrite as unknown as (event: unknown) => Promise<void>)({ params: {} });
         await (triggers.onDashboardDerivedMetricsEventWrite as unknown as (event: unknown) => Promise<void>)(write(undefined, undefined));

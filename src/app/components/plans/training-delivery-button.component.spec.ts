@@ -87,6 +87,7 @@ describe('Training delivery summaries on the workspace', () => {
     fixture.componentRef.setInput('scope', scope); fixture.componentRef.setInput('entityId', scope === 'plan' ? 'p' : 'w');
     fixture.componentRef.setInput('title', scope === 'plan' ? plan.name : workout.title);
     fixture.componentRef.setInput('summaryWorkouts', [workout]); fixture.componentRef.setInput('summaryPlan', plan);
+    fixture.componentRef.setInput('summaryNowMs', Date.parse('2027-01-01T12:00:00Z'));
     fixture.detectChanges();
     await vi.waitFor(() => { fixture.detectChanges(); expect(fixture.componentInstance.summaries().length).toBe(1); });
 

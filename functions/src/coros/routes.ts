@@ -3,6 +3,7 @@
 import * as admin from 'firebase-admin';
 import * as crypto from 'crypto';
 import * as logger from 'firebase-functions/logger';
+import { z } from 'zod';
 import { HttpsError, onCall } from 'firebase-functions/v2/https';
 import {
   COROSAPIAuth2ServiceTokenInterface,
@@ -15,6 +16,7 @@ import {
 
 import { FUNCTIONS_MANIFEST } from '../../../shared/functions-manifest';
 import { FirestoreRouteJSON } from '../../../shared/app-route.interface';
+import { getRouteDeliveryMetadataRef } from '../routes/route-persistence';
 import { resolveProviderRouteSportAlias } from '../../../shared/route-sport-aliases';
 import { isCOROSRouteUploadUIDAllowlisted } from '../../../shared/coros-rollout';
 import * as requestPromise from '../request-helper';
@@ -449,15 +451,35 @@ export async function createCOROSRouteSendContext(userID: string): Promise<COROS
   return { providerUserId: snapshot.id };
 }
 
+const corosSavedRouteIDSchema = z.string().regex(/^[1-9]\d{0,18}$/).pipe(z.string().refine(value => BigInt(value) < (1n << 63n)));
+
+async function readSavedCOROSRouteID(userID: string, routeID: string, providerUserId: string): Promise<string | null> {
+  const delivery = await getRouteDeliveryMetadataRef(admin.firestore(), userID, routeID, ServiceNames.COROSAPI, providerUserId).get();
+  const existingID = delivery.get('providerRouteId');
+
+  if (existingID == null) return null;
+
+  if (delivery.get('serviceName') !== ServiceNames.COROSAPI || delivery.get('providerUserId') !== providerUserId) {
+    throw new HttpsError('failed-precondition', 'The existing COROS route belongs to an unverified account.');
+  }
+
+  const parsed = corosSavedRouteIDSchema.safeParse(existingID);
+
+  if (!parsed.success) throw new HttpsError('failed-precondition', 'The saved COROS route identity could not be verified.');
+
+  return parsed.data;
+}
+
 export async function uploadGPXRouteToCOROS(params: {
   userID: string;
   gpxContent: string;
   routeFile: RouteFileInterface;
   stableRouteKey: string;
   fallbackName?: unknown;
-  routeDocument?: Pick<FirestoreRouteJSON, 'activityTypes'>;
+  routeDocument?: Pick<FirestoreRouteJSON, 'activityTypes' | 'deliverySummaries'>;
   expectedProviderUserId?: string;
-}): Promise<COROSRouteUploadResult> {
+  savedRouteID?: string;
+}, readSavedRouteID = readSavedCOROSRouteID): Promise<COROSRouteUploadResult> {
   const gpxBytes = Buffer.byteLength(params.gpxContent, 'utf8');
 
   if (gpxBytes === 0) throw new HttpsError('invalid-argument', 'Generated GPX route content is empty.');
@@ -473,11 +495,23 @@ export async function uploadGPXRouteToCOROS(params: {
   }
 
   return withActiveCOROSRouteToken(params.userID, params.expectedProviderUserId, async (token, providerUserId) => {
-    const providerRouteId = createCOROSRouteId(
+    // Saved routes use a stable identity; own-account legacy receipts retain the original
+    // revision-derived ID so a rename updates the route already in the COROS library.
+    const existingID = params.savedRouteID
+      ? await readSavedRouteID(params.userID, params.savedRouteID, providerUserId)
+      : null;
+
+    if (existingID == null && params.savedRouteID && params.routeDocument?.deliverySummaries?.some(summary =>
+      summary.serviceName === ServiceNames.COROSAPI
+      && (summary.latestProviderUserId === providerUserId || summary.providerUserIds?.includes(providerUserId)))) {
+      throw new HttpsError('failed-precondition', 'The existing COROS route ID is missing.');
+    }
+
+    const providerRouteId = existingID || createCOROSRouteId(
       params.userID,
       providerUserId,
       params.stableRouteKey,
-      params.gpxContent,
+      params.savedRouteID ? '' : params.gpxContent,
     );
 
     const duration = getRouteMetric(params.routeFile, DataDuration.type);
@@ -489,7 +523,8 @@ export async function uploadGPXRouteToCOROS(params: {
       routeId: providerRouteId,
       gpxContent: params.gpxContent,
       type: resolveCOROSRouteType(params.routeFile, params.routeDocument),
-      name: getCOROSRouteName(params.routeFile, params.fallbackName),
+      name: (params.savedRouteID ? sanitizeMultipartValue(params.routeFile.name).slice(0, MAX_COROS_ROUTE_NAME_LENGTH) : null)
+        || getCOROSRouteName(params.routeFile, params.fallbackName),
       distance,
       timestamp: getRouteCreatedAtSeconds(params.routeFile),
       ...(duration !== null && duration >= 0 ? { duration: Math.round(duration) } : {}),
@@ -497,6 +532,15 @@ export async function uploadGPXRouteToCOROS(params: {
     });
 
     let response: COROSRouteResponse;
+
+    if (params.savedRouteID) {
+      await assertCOROSRouteUploadAllowed(params.userID, 'before_saved_route_request');
+      const currentSnapshot = await getActiveCOROSTokenSnapshot(params.userID, providerUserId);
+
+      if (currentSnapshot.get('accessToken') !== token.accessToken) {
+        throw new HttpsError('unauthenticated', 'The connected COROS credential changed before route delivery.');
+      }
+    }
 
     try {
       response = parseCOROSRouteResponse(await requestPromise.post({
@@ -541,6 +585,7 @@ export async function sendSavedRouteToCOROS(
     gpxContent,
     routeFile,
     stableRouteKey: `saved-route:${savedRouteID}`,
+    savedRouteID,
     fallbackName: routeDocument.name || savedRouteID,
     routeDocument,
     expectedProviderUserId: context.providerUserId,

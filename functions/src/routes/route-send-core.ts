@@ -36,6 +36,7 @@ import {
   createGarminRouteSendContext,
   GarminRouteSendContext,
   GarminRouteSendPermissionRequiredError,
+  resolveGarminRouteDeliveryProviderUserId,
   sendRouteToGarminConnect,
 } from '../garmin/routes';
 import {
@@ -76,6 +77,7 @@ export interface PreparedSavedRoute {
 export interface RouteSendDestinationAdapter<Context = unknown> {
   readonly destinationServiceName: ServiceNames;
   createContext(userID: string): Promise<Context>;
+  resolveProviderUserId?(userID: string, preparedRoute: PreparedSavedRoute, context: Context): string | Promise<string>;
   sendRoute(
     userID: string,
     preparedRoute: PreparedSavedRoute,
@@ -169,6 +171,10 @@ class GarminRouteSendAdapter implements RouteSendDestinationAdapter<GarminRouteS
     return createGarminRouteSendContext(userID);
   }
 
+  resolveProviderUserId(userID: string, preparedRoute: PreparedSavedRoute, context: GarminRouteSendContext): Promise<string> {
+    return resolveGarminRouteDeliveryProviderUserId(userID, preparedRoute.routeId, preparedRoute.routeDocument, context);
+  }
+
   sendRoute(
     userID: string,
     preparedRoute: PreparedSavedRoute,
@@ -237,6 +243,10 @@ class COROSRouteSendAdapter implements RouteSendDestinationAdapter<COROSRouteSen
 
   createContext(userID: string): Promise<COROSRouteSendContext> {
     return createCOROSRouteSendContext(userID);
+  }
+
+  resolveProviderUserId(_userID: string, _preparedRoute: PreparedSavedRoute, context: COROSRouteSendContext): string {
+    return context.providerUserId;
   }
 
   async sendRoute(
@@ -675,6 +685,10 @@ export function buildRouteSendFailureResult(
   destinationServiceName: ServiceNames,
   error: unknown,
 ): SendRouteToServiceItemResult {
+  if (error instanceof Error && error.name === 'ProviderOperationStillInFlightError') {
+    return { routeId, destinationServiceName, status: 'failure', reason: 'PROVIDER_ERROR', message: 'This route is already being sent. Try again shortly.' };
+  }
+
   if (error instanceof RouteSendItemError) {
     return {
       routeId,

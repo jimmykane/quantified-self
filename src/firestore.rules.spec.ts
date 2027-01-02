@@ -2779,6 +2779,16 @@ describe('Firestore Security Rules', () => {
                 });
 
                 await assertFails(db.collection(`users/${userId}/routes`).doc(routeId).update({
+                    qsDeliveryRevision: { version: '001700000000.000000000', nameDigest: 'a'.repeat(64) },
+                }));
+                const lockPath = `users/${userId}/routes/${routeId}/deliveryLocks/Garmin API`;
+                await testEnv.withSecurityRulesDisabled(async context => {
+                    await context.firestore().doc(lockPath).set({ owner: 'server' });
+                });
+                await assertFails(db.doc(lockPath).get());
+                await assertFails(db.doc(lockPath).set({ owner: 'forged' }));
+
+                await assertFails(db.collection(`users/${userId}/routes`).doc(routeId).update({
                     deliverySummaries: [{
                         serviceName: 'GarminAPI',
                         providerUserIds: ['forged-garmin-user'],

@@ -234,6 +234,7 @@ describe('cleanupRouteFiles', () => {
     );
     expect(hoisted.collectionMock).toHaveBeenCalledWith('users/user-1/routes/route-1/metaData');
     expect(hoisted.recursiveDeleteMock).toHaveBeenCalledWith({ path: 'users/user-1/routes/route-1/metaData' });
+    expect(hoisted.recursiveDeleteMock).toHaveBeenCalledWith({ path: 'users/user-1/routes/route-1/deliveryLocks' });
     expect(hoisted.deleteFilesMock).toHaveBeenCalledWith({
       prefix: 'users/user-1/routes/route-1/',
       force: true,
@@ -522,7 +523,7 @@ describe('cleanupRouteFiles', () => {
     await runRouteDelete(duplicate);
 
     expect(hoisted.routesCountGetMock).toHaveBeenCalledOnce();
-    expect(hoisted.recursiveDeleteMock).toHaveBeenCalledOnce();
+    expect(hoisted.recursiveDeleteMock).toHaveBeenCalledTimes(2);
     expect(hoisted.deleteFilesMock).toHaveBeenCalledOnce();
   });
 

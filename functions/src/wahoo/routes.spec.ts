@@ -518,6 +518,7 @@ describe('Wahoo route uploads', () => {
     expect(firstUploadRequest.form.get('route[external_id]')).toMatch(/^qs-route-/);
     expect(mocks.requestWahooAPI.mock.calls[3][1]).toBe('/v1/routes/44');
     expect(secondUploadRequest.method).toBe('PUT');
+    expect(secondUploadRequest.form.get('route[name]')).toBe('Revised morning ride');
     expect(mocks.parseRoutePayload).not.toHaveBeenCalled();
   });
 

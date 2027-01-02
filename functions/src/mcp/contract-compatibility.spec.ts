@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
+import { z } from 'zod';
 import {
   captureMcpContract,
   compareMcpContracts,
@@ -63,6 +64,11 @@ function variantDigest(value: unknown): string {
 
 function cloneRegisteredContract(): McpContractSnapshot {
   return structuredClone(registered.contract);
+}
+
+function setToolAnnotation(tool: JsonObject, key: string, value: JsonValue): void {
+  const annotations = z.record(z.string(), z.json()).parse(tool.annotations);
+  tool.annotations = { ...annotations, [key]: value };
 }
 
 function replaceToolVariant(
@@ -144,14 +150,22 @@ describe('MCP registered-contract compatibility', () => {
       list_activity_chart_metrics_v2: 'b09ad70defae3bfe3d28b4c549552d5f9577c1c08eb2e224be81c86715c85214',
     };
 
-    expect(legacy.profiles['activity-details'].tools).toMatchObject({
-      ...preV3Tools,
-      get_activity_chart_data_v2: '8580618b47b2349f06494f42d3ad3d7beb99d3411824f4a686299cedf82ae585',
-    });
-    expect(legacy.profiles['activity-location'].tools).toMatchObject({
-      ...preV3Tools,
-      get_activity_chart_data_v2: '7b627d97386bf995b16fc1a09d439ff18c761c2c132a20b2f1ce989fd811ab96',
-    });
+    for (const [profileId, chartDigest] of Object.entries({
+      'activity-details': '8580618b47b2349f06494f42d3ad3d7beb99d3411824f4a686299cedf82ae585',
+      'activity-location': '7b627d97386bf995b16fc1a09d439ff18c761c2c132a20b2f1ce989fd811ab96',
+    })) {
+      const toolDigests = legacy.profiles[profileId].tools;
+
+      for (const [name, digest] of Object.entries({ ...preV3Tools, get_activity_chart_data_v2: chartDigest })) {
+        const tool = legacy.toolVariants[toolDigests[name]];
+        const { title, ...annotations } = z.record(z.string(), z.json()).parse(tool.annotations);
+
+        // The new presentation title must mirror the existing title. Every
+        // other field remains pinned to the original full-definition digest.
+        expect(title).toEqual(tool.title);
+        expect(variantDigest({ ...tool, annotations })).toBe(digest);
+      }
+    }
 
     for (const profile of Object.values(legacy.profiles)) {
       expect('get_activity_chart_data_v3' in profile.tools).toBe('get_activity_chart_data_v2' in profile.tools);
@@ -480,6 +494,51 @@ describe('MCP registered-contract compatibility', () => {
       expect.objectContaining({
         path: 'profiles.metrics.tools.query_metric._meta.openai/toolInvocation/invoking',
       }),
+    ]));
+  });
+
+  it('requires a refresh for a mirrored annotation title without allowing behavior changes', () => {
+    const candidate = cloneRegisteredContract();
+    replaceToolVariant(candidate, 'metrics', 'query_metric', (tool) => {
+      setToolAnnotation(tool, 'title', tool.title);
+    });
+
+    const comparison = compareMcpContracts(registered.contract, candidate);
+
+    expect(comparison.releaseRequired).toEqual(expect.arrayContaining([
+      expect.objectContaining({ path: 'profiles.metrics.tools.query_metric.annotations.title' }),
+    ]));
+    expect(comparison.breaking).toEqual([]);
+  });
+
+  it('lets a new profile share the exact compatible refresh of a sufficient existing profile', () => {
+    const candidate = cloneRegisteredContract();
+    replaceToolVariant(candidate, 'metrics', 'query_metric', (tool) => {
+      setToolAnnotation(tool, 'title', tool.title);
+    });
+    candidate.profiles['metrics-combination'] = {
+      ...structuredClone(candidate.profiles.metrics),
+      scopes: [...candidate.profiles.metrics.scopes, 'future:read'],
+    };
+
+    expect(compareMcpContracts(registered.contract, candidate).breaking).toEqual([]);
+
+    replaceToolVariant(candidate, 'metrics-combination', 'query_metric', (tool) => {
+      setToolAnnotation(tool, 'readOnlyHint', false);
+    });
+    expect(compareMcpContracts(registered.contract, candidate).breaking).toEqual(expect.arrayContaining([
+      expect.objectContaining({ path: 'profiles.metrics-combination.tools.query_metric' }),
+    ]));
+  });
+
+  it('rejects an annotation title that disagrees with the advertised title', () => {
+    const candidate = cloneRegisteredContract();
+    replaceToolVariant(candidate, 'metrics', 'query_metric', (tool) => {
+      setToolAnnotation(tool, 'title', 'Unrelated title');
+    });
+
+    expect(compareMcpContracts(registered.contract, candidate).breaking).toEqual(expect.arrayContaining([
+      expect.objectContaining({ path: 'profiles.metrics.tools.query_metric.annotations.title' }),
     ]));
   });
 
