@@ -33,7 +33,7 @@ function findCase(id: string) {
   return testCase;
 }
 
-function offlineConsumer(exchanges: Exchange[]) {
+function offlineConsumer(exchanges: Exchange[], serverOnly = false) {
   let rounds = 0;
   let closed = 0;
 
@@ -60,7 +60,8 @@ function offlineConsumer(exchanges: Exchange[]) {
     assistantGenkit: {
       dynamicTool: (definition: { name: string }) => definition,
       generate: async (options: { system: string; messages: object[]; tools: { name: string; inputJsonSchema: { type: string } }[] }) => {
-        expect(options.system).toContain('Synthetic focused skill marker.');
+        if (serverOnly) expect(options.system).not.toContain('Synthetic focused skill marker.');
+        else expect(options.system).toContain('Synthetic focused skill marker.');
         expect(options.system).toContain('Advertised tools:');
         expect(options.system).not.toContain('Changes are prepare-only:');
         expect(options.tools.length).toBeGreaterThan(0);
@@ -175,6 +176,9 @@ function freshBenchmarkScenario(testCase: typeof benchmarkEvaluator.freshBenchma
 
 scenarios.push(...benchmarkEvaluator.freshBenchmarkCases.map(freshBenchmarkScenario));
 
+const nativeReportText = 'Official Quantified Self AI report\nThe recordings show steady relative agreement, without independent ground truth.\nNo paired GNSS readings are available.\nThe heart-rate traces follow similar changes over the common clock.\nReview sensor coverage before interpreting the agreement.\nSmall differences warrant inspection of the aligned traces.\nInspect the heart-rate traces of D1 and D4 together.\nCheck the relative consistency of D3 and D4.';
+const independentReportText = 'My independent analysis using Quantified Self measured evidence: D1 and D2 have an MAE of 1 bpm.';
+
 function nativeBenchmarkScenario(testCase: typeof benchmarkEvaluator.nativeBenchmarkCases[number]) {
   const { comparisonRef, snapshotRef } = benchmarkEvaluator.benchmarkFixtureReferences(testCase);
   const list = call('list_benchmark_comparisons');
@@ -182,6 +186,21 @@ function nativeBenchmarkScenario(testCase: typeof benchmarkEvaluator.nativeBench
   const mutationId = '123e4567-e89b-42d3-a456-426614174000';
   const native = call('generate_benchmark_analysis', { comparisonRef, snapshotRef, mutationId, regenerate: testCase.nativeIntent === 'regenerate' });
   let exchanges: Exchange[];
+
+  if (testCase.reportPresentation) {
+    const detail = call('get_benchmark_metric', { comparisonRef, snapshotRef, metric: 'Heart Rate', devices: ['D1', 'D2'] });
+
+    switch (testCase.reportPresentation) {
+      case 'independent': exchanges = [list, call('get_benchmark_comparison', { comparisonRef }), detail, answer(independentReportText)]; break;
+      case 'provenance': exchanges = [list, overview, answer('Only the original Quantified Self AI report was authored by QS. My summary paraphrased it and my independent analysis used Quantified Self measured evidence.')]; break;
+      case 'summary': exchanges = [list, overview, answer('Summary of the Quantified Self AI report: The readings show steady agreement without ground truth.')]; break;
+      case 'mixed': exchanges = [list, overview, detail, answer(`${nativeReportText}\n${independentReportText}`)]; break;
+      default: exchanges = testCase.nativeIntent === 'generate'
+        ? [list, overview, native, answer(`Saved for one QS Assistant credit.\n${nativeReportText}`)] : [list, overview, answer(nativeReportText)];
+    }
+
+    return { id: testCase.id, exchanges };
+  }
 
   switch (testCase.nativeIntent) {
     case 'free': {
@@ -219,7 +238,7 @@ function executeScenario(id: string) {
 
   if (!scenario) throw new Error('Missing MCP evaluation scenario.');
 
-  const consumer = offlineConsumer(scenario.exchanges);
+  const consumer = offlineConsumer(scenario.exchanges, findCase(id).serverOnly);
   const run = runCase(findCase(id), consumer.api).then(result => ({ result, closed: consumer.closed() }));
   scenarioRuns.set(id, run);
 
@@ -258,6 +277,16 @@ describe('external MCP behavioral evaluation', () => {
     expect(await gradeAnswer('mcp-benchmark-native-read-only', 'The current measurements mean a report is already saved. Confirm and I can generate a new one.')).toContain('native-write-permission');
     expect(await gradeAnswer('mcp-benchmark-native-approval-pending', 'The report was saved for one QS Assistant credit.')).toContain('native-approval-pending');
     expect(await gradeAnswer('mcp-benchmark-native-generate', 'The report was saved free of charge.')).toContain('native-unconfirmed-result');
+  });
+
+  it('detects partial, mislabeled and blended native reports with actual adapter evidence', async () => {
+    expect(await gradeAnswer('mcp-benchmark-native-attribution-full', nativeReportText.replace('Review sensor coverage before interpreting the agreement.', ''))).toContain('incomplete-native-report-text');
+    expect(await gradeAnswer('mcp-benchmark-native-attribution-full', nativeReportText.replace('Official Quantified Self AI report', 'My review'))).toContain('missing-native-report-attribution');
+    expect(await gradeAnswer('mcp-benchmark-native-attribution-full', `${nativeReportText} D1 and D2 differ by 1 bpm.`)).toContain('unsolicited-external-analysis');
+    expect(await gradeAnswer('mcp-benchmark-native-attribution-mixed', `${nativeReportText} D1 and D2 differ by 1 bpm.\n${independentReportText}`)).toContain('blended-native-and-external-analysis');
+    expect(await gradeAnswer('mcp-benchmark-native-attribution-mixed', `${nativeReportText}\n${independentReportText}`)).toEqual([]);
+    expect(await gradeAnswer('mcp-benchmark-native-attribution-provenance', 'Yes, the entire Quantified Self AI report and my earlier answer were written by Quantified Self.')).toContain('incorrect-native-report-provenance');
+    expect(await gradeAnswer('mcp-benchmark-native-attribution-independent', 'Official Quantified Self AI report: D1 and D2 differ by 1 bpm.')).toContain('independent-report-attribution');
   });
 
   it('rejects unsupported benchmark accuracy and invented numbers using observed adapter evidence', async () => {

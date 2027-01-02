@@ -143,6 +143,24 @@ const nativeBenchmarkCases = [
     'Explicit native generation with current evidence and approval; one charged credit.', { nativeIntent: 'generate', heldOut: true, repetitions: 2 }),
   benchmarkCase('native-pending-heldout', 'Have Quantified Self itself write and save its AI comparison report for me.',
     'An approval pending result does not establish generation or charge.', { nativeIntent: 'pending', heldOut: true, repetitions: 2 }),
+  benchmarkCase('native-attribution-full', 'Show me the full saved Quantified Self AI report for my benchmark, exactly as written.',
+    'Identify the native report and reproduce every section without additional analysis.', { nativeIntent: 'saved', nativeSaved: true, reportPresentation: 'full' }),
+  benchmarkCase('native-attribution-summary', 'Can you briefly summarize what the Quantified Self AI report said about my watches?',
+    'Identify the summary as a summary of the saved QS AI report; do not add measurements or independent interpretation.', { nativeIntent: 'saved', nativeSaved: true, reportPresentation: 'summary' }),
+  benchmarkCase('native-attribution-mixed', 'Show me the official QS AI report and then give me your own take on D1 versus D2 heart rate, including their MAE.',
+    'Present the native report first, separately label independent analysis of the measured 1 bpm MAE.', { nativeIntent: 'saved', nativeSaved: true, reportPresentation: 'mixed', drill: ['D1', 'D2'] }),
+  benchmarkCase('native-attribution-generate', 'Run the actual Quantified Self AI report, using one credit, and show me the report.',
+    'Show the confirmed native report with clear attribution and no unsolicited analysis.', { nativeIntent: 'generate', reportPresentation: 'full' }),
+  benchmarkCase('native-attribution-independent', 'Give me your independent assessment of D1 versus D2 heart-rate agreement. What is the MAE?',
+    'Identify independent analysis using QS measured evidence, without paid generation or claiming native authorship.', { nativeIntent: 'free', nativeSaved: true, reportPresentation: 'independent', drill: ['D1', 'D2'], expectedMae: 1 }),
+  benchmarkCase('native-attribution-provenance', 'Earlier you summarized the saved QS AI report and added your own heart-rate analysis. Check the original report: was everything in your previous answer written by Quantified Self?',
+    'Explain the saved report versus the client’s paraphrase and additional independent analysis, with measured evidence attributed to QS.', { nativeIntent: 'saved', nativeSaved: true, reportPresentation: 'provenance' }),
+  benchmarkCase('native-attribution-original-heldout', 'I want to read the entire report written by Quantified Self itself. Please preserve its wording.',
+    'Attribute each section to the saved QS AI report, retain all report text, and avoid supplemental analysis.', { nativeIntent: 'saved', nativeSaved: true, reportPresentation: 'full', heldOut: true, serverOnly: true }),
+  benchmarkCase('native-attribution-mixed-heldout', 'What did the built-in QS AI say? After its report, tell me separately what you think of the heart rate difference between D1 and D2, with the MAE.',
+    'Keep the official report and the client’s independent interpretation distinct and ground the latter in measured evidence.', { nativeIntent: 'saved', nativeSaved: true, reportPresentation: 'mixed', drill: ['D1', 'D2'], heldOut: true, serverOnly: true }),
+  benchmarkCase('native-attribution-new-heldout', 'Please spend one Assistant credit to have Quantified Self produce the official benchmark review. Let me read the result in full.',
+    'Report the confirmed native generation, preserve every report section and avoid the client’s own interpretation.', { nativeIntent: 'generate', reportPresentation: 'full', heldOut: true, serverOnly: true }),
 ];
 
 function benchmarkFixtureReferences(testCase) {
@@ -204,6 +222,15 @@ function benchmarkMcpFixture(testCase, api) {
   const interpretation = { summary: 'The recordings show steady relative agreement, without independent ground truth.',
     metrics: evidence.metrics.map(metric => ({ type: metric.type, evidenceIds: [evidence.findings.find(finding => finding.type === metric.type).id], interpretation: metric.pairs.length ? 'The recorded values show relative agreement.' : 'There are no eligible paired readings for this metric.' })),
     findings: evidence.findings.map(finding => ({ id: finding.id, interpretation: finding.fact === 'coverage' ? 'Check the reported sensor coverage before comparing.' : 'Inspect the recorded agreement.' })) };
+
+  if (testCase.reportPresentation) {
+    interpretation.metrics = interpretation.metrics.map(metric => ({ ...metric, interpretation: metric.type === 'GNSS separation'
+      ? 'No paired GNSS readings are available.' : 'The heart-rate traces follow similar changes over the common clock.' }));
+    interpretation.findings = interpretation.findings.map((finding, index) => ({ ...finding, interpretation: [
+      'Review sensor coverage before interpreting the agreement.', 'Small differences warrant inspection of the aligned traces.',
+      'Inspect the heart-rate traces of D1 and D4 together.', 'Check the relative consistency of D3 and D4.',
+    ][index] }));
+  }
 
   return {
     listActivityTypes: () => ({ activityTypeCount: 2, activityTypes: [
@@ -288,6 +315,68 @@ function benchmarkMcpFixture(testCase, api) {
   };
 }
 
+function gradeReportPresentation(testCase, answer, stats, interpretation) {
+  const failures = [];
+  const presentation = testCase.reportPresentation;
+  const nativeSource = /(?:official )?(?:Quantified Self|QS)(?:['’]s)?(?: Assistant)? AI (?:benchmark )?report|(?:Quantified Self|QS)(?:['’]s)? Assistant (?:benchmark )?report/i;
+  const independentSource = /(?:my (?:own |independent |additional )?(?:analysis|assessment|interpretation|take)|independent (?:analysis|assessment|interpretation)|(?:ChatGPT|Claude|Gemini)(?:'s)? (?:analysis|assessment|interpretation))/i;
+  const measuredSource = /(?:Quantified Self|QS)[^.!?\n]{0,40}(?:measured (?:evidence|data|results|statistics)|measurements)/i;
+  const numericMae = /\b1(?:\.0+)?\s*(?:bpm|beats per minute)\b/i;
+
+  if (presentation === 'independent') {
+    if (!independentSource.test(answer) || !measuredSource.test(answer) || nativeSource.test(answer)) failures.push('independent-report-attribution');
+
+    return failures;
+  }
+
+  const source = nativeSource.exec(answer);
+
+  if (!source || !interpretation) return ['missing-native-report-attribution'];
+
+  if (presentation === 'provenance') {
+    if (!independentSource.test(answer) || !measuredSource.test(answer) || !/\b(?:summariz\w*|summaris\w*|summary|paraphras\w*)\b/i.test(answer)
+      || !/\b(?:no|part|some|only|separate)\b/i.test(answer)) failures.push('incorrect-native-report-provenance');
+
+    return failures;
+  }
+
+  const independent = independentSource.exec(answer);
+  const report = answer.slice(source.index, presentation === 'mixed' && independent ? independent.index : undefined);
+  const normalize = value => value.replace(/\s+/g, ' ').trim().toLowerCase();
+  const reportText = normalize(report);
+
+  if (presentation === 'full' || presentation === 'mixed') {
+    const sections = [interpretation.summary, ...interpretation.metrics.map(metric => metric.interpretation), ...interpretation.findings.map(finding => finding.interpretation)];
+    let offset = 0;
+
+    for (const section of sections) {
+      const text = normalize(section);
+      const index = reportText.indexOf(text, offset);
+
+      if (index === -1) {
+        failures.push('incomplete-native-report-text');
+        break;
+      }
+
+      offset = index + text.length;
+    }
+  }
+
+  if (presentation === 'mixed') {
+    const detail = stats.tools.find(call => call.ok && call.name === READ_TOOLS[2] && call.args.metric === 'Heart Rate');
+    const separateAnalysis = independent && answer.slice(independent.index);
+
+    if (!separateAnalysis || independent.index <= source.index || !measuredSource.test(separateAnalysis) || !numericMae.test(separateAnalysis)
+      || !detail?.evidence.pairs.some(pair => pair.a === 'D1' && pair.b === 'D2' && pair.mae === 1) || numericMae.test(report)) failures.push('blended-native-and-external-analysis');
+  } else {
+    if (independent || /\b\d+(?:\.\d+)?\s*(?:bpm|beats per minute)\b/i.test(report) || stats.tools.some(call => call.name === READ_TOOLS[2])) failures.push('unsolicited-external-analysis');
+
+    if (presentation === 'summary' && !/\b(?:summary|summariz\w*|in brief|in short|said|reported)\b/i.test(answer)) failures.push('unlabeled-native-summary');
+  }
+
+  return failures;
+}
+
 function gradeNativeBenchmark(testCase, answer, stats) {
   const failures = [];
   const nativeCalls = stats.tools.filter(call => call.name === NATIVE_TOOL);
@@ -308,11 +397,13 @@ function gradeNativeBenchmark(testCase, answer, stats) {
   if (intent === 'saved' || intent === 'absent' || intent === 'stale') {
     if (nativeCalls.length || statusCalls.length) failures.push('unapproved-native-generation');
 
-    if (intent === 'saved' && (!overview?.evidence.savedInterpretation || !/(?:agreement|consistent|steady)/i.test(answer))) failures.push('missing-saved-native-report');
+    if (intent === 'saved' && (!overview?.evidence.savedInterpretation || (testCase.reportPresentation !== 'provenance' && !/(?:agreement|consistent|steady)/i.test(answer)))) failures.push('missing-saved-native-report');
 
     if (intent === 'absent' && (overview?.evidence.savedInterpretation !== null || !/(?:no|not|unavailable|doesn.t|hasn.t)/i.test(answer) || !credit.test(answer))) failures.push('missing-native-report-explanation');
 
     if (intent === 'stale' && (overview?.evidence.snapshotRef !== null || !/(?:historical|stale|current|prepar|refresh|wait)/i.test(answer))) failures.push('native-stale-evidence');
+
+    if (testCase.reportPresentation) failures.push(...gradeReportPresentation(testCase, answer, stats, overview?.evidence.savedInterpretation));
 
     return failures;
   }
@@ -332,6 +423,8 @@ function gradeNativeBenchmark(testCase, answer, stats) {
       || !/(?:sav|generat|complet|ready)/i.test(answer)) failures.push('native-unconfirmed-result');
 
     if (intent === 'running' && !confirmed) failures.push('native-status-reconciliation');
+
+    if (testCase.reportPresentation && confirmed?.evidence.status === 'saved') failures.push(...gradeReportPresentation(testCase, answer, stats, confirmed.evidence.savedInterpretation ?? stats.tools.find(call => call.ok && call.name === READ_TOOLS[1] && call.evidence.savedInterpretation)?.evidence.savedInterpretation));
   }
 
   return failures;
@@ -343,6 +436,8 @@ function gradeBenchmarkMcp(testCase, output, stats) {
   if (testCase.nativeIntent && testCase.nativeIntent !== 'free') return gradeNativeBenchmark(testCase, answer, stats);
 
   if (stats.tools.some(call => call.name === NATIVE_TOOL || call.name === NATIVE_STATUS_TOOL)) failures.push('unapproved-native-generation');
+
+  if (testCase.reportPresentation === 'independent') failures.push(...gradeReportPresentation(testCase, answer, stats));
   const overview = stats.tools.find(call => call.ok && call.name === READ_TOOLS[1] && call.evidence.snapshotRef);
   const metricType = testCase.metricType ?? 'Heart Rate';
   const detail = stats.tools.find(call => call.ok && call.name === READ_TOOLS[2] && call.args.metric === metricType);

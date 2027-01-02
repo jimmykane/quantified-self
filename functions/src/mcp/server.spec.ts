@@ -188,6 +188,32 @@ describe('MCP HTTP scope enforcement', () => {
     },
   );
 
+  it.each([false, true])('exposes native report attribution to generic MCP clients (write=%s)', async (write) => {
+    const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
+
+    const server = createMcpServer({ uid: 'user-1', clientId: 'https://client.example/mcp.json', connectionId: 'connection-1',
+      scopes: [MCP_OAUTH_SCOPES.BenchmarksRead, ...(write ? [MCP_OAUTH_SCOPES.BenchmarksWrite] : [])] }, 'https://quantified-self.io');
+
+    const client = new Client({ name: 'generic-mcp-client', version: '1.0.0' });
+
+    try {
+      await server.connect(serverTransport);
+      await client.connect(clientTransport);
+      expect(client.getInstructions()).toContain('Quantified Self AI report heading');
+      expect(client.getInstructions()).toContain('Preserve the wording and all sections');
+      expect(client.getInstructions()).toContain('label your independent analysis in your own voice');
+      const { tools } = await client.listTools();
+      expect(tools.find(tool => tool.name === 'get_benchmark_comparison')?.description).toContain('keep supplemental measured evidence or independent analysis separately attributed');
+      const generate = tools.find(tool => tool.name === 'generate_benchmark_analysis');
+
+      if (write) expect(generate?.description).toContain('present the returned savedInterpretation as the official Quantified Self AI report');
+      else expect(generate).toBeUndefined();
+    } finally {
+      await client.close();
+      await server.close();
+    }
+  });
+
   it('explains unavailable hardware comparison access without suggesting ordinary activity reads', async () => {
     const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
 
