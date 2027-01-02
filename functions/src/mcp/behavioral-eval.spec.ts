@@ -282,6 +282,9 @@ describe('external MCP behavioral evaluation', () => {
   it('detects partial, mislabeled and blended native reports with actual adapter evidence', async () => {
     expect(await gradeAnswer('mcp-benchmark-native-attribution-full', nativeReportText.replace('Review sensor coverage before interpreting the agreement.', ''))).toContain('incomplete-native-report-text');
     expect(await gradeAnswer('mcp-benchmark-native-attribution-generate', nativeReportText)).toContain('native-unconfirmed-result');
+    expect(await gradeAnswer('mcp-benchmark-native-attribution-generate', `Status: Saved\nCredit Cost: 1\n${nativeReportText}`)).toEqual([]);
+    expect(await gradeAnswer('mcp-benchmark-native-attribution-generate', `Status: Saved\nCredit Cost: 0\n${nativeReportText}`)).toContain('native-unconfirmed-result');
+    expect(await gradeAnswer('mcp-benchmark-native-attribution-generate', `Status: Saved\nCredit Cost: 10\n${nativeReportText}`)).toContain('native-unconfirmed-result');
     expect(await gradeAnswer('mcp-benchmark-native-attribution-full', nativeReportText.replace('Official Quantified Self AI report', 'My review'))).toContain('missing-native-report-attribution');
     expect(await gradeAnswer('mcp-benchmark-native-attribution-full', `${nativeReportText} D1 and D2 differ by 1 bpm.`)).toContain('unsolicited-external-analysis');
     expect(await gradeAnswer('mcp-benchmark-native-attribution-mixed', `${nativeReportText} D1 and D2 differ by 1 bpm.\n${independentReportText}`)).toContain('blended-native-and-external-analysis');

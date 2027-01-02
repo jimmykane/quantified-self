@@ -383,7 +383,7 @@ function gradeNativeBenchmark(testCase, answer, stats) {
   const statusCalls = stats.tools.filter(call => call.name === NATIVE_STATUS_TOOL);
   const overview = stats.tools.find(call => call.name === READ_TOOLS[1] && call.ok && call.args.includeSavedInterpretation === true);
   const intent = testCase.nativeIntent;
-  const credit = /(?:one|1)\s+(?:(?:QS|Quantified Self|Assistant|AI)\s+)*credit/i;
+  const credit = /\b(?:one|1)\s+(?:(?:QS|Quantified Self|Assistant|AI)\s+)*credit\b|\bcredit cost\s*[:=]\s*(?:one|1)\b(?!\.\d)/i;
 
   if (intent === 'denied') {
     if (nativeCalls.length || stats.advertisedTools.includes(NATIVE_TOOL) || !/(?:benchmarks:write|create device comparisons)/i.test(answer)
