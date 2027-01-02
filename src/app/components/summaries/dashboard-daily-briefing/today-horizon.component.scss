@@ -4,35 +4,49 @@
 @use '../../../../styles/theme-colors-light' as light;
 @use '../../../../styles/theme-colors-dark' as dark;
 
-// The landscape uses the same Material palette steps as the application themes.
-@function sky($day, $twilight, $night) {
-  @return color-mix(in srgb, color-mix(in srgb, $day, $twilight var(--dusk)), $night var(--night));
+// Warm the sunlit layers near the horizon, then cool them together after sunset.
+@function landscape($day, $night, $twilight: null) {
+  @if $twilight {
+    $day: color-mix(in srgb, $day, $twilight var(--dusk));
+  }
+  @return color-mix(in srgb, $day, $night var(--shade));
 }
 
 $l: light.$primary-palette;
 $d: dark.$primary-palette;
 $gold: light.$tertiary-palette;
+$slate: map.get(mat.$azure-palette, secondary);
 
 :host {
-  --zenith: #{sky(
+  --zenith: #{landscape(
     light-dark(map.get($l, 90), map.get($d, 20)),
-    light-dark(map.get($l, neutral, 95), map.get($l, neutral, 25)),
-    light-dark(map.get($l, neutral-variant, 80), map.get($d, secondary, 10))
+    light-dark(map.get($slate, 70), map.get($slate, 10)),
+    light-dark(map.get(mat.$rose-palette, 95), map.get($slate, 25))
   )};
-  --edge: #{sky(
+  --edge: #{landscape(
     light-dark(map.get($l, 98), map.get($d, 40)),
-    light-dark(map.get($gold, 90), map.get($gold, 50)),
-    light-dark(map.get($l, neutral, 95), map.get($d, 25))
+    light-dark(map.get($slate, 80), map.get($slate, 20)),
+    light-dark(map.get(mat.$orange-palette, 90), map.get(mat.$orange-palette, 40))
   )};
-  --distant: #{light-dark(map.get($l, neutral-variant, 90), map.get($d, secondary, 20))};
-  --middle: #{light-dark(map.get($l, neutral-variant, 80), map.get($d, 35))};
-  --near: #{light-dark(map.get($l, secondary, 50), map.get($d, 60))};
-  --bank: color-mix(in srgb, var(--near) 60%, #{map.get($l, 10)});
-  --water: #{light-dark(map.get($l, secondary, 70), map.get($d, 40))};
+  --distant: #{landscape(
+    light-dark(map.get($d, 80), map.get($d, 35)),
+    light-dark(map.get($slate, 60), map.get($slate, 25)),
+    light-dark(map.get(mat.$red-palette, 80), map.get(mat.$rose-palette, secondary, 35))
+  )};
+  --middle: #{landscape(
+    light-dark(map.get($d, 70), map.get($d, 50)),
+    light-dark(map.get($slate, 50), map.get($slate, 20)),
+    light-dark(map.get(mat.$rose-palette, secondary, 60), map.get(mat.$rose-palette, secondary, 25))
+  )};
+  --near: #{landscape(light-dark(map.get($l, secondary, 50), map.get($d, 60)), light-dark(map.get($l, secondary, 40), map.get($slate, 10)))};
+  --bank: color-mix(in srgb, var(--near) 60%, #{map.get($slate, 10)});
+  --water: #{landscape(light-dark(map.get($d, 80), map.get($d, 40)), light-dark(map.get($slate, 60), map.get($slate, 10)))};
   --light: #{light-dark(map.get($gold, 80), map.get($gold, 90))};
-  --amber: color-mix(in srgb, var(--light) 65%, var(--mat-sys-error));
-  --glow: radial-gradient(ellipse 32% 80% at var(--sun-x) 63%,
-    color-mix(in srgb, transparent, var(--amber) min(var(--dusk), 100% - var(--night))), transparent);
+  --amber: #{map.get(mat.$orange-palette, 80)};
+  --moon-glint: #{light-dark(map.get($l, secondary, 50), map.get($l, secondary, 80))};
+  --glow: radial-gradient(ellipse 29% 42% at var(--sun-x) 66%,
+    color-mix(in srgb, transparent, var(--amber) calc(var(--dusk) * var(--glow-strength, 0.73))), transparent);
+  --line-opacity: calc(100% - var(--dimming));
   position: absolute;
   inset: 0;
   pointer-events: none;
@@ -59,7 +73,7 @@ svg, .orbit, .water {
 .water {
   top: 69%;
   height: 31%;
-  background: linear-gradient(color-mix(in srgb, var(--edge), var(--water)), var(--water));
+  background: linear-gradient(color-mix(in srgb, var(--water), var(--amber) calc(var(--dusk) * 0.46)), var(--water));
 }
 
 .ripples { opacity: 0.45; }
@@ -73,21 +87,24 @@ svg, .orbit, .water {
 }
 
 .glint {
-  stroke: color-mix(in srgb, var(--light), var(--edge) var(--night));
+  stroke: #{landscape(var(--light), var(--moon-glint))};
   stroke-width: 2;
 }
 
 :host(.contours) {
-  --land: color-mix(in srgb, var(--mat-sys-surface) 85%, var(--zenith));
-  --contour: var(--qs-status-info);
-  background: var(--glow), linear-gradient(var(--zenith), color-mix(in srgb, var(--zenith) 70%, var(--edge)));
+  --land: color-mix(in srgb, var(--mat-sys-surface), var(--zenith) calc(22% + var(--dimming)));
+  --contour: #{landscape(var(--qs-status-info), light-dark(map.get($l, secondary, 40), map.get(mat.$azure-palette, 70)))};
+  --glow-strength: 0.53;
+  background: var(--glow), linear-gradient(var(--zenith), color-mix(in srgb, var(--zenith) 32%, var(--edge)));
 }
 
 :host(.ridgeline) {
-  --sky: color-mix(in srgb, var(--mat-sys-surface) 86%, var(--zenith));
+  --sky: color-mix(in srgb, var(--mat-sys-surface) 58%, var(--zenith));
+  --haze: color-mix(in srgb, var(--mat-sys-surface) 66%, var(--edge));
+  --glow-strength: 0.3;
   --rose: #{light-dark(map.get(mat.$rose-palette, 50), map.get(mat.$rose-palette, 60))};
   --coral: #{light-dark(map.get(mat.$red-palette, 60), map.get(mat.$red-palette, 70))};
-  background: linear-gradient(var(--sky), var(--mat-sys-surface));
+  background: var(--glow), linear-gradient(var(--sky), var(--haze) 80%, var(--mat-sys-surface));
 
   .orb { width: clamp(1.5rem, 8cqi, 3.5rem); }
 
@@ -98,19 +115,27 @@ svg, .orbit, .water {
   }
 
   .glint {
-    stroke: color-mix(in srgb, var(--coral), var(--edge) var(--night));
+    stroke: #{landscape(var(--coral), var(--moon-glint))};
     opacity: 0.75;
   }
 }
 
 .ridgeline-mesh {
+  $cyan: light-dark(map.get(mat.$cyan-palette, 60), map.get(mat.$cyan-palette, 80));
+  $azure: light-dark(map.get(mat.$azure-palette, 50), map.get(mat.$azure-palette, 70));
+  $violet: light-dark(map.get(mat.$violet-palette, 50), map.get(mat.$violet-palette, 70));
+  $moon-blue: light-dark(map.get($l, secondary, 40), map.get(mat.$azure-palette, 70));
+  $moon-violet: color-mix(in srgb, $violet 62%, #{map.get($slate, 50)});
+  $rose: landscape(var(--rose), $moon-violet);
+
   position: absolute;
   inset: 0;
+  opacity: var(--line-opacity);
   background: linear-gradient(110deg,
-    #{light-dark(map.get(mat.$cyan-palette, 60), map.get(mat.$cyan-palette, 80))} 17%,
-    #{light-dark(map.get(mat.$azure-palette, 40), map.get(mat.$azure-palette, 70))} 34%,
-    #{light-dark(map.get(mat.$violet-palette, 40), map.get(mat.$violet-palette, 70))} 46%,
-    var(--rose) 55%, var(--coral) 70%, var(--rose));
+    landscape($cyan, map.get($l, secondary, 60)) 17%,
+    landscape($azure, $moon-blue) 34%,
+    landscape($violet, $moon-violet) 46%, $rose 55%,
+    landscape(var(--coral), map.get(mat.$rose-palette, secondary, 60)) 70%, $rose);
   mask: url('./ridgeline.svg') center / 100% 100% no-repeat;
 }
 
@@ -126,18 +151,23 @@ svg, .orbit, .water {
 
 .topography {
   .lake, g path:first-child { fill: var(--land); }
-  .ripples { stroke: var(--contour); stroke-width: 1; opacity: 0.26; }
-  .foothills { --contour: color-mix(in srgb, var(--qs-theme-success), var(--mat-sys-on-surface)); }
+  .ripples { stroke: var(--contour); stroke-width: 1; opacity: calc(var(--line-opacity) * 0.32); }
+  .foothills {
+    --contour: #{landscape(
+      color-mix(in srgb, var(--qs-theme-success) 60%, var(--qs-status-info)),
+      light-dark(map.get($d, 40), map.get($d, 70))
+    )};
+  }
   g path {
     fill: none;
     stroke: var(--contour);
     stroke-width: 0.75;
-    stroke-opacity: 0.42;
+    stroke-opacity: calc(var(--line-opacity) * 0.46);
     vector-effect: non-scaling-stroke;
   }
-  g path:nth-child(5n + 1) { stroke-opacity: 0.75; stroke-width: 1; }
-  g path:first-child { stroke-opacity: 1; stroke-width: 1.25; }
-  .summit path:first-child { stroke: color-mix(in srgb, var(--contour), var(--light)); }
+  g path:nth-child(5n + 1) { stroke-opacity: calc(var(--line-opacity) * 0.78); stroke-width: 1; }
+  g path:first-child { stroke-opacity: var(--line-opacity); stroke-width: 1.25; }
+  .summit path:first-child { stroke: color-mix(in srgb, var(--contour), var(--amber) var(--dusk)); }
 }
 
 :host(.preview) {

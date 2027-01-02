@@ -1,8 +1,6 @@
 @let scene = sky();
 @let ridgeline = background() === 'ridgeline';
-<!-- Fit the arc between the two shores of ridgeline.svg, leaving room for the full disc. -->
-@let orbX = ridgeline ? 72 + scene.phase * 7 : scene.x;
-@let orbY = ridgeline ? 25 + scene.drop * 18 : scene.y;
+@let position = orbit();
 <svg class="stars" viewBox="0 0 1000 168" preserveAspectRatio="none" [attr.opacity]="scene.night / 100">
   <circle cx="87" cy="27" r="1.6"/><circle cx="312" cy="24" r="1.4"/>
   <circle cx="464" cy="41" r="1.1"/><circle cx="545" cy="24" r="1.9"/>
@@ -15,11 +13,11 @@
   @if (ridgeline) {
     <span class="ridgeline-mesh"></span>
     <svg viewBox="0 0 1000 168" preserveAspectRatio="none">
-      <path class="glint" [attr.stroke-opacity]="scene.moonlight" [attr.transform]="'translate(' + orbX * 10 + ' 0)'"
+      <path class="glint" [attr.stroke-opacity]="scene.moonlight" [attr.transform]="'translate(' + position.x * 10 + ' 0)'"
         d="M-32 119h64M-26 123h54M-28 127h54M-20 131h43M-22 135h42M-14 139h31M-17 143h32M-12 147h22M-10 151h22M-8 155h13M-4 159h9"/>
     </svg>
   }
-  <span class="orb" [style.left.%]="orbX" [style.top.%]="orbY">
+  <span class="orb" [style.left.%]="position.x" [style.top.%]="position.y">
     @if (scene.lunar; as phase) {
       <app-moon-phase [phase]="phase" />
     } @else {

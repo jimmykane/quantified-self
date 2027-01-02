@@ -2785,6 +2785,7 @@ describe('help.content', () => {
     expect(gettingStartedSection?.content).toContain('**Ridgeline** (the default), **Ridges**, or **Contour lines**');
     expect(gettingStartedSection?.content).toContain('estimate sunrise and sunset');
     expect(gettingStartedSection?.content).toContain('approximate moon phase');
+    expect(gettingStartedSection?.content).toContain('dims at night in both themes');
     expect(gettingStartedSection?.content).toContain('hides the Today summary');
     expect(gettingStartedSection?.content).toContain('Today rows stay compact');
     expect(gettingStartedSection?.content).toContain('KPI detail rows');

@@ -136,6 +136,7 @@ describe('Dashboard daily briefing', () => {
       };
 
       const reflection = () => Number(host.querySelector('.glint')?.getAttribute('stroke-opacity'));
+      const dimming = () => parseFloat(host.querySelector<HTMLElement>('app-today-horizon')!.style.getPropertyValue('--dimming'));
 
       for (const background of ['ridges', 'contours', 'ridgeline']) {
         fixture.componentRef.setInput('background', background);
@@ -145,16 +146,20 @@ describe('Dashboard daily briefing', () => {
         expect(face.getAttribute('transform')).toBe('scale(-1 1)');
         show('2027-01-07T20:00Z');
         expect(reflection()).toBeLessThan(0.01);
+        const newMoonDimming = dimming();
         show('2027-01-15T20:00Z');
         expect(face.hasAttribute('transform')).toBe(false);
         const quarter = face.getAttribute('d');
         show('2027-01-22T20:00Z');
         expect(face.getAttribute('d')).not.toBe(quarter);
         expect(reflection()).toBeGreaterThan(0.99);
+        expect(dimming()).toBeLessThan(newMoonDimming);
+        expect(dimming()).toBeGreaterThan(0);
         show('2027-01-23T12:00Z');
         expect(disc.querySelector('circle')).not.toBeNull();
         expect(disc.querySelector('path')).toBeNull();
         expect(reflection()).toBe(1);
+        expect(dimming()).toBe(0);
       }
     } finally {
       visibility.mockRestore();
@@ -188,6 +193,7 @@ describe('Dashboard daily briefing', () => {
 
         expect(x).toBeGreaterThan(previousX);
         expect(x).toBeLessThan(80);
+        expect(parseFloat(host.querySelector<HTMLElement>('app-today-horizon')!.style.getPropertyValue('--sun-x'))).toBeCloseTo(x);
         expect(parseFloat(sun.style.top)).toBeLessThan(45);
         expect(parseFloat(glint!.slice('translate('.length))).toBeCloseTo(x * 10);
         previousX = x;

@@ -47,42 +47,56 @@ function solarPosition(now: Date, latitude: number, longitude: number) {
   return { moon, elevation, phase, drop: (1 - 2 * phase) ** 2 };
 }
 
-export function todayHorizonAt(now: Date, timeZone: string) {
-  const horizon = daylightAt(now, timeZone);
-  const lunar = horizon.moon ? moonPhaseAt(now) : null;
+function smoothStep(value: number) {
+  const t = clamp(value);
 
-  // Keep the reflection visible for a crescent and let it fade at new moon.
-  return { ...horizon, lunar, moonlight: lunar ? Math.sqrt(lunar.illumination) : 1 };
+  return t * t * (3 - 2 * t);
 }
 
-function daylightAt(now: Date, timeZone: string) {
+function clockPosition(now: Date) {
+  // Keep the 06:00–18:00 arc in zones without coordinates. Approximate the
+  // light near the horizon using the time to the nearest end of daylight.
+  const hour = now.getHours() + now.getMinutes() / 60;
+  const phase = ((hour + 6) % 12) / 12;
+  const edge = Math.min(hour - 6, 18 - hour);
+
+  return { phase, drop: (1 - 2 * phase) ** 2, moon: hour < 6 || hour >= 18, elevation: edge * 4 * radians };
+}
+
+export function todayHorizonAt(now: Date, timeZone: string) {
   const point = Object.hasOwn(locations, timeZone) ? locations[timeZone] : undefined;
 
-  if (!point) {
-    // Preserve the clock-only scene for UTC, fixed offsets and unknown identifiers.
-    const hour = now.getHours() + now.getMinutes() / 60;
-    const phase = ((hour + 6) % 12) / 12;
-    const edge = Math.min(hour - 6, 18 - hour);
+  const { phase, drop, moon, elevation } = point
+    ? solarPosition(now, point[0], point[1])
+    : clockPosition(now);
 
-    return scene(phase, (1 - 2 * phase) ** 2, hour < 6 || hour >= 18,
-      clamp(1 - Math.abs(edge) / 3), clamp((0.5 - edge) / 1.75));
-  }
-
-  const { phase, drop, moon, elevation } = solarPosition(now, point[0], point[1]);
   const degrees = elevation / radians;
-  // Warm the lake as the sun approaches the horizon, then fade through civil twilight.
-  const dusk = clamp(1 - Math.abs(degrees) / 10);
-  const night = clamp(-degrees / 6);
 
-  return scene(phase, drop, moon, dusk, night);
-}
+  // Use the same light on both sides of the sun/moon swap. The terrain
+  // starts dimming at 6° and reaches its night palette at −8°.
+  const lunar = degrees < 6 ? moonPhaseAt(now) : null;
+  const moonlight = Math.sqrt(lunar?.illumination ?? 0);
+  const twilight = smoothStep((2 - degrees) / 9);
+  const dusk = smoothStep(1 - Math.abs(degrees) / 11) * (1 - 0.86 * twilight);
 
-function scene(phase: number, drop: number, moon: boolean, dusk: number, night: number) {
+  // Fine lines lose at most 38% opacity. A full moon restores about a third
+  // of that light. The sky and filled layers can shift all the way to night.
+  const dimming = 0.38 * smoothStep((6 - degrees) / 14) * (1 - 0.36 * moonlight);
+  const shade = clamp(0.37 * twilight + 1.72 * dimming);
+
   // Keep the glow at the sunset edge as the moon enters from the opposite side.
-  const acrossSky = (progress: number) => 62 + 31 * progress;
-  const x = acrossSky(phase);
-  const sunX = moon ? acrossSky(1 - phase) : x;
+  const sunPhase = moon ? 1 - phase : phase;
+  const x = 62 + 31 * phase;
+  const sunX = 62 + 31 * sunPhase;
   const y = 38 + drop * (55 + 22 * phase);
 
-  return { moon, phase, drop, x, sunX, y: 100 * y / 168, dusk: dusk * 100, night: night * 100, reflection: clamp((x - 67) / 10) };
+  // The ridgeline artwork has a narrower opening above the lake.
+  const ridgeX = (progress: number) => 72 + 7 * progress;
+
+  return {
+    moon, phase, drop, x, sunX, y: 100 * y / 168, reflection: clamp((x - 67) / 10),
+    ridgeline: { x: ridgeX(phase), y: 25 + 18 * drop, sunX: ridgeX(sunPhase) },
+    lunar: moon ? lunar : null, moonlight: moon ? moonlight : 1,
+    dusk: dusk * 100, night: clamp(-degrees / 6) * 100, shade: shade * 100, dimming: dimming * 100,
+  };
 }

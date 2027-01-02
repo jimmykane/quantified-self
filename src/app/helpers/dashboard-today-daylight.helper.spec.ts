@@ -35,6 +35,41 @@ describe('Today landscape daylight', () => {
     expect(dark.night).toBe(100);
   });
 
+  it('fades all terrain through both horizon crossings without a lighting jump when the orb changes', () => {
+    const midday = athens('2027-01-01T10:28');
+    expect(midday).toMatchObject({ shade: 0, dimming: 0, lunar: null, moonlight: 1 });
+
+    for (const [start, direction] of [['2027-01-01T04:30Z', -1], ['2027-01-01T14:10Z', 1]] as const) {
+      const at = (minute: number) => todayHorizonAt(new Date(Date.parse(start) + minute * 60_000), 'Europe/Athens');
+      let prev = at(0);
+      let swaps = 0;
+
+      for (let minute = 1; minute <= 135; minute++) {
+        const next = at(minute);
+
+        if (next.moon !== prev.moon) swaps++;
+
+        const delta = direction * (next.shade - prev.shade);
+        expect(delta).toBeGreaterThanOrEqual(-0.005);
+        expect(delta).toBeLessThan(3);
+        prev = next;
+      }
+
+      expect(swaps).toBe(1);
+      expect(direction * (prev.dimming - at(0).dimming)).toBeGreaterThan(20);
+    }
+  });
+
+  it('keeps the terrain lighter under a full moon and the daytime reflection independent of phase', () => {
+    const dark = athens('2027-01-07T20:00');
+    const bright = athens('2027-01-22T20:00');
+    expect(dark.dimming).toBeCloseTo(38, 0);
+    expect(bright.dimming).toBeCloseTo(24, 0);
+    expect(bright.shade).toBeLessThan(dark.shade);
+    expect(athens('2027-01-07T15:00')).toMatchObject({ lunar: null, moonlight: 1 });
+    expect(athens('2027-01-22T15:00')).toMatchObject({ lunar: null, moonlight: 1 });
+  });
+
   it('recomputes for travel, including aliases and the international date line', () => {
     const now = new Date('2027-01-01T11:00Z');
     const at = (zone: string) => todayHorizonAt(now, zone);
@@ -73,6 +108,8 @@ describe('Today landscape daylight', () => {
       expect(at(6).moon).toBe(false);
       expect(at(12)).toMatchObject({ moon: false, x: 77.5, night: 0 });
       expect(at(18).moon).toBe(true);
+      expect(at(5).shade).toBeGreaterThan(at(6).shade);
+      expect(at(19).dimming).toBeGreaterThan(at(18).dimming);
     }
   });
 
@@ -82,7 +119,7 @@ describe('Today landscape daylight', () => {
       expect(Math.abs(longitude)).toBeLessThanOrEqual(180);
       const scene = todayHorizonAt(new Date('2028-02-29T04:30Z'), zone);
 
-      for (const value of [scene.x, scene.sunX, scene.y, scene.night, scene.dusk, scene.reflection * 100]) {
+      for (const value of [scene.x, scene.sunX, scene.y, scene.night, scene.dusk, scene.shade, scene.dimming, scene.reflection * 100]) {
         expect(value).toBeGreaterThanOrEqual(0);
         expect(value).toBeLessThanOrEqual(100);
       }

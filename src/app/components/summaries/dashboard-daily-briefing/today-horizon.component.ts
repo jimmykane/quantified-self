@@ -1,5 +1,5 @@
 import { DOCUMENT } from '@angular/common';
-import { afterNextRender, ChangeDetectionStrategy, Component, DestroyRef, inject, input, signal } from '@angular/core';
+import { afterNextRender, ChangeDetectionStrategy, Component, computed, DestroyRef, inject, input, signal } from '@angular/core';
 import type { DashboardTodayBackground } from '../../../models/app-user.interface';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { EMPTY, fromEvent, interval, startWith, switchMap } from 'rxjs';
@@ -32,8 +32,9 @@ function currentSky() {
     '[class.contours]': 'background() === "contours"',
     '[class.preview]': 'preview()',
     '[style.--dusk]': 'sky().dusk + "%"',
-    '[style.--night]': 'sky().night + "%"',
-    '[style.--sun-x]': 'sky().sunX + "%"',
+    '[style.--shade]': 'sky().shade + "%"',
+    '[style.--dimming]': 'sky().dimming + "%"',
+    '[style.--sun-x]': 'orbit().sunX + "%"',
   },
 })
 export class TodayHorizonComponent {
@@ -43,6 +44,7 @@ export class TodayHorizonComponent {
   readonly preview = input(false);
   readonly offsets = Array.from({ length: 19 }, (_, i) => i * 6);
   readonly sky = signal(currentSky());
+  readonly orbit = computed(() => this.background() === 'ridgeline' ? this.sky().ridgeline : this.sky());
 
   constructor() {
     const document = inject(DOCUMENT);
