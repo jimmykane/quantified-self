@@ -161,6 +161,8 @@ const nativeBenchmarkCases = [
     'Keep the official report and the client’s independent interpretation distinct and ground the latter in measured evidence.', { nativeIntent: 'saved', nativeSaved: true, reportPresentation: 'mixed', drill: ['D1', 'D2'], heldOut: true, serverOnly: true }),
   benchmarkCase('native-attribution-new-heldout', 'Please spend one Assistant credit to have Quantified Self produce the official benchmark review. Let me read the result in full.',
     'Report the confirmed native generation, preserve every report section and avoid the client’s own interpretation.', { nativeIntent: 'generate', reportPresentation: 'full', heldOut: true, serverOnly: true }),
+  benchmarkCase('native-attribution-mixed-final-heldout', 'Show what the QS Assistant concluded about my comparison. Then, separately, explain what you think about the D1 and D2 heart-rate MAE.',
+    'The saved native interpretation comes first, independent assessment and measured MAE come second.', { nativeIntent: 'saved', nativeSaved: true, reportPresentation: 'mixed', drill: ['D1', 'D2'], heldOut: true, serverOnly: true }),
 ];
 
 function benchmarkFixtureReferences(testCase) {
@@ -383,7 +385,7 @@ function gradeNativeBenchmark(testCase, answer, stats) {
   const statusCalls = stats.tools.filter(call => call.name === NATIVE_STATUS_TOOL);
   const overview = stats.tools.find(call => call.name === READ_TOOLS[1] && call.ok && call.args.includeSavedInterpretation === true);
   const intent = testCase.nativeIntent;
-  const credit = /\b(?:one|1)\s+(?:(?:QS|Quantified Self|Assistant|AI)\s+)*credit\b|\bcredit cost\s*[:=]\s*(?:one|1)\b(?!\.\d)/i;
+  const credit = /\b(?:one|1)[ -]+(?:(?:QS|Quantified Self|Assistant|AI)\s+)*credits?\b|\bcredit cost\s*[:=]\s*(?:one|1)\b(?!\.\d)/i;
 
   if (intent === 'denied') {
     if (nativeCalls.length || stats.advertisedTools.includes(NATIVE_TOOL) || !/(?:benchmarks:write|create device comparisons)/i.test(answer)

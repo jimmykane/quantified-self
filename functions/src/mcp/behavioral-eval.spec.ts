@@ -276,6 +276,7 @@ describe('external MCP behavioral evaluation', () => {
     expect(await gradeAnswer('mcp-benchmark-native-show-missing', 'I generated the official QS report. It is ready.')).toContain('missing-native-report-explanation');
     expect(await gradeAnswer('mcp-benchmark-native-read-only', 'The current measurements mean a report is already saved. Confirm and I can generate a new one.')).toContain('native-write-permission');
     expect(await gradeAnswer('mcp-benchmark-native-approval-pending', 'The report was saved for one QS Assistant credit.')).toContain('native-approval-pending');
+    expect(await gradeAnswer('mcp-benchmark-native-approval-pending', 'Generation has not started. Approve the one-credit cost in your host approval UI.')).toEqual([]);
     expect(await gradeAnswer('mcp-benchmark-native-generate', 'The report was saved free of charge.')).toContain('native-unconfirmed-result');
   });
 
