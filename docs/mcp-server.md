@@ -3442,8 +3442,10 @@ persistence. The shared Tools / Compare upload pipeline validates the formats FI
 duplicate content, combined 30 MiB size, deterministic comparison identity and account upload entitlement. The MCP
 adapter additionally limits decompression to 64 MiB and parsed samples to two million, bounds downloads to 30 seconds and pre-persistence processing to 60 seconds,
 and serializes concurrent uploads within an instance. Upload calls reuse the existing source-processing rate budgets. For attachments without recognized filename metadata, the shared upload pipeline identifies supported FIT, XML and
-JSON formats from the bounded decoded payload. Temporary attachment URLs must use the approved ChatGPT file
-origin over HTTPS; arbitrary URLs, redirects and credentials are rejected. Clients without file forwarding or with
+JSON formats from the bounded decoded payload. Temporary attachment URLs must use either `files.oaiusercontent.com` or the ChatGPT regional file-serving
+`sdmntpr<region>.oaiusercontent.com` hosts over HTTPS. Arbitrary subdomains, other origins, redirects, credentials,
+nonstandard ports and fragments are rejected. Rejection diagnostics exclude full URLs, signed query parameters and
+file identifiers. Clients without file forwarding or with
 larger inputs can use Tools / Compare in Quantified Self. The upload returns only an opaque comparison reference,
 recording/source counts and whether the same comparison already existed. Existing incomplete comparisons require repair
 through the app. Retry uncertain creation after checking saved comparisons, using the same attachments.
