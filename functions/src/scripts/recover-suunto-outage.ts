@@ -10,6 +10,7 @@ import {
     ROUTE_DELIVERY_SYNC_ROUTES,
     RouteDeliverySyncRouteId,
 } from '../../../shared/route-delivery-sync-routes';
+import type { FirestoreRouteJSON } from '../../../shared/app-route.interface';
 import { SERVICE_CONNECTION_STATES } from '../../../shared/service-connection';
 import { SLEEP_PROVIDERS } from '../../../shared/sleep';
 import { getSleepBackfillWindowDays } from '../../../shared/sleep-backfill';
@@ -1677,7 +1678,8 @@ async function reconcileRouteDeliveryForTarget(
         summary.routeDeliveryReconciliation.scannedRoutes += page.size;
 
         for (const routeDoc of page.docs) {
-            const routeData = routeDoc.data() as Record<string, unknown>;
+            // SAFETY: this query reads server-created saved route documents from the owner route collection.
+            const routeData = routeDoc.data() as FirestoreRouteJSON;
             const sourceSummary = getRouteSourceSummary(routeData);
 
             if (normalizeString(sourceSummary?.sourceServiceName) !== ServiceNames.SuuntoApp) {
@@ -1698,6 +1700,7 @@ async function reconcileRouteDeliveryForTarget(
                     sourceSummary,
                     fallbackProviderRouteId: sourceProviderRouteId,
                     routeImportedAt: routeData.importedAt,
+                    qsDeliveryRevision: routeData.qsDeliveryRevision,
                     fallbackRouteID: routeDoc.id,
                 });
 

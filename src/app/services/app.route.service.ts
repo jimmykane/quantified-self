@@ -94,6 +94,7 @@ const SERVER_OWNED_ROUTE_UPDATE_FIELDS = [
     'preview',
     'previewReady',
     'sourceSummary',
+    'qsDeliveryRevision',
     'syncedDestinationServiceNames',
     'deliverySummaries',
 ] as const;

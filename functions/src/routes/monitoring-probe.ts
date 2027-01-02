@@ -35,7 +35,7 @@ const STATE_FIELDS = [...new Set([...QUEUE_FIELDS, 'expireAt', 'serviceSyncSetti
     'connectionStateGeneration', 'disconnectState', 'disconnectOperationGeneration',
     ACTIVE_OAUTH_CREDENTIAL_GENERATION_FIELD, 'tokenCredentialGeneration', 'serviceName', 'userName', 'providerUserId',
     'sourceSummary.sourceServiceName', 'sourceSummary.providerRouteId', 'sourceSummary.providerUserId',
-    'sourceSummary.modifiedAt', 'sourceSummary.importedAt', 'importedAt'])];
+    'sourceSummary.modifiedAt', 'sourceSummary.importedAt', 'importedAt', 'qsDeliveryRevision.version'])];
 
 const TOKEN_FIELDS = ['serviceName', 'userID', 'providerUserId', 'wahooUserID', 'openId', 'scope', 'permissions', 'dateCreated', 'connectedAtMs', 'tokenCredentialGeneration'];
 const DESTINATIONS = ['garmin', 'wahoo', 'coros'] as const;
@@ -235,8 +235,9 @@ export async function observeRouteQueues(db: FirebaseFirestore.Firestore, proAcc
                             || nonEmpty(row.sourceProviderRouteId) && sourceSummary?.providerRouteId !== row.sourceProviderRouteId
                             || nonEmpty(sourceSummary?.providerUserId) && sourceSummary.providerUserId !== providerUserID) return 'excluded';
 
+                        // SAFETY: the queue candidate was validated as having a savedRouteID above.
                         if (buildRouteDeliverySourceRevisionKeyForRouteSource({ sourceServiceName: route.sourceServiceName, sourceSummary,
-                            fallbackProviderRouteId: row.sourceProviderRouteId, routeImportedAt: saved.get('importedAt'), fallbackRouteID: row.savedRouteID as string }) !== row.sourceRevisionKey) return 'excluded';
+                            fallbackProviderRouteId: row.sourceProviderRouteId, routeImportedAt: saved.get('importedAt'), qsDeliveryRevision: saved.get('qsDeliveryRevision'), fallbackRouteID: row.savedRouteID as string }) !== row.sourceRevisionKey) return 'excluded';
 
                         if (stopped) return 'excluded';
                         const tokens = await tx.get(destinationRoot!.collection('tokens').select(...TOKEN_FIELDS).limit(TOKEN_LIMIT + 1));

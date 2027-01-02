@@ -225,7 +225,15 @@ import {
 } from '../queue-utils';
 import { RouteDeliverySyncQueueItemInterface } from '../queue/queue-item.interface';
 import { ProviderOperationError } from '../shared/provider-operation-error';
-import { processRouteDeliverySyncQueueItem } from './process-queue-item';
+import { processRouteDeliverySyncQueueItem as processQueueItem } from './process-queue-item';
+import type { PreparedSavedRoute } from '../routes/route-send-core';
+
+const hasSuccessfulDelivery = vi.fn<NonNullable<Parameters<typeof processQueueItem>[2]>['hasSuccessfulDelivery']>().mockResolvedValue(false);
+
+const processRouteDeliverySyncQueueItem = (item: Parameters<typeof processQueueItem>[0]) => processQueueItem(item, undefined, {
+  withLock: (_params, operation) => operation(),
+  hasSuccessfulDelivery,
+});
 
 type QueueItemRefMock = RouteDeliverySyncQueueItemInterface['ref'];
 
@@ -274,6 +282,7 @@ function mockSuccessfulPrerequisites(): void {
   mockGetRouteSendAdapter.mockReturnValue({
     destinationServiceName: suuntoToGarminRoute.destinationServiceName,
     createContext: mockCreateContext,
+    resolveProviderUserId: async () => 'garmin-user',
     sendRoute: vi.fn(),
   });
   mockPrepareSavedRoute.mockResolvedValue({
@@ -1448,6 +1457,56 @@ describe('route-delivery-sync/process-queue-item', () => {
     expect(mockCreateContext).not.toHaveBeenCalled();
     expect(mockSendPreparedRoute).not.toHaveBeenCalled();
     expect(mockPersistRouteDeliveryMetadata).not.toHaveBeenCalled();
+  });
+
+  it('supersedes a source-only queue row after QS records a newer edit revision', async () => {
+    const version = '001700000001.000000000';
+
+    const prepared = {
+      routeDocument: {
+        sourceSummary: { sourceServiceName: ServiceNames.SuuntoApp, providerRouteId: 'provider-route-1', providerUserId: 'suunto-user', modifiedAt: 1710000000000 },
+        qsDeliveryRevision: { version, nameDigest: 'a'.repeat(64) },
+      },
+      routeFile: {},
+    };
+
+    mockPrepareSavedRoute.mockResolvedValue(prepared);
+    await processRouteDeliverySyncQueueItem({ ...baseQueueItem });
+    expect(mockSendPreparedRoute).not.toHaveBeenCalled();
+    expect(mockUpdateToProcessed).toHaveBeenCalledWith(expect.anything(), undefined, expect.objectContaining({ skippedReason: 'stale_source_revision' }));
+    const revised = `${CURRENT_SOURCE_REVISION_KEY}:qs:${version}`;
+
+    await processRouteDeliverySyncQueueItem({ ...baseQueueItem, sourceRevisionKey: revised });
+    expect(mockSendPreparedRoute).toHaveBeenCalledTimes(1);
+    expect(mockPersistRouteDeliveryMetadata).toHaveBeenCalledWith(expect.objectContaining({ sourceRevisionKey: revised }));
+  });
+
+  it('acknowledges a revision delivered by a concurrent manual send without another provider request', async () => {
+    hasSuccessfulDelivery.mockResolvedValueOnce(true);
+    await processRouteDeliverySyncQueueItem({ ...baseQueueItem });
+    expect(mockSendPreparedRoute).not.toHaveBeenCalled();
+    expect(hasSuccessfulDelivery).toHaveBeenCalledWith(expect.objectContaining({ providerUserId: 'garmin-user' }));
+    expect(mockUpdateQueueItemIfUserActive).toHaveBeenCalledWith(expect.objectContaining({ updateData: expect.objectContaining({ skippedReason: 'already_synced', resultStatus: 'skipped' }) }));
+  });
+
+  it('does not skip a COROS edit delivered to the previously connected account', async () => {
+    const coros = ROUTE_DELIVERY_SYNC_ROUTES[ROUTE_DELIVERY_SYNC_ROUTE_IDS.SuuntoApp_to_COROSAPI];
+    mockCreateContext.mockResolvedValue({ providerUserId: 'account-B' });
+    const resolveProviderUserId = vi.fn((_userID: string, _route: PreparedSavedRoute, context: { providerUserId: string }) => context.providerUserId);
+    mockGetRouteSendAdapter.mockReturnValue({ destinationServiceName: ServiceNames.COROSAPI, createContext: mockCreateContext, resolveProviderUserId, sendRoute: vi.fn() });
+    hasSuccessfulDelivery.mockImplementationOnce(async params => params.providerUserId === 'account-A');
+    await processRouteDeliverySyncQueueItem({ ...baseQueueItem, routeId: coros.id, destinationServiceName: coros.destinationServiceName });
+    expect(resolveProviderUserId).toHaveBeenCalledWith('user-1', expect.anything(), { providerUserId: 'account-B' });
+    expect(hasSuccessfulDelivery).toHaveBeenCalledWith(expect.objectContaining({ providerUserId: 'account-B' }));
+    expect(mockSendPreparedRoute).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not use an accountless shortcut for Wahoo', async () => {
+    const wahoo = ROUTE_DELIVERY_SYNC_ROUTES[ROUTE_DELIVERY_SYNC_ROUTE_IDS.SuuntoApp_to_WahooAPI];
+    mockGetRouteSendAdapter.mockReturnValue({ destinationServiceName: ServiceNames.WahooAPI, createContext: mockCreateContext, sendRoute: vi.fn() });
+    await processRouteDeliverySyncQueueItem({ ...baseQueueItem, routeId: wahoo.id, destinationServiceName: wahoo.destinationServiceName });
+    expect(hasSuccessfulDelivery).not.toHaveBeenCalled();
+    expect(mockSendPreparedRoute).toHaveBeenCalledTimes(1);
   });
 
   it('moves permanent parse failures to DLQ', async () => {

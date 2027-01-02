@@ -51,6 +51,8 @@ import {
     sendPreparedRouteToDestination,
 } from '../routes/route-send-core';
 import { setRouteDeliveryMetadata } from '../routes/route-persistence';
+import { withSavedRouteDeliveryLock } from '../routes/saved-route-delivery-lock';
+import { hasSuccessfulSavedRouteDelivery } from './delivery-metadata';
 import { shouldSkipQueueWorkForDeletedUser } from '../queue/user-deletion-skip';
 import { getServiceConnectionMeta } from '../service-connection-meta';
 import { isWahooReconnectRequiredError } from '../wahoo/refresh-recovery';
@@ -838,6 +840,7 @@ function getCurrentRouteSourceRevisionKey(
         sourceSummary,
         fallbackProviderRouteId: queueItem.sourceProviderRouteId,
         routeImportedAt: routeDocument.importedAt,
+        qsDeliveryRevision: routeDocument.qsDeliveryRevision,
         fallbackRouteID: queueItem.savedRouteID,
     });
 }
@@ -1012,6 +1015,30 @@ async function markRouteDeliverySyncQueueItemProcessedIfCurrent(
 export async function processRouteDeliverySyncQueueItem(
     queueItem: RouteDeliverySyncQueueItemInterface,
     bulkWriter?: admin.firestore.BulkWriter,
+    dependencies = { withLock: withSavedRouteDeliveryLock, hasSuccessfulDelivery: hasSuccessfulSavedRouteDelivery },
+): Promise<QueueResult> {
+    try {
+        return await dependencies.withLock({
+            userID: queueItem.userID,
+            routeID: queueItem.savedRouteID,
+            destination: queueItem.destinationServiceName,
+            queueItemID: queueItem.id,
+        }, () => processLockedRouteDeliverySyncQueueItem(queueItem, bulkWriter, dependencies.hasSuccessfulDelivery));
+    } catch (error) {
+        if (isAccountDeletionSkipError(error)) return markQueueItemSkipped(queueItem, bulkWriter, QUEUE_SKIPPED_REASONS.UserDeletedOrDeleting, { skippedContext: 'USER_DELETION_GUARD' });
+
+        if (error instanceof RouteSendItemError && error.reason === 'NOT_FOUND') {
+            return updateToProcessed(queueItem, bulkWriter, { skippedReason: 'not_found', resultStatus: 'skipped' });
+        }
+
+        throw error;
+    }
+}
+
+async function processLockedRouteDeliverySyncQueueItem(
+    queueItem: RouteDeliverySyncQueueItemInterface,
+    bulkWriter: admin.firestore.BulkWriter | undefined,
+    hasSuccessfulDelivery: typeof hasSuccessfulSavedRouteDelivery,
 ): Promise<QueueResult> {
     let providerSendInProgress = false;
 
@@ -1241,9 +1268,14 @@ export async function processRouteDeliverySyncQueueItem(
 
         await assertRouteSendUserActive(queueItem.userID, 'route_delivery_before_context');
         let context: unknown;
+        let providerUserId: string | undefined;
 
         try {
             context = await adapter.createContext(queueItem.userID);
+
+            if (queueItem.manual !== true && adapter.resolveProviderUserId) {
+                providerUserId = await adapter.resolveProviderUserId(queueItem.userID, preparedRoute, context);
+            }
         } catch (error) {
             // The connection can become reconnect-required after the state
             // precheck above. Preserve the queue item instead of collapsing
@@ -1285,6 +1317,18 @@ export async function processRouteDeliverySyncQueueItem(
             return markQueueItemSkipped(queueItem, bulkWriter, QUEUE_SKIPPED_REASONS.UserDeletedOrDeleting, {
                 skippedContext: 'USER_DELETION_GUARD',
             });
+        }
+
+        if (providerUserId && await hasSuccessfulDelivery({
+            userID: queueItem.userID,
+            savedRouteID: queueItem.savedRouteID,
+            routeId: queueItem.routeId,
+            destinationServiceName: queueItem.destinationServiceName,
+            sourceRevisionKey: queueItem.sourceRevisionKey,
+            providerUserId,
+        })) {
+            return markRouteDeliverySyncQueueItemProcessedIfCurrent(queueItem, { skippedReason: 'already_synced', resultStatus: 'skipped' },
+                'route_delivery_already_synced', 'account-specific delivery skip');
         }
 
         const operationMarked = await markDestinationProviderOperationInFlight(queueItem);

@@ -357,6 +357,7 @@ async function enqueueRouteDeliveryForSavedSuuntoRoute(params: {
             fallbackProviderRouteId: params.queueItem.providerRouteId,
             fallbackProviderRouteModifiedAt: params.queueItem.providerRouteModifiedAt,
             routeImportedAt: params.existingRouteDocument?.importedAt || params.fallbackUpdatedAt,
+            qsDeliveryRevision: params.existingRouteDocument?.qsDeliveryRevision,
             fallbackRouteID: params.routeID,
         });
 
@@ -642,8 +643,10 @@ async function processHistoryGuardedRouteSyncQueueItem(queueItem: RouteSyncQueue
             userID,
             routeID,
             queueItem,
+            // SAFETY: the prior saved document is supplemented with the just-persisted source and current edit revision.
             existingRouteDocument: {
                 ...(existingRouteDocument || {}),
+                qsDeliveryRevision: (await getExistingRouteDocument(userID, routeID))?.qsDeliveryRevision,
                 sourceSummary: toRouteSourceSummary(sourceMetadata),
             } as FirestoreRouteJSON,
             fallbackUpdatedAt: importedAt,

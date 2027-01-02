@@ -234,7 +234,14 @@ export const cleanupRouteFiles = onDocumentDeleted({
 
   if (!routeRecreated && !skipFirestoreCleanup) {
     try {
-      await db.recursiveDelete(db.collection(`users/${userId}/routes/${routeId}/metaData`));
+      const results = await Promise.allSettled([
+        db.recursiveDelete(db.collection(`users/${userId}/routes/${routeId}/metaData`)),
+        db.recursiveDelete(db.collection(`users/${userId}/routes/${routeId}/deliveryLocks`)),
+      ]);
+
+      const failed = results.find(result => result.status === 'rejected');
+
+      if (failed?.status === 'rejected') throw failed.reason;
       logger.info('Route metadata cleaned up', { userId, routeId });
     } catch (error) {
       cleanupFailures.push({ phase: 'metadata', error });

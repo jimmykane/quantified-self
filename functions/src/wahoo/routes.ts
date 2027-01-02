@@ -91,6 +91,7 @@ interface UploadWahooRouteOptions {
   routeFile?: RouteFileInterface;
   /** A stable provider key used when a saved Quantified Self route is updated. */
   externalId?: string;
+  savedRouteName?: string;
 }
 
 export interface WahooRouteUploadResult {
@@ -320,6 +321,7 @@ export function buildWahooRoutePayload(
   routeFile: RouteFileInterface,
   filename?: unknown,
   externalId?: string,
+  savedRouteName?: string,
 ): WahooRoutePayload {
   const startPoint = getRouteStartPoint(routeFile);
 
@@ -339,7 +341,7 @@ export function buildWahooRoutePayload(
   return {
     externalId: externalId || createExternalId(userID, fileBuffer),
     filename: normalizeWahooFitFilename(filename),
-    name: getWahooRouteName(routeFile),
+    name: savedRouteName?.trim().slice(0, 200) || getWahooRouteName(routeFile),
     workoutTypeFamilyId: getWorkoutTypeFamilyId(routeFile),
     startLatitude: startPoint.latitude,
     startLongitude: startPoint.longitude,
@@ -540,7 +542,7 @@ async function uploadWahooRoute(
         ? await convertWahooGpxRouteToFit(routeFile)
         : fileBuffer;
 
-      const payload = buildWahooRoutePayload(userID, fileBuffer, routeFile, filename, options.externalId);
+      const payload = buildWahooRoutePayload(userID, fileBuffer, routeFile, filename, options.externalId, options.savedRouteName);
       const form = buildWahooRouteForm(fitBuffer, payload);
 
       const existingRoute = await findWahooRouteByExternalId(
@@ -632,6 +634,7 @@ export async function sendSavedRouteToWahoo(
       {
         routeFile,
         externalId: createSavedRouteExternalId(userID, savedRouteID),
+        savedRouteName: routeFile.name,
       },
     );
   } catch (error) {

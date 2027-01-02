@@ -53,6 +53,7 @@ export const EMULATOR_SUITES = {
     'src/coros/history-import-lease.emulator.spec.ts',
     'src/activity-sync/monitoring.emulator.spec.ts',
     'src/routes/monitoring.emulator.spec.ts',
+    'src/routes/saved-route-edits.emulator.spec.ts',
     'src/sleep/monitoring.emulator.spec.ts',
     'src/sleep/coros-polling.emulator.spec.ts',
     'src/health/sync-status.emulator.spec.ts',

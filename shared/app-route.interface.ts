@@ -153,6 +153,7 @@ export interface FirestoreRouteJSON {
     /** Canonical source for original route file metadata. */
     originalFiles?: OriginalRouteFileMetaData[];
     sourceSummary?: RouteSourceSummary | null;
+    qsDeliveryRevision?: { version: string; nameDigest: string };
     syncedDestinationServiceNames?: string[];
     deliverySummaries?: RouteDeliverySummary[];
 }
