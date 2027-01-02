@@ -6938,7 +6938,10 @@ suppress each other's invalidation payloads in the same bucket; repeats of the s
 Within a warm dispatcher instance, identical ingress names, payloads and schedule times share one enqueue result until
 scheduled execution. All concurrent callers await that result, failed enqueues remain retryable, and explicit scheduling
 overrides or expired windows use the regular Cloud Tasks call. The bounded in-memory cache adds no database reads or
-writes. Cross-instance deduplication remains the existing Cloud Tasks responsibility. Monitoring retains the existing
+writes. A source trigger also remembers its successfully handled CloudEvent source/ID pairs for fifteen minutes, up to
+1,024 entries per instance, so an exact redelivery after bucket closure can skip handling. Failed deliveries remain
+retryable and distinct writes retain their normal invalidation. Cross-instance deduplication remains the existing Cloud
+Tasks responsibility. Monitoring retains the existing
 ingress worker, committed failure and backlog signals, and the MCP/Assistant snapshot contract is unchanged.
 The ingress worker marks the relevant kinds dirty and queues one derived worker generation.
 
