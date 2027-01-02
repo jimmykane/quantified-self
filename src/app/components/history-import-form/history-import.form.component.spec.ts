@@ -337,7 +337,12 @@ describe('HistoryImportFormComponent', () => {
             component.providerConnected = true;
             fixture.detectChanges();
             await fixture.whenStable();
-            component.formGroup.patchValue({ startDate: new Date(2026, 9, 1), endDate: new Date(2026, 9, 2), accepted: true });
+            const today = dayjs().startOf('day');
+            component.formGroup.patchValue({
+                startDate: today.subtract(7, 'day').toDate(),
+                endDate: today.subtract(6, 'day').toDate(),
+                accepted: true,
+            });
             fixture.detectChanges();
         }
 
@@ -2321,9 +2326,10 @@ describe('HistoryImportFormComponent', () => {
             component.missingPermissions = [];
             component.isPro = true;
             component['processChanges']();
+            const today = dayjs().startOf('day');
             component.formGroup.patchValue({
-                startDate: new Date(2026, 6, 1),
-                endDate: new Date(2026, 6, 2),
+                startDate: today.subtract(7, 'day').toDate(),
+                endDate: today.subtract(6, 'day').toDate(),
                 accepted: true,
             });
 
