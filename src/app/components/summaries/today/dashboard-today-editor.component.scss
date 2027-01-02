@@ -1,5 +1,6 @@
 @use '../../../../styles/icon-primitives' as icons;
 @use '../../../../styles/breakpoints' as bp;
+@use '../../../../styles/surface-primitives' as surfaces;
 
 .today-editor {
   display: flex;
@@ -55,7 +56,16 @@ mat-checkbox {
   grid-template-columns: auto minmax(0, 1fr) auto;
   align-items: center;
   min-width: 0;
-  background: var(--mat-sys-surface-container-low);
+
+  &.cdk-drag-preview {
+    @include surfaces.section-surface;
+    box-sizing: border-box;
+    color: var(--mat-sys-on-surface);
+  }
+
+  &.cdk-drag-placeholder {
+    opacity: 0.25;
+  }
 }
 .today-editor-metric {
   min-width: 0;
