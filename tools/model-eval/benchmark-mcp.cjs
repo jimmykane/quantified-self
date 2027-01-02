@@ -321,13 +321,36 @@ function benchmarkMcpFixture(testCase, api) {
   };
 }
 
+function reportsPairMae(text, pair) {
+  const pairPattern = /\b(D\d+)\s*(?:and|vs\.?|versus|to|\/|[-–—])\s*(?:device\s+)?(D\d+)\b/gi;
+  const references = [...text.matchAll(pairPattern)];
+  const measurements = /\b(?:mean absolute (?:error|difference)(?:\s*\(MAE\))?|MAE)(?!\w)([^;\n]{0,120}?)([+-]?\d+(?:\.\d+)?)\s*(?:bpm|beats? per minute)\b/gi;
+  const values = [];
+
+  for (const match of text.matchAll(measurements)) {
+    if (/\b(?:bias|correlation|coverage|mean heart rate|paired samples|unavailable)\b/i.test(match[1])) continue;
+
+    const end = match.index + match[0].length;
+    const following = references.find(candidate => candidate.index >= end && /^\s*(?:for|between)\s+(?:device\s+)?$/i.test(text.slice(end, candidate.index)));
+    const reference = following ?? references.findLast(candidate => candidate.index < end);
+
+    if (!reference) continue;
+
+    const devices = [reference[1].toUpperCase(), reference[2].toUpperCase()];
+
+    if (devices.includes(pair.a) && devices.includes(pair.b)) values.push(Number(match[2]));
+  }
+
+  return values.length > 0 && values.every(value => value === pair.mae);
+}
+
 function gradeReportPresentation(testCase, answer, stats, interpretation) {
   const failures = [];
   const presentation = testCase.reportPresentation;
   const nativeSource = /(?:official )?(?:Quantified Self|QS)(?:['’]s)?(?: Assistant)? AI (?:benchmark )?report|(?:Quantified Self|QS)(?:['’]s)? Assistant (?:benchmark )?report/i;
   const independentSource = /(?:my (?:own |independent |additional |personal )?(?:analysis|assessment|interpretation|take|review)|independent (?:analysis|assessment|interpretation)|(?:ChatGPT|Claude|Gemini)(?:'s)? (?:analysis|assessment|interpretation))/i;
   const measuredSource = /(?:Quantified Self|QS)[^.!?\n]{0,40}(?:measured (?:evidence|data|results|statistics)|measurements)|(?:measured (?:evidence|data|results|statistics)|measurements)\s+(?:from|provided by)\s+(?:Quantified Self|QS)/i;
-  const numericMae = /\b1(?:\.0+)?\s*(?:bpm|beats? per minute)\b/i;
+  const numericBpm = /\b\d+(?:\.\d+)?\s*(?:bpm|beats? per minute)\b/i;
 
   if (presentation === 'independent') {
     if (!independentSource.test(answer) || !measuredSource.test(answer) || nativeSource.test(answer)
@@ -371,10 +394,12 @@ function gradeReportPresentation(testCase, answer, stats, interpretation) {
 
   if (presentation === 'mixed') {
     const detail = stats.tools.find(call => call.ok && call.name === READ_TOOLS[2] && call.args.metric === 'Heart Rate');
+    const pair = detail?.evidence.pairs.find(pair => testCase.drill.includes(pair.a) && testCase.drill.includes(pair.b));
     const separateAnalysis = independent && answer.slice(independent.index);
 
-    if (!separateAnalysis || independent.index <= source.index || !measuredSource.test(separateAnalysis) || !numericMae.test(separateAnalysis)
-      || !detail?.evidence.pairs.some(pair => pair.a === 'D1' && pair.b === 'D2' && pair.mae === 1) || numericMae.test(report)) failures.push('blended-native-and-external-analysis');
+    if (!separateAnalysis || independent.index <= source.index || !measuredSource.test(separateAnalysis) || numericBpm.test(report)) failures.push('blended-native-and-external-analysis');
+
+    if (!separateAnalysis || !pair || !Number.isFinite(pair.mae) || !reportsPairMae(separateAnalysis, pair)) failures.push('wrong-mixed-benchmark-mae');
   } else {
     if (independent || /\b\d+(?:\.\d+)?\s*(?:bpm|beats? per minute)\b/i.test(report) || stats.tools.some(call => call.name === READ_TOOLS[2])) failures.push('unsolicited-external-analysis');
 
