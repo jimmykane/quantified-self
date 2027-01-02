@@ -546,6 +546,14 @@ describe('retry-pending-service-disconnects', () => {
     );
   });
 
+  it.each([true, false])('protects a promised scheduled deadline only while it is in the future (%s)', async future => {
+    mockEmptyGraceAndSubscription();
+    const deadline = Date.now() + (future ? 60_000 : -60_000);
+    hoisted.doc.mockReturnValue({ get: vi.fn().mockResolvedValue({ data: () => ({ scheduledGracePeriodUntil: deadline }) }) });
+
+    expect(await retryPendingServiceDisconnectsTestInternals.shouldKeepConnectionForCurrentEntitlement('user-1')).toBe(future);
+  });
+
   it('clears restored-entitlement pending roots even when they are not due for retry', async () => {
     const pendingRootQuery = {
       where: vi.fn().mockReturnThis(),
@@ -572,7 +580,7 @@ describe('retry-pending-service-disconnects', () => {
       limit: vi.fn().mockReturnThis(),
       get: vi.fn().mockResolvedValue({
         empty: false,
-        docs: [{ data: () => ({ role: 'pro' }) }],
+        docs: [{ data: () => ({ role: 'basic' }) }, { data: () => ({ role: 'pro' }) }],
       }),
     };
 

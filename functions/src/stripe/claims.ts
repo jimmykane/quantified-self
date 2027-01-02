@@ -35,6 +35,7 @@ import { FieldValue } from 'firebase-admin/firestore';
 import * as logger from 'firebase-functions/logger';
 import { ALLOWED_CORS_ORIGINS, enforceAppCheck } from '../shared/callable-policy';
 import { getStripe } from './client';
+import { getGraceDeadlineMillis, hasProSubscription } from './subscription-state';
 import { FUNCTIONS_MANIFEST } from '../../../shared/functions-manifest';
 import { FUNCTION_SECRET_BINDINGS } from '../secrets';
 import { getUserDeletionGuardState, getUserDeletionGuardStateInTransaction } from '../shared/user-deletion-guard';
@@ -437,7 +438,7 @@ export async function reconcileClaims(uid: string): Promise<{ role: string }> {
         .get();
 
     if (!snapshot.empty) {
-        role = snapshot.docs.some(doc => doc.data().role === 'pro') ? 'pro' : 'free';
+        role = hasProSubscription(snapshot.docs) ? 'pro' : 'free';
         logger.info(`[reconcileClaims] Local subscription found for ${uid}. Role: ${role}`);
     } else {
         // Fallback: Recover the server-bound customer, or match a verified email.
@@ -472,7 +473,8 @@ export async function reconcileClaims(uid: string): Promise<{ role: string }> {
             // Check for grace period in system status
             const systemDoc = await systemStatusRef.get();
             const systemData = systemDoc.data();
-            gracePeriodUntil = systemData?.gracePeriodUntil ? Math.floor(systemData.gracePeriodUntil.toMillis()) : undefined;
+            const deadline = getGraceDeadlineMillis(systemData?.gracePeriodUntil);
+            gracePeriodUntil = deadline !== null && deadline > Date.now() ? deadline : undefined;
         } catch (error) {
             logger.error(`[reconcileClaims] Failed to read users/${uid}/system/status while reconciling claims.`, error);
             throw error;
@@ -496,14 +498,15 @@ export async function reconcileClaims(uid: string): Promise<{ role: string }> {
         try {
             // Semantic update: signal that claims have been updated so the client can refresh,
             // but avoid recreating users/{uid}/system/status once account deletion has started.
-            const didWriteClaimsUpdateSignal = await db.runTransaction(async (transaction) => {
-                const [latestDeletionMarkerDoc, latestUserDoc] = await Promise.all([
+            const claimsUpdateResult = await db.runTransaction(async (transaction) => {
+                const [latestDeletionMarkerDoc, latestUserDoc, latestStatusDoc] = await Promise.all([
                     transaction.get(deletionMarkerRef),
-                    transaction.get(userDocRef)
+                    transaction.get(userDocRef),
+                    transaction.get(systemStatusRef),
                 ]);
 
                 if (!latestUserDoc.exists) {
-                    return false;
+                    return 'skip-deleted' as const;
                 }
 
                 if (latestDeletionMarkerDoc.exists) {
@@ -512,19 +515,50 @@ export async function reconcileClaims(uid: string): Promise<{ role: string }> {
                     if (expireAtMs !== null && expireAtMs <= Date.now()) {
                         transaction.delete(deletionMarkerRef);
                     } else {
-                        return false;
+                        return 'skip-deleted' as const;
                     }
                 }
 
-                transaction.set(systemStatusRef, {
-                    claimsUpdatedAt: FieldValue.serverTimestamp()
-                }, { merge: true });
+                // The subscription query was the entitlement evidence for this Auth write.
+                // A later status revision may belong to a newer renewal or reconciliation.
+                // Leave it pending even if a newer Auth write was already acknowledged:
+                // this older Auth write could have overwritten those claims.
+                const roleReadAt = snapshot.readTime;
+                const latestStatusUpdatedAt = latestStatusDoc.updateTime;
 
-                return true;
+                const statusIsNewer = latestStatusUpdatedAt && roleReadAt && (
+                    latestStatusUpdatedAt.seconds > roleReadAt.seconds
+                    || (latestStatusUpdatedAt.seconds === roleReadAt.seconds && latestStatusUpdatedAt.nanoseconds > roleReadAt.nanoseconds)
+                );
+
+                if (statusIsNewer) {
+                    // Advance the pending revision even when work is already pending.
+                    // A concurrent reconciliation may still try to acknowledge its earlier Auth write.
+                    transaction.set(systemStatusRef, {
+                        claimsReconciliationPendingAt: FieldValue.serverTimestamp(),
+                    }, { merge: true });
+
+                    return 'pending-newer-revision' as const;
+                }
+
+                const claimsUpdatedAt = FieldValue.serverTimestamp();
+
+                if (latestStatusDoc.data()?.claimsReconciliationPendingAt !== undefined) {
+                    transaction.set(systemStatusRef, {
+                        claimsUpdatedAt,
+                        claimsReconciliationPendingAt: FieldValue.delete(),
+                    }, { merge: true });
+                } else {
+                    transaction.set(systemStatusRef, { claimsUpdatedAt }, { merge: true });
+                }
+
+                return 'acknowledged' as const;
             });
 
-            if (!didWriteClaimsUpdateSignal) {
+            if (claimsUpdateResult === 'skip-deleted') {
                 logger.info(`[reconcileClaims] Skipping users/${uid}/system/status.claimsUpdatedAt because deletion is in progress or the user root is missing.`);
+            } else if (claimsUpdateResult === 'pending-newer-revision') {
+                logger.info(`[reconcileClaims] Leaving newer claims reconciliation pending for ${uid}.`);
             }
         } catch (error) {
             logger.error(`[reconcileClaims] Failed to write users/${uid}/system/status.claimsUpdatedAt.`, error);
