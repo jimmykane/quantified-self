@@ -274,7 +274,7 @@ describe('onSubscriptionUpdated', () => {
 
             expect(deleteSpy).toHaveBeenCalledTimes(1);
             expect(mockReconcileClaims).toHaveBeenCalledTimes(2);
-            expect(setSpy).toHaveBeenCalled();
+            expect(setSpy).not.toHaveBeenCalled();
         });
 
         it('should skip processing if the user is marked for deletion', async () => {
@@ -460,6 +460,18 @@ describe('onSubscriptionUpdated', () => {
             expect(setSpy).not.toHaveBeenCalled();
         });
 
+        it('preserves an expired grace deadline on a delayed duplicate cancellation event', async () => {
+            setupUserExists(true, { gracePeriodUntil: new Date(Date.now() - 1000) });
+            setupSubscriptionsQuery(false);
+            mockReconcileClaims.mockResolvedValue({ role: 'free' });
+
+            await onSubscriptionUpdated(createMockEvent('user123', 'sub456',
+                { status: 'active', role: 'pro' }, { status: 'canceled', role: 'pro' }));
+
+            expect(setSpy).not.toHaveBeenCalled();
+            expect(mockClearServiceDisconnectPending).not.toHaveBeenCalled();
+        });
+
         it('should clear gracePeriodUntil if active subscription is found', async () => {
             const uid = 'user123';
             const event = createMockEvent(uid, 'sub456');
@@ -474,6 +486,7 @@ describe('onSubscriptionUpdated', () => {
                 gracePeriodUntil: 'DELETE_SENTINEL',
                 scheduledGracePeriodUntil: 'DELETE_SENTINEL',
                 lastDowngradedAt: 'DELETE_SENTINEL',
+                claimsReconciliationPendingAt: 'SERVER_TIMESTAMP',
             }, { merge: true });
 
             // Should call reconcileClaims twice (initial + after clearing grace period)
@@ -505,6 +518,7 @@ describe('onSubscriptionUpdated', () => {
                 gracePeriodUntil: 'DELETE_SENTINEL',
                 scheduledGracePeriodUntil: expect.anything(),
                 lastDowngradedAt: 'DELETE_SENTINEL',
+                claimsReconciliationPendingAt: 'SERVER_TIMESTAMP',
             }), { merge: true });
             const scheduledWrite = setSpy.mock.calls[0][0].scheduledGracePeriodUntil;
             expect(scheduledWrite.toDate()).toEqual(new Date('2026-02-14T12:00:00.000Z'));
@@ -535,6 +549,7 @@ describe('onSubscriptionUpdated', () => {
                 gracePeriodUntil: 'DELETE_SENTINEL',
                 scheduledGracePeriodUntil: 'DELETE_SENTINEL',
                 lastDowngradedAt: 'DELETE_SENTINEL',
+                claimsReconciliationPendingAt: 'SERVER_TIMESTAMP',
             }, { merge: true });
         });
 
@@ -736,8 +751,8 @@ describe('onSubscriptionUpdated', () => {
 
             await onSubscriptionUpdated(event as any);
 
-            // Should clear grace period (subscription is active)
-            expect(setSpy).toHaveBeenCalled();
+            // There is no stale grace state to clear.
+            expect(setSpy).not.toHaveBeenCalled();
             expect(mockReconcileClaims).toHaveBeenCalledTimes(2);
         });
     });
@@ -920,7 +935,7 @@ describe('onSubscriptionUpdated', () => {
 
             const event = createMockEvent(uid, subId, beforeData, afterData);
 
-            setupUserExists(true);
+            setupUserExists(true, { gracePeriodUntil: new Date(Date.now() - 1000) });
             setupSubscriptionsQuery(true);
             setupDeletionMarkerSequence(false, false, true);
             mockReconcileClaims.mockResolvedValue({ role: 'pro' });
@@ -984,6 +999,7 @@ describe('onSubscriptionUpdated', () => {
                 gracePeriodUntil: 'DELETE_SENTINEL',
                 scheduledGracePeriodUntil: 'DELETE_SENTINEL',
                 lastDowngradedAt: 'DELETE_SENTINEL',
+                claimsReconciliationPendingAt: 'SERVER_TIMESTAMP',
             }, { merge: true });
 
             // Should reconcile claims twice
