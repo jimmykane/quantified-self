@@ -1,4 +1,6 @@
-import { Component, DestroyRef, OnInit, computed, inject, signal } from '@angular/core';
+import { Component, DestroyRef, OnInit, computed, inject, linkedSignal, signal } from '@angular/core';
+import { FeaturedSummaryComponent } from '../shared/featured-summary/featured-summary.component';
+import { isRenderableRoutePreview } from '../../helpers/route-preview-map.helper';
 import { SelectionModel } from '@angular/cdk/collections';
 import { BreakpointObserver } from '@angular/cdk/layout';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
@@ -103,6 +105,7 @@ import { isCOROSRouteUploadUIDAllowlisted } from '@shared/coros-rollout';
 
 interface RoutePageRouteViewModel {
     route: FirestoreRouteJSON;
+    hasPreview: boolean;
     routePreview: FirestoreRouteJSON['preview'] | null;
     name: string;
     routeDate: Date | null;
@@ -197,7 +200,7 @@ const PASSIVE_ROUTE_TABLE_TOOLTIP_MEDIA_QUERIES = ['(pointer: coarse)', '(hover:
 @Component({
     selector: 'app-routes-page',
     standalone: true,
-    imports: [SharedModule, CompactSelectComponent, ActivityFilterPickerComponent, UploadRoutesComponent, RoutePreviewThumbnailComponent, RoutePreviewMapComponent],
+    imports: [SharedModule, FeaturedSummaryComponent, CompactSelectComponent, ActivityFilterPickerComponent, UploadRoutesComponent, RoutePreviewThumbnailComponent, RoutePreviewMapComponent],
     templateUrl: './routes-page.component.html',
     styleUrls: ['./routes-page.component.scss'],
 })
@@ -321,6 +324,16 @@ export class RoutesPageComponent implements OnInit {
     ));
     readonly routeFilterActive = computed(() => this.isRouteFilterActive());
     readonly routeMapRoutes = computed(() => this.visibleRouteViewModels().map(item => item.route));
+    readonly previewableRoutes = computed(() => this.visibleRouteViewModels().filter(item => item.hasPreview));
+    readonly showAllRoutes = signal(false);
+    private readonly previewSelection = linkedSignal(() => this.previewableRoutes().at(0));
+    readonly featuredRoute = computed(() => this.showAllRoutes() && this.previewableRoutes().length > 1
+        ? undefined : this.previewSelection());
+    readonly mapPreview = computed(() => {
+        const item = this.featuredRoute();
+
+        return item ? [item.route] : this.routeMapRoutes();
+    });
     readonly selectedRouteCount = computed(() => this.selectedRouteIDs().length);
     readonly selectedRouteIDSet = computed(() => new Set(this.selectedRouteIDs()));
     readonly suuntoRouteCatchUpPrompt = computed<DashboardActionPromptViewModel | null>(() => {
@@ -1063,6 +1076,22 @@ export class RoutesPageComponent implements OnInit {
         return owner && item.route.id
             ? '/user/' + encodeURIComponent(owner) + '/route/' + encodeURIComponent(item.route.id)
             : null;
+    }
+
+    previewRoute(item: RoutePageRouteViewModel): void {
+        if (!item.hasPreview || this.featuredRoute() === item) return;
+        this.hapticsService.selection();
+        this.previewSelection.set(item);
+        this.showAllRoutes.set(false);
+    }
+
+    nextRoute(): void {
+        const rows = this.previewableRoutes();
+        const current = this.featuredRoute();
+
+        if (current && rows.length > 1) {
+            this.previewRoute(rows[(rows.indexOf(current) + 1) % rows.length]);
+        }
     }
 
     openRouteDetails(item: RoutePageRouteViewModel): void {
@@ -2329,6 +2358,7 @@ export class RoutesPageComponent implements OnInit {
 
         return {
             route,
+            hasPreview: isRenderableRoutePreview(route.preview),
             routePreview: route.preview || null,
             name: routeName,
             routeDate,

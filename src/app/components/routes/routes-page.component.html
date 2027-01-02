@@ -48,23 +48,58 @@
     }
 
     @if (routes$ | async; as routes) {
-    <section class="routes-summary" aria-label="Route summary">
-      <div class="summary-item">
-        <span class="summary-value">{{ loadedRouteCount() }}</span>
-        <span class="summary-label">saved routes</span>
-      </div>
-      @if (loadedRouteCount() !== routes.length) {
-      <div class="summary-item">
-        <span class="summary-value">{{ routes.length }}</span>
-        <span class="summary-label">shown in table</span>
-      </div>
+      @if (routes.length > 0) {
+      @let preview = featuredRoute();
+      <app-section id="route-preview" class="routes-map-panel" [heading]="preview ? 'Route preview' : 'Route map'" icon="map"
+        headingId="routes-map-title" emphasis="primary" flush
+        [note]="preview ? null : routes.length + (routes.length === 1 ? ' table result' : ' table results')"
+        [subtitle]="preview ? null : 'Showing preview-ready routes from the loaded and filtered table results.'">
+        <ng-container sectionActions>
+          @if (previewableRoutes().length > 1) {
+            <button mat-button appHapticTap type="button" (click)="showAllRoutes.set(!showAllRoutes())">
+              {{ preview ? 'All routes' : 'Route preview' }}
+            </button>
+            @if (preview) {
+              <button mat-button type="button" (click)="nextRoute()">
+                Next route <mat-icon iconPositionEnd>chevron_right</mat-icon>
+              </button>
+            }
+          }
+        </ng-container>
+        <app-featured-summary layout="map" [title]="preview?.name ?? null"
+          [metrics]="preview ? [
+            { label: 'Distance', value: preview.distance.label },
+            { label: 'Ascent', value: preview.ascent.label },
+            { label: 'Descent', value: preview.descent.label }
+          ] : []">
+          <span featuredLabel>{{ preview?.activityTypes }}</span>
+          <div featuredCaption>
+            @if (preview) {
+              {{ preview.sourceServiceLabel || preview.fileType }}
+              @if (preview.routeDate) { · {{ preview.routeDate | date:'mediumDate' }} }
+              <button mat-button appHapticTap type="button" (click)="openRouteDetails(preview)">Open route</button>
+            }
+          </div>
+          <div class="routes-map-stage" [class.routes-map-stage--all]="!preview">
+            <app-route-preview-map
+              [routes]="mapPreview()"
+              [featured]="!!preview"
+              [user]="currentUser"
+              [mapStyle]="currentUser.settings?.mapSettings?.mapStyle || 'default'"
+              [isLoading]="false"
+              analyticsSource="routes_page_map">
+            </app-route-preview-map>
+          </div>
+        </app-featured-summary>
+      </app-section>
       }
-      <div class="summary-item">
-        <span class="summary-value">FIT / GPX</span>
-        <span class="summary-label">source formats</span>
-      </div>
-    </section>
 
+    <app-section class="routes-summary" heading="Saved routes" headingId="saved-routes-title" icon="route" flush>
+      <span sectionActions class="summary-label">
+        {{ loadedRouteCount() }} saved routes
+        @if (loadedRouteCount() !== routes.length) { · {{ routes.length }} shown in table }
+        · FIT / GPX source formats
+      </span>
     @if (loadedRouteCount() > 0) {
     <section class="routes-table-panel" aria-label="Saved routes table">
       <div class="comparison-table-controls">
@@ -91,19 +126,6 @@
       </div>
       </div>
       @if (routes.length > 0) {
-      <app-section class="routes-map-panel" heading="Route map" headingId="routes-map-title" emphasis="primary"
-        subtitle="Showing preview-ready routes from the loaded and filtered table results."
-        note="{{ routes.length }} table {{ routes.length === 1 ? 'result' : 'results' }}">
-        <div class="routes-map-stage">
-          <app-route-preview-map
-            [routes]="routeMapRoutes()"
-            [user]="currentUser"
-            [mapStyle]="currentUser.settings?.mapSettings?.mapStyle || 'default'"
-            [isLoading]="false"
-            analyticsSource="routes_page_map">
-          </app-route-preview-map>
-        </div>
-      </app-section>
       <section class="route-table-shell" tabindex="0" aria-label="Saved routes">
       @if (selectedRouteCount() > 0) {
       <div class="route-selection-toolbar" aria-live="polite">
@@ -242,10 +264,11 @@
             </span>
           </th>
           <td mat-cell *matCellDef="let item">
-            <app-route-preview-thumbnail
-              [preview]="item.routePreview"
-              [routeName]="item.name">
-            </app-route-preview-thumbnail>
+            <button class="route-preview-button" type="button" aria-controls="route-preview" [disabled]="!item.hasPreview"
+              [attr.aria-label]="'Preview ' + item.name" [attr.aria-pressed]="featuredRoute() === item"
+              (click)="$event.stopPropagation(); previewRoute(item)" (keydown)="$event.stopPropagation()">
+              <app-route-preview-thumbnail [preview]="item.routePreview" [routeName]="item.name" />
+            </button>
           </td>
         </ng-container>
 
@@ -567,6 +590,7 @@
           mat-row
           class="route-table-row"
           *matRowDef="let item; columns: routeColumns;"
+          [class.route-table-row--preview]="featuredRoute() === item"
           [attr.data-history-row]="routeHistoryPath(item)"
           tabindex="0"
           (pointerdown)="onRouteRowPointerDown($event)"
@@ -594,6 +618,7 @@
       <p>Upload a FIT course or GPX route file to save it here.</p>
     </section>
     }
+    </app-section>
     }
   </section>
 </main>

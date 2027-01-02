@@ -73,7 +73,7 @@ describe('RoutesPageComponent', () => {
         expect(template).toContain('{{ loadedRouteCount() }}');
         expect(template).toContain('class="routes-map-panel"');
         expect(template).toContain('<app-route-preview-map');
-        expect(template).toContain('[routes]="routeMapRoutes()"');
+        expect(template).toContain('[routes]="mapPreview()"');
         expect(template).toContain('[mapStyle]="currentUser.settings?.mapSettings?.mapStyle || \'default\'"');
         expect(template).toContain('analyticsSource="routes_page_map"');
         expect(template).toContain('No loaded routes match this filter');
@@ -1313,6 +1313,18 @@ describe('RoutesPageComponent', () => {
 
         expect(routes.map(item => item.route.id)).toEqual(['route-2', 'route-1']);
         expect(component.routeMapRoutes().map(item => item.id)).toEqual(['route-2', 'route-1']);
+        expect(component.mapPreview()).toEqual([cyclingRoute]);
+        component.nextRoute();
+        expect(component.featuredRoute()?.route.id).toBe('route-1');
+        expect(component.selectedRouteIDs()).toEqual([]);
+        component.showAllRoutes.set(true);
+        expect(component.mapPreview()).toEqual(component.routeMapRoutes());
+        component.previewRoute(routes[1]);
+        expect(component.mapPreview()).toEqual([route]);
+        component.previewRoute(routes[1]);
+        expect(hapticsServiceMock.selection).toHaveBeenCalledTimes(2);
+        hapticsServiceMock.selection.mockClear();
+        component.showAllRoutes.set(true);
         expect(component.loadedRouteCount()).toBe(2);
         expect(component.filteredRouteCount()).toBe(2);
         expect(component.routeResultSummary()).toBe('2 routes');
@@ -1330,6 +1342,8 @@ describe('RoutesPageComponent', () => {
 
         expect(routes.map(item => item.route.id)).toEqual(['route-2']);
         expect(component.routeMapRoutes().map(item => item.id)).toEqual(['route-2']);
+        expect(component.mapPreview()).toEqual([cyclingRoute]);
+        expect(component.featuredRoute()?.route.id).toBe('route-2');
         expect(component.routeResultSummary()).toBe('1 of 2 loaded routes');
         expect(component.routeFilterActive()).toBe(true);
         expect(analyticsServiceMock.logSavedRouteAction).toHaveBeenCalledWith('filter', {

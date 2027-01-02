@@ -2061,6 +2061,8 @@ only synthetic rendered markup at 320px and desktop widths in light/dark; physic
 
 ### Workout visual profiles
 
+The Plans preview uses the same profile and step order as the saved workout. It cycles through uncompleted, planned workouts from today onward in the active plan or standalone list. Changing the preview keeps the schedule date and editor selection intact. Strength workouts keep the interval-only reminder. The existing disclosure retains the full instructions, metric choices and repeat controls.
+
 `WorkoutProfileComponent` is the shared read-only interval renderer for the live Plans/Standalone/library editor
 and the **Show profile** disclosure on saved scheduled and library workouts. Saved inspection consumes the complete
 canonical recipe independently of the narrower manual editor: relative snapshots,
@@ -9064,6 +9066,8 @@ request-time references and prepares Form, while the MCP service keeps the ident
 benchmark checks authoritative. No MCP schema, grant, registered-app contract, plugin starter, or mutation changes.
 
 #### Training impact recap
+
+Training Overview pairs the state card with Fitness (CTL), Fatigue (ATL) and current Form from the existing load metrics. The four- and eight-week views use the same weekly samples as the load metric histories. Missing weeks stay empty. Switching ranges changes only the preview.
 
 Training Overview places an owner-only **Training impact recap** first in Load trajectory, before the full Form chart.
 It summarizes either the trailing 7 completed UTC Training days (the default) or the trailing 28. Both periods end on

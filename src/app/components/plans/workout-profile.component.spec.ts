@@ -47,6 +47,25 @@ describe('WorkoutProfileComponent', () => {
     return fixture;
   }
 
+  it('navigates a compact preview by occurrence and resets selection on the next workout', async () => {
+    const fixture = await render();
+    fixture.componentRef.setInput('preview', { title: 'Hill repeats', label: 'Running', caption: 'Timed subtotal' });
+    fixture.detectChanges();
+    const page = fixture.componentInstance;
+    const next = fixture.nativeElement.querySelector('[aria-label="Next step"]');
+    expect(page.previewMetrics()[0].value).toContain('2 ×');
+    expect(page.previewStep()?.ordinal).toBe(1);
+    expect(fixture.nativeElement.querySelector('.profile-steps')).toBeNull();
+    next.click();
+    fixture.detectChanges();
+    expect(page.previewStep()?.ordinal).toBe(2);
+    expect(haptics.selection).toHaveBeenCalledOnce();
+    fixture.componentRef.setInput('contextKey', 'owner/workout/2');
+    fixture.detectChanges();
+    expect(page.previewStep()?.ordinal).toBe(1);
+    expect(haptics.selection).toHaveBeenCalledOnce();
+  });
+
   it('loads charts on disclosure only, follows theme changes and disposes without hydration feedback', async () => {
     const fixture = await render(true);
     expect(loader.init).not.toHaveBeenCalled();

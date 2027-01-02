@@ -36,6 +36,7 @@ import { deferStyleDataHandler, isStyleReady } from '../../../services/map/mapbo
 import { resolveTrackMapInitialCamera } from '../../../services/map/track-map-view-state.helper';
 import { TrackMapClickEvent, TrackMapManager, TrackMapRenderData } from '../../../services/map/track-map.manager';
 import { MapStyleName } from '../../../services/map/map-style.types';
+import { AppColors } from '../../../services/color/app.colors';
 import { MapStyleService } from '../../../services/map-style.service';
 import { MapboxLoaderService } from '../../../services/mapbox-loader.service';
 import { MapAbstractDirective } from '../../map/map-abstract.directive';
@@ -58,6 +59,7 @@ export class RoutePreviewMapComponent extends MapAbstractDirective implements Af
   @Input() routes: FirestoreRouteJSON[] = [];
   @Input() user?: User | null;
   @Input() showEndpointMarkers = true;
+  @Input() featured = false;
   @Input() analyticsSource: Extract<SavedRouteActionSource, 'dashboard_route_map' | 'routes_page_map'> = 'dashboard_route_map';
 
   @Input() set mapStyle(value: AppMapStyleName | MapStyleName | undefined) {
@@ -132,7 +134,7 @@ export class RoutePreviewMapComponent extends MapAbstractDirective implements Af
   }
 
   ngOnChanges(changes: SimpleChanges): void {
-    if (changes.routes || changes.showEndpointMarkers) {
+    if (changes.routes || changes.showEndpointMarkers || changes.featured) {
       this.renderRoutePreviews(!!changes.routes);
     }
   }
@@ -340,7 +342,7 @@ export class RoutePreviewMapComponent extends MapAbstractDirective implements Af
       showEndpointMarkers: this.showEndpointMarkers !== false
         && tracks.length <= ROUTE_PREVIEW_ENDPOINT_MARKER_TRACK_LIMIT,
       endpointMarkerStyle: 'dots',
-      strokeWidth: 2.75,
+      strokeWidth: this.featured ? 4.5 : 2.75,
       onTrackClick: (event) => this.zone.run(() => this.selectRouteFromTrackClick(event)),
     });
     this.reconcileSelectedRoute();
@@ -362,7 +364,8 @@ export class RoutePreviewMapComponent extends MapAbstractDirective implements Af
     return this.cachedRouteTracks
       .map(track => ({
         ...track,
-        strokeColor: this.mapStyleService.adjustColorForTheme(track.strokeColor, this.appTheme()),
+        strokeColor: this.mapStyleService.adjustColorForTheme(
+          this.featured && this.cachedRouteTracks.length === 1 ? AppColors.Blue : track.strokeColor, this.appTheme()),
       }));
   }
 

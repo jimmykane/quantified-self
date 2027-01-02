@@ -202,7 +202,7 @@
     <app-section class="training-section training-status" headingId="training-status-title" emphasis="primary"
       eyebrow="Your training, in context" heading="Compared with your usual 28 days"
       note="All training">
-      <app-training-summary-cards [cards]="trainingSummaryCards" ariaLabel="Current Training comparison"
+      <app-training-summary-cards [cards]="trainingSummaryCards" [loadMetrics]="trainingLoadMetricItems" [darkTheme]="isDarkTheme()" ariaLabel="Current Training comparison"
         [stateCaptionOverride]="(sicknessContext.hasActiveSickness() || restContext.isRestDay()) && trainingStatus.stateLabel === 'Fresh' ? 'Low training load' : null">
         @if (useTrainingStateDetailsDialog()) {
           <button

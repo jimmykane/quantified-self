@@ -1,5 +1,9 @@
 import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
-import { NgTemplateOutlet } from '@angular/common';
+import { FeaturedSummaryComponent } from '../shared/featured-summary/featured-summary.component';
+import { AppColors } from '../../services/color/app.colors';
+import { MetricHistoryChartComponent } from '../shared/metric-history-chart/metric-history-chart.component';
+import type { MetricHistory } from '../../helpers/metric-history-chart.helper';
+import { DatePipe, NgTemplateOutlet } from '@angular/common';
 import { MatButtonModule } from '@angular/material/button';
 import { MatTabsModule } from '@angular/material/tabs';
 import { CompactRowComponent } from '../shared/compact-row/compact-row.component';
@@ -36,6 +40,8 @@ interface HealthPrioritySourceView {
   valueText: string;
   chart?: HealthPriorityChartView;
   row?: HealthPriorityRow;
+  sleepHistory?: MetricHistory;
+  sleepMetrics?: { label: string; value: string }[];
   missing?: boolean;
 }
 
@@ -89,6 +95,9 @@ export interface HealthPriorityCardView {
   imports: [
     MatButtonModule,
     MatTabsModule,
+    MetricHistoryChartComponent,
+    DatePipe,
+    FeaturedSummaryComponent,
     NgTemplateOutlet,
     CompactRowComponent,
     MatIconModule,
@@ -101,6 +110,7 @@ export interface HealthPriorityCardView {
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class HealthPrioritySummaryComponent {
+  readonly sleepColor = AppColors.Purple;
   readonly titleId = input('health-priority-title');
   readonly heading = input('Your recent Health');
   readonly description = input('A quick look at your latest sleep and heart trends.');
@@ -170,6 +180,14 @@ export class HealthPrioritySummaryComponent {
         key: row.sourceSelectionKey || row.id,
         label: row.sourceLabel,
         valueText: row.valueText,
+        sleepHistory: row.sleepScores?.length ? {
+          caption: 'Last ' + row.sleepScores.length + ' recorded nights',
+          featured: { kind: 'score' as const, color: this.sleepColor },
+          points: row.sleepScores.map(night => ({
+            time: Date.parse(night.sleepDate + 'T00:00:00Z'), value: night.score, valueText: night.valueText,
+          })),
+        } : undefined,
+        sleepMetrics: row.details?.map(detail => ({ label: detail.label, value: detail.valueText })),
         row,
       }));
 

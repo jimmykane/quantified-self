@@ -11,6 +11,11 @@ it('scrolls saved route rows with the page and keeps wide columns keyboard acces
       await evaluate(`document.body.classList.toggle('dark-theme', ${dark}); document.fonts.ready.then(() => true)`);
       await send('Emulation.setTouchEmulationEnabled', { enabled: width < 500, maxTouchPoints: 1 });
 
+      await evaluate(`document.querySelectorAll('.route-preview-button')[1].click()`);
+      await waitFor(() => evaluate(`document.querySelectorAll('.route-preview-button')[1].getAttribute('aria-pressed') === 'true'`), 'thumbnail preview');
+      assert.equal(await evaluate(`document.querySelectorAll('.route-table-row input:checked').length`), 0);
+      assert.ok(await evaluate(`document.querySelector('.routes-map-panel h3').textContent.includes('Synthetic route 24')`));
+
       const layout = await evaluate(`(() => {
         const panel = document.querySelector('.routes-map-panel');
         const mapHeader = panel.querySelector('app-page-header');

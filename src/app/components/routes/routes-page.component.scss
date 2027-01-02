@@ -30,39 +30,22 @@
   max-width: 42rem;
 }
 
-.routes-summary {
-  align-items: stretch;
-  @include surfaces.section-surface;
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-3);
-  margin: 0;
-  padding: var(--space-3) var(--space-4);
-}
-
 .route-table-shell,
 .route-table {
   --route-table-min-width: 114rem;
 }
 
-.summary-item {
-  display: grid;
-  gap: var(--space-0-5);
-  min-width: 8rem;
-}
-
-.summary-value {
-  font-size: 1.15rem;
-  font-weight: 600;
-  line-height: 1.2;
-}
-
 .summary-label {
   color: var(--mat-sys-on-surface-variant);
-  font-size: 0.78rem;
-  font-weight: 600;
-  letter-spacing: 0;
-  text-transform: uppercase;
+  font: var(--mat-sys-body-small);
+}
+
+.routes-summary {
+  overflow: clip;
+}
+
+.routes-summary .comparison-table-controls {
+  padding: var(--space-3) var(--qs-section-inset) 0;
 }
 
 .routes-table-panel {
@@ -71,13 +54,35 @@
   min-width: 0;
 }
 
+.routes-map-panel {
+  overflow: clip;
+}
+
+.route-preview-button {
+  display: inline-flex;
+  vertical-align: middle;
+  border: 0;
+  background: transparent;
+  padding: 0;
+  cursor: pointer;
+  &:disabled { cursor: default; }
+}
+
+.route-table-row--preview {
+  background: color-mix(in srgb, var(--mat-sys-primary) 8%, transparent);
+  box-shadow: inset 3px 0 var(--qs-status-info);
+}
+
 .routes-map-stage {
   background: var(--mat-sys-surface-container-lowest);
-  @include surfaces.panel-frame(var(--radius-sm));
-  height: clamp(22rem, 46vh, 32rem);
-  min-height: 20rem;
+  height: clamp(16rem, 32vh, 22rem);
   min-width: 0;
   overflow: hidden;
+}
+
+.routes-map-stage--all {
+  height: clamp(22rem, 46vh, 32rem);
+  min-height: 20rem;
 }
 
 .routes-map-stage app-route-preview-map {
@@ -88,6 +93,9 @@
 
 .route-table-shell {
   @include tableControls.scroll-shell;
+  border: 0;
+  border-radius: 0;
+  border-top: 1px solid var(--qs-section-rule);
 }
 
 @include tableControls.comparisonTableControlsLayout();
@@ -385,8 +393,8 @@
   }
 
   .routes-map-stage {
-    height: min(55vh, 24rem);
-    min-height: 18rem;
+    height: clamp(14rem, 32vh, 19rem);
+    min-height: 0;
   }
 
   .route-table-shell {

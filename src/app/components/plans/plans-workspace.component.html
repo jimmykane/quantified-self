@@ -942,6 +942,19 @@
     </ng-template>
 
     @if (browsing() && !libraryView() && (view() === 'standalone' || selectedPlan())) {
+    @if (previewWorkout(); as row) {
+      <app-section heading="Workout preview" headingId="workout-preview-title" icon="directions_run" emphasis="primary">
+        @if (upcomingWorkouts().length > 1) {
+          <button sectionActions mat-button type="button" (click)="nextWorkout()">
+            Next workout <mat-icon iconPositionEnd>chevron_right</mat-icon>
+          </button>
+        }
+        <app-workout-profile [structure]="row.workout.structure" [unitSettings]="currentUser()?.settings?.unitSettings ?? null"
+          [contextKey]="currentUser()?.uid + '/workout/' + row.workout.id + '/' + row.workout.revision"
+          [preview]="{ title: row.workout.title, label: row.workout.structure.sport + ' · ' + (row.workout.localDate | date:'mediumDate'),
+            caption: row.prescriptionSummary, strength: row.mayHaveStrengthDetails }" />
+      </app-section>
+    }
     <section class="workout-list" data-section-frame="inset" aria-labelledby="workouts-title">
       @if (view() === 'plans') {
         <div class="plan-schedule-heading" data-section-divider="primary">

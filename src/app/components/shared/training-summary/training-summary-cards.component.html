@@ -1,3 +1,30 @@
+<ng-template #stateAction><ng-content select="[trainingSummaryStateAction]" /></ng-template>
+@if (state(); as card) {
+  <app-featured-summary class="training-state-panel" [title]="card.valueText" [metrics]="metrics()">
+    <span featuredLabel>Training state</span>
+    <ng-container featuredAction><ng-container *ngTemplateOutlet="stateAction" /></ng-container>
+    <div featuredCaption>
+      {{ stateCaptionOverride() ?? card.captionText }}
+      @if (card.updateText) { <div role="status">{{ card.updateText }}</div> }
+    </div>
+    @if (metrics().length) {
+      <ng-template #chooseRange>
+        <app-compact-select label="Load history" [hideLabel]="true" [options]="ranges" [value]="weeks()"
+          (selectionChange)="changeWeeks($event)" />
+      </ng-template>
+      @if (history(); as trend) {
+        <app-metric-history-chart [history]="trend" label="Fitness" [darkTheme]="darkTheme()">
+          <ng-container *ngTemplateOutlet="chooseRange" />
+        </app-metric-history-chart>
+      } @else {
+        <div class="load-preview-empty">
+          Not enough weekly data to show a trend.
+          <ng-container *ngTemplateOutlet="chooseRange" />
+        </div>
+      }
+    }
+  </app-featured-summary>
+}
 <div
   class="training-status-grid training-summary-grid"
   [class.training-preview-overview]="mode() === 'preview'"
@@ -22,7 +49,7 @@
           }
         </strong>
         @if (card.kind === 'state') {
-          <ng-content select="[trainingSummaryStateAction]"></ng-content>
+          <ng-container *ngTemplateOutlet="stateAction" />
         }
         @if (card.qualifierText) {
           <small class="training-summary-qualifier">{{ card.qualifierText }}</small>

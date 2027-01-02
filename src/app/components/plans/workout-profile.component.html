@@ -1,3 +1,47 @@
+<ng-template #profileChart>
+  <div class="profile-chart-scroll" tabindex="0" aria-label="Scrollable workout profile with step controls below">
+    <div #chart class="profile-chart" [class.purpose-only]="!metric()" [style.width.px]="chartWidth()" role="img" [attr.aria-label]="summary()"></div>
+  </div>
+</ng-template>
+@if (preview(); as workout) {
+  <app-featured-summary [title]="workout.title" [metrics]="previewMetrics()">
+    <span featuredLabel>{{ workout.label }}</span>
+    <span featuredCaption>{{ workout.caption }}</span>
+    @if (workout.strength) {
+      <p class="profile-hint">Interval summary only. Open Edit for exercises and lifting loads.</p>
+    } @else if (model(); as profile) {
+      <div class="profile-preview">
+        @if (profile.occurrences.length > 1) {
+          <p class="profile-hint">
+            @if (metric(); as target) { {{ metricLabels()[target] }} · }
+            Equal widths show step order, not time or distance.
+            @if (profile.grouped) { Repeat blocks show the first pass. }
+          </p>
+          <ng-container *ngTemplateOutlet="profileChart" />
+        }
+        @if (previewStep(); as step) {
+          @let index = previewIndex();
+          <div class="profile-navigation">
+            @if (profile.occurrences.length > 1) {
+              <button mat-icon-button type="button" aria-label="Previous step" [disabled]="index === 0"
+                (click)="selectStep(profile.occurrences[index - 1])"><mat-icon>chevron_left</mat-icon></button>
+            }
+            <div role="status">
+              <strong>{{ step.label }}</strong> · {{ step.ending }}
+              @for (target of step.targets; track $index) { · {{ target.text }} }
+            </div>
+            @if (profile.occurrences.length > 1) {
+              <button mat-icon-button type="button" aria-label="Next step" [disabled]="index === profile.occurrences.length - 1"
+                (click)="selectStep(profile.occurrences[index + 1])"><mat-icon>chevron_right</mat-icon></button>
+            }
+          </div>
+        }
+      </div>
+    } @else {
+      <p class="profile-hint">Profile unavailable. See the saved workout for instructions.</p>
+    }
+  </app-featured-summary>
+} @else {
 <button mat-button type="button" (click)="toggleExpanded()" [attr.aria-expanded]="expanded()" [attr.aria-controls]="regionId">
   <mat-icon aria-hidden="true">{{ expanded() ? 'expand_less' : 'expand_more' }}</mat-icon>
   {{ expanded() ? 'Hide profile' : 'Show profile' }}
@@ -30,9 +74,7 @@
           }
         </div>
       }
-      <div class="profile-chart-scroll" tabindex="0" aria-label="Scrollable workout profile; step buttons below provide keyboard selection">
-        <div #chart class="profile-chart" [class.purpose-only]="!metric()" [style.width.px]="chartWidth()" role="img" [attr.aria-label]="summary()"></div>
-      </div>
+      <ng-container *ngTemplateOutlet="profileChart" />
       <p class="profile-hint">WU warm-up · W work · R recovery · CD cool-down · Rest · O other. Dashed target borders use saved relative references. Select a step for details.</p>
       <ol class="profile-steps" aria-label="Workout step details">
         @for (step of steps(); track step.occurrenceKey; let index = $index) {
@@ -57,3 +99,4 @@
     }
   }
 </section>
+}

@@ -179,3 +179,23 @@ app-metric-indicator {
     border-top: 1px solid var(--mat-sys-outline-variant);
   }
 }
+
+app-featured-summary {
+  --featured-title-color: var(--qs-status-info);
+  padding-block-end: var(--space-4);
+  margin-block-end: var(--space-4);
+  border-bottom: 1px solid var(--qs-section-rule);
+}
+
+app-compact-select {
+  margin-inline-start: auto;
+}
+
+.load-preview-empty {
+  display: flex;
+  gap: var(--space-2);
+  align-items: center;
+  flex-wrap: wrap;
+  color: var(--mat-sys-on-surface-variant);
+  font: var(--mat-sys-body-small);
+}

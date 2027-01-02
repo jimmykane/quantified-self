@@ -9,6 +9,7 @@ import { AppThemeService } from '../../../services/app.theme.service';
 import { LoggerService } from '../../../services/logger.service';
 import { MarkerFactoryService } from '../../../services/map/marker-factory.service';
 import { MapboxAutoResizeService } from '../../../services/map/mapbox-auto-resize.service';
+import { AppColors } from '../../../services/color/app.colors';
 import { MapStyleService } from '../../../services/map-style.service';
 import { MapboxLoaderService } from '../../../services/mapbox-loader.service';
 
@@ -158,6 +159,25 @@ describe('RoutePreviewMapComponent', () => {
         endpointMarkerStyle: 'dots',
       })
     );
+  });
+
+  it('emphasises only the featured route and restores its original palette in the full map', () => {
+    // SAFETY: The TestBed fixture owns the real map manager. Only its render call and map readiness are stubbed here.
+    const component = fixture.componentInstance as any;
+    const render = vi.spyOn(component.mapManager, 'renderTrackData').mockImplementation(() => undefined);
+    component.routes = [buildPreviewRoute('route-1')];
+    component.mapReady = true;
+    component.mapInstance.set({ isStyleLoaded: () => true });
+    const normal = component.buildTracks();
+    component.featured = true;
+    component.renderRoutePreviews(false);
+    expect(render).toHaveBeenLastCalledWith(
+      [expect.objectContaining({ strokeColor: AppColors.Blue, positions: normal[0].positions })],
+      expect.objectContaining({ strokeWidth: 4.5 }),
+    );
+    component.featured = false;
+    component.renderRoutePreviews(false);
+    expect(render).toHaveBeenLastCalledWith(normal, expect.objectContaining({ strokeWidth: 2.75 }));
   });
 
   it('reuses decoded route positions across filtered arrays while invalidating changed route documents', () => {

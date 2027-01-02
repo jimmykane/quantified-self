@@ -65,6 +65,35 @@ describe('MetricHistoryChartComponent', () => {
     expect(loader.dispose).toHaveBeenCalledWith(chart);
   });
 
+  it('keeps dates, legend, accessible text and empty observations aligned in both featured charts', async () => {
+    const { fixture, option } = await setup();
+    fixture.componentRef.setInput('label', 'Fitness');
+    fixture.componentRef.setInput('history', {
+      ...history, featured: { kind: 'comparison', label: 'Fatigue', color: 'orange', points: [
+        { time: time + 7 * 86400000, value: 0, valueText: '0' },
+      ] },
+    });
+    fixture.detectChanges();
+    await vi.waitFor(() => expect(option().series).toHaveLength(2));
+    expect(option().series[1].data.map((pair: unknown[]) => pair[1])).toEqual([null, 0, null]);
+    expect(option().series[0].connectNulls).toBe(false);
+    const tooltip = option().tooltip.formatter([{ data: option().series[1].data[1] }]);
+    expect(tooltip).toContain('Fatigue');
+    expect(tooltip).toContain('Unavailable');
+    expect(fixture.componentInstance.accessibleSummary()).toContain('Fatigue 0');
+    fixture.componentRef.setInput('label', 'Sleep score');
+    fixture.componentRef.setInput('history', {
+      caption: 'Last 2 recorded nights', featured: { kind: 'score', color: 'purple' }, points: [
+        { time, value: 90, valueText: '90' }, { time: time + 86400000, value: 75, valueText: '75' },
+      ],
+    });
+    fixture.detectChanges();
+    await vi.waitFor(() => expect(option().series[0].type).toBe('bar'));
+    expect(option().yAxis).toMatchObject({ min: 0, max: 100 });
+    expect(option().series[0].label.formatter({ dataIndex: 1 })).toBe('75');
+    expect(option().tooltip.formatter([{ data: option().series[0].data[0] }])).not.toContain('Week');
+  });
+
   it('uses preformatted values and the shared escaped tooltip for weekly history', async () => {
     const { option } = await setup();
     const tooltip = option().tooltip.formatter([{ data: [time + 14 * 86400000, 3.2] }]);
