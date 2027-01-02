@@ -203,7 +203,7 @@ describe('MCP HTTP scope enforcement', () => {
       expect(client.getInstructions()).toContain('Existing native report (including what the built-in QS AI or QS Assistant said)');
       expect(client.getInstructions()).toContain('including metric sections with unavailable readings');
       expect(client.getInstructions()).toContain('explicitly state the confirmed operation status and credit cost on a separate line');
-      expect(client.getInstructions()).toContain('label your independent analysis in your own voice');
+      expect(client.getInstructions()).toContain('My analysis using Quantified Self measured evidence');
       const { tools } = await client.listTools();
       expect(tools.find(tool => tool.name === 'get_benchmark_comparison')?.description).toContain('keep supplemental measured evidence or independent analysis separately attributed');
       const generate = tools.find(tool => tool.name === 'generate_benchmark_analysis');

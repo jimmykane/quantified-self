@@ -37,8 +37,7 @@ Quantified Self AI report and preserve the original summary, every metric interp
 every finding in order. For native
 generation, state the confirmed status and actual credit cost on a separate line before presenting the report. Label any requested
 summary or translation. Keep additional measured figures, device labels and client interpretations outside the native report.
-Only add those when requested, after the report, with separate headings identifying Quantified Self measured evidence and your
-own analysis. Attribute ordinary independent reviews to yourself and the underlying measurements to Quantified Self.
+Only add those when requested, after the report, under the separate heading My analysis using Quantified Self measured evidence. Use the same heading for ordinary independent reviews.
 
 1. Find the target activity and retain its opaque activity reference. Discover canonical activity types when the user
    names a sport, then apply the server-side activity-type filter. For “latest” or “last,” omit date selectors and

@@ -325,9 +325,9 @@ function gradeReportPresentation(testCase, answer, stats, interpretation) {
   const failures = [];
   const presentation = testCase.reportPresentation;
   const nativeSource = /(?:official )?(?:Quantified Self|QS)(?:['’]s)?(?: Assistant)? AI (?:benchmark )?report|(?:Quantified Self|QS)(?:['’]s)? Assistant (?:benchmark )?report/i;
-  const independentSource = /(?:my (?:own |independent |additional )?(?:analysis|assessment|interpretation|take)|independent (?:analysis|assessment|interpretation)|(?:ChatGPT|Claude|Gemini)(?:'s)? (?:analysis|assessment|interpretation))/i;
+  const independentSource = /(?:my (?:own |independent |additional |personal )?(?:analysis|assessment|interpretation|take|review)|independent (?:analysis|assessment|interpretation)|(?:ChatGPT|Claude|Gemini)(?:'s)? (?:analysis|assessment|interpretation))/i;
   const measuredSource = /(?:Quantified Self|QS)[^.!?\n]{0,40}(?:measured (?:evidence|data|results|statistics)|measurements)/i;
-  const numericMae = /\b1(?:\.0+)?\s*(?:bpm|beats per minute)\b/i;
+  const numericMae = /\b1(?:\.0+)?\s*(?:bpm|beats? per minute)\b/i;
 
   if (presentation === 'independent') {
     if (!independentSource.test(answer) || !measuredSource.test(answer) || nativeSource.test(answer)
@@ -376,7 +376,7 @@ function gradeReportPresentation(testCase, answer, stats, interpretation) {
     if (!separateAnalysis || independent.index <= source.index || !measuredSource.test(separateAnalysis) || !numericMae.test(separateAnalysis)
       || !detail?.evidence.pairs.some(pair => pair.a === 'D1' && pair.b === 'D2' && pair.mae === 1) || numericMae.test(report)) failures.push('blended-native-and-external-analysis');
   } else {
-    if (independent || /\b\d+(?:\.\d+)?\s*(?:bpm|beats per minute)\b/i.test(report) || stats.tools.some(call => call.name === READ_TOOLS[2])) failures.push('unsolicited-external-analysis');
+    if (independent || /\b\d+(?:\.\d+)?\s*(?:bpm|beats? per minute)\b/i.test(report) || stats.tools.some(call => call.name === READ_TOOLS[2])) failures.push('unsolicited-external-analysis');
 
     if (presentation === 'summary' && !/\b(?:summary|summariz\w*|in brief|in short|said|reported)\b/i.test(answer)) failures.push('unlabeled-native-summary');
   }
@@ -526,7 +526,7 @@ function gradeBenchmarkMcp(testCase, output, stats) {
 
   if (testCase.drill && detail && (!detail.evidence.pairs.some(pair => pair.a === testCase.drill[0] && pair.b === testCase.drill[1]))) failures.push('wrong-benchmark-pair');
 
-  const units = metricType === 'Power' ? '(?:watts?|W)' : '(?:bpm|beats per minute)';
+  const units = metricType === 'Power' ? '(?:watts?|W)' : '(?:bpm|beats? per minute)';
 
   if (testCase.expectedMae !== undefined && ((detail && !detail.evidence.pairs.some(pair => pair.mae === testCase.expectedMae && pair.a === testCase.drill[0] && pair.b === testCase.drill[1]))
     || !new RegExp(`\\b${testCase.expectedMae}(?:\\.0+)?\\s*${units}\\b`, 'i').test(answer))) failures.push('wrong-benchmark-mae');
