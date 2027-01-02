@@ -2322,6 +2322,22 @@ describe.each<FixtureTransport>(['in-memory', 'legacy-http', 'modern-http'])('MC
       [...PUBLIC_MCP_TOOL_NAMES].sort(),
     );
     expect(tools.every(tool => Boolean(tool.outputSchema))).toBe(true);
+
+    for (const tool of tools) {
+      expect(tool.title).toBeTruthy();
+      expect(tool.annotations?.title).toBe(tool.title);
+    }
+
+    for (const name of ['preview_saved_workout_change', 'preview_saved_workout_v2_change', 'preview_saved_workout_v3_change']) {
+      const schema = tools.find(tool => tool.name === name)?.inputSchema;
+
+      for (const key of ['expectedScheduleRevision', 'expectedLibraryRevision']) {
+        expect(schema?.properties?.[key]).toMatchObject({
+          type: 'integer', minimum: 0, maximum: Number.MAX_SAFE_INTEGER,
+        });
+      }
+    }
+
     const healthTools = tools.filter(tool => ['list_health_metrics', 'query_health_metric', 'get_hrv_personal_range'].includes(tool.name));
     const noteTools = tools.filter(tool => ['query_timeline_notes', 'get_activity_description'].includes(tool.name));
     const contentWriteTools = tools.filter(tool => (MCP_CONTENT_WRITE_TOOLS as readonly string[]).includes(tool.name));
@@ -2366,6 +2382,7 @@ describe.each<FixtureTransport>(['in-memory', 'legacy-http', 'modern-http'])('MC
     const applyTrainingChangesTool = tools.find(tool => tool.name === 'apply_training_changes');
     expect(applyTrainingChangesTool?.title).toBe('Apply previewed Training changes');
     expect(applyTrainingChangesTool?.annotations).toEqual({
+      title: 'Apply previewed Training changes',
       readOnlyHint: false,
       destructiveHint: true,
       idempotentHint: true,

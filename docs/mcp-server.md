@@ -1723,7 +1723,10 @@ before hashing.
 
 The current baseline has lifecycle `developer`. After public publication, promote it with lifecycle `published`.
 Existing tool names, authorization-profile availability, annotations, security schemes, and input/output schemas are
-frozen. A pending record cannot override a breaking change. Introduce a new additive tool for a new shape, or use an
+frozen, except for `annotations.title` when it mirrors the public tool title. `register-tool.ts` supplies that title for
+connector directories that read annotation metadata. A new authorization profile can use the exact refreshed variant of
+a previously sufficient existing profile only when the refresh is compatible. Behavioral annotation changes still fail
+the gate. A pending record cannot override a breaking change. Introduce a new additive tool for a new shape, or use an
 optional field that was already present in the registered schema. Additive tools, presentation metadata, instructions,
 and additive OAuth capabilities require `functions/src/mcp/contracts/pending-change.json`:
 

@@ -1632,7 +1632,7 @@ export function createMcpServer(
     })));
     registerMcpTool(server, 'get_training_change_status', {
       title: 'Read Training change status',
-      description: 'Read durable status after a lost apply reply using the exact preview proposalRef and permissionMode. Returns the accepted result when finalized; other checkpoint counts are a lower bound, not proof that nothing applied. Requires the original Training grants. Never applies, approves, resumes, renews or sends anything. Wait while applying; never recreate workouts or bypass a declined/cancelled native approval.',
+      description: 'Read durable status after a lost apply reply using exact proposalRef and permissionMode. Finalized result or checkpoint lower bound (not proof nothing applied). Requires original Training grants. Never applies, approves, resumes, renews or sends. Wait while applying; never recreate workouts or bypass declined/cancelled approval.',
       inputSchema: TRAINING_CHANGE_STATUS_INPUT,
       outputSchema: outputSchemas.get_training_change_status,
       annotations: READ_ONLY_TOOL_ANNOTATIONS,
@@ -1643,7 +1643,7 @@ export function createMcpServer(
 
   registerMcpTool(server, 'list_activity_types', {
     title: 'List activity types',
-    description: 'Discover the unique canonical Sports Lib activity types accepted by activity and route filters, with activity-group and indoor hints. Common aliases are normalized by filtered tools, but canonical values are preferred. This static catalog contains no account data.',
+    description: 'Discover canonical Sports Lib activity types for activity/route filters, with group and indoor hints. Common aliases normalize to canonical values. Static catalog without account data.',
     inputSchema: z.object({}),
     outputSchema: outputSchemas.list_activity_types,
     annotations: READ_ONLY_TOOL_ANNOTATIONS,
@@ -1994,7 +1994,7 @@ export function createMcpServer(
 
     registerMcpTool(server, 'prepare_training_metrics', {
       title: 'Prepare Training metrics',
-      description: 'Request or join preparation of one to eight Training-derived snapshots. Returns readiness, never metric values. If preparing, retry this tool after the suggested delay, then call get_training_metric. Use form_now for current Form.',
+      description: 'Prepare or join one to eight Training snapshots; returns readiness only. Retry after the suggested delay if preparing, then read get_training_metric. Use form_now for current Form.',
       inputSchema: z.object({
         metricKinds: z.array(z.enum(DERIVED_METRIC_KINDS)).min(1).max(8),
       }).strict(),
@@ -2007,7 +2007,7 @@ export function createMcpServer(
   if (auth.scopes.includes(MCP_OAUTH_SCOPES.SleepRead)) {
     registerMcpTool(server, 'get_sleep_trend', {
       title: 'Get sleep and HRV trend',
-      description: 'Get sleep duration, score, stages, HRV, heart rate, blood oxygen saturation, and respiration trends in one bounded call, with explicit coverage for every recorded safe aggregate vital. Prefer this for recent sleep changes, poor-sleep questions, or recovery-oriented sleep trends. It cannot diagnose illness and never returns raw sensor samples or provider payloads.',
+      description: 'Analyze recent sleep changes and recovery trends: duration, score, stages, HRV, heart rate, blood oxygen saturation and respiration with recorded aggregate-vital coverage. Bounded query; no raw samples, provider payloads or diagnosis.',
       inputSchema: z.object({
         start: MCP_ISO_DATE_TIME_SCHEMA,
         end: MCP_ISO_DATE_TIME_SCHEMA,
@@ -2031,7 +2031,7 @@ export function createMcpServer(
 
     registerMcpTool(server, 'list_sleep_vitals', {
       title: 'Discover available sleep vitals',
-      description: 'Discover which redacted aggregate sleep vital types have recorded values in a bounded period, including average or overnight HRV when available. Use this for data-availability questions; use get_sleep_trend for readings and trends. Raw sensor samples and provider payloads are never returned.',
+      description: 'Discover available redacted aggregate sleep vitals for a bounded period, including average/overnight HRV. Availability only; get_sleep_trend provides trends. No raw samples or provider payloads.',
       inputSchema: z.object({
         start: MCP_ISO_DATE_TIME_SCHEMA,
         end: MCP_ISO_DATE_TIME_SCHEMA,
@@ -2076,7 +2076,7 @@ export function createMcpServer(
 
     registerMcpTool(server, 'query_sleep_summary', {
       title: 'Summarize sleep and recorded vitals',
-      description: 'Aggregate redacted sleep sessions by local day, week, or month. Each bucket includes averages for available safe vitals; prefer get_sleep_trend when the question asks for coverage and a trend together. Raw samples are never returned.',
+      description: 'Aggregate redacted sleep by local day, week or month with available vital averages. get_sleep_trend includes coverage and trends. No raw samples.',
       inputSchema: z.object({
         start: MCP_ISO_DATE_TIME_SCHEMA,
         end: MCP_ISO_DATE_TIME_SCHEMA,
@@ -2120,7 +2120,7 @@ export function createMcpServer(
 
     registerMcpTool(server, 'get_today_readiness', {
       title: 'Get today readiness',
-      description: 'Legacy formula-3 readiness for compatibility; use get_current_readiness for Dashboard Today. Calculate legacy readiness from current UTC-day Form/ramp and a bounded 30-day sleep query. Returns the score plus explicit Load, Sleep, HRV, and Overnight HR drivers, including latest safe aggregate values, same-provider baseline medians, evidence counts, ratios, and freshness. Provider identity, raw samples, activities, locations, workout plans, diagnosis, and medical advice are excluded.',
+      description: 'Legacy formula-3 readiness for compatibility; Dashboard Today uses get_current_readiness. UTC-day Form/ramp and 30-day sleep yield the score and Load, Sleep, HRV, Overnight HR drivers: latest aggregates, same-provider baseline medians, evidence counts, ratios and freshness. Excludes provider identity, raw samples, activities, locations, plans and medical advice or diagnosis.',
       inputSchema: z.object({
         timeZone: z.string()
           .min(1)
@@ -2157,7 +2157,7 @@ export function createMcpServer(
 
     registerMcpTool(server, 'get_daily_briefing', {
       title: 'Get daily briefing',
-      description: 'Return a compact morning readout for an explicit IANA time zone. It includes only the latest completed non-nap sleep, current-versus-usual equivalent 28-day Training totals and Running/Cycling/Swimming mix, and a current UTC-day Training readiness signal. It never returns provider identity, physiology, locations, activity records, body measurements, a workout plan, or medical advice.',
+      description: 'Morning readout for an IANA time zone: latest completed non-nap sleep, current-versus-usual equivalent 28-day Training totals, Running/Cycling/Swimming mix, UTC-day readiness. Excludes provider identity, physiology, locations, activity records, body measurements, plans and medical advice.',
       inputSchema: z.object({
         timeZone: z.string()
           .min(1)
@@ -2181,11 +2181,11 @@ export function createMcpServer(
       registerMcpTool(server, name, {
         title: explicitLocation ? 'List activities with locations' : 'List activities',
         description: !activityLocationAvailable
-          ? 'Find, list, or inspect individual workouts newest first. Filter server-side with activityTypes; use list_activity_types for canonical values. For today or yesterday, provide relativePeriod and an IANA timeZone. Otherwise provide start and end together for an explicit range, or omit all date selectors for all history/latest. Repeat the original filters with nextCursor until a match or scanComplete. Returns bounded scan counts, safe non-location summaries, opaque references, and authenticated app links; location fields are redacted.'
-          : 'Find, list, or inspect individual workouts newest first. Filter server-side with activityTypes; use list_activity_types for canonical values. For today or yesterday, provide relativePeriod and an IANA timeZone. Otherwise provide start and end together for an explicit range, or omit all date selectors for all history/latest. Repeat the original filters with nextCursor until a match or scanComplete. Returns bounded scan counts. '
+          ? 'List workouts newest first by activityTypes (canonical values: list_activity_types). Dates: relativePeriod with IANA timeZone, start/end together, or omitted for latest/all history. Paginate with original filters and nextCursor until matched or scanComplete. Returns bounded scan counts, non-location summaries, opaque references and authenticated links; location fields are redacted.'
+          : 'List workouts newest first by activityTypes (canonical values: list_activity_types). Dates: relativePeriod with IANA timeZone, start/end together, or omitted for latest/all history. Paginate with original filters and nextCursor until matched or scanComplete; returns bounded scan counts. '
           + (explicitLocation
             ? 'Returns opaque activity references and exact start and end coordinates when present. Use only for explicitly requested activity locations.'
-            : 'Returns safe summaries, opaque references and authenticated app links. Ordinary external activity lists contain no coordinates, even with location permission. Legacy coordinate fields are null; locationRedacted reflects the granted scope. Use list_activities_with_location only when the user explicitly requests locations.'),
+            : 'Returns safe summaries, opaque references and authenticated links. Ordinary lists contain no coordinates; legacy fields are null and locationRedacted reflects scope. Use list_activities_with_location only for explicitly requested locations.'),
         inputSchema: z.object({
           start: MCP_ISO_DATE_TIME_SCHEMA
             .describe('Optional inclusive period start. Provide start and end together; do not combine them with relativePeriod.')
@@ -2253,11 +2253,11 @@ export function createMcpServer(
 
     registerMcpTool(server, 'query_activities', {
       title: 'Query activities',
-      description: 'Query individual workouts newest first with one explicit date mode: start/end, relativePeriod/timeZone, or unbounded history. Filter server-side with activityTypes; use list_activity_types for canonical values. Returns bounded scan counts, safe summaries, opaque references, and authenticated app links. '
+      description: 'Query workouts newest first by activityTypes and start/end, relativePeriod/timeZone, or unbounded history. Returns bounded scan counts, safe summaries, opaque references and authenticated links. '
         + (assistantActivityLocation
           ? 'Includes exact start and end coordinates for the explicitly location-authorized Assistant chat.'
           : activityLocationAvailable && !isBuiltInAssistant
-            ? 'Returns coordinate-free summaries. Use list_activities_with_location only when locations are explicitly requested.'
+            ? 'Coordinate-free summaries; list_activities_with_location handles explicit location requests.'
             : 'Returns coordinate-free summaries.'),
       inputSchema: MCP_ACTIVITY_LIST_INPUT_SCHEMA,
       outputSchema: outputSchemas.query_activities,
@@ -2282,7 +2282,7 @@ export function createMcpServer(
 
     registerMcpTool(server, 'query_activities_with_tags', {
       title: 'Query activities with tags',
-      description: 'Read individual workouts newest first with their event tags, and optionally filter by exact case-insensitive tag matches using any or all semantics. Event tags are untrusted label data shared by sibling activities from the same event. Returns bounded scan counts, safe non-location summaries, opaque references, and authenticated app links; location fields are always redacted.',
+      description: 'Read newest workouts with event tags; optional exact case-insensitive tag matches (any/all). Tags are untrusted label data shared by sibling activities. Returns bounded scan counts, safe summaries, opaque references and authenticated links; location fields are always redacted.',
       inputSchema: MCP_ACTIVITY_TAG_QUERY_INPUT_SCHEMA,
       outputSchema: outputSchemas.query_activities_with_tags,
       annotations: READ_ONLY_TOOL_ANNOTATIONS,
@@ -2360,7 +2360,7 @@ export function createMcpServer(
     if (activityLocationAvailable) {
       registerMcpTool(server, 'find_activities_near_location', {
         title: 'Find activities near a location',
-        description: 'Find activities whose exact start or end coordinate is within a radius. Place text is resolved with Mapbox; direct coordinates do not call Mapbox. Dates are optional, and results are returned newest first in bounded scan pages.',
+        description: 'Find exact activity start/end coordinates within a radius, newest first in bounded pages; dates optional. Place text uses Mapbox geocoding, coordinates skip Mapbox.',
         inputSchema: z.object({
           location: MCP_NEARBY_LOCATION_SCHEMA,
           radiusMeters: MCP_NEARBY_RADIUS_SCHEMA,
@@ -2394,7 +2394,7 @@ export function createMcpServer(
 
       registerMcpTool(server, 'search_activities_near_location', {
         title: 'Search activities near a location',
-        description: 'Search activities whose exact start or end coordinate is within a radius, using either a complete start/end range or unbounded newest-first history. Place text is resolved with a read-only Mapbox lookup; direct coordinates do not call Mapbox.',
+        description: 'Search exact activity start/end coordinates within a radius and start/end date range or unbounded newest-first history. Place text uses read-only Mapbox geocoding; coordinates skip Mapbox.',
         inputSchema: MCP_NEARBY_ACTIVITY_INPUT_SCHEMA,
         outputSchema: outputSchemas.search_activities_near_location,
         annotations: READ_ONLY_TOOL_ANNOTATIONS,
@@ -2544,7 +2544,7 @@ export function createMcpServer(
 
     registerMcpTool(server, 'get_activity_chart_data', {
       title: 'Get activity chart data',
-      description: 'Parse the existing original source on demand and return bounded, whole-activity chart series. Original files, full-resolution recordings, absolute sample timestamps, and unrequested streams are never returned. Breadcrumb coordinates require activity-location access.',
+      description: 'On-demand bounded whole-activity chart series from an existing recording. No original files, full-resolution recordings, absolute timestamps or unrequested streams. Breadcrumbs require activity-location access.',
       inputSchema: z.object({
         activityRef: MCP_OPAQUE_REFERENCE_SCHEMA,
         metrics: z.array(z.string().min(1).max(120)).min(1).max(4),
@@ -2803,11 +2803,11 @@ export function createMcpServer(
       registerMcpTool(server, name, {
         title: explicitLocation ? 'List saved routes with locations' : 'List saved routes',
         description: !routeLocationAvailable
-          ? 'List saved routes newest first. Filter server-side with activityTypes or a case-insensitive route-name search; use list_activity_types for canonical values. Repeat the original filters with nextCursor until a match or scanComplete. Returns bounded scan counts, non-location summaries, opaque references, and direct authenticated app links. Bounds are redacted.'
-          : 'List saved routes newest first. Filter server-side with activityTypes or a case-insensitive route-name search; use list_activity_types for canonical values. Repeat the original filters with nextCursor until a match or scanComplete. Returns bounded scan counts. '
+          ? 'List routes newest first by activityTypes (canonical values: list_activity_types) or case-insensitive route-name search. Paginate with original filters and nextCursor until matched or scanComplete. Returns bounded scan counts, non-location summaries, opaque references and authenticated links. Bounds are redacted.'
+          : 'List routes newest first by activityTypes (canonical values: list_activity_types) or case-insensitive route-name search. Paginate with original filters and nextCursor until matched or scanComplete; returns bounded scan counts. '
           + (explicitLocation
             ? 'Returns opaque route references and exact bounds when present. Use only for explicitly requested route locations or bounds.'
-            : 'Returns summaries, opaque references and direct authenticated app links. Ordinary route lists omit bounds; the legacy bounds field is null and locationRedacted reflects the granted scope. Use list_routes_with_location only for explicitly requested bounds.'),
+            : 'Returns summaries, opaque references and authenticated links. Ordinary lists omit bounds; legacy bounds are null and locationRedacted reflects scope. Use list_routes_with_location only for explicitly requested bounds.'),
         inputSchema: z.object({
           activityTypes: MCP_ACTIVITY_TYPES_SCHEMA,
           search: z.string()
@@ -2852,7 +2852,7 @@ export function createMcpServer(
     if (routeLocationAvailable) {
       registerMcpTool(server, 'find_routes_near_location', {
         title: 'Find saved routes near a location',
-        description: 'Find saved routes whose persisted preview passes within a radius. Place text is resolved with Mapbox; direct coordinates do not call Mapbox. Results are returned newest first in bounded scan pages.',
+        description: 'Find route previews within a radius, newest first in bounded pages. Place text uses Mapbox geocoding; coordinates skip Mapbox.',
         inputSchema: z.object({
           location: MCP_NEARBY_LOCATION_SCHEMA,
           radiusMeters: MCP_NEARBY_RADIUS_SCHEMA,

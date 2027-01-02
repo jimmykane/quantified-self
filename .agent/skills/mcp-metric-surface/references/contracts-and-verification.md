@@ -39,10 +39,11 @@
    every affected tool, every derived kind, optional/nullable and pagination states, and add a negative leakage canary
    for each sensitive neighboring field.
 9. Preserve the registered MCP contract in `functions/src/mcp/contracts/registered-contract.json`. Existing tool names,
-   authorization-profile availability, annotations, security schemes, and input/output schemas are frozen after
+   authorization-profile availability, behavioral annotations, security schemes, and input/output schemas are frozen after
    registration; use an additive tool for a new shape. Run `npm --prefix functions run mcp:contract:check` for every
-   public MCP change. Compatible new tools or metadata require the digest-bound pending change record and the documented
-   developer refresh or published-version lifecycle; a pending record never overrides a breaking finding. Never edit
+   public MCP change. An annotation title matching the tool title is presentation metadata. Compatible new tools or
+   metadata require the digest-bound pending change record and the documented developer refresh or published-version
+   lifecycle; a pending record never overrides a breaking finding. Never edit
    the registered baseline or append-only transition history directly; use the verified promotion command.
 10. Classify local-plugin follow-up explicitly. Tool names, descriptions, schemas, scopes, or server instructions require
    a deployed-server update and a rescan of the registered ChatGPT app. Plugin manifest, starter-prompt, icon, or bundled
