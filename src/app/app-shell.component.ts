@@ -14,8 +14,7 @@ import {
   inject,
   signal,
 } from '@angular/core';
-import { DOCUMENT, Location, isPlatformBrowser } from '@angular/common';
-import { OverlayContainer } from '@angular/cdk/overlay';
+import { DOCUMENT, isPlatformBrowser } from '@angular/common';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { MatSidenav, MatSidenavContainer } from '@angular/material/sidenav';
 import { BreakpointObserver, Breakpoints } from '@angular/cdk/layout';
@@ -44,7 +43,8 @@ import { readShellHeaderContext } from './helpers/shell-header-context.helper';
 import { ShellNavigationEffectsService } from './services/shell-navigation-effects.service';
 import { APP_STARTUP_TIMEOUT_MS, SessionPresentationService } from './services/session-presentation.service';
 import { markErrorForExplicitRecovery } from './services/global-error-handler.service';
-import { handleAndroidBackOverlay, hasAndroidBackOverlay, isAndroidWebView, updateAndroidWebBack } from './helpers/android-webview.helper';
+import { connectAndroidBack } from './services/android-back';
+import { isAndroidWebView } from './helpers/android-webview.helper';
 import { ANDROID_SHELL_STARTUP, ANDROID_STARTUP_SCREEN_ID, showAndroidStartupRecovery } from './helpers/android-startup-screen';
 import {
   hasAngularServerContext,
@@ -59,7 +59,6 @@ const APP_SHELL_HEADER_VISIBILITY_TOGGLE_DELTA_PX = 24;
   selector: 'app-shell',
   templateUrl: './app-shell.component.html',
   styleUrls: ['./app-shell.component.scss'],
-  host: { '(window:qs-android-back)': 'onAndroidBack($event)' },
   standalone: false
 })
 
@@ -326,26 +325,7 @@ export class AppShellComponent implements OnInit, OnDestroy {
         });
       }
 
-      const location = inject(Location);
-      const overlays = inject(OverlayContainer);
-      let lastOverlayOpen: boolean | undefined;
-
-      const update = (refreshHistory = false) => {
-        const overlayOpen = this.sidenavOpen() || hasAndroidBackOverlay(this.documentRef);
-
-        if (overlayOpen === lastOverlayOpen && !refreshHistory) return;
-        lastOverlayOpen = overlayOpen;
-        updateAndroidWebBack(window, overlayOpen);
-      };
-
-      effect(() => update());
-      const offUrlChange = location.onUrlChange(() => update(true));
-      const observer = new MutationObserver(() => update());
-      observer.observe(overlays.getContainerElement(), { childList: true, subtree: true });
-      this.destroyRef.onDestroy(() => {
-        offUrlChange();
-        observer.disconnect();
-      });
+      connectAndroidBack(window, this.sidenavOpen, () => this.sideNavService.closeIfOpen());
     }
   }
 
@@ -558,14 +538,6 @@ export class AppShellComponent implements OnInit, OnDestroy {
   public toggleSidenav() {
     this.hapticsService.selection();
     this.sideNavService.toggle();
-  }
-
-  onAndroidBack(event: Event): void {
-    if (!isAndroidWebView(this.documentRef.defaultView)) return;
-
-    if (handleAndroidBackOverlay(this.documentRef, event)) return;
-
-    if (this.sideNavService.closeIfOpen()) event.preventDefault();
   }
 
   public navigateToDashboard() {

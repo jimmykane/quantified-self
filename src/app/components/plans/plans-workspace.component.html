@@ -13,7 +13,7 @@
     }
     @if (browsing() && libraryView()) {
       <div pageHeaderActions class="plans-header-actions">
-        <a mat-button routerLink="/training/plans" appHapticTap><mat-icon aria-hidden="true">arrow_back</mat-icon>Plans</a>
+        <a mat-button appListBack="/training/plans"><mat-icon aria-hidden="true">arrow_back</mat-icon>Plans</a>
         <a mat-flat-button routerLink="/training/plans/library/new" appHapticTap
           [queryParams]="{ date: libraryCalendarDate() }"
           [state]="{ trainingPlansEditorReturn: { uid: currentUser()?.uid, url: libraryBrowseUrl() } }">
@@ -40,7 +40,7 @@
         <span>Standalone</span>
       </mat-button-toggle>
     </mat-button-toggle-group>
-    <button mat-button type="button" appHapticTap (click)="openLibrary()" [disabled]="busyAction() !== null">
+    <button mat-button type="button" (click)="openLibrary()" [disabled]="busyAction() !== null">
       <mat-icon aria-hidden="true">library_books</mat-icon><span>Workout library</span>
     </button>
     @if (view() === 'plans') {
@@ -1178,7 +1178,7 @@
     }
 
     @if (historyPanel(); as history) {
-      <app-compact-row class="history-panel" id="history-panel" role="region" tabindex="-1"
+      <app-compact-row (appBackDismiss)="closeHistory()" class="history-panel" id="history-panel" role="region" tabindex="-1"
         aria-labelledby="history-panel-title" title="Revision history" titleId="history-panel-title"
         [headingLevel]="2" summary="Restoring creates a new revision; it never rewrites history."
         layout="stacked" density="compact" [showDivider]="false">

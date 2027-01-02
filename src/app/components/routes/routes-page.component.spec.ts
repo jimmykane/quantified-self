@@ -6,7 +6,7 @@ import { BreakpointObserver } from '@angular/cdk/layout';
 import { Router } from '@angular/router';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { BehaviorSubject, firstValueFrom, of } from 'rxjs';
+import { BehaviorSubject, defer, firstValueFrom, of, throwError } from 'rxjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { MatDialog } from '@angular/material/dialog';
 import { MatSnackBar } from '@angular/material/snack-bar';
@@ -547,6 +547,24 @@ describe('RoutesPageComponent', () => {
         });
     });
 
+    it('keeps errors distinct from an empty list and retries only on request', async () => {
+        let attempts = 0;
+        routeServiceMock.getAllRoutes.mockReturnValueOnce(defer(() =>
+            ++attempts === 1 ? throwError(() => new Error('offline')) : of([])));
+        await component.ngOnInit();
+        expect(component.listState()).toBe('loading');
+        const result = firstValueFrom(component.routes$!);
+        expect(component.listState()).toBe('error');
+        expect(attempts).toBe(1);
+        expect(hapticsServiceMock.selection).not.toHaveBeenCalled();
+        component.retryList();
+        expect(await result).toEqual([]);
+        expect(component.listState()).toBe('ready');
+        component.retryList();
+        expect(attempts).toBe(2);
+        expect(hapticsServiceMock.selection).toHaveBeenCalledOnce();
+    });
+
     it('applies saved Routes filters and sort before subscribing to the first restored list read', async () => {
         const history = TestBed.inject(ShellNavigationEffectsService);
 
@@ -572,6 +590,25 @@ describe('RoutesPageComponent', () => {
                 expect.objectContaining({ uid: 'user-1' }), { preferFirstServerSnapshotMs: 2000 },
             );
         } finally { getSaved.mockRestore(); getOptions.mockRestore(); }
+    });
+
+    it('restores a preview by ID from list history without an extra selection pulse', async () => {
+        const history = TestBed.inject(ShellNavigationEffectsService);
+
+        const saved = vi.spyOn(history, 'getRestoredListState').mockReturnValue({
+            text: '', fileType: '', activityType: '', sort: 'name', direction: 'asc', previewId: route.id,
+        });
+
+        const capture = vi.spyOn(history, 'registerHistoryState');
+        routeServiceMock.getAllRoutes.mockReturnValueOnce(of([{ ...route, id: 'other', name: 'Another route' }, route]));
+
+        try {
+            await component.ngOnInit();
+            await firstValueFrom(component.routes$!);
+            expect(component.featuredRoute()?.route.id).toBe(route.id);
+            expect(capture.mock.calls[0][0]().routes?.previewId).toBe(route.id);
+            expect(hapticsServiceMock.selection).not.toHaveBeenCalled();
+        } finally { saved.mockRestore(); capture.mockRestore(); }
     });
 
     it('uses the live all-routes collection as the displayed route total', () => {

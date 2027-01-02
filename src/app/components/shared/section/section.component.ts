@@ -1,4 +1,4 @@
-import { booleanAttribute, ChangeDetectionStrategy, Component, input } from '@angular/core';
+import { booleanAttribute, ChangeDetectionStrategy, Component, ElementRef, afterNextRender, inject, Injector, input } from '@angular/core';
 import { PageHeaderComponent } from '../page-header/page-header.component';
 
 @Component({
@@ -15,6 +15,19 @@ import { PageHeaderComponent } from '../page-header/page-header.component';
   },
 })
 export class SectionComponent {
+  private readonly element = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly injector = inject(Injector);
+
+  /** Reveal the updated content without scrolling past a section that already fits. */
+  reveal(): void {
+    afterNextRender(() => {
+      const section = this.element.nativeElement;
+
+      section.focus({ preventScroll: true });
+      section.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    }, { injector: this.injector });
+  }
+
   readonly heading = input.required<string | null>();
   readonly headingId = input.required<string>();
   readonly eyebrow = input<string | null>(null);

@@ -3,6 +3,7 @@ import { signal } from '@angular/core';
 import { Router } from '@angular/router';
 import { AppThemes } from '@sports-alliance/sports-lib';
 import { describe, expect, it, beforeEach, afterEach, vi } from 'vitest';
+import { BackLayers } from '../../../services/android-back';
 import { RoutePreviewMapComponent } from './route-preview-map.component';
 import { AppAnalyticsService } from '../../../services/app.analytics.service';
 import { AppThemeService } from '../../../services/app.theme.service';
@@ -264,6 +265,20 @@ describe('RoutePreviewMapComponent', () => {
     expect(component.selectedRouteTitle()).toBe('Updated name');
     expect(component.selectedRouteMetrics().map((metric: { label: string }) => metric.label))
       .toEqual(['Distance', 'Ascent', 'Descent']);
+  });
+
+  it('releases the map popup on Back without opening route details', () => {
+    const component = fixture.componentInstance;
+    fixture.detectChanges();
+    component.apiLoaded.set(true);
+    component.selectedRoute.set(buildPreviewRoute('route-1'));
+    fixture.detectChanges();
+    const layers = TestBed.inject(BackLayers);
+    expect(layers.dismissTop()).toBe(true);
+    fixture.detectChanges();
+    expect(component.selectedRoute()).toBeNull();
+    expect(layers.active()).toBe(false);
+    expect(routerMock.navigate).not.toHaveBeenCalled();
   });
 
   it('uses the parent-provided analytics source when opening route details', () => {

@@ -614,7 +614,7 @@ Form history and canonical parent/activity join.
 - Swimming chart: `src/app/components/training/training-swim-performance-chart.component.*`
 - Durability trajectory: `src/app/components/training/training-durability-trajectory-chart.component.*`
 - Readiness history chart: `src/app/components/training/training-readiness-trend-chart.component.*`
-- Shared status/comparison cards: `src/app/components/shared/training-summary/training-summary-cards.component.*`
+- Shared status/comparison cards: `src/app/components/shared/training-summary/training-summary-cards.component.*`. Workspace comparisons share one surface with divided rows on phones. Public compact previews retain their own grid.
 - Shared exact-value metric grid: `src/app/components/shared/training-summary/training-metric-grid.component.*`
 - Snapshot service: `src/app/services/dashboard-derived-metrics.service.ts`
 - Shared payload contracts: `shared/derived-metrics.ts`

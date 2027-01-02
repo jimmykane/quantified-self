@@ -1,4 +1,5 @@
-<section class="peek-panel qs-glass-card-panel" [class.position-top]="position === 'top'"
+<section [appBackActive]="isExpanded()" (appBackDismiss)="togglePanel()"
+  class="peek-panel qs-glass-card-panel" [class.position-top]="position === 'top'"
   [class.position-left]="position === 'left'" [class.position-right]="position === 'right'"
   [class.toggle-thickness-small]="getResolvedToggleThicknessSize() === 'small'"
   [class.toggle-thickness-medium]="getResolvedToggleThicknessSize() === 'medium'"
@@ -10,7 +11,7 @@
   [class.top-anchor-left]="topAnchor === 'left'" [class.top-anchor-center]="topAnchor === 'center'"
   [class.top-anchor-right]="topAnchor === 'right'" [class.expanded]="isExpanded()" [class.collapsed]="!isExpanded()"
   [style.--peek-expanded-size.px]="expandedSizePx" [style.--peek-collapsed-size.px]="getEffectiveCollapsedSizePx()">
-  <button type="button" class="peek-toggle" (click)="togglePanel()" [attr.aria-expanded]="isExpanded()"
+  <button type="button" class="peek-toggle" appHapticTap (click)="togglePanel()" [attr.aria-expanded]="isExpanded()"
     [attr.aria-label]="getAriaLabel()">
     <span class="material-symbols-rounded">{{ getToggleIcon() }}</span>
   </button>

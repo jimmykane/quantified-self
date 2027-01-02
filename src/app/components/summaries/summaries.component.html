@@ -12,11 +12,13 @@
     @if (showTodaySummary) {
       <h2 pageHeaderContext class="dashboard-today-heading" aria-labelledby="dashboard-today-title">
         <button mat-button type="button" class="dashboard-today-calendar-button" appHapticTap
-          aria-label="Open this month's activity calendar" aria-describedby="dashboard-today-date"
+          aria-label="Today, open this month's activity calendar" aria-describedby="dashboard-today-date"
           matTooltip="Open calendar" (click)="openDashboardCalendar()">
-          <span class="dashboard-today-calendar-cue" aria-hidden="true"></span>
           <span class="dashboard-today-date-line">
-            <span id="dashboard-today-title">Today</span>
+            <span class="dashboard-today-label">
+              <mat-icon aria-hidden="true">today</mat-icon>
+              <span id="dashboard-today-title">Today</span>
+            </span>
             <time id="dashboard-today-date" [attr.datetime]="todayRestDate">
               <span class="date-full">{{ todayDateSubtitle }}</span>
               <span class="date-short">{{ todayShortDate }}</span>
@@ -211,7 +213,7 @@
           @if (showActions && isOwnerDashboard) {
             <div class="dashboard-section-actions">
               <ng-container [ngTemplateOutlet]="sectionVisibilityAction" [ngTemplateOutletContext]="{ lane: 'section:calendar', label: section.label, visible: showCalendar }" />
-              <a mat-button appHapticTap routerLink="/calendar" [queryParams]="calendarNavigationState || { view: 'month', date: calendarSelectedDateKey }" aria-label="Open calendar for the selected day">
+              <a mat-button routerLink="/calendar" [queryParams]="calendarNavigationState || { view: 'month', date: calendarSelectedDateKey }" aria-label="Open calendar for the selected day">
                 <span>Open</span><mat-icon iconPositionEnd aria-hidden="true">arrow_forward</mat-icon>
               </a>
             </div>

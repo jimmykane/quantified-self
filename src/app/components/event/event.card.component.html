@@ -4,7 +4,7 @@
 
   @if (progressiveDetails && privateLoadState() === 'unavailable') {
   <p role="status">This activity is unavailable.</p>
-  <a mat-button routerLink="/activities">Activities</a>
+  <a mat-button appListBack="/activities">Activities</a>
   } @else if (progressiveDetails && !summaryPreview() && privateLoadState() === 'record-error') {
   <app-detail-load-status heading="Activity summary" icon="directions_run" [compact]="true" [failed]="true"
     message="Could not load the activity." (retry)="retryPrivateDetails()" />

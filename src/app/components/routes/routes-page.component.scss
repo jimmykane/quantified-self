@@ -60,12 +60,14 @@
 
 .route-preview-button {
   display: inline-flex;
+  align-items: center;
   vertical-align: middle;
   border: 0;
   background: transparent;
   padding: 0;
   cursor: pointer;
   &:disabled { cursor: default; }
+  @media (any-pointer: coarse) { min-height: var(--qs-tap-min); }
 }
 
 .route-table-row--preview {

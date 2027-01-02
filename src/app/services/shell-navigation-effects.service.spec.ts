@@ -16,18 +16,20 @@ import { AndroidWorkspaceResume } from '../helpers/android-workspace-resume.help
 import * as androidWebView from '../helpers/android-webview.helper';
 
 describe('ShellNavigationEffectsService', () => {
+  const createRouter = () => ({ events: new Subject<unknown>(), navigateByUrl: vi.fn() });
+  const createLocation = () => ({ back: vi.fn(), getState: vi.fn(), go: vi.fn(), replaceState: vi.fn() });
   let events$: Subject<unknown>;
-  let mockRouter: Router;
+  let mockRouter: ReturnType<typeof createRouter>;
   let hapticsMock: { selection: ReturnType<typeof vi.fn> };
   let service: ShellNavigationEffectsService;
-  let location: { getState: ReturnType<typeof vi.fn>; go: ReturnType<typeof vi.fn>; replaceState: ReturnType<typeof vi.fn> };
+  let location: ReturnType<typeof createLocation>;
 
   beforeEach(() => {
     vi.spyOn(window, 'scrollTo').mockImplementation(() => {});
-    events$ = new Subject<unknown>();
-    mockRouter = { events: events$ } as unknown as Router;
+    mockRouter = createRouter();
+    events$ = mockRouter.events;
     hapticsMock = { selection: vi.fn() };
-    location = { getState: vi.fn(), go: vi.fn(), replaceState: vi.fn() };
+    location = createLocation();
 
     TestBed.configureTestingModule({
       providers: [
@@ -39,6 +41,34 @@ describe('ShellNavigationEffectsService', () => {
     });
 
     service = TestBed.inject(ShellNavigationEffectsService);
+  });
+
+  it('uses the existing list entry for Back and forgets it on an account change', () => {
+    service.setHistoryAccount('viewer');
+    events$.next(new NavigationStart(1, '/routes?sort=date'));
+    events$.next(new NavigationEnd(1, '/routes?sort=date', '/routes?sort=date'));
+    events$.next(new NavigationStart(2, '/user/viewer/route/12'));
+    events$.next(new NavigationEnd(2, '/user/viewer/route/12', '/user/viewer/route/12'));
+    hapticsMock.selection.mockClear();
+    service.returnToList('/routes');
+    expect(location.back).toHaveBeenCalledOnce();
+    expect(hapticsMock.selection).toHaveBeenCalledOnce();
+    expect(mockRouter.navigateByUrl).not.toHaveBeenCalled();
+    service.setHistoryAccount('another');
+    service.returnToList('/routes');
+    expect(location.back).toHaveBeenCalledOnce();
+    expect(mockRouter.navigateByUrl).toHaveBeenCalledWith('/routes', { replaceUrl: true });
+  });
+
+  it('replaces direct details and never traverses an unrelated previous entry', () => {
+    service.setHistoryAccount('viewer');
+    events$.next(new NavigationStart(1, '/dashboard'));
+    events$.next(new NavigationEnd(1, '/dashboard', '/dashboard'));
+    events$.next(new NavigationStart(2, '/user/viewer/event/12'));
+    events$.next(new NavigationEnd(2, '/user/viewer/event/12', '/user/viewer/event/12'));
+    service.returnToList('/activities');
+    expect(location.back).not.toHaveBeenCalled();
+    expect(mockRouter.navigateByUrl).toHaveBeenCalledWith('/activities', { replaceUrl: true });
   });
 
   it('resets shell and window scroll without navigation or additional haptics', () => {
@@ -272,6 +302,8 @@ describe('ShellNavigationEffectsService', () => {
       expect(location.replaceState).toHaveBeenCalledWith('/activities', '', { navigationId: expect.any(Number) });
       expect(location.go).toHaveBeenCalledWith(path, '', { navigationId: 2 });
       expect(service.workspaceStartupPending()).toBe(false);
+      service.returnToList('/activities');
+      expect(location.back).toHaveBeenCalledOnce();
       const [, , originState] = location.replaceState.mock.calls[0];
       events$.next(new NavigationStart(3, '/activities', 'popstate', originState));
       expect(service.getRestoredListState('activityFilters', 'owner')?.period).toBe('week');

@@ -262,6 +262,8 @@ Use the standalone `SectionComponent` (also exported by `SharedModule`) on an `a
 - Activity and route details share the frame in `app-summary-primary-info`. A comparison without combined metrics skips the divider. Keep the map, charts and data tables in their own regions so fullscreen and scrolling still belong to the controls.
 - Dialogs and bottom sheets inherit the shared surface and edge. The global dialog style draws the short accent under `mat-dialog-title`. When a header groups a title with actions, put `data-section-divider="secondary"` on the header instead. The title then skips its own rule. In a management drawer, accent the content title and leave the Back toolbar clear.
 
+Use `appListBack` on list return links. It follows a known parent entry to restore filters and position, and replaces a direct link with its list otherwise. For temporary controls outside Material, bind `(appBackDismiss)` on the view while it is present. Persistent panels use `[appBackActive]` while expanded. Keep inline disclosures out of Back history. Use the shared section's `reveal()` on an explicit selection that updates a distant region, with `tabindex="-1"` on the target.
+
 ## Page layout: focused pages
 
 Settings, Connections (`/services`) and Assistant use one centred column, `--qs-page-width-focused` (800px), with 24px (`--space-6`) top spacing and the shared page title style: `--mat-sys-headline-small`, weight 600, line height 1.2, matching `<app-page-header>`. Before this, the three pages used 800, 760 and 920px columns and 24, 32 and 28px titles, so the title jumped between them.

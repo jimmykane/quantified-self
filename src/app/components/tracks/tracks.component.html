@@ -33,7 +33,8 @@
       [event]="resolveStartPointEvent(startPoint)"
       [user]="user"
       [actionLabel]="'Open activity'"
-      [dismissible]="false"
+      [dismissible]="true"
+      (dismiss)="closeSelectedStartPointPopup()"
       (actionClick)="openSelectedStartPointEvent()">
     </app-map-activity-popup>
   </div>

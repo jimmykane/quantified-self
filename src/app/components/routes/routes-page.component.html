@@ -47,10 +47,16 @@
     </section>
     }
 
-    @if (routes$ | async; as routes) {
+    @let routes = routes$ | async;
+    @if (listState() !== 'ready' || !routes) {
+      <app-detail-load-status heading="Saved routes" icon="route" [compact]="true"
+        [failed]="listState() === 'error'"
+        [message]="listState() === 'error' ? 'Could not load saved routes.' : 'Loading saved routes…'"
+        (retry)="retryList()" />
+    } @else {
       @if (routes.length > 0) {
       @let preview = featuredRoute();
-      <app-section id="route-preview" class="routes-map-panel" [heading]="preview ? 'Route preview' : 'Route map'" icon="map"
+      <app-section #mapSection id="route-preview" tabindex="-1" class="routes-map-panel" [heading]="preview ? 'Route preview' : 'Route map'" icon="map"
         headingId="routes-map-title" emphasis="primary" flush
         [note]="preview ? null : previewableRoutes().length + ' of ' + routes.length + (routes.length === 1 ? ' route on map' : ' routes on map')">
         <ng-container sectionActions>
@@ -76,7 +82,7 @@
             @if (preview) {
               {{ preview.sourceServiceLabel || preview.fileType }}
               @if (preview.routeDate) { · {{ preview.routeDate | date:'mediumDate' }} }
-              <button mat-button appHapticTap type="button" (click)="openRouteDetails(preview)">Open route</button>
+              <button mat-button type="button" (click)="openRouteDetails(preview)">Open route</button>
             }
           </div>
           <div class="routes-map-stage" [class.routes-map-stage--all]="!preview">
@@ -265,7 +271,7 @@
           <td mat-cell *matCellDef="let item">
             <button class="route-preview-button" type="button" aria-controls="route-preview" [disabled]="!item.hasPreview"
               [attr.aria-label]="'Preview ' + item.name" [attr.aria-pressed]="featuredRoute() === item"
-              (click)="$event.stopPropagation(); previewRoute(item)" (keydown)="$event.stopPropagation()">
+              (click)="$event.stopPropagation(); previewRoute(item, true)" (keydown)="$event.stopPropagation()">
               <app-route-preview-thumbnail [preview]="item.routePreview" [routeName]="item.name" />
             </button>
           </td>

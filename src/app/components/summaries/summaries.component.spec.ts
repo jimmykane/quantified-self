@@ -1004,7 +1004,7 @@ describe('SummariesComponent', () => {
     const host = requireTestElement(fixture.nativeElement, HTMLElement);
     const header = host.querySelector('.dashboard-summary-header');
     const status = host.querySelector('.dashboard-summary-status');
-    const calendar = host.querySelector(`[aria-label="Open this month's activity calendar"]`);
+    const calendar = host.querySelector(`[aria-label="Today, open this month's activity calendar"]`);
     const date = host.querySelector('#dashboard-today-date')?.textContent;
     const calendarOpen = vi.spyOn(component, 'openDashboardCalendar').mockImplementation(() => undefined);
     const retry = vi.spyOn(component, 'retryDerivedMetricsRebuild').mockImplementation(() => undefined);
@@ -1030,7 +1030,7 @@ describe('SummariesComponent', () => {
 
       if (showToday) {
         expect(host.querySelector('#dashboard-today-title')?.textContent).toBe('Today');
-        expect(host.querySelector(`[aria-label="Open this month's activity calendar"]`)).toBe(calendar);
+        expect(host.querySelector(`[aria-label="Today, open this month's activity calendar"]`)).toBe(calendar);
       }
 
       if (effectiveBanner) expect(status?.textContent).toContain(effectiveBanner.title);
@@ -1303,8 +1303,8 @@ describe('SummariesComponent', () => {
     const dashboardHeader = nativeElement.querySelector('.dashboard-summary-header');
     expect(dashboardHeader).not.toBeNull();
     const todayCalendarButton = optionalTestElement(dashboardHeader?.querySelector('.dashboard-today-calendar-button'), HTMLButtonElement);
-    expect(todayCalendarButton?.getAttribute('aria-label')).toBe("Open this month's activity calendar");
-    expect(todayCalendarButton?.querySelector('.dashboard-today-calendar-cue')?.getAttribute('aria-hidden')).toBe('true');
+    expect(todayCalendarButton?.getAttribute('aria-label')).toBe("Today, open this month's activity calendar");
+    expect(todayCalendarButton?.querySelector('.dashboard-today-label mat-icon')?.getAttribute('aria-hidden')).toBe('true');
     todayCalendarButton?.click();
     expect(mockBottomSheet.open).toHaveBeenCalledWith(CalendarMonthPickerBottomSheetComponent, {
       data: { user: component.user, timelineNotes: component.timelineNotes, privateHealthEnabled: component.showActions && component.isOwnerDashboard },
@@ -1437,14 +1437,11 @@ describe('SummariesComponent', () => {
     expect(styles).not.toContain('.dashboard-calendar-link');
   });
 
-  it('gently cues the Today calendar action without forcing motion', () => {
-    const stylePath = resolve(process.cwd(), 'src/app/components/summaries/summaries.component.css');
-    const styles = readFileSync(stylePath, 'utf8');
-
-    expect(styles).toContain('animation: dashboard-today-calendar-pulse 1.6s cubic-bezier(0.2, 0, 0, 1) 450ms 2;');
-    expect(styles).toContain('background: var(--mat-sys-primary-container);');
-    expect(styles).toContain('@media (prefers-reduced-motion: reduce)');
-    expect(styles).toMatch(/\.dashboard-today-calendar-cue\s*\{\s*animation: none;/);
+  it('keeps the calendar cue visible without motion', () => {
+    const styles = readFileSync(resolve(process.cwd(), 'src/app/components/summaries/summaries.component.css'), 'utf8');
+    expect(styles).toContain('.dashboard-today-label mat-icon');
+    expect(styles).not.toContain('dashboard-today-calendar-pulse');
+    expect(styles).toMatch(/\.dashboard-today-calendar-button\s*\{[^}]*min-height: var\(--qs-tap-min\)/);
   });
 
   it('does not mutate dashboard tile arrays during live drag sorting', () => {

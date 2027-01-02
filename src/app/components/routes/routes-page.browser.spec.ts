@@ -6,7 +6,10 @@ it('scrolls saved route rows with the page and keeps wide columns keyboard acces
   await withAngularBrowser(new URL('./routes-page.browser.ts', import.meta.url), 'app-routes-page-browser-fixture', async ({ send, evaluate, url, version }) => {
     for (const [width, dark] of [[390, true], [1280, false]] as const) {
       await send('Emulation.setDeviceMetricsOverride', { width, height: 844, mobile: width < 500, deviceScaleFactor: 1 });
-      await send('Page.navigate', { url });
+      await send('Page.navigate', { url: url + '?retry' });
+      await waitFor(() => evaluate('!!document.querySelector("app-detail-load-status button")'), 'offline retry');
+      assert.equal(await evaluate('!!document.querySelector(".empty-routes")'), false);
+      await evaluate('document.querySelector("app-detail-load-status button").click()');
       await waitFor(() => evaluate('document.querySelectorAll(".route-table-row").length === 25'), '25 saved route rows');
       await evaluate(`document.body.classList.toggle('dark-theme', ${dark}); document.fonts.ready.then(() => true)`);
       await send('Emulation.setTouchEmulationEnabled', { enabled: width < 500, maxTouchPoints: 1 });
@@ -22,7 +25,11 @@ it('scrolls saved route rows with the page and keeps wide columns keyboard acces
       await waitFor(() => evaluate(`document.querySelector('.route-preview-button').getAttribute('aria-pressed') === 'true'`), 'first route preview');
       await togglePreview();
       await waitFor(allRoutes, 'return to the full map');
+      await evaluate(`document.querySelector('.route-table-shell').scrollIntoView({ block: 'start' })`);
       await evaluate(`document.querySelectorAll('.route-preview-button')[1].click()`);
+      await waitFor(() => evaluate(`document.activeElement?.id === 'route-preview' &&
+        document.querySelector('.routes-map-stage').getBoundingClientRect().top >= -1 &&
+        document.querySelector('.routes-map-stage').getBoundingClientRect().bottom <= innerHeight + 1`), 'focused map after thumbnail activation');
       await waitFor(() => evaluate(`document.querySelectorAll('.route-preview-button')[1].getAttribute('aria-pressed') === 'true'`), 'thumbnail preview');
       assert.equal(await evaluate(`document.querySelectorAll('.route-table-row input:checked').length`), 0);
       assert.ok(await evaluate(`document.querySelector('.routes-map-panel h3').textContent.includes('Synthetic route 24')`));
@@ -64,6 +71,7 @@ it('scrolls saved route rows with the page and keeps wide columns keyboard acces
           shadedHeader,
           font: getComputedStyle(header.querySelector('th')).fontFamily,
           rowHeight: row.getBoundingClientRect().height,
+          previewTapHeight: row.querySelector('.route-preview-button').getBoundingClientRect().height,
           thumbnailHeight: row.querySelector('.route-preview-thumbnail').getBoundingClientRect().height,
           hasThumbnail: !!row.querySelector('.route-preview-thumbnail-line'),
           x: rect.left + 140, y: rect.top + 180,
@@ -83,7 +91,14 @@ it('scrolls saved route rows with the page and keeps wide columns keyboard acces
       assert.equal(layout.divider, '1px', 'Row dividers remain visible');
       assert.equal(layout.headerHeight, width < 960 ? 41 : 40, 'The compact header matches Activities');
       assert.ok(layout.shadedHeader && layout.font.includes('Barlow Condensed'), 'Routes share the Activities header surface and typography');
-      assert.ok(layout.rowHeight <= (width < 960 ? 48 : 44), `Compact rows at ${width}px: ${layout.rowHeight}`);
+
+      if (width < 500) {
+        assert.equal(layout.previewTapHeight, 48, 'Full touch target around the compact thumbnail');
+        assert.equal(layout.rowHeight, layout.previewTapHeight + 1, 'Only the divider sits outside the touch target');
+      } else {
+        assert.ok(layout.rowHeight <= 44, `Compact desktop rows: ${layout.rowHeight}`);
+      }
+
       assert.equal(layout.thumbnailHeight, width < 960 ? 44 : 36);
       assert.ok(layout.hasThumbnail, 'Real route previews remain within the compact rows');
 

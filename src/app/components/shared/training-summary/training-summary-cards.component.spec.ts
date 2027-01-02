@@ -56,7 +56,8 @@ describe('TrainingSummaryCardsComponent', () => {
     expect(summaryGroup?.getAttribute('role')).toBe('group');
     expect(summaryGroup?.getAttribute('aria-label')).toBe('Current Training overview');
     expect(element.querySelector('.training-state-panel')).toBeTruthy();
-    expect(element.querySelectorAll('.qs-glass-card-panel')).toHaveLength(2);
+    expect(element.querySelectorAll('.training-summary-rows article')).toHaveLength(2);
+    expect(element.querySelector('.qs-glass-card-panel')).toBeNull();
     expect(element.querySelectorAll('app-metric-indicator')).toHaveLength(1);
     expect(element.querySelector('.training-metric-token')?.textContent).toContain('18h');
     expect(element.textContent).toContain('TSS-only load model');

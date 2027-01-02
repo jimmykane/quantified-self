@@ -3,7 +3,7 @@ import { MAT_ICON_DEFAULT_OPTIONS } from '@angular/material/icon';
 import { BrowserModule, platformBrowser } from '@angular/platform-browser';
 import { RouterModule } from '@angular/router';
 import { AppThemes, User, encodeRoutePolyline5 } from '@sports-alliance/sports-lib';
-import { EMPTY, of } from 'rxjs';
+import { EMPTY, defer, of, throwError } from 'rxjs';
 import type { FirestoreRouteJSON } from '@shared/app-route.interface';
 import { AppAuthService } from '../../authentication/app.auth.service';
 import { AppAnalyticsService } from '../../services/app.analytics.service';
@@ -23,6 +23,8 @@ import { LoggerService } from '../../services/logger.service';
 import { MapboxLoaderService } from '../../services/mapbox-loader.service';
 import { ShellNavigationEffectsService } from '../../services/shell-navigation-effects.service';
 import { RoutesPageComponent } from './routes-page.component';
+
+let failFirstRead = new URLSearchParams(location.search).has('retry');
 
 const user = new User('synthetic-route-owner');
 
@@ -72,7 +74,12 @@ class RoutesPageBrowserFixture {}
       watchActivityServiceConnectionState: () => of({}),
     } },
     { provide: AppRouteService, useValue: {
-      getAllRoutes: () => of(routes),
+      getAllRoutes: () => defer(() => {
+        if (!failFirstRead) return of(routes);
+        failFirstRead = false;
+
+        return throwError(() => new Error('Offline fixture'));
+      }),
       getRouteCount: async () => routes.length,
       getOriginalRouteFiles: (route: FirestoreRouteJSON) => route.originalFiles,
     } },

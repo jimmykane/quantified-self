@@ -27,6 +27,7 @@
 }
 <div
   class="training-status-grid training-summary-grid"
+  [class.training-summary-rows]="mode() === 'workspace'"
   [class.training-preview-overview]="mode() === 'preview'"
   [class.training-summary-grid--preview]="mode() === 'preview'"
   role="group"
@@ -38,7 +39,6 @@
       [class.training-state-panel]="card.kind === 'state'"
       [class.training-comparison-panel]="card.kind !== 'state'"
       [class.training-comparison-status-panel]="card.span === 'double'"
-      [class.qs-glass-card-panel]="mode() === 'workspace'"
       [attr.role]="card.announcesStatus ? 'status' : null"
     >
       <span class="training-metric-label">{{ card.label }}</span>

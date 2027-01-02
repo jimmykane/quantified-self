@@ -57,7 +57,7 @@
 .dashboard-today-date-line {
   display: flex;
   flex-wrap: wrap;
-  align-items: baseline;
+  align-items: center;
   column-gap: var(--space-2);
   text-align: start;
   overflow-wrap: anywhere;
@@ -81,7 +81,7 @@
 }
 
 @container (max-width: 10.5rem) {
-  .dashboard-today-date-line { flex-direction: column; }
+  .dashboard-today-date-line { flex-direction: column; align-items: flex-start; }
   .dashboard-today-date-line time::before { display: none; }
 }
 
@@ -159,9 +159,9 @@
     display: inline-flex;
     justify-content: center;
     margin-inline: var(--space-1);
-    min-width: 44px;
+    min-width: var(--qs-tap-min);
     padding-inline: 0;
-    width: 44px;
+    width: var(--qs-tap-min);
   }
 
   .dashboard-derived-metrics-retry-label {
@@ -178,47 +178,27 @@
   gap: var(--space-4);
 }
 
-.dashboard-today-calendar-button {
+.dashboard-summary-header button.dashboard-today-calendar-button {
   color: var(--mat-sys-primary);
   padding-inline: 0;
-  min-height: 44px;
+  min-height: var(--qs-tap-min);
   height: auto;
   max-width: 100%;
   white-space: normal;
   position: relative;
 }
 
-.dashboard-today-calendar-cue {
-  animation: dashboard-today-calendar-pulse 1.6s cubic-bezier(0.2, 0, 0, 1) 450ms 2;
-  background: var(--mat-sys-primary-container);
-  border-radius: var(--radius-sm);
-  inset: var(--space-1) 0;
-  opacity: 0;
-  pointer-events: none;
-  position: absolute;
-  transform: scale(0.72);
+.dashboard-today-label {
+  display: inline-flex;
+  white-space: nowrap;
+  align-items: center;
+  gap: var(--space-1);
 }
 
-@keyframes dashboard-today-calendar-pulse {
-  0% {
-    opacity: 0;
-    transform: scale(0.72);
-  }
-
-  28% {
-    opacity: 0.62;
-  }
-
-  100% {
-    opacity: 0;
-    transform: scale(1.22);
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .dashboard-today-calendar-cue {
-    animation: none;
-  }
+.dashboard-today-label mat-icon {
+  font-size: var(--qs-icon-size-md);
+  width: var(--qs-icon-size-md);
+  height: var(--qs-icon-size-md);
 }
 
 .dashboard-section-actions {
