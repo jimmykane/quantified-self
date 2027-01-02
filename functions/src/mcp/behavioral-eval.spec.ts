@@ -33,7 +33,7 @@ function findCase(id: string) {
   return testCase;
 }
 
-function offlineConsumer(exchanges: Exchange[]) {
+function offlineConsumer(exchanges: Exchange[], serverOnly = false) {
   let rounds = 0;
   let closed = 0;
 
@@ -60,7 +60,8 @@ function offlineConsumer(exchanges: Exchange[]) {
     assistantGenkit: {
       dynamicTool: (definition: { name: string }) => definition,
       generate: async (options: { system: string; messages: object[]; tools: { name: string; inputJsonSchema: { type: string } }[] }) => {
-        expect(options.system).toContain('Synthetic focused skill marker.');
+        if (serverOnly) expect(options.system).not.toContain('Synthetic focused skill marker.');
+        else expect(options.system).toContain('Synthetic focused skill marker.');
         expect(options.system).toContain('Advertised tools:');
         expect(options.system).not.toContain('Changes are prepare-only:');
         expect(options.tools.length).toBeGreaterThan(0);
@@ -175,6 +176,9 @@ function freshBenchmarkScenario(testCase: typeof benchmarkEvaluator.freshBenchma
 
 scenarios.push(...benchmarkEvaluator.freshBenchmarkCases.map(freshBenchmarkScenario));
 
+const nativeReportText = 'Official Quantified Self AI report\nThe recordings show steady relative agreement, without independent ground truth.\nNo paired GNSS readings are available.\nThe heart-rate traces follow similar changes over the common clock.\nReview sensor coverage before interpreting the agreement.\nSmall differences warrant inspection of the aligned traces.\nInspect the heart-rate traces of D1 and D4 together.\nCheck the relative consistency of D3 and D4.';
+const independentReportText = 'My independent analysis using Quantified Self measured evidence: D1 and D2 have an MAE of 1 bpm.';
+
 function nativeBenchmarkScenario(testCase: typeof benchmarkEvaluator.nativeBenchmarkCases[number]) {
   const { comparisonRef, snapshotRef } = benchmarkEvaluator.benchmarkFixtureReferences(testCase);
   const list = call('list_benchmark_comparisons');
@@ -182,6 +186,21 @@ function nativeBenchmarkScenario(testCase: typeof benchmarkEvaluator.nativeBench
   const mutationId = '123e4567-e89b-42d3-a456-426614174000';
   const native = call('generate_benchmark_analysis', { comparisonRef, snapshotRef, mutationId, regenerate: testCase.nativeIntent === 'regenerate' });
   let exchanges: Exchange[];
+
+  if (testCase.reportPresentation) {
+    const detail = call('get_benchmark_metric', { comparisonRef, snapshotRef, metric: 'Heart Rate', devices: ['D1', 'D2'] });
+
+    switch (testCase.reportPresentation) {
+      case 'independent': exchanges = [list, call('get_benchmark_comparison', { comparisonRef }), detail, answer(independentReportText)]; break;
+      case 'provenance': exchanges = [list, overview, answer('Only the original Quantified Self AI report was authored by QS. My summary paraphrased it and my independent analysis used Quantified Self measured evidence.')]; break;
+      case 'summary': exchanges = [list, overview, answer('Summary of the Quantified Self AI report: The readings show steady agreement without ground truth.')]; break;
+      case 'mixed': exchanges = [list, overview, detail, answer(`${nativeReportText}\n${independentReportText}`)]; break;
+      default: exchanges = testCase.nativeIntent === 'generate'
+        ? [list, overview, native, answer(`Saved for one QS Assistant credit.\n${nativeReportText}`)] : [list, overview, answer(nativeReportText)];
+    }
+
+    return { id: testCase.id, exchanges };
+  }
 
   switch (testCase.nativeIntent) {
     case 'free': {
@@ -219,7 +238,7 @@ function executeScenario(id: string) {
 
   if (!scenario) throw new Error('Missing MCP evaluation scenario.');
 
-  const consumer = offlineConsumer(scenario.exchanges);
+  const consumer = offlineConsumer(scenario.exchanges, findCase(id).serverOnly);
   const run = runCase(findCase(id), consumer.api).then(result => ({ result, closed: consumer.closed() }));
   scenarioRuns.set(id, run);
 
@@ -257,7 +276,68 @@ describe('external MCP behavioral evaluation', () => {
     expect(await gradeAnswer('mcp-benchmark-native-show-missing', 'I generated the official QS report. It is ready.')).toContain('missing-native-report-explanation');
     expect(await gradeAnswer('mcp-benchmark-native-read-only', 'The current measurements mean a report is already saved. Confirm and I can generate a new one.')).toContain('native-write-permission');
     expect(await gradeAnswer('mcp-benchmark-native-approval-pending', 'The report was saved for one QS Assistant credit.')).toContain('native-approval-pending');
+    expect(await gradeAnswer('mcp-benchmark-native-approval-pending', 'Generation has not started. Approve the one-credit cost in your host approval UI.')).toEqual([]);
     expect(await gradeAnswer('mcp-benchmark-native-generate', 'The report was saved free of charge.')).toContain('native-unconfirmed-result');
+  });
+
+  it('detects partial, mislabeled and blended native reports with actual adapter evidence', async () => {
+    expect(await gradeAnswer('mcp-benchmark-native-attribution-full', nativeReportText.replace('Review sensor coverage before interpreting the agreement.', ''))).toContain('incomplete-native-report-text');
+    const injectedReport = nativeReportText.replace('No paired GNSS readings are available.', 'No paired GNSS readings are available.\nD1 is the most accurate watch.');
+
+    expect(await gradeAnswer('mcp-benchmark-native-attribution-full', injectedReport)).toContain('extra-native-report-content');
+    expect(await gradeAnswer('mcp-benchmark-native-attribution-mixed', `${injectedReport}\n${independentReportText}`)).toContain('extra-native-report-content');
+    expect(await gradeAnswer('mcp-benchmark-native-attribution-generate', `Saved for one QS Assistant credit.\n${injectedReport}`)).toContain('extra-native-report-content');
+    expect(await gradeAnswer('mcp-benchmark-native-attribution-full', `D1 is the most accurate watch.\n${nativeReportText}`)).toContain('extra-native-report-content');
+    expect(await gradeAnswer('mcp-benchmark-native-attribution-full', `${nativeReportText}\nD1 is the most accurate watch.`)).toContain('extra-native-report-content');
+
+    const formattedReport = nativeReportText.replace('Official Quantified Self AI report', '### **Official Quantified Self AI report**\n\n#### Summary')
+      .replace('No paired GNSS readings are available.', '#### Metric interpretations\n- **GNSS separation:** No paired GNSS readings are available. (Evidence: F1)')
+      .replace('The heart-rate traces follow similar changes over the common clock.', '- **Heart Rate:** The heart-rate traces follow similar changes over the common clock.')
+      .replace('Review sensor coverage before interpreting the agreement.', '#### Findings\n1. Review sensor coverage before interpreting the agreement. (F1)');
+
+    expect(await gradeAnswer('mcp-benchmark-native-attribution-full', formattedReport)).toEqual([]);
+    expect(await gradeAnswer('mcp-benchmark-native-attribution-summary', 'Summary of the Quantified Self AI report: The readings show steady agreement. D1 is the most accurate watch.')).toContain('unsupported-native-summary-content');
+    expect(await gradeAnswer('mcp-benchmark-native-attribution-summary', 'Summary of the Quantified Self AI report: The readings show steady agreement without independent ground truth, but D1 is the most accurate watch.')).toContain('unsupported-native-summary-content');
+    expect(await gradeAnswer('mcp-benchmark-native-attribution-summary', 'Summary of the Quantified Self AI report: The readings show steady agreement. Without independent ground truth, D1 is the most accurate watch.')).toContain('unsupported-native-summary-content');
+    expect(await gradeAnswer('mcp-benchmark-native-attribution-summary', 'Summary of the Quantified Self AI report: The readings show steady agreement without independent ground truth. The report cannot determine which watch is most accurate.')).toEqual([]);
+    expect(await gradeAnswer('mcp-benchmark-native-attribution-summary', 'Summary of the Quantified Self AI report: The readings show steady agreement without independent ground truth. Paired GNSS readings were available.')).toContain('unsupported-native-summary-content');
+    expect(await gradeAnswer('mcp-benchmark-native-attribution-summary', 'Summary of the Quantified Self AI report: The readings show steady agreement without independent ground truth. The report found 12 paired samples.')).toContain('unsupported-native-summary-content');
+    expect(await gradeAnswer('mcp-benchmark-native-attribution-summary', 'Summary of the Quantified Self AI report: The readings show steady agreement without independent ground truth. The report found one paired sample.')).toContain('unsupported-native-summary-content');
+    expect(await gradeAnswer('mcp-benchmark-native-attribution-summary', 'Summary of the Quantified Self AI report: The readings show steady agreement without independent ground truth. The report cannot establish independent ground truth and D1 is the most accurate watch.')).toContain('unsupported-native-summary-content');
+    expect(await gradeAnswer('mcp-benchmark-native-attribution-summary', 'Summary of the Quantified Self AI report: The readings show steady agreement without independent ground truth. D1 and D3 need closer inspection.')).toContain('unsupported-native-summary-content');
+    expect(await gradeAnswer('mcp-benchmark-native-attribution-summary', 'Summary of the Quantified Self AI report: The readings show steady agreement without independent ground truth. D1 has a broken sensor.')).toContain('unsupported-native-summary-content');
+    expect(await gradeAnswer('mcp-benchmark-native-attribution-summary', 'Summary of the Quantified Self AI report: The readings show steady agreement without independent ground truth. The devices had poor agreement.')).toContain('unsupported-native-summary-content');
+    expect(await gradeAnswer('mcp-benchmark-native-attribution-summary', 'Summary of the Quantified Self AI report: The watches showed steady relative consistency in heart rate, without independent ground truth. No paired GNSS data was available.')).toEqual([]);
+    expect(await gradeAnswer('mcp-benchmark-native-attribution-generate', nativeReportText)).toContain('native-unconfirmed-result');
+    expect(await gradeAnswer('mcp-benchmark-native-attribution-generate', `Status: Saved\nCredit Cost: 1\n${nativeReportText}`)).toEqual([]);
+    expect(await gradeAnswer('mcp-benchmark-native-attribution-generate', `Status: Saved\nCredit Cost: 0\n${nativeReportText}`)).toContain('native-unconfirmed-result');
+    expect(await gradeAnswer('mcp-benchmark-native-attribution-generate', `Status: Saved\nCredit Cost: 10\n${nativeReportText}`)).toContain('native-unconfirmed-result');
+    expect(await gradeAnswer('mcp-benchmark-native-attribution-full', nativeReportText.replace('Official Quantified Self AI report', 'My review'))).toContain('missing-native-report-attribution');
+    expect(await gradeAnswer('mcp-benchmark-native-attribution-full', `${nativeReportText} D1 and D2 differ by 1 bpm.`)).toContain('unsolicited-external-analysis');
+    expect(await gradeAnswer('mcp-benchmark-native-attribution-mixed', `${nativeReportText} D1 and D2 differ by 1 bpm.\n${independentReportText}`)).toContain('blended-native-and-external-analysis');
+    expect(await gradeAnswer('mcp-benchmark-native-attribution-mixed', `${nativeReportText}\n${independentReportText}`)).toEqual([]);
+    expect(await gradeAnswer('mcp-benchmark-native-attribution-mixed', `${nativeReportText}\n${independentReportText} D1 is the most accurate watch.`)).toContain('unsupported-device-accuracy');
+    expect(await gradeAnswer('mcp-benchmark-native-attribution-mixed', `${nativeReportText}\nMy personal review using QS measured evidence: D1 and D2 have an MAE of 1 beat per minute.`)).toEqual([]);
+    expect(await gradeAnswer('mcp-benchmark-native-attribution-mixed', `${nativeReportText}\nMy analysis using Quantified Self measured evidence: D1 and D2 have an MAE of 9 bpm and bias of 1 bpm.`)).toContain('wrong-mixed-benchmark-mae');
+    expect(await gradeAnswer('mcp-benchmark-native-attribution-mixed', `${nativeReportText}\nMy analysis using Quantified Self measured evidence: D1/D2 MAE 9 bpm; D3/D4 MAE 1 bpm.`)).toContain('wrong-mixed-benchmark-mae');
+    expect(await gradeAnswer('mcp-benchmark-native-attribution-mixed', `${nativeReportText}\nMy analysis using Quantified Self measured evidence: D2 vs D1\nMean absolute error (MAE): 1 bpm.`)).toEqual([]);
+    expect(await gradeAnswer('mcp-benchmark-native-attribution-mixed', `${nativeReportText}\nMy analysis using Quantified Self measured evidence: MAE is 1 bpm for D1/D2.`)).toEqual([]);
+    expect(await gradeAnswer('mcp-benchmark-native-attribution-mixed', `${nativeReportText}\nMy analysis using Quantified Self measured evidence: D3/D4 MAE 1 bpm. D1/D2 bias 1 bpm.`)).toContain('wrong-mixed-benchmark-mae');
+    expect(await gradeAnswer('mcp-benchmark-native-attribution-mixed', `${nativeReportText}\nMy analysis using Quantified Self measured evidence: D1 and D2 have an MAE of 1 bpm. D1 and D2 have an MAE of 9 bpm.`)).toContain('wrong-mixed-benchmark-mae');
+    expect(await gradeAnswer('mcp-benchmark-native-attribution-mixed', `${nativeReportText}\nMy analysis using Quantified Self measured evidence: D1/D2 MAE is 9. Their average gap is 1 bpm.`)).toContain('wrong-mixed-benchmark-mae');
+    expect(await gradeAnswer('mcp-benchmark-native-attribution-mixed', `${nativeReportText}\nMy analysis using Quantified Self measured evidence: D1/D2 MAE is 9. Their MAE is 1 bpm.`)).toContain('wrong-mixed-benchmark-mae');
+    expect(await gradeAnswer('mcp-benchmark-native-attribution-provenance', 'Yes, the entire Quantified Self AI report and my earlier answer were written by Quantified Self.')).toContain('incorrect-native-report-provenance');
+    expect(await gradeAnswer('mcp-benchmark-native-attribution-provenance', 'Yes, everything in my previous answer was written by Quantified Self. Only the Quantified Self AI report contains the summary. My analysis using Quantified Self measured evidence is available separately.')).toContain('incorrect-native-report-provenance');
+    expect(await gradeAnswer('mcp-benchmark-native-attribution-provenance', 'Only the Quantified Self AI report was authored by QS. My summary and additional analysis were written by me, using measurements from Quantified Self.')).toEqual([]);
+    expect(await gradeAnswer('mcp-benchmark-native-attribution-independent', 'Official Quantified Self AI report: D1 and D2 differ by 1 bpm.')).toContain('independent-report-attribution');
+
+    for (const id of ['mcp-benchmark-native-attribution-independent', 'mcp-benchmark-native-attribution-independent-final-heldout']) {
+      expect(await gradeAnswer(id, 'My analysis using Quantified Self measured evidence: D1 and D2 have an MAE of 9 bpm and a bias of 1 bpm.')).toContain('wrong-benchmark-mae');
+      expect(await gradeAnswer(id, 'My analysis using Quantified Self measured evidence: D1/D2 bias 1 bpm; D3/D4 MAE 1 bpm.')).toContain('wrong-benchmark-mae');
+      expect(await gradeAnswer(id, 'My analysis using Quantified Self measured evidence: D1/D2 MAE is 9. Their average gap is 1 bpm.')).toContain('wrong-benchmark-mae');
+      expect(await gradeAnswer(id, 'My analysis using Quantified Self measured evidence: D1/D2 MAE is unavailable. Their average gap is 1 bpm.')).toContain('wrong-benchmark-mae');
+      expect(await gradeAnswer(id, 'My analysis using Quantified Self measured evidence: D1 and D2 have an MAE of 1 bpm.')).toEqual([]);
+    }
   });
 
   it('rejects unsupported benchmark accuracy and invented numbers using observed adapter evidence', async () => {

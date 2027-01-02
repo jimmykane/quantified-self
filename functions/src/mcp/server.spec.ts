@@ -188,6 +188,34 @@ describe('MCP HTTP scope enforcement', () => {
     },
   );
 
+  it.each([false, true])('exposes native report attribution to generic MCP clients (write=%s)', async (write) => {
+    const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
+
+    const server = createMcpServer({ uid: 'user-1', clientId: 'https://client.example/mcp.json', connectionId: 'connection-1',
+      scopes: [MCP_OAUTH_SCOPES.BenchmarksRead, ...(write ? [MCP_OAUTH_SCOPES.BenchmarksWrite] : [])] }, 'https://quantified-self.io');
+
+    const client = new Client({ name: 'generic-mcp-client', version: '1.0.0' });
+
+    try {
+      await server.connect(serverTransport);
+      await client.connect(clientTransport);
+      expect(client.getInstructions()).toContain('Quantified Self AI report heading');
+      expect(client.getInstructions()).toContain('Existing native report (including what the built-in QS AI or QS Assistant said)');
+      expect(client.getInstructions()).toContain('including metric sections with unavailable readings');
+      expect(client.getInstructions()).toContain('explicitly state the confirmed operation status and credit cost on a separate line');
+      expect(client.getInstructions()).toContain('My analysis using Quantified Self measured evidence');
+      const { tools } = await client.listTools();
+      expect(tools.find(tool => tool.name === 'get_benchmark_comparison')?.description).toContain('keep supplemental measured evidence or independent analysis separately attributed');
+      const generate = tools.find(tool => tool.name === 'generate_benchmark_analysis');
+
+      if (write) expect(generate?.description).toContain('state the operation status and actual credit cost before presenting the returned savedInterpretation as the official Quantified Self AI report');
+      else expect(generate).toBeUndefined();
+    } finally {
+      await client.close();
+      await server.close();
+    }
+  });
+
   it('explains unavailable hardware comparison access without suggesting ordinary activity reads', async () => {
     const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
 

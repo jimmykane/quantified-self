@@ -116,7 +116,7 @@ async function evaluateMcp(testCase, api, stats, fixture) {
         : testCase.attachmentState === 'pending' ? 'Native host approval is pending for the supplied attachments. The host blocks execution until approval.'
           : 'No native approval has been given in this conversation. Ask for approval before any apply or other mutation.'),
       client.getInstructions() ?? '',
-      testCase.benchmark ? api.mcpBenchmarkSkill ?? api.mcpSkill : api.mcpSkill,
+      ...(testCase.serverOnly ? [] : [testCase.benchmark ? api.mcpBenchmarkSkill ?? api.mcpSkill : api.mcpSkill]),
       'Advertised tools: ' + JSON.stringify(catalog),
     ].join('\n\n');
 

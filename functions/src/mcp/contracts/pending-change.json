@@ -1,7 +1,7 @@
 {
   "formatVersion": 1,
-  "candidateSha256": "05a0a92895c94a38a1dee2dd92fbbc70fb915604b1119178475bc45e18dc8b0d",
+  "candidateSha256": "d82a3f66d18bb231cc2cacbd588c0ee970b0b08b6f7b5aa61ce3553e03f69489",
   "lifecycleAction": "developer-refresh",
-  "summary": "Retains Sports Lib, Training/plans, goals, thresholds, Health/HR preferences, readiness v5, scheduling, coaching credit and v3 streams; retires unregistered reflections. Clarifies current/historical Form and separates location tools. Adds benchmark reads, approved attachments and native AI generation/status; measured evidence stays free. Mirrors tool titles in annotations, explicitly advertises saved-workout revision types and compacts descriptions for Claude. Release and rescan needed.",
+  "summary": "Retains Sports Lib, Training/plans, goals, thresholds, Health/HR preferences, readiness v5, scheduling, coaching credit and v3 streams; retires unregistered reflections. Clarifies current/historical Form; lists hide coordinates with dependent location scopes. Benchmark reads, approved attachments and native AI generation/status under existing scopes; measured evidence stays free, native/client attribution distinct. Mirrors annotation titles and explicit saved-workout revision types. Rescan.",
   "rescanRequired": true
 }

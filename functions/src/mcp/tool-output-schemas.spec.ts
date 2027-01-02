@@ -2299,7 +2299,7 @@ describe.each<FixtureTransport>(['in-memory', 'legacy-http', 'modern-http'])('MC
     expect(generate?.title).toContain('1 Assistant credit');
     expect(generate?.annotations).toMatchObject({ readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: true });
     expect(status?.annotations).toMatchObject({ readOnlyHint: true, idempotentHint: true });
-    expect(write.client.getInstructions()).toContain('General requests such as analyze, review, investigate further or compare these devices mean free external analysis.');
+    expect(write.client.getInstructions()).toContain('Independent analysis (ordinary analyze, review, compare or investigate further): omit includeSavedInterpretation or set it false; report your own analysis of Quantified Self measured evidence for zero QS Assistant credits.');
     expect(read.client.getInstructions()).toContain('Use only the read-only tools');
     expect(read.client.getInstructions()).toContain('lacks Create device comparisons (benchmarks:write)');
     expect(read.client.getInstructions()).toContain('For write_pending, ask them to wait for processing');
