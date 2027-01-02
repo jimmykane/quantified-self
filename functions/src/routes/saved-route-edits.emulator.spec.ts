@@ -80,6 +80,18 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('saved-route edit admissio
         expect(enqueue).not.toHaveBeenCalled();
     });
 
+    it('rejects a delayed rename after a newer Suunto import with the same name', async () => {
+        await routeRef.update({ 'sourceSummary.modifiedAt': 1700000000001 });
+
+        await admit(route('A'), route('B'));
+
+        const current = await routeRef.get();
+        expect(current.get('name')).toBe('B');
+        expect(current.get('sourceSummary.modifiedAt')).toBe(1700000000001);
+        expect(current.get('qsDeliveryRevision')).toBeUndefined();
+        expect(enqueue).not.toHaveBeenCalled();
+    });
+
     it('advances a reverted name and blocks older events and deleted users', async () => {
         await admit(route('A'), route('B'));
         await routeRef.update({ name: 'A' });

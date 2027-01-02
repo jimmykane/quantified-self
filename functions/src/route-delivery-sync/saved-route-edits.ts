@@ -40,9 +40,10 @@ export async function enqueueSavedRouteNameEdit(params: {
 }, enqueue = enqueueRouteDeliverySyncJobsForImportedRoute): Promise<void> {
     const { userID, routeID, before, after, version } = params;
     const nameDigest = getRouteDeliveryNameDigest(after.name);
+    const eventSourceRevision = sourceRevision(after, routeID);
 
     if (!hasSameSuuntoSource(before, after)
-        || sourceRevision(before, routeID) !== sourceRevision(after, routeID)
+        || sourceRevision(before, routeID) !== eventSourceRevision
         || getRouteDeliveryNameDigest(before.name) === nameDigest) return;
 
     const db = admin.firestore();
@@ -56,6 +57,7 @@ export async function enqueueSavedRouteNameEdit(params: {
 
         if (guard.shouldSkip || !current || current.userID !== userID
             || !hasSameSuuntoSource(current, after)
+            || sourceRevision(current, routeID) !== eventSourceRevision
             || getRouteDeliveryNameDigest(current.name) !== nameDigest) return null;
 
         const existing = readQSRouteDeliveryRevision(current.qsDeliveryRevision);
