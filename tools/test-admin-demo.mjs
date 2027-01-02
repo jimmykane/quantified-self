@@ -58,7 +58,7 @@ export async function rehearseAdmin(directory, browser) {
         assert.equal((await task).status, 204);
         const account = await admin.firestore().doc('users/' + uid).get();
         assert.equal(account.get('demoAccount.state'), 'ready');
-        await checkDemoGrant(local, src, uid, account.get('demoAccount.through'));
+        await checkDemoGrant(local, src, uid, account.get('demoAccount'));
         await browser({ ...athlete, managed: true });
       } finally {
         unsubscribe();
@@ -228,7 +228,7 @@ export async function rehearseAdmin(directory, browser) {
     for (const original of originals) assert.ok(appended.some(file => file.path === original.path && file.generation === original.generation));
     await assert.rejects(submit(plan('refresh')), /yesterday/);
     await apply('extend');
-    const revoked = await checkDemoGrant(local, src, uid, (await owner(uid).get()).get('demoAccount.through'));
+    const revoked = await checkDemoGrant(local, src, uid, (await owner(uid).get()).get('demoAccount'));
     await apply('expire');
     await revoked();
     await apply('extend');
@@ -395,6 +395,7 @@ export async function checkAdminPages({ send, url, awaitUi, visibleText, evaluat
     const started = Date.now();
     await click('button[aria-label="Mark as demo"]', 'eligible account action');
     await awaitUi(visibleText(dialog + ' mat-dialog-content', '112 days'), 'default Starter options');
+    await awaitUi(visibleText(dialog + ' .notice', 'any read-only MCP permission'), 'demo permission notice');
     await capture('setup');
     await press('Preview');
     await awaitUi(visibleText(dialog + ' [role=alert]', 'fresh account'), 'nonempty owner blocked', 40000);
