@@ -936,7 +936,7 @@ describe('SummariesComponent', () => {
     expect(requireTestElement(fixture.nativeElement, HTMLElement).querySelector('.pie')?.getAttribute('data-chart-preload'))
       .toBe('background');
     expect(requireTestElement(fixture.nativeElement, HTMLElement).querySelector('.dashboard-today-greeting')?.textContent?.trim())
-      .toBe('Good morning, Dimitrios');
+      .toBe('Good morning,\nDimitrios');
   });
 
   it('renders a generic owner greeting without deriving a name from email', () => {
@@ -1005,7 +1005,7 @@ describe('SummariesComponent', () => {
     const header = host.querySelector('.dashboard-summary-header');
     const status = host.querySelector('.dashboard-summary-status');
     const calendar = host.querySelector(`[aria-label="Open this month's activity calendar"]`);
-    const date = host.querySelector('.qs-page-header__subtitle')?.textContent;
+    const date = host.querySelector('#dashboard-today-date')?.textContent;
     const calendarOpen = vi.spyOn(component, 'openDashboardCalendar').mockImplementation(() => undefined);
     const retry = vi.spyOn(component, 'retryDerivedMetricsRebuild').mockImplementation(() => undefined);
 
@@ -1024,7 +1024,7 @@ describe('SummariesComponent', () => {
 
       expect(host.querySelector('.dashboard-summary-header')).toBe(header);
       expect(host.querySelector('.dashboard-summary-status')).toBe(status);
-      expect(host.querySelector('.qs-page-header__subtitle')?.textContent).toBe(date);
+      expect(host.querySelector('#dashboard-today-date')?.textContent).toBe(date);
       expect(status?.getAttribute('role')).toBe(effectiveBanner ? (effectiveBanner.type === 'warning' ? 'alert' : 'status') : null);
       expect(!!status?.querySelector('mat-spinner')).toBe(effectiveBanner?.type === 'pending');
 
@@ -1072,7 +1072,7 @@ describe('SummariesComponent', () => {
     fixture.detectChanges();
 
     expect(requireTestElement(fixture.nativeElement, HTMLElement).querySelector('.dashboard-today-greeting')?.textContent?.trim())
-      .toBe('Good morning, Taylor');
+      .toBe('Good morning,\nTaylor');
   });
 
   it('refreshes at the noon and evening local-time boundaries', () => {
@@ -1108,12 +1108,17 @@ describe('SummariesComponent', () => {
     component.showActions = true;
     fixture.detectChanges();
     const previousDateSubtitle = component.todayDateSubtitle;
+    const previousShortDate = component.todayShortDate;
 
     vi.advanceTimersByTime(1_000);
     fixture.detectChanges();
 
     expect(component.todayGreeting).toBe('Good morning, Morgan');
     expect(component.todayDateSubtitle).not.toBe(previousDateSubtitle);
+    expect(component.todayShortDate).not.toBe(previousShortDate);
+    expect(component.todayShortDate).toBe(new Intl.DateTimeFormat('en-US', {
+      weekday: 'short', year: 'numeric', month: 'short', day: 'numeric',
+    }).format(new Date()));
     expect(component.todayDateSubtitle).toBe(new Intl.DateTimeFormat('en-US', {
       weekday: 'long',
       year: 'numeric',
@@ -1306,10 +1311,10 @@ describe('SummariesComponent', () => {
       panelClass: ['qs-bottom-sheet-container', 'qs-calendar-month-picker-sheet'],
     });
     expect(dashboardHeader?.querySelector('#dashboard-today-title')?.textContent?.trim()).toBe('Today');
-    expect(dashboardHeader?.querySelector('.qs-page-header__subtitle')?.textContent?.trim()).toBe(component.todayDateSubtitle);
-    // Actions share the heading row, leaving the date the full content width on phones.
-    expect(dashboardHeader?.querySelector('.qs-page-header__title-row .dashboard-section-actions')).not.toBeNull();
-    expect(dashboardHeader?.querySelector('.qs-page-header__actions')?.textContent?.trim()).toBe('');
+    expect(todayCalendarButton?.querySelector('time')?.getAttribute('datetime')).toBe(component.todayRestDate);
+    expect(todayCalendarButton?.querySelector('.date-full')?.textContent?.trim()).toBe(component.todayDateSubtitle);
+    expect(todayCalendarButton?.querySelector('.date-short')?.textContent?.trim()).toBe(component.todayShortDate);
+    expect(dashboardHeader?.querySelector('.qs-page-header__actions .dashboard-section-actions')).not.toBeNull();
     expect(dashboardHeader?.querySelector('.dashboard-section-actions')).not.toBeNull();
     expect(dashboardHeader?.querySelector('[aria-label="Dashboard options"]')).not.toBeNull();
     const customize = vi.spyOn(component, 'customizeToday').mockResolvedValue();
@@ -1991,6 +1996,8 @@ describe('SummariesComponent', () => {
     const summary = welcome.querySelector('app-dashboard-daily-briefing')!;
     expect(welcome.querySelector('.dashboard-today-greeting')).not.toBeNull();
     expect(welcome.classList.contains('dashboard-today-surface')).toBe(true);
+    expect(welcome.querySelector('.dashboard-summary-header')).toBe(host.querySelector('.dashboard-summary-header'));
+    expect(welcome.querySelectorAll('.dashboard-today-calendar-button')).toHaveLength(1);
     expect(welcome.contains(panel)).toBe(true);
     expect(panel.querySelector('app-dashboard-daily-briefing')).toBeNull();
     expect(panel.hasAttribute('hidden')).toBe(false);

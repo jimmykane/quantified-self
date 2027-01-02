@@ -43,8 +43,10 @@ describe('Dashboard daily briefing', () => {
     const { fixture, host, haptics } = render();
     fixture.componentRef.setInput('greeting', 'Good morning, Morgan'); fixture.detectChanges();
     const button = host.querySelector('button')!;
-    expect(host.querySelector('app-today-horizon')?.getAttribute('aria-hidden')).toBe('true');
-    expect(button.querySelector('.dashboard-today-greeting')?.textContent).toBe('Good morning, Morgan');
+    const landscape = button.querySelector('.dashboard-briefing-landscape')!;
+    expect(landscape.querySelector('app-today-horizon')?.getAttribute('aria-hidden')).toBe('true');
+    expect(landscape.querySelector('.dashboard-today-greeting')?.textContent).toBe('Good morning,\nMorgan');
+    expect(landscape.nextElementSibling).toBe(button.querySelector('[role=status]'));
     expect(button.querySelector('[role=status]')?.textContent).toBe('Readiness is Mixed.');
     expect(host.querySelector('section, p, br, mat-icon, .dashboard-briefing-dot')).toBeNull();
     expect(button.getAttribute('aria-label')).toBe('Hide Today details: Good morning, Morgan — Readiness is Mixed.');

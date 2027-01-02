@@ -2,61 +2,71 @@
 <section class="pie" [attr.data-chart-preload]="isOwnerDashboard ? 'background' : null">
   @if (showTodaySummary || showActions || derivedMetricsBanner) {
   <div class="dashboard-summary-heading" [class.dashboard-summary-heading--with-recovery]="showTodaySummary && isOwnerDashboard">
+  <div class="dashboard-today-welcome" [class.dashboard-today-surface]="showTodaySummary">
   <app-page-header
     class="dashboard-summary-header"
     variant="compact"
-    [title]="showTodaySummary ? 'Today' : 'Dashboard'"
+    [title]="showTodaySummary ? null : 'Dashboard'"
     [titleId]="showTodaySummary ? 'dashboard-today-title' : null"
-    [headingLevel]="2"
-    [subtitle]="showTodaySummary ? todayDateSubtitle : null"
-    [leadingAction]="showTodaySummary">
+    [headingLevel]="2">
     @if (showTodaySummary) {
-      <button pageHeaderLeading mat-icon-button type="button" class="dashboard-today-calendar-button" appHapticTap
-        aria-label="Open this month's activity calendar" matTooltip="Open calendar" (click)="openDashboardCalendar()">
-        <span class="dashboard-today-calendar-cue" aria-hidden="true"></span>
-        <mat-icon aria-hidden="true">today</mat-icon>
-      </button>
+      <h2 pageHeaderContext class="dashboard-today-heading" aria-labelledby="dashboard-today-title">
+        <button mat-button type="button" class="dashboard-today-calendar-button" appHapticTap
+          aria-label="Open this month's activity calendar" aria-describedby="dashboard-today-date"
+          matTooltip="Open calendar" (click)="openDashboardCalendar()">
+          <span class="dashboard-today-calendar-cue" aria-hidden="true"></span>
+          <span class="dashboard-today-date-line">
+            <span id="dashboard-today-title">Today</span>
+            <time id="dashboard-today-date" [attr.datetime]="todayRestDate">
+              <span class="date-full">{{ todayDateSubtitle }}</span>
+              <span class="date-short">{{ todayShortDate }}</span>
+            </time>
+          </span>
+        </button>
+      </h2>
     }
-    @if (showActions || derivedMetricsBanner?.showRetry) {
-    <div pageHeaderTitleActions class="dashboard-section-actions">
-      @if (derivedMetricsBanner?.showRetry) {
-      <button mat-stroked-button type="button" class="dashboard-derived-metrics-retry" appHapticTap
-        aria-label="Retry dashboard update"
-        (click)="retryDerivedMetricsRebuild()">
-        <mat-icon aria-hidden="true">refresh</mat-icon>
-        <span class="dashboard-derived-metrics-retry-label">Retry</span>
-      </button>
-      }
-      @if (showActions && isOwnerDashboard) {
-      <app-dashboard-chart-library [user]="$any(user)" lane="section:activityOverview" [allSections]="true" [hideEntryAction]="user?.settings?.dashboardSettings?.tiles?.length === 0 && !tiles.length && !showTodaySummary" [seed]="previewInput" [timelineNotes]="timelineNotes()" [darkTheme]="darkTheme" (pickerClosed)="onChartPickerClosed()" />
-      <app-timeline-notes-workspace [ownerUid]="user?.uid" />
-      @if (showTodaySummary) {
-        <button mat-stroked-button type="button" class="dashboard-today-customize"
-          [disabled]="library.busy()" (click)="customizeToday()">
-          <mat-icon>tune</mat-icon>Customize Today
-        </button>
-      }
-      <button mat-icon-button appHapticTap aria-label="Dashboard options" [matMenuTriggerFor]="dashboardOptions" [disabled]="library.busy()"><mat-icon>more_horiz</mat-icon></button>
-      <mat-menu #dashboardOptions="matMenu" class="qs-menu-panel">
-        @if (dashboardRefreshAvailable) {
-        <button mat-menu-item type="button" [disabled]="dashboardRefreshing" (click)="refreshDashboard.emit()">
-          <mat-icon aria-hidden="true">refresh</mat-icon><span>Refresh Dashboard</span>
-        </button>
+    @let ownerActions = showActions && isOwnerDashboard;
+    @if (ownerActions || derivedMetricsBanner?.showRetry) {
+    <div pageHeaderActions class="dashboard-section-actions">
+      @if (ownerActions) {
+        <app-dashboard-chart-library [user]="$any(user)" lane="section:activityOverview" [allSections]="true" [hideEntryAction]="user?.settings?.dashboardSettings?.tiles?.length === 0 && !tiles.length && !showTodaySummary" [seed]="previewInput" [timelineNotes]="timelineNotes()" [darkTheme]="darkTheme" (pickerClosed)="onChartPickerClosed()" />
+        <app-timeline-notes-workspace [ownerUid]="user?.uid" />
+        @if (showTodaySummary) {
+          <button mat-stroked-button type="button" class="dashboard-today-customize"
+            [disabled]="library.busy()" (click)="customizeToday()">
+            <mat-icon>tune</mat-icon>Customize Today
+          </button>
         }
-        <button mat-menu-item (click)="customizeToday()"><mat-icon>tune</mat-icon><span>Customize Today</span></button>
-        <button mat-menu-item (click)="library.bulk($any(user), 'today')">
-          <mat-icon>{{ savedTodaySummaryVisible ? 'visibility_off' : 'visibility' }}</mat-icon>
-          <span>{{ savedTodaySummaryVisible ? 'Hide Today summary' : 'Show Today summary' }}{{ todayReadinessFocused ? ' by default' : '' }}</span>
+      }
+      @if (derivedMetricsBanner?.showRetry) {
+        <button mat-stroked-button type="button" class="dashboard-derived-metrics-retry" appHapticTap
+          aria-label="Retry dashboard update"
+          (click)="retryDerivedMetricsRebuild()">
+          <mat-icon aria-hidden="true">refresh</mat-icon>
+          <span class="dashboard-derived-metrics-retry-label">Retry</span>
         </button>
-        <button mat-menu-item (click)="library.bulk($any(user), 'reset')"><mat-icon>restart_alt</mat-icon><span>Reset to starter dashboard</span></button>
-        <button mat-menu-item (click)="library.bulk($any(user), 'all')"><mat-icon>library_add</mat-icon><span>Add all presets</span></button>
-        <button mat-menu-item (click)="library.bulk($any(user), 'clear')"><mat-icon>delete_sweep</mat-icon><span>Remove all</span></button>
-      </mat-menu>
+      }
+      @if (ownerActions) {
+        <button mat-icon-button appHapticTap aria-label="Dashboard options" [matMenuTriggerFor]="dashboardOptions" [disabled]="library.busy()"><mat-icon>more_horiz</mat-icon></button>
+        <mat-menu #dashboardOptions="matMenu" class="qs-menu-panel">
+          @if (dashboardRefreshAvailable) {
+          <button mat-menu-item type="button" [disabled]="dashboardRefreshing" (click)="refreshDashboard.emit()">
+            <mat-icon aria-hidden="true">refresh</mat-icon><span>Refresh Dashboard</span>
+          </button>
+          }
+          <button mat-menu-item (click)="customizeToday()"><mat-icon>tune</mat-icon><span>Customize Today</span></button>
+          <button mat-menu-item (click)="library.bulk($any(user), 'today')">
+            <mat-icon>{{ savedTodaySummaryVisible ? 'visibility_off' : 'visibility' }}</mat-icon>
+            <span>{{ savedTodaySummaryVisible ? 'Hide Today summary' : 'Show Today summary' }}{{ todayReadinessFocused ? ' by default' : '' }}</span>
+          </button>
+          <button mat-menu-item (click)="library.bulk($any(user), 'reset')"><mat-icon>restart_alt</mat-icon><span>Reset to starter dashboard</span></button>
+          <button mat-menu-item (click)="library.bulk($any(user), 'all')"><mat-icon>library_add</mat-icon><span>Add all presets</span></button>
+          <button mat-menu-item (click)="library.bulk($any(user), 'clear')"><mat-icon>delete_sweep</mat-icon><span>Remove all</span></button>
+        </mat-menu>
       }
     </div>
     }
   </app-page-header>
-  <div class="dashboard-today-welcome" [class.dashboard-today-surface]="showTodaySummary">
   <p class="dashboard-summary-status"
     [class.dashboard-summary-status--warning]="derivedMetricsBanner?.type === 'warning'"
     [attr.role]="derivedMetricsBanner ? (derivedMetricsBanner.type === 'warning' ? 'alert' : 'status') : null" aria-atomic="true">

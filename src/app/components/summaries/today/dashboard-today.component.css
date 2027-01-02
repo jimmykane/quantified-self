@@ -4,7 +4,7 @@
   container-type: inline-size;
   --divider: color-mix(in srgb, var(--mat-sys-on-surface) 17%, transparent);
   --line: 1px solid var(--divider);
-  --inset: clamp(var(--space-4), 3cqi, 2.5rem);
+  --inset: var(--qs-today-inset, clamp(var(--space-4), 3cqi, 2.5rem));
 }
 
 .dashboard-today-card {

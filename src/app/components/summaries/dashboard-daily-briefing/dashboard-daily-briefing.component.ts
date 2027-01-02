@@ -17,6 +17,8 @@ export class DashboardDailyBriefingComponent {
   readonly user = input.required<AppUserInterface>();
   readonly signals = input.required<readonly HealthChangeSignal[]>();
   readonly greeting = input('');
+  // Keep the localized greeting intact for the button name. Break only before the display name.
+  readonly greetingLines = computed(() => this.greeting().replace(', ', ',\n'));
   readonly background = input<DashboardTodayBackground>();
   readonly detailsExpanded = input(true);
   readonly detailsId = input('dashboard-today-details');

@@ -2002,7 +2002,7 @@ describe('help.content', () => {
     expect(gettingStartedSection?.content).toContain('full-width dashboard section');
     expect(gettingStartedSection?.content).toContain('intentionally empty dashboards stay as you left them');
     expect(gettingStartedSection?.content).toContain('Open **Training** or **Health** from the main navigation');
-    expect(gettingStartedSection?.content).toContain('Select its calendar icon to open a mini calendar for the current month');
+    expect(gettingStartedSection?.content).toContain('Select the date beside **Today** to open a mini calendar for the current month');
     expect(gettingStartedSection?.content).toContain('baseline comparisons');
     expect(gettingStartedSection?.content).not.toContain('Simplify dashboard');
     expect(gettingStartedSection?.content).toContain('Charts and maps are never added automatically');

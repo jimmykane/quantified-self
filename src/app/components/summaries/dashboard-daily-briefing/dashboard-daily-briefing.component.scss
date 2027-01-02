@@ -21,29 +21,31 @@
     text-horizontal-padding: 0,
     text-container-height: auto,
   ));
-  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
   width: 100%;
-  min-block-size: var(--qs-today-briefing-height, 9.75rem);
-  justify-content: flex-start;
-  padding: var(--space-6) 41% var(--space-8) clamp(var(--space-4), 3cqi, 2.5rem);
+  padding: 0;
+  border-radius: 0;
   text-align: start;
   white-space: normal;
   overflow-wrap: anywhere;
 
   &:focus-visible {
     outline: 2px solid var(--mat-sys-outline);
-    outline-offset: 2px;
+    outline-offset: -2px;
   }
 }
 
-[role='group'] {
+.dashboard-briefing-landscape {
   position: relative;
-  display: block;
+  display: grid;
+  align-items: center;
+  min-block-size: clamp(8.5rem, 13cqi, 12rem);
+  padding: var(--space-3) 56% var(--space-5) var(--qs-today-inset);
 }
 
 app-today-horizon {
-  border-radius: var(--radius-lg) var(--radius-lg) 0 0;
-  mask-image: linear-gradient(to bottom, black 73%, transparent);
+  mask-image: linear-gradient(to bottom, transparent, black var(--space-6), black 73%, transparent);
   overflow: hidden;
 }
 
@@ -52,25 +54,19 @@ app-today-horizon::after {
   content: '';
   position: absolute;
   inset: 0;
-  background: linear-gradient(90deg, var(--mist) 43%, transparent 71%);
+  background: linear-gradient(90deg, var(--mist) 40%, transparent 62%);
   pointer-events: none;
 }
 
-@container (min-width: #{bp.$bp-medium-min}) {
-  app-today-horizon.ridgeline::after {
-    background: linear-gradient(90deg, var(--mist) 43%, transparent 61%);
-  }
-}
-
 .dashboard-today-greeting {
-  display: block;
+  position: relative;
+  white-space: pre-line;
   font: var(--mat-sys-title-large);
-  font-size: clamp(1.25rem, 2.5cqi, 2rem);
+  font-size: clamp(1.625rem, 3cqi, 2.25rem);
   font-weight: 600;
   letter-spacing: -0.04em;
   line-height: 1.2;
   color: var(--mat-sys-on-surface);
-  margin-bottom: var(--space-2);
 
   &::after {
     content: '';
@@ -90,10 +86,15 @@ app-today-horizon::after {
 
 .dashboard-briefing-sentence {
   display: block;
-  max-width: 32em;
+  padding: var(--space-2) 0 var(--space-4);
+  margin-inline: var(--qs-today-inset);
   font: var(--mat-sys-body-medium);
   line-height: 1.5;
   text-wrap: balance;
+}
+
+[aria-expanded='true'] .dashboard-briefing-sentence {
+  border-bottom: 1px solid color-mix(in srgb, var(--mat-sys-on-surface) 17%, transparent);
 }
 
 .dashboard-briefing-phrase {
@@ -101,23 +102,22 @@ app-today-horizon::after {
   font-weight: 500;
 }
 
-@container (max-width: #{bp.$bp-max-768}) {
-  .dashboard-briefing-action { padding-right: 33%; }
-  app-today-horizon::after { background: linear-gradient(90deg, var(--mist) 56%, transparent 78%); }
-  .dashboard-briefing-sentence { font-size: var(--qs-text-caption); }
-}
-
-@container (max-width: #{bp.$bp-max-480}) {
-  .dashboard-briefing-action {
-    align-items: flex-start;
-    padding: var(--space-4) var(--space-4) 7rem;
+@container (max-width: #{bp.$bp-xsmall-max}) {
+  .dashboard-briefing-landscape {
+    min-block-size: 0;
+    padding: var(--space-1) var(--qs-today-inset) 6.5rem;
   }
 
+  .dashboard-today-greeting { font-size: 1.5625rem; }
+
   app-today-horizon::after {
-    background: linear-gradient(to bottom, var(--mist) calc(100% - 7rem), transparent calc(100% - 4.75rem));
+    background: linear-gradient(to bottom, var(--mist) calc(100% - 7rem), transparent calc(100% - 5rem));
   }
 
   app-today-horizon.ridgeline::after { display: none; }
 
-  .dashboard-today-greeting { font-size: var(--mat-sys-title-medium-size); }
+  [aria-expanded='false'] .dashboard-briefing-landscape {
+    --qs-today-orbit-height: 4.75rem;
+    padding-bottom: var(--qs-today-orbit-height);
+  }
 }

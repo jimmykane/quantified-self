@@ -443,6 +443,7 @@ export class SummariesComponent extends LoadingAbstractDirective implements OnIn
   public sleepTrendCanNavigateOlder = true;
   public sleepTrendCanNavigateNewer = false;
   public todayDateSubtitle = '';
+  public todayShortDate = '';
   public todayRestDate = '';
   public dailyWorkoutSuggestionSleepRevision = 0;
   public dailyWorkoutSuggestionSleepKey: string | null = null;
@@ -734,21 +735,13 @@ export class SummariesComponent extends LoadingAbstractDirective implements OnIn
     return item.id;
   }
 
-  private formatTodayDateSubtitle(date: Date): string {
+  private formatTodayDateSubtitle(date: Date, width: 'long' | 'short'): string {
+    const options: Intl.DateTimeFormatOptions = { weekday: width, year: 'numeric', month: width, day: 'numeric' };
+
     try {
-      return getDateTimeFormatter(this.locale || undefined, {
-        weekday: 'long',
-        year: 'numeric',
-        month: 'long',
-        day: 'numeric',
-      }).format(date);
+      return getDateTimeFormatter(this.locale || undefined, options).format(date);
     } catch {
-      return getDateTimeFormatter(undefined, {
-        weekday: 'long',
-        year: 'numeric',
-        month: 'long',
-        day: 'numeric',
-      }).format(date);
+      return getDateTimeFormatter(undefined, options).format(date);
     }
   }
 
@@ -762,7 +755,8 @@ export class SummariesComponent extends LoadingAbstractDirective implements OnIn
     }
 
     this.isOwnerDashboard = ownerUID !== null;
-    this.todayDateSubtitle = this.formatTodayDateSubtitle(date);
+    this.todayDateSubtitle = this.formatTodayDateSubtitle(date, 'long');
+    this.todayShortDate = this.formatTodayDateSubtitle(date, 'short');
     this.todayRestDate = localCalendarDate(date.getTime());
     this.todayGreeting = formatDashboardGreeting(
       date,

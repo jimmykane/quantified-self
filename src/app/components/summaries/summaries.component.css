@@ -32,17 +32,71 @@
 /* Keep the owner greeting slot steady while the initial dashboard update runs. */
 .dashboard-today-welcome {
   container-type: inline-size;
-  --qs-today-briefing-height: clamp(9.75rem, 16.3cqi, 13rem);
+  --qs-today-briefing-height: clamp(12rem, 17cqi, 16rem);
 }
 
 .dashboard-today-surface {
+  --qs-today-inset: clamp(var(--space-4), 3cqi, 2.5rem);
   --qs-today-skyline: color-mix(in srgb, var(--qs-section-surface), var(--qs-status-info) 9%);
   --qs-today-base: var(--qs-section-surface);
-  margin-top: var(--space-3);
   border: 1px solid var(--qs-section-edge);
   box-shadow: var(--qs-header-card-shadow);
   border-radius: var(--radius-lg);
-  background: linear-gradient(var(--qs-today-skyline) 32%, var(--qs-today-base) 85%);
+  background: linear-gradient(var(--mat-sys-surface) 5rem, var(--qs-today-skyline) 12rem, var(--qs-today-base) 85%);
+}
+
+.dashboard-today-surface .dashboard-summary-header {
+  padding: var(--space-2) var(--qs-today-inset) 0;
+}
+
+.dashboard-today-heading {
+  container-type: inline-size;
+  margin: 0;
+}
+
+.dashboard-today-date-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: var(--space-2);
+  text-align: start;
+  overflow-wrap: anywhere;
+  font: var(--mat-sys-label-large);
+  font-weight: 600;
+}
+
+.dashboard-today-date-line time {
+  font: var(--mat-sys-body-medium);
+  color: var(--mat-sys-on-surface-variant);
+}
+
+.dashboard-today-date-line time::before { content: '·'; margin-inline-end: var(--space-2); }
+.date-short { display: none; }
+
+/* Measure the space left by the actions, including Retry and longer localized labels. */
+@container (max-width: 18rem) {
+  .date-full { display: none; }
+  .date-short { display: inline; }
+  .dashboard-today-date-line time { font: var(--mat-sys-body-small); }
+}
+
+@container (max-width: 10.5rem) {
+  .dashboard-today-date-line { flex-direction: column; }
+  .dashboard-today-date-line time::before { display: none; }
+}
+
+@media (max-width: 599.98px) {
+  /* Extend only the owner's panorama through the workspace gutters. */
+  .dashboard-summary-heading--with-recovery .dashboard-today-surface {
+    --qs-today-inset: var(--space-5);
+    margin-inline: calc(-1 * var(--space-3));
+    border: 0;
+    border-radius: 0 0 var(--radius-lg) var(--radius-lg);
+    box-shadow: none;
+  }
+
+  .pie:has(> .dashboard-summary-heading--with-recovery) { margin-top: 0; }
+  .dashboard-today-surface .dashboard-summary-header { padding: var(--space-1) var(--space-2) 0 var(--qs-today-inset); }
 }
 
 .dashboard-today-surface .dashboard-summary-status {
@@ -51,7 +105,7 @@
 }
 
 .dashboard-today-surface .dashboard-summary-status[role] {
-  padding: var(--space-3) var(--space-4);
+  padding: var(--space-3) var(--qs-today-inset);
 }
 
 .dashboard-summary-heading--with-recovery .dashboard-summary-status[role='status'] {
@@ -64,12 +118,8 @@
   min-width: 0;
 }
 
-@container (max-width: 480px) {
-  .dashboard-summary-status { --qs-today-briefing-height: 12rem; }
-}
-
-@container (max-width: 320px) {
-  .dashboard-summary-status { --qs-today-briefing-height: 13.125rem; }
+@container (max-width: 599.98px) {
+  .dashboard-summary-status { --qs-today-briefing-height: 14rem; }
 }
 
 .dashboard-summary-message {
@@ -101,17 +151,17 @@
   margin-bottom: var(--space-4);
 }
 
-.dashboard-derived-metrics-retry { margin-right: var(--space-2); }
+.dashboard-derived-metrics-retry { margin-inline: var(--space-2); }
 
 @media (max-width: 600px) {
   .dashboard-summary-header .dashboard-derived-metrics-retry {
     align-items: center;
     display: inline-flex;
     justify-content: center;
-    margin-right: var(--space-1);
-    min-width: 48px;
+    margin-inline: var(--space-1);
+    min-width: 44px;
     padding-inline: 0;
-    width: 48px;
+    width: 44px;
   }
 
   .dashboard-derived-metrics-retry-label {
@@ -130,15 +180,19 @@
 
 .dashboard-today-calendar-button {
   color: var(--mat-sys-primary);
-  flex: 0 0 auto;
+  padding-inline: 0;
+  min-height: 44px;
+  height: auto;
+  max-width: 100%;
+  white-space: normal;
   position: relative;
 }
 
 .dashboard-today-calendar-cue {
   animation: dashboard-today-calendar-pulse 1.6s cubic-bezier(0.2, 0, 0, 1) 450ms 2;
   background: var(--mat-sys-primary-container);
-  border-radius: var(--radius-circle);
-  inset: 6px;
+  border-radius: var(--radius-sm);
+  inset: var(--space-1) 0;
   opacity: 0;
   pointer-events: none;
   position: absolute;
@@ -170,7 +224,8 @@
 .dashboard-section-actions {
   align-items: center;
   display: flex;
-  flex: 0 0 auto;
+  flex-wrap: wrap;
+  justify-content: flex-end;
   margin-left: auto;
 }
 

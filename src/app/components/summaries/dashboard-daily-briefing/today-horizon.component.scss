@@ -115,7 +115,7 @@ svg, .orbit, .water {
   mask: url('./ridgeline.svg') center / 100% 100% no-repeat;
 }
 
-@container (width > #{bp.$bp-max-480}) {
+@container (width > #{bp.$bp-xsmall-max}) {
   :host(.ridgeline:not(.preview)) .orbit { left: 22%; width: 78%; }
 }
 
@@ -147,16 +147,17 @@ svg, .orbit, .water {
 }
 
 // Reserve the lower part of a phone header for the orbit, even with multi-line greetings.
-@container (max-width: #{bp.$bp-max-480}) {
+@container (max-width: #{bp.$bp-xsmall-max}) {
   :host(:not(.preview)) {
     .orbit, > svg:not(.stars) {
       top: auto;
-      height: 7rem;
+      height: var(--qs-today-orbit-height, 7rem);
     }
 
-    .water { top: auto; height: 2.17rem; }
+    .water { top: auto; height: calc(var(--qs-today-orbit-height, 7rem) * 0.31); }
   }
   :host(.ridgeline:not(.preview)) {
-    .orbit, .stars { top: auto; height: 6.25rem; }
+    .orbit, .stars { top: auto; height: var(--qs-today-orbit-height, 7rem); }
+    .orb { width: min(10cqi, 2.5rem, calc(var(--qs-today-orbit-height, 7rem) * 0.36)); }
   }
 }
