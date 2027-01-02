@@ -187,6 +187,9 @@ function planEnforcement(
             if (update) return { action: 'reconcile', update };
         }
 
+        // A previous renewal committed its grace cleanup but has not finished Auth reconciliation.
+        if (userExists && hasActiveSubscription && systemData?.claimsUpdatedAt === null) return { action: 'reconcile' };
+
         return { action: 'skip' };
     }
 

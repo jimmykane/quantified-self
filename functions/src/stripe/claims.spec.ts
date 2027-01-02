@@ -354,6 +354,19 @@ describe('reconcileClaims', () => {
         expect(mockSet).not.toHaveBeenCalled();
     });
 
+    it('publishes the renewal claims timestamp only after Auth reconciliation succeeds', async () => {
+        systemStatusData.claimsUpdatedAt = null;
+        mockGet.mockResolvedValue({ empty: false, docs: [{ data: () => ({ status: 'active', role: 'pro' }) }] });
+        mockSetCustomUserClaims.mockRejectedValueOnce(new Error('Transient Auth failure'));
+
+        await expect(reconcileClaims('user1')).rejects.toThrow('Transient Auth failure');
+        expect(mockSet).not.toHaveBeenCalled();
+
+        expect(await reconcileClaims('user1')).toEqual({ role: 'pro' });
+        expect(mockSetCustomUserClaims).toHaveBeenCalledWith('user1', { stripeRole: 'pro' });
+        expect(mockSet).toHaveBeenCalledExactlyOnceWith({ claimsUpdatedAt: 'SERVER_TIMESTAMP' }, { merge: true });
+    });
+
     it('should skip claimsUpdatedAt write when deletion starts before the final status write', async () => {
         mockGet.mockResolvedValue({
             empty: false,

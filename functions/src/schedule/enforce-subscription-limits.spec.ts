@@ -353,6 +353,7 @@ describe('enforceSubscriptionLimits', () => {
         lastDowngradedAt?: string;
         complimentaryProUntil?: number;
         basicRetirementCompleted?: boolean;
+        claimsUpdatedAt?: Timestamp | null;
     }
 
     interface ActiveSubscriptionFixture {
@@ -458,9 +459,49 @@ describe('enforceSubscriptionLimits', () => {
             gracePeriodUntil: 'DELETE_SENTINEL',
             scheduledGracePeriodUntil: 'DELETE_SENTINEL',
             lastDowngradedAt: 'DELETE_SENTINEL',
+            claimsUpdatedAt: null,
         }, { merge: true });
         expect(deauthorizeServiceSpy).not.toHaveBeenCalled();
         expect(Claims.reconcileClaims).toHaveBeenCalledWith('user1');
+    });
+
+    it('retries renewal claims after grace cleanup commits and reconciliation fails', async () => {
+        const status: GraceScanStatus = {
+            gracePeriodUntil: Timestamp.fromDate(new Date(Date.now() - 10_000)),
+            lastDowngradedAt: 'SERVER_TIMESTAMP',
+            claimsUpdatedAt: Timestamp.fromDate(new Date(Date.now() - 20_000)),
+        };
+
+        const { systemDoc } = setupGraceScan(status, [
+            { role: 'pro', status: 'active', cancel_at_period_end: false },
+        ]);
+
+        const reconcile = vi.mocked(Claims.reconcileClaims);
+        reconcile.mockRejectedValueOnce(new Error('Transient Auth failure'));
+        reconcile.mockImplementationOnce(async () => {
+            // Successful reconciliation publishes the claimsUpdatedAt timestamp.
+            status.claimsUpdatedAt = Timestamp.now();
+
+            return { role: 'pro' };
+        });
+
+        await runScan();
+        expect(status.gracePeriodUntil).toBeUndefined();
+        expect(status.lastDowngradedAt).toBeUndefined();
+        expect(status.claimsUpdatedAt).toBeNull();
+        expect(reconcile).toHaveBeenCalledTimes(1);
+        expect(systemDoc.set).toHaveBeenCalledTimes(1);
+
+        await runScan();
+        expect(reconcile).toHaveBeenCalledTimes(2);
+        expect(status.claimsUpdatedAt).not.toBeNull();
+        expect(systemDoc.set).toHaveBeenCalledTimes(1);
+        expect(mockFirestoreInstance.runTransaction).toHaveBeenCalledTimes(1);
+
+        await runScan();
+        expect(reconcile).toHaveBeenCalledTimes(2);
+        expect(systemDoc.set).toHaveBeenCalledTimes(1);
+        expect(deauthorizeServiceSpy).not.toHaveBeenCalled();
     });
 
     it('does not rewrite a valid scheduled deadline while paid access is still ending', async () => {
@@ -497,7 +538,7 @@ describe('enforceSubscriptionLimits', () => {
         });
         await runScan();
         expect(systemDoc.set).toHaveBeenCalledExactlyOnceWith({
-            gracePeriodUntil: 'DELETE_SENTINEL', scheduledGracePeriodUntil: 'DELETE_SENTINEL', lastDowngradedAt: 'DELETE_SENTINEL',
+            gracePeriodUntil: 'DELETE_SENTINEL', scheduledGracePeriodUntil: 'DELETE_SENTINEL', lastDowngradedAt: 'DELETE_SENTINEL', claimsUpdatedAt: null,
         }, { merge: true });
         expect(deauthorizeServiceSpy).not.toHaveBeenCalled();
         expect(mockSetCustomUserClaims).not.toHaveBeenCalled();
