@@ -34,8 +34,8 @@ const routes: FirestoreRouteJSON[] = Array.from({ length: 25 }, (_, index) => ({
   createdAt: new Date(Date.UTC(2026, 8, index + 1)),
   stats: { Distance: 10000, Ascent: 120, Descent: 100 },
   routes: [],
-  previewReady: true,
-  preview: {
+  previewReady: index !== 0,
+  preview: index === 0 ? undefined : {
     version: 1, encoding: 'polyline5', precision: 5, pointCount: 3, sourcePointCount: 3,
     segments: [{ id: 'synthetic-segment', name: 'Synthetic route', pointCount: 3, sourcePointCount: 3,
       encodedPolyline: encodeRoutePolyline5([

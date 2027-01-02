@@ -146,21 +146,30 @@
   }
   } @else {
   <section class="signed-in-workspace" aria-labelledby="tools-compare-workspace-title">
-    <app-page-header
-      class="workspace-header" data-section-divider="primary"
-      title="Compare &amp; benchmark"
-      titleId="tools-compare-workspace-title"
-      leadingIcon="compare_arrows">
+    <h1 class="cdk-visually-hidden" id="tools-compare-workspace-title">Compare &amp; benchmark</h1>
+    <app-page-header variant="compact" ariaLabel="Comparison controls">
+      <nav pageHeaderContext mat-tab-nav-bar class="comparison-section-tabs" [tabPanel]="comparisonPanel" [mat-stretch-tabs]="false"
+        [disablePagination]="true" aria-label="Comparison sections">
+        <a mat-tab-link [routerLink]="isCreating() ? null : '/tools/compare'" [disabled]="isCreating()"
+          [active]="!showSavedComparisonsFirst()" aria-label="New comparison">
+          <span>New<span class="comparison-tab-detail"> comparison</span></span>
+        </a>
+        <a mat-tab-link [routerLink]="isCreating() ? null : '/tools/compare/saved'" [disabled]="isCreating()"
+          [active]="showSavedComparisonsFirst()" aria-label="Saved comparisons">
+          <span>Saved<span class="comparison-tab-detail"> comparisons</span></span>
+        </a>
+      </nav>
       @if (comparisonDeviceColorItems().length > 0) {
       <div pageHeaderActions class="workspace-header-actions">
         <button
           mat-stroked-button
           type="button"
           class="device-colors-button"
+          aria-label="Device colors"
           [disabled]="bulkActionInProgress()"
           (click)="openDeviceColorPreferencesDialog()">
           <mat-icon>palette</mat-icon>
-          Device colors
+          <span class="device-colors-label">Device colors</span>
         </button>
       </div>
       }
@@ -1050,13 +1059,6 @@
     </section>
     </ng-template>
 
-    <nav mat-tab-nav-bar class="comparison-section-tabs" [tabPanel]="comparisonPanel" [mat-stretch-tabs]="false"
-      [disablePagination]="true" aria-label="Comparison sections">
-      <a mat-tab-link [routerLink]="isCreating() ? null : '/tools/compare'" [disabled]="isCreating()"
-        [active]="!showSavedComparisonsFirst()">New comparison</a>
-      <a mat-tab-link [routerLink]="isCreating() ? null : '/tools/compare/saved'" [disabled]="isCreating()"
-        [active]="showSavedComparisonsFirst()">Saved comparisons</a>
-    </nav>
     <mat-tab-nav-panel #comparisonPanel class="comparison-panel">
       @for (panel of (showSavedComparisonsFirst() ? [savedComparisonsPanelTemplate, uploadPanelTemplate] : [uploadPanelTemplate, savedComparisonsPanelTemplate]); track panel) {
       <ng-container *ngTemplateOutlet="panel"></ng-container>

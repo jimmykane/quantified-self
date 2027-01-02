@@ -535,14 +535,13 @@ describe('ToolsComparePageComponent', () => {
     await Promise.resolve();
     fixture.detectChanges();
 
-    expect(fixture.nativeElement.textContent).toContain('Compare & benchmark');
-    expect(
-      fixture.nativeElement.querySelector('.qs-page-header__leading-icon')?.textContent?.trim(),
-    ).toBe('compare_arrows');
+    expect(fixture.nativeElement.querySelector('h1#tools-compare-workspace-title')?.textContent).toBe('Compare & benchmark');
+    expect(fixture.nativeElement.querySelector('.qs-page-header--compact nav[mat-tab-nav-bar]')).toBeTruthy();
     expect(fixture.nativeElement.textContent).toContain('New comparison');
     expect(fixture.nativeElement.textContent).toContain('No saved comparisons yet');
     const page: HTMLElement = fixture.nativeElement;
     const tabs = Array.from(page.querySelectorAll<HTMLAnchorElement>('nav[mat-tab-nav-bar] a'));
+    expect(tabs.map(tab => tab.getAttribute('aria-label'))).toEqual(['New comparison', 'Saved comparisons']);
     expect(tabs.map(tab => [tab.textContent.trim(), tab.getAttribute('href'), tab.getAttribute('aria-selected')])).toEqual([
       ['New comparison', '/tools/compare', 'true'],
       ['Saved comparisons', '/tools/compare/saved', 'false'],

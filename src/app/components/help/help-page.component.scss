@@ -49,6 +49,11 @@
   margin-top: var(--space-2);
 }
 
+.qs-workspace-page .docs-hero {
+  max-width: none;
+  margin-bottom: var(--space-4);
+}
+
 .quick-actions,
 .topic-grid {
   display: grid;

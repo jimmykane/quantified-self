@@ -17,6 +17,7 @@ it('scrolls saved route rows with the page and keeps wide columns keyboard acces
       const togglePreview = () => evaluate(`document.querySelector('.routes-map-panel app-page-header button').click()`);
 
       assert.ok(await allRoutes(), 'Routes opens with the full map and no highlighted thumbnail');
+      assert.equal(await evaluate(`document.querySelector('.routes-map-panel .section-note').textContent.trim()`), '24 of 25 routes on map');
       await togglePreview();
       await waitFor(() => evaluate(`document.querySelector('.route-preview-button').getAttribute('aria-pressed') === 'true'`), 'first route preview');
       await togglePreview();

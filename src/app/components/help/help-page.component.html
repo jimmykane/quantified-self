@@ -1,10 +1,15 @@
-<div class="help-page" data-section-page>
-  <header class="docs-hero" [class.docs-hero--compact]="isArticleOpen()">
-    <p class="mat-label-large">Quantified Self Support</p>
-    <h1 class="mat-display-small hero-title">How can we help?</h1>
-    <p class="mat-body-large hero-subtitle">Find a guide, solve a problem, or get the right support path.</p>
+<div [class]="signedIn() ? 'qs-workspace-page' : 'help-page'" data-section-page>
+  @if (signedIn() && !isArticleOpen()) {
+    <app-page-header variant="section" title="How can we help?" leadingIcon="help_outline" />
+  }
+  <header class="docs-hero" [class.docs-hero--compact]="isArticleOpen() || signedIn()">
+    @if (!signedIn()) {
+      <p class="mat-label-large">Quantified Self Support</p>
+      <h1 class="mat-display-small hero-title">How can we help?</h1>
+      <p class="mat-body-large hero-subtitle">Find a guide, solve a problem, or get the right support path.</p>
+    }
 
-    <mat-form-field appearance="outline" class="help-search">
+    <mat-form-field appearance="outline" class="help-search" [subscriptSizing]="signedIn() ? 'dynamic' : 'fixed'">
       <mat-label>Search guides and troubleshooting</mat-label>
       <mat-icon matPrefix>search</mat-icon>
       <input

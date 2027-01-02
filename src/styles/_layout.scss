@@ -30,11 +30,6 @@
     --qs-glass-panel-radius: var(--radius-lg);
   }
 
-  // Compare shares a URL with its public landing page. Only the guest view needs the site footer.
-  app-public-layout:has(.signed-in-workspace) > app-public-footer {
-    display: none;
-  }
-
   // A fast route can render while the Material navigation drawer is still closing.
   .app-sidenav-container.mat-drawer-transition > .mat-drawer-backdrop:not(.mat-drawer-shown) {
     transition: none;

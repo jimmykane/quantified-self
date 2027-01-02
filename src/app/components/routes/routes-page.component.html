@@ -52,8 +52,7 @@
       @let preview = featuredRoute();
       <app-section id="route-preview" class="routes-map-panel" [heading]="preview ? 'Route preview' : 'Route map'" icon="map"
         headingId="routes-map-title" emphasis="primary" flush
-        [note]="preview ? null : routes.length + (routes.length === 1 ? ' table result' : ' table results')"
-        [subtitle]="preview ? null : 'Showing preview-ready routes from the loaded and filtered table results.'">
+        [note]="preview ? null : previewableRoutes().length + ' of ' + routes.length + (routes.length === 1 ? ' route on map' : ' routes on map')">
         <ng-container sectionActions>
           @if (previewableRoutes().length) {
             <button mat-button appHapticTap type="button" (click)="showAllRoutes.set(!showAllRoutes())">

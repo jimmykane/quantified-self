@@ -18,12 +18,16 @@ it('keeps the comparison tab strip and loaded workspace stable while switching s
       assert.equal(await evaluate(`(() => {
         const nav = document.querySelector('[mat-tab-nav-bar]');
         const bounds = nav.getBoundingClientRect();
+        const colors = document.querySelector('.device-colors-button').getBoundingClientRect();
+        if (colors.left < bounds.right || Math.abs(colors.y + colors.height / 2 - bounds.y - bounds.height / 2) > 1) return false;
+
         return [...nav.querySelectorAll('a')].every(link => {
           const rect = link.getBoundingClientRect();
           const label = link.querySelector('.mdc-tab__text-label');
-          return rect.left >= bounds.left - 1 && rect.right <= bounds.right + 1 && label.scrollWidth <= label.clientWidth + 1 && rect.height >= 47;
+          const singleLine = label.clientHeight <= parseFloat(getComputedStyle(label).lineHeight) + 1;
+          return singleLine && rect.left >= bounds.left - 1 && rect.right <= bounds.right + 1 && label.scrollWidth <= label.clientWidth + 1 && rect.height >= 47;
         });
-      })()`), true, 'Both section labels and tap targets fit without paging');
+      })()`), true, 'The tabs and Device colors share one row without overlap or paging');
 
       await evaluate(`(() => {
         const title = document.querySelector('.upload-title-input');
@@ -77,7 +81,7 @@ it('keeps the comparison tab strip and loaded workspace stable while switching s
         const path = saved ? '/tools/compare/saved' : '/tools/compare';
         await waitFor(() => evaluate(`location.pathname === ${JSON.stringify(path)} && document.querySelector('nav a[href="' + ${JSON.stringify(path)} + '"]')?.getAttribute('aria-selected') === 'true'`), 'selected comparison route');
 
-        assert.equal(await evaluate('document.querySelector("app-public-footer").offsetHeight'), 0,
+        assert.equal(await evaluate('!!document.querySelector("app-public-footer")'), false,
           'Signed-in comparisons end at the workspace, without a public footer');
 
         const state = await evaluate(`(() => {

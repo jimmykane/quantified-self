@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject, input } from '@angular/core';
 import { environment } from '../../../environments/environment';
 import { AppHapticsService } from '../../services/app.haptics.service';
 import { QUANTIFIED_SELF_OPERATOR } from '../../shared/company-contact';
@@ -17,6 +17,7 @@ import { QUANTIFIED_SELF_STATUS_PAGE_URL } from '../../shared/status-page-url';
   standalone: false,
 })
 export class PublicFooterComponent {
+  readonly compact = input(false);
   private readonly haptics = inject(AppHapticsService);
   public readonly currentYear = new Date().getFullYear();
   public readonly operator = QUANTIFIED_SELF_OPERATOR;

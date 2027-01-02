@@ -60,8 +60,8 @@ class ComparisonNavigationLayoutBrowserFixture {
 
 @NgModule({
   imports: [BrowserModule, MatButtonModule, BenchmarkModule, ToolsComparePageComponent, RouterModule.forRoot([
-    { path: 'tools/compare', loadComponent: () => Promise.resolve(ToolsComparePageComponent) },
-    { path: 'tools/compare/saved', loadComponent: () => Promise.resolve(ToolsComparePageComponent), data: { defaultTab: 'saved' } },
+    { path: 'tools/compare', loadComponent: () => Promise.resolve(ToolsComparePageComponent), data: { signedInFooter: 'hidden' } },
+    { path: 'tools/compare/saved', loadComponent: () => Promise.resolve(ToolsComparePageComponent), data: { defaultTab: 'saved', signedInFooter: 'hidden' } },
     { path: '**', redirectTo: 'tools/compare' },
   ])],
   declarations: [ComparisonNavigationLayoutBrowserFixture, PublicLayoutComponent, PublicFooterComponent],
