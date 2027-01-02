@@ -20,8 +20,18 @@ Never accept agreements on someone else's behalf, share credentials or attach pe
    for the committed operation before submitting again. For the next tester, repeat from step 1 with their UID.
    Each account gets its own recordings, journal and OAuth grants.
 5. The tester signs in normally. A banner identifies synthetic data and access status. The app reads real
-   activity, Health, sleep, route and Training models. The [MCP rehearsal](#saveslot-integration-rehearsal)
-   covers the two allowed read permissions. A separate approval is needed before a live test.
+   activity, Health, sleep, route and Training models. A separate approval is needed before a live test.
+
+### MCP permissions
+
+Ready, unexpired demo accounts can approve any [MCP read permission](mcp-server.md#oauth-and-authorization).
+Request only what the integration needs. For a weekly calendar, select **Training plan** during setup and
+request only `training-plans:read`. The [SaveSlot rehearsal](#saveslot-integration-rehearsal) uses only
+`metrics:read` and `sleep:read`. A permission does not generate sample records for an empty source.
+
+If a client also requests write permissions, deselect them before approval. A selection containing any write
+permission is rejected, including delivery to a device. Existing connections keep their approved permissions
+until the tester authorizes a change.
 
 ### Lifecycle actions
 
@@ -125,8 +135,10 @@ npm run test:demo-account -- --admin
 ```
 
 The first command exercises lifecycle, conflicting data, failed enqueue and scheduled recovery through the real
-regional loopback task handler, retry, authorization and expiry. The second uses Chrome,
-the real Admin callable and the loopback task handler before signing in as the tester. Both use the isolated
+regional loopback task handler, retry, authorization and expiry. Both commands check a limited grant, rejection of
+a delivery request, reauthorization with all read permissions, token rotation and a week of planned workouts.
+The second uses Chrome, the real Admin callable and the loopback task handler before signing in as the tester.
+Both use the isolated
 `demo-qs-mobile` services and synthetic identities. They do not invoke hosted Cloud Tasks, public OAuth,
 scheduled production triggers or real client metadata URLs.
 
