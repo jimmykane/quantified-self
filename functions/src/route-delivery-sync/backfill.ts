@@ -138,6 +138,7 @@ async function processBackfillRoute(params: {
             sourceSummary,
             fallbackProviderRouteId: sourceProviderRouteId,
             routeImportedAt: routeDocument.importedAt,
+            qsDeliveryRevision: routeDocument.qsDeliveryRevision,
             fallbackRouteID: savedRouteID,
         });
 

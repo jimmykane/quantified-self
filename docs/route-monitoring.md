@@ -49,6 +49,10 @@ late dispatch markers are fenced to the admitted queue revision and retry count.
 original cleanup, leases, metric definitions and cloud configuration remain unchanged.
 See [connection history](connection-history-import.md#suunto-saved-route-library) for admission bounds and release order.
 
+## Saved-route edits (#529)
+
+Coverage is **covered** by the existing Garmin, Wahoo and COROS delivery lane and Gen 2 dispatch-failure filter. The new Frankfurt name-update trigger reports admission guard failures through the existing fixed `dispatch_failure` category. The bounded probe includes the server-managed revision field and uses the same effective revision as workers, excluding stale rows. Shared saved-route send lease contention uses `expected_contention` and is excluded from processing failure pages. No new metric, dashboard, alert or scheduler is required.
+
 ## Signals and privacy
 
 | Event | Meaning |

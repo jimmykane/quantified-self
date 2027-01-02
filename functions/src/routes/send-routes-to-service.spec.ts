@@ -205,8 +205,10 @@ vi.mock('firebase-admin', () => {
   };
 });
 
-import { sendRoutesToService } from './send-routes-to-service';
+import { handleSendRoutesToService } from './send-routes-to-service';
 import { ProviderOperationError } from '../shared/provider-operation-error';
+
+const sendRoutesToService = (request: Parameters<typeof handleSendRoutesToService>[0]) => handleSendRoutesToService(request, (_params, operation) => operation());
 
 type SendRoutesRequest = Parameters<typeof sendRoutesToService>[0];
 

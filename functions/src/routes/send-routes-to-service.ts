@@ -1,4 +1,4 @@
-import { onCall, HttpsError } from 'firebase-functions/v2/https';
+import { onCall, HttpsError, type CallableRequest } from 'firebase-functions/v2/https';
 import * as logger from 'firebase-functions/logger';
 import { ServiceNames } from '@sports-alliance/sports-lib';
 
@@ -29,13 +29,11 @@ import {
   sendPreparedRouteToDestination,
 } from './route-send-core';
 import { FUNCTION_SECRET_BINDINGS } from '../secrets';
+import { withSavedRouteDeliveryLock } from './saved-route-delivery-lock';
+import { getRouteDeliverySyncRouteId } from '../../../shared/route-delivery-sync-routes';
+import { buildRouteDeliverySourceRevisionKeyForRouteSource } from '../route-delivery-sync/revision';
 
-export const sendRoutesToService = onCall({
-  region: FUNCTIONS_MANIFEST.sendRoutesToService.region,
-  secrets: FUNCTION_SECRET_BINDINGS.sendRoutesToService,
-  ...ROUTE_PROCESSING_HTTPS_RUNTIME_OPTIONS,
-  cors: ALLOWED_CORS_ORIGINS,
-}, async (request): Promise<SendRoutesToServiceResponse> => {
+export async function handleSendRoutesToService(request: CallableRequest, withLock = withSavedRouteDeliveryLock): Promise<SendRoutesToServiceResponse> {
   if (!request.auth) {
     throw new HttpsError('unauthenticated', 'The function must be called while authenticated.');
   }
@@ -43,6 +41,7 @@ export const sendRoutesToService = onCall({
   enforceAppCheck(request);
 
   const userID = request.auth.uid;
+  // SAFETY: normalizeSendRoutesRequest validates destination, IDs and request options.
   const payload = normalizeSendRoutesRequest(request.data as Partial<SendRoutesToServiceRequest> | undefined);
   const adapter = getRouteSendAdapter(payload.destinationServiceName);
 
@@ -80,47 +79,64 @@ export const sendRoutesToService = onCall({
       const routeId = payload.routeIds[index];
 
       try {
-        await assertRouteSendUserActive(userID, 'before_route_prepare');
-        const preparedRoute = await prepareSavedRouteForSending(userID, routeId);
-        await assertRouteSendUserActive(userID, 'before_provider_upload');
-        let acceptancePersistedDuringSend = false;
+        await withLock({ userID, routeID: routeId, destination: adapter.destinationServiceName }, async () => {
+          await assertRouteSendUserActive(userID, 'before_route_prepare');
+          const preparedRoute = await prepareSavedRouteForSending(userID, routeId);
+          await assertRouteSendUserActive(userID, 'before_provider_upload');
 
-        const persistAcceptedDelivery = async (acceptedResult: {
-          providerRouteId?: string;
-          deliveries?: Array<{
-            providerUserId?: string | null;
-            providerRouteId?: string | null;
-          }>;
-        }) => {
-          await persistRouteDeliveryMetadataAfterSend({
+          let acceptancePersistedDuringSend = false;
+          const source = preparedRoute.routeDocument.sourceSummary;
+
+          const routeSyncRouteId = source?.sourceServiceName === ServiceNames.SuuntoApp
+            ? getRouteDeliverySyncRouteId(ServiceNames.SuuntoApp, adapter.destinationServiceName) : null;
+
+          const sourceRevisionKey = routeSyncRouteId ? buildRouteDeliverySourceRevisionKeyForRouteSource({
+            sourceServiceName: ServiceNames.SuuntoApp,
+            sourceSummary: source,
+            routeImportedAt: preparedRoute.routeDocument.importedAt,
+            fallbackRouteID: routeId,
+            qsDeliveryRevision: preparedRoute.routeDocument.qsDeliveryRevision,
+          }) : null;
+
+          const persistAcceptedDelivery = async (acceptedResult: {
+            providerRouteId?: string;
+            deliveries?: Array<{
+              providerUserId?: string | null;
+              providerRouteId?: string | null;
+            }>;
+          }) => {
+            await persistRouteDeliveryMetadataAfterSend({
+              userID,
+              routeID: routeId,
+              destinationServiceName: adapter.destinationServiceName,
+              providerRouteId: acceptedResult.providerRouteId,
+              deliveries: acceptedResult.deliveries,
+              routeSyncRouteId,
+              sourceRevisionKey,
+              requirePersistence: true,
+            });
+            acceptancePersistedDuringSend = true;
+          };
+
+          const providerResult = await sendPreparedRouteToDestination(
             userID,
-            routeID: routeId,
+            preparedRoute,
+            adapter,
+            context,
+            persistAcceptedDelivery,
+            { skipPreviouslyAcceptedDestinationAccounts: payload.forceCopy !== true },
+          );
+
+          if (!providerResult.alreadyAccepted && !acceptancePersistedDuringSend) {
+            await persistAcceptedDelivery(providerResult);
+          }
+
+          results.push({
+            routeId,
             destinationServiceName: adapter.destinationServiceName,
-            providerRouteId: acceptedResult.providerRouteId,
-            deliveries: acceptedResult.deliveries,
-            requirePersistence: true,
+            status: 'success',
+            providerRouteId: providerResult.providerRouteId,
           });
-          acceptancePersistedDuringSend = true;
-        };
-
-        const providerResult = await sendPreparedRouteToDestination(
-          userID,
-          preparedRoute,
-          adapter,
-          context,
-          persistAcceptedDelivery,
-          { skipPreviouslyAcceptedDestinationAccounts: payload.forceCopy !== true },
-        );
-
-        if (!providerResult.alreadyAccepted && !acceptancePersistedDuringSend) {
-          await persistAcceptedDelivery(providerResult);
-        }
-
-        results.push({
-          routeId,
-          destinationServiceName: adapter.destinationServiceName,
-          status: 'success',
-          providerRouteId: providerResult.providerRouteId,
         });
       } catch (error) {
         logInBandProviderFailure({
@@ -200,7 +216,14 @@ export const sendRoutesToService = onCall({
     });
     throw new HttpsError('internal', 'Could not send routes to the selected service.');
   }
-});
+}
+
+export const sendRoutesToService = onCall({
+  region: FUNCTIONS_MANIFEST.sendRoutesToService.region,
+  secrets: FUNCTION_SECRET_BINDINGS.sendRoutesToService,
+  ...ROUTE_PROCESSING_HTTPS_RUNTIME_OPTIONS,
+  cors: ALLOWED_CORS_ORIGINS,
+}, request => handleSendRoutesToService(request));
 
 function logInBandProviderFailure(params: {
   userID: string;

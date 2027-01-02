@@ -539,6 +539,7 @@ service cloud.firestore {
               'preview',
               'previewReady',
               'sourceSummary',
+              'qsDeliveryRevision',
               'syncedDestinationServiceNames',
               'deliverySummaries'
             ];

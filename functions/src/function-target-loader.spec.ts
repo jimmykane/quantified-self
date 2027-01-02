@@ -67,6 +67,7 @@ describe('function target loader', () => {
       'processRouteSyncTask',
       'processRouteDeliverySyncTask',
       'dispatchRouteDeliverySyncQueue',
+      'onSavedRouteNameUpdated',
       'cleanupRejectedRouteOriginalFile',
       'cleanupEventFile',
       'activitySendCommand',
