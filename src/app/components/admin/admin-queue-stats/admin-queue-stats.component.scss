@@ -120,7 +120,7 @@
 
 .reparse-settings-controls {
     display: grid;
-    grid-template-columns: minmax(280px, 1fr) auto;
+    grid-template-columns: minmax(min(100%, 280px), 1fr) auto;
     align-items: start;
     gap: var(--space-4);
     margin-top: var(--space-5);
@@ -130,7 +130,7 @@
     }
 
     @include bp.xsmall {
-        grid-template-columns: 1fr;
+        grid-template-columns: minmax(0, 1fr);
     }
 }
 
@@ -201,46 +201,26 @@
 
 .pipeline-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(400px, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 400px), 1fr));
     gap: var(--space-6);
     margin-bottom: var(--space-6);
 
     @include bp.xsmall {
-        grid-template-columns: 1fr;
+        grid-template-columns: minmax(0, 1fr);
         gap: var(--space-3);
-    }
-}
-
-.section-title {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    margin-bottom: var(--space-6);
-
-    h2 {
-        font-size: 1.5rem;
-        font-weight: 400;
-        margin: 0;
-        display: flex;
-        align-items: center;
-        gap: var(--space-3);
-
-        @include bp.xsmall {
-            font-size: 1.25rem;
-        }
     }
 }
 
 .stats-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr));
     gap: var(--space-6);
     margin-bottom: var(--space-12);
 
     @include bp.xsmall {
         gap: var(--space-4);
         margin-bottom: var(--space-8);
-        grid-template-columns: 1fr;
+        grid-template-columns: minmax(0, 1fr);
     }
 }
 

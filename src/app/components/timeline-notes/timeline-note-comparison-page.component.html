@@ -1,9 +1,9 @@
-<main class="note-comparison qs-workspace-page" aria-labelledby="note-comparison-title">
+<main data-section-page class="note-comparison qs-workspace-page" aria-labelledby="note-comparison-title">
   <button mat-button type="button" class="comparison-back" [disabled]="returning()" (click)="back()">
     <mat-icon aria-hidden="true">arrow_back</mat-icon>Timeline notes
   </button>
   @if (returnError()) { <p class="comparison-error" role="alert">{{ returnError() }}</p> }
-  <app-page-header titleId="note-comparison-title" [title]="note()?.title || 'Note comparison'"
+  <app-page-header data-section-divider="primary" titleId="note-comparison-title" [title]="note()?.title || 'Note comparison'"
     leadingIcon="compare_arrows" eyebrow="Before & after" [subtitle]="subtitle()" />
   @if (note()?.details) { <p class="comparison-details">{{ note().details }}</p> }
   @if (note()?.showOnCharts === false) { <p class="comparison-meta">Hidden on other charts. This comparison does not change note visibility.</p> }
@@ -59,7 +59,7 @@
     }
     <app-note-comparison-summary summaryId="note-comparison-summary" [scopeKey]="summaryScopeKey()" [rows]="rows()"
       [days]="window.days" [state]="summaryState()" [disabled]="loading()" (sourceSelected)="chooseSource($event.metric, $event.key)" />
-    <section class="comparison-history" aria-labelledby="comparison-history-title">
+    <section data-section-frame="inset" class="comparison-history" aria-labelledby="comparison-history-title">
       <div class="comparison-history-heading"><h2 id="comparison-history-title">Recorded history</h2>
         <mat-form-field appearance="outline" subscriptSizing="dynamic"><mat-label>Metric</mat-label>
           <mat-select aria-label="History metric" [value]="historyMetric()" (selectionChange)="chooseMetric($event.value)" (openedChange)="$event && haptics.selection()">

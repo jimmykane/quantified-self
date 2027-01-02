@@ -1,4 +1,4 @@
-<main class="qs-workspace-page" aria-labelledby="changelog-title">
+<main data-section-page class="qs-workspace-page" aria-labelledby="changelog-title">
     <app-page-header title="Changelog Management" titleId="changelog-title" eyebrow="Administration"
         subtitle="Manage application release notes and updates" [leadingAction]="true">
         <button pageHeaderLeading mat-icon-button routerLink="/admin" matTooltip="Back to Dashboard"
@@ -9,8 +9,8 @@
 
     <div class="dashboard-section">
         <!-- Editor Section -->
-        <mat-card class="editor-card" *ngIf="isNew || editingPost">
-            <div class="section-title">
+        <mat-card data-section-frame class="editor-card" *ngIf="isNew || editingPost">
+            <div data-section-divider="primary" class="section-title">
                 <h2>
                     <mat-icon>{{ isNew ? 'add_circle' : 'edit' }}</mat-icon>
                     {{ isNew ? 'New Entry' : 'Edit Entry' }}
@@ -86,93 +86,94 @@
             </form>
         </mat-card>
 
-        <!-- Add Button (Only visible when not editing) -->
-        <div class="section-title" *ngIf="!isNew && !editingPost">
-            <h2>
-                <mat-icon>history_edu</mat-icon>
-                Entries
-            </h2>
-            <button mat-raised-button class="qs-mat-primary" (click)="createNew()">
-                <mat-icon>add</mat-icon>
-                New Entry
-            </button>
-        </div>
-
-        <!-- Table Section -->
-        <mat-card class="table-container">
-            <div class="table-wrapper">
-                <table mat-table [dataSource]="changelogs() || []">
-                    <!-- Date Column -->
-                    <ng-container matColumnDef="date">
-                        <th mat-header-cell *matHeaderCellDef> Date </th>
-                        <td mat-cell *matCellDef="let post"> {{ postDate(post) | date:'mediumDate' }} </td>
-                    </ng-container>
-
-                    <!-- Type Column -->
-                    <ng-container matColumnDef="type">
-                        <th mat-header-cell *matHeaderCellDef> Type </th>
-                        <td mat-cell *matCellDef="let post">
-                            <span class="type-badge" [ngClass]="post.type">{{ post.type }}</span>
-                        </td>
-                    </ng-container>
-
-                    <!-- Version Column -->
-                    <ng-container matColumnDef="version">
-                        <th mat-header-cell *matHeaderCellDef> Version </th>
-                        <td mat-cell *matCellDef="let post"> {{ post.version || '-' }} </td>
-                    </ng-container>
-
-                    <!-- Title Column -->
-                    <ng-container matColumnDef="title">
-                        <th mat-header-cell *matHeaderCellDef> Title </th>
-                        <td mat-cell *matCellDef="let post">
-                            <strong>{{ post.title }}</strong>
-                            <p class="post-summary">
-                                {{ post.description | slice:0:100 }}{{ post.description.length > 100 ? '...' : '' }}
-                            </p>
-                        </td>
-                    </ng-container>
-
-                    <!-- Status Column -->
-                    <ng-container matColumnDef="published">
-                        <th mat-header-cell *matHeaderCellDef> Status </th>
-                        <td mat-cell *matCellDef="let post">
-                            <span class="status-badge" [ngClass]="post.published ? 'published' : 'draft'">
-                                {{ post.published ? 'Published' : 'Draft' }}
-                            </span>
-                        </td>
-                    </ng-container>
-
-                    <!-- Actions Column -->
-                    <ng-container matColumnDef="actions">
-                        <th mat-header-cell *matHeaderCellDef> Actions </th>
-                        <td mat-cell *matCellDef="let post">
-                            <div class="qs-form-actions table-actions">
-                                <button mat-icon-button class="qs-mat-primary" (click)="edit(post)" matTooltip="Edit">
-                                    <mat-icon>edit</mat-icon>
-                                </button>
-                                <button mat-icon-button class="qs-mat-warn" (click)="delete(post)" matTooltip="Delete">
-                                    <mat-icon>delete</mat-icon>
-                                </button>
-                            </div>
-                        </td>
-                    </ng-container>
-
-                    <tr mat-header-row *matHeaderRowDef="['date', 'type', 'version', 'title', 'published', 'actions']">
-                    </tr>
-                    <tr mat-row
-                        *matRowDef="let row; columns: ['date', 'type', 'version', 'title', 'published', 'actions'];">
-                    </tr>
-                </table>
-
-                @if (changelogLoadStatus() === 'unavailable') {
-                    <div class="empty-table-state" role="status">Changelog entries are temporarily unavailable.</div>
-                } @else if (changelogLoadStatus() === 'idle') {
-                    <div class="empty-table-state" role="status">Loading changelog entries...</div>
-                } @else if (!changelogs().length) {
-                    <div class="empty-table-state">No changelog entries found.</div>
-                }
+        <section data-section-frame="inset" aria-label="Changelog entries">
+            <div data-section-divider="primary" class="section-title" *ngIf="!isNew && !editingPost">
+                <h2>
+                    <mat-icon>history_edu</mat-icon>
+                    Entries
+                </h2>
+                <button mat-raised-button class="qs-mat-primary" (click)="createNew()">
+                    <mat-icon>add</mat-icon>
+                    New Entry
+                </button>
             </div>
-        </mat-card>
+
+            <!-- Table Section -->
+            <div class="table-container">
+                <div class="table-wrapper">
+                    <table mat-table [dataSource]="changelogs() || []">
+                        <!-- Date Column -->
+                        <ng-container matColumnDef="date">
+                            <th mat-header-cell *matHeaderCellDef> Date </th>
+                            <td mat-cell *matCellDef="let post"> {{ postDate(post) | date:'mediumDate' }} </td>
+                        </ng-container>
+
+                        <!-- Type Column -->
+                        <ng-container matColumnDef="type">
+                            <th mat-header-cell *matHeaderCellDef> Type </th>
+                            <td mat-cell *matCellDef="let post">
+                                <span class="type-badge" [ngClass]="post.type">{{ post.type }}</span>
+                            </td>
+                        </ng-container>
+
+                        <!-- Version Column -->
+                        <ng-container matColumnDef="version">
+                            <th mat-header-cell *matHeaderCellDef> Version </th>
+                            <td mat-cell *matCellDef="let post"> {{ post.version || '-' }} </td>
+                        </ng-container>
+
+                        <!-- Title Column -->
+                        <ng-container matColumnDef="title">
+                            <th mat-header-cell *matHeaderCellDef> Title </th>
+                            <td mat-cell *matCellDef="let post">
+                                <strong>{{ post.title }}</strong>
+                                <p class="post-summary">
+                                    {{ post.description | slice:0:100 }}{{ post.description.length > 100 ? '...' : '' }}
+                                </p>
+                            </td>
+                        </ng-container>
+
+                        <!-- Status Column -->
+                        <ng-container matColumnDef="published">
+                            <th mat-header-cell *matHeaderCellDef> Status </th>
+                            <td mat-cell *matCellDef="let post">
+                                <span class="status-badge" [ngClass]="post.published ? 'published' : 'draft'">
+                                    {{ post.published ? 'Published' : 'Draft' }}
+                                </span>
+                            </td>
+                        </ng-container>
+
+                        <!-- Actions Column -->
+                        <ng-container matColumnDef="actions">
+                            <th mat-header-cell *matHeaderCellDef> Actions </th>
+                            <td mat-cell *matCellDef="let post">
+                                <div class="qs-form-actions table-actions">
+                                    <button mat-icon-button class="qs-mat-primary" (click)="edit(post)" matTooltip="Edit">
+                                        <mat-icon>edit</mat-icon>
+                                    </button>
+                                    <button mat-icon-button class="qs-mat-warn" (click)="delete(post)" matTooltip="Delete">
+                                        <mat-icon>delete</mat-icon>
+                                    </button>
+                                </div>
+                            </td>
+                        </ng-container>
+
+                        <tr mat-header-row *matHeaderRowDef="['date', 'type', 'version', 'title', 'published', 'actions']">
+                        </tr>
+                        <tr mat-row
+                            *matRowDef="let row; columns: ['date', 'type', 'version', 'title', 'published', 'actions'];">
+                        </tr>
+                    </table>
+
+                    @if (changelogLoadStatus() === 'unavailable') {
+                        <div class="empty-table-state" role="status">Changelog entries are temporarily unavailable.</div>
+                    } @else if (changelogLoadStatus() === 'idle') {
+                        <div class="empty-table-state" role="status">Loading changelog entries...</div>
+                    } @else if (!changelogs().length) {
+                        <div class="empty-table-state">No changelog entries found.</div>
+                    }
+                </div>
+            </div>
+        </section>
     </div>
 </main>

@@ -1,6 +1,7 @@
 {
   "node": [
     "src/app/components/app-shell-header/app-shell-header-layout.browser.spec.ts",
+    "src/app/components/assistant/assistant-access.browser.spec.ts",
     "src/app/components/benchmark/benchmark-analysis.browser.spec.ts",
     "src/app/components/calendar/calendar-page/calendar-day-alignment.browser.spec.ts",
     "src/app/components/dashboard/dashboard-refresh.spec.ts",
@@ -105,6 +106,7 @@
     "src/app/helpers/dashboard-tile-section.helper.spec.ts",
     "src/app/helpers/dashboard-tile-view-model.helper.spec.ts",
     "src/app/helpers/dashboard-today-availability.helper.spec.ts",
+    "src/app/helpers/dashboard-today-daylight.helper.spec.ts",
     "src/app/helpers/dashboard-today-metrics.helper.spec.ts",
     "src/app/helpers/dashboard-today-settings.helper.spec.ts",
     "src/app/helpers/dashboard-today-visuals.helper.spec.ts",
@@ -167,6 +169,7 @@
     "src/app/helpers/membership-selection.helper.spec.ts",
     "src/app/helpers/metric-history-chart.helper.spec.ts",
     "src/app/helpers/metric-semantics.helper.spec.ts",
+    "src/app/helpers/moon-phase.helper.spec.ts",
     "src/app/helpers/notification-invitation.helper.spec.ts",
     "src/app/helpers/number-format.helper.spec.ts",
     "src/app/helpers/onboarding-navigation.helper.spec.ts",

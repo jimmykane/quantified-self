@@ -1,5 +1,6 @@
 import { map } from 'rxjs/operators';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { MyTracksProgressComponent } from './progress/tracks.progress';
 import { TracksComponent } from './tracks.component';
 import { ChangeDetectorRef, NO_ERRORS_SCHEMA, PLATFORM_ID, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
@@ -8,7 +9,6 @@ import { Router } from '@angular/router';
 import { AppEventService } from '../../services/app.event.service';
 import { AppEventColorService } from '../../services/color/app.event.color.service';
 import { AppFileService } from '../../services/app.file.service';
-import { MatBottomSheet } from '@angular/material/bottom-sheet';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { AppUserService } from '../../services/app.user.service';
 import { MapboxLoaderService } from '../../services/mapbox-loader.service';
@@ -23,7 +23,6 @@ import { of, Subject } from 'rxjs';
 import { ActivityTypes, AppThemes, DataPaceAvg, DataSpeedAvg, DataStartPosition, DateRanges } from '@sports-alliance/sports-lib';
 import { CompatibleTrainingActivityTypes } from '@shared/activity-type-compatibility';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { Overlay } from '@angular/cdk/overlay';
 import { MaterialModule } from '../../modules/material.module';
 import { MyTracksTripDetectionService } from '../../services/my-tracks-trip-detection.service';
 import { MyTracksPolylineCacheService } from '../../services/my-tracks-polyline-cache.service';
@@ -457,7 +456,7 @@ describe('TracksComponent', () => {
     };
 
     await TestBed.configureTestingModule({
-      declarations: [TracksComponent, PeekPanelComponent, MyTracksTripsPanelComponent],
+      declarations: [TracksComponent, MyTracksProgressComponent, PeekPanelComponent, MyTracksTripsPanelComponent],
       imports: [CommonModule, MaterialModule],
       providers: [
         { provide: AppAuthService, useValue: mockAuthService },
@@ -474,9 +473,7 @@ describe('TracksComponent', () => {
         { provide: Router, useValue: { navigate: vi.fn() } },
         { provide: ChangeDetectorRef, useValue: { markForCheck: vi.fn(), detectChanges: vi.fn() } },
         { provide: PLATFORM_ID, useValue: 'browser' },
-        { provide: MatBottomSheet, useValue: { open: vi.fn(), dismiss: vi.fn() } },
         { provide: MatSnackBar, useValue: { open: vi.fn() } },
-        { provide: Overlay, useValue: { scrollStrategies: { reposition: vi.fn() } } },
         { provide: 'MatDialog', useValue: {} },
         { provide: MapStyleService, useValue: mockMapStyleService },
         { provide: AppUserSettingsQueryService, useValue: mockUserSettingsQuery },
@@ -492,6 +489,20 @@ describe('TracksComponent', () => {
 
     fixture = TestBed.createComponent(TracksComponent);
     component = fixture.componentInstance;
+  });
+
+  it('shows passive progress inside the map without trapping Back in a bottom sheet', () => {
+    fixture.detectChanges();
+    component.totalProgress.set(38);
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('[role=status]')?.textContent).toContain('Getting your activities');
+    expect(document.querySelector('mat-bottom-sheet-container')).toBeNull();
+    component.bufferProgress.set(100);
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('app-my-tracks-progress-info').textContent).toContain('Loading your tracks');
+    component.totalProgress.set(100);
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('app-my-tracks-progress-info')).toBeNull();
   });
 
   it('should create', () => {

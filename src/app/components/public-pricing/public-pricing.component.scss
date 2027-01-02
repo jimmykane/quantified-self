@@ -14,7 +14,7 @@
 .products-grid:has(> .product-card:only-child) { grid-template-columns: minmax(0, 560px); justify-content: center; }
 .product-card { padding: var(--space-6); min-width: 0; }
 .pro-card { border-color: var(--mat-sys-primary); }
-mat-card-header { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); padding: 0; }
+mat-card-header { --qs-divider-inset: 0; flex-wrap: wrap; display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); padding: 0; }
 mat-card-content { padding: 0; }
 mat-card-content:last-child { padding-bottom: 0; }
 .plan-title { font: var(--mat-sys-headline-medium); font-weight: 650; margin: 0; }

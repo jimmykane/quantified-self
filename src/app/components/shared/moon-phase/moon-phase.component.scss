@@ -1,0 +1,12 @@
+:host, svg {
+  display: block;
+  width: 100%;
+  fill: color-mix(in srgb, var(--mat-sys-on-surface) 75%, var(--mat-sys-primary));
+}
+
+// The unlit face catches a little earthshine but still hides the stars behind it.
+ellipse {
+  fill: color-mix(in srgb, var(--mat-sys-on-surface) 10%, var(--mat-sys-surface));
+  stroke: var(--mat-sys-on-surface);
+  stroke-opacity: 0.18;
+}

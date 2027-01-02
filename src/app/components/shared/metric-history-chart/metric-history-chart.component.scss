@@ -16,3 +16,24 @@ small {
   font-size: 10px;
   line-height: 1.3;
 }
+
+.featured-plot { height: 10rem; }
+
+.history-legend {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  color: var(--mat-sys-on-surface-variant);
+  font: var(--mat-sys-body-small);
+
+  span::before {
+    content: '';
+    display: inline-block;
+    width: var(--space-2);
+    height: var(--space-2);
+    margin-inline-end: var(--space-1);
+    border-radius: var(--radius-circle);
+    background: var(--series-color);
+  }
+}

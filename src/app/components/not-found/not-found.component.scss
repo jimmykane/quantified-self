@@ -18,7 +18,7 @@
   display: grid;
   max-width: 40rem;
   gap: var(--space-4);
-  text-align: center;
+  width: 100%;
 }
 
 .eyebrow {
@@ -27,7 +27,7 @@
 
 h1 {
   margin: 0;
-  font-size: clamp(2.5rem, 8vw, 4rem);
+  font-size: clamp(1.75rem, 6vw, 2.5rem);
   line-height: 1.05;
   letter-spacing: 0;
 }
@@ -42,7 +42,7 @@ h1 {
 .action-row {
   display: flex;
   flex-wrap: wrap;
-  justify-content: center;
+  align-items: center;
   gap: var(--space-3);
   margin-top: var(--space-2);
 }

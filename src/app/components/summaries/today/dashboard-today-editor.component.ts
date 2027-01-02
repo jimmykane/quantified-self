@@ -24,15 +24,18 @@ import { MatButtonModule } from '@angular/material/button';
 import { LiveAnnouncer } from '@angular/cdk/a11y';
 import { MatCheckbox, MatCheckboxModule } from '@angular/material/checkbox';
 import { MatIconModule } from '@angular/material/icon';
+import { MatRadioModule } from '@angular/material/radio';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import equal from 'fast-deep-equal';
 import type {
   AppUserInterface,
   AppDashboardTodaySettings,
+  DashboardTodayBackground,
   DashboardTodayMetricId,
 } from '../../../models/app-user.interface';
 import {
   DASHBOARD_TODAY_METRICS,
+  DEFAULT_TODAY_BACKGROUND,
   defaultDashboardTodaySettings,
   normalizeDashboardTodaySettings,
 } from '../../../helpers/dashboard-today-settings.helper';
@@ -46,6 +49,7 @@ import { AppUserService } from '../../../services/app.user.service';
 import { NgTemplateOutlet } from '@angular/common';
 import { DashboardTodayAvailabilityService } from '../../../services/dashboard-today-availability.service';
 import { DashboardTodayDataService } from '../../../services/dashboard-today-data.service';
+import { TodayHorizonComponent } from '../dashboard-daily-briefing/today-horizon.component';
 
 @Component({
   selector: 'app-dashboard-today-editor',
@@ -56,6 +60,8 @@ import { DashboardTodayDataService } from '../../../services/dashboard-today-dat
     MatButtonModule,
     MatCheckboxModule,
     MatIconModule,
+    MatRadioModule,
+    TodayHorizonComponent,
     MatProgressSpinnerModule,
     DragDropModule,
   ],
@@ -85,6 +91,7 @@ export class DashboardTodayEditorComponent {
     this.baseline.today
   );
   readonly draft = signal(this.initial);
+  readonly selectedBackground = computed(() => this.draft().greetingBackground ?? DEFAULT_TODAY_BACKGROUND);
   readonly hasChanges = computed(() => !equal(this.draft(), this.initial));
   readonly isDefault = computed(() =>
     equal(this.draft(), defaultDashboardTodaySettings())
@@ -93,6 +100,11 @@ export class DashboardTodayEditorComponent {
   readonly selected = signal(this.rows(this.draft().metrics));
   readonly saving = signal(false);
   readonly error = signal('');
+  readonly backgrounds = [
+    { id: DEFAULT_TODAY_BACKGROUND, label: 'Ridgeline' },
+    { id: 'ridges', label: 'Ridges' },
+    { id: 'contours', label: 'Contour lines' },
+  ] as const;
   readonly summaries = [
     { id: 'trainingState', label: 'Training state' },
     { id: 'readiness', label: 'Readiness' },
@@ -125,6 +137,11 @@ export class DashboardTodayEditorComponent {
   }
   private rows(ids: readonly DashboardTodayMetricId[]) {
     return ids.map((id) => this.catalog.find((row) => row.id === id)!);
+  }
+  selectBackground(background: DashboardTodayBackground): void {
+    if (this.saving() || this.selectedBackground() === background) return;
+    this.haptics.selection();
+    this.draft.update(value => normalizeDashboardTodaySettings({ ...value, greetingBackground: background }));
   }
   toggleBlock(
     key: 'trainingState' | 'readiness' | 'recovery' | 'suggestion' | 'recordedActivities',

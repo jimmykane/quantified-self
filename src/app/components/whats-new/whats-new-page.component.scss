@@ -1,0 +1,13 @@
+.qs-whats-new-page {
+  --qs-workspace-max-width: 900px;
+}
+
+app-page-header {
+  --qs-divider-inset: var(--space-6);
+  padding: var(--space-5) var(--space-6);
+}
+
+app-whats-new-feed {
+  display: block;
+  padding-block: var(--space-3);
+}

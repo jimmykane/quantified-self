@@ -31,24 +31,13 @@
   min-width: 0;
 }
 
-.health-detail-header h2 {
-  font: var(--mat-sys-title-large);
-  font-weight: 600;
-  line-height: 1.2;
-  margin: 0;
-}
-
 .health-detail-heading h2 {
+  margin: 0;
   scroll-margin-block-start: 1rem;
 }
 
 .health-detail-header p {
   @include typography.supporting-text;
-}
-
-.health-explorer {
-  border-top: 1px solid var(--mat-sys-outline-variant);
-  padding-top: var(--space-3);
 }
 
 .health-mobile-metric-title {
@@ -334,11 +323,6 @@
 
   .health-detail-heading { flex: 1 1 180px; }
   .health-detail-window { flex-basis: 100%; }
-
-  .health-detail-header h2 {
-    font: var(--mat-sys-title-medium);
-    font-weight: 600;
-  }
 
   .health-detail-controls {
     flex-wrap: wrap;

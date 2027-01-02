@@ -1,4 +1,4 @@
-<main class="integrations-hub-page">
+<main data-section-page="public" class="integrations-hub-page">
   <section class="hero-section" aria-labelledby="integrations-hub-title">
     <p class="eyebrow">Integrations</p>
     <h1 id="integrations-hub-title">Integrations for Garmin, Suunto, COROS, and Wahoo</h1>
@@ -25,8 +25,8 @@
     </div>
   </section>
 
-  <section class="content-section" aria-labelledby="provider-paths-title">
-    <div class="section-heading">
+  <section data-section-frame="inset" class="content-section" aria-labelledby="provider-paths-title">
+    <div class="section-heading" data-section-divider="primary">
       <p class="eyebrow">Provider Paths</p>
       <h2 id="provider-paths-title">See which workouts and routes can move between services</h2>
       <p>
@@ -37,8 +37,8 @@
     <app-public-feature-preview data-nosnippet previewKey="provider-flow"></app-public-feature-preview>
   </section>
 
-  <section class="content-section" aria-labelledby="provider-title">
-    <div class="section-heading">
+  <section data-section-frame="inset" class="content-section" aria-labelledby="provider-title">
+    <div class="section-heading" data-section-divider="secondary">
       <p class="eyebrow">Provider Pages</p>
       <h2 id="provider-title">Choose the integration you want to set up</h2>
       <p>
@@ -47,9 +47,9 @@
       </p>
     </div>
 
-    <div class="integration-grid">
+    <div data-section-grid class="integration-grid">
       @for (card of integrationCards; track card.slug) {
-      <mat-card appearance="outlined" class="integration-card">
+      <mat-card appearance="outlined" class="integration-card qs-card-plain">
         <mat-card-header>
           <div mat-card-avatar class="provider-avatar">
             <app-service-source-icon
@@ -79,8 +79,8 @@
   </section>
 
   <section class="content-section" aria-labelledby="comparison-feature-title">
-    <mat-card appearance="outlined" class="feature-callout-card">
-      <mat-card-header>
+    <mat-card data-section-frame appearance="outlined" class="feature-callout-card">
+      <mat-card-header data-section-divider="secondary">
         <div mat-card-avatar class="feature-callout-icon">
           <mat-icon>compare_arrows</mat-icon>
         </div>
@@ -108,8 +108,8 @@
   </section>
 
   <section class="content-section" aria-labelledby="sync-guide-title">
-    <mat-card appearance="outlined" class="feature-callout-card">
-      <mat-card-header>
+    <mat-card data-section-frame appearance="outlined" class="feature-callout-card">
+      <mat-card-header data-section-divider="secondary">
         <div mat-card-avatar class="feature-callout-icon">
           <mat-icon>sync_alt</mat-icon>
         </div>

@@ -75,7 +75,8 @@ describe('activity sending workspace', () => {
   it('shows an empty send history only after a successful read', () => {
     sends.loadingRecent.set(true);
     const fixture = render();
-    const history = requireTestElement(fixture.nativeElement.querySelector('[aria-label="Recent sends"]'), HTMLElement);
+    const history = requireTestElement(fixture.nativeElement.querySelector('[aria-labelledby="recent-sends-title"]'), HTMLElement);
+    expect(history.querySelector('h2')?.textContent).toBe('Recent sends');
     expect(history.textContent).toContain('Loading recent sends');
     expect(history.textContent).not.toContain('No sends');
     sends.loadingRecent.set(false); sends.readError.set('Offline'); fixture.detectChanges();

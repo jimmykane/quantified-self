@@ -1,3 +1,4 @@
+import { BackLayers } from './services/android-back';
 import { ActivitySendService } from './services/activity-send.service';
 import { ComponentFixture, DeferBlockBehavior, DeferBlockState, TestBed } from '@angular/core/testing';
 import { DeferredLoadErrorComponent } from './components/shared/deferred-load-error/deferred-load-error.component';
@@ -260,6 +261,59 @@ describe('AppShellComponent', () => {
             overlay.remove();
             platform.mockRestore();
         }
+    });
+
+    it.each(['', 'webkit'])('dismisses a popup before %s fullscreen and only then releases Back to history', prefix => {
+        const platform = vi.spyOn(androidWebView, 'isAndroidWebView').mockReturnValue(true);
+        const element = prefix ? 'webkitFullscreenElement' : 'fullscreenElement';
+        const exit = prefix ? 'webkitExitFullscreen' : 'exitFullscreen';
+        const changed = prefix + 'fullscreenchange';
+        const close = vi.fn().mockResolvedValue(undefined);
+        const back = () => window.dispatchEvent(new Event('qs-android-back', { cancelable: true }));
+        mockAppSideNavService.closeIfOpen.mockReturnValue(false);
+
+        try {
+            const shell = TestBed.createComponent(AppShellComponent);
+            shell.detectChanges();
+            Object.defineProperty(document, element, { value: document.body, configurable: true });
+            Object.defineProperty(document, exit, { value: close, configurable: true });
+            document.dispatchEvent(new Event(changed));
+            const popup = TestBed.inject(BackLayers).register(() => popup());
+            expect(back()).toBe(false);
+            expect(close).not.toHaveBeenCalled();
+            expect(back()).toBe(false);
+            expect(back()).toBe(false);
+            expect(close).toHaveBeenCalledOnce();
+            Reflect.deleteProperty(document, element);
+            document.dispatchEvent(new Event(changed));
+            expect(back()).toBe(true);
+        } finally {
+            Reflect.deleteProperty(document, exit);
+            Reflect.deleteProperty(document, element);
+            platform.mockRestore();
+        }
+    });
+
+    it('closes the drawer, then the newest transient view, then yields to Android history', () => {
+        const platform = vi.spyOn(androidWebView, 'isAndroidWebView').mockReturnValue(true);
+        const layers = TestBed.inject(BackLayers);
+        const calls: string[] = [];
+        const panel = layers.register(() => { calls.push('panel'); panel(); });
+        const popup = layers.register(() => { calls.push('popup'); popup(); });
+        const back = () => window.dispatchEvent(new Event('qs-android-back', { cancelable: true }));
+        mockAppSideNavService.closeIfOpen.mockReturnValueOnce(true).mockReturnValue(false);
+
+        try {
+            const shell = TestBed.createComponent(AppShellComponent);
+            shell.detectChanges();
+            expect(back()).toBe(false);
+            expect(calls).toEqual([]);
+            expect(back()).toBe(false);
+            expect(calls).toEqual(['popup']);
+            expect(back()).toBe(false);
+            expect(calls).toEqual(['popup', 'panel']);
+            expect(back()).toBe(true);
+        } finally { platform.mockRestore(); }
     });
 
     it('consumes Android Back for an open drawer and lets Android handle the next Back', () => {

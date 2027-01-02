@@ -355,6 +355,15 @@ describe('AdminDashboardComponent', () => {
         expect(component.maintenanceCards()).toHaveLength(3);
     });
 
+    it('groups the four existing readings in one named overview and retains the management links', () => {
+        createComponent();
+        const root = requireTestElement(fixture.nativeElement, HTMLElement);
+        const summary = root.querySelector('app-section[aria-labelledby="admin-overview-title"]');
+        expect(summary?.querySelectorAll('.overview-value')).toHaveLength(4);
+        expect(summary?.querySelector('[data-section-divider="primary"] h2')?.textContent).toBe('Overview');
+        expect(root.querySelectorAll('nav.admin-links a')).toHaveLength(3);
+    });
+
     it('should render user KPIs, queue rows, maintenance cards, and changelog summary', () => {
         createComponent();
 

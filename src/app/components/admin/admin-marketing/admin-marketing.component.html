@@ -1,4 +1,4 @@
-<main class="marketing-page qs-workspace-page" aria-labelledby="marketing-title" [attr.aria-busy]="loading()">
+<main data-section-page class="marketing-page qs-workspace-page" aria-labelledby="marketing-title" [attr.aria-busy]="loading()">
   <app-page-header title="Marketing campaigns" titleId="marketing-title" eyebrow="Administration" leadingIcon="campaign"
     subtitle="Create founder-style emails for people who opted in to marketing updates."></app-page-header>
   @if (error) { <p class="feedback error" role="alert">{{ error }}</p> }
@@ -23,8 +23,8 @@
   }
   <div class="workspace">
     <aside class="sidebar">
-      <mat-card>
-        <mat-card-header><mat-card-title>Campaigns</mat-card-title></mat-card-header>
+      <mat-card data-section-frame>
+        <mat-card-header data-section-divider="secondary"><mat-card-title>Campaigns</mat-card-title></mat-card-header>
         <mat-card-content>
           <button mat-flat-button type="button" (click)="newDraft()" [disabled]="!!busy"><mat-icon>add</mat-icon> New campaign</button>
           <nav aria-label="Campaigns">
@@ -50,8 +50,8 @@
       </mat-card>
     </aside>
     <div class="main-column">
-      <mat-card>
-        <mat-card-header class="campaign-header">
+      <mat-card data-section-frame>
+        <mat-card-header data-section-divider="primary" class="campaign-header">
           <mat-card-title>{{ selected ? selected.name : 'New campaign' }}</mat-card-title>
           @if (canDelete) {
             <button mat-button type="button" class="qs-mat-warn" [disabled]="!!busy || loading() || confirmingDelete" (click)="deleteCampaign()">
@@ -205,7 +205,7 @@
         </mat-card-content>
       </mat-card>
       @if (selected) {
-        <mat-card><mat-card-header><mat-card-title>Audience and delivery</mat-card-title></mat-card-header><mat-card-content>
+        <mat-card data-section-frame><mat-card-header data-section-divider="secondary"><mat-card-title>Audience and delivery</mat-card-title></mat-card-header><mat-card-content>
           <div class="stats">
             <span><strong>{{ counts?.eligible }}</strong> eligible</span>
             <span><strong>{{ counts?.pending }}</strong> remaining</span>
@@ -223,8 +223,8 @@
         </mat-card-content></mat-card>
       }
     </div>
-    <mat-card class="limit-card">
-      <mat-card-header><mat-card-title>Daily sending limit</mat-card-title></mat-card-header>
+    <mat-card data-section-frame class="limit-card">
+      <mat-card-header data-section-divider="secondary"><mat-card-title>Daily sending limit</mat-card-title></mat-card-header>
       <mat-card-content>
         <p>One global UTC-day limit across campaigns, test emails, and retries.</p>
         <mat-form-field appearance="outline"><mat-label>Submissions per day</mat-label>

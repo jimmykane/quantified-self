@@ -8,7 +8,10 @@
   */
   .mat-bottom-sheet-container {
     @extend .qs-glass-card-panel;
-    --qs-glass-panel-blur: 16px;
+    --qs-overlay-surface: var(--qs-section-surface);
+    --qs-overlay-surface-border: var(--qs-section-edge);
+    --qs-glass-panel-bg: var(--qs-section-surface);
+    --qs-glass-panel-radius: var(--radius-lg);
     --mat-bottom-sheet-container-background-color: var(--qs-overlay-surface);
     --mat-bottom-sheet-container-shape: var(--qs-glass-panel-radius);
     background: var(--qs-overlay-surface) !important;
@@ -135,6 +138,9 @@
 
   .mat-mdc-dialog-surface {
     --mat-dialog-container-color: var(--qs-overlay-surface);
+    --qs-overlay-surface: var(--qs-section-surface);
+    --qs-glass-panel-border: var(--qs-section-edge);
+    --qs-glass-panel-radius: var(--radius-lg);
     --mat-dialog-subhead-size: var(--mat-sys-title-large-size);
     --mat-dialog-subhead-line-height: var(--mat-sys-title-large-line-height);
     --mat-dialog-subhead-weight: 600;
@@ -154,10 +160,22 @@
     box-shadow: var(--qs-overlay-shadow) !important;
   }
 
-  .dark-theme .mat-mdc-dialog-surface,
-  .cdk-overlay-container.dark-theme .mat-mdc-dialog-surface {
-    border: 1px solid var(--mat-sys-outline-variant);
-    box-shadow: var(--qs-overlay-shadow) !important;
+  // Material uses ::before for the title baseline. A title in a shared
+  // sheet or toolbar already has a divider on its containing header.
+  mat-dialog-container [mat-dialog-title]:not([data-section-divider] *) {
+    position: relative;
+    overflow-wrap: anywhere;
+
+    &::after {
+      content: '';
+      position: absolute;
+      pointer-events: none;
+      inset-inline: var(--space-5);
+      bottom: 0;
+      height: 2px;
+      background: var(--qs-section-accent) left bottom / 40px 2px no-repeat,
+        linear-gradient(var(--qs-section-rule) 0 0) bottom / 100% 1px no-repeat;
+    }
   }
 }
 

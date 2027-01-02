@@ -1,4 +1,5 @@
-<div class="summary-primary-info performance-header" [class.summary-primary-info--force-mobile]="forceMobileLayout">
+<div class="summary-primary-info performance-header"
+  [attr.data-section-divider]="metrics ? 'primary' : null" [class.summary-primary-info--force-mobile]="forceMobileLayout">
   <div class="identity-section">
     <div class="activity-icon-container" [class.activity-icon-container--clickable]="iconClickable"
       (click)="onIconContainerClick()">
@@ -27,12 +28,10 @@
     </div>
   </div>
 
-  @if (metrics) {
-  <div class="metrics-divider" aria-hidden="true"></div>
-  <app-hero-metrics [metrics]="metrics" [hideMissing]="hideMissingMetrics"></app-hero-metrics>
-  }
-
   <div class="summary-actions">
     <ng-content select="[summary-actions]"></ng-content>
   </div>
 </div>
+@if (metrics) {
+  <app-hero-metrics [metrics]="metrics" [hideMissing]="hideMissingMetrics"></app-hero-metrics>
+}

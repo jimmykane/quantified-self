@@ -9,7 +9,7 @@
   gap: var(--space-3);
   padding: var(--bottom-sheet-header-padding, var(--space-4));
   flex-shrink: 0;
-  border-bottom: 1px solid var(--mat-sys-outline-variant);
+  --qs-divider-inset: var(--space-3);
 }
 
 .bottom-sheet-title {

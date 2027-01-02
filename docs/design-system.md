@@ -240,6 +240,32 @@ For CSS typography, use `--qs-font-numeric` for the standard Barlow Condensed st
 
 Use the existing shared components for page headings, compact rows, loading overlays, deferred errors and status content. Component-specific geometry and semantic states stay close to the consuming feature. The global Sass entry point controls theme and stylesheet ordering, with shared modules defining presentation.
 
+### Framed workspace sections
+
+Add `data-section-page` to the existing workspace root to give the page and its surrounding gutters the same canvas. The shared `section-surface` mixin gives sections and adjacent summaries an opaque fill, a perimeter and a shadow. Use `--qs-section-rule` for internal dividers and keep `--qs-section-edge` for the perimeter.
+
+Use the standalone `SectionComponent` (also exported by `SharedModule`) on an `app-section` region for a related heading, actions and content. Keep the route title in its existing `app-page-header`. Inside the frame, the shared page header uses its `section` variant with an `h2`. Supply a unique `headingId` for the label association.
+
+```html
+<app-section heading="Calendar" headingId="dashboard-calendar" emphasis="primary">
+  <a sectionActions mat-button appHapticTap routerLink="/calendar">Open</a>
+  <app-activity-calendar-tile [user]="user" />
+</app-section>
+```
+
+- Pick one primary section by meaning. Other sections default to secondary. At the top level, both use a short 40 × 2 px colour strip at the start of a continuous divider. Nested secondary headings and card grids keep only the rule so the enclosing section carries the accent. Use `minimal` for an unaccented rule. The shared rules live in `src/styles/_sections.scss`. The active navigation link uses the same `--qs-section-spectrum` stops. Keep the accent decorative and independent of metric state.
+- Use `icon`, `eyebrow`, `subtitle` and `note` for context. Project controls with `sectionActions` and optional footer content with `sectionFooter`. The caller owns disclosure, data and events. An empty body leaves the header accessible and hides the rule. A headerless view needs an accessible label on the section.
+- Use `flush` for a board that supplies its own spacing. Its direct glass panel shares the frame. Tables keep their scroll owner. Avoid additional section borders, gradients or heading styles in route CSS.
+- For a featured reading inside a section, use `app-featured-summary`. Pass a title and up to three preformatted metrics. Project context into `featuredLabel`, `featuredAction` and `featuredCaption`, with the existing chart or map as the body. The layout stacks within narrow containers. Use `layout="map"` with a flush section for a full-bleed map that stacks first. A null title keeps the same map mounted for the all-routes view.
+- Prefer `app-section` for standard regions. When a screen needs its existing DOM for focus, scroll ownership or specialised controls, use `data-section-frame="inset"` on the container and `data-section-divider="primary"` or `"secondary"` on its visible heading. A bare `data-section-frame` keeps the container’s own padding. Avoid nesting frames around an already framed panel.
+- On public pages, use `data-section-page="public"` to space the sections between the hero and closing actions. For groups of related Material cards, put `data-section-grid` on their parent and `qs-card-plain` on each card. They share the section perimeter and wrap with thin dividers.
+- Sign-in, onboarding and the missing-page view can reuse the static Ridgeline illustration with `<app-today-horizon class="entry-panorama" background="ridgeline" [preview]="true" />`. Keep compact setup flows free of the illustration.
+- Dashboard uses Calendar as the primary section and keeps the live landscape exclusive to Today. Routes uses the map section. Training follows the active destination. My Tracks keeps the full map viewport and frames its existing peek panels. Keep route guards, active links, drawers, dialogs and sheets in their existing owners.
+- Activity and route details share the frame in `app-summary-primary-info`. A comparison without combined metrics skips the divider. Keep the map, charts and data tables in their own regions so fullscreen and scrolling still belong to the controls.
+- Dialogs and bottom sheets inherit the shared surface and edge. The global dialog style draws the short accent under `mat-dialog-title`. When a header groups a title with actions, put `data-section-divider="secondary"` on the header instead. The title then skips its own rule. In a management drawer, accent the content title and leave the Back toolbar clear.
+
+Use `appListBack` on list return links. It follows a known parent entry to restore filters and position, and replaces a direct link with its list otherwise. For temporary controls outside Material, bind `(appBackDismiss)` on the view while it is present. Persistent panels use `[appBackActive]` while expanded. Keep inline disclosures out of Back history. Use the shared section's `reveal()` on an explicit selection that updates a distant region, with `tabindex="-1"` on the target.
+
 ## Page layout: focused pages
 
 Settings, Connections (`/services`) and Assistant use one centred column, `--qs-page-width-focused` (800px), with 24px (`--space-6`) top spacing and the shared page title style: `--mat-sys-headline-small`, weight 600, line height 1.2, matching `<app-page-header>`. Before this, the three pages used 800, 760 and 920px columns and 24, 32 and 28px titles, so the title jumped between them.

@@ -4,6 +4,8 @@ import { NO_ERRORS_SCHEMA } from '@angular/core';
 import { readFileSync } from 'fs';
 import { resolve } from 'path';
 import { describe, expect, it, beforeEach, vi } from 'vitest';
+import { BackLayers } from '../../../services/android-back';
+import { BackDismissDirective } from '../../../directives/back-dismiss.directive';
 import { MapActivityPopupComponent } from './map-activity-popup.component';
 import { requireTestElement } from '../../../test-support/dom-elements';
 
@@ -14,12 +16,23 @@ describe('MapActivityPopupComponent', () => {
   beforeEach(async () => {
     await TestBed.configureTestingModule({
       declarations: [MapActivityPopupComponent],
-      imports: [CommonModule],
+      imports: [CommonModule, BackDismissDirective],
       schemas: [NO_ERRORS_SCHEMA],
     }).compileComponents();
 
     fixture = TestBed.createComponent(MapActivityPopupComponent);
     component = fixture.componentInstance;
+  });
+
+  it('dismisses the activity popup before returning to the map', () => {
+    const dismiss = vi.fn();
+    component.dismissible = true;
+    component.dismiss.subscribe(dismiss);
+    fixture.detectChanges();
+    expect(TestBed.inject(BackLayers).dismissTop()).toBe(true);
+    expect(dismiss).toHaveBeenCalledOnce();
+    fixture.destroy();
+    expect(TestBed.inject(BackLayers).active()).toBe(false);
   });
 
   it('renders the compact route-style popup layout for map activity selections', () => {
@@ -58,6 +71,7 @@ describe('MapActivityPopupComponent', () => {
     fixture.detectChanges();
 
     const nativeElement = requireTestElement(fixture.nativeElement, HTMLElement);
+    expect(TestBed.inject(BackLayers).active()).toBe(false);
     expect(nativeElement.querySelector('.track-start-popup-close')).toBeNull();
     expect(nativeElement.querySelector('.track-start-popup-header--dismissible')).toBeNull();
   });

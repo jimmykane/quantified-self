@@ -6,10 +6,13 @@
 :host([hidden]) { display: none; }
 
 .health-overview-heading { display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-2); flex-wrap: wrap; margin-bottom: var(--space-3); }
-.health-overview-heading h2 { font: var(--mat-sys-title-large); font-weight: 600; margin: 0; }
-.health-overview-heading p, .health-overview-empty {
+.health-overview-heading h2 { margin: 0; }
+.health-overview-heading:not([data-section-divider]) h2 { font: var(--mat-sys-title-large); font-weight: 600; }
+.health-overview-heading p, .health-overview-empty, .health-thresholds p {
   @include typography.supporting-text;
 }
+.health-thresholds { margin-bottom: var(--space-4); }
+.health-thresholds button { padding-inline: 0; }
 .health-overview-caption { display: flex; align-items: center; gap: var(--space-2); }
 .health-overview-save-status { display: flex; align-items: center; width: 16px; height: 16px; flex: 0 0 16px; }
 mat-chip-listbox { display: block; margin-bottom: var(--space-4); }

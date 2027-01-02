@@ -1,3 +1,4 @@
+import { SectionComponent } from '../shared/section/section.component';
 import { SessionPresentationService } from '../../services/session-presentation.service';
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import { RouterLink } from '@angular/router';
@@ -20,7 +21,7 @@ interface ToolCard {
 @Component({
   selector: 'app-tools-hub-page',
   standalone: true,
-  imports: [RouterLink, MatButtonModule, MatCardModule, MatIconModule],
+  imports: [SectionComponent, RouterLink, MatButtonModule, MatCardModule, MatIconModule],
   templateUrl: './tools-hub-page.component.html',
   styleUrls: ['./tools-hub-page.component.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,

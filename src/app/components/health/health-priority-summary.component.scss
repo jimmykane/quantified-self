@@ -271,3 +271,23 @@
     display: none;
   }
 }
+
+.health-priority-grid:has(.health-priority-sleep) {
+  grid-template-columns: minmax(0, 1fr);
+
+  .health-priority-card {
+    padding-inline: 0;
+    border-left: none;
+  }
+
+  .health-priority-card + .health-priority-card {
+    border-top: var(--health-priority-divider);
+    margin-top: var(--space-4);
+    padding-top: var(--space-4);
+  }
+}
+
+app-featured-summary {
+  --featured-title-font: 600 2.25rem/1.1 var(--qs-font-numeric);
+  --featured-title-color: color-mix(in srgb, var(--sleep-color) 75%, var(--mat-sys-on-surface));
+}

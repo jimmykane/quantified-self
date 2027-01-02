@@ -8,8 +8,6 @@
 
 .activity-range-table-section {
   margin-top: var(--space-8);
-  padding-top: var(--space-5);
-  border-top: 1px solid var(--mat-sys-outline-variant);
 }
 
 .activity-range-table-section-header {
@@ -20,11 +18,7 @@
   margin-bottom: var(--space-3);
 }
 
-.activity-range-table-section-header h2 {
-  margin: 0;
-  font: var(--mat-sys-title-large);
-  letter-spacing: 0;
-}
+.activity-range-table-section-header h2 { margin: 0; }
 
 .activity-range-table-section-header span {
   display: block;
@@ -112,6 +106,5 @@
 @media (max-width: 560px) {
   .activity-range-table-section {
     margin-top: var(--space-6);
-    padding-top: var(--space-4);
   }
 }

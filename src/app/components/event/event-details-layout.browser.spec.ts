@@ -63,6 +63,35 @@ it('aligns Event Details toolbars and expands the live map on browsers without n
         assert.ok(button.center < 2, `${button.label} icon is vertically centered (${button.center}px)`);
       }
 
+      if (width === 360 && dark) {
+        // Use touch for both actions. A stationary mouse over the map can open an extra hover tooltip.
+        const tap = async (label: string) => {
+          const point = await evaluate(`(() => {
+            const button = document.querySelector('.map-component-wrapper [aria-label="${label}"]');
+            button.scrollIntoView({ block: 'center' });
+            const box = button.getBoundingClientRect();
+            return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+          })()`);
+
+          await send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [point] });
+          await send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+        };
+
+        const back = () => evaluate("window.dispatchEvent(new Event('qs-android-back', { cancelable: true }))");
+
+        await tap('Open map fullscreen');
+        await waitFor(() => evaluate(`!!document.querySelector('[aria-label="Exit map fullscreen"]')`), 'fullscreen map');
+        await tap('Map layers');
+        await waitFor(() => evaluate("!!document.querySelector('[role=menu]')"), 'fullscreen Layers menu');
+        assert.equal(await back(), false);
+        await waitFor(() => evaluate(`!document.querySelector('[role=menu]') &&
+          !!document.querySelector('[aria-label="Exit map fullscreen"]')`), 'menu closes before map');
+        assert.equal(await back(), false);
+        await waitFor(() => evaluate(`!document.fullscreenElement &&
+          !!document.querySelector('[aria-label="Open map fullscreen"]')`), 'Back restores embedded map');
+        assert.equal(await back(), true, 'only the next Back reaches the activity list');
+      }
+
       if (width === 360 && !dark) {
         await evaluate(`Object.defineProperty(document, 'fullscreenEnabled', { configurable: true, value: false });
           history.replaceState({}, '', '/activities');
@@ -118,6 +147,7 @@ it('aligns Event Details toolbars and expands the live map on browsers without n
         await waitFor(() => evaluate(`(document.fullscreenElement === document.querySelector('.map-component-wrapper') ||
           !!document.querySelector('.cdk-overlay-pane [role="dialog"]')) &&
           !!document.querySelector('[aria-label="Exit map fullscreen"]')`), 'desktop fullscreen or browser fallback');
+
         await clickFullscreen();
         await waitFor(() => evaluate(`!document.fullscreenElement && !document.querySelector('.cdk-overlay-pane [role="dialog"]') &&
           document.querySelector('.mapbox-map') === window.originalMap &&

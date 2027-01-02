@@ -1,0 +1,40 @@
+@use '../../../../styles/breakpoints' as bp;
+@use '../../../../styles/surface-primitives' as surfaces;
+
+:host {
+  --qs-section-inset: var(--space-5);
+  @include surfaces.section-surface;
+  display: block;
+  min-width: 0;
+  box-sizing: border-box;
+}
+
+app-page-header {
+  --qs-divider-inset: var(--qs-section-inset);
+  padding: var(--space-2) var(--qs-section-inset);
+}
+
+.section-note {
+  font: var(--mat-sys-body-small);
+  color: var(--mat-sys-on-surface-variant);
+  overflow-wrap: anywhere;
+}
+
+.qs-section-body {
+  --qs-glass-panel-bg: var(--qs-section-surface);
+  --qs-glass-panel-border: var(--qs-section-rule);
+}
+
+.qs-section-body:not(:empty, .qs-section-body--flush) {
+  padding: var(--space-4) var(--qs-section-inset) var(--qs-section-inset);
+}
+
+footer:not(:empty) {
+  border-top: 1px solid var(--qs-section-rule);
+  margin-inline: var(--qs-section-inset);
+  padding-block: var(--space-3);
+}
+
+@media (max-width: bp.$bp-max-640) {
+  :host { --qs-section-inset: var(--space-3); }
+}

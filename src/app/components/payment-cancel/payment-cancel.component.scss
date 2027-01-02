@@ -3,20 +3,20 @@
   justify-content: center;
   align-items: center;
   min-height: 80vh;
-  padding: var(--space-5);
 }
 
 .cancel-card {
   max-width: 420px;
   width: 100%;
-  text-align: center;
-  padding: var(--space-5);
+  mat-card-content { padding-block: var(--space-3); }
 }
 
 .cancel-card-actions {
   display: flex;
   align-items: center;
   width: 100%;
+  flex-wrap: wrap;
+  gap: var(--space-2);
 }
 
 .cancel-card-actions__spacer {

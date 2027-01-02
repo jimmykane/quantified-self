@@ -1,45 +1,22 @@
 :host {
-  display: block;
-  height: 100%;
-}
-
-.bottom-sheet-container {
-  display: flex;
-  flex-direction: column;
-  height: 100%;
-}
-
-.progress-container {
-  display: flex;
-  flex-direction: column;
-  padding: var(--space-4) var(--space-6) var(--space-6);
-  /* Comfortable padding */
-  box-sizing: border-box;
-  min-width: min(300px, 100%);
-  /* Ensure it's not too narrow */
+  position: absolute;
+  inset-inline: var(--space-3);
+  bottom: calc(var(--qs-safe-bottom) + var(--space-4));
+  z-index: 1090;
+  max-width: 420px;
+  margin-inline: auto;
+  pointer-events: none;
 }
 
 .progress-header {
   display: flex;
   justify-content: space-between;
   align-items: center;
+  gap: var(--space-3);
   margin-bottom: var(--space-3);
-}
-
-.status-text {
-  color: var(--mat-sys-on-surface);
-  margin: 0;
 }
 
 .percentage-text {
   color: var(--mat-sys-primary);
-  font-feature-settings: "tnum";
-  /* Monospaced numbers prevent jumping */
-  margin-left: var(--space-4);
-}
-
-.custom-progress-bar {
-  --mat-progress-bar-track-height: var(--space-1);
-  --mat-progress-bar-active-indicator-height: var(--space-1);
-  border-radius: var(--radius-xs);
+  font-variant-numeric: tabular-nums;
 }

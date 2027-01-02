@@ -299,6 +299,8 @@ describe('PaymentSuccessComponent', () => {
         const card = fixture.nativeElement.querySelector('mat-card');
         expect(fixture.nativeElement.querySelector('main.qs-workspace-page')).toBeTruthy();
         expect(card.classList.contains('qs-glass-card-panel')).toBe(true);
+        expect(card.hasAttribute('data-section-frame')).toBe(true);
+        expect(card.querySelector('[data-section-divider="primary"] #membership-status-title')).toBeTruthy();
         expect(card.getAttribute('appearance')).toBe('outlined');
     });
 

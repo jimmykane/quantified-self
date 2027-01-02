@@ -1,0 +1,67 @@
+@let scene = sky();
+@let ridgeline = background() === 'ridgeline';
+@let position = orbit();
+<svg class="stars" viewBox="0 0 1000 168" preserveAspectRatio="none" [attr.opacity]="scene.night / 100">
+  <circle cx="87" cy="27" r="1.6"/><circle cx="312" cy="24" r="1.4"/>
+  <circle cx="464" cy="41" r="1.1"/><circle cx="545" cy="24" r="1.9"/>
+  <circle cx="611" cy="36" r="1.2"/><circle cx="662" cy="14" r="1.7"/>
+  <circle cx="742" cy="62" r="1.7"/><circle cx="784" cy="25" r="1.2"/>
+  <circle cx="824" cy="46" r="1.4"/><circle cx="913" cy="22" r="1.8"/>
+  <circle cx="940" cy="62" r="1.1"/><circle cx="965" cy="37" r="1.6"/>
+</svg>
+<span class="orbit">
+  @if (ridgeline) {
+    <span class="ridgeline-mesh"></span>
+    <svg viewBox="0 0 1000 168" preserveAspectRatio="none">
+      <path class="glint" [attr.stroke-opacity]="scene.moonlight" [attr.transform]="'translate(' + position.x * 10 + ' 0)'"
+        d="M-32 119h64M-26 123h54M-28 127h54M-20 131h43M-22 135h42M-14 139h31M-17 143h32M-12 147h22M-10 151h22M-8 155h13M-4 159h9"/>
+    </svg>
+  }
+  <span class="orb" [style.left.%]="position.x" [style.top.%]="position.y">
+    @if (scene.lunar; as phase) {
+      <app-moon-phase [phase]="phase" />
+    } @else {
+      <svg viewBox="-27 -27 54 54"><circle r="26" /></svg>
+    }
+  </span>
+</span>
+@if (background() === 'contours') {
+  <svg class="topography" viewBox="0 0 1000 168" preserveAspectRatio="none">
+    <g class="summit">
+      @for (offset of offsets; track offset) {
+        <path [attr.transform]="'translate(' + offset * 0.25 + ' ' + offset + ')'"
+          d="M-50 73C95 73 83 92 141 92S246 51 298 51S355 63 384 63C437 63 474 23 520 23S559 55 580 55S597 43 614 43C646 43 670 73 705 73S768 111 804 111S843 106 864 106C916 106 918 70 970 70S1007 55 1050 55V180H-50Z"/>
+      }
+    </g>
+    <g class="foothills">
+      @for (offset of offsets; track offset) {
+        <path [attr.transform]="'translate(' + -offset * 0.32 + ' ' + offset + ')'"
+          d="M-50 66C94 66 137 50 240 50C271 50 273 89 304 89S362 63 396 63S450 88 482 88S563 65 610 65C674 65 720 122 784 122S836 127 867 127S936 103 977 103S1020 87 1050 87V180H-50Z"/>
+      }
+    </g>
+    <path class="lake" d="M0 123H1000V168H0Z"/>
+    <path class="ripples" d="M0 124H1000M0 128H1000M0 132H1000M0 136H1000M0 140H1000M0 144H1000M0 148H1000M0 152H1000M0 156H1000M0 160H1000M0 164H1000"/>
+    <path class="glint" [attr.stroke-opacity]="scene.moonlight" [attr.transform]="'translate(' + scene.x * 10 + ' 0)'" [attr.opacity]="scene.reflection"
+      d="M-22 124h44m-38 4h34m-39 4h42m-28 4h20m-23 4h28m-22 4h20m-18 4h16m-23 4h27m-21 4h20m-17 4h12m-12 4h13"/>
+    <g class="shore">
+      @for (offset of offsets; track offset) {
+        <path [attr.transform]="'translate(' + -offset * 0.28 + ' ' + offset + ')'"
+          d="M-50 80C-9 80 7 125 60 125S136 116 179 116S206 91 237 91C287 91 322 124 372 124S439 114 478 114S516 91 537 91S616 140 665 140S727 178 762 178V190H-50Z"/>
+      }
+    </g>
+  </svg>
+} @else if (!ridgeline) {
+<svg viewBox="0 0 1000 168" preserveAspectRatio="none">
+  <path fill="var(--distant)" d="M0 74 28 59 42 60 81 30 93 35 103 32 141 52 157 47 188 63 213 57 238 69 271 48 294 54 327 34 352 49 367 48 420 75 440 72 493 94 516 97 551 78 564 78 608 52 618 54 642 33 658 43 664 43 683 58 696 61 718 79 735 86 765 100 785 101 803 106 835 116H0Z"/>
+  <path fill="var(--middle)" d="M0 47 35 65 67 72 92 85 115 73 128 74 154 61 171 64 200 47 227 60 246 62 267 77 289 79 324 94 358 83 369 85 418 58 427 59 445 45 467 61 477 62 498 75 513 78 548 95 570 91 603 69 618 73 634 65 657 77 672 79 693 88 708 88 721 96 744 100 764 110 790 115 807 117H0Z"/>
+  <path fill="var(--middle)" d="M1000 88 979 97 966 96 951 105 932 108 924 113 893 116H1000Z"/>
+</svg>
+<span class="water"></span>
+<svg viewBox="0 0 1000 168" preserveAspectRatio="none">
+  <path class="ripples" d="M766 124h17m31-3h22m97 4h35m-207 9h48m41-4h33m43 9h12m-258 16h48m19-8h32m47 9h60m-91-12h14m100 7h34m-260-21h13"/>
+  <path class="glint" [attr.stroke-opacity]="scene.moonlight" [attr.transform]="'translate(' + scene.x * 10 + ' 0)'" [attr.opacity]="scene.reflection"
+    d="M-21 118h43m-38 5h31m-24 6h25m-29 6h20m-10 7h12m-21 8h17m-12 9h9"/>
+  <path fill="var(--near)" d="M0 81 44 89 73 82 86 83 122 67 181 94 207 91 235 99 266 94 319 69 335 78 346 77 383 99 411 100 430 94 463 84 483 89 505 76 536 85 547 82 575 94 598 92 627 104 644 106 665 116 704 120 750 122 709 125 659 127 631 131 584 133 633 137 712 140 690 143 609 147 565 151 515 153 631 157 689 161 717 168H0Z"/>
+  <path fill="var(--bank)" d="M0 136 47 129 93 138 117 136 166 144 202 142 246 149 311 153 355 158 430 160 491 168H0ZM1000 135 981 141 960 144 936 148 912 148 889 151 946 154 958 156 930 159 883 162 849 168H1000Z"/>
+</svg>
+}

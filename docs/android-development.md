@@ -69,7 +69,9 @@ visible until navigation finishes. A confirmed signed-out session opens the sign
 onboarding use their existing routes. Android and web use the same
 branded startup screen while the account and route load. Resuming a running app keeps the current screen.
 
-Both APK profiles use the same AndroidX Back callback. Android handles the visible keyboard first. A committed Back then uses Material's Escape handling for an open overlay, closes the navigation drawer, or moves one entry back in the packaged WebView history. A cancelled gesture leaves the app state alone. Completing sign-in starts a new WebView history at the first signed-in screen. With no overlay or previous in-app entry, Android handles the Back gesture and its preview.
+Both APK profiles use the same AndroidX Back callback. Android handles the visible keyboard first. Each committed Back dismisses one layer. Material handles Escape first, followed by the navigation drawer, then the most recently opened temporary panel or map popup. With no layers, the native callback checks the current and previous origins and uses `history.back()` to traverse one in-app entry, including a restored list before the first tap. A cancelled gesture leaves the app state alone. Completing sign-in starts a new WebView history at the first signed-in screen. With no overlay or previous in-app entry, Android handles the Back gesture and its preview.
+
+During onboarding, Android Back follows the visible Back control for tour chapters and policy review. The first chapter and starting-point screen leave Back to the shell. A pending policy save consumes Back without leaving the form.
 
 The Android WebView and mobile web share progressive loading and history restoration. With a saved activity open,
 its summary can finish ahead of the map and charts. Back restores the list filters, page and scroll position after

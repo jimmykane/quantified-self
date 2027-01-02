@@ -1,3 +1,4 @@
+import { PageHeaderComponent } from '../shared/page-header/page-header.component';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { MatCardModule } from '@angular/material/card';
 import { MatIconModule } from '@angular/material/icon';
@@ -27,7 +28,7 @@ describe('PoliciesComponent', () => {
 
     await TestBed.configureTestingModule({
       declarations: [PoliciesComponent],
-      imports: [MatCardModule, MatIconModule, RouterTestingModule.withRoutes([]), NoopAnimationsModule],
+      imports: [PageHeaderComponent, MatCardModule, MatIconModule, RouterTestingModule.withRoutes([]), NoopAnimationsModule],
     }).compileComponents();
 
     fixture = TestBed.createComponent(PoliciesComponent);

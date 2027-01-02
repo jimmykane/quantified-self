@@ -4,9 +4,12 @@
       [attr.aria-label]="(detailsExpanded() ? 'Hide' : 'Show') + ' Today details: ' + fullSentence()"
       [attr.aria-expanded]="detailsExpanded()" [attr.aria-controls]="detailsId()" (click)="toggleDetails()">
       @if (greeting()) {
-        <span class="dashboard-today-greeting">{{ greeting() }}</span><span aria-hidden="true"> — </span>
+        <span class="dashboard-briefing-landscape">
+          <app-today-horizon [background]="background()" />
+          <span class="dashboard-today-greeting">{{ greetingLines() }}</span>
+        </span>
       }
-      <span class="dashboard-briefing-sentence" role="status" aria-atomic="true">@for (part of sentenceParts(); track $index) {<span class="dashboard-briefing-phrase" [attr.data-tone]="part.tone">{{ part.text }}</span>}</span>
+      <span class="dashboard-briefing-sentence" role="status" aria-atomic="true">@for (part of briefing().parts; track $index) {<span class="dashboard-briefing-phrase" [attr.data-tone]="part.tone">{{ part.text }}</span>}</span>
     </button>
   </span>
 }

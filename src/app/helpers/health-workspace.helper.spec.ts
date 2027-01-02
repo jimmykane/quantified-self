@@ -1976,6 +1976,25 @@ describe('Health workspace helpers', () => {
     expect(series[0].points[0]).toMatchObject({ timestampMs: session.endTimeMs, value: 33 });
   });
 
+  it('limits sleep scores to seven recorded nights on the same account and keeps missing scores distinct from zero', () => {
+    const sessions = Array.from({ length: 9 }, (_, i) => {
+      const startTimeMs = Date.UTC(2026, 7, i + 1, 22);
+
+      return sleepSession({
+        id: 'night-' + i, sleepDate: '2026-08-' + String(i + 2).padStart(2, '0'),
+        source: { ...sleepSession().source, sourceSessionKey: 'key-' + i },
+        startTimeMs, endTimeMs: startTimeMs + 28800000,
+        score: i === 6 ? undefined : { value: i === 5 ? 0 : 80 + i },
+      });
+    });
+
+    const [row] = buildSleepPriorityRows(sessions.reverse());
+    expect(row.sleepScores?.map(night => night.score)).toEqual([82, 83, 84, 0, null, 87, 88]);
+    expect(row.sleepScores?.[4].valueText).toBe('—');
+    expect(row.sleepScores?.[6].sleepDate).toBe('2026-08-10');
+    expect(buildSleepPriorityRows(sessions.slice(0, 1))[0].sleepScores).toEqual([]);
+  });
+
   it('uses local account ordinals for Sleep priority rows and never exposes provider IDs', () => {
     const rows = buildSleepPriorityRows([
       sleepSession({
@@ -1999,6 +2018,7 @@ describe('Health workspace helpers', () => {
 
     expect(rows.map(row => row.sourceLabel)).toEqual(['Garmin account 2', 'Garmin account 1']);
     expect(new Set(rows.map(row => row.sourceSelectionKey)).size).toBe(2);
+    expect(rows.map(row => row.sleepScores)).toEqual([[], []]);
     const single = buildSleepPriorityRows([sleepSession()]);
     expect(single[0].sourceSelectionKey).toBe(rows[1].sourceSelectionKey);
     expect(rows[0]).toMatchObject({

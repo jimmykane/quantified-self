@@ -71,7 +71,7 @@ mat-card-header mat-icon {
 .responsive-grid {
   display: flex;
   flex-direction: column;
-  gap: var(--space-2);
+  gap: var(--space-4);
 }
 
 /* Ensure identical padding and sizing for alignment */
@@ -91,8 +91,7 @@ mat-card-header mat-icon {
   margin-bottom: var(--space-2);
 }
 
-.event-charts-summary-divider,
-.event-jumps-divider {
+.event-charts-summary-divider {
   margin: var(--space-4) 0 var(--space-2);
 }
 

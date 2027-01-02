@@ -8,12 +8,17 @@
 }
 
 .peek-panel {
+  --peek-hit-size: var(--peek-collapsed-size);
   display: flex;
   align-items: stretch;
   overflow: hidden;
   max-width: 100%;
   transition: width var(--peek-panel-motion-duration) var(--peek-motion-standard);
   will-change: width;
+}
+
+@media (any-pointer: coarse) {
+  .peek-panel { --peek-hit-size: max(var(--qs-tap-min), var(--peek-collapsed-size)); }
 }
 
 .peek-panel.border-mode-content {
@@ -37,10 +42,6 @@
   border: 0;
 }
 
-.peek-panel.border-mode-none .peek-header-wrapper {
-  border-bottom: 0;
-}
-
 .peek-panel.border-mode-none.position-left .peek-toggle,
 .peek-panel.border-mode-none.position-right .peek-toggle,
 .peek-panel.border-mode-none.position-top .peek-toggle {
@@ -50,8 +51,8 @@
 
 .peek-panel.position-left,
 .peek-panel.position-right {
-  width: var(--peek-collapsed-size);
-  min-height: var(--peek-collapsed-size);
+  width: var(--peek-hit-size);
+  min-height: var(--peek-hit-size);
 }
 
 .peek-panel.position-left.expanded,
@@ -71,6 +72,7 @@
 }
 
 .peek-panel.position-top {
+  box-sizing: border-box;
   flex-direction: column;
   width: 100%;
   transform-origin: center top;
@@ -105,8 +107,8 @@
 
 .peek-panel.position-left .peek-toggle,
 .peek-panel.position-right .peek-toggle {
-  width: var(--peek-collapsed-size);
-  min-width: var(--peek-collapsed-size);
+  width: var(--peek-hit-size);
+  min-width: var(--peek-hit-size);
   height: 100%;
   align-self: stretch;
 }
@@ -121,7 +123,7 @@
 
 .peek-panel.position-top .peek-toggle {
   width: 100%;
-  min-height: var(--peek-collapsed-size);
+  min-height: var(--peek-hit-size);
   align-self: stretch;
   border-bottom: 1px solid var(--mat-sys-outline-variant);
 }
@@ -242,12 +244,12 @@
 
 .peek-panel.position-left .peek-main,
 .peek-panel.position-right .peek-main {
-  max-width: calc(var(--peek-expanded-size) - var(--peek-collapsed-size));
+  max-width: calc(var(--peek-expanded-size) - var(--peek-hit-size));
   transform: translateX(0);
 }
 
 .peek-panel.position-top .peek-main {
-  max-height: calc(var(--peek-expanded-size) - var(--peek-collapsed-size));
+  max-height: calc(var(--peek-expanded-size) - var(--peek-hit-size));
   transform: translateY(0);
 }
 
@@ -275,7 +277,6 @@
 
 .peek-header-wrapper {
   display: block;
-  border-bottom: 1px solid var(--mat-sys-outline-variant);
   --bottom-sheet-header-padding: var(--space-4) var(--space-4) var(--space-2);
 }
 

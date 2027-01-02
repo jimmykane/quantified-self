@@ -1,4 +1,5 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { signal } from '@angular/core';
 import { By } from '@angular/platform-browser';
 import { RouterTestingModule } from '@angular/router/testing';
 import { provideRouter, Router } from '@angular/router';
@@ -9,20 +10,26 @@ import { HelpPageComponent } from './help-page.component';
 import { HELP_ACTIONS, HELP_SECTIONS } from '../../shared/help.content';
 import { MarkdownPipe } from '../../helpers/markdown.pipe';
 import { AppHapticsService } from '../../services/app.haptics.service';
+import { SessionPresentationService } from '../../services/session-presentation.service';
 import { routes } from '../../app.routing.module';
 import { requireTestElement, optionalTestElement } from '../../test-support/dom-elements';
 
 describe('HelpPageComponent', () => {
+  const ready = signal(false);
   let component: HelpPageComponent;
   let fixture: ComponentFixture<HelpPageComponent>;
   let haptics: { selection: ReturnType<typeof vi.fn> };
 
   beforeEach(async () => {
+    ready.set(false);
     window.history.replaceState(null, '', '/help');
     haptics = { selection: vi.fn() };
     await TestBed.configureTestingModule({
       imports: [HelpPageComponent, RouterTestingModule.withRoutes([]), NoopAnimationsModule],
-      providers: [{ provide: AppHapticsService, useValue: haptics }],
+      providers: [
+        { provide: AppHapticsService, useValue: haptics },
+        { provide: SessionPresentationService, useValue: { ready } },
+      ],
     }).compileComponents();
 
     fixture = TestBed.createComponent(HelpPageComponent);
@@ -34,6 +41,22 @@ describe('HelpPageComponent', () => {
 
   it('should create', () => {
     expect(component).toBeTruthy();
+  });
+
+  it('keeps the Help search mounted when switching between the guest and compact signed-in headers', () => {
+    const page: HTMLElement = fixture.nativeElement;
+    const search = page.querySelector('input[type="search"]');
+
+    ready.set(true);
+    fixture.detectChanges();
+    expect(page.querySelector('.qs-workspace-page app-page-header h1')?.textContent).toBe('How can we help?');
+    expect(page.querySelector('.hero-subtitle')).toBeNull();
+    expect(page.querySelector('input[type="search"]')).toBe(search);
+
+    ready.set(false);
+    fixture.detectChanges();
+    expect(page.querySelector('.hero-title')).toBeTruthy();
+    expect(page.querySelector('input[type="search"]')).toBe(search);
   });
 
   it('renders every topic as a shareable link and leaves initialization silent', () => {
@@ -308,6 +331,7 @@ describe('Help article routing', () => {
       imports: [HelpPageComponent, NoopAnimationsModule],
       providers: [
         provideRouter([...aliases, { path: 'help', component: HelpPageComponent }]),
+        { provide: SessionPresentationService, useValue: { ready: signal(true) } },
         { provide: AppHapticsService, useValue: { selection: vi.fn() } },
       ],
     }).compileComponents();

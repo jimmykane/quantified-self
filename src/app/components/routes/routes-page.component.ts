@@ -1,8 +1,12 @@
-import { Component, DestroyRef, OnInit, computed, inject, signal } from '@angular/core';
+import { Component, DestroyRef, OnInit, computed, inject, signal, viewChild } from '@angular/core';
+import { DetailLoadStatusComponent } from '../loading/detail-load-status.component';
+import { SectionComponent } from '../shared/section/section.component';
+import { FeaturedSummaryComponent } from '../shared/featured-summary/featured-summary.component';
+import { isRenderableRoutePreview } from '../../helpers/route-preview-map.helper';
 import { SelectionModel } from '@angular/cdk/collections';
 import { BreakpointObserver } from '@angular/cdk/layout';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { firstValueFrom, BehaviorSubject, combineLatest, map, Observable, shareReplay } from 'rxjs';
+import { firstValueFrom, BehaviorSubject, combineLatest, map, Observable, retry, shareReplay, Subject } from 'rxjs';
 import { MatDialog } from '@angular/material/dialog';
 import { Router } from '@angular/router';
 import { Sort, SortDirection } from '@angular/material/sort';
@@ -103,6 +107,7 @@ import { isCOROSRouteUploadUIDAllowlisted } from '@shared/coros-rollout';
 
 interface RoutePageRouteViewModel {
     route: FirestoreRouteJSON;
+    hasPreview: boolean;
     routePreview: FirestoreRouteJSON['preview'] | null;
     name: string;
     routeDate: Date | null;
@@ -197,7 +202,7 @@ const PASSIVE_ROUTE_TABLE_TOOLTIP_MEDIA_QUERIES = ['(pointer: coarse)', '(hover:
 @Component({
     selector: 'app-routes-page',
     standalone: true,
-    imports: [SharedModule, CompactSelectComponent, ActivityFilterPickerComponent, UploadRoutesComponent, RoutePreviewThumbnailComponent, RoutePreviewMapComponent],
+    imports: [SharedModule, DetailLoadStatusComponent, FeaturedSummaryComponent, CompactSelectComponent, ActivityFilterPickerComponent, UploadRoutesComponent, RoutePreviewThumbnailComponent, RoutePreviewMapComponent],
     templateUrl: './routes-page.component.html',
     styleUrls: ['./routes-page.component.scss'],
 })
@@ -321,6 +326,22 @@ export class RoutesPageComponent implements OnInit {
     ));
     readonly routeFilterActive = computed(() => this.isRouteFilterActive());
     readonly routeMapRoutes = computed(() => this.visibleRouteViewModels().map(item => item.route));
+    readonly previewableRoutes = computed(() => this.visibleRouteViewModels().filter(item => item.hasPreview));
+    readonly showAllRoutes = signal(true);
+    private readonly mapSection = viewChild<SectionComponent>('mapSection');
+    private readonly previewId = signal<string | undefined>(undefined);
+    readonly featuredRoute = computed(() => {
+        if (this.showAllRoutes()) return undefined;
+        const id = this.previewId();
+        const rows = this.previewableRoutes();
+
+        return (id && rows.find(row => row.route.id === id)) || rows.at(0);
+    });
+    readonly mapPreview = computed(() => {
+        const item = this.featuredRoute();
+
+        return item ? [item.route] : this.routeMapRoutes();
+    });
     readonly selectedRouteCount = computed(() => this.selectedRouteIDs().length);
     readonly selectedRouteIDSet = computed(() => new Set(this.selectedRouteIDs()));
     readonly suuntoRouteCatchUpPrompt = computed<DashboardActionPromptViewModel | null>(() => {
@@ -496,6 +517,8 @@ export class RoutesPageComponent implements OnInit {
 
         return `${loaded} route${loaded === 1 ? '' : 's'}`;
     });
+    readonly mapFailed = signal(false);
+    readonly fullTable = signal(false);
     readonly routeColumns = [
         'select',
         'preview',
@@ -520,6 +543,9 @@ export class RoutesPageComponent implements OnInit {
         maxGrade: DataGradeMax.type,
     };
     routes$: Observable<RoutePageRouteViewModel[]> | null = null;
+    readonly listState = signal<'loading' | 'ready' | 'error'>('loading');
+    private readonly listRetry$ = new Subject<void>();
+
     readonly routeSelection = new SelectionModel<string>(true, []);
     readonly passiveRouteTableTooltipsDisabled = signal(false);
 
@@ -542,6 +568,9 @@ export class RoutesPageComponent implements OnInit {
             const saved = this.navigationHistory.getRestoredListState('routes', user.uid);
 
             if (saved && this.isRouteSortColumn(saved.sort)) {
+                this.fullTable.set(saved.fullTable ?? false);
+                this.previewId.set(saved.previewId);
+                this.showAllRoutes.set(!saved.previewId);
                 this.routeFilter.set(saved.text);
                 this.routeFileTypeFilter.set(saved.fileType);
                 this.routeActivityTypeFilter.set(saved.activityType);
@@ -553,6 +582,8 @@ export class RoutesPageComponent implements OnInit {
 
             const detachHistory = this.navigationHistory.registerHistoryState(() => ({
                 routes: {
+                    previewId: this.featuredRoute()?.route.id,
+                    fullTable: this.fullTable(),
                     text: this.routeFilter(),
                     fileType: this.routeFileTypeFilter(),
                     activityType: this.routeActivityTypeFilter(),
@@ -588,6 +619,11 @@ export class RoutesPageComponent implements OnInit {
             const options = this.navigationHistory.workspaceListReadOptions(user.uid);
 
             const routeDocuments$ = (options ? this.routeService.getAllRoutes(user, options) : this.routeService.getAllRoutes(user)).pipe(
+                retry({ delay: () => {
+                    this.listState.set('error');
+
+                    return this.listRetry$;
+                } }),
                 shareReplay({ bufferSize: 1, refCount: true }),
             );
 
@@ -619,6 +655,7 @@ export class RoutesPageComponent implements OnInit {
                     this.reconcileSelectionWithVisibleRoutes(filteredRouteViewModels);
                     const sortedRouteViewModels = this.sortRouteViewModels(filteredRouteViewModels, routeSort);
                     this.visibleRouteViewModels.set(sortedRouteViewModels);
+                    this.listState.set('ready');
                     this.navigationHistory.markListReady();
 
                     return sortedRouteViewModels;
@@ -628,6 +665,13 @@ export class RoutesPageComponent implements OnInit {
             this.analyticsService.logRoutesPageView(routeCount);
             this.analyticsService.logSavedRouteAction('view', { routeCount });
         }
+    }
+
+    retryList(): void {
+        if (this.listState() !== 'error') return;
+        this.hapticsService.selection();
+        this.listState.set('loading');
+        this.listRetry$.next();
     }
 
     trackByRouteID(index: number, item: RoutePageRouteViewModel): string {
@@ -1063,6 +1107,27 @@ export class RoutesPageComponent implements OnInit {
         return owner && item.route.id
             ? '/user/' + encodeURIComponent(owner) + '/route/' + encodeURIComponent(item.route.id)
             : null;
+    }
+
+    previewRoute(item: RoutePageRouteViewModel, reveal = false): void {
+        if (!item.hasPreview) return;
+
+        if (this.featuredRoute() !== item) {
+            this.hapticsService.selection();
+            this.previewId.set(item.route.id);
+            this.showAllRoutes.set(false);
+        }
+
+        if (reveal) this.mapSection()?.reveal();
+    }
+
+    nextRoute(): void {
+        const rows = this.previewableRoutes();
+        const current = this.featuredRoute();
+
+        if (current && rows.length > 1) {
+            this.previewRoute(rows[(rows.indexOf(current) + 1) % rows.length]);
+        }
     }
 
     openRouteDetails(item: RoutePageRouteViewModel): void {
@@ -2329,6 +2394,7 @@ export class RoutesPageComponent implements OnInit {
 
         return {
             route,
+            hasPreview: isRenderableRoutePreview(route.preview),
             routePreview: route.preview || null,
             name: routeName,
             routeDate,

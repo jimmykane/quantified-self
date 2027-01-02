@@ -24,7 +24,15 @@ type RouteListPreferences = NonNullable<Extract<AndroidWorkspaceTarget, { worksp
 
 interface HistoryListState {
   eventTable?: { search: string; page: number; tags: string[]; untagged: boolean };
-  routes?: { text: string; fileType: string; activityType: string; sort: NonNullable<RouteListPreferences['sortBy']>; direction: 'asc' | 'desc' };
+  routes?: {
+    previewId?: string;
+    fullTable?: boolean;
+    text: string;
+    fileType: string;
+    activityType: string;
+    sort: NonNullable<RouteListPreferences['sortBy']>;
+    direction: 'asc' | 'desc';
+  };
   allActivityDates?: boolean;
   activityFilters?: ActivityListPreferences;
 }
@@ -34,6 +42,7 @@ interface ScrollEntry {
   left: number;
   views: HistoryListState;
   returnPath: string;
+  parentPath?: string;
   workspace?: boolean;
 }
 
@@ -71,6 +80,7 @@ export class ShellNavigationEffectsService {
 
   private shouldTriggerNavigationHaptics = false;
   private shellScroller: HTMLElement | null = null;
+  private parentPath?: string;
   private lastNavigationPath: string | null = null;
 
   private accountID: string | null = null;
@@ -224,6 +234,7 @@ export class ShellNavigationEffectsService {
     this.history.set(WORKSPACE_ORIGIN_ID, request.entry);
     location.replaceState(`/${request.target.workspace}`, '', { navigationId: WORKSPACE_ORIGIN_ID });
     location.go(request.path, '', detailState);
+    this.parentPath = `/${request.target.workspace}`;
   }
 
   private workspaceListEntry(target: AndroidWorkspaceTarget, path: string): ScrollEntry | undefined {
@@ -251,8 +262,24 @@ export class ShellNavigationEffectsService {
     if (this.accountID === accountID) return;
     this.accountID = accountID;
     this.history.clear();
+    this.parentPath = undefined;
     this.restoredEntry = null;
     this.cancelScrollRestore();
+  }
+
+  /** Follow the same history entry as Android Back only for a known in-app parent. */
+  returnToList(path: string): void {
+    if (this.pendingNavigation) return;
+
+    if (this.parentPath === path) {
+      this.hapticsService.selection();
+      this.injector.get(Location).back();
+
+      return;
+    }
+
+    // A deep link has no trusted list behind it. Replace it to avoid a detail/list loop.
+    void this.router.navigateByUrl(path, { replaceUrl: true });
   }
 
   registerHistoryState(read: () => HistoryListState): () => void {
@@ -371,6 +398,7 @@ export class ShellNavigationEffectsService {
       if (!(event instanceof NavigationEnd)) return;
       const previousPath = this.lastNavigationPath;
       this.lastNavigationPath = this.readNavigationPath(event.urlAfterRedirects);
+      const previousId = this.activeID;
       this.activeID = event.id;
       const navigation = this.pendingNavigation;
       this.pendingNavigation = null;
@@ -384,6 +412,14 @@ export class ShellNavigationEffectsService {
 
       if (this.workspaceRestore?.navigationId === event.id && !this.workspaceRestore.fallingBack
         && !this.workspaceRestore.target.detailId) this.workspaceRestore = null;
+
+      const extras = this.router.currentNavigation?.()?.extras;
+
+      if (navigation?.navigationTrigger !== 'imperative') {
+        this.parentPath = entry?.parentPath;
+      } else if (!extras?.replaceUrl && !extras?.skipLocationChange) {
+        this.parentPath = previousId !== null && this.history.has(previousId) ? previousPath ?? undefined : undefined;
+      }
 
       if (this.shouldTriggerNavigationHaptics) this.hapticsService.selection();
       this.shouldTriggerNavigationHaptics = false;
@@ -452,6 +488,7 @@ export class ShellNavigationEffectsService {
       left: pending?.left ?? this.shellScroller?.scrollLeft ?? 0,
       views,
       returnPath: this.readNavigationPath(nextUrl),
+      parentPath: this.parentPath,
       workspace: this.restoredEntry?.id === id && this.restoredEntry.entry.workspace,
     };
   }

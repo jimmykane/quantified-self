@@ -1,3 +1,4 @@
+import { SectionComponent } from '../../shared/section/section.component';
 import { AfterViewInit, Component, ElementRef, EventEmitter, Input, OnChanges, OnDestroy, OnInit, Output, SimpleChanges, ViewChild } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
@@ -65,6 +66,7 @@ type ReparseSettingsBaseline = ReparseSettingsProposal & {
     styleUrls: ['./admin-queue-stats.component.scss'],
     standalone: true,
     imports: [
+        SectionComponent,
         CommonModule,
         FormsModule,
         MatIconModule,

@@ -1,7 +1,7 @@
-<main class="route-detail-page qs-workspace-page" aria-labelledby="route-detail-title">
+<main data-section-page class="route-detail-page qs-workspace-page" aria-labelledby="route-detail-title">
   <app-page-header [title]="routeDocument() ? routeName() : 'Route details'" titleId="route-detail-title"
     [subtitle]="routeDocument() ? sourceFilename() : null">
-    <a pageHeaderContext mat-button routerLink="/routes" class="route-back-link">
+    <a pageHeaderContext mat-button appListBack="/routes" class="route-back-link">
       <mat-icon aria-hidden="true">arrow_back</mat-icon>
       <span>Routes</span>
     </a>
@@ -116,7 +116,7 @@
     [message]="loadState() === 'source-error' ? 'Could not load the route map and charts.' : 'Loading map and charts…'"
     [retryDisabled]="reprocessing()" (retry)="retryRouteDetails()" />
   } @else if (routeFile()) {
-  <section class="route-detail-section" aria-label="Route map">
+  <section class="route-detail-section" data-section-frame="inset" aria-label="Route map">
     <app-route-map
       [segments]="selectedSegments()"
       [waypoints]="waypointDisplayViews()"
@@ -124,7 +124,7 @@
     </app-route-map>
   </section>
 
-  <section class="route-detail-section" aria-label="Route charts">
+  <section class="route-detail-section" data-section-frame="inset" aria-label="Route charts">
     <app-route-chart
       [segments]="selectedSegments()"
       [userUnitSettings]="unitSettings()"
@@ -134,8 +134,8 @@
   </section>
 
   @if (hasMultipleSegments()) {
-    <section class="route-detail-section" aria-labelledby="route-segments-heading">
-      <header class="route-section-header">
+    <section class="route-detail-section" data-section-frame="inset" aria-labelledby="route-segments-heading">
+      <header class="route-section-header" data-section-divider="secondary">
         <div>
           <h2 id="route-segments-heading">Segments</h2>
           <p>{{ segmentSelectionLabel() }}</p>
@@ -193,8 +193,8 @@
   }
 
   @if (waypointDisplayViews().length > 0) {
-  <section class="route-detail-section" aria-labelledby="route-waypoints-heading">
-    <header class="route-section-header">
+  <section class="route-detail-section" data-section-frame="inset" aria-labelledby="route-waypoints-heading">
+    <header class="route-section-header" data-section-divider="secondary">
       <div>
         <h2 id="route-waypoints-heading">Waypoints</h2>
         <p>{{ waypointDisplayViews().length }} visible</p>

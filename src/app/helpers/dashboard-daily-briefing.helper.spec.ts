@@ -80,7 +80,7 @@ describe('Dashboard daily briefing', () => {
   it('states missing current sleep instead of endorsing older evidence', () => {
     const result = buildDashboardDailyBriefing(signals({ awaitingSleep: true }));
     expect(result.headline).toContain('readiness is waiting for today’s sleep');
-    expect(result.headline).toContain('today’s sleep is not recorded yet');
+    expect(result.headline).toBe('Training state is Fresh and readiness is waiting for today’s sleep.');
     expect(result.headline).not.toContain('within your usual range'); expect(result.tone).toBe('neutral');
   });
   it.each(['loading', 'insufficient', 'unavailable'] as const)('does not turn %s load into a positive summary', state => {

@@ -58,6 +58,19 @@ it('keeps detail values, status messages and Health source context visible at na
       assert.equal(layout.healthColumns, width === 320 ? 1 : width === 840 ? 2 : 3);
 
       if (width === 320) {
+        const intact = await evaluate(`(() => {
+          document.documentElement.style.fontSize = '21px';
+          const values = [...document.querySelectorAll('.stat-value-cell')];
+          const fits = values.every(cell => {
+            const range = document.createRange();
+            range.selectNodeContents(cell);
+            return range.getClientRects().length === 1 && cell.scrollWidth <= cell.clientWidth + 1;
+          });
+          document.documentElement.style.removeProperty('font-size');
+          return values.length > 0 && fits;
+        })()`);
+
+        assert.ok(intact, 'larger type keeps composite numbers on one line without overlap');
         await send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [layout.retry] });
         await send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
         await waitFor(() => evaluate(`document.querySelector('${root} output').textContent.trim() === '1'`), 'Retry remains accessible at 320px');

@@ -614,7 +614,7 @@ Form history and canonical parent/activity join.
 - Swimming chart: `src/app/components/training/training-swim-performance-chart.component.*`
 - Durability trajectory: `src/app/components/training/training-durability-trajectory-chart.component.*`
 - Readiness history chart: `src/app/components/training/training-readiness-trend-chart.component.*`
-- Shared status/comparison cards: `src/app/components/shared/training-summary/training-summary-cards.component.*`
+- Shared status/comparison cards: `src/app/components/shared/training-summary/training-summary-cards.component.*`. Workspace comparisons share one surface with divided rows on phones. Public compact previews retain their own grid.
 - Shared exact-value metric grid: `src/app/components/shared/training-summary/training-metric-grid.component.*`
 - Snapshot service: `src/app/services/dashboard-derived-metrics.service.ts`
 - Shared payload contracts: `shared/derived-metrics.ts`
@@ -2060,6 +2060,8 @@ and strict transport contracts, TypeScript, frontend local build and Functions c
 only synthetic rendered markup at 320px and desktop widths in light/dark; physical haptics require device verification.
 
 ### Workout visual profiles
+
+The Plans preview uses the same profile and step order as the saved workout. It cycles through uncompleted, planned workouts from today onward in the active plan or standalone list. Changing the preview keeps the schedule date and editor selection intact. Strength workouts keep the interval-only reminder. The existing disclosure retains the full instructions, metric choices and repeat controls.
 
 `WorkoutProfileComponent` is the shared read-only interval renderer for the live Plans/Standalone/library editor
 and the **Show profile** disclosure on saved scheduled and library workouts. Saved inspection consumes the complete
@@ -6784,14 +6786,32 @@ no frontend deployment, migration or receipt reset is required.
 
 #### Dashboard daily briefing
 
-The owner-only **At a glance** continues the **Today** greeting in one sentence and one Material text button. The
-greeting stays neutral and each assessment phrase takes its own existing status color. Both are inline, separated by an em dash,
-with natural wrapping and no separate row, status dot, chevron, heading or card. The button opens Training state, Readiness,
-scores and source context below it. The sentence and mounted details both start visible. Selecting the sentence
-collapses or reopens the details; they reset to open on owner changes, without persistence.
-The control exposes its expanded state and target, preserves live status text, and owns one selection haptic per tap.
-Its ripple and filled interaction state are disabled through Material’s public APIs; keyboard focus retains a neutral outline.
-The sentence wraps naturally on phones. Saved chart configuration stays unchanged; hiding Today also unmounts the sentence.
+The owner-only **At a glance** places the greeting and assessment sentence in one Material button.
+Selecting either line toggles the mounted Today details. The control exposes its expanded state and target,
+retains a keyboard focus outline and gives one selection haptic per tap. Details start open and reset when
+the owner changes. The decorative landscape checks the device time zone once per visible minute and
+on return. It estimates sunrise, sunset and twilight locally using the zone’s representative coordinates
+and [USNO solar equations](https://aa.usno.navy.mil/faq/sun_approx). No location permission, workout
+coordinates or remote lookups are needed. It follows the solar elevation through polar day and night.
+Unknown zones and fixed offsets retain the local 06:00–18:00 illustration.
+
+`src/app/helpers/time-zone-coordinates.json` contains public-domain [IANA tzdb](https://www.iana.org/time-zones)
+2026f coordinates. To refresh, convert the per-country `zone.tab` signed degrees, minutes and optional seconds
+to [latitude, longitude] in decimal degrees, round to two decimals, then include geographic links from
+`tzdata.zi` only where the alias has no coordinates of its own. Sort entries by zone identifier.
+
+The greeting and readings share one surface with inset dividers. Customize Today stores the optional
+`greetingBackground` choice in the existing Today layout. Ridges (`ridges`) and Contour lines
+(`contours`) persist explicitly. Ridgeline is the default, so selecting it removes the preference.
+Missing or unknown values also use Ridgeline. All three illustrations share the same clock, and
+the editor shows static previews. Ridgeline keeps the sun, moon and reflection aligned over the lake
+at every viewport size and omits the sunrise and sunset glow. The background does not affect the
+metric selection, data dependencies or assessment logic.
+
+In the starter layout, Sleep joins Training state and Readiness. Other metric orders use the saved sequence.
+The score and status stay visible when the user closes the corresponding scale or explanation. Load columns
+and the Overnight HR line use the existing normalized histories and require at least two readings.
+Missing sleep compacts the affected rows while preserving prior dates, availability and error messages.
 
 `dashboard-daily-briefing.component.ts` only presents the existing `dashboardGlanceSignals` and keeps the actual
 authenticated-owner fence. It starts no Calendar, Training-plan, completion or Timeline-note readers and no timer.
@@ -6801,8 +6821,8 @@ removed; planned sessions, weekly link counts and note titles are not added to t
 
 `dashboard-daily-briefing.helper.ts` composes at most three clauses: Training state, Readiness and one relevant supporting
 Sleep, seven-day HRV or overnight-HR signal. Supporting evidence prioritizes unavailable data, attention/outside-range
-assessments, missing evidence and loading before an ordinary HRV range result. All detailed metrics remain below
-the greeting and are visible until the user collapses them.
+assessments, missing evidence and loading before an ordinary HRV range result. The existing readings remain below
+the greeting. The label controls reveal supporting detail without fetching more data.
 It does not infer causes, prescribe training, add thresholds or introduce a new score. Seven-day HRV is explicitly named
 so it cannot be confused with the latest nightly value. Missing today's sleep remains pending, not a positive assessment.
 
@@ -7335,6 +7355,9 @@ semantics.
 ## Page Sections and Calculations
 
 The sections retain the following relative order when their destination renders them.
+The [shared section frame](design-system.md#framed-workspace-sections) gives primary emphasis to the overview comparison,
+a sport’s Best Build (or training mix when Best Build is unavailable), or the Other Power capacity section.
+The workspace still owns the visibility rules, sport selector, notes and chart states.
 
 ### 1. Compared With Your Usual 28 Days
 
@@ -9046,6 +9069,8 @@ request-time references and prepares Form, while the MCP service keeps the ident
 benchmark checks authoritative. No MCP schema, grant, registered-app contract, plugin starter, or mutation changes.
 
 #### Training impact recap
+
+Training Overview pairs the state card with Fitness (CTL), Fatigue (ATL) and current Form from the existing load metrics. The four- and eight-week views use the same weekly samples as the load metric histories. Missing weeks stay empty. Switching ranges changes only the preview.
 
 Training Overview places an owner-only **Training impact recap** first in Load trajectory, before the full Form chart.
 It summarizes either the trailing 7 completed UTC Training days (the default) or the trailing 28. Both periods end on

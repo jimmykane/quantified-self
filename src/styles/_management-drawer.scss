@@ -5,7 +5,8 @@
   top: var(--qs-visible-top-offset, var(--qs-layout-top-offset, 0px));
   box-sizing: border-box;
   width: min(100%, 38rem);
-  background: var(--mat-sidenav-container-background-color);
+  background: var(--qs-section-surface);
+  border-inline-start: 1px solid var(--qs-section-edge);
   --mat-sidenav-container-shape: 0;
 
   @include bp.max-768 { width: 100%; }

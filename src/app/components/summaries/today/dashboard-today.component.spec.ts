@@ -1,12 +1,18 @@
+import { of } from 'rxjs';
+import { TrainingPlansService } from '../../../services/training-plans.service';
 import { TestBed } from '@angular/core/testing';
 import { signal } from '@angular/core';
 import { Router, provideRouter } from '@angular/router';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { EChartsLoaderService } from '../../../services/echarts-loader.service';
+import { LoggerService } from '../../../services/logger.service';
+import { TodayHistoryLineComponent } from './today-history-line.component';
 import { DashboardTodayComponent } from './dashboard-today.component';
 import { DashboardTodayDataService, type TodayRecordedActivities } from '../../../services/dashboard-today-data.service';
 import { AppUserService } from '../../../services/app.user.service';
 import { AppHapticsService } from '../../../services/app.haptics.service';
 import { AppEventColorService } from '../../../services/color/app.event.color.service';
+import { AppColors } from '../../../services/color/app.colors';
 import { CalendarDayDetailsNavigationService } from '../../../services/calendar-day-details-navigation.service';
 import { defaultDashboardTodaySettings } from '../../../helpers/dashboard-today-settings.helper';
 import type { AppUserInterface } from '../../../models/app-user.interface';
@@ -98,5 +104,118 @@ describe('Today recorded activities', () => {
     const fullDay = host.querySelector<HTMLAnchorElement>('a[mat-button]')!;
     fullDay.addEventListener('click', event => event.preventDefault()); fullDay.click();
     expect(haptics.selection).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe('Today readings', () => {
+  function createReadings() {
+    const haptics = { selection: vi.fn() };
+    const data = { connect: vi.fn(), metrics: signal({}) };
+    TestBed.configureTestingModule({ imports: [DashboardTodayComponent], providers: [
+      { provide: TrainingPlansService, useValue: { watchActivePlan: () => of(null), watchCalendarRestDay: () => of(null) } },
+      provideRouter([]), { provide: AppUserService, useValue: { user: signal(owner) } },
+      { provide: AppHapticsService, useValue: haptics },
+    ] });
+    TestBed.overrideComponent(DashboardTodayComponent, { set: { providers: [{ provide: DashboardTodayDataService, useValue: data }] } });
+    const fixture = TestBed.createComponent(DashboardTodayComponent);
+    const host = requireTestElement(fixture.nativeElement, HTMLElement);
+
+    return { fixture, host, haptics, data };
+  }
+
+  it('keeps the heart rate palette independent of the comparison and follows theme changes', () => {
+    const { fixture, host } = createReadings();
+    const readiness = { overnightHeartRateReadingText: '58 bpm', overnightHeartRateTone: 'positive', overnightHeartRateBars: [] };
+    fixture.componentRef.setInput('settings', { ...defaultDashboardTodaySettings(), trainingState: false,
+      readiness: false, metrics: ['overnight-hr'] });
+    fixture.componentRef.setInput('readiness', readiness);
+    fixture.componentRef.setInput('trainingState', {});
+    fixture.componentRef.setInput('localDate', '2027-01-01');
+    fixture.detectChanges();
+
+    const row = requireTestElement(host.querySelector('.dashboard-today-overnight-hr'), HTMLElement);
+    expect(row.style.getPropertyValue('--qs-today-hr-base')).toBe(AppColors.Red);
+    expect(row.dataset.cueTone).toBe('positive');
+    fixture.componentRef.setInput('readiness', { ...readiness, overnightHeartRateTone: 'negative' });
+    fixture.detectChanges();
+    expect(row.style.getPropertyValue('--qs-today-hr-base')).toBe(AppColors.Red);
+    expect(row.dataset.cueTone).toBe('negative');
+    fixture.componentRef.setInput('darkTheme', true);
+    fixture.detectChanges();
+    expect(row.style.getPropertyValue('--qs-today-hr-base')).toBe(AppColors.LightestRed);
+    expect(row.dataset.cueTone).toBe('negative');
+  });
+
+  it('promotes sleep once, keeps custom order, and resets local details without another read', () => {
+    const { fixture, host, haptics, data } = createReadings();
+    const settings = defaultDashboardTodaySettings();
+
+    const readiness = { score: 0, scoreText: '0/100', label: 'Recover', sleepScore: 0, sleepText: '0/100',
+      availableSignalCount: 1, sleepContextText: 'Today', loadBars: [{ key: 'one', heightPercent: 100 }] };
+
+    for (const [key, value] of Object.entries({ account: owner, owner: true, settings, readiness,
+      trainingState: { label: 'Balanced', scaleTone: 'positive', scalePosition: 2 }, localDate: '2027-01-01' })) {
+      fixture.componentRef.setInput(key, value);
+    }
+
+    fixture.detectChanges();
+    expect(host.querySelectorAll('.dashboard-today-sleep')).toHaveLength(1);
+    expect(host.querySelector('.dashboard-current-state-top .dashboard-today-sleep')?.textContent).toContain('0/100');
+    expect(host.querySelector('.dashboard-today-history-bars')).toBeNull();
+    expect(haptics.selection).not.toHaveBeenCalled();
+    const toggle = host.querySelector<HTMLButtonElement>('[aria-controls="today-detail-readiness"]')!;
+    toggle.click();
+    fixture.detectChanges();
+    expect(toggle.getAttribute('aria-expanded')).toBe('true');
+    expect(host.querySelector<HTMLElement>('#today-detail-readiness')?.hidden).toBe(false);
+    host.querySelector<HTMLButtonElement>('[aria-controls="today-detail-sleep"]')!.click();
+    fixture.detectChanges();
+    expect(toggle.getAttribute('aria-expanded')).toBe('false');
+    expect(host.querySelector<HTMLElement>('#today-detail-sleep')?.hidden).toBe(false);
+    expect(data.connect).toHaveBeenCalledOnce();
+    fixture.componentRef.setInput('settings', { ...settings, metrics: ['sleep', 'load'] });
+    fixture.detectChanges();
+    expect(host.querySelector<HTMLElement>('#today-detail-sleep')?.hidden).toBe(true);
+    expect(Array.from(host.querySelectorAll('dt .reading-label'), el => el.textContent)).toEqual(['Sleep', 'Load']);
+    fixture.componentRef.setInput('settings', { ...settings, metrics: ['load', 'sleep', 'weight'] });
+    fixture.detectChanges();
+    expect(host.querySelector('.dashboard-current-state-top .dashboard-today-sleep')).toBeNull();
+    expect(Array.from(host.querySelectorAll('.dashboard-today-metrics > div > dt'),
+      el => (el.querySelector('.reading-label') ?? el).textContent.trim())).toEqual(['Load', 'Sleep', 'Weight']);
+    fixture.componentRef.setInput('readiness', { ...readiness, score: null, sleepScore: null });
+    fixture.detectChanges();
+    expect(host.querySelector('.dashboard-current-state-top.pending')).toBeNull();
+    fixture.componentRef.setInput('settings', settings);
+    fixture.detectChanges();
+    expect(host.querySelector('.dashboard-current-state-top.pending .dashboard-today-sleep')).not.toBeNull();
+    expect(haptics.selection).toHaveBeenCalledTimes(2);
+  });
+
+  it('renders only the supplied overnight history and never installs chart input handlers', async () => {
+    const chart = { on: vi.fn(), off: vi.fn(), isDisposed: () => false };
+
+    const loader = {
+      init: vi.fn().mockResolvedValue(chart), setOption: vi.fn(), dispose: vi.fn(), resize: vi.fn(),
+      subscribeToViewportResize: vi.fn(() => () => undefined), attachMobileSeriesTapFeedback: vi.fn(),
+    };
+
+    TestBed.configureTestingModule({ imports: [TodayHistoryLineComponent], providers: [
+      { provide: EChartsLoaderService, useValue: loader }, { provide: LoggerService, useValue: { error: vi.fn() } },
+    ] });
+    const fixture = TestBed.createComponent(TodayHistoryLineComponent);
+    const points = [80, 100, 91].map((heightPercent, i) => ({ heightPercent, current: i === 2 }));
+    fixture.componentRef.setInput('points', points);
+    fixture.detectChanges();
+    await vi.waitFor(() => expect(loader.setOption).toHaveBeenCalledOnce());
+    expect(loader.setOption.mock.calls[0][1].series).toEqual([expect.objectContaining({
+      type: 'line', silent: true, data: [{ value: 80, symbolSize: 5 }, { value: 100, symbolSize: 5 }, { value: 91, symbolSize: 9 }],
+    })]);
+    expect(chart.on.mock.calls.map(([event]) => event)).toEqual(['finished']);
+    expect(loader.attachMobileSeriesTapFeedback).not.toHaveBeenCalled();
+    fixture.componentRef.setInput('darkTheme', true);
+    fixture.detectChanges();
+    await vi.waitFor(() => expect(loader.init).toHaveBeenLastCalledWith(fixture.nativeElement, 'dark', undefined));
+    fixture.destroy();
+    expect(loader.dispose).toHaveBeenCalledWith(chart);
   });
 });

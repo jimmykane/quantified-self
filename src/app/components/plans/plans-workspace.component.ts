@@ -15,6 +15,7 @@ import {
   computed,
   effect,
   inject,
+  linkedSignal,
   signal,
   untracked,
   viewChild,
@@ -643,6 +644,25 @@ export class PlansWorkspaceComponent {
       }));
   });
   readonly currentWorkoutRows = computed(() => this.workoutRows().filter(row => row.workout.lifecycle !== 'deleted'));
+  readonly upcomingWorkouts = computed(() => {
+    if (this.view() === 'plans' && this.selectedPlan()?.lifecycle !== 'active') return [];
+    const today = this.today();
+
+    return this.currentWorkoutRows()
+      .filter(row => row.workout.lifecycle === 'planned' && !row.completion && row.workout.localDate >= today)
+      .sort((a, b) => a.workout.localDate.localeCompare(b.workout.localDate));
+  });
+  readonly previewWorkout = linkedSignal(() => this.upcomingWorkouts().at(0));
+
+  nextWorkout(): void {
+    const rows = this.upcomingWorkouts();
+    const current = this.previewWorkout();
+
+    if (!current || rows.length < 2) return;
+    this.previewWorkout.set(rows[(rows.indexOf(current) + 1) % rows.length]);
+    this.haptics.selection();
+  }
+
   readonly planScheduleDate = computed(() => {
     const plan = this.selectedPlan();
 

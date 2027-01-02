@@ -1,3 +1,4 @@
+import { SectionComponent } from '../../shared/section/section.component';
 import { CommonModule } from '@angular/common';
 import { ChangeDetectionStrategy, Component, OnDestroy, OnInit, computed, inject, signal } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
@@ -20,7 +21,7 @@ const days = (value: TrialChoice): BillingTrialDays => value === 'default' ? nul
 const description = (value: TrialChoice): string => value === 'default' ? 'use each price’s existing offer' : value === '0' ? 'no free trial; payment starts at checkout' : `${value}-day free trial for eligible new members`;
 
 @Component({ selector: 'app-admin-billing-policy', standalone: true,
-  imports: [CommonModule, RouterLink, MatButtonModule, MatDialogModule, MatIconModule, MatProgressSpinnerModule, PageHeaderComponent, CompactSelectComponent],
+  imports: [SectionComponent, CommonModule, RouterLink, MatButtonModule, MatDialogModule, MatIconModule, MatProgressSpinnerModule, PageHeaderComponent, CompactSelectComponent],
   templateUrl: './admin-billing-policy.component.html', styleUrl: './admin-billing-policy.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush })
 export class AdminBillingPolicyComponent implements OnInit, OnDestroy {

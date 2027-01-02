@@ -1,10 +1,10 @@
-<main class="event-dashboard-container qs-workspace-page" aria-label="Event details">
+<main data-section-page class="event-dashboard-container qs-workspace-page" aria-label="Event details">
 
 
 
   @if (progressiveDetails && privateLoadState() === 'unavailable') {
   <p role="status">This activity is unavailable.</p>
-  <a mat-button routerLink="/activities">Activities</a>
+  <a mat-button appListBack="/activities">Activities</a>
   } @else if (progressiveDetails && !summaryPreview() && privateLoadState() === 'record-error') {
   <app-detail-load-status heading="Activity summary" icon="directions_run" [compact]="true" [failed]="true"
     message="Could not load the activity." (retry)="retryPrivateDetails()" />
@@ -70,7 +70,7 @@
         @if (!showBasemap) {
         <p>Basemap unavailable in this demo build.</p>
         } @else if (selectedActivitiesDebounced().length > 0) {
-        <app-event-card-map [selectedActivities]="selectedActivitiesDebounced()" [targetUserID]="targetUserID()"
+        <app-event-card-map data-section-frame="inset" [selectedActivities]="selectedActivitiesDebounced()" [targetUserID]="targetUserID()"
           [user]="activeUser" [event]="activeEvent">
         </app-event-card-map>
         } @else {
@@ -89,7 +89,7 @@
           <span>Please select at least one activity to view the chart.</span>
         </div>
         } @else if (hasChartDataFlag()) {
-        <app-event-card-chart #eventChart tabindex="-1" aria-label="Event charts" [selectedActivities]="selectedActivitiesDebounced()" [targetUserID]="targetUserID()"
+        <app-event-card-chart data-section-frame="inset" #eventChart tabindex="-1" aria-label="Event charts" [selectedActivities]="selectedActivitiesDebounced()" [targetUserID]="targetUserID()"
           [user]="activeUser" [waterMark]="activeUser.brandText ?? null" [event]="activeEvent"
           [darkTheme]="darkTheme()" [swimIntervalFocus]="swimChartFocus()"
           (swimIntervalFocusCleared)="onSwimIntervalFocusCleared($event)"
@@ -100,15 +100,14 @@
         }
 
         @if (hasSwimLengthsFlag()) {
-        <mat-divider></mat-divider>
-        <app-event-card-swim-lengths [selectedActivities]="selectedActivitiesInstant()"
+        <app-event-card-swim-lengths data-section-frame="inset" [selectedActivities]="selectedActivitiesInstant()"
           [unitSettings]="userUnitSettings()" [event]="activeEvent">
         </app-event-card-swim-lengths>
         }
 
         <!-- Laps Section -->
         @if (hasLapsFlag()) {
-        <app-event-card-laps [selectedActivities]="selectedActivitiesInstant()" [unitSettings]="userUnitSettings()"
+        <app-event-card-laps data-section-frame="inset" [selectedActivities]="selectedActivitiesInstant()" [unitSettings]="userUnitSettings()"
           [event]="activeEvent" [canCustomize]="isOwner()" [canFocusCharts]="canFocusSwimCharts()"
           [focusedSwimInterval]="swimChartFocus()" (swimIntervalFocus)="onSwimIntervalFocus($event)"
           (swimIntervalFocusCleared)="onSwimIntervalFocusCleared($event)">
@@ -116,8 +115,7 @@
         }
 
         @if (hasJumpsFlag()) {
-        <mat-divider class="event-jumps-divider"></mat-divider>
-        <app-event-card-jumps [selectedActivities]="selectedActivitiesInstant()" [unitSettings]="userUnitSettings()"
+        <app-event-card-jumps data-section-frame="inset" [selectedActivities]="selectedActivitiesInstant()" [unitSettings]="userUnitSettings()"
           [event]="activeEvent">
         </app-event-card-jumps>
         }

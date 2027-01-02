@@ -3,34 +3,38 @@
 
 :host {
   display: block;
+  container-type: inline-size;
   min-width: 0;
 }
 
-:host(.training-summary-cards--preview) { container-type: inline-size; }
 .training-summary-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
-  gap: var(--space-3);
 }
 
 .training-summary-card {
-  box-sizing: border-box;
   display: grid;
   align-content: start;
   gap: var(--space-1);
   min-width: 0;
-  min-height: 112px;
-  padding: var(--space-4);
+  overflow-wrap: anywhere;
 }
 
-.training-state-panel {
-  --qs-glass-panel-bg: color-mix(in srgb, var(--mat-sys-secondary-container) 28%, var(--mat-sys-surface-container-low));
-  --qs-glass-panel-border: var(--mat-sys-outline-variant);
+.training-summary-rows {
+  display: flex;
+  flex-wrap: wrap;
+  row-gap: var(--space-4);
 }
 
-.training-comparison-status-panel {
-  grid-column: span 2;
+.training-summary-rows .training-summary-card {
+  flex: 1 1 12rem;
+  padding-inline: var(--space-4);
+  border-inline-start: 1px solid var(--qs-section-rule);
+
+  &:first-child { padding-inline-start: 0; border: 0; }
+  &:last-child { padding-inline-end: 0; }
 }
+
+.training-summary-rows .training-comparison-status-panel { flex-basis: 100%; }
 
 .training-metric-label {
   color: var(--mat-sys-on-surface-variant);
@@ -137,36 +141,38 @@ app-metric-indicator {
   margin-bottom: 0;
 }
 
-@media (max-width: bp.$bp-max-640) {
-  .training-summary-grid:not(.training-summary-grid--preview) {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
-  .training-state-panel {
-    grid-column: 1 / -1;
-    min-height: 110px;
-  }
-
-  .training-comparison-panel {
-    min-height: 120px;
-    padding: var(--space-4);
-  }
-
-  .training-summary-value-row strong {
-    font-size: 22px;
-  }
-
-  .training-comparison-status-panel .training-summary-value-row strong {
-    font-size: 19px;
-  }
-
-  .training-summary-caption {
-    font-size: 12px;
-  }
-
-}
-
 @container (max-width: #{bp.$bp-max-640}) {
+  .training-summary-rows {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    row-gap: 0;
+  }
+
+  .training-summary-rows .training-summary-card {
+    padding: var(--space-3) 0;
+    border-inline-start: 0;
+    grid-template-columns: minmax(0, 1fr) fit-content(52%);
+    column-gap: var(--space-3);
+    align-items: center;
+
+    &:first-child { padding-block-start: 0; }
+    &:last-child { padding-block-end: 0; }
+    & + .training-summary-card { border-top: 1px solid var(--qs-section-rule); }
+  }
+
+  .training-summary-rows .training-summary-value-row {
+    grid-area: 1 / 2 / 3 / 3;
+    justify-content: flex-end;
+    text-align: end;
+    min-width: 0;
+  }
+
+  .training-summary-rows .training-summary-caption { grid-area: 2 / 1; }
+  .training-summary-rows .training-state-update,
+  .training-summary-rows app-metric-indicator { grid-column: 1 / -1; width: 100%; }
+
+  .training-comparison-status-panel .training-summary-value-row strong { font-size: 1.25rem; }
+
   .training-summary-grid--preview .training-state-panel {
     grid-column: auto;
   }
@@ -178,4 +184,24 @@ app-metric-indicator {
   .training-summary-grid--preview .training-summary-card:nth-child(n + 3) {
     border-top: 1px solid var(--mat-sys-outline-variant);
   }
+}
+
+app-featured-summary {
+  --featured-title-color: var(--qs-status-info);
+  padding-block-end: var(--space-4);
+  margin-block-end: var(--space-4);
+  border-bottom: 1px solid var(--qs-section-rule);
+}
+
+app-compact-select {
+  margin-inline-start: auto;
+}
+
+.load-preview-empty {
+  display: flex;
+  gap: var(--space-2);
+  align-items: center;
+  flex-wrap: wrap;
+  color: var(--mat-sys-on-surface-variant);
+  font: var(--mat-sys-body-small);
 }

@@ -20,6 +20,7 @@
     justify-content: space-between;
     align-items: center;
     gap: var(--space-4);
+    flex-wrap: wrap;
     margin-bottom: var(--space-4);
 
     h2 {
@@ -63,25 +64,36 @@
     }
 }
 
-.health-grid,
-.mini-card-grid {
-    display: grid;
-    gap: var(--space-4);
+.admin-links {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+    margin-block: var(--space-4);
 }
 
 .health-grid {
+    display: grid;
     grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 1px;
+    background: var(--qs-section-rule);
 
     @include bp.handset-or-tablet-portrait {
         grid-template-columns: repeat(2, minmax(0, 1fr));
     }
+}
 
-    @include bp.xsmall {
-        gap: var(--space-3);
-    }
+.overview-card {
+    background: var(--qs-section-surface);
+    padding: var(--space-3);
+    overflow-wrap: anywhere;
+    &.status-ok .overview-value { color: var(--qs-theme-success); }
+    &.status-warning .overview-value { color: var(--mat-sys-tertiary); }
+    &.status-error .overview-value { color: var(--mat-sys-error); }
 }
 
 .mini-card-grid {
+    display: grid;
+    gap: var(--space-4);
     grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
 }
 
@@ -91,22 +103,16 @@
     gap: var(--space-8);
 
     @include bp.handset-or-tablet-portrait {
-        grid-template-columns: 1fr;
+        grid-template-columns: minmax(0, 1fr);
     }
 }
 
-.overview-card,
 .mini-status-card,
 .queue-card {
     border-radius: var(--radius-sm);
     border-inline-start: 4px solid transparent;
 }
 
-.overview-card {
-    min-height: 132px;
-}
-
-.overview-card,
 .mini-status-card,
 .queue-card {
     padding: var(--space-4);
@@ -120,7 +126,7 @@
     color: var(--mat-sys-on-surface-variant);
     font-size: 0.82rem;
     font-weight: 600;
-    text-transform: uppercase;
+    flex-wrap: wrap;
 
     mat-icon {
         @include icons.size(var(--qs-icon-size-lg));
@@ -240,7 +246,7 @@ table th {
     color: var(--mat-sys-on-surface-variant);
     font-size: 0.78rem;
     font-weight: 600;
-    text-transform: uppercase;
+    flex-wrap: wrap;
 }
 
 table td {
@@ -304,11 +310,8 @@ mat-chip {
         gap: var(--space-3);
     }
 
-    .overview-card {
-        min-height: 118px;
-    }
+    .overview-card { padding: var(--space-2); }
 
-    .overview-card,
     .mini-status-card {
         padding: var(--space-4);
     }

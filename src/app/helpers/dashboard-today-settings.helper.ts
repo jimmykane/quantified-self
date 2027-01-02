@@ -3,6 +3,8 @@ import type {
   DashboardTodayMetricId,
 } from '../models/app-user.interface';
 
+export const DEFAULT_TODAY_BACKGROUND = 'ridgeline';
+
 export const DASHBOARD_TODAY_METRICS: readonly {
   id: DashboardTodayMetricId;
   label: string;
@@ -94,6 +96,11 @@ export function normalizeDashboardTodaySettings(
   const source = value as Record<string, unknown>;
 
   if (source.version !== 1) return legacy;
+
+  // An absent preference follows the default, including on older dashboards.
+  if (source.greetingBackground === 'ridges' || source.greetingBackground === 'contours') {
+    legacy.greetingBackground = source.greetingBackground;
+  }
 
   for (const key of [
     'trainingState',

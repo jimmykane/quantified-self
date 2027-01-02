@@ -1,4 +1,4 @@
-<main class="supported-activities-page">
+<main data-section-page class="supported-activities-page">
   <section class="hero-section" aria-labelledby="supported-activities-title">
     <p class="eyebrow">Activity types</p>
     <h1 id="supported-activities-title">Supported activity types</h1>
@@ -9,15 +9,15 @@
     </p>
   </section>
 
-  <section id="activity-catalog" class="content-section catalog-section" aria-labelledby="activity-catalog-title">
-    <div class="section-heading">
+  <section data-section-frame="inset" id="activity-catalog" class="content-section catalog-section" aria-labelledby="activity-catalog-title">
+    <div class="section-heading" data-section-divider="primary">
       <p class="eyebrow">Activity catalog</p>
       <h2 id="activity-catalog-title">Find an activity</h2>
       <p>Every group is open so you can scan the activity types Quantified Self recognizes.</p>
     </div>
 
     <div class="catalog-toolbar">
-      <mat-form-field appearance="outline" class="activity-search">
+      <mat-form-field appearance="outline" class="activity-search qs-search-long-label">
         <mat-label>Search activity types and groups</mat-label>
         <mat-icon matPrefix>search</mat-icon>
         <input
@@ -80,8 +80,8 @@
     }
   </section>
 
-  <section class="content-section" aria-labelledby="specialized-surfaces-title">
-    <div class="section-heading">
+  <section data-section-frame="inset" class="content-section" aria-labelledby="specialized-surfaces-title">
+    <div class="section-heading" data-section-divider="secondary">
       <p class="eyebrow">What you can see in an activity</p>
       <h2 id="specialized-surfaces-title">Extra details appear when the data is there</h2>
       <p>
@@ -89,9 +89,9 @@
         jumps, and charts only when the imported activity includes them.
       </p>
     </div>
-    <div class="presentation-grid">
+    <div data-section-grid class="presentation-grid">
       @for (item of specializedSurfaces; track item.title) {
-      <mat-card appearance="outlined" class="presentation-card">
+      <mat-card appearance="outlined" class="presentation-card qs-card-plain">
         <mat-card-header>
           <div mat-card-avatar class="presentation-avatar">
             <mat-icon aria-hidden="true">{{ item.icon }}</mat-icon>
@@ -106,8 +106,8 @@
     </div>
   </section>
 
-  <section class="content-section provider-section" aria-labelledby="provider-context-title">
-    <div class="section-heading">
+  <section data-section-frame="inset" class="content-section provider-section" aria-labelledby="provider-context-title">
+    <div class="section-heading" data-section-divider="secondary">
       <p class="eyebrow">Your data source</p>
       <h2 id="provider-context-title">Your device, service, or file determines the detail</h2>
       <p>
@@ -128,8 +128,8 @@
   </section>
 
   <section class="supplemental-section diving-details-section" aria-labelledby="diving-support-title">
-    <mat-card appearance="outlined" class="supplemental-card">
-      <mat-card-header>
+    <mat-card data-section-frame appearance="outlined" class="supplemental-card">
+      <mat-card-header data-section-divider="secondary">
         <div mat-card-avatar class="supplemental-avatar supplemental-avatar--dive">
           <mat-icon aria-hidden="true">scuba_diving</mat-icon>
         </div>
@@ -150,8 +150,8 @@
   </section>
 
   <section class="supplemental-section support-details-section" aria-labelledby="support-levels-title">
-    <mat-card appearance="outlined" class="supplemental-card">
-      <mat-card-header>
+    <mat-card data-section-frame appearance="outlined" class="supplemental-card">
+      <mat-card-header data-section-divider="secondary">
         <div mat-card-avatar class="supplemental-avatar">
           <mat-icon aria-hidden="true">info</mat-icon>
         </div>

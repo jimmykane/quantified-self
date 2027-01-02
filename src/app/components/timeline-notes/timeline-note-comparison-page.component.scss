@@ -19,7 +19,7 @@
 .comparison-availability h2 { font: var(--mat-sys-title-small); margin-block: 0 var(--space-2); }
 .comparison-availability ul { padding-inline-start: var(--space-5); }
 .comparison-availability li { margin-block: var(--space-2); overflow-wrap: anywhere; }
-.comparison-history { border-top: 1px solid var(--mat-sys-outline-variant); padding-block-start: var(--space-5); margin-block-start: var(--space-1); --health-metric-series-chart-height: 250px; }
+.comparison-history { margin-block-start: var(--space-1); --health-metric-series-chart-height: 250px; }
 .comparison-history-heading h2 { font: var(--mat-sys-title-medium); margin: 0; }
 .comparison-history-heading mat-form-field { width: 220px; }
 .comparison-empty { padding-block: var(--space-8); color: var(--mat-sys-on-surface-variant); }

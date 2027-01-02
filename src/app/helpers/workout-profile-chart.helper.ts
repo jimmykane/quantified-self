@@ -1,6 +1,7 @@
 import type { UserUnitSettingsInterface } from '@sports-alliance/sports-lib';
 import type { CustomSeriesOption } from 'echarts/charts';
 import type { EChartsType } from 'echarts/core';
+import { AppColors } from '../services/color/app.colors';
 import { buildDashboardEChartsStyleTokens } from './dashboard-echarts-style.helper';
 import { ECHARTS_GLOBAL_FONT_FAMILY } from './echarts-theme.helper';
 import { buildPaceAxisConfig } from './pace-axis.helper';
@@ -19,7 +20,7 @@ function speedAxis(maximum: number): { min: number; max: number; interval: numbe
 
 export function buildWorkoutProfileChartOption(model: WorkoutProfileModel, metric: WorkoutProfileMetric | null,
   selectedKey: string | null, changedStepIds: readonly string[], dark: boolean, width: number,
-  units?: UserUnitSettingsInterface | null, locale?: string): Parameters<EChartsType['setOption']>[0] {
+  units?: UserUnitSettingsInterface | null, locale?: string, preview = false): Parameters<EChartsType['setOption']>[0] {
   const style = buildDashboardEChartsStyleTokens(dark, width);
 
   const metricBands = (step: WorkoutProfileModel['occurrences'][number]) => step.targets
@@ -39,6 +40,10 @@ export function buildWorkoutProfileChartOption(model: WorkoutProfileModel, metri
       : { min: 0, max: upper, inverse: false, splitNumber: 3, tickValues: undefined };
 
   const purposeGrid = metric ? 1 : 0;
+
+  const stepColor = (index: number) => model.occurrences[index].purpose === 'work'
+    ? (dark ? AppColors.LightBlue : AppColors.DeepBlue) : (dark ? AppColors.LightOrange : AppColors.StrongOrange);
+
   const series: CustomSeriesOption[] = [];
 
   if (metric) {
@@ -58,7 +63,8 @@ export function buildWorkoutProfileChartOption(model: WorkoutProfileModel, metri
 
         return { type: 'rect', shape: { x: low[0] - size[0] * .4, y: Math.min(low[1], high[1]) - (height === 0 ? 2 : 0),
           width: size[0] * .8, height: height || 4 },
-        style: { fill: style.trendLineColor, opacity: selected ? .85 : .5, stroke: style.textColor,
+        style: { fill: preview ? stepColor(index) : style.trendLineColor,
+          opacity: selected ? .85 : preview ? .75 : .5, stroke: preview && !selected ? stepColor(index) : style.textColor,
           lineWidth: selected ? 3 : 1, lineDash: relative ? [5, 3] : undefined } };
       },
     });
@@ -78,7 +84,8 @@ export function buildWorkoutProfileChartOption(model: WorkoutProfileModel, metri
         { type: 'rect', shape: { x: point[0] - size[0] * .4, y: point[1] - 15, width: size[0] * .8, height: 30 },
           style: { fill: style.gridColor, stroke: style.textColor, lineWidth: selected ? 3 : 1,
             lineDash: changed ? [2, 2] : undefined } },
-        { type: 'text', style: { x: point[0], y: point[1], text: WORKOUT_PROFILE_PURPOSE_SHORT_LABELS[step.purpose],
+        { type: 'text', style: { x: point[0], y: point[1],
+          text: preview && size[0] < 30 ? String(step.ordinal) : WORKOUT_PROFILE_PURPOSE_SHORT_LABELS[step.purpose],
           align: 'center', verticalAlign: 'middle', fill: style.textColor, fontSize: 12,
           fontWeight: selected ? 'bold' : 'normal', fontFamily: ECHARTS_GLOBAL_FONT_FAMILY } },
       ] };
@@ -87,16 +94,19 @@ export function buildWorkoutProfileChartOption(model: WorkoutProfileModel, metri
 
   const xAxis = { type: 'category' as const, data: model.occurrences.map(step => String(step.ordinal)),
     axisTick: { show: false }, axisLine: { show: false }, splitLine: { show: false },
-    axisLabel: { color: style.secondaryTextColor, interval: 0 } };
+    axisLabel: { color: style.secondaryTextColor, interval: 0, show: !preview } };
+
+  const left = preview ? 64 : 88;
 
   return {
     animation: false, backgroundColor: 'transparent', textStyle: { fontFamily: ECHARTS_GLOBAL_FONT_FAMILY },
-    grid: metric ? [{ left: 88, right: 8, top: 12, height: 170 }, { left: 88, right: 8, top: 202, height: 36 }]
+    grid: metric ? [{ left, right: 8, top: 12, height: preview ? 94 : 170 },
+      { left, right: 8, top: preview ? 126 : 202, height: 36 }]
       : [{ left: 8, right: 8, top: 16, height: 36 }],
     xAxis: metric ? [{ ...xAxis, axisLabel: { show: false } }, { ...xAxis, gridIndex: 1 }] : [xAxis],
     yAxis: metric ? [{ type: 'value', ...axis,
       axisLine: { show: false }, axisTick: { show: false, customValues: tickValues }, splitLine: { lineStyle: { color: style.gridColor } },
-      axisLabel: { color: style.secondaryTextColor, fontSize: 12, customValues: tickValues,
+      axisLabel: { color: style.secondaryTextColor, fontSize: preview ? 10 : 12, hideOverlap: preview, customValues: tickValues,
         formatter: (value: number) => formatWorkoutProfileAxis(value / unitFactor, metric, model.structure, units, locale) } },
     { type: 'value', gridIndex: 1, min: 0, max: 1, show: false }]
       : [{ type: 'value', min: 0, max: 1, show: false }],

@@ -1,11 +1,11 @@
-<main class="qs-workspace-page" aria-labelledby="maintenance-title">
+<main data-section-page class="qs-workspace-page" aria-labelledby="maintenance-title">
     <app-page-header title="System Maintenance" titleId="maintenance-title" eyebrow="Administration"
         leadingIcon="engineering" subtitle="Manage application availability across environments" />
 
     <div class="maintenance-grid">
         <!-- Production Maintenance -->
-        <mat-expansion-panel class="maintenance-panel" [expanded]="true">
-            <mat-expansion-panel-header
+        <mat-expansion-panel data-section-frame class="maintenance-panel" [expanded]="true">
+            <mat-expansion-panel-header data-section-divider="secondary"
                 class="maintenance-status-header" [class.maintenance-enabled]="prodMaintenance.enabled">
                 <mat-panel-title class="maintenance-header-title">
                     <mat-icon>
@@ -48,8 +48,8 @@
         </mat-expansion-panel>
 
         <!-- Beta Maintenance -->
-        <mat-expansion-panel class="maintenance-panel" [expanded]="true">
-            <mat-expansion-panel-header
+        <mat-expansion-panel data-section-frame class="maintenance-panel" [expanded]="true">
+            <mat-expansion-panel-header data-section-divider="secondary"
                 class="maintenance-status-header" [class.maintenance-enabled]="betaMaintenance.enabled">
                 <mat-panel-title class="maintenance-header-title">
                     <mat-icon>
@@ -92,8 +92,8 @@
         </mat-expansion-panel>
 
         <!-- Dev Maintenance -->
-        <mat-expansion-panel class="maintenance-panel" [expanded]="true">
-            <mat-expansion-panel-header
+        <mat-expansion-panel data-section-frame class="maintenance-panel" [expanded]="true">
+            <mat-expansion-panel-header data-section-divider="secondary"
                 class="maintenance-status-header" [class.maintenance-enabled]="devMaintenance.enabled">
                 <mat-panel-title class="maintenance-header-title">
                     <mat-icon>

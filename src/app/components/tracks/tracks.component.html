@@ -1,11 +1,12 @@
-<mat-card class="tracks-map-shell mat-elevation-z0">
+<mat-card data-section-page class="tracks-map-shell mat-elevation-z0">
   @if (user) {
   <app-peek-panel class="tracks-search-peek" position="top" topAnchor="center"
     [expanded]="searchPeekExpanded()"
     (expandedChange)="searchPeekExpanded.set($event)"
     [defaultExpanded]="searchPeekDefaultExpanded()"
-    borderMode="none" [expandedSizePx]="332" [collapsedSizePx]="28" ariaLabelExpand="Expand filters"
+    [expandedSizePx]="332" [collapsedSizePx]="28" ariaLabelExpand="Expand filters"
     ariaLabelCollapse="Collapse filters">
+    <div peek-header data-section-divider="primary" aria-hidden="true"></div>
     <app-event-search class="compact-filter-layout" [compact]="true"
       [startOfTheWeek]="user.settings.unitSettings.startOfTheWeek" [showDatePicker]="true"
       [showActivityTypePicker]="true" [dateRangesToShow]="dateRangesToShow"
@@ -19,6 +20,9 @@
   }
 
   <div #mapDiv id="map"></div>
+  @if (totalProgress() < 100) {
+    <app-my-tracks-progress-info [totalProgress]="totalProgress()" [bufferProgress]="bufferProgress()" />
+  }
   @if (selectedStartPoint(); as startPoint) {
   @if (selectedStartPointScreen(); as startPointScreen) {
   @if (getStartPointPopupContent(startPoint); as popupContent) {
@@ -32,7 +36,8 @@
       [event]="resolveStartPointEvent(startPoint)"
       [user]="user"
       [actionLabel]="'Open activity'"
-      [dismissible]="false"
+      [dismissible]="true"
+      (dismiss)="closeSelectedStartPointPopup()"
       (actionClick)="openSelectedStartPointEvent()">
     </app-map-activity-popup>
   </div>

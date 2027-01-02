@@ -999,11 +999,11 @@ describe('SideNavComponent', () => {
     });
 });
 
-describe('flat sidenav style contract without fixtures', () => {
-    it('keeps flat rows with accessible touch targets and tokenized utility spacing', () => {
+describe('sidenav style contract without fixtures', () => {
+    it('keeps the active marker, touch targets and utility spacing on one level', () => {
         const styles = readFileSync(resolve(process.cwd(), 'src/app/components/sidenav/sidenav.component.scss'), 'utf8');
         expect(styles).not.toContain('.sidenav-subitem');
-        expect(styles).toContain('border-inline-start-color: var(--mat-sys-primary)');
+        expect(styles).toContain('linear-gradient(180deg, var(--qs-section-spectrum))');
         expect(styles).toContain('min-height: var(--qs-tap-min)');
         expect(styles).toContain('min-height: 100%');
         expect(styles).toContain('margin-top: auto');

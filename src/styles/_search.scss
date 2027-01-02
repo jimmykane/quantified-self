@@ -20,3 +20,15 @@
         background-color: var(--mat-sys-surface-container-lowest);
     }
 }
+
+// Keep descriptive search labels inside narrow fields before Material measures the prefix.
+.qs-search-long-label {
+    container-type: inline-size;
+
+    @container (max-width: 22rem) {
+        mat-label {
+            font: var(--mat-sys-body-small);
+            letter-spacing: normal;
+        }
+    }
+}

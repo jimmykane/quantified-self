@@ -1,12 +1,9 @@
-<main class="qs-workspace-page" aria-labelledby="billing-policy-title">
+<main data-section-page class="qs-workspace-page" aria-labelledby="billing-policy-title">
   <app-page-header title="Billing policy" titleId="billing-policy-title" eyebrow="Administration" leadingIcon="payments"
     subtitle="Set introductory trial offers for new Pro members."></app-page-header>
   <p><a mat-button routerLink="/admin"><mat-icon>arrow_back</mat-icon> Admin dashboard</a></p>
-  <section aria-labelledby="trial-heading">
-    <div class="section-heading">
-      <h2 id="trial-heading">Introductory trials</h2>
-      <button mat-button type="button" [disabled]="loading() || saving()" (click)="load(true)"><mat-icon>refresh</mat-icon> Refresh</button>
-    </div>
+  <app-section heading="Introductory trials" headingId="trial-heading" emphasis="primary" icon="calendar_month">
+    <button sectionActions mat-button type="button" [disabled]="loading() || saving()" (click)="load(true)"><mat-icon>refresh</mat-icon> Refresh</button>
     <p>Pro trial offers apply to eligible members with no previous subscription on monthly or yearly billing.</p>
     <p class="secondary">Use price settings keeps each price’s existing offer. Off starts paid billing at checkout. Existing subscriptions, complimentary extensions and accepted checkout terms keep their current terms.</p>
     @if (loading()) { <mat-progress-spinner mode="indeterminate" diameter="24" aria-label="Loading trial settings"></mat-progress-spinner> }
@@ -28,5 +25,5 @@
     }
     @if (error()) { <p class="error" role="alert">{{ error() }}</p> }
     @if (notice()) { <p role="status">{{ notice() }}</p> }
-  </section>
+  </app-section>
 </main>

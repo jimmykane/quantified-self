@@ -8,7 +8,7 @@ import { LoggerService } from '../../../services/logger.service';
 import { AppUserService } from '../../../services/app.user.service';
 import { AppActivityCursorService } from '../../../services/activity-cursor/app-activity-cursor.service';
 import { AppThemeService } from '../../../services/app.theme.service';
-import { AppThemes, DynamicDataLoader, LapTypes } from '@sports-alliance/sports-lib';
+import { AppThemes, DataJumpEvent, DynamicDataLoader, LapTypes } from '@sports-alliance/sports-lib';
 import { AppUserSettingsQueryService } from '../../../services/app.user-settings-query.service';
 import { MarkerFactoryService } from '../../../services/map/marker-factory.service';
 import { MapboxLoaderService } from '../../../services/mapbox-loader.service';
@@ -20,6 +20,8 @@ import { MatMenuModule } from '@angular/material/menu';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { NoopAnimationsModule } from '@angular/platform-browser/animations';
+import { BackDismissDirective } from '../../../directives/back-dismiss.directive';
+import { handleAndroidBackOverlay } from '../../../helpers/android-webview.helper';
 import { requireTestElement } from '../../../test-support/dom-elements';
 
 describe('EventCardMapComponent', () => {
@@ -109,7 +111,7 @@ describe('EventCardMapComponent', () => {
     mockHaptics.error.mockClear();
 
     await TestBed.configureTestingModule({
-      imports: [MatButtonModule, MatIconModule, MatMenuModule, MatTooltipModule, MatProgressSpinnerModule, NoopAnimationsModule],
+      imports: [BackDismissDirective, MatButtonModule, MatIconModule, MatMenuModule, MatTooltipModule, MatProgressSpinnerModule, NoopAnimationsModule],
       declarations: [EventCardMapComponent],
       providers: [
         { provide: MapboxLoaderService, useValue: mockMapboxLoader },
@@ -221,6 +223,28 @@ describe('EventCardMapComponent', () => {
     expect(button.getAttribute('aria-label')).toBe('Open map fullscreen');
     expect(document.querySelector('.cdk-overlay-pane [role="dialog"]')).toBeNull();
     expect(mockHaptics.selection).toHaveBeenCalledTimes(2);
+  });
+
+  it('dismisses the jump marker before leaving the expanded map on Android Back', async () => {
+    const host = showMapWithTrack();
+    host.querySelector<HTMLButtonElement>('[aria-label="Open map fullscreen"]')!.click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    component['openJumpMarkerInfoWindow'](new DataJumpEvent(15, { distance: 3.2, score: 8.2 }), 40.1, 22.1);
+    fixture.detectChanges();
+    expect(document.querySelector('[role="dialog"] app-jump-marker-popup')).toBeTruthy();
+
+    const back = () => handleAndroidBackOverlay(document, new Event('qs-android-back', { cancelable: true }));
+    expect(back()).toBe(true);
+    fixture.detectChanges();
+    expect(document.querySelector('app-jump-marker-popup')).toBeNull();
+    expect(document.querySelector('[role="dialog"] .mapbox-map')).toBeTruthy();
+
+    expect(back()).toBe(true);
+    fixture.detectChanges();
+    expect(document.querySelector('.cdk-overlay-pane [role="dialog"]')).toBeNull();
+    expect(host.querySelector('.mapbox-map')).toBeTruthy();
   });
 
   it.each([false, true])('uses native fullscreen and exits the same map (WebKit: %s)', async legacy => {

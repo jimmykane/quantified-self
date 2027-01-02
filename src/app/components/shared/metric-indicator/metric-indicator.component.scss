@@ -43,3 +43,9 @@
   background: var(--qs-metric-indicator-color, var(--qs-status-caution));
 }
 .metric-indicator-status[data-tone='caution'] { color: var(--qs-status-caution); background: color-mix(in srgb, var(--qs-status-caution) 12%, var(--mat-sys-surface)); }
+
+// An optional edge marks both limits even when the band has little contrast.
+.metric-indicator-range-band {
+  border-inline: var(--qs-range-edge, none);
+  box-sizing: border-box;
+}

@@ -166,7 +166,7 @@ describe('Health change summary disclosure', () => {
 });
 
 describe('Dashboard accent rail style contract', () => {
-  it('keeps the shared rail surface-free with wrapping content and Health’s existing touch target', () => {
+  it('keeps the shared rail surface-free with wrapping content and the shared touch target', () => {
     const styles = readFileSync(resolve(__dirname, '../summary-disclosure/summary-disclosure.component.scss'), 'utf8');
     expect(styles).toContain('border-inline-start: 3px solid var(--summary-accent)');
     expect(styles).toContain('border-bottom: 0');
@@ -174,7 +174,10 @@ describe('Dashboard accent rail style contract', () => {
     expect(styles).not.toContain('grid-template-columns: minmax(0, 1fr) auto');
     expect(styles).not.toContain('.health-change-heading button { grid-column:');
     expect(styles).toContain('overflow-wrap: anywhere');
-    expect(styles).toContain('min-height: 44px');
+    expect(styles).toMatch(/\.summary-disclosure-control\s*\{[^}]*min-height: var\(--qs-tap-min\)/);
+    const tokens = readFileSync(resolve(__dirname, '../../../../styles/_tokens.scss'), 'utf8');
+
+    expect(tokens).toContain('--qs-tap-min: 48px;');
     expect(styles).not.toMatch(/box-shadow|background:|border-radius|::ng-deep|\.mdc-/);
   });
 });

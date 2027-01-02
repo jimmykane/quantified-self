@@ -1,11 +1,4 @@
-<div class="dashboard-section">
-    <div class="section-title">
-        <h2>
-            <mat-icon>dns</mat-icon>
-            Queue Status & Health
-        </h2>
-    </div>
-
+<app-section class="dashboard-section" heading="Queue Status &amp; Health" headingId="admin-queue-stats-heading" icon="dns" emphasis="primary">
     <div class="pipeline-section" *ngIf="showWorkoutSection">
         <h3 class="pipeline-title">
             <mat-icon>fitness_center</mat-icon>
@@ -1556,4 +1549,4 @@
             </ng-template>
         </mat-card>
     </div>
-</div>
+</app-section>

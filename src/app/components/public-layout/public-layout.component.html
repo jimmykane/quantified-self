@@ -1,2 +1,4 @@
-<router-outlet></router-outlet>
-<app-public-footer></app-public-footer>
+<router-outlet #outlet="outlet" (activate)="signedInFooter.set(outlet.activatedRouteData['signedInFooter'] ?? 'full')" />
+@if (footer() !== 'hidden') {
+  <app-public-footer [compact]="footer() === 'compact'" />
+}

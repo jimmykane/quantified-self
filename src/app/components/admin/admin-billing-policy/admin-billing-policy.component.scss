@@ -1,8 +1,6 @@
 @use '../../../../styles/breakpoints' as bp;
 
-section { max-width: 850px; padding: var(--space-6) 0; }
-.section-heading { display: flex; align-items: center; justify-content: space-between; gap: var(--space-4); flex-wrap: wrap; }
-h2 { margin: 0; }
+app-section { max-width: 850px; }
 p { line-height: 1.5; }
 .secondary { color: var(--mat-sys-on-surface-variant); }
 .choices { display: flex; flex-wrap: wrap; gap: var(--space-6); margin: var(--space-6) 0; }

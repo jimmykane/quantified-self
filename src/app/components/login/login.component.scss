@@ -33,20 +33,17 @@
     width: 100%;
     max-width: 480px;
     padding: 0;
-    /* Remove default padding to control internally */
-    border-radius: var(--radius-md);
-    // box-shadow: 0 4px 20px rgba(0, 0, 0, 0.1); /* REMOVED: Managed by mat-card global styles */
     overflow: hidden;
 }
 
 .login-content {
-    padding: var(--space-8);
+    padding: var(--space-5);
     display: flex;
     flex-direction: column;
     gap: var(--space-5);
 
     @include bp.xsmall {
-        padding: var(--space-6);
+        padding: var(--space-4);
         gap: var(--space-4);
     }
 }
@@ -74,15 +71,7 @@
 
 .title {
     margin: 0;
-    text-align: center;
-
-    font-size: 28px;
-    font-weight: 400;
-    // color: #333; /* REMOVED: Managed by global theme */
-
-    @include bp.xsmall {
-        font-size: 24px;
-    }
+    font: var(--mat-sys-headline-small);
 }
 
 .subtitle {

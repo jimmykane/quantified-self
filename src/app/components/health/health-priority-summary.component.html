@@ -16,6 +16,7 @@
       @for (card of renderedCards(); track card.id) {
         <section
           class="health-priority-card"
+          [class.health-priority-sleep]="card.id === 'sleep' && !card.loading && !card.error && card.rows.length > 0"
           [attr.aria-labelledby]="'health-priority-card-' + card.id">
           <app-compact-row [title]="card.label" [titleId]="'health-priority-card-' + card.id"
             [icon]="card.icon" layout="stacked" density="compact" [showDivider]="false">
@@ -109,35 +110,42 @@
                     </app-health-metric-series-chart>
                   </section>
                 } @else if (source.row; as row) {
-                  <div class="health-priority-source-row">
-                    <div class="health-priority-value">
-                      @if (!multiple) {
-                        <div class="health-priority-reading">
-                          <strong>{{ row.valueText }}</strong>
-                          <span class="health-priority-source-label">{{ row.sourceLabel }}</span>
-                        </div>
+                  @if (row.sleepPoint) {
+                    <app-featured-summary [title]="row.valueText" [metrics]="source.sleepMetrics ?? []"
+                      [style.--sleep-color]="sleepColor">
+                      <span featuredLabel>Sleep · {{ row.contextText }}</span>
+                      <span featuredCaption>
+                        <span class="health-priority-source-label">{{ row.sourceLabel }}</span> · {{ row.sleepPoint.sleepDate | date:'mediumDate' }}
+                      </span>
+                      @if (source.sleepHistory; as history) {
+                        <app-metric-history-chart [history]="history" label="Sleep score" [darkTheme]="darkTheme()" />
                       }
-                      <small>{{ row.contextText }}</small>
-                      @if (row.details?.length) {
-                        <dl class="health-priority-details">
-                          @for (detail of row.details; track detail.label) {
-                            <div>
-                              <dt>{{ detail.label }}</dt>
-                              <dd>{{ detail.valueText }}</dd>
-                            </div>
-                          }
-                        </dl>
-                      }
-                      @if (row.sleepPoint) {
-                        <app-health-sleep-stage-summary
-                          [point]="row.sleepPoint"
-                          [sourceLabel]="row.sourceLabel"
-                          [darkTheme]="darkTheme()"
-                          [unitSettings]="unitSettings()">
-                        </app-health-sleep-stage-summary>
-                      }
+                    </app-featured-summary>
+                    <app-health-sleep-stage-summary [point]="row.sleepPoint" [sourceLabel]="row.sourceLabel"
+                      [darkTheme]="darkTheme()" [unitSettings]="unitSettings()" />
+                  } @else {
+                    <div class="health-priority-source-row">
+                      <div class="health-priority-value">
+                        @if (!multiple) {
+                          <div class="health-priority-reading">
+                            <strong>{{ row.valueText }}</strong>
+                            <span class="health-priority-source-label">{{ row.sourceLabel }}</span>
+                          </div>
+                        }
+                        <small>{{ row.contextText }}</small>
+                        @if (row.details?.length) {
+                          <dl class="health-priority-details">
+                            @for (detail of row.details; track detail.label) {
+                              <div>
+                                <dt>{{ detail.label }}</dt>
+                                <dd>{{ detail.valueText }}</dd>
+                              </div>
+                            }
+                          </dl>
+                        }
+                      </div>
                     </div>
-                  </div>
+                  }
                 }
             </ng-template>
           </div>

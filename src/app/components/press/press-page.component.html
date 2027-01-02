@@ -1,12 +1,12 @@
-<article class="press-page" aria-labelledby="press-title">
+<article data-section-page="public" class="press-page" aria-labelledby="press-title">
   <header class="press-hero">
     <p class="eyebrow">Press</p>
     <h1 id="press-title">Quantified Self <span>in the wild</span></h1>
     <p>From smartwatch reviewers to endurance-sport publications, see how Quantified Self is being used.</p>
   </header>
 
-  <section class="press-featured" aria-labelledby="press-featured-title">
-    <div class="section-heading">
+  <section data-section-frame="inset" class="press-featured" aria-labelledby="press-featured-title">
+    <div class="section-heading" data-section-divider="primary">
       <h2 id="press-featured-title">In the media</h2>
       <div class="feature-controls">
         <button mat-icon-button aria-label="Previous story" (click)="moveFeature(-1)">
@@ -51,8 +51,8 @@
     </div>
   </section>
 
-  <section class="coverage-library" aria-labelledby="press-coverage-title">
-    <div class="section-heading">
+  <section data-section-frame="inset" class="coverage-library" aria-labelledby="press-coverage-title">
+    <div class="section-heading" data-section-divider="secondary">
       <h2 id="press-coverage-title">All coverage</h2>
       <p class="press-meta" aria-live="polite">{{ referenceCount() }} {{ referenceCount() === 1 ? 'link' : 'links' }}</p>
     </div>

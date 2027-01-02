@@ -1,4 +1,4 @@
-<main class="tools-hub-page">
+<main data-section-page="public" class="tools-hub-page">
   <section class="hero-section" aria-labelledby="tools-title">
     <p class="eyebrow">Tools</p>
     <h1 id="tools-title">Workout data tools</h1>
@@ -17,15 +17,10 @@
     </div>
   </section>
 
-  <section class="content-section" aria-labelledby="tools-list-title">
-    <div class="section-heading">
-      <p class="eyebrow">Available tools</p>
-      <h2 id="tools-list-title">Choose a workflow</h2>
-    </div>
-
-    <div class="tools-grid">
+  <app-section eyebrow="Available tools" heading="Choose a workflow" headingId="tools-list-title" icon="handyman" emphasis="primary">
+    <div data-section-grid class="tools-grid">
       @for (tool of tools; track tool.title) {
-      <mat-card appearance="outlined" class="tool-card">
+      <mat-card appearance="outlined" class="tool-card qs-card-plain">
         <mat-card-header>
           <div mat-card-avatar class="tool-icon">
             <mat-icon>{{ tool.icon }}</mat-icon>
@@ -47,5 +42,5 @@
       </mat-card>
       }
     </div>
-  </section>
+  </app-section>
 </main>

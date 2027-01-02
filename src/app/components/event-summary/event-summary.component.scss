@@ -18,17 +18,7 @@
 }
 
 app-summary-primary-info {
-  --summary-primary-info-padding-top: 0;
-  --summary-primary-info-padding-inline: 0;
-  --summary-primary-info-metrics-order: 1;
-  --qs-hero-metrics-padding: var(--space-3);
-  --qs-hero-metrics-background: var(--mat-sys-surface-container-low);
-  --qs-hero-metrics-border: 1px solid var(--qs-panel-outline-color, var(--mat-sys-outline-variant));
-}
-
-app-summary-primary-info:has(+ .summary-primary-extension:not(:empty)) {
-  --summary-primary-info-padding-bottom: var(--space-1);
-  --summary-primary-info-metrics-padding-bottom: 0;
+  margin-bottom: var(--space-3);
 }
 
 .summary-primary-extension {
@@ -76,28 +66,26 @@ app-summary-primary-info:has(+ .summary-primary-extension:not(:empty)) {
 
 .event-summary-actions {
   display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-  gap: 1px;
-  flex: 0 0 auto;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-0-5);
+  flex-wrap: wrap;
+  max-width: 100%;
 }
 
-// Two rows of 36px actions fit the owner slot even before its controls are available.
+// Reserve space for the owner toolbar while the activity is loading.
 @include bp.min-768 {
-  .event-summary-actions {
-    min-inline-size: 74px;
-    min-block-size: 36px;
-  }
-
   .event-summary-actions--owner {
+    min-block-size: var(--qs-control-height);
     min-inline-size: 150px;
-    min-block-size: 73px;
   }
 }
 
 .event-summary-actions-primary,
 .event-summary-actions-secondary {
   display: flex;
+  max-width: 100%;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: flex-end;
   gap: var(--space-0-5);
@@ -128,15 +116,6 @@ app-summary-primary-info:has(+ .summary-primary-extension:not(:empty)) {
 @media (pointer: coarse) {
   .event-summary-actions {
     @include mat.icon-button-overrides((state-layer-size: var(--qs-tap-min), touch-target-size: var(--qs-tap-min)));
-  }
-}
-
-@media (max-width: 360px) {
-  .event-summary-actions {
-    flex-direction: row;
-    flex-wrap: wrap;
-    justify-content: flex-end;
-    gap: var(--space-0-5);
   }
 }
 
