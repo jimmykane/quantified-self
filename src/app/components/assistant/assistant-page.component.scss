@@ -1,3 +1,4 @@
+@use '../../../styles/breakpoints' as bp;
 @use '../../../styles/icon-primitives' as icons;
 
 @use '../../../styles/surface-primitives' as surfaces;
@@ -569,7 +570,44 @@ p {
   }
 }
 
-@media (max-width: 430px) {
+// Keep the conversation and composer usable on short landscape screens.
+@media (max-height: 480px) and (orientation: landscape) {
+  .assistant-page { padding-block: var(--space-1) calc(var(--space-1) + var(--qs-safe-bottom)); }
+
+  .assistant-header {
+    margin-bottom: var(--space-1);
+  }
+
+  .assistant-chat,
+  .assistant-empty-state { gap: var(--space-1); }
+
+  .assistant-empty-state {
+    padding-block: var(--space-1);
+
+    > mat-icon { display: none; }
+    h2 { font: var(--mat-sys-title-medium); font-weight: 600; }
+    p { font: var(--mat-sys-body-small); }
+  }
+}
+
+@media (max-height: 480px) and (min-width: bp.$bp-small-min) {
+  .assistant-header,
+  .assistant-empty-state {
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    column-gap: var(--space-3);
+  }
+
+  .assistant-empty-state {
+    justify-items: start;
+    text-align: start;
+
+    button { grid-column: 2; grid-row: 1 / span 2; }
+    .assistant-plan-hint { grid-column: 1 / -1; }
+  }
+}
+
+@media (max-width: 430px), (max-height: 480px) and (orientation: landscape) {
   .assistant-access-status {
     font-size: 0;
   }
@@ -577,7 +615,9 @@ p {
   .assistant-access-status mat-icon {
     margin: 0;
   }
+}
 
+@media (max-width: 430px) {
   .evidence-item dl {
     grid-template-columns: 1fr;
   }

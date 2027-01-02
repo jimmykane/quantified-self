@@ -1,4 +1,5 @@
 @use '../../../../styles/breakpoints' as bp;
+@use '../../../../styles/typography' as typography;
 
 :host {
   display: block;
@@ -169,8 +170,7 @@
   gap: var(--space-1) var(--space-4);
 
   .qs-page-header__title {
-    font: var(--mat-sys-title-medium);
-    font-weight: 600;
+    @include typography.section-title;
   }
 
   .qs-page-header__leading-icon {

@@ -2,6 +2,7 @@
 @use '@angular/material' as mat;
 @use 'breakpoints' as bp;
 @use 'surface-primitives' as surfaces;
+@use 'typography';
 
 :root {
   --qs-section-spectrum:
@@ -23,6 +24,22 @@
 [data-section-frame='inset'] {
   padding: var(--space-4) var(--space-5) var(--space-5);
   @include bp.max-640 { padding-inline: var(--space-3); }
+}
+
+// Match the shared section heading without replacing native controls or focus targets.
+[data-section-frame='inset'] [data-section-divider] h2,
+[data-section-frame='inset'] h2[data-section-divider],
+mat-card-header[data-section-divider='secondary'] mat-card-title {
+  @include typography.section-title;
+}
+
+mat-card-header[data-section-divider] {
+  --qs-divider-inset: var(--space-4);
+
+  mat-card-subtitle {
+    @include typography.supporting-text;
+    margin-top: var(--space-1);
+  }
 }
 
 // A collapsed section keeps its actions and loses the divider with its body.
@@ -50,7 +67,7 @@
 }
 
 [data-section-divider='primary']:not(:has(+ .qs-section-body:empty)) {
-  padding-block-end: var(--space-5);
+  padding-block-end: var(--space-6);
 
   &::before {
     mask: linear-gradient(90deg, black calc(50% - 88px), transparent calc(50% - 38px),

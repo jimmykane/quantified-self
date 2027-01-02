@@ -22,7 +22,7 @@
           <button mat-list-item type="button" class="choice" [attr.aria-pressed]="selected()?.id === item.id" [disabled]="busy()" (click)="selectById(item.id)">
             <span matListItemTitle>{{ item.name }}</span>
             <span matListItemLine>{{ item.sport }} · {{ item.days }} days · {{ item.workoutCount }} workouts</span>
-            @if (selected()?.id === item.id) { <mat-icon matListItemMeta aria-hidden="true">check</mat-icon> }
+            @if (selected()?.id === item.id) { <span matListItemMeta><mat-icon aria-hidden="true">check</mat-icon></span> }
           </button>
         }
       </mat-action-list>

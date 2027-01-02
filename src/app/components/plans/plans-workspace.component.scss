@@ -193,7 +193,8 @@
 }
 
 .workout-list-heading h2,
-.plan-schedule-heading h2,
+.plan-schedule-heading h2 { margin: 0; }
+
 .workout-nodes-heading h2 {
   margin: 0;
   font: var(--mat-sys-title-large);
