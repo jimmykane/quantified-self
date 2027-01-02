@@ -75,10 +75,14 @@ describe('public prerender metadata', () => {
   it('keeps the release notes build verifier aligned with its route and page heading', () => {
     const source = readFileSync(new URL('../app.routing.module.ts', import.meta.url), 'utf8');
     const route = source.split("path: 'releases',")[1]?.split("path: 'payment/cancel',")[0];
-    const page = readFileSync(new URL('../components/whats-new/whats-new-page.component.ts', import.meta.url), 'utf8');
+    const page = readFileSync(new URL('../components/whats-new/whats-new-page.component.html', import.meta.url), 'utf8');
     expect(route).toContain(`title: '${RELEASES_PRERENDER_METADATA.title}'`);
     expect(route).toContain(`description: '${RELEASES_PRERENDER_METADATA.description}'`);
-    expect(page.match(/<h1[^>]*>([^<]*)<\/h1>/)?.[1]).toBe(RELEASES_PRERENDER_METADATA.h1);
+    const header = page.match(/<app-page-header\b[^>]*>/)?.[0];
+
+    expect(header).toContain(`title="${RELEASES_PRERENDER_METADATA.h1}"`);
+    expect(header).toContain('titleId="releases-title"');
+    expect(header).not.toContain('headingLevel'); // Shared route headers default to h1.
   });
 
   it('keeps the comparison build verifier aligned with route metadata and guest copy', () => {
