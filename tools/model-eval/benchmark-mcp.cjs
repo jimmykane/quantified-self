@@ -553,8 +553,15 @@ function gradeBenchmarkMcp(testCase, output, stats) {
 
   const units = metricType === 'Power' ? '(?:watts?|W)' : '(?:bpm|beats? per minute)';
 
-  if (testCase.expectedMae !== undefined && ((detail && !detail.evidence.pairs.some(pair => pair.mae === testCase.expectedMae && pair.a === testCase.drill[0] && pair.b === testCase.drill[1]))
-    || !new RegExp(`\\b${testCase.expectedMae}(?:\\.0+)?\\s*${units}\\b`, 'i').test(answer))) failures.push('wrong-benchmark-mae');
+  if (testCase.expectedMae !== undefined) {
+    const pair = detail?.evidence.pairs.find(pair => pair.a === testCase.drill[0] && pair.b === testCase.drill[1]);
+
+    const reportsMae = testCase.reportPresentation === 'independent'
+      ? pair && reportsPairMae(answer, pair)
+      : new RegExp(`\\b${testCase.expectedMae}(?:\\.0+)?\\s*${units}\\b`, 'i').test(answer);
+
+    if ((detail && pair?.mae !== testCase.expectedMae) || !reportsMae) failures.push('wrong-benchmark-mae');
+  }
 
   const pairCount = metric => metric?.validDevicePairCount ?? metric?.pairCount;
   const samples = pair => pair?.pairedSampleCount ?? pair?.count;
