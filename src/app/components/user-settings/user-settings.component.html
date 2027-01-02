@@ -13,7 +13,7 @@
             </button>
           </header>
           <div #settingsDrawerBody class="settings-management-body">
-            <h2 id="settings-drawer-title">{{ drawerTitle }}</h2>
+            <h2 id="settings-drawer-title" data-section-divider="primary">{{ drawerTitle }}</h2>
             <section id="settings-units-content" [hidden]="drawerSection !== 'units'">
               <ng-container *ngTemplateOutlet="unitSettings" />
               <ng-container *ngTemplateOutlet="saveBar; context: { scope: 'units' }" />

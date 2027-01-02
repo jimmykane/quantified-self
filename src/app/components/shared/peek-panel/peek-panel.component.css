@@ -37,10 +37,6 @@
   border: 0;
 }
 
-.peek-panel.border-mode-none .peek-header-wrapper {
-  border-bottom: 0;
-}
-
 .peek-panel.border-mode-none.position-left .peek-toggle,
 .peek-panel.border-mode-none.position-right .peek-toggle,
 .peek-panel.border-mode-none.position-top .peek-toggle {
@@ -276,7 +272,6 @@
 
 .peek-header-wrapper {
   display: block;
-  border-bottom: 1px solid var(--mat-sys-outline-variant);
   --bottom-sheet-header-padding: var(--space-4) var(--space-4) var(--space-2);
 }
 

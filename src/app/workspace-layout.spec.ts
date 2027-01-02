@@ -13,6 +13,10 @@ const workspaceRoots = [
   ['Training', 'src/app/components/training/training-workspace.component.html', 'training-workspace qs-workspace-page'],
   ['Routes', 'src/app/components/routes/routes-page.component.html', 'routes-page qs-workspace-page'],
   ['Route detail', 'src/app/components/routes/route-detail/route-detail.component.html', 'route-detail-page qs-workspace-page'],
+  ['Benchmark reports', 'src/app/components/benchmark/benchmark-workspace.component.html', 'qs-workspace-page benchmark-workspace'],
+  ['Subscription', 'src/app/components/pricing/pricing.component.html', 'pricing-container qs-workspace-page'],
+  ['Release Notes', 'src/app/components/whats-new/whats-new-page.component.html', 'qs-workspace-page qs-whats-new-page'],
+  ['Policies', 'src/app/components/policies/policies.component.html', 'qs-workspace-page policies-container'],
   ['Compare files', 'src/app/components/tools/tools-compare-page.component.html', 'tools-compare-page qs-workspace-page'],
 ] as const;
 

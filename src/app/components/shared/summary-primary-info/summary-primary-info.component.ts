@@ -9,6 +9,7 @@ export interface SummaryPrimaryInfoMetric {
 
 @Component({
   selector: 'app-summary-primary-info',
+  host: { 'data-section-frame': 'inset' },
   templateUrl: './summary-primary-info.component.html',
   styleUrls: ['./summary-primary-info.component.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,

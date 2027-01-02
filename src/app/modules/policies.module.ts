@@ -1,3 +1,4 @@
+import { PageHeaderComponent } from '../components/shared/page-header/page-header.component';
 import { CommonModule } from '@angular/common';
 import { NgModule } from '@angular/core';
 import { MatCardModule } from '@angular/material/card';
@@ -7,6 +8,7 @@ import { PoliciesRoutingModule } from '../policies.routing.module';
 
 @NgModule({
   imports: [
+    PageHeaderComponent,
     CommonModule,
     MatCardModule,
     MatIconModule,

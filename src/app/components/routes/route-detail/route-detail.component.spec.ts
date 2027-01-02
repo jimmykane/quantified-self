@@ -1331,13 +1331,15 @@ describe('RouteDetailComponent', () => {
     expect(template).toContain('[retryDisabled]="reprocessing()" (retry)="retryRouteDetails()"');
   });
 
-  it('keeps route child components out of parent card wrappers', () => {
+  it('shares the summary frame and keeps each route region in a single inset', () => {
+    const template = readFileSync(resolve(process.cwd(), 'src/app/components/routes/route-detail/route-detail.component.html'), 'utf8');
     const styles = compile('src/app/components/routes/route-detail/route-detail.component.scss').css;
 
-    expect(styles).not.toContain('.route-detail-summary,\n.route-detail-section');
-    expect(styles).not.toContain('.route-detail-section--map');
-    expect(styles).toMatch(/\.route-detail-section\s*\{\s*display: grid;\s*gap: var\(--space-4\);\s*\}/);
-    expect(styles).toMatch(/\.route-detail-summary\s*\{\s*border: 1px solid var\(--qs-panel-outline-color, var\(--mat-sys-outline-variant\)\);/);
+    expect(template).toContain('<app-summary-primary-info');
+    expect(template).toMatch(/<section class="route-detail-summary" aria-label="Route summary">/);
+    expect(styles).not.toContain('.route-detail-summary {');
+    expect(template.match(/class="route-detail-section" data-section-frame="inset"/g)).toHaveLength(4);
+    expect(styles).toMatch(/\.route-detail-section\s*\{[^}]*display: grid;\s*gap: var\(--space-4\);\s*\}/);
   });
 
   it('bounds large segment and waypoint tables with internal scroll containers', () => {

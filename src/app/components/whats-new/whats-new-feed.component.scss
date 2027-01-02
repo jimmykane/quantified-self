@@ -4,9 +4,15 @@
     gap: var(--space-4);
 }
 
+:host-context(.qs-whats-new-page) .feed-container > [role="status"] {
+    margin-inline: var(--space-6);
+}
+
 // Full Mode (Expansion Panels)
 .full-accordion {
-    // Layout-specific overrides if any
+    app-whats-new-item + app-whats-new-item {
+        border-top: 1px solid var(--qs-section-rule);
+    }
 }
 
 // Compact Mode (Cards)

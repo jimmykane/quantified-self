@@ -26,7 +26,7 @@ h2 {
   box-sizing: border-box;
   min-block-size: var(--qs-detail-load-size, 56vh);
   padding: var(--space-3);
-  @include surfaces.panel-surface(var(--radius-md), var(--mat-sys-surface-container-low));
+  @include surfaces.section-surface;
   color: var(--mat-sys-on-surface-variant);
 }
 

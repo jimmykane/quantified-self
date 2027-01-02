@@ -258,6 +258,8 @@ Use the standalone `SectionComponent` (also exported by `SharedModule`) on an `a
 - Use `flush` for a board that supplies its own spacing. Its direct glass panel shares the frame. Tables keep their scroll owner. Avoid additional section borders, gradients or heading styles in route CSS.
 - Prefer `app-section` for standard regions. When a screen needs its existing DOM for focus, scroll ownership or specialised controls, use `data-section-frame="inset"` on the container and `data-section-divider="primary"` or `"secondary"` on its visible heading. A bare `data-section-frame` keeps the container’s own padding. Avoid nesting frames around an already framed panel.
 - Dashboard uses Calendar as the primary section and keeps the landscape exclusive to Today. Routes uses the map section. Training follows the active destination. My Tracks keeps the full map viewport and frames its existing peek panels. Keep route guards, active links, drawers, dialogs and sheets in their existing owners.
+- Activity and route details share the frame in `app-summary-primary-info`. A comparison without combined metrics skips the notch. Keep the map, charts and data tables in their own regions so fullscreen and scrolling still belong to the controls.
+- Dialogs and bottom sheets inherit the shared surface and edge. The global dialog style draws the short accent under `mat-dialog-title`. When a header groups a title with actions, put `data-section-divider="secondary"` on the header instead. The title then skips its own rule. In a management drawer, accent the content title and leave the Back toolbar clear.
 
 ## Page layout: focused pages
 

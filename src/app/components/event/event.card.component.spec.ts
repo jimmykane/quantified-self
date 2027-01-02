@@ -1324,10 +1324,10 @@ describe('EventCardComponent', () => {
             expect(component.hasJumpsFlag()).toBe(true);
         });
 
-        it('separates Jumps from Laps without leaving a divider when no jumps are selected', () => {
-            const divider = requireTestElement(fixture.nativeElement.querySelector('.event-jumps-divider'), HTMLElement);
-            expect(divider.previousElementSibling?.tagName).toBe('APP-EVENT-CARD-LAPS');
-            expect(divider.nextElementSibling?.tagName).toBe('APP-EVENT-CARD-JUMPS');
+        it('keeps Jumps and Laps in separate frames and removes the entire Jumps frame when empty', () => {
+            const jumps = requireTestElement(fixture.nativeElement.querySelector('app-event-card-jumps[data-section-frame]'), HTMLElement);
+            expect(jumps.previousElementSibling?.tagName).toBe('APP-EVENT-CARD-LAPS');
+            expect(jumps.previousElementSibling?.getAttribute('data-section-frame')).toBe('inset');
 
             component.selectedActivitiesInstant.set([{
                 ...activityWithData,

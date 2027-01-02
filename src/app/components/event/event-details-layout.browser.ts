@@ -81,11 +81,13 @@ class OfflineMarker {
   template: `
     <app-event-performance-charts [activities]="activities" [hasIntensity]="true" [hasPowerCurve]="true"
       [darkTheme]="dark()" />
-    <app-event-card-map [event]="event" [selectedActivities]="activities" [user]="user" [targetUserID]="user.uid" />
-    <app-event-section-header icon="show_chart" title="Charts">
-      <app-event-card-chart-actions [event]="event" [user]="user" [xAxisType]="xAxis" [showPreviousZoom]="true"
-        [showResetChartState]="true" [showSeriesMenu]="true" [seriesMenuItems]="series" />
-    </app-event-section-header>
+    <app-event-card-map data-section-frame="inset" [event]="event" [selectedActivities]="activities" [user]="user" [targetUserID]="user.uid" />
+    <div data-section-frame="inset">
+      <app-event-section-header icon="show_chart" title="Charts">
+        <app-event-card-chart-actions [event]="event" [user]="user" [xAxisType]="xAxis" [showPreviousZoom]="true"
+          [showResetChartState]="true" [showSeriesMenu]="true" [seriesMenuItems]="series" />
+      </app-event-section-header>
+    </div>
   `,
 })
 class EventDetailsLayoutBrowserFixture {

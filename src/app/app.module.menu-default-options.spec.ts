@@ -60,7 +60,14 @@ describe('AppModule menu defaults', () => {
     expect(styles).toMatch(/\.mat-mdc-dialog-surface\s*{[^}]*Documented Material overlay exception/s);
     expect(styles).toMatch(/\.mat-mdc-dialog-surface\s*{[^}]*border:\s*1px solid var\(--qs-glass-panel-border\);/s);
     expect(styles).toMatch(/\.mat-mdc-dialog-surface\s*{[^}]*box-shadow:\s*var\(--qs-overlay-shadow\) !important;/s);
-    expect(styles).toMatch(/\.cdk-overlay-container\.dark-theme \.mat-mdc-dialog-surface\s*{[^}]*border:\s*1px solid var\(--mat-sys-outline-variant\);/s);
+
+    for (const selector of ['.mat-mdc-dialog-surface', '.mat-bottom-sheet-container']) {
+      const surface = styles.slice(styles.indexOf(selector + ' {')).split('}')[0];
+
+      expect(surface).toContain('--qs-overlay-surface: var(--qs-section-surface);');
+      expect(surface).toContain('var(--qs-section-edge)');
+    }
+
     expect(styles).toContain('--qs-overlay-section-bg: var(--mat-sys-surface-container-high);');
     expect(styles).toContain('--qs-overlay-section-border: var(--mat-sys-outline-variant);');
   });

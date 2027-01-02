@@ -90,6 +90,11 @@
 
 /* Full-mode metadata should read as plain left-aligned text, not padded pills. */
 .changelog-panel .header-bottom .version-tag,
+.changelog-panel .header-bottom .header-date {
+    font-size: var(--mat-sys-body-medium-size);
+}
+
+.changelog-panel .header-bottom .version-tag,
 .changelog-panel .header-bottom .unpublished-tag {
     padding: 0;
     border-radius: 0;

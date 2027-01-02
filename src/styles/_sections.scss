@@ -5,6 +5,7 @@
 @use 'typography';
 
 :root {
+  --qs-section-accent: linear-gradient(90deg, transparent, var(--qs-section-spectrum), transparent);
   --qs-section-spectrum:
     #{light-dark(map.get(mat.$cyan-palette, 60), map.get(mat.$cyan-palette, 80))} 22%,
     #{light-dark(map.get(mat.$azure-palette, 40), map.get(mat.$azure-palette, 70))} 42%,
@@ -60,7 +61,7 @@ mat-card-header[data-section-divider] {
   }
 
   &::after {
-    background: linear-gradient(90deg, transparent, var(--qs-section-spectrum), transparent);
+    background: var(--qs-section-accent);
     height: 2px;
     width: 40px;
   }

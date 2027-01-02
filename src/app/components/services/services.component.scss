@@ -175,7 +175,7 @@
     gap: var(--space-3);
     min-height: 64px;
     padding: var(--space-3) var(--space-3) var(--space-3) var(--space-6);
-    border-bottom: 1px solid var(--mat-sys-outline-variant);
+    --qs-divider-inset: var(--space-6);
 }
 
 .service-tools-dialog__header h2,

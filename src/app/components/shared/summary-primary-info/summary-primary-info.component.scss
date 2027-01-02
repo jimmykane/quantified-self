@@ -11,10 +11,6 @@
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  padding: var(--space-6);
-  padding-inline: var(--summary-primary-info-padding-inline, var(--space-6));
-  padding-top: var(--summary-primary-info-padding-top, var(--space-6));
-  padding-bottom: var(--summary-primary-info-padding-bottom, var(--space-6));
   width: 100%;
   max-width: 100%;
   min-width: 0;
@@ -145,21 +141,6 @@
   white-space: nowrap;
 }
 
-.metrics-divider {
-  width: 1px;
-  align-self: stretch;
-  background: var(--mat-sys-outline-variant);
-  opacity: 0.5;
-  margin: var(--space-2) 0;
-  flex: 0 0 auto;
-}
-
-app-hero-metrics {
-  flex: 1 1 360px;
-  min-width: 0;
-  max-width: 100%;
-}
-
 .summary-actions {
   display: flex;
   align-items: center;
@@ -175,154 +156,36 @@ app-hero-metrics {
   display: none;
 }
 
-.summary-primary-info--force-mobile {
-  position: relative;
-  padding: var(--space-3);
-  padding-inline: var(--summary-primary-info-padding-inline, var(--space-3));
-  padding-top: var(--summary-primary-info-padding-top, var(--space-3));
-  padding-bottom: var(--summary-primary-info-padding-bottom, var(--space-3));
-  gap: var(--space-3);
+@mixin compact-summary {
+  gap: var(--space-2);
   align-items: flex-start;
-}
 
-.summary-primary-info--force-mobile .identity-section {
-  flex: 1 1 180px;
-  gap: var(--space-3);
-  padding-right: 0px;
-}
-
-.summary-primary-info--force-mobile .activity-icon-container {
-  width: 48px;
-  height: 48px;
-  border-radius: var(--radius-md);
-  flex-shrink: 0;
-}
-
-.summary-primary-info--force-mobile .top-meta {
-  flex-direction: column;
-  gap: 0;
-}
-
-.summary-primary-info--force-mobile .time-separator {
-  display: none;
-}
-
-.summary-primary-info--force-mobile .time {
-  font-size: 0.85rem;
-}
-
-.summary-primary-info--force-mobile .metrics-divider {
-  display: none;
-}
-
-.summary-primary-info--force-mobile app-hero-metrics {
-  flex-basis: 100%;
-  order: 1;
-  width: 100%;
-  justify-content: space-evenly;
-  padding: var(--qs-hero-metrics-padding, var(--space-3));
-  padding-inline: var(--qs-hero-metrics-padding, var(--summary-primary-info-padding-inline, var(--space-3)));
-  padding-bottom: var(--qs-hero-metrics-padding, var(--summary-primary-info-metrics-padding-bottom, var(--space-3)));
-  border-radius: var(--radius-md);
-  gap: var(--space-4);
-  margin: 0;
-}
-
-@include bp.max-900 {
-  app-hero-metrics {
-    gap: var(--space-4);
-    padding: var(--qs-hero-metrics-padding, 0 var(--space-3));
-    padding-inline: var(--qs-hero-metrics-padding, var(--summary-primary-info-padding-inline, var(--space-3)));
-  }
-}
-
-@include bp.max-1024 {
-  .summary-primary-info .metrics-divider {
-    display: none;
-  }
-
-  .summary-primary-info app-hero-metrics {
-    order: var(--summary-primary-info-metrics-order, 0);
-    flex-basis: 100%;
-    justify-content: flex-start;
-    width: 100%;
-  }
-
-}
-
-@include bp.max-768 {
-  .summary-primary-info {
-    position: relative;
-    padding: var(--space-3);
-    padding-inline: var(--summary-primary-info-padding-inline, var(--space-3));
-    padding-top: var(--summary-primary-info-padding-top, var(--space-3));
-    padding-bottom: var(--summary-primary-info-padding-bottom, var(--space-3));
-    gap: var(--space-4);
-    align-items: flex-start;
-  }
-
-  // Let the action group wrap onto its own row when the identity and touch targets cannot fit together.
-  .summary-primary-info .identity-section {
-    flex: 1 1 180px;
+  .identity-section {
+    flex: 1 1 164px;
     gap: var(--space-3);
-    padding-right: 0px;
   }
 
-  .summary-primary-info .activity-icon-container {
+  .activity-icon-container {
     width: 48px;
     height: 48px;
     border-radius: var(--radius-md);
-    flex-shrink: 0;
   }
 
-  .summary-primary-info .top-meta {
+  .top-meta {
     flex-direction: column;
     gap: 0;
   }
 
-  .summary-primary-info .time-separator {
-    display: none;
-  }
-
-  .summary-primary-info .time {
-    font-size: 0.85rem;
-  }
-
-  .summary-primary-info .metrics-divider {
-    display: none;
-  }
-
-  .summary-primary-info app-hero-metrics {
-    order: 1;
-    width: 100%;
-    justify-content: space-evenly;
-    padding: var(--qs-hero-metrics-padding, var(--space-4));
-    padding-inline: var(--qs-hero-metrics-padding, var(--summary-primary-info-padding-inline, var(--space-4)));
-    padding-bottom: var(--qs-hero-metrics-padding, var(--summary-primary-info-metrics-padding-bottom, var(--space-4)));
-    border-radius: var(--radius-md);
-    gap: var(--space-5);
-    margin: 0;
-  }
-
+  .time-separator { display: none; }
+  .time { font-size: 0.85rem; }
 }
 
-@include bp.max-480 {
+.summary-primary-info--force-mobile {
+  @include compact-summary;
+}
+
+@include bp.max-768 {
   .summary-primary-info {
-    padding: var(--space-3);
-    padding-inline: var(--summary-primary-info-padding-inline, var(--space-3));
-    padding-top: var(--summary-primary-info-padding-top, var(--space-3));
-    padding-bottom: var(--summary-primary-info-padding-bottom, var(--space-3));
-    gap: var(--space-3);
-  }
-
-  .summary-primary-info .identity-section {
-    padding-right: 0;
-  }
-
-  .summary-primary-info app-hero-metrics {
-    padding: var(--qs-hero-metrics-padding, var(--space-3));
-    padding-inline: var(--qs-hero-metrics-padding, var(--summary-primary-info-padding-inline, var(--space-3)));
-    padding-bottom: var(--qs-hero-metrics-padding, var(--summary-primary-info-metrics-padding-bottom, var(--space-3)));
-    gap: var(--space-4);
+    @include compact-summary;
   }
 }
