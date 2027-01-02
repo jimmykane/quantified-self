@@ -1266,21 +1266,16 @@ async function processLockedRouteDeliverySyncQueueItem(
             });
         }
 
-        if (queueItem.manual !== true && await hasSuccessfulDelivery({
-            userID: queueItem.userID,
-            savedRouteID: queueItem.savedRouteID,
-            routeId: queueItem.routeId,
-            destinationServiceName: queueItem.destinationServiceName,
-            sourceRevisionKey: queueItem.sourceRevisionKey,
-        })) {
-            return updateToProcessed(queueItem, bulkWriter, { skippedReason: 'already_synced', resultStatus: 'skipped' });
-        }
-
         await assertRouteSendUserActive(queueItem.userID, 'route_delivery_before_context');
         let context: unknown;
+        let providerUserId: string | undefined;
 
         try {
             context = await adapter.createContext(queueItem.userID);
+
+            if (queueItem.manual !== true && adapter.resolveProviderUserId) {
+                providerUserId = await adapter.resolveProviderUserId(queueItem.userID, preparedRoute, context);
+            }
         } catch (error) {
             // The connection can become reconnect-required after the state
             // precheck above. Preserve the queue item instead of collapsing
@@ -1322,6 +1317,18 @@ async function processLockedRouteDeliverySyncQueueItem(
             return markQueueItemSkipped(queueItem, bulkWriter, QUEUE_SKIPPED_REASONS.UserDeletedOrDeleting, {
                 skippedContext: 'USER_DELETION_GUARD',
             });
+        }
+
+        if (providerUserId && await hasSuccessfulDelivery({
+            userID: queueItem.userID,
+            savedRouteID: queueItem.savedRouteID,
+            routeId: queueItem.routeId,
+            destinationServiceName: queueItem.destinationServiceName,
+            sourceRevisionKey: queueItem.sourceRevisionKey,
+            providerUserId,
+        })) {
+            return markRouteDeliverySyncQueueItemProcessedIfCurrent(queueItem, { skippedReason: 'already_synced', resultStatus: 'skipped' },
+                'route_delivery_already_synced', 'account-specific delivery skip');
         }
 
         const operationMarked = await markDestinationProviderOperationInFlight(queueItem);

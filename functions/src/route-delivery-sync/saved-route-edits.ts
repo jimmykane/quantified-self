@@ -100,6 +100,9 @@ export async function enqueueSavedRouteNameEdit(params: {
         sourceProviderUserId: providerUserId,
         sourceProviderRouteId: providerRouteId,
         sourceLifecycleFence: lifecycle.fence,
+        // Only the worker can resolve the actual current destination account.
+        // The deterministic queue still deduplicates replayed edit events.
+        skipExistingSuccessfulDeliveryCheck: true,
         sourceRevisionKey: buildRouteDeliverySourceRevisionKeyForRouteSource({
             sourceServiceName: ServiceNames.SuuntoApp,
             sourceSummary: route.sourceSummary,

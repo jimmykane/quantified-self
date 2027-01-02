@@ -680,6 +680,17 @@ async function resolveGarminRouteDeliveryTarget(
   };
 }
 
+export async function resolveGarminRouteDeliveryProviderUserId(
+  userID: string,
+  routeID: string,
+  routeDocument: FirestoreRouteJSON,
+  context: GarminRouteSendContext,
+): Promise<string> {
+  const target = await resolveGarminRouteDeliveryTarget(userID, routeID, routeDocument, context);
+
+  return target.tokenSnapshotRef.providerUserId;
+}
+
 export async function createGarminRouteSendContext(userID: string): Promise<GarminRouteSendContext> {
   const tokenQuerySnapshot = await admin.firestore()
     .collection(GARMIN_API_TOKENS_COLLECTION_NAME)

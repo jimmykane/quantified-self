@@ -5,6 +5,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vites
 import type { FirestoreRouteJSON } from '../../../shared/app-route.interface';
 import { enqueueSavedRouteNameEdit } from '../route-delivery-sync/saved-route-edits';
 import { getRouteDeliveryNameDigest } from '../route-delivery-sync/revision';
+import { hasSuccessfulSavedRouteDelivery } from '../route-delivery-sync/delivery-metadata';
 import { withSavedRouteDeliveryLock } from './saved-route-delivery-lock';
 import { setRouteDeliveryMetadata, getRouteDeliveryMetadataRef } from './route-persistence';
 import { ROUTE_DELIVERY_SYNC_ROUTE_IDS } from '../../../shared/route-delivery-sync-routes';
@@ -65,7 +66,7 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('saved-route edit admissio
         await admit(route('A'), route('B'));
         expect((await routeRef.get()).get('qsDeliveryRevision')).toEqual({ version, nameDigest: getRouteDeliveryNameDigest('B') });
         expect(enqueue).toHaveBeenCalledTimes(2);
-        expect(enqueue).toHaveBeenCalledWith(expect.objectContaining({ sourceProviderUserId: providerUserId, sourceRevisionKey: expect.stringContaining(`:qs:${version}`) }));
+        expect(enqueue).toHaveBeenCalledWith(expect.objectContaining({ sourceProviderUserId: providerUserId, sourceRevisionKey: expect.stringContaining(`:qs:${version}`), skipExistingSuccessfulDeliveryCheck: true }));
     });
 
     it('ignores normalized no-ops, metadata-only writes, provider revisions and stale events', async () => {
@@ -203,6 +204,19 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('saved-route edit admissio
         await db.doc(`userDeletionTombstones/${userID}`).set({});
         await expect(withSavedRouteDeliveryLock(params, send)).rejects.toMatchObject({ name: 'RouteSendSkippedForDeletedUserError' });
         expect(send).not.toHaveBeenCalled();
+    });
+
+    it('matches durable same-revision receipts only for the selected destination account', async () => {
+        const sourceRevisionKey = `${ServiceNames.SuuntoApp}:${providerRouteId}:1700000000000`;
+        const routeId = ROUTE_DELIVERY_SYNC_ROUTE_IDS.SuuntoApp_to_COROSAPI;
+        const params = { userID, savedRouteID: routeID, routeId, destinationServiceName: ServiceNames.COROSAPI, sourceRevisionKey };
+        const receipt = { serviceName: ServiceNames.COROSAPI, status: 'success', routeSyncRouteId: routeId, sourceRevisionKey, providerRouteId: 'remote-route' };
+        await getRouteDeliveryMetadataRef(db, userID, routeID, ServiceNames.COROSAPI, 'account-A').set({ ...receipt, providerUserId: 'account-A' });
+        await getRouteDeliveryMetadataRef(db, userID, routeID, ServiceNames.COROSAPI, 'account-B').set(receipt);
+        expect(await hasSuccessfulSavedRouteDelivery({ ...params, providerUserId: 'account-A' })).toBe(true);
+        expect(await hasSuccessfulSavedRouteDelivery({ ...params, providerUserId: 'account-B' })).toBe(false);
+        await getRouteDeliveryMetadataRef(db, userID, routeID, ServiceNames.COROSAPI, 'account-A').update({ providerRouteId: null });
+        expect(await hasSuccessfulSavedRouteDelivery({ ...params, providerUserId: 'account-A' })).toBe(false);
     });
 
 });
