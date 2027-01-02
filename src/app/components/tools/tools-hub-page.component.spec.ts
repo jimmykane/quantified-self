@@ -30,6 +30,10 @@ describe('ToolsHubPageComponent', () => {
     fixture.detectChanges();
 
     const text = fixture.nativeElement.textContent;
+    const workflows = fixture.nativeElement.querySelector('app-section[aria-labelledby="tools-list-title"]');
+    expect(workflows?.querySelector('h2')?.textContent).toBe('Choose a workflow');
+    expect(workflows?.querySelectorAll('[data-section-grid] .tool-card')).toHaveLength(fixture.componentInstance.tools.length);
+
     const compareLink = fixture.nativeElement.querySelector('a[routerlink="/tools/compare"], a[ng-reflect-router-link="/tools/compare"]');
 
     expect(text).toContain('Workout data tools');

@@ -11,8 +11,8 @@
     <div #mapDiv class="route-preview-map"></div>
     @if (selectedRoute(); as route) {
     <div class="route-preview-popup-anchor">
-      <section class="route-preview-popup qs-glass-card-panel" aria-label="Selected route">
-        <button class="route-preview-popup-close" mat-icon-button type="button" (click)="clearSelectedRoute()"
+      <section (appBackDismiss)="clearSelectedRoute()" class="route-preview-popup qs-glass-card-panel" aria-label="Selected route">
+        <button class="route-preview-popup-close" appHapticTap mat-icon-button type="button" (click)="clearSelectedRoute()"
           aria-label="Close route popup">
           <mat-icon>close</mat-icon>
         </button>

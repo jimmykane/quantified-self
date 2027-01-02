@@ -1,6 +1,6 @@
 @if (hasTrainingPlanningUIAccess()) {
-<main class="plans-workspace qs-workspace-page" aria-labelledby="plans-title">
-  <app-page-header
+<main data-section-page class="plans-workspace qs-workspace-page" aria-labelledby="plans-title">
+  <app-page-header [attr.data-section-divider]="!browsing() || scheduleState().status !== 'ready' ? 'primary' : null"
     [title]="libraryView() ? (editor() ? (libraryEditorItem() ? 'Edit saved workout' : 'Save a workout') : 'Workout library') : editor() ? (editor()!.mode === 'create' ? 'Add workout' : 'Edit workout') : showPlanForm() ? 'New plan' : 'Plans'"
     titleId="plans-title"
     leadingIcon="event_note"
@@ -13,7 +13,7 @@
     }
     @if (browsing() && libraryView()) {
       <div pageHeaderActions class="plans-header-actions">
-        <a mat-button routerLink="/training/plans" appHapticTap><mat-icon aria-hidden="true">arrow_back</mat-icon>Plans</a>
+        <a mat-button appListBack="/training/plans"><mat-icon aria-hidden="true">arrow_back</mat-icon>Plans</a>
         <a mat-flat-button routerLink="/training/plans/library/new" appHapticTap
           [queryParams]="{ date: libraryCalendarDate() }"
           [state]="{ trainingPlansEditorReturn: { uid: currentUser()?.uid, url: libraryBrowseUrl() } }">
@@ -40,7 +40,7 @@
         <span>Standalone</span>
       </mat-button-toggle>
     </mat-button-toggle-group>
-    <button mat-button type="button" appHapticTap (click)="openLibrary()" [disabled]="busyAction() !== null">
+    <button mat-button type="button" (click)="openLibrary()" [disabled]="busyAction() !== null">
       <mat-icon aria-hidden="true">library_books</mat-icon><span>Workout library</span>
     </button>
     @if (view() === 'plans') {
@@ -70,7 +70,7 @@
     </section>
   } @else {
     @if (showPlanForm()) {
-      <section class="plan-form" aria-labelledby="plans-title">
+      <section class="plan-form" data-section-frame="inset" aria-labelledby="plans-title">
           <fieldset class="editor-fields" [disabled]="busyAction() !== null" aria-label="Plan details">
           <div class="plan-form-grid">
             <mat-form-field>
@@ -131,7 +131,7 @@
     }
 
     @if (browsing() && !libraryView() && view() === 'plans') {
-      <section class="plan-scope" aria-label="Selected plan">
+      <section class="plan-scope" data-section-frame="inset" aria-label="Selected plan">
         @if (selectedPlan(); as plan) {
         <app-plan-attribution [credit]="planCredit()" />
         @if (creditUnavailable()) {
@@ -342,7 +342,7 @@
         } @else {
           <section class="plans-empty-state">
             <mat-icon aria-hidden="true">event_note</mat-icon>
-            <h2 id="plan-scope-title">No plans yet</h2>
+            <h2 id="plan-scope-title" data-section-divider="primary">No plans yet</h2>
             <p>Generate a plan with Assistant, create one yourself, or switch to Standalone for individual workouts.</p>
             <div class="plans-header-actions">
               <button appHapticTap mat-flat-button type="button" (click)="generatePlan()" [disabled]="busyAction() !== null || generationOpen()">
@@ -356,8 +356,8 @@
     }
 
     @if (browsing() && libraryView()) {
-      <section class="workout-library" aria-labelledby="library-heading">
-        <div class="workout-list-heading">
+      <section class="workout-library" data-section-frame="inset" aria-labelledby="library-heading">
+        <div class="workout-list-heading" data-section-divider="primary">
           <div>
             <h2 id="library-heading" tabindex="-1">Saved workouts <span class="workout-count">({{ libraryRows().length }})</span></h2>
             <p>Reusable recipes, without dates or service sync. Adding one makes independent calendar workouts.</p>
@@ -534,7 +534,7 @@
     }
 
     @if (editor(); as session) {
-      <section class="workout-editor" aria-labelledby="plans-title">
+      <section class="workout-editor" data-section-frame="inset" aria-labelledby="plans-title">
           @if (canGenerateWorkout()) {
             <div class="form-actions">
               <button mat-button type="button" appHapticTap (click)="generateWorkout()"
@@ -942,9 +942,22 @@
     </ng-template>
 
     @if (browsing() && !libraryView() && (view() === 'standalone' || selectedPlan())) {
-    <section class="workout-list" aria-labelledby="workouts-title">
+    @if (previewWorkout(); as row) {
+      <app-section heading="Workout preview" headingId="workout-preview-title" icon="directions_run" emphasis="primary">
+        @if (upcomingWorkouts().length > 1) {
+          <button sectionActions mat-button type="button" (click)="nextWorkout()">
+            Next workout <mat-icon iconPositionEnd>chevron_right</mat-icon>
+          </button>
+        }
+        <app-workout-profile [structure]="row.workout.structure" [unitSettings]="currentUser()?.settings?.unitSettings ?? null"
+          [contextKey]="currentUser()?.uid + '/workout/' + row.workout.id + '/' + row.workout.revision"
+          [preview]="{ title: row.workout.title, label: row.workout.structure.sport + ' · ' + (row.workout.localDate | date:'mediumDate'),
+            caption: row.prescriptionSummary, strength: row.mayHaveStrengthDetails }" />
+      </app-section>
+    }
+    <section class="workout-list" data-section-frame="inset" aria-labelledby="workouts-title">
       @if (view() === 'plans') {
-        <div class="plan-schedule-heading">
+        <div class="plan-schedule-heading" data-section-divider="primary">
           <h2 id="workouts-title">Plan schedule <span class="workout-count">({{ currentWorkoutRows().length }} {{ currentWorkoutRows().length === 1 ? 'workout' : 'workouts' }})</span></h2>
         </div>
       }
@@ -958,7 +971,7 @@
           (workoutSelected)="editScheduledWorkout($event)"></app-plan-schedule-calendar>
       }
       <div class="workout-day-details">
-      <div class="workout-list-heading">
+      <div class="workout-list-heading" [attr.data-section-divider]="view() === 'standalone' ? 'primary' : null">
         <div>
           @if (view() === 'standalone') {
             <h2 id="workouts-title">Standalone workouts <span class="workout-count">({{ currentWorkoutRows().length }})</span></h2>
@@ -1104,7 +1117,7 @@
     }
 
     @if (browsing() && !libraryView() && deletedWorkoutScope()) {
-      <section class="deleted-workouts-panel" aria-label="Deleted workouts">
+      <section class="deleted-workouts-panel" data-section-frame="inset" aria-label="Deleted workouts">
         <button mat-button type="button" appHapticTap (click)="toggleDeletedWorkouts()"
           [attr.aria-expanded]="deletedWorkoutsExpanded()" aria-controls="deleted-workout-list">
           <mat-icon aria-hidden="true">{{ deletedWorkoutsExpanded() ? 'expand_less' : 'expand_more' }}</mat-icon>
@@ -1165,7 +1178,7 @@
     }
 
     @if (historyPanel(); as history) {
-      <app-compact-row class="history-panel" id="history-panel" role="region" tabindex="-1"
+      <app-compact-row (appBackDismiss)="closeHistory()" class="history-panel" id="history-panel" role="region" tabindex="-1"
         aria-labelledby="history-panel-title" title="Revision history" titleId="history-panel-title"
         [headingLevel]="2" summary="Restoring creates a new revision; it never rewrites history."
         layout="stacked" density="compact" [showDivider]="false">

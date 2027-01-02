@@ -344,6 +344,18 @@ describe.skipIf(!process.env.FIRESTORE_EMULATOR_HOST)('route observations with r
         expect(sampleFor('delivery', 'wahoo')).toMatchObject({ dueSample: 0, excludedSample: 1 });
         expect(sampleFor('import', 'qs')).toMatchObject({ dueSample: 1 });
     });
+    it('counts the current QS edit revision and excludes a superseded source-only row', async () => {
+        const seeded = await seedProbe();
+        const version = '001700000001.000000000';
+
+        await state.db.doc('users/qa/routes/PRIVATE_ROUTE').update({ qsDeliveryRevision: { version, nameDigest: 'a'.repeat(64) } });
+        await observeRouteQueues(state.db, async () => true, seeded.now);
+        expect(sampleFor('delivery', 'wahoo')).toMatchObject({ dueSample: 0, excludedSample: 1 });
+        vi.clearAllMocks();
+        await seeded.delivery.update({ sourceRevisionKey: `${ServiceNames.SuuntoApp}:PRIVATE_ROUTE:123:qs:${version}` });
+        await observeRouteQueues(state.db, async () => true, seeded.now);
+        expect(sampleFor('delivery', 'wahoo')).toMatchObject({ dueSample: 1, excludedSample: 0, unknownSample: 0 });
+    });
     it('a queue replacement between candidate query and transaction is not due', async () => {
         const seeded = await seedProbe();
         await observeRouteQueues(state.db, async () => {

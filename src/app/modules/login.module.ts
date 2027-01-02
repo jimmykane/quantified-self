@@ -10,6 +10,7 @@ import { MatSnackBarModule } from '@angular/material/snack-bar';
 import { AppChartSharedModule } from './app-chart-shared.module';
 import { CommonModule } from '@angular/common';
 import { LoginRoutingModule } from '../login.routing.module';
+import { TodayHorizonComponent } from '../components/summaries/dashboard-daily-briefing/today-horizon.component';
 import { LoginComponent } from '../components/login/login.component';
 import { AccountLinkingDialogComponent } from '../components/login/account-linking-dialog/account-linking-dialog.component';
 import { ErrorDialogComponent } from '../components/login/error-dialog/error-dialog.component';
@@ -29,6 +30,7 @@ import { ErrorDialogComponent } from '../components/login/error-dialog/error-dia
         MatIconModule,
         MatInputModule,
         MatSnackBarModule,
+        TodayHorizonComponent,
         LoginRoutingModule
     ],
     exports: [],

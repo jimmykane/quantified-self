@@ -1,4 +1,4 @@
-import { Timestamp } from 'firebase-admin/firestore';
+import { FieldValue, Timestamp } from 'firebase-admin/firestore';
 import { calculateGracePeriodEnd } from '../../../shared/limits';
 
 export interface SubscriptionSnapshotLike {
@@ -46,6 +46,76 @@ export function getTimestampMillis(value: unknown): number | null {
     }
 
     return null;
+}
+
+/** Subscription snapshots supplied here have already been filtered to active/trialing. */
+export function hasProSubscription(activeSubscriptions: readonly SubscriptionSnapshotLike[]): boolean {
+    return activeSubscriptions.some(doc => doc.data().role === 'pro');
+}
+
+type StoredGraceDeadline = FirebaseFirestore.Timestamp | Date | number | string | boolean | FirebaseFirestore.DocumentData | null | undefined;
+
+/** Invalid or out-of-range stored deadlines must not prevent grace recovery. */
+export function getGraceDeadlineMillis(value: StoredGraceDeadline): number | null {
+    try {
+        if (value instanceof Object && 'seconds' in value) {
+            const nanoseconds = value.nanoseconds === undefined ? 0 : value.nanoseconds;
+
+            if (!Number.isSafeInteger(value.seconds) || !Number.isInteger(nanoseconds) || nanoseconds < 0 || nanoseconds >= 1_000_000_000) {
+                return null;
+            }
+        }
+
+        const millis = getTimestampMillis(value);
+
+        // Firestore stores timestamps through year 9999; a deadline before the Unix epoch is invalid here.
+        return millis !== null && millis >= 0 && millis <= Date.UTC(9999, 11, 31, 23, 59, 59, 999)
+            ? Math.floor(millis)
+            : null;
+    } catch {
+        return null;
+    }
+}
+
+export function getGraceDeadline(value: StoredGraceDeadline): Timestamp | null {
+    const millis = getGraceDeadlineMillis(value);
+
+    return millis === null ? null : Timestamp.fromDate(new Date(millis));
+}
+
+export function newGracePeriodState(
+    systemData: FirebaseFirestore.DocumentData | undefined,
+    fallback: Timestamp,
+) {
+    return {
+        gracePeriodUntil: getGraceDeadline(systemData?.scheduledGracePeriodUntil) ?? fallback,
+        scheduledGracePeriodUntil: FieldValue.delete(),
+        lastDowngradedAt: FieldValue.serverTimestamp(),
+    };
+}
+
+export function activeSubscriptionGraceState(
+    systemData: FirebaseFirestore.DocumentData | undefined,
+    activeSubscriptions: readonly SubscriptionSnapshotLike[],
+) {
+    const scheduledGracePeriodUntil = getCanonicalEndingSubscription(activeSubscriptions)?.scheduledGracePeriodUntil ?? null;
+    const storedScheduled = systemData?.scheduledGracePeriodUntil;
+
+    const scheduledChanged = scheduledGracePeriodUntil === null
+        ? storedScheduled !== undefined
+        : getGraceDeadline(storedScheduled)?.toMillis() !== scheduledGracePeriodUntil.toMillis();
+
+    const update = scheduledChanged || systemData?.gracePeriodUntil !== undefined || systemData?.lastDowngradedAt !== undefined
+        ? {
+            gracePeriodUntil: FieldValue.delete(),
+            scheduledGracePeriodUntil: scheduledGracePeriodUntil ?? FieldValue.delete(),
+            lastDowngradedAt: FieldValue.delete(),
+            // Renewals must remain retryable until Auth acknowledges this status revision.
+            claimsReconciliationPendingAt: FieldValue.serverTimestamp(),
+        }
+        : null;
+
+    return { scheduledGracePeriodUntil, update };
 }
 
 export function isActiveSubscription(

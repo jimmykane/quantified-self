@@ -60,7 +60,12 @@ async function clientFor(local, src, auth) {
 
   for (const name of ['list_metrics', 'query_metric', 'get_sleep_trend', 'get_training_metric']) assert.ok(names.includes(name), name);
 
-  for (const name of ['create_manual_measurement', 'get_health_trend', 'mutate_training_schedule']) assert.ok(!names.includes(name));
+  assert.equal(names.includes('query_health_metric'), auth.scopes.includes('health:read'), 'Health access');
+  assert.equal(names.includes('query_planned_workouts_by_date'), auth.scopes.includes('training-plans:read'), 'Calendar access');
+
+  for (const name of ['create_manual_measurement', 'apply_training_changes', 'preview_create_planned_workout']) {
+    assert.ok(!names.includes(name), name);
+  }
 
   return {
     async read(name, args) {
@@ -102,7 +107,7 @@ function windowReader(client, link, anchor, { DAY, dateKey }) {
   return { refresh, key, current: () => rows };
 }
 
-export async function checkDemoGrant(local, src, uid, through) {
+export async function checkDemoGrant(local, src, uid, { anchor, through }) {
   const { connect, authenticate, refresh } = authorization(src);
   const grant = await connect(uid);
   const client = await clientFor(local, src, grant.auth);
@@ -114,15 +119,36 @@ export async function checkDemoGrant(local, src, uid, through) {
     assert.deepEqual(await window.refresh(), first);
     const form = await client.read('get_training_metric', { metricKind: 'form' });
     assert.ok(form.payload.dailyLoads.some(d => d.load > 0));
-    await assert.rejects(authorization(src, [...scopes, 'health:read']).connect(uid), { code: 'access_denied' });
-    await authenticate(grant.token);
+    await assert.rejects(authorization(src, ['training-plans:read', 'training-delivery:write']).connect(uid),
+      { code: 'access_denied' });
+    assert.deepEqual((await authenticate(grant.token)).scopes, scopes);
   } finally {
     await client.close();
   }
 
+  const reads = Object.values(src('mcp/oauth.service').MCP_OAUTH_SCOPES).filter(scope => scope.endsWith(':read'));
+  const approved = await authorization(src, reads).connect(uid);
+  const rotated = await refresh(approved.token);
+  const auth = await authenticate(rotated);
+  assert.deepEqual(auth.scopes, reads);
+  const reader = await clientFor(local, src, auth);
+
+  try {
+    const { DAY, dateKey } = src('demo/generator');
+    const day = offset => dateKey(anchor + offset * DAY);
+
+    const week = await reader.read('query_planned_workouts_by_date', {
+      scope: 'calendar', startDate: day(1), endDate: day(7),
+    });
+
+    assert.deepEqual(week.workouts.map(workout => workout.localDate), [1, 3, 5, 7].map(day));
+  } finally {
+    await reader.close();
+  }
+
   return async () => {
-    await assert.rejects(authenticate(grant.token));
-    await assert.rejects(refresh(grant.token), { code: 'invalid_grant' });
+    await assert.rejects(authenticate(rotated));
+    await assert.rejects(refresh(rotated), { code: 'invalid_grant' });
   };
 }
 

@@ -9,11 +9,20 @@ const DERIVED_METRICS_SOURCE_TRIGGER_MEMORY = '512MiB';
 // Share warm instances across I/O waits without lowering the existing burst instance ceiling.
 // Calculation workers retain their own concurrency and memory limits.
 const DERIVED_METRICS_SOURCE_TRIGGER_CONCURRENCY = 5;
+const RECENT_SOURCE_EVENT_TTL_MS = 15 * 60_000;
+const MAX_RECENT_SOURCE_EVENTS = 1024;
+const recentSourceEvents = new Map<string, number>();
 
 async function dispatchSourceWrite(
     event: Parameters<Parameters<typeof onDocumentWritten>[1]>[0],
     source: DerivedMetricSource,
 ): Promise<void> {
+    // Eventarc can redeliver a successful invocation after the ingress bucket closes.
+    // The trigger kind and CloudEvent source/ID identify the exact delivery.
+    const eventKey = event.id && event.source ? JSON.stringify([source, event.source, event.id]) : undefined;
+
+    if (eventKey && (recentSourceEvents.get(eventKey) ?? 0) > Date.now()) return;
+
     const uid = `${event.params?.uid || ''}`.trim();
 
     if (!uid) {
@@ -66,6 +75,19 @@ async function dispatchSourceWrite(
     // Import failures propagate to the trigger's existing retry policy.
     const { handleDerivedMetricsSourceWrite } = await import('./derived-metrics-source-handler');
     await handleDerivedMetricsSourceWrite(event, source);
+
+    // Cache only successful handling. Failures still propagate to Eventarc for retry.
+    if (eventKey) {
+        recentSourceEvents.delete(eventKey);
+
+        if (recentSourceEvents.size >= MAX_RECENT_SOURCE_EVENTS) {
+            const oldest = recentSourceEvents.keys().next().value;
+
+            if (oldest !== undefined) recentSourceEvents.delete(oldest);
+        }
+
+        recentSourceEvents.set(eventKey, Date.now() + RECENT_SOURCE_EVENT_TTL_MS);
+    }
 }
 
 export const onDashboardDerivedMetricsEventWrite = onDocumentWritten({

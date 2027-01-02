@@ -184,12 +184,14 @@ describe('EventSummaryComponent', () => {
         const grid = fixture.nativeElement.querySelector('app-event-card-stats-grid');
         expect(grid.compareRecordings).toBe(true);
         expect(summary.querySelector('app-hero-metrics')).toBeNull();
+        expect(summary.querySelector('app-summary-primary-info [data-section-divider]')).toBeNull();
         expect(summary.textContent).not.toContain('Combined totals');
 
         fixture.componentRef.setInput('selectedActivities', [activities[0]]);
         fixture.detectChanges();
         expect(grid.compareRecordings).toBe(true);
         expect(summary.querySelector('app-hero-metrics')).toBeNull();
+        expect(summary.querySelector('app-summary-primary-info [data-section-divider]')).toBeNull();
         expect(summary.textContent).not.toContain('Combined totals');
     });
 
@@ -201,7 +203,7 @@ describe('EventSummaryComponent', () => {
         fixture.componentRef.setInput('event', {...mockEvent, ...classification,
             getActivities: () => Array.from({length: count}, () => ({type: ActivityTypes.Running}))});
         fixture.detectChanges();
-        expect(fixture.nativeElement.querySelector('app-hero-metrics')).not.toBeNull();
+        expect(fixture.nativeElement.querySelector('app-summary-primary-info [data-section-divider="primary"] + app-hero-metrics')).not.toBeNull();
         expect(fixture.nativeElement.querySelector('app-event-card-stats-grid').compareRecordings).toBe(false);
     });
 
@@ -358,14 +360,9 @@ describe('EventSummaryComponent', () => {
             'utf8'
         );
 
-        const styles = readFileSync(
-            resolve(process.cwd(), 'src/app/components/event-summary/event-summary.component.scss'),
-            'utf8'
-        );
-
         expect(template).toContain('class="event-summary-content"');
         expect(template).not.toContain('qs-glass-card-panel');
-        expect(styles).toContain('--summary-primary-info-padding-top: 0;');
+        expect(fixture.nativeElement.querySelector('app-summary-primary-info[data-section-frame="inset"]')).toBeTruthy();
     });
 
     it('renders event tags read-only for public viewers', () => {

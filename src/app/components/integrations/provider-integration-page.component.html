@@ -1,4 +1,4 @@
-<main class="provider-integration-page">
+<main data-section-page="public" class="provider-integration-page">
   <section class="hero-section" aria-labelledby="provider-integration-title">
     <p class="eyebrow">Integrations</p>
 
@@ -35,16 +35,16 @@
     </div>
   </section>
 
-  <section class="content-section" aria-labelledby="sync-title">
-    <div class="section-heading">
+  <section data-section-frame="inset" class="content-section" aria-labelledby="sync-title">
+    <div class="section-heading" data-section-divider="primary">
       <p class="eyebrow">{{ page.syncEyebrow }}</p>
       <h2 id="sync-title">{{ page.syncTitle }}</h2>
       <p>{{ page.syncCopy }}</p>
     </div>
 
-    <div class="card-grid">
+    <div data-section-grid class="card-grid">
       @for (flow of page.syncFlows; track flow.title) {
-      <mat-card appearance="outlined" class="integration-card">
+      <mat-card appearance="outlined" class="integration-card qs-card-plain">
         <mat-card-header>
           <div mat-card-avatar class="card-icon">
             <mat-icon>{{ flow.icon }}</mat-icon>
@@ -59,8 +59,8 @@
     </div>
   </section>
 
-  <section class="content-section split-section" aria-labelledby="provider-tools-title">
-    <div class="section-heading">
+  <section data-section-frame="inset" class="content-section split-section" aria-labelledby="provider-tools-title">
+    <div class="section-heading" data-section-divider="secondary">
       <p class="eyebrow">{{ page.toolsEyebrow }}</p>
       <h2 id="provider-tools-title">{{ page.toolsTitle }}</h2>
       <p>{{ page.toolsCopy }}</p>
@@ -79,16 +79,16 @@
     </div>
   </section>
 
-  <section class="content-section" aria-labelledby="dashboard-title">
-    <div class="section-heading">
+  <section data-section-frame="inset" class="content-section" aria-labelledby="dashboard-title">
+    <div class="section-heading" data-section-divider="secondary">
       <p class="eyebrow">{{ page.dashboardEyebrow }}</p>
       <h2 id="dashboard-title">{{ page.dashboardTitle }}</h2>
       <p>{{ page.dashboardCopy }}</p>
     </div>
 
-    <div class="card-grid">
+    <div data-section-grid class="card-grid">
       @for (point of page.dashboardPoints; track point.title) {
-      <mat-card appearance="outlined" class="integration-card">
+      <mat-card appearance="outlined" class="integration-card qs-card-plain">
         <mat-card-header>
           <div mat-card-avatar class="card-icon">
             <mat-icon>{{ point.icon }}</mat-icon>
@@ -103,8 +103,8 @@
     </div>
   </section>
 
-  <section class="content-section faq-section" aria-labelledby="provider-faq-title">
-    <div class="section-heading">
+  <section data-section-frame="inset" class="content-section faq-section" aria-labelledby="provider-faq-title">
+    <div class="section-heading" data-section-divider="secondary">
       <p class="eyebrow">FAQ</p>
       <h2 id="provider-faq-title">Integration FAQ</h2>
     </div>

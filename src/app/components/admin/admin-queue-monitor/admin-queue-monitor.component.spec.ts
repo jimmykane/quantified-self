@@ -1,5 +1,5 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { ActivatedRoute } from '@angular/router';
+import { ActivatedRoute, Router } from '@angular/router';
 import { of, Subject, throwError } from 'rxjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -10,7 +10,7 @@ import { AppThemeService } from '../../../services/app.theme.service';
 import { AppThemes } from '@sports-alliance/sports-lib';
 import { EChartsLoaderService } from '../../../services/echarts-loader.service';
 import { AppHapticsService } from '../../../services/app.haptics.service';
-import { HapticTapDirective } from '../../../directives/haptic-tap.directive';
+import { CompactSelectComponent } from '../../shared/compact-select/compact-select.component';
 import { By } from '@angular/platform-browser';
 
 describe('AdminQueueMonitorComponent', () => {
@@ -216,20 +216,24 @@ describe('AdminQueueMonitorComponent', () => {
         expect(routeDeliverySyncComponent.pageTitle).toContain('Route Delivery Sync Queue');
     });
 
-    it('opens the Training delivery view and gives feedback only for an enabled navigation action', () => {
+    it('keeps the active queue disabled and leaves navigation feedback to the shell', () => {
         routeData.queueView = 'training-delivery';
         const trainingFixture = TestBed.createComponent(AdminQueueMonitorComponent);
         trainingFixture.detectChanges();
         expect(trainingFixture.componentInstance.queueView).toBe('training-delivery');
         expect(trainingFixture.componentInstance.pageTitle).toBe('Training Delivery Queue');
-        const button = trainingFixture.debugElement.query(By.css('button[routerLink="/admin/queues/training-delivery"]'));
-        const directive = button.injector.get(HapticTapDirective);
-        const haptics = TestBed.inject(AppHapticsService);
-        directive.onHostClick();
-        expect(haptics.selection).not.toHaveBeenCalled();
-        button.nativeElement.disabled = false;
-        directive.onHostClick();
-        expect(haptics.selection).toHaveBeenCalledOnce();
+        const buttons = trainingFixture.debugElement.queryAll(By.css('.queue-link'));
+        expect(buttons).toHaveLength(9);
+        expect(buttons.filter(button => button.nativeElement.disabled)).toHaveLength(1);
+        expect(buttons.find(button => button.nativeElement.disabled)?.nativeElement.textContent).toContain('Training Delivery Queue');
+        const picker = trainingFixture.debugElement.query(By.directive(CompactSelectComponent)).componentInstance;
+        expect(picker.selectedLabel()).toBe('Training Delivery Queue');
+        const navigate = vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
+        picker.select('training-delivery');
+        expect(navigate).not.toHaveBeenCalled();
+        picker.select('derived');
+        expect(navigate).toHaveBeenCalledExactlyOnceWith('/admin/queues/derived-metrics');
+        expect(TestBed.inject(AppHapticsService).selection).not.toHaveBeenCalled();
     });
 
     it('should configure sleep sync queue view from route data', () => {
@@ -255,7 +259,7 @@ describe('AdminQueueMonitorComponent', () => {
     it('should render route navigation buttons', () => {
         const host: HTMLElement = fixture.nativeElement;
         const text = host.textContent || '';
-        expect(text).toContain('Back To Dashboard');
+        expect(text).toContain('Back to dashboard');
         expect(text).toContain('Workout Queue');
         expect(text).toContain('Activity Sync Queue');
         expect(text).toContain('Route Delivery Sync Queue');

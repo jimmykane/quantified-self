@@ -483,7 +483,7 @@ describe('Firebase Hosting configuration', () => {
     // Help describes Android workspace navigation and Activity sharing.
     // Getting Started covers guided Connections and Compare.
     // Getting Started puts Send activities in Overview and the installed version in Help & support.
-    expect(sitemapLastmodForUrl(`${siteOrigin}/help`)).toBe('2027-01-01');
+    expect(sitemapLastmodForUrl(`${siteOrigin}/help`)).toBe('2027-01-02');
   });
 
   it('rewrites only known CSR app routes so unknown URLs can fall through to 404.html', () => {
@@ -660,14 +660,15 @@ describe('Firebase Hosting configuration', () => {
     // Help describes Android workspace navigation and Activity sharing.
     // Getting Started covers guided Connections and Compare.
     // Getting Started puts Send activities in Overview and the installed version in Help & support.
-    expect(sitemapLastmodForUrl(`${siteOrigin}/help`)).toBe('2027-01-01');
+    expect(sitemapLastmodForUrl(`${siteOrigin}/help`)).toBe('2027-01-02');
     // Inactivity policy extends the cutoff for new warnings and preserves existing notice deadlines.
     expect(sitemapLastmodForUrl(`${siteOrigin}/policies`)).toBe('2027-01-01');
     expect(sitemapLastmodForUrl(`${siteOrigin}/tools`)).toBe('2027-01-01');
     // Homepage uses fictional build/recovery blocks and arriving data pulses that travel around the card border.
     // The same-day homepage update adds the connected Connect / Understand / Improve journey and repairs release flow animation.
     // The hero preview now names the charts: Training load and recovery (2026-11-10).
-    expect(sitemapLastmodForUrl(`${siteOrigin}/`)).toBe('2026-12-31');
+    // The homepage consolidates general press coverage into the hero.
+    expect(sitemapLastmodForUrl(`${siteOrigin}/`)).toBe('2027-01-01');
     expect(sitemapLastmodForUrl(`${siteOrigin}/press`)).toBe('2026-12-29');
     expect(sitemapLastmodForUrl(`${siteOrigin}/features/health`)).toBe('2026-10-15');
     expect(sitemapLastmodForUrl(`${siteOrigin}/features`)).toBe('2026-12-06');
@@ -763,7 +764,7 @@ describe('Firebase Hosting configuration', () => {
     // Help describes Android workspace navigation and Activity sharing.
     // Getting Started covers guided Connections and Compare.
     // Getting Started puts Send activities in Overview and the installed version in Help & support.
-    expect(sitemapLastmodForUrl(`${siteOrigin}/help`)).toBe('2027-01-01');
+    expect(sitemapLastmodForUrl(`${siteOrigin}/help`)).toBe('2027-01-02');
     expect(sitemapLastmodForUrl(`${siteOrigin}/policies`)).toBe('2027-01-01');
     expect(sitemapLastmodForUrl(`${siteOrigin}/privacy`)).toBe('2027-01-01');
     expect(sitemapLastmodForUrl(`${siteOrigin}/terms`)).toBe('2027-01-01');

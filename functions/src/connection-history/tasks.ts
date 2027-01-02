@@ -390,8 +390,8 @@ export const onConnectionHistoryImportWritten = onDocumentWritten({ region, docu
       && run.id === event.params.runId && isConnectionHistoryRunId(run.id)) {
       const { flushPendingDerivedMetricsAfterHistory } = await import('../derived-metrics/derived-metrics.service');
 
-      // The receipt's own event retries only its exact committed enqueue.
-      // That repair never writes another receipt, so it cannot retrigger itself.
+      // The receipt's own event dispatches only its exact committed generation.
+      // It never writes another receipt, so it cannot retrigger itself.
       if (receiptCommitted) await flushPendingDerivedMetricsAfterHistory(run.userID, run.id, run.revision, { repairOnly: true });
       else await flushPendingDerivedMetricsAfterHistory(run.userID, run.id, run.revision);
     }

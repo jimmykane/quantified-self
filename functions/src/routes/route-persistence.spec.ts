@@ -15,6 +15,7 @@ describe('route-persistence', () => {
       id: 'route-1',
       userID: 'user-1',
       name: 'Saved route',
+      qsDeliveryRevision: { version: '001700000001.000000000', nameDigest: 'a'.repeat(64) },
       syncedDestinationServiceNames: [ServiceNames.SuuntoApp],
       deliverySummaries: [
         {
@@ -43,6 +44,7 @@ describe('route-persistence', () => {
       preserveImportedAt: true,
     });
 
+    expect(routeDocument.qsDeliveryRevision).toEqual(existingRouteDocument.qsDeliveryRevision);
     expect(routeDocument.deliverySummaries).toEqual([{
       serviceName: ServiceNames.GarminAPI,
       providerUserIds: ['garmin-user-1', 'garmin-user-2'],
@@ -52,10 +54,12 @@ describe('route-persistence', () => {
   });
 
   it('strips delivery summaries from user-owned route fields', () => {
+    // SAFETY: this fixture intentionally supplies only the fields inspected by the route-field filter.
     expect(getUserOwnedRouteFields({
       id: 'route-1',
       userID: 'user-1',
       name: 'Saved route',
+      qsDeliveryRevision: { version: '001700000001.000000000', nameDigest: 'a'.repeat(64) },
       preview: buildPreview(),
       previewReady: true,
       deliverySummaries: [{

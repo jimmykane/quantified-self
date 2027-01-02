@@ -1,0 +1,13 @@
+@if (heading()) {
+  <app-page-header [attr.data-section-divider]="emphasis()" variant="section" [headingLevel]="2" [title]="heading()" [titleId]="headingId()"
+    [eyebrow]="eyebrow()" [subtitle]="subtitle()" [leadingIcon]="icon()">
+    <ng-container pageHeaderActions>
+      @if (note()) { <span class="section-note">{{ note() }}</span> }
+      <ng-content select="[sectionActions]" />
+    </ng-container>
+  </app-page-header>
+}
+<div class="qs-section-body" [class.qs-section-body--flush]="flush()">
+  <ng-content />
+</div>
+<footer><ng-content select="[sectionFooter]" /></footer>

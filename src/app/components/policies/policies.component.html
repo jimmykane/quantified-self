@@ -1,15 +1,11 @@
-<div class="policies-hero">
-  <h1>{{ pageTitle }}</h1>
-  <p>{{ pageSummary }}</p>
-</div>
-
-<div class="policies-container">
+<main class="qs-workspace-page policies-container" data-section-page aria-labelledby="policies-title">
+  <app-page-header [title]="pageTitle" titleId="policies-title" [subtitle]="pageSummary" />
   <section
     *ngIf="showConnectedServices"
     class="connected-services-section"
     [attr.id]="connectedServicesPolicy.id">
-    <mat-card appearance="outlined" class="connected-services-card">
-      <mat-card-header>
+    <mat-card data-section-frame appearance="outlined" class="connected-services-card">
+      <mat-card-header data-section-divider="primary">
         <div mat-card-avatar class="policy-avatar">
           <mat-icon>hub</mat-icon>
         </div>
@@ -61,8 +57,8 @@
 
   <div class="policies-grid">
 
-    <mat-card appearance="outlined" *ngFor="let policy of policies" class="policy-card" [attr.id]="'policy-' + policy.id">
-      <mat-card-header>
+    <mat-card data-section-frame appearance="outlined" *ngFor="let policy of policies" class="policy-card" [attr.id]="'policy-' + policy.id">
+      <mat-card-header data-section-divider="secondary">
         <div mat-card-avatar class="policy-avatar">
           <mat-icon>{{policy.icon}}</mat-icon>
         </div>
@@ -78,4 +74,4 @@
     </mat-card>
 
   </div>
-</div>
+</main>

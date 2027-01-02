@@ -16,6 +16,8 @@ import { MarkdownPipe } from '../../helpers/markdown.pipe';
 import { searchHelpSections } from '../../helpers/help-search.helper';
 import { HELP_ACTIONS, HELP_SECTIONS, HelpAction, HelpSection, HelpSectionId } from '../../shared/help.content';
 import { AppHapticsService } from '../../services/app.haptics.service';
+import { SessionPresentationService } from '../../services/session-presentation.service';
+import { PageHeaderComponent } from '../shared/page-header/page-header.component';
 
 interface HelpActionCard extends HelpAction {
   description: string;
@@ -41,6 +43,7 @@ const POPULAR_SECTION_IDS: readonly HelpSectionId[] = [
   selector: 'app-help-page',
   standalone: true,
   imports: [
+    PageHeaderComponent,
     RouterLink,
     MatButtonModule,
     MatCardModule,
@@ -56,6 +59,7 @@ const POPULAR_SECTION_IDS: readonly HelpSectionId[] = [
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class HelpPageComponent implements OnInit, OnDestroy {
+  protected readonly signedIn = inject(SessionPresentationService).ready;
   private document = inject(DOCUMENT);
   private breakpointObserver = inject(BreakpointObserver);
   private markdownPipe = inject(MarkdownPipe);

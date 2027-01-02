@@ -7,7 +7,6 @@
 
 :host {
   display: block;
-  background: var(--mat-sys-surface);
   color: var(--mat-sys-on-surface);
 }
 
@@ -24,6 +23,8 @@
 
 .routes-header-actions {
   display: flex;
+  // Keep the list at its restored position while the upload allowance resolves.
+  min-block-size: var(--qs-control-height);
   justify-content: flex-end;
 }
 
@@ -31,40 +32,22 @@
   max-width: 42rem;
 }
 
-.routes-summary {
-  align-items: stretch;
-  background: var(--mat-sys-surface-container-low);
-  @include surfaces.panel-frame(var(--radius-sm));
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-3);
-  margin: 0;
-  padding: var(--space-3) var(--space-4);
-}
-
 .route-table-shell,
 .route-table {
   --route-table-min-width: 114rem;
 }
 
-.summary-item {
-  display: grid;
-  gap: var(--space-0-5);
-  min-width: 8rem;
-}
-
-.summary-value {
-  font-size: 1.15rem;
-  font-weight: 600;
-  line-height: 1.2;
-}
-
 .summary-label {
   color: var(--mat-sys-on-surface-variant);
-  font-size: 0.78rem;
-  font-weight: 600;
-  letter-spacing: 0;
-  text-transform: uppercase;
+  font: var(--mat-sys-body-small);
+}
+
+.routes-summary {
+  overflow: clip;
+}
+
+.routes-summary .comparison-table-controls {
+  padding: var(--space-3) var(--qs-section-inset) 0;
 }
 
 .routes-table-panel {
@@ -74,42 +57,36 @@
 }
 
 .routes-map-panel {
-  display: grid;
-  gap: var(--space-3);
-  min-width: 0;
+  overflow: clip;
 }
 
-.routes-map-header {
-  align-items: flex-end;
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2) var(--space-4);
-  justify-content: space-between;
+.route-preview-button {
+  display: inline-flex;
+  align-items: center;
+  vertical-align: middle;
+  border: 0;
+  background: transparent;
+  padding: 0;
+  cursor: pointer;
+  &:disabled { cursor: default; }
+  @media (any-pointer: coarse) { min-height: var(--qs-tap-min); }
 }
 
-.routes-map-header h2 {
-  font: var(--mat-sys-title-medium);
-  margin: 0;
-}
-
-.routes-map-header p,
-.routes-map-result-count {
-  color: var(--mat-sys-on-surface-variant);
-  font: var(--mat-sys-body-small);
-  margin: var(--space-1) 0 0;
-}
-
-.routes-map-result-count {
-  margin: 0;
+.route-table-row--preview {
+  background: color-mix(in srgb, var(--mat-sys-primary) 8%, transparent);
+  box-shadow: inset 3px 0 var(--qs-status-info);
 }
 
 .routes-map-stage {
   background: var(--mat-sys-surface-container-lowest);
-  @include surfaces.panel-frame(var(--radius-sm));
-  height: clamp(22rem, 46vh, 32rem);
-  min-height: 20rem;
+  height: clamp(16rem, 32vh, 22rem);
   min-width: 0;
   overflow: hidden;
+}
+
+.routes-map-stage--all {
+  height: clamp(22rem, 46vh, 32rem);
+  min-height: 20rem;
 }
 
 .routes-map-stage app-route-preview-map {
@@ -120,6 +97,9 @@
 
 .route-table-shell {
   @include tableControls.scroll-shell;
+  border: 0;
+  border-radius: 0;
+  border-top: 1px solid var(--qs-section-rule);
 }
 
 @include tableControls.comparisonTableControlsLayout();
@@ -406,6 +386,21 @@
   @include typography.supporting-text;
 }
 
+.route-layout-toggle, .route-compact-details { display: none; }
+
+.routes-map-stage.routes-map-stage--status {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  padding: var(--space-3) var(--qs-section-inset);
+  height: auto;
+  min-height: 0;
+  color: var(--mat-sys-on-surface-variant);
+  font: var(--mat-sys-body-medium);
+}
+
 @include bp.max-768 {
   .route-selection-toolbar {
     align-items: stretch;
@@ -417,12 +412,70 @@
   }
 
   .routes-map-stage {
-    height: min(55vh, 24rem);
-    min-height: 18rem;
+    height: clamp(14rem, 32vh, 19rem);
+    min-height: 0;
   }
 
   .route-table-shell {
     --route-table-min-width: 1060px;
+  }
+
+  .route-layout-toggle { display: inline-flex; }
+  .routes-table-panel .comparison-table-actions {
+    width: auto;
+    flex: 1 1 auto;
+    flex-direction: row;
+    justify-content: flex-end;
+    align-items: center;
+    .result-summary { margin-inline-end: auto; width: auto; }
+  }
+
+  .route-table.route-table--compact {
+    --route-thumbnail-width: var(--qs-tap-min);
+    min-width: 0;
+    table-layout: fixed;
+
+    :is(th, td):not(.mat-column-select, .mat-column-preview, .mat-column-name, .mat-column-actions),
+    .route-file-type, .route-header-label--actions, .mat-column-preview .route-header-label > span { display: none; }
+    .mat-column-preview .route-header-label { justify-content: center; }
+
+    :is(.mat-column-select, .mat-column-preview, .mat-column-actions) {
+      width: var(--qs-tap-min);
+      min-width: 0;
+      padding-inline: 0;
+      text-align: center;
+    }
+
+    .mat-column-name {
+      width: auto;
+      min-width: 0;
+      max-width: none;
+      white-space: normal;
+      padding: var(--space-2);
+    }
+
+    .route-title-cell {
+      font: var(--mat-sys-title-small);
+      white-space: normal;
+      overflow-wrap: anywhere;
+    }
+
+    .route-compact-details {
+      display: grid;
+      gap: var(--space-1);
+      font: var(--mat-sys-body-small);
+      color: var(--mat-sys-on-surface-variant);
+      overflow-wrap: anywhere;
+    }
+
+    .route-compact-values {
+      display: flex;
+      gap: 0 var(--space-3);
+      flex-wrap: wrap;
+      font: 600 1rem/1.2 var(--qs-font-numeric);
+      color: var(--mat-sys-on-surface);
+      font-variant-numeric: tabular-nums;
+    }
   }
 
 }

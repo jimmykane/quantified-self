@@ -1,4 +1,5 @@
 import { Component, DestroyRef, DOCUMENT, ElementRef, Injector, Input, OnChanges, OnDestroy, OnInit, TemplateRef, afterNextRender, inject, signal, viewChild } from '@angular/core';
+import { Location } from '@angular/common';
 import { Clipboard } from '@angular/cdk/clipboard';
 import { ActivatedRoute, NavigationExtras, Router } from '@angular/router';
 import { Subscription } from 'rxjs';
@@ -139,6 +140,7 @@ export class UserSettingsComponent implements OnChanges, OnDestroy, OnInit {
   public readonly saveNotice = signal<string | null>(null);
   private saveNoticeTimer?: ReturnType<typeof setTimeout>;
   private saveStatusScope: SettingsSaveScope | 'all' | null = null;
+  private readonly location = inject(Location);
   public activeSection: SettingsSectionId | null = null;
   public readonly notificationPanel = viewChild<PushNotificationSettingsComponent>('notificationPanel');
   private readonly drawerBody = viewChild<ElementRef<HTMLElement>>('settingsDrawerBody');
@@ -608,9 +610,21 @@ export class UserSettingsComponent implements OnChanges, OnDestroy, OnInit {
       this.panelOpener = opener;
     }
 
-    this.openSection(section);
+    const fromDirectory = !this.activeSection;
 
     if (feedback) this.hapticsService.selection();
+
+    // Pop the entry created by the directory. A shortcut or deep link has no directory behind it.
+    // SAFETY: We write this optional history flag below and only accept the literal true.
+    const state = this.location.getState() as { settingsDirectory?: unknown } | null;
+
+    if (section === null && state?.settingsDirectory === true) {
+      this.location.back();
+
+      return;
+    }
+
+    this.openSection(section);
 
     const extras: NavigationExtras = {
       relativeTo: this.route,
@@ -619,6 +633,7 @@ export class UserSettingsComponent implements OnChanges, OnDestroy, OnInit {
     };
 
     if (section === null) extras.replaceUrl = true;
+    else if (fromDirectory) extras.state = { settingsDirectory: true };
 
     await this.router.navigate([], extras);
   }

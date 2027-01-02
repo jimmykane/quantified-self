@@ -123,6 +123,17 @@ it('uses the responsive Settings directory, scoped saves, profile dialog, and no
         const theme = document.querySelector('.settings-theme-control');
         const rect = element => element.getBoundingClientRect();
         return {
+          sections: [...document.querySelectorAll('.settings-group')].map(group => {
+            const style = getComputedStyle(group);
+            const heading = group.querySelector('app-page-header');
+            const accent = getComputedStyle(heading, '::after');
+            return {
+              framed: style.borderTopWidth === '1px' && style.backgroundColor !== getComputedStyle(group.closest('main')).backgroundColor,
+              emphasis: heading.dataset.sectionDivider,
+              strip: accent.width === '40px' && accent.height === '2px' && accent.backgroundImage.startsWith('linear-gradient(')
+                && !accent.maskImage.startsWith('url(') && getComputedStyle(heading, '::before').maskImage === 'none',
+            };
+          }),
           profileTop: rect(profile).top,
           profileBottom: rect(profile).bottom,
           editBottom: rect(edit).bottom,
@@ -144,6 +155,11 @@ it('uses the responsive Settings directory, scoped saves, profile dialog, and no
         };
       })()`);
 
+      assert.deepEqual(layout.sections, [
+        { framed: true, emphasis: 'primary', strip: true },
+        { framed: true, emphasis: 'secondary', strip: true },
+        { framed: true, emphasis: 'secondary', strip: true },
+      ], 'Each directory has a framed surface and a thin colour strip over a continuous rule');
       assert.ok(layout.profileTop >= 0 && layout.profileBottom < layout.innerHeight, `Identity fits on the first screen at ${width}px`);
       assert.ok(layout.editBottom <= layout.themeTop && layout.editHeight >= 47, 'Edit profile is above preferences and has a full tap target');
       assert.ok(layout.pageWidth <= layout.innerWidth + 1, 'Settings fits the viewport');
@@ -294,6 +310,10 @@ it('uses the responsive Settings directory, scoped saves, profile dialog, and no
 
       assert.deepEqual(powerLayout, { count: 6, noEmptySubscript: true, fits: true });
       await capture('after-workout-power');
+      await activate('button[aria-label="Back to settings"]');
+      await waitFor(() => evaluate("location.search === '' && !document.querySelector('.mat-drawer-opened')"), 'directory restored');
+      await evaluate('history.back(); true');
+      await waitFor(() => evaluate("location.pathname === '/'"), 'one Back leaves Settings after repeated edits');
 
       console.log(`${version} verified Settings at ${width}px in ${dark ? 'dark' : 'light'} mode`);
     }

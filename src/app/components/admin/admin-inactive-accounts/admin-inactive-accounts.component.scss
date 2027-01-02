@@ -2,7 +2,7 @@
 
 .toolbar, .section-heading { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-3); }
 .section-heading { justify-content: space-between; }
-.section { padding: var(--space-6) 0; border-bottom: 1px solid var(--mat-sys-outline-variant); }
+.section, #retention-settings { margin-top: var(--space-4); }
 h2 { margin: 0 0 var(--space-3); }
 p { line-height: 1.5; }
 .secondary, dt { color: var(--mat-sys-on-surface-variant); }

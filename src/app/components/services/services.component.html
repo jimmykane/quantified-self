@@ -52,7 +52,7 @@
 } @else {
 <div class="settings-container">
   <app-loading-overlay [isLoading]="isLoading" [showSkeleton]="false" height="auto">
-    <main class="services-content" [attr.aria-label]="isSyncSetup ? 'Sync between services' : 'Connections'" [class.settings-content]="isSyncSetup" [class.qs-workspace-page]="!isSyncSetup">
+    <main data-section-page class="services-content" [attr.aria-label]="isSyncSetup ? 'Sync between services' : 'Connections'" [class.settings-content]="isSyncSetup" [class.qs-workspace-page]="!isSyncSetup">
         @if (isSyncSetup) {
           <app-page-header class="services-page-header" title="Sync between services" titleId="services-sync-title" />
 
@@ -119,7 +119,7 @@
                 }
               </header>
               <div #panelBody class="management-body">
-                <div class="management-title">
+                <div class="management-title" data-section-divider="primary">
                   <h2>{{ panelPage ? panelLabels[panelPage.tool].title : serviceLabelBySection[activeSection] + ' settings' }}</h2>
                   @if (activeSection !== 'mcp') {
                     <app-service-source-icon [sourceServiceName]="serviceNameByProviderSection[activeSection]"
@@ -481,7 +481,7 @@
 
 <ng-template #serviceToolsDialog>
   @if (managedService; as service) {
-  <div class="service-tools-dialog__header">
+  <div class="service-tools-dialog__header" data-section-divider="secondary">
     <h2 mat-dialog-title>{{ serviceLabelBySection[service] }} · {{ managedToolTitle }}</h2>
     <button
       mat-icon-button

@@ -1,9 +1,9 @@
-import { ApplicationRef, Component, DoBootstrap, NgModule, signal } from '@angular/core';
+import { ApplicationRef, Component, DoBootstrap, Injectable, NgModule, signal } from '@angular/core';
 import { MAT_ICON_DEFAULT_OPTIONS } from '@angular/material/icon';
 import { BrowserModule, platformBrowser } from '@angular/platform-browser';
 import { RouterModule } from '@angular/router';
 import { AppThemes, User, encodeRoutePolyline5 } from '@sports-alliance/sports-lib';
-import { EMPTY, of } from 'rxjs';
+import { EMPTY, defer, of, throwError } from 'rxjs';
 import type { FirestoreRouteJSON } from '@shared/app-route.interface';
 import { AppAuthService } from '../../authentication/app.auth.service';
 import { AppAnalyticsService } from '../../services/app.analytics.service';
@@ -24,6 +24,33 @@ import { MapboxLoaderService } from '../../services/mapbox-loader.service';
 import { ShellNavigationEffectsService } from '../../services/shell-navigation-effects.service';
 import { RoutesPageComponent } from './routes-page.component';
 
+// Let Mapbox load a missing local style on the first attempt, then render the saved lines on Retry.
+@Injectable()
+class OfflineRouteMapLoader extends MapboxLoaderService {
+  private attempts = 0;
+
+  override async createMap(container: HTMLElement) {
+    if (!new URLSearchParams(location.search).has('styleFailure')) throw new Error('Offline fixture');
+    const attempt = ++this.attempts;
+
+    const map = await super.createMap(container, {
+      testMode: true,
+      style: attempt === 1 ? new URL('missing-style.json', location.href).href : {
+        version: 8, sources: {}, layers: [{ id: 'background', type: 'background', paint: { 'background-color': '#203540' } }],
+      },
+    });
+
+    container.dataset['attempt'] = String(attempt);
+    map.on('idle', () => {
+      if (map.queryRenderedFeatures().some(feature => feature.layer.type === 'line')) container.dataset['ready'] = 'true';
+    });
+
+    return map;
+  }
+}
+
+let failFirstRead = new URLSearchParams(location.search).has('retry');
+
 const user = new User('synthetic-route-owner');
 
 const routes: FirestoreRouteJSON[] = Array.from({ length: 25 }, (_, index) => ({
@@ -34,8 +61,8 @@ const routes: FirestoreRouteJSON[] = Array.from({ length: 25 }, (_, index) => ({
   createdAt: new Date(Date.UTC(2026, 8, index + 1)),
   stats: { Distance: 10000, Ascent: 120, Descent: 100 },
   routes: [],
-  previewReady: true,
-  preview: {
+  previewReady: index !== 0,
+  preview: index === 0 ? undefined : {
     version: 1, encoding: 'polyline5', precision: 5, pointCount: 3, sourcePointCount: 3,
     segments: [{ id: 'synthetic-segment', name: 'Synthetic route', pointCount: 3, sourcePointCount: 3,
       encodedPolyline: encodeRoutePolyline5([
@@ -72,7 +99,12 @@ class RoutesPageBrowserFixture {}
       watchActivityServiceConnectionState: () => of({}),
     } },
     { provide: AppRouteService, useValue: {
-      getAllRoutes: () => of(routes),
+      getAllRoutes: () => defer(() => {
+        if (!failFirstRead) return of(routes);
+        failFirstRead = false;
+
+        return throwError(() => new Error('Offline fixture'));
+      }),
       getRouteCount: async () => routes.length,
       getOriginalRouteFiles: (route: FirestoreRouteJSON) => route.originalFiles,
     } },
@@ -87,9 +119,8 @@ class RoutesPageBrowserFixture {}
     { provide: AppRouteSendService, useValue: {} },
     { provide: AppRouteUploadService, useValue: {} },
     { provide: AppThemeService, useValue: { appTheme: signal(AppThemes.Normal) } },
-    // The table fixture deliberately exercises the offline map fallback without a Mapbox connection.
-    { provide: MapboxLoaderService, useValue: { createMap: async () => { throw new Error('Offline fixture'); } } },
-    { provide: LoggerService, useValue: { warn: console.warn, error: console.warn, log: console.log } },
+    { provide: MapboxLoaderService, useClass: OfflineRouteMapLoader },
+    { provide: LoggerService, useValue: { warn: console.warn, error: console.warn, log: console.log, info: console.info } },
     { provide: ShellNavigationEffectsService, useValue: {
       getRestoredListState: () => undefined,
       registerHistoryState: () => () => undefined,

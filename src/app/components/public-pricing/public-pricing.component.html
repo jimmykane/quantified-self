@@ -1,4 +1,4 @@
-<main class="pricing-container public-pricing">
+<main data-section-page="public" class="pricing-container public-pricing">
   <header class="pricing-heading">
     <h1>Plans &amp; pricing</h1>
     <p>Start free. Choose Pro for automatic imports and connected services.</p>
@@ -27,8 +27,8 @@
 
     <div class="products-grid">
       @for (plan of catalog.plans; track plan.id) {
-        <mat-card appearance="outlined" class="product-card qs-card-plain" [class.pro-card]="plan.role === 'pro'" [attr.data-plan]="plan.role">
-          <mat-card-header>
+        <mat-card data-section-frame appearance="outlined" class="product-card qs-card-plain" [class.pro-card]="plan.role === 'pro'" [attr.data-plan]="plan.role">
+          <mat-card-header [attr.data-section-divider]="plan.role === 'pro' ? 'primary' : 'secondary'">
             <mat-card-title><h2 class="plan-title">{{ plan.title }}</h2></mat-card-title>
             @if (plan.role === 'pro') { <span class="plan-badge">Recommended</span> }
           </mat-card-header>
@@ -98,22 +98,22 @@
     </div>
     <a mat-button routerLink="/help" fragment="data-and-privacy" appHapticTap>Our privacy promise <mat-icon iconPositionEnd>arrow_forward</mat-icon></a>
   </section>
-  <section class="plan-details" aria-labelledby="included-heading">
-    <h2 id="included-heading">Included on every plan</h2>
+  <section data-section-frame="inset" class="plan-details" aria-labelledby="included-heading">
+    <h2 data-section-divider="secondary" id="included-heading">Included on every plan</h2>
     <p class="section-intro">Starter includes the core tools below for free.</p>
     <div class="plan-capabilities">@for (feature of sharedFeatures; track feature.title) {
       <article><mat-icon aria-hidden="true">{{ feature.icon }}</mat-icon><div><h3>{{ feature.title }}</h3><p>{{ feature.copy }}</p><a mat-button [routerLink]="feature.path" [attr.aria-label]="'Learn more about ' + feature.title">Learn more<mat-icon iconPositionEnd>arrow_forward</mat-icon></a></div></article>
     }</div>
   </section>
-  <section class="plan-details" aria-label="What Pro adds">
-    <h2>What Pro adds</h2>
+  <section data-section-frame="inset" class="plan-details" aria-label="What Pro adds">
+    <h2 data-section-divider="secondary">What Pro adds</h2>
     <div class="plan-capabilities plan-capabilities--paid">
       <article><mat-icon aria-hidden="true">layers</mat-icon><div><h3>More history and customization</h3><p>Unlimited activities and saved routes, a higher Assistant allowance, and custom chart watermark text.</p></div></article>
       <article><mat-icon aria-hidden="true">sync</mat-icon><div><h3>Connected services</h3><p>Garmin, Suunto, COROS, and Wahoo workflows, supported history imports, and compatible activity, route, and workout delivery.</p></div></article>
     </div>
   </section>
-  <section class="plan-faq" aria-labelledby="faq-heading">
-    <h2 id="faq-heading">Plans and billing, explained</h2>
+  <section data-section-frame="inset" class="plan-faq" aria-labelledby="faq-heading">
+    <h2 data-section-divider="secondary" id="faq-heading">Plans and billing, explained</h2>
     @for (faq of faqs; track faq.question; let index = $index) {
       <article><h3><button mat-button type="button" [attr.aria-expanded]="openFaq() === index" [attr.aria-controls]="'plan-answer-' + index" (click)="toggleFaq(index)"><span class="faq-action-content"><span>{{ faq.question }}</span><mat-icon>{{ openFaq() === index ? 'expand_less' : 'expand_more' }}</mat-icon></span></button></h3>
         <div [id]="'plan-answer-' + index" [hidden]="openFaq() !== index"><p>{{ faq.answer }}</p></div>

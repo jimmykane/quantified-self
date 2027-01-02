@@ -1,6 +1,8 @@
 import { Component } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { beforeEach, describe, expect, it } from 'vitest';
+import { BackLayers } from '../../../services/android-back';
+import { BackDismissDirective } from '../../../directives/back-dismiss.directive';
 import { PeekPanelComponent } from './peek-panel.component';
 import { requireTestElement } from '../../../test-support/dom-elements';
 
@@ -53,12 +55,29 @@ describe('PeekPanelComponent', () => {
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({
+      imports: [BackDismissDirective],
       declarations: [PeekPanelComponent, HostComponent],
     }).compileComponents();
 
     fixture = TestBed.createComponent(HostComponent);
     host = fixture.componentInstance;
     fixture.detectChanges();
+  });
+
+  it('registers only an expanded panel and releases it on collapse and teardown', () => {
+    const layers = TestBed.inject(BackLayers);
+    const toggle = requireTestElement(fixture.nativeElement.querySelector('.peek-toggle'), HTMLButtonElement);
+    expect(layers.dismissTop()).toBe(false);
+    toggle.click();
+    fixture.detectChanges();
+    expect(layers.dismissTop()).toBe(true);
+    fixture.detectChanges();
+    expect(host.expandedEvents).toEqual([true, false]);
+    expect(layers.active()).toBe(false);
+    toggle.click();
+    fixture.detectChanges();
+    fixture.destroy();
+    expect(layers.dismissTop()).toBe(false);
   });
 
   it('toggles internal state in uncontrolled mode', () => {

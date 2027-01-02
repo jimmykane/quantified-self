@@ -1297,6 +1297,38 @@ function compareToolMeta(
   }
 }
 
+function compareToolAnnotations(
+  registered: JsonObject,
+  candidate: JsonObject,
+  path: string,
+  collector: FindingCollector,
+): void {
+  const before = asRecord(registered.annotations);
+  const after = asRecord(candidate.annotations);
+
+  if (!before || !after) {
+    compareExact(registered.annotations, candidate.annotations, path, collector,
+      'Existing tool behavior metadata is frozen.');
+
+    return;
+  }
+
+  const { title: previousTitle, ...previousHints } = before;
+  const { title: nextTitle, ...nextHints } = after;
+  compareExact(previousHints, nextHints, path, collector,
+    'Existing tool behavior metadata is frozen.');
+
+  if (jsonEqual(previousTitle, nextTitle)) return;
+
+  if (z.string().safeParse(nextTitle).success && nextTitle === candidate.title) {
+    compareReleaseMetadata(previousTitle, nextTitle, `${path}.title`, collector,
+      'Mirroring the tool title in its annotations requires a refresh.');
+  } else {
+    collector.add('breaking', `${path}.title`,
+      'The annotation title must mirror the advertised tool title.');
+  }
+}
+
 function compareTool(
   registered: JsonObject,
   candidate: JsonObject,
@@ -1325,6 +1357,8 @@ function compareTool(
         collector,
         'Tool presentation metadata requires a refresh.',
       );
+    } else if (key === 'annotations') {
+      compareToolAnnotations(registered, candidate, keyPath, collector);
     } else if (key === '_meta') {
       compareToolMeta(
         registered[key],
@@ -1435,16 +1469,23 @@ function compareProfiles(
           toolName,
         );
 
-        const matchesRegisteredVariant = knownSufficientProfiles.some(
-          ([knownProfileId]) => jsonEqual(
-            toolForProfile(
-              registered,
-              knownProfileId,
-              toolName,
-            ),
-            candidateTool,
-          ),
-        );
+        const matchesRegisteredVariant = knownSufficientProfiles.some(([knownProfileId]) => {
+          const registeredTool = toolForProfile(registered, knownProfileId, toolName);
+
+          if (jsonEqual(registeredTool, candidateTool)) return true;
+
+          // A new profile can share a refreshed variant only when the same
+          // previously sufficient profile receives that exact compatible refresh.
+          if (!candidate.profiles[knownProfileId]?.tools[toolName]
+            || !jsonEqual(toolForProfile(candidate, knownProfileId, toolName), candidateTool)) {
+            return false;
+          }
+
+          const refresh = new FindingCollector();
+          compareTool(registeredTool, candidateTool, `${path}.tools.${toolName}`, refresh);
+
+          return refresh.result().breaking.length === 0;
+        });
 
         if (!matchesRegisteredVariant) {
           collector.add(

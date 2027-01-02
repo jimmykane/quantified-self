@@ -1,6 +1,16 @@
 @use './benchmark-beta-label';
+@use '../../../styles/breakpoints' as bp;
 
 :host { display: block; }
+app-page-header { margin-bottom: var(--space-3); }
+app-detail-load-status + button { margin-top: var(--space-3); }
+@include bp.max-480 {
+  a[mat-tab-link] {
+    min-width: 0;
+    padding-inline: var(--space-2);
+  }
+}
+
 mat-tab-nav-panel { display: block; padding-block: var(--space-3); min-width: 0; }
 mat-tab-nav-panel[hidden] { display: none; }
 .workspace-loading {

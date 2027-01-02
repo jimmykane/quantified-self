@@ -1224,7 +1224,7 @@ describe('PlansWorkspaceComponent', () => {
     const fixture = await renderPlans();
     expect(fixture.nativeElement.querySelector('.plans-overview')).toBeNull();
     expect([...fixture.nativeElement.querySelectorAll('h2')].map((el: HTMLElement) => el.textContent?.trim()))
-      .toEqual(['Plan schedule (1 workout)']);
+      .toEqual(['Workout preview', 'Plan schedule (1 workout)']);
     expect([...fixture.nativeElement.querySelectorAll('button')].filter((el: HTMLElement) => el.textContent?.includes('Add workout')))
       .toHaveLength(1);
     expect(fixture.nativeElement.textContent).not.toContain('Add here');
@@ -1953,6 +1953,32 @@ describe('PlansWorkspaceComponent', () => {
       .toBe('Completed · activity linked · late');
     expect(schedule.workouts[0].lifecycle).toBe('planned');
     expect(mutate).not.toHaveBeenCalled();
+  });
+
+  it('previews only upcoming planned workouts within scope without changing the schedule selection', async () => {
+    const workout = schedule.workouts[0];
+    schedule.workouts.push(
+      { ...workout, id: 'later', localDate: '2026-09-11', title: 'Later run' },
+      { ...workout, id: 'skip', localDate: '2026-09-10', lifecycle: 'skipped' },
+      { ...workout, id: 'past', localDate: '2026-09-08' },
+    );
+    const fixture = await renderPlans();
+    const page = fixture.componentInstance;
+    page.today.set('2026-09-09');
+    fixture.detectChanges();
+    expect(page.upcomingWorkouts().map(row => row.workout.id)).toEqual(['plan-workout', 'later']);
+    const preview = fixture.nativeElement.querySelector('app-featured-summary');
+    expect(preview.textContent).toContain('Plan run');
+    expect(preview.querySelector('.profile-chart')).toBeNull();
+    page.nextWorkout();
+    fixture.detectChanges();
+    expect(preview.textContent).toContain('Later run');
+    expect(page.planScheduleDate()).toBe('2026-09-09');
+    expect(haptics.selection).toHaveBeenCalledOnce();
+    expect(mutate).not.toHaveBeenCalled();
+    page.today.set('2026-09-12');
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('app-featured-summary')).toBeNull();
   });
 
   it('reacts to the account week-start setting without moving the selected date or writing the schedule', async () => {

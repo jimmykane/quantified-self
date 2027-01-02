@@ -1,51 +1,23 @@
 @use '../../../styles/breakpoints' as bp;
 
-:host {
-    display: block;
-    min-height: 100vh;
-    // background-color: #f5f5f5; /* REMOVED */
-    padding-bottom: var(--space-8);
-}
+@use '../../../styles/typography' as typography;
 
-/* Hero Section */
-.policies-hero {
-    // background: white; /* REMOVED */
-    // background: linear-gradient(135deg, #3f51b5 0%, #5c6bc0 100%);
-    background: linear-gradient(135deg, var(--mat-sys-primary) 0%, var(--mat-sys-secondary) 100%);
-    color: white;
-    /* Keep white text on primary gradient background */
-    padding: var(--space-12) var(--space-4);
-    text-align: center;
-    margin-bottom: var(--space-8);
-    box-shadow: var(--qs-card-shadow);
-}
-
-.policies-hero h1 {
-    margin: 0;
-    font-size: 2.5rem;
-    font-weight: 300;
-    letter-spacing: 0.5px;
-}
-
-.policies-hero p {
-    margin-top: var(--space-4);
-    font-size: 1.1rem;
-    opacity: 0.9;
-    max-width: 600px;
-    margin-left: auto;
-    margin-right: auto;
-}
-
-/* Grid Layout */
 .policies-container {
-    max-width: 1200px;
-    margin: 0 auto;
-    padding: 0 var(--space-4);
+    --qs-workspace-max-width: 1200px;
+    overflow-wrap: anywhere;
+}
+
+app-page-header {
+    margin-bottom: var(--space-6);
+}
+
+mat-card-title {
+    @include typography.section-title;
 }
 
 .policies-grid {
     display: grid;
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
     gap: var(--space-6);
 }
 
@@ -142,7 +114,7 @@
 
 @include bp.min-768 {
     .policies-grid {
-        grid-template-columns: repeat(2, 1fr);
+        grid-template-columns: repeat(2, minmax(0, 1fr));
     }
 }
 
@@ -181,13 +153,9 @@ mat-card-content ul {
 mat-card-content li {
     margin-bottom: var(--space-3);
     line-height: 1.5;
-    // color: rgba(0, 0, 0, 0.87); /* REMOVED */
-    opacity: 0.87;
 }
 
 mat-card-content p {
-    // color: rgba(0, 0, 0, 0.87); /* REMOVED */
-    opacity: 0.87;
     line-height: 1.5;
 }
 
@@ -218,7 +186,7 @@ mat-card-content p {
 
 @include bp.max-768 {
     .connected-service-topic__header {
-        grid-template-columns: 1fr;
+        grid-template-columns: minmax(0, 1fr);
     }
 
     .connected-service-topic__avatar {

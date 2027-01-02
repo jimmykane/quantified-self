@@ -16,7 +16,7 @@ const NO_TARGET = '__NO_TARGET__';
 // Exercise a property inherited from Object.prototype so the fallback check
 // also guards against accidental prototype-based routing.
 const UNKNOWN_TARGET = 'toString';
-const EXPECTED_FULL_EXPORT_COUNT = 218;
+const EXPECTED_FULL_EXPORT_COUNT = 219;
 const BILLING_TARGETS = ["createStripeCheckoutSession", "createStripePortalLink", "ext-firestore-stripe-payments-createPortalLink", "stripeBillingWebhook", "dispatchStripeBillingJob", "recoverStripeBillingJobs", "processStripeBillingTask", "deleteStripeCustomerOnDocumentDeleted"];
 
 const ACCOUNT_CLEANUP_SECRETS = [
@@ -137,6 +137,7 @@ const QUEUE_AND_CLEANUP_TARGETS = [
   'processRouteSyncTask',
   'processRouteDeliverySyncTask',
   'cleanupRejectedRouteOriginalFile',
+  'onSavedRouteNameUpdated',
   'cleanupEventFile',
   'dispatchGarminPingBatchOnWrite',
 ];
@@ -245,6 +246,10 @@ const INGESTION_TARGET_METADATA = {
     'COROSAPI_CLIENT_ID', 'COROSAPI_CLIENT_SECRET', 'GARMINAPI_CLIENT_ID', 'GARMINAPI_CLIENT_SECRET',
     'SUUNTOAPP_CLIENT_ID', 'SUUNTOAPP_CLIENT_SECRET', 'SUUNTOAPP_SUBSCRIPTION_KEY', 'WAHOOAPI_CLIENT_ID', 'WAHOOAPI_CLIENT_SECRET',
   ] },
+  onSavedRouteNameUpdated: {
+    memoryMb: 256, timeoutSeconds: 60, trigger: 'event',
+    eventDocument: 'users/{userID}/routes/{routeID}', eventType: 'google.cloud.firestore.document.v1.updated', eventRetry: true,
+  },
   cleanupRejectedRouteOriginalFile: {
     memoryMb: 256, timeoutSeconds: 60, trigger: 'event', concurrency: 1, maxInstances: 20,
     eventDocument: 'routeOriginalFileCleanup/{cleanupID}', eventType: 'google.cloud.firestore.document.v1.updated', eventRetry: true,

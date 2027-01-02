@@ -155,6 +155,10 @@
     "environment": "angular",
     "reason": "Compiles shared note summary rows, source pickers and the Material disclosure to verify unchanged formatted evidence, visible coverage, source events, neutral deltas and owner/note reset behavior."
   },
+  "src/app/components/shared/section/section.component.spec.ts": {
+    "environment": "angular",
+    "reason": "Uses TestBed to compile the shared section host and verify signal inputs, heading associations and action projection through the shared page header."
+  },
   "src/app/components/shared/summary-disclosure/summary-disclosure.component.spec.ts": {
     "environment": "angular",
     "reason": "Compiles the shared Material summary shell with projected evidence/details to verify accessible disclosure, owner/scope resets, neutral presentation and single-owner haptic feedback."

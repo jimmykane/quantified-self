@@ -1,4 +1,4 @@
-<main class="qs-workspace-page" aria-labelledby="plan-catalog-title">
+<main data-section-page class="qs-workspace-page" aria-labelledby="plan-catalog-title">
   <app-page-header title="Training plan library" titleId="plan-catalog-title">
     <a pageHeaderActions mat-button routerLink="/training/plans">← My plans</a>
   </app-page-header>
@@ -22,7 +22,7 @@
           <button mat-list-item type="button" class="choice" [attr.aria-pressed]="selected()?.id === item.id" [disabled]="busy()" (click)="selectById(item.id)">
             <span matListItemTitle>{{ item.name }}</span>
             <span matListItemLine>{{ item.sport }} · {{ item.days }} days · {{ item.workoutCount }} workouts</span>
-            @if (selected()?.id === item.id) { <mat-icon matListItemMeta aria-hidden="true">check</mat-icon> }
+            @if (selected()?.id === item.id) { <span matListItemMeta><mat-icon aria-hidden="true">check</mat-icon></span> }
           </button>
         }
       </mat-action-list>
@@ -31,10 +31,10 @@
       }
     </aside>
     @if (selected(); as plan) {
-      <article>
+      <article data-section-frame="inset">
         <small>@if (plan.source === 'private') { Personal template · Saved revision {{ plan.version }} }
           @else { {{ plan.author }} · Edition {{ plan.version }} }</small>
-        <h2>{{ plan.name }}</h2><p>{{ plan.description }}</p>
+        <h2 data-section-divider="primary">{{ plan.name }}</h2><p>{{ plan.description }}</p>
         <app-plan-attribution [credit]="plan.attribution" />
         <dl class="facts"><div><dt>Duration</dt><dd>{{ weeks().length }} weeks</dd></div>
           <div><dt>Workouts</dt><dd>{{ plan.sessions.length }}</dd></div>

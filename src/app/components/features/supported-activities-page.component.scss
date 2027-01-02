@@ -1,6 +1,6 @@
 .supported-activities-page {
   display: grid;
-  gap: clamp(1.75rem, 4vw, 3rem);
+  gap: var(--space-4);
   max-width: 76rem;
   margin: 0 auto;
   padding: clamp(1.5rem, 4vw, 3rem) clamp(1rem, 4vw, 2rem) 1rem;
@@ -70,15 +70,9 @@ h3 {
   gap: var(--space-1);
 }
 
-.presentation-grid,
 .family-grid {
   display: grid;
   gap: var(--space-4);
-}
-
-.presentation-grid {
-  gap: var(--space-3);
-  grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr));
 }
 
 .support-details-section,
@@ -101,7 +95,7 @@ h3 {
 }
 
 .family-grid {
-  grid-template-columns: repeat(auto-fit, minmax(18rem, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr));
 }
 
 .family-card {
@@ -177,7 +171,6 @@ h3 {
 
 @media (max-width: 37.5rem) {
   .supported-activities-page {
-    gap: var(--space-6);
     padding-top: var(--space-6);
   }
 

@@ -58,6 +58,7 @@ import {
   TimeIntervals,
 } from '@sports-alliance/sports-lib';
 import { AppThemeService } from '../../services/app.theme.service';
+import { EChartsLoaderService } from '../../services/echarts-loader.service';
 import { LoggerService } from '../../services/logger.service';
 import { AppUserService } from '../../services/app.user.service';
 import { createDashboardDerivedMetricsMissingState, DashboardDerivedMetricsService, type DashboardDerivedMetricsState } from '../../services/dashboard-derived-metrics.service';
@@ -66,6 +67,7 @@ import type { SleepSession } from '@shared/sleep';
 import { AppSleepService } from '../../services/app.sleep.service';
 import { AppEventService } from '../../services/app.event.service';
 import { AppRouteService } from '../../services/app.route.service';
+import { SectionComponent } from '../shared/section/section.component';
 import { PageHeaderComponent } from '../shared/page-header/page-header.component';
 import * as dashboardTileViewModelHelper from '../../helpers/dashboard-tile-view-model.helper';
 import {
@@ -212,7 +214,7 @@ describe('SummariesComponent', () => {
 
     await TestBed.configureTestingModule({
       declarations: [SummariesComponent, DashboardTileBoardComponent, DashboardTileCellComponent],
-      imports: [DashboardTodayComponent, AppChartSharedModule, TimelineNotesWorkspaceComponent, ActiveSicknessNoteComponent, CurrentPlanRestDayComponent, PageHeaderComponent, MetricIndicatorComponent, DashboardDailyBriefingComponent, MatMenuModule, MatProgressSpinnerModule, NoopAnimationsModule, RouterModule],
+      imports: [DashboardTodayComponent, AppChartSharedModule, TimelineNotesWorkspaceComponent, ActiveSicknessNoteComponent, CurrentPlanRestDayComponent, PageHeaderComponent, SectionComponent, MetricIndicatorComponent, DashboardDailyBriefingComponent, MatMenuModule, MatProgressSpinnerModule, NoopAnimationsModule, RouterModule],
       schemas: [NO_ERRORS_SCHEMA],
       providers: [provideRouter([]),
         { provide: ActivityCalendarService, useValue: { watchSummaryEvents: vi.fn(() => of({ events: [], complete: true })) } },
@@ -236,6 +238,7 @@ describe('SummariesComponent', () => {
         { provide: AppEventService, useValue: mockEventService },
         { provide: AppRouteService, useValue: mockRouteService },
 
+        { provide: EChartsLoaderService, useValue: { init: vi.fn().mockResolvedValue(null), dispose: vi.fn() } },
         { provide: LoggerService, useValue: mockLogger },
         { provide: MatDialog, useValue: mockDialog },
         { provide: MatBottomSheet, useValue: mockBottomSheet },
@@ -848,6 +851,10 @@ describe('SummariesComponent', () => {
     expect(todayIndex).toBeLessThan(calendarIndex);
     expect(calendarIndex).toBeLessThan(kpiIndex);
     const calendarSection = root.querySelector('[aria-labelledby="dashboard-section-calendar"]');
+    expect(calendarSection?.getAttribute('data-emphasis')).toBe('primary');
+    expect(root.querySelectorAll('app-section[data-emphasis="primary"]')).toHaveLength(1);
+    expect(root.querySelector('.dashboard-kpi-section')?.getAttribute('data-emphasis')).toBe('secondary');
+    expect(calendarSection?.querySelector('.qs-section-body--flush app-dashboard-tile-board')).not.toBeNull();
     expect(calendarSection?.querySelector('h2')?.textContent?.trim()).toBe('Calendar');
     expect(calendarSection?.querySelector('a[routerLink="/calendar"] span')?.textContent).toBe('Open');
     expect(calendarSection?.querySelector('app-dashboard-chart-library')).toBeNull();
@@ -929,7 +936,7 @@ describe('SummariesComponent', () => {
     expect(requireTestElement(fixture.nativeElement, HTMLElement).querySelector('.pie')?.getAttribute('data-chart-preload'))
       .toBe('background');
     expect(requireTestElement(fixture.nativeElement, HTMLElement).querySelector('.dashboard-today-greeting')?.textContent?.trim())
-      .toBe('Good morning, Dimitrios');
+      .toBe('Good morning,\nDimitrios');
   });
 
   it('renders a generic owner greeting without deriving a name from email', () => {
@@ -997,8 +1004,8 @@ describe('SummariesComponent', () => {
     const host = requireTestElement(fixture.nativeElement, HTMLElement);
     const header = host.querySelector('.dashboard-summary-header');
     const status = host.querySelector('.dashboard-summary-status');
-    const calendar = host.querySelector(`[aria-label="Open this month's activity calendar"]`);
-    const date = host.querySelector('.qs-page-header__subtitle')?.textContent;
+    const calendar = host.querySelector(`[aria-label="Today, open this month's activity calendar"]`);
+    const date = host.querySelector('#dashboard-today-date')?.textContent;
     const calendarOpen = vi.spyOn(component, 'openDashboardCalendar').mockImplementation(() => undefined);
     const retry = vi.spyOn(component, 'retryDerivedMetricsRebuild').mockImplementation(() => undefined);
 
@@ -1017,13 +1024,13 @@ describe('SummariesComponent', () => {
 
       expect(host.querySelector('.dashboard-summary-header')).toBe(header);
       expect(host.querySelector('.dashboard-summary-status')).toBe(status);
-      expect(host.querySelector('.qs-page-header__subtitle')?.textContent).toBe(date);
+      expect(host.querySelector('#dashboard-today-date')?.textContent).toBe(date);
       expect(status?.getAttribute('role')).toBe(effectiveBanner ? (effectiveBanner.type === 'warning' ? 'alert' : 'status') : null);
       expect(!!status?.querySelector('mat-spinner')).toBe(effectiveBanner?.type === 'pending');
 
       if (showToday) {
         expect(host.querySelector('#dashboard-today-title')?.textContent).toBe('Today');
-        expect(host.querySelector(`[aria-label="Open this month's activity calendar"]`)).toBe(calendar);
+        expect(host.querySelector(`[aria-label="Today, open this month's activity calendar"]`)).toBe(calendar);
       }
 
       if (effectiveBanner) expect(status?.textContent).toContain(effectiveBanner.title);
@@ -1065,7 +1072,7 @@ describe('SummariesComponent', () => {
     fixture.detectChanges();
 
     expect(requireTestElement(fixture.nativeElement, HTMLElement).querySelector('.dashboard-today-greeting')?.textContent?.trim())
-      .toBe('Good morning, Taylor');
+      .toBe('Good morning,\nTaylor');
   });
 
   it('refreshes at the noon and evening local-time boundaries', () => {
@@ -1101,12 +1108,17 @@ describe('SummariesComponent', () => {
     component.showActions = true;
     fixture.detectChanges();
     const previousDateSubtitle = component.todayDateSubtitle;
+    const previousShortDate = component.todayShortDate;
 
     vi.advanceTimersByTime(1_000);
     fixture.detectChanges();
 
     expect(component.todayGreeting).toBe('Good morning, Morgan');
     expect(component.todayDateSubtitle).not.toBe(previousDateSubtitle);
+    expect(component.todayShortDate).not.toBe(previousShortDate);
+    expect(component.todayShortDate).toBe(new Intl.DateTimeFormat('en-US', {
+      weekday: 'short', year: 'numeric', month: 'short', day: 'numeric',
+    }).format(new Date()));
     expect(component.todayDateSubtitle).toBe(new Intl.DateTimeFormat('en-US', {
       weekday: 'long',
       year: 'numeric',
@@ -1291,20 +1303,23 @@ describe('SummariesComponent', () => {
     const dashboardHeader = nativeElement.querySelector('.dashboard-summary-header');
     expect(dashboardHeader).not.toBeNull();
     const todayCalendarButton = optionalTestElement(dashboardHeader?.querySelector('.dashboard-today-calendar-button'), HTMLButtonElement);
-    expect(todayCalendarButton?.getAttribute('aria-label')).toBe("Open this month's activity calendar");
-    expect(todayCalendarButton?.querySelector('.dashboard-today-calendar-cue')?.getAttribute('aria-hidden')).toBe('true');
+    expect(todayCalendarButton?.getAttribute('aria-label')).toBe("Today, open this month's activity calendar");
+    expect(todayCalendarButton?.querySelector('.dashboard-today-label mat-icon')?.getAttribute('aria-hidden')).toBe('true');
     todayCalendarButton?.click();
     expect(mockBottomSheet.open).toHaveBeenCalledWith(CalendarMonthPickerBottomSheetComponent, {
       data: { user: component.user, timelineNotes: component.timelineNotes, privateHealthEnabled: component.showActions && component.isOwnerDashboard },
       panelClass: ['qs-bottom-sheet-container', 'qs-calendar-month-picker-sheet'],
     });
     expect(dashboardHeader?.querySelector('#dashboard-today-title')?.textContent?.trim()).toBe('Today');
-    expect(dashboardHeader?.querySelector('.qs-page-header__subtitle')?.textContent?.trim()).toBe(component.todayDateSubtitle);
-    // Actions share the heading row, leaving the date the full content width on phones.
-    expect(dashboardHeader?.querySelector('.qs-page-header__title-row .dashboard-section-actions')).not.toBeNull();
-    expect(dashboardHeader?.querySelector('.qs-page-header__actions')?.textContent?.trim()).toBe('');
+    expect(todayCalendarButton?.querySelector('time')?.getAttribute('datetime')).toBe(component.todayRestDate);
+    expect(todayCalendarButton?.querySelector('.date-full')?.textContent?.trim()).toBe(component.todayDateSubtitle);
+    expect(todayCalendarButton?.querySelector('.date-short')?.textContent?.trim()).toBe(component.todayShortDate);
+    expect(dashboardHeader?.querySelector('.qs-page-header__actions .dashboard-section-actions')).not.toBeNull();
     expect(dashboardHeader?.querySelector('.dashboard-section-actions')).not.toBeNull();
     expect(dashboardHeader?.querySelector('[aria-label="Dashboard options"]')).not.toBeNull();
+    const customize = vi.spyOn(component, 'customizeToday').mockResolvedValue();
+    dashboardHeader?.querySelector<HTMLButtonElement>('.dashboard-today-customize')?.click();
+    expect(customize).toHaveBeenCalledOnce();
     expect(dashboardHeader?.textContent).not.toContain('Dashboard manager');
     expect(dashboardHeader?.querySelector('.dashboard-kpi-lane')).toBeNull();
     const kpiSection = nativeElement.querySelector('.dashboard-kpi-section');
@@ -1322,14 +1337,14 @@ describe('SummariesComponent', () => {
       .map(heading => heading.textContent?.trim());
 
     expect(sectionHeadings).toEqual(['Calendar', 'Activity Overview', 'Routes & Maps']);
-    const sectionTitleBlocks = nativeElement.querySelectorAll('.dashboard-section-title-block');
+    const sectionTitleBlocks = nativeElement.querySelectorAll('.dashboard-main-section .qs-page-header__title-row');
     expect(sectionTitleBlocks).toHaveLength(3);
     expect(dashboardHeader?.querySelector('app-dashboard-chart-library')).not.toBeNull();
     expect(nativeElement.querySelectorAll('app-dashboard-chart-library')).toHaveLength(1);
     expect(nativeElement.querySelectorAll('.dashboard-main-section > app-dashboard-chart-library')).toHaveLength(0);
     sectionTitleBlocks.forEach(block => {
       expect(block.querySelector(':scope > mat-icon')?.getAttribute('aria-hidden')).toBe('true');
-      expect(block.querySelector(':scope > .dashboard-section-title-copy > h2')).not.toBeNull();
+      expect(block.querySelector(':scope > h2')).not.toBeNull();
     });
     const boards = nativeElement.querySelectorAll('app-dashboard-tile-board');
     expect(boards).toHaveLength(2);
@@ -1396,29 +1411,6 @@ describe('SummariesComponent', () => {
     expect((charts[0] as any).aerobicCapacity).toBe(aerobicCapacity);
   });
 
-  it('keeps intent section headings compact against the shared dashboard header style', () => {
-    const stylePath = resolve(process.cwd(), 'src/app/components/summaries/summaries.component.css');
-    const styles = readFileSync(stylePath, 'utf8');
-
-    expect(styles).toContain('.dashboard-section-header.dashboard-main-section-header h2');
-    expect(styles).toContain('font-size: 1rem;');
-  });
-
-  it('keeps section icons beside their titles at every breakpoint without shrinking the icons', () => {
-    const styles = readFileSync(resolve(process.cwd(), 'src/app/components/summaries/summaries.component.css'), 'utf8');
-    const titleRowRules = [...styles.matchAll(/\.dashboard-section-title-block\s*\{([^}]+)\}/g)];
-
-    expect(titleRowRules).toHaveLength(1);
-    expect(titleRowRules[0][1]).toContain('display: flex;');
-    expect(titleRowRules[0][1]).toContain('align-items: center;');
-    expect(titleRowRules[0][1]).toContain('flex-direction: row;');
-    expect(titleRowRules[0][1]).toContain('flex-wrap: nowrap;');
-    expect(titleRowRules[0][1]).toContain('gap: var(--space-2);');
-    expect(titleRowRules[0][1]).toContain('min-width: 0;');
-    expect(styles.match(/\.dashboard-section-title-block > mat-icon\s*\{([^}]+)\}/)?.[1])
-      .toContain('flex: 0 0 auto;');
-  });
-
   it('keeps narrow derived-status actions compact and accessibly named', () => {
     const templatePath = resolve(process.cwd(), 'src/app/components/summaries/summaries.component.html');
     const stylePath = resolve(process.cwd(), 'src/app/components/summaries/summaries.component.css');
@@ -1445,14 +1437,11 @@ describe('SummariesComponent', () => {
     expect(styles).not.toContain('.dashboard-calendar-link');
   });
 
-  it('gently cues the Today calendar action without forcing motion', () => {
-    const stylePath = resolve(process.cwd(), 'src/app/components/summaries/summaries.component.css');
-    const styles = readFileSync(stylePath, 'utf8');
-
-    expect(styles).toContain('animation: dashboard-today-calendar-pulse 1.6s cubic-bezier(0.2, 0, 0, 1) 450ms 2;');
-    expect(styles).toContain('background: var(--mat-sys-primary-container);');
-    expect(styles).toContain('@media (prefers-reduced-motion: reduce)');
-    expect(styles).toMatch(/\.dashboard-today-calendar-cue\s*\{\s*animation: none;/);
+  it('keeps the calendar cue visible without motion', () => {
+    const styles = readFileSync(resolve(process.cwd(), 'src/app/components/summaries/summaries.component.css'), 'utf8');
+    expect(styles).toContain('.dashboard-today-label mat-icon');
+    expect(styles).not.toContain('dashboard-today-calendar-pulse');
+    expect(styles).toMatch(/\.dashboard-today-calendar-button\s*\{[^}]*min-height: var\(--qs-tap-min\)/);
   });
 
   it('does not mutate dashboard tile arrays during live drag sorting', () => {
@@ -2003,6 +1992,10 @@ describe('SummariesComponent', () => {
     const welcome = host.querySelector('.dashboard-today-welcome')!;
     const summary = welcome.querySelector('app-dashboard-daily-briefing')!;
     expect(welcome.querySelector('.dashboard-today-greeting')).not.toBeNull();
+    expect(welcome.classList.contains('dashboard-today-surface')).toBe(true);
+    expect(welcome.querySelector('.dashboard-summary-header')).toBe(host.querySelector('.dashboard-summary-header'));
+    expect(welcome.querySelectorAll('.dashboard-today-calendar-button')).toHaveLength(1);
+    expect(welcome.contains(panel)).toBe(true);
     expect(panel.querySelector('app-dashboard-daily-briefing')).toBeNull();
     expect(panel.hasAttribute('hidden')).toBe(false);
     const button = summary.querySelector<HTMLButtonElement>('button')!;
@@ -2028,15 +2021,20 @@ describe('SummariesComponent', () => {
   });
 
   it('restores visible Today details when the dashboard owner changes without feedback or persistence', async () => {
-    const user = { uid: 'owner-user', settings: { dashboardSettings: { tiles: [], showTodaySummary: true } } };
+    const today = { ...defaultDashboardTodaySettings(), greetingBackground: 'contours' as const };
+    const user = { uid: 'owner-user', settings: { dashboardSettings: { tiles: [], showTodaySummary: true, today } } };
     fixture.componentRef.setInput('user', user); fixture.componentRef.setInput('eventUser', user);
     mockUserService.user.set(user); fixture.detectChanges();
+    const host = requireTestElement(fixture.nativeElement, HTMLElement);
+    expect(host.querySelector('.topography')).not.toBeNull();
     component.todayDetailsExpanded.set(false); fixture.detectChanges();
-    const next = { ...user, uid: 'next-owner' };
+    const next = { uid: 'next-owner', settings: { dashboardSettings: { tiles: [], showTodaySummary: true } } };
     mockUserService.user.set(next);
     fixture.componentRef.setInput('user', next); fixture.componentRef.setInput('eventUser', next); fixture.detectChanges();
     expect(component.todayDetailsExpanded()).toBe(true);
-    expect(requireTestElement(fixture.nativeElement, HTMLElement).querySelector<HTMLElement>('.dashboard-current-state-row')?.hidden).toBe(false);
+    expect(host.querySelector('.topography')).toBeNull();
+    expect(host.querySelector('.ridgeline-mesh')).not.toBeNull();
+    expect(host.querySelector<HTMLElement>('.dashboard-current-state-row')?.hidden).toBe(false);
     expect(TestBed.inject(AppHapticsService).selection).not.toHaveBeenCalled();
     expect(mockUserService.updateUserProperties).not.toHaveBeenCalled();
   });
@@ -2105,7 +2103,7 @@ describe('SummariesComponent', () => {
     fixture.detectChanges();
     const summary = requireTestElement(fixture.nativeElement, HTMLElement).querySelector('app-dashboard-daily-briefing')!;
     expect(summary.querySelector('h2')).toBeNull();
-    expect(summary.querySelector('[role="status"]')?.textContent).toBe('training state is Balanced, readiness is Ready, and 7-day HRV is within your usual range.');
+    expect(summary.querySelector('[role="status"]')?.textContent).toBe('Training state is Balanced, readiness is Ready, and 7-day HRV is within your usual range.');
     expect(summary.querySelector('[role="status"]')?.textContent).not.toContain('/100');
     expect(summary.querySelectorAll('button')).toHaveLength(1);
     expect(summary.querySelector('.health-change-scope')).toBeNull();
@@ -2129,7 +2127,7 @@ describe('SummariesComponent', () => {
     }, { label: 'Balanced', caption: 'Stable load', scalePosition: 2, scaleTone: 'positive' }, 'available');
     fixture.detectChanges();
     const summary = requireTestElement(fixture.nativeElement, HTMLElement).querySelector('app-dashboard-daily-briefing')!;
-    expect(summary.querySelector('[role="status"]')?.textContent).toBe(`training state is Balanced, readiness is ${label}, and 7-day HRV is within your usual range.`);
+    expect(summary.querySelector('[role="status"]')?.textContent).toBe(`Training state is Balanced, readiness is ${label}, and 7-day HRV is within your usual range.`);
     expect(summary.querySelectorAll('button')).toHaveLength(1);
     expect(summary.querySelector('#dashboard-today-changes-details')).toBeNull();
     expect(summary.querySelector('dl')).toBeNull();
@@ -2213,7 +2211,7 @@ describe('SummariesComponent', () => {
     expect(hrvRange?.querySelector('.metric-indicator-range-marker')?.getAttribute('data-tone')).toBe('positive');
 
     const overnightHeartRate = [...nativeElement.querySelectorAll('.dashboard-current-state-row dl > div')]
-      .find(element => element.querySelector('dt')?.textContent?.trim() === 'Overnight HR');
+      .find(element => element.querySelector('.reading-label')?.textContent === 'Overnight HR');
 
     expect(overnightHeartRate?.getAttribute('data-cue-tone')).toBe('positive');
     expect(overnightHeartRate?.querySelector('.dashboard-direction-cue')?.getAttribute('aria-label')).toContain('Below your usual level');
@@ -2222,14 +2220,14 @@ describe('SummariesComponent', () => {
       .toBe('Average sleep heart rate: 48 bpm');
     expect(overnightHeartRate?.querySelector('.dashboard-overnight-hr-kind')?.textContent).toBe('avg');
     expect(overnightHeartRate?.textContent).toContain('Calculated by QS from Garmin samples');
-    expect(overnightHeartRate?.querySelector('.dashboard-today-history-bars')?.getAttribute('aria-label'))
+    expect(overnightHeartRate?.querySelector('app-today-history-line')?.getAttribute('aria-label'))
       .toBe('Overnight heart rate for the latest 7 eligible nights');
-    expect(overnightHeartRate?.querySelectorAll('.dashboard-today-history-bars > span')).toHaveLength(7);
-    expect(overnightHeartRate?.querySelector('.dashboard-today-history-bars > span.current')?.getAttribute('data-tone'))
-      .toBe('positive');
+    const history = component.dashboardTodayReadiness.overnightHeartRateBars;
+    expect(history).toHaveLength(7);
+    expect(history.at(-1)).toMatchObject({ current: true, tone: 'positive' });
 
     const sleep = [...nativeElement.querySelectorAll('.dashboard-current-state-row dl > div')]
-      .find(element => element.querySelector('dt')?.textContent?.trim() === 'Sleep');
+      .find(element => element.querySelector('.reading-label')?.textContent === 'Sleep');
 
     expect(sleep?.querySelector('small')?.textContent?.trim()).toBe('Today');
 
@@ -2401,7 +2399,7 @@ describe('SummariesComponent', () => {
       expect(native.querySelector('.dashboard-readiness-hrv app-metric-indicator')).toBeNull();
     }
 
-    expect(native.querySelector('.dashboard-today-load-value')?.textContent).toContain('-1.7 /');
+    expect(native.querySelector('.dashboard-today-load-value')?.textContent).toContain('-1.7 Form');
     expect(native.querySelector('.dashboard-today-load')?.getAttribute('data-cue-tone'))
       .toBe(scenario.label === 'Recover' ? 'negative' : 'positive');
     expect(native.querySelector('.dashboard-today-load-value [role=img]')?.getAttribute('aria-label')).toContain('ramp');
@@ -2596,7 +2594,7 @@ describe('SummariesComponent', () => {
     it('preserves compact metric order, expands one summary and allows an empty Today', () => {
       component.user.settings.dashboardSettings.today = component.todaySettings = { ...defaultDashboardTodaySettings(), readiness: false, metrics: ['sleep', 'load'] };
       let host = render();
-      expect(Array.from(host.querySelectorAll('.dashboard-current-state-row dt')).map(element => element.textContent.trim())).toEqual(['Sleep', 'Load']);
+      expect(Array.from(host.querySelectorAll('.dashboard-current-state-row dt .reading-label')).map(element => element.textContent.trim())).toEqual(['Sleep', 'Load']);
       expect(host.querySelector('.dashboard-current-state-top')?.classList.contains('single-summary')).toBe(true);
       component.user.settings.dashboardSettings.today = component.todaySettings = { ...component.todaySettings, trainingState: false, metrics: [] };
       host = render();
@@ -2762,7 +2760,7 @@ describe('SummariesComponent', () => {
       const readiness = host.querySelector<HTMLElement>('.dashboard-readiness-primary')!;
       const scoreSlot = readiness.querySelector('.dashboard-readiness-score')!;
       const training = host.querySelector<HTMLElement>('.dashboard-training-state-primary')!;
-      const drivers = [...host.querySelectorAll<HTMLElement>('.dashboard-current-state-row dl > div')];
+      const drivers = [...host.querySelectorAll<HTMLElement>('.dashboard-current-state-row dl.dashboard-current-state-primary, .dashboard-today-metrics > div')];
 
       const reservedTopAndRecoveryHeight = () => {
         const top = host.querySelector<HTMLElement>('.dashboard-current-state-top')!;
@@ -2784,6 +2782,8 @@ describe('SummariesComponent', () => {
       expect(getComputedStyle(host.querySelector<HTMLElement>('.dashboard-readiness-recovery-band')!).boxSizing).toBe('border-box');
       expect(getComputedStyle(readiness).alignContent).toBe('start');
       expect(scoreSlot.querySelector('[aria-label="Loading readiness"]')).not.toBeNull();
+      expect(host.querySelector('.dashboard-readiness-hrv')?.textContent).toContain('Loading HRV…');
+      expect(host.querySelector('.dashboard-today-overnight-hr')?.textContent).toContain('Loading overnight HR…');
 
       load$.next({ ...loadState, recoveryNow: { totalSeconds: 7_200, endTimeMs: nowMs }, recoveryNowStatus: 'ready' });
       sleep$.next(nights);
@@ -2806,13 +2806,19 @@ describe('SummariesComponent', () => {
       expect(component.dashboardGlanceSignals.find(signal => signal.id === 'training-load')?.state).toBe('available');
       expect(readiness.querySelector('.dashboard-readiness-method[role="status"]')?.textContent).toContain('Sleep could not be loaded');
       expect(host.querySelector('.dashboard-readiness-recovery-indicator')).not.toBeNull();
-      expect(reservations()).toEqual(pendingLayout);
+      // Confirmed missing readings compact. The reserved height stays in place through loading.
+      expect(host.querySelectorAll('.dashboard-today-metrics .no-reading')).toHaveLength(2);
+      expect(host.querySelector('.dashboard-current-state-top')?.classList.contains('pending')).toBe(false);
+      expect(host.querySelector('.dashboard-today-metrics .dashboard-today-load + .dashboard-today-sleep')).not.toBeNull();
+      const compactLayout = reservations();
+      expect(compactLayout.map(item => item.sizing)).toEqual(pendingLayout.map(item => item.sizing));
+      expect(compactLayout[0]).toEqual(pendingLayout[0]);
 
       load$.next(loadState);
       vi.advanceTimersToNextFrame();
       render();
       expect(host.querySelector('.dashboard-readiness-recovery-indicator')).toBeNull();
-      expect(reservations()).toEqual(pendingLayout);
+      expect(reservations()).toEqual(compactLayout);
       expect(readiness.querySelector('.dashboard-readiness-score')).toBe(scoreSlot);
       expect(TestBed.inject(AppHapticsService).selection).not.toHaveBeenCalled();
     });
@@ -4662,10 +4668,11 @@ describe('SummariesComponent', () => {
     fixture.detectChanges();
     const nativeElement = requireTestElement(fixture.nativeElement, HTMLElement);
     const status = nativeElement.querySelector('.dashboard-summary-status');
-    const summaryHeading = status?.closest('.dashboard-summary-heading');
+    const surface = status?.closest('.dashboard-today-surface');
     const today = nativeElement.querySelector('.dashboard-current-state-row');
     expect(status).not.toBeNull();
-    expect(summaryHeading?.nextElementSibling).toBe(today?.closest('app-dashboard-today'));
+    expect(surface).not.toBeNull();
+    expect(status?.nextElementSibling).toBe(today?.closest('app-dashboard-today'));
     expect(nativeElement.querySelector('.derived-metrics-banner')).toBeNull();
   });
 

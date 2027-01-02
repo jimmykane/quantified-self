@@ -691,7 +691,9 @@ export class EventCardMapComponent extends MapAbstractDirective implements OnCha
       overlayRef.keydownEvents().subscribe(event => {
         if (event.key === 'Escape') {
           event.preventDefault();
-          void this.toggleFullscreen();
+
+          if (this.jumpPopupAnchor) this.closeJumpPopup();
+          else void this.toggleFullscreen();
         }
       });
       this.resizeFullscreenMap();

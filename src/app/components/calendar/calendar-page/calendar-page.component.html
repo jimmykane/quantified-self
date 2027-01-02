@@ -1,4 +1,4 @@
-<main class="calendar-page qs-workspace-page" [class.calendar-page--day]="isDayRoute"
+<main data-section-page class="calendar-page qs-workspace-page" [class.calendar-page--day]="isDayRoute"
   [class.calendar-page--calm-month]="!isDayRoute && isGridView()" aria-labelledby="calendar-page-title">
   @if (isDayRoute) {
     <header class="calendar-day-toolbar">
@@ -44,8 +44,8 @@
     </app-page-header>
   }
 
-  <div class="calendar-main-surface" [class.qs-glass-card-panel]="!isDayRoute && isGridView()">
-  <nav class="calendar-period-navigation" [attr.aria-label]="isDayRoute ? 'Day navigation' : 'Calendar period navigation'">
+  <div class="calendar-main-surface" [attr.data-section-frame]="!isDayRoute && isGridView() ? '' : null">
+  <nav class="calendar-period-navigation" data-section-divider="primary" [attr.aria-label]="isDayRoute ? 'Day navigation' : 'Calendar period navigation'">
     <button mat-icon-button type="button" appHapticTap [matTooltip]="isDayRoute ? 'Previous day' : 'Previous ' + periodUnitLabel()"
       [attr.aria-label]="isDayRoute ? 'Previous day' : 'Previous ' + periodUnitLabel()" (click)="navigatePeriod(-1)">
       <mat-icon>chevron_left</mat-icon>
@@ -153,8 +153,8 @@
   </div>
   @if (!isDayRoute) {
     @if (!isLoading() && familyVolumeRows().length) {
-    <section class="calendar-family-volume" aria-labelledby="calendar-family-volume-title">
-      <header class="calendar-family-volume-header">
+    <section data-section-frame="inset" class="calendar-family-volume" aria-labelledby="calendar-family-volume-title">
+      <header class="calendar-family-volume-header" data-section-divider="secondary">
         <div class="calendar-family-volume-heading">
           <div class="calendar-family-volume-title-row">
             <h2 id="calendar-family-volume-title">Activities</h2>

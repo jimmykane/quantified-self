@@ -1,4 +1,4 @@
-<main>
+<main data-section-page="public">
   <article>
     <header>
       <a class="back-link" routerLink="/guides" appHapticTap><mat-icon>arrow_back</mat-icon>Guides</a>
@@ -10,9 +10,9 @@
       </nav>
     </header>
 
-    <section class="case-study">
+    <section data-section-frame="inset" class="case-study">
       <div>
-        <h2>{{ page.sections[0].title }}</h2>
+        <h2 data-section-divider="primary">{{ page.sections[0].title }}</h2>
         <p>{{ page.sections[0].copy }}</p>
       </div>
       <figure>
@@ -34,9 +34,9 @@
       </figure>
     </section>
 
-    <section class="chat-example">
+    <section data-section-frame="inset" class="chat-example">
       <div>
-        <h2>{{ page.sections[1].title }}</h2>
+        <h2 data-section-divider="secondary">{{ page.sections[1].title }}</h2>
         <p>{{ page.sections[1].copy }}</p>
       </div>
       <figure>
@@ -48,8 +48,8 @@
       </figure>
     </section>
 
-    <section class="example-library" aria-labelledby="examples">
-      <h2 tabindex="-1" id="examples">What can you ask about your training?</h2>
+    <section data-section-frame="inset" class="example-library" aria-labelledby="examples">
+      <h2 data-section-divider="secondary" tabindex="-1" id="examples">What can you ask about your training?</h2>
       <p class="library-intro">See how a rider debriefed a race, compared training blocks, and requested a workout on Garmin. Copy a question to try it with your own records.</p>
       <nav class="article-links" aria-label="Example topics">
         @for (group of groups; track group.id) {
@@ -106,8 +106,8 @@
       </div>
     </section>
 
-    <section aria-labelledby="guide-setup">
-      <h2 tabindex="-1" id="guide-setup">Connect your data to ChatGPT</h2>
+    <section data-section-frame="inset" aria-labelledby="guide-setup">
+      <h2 data-section-divider="secondary" tabindex="-1" id="guide-setup">Connect your data to ChatGPT</h2>
       <ol class="steps">
         @for (step of page.howToSteps; track step; let i = $index) {
           <li>
@@ -137,8 +137,8 @@
         (click)="analytics.logMcpGuideAction('mcp_guide_setup_clicked')">{{ page.actions[0].label }}<mat-icon iconPositionEnd>arrow_forward</mat-icon></a>
     </section>
 
-    <section class="questions">
-      <h2>Common questions</h2>
+    <section data-section-frame="inset" class="questions">
+      <h2 data-section-divider="secondary">Common questions</h2>
       @for (item of page.faqItems; track item.question) {
         <h3>{{ item.question }}</h3>
         <p>{{ item.answer }}</p>

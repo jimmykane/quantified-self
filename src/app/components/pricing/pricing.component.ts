@@ -2,6 +2,7 @@ import { AnalyzeSetupComponent } from '../analyze-setup/analyze-setup.component'
 import { AnalyzeSetupService, analyzeVariant } from '../../services/analyze-setup.service';
 import { MatRadioModule } from '@angular/material/radio';
 import { hasComplimentaryPro } from '@shared/complimentary-pro';
+import { PageHeaderComponent } from '../shared/page-header/page-header.component';
 import { SyncCompatibilityComponent } from '../shared/sync-compatibility/sync-compatibility.component';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { safeOnboardingResumeUrl } from '../../helpers/onboarding-navigation.helper';
@@ -55,6 +56,7 @@ interface SubscriptionSummary {
     standalone: true,
     imports: [
         CommonModule,
+        PageHeaderComponent,
         SyncCompatibilityComponent, AnalyzeSetupComponent, MatRadioModule,
         MatCardModule,
         MatButtonModule,

@@ -23,6 +23,11 @@
   background: $background;
 }
 
+@mixin section-surface {
+  @include panel-surface(var(--radius-lg), var(--qs-section-surface), var(--qs-section-edge));
+  box-shadow: var(--qs-header-card-shadow);
+}
+
 // Match the existing Material card theme while keeping the outline option in
 // the same place as the regular content panels.
 @mixin material-card-presentation($outline) {

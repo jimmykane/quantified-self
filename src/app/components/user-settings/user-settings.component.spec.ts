@@ -749,7 +749,7 @@ describe('UserSettingsComponent', () => {
         await renderSettings();
         const groups = fixture.nativeElement.querySelectorAll('.settings-group');
         expect(groups).toHaveLength(3);
-        expect(Array.from(groups).map((group: HTMLElement) => group.querySelector('.settings-group-title').textContent)).toEqual([
+        expect(Array.from(groups).map((group: HTMLElement) => group.querySelector('h2').textContent)).toEqual([
             'Preferences', 'Training & display', 'Account & privacy',
         ]);
         const triggers = Array.from<HTMLButtonElement>(fixture.nativeElement.querySelectorAll('.settings-manage-row button'));

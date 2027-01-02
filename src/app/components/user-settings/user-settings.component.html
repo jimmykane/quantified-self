@@ -13,7 +13,7 @@
             </button>
           </header>
           <div #settingsDrawerBody class="settings-management-body">
-            <h2 id="settings-drawer-title">{{ drawerTitle }}</h2>
+            <h2 id="settings-drawer-title" data-section-divider="primary">{{ drawerTitle }}</h2>
             <section id="settings-units-content" [hidden]="drawerSection !== 'units'">
               <ng-container *ngTemplateOutlet="unitSettings" />
               <ng-container *ngTemplateOutlet="saveBar; context: { scope: 'units' }" />
@@ -42,7 +42,7 @@
           </div>
         </mat-drawer>
         <mat-drawer-content>
-          <main class="settings-content" aria-labelledby="settings-page-title">
+          <main data-section-page class="settings-content" aria-labelledby="settings-page-title">
             <app-page-header class="settings-page-header" title="Settings" titleId="settings-page-title" />
             <div class="settings-overview" [attr.inert]="isDeleting ? '' : null">
               <section class="settings-profile-shell" aria-labelledby="settings-profile-name">
@@ -74,8 +74,7 @@
                   <p class="settings-section-note">Unsaved profile changes</p>
                 }
               </section>
-              <section class="settings-group" aria-labelledby="settings-preferences-title">
-                <h2 class="settings-group-title" id="settings-preferences-title">Preferences</h2>
+              <app-section class="settings-group" heading="Preferences" headingId="settings-preferences-title" emphasis="primary" flush>
                 <div class="settings-directory">
                   <div class="settings-directory-row settings-directory-labels" aria-hidden="true"><span>Setting</span><span>Current value</span><span></span></div>
                   <div class="settings-directory-row settings-inline-row settings-theme-control" id="settings-theme">
@@ -137,18 +136,16 @@
                   </div>
                   <ng-container *ngTemplateOutlet="saveBar; context: { scope: 'preferences' }" />
                 </div>
-              </section>
-              <section class="settings-group" aria-labelledby="settings-training-display-title">
-                <h2 class="settings-group-title" id="settings-training-display-title">Training &amp; display</h2>
+              </app-section>
+              <app-section class="settings-group" heading="Training &amp; display" headingId="settings-training-display-title" flush>
                 <div class="settings-directory">
                   <div class="settings-directory-row settings-directory-labels" aria-hidden="true"><span>Setting</span><span>Current value</span><span></span></div>
                   @for (section of managementSections; track section.id) {
                     <ng-container *ngTemplateOutlet="manageRow; context: { section: section }" />
                   }
                 </div>
-              </section>
-              <section class="settings-group" aria-labelledby="settings-privacy-title" id="settings-privacy-content">
-                <h2 class="settings-group-title" id="settings-privacy-title">Account &amp; privacy</h2>
+              </app-section>
+              <app-section class="settings-group" id="settings-privacy-content" heading="Account &amp; privacy" headingId="settings-privacy-title" flush>
                 <div class="settings-directory">
                   <div class="settings-directory-row settings-directory-labels" aria-hidden="true"><span>Setting</span><span>Current value</span><span></span></div>
                   <ng-container *ngTemplateOutlet="manageRow; context: { section: notificationSection }" />
@@ -168,8 +165,8 @@
                       [disabled]="isSaving || isSavingTheme || isDeleting">Delete account…</button>
                   </div>
                 </div>
-                <p class="settings-section-note settings-privacy-note">Account and billing emails will still be sent. You can also unsubscribe directly from any marketing email without signing in.</p>
-              </section>
+                <p sectionFooter class="settings-section-note settings-privacy-note">Account and billing emails will still be sent. You can also unsubscribe directly from any marketing email without signing in.</p>
+              </app-section>
             </div>
           </main>
         </mat-drawer-content>

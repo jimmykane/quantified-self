@@ -9,8 +9,17 @@ section { min-width: 0; }
 .profile-chart.purpose-only { height: 94px; }
 .profile-steps { margin: var(--space-2) 0; padding: 0; list-style: none; max-height: 220px; overflow-y: auto; }
 .profile-steps li { padding: var(--space-1) 0; border-bottom: 1px solid var(--mat-sys-outline-variant); }
-.profile-steps button { height: auto; min-height: 44px; max-width: 100%; text-align: start; white-space: normal; }
+.profile-steps button { height: auto; min-height: var(--qs-tap-min); max-width: 100%; text-align: start; white-space: normal; }
 .profile-steps button[aria-pressed='true'] { background: var(--mat-sys-secondary-container); color: var(--mat-sys-on-secondary-container); }
 .profile-target-text { display: block; padding: 0 var(--space-3) var(--space-1); font: var(--mat-sys-body-small); color: var(--mat-sys-on-surface-variant); overflow-wrap: anywhere; }
 .profile-selection { margin-top: var(--space-2); font: var(--mat-sys-body-medium); overflow-wrap: anywhere; }
 .profile-selection p { margin: var(--space-1) 0; }
+
+.profile-preview .profile-chart:not(.purpose-only) { height: 168px; }
+.profile-navigation {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font: var(--mat-sys-body-small);
+  overflow-wrap: anywhere;
+}

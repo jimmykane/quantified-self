@@ -13,12 +13,13 @@ import { EChartsLoaderService } from '../../services/echarts-loader.service';
 import { ECHARTS_CARTESIAN_IMMEDIATE_UPDATE_SETTINGS, EChartsHostController } from '../../helpers/echarts-host-controller';
 import { resolveEChartsThemeName } from '../../helpers/echarts-theme.helper';
 import { buildWorkoutProfileChartOption } from '../../helpers/workout-profile-chart.helper';
-import { buildWorkoutProfile, workoutProfileOccurrenceCount, workoutProfileMetricLabels, WORKOUT_PROFILE_EXPANSION_BUDGET, type WorkoutProfileMetric, type WorkoutProfileOccurrence, type WorkoutProfileSelection } from '../../helpers/workout-profile.helper';
+import { FeaturedSummaryComponent } from '../shared/featured-summary/featured-summary.component';
+import { WORKOUT_PROFILE_PURPOSE_LABELS, buildWorkoutProfile, workoutProfileOccurrenceCount, workoutProfileMetricLabels, WORKOUT_PROFILE_EXPANSION_BUDGET, type WorkoutProfileMetric, type WorkoutProfileOccurrence, type WorkoutProfileSelection } from '../../helpers/workout-profile.helper';
 
 let nextProfileId = 0;
 
 @Component({
-  selector: 'app-workout-profile', standalone: true, imports: [CommonModule, MatButtonModule, MatIconModule, MatFormFieldModule, MatSelectModule],
+  selector: 'app-workout-profile', standalone: true, imports: [FeaturedSummaryComponent, CommonModule, MatButtonModule, MatIconModule, MatFormFieldModule, MatSelectModule],
   templateUrl: './workout-profile.component.html', styleUrls: ['./workout-profile.component.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
@@ -27,6 +28,7 @@ export class WorkoutProfileComponent {
   readonly unitSettings = input<UserUnitSettingsInterface | null>(null);
   /** Change on owner/session/revision switch; editing the same recipe preserves selection by canonical ID. */
   readonly contextKey = input('');
+  readonly preview = input<{ title: string; label: string; caption: string; strength: boolean } | null>(null);
   readonly initiallyExpanded = input(true);
   readonly unavailableReason = input('Enter valid workout step details to show the profile.');
   /** Integration point for server-validated Assistant review data; never interpreted as a mutation. */
@@ -68,7 +70,29 @@ export class WorkoutProfileComponent {
   readonly steps = computed(() => this.model()?.occurrences.map(step => ({ ...step,
     changed: this.changedStepIds().includes(step.stepId) || this.changedStepIds().includes(step.repeatId),
     targetsText: step.targets.map(t => t.text).join(' · ') || 'No target prescribed' })) ?? []);
-  readonly chartWidth = computed(() => Math.max(320, (this.model()?.occurrences.length ?? 0) * 46 + (this.metric() ? 96 : 16)));
+  readonly previewMetrics = computed(() => {
+    const model = this.model();
+
+    if (!model || model.grouped || this.preview()?.strength) return [];
+    const steps = model.occurrences;
+
+    return (['warmup', 'work', 'cooldown'] as const).flatMap(purpose => {
+      const group = steps.filter(step => step.purpose === purpose);
+
+      if (!group.length || group.some(step => step.ending !== group[0].ending)) return [];
+      const count = group.length > 1 ? group.length + ' × ' : '';
+
+      return [{ label: WORKOUT_PROFILE_PURPOSE_LABELS[purpose], value: count + group[0].ending }];
+    });
+  });
+  readonly previewStep = computed(() => this.selected() ?? this.model()?.occurrences[0]);
+  readonly previewIndex = computed(() => this.model()?.occurrences.indexOf(this.previewStep()) ?? -1);
+  readonly chartWidth = computed(() => {
+    const count = this.model()?.occurrences.length ?? 0;
+
+    return this.preview() ? count * 20 + (this.metric() ? 68 : 16)
+      : Math.max(320, count * 46 + (this.metric() ? 96 : 16));
+  });
   readonly summary = computed(() => {
     const targets = this.metric() ? `${this.metricLabels()[this.metric()]} target ranges.`
       : this.steps().some(step => step.targets.length) ? 'No finite target ranges to plot.' : 'No targets prescribed.';
@@ -99,7 +123,8 @@ export class WorkoutProfileComponent {
       const host = this.chartElement()?.nativeElement;
       const model = this.model();
       const metric = this.metric();
-      const selectedKey = this.selectedKey();
+      const preview = !!this.preview();
+      const selectedKey = preview ? this.previewStep()?.occurrenceKey : this.selectedKey();
       const changed = this.changedStepIds();
       const units = this.unitSettings();
       const dark = this.theme.darkTheme();
@@ -115,7 +140,7 @@ export class WorkoutProfileComponent {
         chart.off('click', this.onChartClick);
         chart.on('click', this.onChartClick);
         this.chartHost.setOption(buildWorkoutProfileChartOption(model, metric, selectedKey, changed, dark,
-          host.clientWidth, units, this.locale), ECHARTS_CARTESIAN_IMMEDIATE_UPDATE_SETTINGS);
+          host.clientWidth, units, this.locale, preview), ECHARTS_CARTESIAN_IMMEDIATE_UPDATE_SETTINGS);
         this.chartHost.scheduleResize();
       });
     });
@@ -132,7 +157,8 @@ export class WorkoutProfileComponent {
   selectStep(step: WorkoutProfileOccurrence): void {
     const canonical = this.model()?.occurrences.find(s => s.occurrenceKey === step.occurrenceKey);
 
-    if (!canonical || this.selectedKey() === canonical.occurrenceKey) return;
+    if (!canonical || this.selectedKey() === canonical.occurrenceKey
+      || (this.preview() && this.previewStep()?.occurrenceKey === canonical.occurrenceKey)) return;
     this.selectedKey.set(canonical.occurrenceKey);
 
     if (canonical.repeatId && this.repeatPasses()[canonical.repeatId] !== canonical.iteration) {

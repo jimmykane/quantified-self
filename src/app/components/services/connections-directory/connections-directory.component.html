@@ -25,8 +25,7 @@
   </div>
 }
 <ng-content />
-<section aria-labelledby="fitness-providers">
-  <h2 id="fitness-providers">Fitness providers</h2>
+<app-section heading="Fitness providers" headingId="fitness-providers" emphasis="primary" flush>
   <div class="directory">
     <div class="row labels" aria-hidden="true">
       <span>Service</span><span>Account</span><span>History import</span><span>Automatic sync</span>
@@ -84,15 +83,14 @@
       </article>
     }
   </div>
-</section>
+</app-section>
 @if (mcp(); as app) {
-  <section aria-labelledby="connected-apps">
-    <h2 id="connected-apps">Connected apps</h2>
+  <app-section heading="Connected apps" headingId="connected-apps" flush>
     <article class="directory row app">
       <strong><mat-icon>devices</mat-icon> MCP</strong>
       <div class="hint"><mat-chip-set><mat-chip>Free</mat-chip></mat-chip-set>Manage ChatGPT and other apps’ permissions and data access.</div>
       <a class="manage" [href]="app.href" aria-label="Manage MCP permissions"
         (click)="selectSection.emit({event: $event, section: app.id})">Manage <mat-icon>chevron_right</mat-icon></a>
     </article>
-  </section>
+  </app-section>
 }

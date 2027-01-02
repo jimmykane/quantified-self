@@ -8,6 +8,7 @@ import {
   ElementRef,
   OnDestroy,
   OnInit,
+  afterNextRender,
   computed,
   inject,
   signal,
@@ -221,6 +222,8 @@ export class AssistantPageComponent implements OnInit, OnDestroy {
   private readonly breakpointObserver = inject(BreakpointObserver);
   private readonly auth = inject(Auth);
   private readonly assistantPage = viewChild<ElementRef<HTMLElement>>('assistantPage');
+  readonly composerMaxRows = signal(5);
+  private pageObserver?: ResizeObserver;
   private readonly conversationEnd = viewChild<ElementRef<HTMLElement>>('conversationEnd');
   private readonly retryRequest = signal<AssistantPendingRequest | null>(null);
   private readonly pendingRequestId = signal<string | null>(null);
@@ -294,6 +297,10 @@ export class AssistantPageComponent implements OnInit, OnDestroy {
   readonly preciseActivityLocationsEnabled = computed(
     () => this.locationAccess() === 'precise_activity',
   );
+  readonly compactAccessLabel = computed(() =>
+    this.measurementChangesEnabled() || this.trainingThresholdsEnabled() || this.activityTagChangesEnabled()
+      || this.timelineNoteChangesEnabled() || this.trainingPlanChangesEnabled() || this.trainingDeliveryEnabled()
+      ? 'Read + changes' : 'Read only');
   readonly trainingAccessStatus = computed(() => {
     if (!this.trainingPlansEnabled()) return null;
 
@@ -373,6 +380,19 @@ export class AssistantPageComponent implements OnInit, OnDestroy {
   });
 
   constructor() {
+    // Rotation can resize the WebView while the keyboard stays open, without another focus event.
+    afterNextRender(() => {
+      const page = this.assistantPage()?.nativeElement;
+
+      if (!page || !globalThis.ResizeObserver) return;
+      this.pageObserver = new ResizeObserver(([entry]) => {
+        this.composerMaxRows.set(entry.contentRect.height < 160 ? 1 : 5);
+        requestAnimationFrame(() => {
+          page.querySelector('.composer:focus-within')?.scrollIntoView({ block: 'nearest', behavior: 'instant' });
+        });
+      });
+      this.pageObserver.observe(page);
+    });
     this.requestQuotaRefresh = watchAssistantQuotaRenewal(this.quota, () => this.refreshCurrentQuota(),
       () => this.auth.currentUser?.uid === this.viewOwnerUid ? this.viewOwnerUid : null);
   }
@@ -564,6 +584,7 @@ export class AssistantPageComponent implements OnInit, OnDestroy {
 
   ngOnDestroy(): void {
     this.destroyed = true;
+    this.pageObserver?.disconnect();
     this.cancelPendingResponsePoll();
     this.cancelStopQuotaRefresh();
   }

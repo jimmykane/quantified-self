@@ -138,6 +138,33 @@ address {
   gap: var(--space-4);
 }
 
+.public-footer.public-footer--compact {
+  margin-top: 0;
+  background: var(--qs-section-canvas);
+
+  .public-footer__bottom {
+    border-top: 0;
+    align-items: center;
+    justify-content: center;
+    padding-block: var(--space-2);
+  }
+
+  nav {
+    justify-content: center;
+    row-gap: 0;
+
+    @include bp.max-480 {
+      max-width: 16rem;
+    }
+  }
+
+  a {
+    display: inline-flex;
+    align-items: center;
+    min-height: var(--qs-tap-min);
+  }
+}
+
 @media (max-width: bp.$bp-max-900) {
   .public-footer__content {
     grid-template-columns: minmax(15rem, 1.4fr) repeat(2, minmax(9rem, 1fr));

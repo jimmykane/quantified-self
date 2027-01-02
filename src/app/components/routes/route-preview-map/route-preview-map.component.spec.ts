@@ -3,12 +3,14 @@ import { signal } from '@angular/core';
 import { Router } from '@angular/router';
 import { AppThemes } from '@sports-alliance/sports-lib';
 import { describe, expect, it, beforeEach, afterEach, vi } from 'vitest';
+import { BackLayers } from '../../../services/android-back';
 import { RoutePreviewMapComponent } from './route-preview-map.component';
 import { AppAnalyticsService } from '../../../services/app.analytics.service';
 import { AppThemeService } from '../../../services/app.theme.service';
 import { LoggerService } from '../../../services/logger.service';
 import { MarkerFactoryService } from '../../../services/map/marker-factory.service';
 import { MapboxAutoResizeService } from '../../../services/map/mapbox-auto-resize.service';
+import { AppColors } from '../../../services/color/app.colors';
 import { MapStyleService } from '../../../services/map-style.service';
 import { MapboxLoaderService } from '../../../services/mapbox-loader.service';
 
@@ -20,14 +22,16 @@ describe('RoutePreviewMapComponent', () => {
   let analyticsMock: { logSavedRouteAction: ReturnType<typeof vi.fn> };
   let routerMock: { navigate: ReturnType<typeof vi.fn> };
 
-  let mapMock: {
-    remove: ReturnType<typeof vi.fn>;
-    on: ReturnType<typeof vi.fn>;
-    off: ReturnType<typeof vi.fn>;
-    addControl: ReturnType<typeof vi.fn>;
-    isStyleLoaded: ReturnType<typeof vi.fn>;
-  };
+  const createMapMock = (style: { stylesheet?: object } = {}) => ({
+    style,
+    remove: vi.fn(),
+    on: vi.fn(),
+    off: vi.fn(),
+    addControl: vi.fn(),
+    isStyleLoaded: vi.fn(() => true),
+  });
 
+  let mapMock: ReturnType<typeof createMapMock>;
   let rectSpy: ReturnType<typeof vi.spyOn>;
 
   beforeEach(async () => {
@@ -42,13 +46,7 @@ describe('RoutePreviewMapComponent', () => {
       y: 0,
       toJSON: () => ({}),
     });
-    mapMock = {
-      remove: vi.fn(),
-      on: vi.fn(),
-      off: vi.fn(),
-      addControl: vi.fn(),
-      isStyleLoaded: vi.fn(() => true),
-    };
+    mapMock = createMapMock();
     mapboxLoaderMock = {
       createMap: vi.fn().mockImplementation(() => new Promise(resolve => {
         createMapResolve = resolve;
@@ -160,6 +158,25 @@ describe('RoutePreviewMapComponent', () => {
     );
   });
 
+  it('emphasises only the featured route and restores its original palette in the full map', () => {
+    // SAFETY: The TestBed fixture owns the real map manager. Only its render call and map readiness are stubbed here.
+    const component = fixture.componentInstance as any;
+    const render = vi.spyOn(component.mapManager, 'renderTrackData').mockImplementation(() => undefined);
+    component.routes = [buildPreviewRoute('route-1')];
+    component.mapReady = true;
+    component.mapInstance.set({ isStyleLoaded: () => true });
+    const normal = component.buildTracks();
+    component.featured = true;
+    component.renderRoutePreviews(false);
+    expect(render).toHaveBeenLastCalledWith(
+      [expect.objectContaining({ strokeColor: AppColors.Blue, positions: normal[0].positions })],
+      expect.objectContaining({ strokeWidth: 4.5 }),
+    );
+    component.featured = false;
+    component.renderRoutePreviews(false);
+    expect(render).toHaveBeenLastCalledWith(normal, expect.objectContaining({ strokeWidth: 2.75 }));
+  });
+
   it('reuses decoded route positions across filtered arrays while invalidating changed route documents', () => {
     const component = fixture.componentInstance as any;
     const route = buildPreviewRoute('route-1');
@@ -244,6 +261,20 @@ describe('RoutePreviewMapComponent', () => {
     expect(component.selectedRouteTitle()).toBe('Updated name');
     expect(component.selectedRouteMetrics().map((metric: { label: string }) => metric.label))
       .toEqual(['Distance', 'Ascent', 'Descent']);
+  });
+
+  it('releases the map popup on Back without opening route details', () => {
+    const component = fixture.componentInstance;
+    fixture.detectChanges();
+    component.apiLoaded.set(true);
+    component.selectedRoute.set(buildPreviewRoute('route-1'));
+    fixture.detectChanges();
+    const layers = TestBed.inject(BackLayers);
+    expect(layers.dismissTop()).toBe(true);
+    fixture.detectChanges();
+    expect(component.selectedRoute()).toBeNull();
+    expect(layers.active()).toBe(false);
+    expect(routerMock.navigate).not.toHaveBeenCalled();
   });
 
   it('uses the parent-provided analytics source when opening route details', () => {
@@ -334,9 +365,9 @@ describe('RoutePreviewMapComponent', () => {
     await Promise.resolve();
 
     const componentLifecycleCalls = mapMock.on.mock.calls
-      .filter(([eventName]) => ['style.import.load', 'styledata', 'idle', 'load'].includes(eventName));
+      .filter(([eventName]) => ['style.import.load', 'styledata', 'idle', 'load', 'error'].includes(eventName));
 
-    expect(componentLifecycleCalls).toHaveLength(4);
+    expect(componentLifecycleCalls).toHaveLength(5);
 
     fixture.destroy();
 
@@ -344,6 +375,52 @@ describe('RoutePreviewMapComponent', () => {
       expect(mapMock.off).toHaveBeenCalledWith(eventName, handler);
     });
     expect(mapMock.remove).toHaveBeenCalledTimes(1);
+  });
+
+  it('releases the map and reports a failed initial style once, ignoring stale events', async () => {
+    const failed = vi.fn();
+    fixture.componentInstance.loadFailed.subscribe(failed);
+    mapMock.isStyleLoaded.mockReturnValue(false);
+    fixture.detectChanges();
+    createMapResolve(mapMock);
+    await Promise.resolve();
+    await Promise.resolve();
+    const onError = mapMock.on.mock.calls.find(([name]) => name === 'error')?.[1];
+    const event = { error: new Error('Style unavailable'), style: mapMock.style };
+
+    onError(event);
+    onError(event);
+    expect(failed).toHaveBeenCalledOnce();
+    expect(mapMock.remove).toHaveBeenCalledOnce();
+    expect(mapMock.off).toHaveBeenCalledWith('error', onError);
+    expect(mapboxAutoResizeMock.unbind).toHaveBeenCalledWith(mapMock);
+    expect(fixture.componentInstance.apiLoaded()).toBe(true);
+    expect(fixture.componentInstance.mapLoadFailed).toBe(true);
+  });
+
+  it('keeps waiting through recoverable resource errors and keeps a ready map', async () => {
+    const failed = vi.fn();
+    fixture.componentInstance.loadFailed.subscribe(failed);
+    mapMock.isStyleLoaded.mockReturnValue(false);
+    fixture.detectChanges();
+    createMapResolve(mapMock);
+    await Promise.resolve();
+    await Promise.resolve();
+    const onError = mapMock.on.mock.calls.find(([name]) => name === 'error')?.[1];
+    const event = { error: new Error('Resource unavailable'), style: mapMock.style };
+
+    onError({ ...event, tile: {} });
+    onError({ ...event, source: {} });
+    onError({ ...event, style: {} });
+    mapMock.style.stylesheet = {};
+    onError(event);
+    expect(fixture.componentInstance.apiLoaded()).toBe(false);
+    mapMock.isStyleLoaded.mockReturnValue(true);
+    mapMock.on.mock.calls.find(([name]) => name === 'load')?.[1]();
+    expect(fixture.componentInstance.apiLoaded()).toBe(true);
+    onError({ ...event, tile: {} });
+    expect(failed).not.toHaveBeenCalled();
+    expect(mapMock.remove).not.toHaveBeenCalled();
   });
 
   it('waits until styledata returns before rendering the initially ready map', async () => {

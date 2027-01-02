@@ -1,3 +1,4 @@
+import { SectionComponent } from '../shared/section/section.component';
 import { SessionPresentationService } from '../../services/session-presentation.service';
 import { AppHapticsService } from '../../services/app.haptics.service';
 import { DeferredLoadErrorComponent } from '../shared/deferred-load-error/deferred-load-error.component';
@@ -15,7 +16,7 @@ import { AppChartSharedModule } from '../../modules/app-chart-shared.module';
 @Component({
   selector: 'app-public-seo-page',
   standalone: true,
-  imports: [RouterLink, MatButtonModule, MatIconModule, PublicFeaturePreviewComponent, PublicTrainingCatalogComponent, CompactRowComponent, AppChartSharedModule,
+  imports: [SectionComponent, RouterLink, MatButtonModule, MatIconModule, PublicFeaturePreviewComponent, PublicTrainingCatalogComponent, CompactRowComponent, AppChartSharedModule,
     PublicPlanWeekComponent, DeferredLoadErrorComponent],
   templateUrl: './public-seo-page.component.html',
   styleUrls: ['./public-seo-page.component.scss'],

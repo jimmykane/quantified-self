@@ -1,0 +1,114 @@
+@use 'sass:map';
+@use '@angular/material' as mat;
+@use 'breakpoints' as bp;
+@use 'surface-primitives' as surfaces;
+@use 'typography';
+
+:root {
+  --qs-section-accent: linear-gradient(90deg, transparent, var(--qs-section-spectrum), transparent);
+  --qs-section-spectrum:
+    #{light-dark(map.get(mat.$cyan-palette, 60), map.get(mat.$cyan-palette, 80))} 22%,
+    #{light-dark(map.get(mat.$azure-palette, 40), map.get(mat.$azure-palette, 70))} 42%,
+    #{light-dark(map.get(mat.$violet-palette, 40), map.get(mat.$violet-palette, 70))} 50%,
+    #{light-dark(map.get(mat.$rose-palette, 50), map.get(mat.$rose-palette, 60))} 59%,
+    #{light-dark(map.get(mat.$red-palette, 60), map.get(mat.$red-palette, 70))} 75%;
+}
+
+// Native headings, map controls and scroll owners can keep their existing DOM.
+[data-section-frame] {
+  @include surfaces.section-surface;
+  box-sizing: border-box;
+  min-width: 0;
+  --qs-card-shadow: var(--qs-header-card-shadow);
+}
+
+[data-section-frame='inset'] {
+  padding: var(--space-4) var(--space-5) var(--space-5);
+  @include bp.max-640 { padding-inline: var(--space-3); }
+}
+
+// Keep public heroes and closing calls to action independent of workspace gutters.
+[data-section-page='public'] {
+  app-section, section[data-section-frame='inset'] {
+    margin-block: var(--space-5);
+  }
+}
+
+// Material cards share one perimeter. A partial final row fills the available width.
+[data-section-page] [data-section-grid] {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1px;
+  background: var(--qs-section-rule);
+
+  > mat-card {
+    flex: 1 1 18rem;
+    min-width: 0;
+    border: 0;
+    border-radius: 0;
+    background: var(--qs-section-surface);
+    box-shadow: none;
+    overflow-wrap: anywhere;
+  }
+}
+
+// Match the shared section heading without replacing native controls or focus targets.
+[data-section-frame='inset'] [data-section-divider] h2,
+[data-section-frame='inset'] h2[data-section-divider],
+mat-card-header[data-section-divider='secondary'] mat-card-title {
+  @include typography.section-title;
+}
+
+mat-card-header[data-section-divider] {
+  --qs-divider-inset: var(--space-4);
+
+  mat-card-subtitle {
+    @include typography.supporting-text;
+    margin-top: var(--space-1);
+  }
+}
+
+// A collapsed section keeps its actions and loses the divider with its body.
+[data-section-divider]:not(:has(+ .qs-section-body:empty)) {
+  position: relative;
+
+  &::before, &::after {
+    content: '';
+    position: absolute;
+    pointer-events: none;
+    inset-inline: var(--qs-divider-inset, 0);
+    bottom: 0;
+  }
+
+  &::before {
+    height: 1px;
+    background: var(--qs-section-rule);
+  }
+
+  &::after {
+    background: var(--qs-section-accent);
+    height: 2px;
+    width: 40px;
+  }
+}
+
+[data-section-divider='primary']:not(:has(+ .qs-section-body:empty)) {
+  padding-block-end: var(--space-3);
+}
+
+// Leave space below headings that own their controls instead of using app-section.
+[data-section-frame] [data-section-divider='secondary'],
+mat-card-header[data-section-divider='secondary'] {
+  padding-block-end: var(--space-2);
+}
+
+[data-section-divider='secondary']::after {
+  mask: linear-gradient(115deg, black 44%, transparent 45% 51%, black 52%);
+}
+
+// Nested headings keep the rule, leaving the color accent on the enclosing section.
+:is(app-section, [data-section-frame]) :is(app-section, [data-section-frame]) [data-section-divider='secondary']::after,
+[data-section-grid] [data-section-divider='secondary']::after,
+[data-section-divider='minimal']::after {
+  display: none;
+}

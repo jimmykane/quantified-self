@@ -16,6 +16,12 @@
     0 12px 28px -4px color-mix(in srgb, var(--mat-sys-shadow) 10%, transparent);
 }
 
+// Recompute at the theme boundary so dividers and frames use the local ink.
+:root, .dark-theme {
+  --qs-section-edge: color-mix(in srgb, var(--qs-section-ink) 14%, transparent);
+  --qs-section-rule: color-mix(in srgb, var(--qs-section-ink) 12%, transparent);
+}
+
 /* Make Material cards default to glass tokens unless explicitly opted out. */
 .mat-mdc-card:not(.qs-card-plain):not(.qs-overlay-flat):not(.mat-mdc-dialog-surface):not(.mat-mdc-dialog-container) {
   --mat-card-elevated-container-shape: var(--qs-glass-panel-radius);
@@ -44,6 +50,12 @@
   border-radius: var(--qs-glass-panel-shape) !important;
   box-shadow: var(--qs-card-shadow) !important;
   transition: transform 0.3s ease, box-shadow 0.3s ease;
+}
+
+// Full-width boards and KPI lanes share the section perimeter.
+.qs-section-body--flush > .qs-glass-card-panel {
+  --qs-glass-panel-shape: 0 0 var(--radius-lg) var(--radius-lg);
+  border: 0;
 }
 
 .dark-theme {

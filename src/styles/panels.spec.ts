@@ -24,7 +24,8 @@ describe('shared panel elevation styles', () => {
     const card = pricing.match(/\.products-grid \.product-card\s*\{([^}]+)\}/)?.[1];
     const proCard = pricing.match(/\.products-grid \.product-card\.pro-card\s*\{([^}]+)\}/)?.[1];
 
-    expect(card).toContain('border: 1px solid var(--qs-panel-outline-color, var(--mat-sys-outline-variant));');
+    expect(card).toContain('border: 1px solid var(--qs-panel-outline-color, var(--qs-section-edge));');
+    expect(card).toContain('background: var(--qs-section-surface);');
     expect(proCard).toContain('border: 2px solid var(--mat-sys-primary);');
     expect(proCard).not.toContain('--qs-panel-outline-color');
     expect(publicPricing).toMatch(/\.pro-card\s*\{[^}]*border-color: var\(--mat-sys-primary\);/);

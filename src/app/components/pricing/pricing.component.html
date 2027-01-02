@@ -56,7 +56,7 @@
   }
 </app-analyze-setup>
 } @else {
-<div class="pricing-container">
+<div class="pricing-container qs-workspace-page" data-section-page>
   @if (isLoadingRole) {
   <div class="loading-state">
     <mat-spinner diameter="40"></mat-spinner>
@@ -65,7 +65,7 @@
   } @else {
   @if (!isOnboarding) {
   @if (syncSetup()) {
-  <h1>{{ currentRole === 'pro' ? 'Your Pro access is ready' : 'Choose Pro for activity sync' }}</h1>
+  <app-page-header [title]="currentRole === 'pro' ? 'Your Pro access is ready' : 'Choose Pro for activity sync'" />
   <p class="pricing-intro">Sync activities between supported services with Pro. After choosing your plan, connect your accounts and choose what to sync.</p>
   <div class="sync-setup-actions">
     @if (currentRole === 'pro') {
@@ -74,7 +74,7 @@
     <a mat-button routerLink="/dashboard">Use QS without sync</a>
   </div>
   } @else {
-  <h1>{{ currentRole === 'pro' ? 'Your Subscription' : 'Choose Your Plan' }}</h1>
+  <app-page-header [title]="currentRole === 'pro' ? 'Your Subscription' : 'Choose Your Plan'" />
   @if (currentRole !== 'pro') {
   <p class="pricing-intro">Analysis, training plans, workouts, and manual uploads are included with Starter. AI workout generation uses your shared Assistant allowance. Pro also includes an opt-in daily workout suggestion, separately from that allowance, alongside connected provider services.</p>
   }
@@ -86,14 +86,14 @@
   }
   @if (complimentaryProUntil; as accessEnd) {
   <div class="manage-subscription-container">
-    <mat-card class="product-card subscription-card qs-glass-card-panel pro-card">
-      <div class="manage-header">
+    <mat-card class="subscription-card" data-section-frame>
+      <div class="manage-header" data-section-divider="primary">
         <div class="manage-heading">
           <div class="manage-kicker">Membership overview</div>
           <div class="manage-title">Complimentary Pro</div>
         </div>
       </div>
-      <mat-card-content class="manage-content">
+      <mat-card-content class="complimentary-content">
         <p>Full Pro access until {{ accessEnd | date:'medium':'UTC' }} UTC.</p>
         <p>Complimentary Pro has no automatic charge or renewal. At expiry, you can choose to buy Pro.</p>
         @if (basicRetirementCompleted) {
@@ -107,8 +107,8 @@
   </div>
   } @else if (currentRole === 'pro') {
   <div class="manage-subscription-container">
-    <mat-card class="product-card subscription-card qs-glass-card-panel pro-card">
-      <div class="manage-header">
+    <mat-card class="subscription-card" data-section-frame>
+      <div class="manage-header" data-section-divider="primary">
         <div class="manage-heading">
           <div class="manage-kicker">Membership overview</div>
           <div class="manage-title">
@@ -209,13 +209,13 @@
       @if (product.metadata['role'] === 'pro') {
       <span class="plan-badge">Recommended</span>
       }
-      <mat-card class="product-card"
+      <mat-card class="product-card" data-section-frame
         [class.single-price-card]="product.prices?.length === 1"
         [class.current-plan-highlight]="(product.metadata['role'] === 'free' && (!currentRole || currentRole === 'free')) || product.metadata['role'] === currentRole"
         [class.pro-card]="product.metadata['role'] === 'pro'"
         [class.free-card]="product.metadata['role'] === 'free'">
 
-      <mat-card-header>
+      <mat-card-header [attr.data-section-divider]="product.metadata['role'] === 'pro' ? 'primary' : 'secondary'">
         <mat-card-title>
           <h2 class="plan-title">
           @if (product.metadata['role'] === 'free') {

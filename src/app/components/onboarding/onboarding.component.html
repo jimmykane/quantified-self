@@ -1,17 +1,6 @@
-<main class="qs-workspace-page field-guide-page" aria-labelledby="field-guide-title">
-    <mat-card appearance="outlined" class="field-guide qs-glass-card-panel" [class.field-guide--intro]="stage() === 'intro'"
+<main data-section-page class="qs-workspace-page field-guide-page" aria-labelledby="field-guide-title">
+    <app-section class="field-guide" [heading]="null" headingId="field-guide-title" [attr.aria-label]="isCompareFlow() && stage() === 'privacy' ? setupProgress() : heroTitle()" flush
         [class.field-guide--compact]="isCompareFlow() && stage() === 'privacy'" [attr.aria-busy]="isLoading">
-        @if (!isCompareFlow() || stage() !== 'privacy') {
-        <aside class="field-guide-hero" aria-label="Mountain landscape">
-            <app-terrain [introVisible]="stage() === 'intro'"></app-terrain>
-            <div class="hero-copy">
-                <span class="eyebrow">Get started with Quantified Self</span>
-                <p>{{ heroTitle() }}</p>
-                <span class="hero-caption">Quantified Self</span>
-            </div>
-        </aside>
-        }
-
         <div class="field-guide-body">
             <header class="field-guide-header">
                 <div class="brand"><img src="assets/logos/app/logo-100x100.png" width="32" height="32" alt=""><span>Quantified Self</span></div>
@@ -22,11 +11,19 @@
                 }
             </header>
 
+            <ng-template #panorama>
+                <app-today-horizon class="field-guide-hero entry-panorama" background="ridgeline" [preview]="true" />
+            </ng-template>
             @if (stage() === 'intro') {
                 <section class="guide-content intro-content">
-                    <p class="eyebrow">What you can do with QS</p>
-                    <h1 id="field-guide-title" #stepHeading tabindex="-1">{{ chapter().title }}</h1>
-                    <p class="lead">{{ chapter().description }}</p>
+                    <div class="guide-heading" data-section-divider="primary">
+                        <div>
+                            <p class="eyebrow">What you can do with QS</p>
+                            <h1 id="field-guide-title" #stepHeading tabindex="-1">{{ chapter().title }}</h1>
+                            <p class="lead">{{ chapter().description }}</p>
+                        </div>
+                        <ng-container [ngTemplateOutlet]="panorama" />
+                    </div>
                     <ul class="chapter-points">
                         @for (point of chapter().points; track point.title) {
                             <li><span class="chapter-icon"><mat-icon aria-hidden="true">{{ point.icon }}</mat-icon></span><div><h2>{{ point.title }}</h2><p>{{ point.description }}</p></div></li>
@@ -39,29 +36,39 @@
                         <span>{{ chapterIndex() + 1 }} of {{ chapters.length }}</span>
                     </div>
                     <div class="onboarding-actions intro-actions">
-                        @if (chapterIndex() > 0) { <button mat-button type="button" (click)="previousChapter()">Back</button> }
+                        @if (chapterIndex() > 0) {
+                            <button mat-button type="button" (click)="previousChapter()" (appBackDismiss)="previousChapter()">Back</button>
+                        }
                         <button mat-flat-button type="button" class="next-action qs-mat-primary" (click)="nextChapter()">{{ chapterIndex() === chapters.length - 1 ? 'Continue setup' : 'Next' }} <mat-icon iconPositionEnd>arrow_forward</mat-icon></button>
                     </div>
                 </section>
             } @else {
                 <section class="guide-content">
-                    <p class="eyebrow">{{ setupProgress() }}</p>
                     @switch (stage()) {
                         @case ('start') {
-                            <h1 id="field-guide-title" #stepHeading tabindex="-1">What would you like to do first?</h1>
-                            <p class="lead">You can explore the other tools later.</p>
-                            <mat-radio-group class="starting-points" aria-label="Your starting point" [value]="visibleStartChoice()" (change)="chooseStart($event.value)">
+                            <div class="guide-heading" data-section-divider="primary">
+                                <div>
+                                    <p class="eyebrow">{{ setupProgress() }}</p>
+                                    <h1 id="field-guide-title" #stepHeading tabindex="-1">What would you like to do first?</h1>
+                                    <p class="lead">You can explore the other tools later.</p>
+                                </div>
+                                <ng-container [ngTemplateOutlet]="panorama" />
+                            </div>
+                            <mat-radio-group class="starting-points" labelPosition="before" aria-label="Your starting point" [value]="visibleStartChoice()" (change)="chooseStart($event.value)">
                                 <mat-radio-button value="analyze">
+                                    <mat-icon aria-hidden="true">monitoring</mat-icon>
                                     <span class="choice-title">Analyze my training</span>
                                     <span class="choice-description">Explore workouts, training trends and recovery.</span>
                                     <span class="choice-detail">Free uploads · Pro connections</span>
                                 </mat-radio-button>
                                 <mat-radio-button value="sync">
+                                    <mat-icon aria-hidden="true">sync</mat-icon>
                                     <span class="choice-title">Sync between services</span>
                                     <span class="choice-description">Send or sync activities to Suunto, COROS or Wahoo.</span>
                                     <span class="choice-detail">Pro feature</span>
                                 </mat-radio-button>
                                 <mat-radio-button value="compare">
+                                    <mat-icon aria-hidden="true">compare_arrows</mat-icon>
                                     <span class="choice-title">Compare device recordings</span>
                                     <span class="choice-description">Upload recordings from the same workout to compare GPS tracks and measurements.</span>
                                     <span class="choice-detail">Free with Starter</span>
@@ -77,12 +84,18 @@
                             </div>
                         }
                         @case ('privacy') {
-                            <h1 id="field-guide-title" #stepHeading tabindex="-1">{{ isCompareFlow() ? 'Finish account setup' : 'Review policies and preferences' }}</h1>
-                            <p class="lead">{{ isCompareFlow() ? 'Review the required policies and optional preferences. Then open Compare to upload recordings from the same workout.' : 'Accept the required policies to continue. Analytics and marketing emails are optional.' }}</p>
+                            <div class="guide-heading" data-section-divider="primary">
+                                <div>
+                                    <p class="eyebrow">{{ setupProgress() }}</p>
+                                    <h1 id="field-guide-title" #stepHeading tabindex="-1">{{ isCompareFlow() ? 'Finish account setup' : 'Review policies and preferences' }}</h1>
+                                    <p class="lead">{{ isCompareFlow() ? 'Review the required policies and optional preferences. Then open Compare to upload recordings from the same workout.' : 'Accept the required policies to continue. Analytics and marketing emails are optional.' }}</p>
+                                </div>
+                                @if (!isCompareFlow()) { <ng-container [ngTemplateOutlet]="panorama" /> }
+                            </div>
                             @if (isCompareFlow()) {
                                 <p class="setup-note">@if (!hasPaidMembership()) { Starter is free. } Uploads and new comparisons count toward your activity limit.</p>
                             }
-                            <form [formGroup]="termsFormGroup" class="onboarding-form" (ngSubmit)="onTermsSubmit()">
+                            <form [formGroup]="termsFormGroup" class="onboarding-form" (ngSubmit)="onTermsSubmit()" (appBackDismiss)="back()">
                                 <div class="policy-list">
                                     @for (policy of policies; track policy.id; let last = $last) {
                                         <section class="policy-item">
@@ -112,5 +125,5 @@
             }
             @if (errorMessage()) { <p class="onboarding-error" role="alert">{{ errorMessage() }}</p> }
         </div>
-    </mat-card>
+    </app-section>
 </main>

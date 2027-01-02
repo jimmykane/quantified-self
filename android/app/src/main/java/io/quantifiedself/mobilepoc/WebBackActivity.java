@@ -65,8 +65,10 @@ public abstract class WebBackActivity extends BridgeActivity {
                     consumed -> {
                         checkingWebBack = false;
                         if (isFinishing() || isDestroyed() || "true".equals(consumed)) return;
-                        if (hasPreviousAppPage(webView)) {
-                            webView.goBack();
+                        if (isAppUrl(webView.getUrl()) && hasPreviousAppPage(webView)) {
+                            // WebView.goBack() can skip the restored list before the first user tap.
+                            // Traverse exactly one entry, just like the in-app return link.
+                            webView.evaluateJavascript("window.history.back()", null);
                         } else {
                             useSystemBack();
                         }

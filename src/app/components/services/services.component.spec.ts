@@ -2242,7 +2242,8 @@ describe('ServicesComponent', () => {
         expect(template).toContain("hasProAccess ? 'arrow_forward' : 'workspace_premium'");
         expect(actionRule).toContain('min-width: 104px');
         const compiled = compile('src/app/components/services/services.component.scss').css;
-        expect(compiled).toMatch(/\.service-tools-dialog__header\s*\{[^}]*border-bottom: 1px solid var\(--mat-sys-outline-variant\)/);
+        expect(template).toContain('class="service-tools-dialog__header" data-section-divider="secondary"');
+        expect(template).toContain('class="management-title" data-section-divider="primary"');
         const managementHeader = compiled.match(/\.management-header\s*\{[^}]*\}/)?.[0] ?? '';
         expect(managementHeader).toContain('height: calc(var(--space-8) * 2)');
         expect(managementHeader).not.toContain('border-bottom');

@@ -1,0 +1,23 @@
+<div class="summary" [class.summary--map]="layout() === 'map'">
+  @if (title()) {
+    <div class="summary-copy">
+      <div class="summary-label"><ng-content select="[featuredLabel]" /></div>
+      <div class="summary-heading">
+        <h3 aria-live="polite">{{ title() }}</h3>
+        <ng-content select="[featuredAction]" />
+      </div>
+      @if (metrics().length) {
+        <dl>
+          @for (metric of metrics(); track metric.label) {
+            <div>
+              <dt>{{ metric.label }}</dt>
+              <dd>{{ metric.value }}</dd>
+            </div>
+          }
+        </dl>
+      }
+      <div class="summary-caption"><ng-content select="[featuredCaption]" /></div>
+    </div>
+  }
+  <div class="summary-visual"><ng-content /></div>
+</div>

@@ -38,6 +38,9 @@ import { EventCardChartPanelComponent } from '../components/event/chart/panel/ev
 import { DashboardActionPromptComponent } from '../components/dashboard/dashboard-action-prompt/dashboard-action-prompt.component';
 import { WorkspaceSectionNavigationComponent } from '../components/shared/workspace-section-navigation/workspace-section-navigation.component';
 import { DurabilityReadingGuideComponent } from '../components/shared/durability-reading-guide/durability-reading-guide.component';
+import { ListBackDirective } from '../directives/list-back.directive';
+import { BackDismissDirective } from '../directives/back-dismiss.directive';
+import { SectionComponent } from '../components/shared/section/section.component';
 import { PageHeaderComponent } from '../components/shared/page-header/page-header.component';
 import { MetricIndicatorComponent } from '../components/shared/metric-indicator/metric-indicator.component';
 import { AppChartSharedModule } from './app-chart-shared.module';
@@ -57,6 +60,9 @@ import { MyTracksTripsPanelComponent } from '../components/shared/my-tracks-trip
         DataTypeIconComponent,
         ActivityTypeIconComponent,
         PageHeaderComponent,
+        SectionComponent,
+        BackDismissDirective,
+        ListBackDirective,
         MetricIndicatorComponent,
         AppChartSharedModule,
         EventIntensityZonesComponent,
@@ -127,6 +133,9 @@ import { MyTracksTripsPanelComponent } from '../components/shared/my-tracks-trip
         WorkspaceSectionNavigationComponent,
         DurabilityReadingGuideComponent,
         PageHeaderComponent,
+        SectionComponent,
+        BackDismissDirective,
+        ListBackDirective,
         MetricIndicatorComponent,
         MyTracksTripsPanelComponent,
     ]

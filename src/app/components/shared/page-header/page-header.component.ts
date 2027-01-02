@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, input } from '@angular/core';
 import { MatIconModule } from '@angular/material/icon';
 
-export type AppPageHeaderVariant = 'route' | 'compact';
+export type AppPageHeaderVariant = 'route' | 'compact' | 'section';
 
 export type AppPageHeaderStatus = 'pending' | 'warning';
 

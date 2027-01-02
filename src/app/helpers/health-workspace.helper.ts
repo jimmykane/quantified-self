@@ -227,6 +227,7 @@ export interface HealthPriorityRow {
   contextText: string;
   observedAtMs: number;
   details?: readonly HealthPriorityDetail[];
+  sleepScores?: readonly { sleepDate: string; score: number | null; valueText: string }[];
   sleepPoint?: Omit<DashboardSleepTrendPoint,
     'sourceKey' | 'hrvSourceKey' | 'hrvObservations' | 'sourceSessionIds'>;
 }
@@ -1289,6 +1290,23 @@ export function buildSleepPriorityRows(
     void _minimumHeartRateSourceKey;
     void _sourceSessionIds;
     const sleepPoint = { ...publicPoint, id };
+    // Each column belongs to a recorded night on this account. Keep unscored nights as gaps.
+    const nights = new Map<string, DashboardSleepTrendPoint>();
+
+    for (const record of normalized) {
+      if (accountIdentity(record.provider, record.accountKey) !== key) continue;
+      const night = record.point;
+      const previous = nights.get(night.sleepDate);
+
+      if (!previous || previous.endTimeMs < night.endTimeMs) nights.set(night.sleepDate, night);
+    }
+
+    const sleepScores = [...nights.values()].sort((a, b) => a.endTimeMs - b.endTimeMs).slice(-7)
+      .map(night => ({
+        sleepDate: night.sleepDate,
+        score: finiteSleepMetricNumber(night.score),
+        valueText: formatSleepMetricValue(SLEEP_SPORTS_LIB_METRIC_FIELDS.Score, night.score, unitSettings),
+      }));
 
     const scoreText = formatSleepMetricValue(
       SLEEP_SPORTS_LIB_METRIC_FIELDS.Score,
@@ -1329,6 +1347,7 @@ export function buildSleepPriorityRows(
       contextText: formatDashboardRelativeDay(point.endTimeMs, { nowMs }),
       observedAtMs: point.endTimeMs,
       details,
+      sleepScores: sleepScores.filter(night => night.score !== null).length > 1 ? sleepScores : [],
       sleepPoint,
     };
   }).sort((left, right) => right.observedAtMs - left.observedAtMs

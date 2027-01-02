@@ -35,5 +35,43 @@ it('shows exact weekly workload totals when hovering the chart without changing 
     await send('Input.dispatchMouseEvent', { type: 'mouseReleased', x: data.x, y: data.barY, button: 'left', clickCount: 1 });
     await waitFor(() => evaluate(`document.querySelector('app-compact-select button[aria-label="Week: Week 2"]') !== null`), 'chart bar selects the second week');
     assert.equal(await evaluate(`document.querySelector('.weekly-total').textContent.trim()`), data.total);
+
+    // The full list used to paint over the plan at tablet widths without widening the page.
+    for (const width of [1280, 960, 834, 768, 320]) {
+      await send('Emulation.setDeviceMetricsOverride', { width, height: 900, mobile: width < 600, deviceScaleFactor: 1 });
+
+      const layout = await evaluate(`(() => {
+        const plan = document.querySelector('.layout article').getBoundingClientRect();
+        const choice = document.querySelector('.choice[aria-pressed="true"]').getBoundingClientRect();
+        const picker = document.querySelector('.mobile-choice button').getBoundingClientRect();
+        const totals = document.querySelector('[aria-label="Weekly training time totals"]');
+        return {
+          pickers: [choice, picker].filter(rect => rect.width > 0).length,
+          separate: choice.width ? choice.right <= plan.left : picker.bottom <= plan.top,
+          fits: document.documentElement.scrollWidth <= document.documentElement.clientWidth,
+          totals: totals.offsetHeight,
+          week: document.querySelector('app-compact-select button[aria-label^="Week:"]').getAttribute('aria-label'),
+        };
+      })()`);
+
+      assert.equal(layout.pickers, 1, `One visible plan picker at ${width}px`);
+      assert.ok(layout.separate && layout.fits, `Plan picker leaves the plan unobstructed at ${width}px`);
+      assert.equal(layout.totals, 1, 'Accessible weekly totals stay outside the visual layout');
+      assert.equal(layout.week, 'Week: Week 2');
+      await waitFor(() => evaluate(`(() => {
+        const chart = document.querySelector('.workload');
+        return Math.abs(chart.clientWidth - chart.querySelector('canvas').offsetWidth) <= 1;
+      })()`), `Chart fits its new width at ${width}px`);
+    }
+
+    const readable = await evaluate(`(() => {
+      document.documentElement.style.fontSize = '21px';
+      const group = document.querySelector('mat-button-toggle-group');
+      const labels = [...group.querySelectorAll('button')];
+      return labels.length === 2 && labels.every(label => label.scrollWidth <= label.clientWidth + 1)
+        && group.scrollWidth <= group.clientWidth + 1;
+    })()`);
+
+    assert.ok(readable, 'Both collection choices fit at 320px with large text');
   });
 }, 90_000);

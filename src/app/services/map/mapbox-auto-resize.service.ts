@@ -118,7 +118,7 @@ export class MapboxAutoResizeService {
     }
 
     if (config.triggerInitialResize !== false) {
-      setTimeout(triggerResize, 0);
+      binding.timeoutId = setTimeout(triggerResize, 0);
     }
   }
 

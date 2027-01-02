@@ -135,6 +135,8 @@ const TARGET_LOADERS: Readonly<Record<string, ModuleLoader>> = Object.freeze({
     (): typeof import('./tasks/route-delivery-sync-worker') => module.require('./tasks/route-delivery-sync-worker'),
   dispatchRouteDeliverySyncQueue:
     (): typeof import('./route-delivery-sync/dispatcher') => module.require('./route-delivery-sync/dispatcher'),
+  onSavedRouteNameUpdated:
+    (): typeof import('./route-delivery-sync/saved-route-edits') => module.require('./route-delivery-sync/saved-route-edits'),
   cleanupRejectedRouteOriginalFile:
     (): typeof import('./routes/rejected-original-cleanup') => module.require('./routes/rejected-original-cleanup'),
   cleanupEventFile:

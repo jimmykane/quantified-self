@@ -63,6 +63,19 @@ describe('MapboxAutoResizeService', () => {
     expect(onResize).toHaveBeenCalledTimes(1);
   });
 
+  it('cancels the initial resize if the map is removed before the first frame', () => {
+    vi.useFakeTimers();
+
+    try {
+      service.bind(map);
+      service.unbind(map);
+      vi.runAllTimers();
+      expect(map.resize).not.toHaveBeenCalled();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('unbinds listeners and disconnects observer', () => {
     const removeSpy = vi.spyOn(window, 'removeEventListener');
     const disconnect = vi.fn();

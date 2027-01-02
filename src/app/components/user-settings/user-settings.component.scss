@@ -1,5 +1,4 @@
 @use '../../../styles/typography' as typography;
-@use '../../../styles/surface-primitives' as surfaces;
 @use '../../../styles/management-drawer' as management;
 @use '../../../styles/table-filters' as filters;
 @use '../../../styles/icon-primitives' as icons;
@@ -7,7 +6,7 @@
 @use '../../../styles/breakpoints' as bp;
 
 :host {
-    --settings-directory-border: color-mix(in srgb, var(--mat-sys-outline-variant) 55%, transparent);
+    --settings-directory-border: var(--qs-section-rule);
 }
 
 .settings-container {
@@ -140,11 +139,9 @@
 .settings-page-header { margin-bottom: var(--space-4); }
 .settings-directory-shell { background: transparent; }
 .settings-overview { display: grid; gap: var(--space-5); min-width: 0; }
-.settings-group { min-width: 0; }
-.settings-group-title { margin: 0 0 var(--space-3); font: var(--mat-sys-title-medium); font-weight: 600; }
 
 .settings-directory {
-    @include surfaces.panel-surface(var(--radius-lg), var(--mat-sys-surface-container-lowest), var(--settings-directory-border));
+    border-radius: 0 0 var(--radius-lg) var(--radius-lg);
     overflow: clip;
 }
 
@@ -189,7 +186,7 @@
 .settings-inline-row app-compact-select { justify-self: start; max-width: 100%; }
 .settings-inline-row { padding-block: var(--space-1); }
 .settings-data-row { border-top: 1px solid var(--settings-directory-border); }
-.settings-privacy-note { margin: var(--space-2) 0 0; }
+.settings-privacy-note { margin: 0; }
 
 .settings-management-panel {
     @include management.panel;
@@ -379,6 +376,7 @@
         padding-inline: var(--space-3);
     }
     .settings-directory-labels { display: none; }
+    .settings-directory-labels + .settings-directory-row { border-top: 0; }
     .settings-manage-row .settings-section-description,
     .settings-data-row .settings-section-description { grid-column: 1; grid-row: 2; }
     .settings-manage-row .settings-manage,

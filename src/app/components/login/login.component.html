@@ -4,8 +4,8 @@
   <span class="qs-app-boot-brand" aria-hidden="true">Quantified Self</span>
 </div>
 } @else {
-<div class="login-container">
-  <mat-card class="login-card">
+<div data-section-page class="login-container">
+  <mat-card data-section-frame class="login-card">
     <app-loading-overlay
       [isLoading]="!emailLinkVerificationFailed() && !userService.hasActionableProfileReadFailure() && (isLoading || userService.isProfileReadBlocking())"
       [showSkeleton]="false" height="auto">
@@ -14,10 +14,10 @@
         <div class="profile-read-error" role="alert" data-testid="profile-read-error">
           <mat-icon aria-hidden="true">error_outline</mat-icon>
           @if (profileSettingsLoadFailed()) {
-          <h2 class="title">We couldn't load the account software</h2>
+          <h2 class="title" data-section-divider="primary">We couldn't load the account software</h2>
           <p class="subtitle">You're still signed in. Check your connection, then reload the page to download the account software again. Your saved data stays unchanged.</p>
           } @else if (profileVerificationNeedsReload()) {
-          <h2 class="title">We couldn't verify this browser</h2>
+          <h2 class="title" data-section-divider="primary">We couldn't verify this browser</h2>
           <p class="subtitle">You're still signed in. The browser security check failed, so your account data couldn't load.</p>
           @if (profileVerificationFailure()?.cooldown) {
           <p class="subtitle">Verification is temporarily paused. Repeated retries in this page won't help; the pause can last up to 24 hours.</p>
@@ -25,10 +25,10 @@
           <p class="subtitle">Reload the page to start a new check. If it fails again, try a regular browser window or another trusted network. Check whether a privacy extension is blocking Google's verification scripts on this site.</p>
           <p class="subtitle">Reloading may still fail if verification is rejected again. Your saved data stays unchanged.</p>
           } @else if (userService.profileReadState().status === 'error') {
-          <h2 class="title">We couldn't load your account</h2>
+          <h2 class="title" data-section-divider="primary">We couldn't load your account</h2>
           <p class="subtitle">You're still signed in, but we couldn't verify your account data. Check your connection, then try again.</p>
           } @else {
-          <h2 class="title">We can't reach your account data</h2>
+          <h2 class="title" data-section-divider="primary">We can't reach your account data</h2>
           <p class="subtitle">You're still signed in. The secure server check is retrying. Check your connection, then try again.</p>
           }
           <button mat-raised-button class="action-button qs-mat-primary" data-testid="profile-read-error-retry"
@@ -42,7 +42,7 @@
         } @else if (emailLinkVerificationFailed()) {
         <div class="profile-read-error" role="alert" data-testid="email-link-verification-error">
           <mat-icon aria-hidden="true">error_outline</mat-icon>
-          <h2 class="title">We couldn't verify this browser</h2>
+          <h2 class="title" data-section-divider="primary">We couldn't verify this browser</h2>
           <p class="subtitle">No sign-in email was sent. Reload this page, then try sending the link again.</p>
           <p class="subtitle">If verification fails again, try a regular browser window or another trusted network. Check whether a privacy extension is blocking Google's verification scripts on this site.</p>
           <p class="subtitle">Reloading starts a new check, but verification may still be rejected.</p>
@@ -54,7 +54,7 @@
         </div>
         } @else if (mobilePoc) {
         <form class="email-section" (ngSubmit)="signInToMobilePoc()">
-          <h2 class="title">Sign in</h2>
+          <h2 class="title" data-section-divider="primary">Sign in</h2>
           <mat-form-field appearance="outline" class="full-width">
             <mat-label>Demo email</mat-label>
             <input matInput type="email" name="email" [(ngModel)]="email" autocomplete="username" required>
@@ -71,9 +71,9 @@
         </form>
         } @else {
 
-        <!-- Email Link Sign In -->
+        <app-today-horizon class="entry-panorama" background="ridgeline" [preview]="true" />
         <div class="email-section">
-          <h2 class="title">Sign In</h2>
+          <h2 class="title" data-section-divider="primary">Sign In</h2>
           <p class="subtitle">Enter your email to receive a secure sign-in link.</p>
 
           <mat-form-field appearance="outline" class="full-width" subscriptSizing="dynamic">
@@ -106,10 +106,6 @@
             <mat-icon class="github-icon" svgIcon="github_logo"></mat-icon>
             Sign in with GitHub
           </button>
-        </div>
-        <div class="login-privacy">
-          <div class="login-privacy__title"><img src="assets/icons/eu-flag.svg" width="30" height="20" alt="" /><strong>Private by default. EU data storage.</strong></div>
-          <p>Activity and health data is stored in the EU. We never sell your data. <a routerLink="/privacy" appHapticTap>Privacy Policy</a></p>
         </div>
         }
       </div>

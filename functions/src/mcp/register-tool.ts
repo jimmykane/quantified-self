@@ -42,6 +42,7 @@ export function registerMcpTool<Input extends z.ZodType>(
 
   const tool = server.registerTool(name, {
     ...publicConfig,
+    annotations: { ...config.annotations, title: config.title },
     inputSchema: registeredSchema(config.inputSchema, inputSchemaReuse),
     outputSchema: registeredSchema(config.outputSchema, 'inline'),
   }, callback);

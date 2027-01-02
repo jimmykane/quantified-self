@@ -14,6 +14,9 @@ export interface MetricHistory {
   points: readonly MetricHistoryDisplayPoint[];
   caption: string;
   mode?: 'columns' | 'forecast';
+  featured?: { kind: 'score'; color: string } | {
+    kind: 'comparison'; label: string; color: string; points: readonly MetricHistoryDisplayPoint[];
+  };
 }
 
 /** Presentation only: preserve dates, missing observations and valid zeroes. */
@@ -82,5 +85,46 @@ export function buildMetricHistoryChartOption(points: readonly MetricHistoryPoin
         lineStyle: { color: options.baselineColor, width: .75, type: 'solid' }, data: [{ yAxis: 0 }],
       },
     }],
+  };
+}
+
+/** The larger previews keep date slots, including unscored nights and missing weeks. */
+export function buildFeaturedHistoryOption(history: MetricHistory, label: string, style: {
+  trendLineColor: string; gridColor: string; secondaryTextColor: string; textColor: string;
+}, dateLabel: (time: number) => string): EChartsOption {
+  const featured = history.featured;
+  const times = history.points.map(point => point.time);
+  const score = featured.kind === 'score';
+
+  const data = (points: readonly MetricHistoryDisplayPoint[]) => times.map((time): [string, number | null] => {
+    const value = points.find(point => point.time === time)?.value;
+
+    return [String(time), Number.isFinite(value) ? value : null];
+  });
+
+  const line = (name: string, color: string, points: readonly MetricHistoryDisplayPoint[]) => ({
+    name, type: 'line' as const, data: data(points), connectNulls: false, symbol: 'circle', symbolSize: 6,
+    itemStyle: { color }, lineStyle: { width: 2.5 }, areaStyle: { color, opacity: .06 },
+  });
+
+  return {
+    animation: false, backgroundColor: 'transparent',
+    grid: { left: score ? 2 : 26, right: score ? 2 : 24, top: 26, bottom: 24 },
+    xAxis: {
+      type: 'category', data: times.map(String), boundaryGap: score, axisTick: { show: false },
+      axisLine: { lineStyle: { color: style.gridColor } },
+      axisLabel: { color: style.secondaryTextColor, hideOverlap: true, formatter: time => dateLabel(Number(time)) },
+    },
+    yAxis: {
+      type: 'value', scale: true, splitNumber: 3, min: score ? 0 : undefined, max: score ? 100 : undefined,
+      axisLabel: { show: !score, color: style.secondaryTextColor },
+      splitLine: { lineStyle: { color: style.gridColor } },
+    },
+    series: score ? [{
+      type: 'bar', name: label, data: data(history.points), barMaxWidth: 42, barWidth: '66%',
+      itemStyle: { color: featured.color, borderRadius: [4, 4, 0, 0] },
+      label: { show: true, position: 'top', color: style.textColor,
+        formatter: params => history.points[params.dataIndex]?.valueText ?? '' },
+    }] : [line(label, style.trendLineColor, history.points), line(featured.label, featured.color, featured.points)],
   };
 }

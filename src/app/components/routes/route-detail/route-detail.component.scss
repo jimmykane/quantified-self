@@ -1,7 +1,5 @@
 @use '../../../../styles/icon-primitives' as icons;
 
-@use '../../../../styles/surface-primitives' as surfaces;
-
 :host {
   display: block;
 }
@@ -24,14 +22,6 @@ h2 {
   color: var(--mat-sys-on-surface);
   font: var(--mat-sys-title-medium);
   font-weight: 600;
-}
-
-.route-detail-summary {
-  @include surfaces.panel-surface(var(--radius-sm), var(--mat-sys-surface-container-lowest));
-}
-
-.route-detail-summary {
-  overflow: hidden;
 }
 
 .route-chip {
@@ -89,6 +79,7 @@ h2 {
 }
 
 .route-detail-section {
+  --event-section-header-padding: 0 0 var(--space-2);
   display: grid;
   gap: var(--space-4);
 }
@@ -115,7 +106,6 @@ h2 {
 .route-data-table-wrap {
   --qs-route-table-header-bg: var(--mat-sys-surface-container-lowest);
 
-  @include surfaces.panel-surface(var(--radius-sm), var(--mat-sys-surface-container-low));
   overflow: auto;
 }
 

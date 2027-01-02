@@ -4,14 +4,9 @@
     display: flex;
     align-items: baseline;
     flex-wrap: wrap;
-    gap: var(--space-8);
-    row-gap: var(--space-3);
-    max-width: 100%;
+    gap: var(--space-3);
     min-width: 0;
-    padding: var(--qs-hero-metrics-padding, 0);
-    background: var(--qs-hero-metrics-background, transparent);
-    border: var(--qs-hero-metrics-border, 0);
-    border-radius: var(--radius-md);
+    margin-top: var(--space-4);
     box-sizing: border-box;
     font-family: 'Inter', sans-serif;
 }
@@ -20,7 +15,8 @@
     display: flex;
     flex-direction: column;
     align-items: center;
-    min-width: 58px;
+    flex: 1 1 0;
+    min-width: min-content;
     max-width: 100%;
 }
 
@@ -96,22 +92,14 @@
     height: 0.65rem;
 }
 
-// ── Responsive ──────────────────────────────────────────────────
-@include bp.max-900 {
-    :host {
-        gap: var(--space-4);
-        padding: var(--qs-hero-metrics-padding, 0 var(--space-3));
+// Keep a six-value route in two balanced rows while allowing long values to wrap.
+@include bp.max-768 {
+    .metric-item {
+        flex-basis: calc((100% - 2 * var(--space-3)) / 3);
     }
 }
 
-// On mobile :host gets overridden by the parent's media rule to stretch full-width;
-// individual metric layout is unchanged below 768 px.
 @include bp.max-480 {
-    :host {
-        padding: var(--qs-hero-metrics-padding, var(--space-3));
-        gap: var(--space-4);
-    }
-
     .metric-item .value {
         font-size: 1.4rem;
     }

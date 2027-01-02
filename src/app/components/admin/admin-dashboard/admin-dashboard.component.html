@@ -1,17 +1,17 @@
-<main class="admin-dashboard qs-workspace-page" aria-labelledby="admin-dashboard-title">
+<main data-section-page class="admin-dashboard qs-workspace-page" aria-labelledby="admin-dashboard-title">
     <app-page-header title="Admin Dashboard" titleId="admin-dashboard-title" eyebrow="Administration"
         leadingIcon="admin_panel_settings"
         subtitle="A live view of user growth, queue work, service availability, releases, and current-month billing.">
     </app-page-header>
 
-    <p><a mat-stroked-button routerLink="/admin/marketing"><mat-icon>campaign</mat-icon> Marketing campaigns</a></p>
-    <p><a mat-stroked-button routerLink="/admin/inactive-accounts"><mat-icon>person_off</mat-icon> Inactive accounts</a></p>
-
-    <p><a mat-stroked-button routerLink="/admin/billing"><mat-icon>payments</mat-icon> Billing policy</a></p>
-
-    <section class="dashboard-section">
+    <nav class="admin-links" aria-label="Administration">
+        <a mat-stroked-button routerLink="/admin/marketing"><mat-icon>campaign</mat-icon> Marketing campaigns</a>
+        <a mat-stroked-button routerLink="/admin/inactive-accounts"><mat-icon>person_off</mat-icon> Inactive accounts</a>
+        <a mat-stroked-button routerLink="/admin/billing"><mat-icon>payments</mat-icon> Billing policy</a>
+    </nav>
+    <app-section class="dashboard-section" heading="Overview" headingId="admin-overview-title" icon="monitoring" emphasis="primary">
         <div class="health-grid">
-            <mat-card class="overview-card" [class.status-error]="queueError() || healthSummary().queueErrors > 0"
+            <div class="overview-card" [class.status-error]="queueError() || healthSummary().queueErrors > 0"
                 [class.status-warning]="!queueError() && !isLoadingQueues() && healthSummary().queueErrors === 0 && healthSummary().queueWarnings > 0"
                 [class.status-ok]="!queueError() && !isLoadingQueues() && healthSummary().queueIssues === 0">
                 <div class="overview-card-header">
@@ -20,9 +20,9 @@
                 </div>
                 <div class="overview-value">{{ queueOverview().value }}</div>
                 <div class="overview-subtitle">{{ queueOverview().subtitle }}</div>
-            </mat-card>
+            </div>
 
-            <mat-card class="overview-card" [class.status-error]="maintenanceError() || healthSummary().maintenanceIssues > 0"
+            <div class="overview-card" [class.status-error]="maintenanceError() || healthSummary().maintenanceIssues > 0"
                 [class.status-warning]="!maintenanceError() && !isLoadingMaintenance() && healthSummary().maintenanceIssues === 0 && healthSummary().maintenanceWarnings > 0"
                 [class.status-ok]="!maintenanceError() && !isLoadingMaintenance() && healthSummary().maintenanceIssues === 0 && healthSummary().maintenanceWarnings === 0">
                 <div class="overview-card-header">
@@ -31,30 +31,30 @@
                 </div>
                 <div class="overview-value">{{ maintenanceOverview().value }}</div>
                 <div class="overview-subtitle">{{ maintenanceOverview().subtitle }}</div>
-            </mat-card>
+            </div>
 
-            <mat-card class="overview-card" [class.status-error]="changelogLoadStatus() === 'unavailable'" [class.status-warning]="healthSummary().draftChangelogs > 0">
+            <div class="overview-card" [class.status-error]="changelogLoadStatus() === 'unavailable'" [class.status-warning]="healthSummary().draftChangelogs > 0">
                 <div class="overview-card-header">
                     <mat-icon>history_edu</mat-icon>
                     <span>Release Notes</span>
                 </div>
                 <div class="overview-value">{{ changelogOverview().value }}</div>
                 <div class="overview-subtitle">{{ changelogOverview().subtitle }}</div>
-            </mat-card>
+            </div>
 
-            <mat-card class="overview-card" [class.status-error]="financialError()">
+            <div class="overview-card" [class.status-error]="financialError()">
                 <div class="overview-card-header">
                     <mat-icon>payments</mat-icon>
                     <span>Paid Invoices</span>
                 </div>
                 <div class="overview-value">{{ financialOverview().value }}</div>
                 <div class="overview-subtitle">{{ financialOverview().subtitle }}</div>
-            </mat-card>
+            </div>
         </div>
-    </section>
+    </app-section>
 
-    <section class="dashboard-section">
-        <div class="section-title">
+    <section data-section-frame="inset" class="dashboard-section">
+        <div class="section-title" data-section-divider="secondary">
             <div class="section-heading">
                 <h2>
                     <mat-icon>people</mat-icon>
@@ -89,8 +89,8 @@
             [error]="userAnalytics.historyError()" />
     </section>
 
-    <section class="dashboard-section">
-        <div class="section-title">
+    <section data-section-frame="inset" class="dashboard-section">
+        <div class="section-title" data-section-divider="secondary">
             <div class="section-heading">
                 <h2>
                     <mat-icon>dns</mat-icon>
@@ -291,8 +291,8 @@
     </section>
 
     <section class="dashboard-section two-column-section">
-        <div>
-            <div class="section-title">
+        <div data-section-frame="inset">
+            <div class="section-title" data-section-divider="secondary">
                 <div class="section-heading">
                     <h2>
                         <mat-icon>build</mat-icon>
@@ -341,8 +341,8 @@
             }
         </div>
 
-        <div>
-            <div class="section-title">
+        <div data-section-frame="inset">
+            <div class="section-title" data-section-divider="secondary">
                 <div class="section-heading">
                     <h2>
                         <mat-icon>article</mat-icon>

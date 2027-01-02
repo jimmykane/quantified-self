@@ -585,6 +585,10 @@ const savedWorkoutChange = savedWorkoutChangeWithRecipe(TRAINING_RECIPE_WITH_POO
 const savedWorkoutV2Change = savedWorkoutChangeWithRecipe(TRAINING_RECIPE_WITH_EARLY_LAP_SCHEMA);
 const savedWorkoutV3Change = savedWorkoutChangeWithRecipe(TRAINING_RECIPE_WITH_GARMIN_ZONES_SCHEMA);
 
+// Keep the two revision parameters explicit in the advertised schema, even
+// when reusable recipe definitions are emitted as local references.
+const savedWorkoutRevision = () => z.number().int().safe().nonnegative();
+
 export const TRAINING_WRITE_INPUTS = {
   preview_training_calendar_rest_day: z.strictObject({ localDate: trainingDate, isRestDay: z.boolean() }),
   preview_training_plan_phases: z.strictObject({ expectedScheduleRevision: count, change: TRAINING_PLAN_PHASE_CHANGE_SCHEMA }),
@@ -618,12 +622,12 @@ export const TRAINING_WRITE_INPUTS = {
     changes: z.array(TRAINING_WORKOUT_V3_CHANGE_SCHEMA).min(1).max(25) }),
   preview_planned_workout_v4_changes: z.strictObject({ expectedScheduleRevision: count,
     changes: z.array(TRAINING_WORKOUT_V4_CHANGE_SCHEMA).min(1).max(25) }),
-  preview_saved_workout_v2_change: z.strictObject({ expectedScheduleRevision: count,
-    expectedLibraryRevision: count, change: savedWorkoutV2Change }),
-  preview_saved_workout_v3_change: z.strictObject({ expectedScheduleRevision: count,
-    expectedLibraryRevision: count, change: savedWorkoutV3Change }),
-  preview_saved_workout_change: z.strictObject({ expectedScheduleRevision: count,
-    expectedLibraryRevision: count, change: savedWorkoutChange }),
+  preview_saved_workout_v2_change: z.strictObject({ expectedScheduleRevision: savedWorkoutRevision(),
+    expectedLibraryRevision: savedWorkoutRevision(), change: savedWorkoutV2Change }),
+  preview_saved_workout_v3_change: z.strictObject({ expectedScheduleRevision: savedWorkoutRevision(),
+    expectedLibraryRevision: savedWorkoutRevision(), change: savedWorkoutV3Change }),
+  preview_saved_workout_change: z.strictObject({ expectedScheduleRevision: savedWorkoutRevision(),
+    expectedLibraryRevision: savedWorkoutRevision(), change: savedWorkoutChange }),
   apply_training_changes: z.strictObject({ proposalRef: ref,
     permissionMode: z.enum(['schedule', 'delivery', 'combined']) }),
   apply_saved_workout_change: z.strictObject({ proposalRef: ref, permissionMode: z.literal('schedule') }),

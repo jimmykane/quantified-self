@@ -11,6 +11,23 @@ describe('TrainingSummaryCardsComponent', () => {
     fixture = TestBed.createComponent(TrainingSummaryCardsComponent);
   });
 
+  it('uses the owner’s load labels and leaves missing weeks blank when switching the preview range', () => {
+    const page = fixture.componentInstance;
+    const week = 7 * 86400000;
+    const points = [0, 1, 4, 6, 7].map(i => ({ time: i * week, value: i, valueText: String(i) }));
+    fixture.componentRef.setInput('loadMetrics', [
+      { id: 'ctl', valueText: '0', history: { points } },
+      { id: 'atl', valueText: '54', history: { points } },
+      { id: 'now', valueText: '--' },
+    ]);
+    expect(page.metrics().map(item => item.value)).toEqual(['0 CTL', '54 ATL']);
+    expect(page.history()?.points.map(point => point.value)).toEqual([4, null, 6, 7]);
+    page.changeWeeks('8');
+    expect(page.history()?.points.map(point => point.value)).toEqual([0, 1, null, null, 4, null, 6, 7]);
+    fixture.componentRef.setInput('loadMetrics', [{ id: 'ctl', valueText: '3', history: { points: [points[0]] } }]);
+    expect(page.history()).toBeNull();
+  });
+
   it('renders shared state, metric text, and indicators in workspace mode', () => {
     fixture.componentRef.setInput('cards', [
       {
@@ -39,7 +56,8 @@ describe('TrainingSummaryCardsComponent', () => {
     expect(summaryGroup?.getAttribute('role')).toBe('group');
     expect(summaryGroup?.getAttribute('aria-label')).toBe('Current Training overview');
     expect(element.querySelector('.training-state-panel')).toBeTruthy();
-    expect(element.querySelectorAll('.qs-glass-card-panel')).toHaveLength(2);
+    expect(element.querySelectorAll('.training-summary-rows article')).toHaveLength(2);
+    expect(element.querySelector('.qs-glass-card-panel')).toBeNull();
     expect(element.querySelectorAll('app-metric-indicator')).toHaveLength(1);
     expect(element.querySelector('.training-metric-token')?.textContent).toContain('18h');
     expect(element.textContent).toContain('TSS-only load model');

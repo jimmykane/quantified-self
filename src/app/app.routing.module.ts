@@ -214,6 +214,7 @@ const topLevelRoutes: Routes = [
     loadComponent: () => import('./components/help/help-page.component').then(m => m.HelpPageComponent),
     data: {
       shellHeader: ['Help & support'],
+      signedInFooter: 'hidden',
       title: 'Help & Support',
       preload: true,
       description: 'Get help with Training analysis, provider imports and sync, Wahoo activity and route delivery, MCP client setup, uploads, billing, privacy, and troubleshooting.',
@@ -343,6 +344,7 @@ const topLevelRoutes: Routes = [
     loadComponent: () => import('./components/tools/tools-compare-page.component').then(m => m.ToolsComparePageComponent),
     data: {
       shellHeader: ['Tools', 'Compare & benchmark'],
+      signedInFooter: 'hidden',
       title: 'Compare GPX Files Online | FIT & TCX',
       preload: true,
       description: 'Compare two GPX tracks on one map and review distance and elevation. FIT and TCX work too. Sign in with a free account to compare your files.',
@@ -374,6 +376,7 @@ const topLevelRoutes: Routes = [
     loadComponent: () => import('./components/tools/tools-compare-page.component').then(m => m.ToolsComparePageComponent),
     data: {
       shellHeader: ['Tools', 'Compare', 'Saved comparisons'],
+      signedInFooter: 'hidden',
       title: 'Saved File Comparisons',
       preload: true,
       defaultTab: 'saved',
@@ -643,6 +646,7 @@ const topLevelRoutes: Routes = [
     resolve: { releases: releasesResolver },
     data: {
       shellHeader: ['Release notes'],
+      signedInFooter: 'hidden',
       title: 'Release Notes',
       preload: true,
       description: 'Stay up to date with the latest features, improvements, and bug fixes in Quantified Self.',
@@ -883,6 +887,7 @@ const topLevelRoutes: Routes = [
       title: 'Privacy Policy',
       preload: true,
       policyPage: 'privacy',
+      signedInFooter: 'compact',
       description: 'Read how Quantified Self handles personal data, connected services, processors, security, retention, and privacy rights.',
       jsonLd: {
         '@context': 'https://schema.org',
@@ -901,6 +906,7 @@ const topLevelRoutes: Routes = [
       title: 'Terms of Service',
       preload: true,
       policyPage: 'terms',
+      signedInFooter: 'compact',
       description: 'Read the subscription, renewal, cancellation, refund, pricing, and plan terms for Quantified Self.',
       jsonLd: {
         '@context': 'https://schema.org',
@@ -919,6 +925,7 @@ const topLevelRoutes: Routes = [
       title: 'Privacy Policy & Terms',
       preload: true,
       policyPage: 'all',
+      signedInFooter: 'compact',
       description: 'Read our Privacy Policy, Terms of Service, and Data Protection information.',
       jsonLd: {
         '@context': 'https://schema.org',

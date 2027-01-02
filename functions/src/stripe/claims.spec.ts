@@ -354,6 +354,18 @@ describe('reconcileClaims', () => {
         expect(mockSet).not.toHaveBeenCalled();
     });
 
+    it('publishes the claims timestamp only after Auth reconciliation succeeds', async () => {
+        mockGet.mockResolvedValue({ empty: false, docs: [{ data: () => ({ status: 'active', role: 'pro' }) }] });
+        mockSetCustomUserClaims.mockRejectedValueOnce(new Error('Transient Auth failure'));
+
+        await expect(reconcileClaims('user1')).rejects.toThrow('Transient Auth failure');
+        expect(mockSet).not.toHaveBeenCalled();
+
+        expect(await reconcileClaims('user1')).toEqual({ role: 'pro' });
+        expect(mockSetCustomUserClaims).toHaveBeenCalledWith('user1', { stripeRole: 'pro' });
+        expect(mockSet).toHaveBeenCalledExactlyOnceWith({ claimsUpdatedAt: 'SERVER_TIMESTAMP' }, { merge: true });
+    });
+
     it('should skip claimsUpdatedAt write when deletion starts before the final status write', async () => {
         mockGet.mockResolvedValue({
             empty: false,
@@ -691,6 +703,15 @@ describe('Stripe email recovery ownership', () => {
         expect(mockSetCustomUserClaims).toHaveBeenCalledWith('user1', { admin: true, stripeRole: 'free', gracePeriodUntil });
         expect(mockStripeCustomersSearch).not.toHaveBeenCalled();
         expectNoAcquisition();
+    });
+
+    it.each([Date.now() - 60_000, 'invalid'])('omits expired or invalid grace claims (%s) while retaining other claims', async gracePeriodUntil => {
+        systemStatusData.gracePeriodUntil = gracePeriodUntil;
+        mockAuth.getUser.mockResolvedValue({ email: 'test@example.com', emailVerified: false,
+            customClaims: { admin: true, gracePeriodUntil: Date.now() - 60_000 } });
+
+        expect(await reconcileClaims('user1')).toEqual({ role: 'free' });
+        expect(mockSetCustomUserClaims).toHaveBeenCalledWith('user1', { admin: true, stripeRole: 'free' });
     });
 
     it.each([

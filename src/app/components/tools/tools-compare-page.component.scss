@@ -1,3 +1,4 @@
+@use '@angular/material' as mat;
 @use '../../../styles/public-layout' as publicLayout;
 
 @use '../../../styles/icon-primitives' as icons;
@@ -89,17 +90,6 @@ h2 {
   line-height: 1.6;
 }
 
-.guest-workflow-grid {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: var(--space-3);
-}
-
-.workflow-card {
-  border-radius: var(--radius-sm);
-  background: var(--mat-sys-surface-container-low);
-}
-
 .workflow-card mat-card-header {
   align-items: center;
 }
@@ -129,19 +119,7 @@ h2 {
 .signed-in-workspace {
   display: flex;
   flex-direction: column;
-  gap: var(--space-5);
-}
-
-.workspace-header {
-  padding: var(--space-3) 0 var(--space-1);
-}
-
-.workspace-header-actions {
-  display: flex;
-  justify-content: flex-end;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: var(--space-2);
+  gap: var(--space-3);
 }
 
 .comparison-panel {
@@ -155,8 +133,6 @@ h2 {
   min-width: 0;
 }
 
-.comparison-tool-card,
-.guest-auth-card,
 .state-card {
   border-radius: var(--radius-sm);
   background: var(--mat-sys-surface-container-low);
@@ -319,10 +295,6 @@ h2 {
 
 @media (max-width: 760px) {
   .upload-composer {
-    grid-template-columns: 1fr;
-  }
-
-  .guest-workflow-grid {
     grid-template-columns: 1fr;
   }
 }
@@ -1044,7 +1016,22 @@ mat-paginator {
   @include tableControls.workspace-table-paginator($framed: true);
 }
 
+@include bp.max-480 {
+  .comparison-tab-detail {
+    display: none;
+  }
+}
+
 @include bp.max-768 {
+  .device-colors-button {
+    @include mat.button-overrides((outlined-horizontal-padding: 0, outlined-icon-offset: 0, outlined-icon-spacing: 0));
+    min-width: var(--qs-tap-min);
+  }
+
+  .device-colors-label {
+    display: none;
+  }
+
   h1 {
     font-size: 2.55rem;
   }

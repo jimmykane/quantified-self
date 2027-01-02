@@ -1,6 +1,8 @@
 @use '@angular/material' as mat;
+@use '../../../../styles/breakpoints' as bp;
 
 :host {
+  container-type: inline-size;
   display: block;
   min-width: 0;
 }
@@ -19,23 +21,103 @@
     text-horizontal-padding: 0,
     text-container-height: auto,
   ));
-  min-height: 44px;
-  max-width: 100%;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  width: 100%;
+  padding: 0;
+  border-radius: 0;
   text-align: start;
   white-space: normal;
   overflow-wrap: anywhere;
 
   &:focus-visible {
     outline: 2px solid var(--mat-sys-outline);
-    outline-offset: 2px;
+    outline-offset: -2px;
   }
 }
 
-.dashboard-today-greeting,
+.dashboard-briefing-landscape {
+  position: relative;
+  display: grid;
+  align-items: center;
+  min-block-size: clamp(8.5rem, 13cqi, 12rem);
+  padding: var(--space-3) 56% var(--space-5) var(--qs-today-inset);
+}
+
+app-today-horizon {
+  mask-image: linear-gradient(to bottom, transparent, black var(--space-6), black 73%, transparent);
+  overflow: hidden;
+}
+
+app-today-horizon::after {
+  --mist: color-mix(in srgb, var(--mat-sys-surface) 88%, transparent);
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, var(--mist) 40%, transparent 62%);
+  pointer-events: none;
+}
+
+.dashboard-today-greeting {
+  position: relative;
+  white-space: pre-line;
+  font: var(--mat-sys-title-large);
+  font-size: clamp(1.625rem, 3cqi, 2.25rem);
+  font-weight: 600;
+  letter-spacing: -0.04em;
+  line-height: 1.2;
+  color: var(--mat-sys-on-surface);
+
+  &::after {
+    content: '';
+    display: inline-block;
+    width: 0.32em;
+    height: 0.32em;
+    margin: 0 0 0.24em var(--space-3);
+    border-right: 1.5px solid;
+    border-bottom: 1.5px solid;
+    transform: rotate(45deg);
+  }
+}
+
+[aria-expanded='false'] .dashboard-today-greeting::after {
+  transform: rotate(-45deg);
+}
+
 .dashboard-briefing-sentence {
+  display: block;
+  padding: var(--space-2) 0 var(--space-4);
+  margin-inline: var(--qs-today-inset);
   font: var(--mat-sys-body-medium);
+  line-height: 1.5;
+  text-wrap: balance;
+}
+
+[aria-expanded='true'] .dashboard-briefing-sentence {
+  border-bottom: 1px solid color-mix(in srgb, var(--mat-sys-on-surface) 17%, transparent);
 }
 
 .dashboard-briefing-phrase {
   color: var(--briefing-accent);
+  font-weight: 500;
+}
+
+@container (max-width: #{bp.$bp-xsmall-max}) {
+  .dashboard-briefing-landscape {
+    min-block-size: 0;
+    padding: var(--space-1) var(--qs-today-inset) 6.5rem;
+  }
+
+  .dashboard-today-greeting { font-size: 1.5625rem; }
+
+  app-today-horizon::after {
+    background: linear-gradient(to bottom, var(--mist) calc(100% - 7rem), transparent calc(100% - 5rem));
+  }
+
+  app-today-horizon.ridgeline::after { display: none; }
+
+  [aria-expanded='false'] .dashboard-briefing-landscape {
+    --qs-today-orbit-height: 4.75rem;
+    padding-bottom: var(--qs-today-orbit-height);
+  }
 }

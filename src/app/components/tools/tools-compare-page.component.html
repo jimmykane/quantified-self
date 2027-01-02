@@ -1,4 +1,4 @@
-<main class="tools-compare-page qs-workspace-page" aria-label="Compare and benchmark">
+<main data-section-page class="tools-compare-page qs-workspace-page" aria-label="Compare and benchmark">
   @if (!showSignedInWorkspace()) {
   @if (showPublicOverview()) {
   <section class="hero-section" aria-labelledby="tools-compare-title">
@@ -11,8 +11,8 @@
   }
   <section [class.guest-sign-in-panel]="session.guest()" [class.auth-check-panel]="!session.guest()"
     aria-labelledby="tools-compare-account-title">
-    <mat-card appearance="outlined" class="guest-auth-card">
-      <mat-card-header>
+    <mat-card data-section-frame appearance="outlined" class="guest-auth-card">
+      <mat-card-header [attr.data-section-divider]="showPublicOverview() ? 'primary' : null">
         <div mat-card-avatar class="tool-avatar">
           @if (session.guest()) {
           <mat-icon>lock</mat-icon>
@@ -61,8 +61,8 @@
   @if (showPublicOverview()) {
   <div id="comparison-sample" [hidden]="!sampleOpen()">
     @if (sampleOpen()) {
-    <section class="guest-workflow-panel" aria-labelledby="comparison-sample-title">
-      <div class="section-heading">
+    <section data-section-frame="inset" class="guest-workflow-panel" aria-labelledby="comparison-sample-title">
+      <div class="section-heading" data-section-divider="secondary">
         <h2 id="comparison-sample-title">Sample comparison</h2>
         <p class="section-copy">Three watches recorded the same run. Compare their heart rates, then look at the altitude chart around the 50-minute mark. How far apart are the readings?</p>
       </div>
@@ -79,16 +79,16 @@
     }
   </div>
 
-  <section class="guest-workflow-panel" aria-labelledby="tools-compare-workflow-title">
-    <div class="section-heading">
+  <section data-section-frame="inset" class="guest-workflow-panel" aria-labelledby="tools-compare-workflow-title">
+    <div class="section-heading" data-section-divider="secondary">
       <h2 id="tools-compare-workflow-title">How to compare two GPX files</h2>
       <p class="section-copy">
         Try two devices that recorded the same workout. You can also compare GPX with FIT, TCX, JSON or SML activity files.
       </p>
     </div>
 
-    <div class="guest-workflow-grid">
-      <mat-card appearance="outlined" class="workflow-card">
+    <div data-section-grid class="guest-workflow-grid">
+      <mat-card appearance="outlined" class="workflow-card qs-card-plain">
         <mat-card-header>
           <div mat-card-avatar class="tool-avatar">
             <mat-icon>upload_file</mat-icon>
@@ -100,7 +100,7 @@
         </mat-card-content>
       </mat-card>
 
-      <mat-card appearance="outlined" class="workflow-card">
+      <mat-card appearance="outlined" class="workflow-card qs-card-plain">
         <mat-card-header>
           <div mat-card-avatar class="tool-avatar">
             <mat-icon>query_stats</mat-icon>
@@ -112,7 +112,7 @@
         </mat-card-content>
       </mat-card>
 
-      <mat-card appearance="outlined" class="workflow-card">
+      <mat-card appearance="outlined" class="workflow-card qs-card-plain">
         <mat-card-header>
           <div mat-card-avatar class="tool-avatar">
             <mat-icon>rate_review</mat-icon>
@@ -126,8 +126,8 @@
     </div>
   </section>
 
-  <section class="guest-workflow-panel" aria-labelledby="tools-compare-fit-title">
-    <div class="section-heading">
+  <section data-section-frame="inset" class="guest-workflow-panel" aria-labelledby="tools-compare-fit-title">
+    <div class="section-heading" data-section-divider="secondary">
       <h2 id="tools-compare-fit-title">Compare two FIT files from the same ride</h2>
       <p class="section-copy">
         Export the ride from your watch and bike computer as FIT files. If both recorded power, overlay the traces to see whether they agree on a climb. You can check heart rate or cadence the same way.
@@ -146,21 +146,30 @@
   }
   } @else {
   <section class="signed-in-workspace" aria-labelledby="tools-compare-workspace-title">
-    <app-page-header
-      class="workspace-header"
-      title="Compare &amp; benchmark"
-      titleId="tools-compare-workspace-title"
-      leadingIcon="compare_arrows">
+    <h1 class="cdk-visually-hidden" id="tools-compare-workspace-title">Compare &amp; benchmark</h1>
+    <app-page-header variant="compact" ariaLabel="Comparison controls">
+      <nav pageHeaderContext mat-tab-nav-bar class="comparison-section-tabs" [tabPanel]="comparisonPanel" [mat-stretch-tabs]="false"
+        [disablePagination]="true" aria-label="Comparison sections">
+        <a mat-tab-link [routerLink]="isCreating() ? null : '/tools/compare'" [disabled]="isCreating()"
+          [active]="!showSavedComparisonsFirst()" aria-label="New comparison">
+          <span>New<span class="comparison-tab-detail"> comparison</span></span>
+        </a>
+        <a mat-tab-link [routerLink]="isCreating() ? null : '/tools/compare/saved'" [disabled]="isCreating()"
+          [active]="showSavedComparisonsFirst()" aria-label="Saved comparisons">
+          <span>Saved<span class="comparison-tab-detail"> comparisons</span></span>
+        </a>
+      </nav>
       @if (comparisonDeviceColorItems().length > 0) {
       <div pageHeaderActions class="workspace-header-actions">
         <button
           mat-stroked-button
           type="button"
           class="device-colors-button"
+          aria-label="Device colors"
           [disabled]="bulkActionInProgress()"
           (click)="openDeviceColorPreferencesDialog()">
           <mat-icon>palette</mat-icon>
-          Device colors
+          <span class="device-colors-label">Device colors</span>
         </button>
       </div>
       }
@@ -278,7 +287,7 @@
     </ng-template>
 
     <ng-template #savedComparisonsPanelTemplate>
-    <section class="workspace-panel saved-panel" aria-label="Saved benchmark comparisons">
+    <section data-section-frame="inset" class="workspace-panel saved-panel" aria-label="Saved benchmark comparisons">
       @if (showSavedComparisonsFirst() && needsAccountSetup()) {
       <mat-card appearance="outlined" class="comparison-tool-card">
         <mat-card-content>
@@ -1050,13 +1059,6 @@
     </section>
     </ng-template>
 
-    <nav mat-tab-nav-bar class="comparison-section-tabs" [tabPanel]="comparisonPanel" [mat-stretch-tabs]="false"
-      [disablePagination]="true" aria-label="Comparison sections">
-      <a mat-tab-link [routerLink]="isCreating() ? null : '/tools/compare'" [disabled]="isCreating()"
-        [active]="!showSavedComparisonsFirst()">New comparison</a>
-      <a mat-tab-link [routerLink]="isCreating() ? null : '/tools/compare/saved'" [disabled]="isCreating()"
-        [active]="showSavedComparisonsFirst()">Saved comparisons</a>
-    </nav>
     <mat-tab-nav-panel #comparisonPanel class="comparison-panel">
       @for (panel of (showSavedComparisonsFirst() ? [savedComparisonsPanelTemplate, uploadPanelTemplate] : [uploadPanelTemplate, savedComparisonsPanelTemplate]); track panel) {
       <ng-container *ngTemplateOutlet="panel"></ng-container>

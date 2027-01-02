@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 112" preserveAspectRatio="none">
+  <!-- Alpha mask. The horizon supplies the theme colours and moving reflection. -->
+  <defs>
+    <pattern id="facets" width="72" height="44" patternUnits="userSpaceOnUse" patternTransform="rotate(-8)">
+      <path opacity=".18" d="M0 0H72V44H0Z"/>
+      <path opacity=".29" d="M5 10 14 0 20 14ZM20 14 29 9 23 23ZM44 0 56 14 39 13ZM42 28 54 22 48 36ZM5 30 23 23 15 37ZM60 32 68 18 72 26Z"/>
+      <path opacity=".17" d="M0 0 14 0 5 10ZM29 9 32 0 44 0ZM60 0 72 0 68 18ZM23 23 39 13 42 28ZM29 31 44 44 32 44ZM60 32 72 44 60 44Z"/>
+      <g fill="none" stroke="black" stroke-width=".8" stroke-linejoin="round">
+        <path opacity=".9" stroke-width="2.4" stroke-linecap="round" d="M20 14h.1M54 22h.1M29 31h.1"/>
+        <path opacity=".55" d="M0 0H72V44H0ZM0 11 5 10 20 14 29 9 39 13 56 14 72 11M0 26 9 22 23 23 34 19 42 28 54 22 68 18 72 26M0 34 5 30 15 37 29 31 48 36 60 32 72 34"/>
+        <path opacity=".47" d="M0 0 5 10 9 22 5 30 0 44M14 0 20 14 23 23 15 37 14 44M32 0 29 9 34 19 29 31 32 44M44 0 39 13 42 28 48 36 44 44M60 0 56 14 54 22 60 32 60 44M72 11 68 18 60 32 72 44"/>
+        <path opacity=".64" d="M14 0 5 10 0 26 5 30 14 44M20 14 9 22 15 37 32 44M32 0 20 14 34 19 39 13 29 9 44 0 56 14 68 18 60 0M5 30 23 23 29 9M23 23 29 31 42 28 54 22 39 13M34 19 42 28 48 36 54 22M44 44 29 31M60 44 48 36 60 32 72 26M0 11 9 22"/>
+      </g>
+    </pattern>
+    <path id="hills" d="M71 91 119 67 137 71 198 43 225 55 253 41 286 61 348 39 373 53 385 49 431 76 462 77 502 59 530 64 570 45 600 55"/>
+  </defs>
+  <g stroke="black" fill="none" stroke-linejoin="round">
+    <use href="#hills" opacity=".34"/>
+    <g opacity=".17" stroke-width=".75">
+      <use href="#hills" y="3"/><use href="#hills" y="6"/><use href="#hills" y="9"/>
+      <path d="M325 79H600M344 82H600M336 85H600M352 88H600M330 91H600M340 94H600M358 97H600M323 100H600M346 103H600"/>
+    </g>
+    <g fill="url(#facets)" stroke-width="1.4" stroke-opacity=".9">
+      <path d="M122 86 194 63 213 53 227 58 280 12 302 30 311 26 356 64 376 60 411 83 423 86"/>
+      <path d="M0 99 66 79 92 73 110 62 122 68 175 36 211 64 222 60 256 83 281 73 306 80 320 77 371 100"/>
+      <path d="M504 85 526 74 538 76 574 58 585 64 605 53 605 85"/>
+    </g>
+  </g>
+</svg>

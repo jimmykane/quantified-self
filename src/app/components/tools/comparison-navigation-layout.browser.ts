@@ -1,4 +1,5 @@
 import { ApplicationRef, Component, DoBootstrap, NgModule, signal } from '@angular/core';
+import { MatButtonModule } from '@angular/material/button';
 import { MAT_ICON_DEFAULT_OPTIONS } from '@angular/material/icon';
 import { BrowserModule, platformBrowser } from '@angular/platform-browser';
 import { RouteReuseStrategy, RouterModule } from '@angular/router';
@@ -24,9 +25,11 @@ import { AppEventColorService } from '../../services/color/app.event.color.servi
 import { DeferredLoadDiagnosticsService } from '../../services/deferred-load-diagnostics.service';
 import { EChartsLoaderService } from '../../services/echarts-loader.service';
 import { LoggerService } from '../../services/logger.service';
+import { PublicFooterComponent } from '../public-footer/public-footer.component';
+import { PublicLayoutComponent } from '../public-layout/public-layout.component';
 import { ToolsComparePageComponent } from './tools-compare-page.component';
 
-const user = new User('synthetic-comparison-owner');
+const user = new URLSearchParams(location.search).has('guest') ? null : new User('synthetic-comparison-owner');
 const start = Date.UTC(2026, 8, 16, 10);
 const end = start + 3600000;
 
@@ -49,24 +52,27 @@ const requests = signal(0);
 @Component({
   selector: 'app-comparison-navigation-layout-browser',
   standalone: false,
-  template: '<router-outlet /><output hidden>{{ requests() }}</output>',
+  template: '<app-public-layout /><output hidden>{{ requests() }}</output>',
 })
 class ComparisonNavigationLayoutBrowserFixture {
   readonly requests = requests;
 }
 
 @NgModule({
-  imports: [BrowserModule, BenchmarkModule, ToolsComparePageComponent, RouterModule.forRoot([
-    { path: 'tools/compare', loadComponent: () => Promise.resolve(ToolsComparePageComponent) },
-    { path: 'tools/compare/saved', loadComponent: () => Promise.resolve(ToolsComparePageComponent), data: { defaultTab: 'saved' } },
+  imports: [BrowserModule, MatButtonModule, BenchmarkModule, ToolsComparePageComponent, RouterModule.forRoot([
+    { path: 'tools/compare', loadComponent: () => Promise.resolve(ToolsComparePageComponent), data: { signedInFooter: 'hidden' } },
+    { path: 'tools/compare/saved', loadComponent: () => Promise.resolve(ToolsComparePageComponent), data: { defaultTab: 'saved', signedInFooter: 'hidden' } },
     { path: '**', redirectTo: 'tools/compare' },
   ])],
-  declarations: [ComparisonNavigationLayoutBrowserFixture],
+  declarations: [ComparisonNavigationLayoutBrowserFixture, PublicLayoutComponent, PublicFooterComponent],
   providers: [
     { provide: RouteReuseStrategy, useClass: ComparisonRouteReuseStrategy },
     { provide: MAT_ICON_DEFAULT_OPTIONS, useValue: { fontSet: 'material-symbols-rounded' } },
     { provide: AppAuthService, useValue: { user$: of(user) } },
-    { provide: AppUserService, useValue: { user: signal(user), profileReadState: signal({ status: 'ready', uid: user.uid, profileExists: true }) } },
+    { provide: AppUserService, useValue: {
+      user: signal(user),
+      profileReadState: signal(user ? { status: 'ready', uid: user.uid, profileExists: true } : { status: 'signed-out' }),
+    } },
     { provide: AppToolsComparisonService, useValue: {
       validateFiles: () => null,
       getBenchmarkComparisonCount: () => of(events.length),

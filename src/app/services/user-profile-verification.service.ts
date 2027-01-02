@@ -32,7 +32,11 @@ export async function mergeUserProfileDocuments(userID: string, documents: UserP
   }
 
   // Preserve the existing legacy profile -> legal -> system precedence.
-  const profile = { ...user, ...legal, ...system } as AppUserInterface;
+  const profileData = Object.assign({}, user, legal, system);
+  delete profileData['claimsReconciliationPendingAt']; // Internal billing recovery state does not belong in the editable profile.
+
+  // SAFETY: the merged profile is normalized and assigned its authoritative uid below.
+  const profile = profileData as AppUserInterface;
   profile.uid = userID;
   const expiry = complimentaryProExpiry(system?.['complimentaryProUntil']);
 

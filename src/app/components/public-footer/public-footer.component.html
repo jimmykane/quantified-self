@@ -1,62 +1,63 @@
-<footer class="public-footer" aria-label="Quantified Self site footer">
-  <div class="public-footer__content">
-    <section class="public-footer__brand" aria-labelledby="footer-brand-title">
-      <h2 class="public-footer__wordmark">
-        <a id="footer-brand-title" routerLink="/">{{ operator.brandName }}</a>
-      </h2>
-      <p>Your activities, training, and health data in one place.</p>
-      <a mat-stroked-button routerLink="/pricing">Explore membership</a>
-      <div class="public-footer__trust">
-        <img src="assets/icons/eu-flag.svg" width="24" height="16" alt="" />
-        <p>
-          Independently built. EU-hosted activity and health data. We never sell your data.
-          <a routerLink="/help" fragment="data-and-privacy" (click)="onLinkClick()">Privacy &amp; data</a>
-        </p>
-      </div>
-    </section>
+<footer class="public-footer" [class.public-footer--compact]="compact()" aria-label="Quantified Self site footer">
+  @if (!compact()) {
+    <div class="public-footer__content">
+      <section class="public-footer__brand" aria-labelledby="footer-brand-title">
+        <h2 class="public-footer__wordmark">
+          <a id="footer-brand-title" routerLink="/">{{ operator.brandName }}</a>
+        </h2>
+        <p>Your activities, training, and health data in one place.</p>
+        <a mat-stroked-button routerLink="/pricing">Explore membership</a>
+        <div class="public-footer__trust">
+          <img src="assets/icons/eu-flag.svg" width="24" height="16" alt="" />
+          <p>
+            Independently built. EU-hosted activity and health data. We never sell your data.
+            <a routerLink="/help" fragment="data-and-privacy" (click)="onLinkClick()">Privacy &amp; data</a>
+          </p>
+        </div>
+      </section>
 
-    <nav class="public-footer__column" aria-labelledby="footer-product-title">
-      <h2 id="footer-product-title">Product</h2>
-      <ul>
-        <li><a routerLink="/features/activity-calendar">Activity calendar</a></li>
-        <li><a routerLink="/features/training-analysis">Training analysis</a></li>
-        <li><a routerLink="/features/training-plans">Training plans</a></li>
-        <li><a routerLink="/features/training-dashboard">Training dashboard</a></li>
-        <li><a routerLink="/features/health">Health</a></li>
-        <li><a routerLink="/features/activity-map">Activity map</a></li>
-        <li><a routerLink="/features/supported-activities">Supported activity types</a></li>
-        <li><a routerLink="/features/mcp-server">MCP server</a></li>
-        <li><a href="https://developers.quantified-self.io/" (click)="onLinkClick()">Developers</a></li>
-        <li><a routerLink="/integrations">Integrations</a></li>
-        <li><a routerLink="/integrations/wahoo">Wahoo integration</a></li>
-        <li><a routerLink="/tools">Workout data tools</a></li>
-        <li><a routerLink="/guides">Guides</a></li>
-      </ul>
-    </nav>
+      <nav class="public-footer__column" aria-labelledby="footer-product-title">
+        <h2 id="footer-product-title">Product</h2>
+        <ul>
+          <li><a routerLink="/features/activity-calendar">Activity calendar</a></li>
+          <li><a routerLink="/features/training-analysis">Training analysis</a></li>
+          <li><a routerLink="/features/training-plans">Training plans</a></li>
+          <li><a routerLink="/features/training-dashboard">Training dashboard</a></li>
+          <li><a routerLink="/features/health">Health</a></li>
+          <li><a routerLink="/features/activity-map">Activity map</a></li>
+          <li><a routerLink="/features/supported-activities">Supported activity types</a></li>
+          <li><a routerLink="/features/mcp-server">MCP server</a></li>
+          <li><a href="https://developers.quantified-self.io/" (click)="onLinkClick()">Developers</a></li>
+          <li><a routerLink="/integrations">Integrations</a></li>
+          <li><a routerLink="/integrations/wahoo">Wahoo integration</a></li>
+          <li><a routerLink="/tools">Workout data tools</a></li>
+          <li><a routerLink="/guides">Guides</a></li>
+        </ul>
+      </nav>
 
-    <nav class="public-footer__column" aria-labelledby="footer-support-title">
-      <h2 id="footer-support-title">Support</h2>
-      <ul>
-        <li><a routerLink="/help">Help &amp; support</a></li>
-        <li><a [href]="supportMailtoHref">{{ supportEmail }}</a></li>
-        <li><a routerLink="/releases">Release notes</a></li>
-        <li><a [href]="statusPageUrl" target="_blank" rel="noopener noreferrer">System status</a></li>
-      </ul>
-    </nav>
+      <nav class="public-footer__column" aria-labelledby="footer-support-title">
+        <h2 id="footer-support-title">Support</h2>
+        <ul>
+          <li><a routerLink="/help">Help &amp; support</a></li>
+          <li><a [href]="supportMailtoHref">{{ supportEmail }}</a></li>
+          <li><a routerLink="/releases">Release notes</a></li>
+          <li><a [href]="statusPageUrl" target="_blank" rel="noopener noreferrer">System status</a></li>
+        </ul>
+      </nav>
 
-    <section class="public-footer__column public-footer__company" aria-labelledby="footer-company-title">
-      <h2 id="footer-company-title">Company</h2>
-      <p class="public-footer__operator">{{ operator.brandName }}</p>
-      <a routerLink="/press">Press &amp; recognition</a>
-      <address>
-        @for (line of operator.addressLines; track line) {
-          <span>{{ line }}</span>
-        }
-      </address>
-      <a [href]="contactMailtoHref">{{ contactEmail }}</a>
-    </section>
-  </div>
-
+      <section class="public-footer__column public-footer__company" aria-labelledby="footer-company-title">
+        <h2 id="footer-company-title">Company</h2>
+        <p class="public-footer__operator">{{ operator.brandName }}</p>
+        <a routerLink="/press">Press &amp; recognition</a>
+        <address>
+          @for (line of operator.addressLines; track line) {
+            <span>{{ line }}</span>
+          }
+        </address>
+        <a [href]="contactMailtoHref">{{ contactEmail }}</a>
+      </section>
+    </div>
+  }
   <div class="public-footer__bottom">
     <nav aria-label="Legal links">
       <a [href]="sourceCodeUrl" target="_blank" rel="noopener noreferrer">Source code</a>

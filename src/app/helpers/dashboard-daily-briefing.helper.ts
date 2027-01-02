@@ -56,7 +56,11 @@ export function buildDashboardDailyBriefing(signals: readonly DashboardAssessmen
     .sort((a, b) => priority[a.state] - priority[b.state])[0]
     || supporting.find(signal => signal.id === 'hrv' && ['within-range', 'above-range'].includes(signal.state));
 
-  const selected = [training, readiness, relevant].filter((signal): signal is DashboardAssessmentSignal => !!signal);
+  // The readiness clause already explains why today's sleep is missing.
+  const repeatsSleep = readiness?.state === 'insufficient' && relevant?.id === 'sleep'
+    && relevant.state === 'insufficient' && relevant.awaitingSleep;
+
+  const selected = [training, readiness, repeatsSleep ? undefined : relevant].filter((signal): signal is DashboardAssessmentSignal => !!signal);
 
   if (!selected.length) selected.push(signals[0]);
   const parts: DashboardDailyBriefing['parts'] = [];

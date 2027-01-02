@@ -1,4 +1,4 @@
-<main class="public-seo-page">
+<main data-section-page="public" class="public-seo-page">
   <section class="hero-section" aria-labelledby="public-seo-title">
     <p class="eyebrow">{{ page.eyebrow }}</p>
     <h1 id="public-seo-title">{{ page.h1 }}</h1>
@@ -36,8 +36,8 @@
   </section>
 
   @if (page.key === 'featuresHub' || page.key === 'trainingPlans') {
-  <section class="content-section" aria-labelledby="free-training-plans">
-    <h2 id="free-training-plans" tabindex="-1">Free running and cycling plans</h2>
+  <section data-section-frame="inset" class="content-section" aria-labelledby="free-training-plans">
+    <h2 data-section-divider="secondary" id="free-training-plans" tabindex="-1">Free running and cycling plans</h2>
     <ng-template #weekPreview let-plan>
       <button mat-button type="button" (click)="toggleWeek(plan.id)" [attr.aria-expanded]="expandedPlan() === plan.id"
           [attr.aria-controls]="'week-' + plan.id" [attr.aria-label]="'Week 1 workouts for ' + plan.name">
@@ -58,13 +58,8 @@
   }
 
   @for (section of page.sections; track section.title) {
-  <section class="content-section" [attr.aria-label]="section.title">
-    <div class="section-heading">
-      <p class="eyebrow">{{ section.eyebrow }}</p>
-      <h2>{{ section.title }}</h2>
-      <p>{{ section.copy }}</p>
-    </div>
-
+  <app-section [heading]="section.title" [headingId]="'public-feature-' + $index"
+    [eyebrow]="section.eyebrow" [subtitle]="section.copy" [emphasis]="$first ? 'primary' : 'secondary'">
     <div class="compact-row-stack">
       @for (item of section.items; track item.title; let last = $last) {
       <app-compact-row
@@ -82,12 +77,12 @@
         [previewKey]="section.preview"
       ></app-public-feature-preview>
     }
-  </section>
+  </app-section>
   }
 
   @if (page.howToSteps?.length) {
-  <section class="content-section how-to-section" aria-labelledby="public-seo-how-to-title">
-    <div class="section-heading">
+  <section data-section-frame="inset" class="content-section how-to-section" aria-labelledby="public-seo-how-to-title">
+    <div class="section-heading" data-section-divider="secondary">
       <p class="eyebrow">Steps</p>
       <h2 id="public-seo-how-to-title">Step-by-step workflow</h2>
     </div>
@@ -104,8 +99,8 @@
   }
 
   @if (page.sources?.length) {
-  <section class="content-section" aria-labelledby="public-seo-sources-title">
-    <div class="section-heading">
+  <section data-section-frame="inset" class="content-section" aria-labelledby="public-seo-sources-title">
+    <div class="section-heading" data-section-divider="secondary">
       <p class="eyebrow">Official instructions</p>
       <h2 id="public-seo-sources-title">Export and import help</h2>
     </div>
@@ -117,8 +112,8 @@
   </section>
   }
 
-  <section class="content-section faq-section" aria-labelledby="public-seo-faq-title">
-    <div class="section-heading">
+  <section data-section-frame="inset" class="content-section faq-section" aria-labelledby="public-seo-faq-title">
+    <div class="section-heading" data-section-divider="secondary">
       <p class="eyebrow">FAQ</p>
       <h2 id="public-seo-faq-title">{{ page.eyebrow }} FAQ</h2>
     </div>
