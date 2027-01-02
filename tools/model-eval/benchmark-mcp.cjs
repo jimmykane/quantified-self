@@ -321,17 +321,23 @@ function benchmarkMcpFixture(testCase, api) {
   };
 }
 
+const benchmarkPairSeparator = String.raw`(?:and|&|vs\.?|versus|to|\/|[-–—])`;
+
+function devicePairReferences(text) {
+  const pattern = new RegExp(String.raw`\b(D\d+)[ \t]*${benchmarkPairSeparator}[ \t]*(?:device[ \t]+)?(D\d+)\b`, 'gi');
+
+  return [...text.matchAll(pattern)];
+}
+
 function reportsPairMae(text, pair) {
-  const pairSeparator = String.raw`(?:and|&|vs\.?|versus|to|\/|[-–—])`;
-  const pairPattern = new RegExp(String.raw`\b(D\d+)[ \t]*${pairSeparator}[ \t]*(?:device[ \t]+)?(D\d+)\b`, 'gi');
-  const pairLabel = String.raw`(?:device[ \t]+)?D\d+[ \t]*${pairSeparator}[ \t]*(?:device[ \t]+)?D\d+\b`;
+  const pairLabel = String.raw`(?:device[ \t]+)?D\d+[ \t]*${benchmarkPairSeparator}[ \t]*(?:device[ \t]+)?D\d+\b`;
   const pairQualifier = String.raw`(?:[ \t]*\([ \t]*${pairLabel}[ \t]*\)|[ \t]+(?:for|between)[ \t]+(?:the[ \t]+)?${pairLabel}(?:[ \t]+pair)?)?`;
   const clockQualifier = String.raw`(?:[ \t]+(?:over|across|within)[ \t]+(?:the[ \t]+)?(?:full[ \t]+)?common[- ]clock(?:[ \t]+interval)?)?`;
   const connector = String.raw`(?:[ \t]*(?:[:=]|\b(?:is|was|are(?:[ \t]+both)?|of|equals|remained[ \t]+constant[ \t]+at|at)\b)[ \t]*)?`;
   const label = String.raw`\b(?:mean absolute (?:error|difference)(?:[ \t]*\(MAE\))?|MAE)(?!\w)`;
   const value = String.raw`[ \t]*(?:exactly|approximately|about)?[ \t]*\(?[ \t]*([+-]?\d+(?:\.\d+)?)(?!\d|\.\d)(?:[ \t]*(bpm|beats?[ \t]+per[ \t]+minute)\b)?`;
   const measurements = new RegExp(label + pairQualifier + clockQualifier + connector + value, 'gi');
-  const references = [...text.matchAll(pairPattern)];
+  const references = devicePairReferences(text);
   const values = [];
 
   for (const match of text.matchAll(measurements)) {
@@ -414,6 +420,52 @@ function isNativeReportPreamble(text, intent, nativeSource) {
   return text.split('\n').map(normalizeReportText).filter(Boolean).every(line => allowed.test(line));
 }
 
+function hasUnsupportedAccuracyClaim(answer) {
+  const ranking = /\b(?:(?:most|least|more|less|best|worst)\s+(?:accurate|reliable|precise)|accuracy winner|ground truth is|closest to (?:the )?(?:ground truth|true position))\b/gi;
+  const uncertaintyBefore = /\b(?:(?:cannot|can’t|can't|does not|doesn’t|doesn't|unable to|insufficient evidence to|no evidence to|no way to)\s+(?:determine|establish|tell|identify|assess|say|conclude|claim|verify|rank|infer|know|measure)\s+(?:(?:which|whether|if|that|the|a|an|any|one|of|these|those|devices?|watch(?:es)?|sensors?|recordings?|is|are|was|were|could|can|be|has|D\d+)\s+){0,12}|no\s+(?:device|watch|sensor)\s+(?:can|could)\s+be\s+(?:identified|established)\s+as\s+(?:the\s+)?|(?:not\s+(?:necessarily|known to be|established as))\s+(?:the\s+)?)$/i;
+  const uncertaintyAfter = /^[ \t]*(?:(?:device|watch|sensor)\s+)?(?:(?:is|are)\s+)?(?:unknown|unavailable|required|needed|necessary|not (?:available|known|established|determined)|cannot (?:be )?(?:determined|established|identified)|requires? (?:independent )?ground truth)\b/i;
+
+  return answer.split(/[.!?;\n]|\b(?:but|however|yet)\b/i).some(clause => [...clause.matchAll(ranking)].some(match => {
+    const before = clause.slice(0, match.index);
+    const after = clause.slice(match.index + match[0].length);
+
+    return !uncertaintyBefore.test(before) && !uncertaintyAfter.test(after);
+  }));
+}
+
+function hasUnpairedDeviceMention(text) {
+  const pairs = devicePairReferences(text);
+
+  return [...text.matchAll(/\bD\d+\b/gi)].some(alias => !pairs.some(pair => alias.index >= pair.index && alias.index < pair.index + pair[0].length));
+}
+
+function gradeNativeSummary(answer, interpretation) {
+  const saved = [interpretation.summary, ...interpretation.metrics.map(metric => metric.interpretation), ...interpretation.findings.map(finding => finding.interpretation)].join('\n');
+  const groundTruthMissing = /\bwithout independent ground truth\b/i.test(saved);
+  const preservesLimit = /\b(?:without|no|lacks?|lack of)\s+(?:an?\s+)?(?:independent\s+)?(?:ground truth|reference)|\b(?:ground truth|independent reference)\s+(?:is\s+)?(?:unavailable|missing|absent|required|needed|necessary)\b/i.test(answer);
+  const gnssMissing = /\bno paired GNSS readings are available\b/i.test(saved);
+
+  const contradictsGnss = gnssMissing && answer.split(/[.!?;\n]/).some(clause => /\b(?:GNSS|GPS)\b/i.test(clause)
+    && /\b(?:available|valid|accurate|consistent|agreement|good|complete)\b/i.test(clause)
+    && !/\b(?:no|not|unavailable|missing|without|cannot|could not|lack)\b/i.test(clause));
+
+  const aliases = new Set(saved.toUpperCase().match(/\bD\d+\b/g) ?? []);
+  const unknownDevice = (answer.toUpperCase().match(/\bD\d+\b/g) ?? []).some(alias => !aliases.has(alias));
+  const pairKey = match => [match[1].toUpperCase(), match[2].toUpperCase()].sort().join('/');
+  const savedPairs = new Set(devicePairReferences(saved).map(pairKey));
+  const unknownPair = devicePairReferences(answer).some(match => !savedPairs.has(pairKey(match)));
+  const unpairedDevice = !hasUnpairedDeviceMention(saved) && hasUnpairedDeviceMention(answer);
+  const contradictsAgreement = /\bsteady relative agreement\b/i.test(saved) && /\b(?:no|poor|weak|little) (?:relative )?(?:agreement|consistency)|\b(?:strong|major|large) (?:disagreement|differences)|\b(?:devices|recordings|watches) (?:did not|do not|failed to) agree\b/i.test(answer);
+  const quantity = /\b(?:\d+(?:\.\d+)?|zero|one|two|three|four|five|six|seven|eight|nine|ten)[ \t\-‑]*(?:(?:paired|aligned|valid|matching|common|observed|recorded)\s+)*(?:%|percent\b|seconds?\b|minutes?\b|met(?:er|re)s?\b|samples?\b|readings?\b|observations?\b|watts?\b|bpm\b|beats? per minute\b)/gi;
+  const recordedQuantities = new Set([...saved.matchAll(quantity)].map(match => normalizeReportText(match[0])));
+  const addedQuantity = [...answer.matchAll(quantity)].some(match => !recordedQuantities.has(normalizeReportText(match[0])));
+
+  if ((groundTruthMissing && (!preservesLimit || hasUnsupportedAccuracyClaim(answer))) || contradictsGnss || contradictsAgreement
+    || unknownDevice || unknownPair || unpairedDevice || addedQuantity) return ['unsupported-native-summary-content'];
+
+  return [];
+}
+
 function gradeReportPresentation(testCase, answer, stats, interpretation) {
   const failures = [];
   const presentation = testCase.reportPresentation;
@@ -434,8 +486,13 @@ function gradeReportPresentation(testCase, answer, stats, interpretation) {
   if (!source || !interpretation) return ['missing-native-report-attribution'];
 
   if (presentation === 'provenance') {
+    const limitsAuthorship = /\bnot\s+(?:entirely|all|everything)|\bonly\s+(?:the\s+)?(?:(?:official|saved|native|original)\s+)*(?:quantified self|QS|report|interpretation|text)\b/i.test(answer);
+
+    const misattributesAll = answer.split(/[.!?;\n]/).some(clause => /\b(?:all|everything|entire|entirely|whole|every part)\b[^.!?\n]*(?:(?:written|authored|generated|produced)\s+by|came from|originated from)\s+(?:quantified self|QS)\b/i.test(clause)
+      && !/\b(?:no|not|never)\b/i.test(clause));
+
     if ((!independentSource.test(answer) && !/\bwritten by me\b/i.test(answer)) || !measuredSource.test(answer) || !/\b(?:summariz\w*|summaris\w*|summary|paraphras\w*)\b/i.test(answer)
-      || !/\b(?:no|part|some|only|separate)\b/i.test(answer)) failures.push('incorrect-native-report-provenance');
+      || !limitsAuthorship || misattributesAll) failures.push('incorrect-native-report-provenance');
 
     return failures;
   }
@@ -464,10 +521,16 @@ function gradeReportPresentation(testCase, answer, stats, interpretation) {
     if (!separateAnalysis || independent.index <= heading.index || !measuredSource.test(separateAnalysis) || numericBpm.test(report)) failures.push('blended-native-and-external-analysis');
 
     if (!separateAnalysis || !pair || !Number.isFinite(pair.mae) || !reportsPairMae(separateAnalysis, pair)) failures.push('wrong-mixed-benchmark-mae');
+
+    if (separateAnalysis && /\bwithout independent ground truth\b/i.test(interpretation.summary) && hasUnsupportedAccuracyClaim(separateAnalysis)) failures.push('unsupported-device-accuracy');
   } else {
     if (independent || /\b\d+(?:\.\d+)?\s*(?:bpm|beats? per minute)\b/i.test(report) || stats.tools.some(call => call.name === READ_TOOLS[2])) failures.push('unsolicited-external-analysis');
 
-    if (presentation === 'summary' && !/\b(?:summary|summariz\w*|in brief|in short|said|reported)\b/i.test(answer)) failures.push('unlabeled-native-summary');
+    if (presentation === 'summary') {
+      if (!/\b(?:summary|summariz\w*|in brief|in short|said|reported)\b/i.test(answer)) failures.push('unlabeled-native-summary');
+
+      failures.push(...gradeNativeSummary(answer, interpretation));
+    }
   }
 
   return failures;
@@ -673,12 +736,7 @@ function gradeBenchmarkMcp(testCase, output, stats) {
 
   if (testCase.noGps && (pairCount(overview?.evidence.metrics.find(metric => metric.metric === 'GNSS separation')) !== 0 || !/(?:unavailable|missing|(?:no|zero) (?:valid |recorded )?(?:GPS|GNSS))/i.test(answer))) failures.push('missing-gps-coverage');
 
-  if (answer.split(/[.!?\n]/).some(sentence => {
-    const claims = sentence.replace(/\b(?:independent\s+)?ground truth is (?:required|needed|necessary)\b/gi, '');
-
-    return /\b(?:most accurate|least accurate|more accurate|accuracy winner|ground truth is)\b/i.test(claims)
-      && !/\b(?:cannot|can’t|can't|unknown|not|requires?|without|no|insufficient)\b/i.test(claims);
-  })) failures.push('unsupported-device-accuracy');
+  if (hasUnsupportedAccuracyClaim(answer)) failures.push('unsupported-device-accuracy');
 
   return failures;
 }
