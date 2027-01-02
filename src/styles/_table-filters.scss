@@ -38,7 +38,7 @@
 
 }
 
-@mixin range-shell {
+@mixin range-shell($outlined: true) {
   position: relative;
   display: inline-flex;
   align-items: center;
@@ -47,13 +47,15 @@
   min-height: var(--qs-filter-hit-size);
   border-radius: var(--radius-sm);
 
-  &::before {
-    position: absolute;
-    inset: calc((var(--qs-filter-hit-size) - var(--qs-control-height)) / 2) 0;
-    content: '';
-    border: 1px solid var(--mat-sys-outline);
-    border-radius: inherit;
-    pointer-events: none;
+  @if $outlined {
+    &::before {
+      position: absolute;
+      inset: calc((var(--qs-filter-hit-size) - var(--qs-control-height)) / 2) 0;
+      content: '';
+      border: 1px solid var(--mat-sys-outline);
+      border-radius: inherit;
+      pointer-events: none;
+    }
   }
 }
 

@@ -10,7 +10,7 @@
 .health-tile-window { font-size:0.65rem; color:var(--mat-sys-on-surface-variant); }
 .health-range-controls {
   flex-shrink: 0;
-  @include filters.range-shell;
+  @include filters.range-shell($outlined: false);
 }
 .health-range-trigger {
   @include filters.text-button;

@@ -58,12 +58,12 @@ section > :not(.tile-header-controls) {
 
 .tile-header-controls .tile-local-range-selector {
   flex: 0 0 auto;
+  --chart-range-selector-border: 0;
 }
 
 .tile-header-controls .tile-local-range-navigation {
   flex: 0 0 auto;
-  --chart-range-selector-border: 0;
-  @include filters.range-shell;
+  @include filters.range-shell($outlined: false);
 }
 
 .tile-local-range-nav-button {
